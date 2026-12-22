@@ -2,6 +2,12 @@
 
 code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARCHITECTURE.md) before the first change. The owner's message wins over this file; this file wins over a skill.
 
+## Start of a session
+
+1. Read [port/STATUS.md](port/STATUS.md): progress, half-finished units and what is next. It is generated from the ledger and CI rejects an old one.
+2. `git status`, then `gh pr list` and `gh issue list --label blocked` and `--label needs-owner`: work in flight and open questions.
+3. Finish what is in flight before starting something new. Continue with [port/loop.md](port/loop.md).
+
 ## Rules
 
 - **Upstream is the specification.** Match its behavior and its tests. Write a deliberate difference down in `port/notes/`.
@@ -12,7 +18,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 - **Gates are not yours to loosen.** Do not change `port/gates.json`, remove a check from CI or shrink the inputs of a scenario without the owner's agreement. An entry in `equivalent_mutants.tsv` or `excused_tests.tsv` needs a reason that a reader can verify.
 - **`donaco` stays pure Dart.** Do not widen the allowlist in `tools/lib/purity.dart` without the owner's agreement.
 - **The repository is public.** No credentials, personal data or local paths.
-- Keep upstream's copyright header in every translated file.
+- Translated files carry no copyright header. Microsoft's notice is in `NOTICE`, and every package that contains ported code has its own copy of `LICENSE` and `NOTICE`.
 - Do not start porting a module the owner has not agreed to.
 
 ## Commands
@@ -24,6 +30,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 | Compare with upstream | `dart run parity/bin/parity.dart` |
 | Test the tests | `dart run tools/mutate.dart FILE` |
 | Fetch upstream | `dart run tools/fetch_upstream.dart` |
+| Update `port/STATUS.md` | `dart run tools/status.dart` |
 | Refresh the ledger's lists | `dart run tools/sync_ledger.dart` |
 
 ## Skills

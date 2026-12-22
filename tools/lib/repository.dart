@@ -1,0 +1,125 @@
+/// Reads the state of the port from the files of this repository.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'ledger.dart';
+import 'status.dart';
+import 'test_names.dart';
+
+/// How the Dart tests cover the upstream tests.
+class PortedTests {
+  PortedTests({
+    required this.complete,
+    required this.matched,
+    required this.total,
+    required this.problems,
+  });
+
+  /// Dart test files that miss nothing of the upstream file they name.
+  final Set<String> complete;
+  final int matched;
+
+  /// Upstream tests in scope that have a literal name.
+  final int total;
+  final List<String> problems;
+}
+
+PortedTests readPortedTests() {
+  final problems = <String>[];
+  final upstreamTests = jsonDecode(
+    File('port/ledger/upstream_tests.json').readAsStringSync(),
+  ) as Map<String, Object?>;
+  final excused = _readExcused(problems, upstreamTests);
+  final complete = <String>{};
+  var matched = 0;
+  for (final file in dartFiles('packages')) {
+    if (!file.path.endsWith('_test.dart')) continue;
+    final source = file.readAsStringSync();
+    final upstream = upstreamTestOf(source);
+    if (upstream == null) {
+      complete.add(file.path);
+      continue;
+    }
+    final entry = upstreamTests[upstream] as Map<String, Object?>?;
+    if (entry == null) {
+      problems.add('${file.path}: unknown upstream test $upstream');
+      continue;
+    }
+    final names = (entry['active']! as List<Object?>).cast<String>();
+    final missing = missingTests(
+      names,
+      readTestNames(source).active,
+      excused[upstream] ?? const [],
+    );
+    matched += names.length - missing.length;
+    if (missing.isEmpty) complete.add(file.path);
+    for (final name in missing) {
+      problems.add('${file.path}: missing upstream test "$name"');
+    }
+  }
+  var total = 0;
+  for (final MapEntry(key: path, value: entry) in upstreamTests.entries) {
+    if (defaultUnit(path).status == UnitStatus.skip) continue;
+    total += ((entry! as Map<String, Object?>)['active']! as List).length;
+  }
+  return PortedTests(
+    complete: complete,
+    matched: matched,
+    total: total,
+    problems: problems,
+  );
+}
+
+/// Builds the content of `port/STATUS.md`.
+String buildStatus(List<Unit> units, PortedTests tests) {
+  final stages = [
+    for (final stage in jsonDecode(
+      File('port/stages.json').readAsStringSync(),
+    ) as List<Object?>)
+      Stage.fromJson(stage! as Map<String, Object?>),
+  ];
+  final dependencies = {
+    for (final MapEntry(:key, :value) in (jsonDecode(
+      File('port/ledger/dependencies.json').readAsStringSync(),
+    ) as Map<String, Object?>).entries)
+      key: (value! as List<Object?>).cast<String>(),
+  };
+  return formatStatus(
+    units: units,
+    stages: stages,
+    dependencies: dependencies,
+    testsMatched: tests.matched,
+    testsTotal: tests.total,
+  );
+}
+
+Map<String, List<String>> _readExcused(
+  List<String> problems,
+  Map<String, Object?> upstreamTests,
+) {
+  final result = <String, List<String>>{};
+  final lines = File('port/ledger/excused_tests.tsv').readAsLinesSync();
+  for (final line in lines.skip(1)) {
+    if (line.isEmpty) continue;
+    final cells = line.split('\t');
+    if (cells.length != 3 || cells.any((cell) => cell.trim().isEmpty)) {
+      problems.add('excused_tests.tsv: expected file, name and reason: $line');
+      continue;
+    }
+    if (!upstreamTests.containsKey(cells[0])) {
+      problems.add('excused_tests.tsv: unknown upstream test ${cells[0]}');
+    }
+    result.putIfAbsent(cells[0], () => []).add(cells[1]);
+  }
+  return result;
+}
+
+Iterable<File> dartFiles(String root) =>
+    Directory(root)
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .where((file) => !file.path.contains('/.dart_tool/'))
+        .where((file) => !file.path.contains('/build/'));

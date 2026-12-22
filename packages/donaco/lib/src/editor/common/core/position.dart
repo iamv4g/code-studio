@@ -1,8 +1,3 @@
-/*---------------------------------------------------------------------------------------------
- *  Copyright (c) Microsoft Corporation. All rights reserved.
- *  Licensed under the MIT License. See NOTICE in the project root for license information.
- *--------------------------------------------------------------------------------------------*/
-
 import 'dart:math' as math;
 
 /// A position in the editor. This interface is suitable for serialization.

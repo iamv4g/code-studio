@@ -1,6 +1,6 @@
 # Unattended port loop
 
-One iteration ports one small group of units and merges it. Read `AGENTS.md` first.
+One iteration ports one small group of units and merges it. Read `AGENTS.md` first and follow "Start of a session". The stages are those of `stages.json`; `STATUS.md` lists the next units.
 
 ## Order
 

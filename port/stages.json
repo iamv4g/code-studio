@@ -1,0 +1,9 @@
+[
+  {"title": "Stage 1: core", "issue": 4, "paths": ["src/vs/base/common/", "src/vs/editor/common/core/"]},
+  {"title": "Stage 2: piece tree", "issue": 5, "paths": ["src/vs/editor/common/model/pieceTreeTextBuffer/"]},
+  {"title": "Stage 3: text model", "issue": 6, "paths": ["src/vs/editor/common/model", "src/vs/editor/common/textModel", "src/vs/editor/common/tokens/", "src/vs/editor/common/tokenization", "src/vs/editor/common/encodedTokenAttributes.ts"]},
+  {"title": "Stage 4: cursor", "issue": 7, "paths": ["src/vs/editor/common/cursor"]},
+  {"title": "Stage 5: view model", "issue": 8, "paths": ["src/vs/editor/common/view", "src/vs/editor/common/coordinatesConverter.ts"]},
+  {"title": "Stage 6: first Flutter view", "issue": 9, "paths": ["src/vs/editor/browser/"]},
+  {"title": "Stage 7: remaining editor", "issue": 10, "paths": [""]}
+]
