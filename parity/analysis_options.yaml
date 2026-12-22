@@ -1,0 +1,6 @@
+include: ../analysis_options.yaml
+
+linter:
+  rules:
+    # The scenarios compare internals of donaco that its library does not export.
+    implementation_imports: false

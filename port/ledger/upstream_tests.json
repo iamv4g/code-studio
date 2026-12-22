@@ -1,4 +1,11 @@
 {
+ "src/vs/base/test/common/charCode.test.ts": {
+  "active": [
+   "has good values"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/editor/contrib/anchorSelect/test/browser/anchorSelect.test.ts": {
   "active": [
    "Go to Selection Anchor reveals the anchor"

@@ -134,6 +134,15 @@ bool isTrackedSource(String path) =>
     !path.endsWith('.d.ts') &&
     !path.contains('/test/');
 
+/// Where upstream keeps the tests of the source file [path] outside of
+/// `src/vs/editor`, or null for a file of the editor, whose tests are all
+/// tracked anyway.
+String? siblingTestOf(String path) {
+  final match = RegExp(r'^(src/vs/(?:base|platform/[^/]+)/)([^/]+/.*)\.ts$')
+      .firstMatch(path);
+  return match == null ? null : '${match[1]}test/${match[2]}.test.ts';
+}
+
 /// The upstream test file a Dart test declares with an `Upstream:` comment.
 String? upstreamTestOf(String dartSource) => RegExp(
   r'^// Upstream: (\S+\.test\.ts)$',
