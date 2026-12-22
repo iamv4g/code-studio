@@ -10,6 +10,7 @@ class Unit {
     required this.upstream,
     required this.package,
     required this.status,
+    this.lines = 0,
     this.dart = '',
     this.tests = '',
     this.note = '',
@@ -22,6 +23,9 @@ class Unit {
   final String package;
   final UnitStatus status;
 
+  /// Length of the upstream file, to weigh the progress.
+  final int lines;
+
   /// Path of the Dart file, from the root of this repository.
   final String dart;
 
@@ -31,11 +35,21 @@ class Unit {
   /// Why the unit is skipped, or what is still open.
   final String note;
 
+  Unit withLines(int lines) => Unit(
+    upstream: upstream,
+    package: package,
+    status: status,
+    lines: lines,
+    dart: dart,
+    tests: tests,
+    note: note,
+  );
+
   List<String> get testPaths =>
       tests.split(';').where((path) => path.isNotEmpty).toList();
 }
 
-const _header = 'upstream\tpackage\tstatus\tdart\ttests\tnote';
+const _header = 'upstream\tpackage\tstatus\tlines\tdart\ttests\tnote';
 
 String formatUnits(Iterable<Unit> units) {
   final sorted = units.toList()
@@ -47,6 +61,7 @@ String formatUnits(Iterable<Unit> units) {
         unit.upstream,
         unit.package,
         unit.status.name,
+        unit.lines,
         unit.dart,
         unit.tests,
         unit.note,
@@ -65,16 +80,17 @@ List<Unit> parseUnits(String content) {
 
 Unit _parseUnit(String line) {
   final cells = line.split('\t');
-  if (cells.length != 6) {
-    throw FormatException('Expected 6 cells, found ${cells.length}', line);
+  if (cells.length != 7) {
+    throw FormatException('Expected 7 cells, found ${cells.length}', line);
   }
   return Unit(
     upstream: cells[0],
     package: cells[1],
     status: UnitStatus.values.byName(cells[2]),
-    dart: cells[3],
-    tests: cells[4],
-    note: cells[5],
+    lines: int.parse(cells[3]),
+    dart: cells[4],
+    tests: cells[5],
+    note: cells[6],
   );
 }
 

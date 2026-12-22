@@ -1,10 +1,5 @@
 // Upstream: src/vs/editor/test/common/core/range.test.ts
 
-/*---------------------------------------------------------------------------------------------
- *  Copyright (c) Microsoft Corporation. All rights reserved.
- *  Licensed under the MIT License. See NOTICE in the project root for license information.
- *--------------------------------------------------------------------------------------------*/
-
 import 'package:donaco/src/editor/common/core/position.dart';
 import 'package:donaco/src/editor/common/core/range.dart';
 import 'package:test/test.dart';

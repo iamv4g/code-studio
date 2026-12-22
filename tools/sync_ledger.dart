@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:code_studio_tools/imports.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/test_names.dart';
 
@@ -24,6 +25,7 @@ void main() {
         unit.upstream: unit,
   };
   final tests = <String, Object>{};
+  final dependencies = <String, Object>{};
   final files = root.listSync(recursive: true).whereType<File>().toList()
     ..sort((a, b) => a.path.compareTo(b.path));
   for (final file in files) {
@@ -39,9 +41,23 @@ void main() {
       units.putIfAbsent(path, () => defaultUnit(path));
     }
   }
+  for (final MapEntry(key: path, value: unit) in units.entries.toList()) {
+    final file = File('upstream/$path');
+    if (!file.existsSync()) {
+      stderr.writeln('$path is in the ledger but not upstream.');
+      exitCode = 1;
+      continue;
+    }
+    final source = file.readAsStringSync();
+    units[path] = unit.withLines('\n'.allMatches(source).length);
+    dependencies[path] = readImports(path, source);
+  }
   unitsFile.writeAsStringSync(formatUnits(units.values));
   File(
     'port/ledger/upstream_tests.json',
   ).writeAsStringSync('${const JsonEncoder.withIndent(' ').convert(tests)}\n');
+  File('port/ledger/dependencies.json').writeAsStringSync(
+    '${const JsonEncoder.withIndent(' ').convert(dependencies)}\n',
+  );
   stdout.writeln('${units.length} units, ${tests.length} upstream test files.');
 }

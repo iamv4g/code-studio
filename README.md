@@ -2,7 +2,7 @@
 
 A port of the VS Code editor (Monaco) from TypeScript to Dart, and a native code editor built on it with Flutter. No WebView, no JavaScript engine in the editor.
 
-**Status: the port has just started; there is no usable editor yet.** The target is VS Code 1.151.0, on macOS first.
+**Status: the port has just started; there is no usable editor yet.** See the [progress](port/STATUS.md). The target is VS Code 1.151.0, on macOS first.
 
 | Package | What it is | State |
 |---|---|---|
