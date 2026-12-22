@@ -1,4 +1,5 @@
 import 'package:code_studio_tools/imports.dart';
+import 'package:code_studio_tools/interfaces.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/status.dart';
 import 'package:test/test.dart';
@@ -65,6 +66,25 @@ export * from './position.js';
       lessThan(status.indexOf('`core/c.ts` (10 lines): needs `core/b.ts`')),
     );
     expect(status, isNot(contains('`view.ts`')));
+  });
+
+  test('lists the interfaces that wait for the owner', () {
+    String of(List<InterfaceRow> open) => formatStatus(
+      units: [unit('core/a.ts', UnitStatus.verified, 1)],
+      stages: stages,
+      dependencies: {},
+      testsMatched: 0,
+      testsTotal: 0,
+      openInterfaces: open,
+    );
+    expect(of([]), isNot(contains('Interfaces')));
+    final row = InterfaceRow(
+      upstream: 'core/a.ts',
+      name: 'IA',
+      decision: InterfaceDecision.open,
+      reason: 'markers',
+    );
+    expect(of([row]), contains('- `IA` in `core/a.ts`: markers'));
   });
 
   test('100% means finished', () {

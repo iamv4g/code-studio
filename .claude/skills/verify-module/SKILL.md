@@ -8,9 +8,10 @@ description: Check a ported module against upstream before its ledger row become
 Try to prove the port wrong.
 
 1. **Members.** List the exported members upstream and in Dart. Each missing one is a gap.
-2. **Tests by hand.** Compare the assertions of each test with upstream, not only the names. Look at the tests the name check cannot see: computed names and helper-declared tests.
-3. **Silent differences.** Go through the table of `ts-to-dart` against the diff: sorting, division, remainder, bit operations, string bounds, falsy values.
-4. **Untested paths.** For branches no upstream test reaches, run the upstream TypeScript and the Dart port on the same inputs, including empty input, surrogate pairs, CRLF and the last line. Keep useful cases as Dart tests without the `Upstream:` marker.
-5. **Cost.** The complexity must match upstream's. Watch for string concatenation in loops, `List.insert` at the front and repeated `substring`.
+2. **Interfaces.** Read the unit's rows in `port/ledger/interfaces.tsv`. Run `dart run tools/scan_interfaces.dart NAME` for each and look at the places it lists: does the reason hold?
+3. **Tests by hand.** Compare the assertions of each test with upstream, not only the names. Look at the tests the name check cannot see: computed names and helper-declared tests.
+4. **Silent differences.** Go through the table of `ts-to-dart` against the diff: sorting, division, remainder, bit operations, string bounds, falsy values.
+5. **Untested paths.** For branches no upstream test reaches, run the upstream TypeScript and the Dart port on the same inputs, including empty input, surrogate pairs, CRLF and the last line. Keep useful cases as Dart tests without the `Upstream:` marker.
+6. **Cost.** The complexity must match upstream's. Watch for string concatenation in loops, `List.insert` at the front and repeated `substring`.
 
 Every finding is fixed, or the row stays `partial` with a note.

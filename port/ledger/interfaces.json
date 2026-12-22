@@ -1,0 +1,1628 @@
+{
+ "src/vs/base/common/charCode.ts": {},
+ "src/vs/base/common/uint.ts": {},
+ "src/vs/editor/browser/config/charWidthReader.ts": {},
+ "src/vs/editor/browser/config/domFontInfo.ts": {},
+ "src/vs/editor/browser/config/editorConfiguration.ts": {
+  "IEditorConstructionOptions": {"members":175,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IEnvConfiguration": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/config/elementSizeObserver.ts": {},
+ "src/vs/editor/browser/config/fontMeasurements.ts": {
+  "ISerializedFontInfo": {"members":17,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"FontInfo":1}}
+ },
+ "src/vs/editor/browser/config/migrateOptions.ts": {
+  "ISettingsReader": {"members":0,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ISettingsWriter": {"members":0,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/config/tabFocus.ts": {},
+ "src/vs/editor/browser/controller/dragScrolling.ts": {},
+ "src/vs/editor/browser/controller/editContext/clipboardUtils.ts": {
+  "ClipboardDataToCopy": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ClipboardStoredMetadata": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "InMemoryClipboardMetadata": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IReadableClipboardData": {"members":3,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IWritableClipboardData": {"members":1,"methods":1,"anonymous":3,"implementers":[],"pair":{},"others":{"DataTransfer":1}},
+  "IClipboardCopyEvent": {"members":6,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IClipboardPasteEvent": {"members":7,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/editContext/editContext.ts": {},
+ "src/vs/editor/browser/controller/editContext/native/debugEditContext.ts": {},
+ "src/vs/editor/browser/controller/editContext/native/editContextFactory.ts": {},
+ "src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts": {
+  "ITextUpdateEvent": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/editContext/native/nativeEditContextRegistry.ts": {},
+ "src/vs/editor/browser/controller/editContext/native/nativeEditContextUtils.ts": {
+  "ITypeData": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/editContext/native/screenReaderContentRich.ts": {},
+ "src/vs/editor/browser/controller/editContext/native/screenReaderContentSimple.ts": {},
+ "src/vs/editor/browser/controller/editContext/native/screenReaderSupport.ts": {},
+ "src/vs/editor/browser/controller/editContext/native/screenReaderUtils.ts": {
+  "IScreenReaderContent": {"members":7,"methods":7,"anonymous":0,"implementers":["RichScreenReaderContent","SimpleScreenReaderContent"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/editContext/screenReaderUtils.ts": {
+  "IPagedScreenReaderStrategy": {"members":1,"methods":1,"anonymous":0,"implementers":["RichPagedScreenReaderStrategy","SimplePagedScreenReaderStrategy"],"pair":{},"others":{}},
+  "ISimpleScreenReaderContentState": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/editContext/textArea/textAreaEditContext.ts": {
+  "IVisibleRangeProvider": {"members":2,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{"RenderingContext":1}},
+  "IRenderData": {"members":12,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextInput.ts": {
+  "ICompositionData": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"CompositionEvent":2}},
+  "IPasteData": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ITextAreaInputHost": {"members":4,"methods":3,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICompositionStartEvent": {"members":1,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "ICompleteTextAreaWrapper": {"members":24,"methods":9,"anonymous":0,"implementers":["TextAreaWrapper"],"pair":{},"others":{}},
+  "IBrowser": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextRegistry.ts": {},
+ "src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextState.ts": {
+  "ITextAreaWrapper": {"members":5,"methods":5,"anonymous":0,"implementers":["TextAreaWrapper"],"pair":{},"others":{}},
+  "ITypeData": {"members":4,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/mouseHandler.ts": {
+  "IViewLineHitTestProvider": {"members":2,"methods":2,"anonymous":0,"implementers":["EditorViewGpu","ViewLinesGpu"],"pair":{},"others":{}},
+  "IPointerHandlerHelper": {"members":14,"methods":9,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/mouseTarget.ts": {
+  "ResolvedHitTestRequest": {"members":29,"methods":12,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "OffsetColumn": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/controller/pointerHandler.ts": {},
+ "src/vs/editor/browser/coreCommands.ts": {
+  "EditorScroll_.RawArguments": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "EditorScroll_.ParsedArguments": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "RevealLine_.RawArguments": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"Object":1}},
+  "CoreNavigationCommands.BaseCommandOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CoreNavigationCommands.MoveCommandOptions": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "CoreNavigationCommands.ColumnSelectCommandOptions": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CoreNavigationCommands.CursorMoveCommandOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CoreNavigationCommands.CreateCursorCommandOptions": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CoreNavigationCommands.EndCommandOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CoreNavigationCommands.SetSelectionCommandOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/dataTransfer.ts": {},
+ "src/vs/editor/browser/editorBrowser.ts": {
+  "IViewZone": {"members":13,"methods":0,"anonymous":0,"implementers":["CodeLensViewZone","FindWidgetViewZone","PlaceholderViewZone","ViewZoneDelegate"],"pair":{},"others":{}},
+  "IViewZoneChangeAccessor": {"members":3,"methods":3,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IContentWidgetPosition": {"members":4,"methods":0,"anonymous":13,"implementers":[],"pair":{},"others":{}},
+  "IContentWidget": {"members":8,"methods":5,"anonymous":2,"implementers":["CodeLensContentWidget","ContentHoverWidget","InlineProgressWidget","LightBulbWidget","MessageWidget","ParameterHintsWidget","PostEditWidget","RenameWidget","ResizableContentWidget","StandaloneColorPickerWidget","SuggestContentWidget"],"pair":{},"others":{}},
+  "IContentWidgetRenderedCoordinate": {"members":2,"methods":0,"anonymous":0,"implementers":["Coordinate"],"pair":{},"others":{}},
+  "IOverlayWidgetPositionCoordinates": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"TopLeftPosition":1}},
+  "IOverlayWidgetPosition": {"members":2,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "IOverlayWidget": {"members":6,"methods":4,"anonymous":2,"implementers":["FindOptionsWidget","FindWidget","GlyphHoverWidget","OverlayWidgetDelegate","StickyScrollWidget","SuggestDetailsOverlay"],"pair":{},"others":{}},
+  "IGlyphMarginWidget": {"members":3,"methods":3,"anonymous":0,"implementers":["RevertButton"],"pair":{},"others":{}},
+  "IGlyphMarginWidgetPosition": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IBaseMouseTarget": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetUnknown": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetTextarea": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetMarginData": {"members":6,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetMargin": {"members":6,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetViewZoneData": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetViewZone": {"members":6,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetContentTextData": {"members":2,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetContentText": {"members":6,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetContentEmptyData": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetContentEmpty": {"members":6,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetContentWidget": {"members":6,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetOverlayWidget": {"members":6,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetScrollbar": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetOverviewRuler": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IMouseTargetOutsideEditor": {"members":7,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IEditorMouseEvent": {"members":2,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "IPartialEditorMouseEvent": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{"IEditorMouseEvent":9}},
+  "IPasteEvent": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "PastePayload": {"members":6,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IOverviewRuler": {"members":4,"methods":4,"anonymous":0,"implementers":["OverviewRuler"],"pair":{},"others":{}},
+  "IEditorAriaOptions": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IDiffEditorConstructionOptions": {"members":200,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICodeEditor": {"members":166,"methods":116,"anonymous":0,"implementers":["CodeEditorWidget","EmbeddedCodeEditorWidget"],"pair":{},"others":{}},
+  "IActiveCodeEditor": {"members":166,"methods":116,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDiffEditor": {"members":62,"methods":57,"anonymous":0,"implementers":["DiffEditorWidget","EmbeddedDiffEditorWidget"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/editorDom.ts": {
+  "ClassNameReference": {"members":2,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "CssProperties": {"members":19,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/editorExtensions.ts": {
+  "IEditorContributionDescription": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IDiffEditorContributionDescription": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICommandKeybindingsOptions": {"members":8,"methods":0,"anonymous":410,"implementers":[],"pair":{},"others":{}},
+  "ICommandMenuOptions": {"members":6,"methods":0,"anonymous":94,"implementers":[],"pair":{},"others":{}},
+  "ICommandOptions": {"members":6,"methods":0,"anonymous":43,"implementers":[],"pair":{},"others":{}},
+  "ICommandImplementationRegistration": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IContributionCommandOptions": {"members":7,"methods":0,"anonymous":41,"implementers":[],"pair":{},"others":{}},
+  "EditorControllerCommand": {"members":0,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"EditorControllerCommandImpl":1}},
+  "IEditorActionContextMenuOptions": {"members":4,"methods":0,"anonymous":12,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/editorMarkdownSanitizer.ts": {},
+ "src/vs/editor/browser/observableCodeEditor.ts": {
+  "IObservableOverlayWidget": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IObservableContentWidget": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/services/abstractCodeEditorService.ts": {
+  "IModelDecorationOptionsProvider": {"members":4,"methods":3,"anonymous":0,"implementers":["DecorationSubTypeOptionsProvider","DecorationTypeOptionsProvider"],"pair":{},"others":{}},
+  "ProviderArguments": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/services/bulkEditService.ts": {
+  "IBulkEditOptions": {"members":14,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "IBulkEditStep": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IBulkEditResult": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IBulkEditService": {"members":5,"methods":4,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/services/codeEditorService.ts": {
+  "ICodeEditorService": {"members":31,"methods":22,"anonymous":0,"implementers":["AbstractCodeEditorService"],"pair":{},"others":{}},
+  "ICodeEditorOpenHandler": {"members":0,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/services/contribution.ts": {},
+ "src/vs/editor/browser/services/diffAlgorithmRollout.ts": {
+  "IDiffTimingSamplingOptions": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/services/editorWorkerService.ts": {
+  "IEditorWorkerClient": {"members":1,"methods":1,"anonymous":0,"implementers":["EditorWorkerClient"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/services/inlineCompletionsService.ts": {
+  "IInlineCompletionsService": {"members":8,"methods":5,"anonymous":0,"implementers":["InlineCompletionsService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/services/markerDecorations.ts": {},
+ "src/vs/editor/browser/services/openerService.ts": {
+  "IExternalUriOpenTarget": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/services/renameSymbolTrackerService.ts": {
+  "ITrackedWord": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IRenameSymbolTrackerService": {"members":2,"methods":0,"anonymous":0,"implementers":["NullRenameSymbolTrackerService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/stableEditorScroll.ts": {},
+ "src/vs/editor/browser/triggerInlineEditCommandsRegistry.ts": {},
+ "src/vs/editor/browser/view.ts": {
+  "IContentWidgetData": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IOverlayWidgetData": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IGlyphMarginWidgetData": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICoordinatedRendering": {"members":5,"methods":4,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/view/domLineBreaksComputer.ts": {},
+ "src/vs/editor/browser/view/dynamicViewOverlay.ts": {},
+ "src/vs/editor/browser/view/renderingContext.ts": {
+  "IViewLines": {"members":3,"methods":3,"anonymous":0,"implementers":["EditorViewGpu","ViewLines","ViewLinesGpu"],"pair":{},"others":{}},
+  "ILinesVisibleRangesRequest": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/view/viewController.ts": {
+  "IMouseDispatchData": {"members":13,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ICommandDelegate": {"members":6,"methods":6,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/view/viewLayer.ts": {
+  "IVisibleLine": {"members":6,"methods":6,"anonymous":0,"implementers":["ViewLine","ViewOverlayLine"],"pair":{},"others":{}},
+  "ILine": {"members":2,"methods":2,"anonymous":0,"implementers":["MinimapLine","ViewLine","ViewOverlayLine"],"pair":{},"others":{}},
+  "ILineFactory": {"members":1,"methods":1,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IRendererContext": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/view/viewOverlays.ts": {},
+ "src/vs/editor/browser/view/viewPart.ts": {},
+ "src/vs/editor/browser/view/viewUserInputEvents.ts": {
+  "EventCallback": {"members":0,"methods":1,"anonymous":11,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/blockDecorations/blockDecorations.ts": {},
+ "src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts": {
+  "IBoxLayoutResult": {"members":5,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IOffViewportRenderData": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IInViewportRenderData": {"members":3,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.ts": {},
+ "src/vs/editor/browser/viewParts/decorations/decorations.ts": {
+  "INormalDecoration": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/editorScrollbar/editorScrollbar.ts": {},
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewDecorations.ts": {
+  "IResolvedDecorationPaint": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IBorderSide": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IInlineTextStyle": {"members":12,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IInlineBoxStyle": {"members":11,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IContentLabel": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewGpu.ts": {
+  "EditorViewGpuCapabilities": {"members":15,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IInlineStyleRun": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ILineTextStyle": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewGuides.ts": {},
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewLineState.ts": {
+  "IFoldingControlsRun": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IIndentGuidesRun": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewMinimap.ts": {},
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewModelSync.ts": {
+  "IEditorViewLineSplice": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IEditorViewSyncPlan": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewOverviewRuler.ts": {},
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewSurfaces.ts": {
+  "IEditorViewSurfaceHost": {"members":4,"methods":3,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewTextStyles.ts": {
+  "ITextDecorationLines": {"members":4,"methods":0,"anonymous":5,"implementers":[],"pair":{},"others":{}},
+  "ITextStylePatch": {"members":8,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ITextStyleRun": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/editorViewGpu/editorViewTypes.ts": {
+  "EditorViewConfig": {"members":53,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "CursorInput": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "SelectionInput": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "TokenInput": {"members":13,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{"rest":1}},
+  "LineInput": {"members":12,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "InlineBoxInput": {"members":14,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "LineLabelInput": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "DecorationInput": {"members":12,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "DecorationRangeInput": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "VerticalLayoutInput": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "MinimapConfig": {"members":11,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "MinimapDecorationInput": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "MinimapRenderInput": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "OverviewRulerConfig": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "OverviewRulerDecorationGroup": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "OverviewRulerCursorInput": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "SolidRectInput": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "EditorView": {"members":33,"methods":29,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "EditorViewGroup": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "EditorViewModule": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts": {
+  "IWidgetData": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IRenderInfo": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/gpuMark/gpuMark.ts": {},
+ "src/vs/editor/browser/viewParts/indentGuides/indentGuides.ts": {},
+ "src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.ts": {},
+ "src/vs/editor/browser/viewParts/linesDecorations/linesDecorations.ts": {},
+ "src/vs/editor/browser/viewParts/margin/margin.ts": {},
+ "src/vs/editor/browser/viewParts/marginDecorations/marginDecorations.ts": {},
+ "src/vs/editor/browser/viewParts/minimap/minimap.ts": {
+  "IMinimapPainterDecoration": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IMinimapPainterFrame": {"members":19,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IMinimapPainter": {"members":5,"methods":3,"anonymous":0,"implementers":["EditorViewMinimapPainter"],"pair":{},"others":{}},
+  "IMinimapModel": {"members":18,"methods":16,"anonymous":0,"implementers":["Minimap"],"pair":{},"others":{}},
+  "IMinimapRenderingContext": {"members":11,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "SamplingStateLinesDeletedEvent": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "SamplingStateLinesInsertedEvent": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "SamplingStateFlushEvent": {"members":1,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/minimap/minimapCharRenderer.ts": {},
+ "src/vs/editor/browser/viewParts/minimap/minimapCharRendererFactory.ts": {},
+ "src/vs/editor/browser/viewParts/minimap/minimapCharSheet.ts": {},
+ "src/vs/editor/browser/viewParts/minimap/minimapDirtyRows.ts": {
+  "IDirtyRows": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IRecordedDrawing": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/minimap/minimapPreBaked.ts": {},
+ "src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.ts": {
+  "IWidgetData": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IWidgetMap": {"members":0,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts": {
+  "IOverviewRulerPainterFrame": {"members":11,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IOverviewRulerPainter": {"members":4,"methods":2,"anonymous":0,"implementers":["EditorViewOverviewRulerPainter"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/overviewRuler/overviewRuler.ts": {},
+ "src/vs/editor/browser/viewParts/rulers/rulers.ts": {},
+ "src/vs/editor/browser/viewParts/rulersGpu/rulersGpu.ts": {},
+ "src/vs/editor/browser/viewParts/scrollDecoration/scrollDecoration.ts": {},
+ "src/vs/editor/browser/viewParts/selections/selections.ts": {
+  "IVisibleRangeEndPointStyle": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/viewCursors/viewCursor.ts": {
+  "IViewCursorRenderData": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/viewCursors/viewCursors.ts": {},
+ "src/vs/editor/browser/viewParts/viewLines/domReadingContext.ts": {},
+ "src/vs/editor/browser/viewParts/viewLines/rangeUtil.ts": {},
+ "src/vs/editor/browser/viewParts/viewLines/viewLine.ts": {
+  "IRenderedViewLine": {"members":7,"methods":5,"anonymous":0,"implementers":["FastRenderedViewLine","RenderedViewLine","WebKitRenderedViewLine"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/viewLines/viewLineOptions.ts": {},
+ "src/vs/editor/browser/viewParts/viewLines/viewLines.ts": {
+  "IEditorViewLineWidthProvider": {"members":2,"methods":2,"anonymous":0,"implementers":["EditorViewGpu"],"pair":{},"others":{}},
+  "IViewLinesTextRenderer": {"members":6,"methods":6,"anonymous":0,"implementers":[],"pair":{},"others":{"EditorViewGpu":1}}
+ },
+ "src/vs/editor/browser/viewParts/viewLinesGpu/viewLinesGpu.ts": {},
+ "src/vs/editor/browser/viewParts/viewZones/viewZones.ts": {
+  "IMyViewZone": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IComputedViewZoneProps": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/viewParts/whitespace/whitespace.ts": {},
+ "src/vs/editor/browser/viewParts/wordWrapIndicator/wordWrapIndicator.ts": {},
+ "src/vs/editor/browser/widget/codeEditor/codeEditorContributions.ts": {},
+ "src/vs/editor/browser/widget/codeEditor/codeEditorWidget.ts": {
+  "ICodeEditorWidgetOptions": {"members":6,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/codeEditor/embeddedCodeEditorWidget.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/commands.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/components/accessibleDiffViewer.ts": {
+  "IAccessibleDiffViewerModel": {"members":9,"methods":9,"anonymous":0,"implementers":["AccessibleDiffViewerModelFromEditors"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/components/diffEditorDecorations.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/components/diffEditorEditors.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/components/diffEditorSash.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/copySelection.ts": {
+  "IEnableViewZoneCopySelectionOptions": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/diffEditorViewZones.ts": {
+  "ILineRangeAlignment": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "AdditionalLineHeightInfo": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/inlineDiffDeletedCodeMargin.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/renderLines.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/delegatingEditorImpl.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/diffEditor.contribution.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/diffEditorOptions.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/diffEditorViewModel.ts": {
+  "SerializedState": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/diffEditorWidget.ts": {
+  "IDiffCodeEditorWidgetOptions": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/diffProviderFactoryService.ts": {
+  "IDocumentDiffFactoryOptions": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IDiffProviderFactoryService": {"members":2,"methods":1,"anonymous":0,"implementers":["WorkerBasedDiffProviderFactoryService"],"pair":{},"others":{}},
+  "IWorkerBasedDocumentDiffProviderOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"IDocumentDiffFactoryOptions":1}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/embeddedDiffEditorWidget.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/features/gutterFeature.ts": {
+  "DiffEditorSelectionHunkToolbarContext": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/features/hideUnchangedRegionsFeature.ts": {
+  "IDiffEditorBreadcrumbsSource": {"members":3,"methods":3,"anonymous":1,"implementers":["DiffEditorBreadcrumbsSource"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/features/movedBlocksLinesFeature.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/features/overviewRulerFeature.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/features/revertButtonsFeature.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/registrations.contribution.ts": {},
+ "src/vs/editor/browser/widget/diffEditor/utils.ts": {
+  "IObservableViewZone": {"members":15,"methods":1,"anonymous":9,"implementers":["PlaceholderViewZone"],"pair":{},"others":{}},
+  "CSSStyle": {"members":7,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IRefCounted": {"members":2,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/diffEditor/utils/editorGutter.ts": {
+  "IGutterItemProvider": {"members":2,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IGutterItemInfo": {"members":2,"methods":0,"anonymous":0,"implementers":["DiffGutterItem"],"pair":{},"others":{}},
+  "IGutterItemView": {"members":2,"methods":2,"anonymous":0,"implementers":["DiffToolBar"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/markdownRenderer/browser/editorMarkdownCodeBlockRenderer.ts": {},
+ "src/vs/editor/browser/widget/multiDiffEditor/colors.ts": {},
+ "src/vs/editor/browser/widget/multiDiffEditor/compressedVirtualizedScrollLayout.ts": {
+  "ICompressedVirtualizedItemLayout": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICompressedVirtualizedScrollLayout": {"members":11,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICompressedVirtualizedScrollLayoutInput": {"members":7,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "ILogicalPosition": {"members":2,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "ISizeEdit": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IAnchoredSizeEditBatch": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/compressedVirtualizedScrollView.ts": {
+  "ICompressedVirtualizedScrollItem": {"members":4,"methods":2,"anonymous":1,"implementers":["ManagedVirtualizedItem","VirtualizedViewItem"],"pair":{},"others":{}},
+  "ICompressedVirtualizedScrollViewContext": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICompressedVirtualizedScrollItemContext": {"members":1,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICompressedVirtualizedGeometryEdit": {"members":11,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/diffEditorItemTemplate.ts": {
+  "ISplitViewRatioSync": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/model.ts": {
+  "IMultiDiffEditorModel": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDocumentDiffItem": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorLogging.ts": {
+  "ILoggedDiffItem": {"members":4,"methods":2,"anonymous":0,"implementers":["VirtualizedViewItem"],"pair":{},"others":{}},
+  "ILoggedEditorState": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorOptions.ts": {
+  "IMultiDiffEditorWidgetOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IMultiDiffEditorVariantConfiguration": {"members":7,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorViewModel.ts": {},
+ "src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorWidget.ts": {
+  "RevealOptions": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorWidgetImpl.ts": {
+  "IMultiDiffEditorViewState": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IMultiDiffEditorScrollAnchor": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IMultiDiffDocState": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IMultiDiffEditorLayoutDebugState": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IMultiDiffEditorItemLayoutDebugState": {"members":9,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ISerializedOffsetRange": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/utils.ts": {},
+ "src/vs/editor/browser/widget/multiDiffEditor/virtualizedItemManager.ts": {
+  "IVirtualizedItemBindingContext": {"members":2,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IVirtualizedItemBinding": {"members":8,"methods":3,"anonymous":0,"implementers":["DiffEditorItemBinding","VirtualizedItemBinding"],"pair":{},"others":{}},
+  "IVirtualizedItemTemplate": {"members":3,"methods":2,"anonymous":0,"implementers":["DiffEditorItemTemplate","VirtualizedItemTemplate"],"pair":{},"others":{}},
+  "IVirtualizedItemDelegate": {"members":6,"methods":6,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/browser/widget/multiDiffEditor/workbenchUIElementFactory.ts": {
+  "IWorkbenchUIElementFactory": {"members":4,"methods":4,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IResourceLabel": {"members":2,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IResourceLabelOptions": {"members":1,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/commands/columnSelectionPasteCommand.ts": {},
+ "src/vs/editor/common/commands/replaceCommand.ts": {},
+ "src/vs/editor/common/commands/shiftCommand.ts": {
+  "IShiftCommandOpts": {"members":6,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/commands/surroundSelectionCommand.ts": {},
+ "src/vs/editor/common/commands/trimTrailingWhitespaceCommand.ts": {},
+ "src/vs/editor/common/config/diffEditor.ts": {},
+ "src/vs/editor/common/config/editorConfiguration.ts": {
+  "IEditorViewBackgrounds": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IEditorConfiguration": {"members":15,"methods":9,"anonymous":0,"implementers":["EditorConfiguration"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/config/editorConfigurationSchema.ts": {},
+ "src/vs/editor/common/config/editorOptions.ts": {
+  "IEditorOptions": {"members":173,"methods":0,"anonymous":13,"implementers":[],"pair":{},"others":{}},
+  "IDiffEditorBaseOptions": {"members":23,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDiffEditorOptions": {"members":196,"methods":0,"anonymous":18,"implementers":[],"pair":{},"others":{"IEditorOptions":1}},
+  "IComputedEditorOptions": {"members":1,"methods":1,"anonymous":0,"implementers":["ComputedEditorOptions"],"pair":{},"others":{}},
+  "IEnvironmentalOptions": {"members":15,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IEditorOption": {"members":7,"methods":3,"anonymous":0,"implementers":["BaseEditorOption","BracketPairColorization","ComputedEditorOption","EditorAccessibilitySupport","EditorBooleanOption","EditorClassName","EditorComments","EditorDropIntoEditor","EditorEmptySelectionClipboard","EditorEnumOption","EditorExperimentalGpuAcceleration","EditorFind","EditorFloatOption","EditorFontInfo","EditorFontLigatures","EditorFontSize","EditorFontVariations","EditorFontWeight","EditorGoToLocation","EditorHover","EditorInlayHints","EditorIntOption","EditorLayoutInfoComputer","EditorLightbulb","EditorLineDecorationsWidth","EditorLineHeight","EditorMarkdownImages","EditorMinimap","EditorPadding","EditorParameterHints","EditorPasteAs","EditorPixelRatio","EditorQuickSuggestions","EditorRenderLineNumbersOption","EditorRulers","EditorScrollbar","EditorStickyScroll","EditorStringEnumOption","EditorStringOption","EditorSuggest","EditorTabFocusMode","EditorWrappingInfoComputer","EffectiveAllowVariableFonts","EffectiveCursorStyle","EffectiveEditContextEnabled","EffectiveFullwidthCharacterWidth","GuideOptions","InlineEditorSuggest","PlaceholderOption","ReadonlyMessage","SimpleEditorOption","SmartSelect","UnicodeHighlight","WordSegmenterLocales","WrappingIndentOption","WrappingStrategy"],"pair":{},"others":{}},
+  "IEditorCommentsOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IEditorFindOptions": {"members":10,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IGotoLocationOptions": {"members":13,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IEditorHoverOptions": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IEditorMarkdownImagesOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "OverviewRulerPosition": {"members":4,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "EditorLayoutInfo": {"members":19,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "EditorMinimapLayoutInfo": {"members":11,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "EditorLayoutInfoComputerEnv": {"members":11,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IEditorLayoutComputerInput": {"members":20,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IMinimapLayoutInput": {"members":13,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IEditorLightbulbOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IEditorStickyScrollOptions": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IEditorInlayHintsOptions": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IEditorMinimapOptions": {"members":13,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "IEditorPaddingOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IEditorParameterHintOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IQuickSuggestionsOptions": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InternalQuickSuggestionsOptions": {"members":3,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "InternalEditorRenderLineNumbersOptions": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IRulerOption": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IEditorScrollbarOptions": {"members":14,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "InternalEditorScrollbarOptions": {"members":14,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IUnicodeHighlightOptions": {"members":7,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IInlineSuggestOptions": {"members":12,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IBracketPairColorizationOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IGuidesOptions": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ISuggestOptions": {"members":42,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ISmartSelectOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "EditorWrappingInfo": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IDropIntoEditorOptions": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IPasteAsOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/config/editorZoom.ts": {
+  "IEditorZoom": {"members":3,"methods":2,"anonymous":0,"implementers":["(anonymous)"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/config/fontInfo.ts": {
+  "IValidatedEditorOptions": {"members":1,"methods":1,"anonymous":0,"implementers":["ValidatedEditorOptions"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/config/fontInfoFromSettings.ts": {},
+ "src/vs/editor/common/coordinatesConverter.ts": {
+  "ICoordinatesConverter": {"members":9,"methods":9,"anonymous":0,"implementers":["CoordinatesConverter","IdentityCoordinatesConverter"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/core/2d/dimension.ts": {
+  "IDimension": {"members":2,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{"IDimension":2}}
+ },
+ "src/vs/editor/common/core/2d/point.ts": {},
+ "src/vs/editor/common/core/2d/rect.ts": {},
+ "src/vs/editor/common/core/2d/size.ts": {},
+ "src/vs/editor/common/core/characterClassifier.ts": {},
+ "src/vs/editor/common/core/cursorColumns.ts": {},
+ "src/vs/editor/common/core/editOperation.ts": {
+  "ISingleEditOperation": {"members":3,"methods":0,"anonymous":10,"implementers":["ValidAnnotatedEditOperation"],"pair":{},"others":{"TextEdit":2}}
+ },
+ "src/vs/editor/common/core/editorColorRegistry.ts": {},
+ "src/vs/editor/common/core/edits/arrayEdit.ts": {},
+ "src/vs/editor/common/core/edits/edit.ts": {},
+ "src/vs/editor/common/core/edits/lengthEdit.ts": {},
+ "src/vs/editor/common/core/edits/lineEdit.ts": {},
+ "src/vs/editor/common/core/edits/stringEdit.ts": {
+  "ISerializedStringReplacement": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IEditData": {"members":1,"methods":1,"anonymous":0,"implementers":["VoidEditData"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/core/edits/textEdit.ts": {},
+ "src/vs/editor/common/core/misc/eolCounter.ts": {},
+ "src/vs/editor/common/core/misc/indentation.ts": {},
+ "src/vs/editor/common/core/misc/rgba.ts": {},
+ "src/vs/editor/common/core/misc/textModelDefaults.ts": {},
+ "src/vs/editor/common/core/position.ts": {
+  "IPosition": {"members":2,"methods":0,"anonymous":49,"implementers":[],"pair":{"Position":393},"others":{}}
+ },
+ "src/vs/editor/common/core/range.ts": {
+  "IRange": {"members":4,"methods":0,"anonymous":31,"implementers":[],"pair":{"Range":352,"Selection":52},"others":{"IMarker":8,"IOutlineMarker":3,"IRelatedInformation":1}}
+ },
+ "src/vs/editor/common/core/ranges/columnRange.ts": {},
+ "src/vs/editor/common/core/ranges/lineRange.ts": {},
+ "src/vs/editor/common/core/ranges/offsetRange.ts": {
+  "IOffsetRange": {"members":2,"methods":0,"anonymous":2,"implementers":["OffsetRange"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/core/ranges/rangeMapping.ts": {},
+ "src/vs/editor/common/core/ranges/rangeSingleLine.ts": {},
+ "src/vs/editor/common/core/selection.ts": {
+  "ISelection": {"members":4,"methods":0,"anonymous":4,"implementers":[],"pair":{"Selection":37},"others":{}}
+ },
+ "src/vs/editor/common/core/stringBuilder.ts": {},
+ "src/vs/editor/common/core/text/abstractText.ts": {},
+ "src/vs/editor/common/core/text/getPositionOffsetTransformerFromTextModel.ts": {},
+ "src/vs/editor/common/core/text/positionToOffset.ts": {},
+ "src/vs/editor/common/core/text/positionToOffsetImpl.ts": {
+  "IDeps": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/core/text/textLength.ts": {},
+ "src/vs/editor/common/core/textChange.ts": {},
+ "src/vs/editor/common/core/wordCharacterClassifier.ts": {
+  "IntlWordSegmentData": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/core/wordHelper.ts": {
+  "IWordAtPosition": {"members":3,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}},
+  "IGetWordAtTextConfig": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/cursor/cursor.ts": {
+  "IExecContext": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICommandData": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ICommandsData": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/cursor/cursorAtomicMoveOperations.ts": {},
+ "src/vs/editor/common/cursor/cursorCollection.ts": {
+  "SortedCursor": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/cursor/cursorColumnSelection.ts": {
+  "IColumnSelectResult": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/cursor/cursorContext.ts": {},
+ "src/vs/editor/common/cursor/cursorDeleteOperations.ts": {},
+ "src/vs/editor/common/cursor/cursorMoveCommands.ts": {
+  "CursorMove.RawArguments": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CursorMove.ParsedArguments": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "CursorMove.SimpleMoveArguments": {"members":4,"methods":0,"anonymous":25,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/cursor/cursorMoveOperations.ts": {},
+ "src/vs/editor/common/cursor/cursorTypeEditOperations.ts": {},
+ "src/vs/editor/common/cursor/cursorTypeOperations.ts": {},
+ "src/vs/editor/common/cursor/cursorWordOperations.ts": {
+  "IFindWordResult": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "DeleteWordContext": {"members":9,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/cursor/oneCursor.ts": {},
+ "src/vs/editor/common/cursorCommon.ts": {
+  "IColumnSelectData": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "CharacterMap": {"members":0,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICursorSimpleModel": {"members":8,"methods":8,"anonymous":0,"implementers":["ViewModel"],"pair":{},"others":{"ITextModel":46}}
+ },
+ "src/vs/editor/common/cursorEvents.ts": {
+  "ICursorPositionChangedEvent": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICursorSelectionChangedEvent": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts": {
+  "IDiffAlgorithm": {"members":1,"methods":1,"anonymous":0,"implementers":["DynamicProgrammingDiffing","MyersDiffAlgorithm"],"pair":{},"others":{}},
+  "ISequence": {"members":4,"methods":3,"anonymous":0,"implementers":["LineSequence","LinesSliceCharSequence"],"pair":{},"others":{}},
+  "ITimeout": {"members":1,"methods":1,"anonymous":0,"implementers":["DateTimeout","InfiniteTimeout"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/dynamicProgrammingDiffing.ts": {},
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/myersDiffAlgorithm.ts": {},
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/computeMovedLines.ts": {
+  "PossibleMapping": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.ts": {},
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/heuristicSequenceOptimizations.ts": {},
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/lineSequence.ts": {},
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/linesSliceCharSequence.ts": {},
+ "src/vs/editor/common/diff/defaultLinesDiffComputer/utils.ts": {},
+ "src/vs/editor/common/diff/documentDiffProvider.ts": {
+  "IDocumentDiffProvider": {"members":2,"methods":1,"anonymous":0,"implementers":["WorkerBasedDocumentDiffProvider"],"pair":{},"others":{}},
+  "IDocumentDiffProviderOptions": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IDocumentDiff": {"members":6,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/diff/externalLinesDiffComputer.ts": {
+  "IPackageDiffComputer": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/diff/legacyLinesDiffComputer.ts": {
+  "IDiffComputationResult": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IChange": {"members":4,"methods":0,"anonymous":1,"implementers":["CharChange","LineChange"],"pair":{},"others":{}},
+  "ICharChange": {"members":8,"methods":0,"anonymous":0,"implementers":["CharChange"],"pair":{},"others":{}},
+  "ILineChange": {"members":5,"methods":0,"anonymous":7,"implementers":["LineChange"],"pair":{},"others":{}},
+  "IDiffComputerResult": {"members":2,"methods":0,"anonymous":5,"implementers":[],"pair":{},"others":{}},
+  "IDiffComputerOpts": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/diff/linesDiffComputer.ts": {
+  "ILinesDiffComputer": {"members":1,"methods":1,"anonymous":0,"implementers":["DefaultLinesDiffComputer","ExternalLinesDiffComputer","LegacyLinesDiffComputer"],"pair":{},"others":{}},
+  "ILinesDiffComputerOptions": {"members":4,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{"IDocumentDiffProviderOptions":1}}
+ },
+ "src/vs/editor/common/diff/linesDiffComputers.ts": {},
+ "src/vs/editor/common/diff/linesDiffWithFallback.ts": {
+  "ILinesDiffWithFallback": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/diff/rangeMapping.ts": {},
+ "src/vs/editor/common/diff/verifyLinesDiff.ts": {},
+ "src/vs/editor/common/editorAction.ts": {},
+ "src/vs/editor/common/editorCommon.ts": {
+  "IEditOperationBuilder": {"members":3,"methods":3,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICursorStateComputerData": {"members":2,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICommand": {"members":3,"methods":2,"anonymous":0,"implementers":["AutoIndentOnPasteCommand","BaseTypeWithAutoClosingCommand","BlockCommentCommand","ColumnSelectionPasteCommand","CompositionSurroundSelectionCommand","CopyLinesCommand","DragAndDropCommand","InPlaceReplaceCommand","IndentationToSpacesCommand","IndentationToTabsCommand","InsertFinalNewLineCommand","LineCommentCommand","MoveCaretCommand","MoveLinesCommand","ReplaceAllCommand","ReplaceCommand","ReplaceCommandThatPreservesSelection","ReplaceCommandThatSelectsText","ReplaceCommandWithOffsetCursorState","ReplaceCommandWithoutChangingPosition","ReplaceOvertypeCommand","ReplaceOvertypeCommandOnCompositionEnd","ShiftCommand","SortLinesCommand","SurroundSelectionCommand","TrimTrailingWhitespaceCommand","TypeWithAutoClosingCommand","TypeWithIndentationAndAutoClosingCommand"],"pair":{},"others":{}},
+  "IDiffEditorModel": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IDiffEditorViewModel": {"members":3,"methods":2,"anonymous":0,"implementers":["DiffEditorViewModel"],"pair":{},"others":{}},
+  "IModelChangedEvent": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IScrollEvent": {"members":8,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"ScrollChangedEvent":1}},
+  "IContentSizeChangedEvent": {"members":4,"methods":0,"anonymous":1,"implementers":["ContentSizeChangedEvent"],"pair":{},"others":{}},
+  "ITriggerEditorOperationEvent": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "INewScrollPosition": {"members":2,"methods":0,"anonymous":10,"implementers":[],"pair":{},"others":{"IScrollPosition":1}},
+  "IEditorAction": {"members":6,"methods":2,"anonymous":0,"implementers":["InternalEditorAction"],"pair":{},"others":{}},
+  "ICursorState": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IViewState": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ICodeEditorViewState": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IDiffEditorViewState": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IEditor": {"members":44,"methods":44,"anonymous":0,"implementers":["CodeEditorWidget","DelegatingEditor","DiffEditorWidget","EmbeddedCodeEditorWidget","EmbeddedDiffEditorWidget"],"pair":{},"others":{}},
+  "IDiffEditor": {"members":46,"methods":46,"anonymous":0,"implementers":[],"pair":{},"others":{"DiffEditorWidget":2,"ICodeEditor":1}},
+  "ICompositeCodeEditor": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IEditorDecorationsCollection": {"members":8,"methods":6,"anonymous":0,"implementers":["EditorDecorationsCollection"],"pair":{},"others":{}},
+  "IEditorContribution": {"members":3,"methods":3,"anonymous":0,"implementers":["AutoIndentOnPaste","BracketMatchingController","CodeActionController","CodeLensContribution","ColorDetector","CommonFindController","ContentHoverController","ContextMenuController","CopyPasteController","CursorUndoRedoController","DragAndDropController","DropIntoEditorController","FindController","FloatingEditorToolbar","FoldingController","FormatOnPaste","FormatOnType","GlyphHoverController","GotoDefinitionAtPositionEditorContribution","HoverColorPickerContribution","InPlaceReplaceController","InlayHintsController","LinkDetector","LinkedEditingContribution","LongLinesHelper","MarkerController","MarkerDecorationsContribution","MarkerSelectionStatus","MessageController","MiddleScrollController","MultiCursorSelectionController","ParameterHintsController","PeekContextController","PlaceholderTextContribution","ReadOnlyMessageController","ReferencesController","RenameController","SectionHeaderDetector","SelectionAnchorController","SelectionHighlighter","SmartSelectController","SnippetController2","StandaloneColorPickerController","StickyScrollController","SuggestController","UnicodeHighlighter","UnusualLineTerminatorsDetector","ViewportSemanticTokensContribution","WordHighlighterContribution"],"pair":{},"others":{}},
+  "IDiffEditorContribution": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IThemeDecorationRenderOptions": {"members":28,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IContentDecorationRenderOptions": {"members":18,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDecorationRenderOptions": {"members":33,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"IDecorationInstanceRenderOptions":1}},
+  "IThemeDecorationInstanceRenderOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDecorationInstanceRenderOptions": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDecorationOptions": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "TypePayload": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ReplacePreviousCharPayload": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "CompositionTypePayload": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/editorContextKeys.ts": {},
+ "src/vs/editor/common/editorFeatures.ts": {
+  "IEditorFeature": {"members":0,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/editorTheme.ts": {},
+ "src/vs/editor/common/encodedTokenAttributes.ts": {
+  "ITokenPresentation": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/inputMode.ts": {},
+ "src/vs/editor/common/languageFeatureRegistry.ts": {
+  "Entry": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "NotebookInfo": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "NotebookInfoResolver": {"members":0,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{"_score":32}}
+ },
+ "src/vs/editor/common/languageSelector.ts": {
+  "LanguageFilter": {"members":7,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages.ts": {
+  "ILanguageIdCodec": {"members":2,"methods":2,"anonymous":0,"implementers":["LanguageIdCodec"],"pair":{},"others":{}},
+  "IFontToken": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "SyntaxNode": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "QueryCapture": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ITokenizationSupport": {"members":5,"methods":4,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IBackgroundTokenizer": {"members":3,"methods":3,"anonymous":0,"implementers":["DefaultBackgroundTokenizer"],"pair":{},"others":{}},
+  "IBackgroundTokenizationStore": {"members":4,"methods":4,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IState": {"members":2,"methods":2,"anonymous":0,"implementers":["(anonymous)"],"pair":{},"others":{}},
+  "Hover": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "HoverProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "HoverContext": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "HoverVerbosityRequest": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "EvaluatableExpression": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "EvaluatableExpressionProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlineValueContext": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlineValueText": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlineValueVariableLookup": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlineValueExpression": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlineValuesProvider": {"members":2,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CompletionItemLabel": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CompletionItemRanges": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "CompletionItem": {"members":17,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "CompletionList": {"members":4,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "PartialAcceptInfo": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CompletionContext": {"members":2,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "CompletionItemProvider": {"members":4,"methods":2,"anonymous":1,"implementers":["WordBasedCompletionItemProvider"],"pair":{},"others":{}},
+  "IInlineCompletionChangeHint": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlineCompletionContext": {"members":9,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IInlineCompletionModelInfo": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IInlineCompletionModel": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IInlineCompletionProviderOption": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IInlineCompletionProviderOptionValue": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlineCompletion": {"members":17,"methods":0,"anonymous":0,"implementers":["SuggestInlineCompletion"],"pair":{},"others":{}},
+  "InlineCompletionWarning": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IInlineCompletionHint": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlineCompletions": {"members":4,"methods":0,"anonymous":0,"implementers":["InlineCompletionResults"],"pair":{},"others":{}},
+  "InlineCompletionsProvider": {"members":20,"methods":9,"anonymous":0,"implementers":["SuggestInlineCompletions"],"pair":{},"others":{}},
+  "CodeAction": {"members":9,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CodeActionContext": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "CodeActionList": {"members":2,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CodeActionProvider": {"members":7,"methods":3,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "DocumentPasteEdit": {"members":6,"methods":0,"anonymous":9,"implementers":[],"pair":{},"others":{}},
+  "DocumentPasteContext": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "DocumentPasteEditsSession": {"members":2,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "DocumentPasteEditProvider": {"members":7,"methods":3,"anonymous":0,"implementers":["DefaultTextPasteOrDropEditProvider","PasteHtmlProvider","PathProvider","RelativePathProvider","SimplePasteAndDropProvider"],"pair":{},"others":{}},
+  "ParameterInformation": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "SignatureInformation": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "SignatureHelp": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "SignatureHelpResult": {"members":2,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "SignatureHelpContext": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "SignatureHelpProvider": {"members":3,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "DocumentHighlight": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "MultiDocumentHighlight": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "DocumentHighlightProvider": {"members":1,"methods":1,"anonymous":0,"implementers":["TextualDocumentHighlightProvider"],"pair":{},"others":{}},
+  "MultiDocumentHighlightProvider": {"members":2,"methods":1,"anonymous":0,"implementers":["TextualDocumentHighlightProvider"],"pair":{},"others":{}},
+  "LinkedEditingRangeProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "LinkedEditingRanges": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ReferenceContext": {"members":1,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ReferenceProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "Location": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{"LocationLink":1,"OneReference":8}},
+  "LocationLink": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"Location":1,"OneReference":1}},
+  "DefinitionProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "DeclarationProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ImplementationProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "TypeDefinitionProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "DocumentSymbol": {"members":8,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "DocumentSymbolProvider": {"members":2,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "DiffTextChange": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "StructuralDiffContext": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "StructuralDiffItem": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "StructuralDiffCoverage": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "StructuralDiffNode": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "StructuralDiff": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "StructuralDiffResult": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "StructuralDiffProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "TextEdit": {"members":3,"methods":0,"anonymous":15,"implementers":[],"pair":{},"others":{}},
+  "FormattingOptions": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{"TextModelResolvedOptions":1}},
+  "DocumentFormattingEditProvider": {"members":3,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "DocumentRangeFormattingEditProvider": {"members":4,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "OnTypeFormattingEditProvider": {"members":3,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IInplaceReplaceSupportResult": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ILink": {"members":3,"methods":0,"anonymous":2,"implementers":["Link"],"pair":{},"others":{}},
+  "ILinksList": {"members":2,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "LinkProvider": {"members":2,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IColor": {"members":4,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}},
+  "IColorPresentation": {"members":3,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IColorInformation": {"members":2,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "DocumentColorProvider": {"members":2,"methods":2,"anonymous":0,"implementers":["DefaultDocumentColorProvider"],"pair":{},"others":{}},
+  "SelectionRange": {"members":1,"methods":0,"anonymous":10,"implementers":[],"pair":{},"others":{}},
+  "SelectionRangeProvider": {"members":1,"methods":1,"anonymous":0,"implementers":["BracketSelectionRangeProvider","WordSelectionRangeProvider"],"pair":{},"others":{}},
+  "FoldingContext": {"members":0,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "FoldingRangeProvider": {"members":3,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "FoldingRange": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "WorkspaceEditMetadata": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "WorkspaceFileEditOptions": {"members":9,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IWorkspaceFileEdit": {"members":4,"methods":0,"anonymous":0,"implementers":["ResourceFileEdit"],"pair":{},"others":{"ICustomEdit":1,"Object":1,"ResourceTextEdit":1}},
+  "IWorkspaceTextEdit": {"members":4,"methods":0,"anonymous":0,"implementers":["ResourceTextEdit"],"pair":{},"others":{}},
+  "WorkspaceEdit": {"members":1,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ICustomEdit": {"members":4,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "Rejection": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "RenameLocation": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "RenameProvider": {"members":2,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "NewSymbolName": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "NewSymbolNamesProvider": {"members":2,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "Command": {"members":4,"methods":0,"anonymous":5,"implementers":[],"pair":{},"others":{}},
+  "CommentThreadTemplate": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentInfo": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentingRangeResourceHint": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentWidget": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentInput": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentThreadRevealOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentThread": {"members":25,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "AddedCommentThread": {"members":26,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentingRanges": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentAuthorInformation": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentReaction": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "Comment": {"members":10,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "PendingCommentThread": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "PendingComment": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentThreadChangedEvent": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CodeLens": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "CodeLensList": {"members":2,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "CodeLensProvider": {"members":3,"methods":2,"anonymous":0,"implementers":["(anonymous)"],"pair":{},"others":{}},
+  "InlayHintLabelPart": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "InlayHint": {"members":7,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "InlayHintList": {"members":2,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "InlayHintsProvider": {"members":4,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "SemanticTokensLegend": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "SemanticTokens": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "SemanticTokensEdit": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "SemanticTokensEdits": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "DocumentSemanticTokensProvider": {"members":4,"methods":3,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "DocumentRangeSemanticTokensProvider": {"members":3,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ITokenizationSupportChangedEvent": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ILazyTokenizationSupport": {"members":1,"methods":0,"anonymous":0,"implementers":["LazyTokenizationSupport"],"pair":{},"others":{}},
+  "ITokenizationRegistry": {"members":10,"methods":9,"anonymous":0,"implementers":["TokenizationRegistry"],"pair":{},"others":{}},
+  "DocumentDropEdit": {"members":6,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{"DocumentPasteEdit":2}},
+  "DocumentDropEditsSession": {"members":2,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "DocumentDropEditProvider": {"members":5,"methods":2,"anonymous":0,"implementers":["DefaultTextPasteOrDropEditProvider","PathProvider","RelativePathProvider","SimplePasteAndDropProvider"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/autoIndent.ts": {
+  "IVirtualModel": {"members":2,"methods":1,"anonymous":3,"implementers":[],"pair":{},"others":{"ITextModel":6}},
+  "IIndentConverter": {"members":3,"methods":3,"anonymous":5,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/defaultDocumentColorsComputer.ts": {
+  "IDocumentColorComputerTarget": {"members":3,"methods":3,"anonymous":0,"implementers":["MirrorModel"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/enterAction.ts": {},
+ "src/vs/editor/common/languages/language.ts": {
+  "ILanguageExtensionPoint": {"members":9,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ILanguageSelection": {"members":2,"methods":0,"anonymous":0,"implementers":["LanguageSelection"],"pair":{},"others":{}},
+  "ILanguageNameIdPair": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ILanguageIcon": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ILanguageService": {"members":23,"methods":18,"anonymous":0,"implementers":["LanguageService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/languageConfiguration.ts": {
+  "LineCommentConfig": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "CommentRule": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "LanguageConfiguration": {"members":11,"methods":0,"anonymous":5,"implementers":[],"pair":{},"others":{}},
+  "IndentationRule": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "FoldingMarkers": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "FoldingRules": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "OnEnterRule": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDocComment": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IAutoClosingPair": {"members":2,"methods":0,"anonymous":9,"implementers":[],"pair":{},"others":{"StandardAutoClosingPairConditional":1}},
+  "IAutoClosingPairConditional": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "EnterAction": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "CompleteEnterAction": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/languageConfigurationRegistry.ts": {
+  "ICommentsConfiguration": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ILanguageConfigurationService": {"members":4,"methods":2,"anonymous":0,"implementers":["LanguageConfigurationService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/linkComputer.ts": {
+  "ILinkComputerTarget": {"members":2,"methods":2,"anonymous":0,"implementers":["MirrorModel"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/modesRegistry.ts": {},
+ "src/vs/editor/common/languages/nullTokenize.ts": {},
+ "src/vs/editor/common/languages/supports.ts": {
+  "ILineWordScope": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/supports/characterPair.ts": {},
+ "src/vs/editor/common/languages/supports/electricCharacter.ts": {
+  "IElectricAction": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/supports/indentRules.ts": {},
+ "src/vs/editor/common/languages/supports/indentationLineProcessor.ts": {},
+ "src/vs/editor/common/languages/supports/inplaceReplaceSupport.ts": {},
+ "src/vs/editor/common/languages/supports/languageBracketsConfiguration.ts": {},
+ "src/vs/editor/common/languages/supports/onEnter.ts": {
+  "IOnEnterSupportOptions": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{"LanguageConfiguration":1}},
+  "IProcessedBracketPair": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/supports/richEditBrackets.ts": {
+  "InternalBracket": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/supports/tokenization.ts": {
+  "ITokenThemeRule": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/languages/textToHtmlTokenizer.ts": {},
+ "src/vs/editor/common/model.ts": {
+  "IGlyphMarginLanesModel": {"members":4,"methods":3,"anonymous":0,"implementers":["GlyphMarginLanesModel"],"pair":{},"others":{}},
+  "IDecorationOptions": {"members":2,"methods":0,"anonymous":0,"implementers":["DecorationOptions","ModelDecorationMinimapOptions","ModelDecorationOverviewRulerOptions"],"pair":{},"others":{}},
+  "IModelDecorationGlyphMarginOptions": {"members":2,"methods":0,"anonymous":4,"implementers":[],"pair":{"ModelDecorationGlyphMarginOptions":1},"others":{}},
+  "IModelDecorationOverviewRulerOptions": {"members":3,"methods":0,"anonymous":23,"implementers":[],"pair":{},"others":{}},
+  "IModelDecorationMinimapOptions": {"members":5,"methods":0,"anonymous":23,"implementers":[],"pair":{},"others":{}},
+  "IModelDecorationOptions": {"members":40,"methods":0,"anonymous":103,"implementers":["ModelDecorationOptions"],"pair":{},"others":{"DecorationTypeOptionsProvider":1}},
+  "InjectedTextOptions": {"members":7,"methods":0,"anonymous":10,"implementers":["ModelDecorationInjectedTextOptions"],"pair":{},"others":{}},
+  "IModelDeltaDecoration": {"members":2,"methods":0,"anonymous":86,"implementers":[],"pair":{},"others":{}},
+  "IModelDecoration": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IModelDecorationsChangeAccessor": {"members":5,"methods":5,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ISingleEditOperationIdentifier": {"members":2,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "IIdentifiedSingleEditOperation": {"members":6,"methods":0,"anonymous":13,"implementers":["ValidAnnotatedEditOperation"],"pair":{},"others":{"ISingleEditOperation":22}},
+  "IValidEditOperation": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ICursorStateComputer": {"members":0,"methods":1,"anonymous":10,"implementers":[],"pair":{},"others":{}},
+  "ITextModelCreationOptions": {"members":9,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "BracketPairColorizationOptions": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "ITextModelUpdateOptions": {"members":5,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}},
+  "ITextSnapshot": {"members":1,"methods":1,"anonymous":0,"implementers":["PieceTreeSnapshot","TextModelSnapshot"],"pair":{},"others":{}},
+  "ITextModel": {"members":106,"methods":91,"anonymous":0,"implementers":["TextModel"],"pair":{},"others":{}},
+  "IAttachedView": {"members":1,"methods":1,"anonymous":0,"implementers":["AttachedViewImpl"],"pair":{},"others":{}},
+  "ITextBufferBuilder": {"members":2,"methods":2,"anonymous":0,"implementers":["PieceTreeTextBufferBuilder"],"pair":{},"others":{}},
+  "ITextBufferFactory": {"members":2,"methods":2,"anonymous":0,"implementers":["PieceTreeTextBufferFactory"],"pair":{},"others":{}},
+  "IReadonlyTextBuffer": {"members":28,"methods":27,"anonymous":0,"implementers":["PieceTreeTextBuffer"],"pair":{},"others":{}},
+  "ITextBuffer": {"members":31,"methods":30,"anonymous":0,"implementers":["PieceTreeTextBuffer"],"pair":{},"others":{}},
+  "IInternalModelContentChange": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/ast.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/beforeEditPositionMapper.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/bracketPairsTree.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/brackets.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/combineTextEditInfos.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/concat23Trees.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/length.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/nodeReader.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/parser.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/smallImmutableSet.ts": {
+  "IDenseKeyProvider": {"members":1,"methods":1,"anonymous":1,"implementers":[],"pair":{"DenseKeyProvider":1},"others":{}}
+ },
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts": {
+  "Tokenizer": {"members":6,"methods":4,"anonymous":0,"implementers":["FastTokenizer","TextBufferTokenizer"],"pair":{},"others":{}},
+  "ITokenizerSource": {"members":4,"methods":3,"anonymous":0,"implementers":["StaticTokenizerSource"],"pair":{},"others":{"TextModel":1}}
+ },
+ "src/vs/editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.ts": {},
+ "src/vs/editor/common/model/bracketPairsTextModelPart/fixBrackets.ts": {},
+ "src/vs/editor/common/model/decorationProvider.ts": {
+  "DecorationProvider": {"members":2,"methods":2,"anonymous":0,"implementers":["ColorizedBracketPairsDecorationProvider","TokenizationFontDecorationProvider"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/editStack.ts": {
+  "IUndoRedoDelegate": {"members":1,"methods":1,"anonymous":0,"implementers":["ModelUndoRedoParticipant"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/fixedArray.ts": {},
+ "src/vs/editor/common/model/guidesTextModelPart.ts": {},
+ "src/vs/editor/common/model/indentationGuesser.ts": {
+  "IGuessedIndentation": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/intervalTree.ts": {},
+ "src/vs/editor/common/model/mirrorTextModel.ts": {
+  "IModelContentChange": {"members":4,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IModelChangedEvent": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"IModelContentChangedEvent":1}},
+  "IMirrorTextModel": {"members":1,"methods":0,"anonymous":0,"implementers":["MirrorModel","MirrorTextModel"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts": {
+  "NodePosition": {"members":3,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "BufferCursor": {"members":2,"methods":0,"anonymous":23,"implementers":[],"pair":{},"others":{}},
+  "CacheEntry": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts": {
+  "IValidatedEditOperation": {"members":11,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IReverseSingleEditOperation": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBufferBuilder.ts": {},
+ "src/vs/editor/common/model/pieceTreeTextBuffer/rbTreeBase.ts": {},
+ "src/vs/editor/common/model/prefixSumComputer.ts": {},
+ "src/vs/editor/common/model/textModel.ts": {
+  "ITextStream": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDecorationsTreesHost": {"members":2,"methods":2,"anonymous":0,"implementers":["TextModel"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/textModelPart.ts": {},
+ "src/vs/editor/common/model/textModelSearch.ts": {},
+ "src/vs/editor/common/model/textModelStringEdit.ts": {},
+ "src/vs/editor/common/model/textModelText.ts": {},
+ "src/vs/editor/common/model/textModelTokens.ts": {
+  "RangePriorityQueue": {"members":4,"methods":3,"anonymous":0,"implementers":["RangePriorityQueueImpl"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/tokens/abstractSyntaxTokenBackend.ts": {},
+ "src/vs/editor/common/model/tokens/annotations.ts": {
+  "IAnnotation": {"members":2,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{"IAnnotationUpdate":1}},
+  "IAnnotatedString": {"members":5,"methods":5,"anonymous":0,"implementers":["AnnotatedString"],"pair":{},"others":{}},
+  "IAnnotationUpdate": {"members":2,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{"IAnnotation":1}}
+ },
+ "src/vs/editor/common/model/tokens/tokenizationFontDecorationsProvider.ts": {
+  "IFontTokenAnnotation": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/tokens/tokenizationTextModelPart.ts": {},
+ "src/vs/editor/common/model/tokens/tokenizerSyntaxTokenBackend.ts": {},
+ "src/vs/editor/common/model/tokens/treeSitter/cursorUtils.ts": {},
+ "src/vs/editor/common/model/tokens/treeSitter/tokenStore.ts": {
+  "LeafNode": {"members":4,"methods":0,"anonymous":12,"implementers":[],"pair":{},"others":{}},
+  "TokenUpdate": {"members":3,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/tokens/treeSitter/treeSitterSyntaxTokenBackend.ts": {},
+ "src/vs/editor/common/model/tokens/treeSitter/treeSitterTokenizationImpl.ts": {
+  "EndOffsetToken": {"members":2,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "EndOffsetAndScopes": {"members":4,"methods":0,"anonymous":11,"implementers":[],"pair":{},"others":{}},
+  "EndOffsetWithMeta": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"EndOffsetAndScopes":1}}
+ },
+ "src/vs/editor/common/model/tokens/treeSitter/treeSitterTree.ts": {
+  "TreeParseUpdateEvent": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "RangeWithOffsets": {"members":3,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "RangeChange": {"members":3,"methods":0,"anonymous":8,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/model/utils.ts": {},
+ "src/vs/editor/common/modelLineProjectionData.ts": {
+  "ILineBreaksComputerContext": {"members":2,"methods":2,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "ILineBreaksComputerFactory": {"members":1,"methods":1,"anonymous":0,"implementers":["DOMLineBreaksComputerFactory","MonospaceLineBreaksComputerFactory"],"pair":{},"others":{}},
+  "ILineBreaksComputer": {"members":2,"methods":2,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/multiDiffEditor.ts": {
+  "IMultiDiffEditorOptions": {"members":20,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IMultiDiffEditorOptionsViewState": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/completionsEnablement.ts": {},
+ "src/vs/editor/common/services/diffTiming.ts": {
+  "IDiffAlgorithmOptions": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IDiffTiming": {"members":12,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IResolvedPackageDiffComputer": {"members":3,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IStringDiffChange": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{"IDiffChange":1}}
+ },
+ "src/vs/editor/common/services/editorBaseApi.ts": {},
+ "src/vs/editor/common/services/editorWebWorker.ts": {
+  "IMirrorModel": {"members":3,"methods":1,"anonymous":0,"implementers":["MirrorModel"],"pair":{},"others":{}},
+  "IWorkerContext": {"members":2,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IWordRange": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/editorWebWorkerMain.ts": {},
+ "src/vs/editor/common/services/editorWorker.ts": {
+  "IStringEditFromDiff": {"members":2,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "IStringDiffOptions": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IEditorWorkerService": {"members":16,"methods":15,"anonymous":0,"implementers":["EditorWorkerService"],"pair":{},"others":{}},
+  "IDiffComputationResult": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IUnicodeHighlightsResult": {"members":5,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/editorWorkerHost.ts": {},
+ "src/vs/editor/common/services/findSectionHeaders.ts": {
+  "ISectionHeaderFinderTarget": {"members":2,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{"ICommonModel":1}},
+  "FindSectionHeaderOptions": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "SectionHeader": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/getIconClasses.ts": {},
+ "src/vs/editor/common/services/inMemoryTextModelService.ts": {},
+ "src/vs/editor/common/services/languageFeatureDebounce.ts": {
+  "ILanguageFeatureDebounceService": {"members":2,"methods":1,"anonymous":0,"implementers":["LanguageFeatureDebounceService"],"pair":{},"others":{}},
+  "IFeatureDebounceInformation": {"members":3,"methods":3,"anonymous":0,"implementers":["FeatureDebounceInformation","NullDebounceInformation"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/languageFeatures.ts": {
+  "ILanguageFeaturesService": {"members":34,"methods":1,"anonymous":0,"implementers":["LanguageFeaturesService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/languageFeaturesService.ts": {},
+ "src/vs/editor/common/services/languageService.ts": {},
+ "src/vs/editor/common/services/languagesAssociations.ts": {
+  "ILanguageAssociation": {"members":6,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "ILanguageAssociationItem": {"members":9,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IdAndMime": {"members":2,"methods":0,"anonymous":10,"implementers":[],"pair":{},"others":{"ILanguageAssociationItem":3}}
+ },
+ "src/vs/editor/common/services/languagesRegistry.ts": {
+  "IResolvedLanguage": {"members":8,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/markerDecorations.ts": {
+  "IMarkerLimit": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IMarkerDecorationsService": {"members":7,"methods":4,"anonymous":0,"implementers":["MarkerDecorationsService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/markerDecorationsService.ts": {},
+ "src/vs/editor/common/services/model.ts": {
+  "IModelService": {"members":10,"methods":6,"anonymous":0,"implementers":["ModelService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/modelService.ts": {
+  "IRawEditorConfig": {"members":8,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IRawConfig": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ITextModelSHA1Computer": {"members":2,"methods":2,"anonymous":0,"implementers":["DefaultModelSHA1Computer"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/modelUndoRedoParticipant.ts": {},
+ "src/vs/editor/common/services/resolverService.ts": {
+  "ITextModelService": {"members":5,"methods":4,"anonymous":0,"implementers":["InMemoryTextModelService"],"pair":{},"others":{}},
+  "ITextModelContentProvider": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ITextEditorModel": {"members":9,"methods":7,"anonymous":0,"implementers":["SimpleModel"],"pair":{},"others":{}},
+  "IResolvedTextEditorModel": {"members":9,"methods":7,"anonymous":0,"implementers":["SimpleModel"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/semanticTokensDto.ts": {
+  "IFullSemanticTokensDto": {"members":3,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IDeltaSemanticTokensDto": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/semanticTokensProviderStyling.ts": {},
+ "src/vs/editor/common/services/semanticTokensStyling.ts": {
+  "ISemanticTokensStylingService": {"members":2,"methods":1,"anonymous":0,"implementers":["SemanticTokensStylingService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/semanticTokensStylingService.ts": {},
+ "src/vs/editor/common/services/textModelSync/textModelSync.impl.ts": {
+  "ICommonModel": {"members":15,"methods":12,"anonymous":0,"implementers":["MirrorModel"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/textModelSync/textModelSync.protocol.ts": {
+  "IWorkerTextModelSyncChannelServer": {"members":3,"methods":3,"anonymous":2,"implementers":["EditorWorker","WorkerTextModelSyncServer"],"pair":{},"others":{}},
+  "IRawModelData": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/textResourceConfiguration.ts": {
+  "ITextResourceConfigurationChangeEvent": {"members":2,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ITextResourceConfigurationService": {"members":5,"methods":3,"anonymous":0,"implementers":["TextResourceConfigurationService"],"pair":{},"others":{}},
+  "ITextResourcePropertiesService": {"members":2,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/textResourceConfigurationService.ts": {},
+ "src/vs/editor/common/services/treeSitter/treeSitterLibraryService.ts": {
+  "ITreeSitterLibraryService": {"members":8,"methods":7,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/treeSitter/treeSitterThemeService.ts": {
+  "ITreeSitterThemeService": {"members":3,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/treeViewsDnd.ts": {
+  "ITreeViewsDnDService": {"members":3,"methods":2,"anonymous":0,"implementers":["TreeViewsDnDService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/treeViewsDndService.ts": {
+  "ITreeViewsDnDService": {"members":3,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/services/unicodeTextModelHighlighter.ts": {
+  "IUnicodeCharacterSearcherTarget": {"members":2,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{"ICommonModel":1,"ITextModel":1}},
+  "UnicodeHighlighterOptions": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/standalone/standaloneEnums.ts": {},
+ "src/vs/editor/common/standaloneStrings.ts": {},
+ "src/vs/editor/common/textModelBracketPairs.ts": {
+  "IBracketPairsTextModelPart": {"members":10,"methods":9,"anonymous":0,"implementers":["BracketPairsTextModelPart"],"pair":{},"others":{}},
+  "IFoundBracket": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/textModelEditSource.ts": {
+  "EditSuggestionId": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/textModelEvents.ts": {
+  "IModelLanguageChangedEvent": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IModelLanguageConfigurationChangedEvent": {"members":0,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IModelContentChangedEvent": {"members":9,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "ISerializedModelContentChangedEvent": {"members":8,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IModelDecorationsChangedEvent": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IModelTokensChangedEvent": {"members":2,"methods":0,"anonymous":9,"implementers":[],"pair":{},"others":{}},
+  "IFontTokenOption": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IModelFontTokensChangedEvent": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IModelOptionsChangedEvent": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "FixedWidthInjectedTextRange": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/textModelGuides.ts": {
+  "IGuidesTextModelPart": {"members":3,"methods":3,"anonymous":0,"implementers":["GuidesTextModelPart"],"pair":{},"others":{}},
+  "IActiveIndentGuideInfo": {"members":3,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
+  "BracketGuideOptions": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/tokenizationRegistry.ts": {},
+ "src/vs/editor/common/tokenizationTextModelPart.ts": {
+  "ITokenizationTextModelPart": {"members":17,"methods":15,"anonymous":0,"implementers":["TokenizationTextModelPart"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/tokens/common.ts": {},
+ "src/vs/editor/common/tokens/contiguousMultilineTokens.ts": {},
+ "src/vs/editor/common/tokens/contiguousMultilineTokensBuilder.ts": {},
+ "src/vs/editor/common/tokens/contiguousTokensEditing.ts": {},
+ "src/vs/editor/common/tokens/contiguousTokensStore.ts": {},
+ "src/vs/editor/common/tokens/lineTokens.ts": {
+  "IViewLineTokens": {"members":15,"methods":14,"anonymous":0,"implementers":["LineTokens","SliceLineTokens"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/tokens/sparseMultilineTokens.ts": {},
+ "src/vs/editor/common/tokens/sparseTokensStore.ts": {},
+ "src/vs/editor/common/tokens/tokenWithTextArray.ts": {},
+ "src/vs/editor/common/viewEventHandler.ts": {},
+ "src/vs/editor/common/viewEvents.ts": {},
+ "src/vs/editor/common/viewLayout/lineDecorations.ts": {},
+ "src/vs/editor/common/viewLayout/lineHeights.ts": {
+  "ICustomLineHeight": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/viewLayout/linePart.ts": {},
+ "src/vs/editor/common/viewLayout/linesLayout.ts": {
+  "IPendingChange": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IPendingRemove": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/viewLayout/viewLayout.ts": {},
+ "src/vs/editor/common/viewLayout/viewLineRenderer.ts": {
+  "IRenderLineInputOptions": {"members":23,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/viewLayout/viewLinesViewportData.ts": {},
+ "src/vs/editor/common/viewModel.ts": {
+  "IViewModel": {"members":66,"methods":61,"anonymous":0,"implementers":["ViewModel"],"pair":{},"others":{}},
+  "IViewLayout": {"members":25,"methods":25,"anonymous":0,"implementers":["ViewLayout"],"pair":{},"others":{}},
+  "IEditorWhitespace": {"members":3,"methods":0,"anonymous":0,"implementers":["EditorWhitespace"],"pair":{},"others":{}},
+  "IWhitespaceChangeAccessor": {"members":3,"methods":3,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ILineHeightChangeAccessor": {"members":2,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IPartialViewLinesViewportData": {"members":8,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IViewWhitespaceViewportData": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/viewModel/glyphLanesModel.ts": {},
+ "src/vs/editor/common/viewModel/inlineDecorations.ts": {
+  "IViewDecorationsCollection": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IInlineDecorationsComputer": {"members":1,"methods":1,"anonymous":0,"implementers":["InjectedTextInlineDecorationsComputer","InlineModelDecorationsComputer"],"pair":{},"others":{}},
+  "IInlineModelDecorationsComputerContext": {"members":1,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IInjectedTextInlineDecorationsComputerContext": {"members":5,"methods":5,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/viewModel/minimapTokensColorTracker.ts": {},
+ "src/vs/editor/common/viewModel/modelLineProjection.ts": {
+  "IModelLineProjection": {"members":16,"methods":16,"anonymous":0,"implementers":["HiddenModelLineProjection","IdentityModelLineProjection","ModelLineProjection"],"pair":{},"others":{}},
+  "ISimpleModel": {"members":6,"methods":5,"anonymous":0,"implementers":[],"pair":{},"others":{"ITextModel":13}}
+ },
+ "src/vs/editor/common/viewModel/monospaceLineBreaksComputer.ts": {},
+ "src/vs/editor/common/viewModel/overviewZoneManager.ts": {},
+ "src/vs/editor/common/viewModel/screenReaderSimpleModel.ts": {
+  "ISimpleModel": {"members":6,"methods":6,"anonymous":1,"implementers":["ViewModel"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/viewModel/viewContext.ts": {},
+ "src/vs/editor/common/viewModel/viewModelDecoration.ts": {},
+ "src/vs/editor/common/viewModel/viewModelDecorations.ts": {},
+ "src/vs/editor/common/viewModel/viewModelImpl.ts": {
+  "IBatchableTarget": {"members":1,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/viewModel/viewModelLines.ts": {
+  "IViewModelLines": {"members":28,"methods":28,"anonymous":0,"implementers":["ViewModelLinesFromModelAsIs","ViewModelLinesFromProjectedModel"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/common/viewModelEventDispatcher.ts": {},
+ "src/vs/editor/contrib/anchorSelect/browser/anchorSelect.ts": {},
+ "src/vs/editor/contrib/bracketMatching/browser/bracketMatching.ts": {},
+ "src/vs/editor/contrib/caretOperations/browser/caretOperations.ts": {},
+ "src/vs/editor/contrib/caretOperations/browser/moveCaretCommand.ts": {},
+ "src/vs/editor/contrib/caretOperations/browser/transpose.ts": {},
+ "src/vs/editor/contrib/clipboard/browser/clipboard.ts": {},
+ "src/vs/editor/contrib/codeAction/browser/codeAction.ts": {},
+ "src/vs/editor/contrib/codeAction/browser/codeActionCommands.ts": {},
+ "src/vs/editor/contrib/codeAction/browser/codeActionContributions.ts": {},
+ "src/vs/editor/contrib/codeAction/browser/codeActionController.ts": {
+  "IActionShowOptions": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/codeAction/browser/codeActionKeybindingResolver.ts": {
+  "ResolveCodeActionKeybinding": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/codeAction/browser/codeActionMenu.ts": {
+  "ActionGroup": {"members":3,"methods":0,"anonymous":10,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/codeAction/browser/codeActionModel.ts": {},
+ "src/vs/editor/contrib/codeAction/browser/lightBulbWidget.ts": {
+  "LightBulbInfo": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/codeAction/common/types.ts": {
+  "CodeActionFilter": {"members":4,"methods":0,"anonymous":16,"implementers":[],"pair":{},"others":{}},
+  "CodeActionTrigger": {"members":5,"methods":0,"anonymous":8,"implementers":[],"pair":{},"others":{}},
+  "CodeActionSet": {"members":7,"methods":1,"anonymous":5,"implementers":["ManagedCodeActionSet"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/codelens/browser/codeLensCache.ts": {
+  "ICodeLensCache": {"members":4,"methods":3,"anonymous":0,"implementers":["CodeLensCache"],"pair":{},"others":{}},
+  "ISerializedCacheData": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/codelens/browser/codelens.ts": {
+  "CodeLensItem": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/codelens/browser/codelensController.ts": {},
+ "src/vs/editor/contrib/codelens/browser/codelensWidget.ts": {
+  "IDecorationIdCallback": {"members":0,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/colorPicker/browser/color.ts": {
+  "IColorData": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IExtColorData": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "DataCollector": {"members":1,"methods":1,"anonymous":0,"implementers":["ColorDataCollector","ColorPresentationsCollector","ExtColorDataCollector"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/colorPicker/browser/colorDetector.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerContribution.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerModel.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerParticipantUtils.ts": {
+  "BaseColor": {"members":3,"methods":0,"anonymous":1,"implementers":["ColorHover","StandaloneColorPickerHover"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerBody.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerCloseButton.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerHeader.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerInsertButton.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerSaturationBox.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerStrip.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/colorPickerWidget.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/defaultDocumentColorProvider.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/hoverColorPicker/hoverColorPicker.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/hoverColorPicker/hoverColorPickerContribution.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/hoverColorPicker/hoverColorPickerParticipant.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerActions.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerController.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerParticipant.ts": {},
+ "src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerWidget.ts": {},
+ "src/vs/editor/contrib/comment/browser/blockCommentCommand.ts": {},
+ "src/vs/editor/contrib/comment/browser/comment.ts": {},
+ "src/vs/editor/contrib/comment/browser/lineCommentCommand.ts": {
+  "IInsertionPoint": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"ILinePreflightData":1}},
+  "ILinePreflightData": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IPreflightDataSupported": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IPreflightDataUnsupported": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ISimpleModel": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{"ITextModel":2}}
+ },
+ "src/vs/editor/contrib/contextmenu/browser/contextmenu.ts": {},
+ "src/vs/editor/contrib/cursorUndo/browser/cursorUndo.ts": {},
+ "src/vs/editor/contrib/diffEditorBreadcrumbs/browser/contribution.ts": {},
+ "src/vs/editor/contrib/dnd/browser/dnd.ts": {},
+ "src/vs/editor/contrib/dnd/browser/dragAndDropCommand.ts": {},
+ "src/vs/editor/contrib/documentSymbols/browser/documentSymbols.ts": {},
+ "src/vs/editor/contrib/documentSymbols/browser/outlineModel.ts": {
+  "IOutlineMarker": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IOutlineModelService": {"members":4,"methods":3,"anonymous":0,"implementers":["OutlineModelService"],"pair":{},"others":{}},
+  "CacheEntry": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/dropOrPasteInto/browser/copyPasteContribution.ts": {},
+ "src/vs/editor/contrib/dropOrPasteInto/browser/copyPasteController.ts": {
+  "CopyMetadata": {"members":3,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "CopyOperation": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/dropOrPasteInto/browser/defaultProviders.ts": {},
+ "src/vs/editor/contrib/dropOrPasteInto/browser/dropIntoEditorContribution.ts": {},
+ "src/vs/editor/contrib/dropOrPasteInto/browser/dropIntoEditorController.ts": {},
+ "src/vs/editor/contrib/dropOrPasteInto/browser/edit.ts": {},
+ "src/vs/editor/contrib/dropOrPasteInto/browser/pasteEditSession.ts": {},
+ "src/vs/editor/contrib/dropOrPasteInto/browser/postEditWidget.ts": {
+  "EditSet": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ShowCommand": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/editorState/browser/editorState.ts": {},
+ "src/vs/editor/contrib/editorState/browser/keybindingCancellation.ts": {
+  "IEditorCancellationTokens": {"members":3,"methods":2,"anonymous":0,"implementers":["(anonymous)"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/find/browser/findController.ts": {
+  "IFindStartOptions": {"members":8,"methods":0,"anonymous":8,"implementers":[],"pair":{},"others":{}},
+  "IFindStartArguments": {"members":7,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/find/browser/findDecorations.ts": {},
+ "src/vs/editor/contrib/find/browser/findModel.ts": {},
+ "src/vs/editor/contrib/find/browser/findOptionsWidget.ts": {},
+ "src/vs/editor/contrib/find/browser/findState.ts": {
+  "FindReplaceStateChangedEvent": {"members":17,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "INewFindReplaceState": {"members":16,"methods":0,"anonymous":31,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/find/browser/findWidget.ts": {
+  "IFindController": {"members":3,"methods":3,"anonymous":0,"implementers":["FindController"],"pair":{},"others":{}},
+  "ISimpleButtonOpts": {"members":6,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/find/browser/findWidgetSearchHistory.ts": {},
+ "src/vs/editor/contrib/find/browser/replaceAllCommand.ts": {
+  "IEditOperation": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/find/browser/replacePattern.ts": {},
+ "src/vs/editor/contrib/find/browser/replaceWidgetHistory.ts": {},
+ "src/vs/editor/contrib/floatingMenu/browser/floatingMenu.contribution.ts": {},
+ "src/vs/editor/contrib/floatingMenu/browser/floatingMenu.ts": {},
+ "src/vs/editor/contrib/folding/browser/folding.ts": {
+  "RangeProvider": {"members":3,"methods":2,"anonymous":0,"implementers":["IndentRangeProvider","SyntaxRangeProvider"],"pair":{},"others":{}},
+  "FoldingStateMemento": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "FoldingLimitReporter": {"members":2,"methods":1,"anonymous":3,"implementers":["RangesLimitReporter"],"pair":{},"others":{}},
+  "SelectedLines": {"members":1,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "FoldingArguments": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/folding/browser/foldingDecorations.ts": {},
+ "src/vs/editor/contrib/folding/browser/foldingModel.ts": {
+  "IDecorationProvider": {"members":3,"methods":3,"anonymous":0,"implementers":["FoldingDecorationProvider"],"pair":{},"others":{}},
+  "FoldingModelChangeEvent": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ILineMemento": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/folding/browser/foldingRanges.ts": {
+  "ILineRange": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"FoldingRegion":3}},
+  "FoldRange": {"members":5,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/folding/browser/hiddenRangeModel.ts": {},
+ "src/vs/editor/contrib/folding/browser/indentRangeProvider.ts": {
+  "PreviousRegion": {"members":3,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/folding/browser/syntaxRangeProvider.ts": {
+  "IFoldingRangeData": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/fontZoom/browser/fontZoom.ts": {},
+ "src/vs/editor/contrib/format/browser/format.ts": {
+  "IFormattingEditProviderSelector": {"members":0,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/format/browser/formatActions.ts": {},
+ "src/vs/editor/contrib/format/browser/formattingEdit.ts": {},
+ "src/vs/editor/contrib/gotoError/browser/gotoError.ts": {},
+ "src/vs/editor/contrib/gotoError/browser/gotoErrorWidget.ts": {},
+ "src/vs/editor/contrib/gotoError/browser/markerNavigationService.ts": {
+  "IMarkerNavigationService": {"members":3,"methods":2,"anonymous":0,"implementers":["MarkerNavigationService"],"pair":{},"others":{}},
+  "IMarkerListProvider": {"members":1,"methods":1,"anonymous":0,"implementers":["MarkerNavigationService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/gotoError/browser/markerSelectionStatus.ts": {},
+ "src/vs/editor/contrib/gotoSymbol/browser/goToCommands.ts": {
+  "SymbolNavigationActionConfig": {"members":3,"methods":0,"anonymous":14,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/gotoSymbol/browser/goToSymbol.ts": {},
+ "src/vs/editor/contrib/gotoSymbol/browser/link/clickLinkGesture.ts": {
+  "IClickLinkGestureOptions": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.ts": {},
+ "src/vs/editor/contrib/gotoSymbol/browser/peek/referencesController.ts": {},
+ "src/vs/editor/contrib/gotoSymbol/browser/peek/referencesTree.ts": {},
+ "src/vs/editor/contrib/gotoSymbol/browser/peek/referencesWidget.ts": {
+  "SelectionEvent": {"members":3,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/gotoSymbol/browser/referencesModel.ts": {},
+ "src/vs/editor/contrib/gotoSymbol/browser/symbolNavigation.ts": {
+  "ISymbolNavigationService": {"members":4,"methods":3,"anonymous":0,"implementers":["SymbolNavigationService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/hover/browser/contentHoverComputer.ts": {
+  "ContentHoverComputerOptions": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/hover/browser/contentHoverController.ts": {
+  "IHoverSettings": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/hover/browser/contentHoverRendered.ts": {
+  "IRenderedContentHoverPart": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IRenderedContentStatusBar": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/hover/browser/contentHoverStatusBar.ts": {},
+ "src/vs/editor/contrib/hover/browser/contentHoverTypes.ts": {},
+ "src/vs/editor/contrib/hover/browser/contentHoverWidget.ts": {},
+ "src/vs/editor/contrib/hover/browser/contentHoverWidgetWrapper.ts": {},
+ "src/vs/editor/contrib/hover/browser/getHover.ts": {},
+ "src/vs/editor/contrib/hover/browser/glyphHoverComputer.ts": {
+  "IHoverMessage": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "GlyphHoverComputerOptions": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/hover/browser/glyphHoverController.ts": {
+  "IHoverSettings": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IHoverState": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/hover/browser/glyphHoverWidget.ts": {},
+ "src/vs/editor/contrib/hover/browser/hoverAccessibleViews.ts": {},
+ "src/vs/editor/contrib/hover/browser/hoverActionIds.ts": {},
+ "src/vs/editor/contrib/hover/browser/hoverActions.ts": {},
+ "src/vs/editor/contrib/hover/browser/hoverContribution.ts": {},
+ "src/vs/editor/contrib/hover/browser/hoverCopyButton.ts": {},
+ "src/vs/editor/contrib/hover/browser/hoverOperation.ts": {
+  "IHoverComputer": {"members":2,"methods":0,"anonymous":0,"implementers":["ContentHoverComputer","GlyphHoverComputer"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/hover/browser/hoverTypes.ts": {
+  "IHoverPart": {"members":5,"methods":1,"anonymous":0,"implementers":["ColorHover","MarkdownHover","MarkerHover","UnicodeHighlighterHover"],"pair":{},"others":{}},
+  "IEditorHoverStatusBar": {"members":2,"methods":2,"anonymous":0,"implementers":["EditorHoverStatusBar"],"pair":{},"others":{}},
+  "IEditorHoverAction": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{"HoverAction":1}},
+  "IEditorHoverColorPickerWidget": {"members":1,"methods":1,"anonymous":0,"implementers":["ColorPickerWidget"],"pair":{},"others":{}},
+  "IEditorHoverContext": {"members":4,"methods":4,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IEditorHoverRenderContext": {"members":6,"methods":4,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IRenderedHoverPart": {"members":3,"methods":1,"anonymous":3,"implementers":["RenderedMarkdownHoverPart"],"pair":{},"others":{}},
+  "IRenderedHoverParts": {"members":2,"methods":1,"anonymous":0,"implementers":["MarkdownRenderedHoverParts","RenderedHoverParts"],"pair":{},"others":{}},
+  "IEditorHoverParticipant": {"members":12,"methods":10,"anonymous":0,"implementers":["HoverColorPickerParticipant","InlayHintsHover","MarkdownHoverParticipant","MarkerHoverParticipant","UnicodeHighlighterHoverParticipant"],"pair":{},"others":{}},
+  "IHoverWidget": {"members":2,"methods":2,"anonymous":0,"implementers":["ContentHoverWidgetWrapper","GlyphHoverWidget"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/hover/browser/hoverUtils.ts": {},
+ "src/vs/editor/contrib/hover/browser/markdownHoverParticipant.ts": {},
+ "src/vs/editor/contrib/hover/browser/markerHoverParticipant.ts": {},
+ "src/vs/editor/contrib/hover/browser/resizableContentWidget.ts": {},
+ "src/vs/editor/contrib/inPlaceReplace/browser/inPlaceReplace.ts": {},
+ "src/vs/editor/contrib/inPlaceReplace/browser/inPlaceReplaceCommand.ts": {},
+ "src/vs/editor/contrib/indentation/browser/indentation.ts": {},
+ "src/vs/editor/contrib/indentation/common/indentUtils.ts": {},
+ "src/vs/editor/contrib/indentation/common/indentation.ts": {},
+ "src/vs/editor/contrib/inlayHints/browser/inlayHints.ts": {},
+ "src/vs/editor/contrib/inlayHints/browser/inlayHintsContribution.ts": {},
+ "src/vs/editor/contrib/inlayHints/browser/inlayHintsController.ts": {
+  "IInlayHintsCache": {"members":4,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/inlayHints/browser/inlayHintsHover.ts": {},
+ "src/vs/editor/contrib/inlayHints/browser/inlayHintsLocations.ts": {},
+ "src/vs/editor/contrib/inlineProgress/browser/inlineProgress.ts": {
+  "InlineProgressDelegate": {"members":1,"methods":1,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/insertFinalNewLine/browser/insertFinalNewLine.ts": {},
+ "src/vs/editor/contrib/insertFinalNewLine/browser/insertFinalNewLineCommand.ts": {},
+ "src/vs/editor/contrib/lineSelection/browser/lineSelection.ts": {
+  "ExpandLinesSelectionArgs": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/linesOperations/browser/copyLinesCommand.ts": {},
+ "src/vs/editor/contrib/linesOperations/browser/linesOperations.ts": {
+  "TrimTrailingWhitespaceArgs": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IDeleteLinesOperation": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/linesOperations/browser/moveLinesCommand.ts": {},
+ "src/vs/editor/contrib/linesOperations/browser/sortLinesCommand.ts": {},
+ "src/vs/editor/contrib/linkedEditing/browser/linkedEditing.ts": {},
+ "src/vs/editor/contrib/links/browser/getLinks.ts": {},
+ "src/vs/editor/contrib/links/browser/links.ts": {},
+ "src/vs/editor/contrib/longLinesHelper/browser/longLinesHelper.ts": {},
+ "src/vs/editor/contrib/message/browser/messageController.ts": {},
+ "src/vs/editor/contrib/middleScroll/browser/middleScroll.contribution.ts": {},
+ "src/vs/editor/contrib/middleScroll/browser/middleScrollController.ts": {},
+ "src/vs/editor/contrib/multicursor/browser/multicursor.ts": {
+  "InsertCursorArgs": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "FocusCursorArgs": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/parameterHints/browser/parameterHints.ts": {},
+ "src/vs/editor/contrib/parameterHints/browser/parameterHintsModel.ts": {
+  "TriggerContext": {"members":2,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/parameterHints/browser/parameterHintsWidget.ts": {},
+ "src/vs/editor/contrib/parameterHints/browser/provideSignatureHelp.ts": {},
+ "src/vs/editor/contrib/peekView/browser/peekView.ts": {
+  "IPeekViewService": {"members":2,"methods":1,"anonymous":0,"implementers":["(anonymous)"],"pair":{},"others":{}},
+  "IPeekViewStyles": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/placeholderText/browser/placeholderText.contribution.ts": {},
+ "src/vs/editor/contrib/placeholderText/browser/placeholderTextContribution.ts": {},
+ "src/vs/editor/contrib/quickAccess/browser/commandsQuickAccess.ts": {},
+ "src/vs/editor/contrib/quickAccess/browser/editorNavigationQuickAccess.ts": {
+  "IEditorLineDecoration": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IEditorNavigationQuickAccessOptions": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IQuickAccessTextEditorContext": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/quickAccess/browser/gotoLineQuickAccess.ts": {
+  "IGotoLineQuickPickItem": {"members":22,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.ts": {
+  "IGotoSymbolQuickPickItem": {"members":27,"methods":1,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IGotoSymbolQuickAccessProviderOptions": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/readOnlyMessage/browser/contribution.ts": {},
+ "src/vs/editor/contrib/rename/browser/rename.ts": {},
+ "src/vs/editor/contrib/rename/browser/renameWidget.ts": {
+  "IRenameWidget": {"members":5,"methods":5,"anonymous":0,"implementers":["RenameWidget"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/sectionHeaders/browser/sectionHeaders.ts": {
+  "SectionHeaderOccurrence": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/semanticTokens/browser/documentSemanticTokens.ts": {},
+ "src/vs/editor/contrib/semanticTokens/browser/viewportSemanticTokens.ts": {},
+ "src/vs/editor/contrib/semanticTokens/common/getSemanticTokens.ts": {},
+ "src/vs/editor/contrib/semanticTokens/common/semanticTokensConfig.ts": {
+  "IEditorSemanticHighlightingOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/smartSelect/browser/bracketSelections.ts": {},
+ "src/vs/editor/contrib/smartSelect/browser/smartSelect.ts": {
+  "SelectionRangesOptions": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/smartSelect/browser/wordSelections.ts": {},
+ "src/vs/editor/contrib/snippet/browser/snippetController2.ts": {
+  "ISnippetInsertOptions": {"members":8,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/snippet/browser/snippetParser.ts": {
+  "Token": {"members":3,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "VariableResolver": {"members":1,"methods":1,"anonymous":0,"implementers":["ClipboardBasedVariableResolver","CommentBasedVariableResolver","CompositeSnippetVariableResolver","ModelBasedVariableResolver","RandomBasedVariableResolver","SelectionBasedVariableResolver","TimeBasedVariableResolver","WorkspaceBasedVariableResolver"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/snippet/browser/snippetSession.ts": {
+  "ISnippetSessionInsertOptions": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{"ISnippetInsertOptions":2}},
+  "ISnippetEdit": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/snippet/browser/snippetVariables.ts": {
+  "IReadClipboardText": {"members":0,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/stickyScroll/browser/stickyScrollActions.ts": {},
+ "src/vs/editor/contrib/stickyScroll/browser/stickyScrollContribution.ts": {},
+ "src/vs/editor/contrib/stickyScroll/browser/stickyScrollController.ts": {
+  "IStickyScrollController": {"members":12,"methods":8,"anonymous":0,"implementers":["StickyScrollController"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/stickyScroll/browser/stickyScrollElement.ts": {},
+ "src/vs/editor/contrib/stickyScroll/browser/stickyScrollModelProvider.ts": {
+  "IStickyModelProvider": {"members":2,"methods":2,"anonymous":0,"implementers":["StickyModelProvider"],"pair":{},"others":{}},
+  "IStickyModelCandidateProvider": {"members":3,"methods":2,"anonymous":0,"implementers":["StickyModelCandidateProvider","StickyModelFromCandidateFoldingProvider","StickyModelFromCandidateIndentationFoldingProvider","StickyModelFromCandidateOutlineProvider","StickyModelFromCandidateSyntaxFoldingProvider"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/stickyScroll/browser/stickyScrollProvider.ts": {
+  "IStickyLineCandidateProvider": {"members":5,"methods":4,"anonymous":0,"implementers":["StickyLineCandidateProvider"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/stickyScroll/browser/stickyScrollWidget.ts": {},
+ "src/vs/editor/contrib/structuralDiff/common/structuralDiff.contribution.ts": {},
+ "src/vs/editor/contrib/structuralDiff/common/structuralDiff.ts": {},
+ "src/vs/editor/contrib/suggest/browser/completionModel.ts": {
+  "ICompletionStats": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/suggest/browser/suggest.ts": {
+  "CompletionDurationEntry": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "CompletionDurations": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "Comparator": {"members":0,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{"defaultComparator":1,"snippetDownComparator":1,"snippetUpComparator":1}},
+  "SuggestController": {"members":4,"methods":4,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ISuggestItemPreselector": {"members":2,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/suggest/browser/suggestAlternatives.ts": {},
+ "src/vs/editor/contrib/suggest/browser/suggestCommitCharacters.ts": {},
+ "src/vs/editor/contrib/suggest/browser/suggestController.ts": {},
+ "src/vs/editor/contrib/suggest/browser/suggestInlineCompletions.ts": {},
+ "src/vs/editor/contrib/suggest/browser/suggestMemory.ts": {
+  "MemItem": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ISuggestMemoryService": {"members":3,"methods":2,"anonymous":0,"implementers":["SuggestMemoryService"],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/suggest/browser/suggestModel.ts": {
+  "ICancelEvent": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ITriggerEvent": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ISuggestEvent": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "SuggestTriggerOptions": {"members":8,"methods":0,"anonymous":15,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/suggest/browser/suggestOvertypingCapturer.ts": {},
+ "src/vs/editor/contrib/suggest/browser/suggestWidget.ts": {
+  "ISelectedSuggestion": {"members":3,"methods":0,"anonymous":5,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/suggest/browser/suggestWidgetDetails.ts": {
+  "TopLeftPosition": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/suggest/browser/suggestWidgetRenderer.ts": {
+  "ISuggestionTemplateData": {"members":13,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/suggest/browser/suggestWidgetStatus.ts": {
+  "ISuggestWidgetStatusOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/suggest/browser/wordContextKey.ts": {},
+ "src/vs/editor/contrib/suggest/browser/wordDistance.ts": {},
+ "src/vs/editor/contrib/symbolIcons/browser/symbolIcons.ts": {},
+ "src/vs/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode.ts": {},
+ "src/vs/editor/contrib/tokenization/browser/tokenization.ts": {},
+ "src/vs/editor/contrib/unicodeHighlighter/browser/bannerController.ts": {
+  "IBannerItem": {"members":6,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/unicodeHighlighter/browser/unicodeHighlighter.ts": {
+  "UnicodeHighlighterDecorationInfo": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IDisableUnicodeHighlightAction": {"members":1,"methods":0,"anonymous":0,"implementers":["DisableHighlightingInCommentsAction","DisableHighlightingInStringsAction","DisableHighlightingOfAmbiguousCharactersAction","DisableHighlightingOfInvisibleCharactersAction","DisableHighlightingOfNonBasicAsciiCharactersAction"],"pair":{},"others":{}},
+  "ShowExcludeOptionsArgs": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ExtendedOptions": {"members":21,"methods":1,"anonymous":7,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/unusualLineTerminators/browser/unusualLineTerminators.ts": {},
+ "src/vs/editor/contrib/wordHighlighter/browser/highlightDecorations.ts": {},
+ "src/vs/editor/contrib/wordHighlighter/browser/textualHighlightProvider.ts": {},
+ "src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts": {
+  "IOccurenceAtPositionRequest": {"members":3,"methods":2,"anonymous":0,"implementers":["MultiModelOccurenceRequest","OccurenceAtPositionRequest","SemanticOccurenceAtPositionRequest"],"pair":{},"others":{}},
+  "IWordHighlighterQuery": {"members":1,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/wordOperations/browser/wordOperations.ts": {
+  "MoveWordOptions": {"members":8,"methods":0,"anonymous":20,"implementers":[],"pair":{},"others":{}},
+  "DeleteWordOptions": {"members":8,"methods":0,"anonymous":8,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/contrib/wordPartOperations/browser/wordPartOperations.ts": {},
+ "src/vs/editor/contrib/zoneWidget/browser/zoneWidget.ts": {
+  "IOptions": {"members":11,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IStyles": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/editor.all.ts": {},
+ "src/vs/editor/editor.api.ts": {
+  "IFunctionWithAMD": {"members":11,"methods":5,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "GlobalWithAMD": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/editor/editor.main.ts": {},
+ "src/vs/editor/editor.worker.start.ts": {}
+}

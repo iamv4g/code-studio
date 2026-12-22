@@ -5,6 +5,7 @@ library;
 
 import 'dart:io';
 
+import 'package:code_studio_tools/interfaces.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/purity.dart';
 import 'package:code_studio_tools/repository.dart';
@@ -43,9 +44,22 @@ void main() {
     }
   }
 
+  final interfaces = readInterfaceRows();
+  problems.addAll(
+    checkInterfaces(
+      units: units,
+      uses: readInterfaceUses(),
+      rows: interfaces,
+      declarations: readPackageDeclarations(),
+    ),
+  );
+  final open = interfaces.where((r) => r.decision == InterfaceDecision.open);
+
   stdout.writeln(
     'Units: ${counts.entries.map((e) => '${e.value} ${e.key.name}').join(', ')}.'
-    '\nUpstream tests matched by name: ${tests.matched} of ${tests.total}.',
+    '\nUpstream tests matched by name: ${tests.matched} of ${tests.total}.'
+    '\nInterfaces: ${interfaces.length - open.length} decided, '
+    '${open.length} open.',
   );
 
   final status = File('port/STATUS.md');

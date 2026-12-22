@@ -33,4 +33,4 @@ Strings are UTF-16 with the same offsets. `RegExp` has JavaScript syntax. `Map` 
 ## Language limits
 
 - A Dart class cannot have a static and an instance member with one name; upstream does this often (`Range.isEmpty`). Reserved words such as `with` cannot name a method. See `port/notes/naming.md`.
-- An `interface` that upstream satisfies with object literals needs a class or a record.
+- Dart accepts a value as an interface only if its class declares it. What an upstream `interface` becomes is decided in `port/ledger/interfaces.tsv`; see `port/README.md`.

@@ -30,6 +30,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 | Compare with upstream | `dart run parity/bin/parity.dart` |
 | Test the tests | `dart run tools/mutate.dart FILE` |
 | Fetch upstream | `dart run tools/fetch_upstream.dart` |
+| Show how upstream uses an interface | `dart run tools/scan_interfaces.dart NAME` |
 | Update `port/STATUS.md` | `dart run tools/status.dart` |
 | Refresh the ledger's lists | `dart run tools/sync_ledger.dart` |
 

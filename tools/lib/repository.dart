@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'interfaces.dart';
 import 'ledger.dart';
 import 'status.dart';
 import 'test_names.dart';
@@ -92,8 +93,27 @@ String buildStatus(List<Unit> units, PortedTests tests) {
     dependencies: dependencies,
     testsMatched: tests.matched,
     testsTotal: tests.total,
+    openInterfaces: [
+      for (final row in readInterfaceRows())
+        if (row.decision == InterfaceDecision.open) row,
+    ],
   );
 }
+
+List<InterfaceRow> readInterfaceRows() =>
+    parseInterfaceRows(File('port/ledger/interfaces.tsv').readAsStringSync());
+
+InterfaceUses readInterfaceUses() => parseInterfaceUses(
+  jsonDecode(File('port/ledger/interfaces.json').readAsStringSync())
+      as Map<String, Object?>,
+);
+
+/// The types that the packages declare, by file.
+Map<String, Map<String, DartKind>> readPackageDeclarations() => {
+  for (final file in dartFiles('packages'))
+    if (file.path.contains('/lib/'))
+      file.path: readDeclarations(file.readAsStringSync()),
+};
 
 Map<String, List<String>> _readExcused(
   List<String> problems,
