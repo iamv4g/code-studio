@@ -1,0 +1,687 @@
+upstream	package	status	dart	tests	note
+src/vs/editor/browser/config/charWidthReader.ts	fonaco	todo			
+src/vs/editor/browser/config/domFontInfo.ts	fonaco	todo			
+src/vs/editor/browser/config/editorConfiguration.ts	fonaco	todo			
+src/vs/editor/browser/config/elementSizeObserver.ts	fonaco	todo			
+src/vs/editor/browser/config/fontMeasurements.ts	fonaco	todo			
+src/vs/editor/browser/config/migrateOptions.ts	fonaco	todo			
+src/vs/editor/browser/config/tabFocus.ts	fonaco	todo			
+src/vs/editor/browser/controller/dragScrolling.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/editContext.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/debugEditContext.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/editContextFactory.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/nativeEditContextRegistry.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/nativeEditContextUtils.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/screenReaderContentRich.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/screenReaderContentSimple.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/screenReaderSupport.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/native/screenReaderUtils.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/screenReaderUtils.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/textArea/textAreaEditContext.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextInput.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextRegistry.ts	fonaco	todo			
+src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextState.ts	fonaco	todo			
+src/vs/editor/browser/controller/mouseHandler.ts	fonaco	todo			
+src/vs/editor/browser/controller/mouseTarget.ts	fonaco	todo			
+src/vs/editor/browser/controller/pointerHandler.ts	fonaco	todo			
+src/vs/editor/browser/coreCommands.ts	fonaco	todo			
+src/vs/editor/browser/dataTransfer.ts	fonaco	todo			
+src/vs/editor/browser/editorBrowser.ts	fonaco	todo			
+src/vs/editor/browser/editorDom.ts	fonaco	todo			
+src/vs/editor/browser/editorExtensions.ts	fonaco	todo			
+src/vs/editor/browser/editorMarkdownSanitizer.ts	fonaco	todo			
+src/vs/editor/browser/gpu/atlas/atlas.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/atlas/textureAtlas.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/atlas/textureAtlasPage.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/atlas/textureAtlasShelfAllocator.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/atlas/textureAtlasSlabAllocator.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/bufferDirtyTracker.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/contentSegmenter.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/css/decorationCssRuleExtractor.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/css/decorationStyleCache.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/gpu.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/gpuDisposable.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/gpuUtils.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/objectCollectionBuffer.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/raster/glyphRasterizer.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/raster/raster.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/rectangleRenderer.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/rectangleRenderer.wgsl.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/renderStrategy/baseRenderStrategy.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/renderStrategy/fullFileRenderStrategy.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/renderStrategy/fullFileRenderStrategy.wgsl.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/renderStrategy/viewportRenderStrategy.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/taskQueue.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/gpu/viewGpuContext.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/browser/observableCodeEditor.ts	fonaco	todo			
+src/vs/editor/browser/services/abstractCodeEditorService.ts	fonaco	todo			
+src/vs/editor/browser/services/bulkEditService.ts	fonaco	todo			
+src/vs/editor/browser/services/codeEditorService.ts	fonaco	todo			
+src/vs/editor/browser/services/contribution.ts	fonaco	todo			
+src/vs/editor/browser/services/diffAlgorithmRollout.ts	fonaco	todo			
+src/vs/editor/browser/services/editorWorkerService.ts	fonaco	todo			
+src/vs/editor/browser/services/inlineCompletionsService.ts	fonaco	todo			
+src/vs/editor/browser/services/markerDecorations.ts	fonaco	todo			
+src/vs/editor/browser/services/openerService.ts	fonaco	todo			
+src/vs/editor/browser/services/renameSymbolTrackerService.ts	fonaco	todo			
+src/vs/editor/browser/stableEditorScroll.ts	fonaco	todo			
+src/vs/editor/browser/triggerInlineEditCommandsRegistry.ts	fonaco	todo			
+src/vs/editor/browser/view.ts	fonaco	todo			
+src/vs/editor/browser/view/domLineBreaksComputer.ts	fonaco	todo			
+src/vs/editor/browser/view/dynamicViewOverlay.ts	fonaco	todo			
+src/vs/editor/browser/view/renderingContext.ts	fonaco	todo			
+src/vs/editor/browser/view/viewController.ts	fonaco	todo			
+src/vs/editor/browser/view/viewLayer.ts	fonaco	todo			
+src/vs/editor/browser/view/viewOverlays.ts	fonaco	todo			
+src/vs/editor/browser/view/viewPart.ts	fonaco	todo			
+src/vs/editor/browser/view/viewUserInputEvents.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/blockDecorations/blockDecorations.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/decorations/decorations.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorScrollbar/editorScrollbar.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewDecorations.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewGpu.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewGuides.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewLineState.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewMinimap.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewModelSync.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewOverviewRuler.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewSurfaces.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewTextStyles.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewTypes.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/gpuMark/gpuMark.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/indentGuides/indentGuides.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/linesDecorations/linesDecorations.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/margin/margin.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/marginDecorations/marginDecorations.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/minimap/minimap.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/minimap/minimapCharRenderer.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/minimap/minimapCharRendererFactory.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/minimap/minimapCharSheet.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/minimap/minimapDirtyRows.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/minimap/minimapPreBaked.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/overviewRuler/overviewRuler.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/rulers/rulers.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/rulersGpu/rulersGpu.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/scrollDecoration/scrollDecoration.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/selections/selections.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewCursors/viewCursor.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewCursors/viewCursors.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewLines/domReadingContext.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewLines/rangeUtil.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewLines/viewLine.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewLines/viewLineOptions.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewLines/viewLines.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewLinesGpu/viewLinesGpu.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/viewZones/viewZones.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/whitespace/whitespace.ts	fonaco	todo			
+src/vs/editor/browser/viewParts/wordWrapIndicator/wordWrapIndicator.ts	fonaco	todo			
+src/vs/editor/browser/widget/codeEditor/codeEditorContributions.ts	fonaco	todo			
+src/vs/editor/browser/widget/codeEditor/codeEditorWidget.ts	fonaco	todo			
+src/vs/editor/browser/widget/codeEditor/embeddedCodeEditorWidget.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/commands.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/components/accessibleDiffViewer.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/components/diffEditorDecorations.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/components/diffEditorEditors.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/components/diffEditorSash.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/copySelection.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/diffEditorViewZones.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/inlineDiffDeletedCodeMargin.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/renderLines.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/delegatingEditorImpl.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/diffEditor.contribution.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/diffEditorOptions.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/diffEditorViewModel.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/diffEditorWidget.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/diffProviderFactoryService.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/embeddedDiffEditorWidget.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/features/gutterFeature.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/features/hideUnchangedRegionsFeature.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/features/movedBlocksLinesFeature.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/features/overviewRulerFeature.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/features/revertButtonsFeature.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/registrations.contribution.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/utils.ts	fonaco	todo			
+src/vs/editor/browser/widget/diffEditor/utils/editorGutter.ts	fonaco	todo			
+src/vs/editor/browser/widget/markdownRenderer/browser/editorMarkdownCodeBlockRenderer.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/colors.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/compressedVirtualizedScrollLayout.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/compressedVirtualizedScrollView.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/diffEditorItemTemplate.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/model.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorLogging.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorOptions.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorViewModel.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorWidget.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorWidgetImpl.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/utils.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/virtualizedItemManager.ts	fonaco	todo			
+src/vs/editor/browser/widget/multiDiffEditor/workbenchUIElementFactory.ts	fonaco	todo			
+src/vs/editor/common/commands/columnSelectionPasteCommand.ts	donaco	todo			
+src/vs/editor/common/commands/replaceCommand.ts	donaco	todo			
+src/vs/editor/common/commands/shiftCommand.ts	donaco	todo			
+src/vs/editor/common/commands/surroundSelectionCommand.ts	donaco	todo			
+src/vs/editor/common/commands/trimTrailingWhitespaceCommand.ts	donaco	todo			
+src/vs/editor/common/config/diffEditor.ts	donaco	todo			
+src/vs/editor/common/config/editorConfiguration.ts	donaco	todo			
+src/vs/editor/common/config/editorConfigurationSchema.ts	donaco	todo			
+src/vs/editor/common/config/editorOptions.ts	donaco	todo			
+src/vs/editor/common/config/editorZoom.ts	donaco	todo			
+src/vs/editor/common/config/fontInfo.ts	donaco	todo			
+src/vs/editor/common/config/fontInfoFromSettings.ts	donaco	todo			
+src/vs/editor/common/coordinatesConverter.ts	donaco	todo			
+src/vs/editor/common/core/2d/dimension.ts	donaco	todo			
+src/vs/editor/common/core/2d/point.ts	donaco	todo			
+src/vs/editor/common/core/2d/rect.ts	donaco	todo			
+src/vs/editor/common/core/2d/size.ts	donaco	todo			
+src/vs/editor/common/core/characterClassifier.ts	donaco	todo			
+src/vs/editor/common/core/cursorColumns.ts	donaco	todo			
+src/vs/editor/common/core/editOperation.ts	donaco	todo			
+src/vs/editor/common/core/editorColorRegistry.ts	donaco	todo			
+src/vs/editor/common/core/edits/arrayEdit.ts	donaco	todo			
+src/vs/editor/common/core/edits/edit.ts	donaco	todo			
+src/vs/editor/common/core/edits/lengthEdit.ts	donaco	todo			
+src/vs/editor/common/core/edits/lineEdit.ts	donaco	todo			
+src/vs/editor/common/core/edits/stringEdit.ts	donaco	todo			
+src/vs/editor/common/core/edits/textEdit.ts	donaco	todo			
+src/vs/editor/common/core/misc/eolCounter.ts	donaco	todo			
+src/vs/editor/common/core/misc/indentation.ts	donaco	todo			
+src/vs/editor/common/core/misc/rgba.ts	donaco	todo			
+src/vs/editor/common/core/misc/textModelDefaults.ts	donaco	todo			
+src/vs/editor/common/core/position.ts	donaco	todo			
+src/vs/editor/common/core/range.ts	donaco	todo			
+src/vs/editor/common/core/ranges/columnRange.ts	donaco	todo			
+src/vs/editor/common/core/ranges/lineRange.ts	donaco	todo			
+src/vs/editor/common/core/ranges/offsetRange.ts	donaco	todo			
+src/vs/editor/common/core/ranges/rangeMapping.ts	donaco	todo			
+src/vs/editor/common/core/ranges/rangeSingleLine.ts	donaco	todo			
+src/vs/editor/common/core/selection.ts	donaco	todo			
+src/vs/editor/common/core/stringBuilder.ts	donaco	todo			
+src/vs/editor/common/core/text/abstractText.ts	donaco	todo			
+src/vs/editor/common/core/text/getPositionOffsetTransformerFromTextModel.ts	donaco	todo			
+src/vs/editor/common/core/text/positionToOffset.ts	donaco	todo			
+src/vs/editor/common/core/text/positionToOffsetImpl.ts	donaco	todo			
+src/vs/editor/common/core/text/textLength.ts	donaco	todo			
+src/vs/editor/common/core/textChange.ts	donaco	todo			
+src/vs/editor/common/core/wordCharacterClassifier.ts	donaco	todo			
+src/vs/editor/common/core/wordHelper.ts	donaco	todo			
+src/vs/editor/common/cursor/cursor.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorAtomicMoveOperations.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorCollection.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorColumnSelection.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorContext.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorDeleteOperations.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorMoveCommands.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorMoveOperations.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorTypeEditOperations.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorTypeOperations.ts	donaco	todo			
+src/vs/editor/common/cursor/cursorWordOperations.ts	donaco	todo			
+src/vs/editor/common/cursor/oneCursor.ts	donaco	todo			
+src/vs/editor/common/cursorCommon.ts	donaco	todo			
+src/vs/editor/common/cursorEvents.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/dynamicProgrammingDiffing.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/myersDiffAlgorithm.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/computeMovedLines.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/heuristicSequenceOptimizations.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/lineSequence.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/linesSliceCharSequence.ts	donaco	todo			
+src/vs/editor/common/diff/defaultLinesDiffComputer/utils.ts	donaco	todo			
+src/vs/editor/common/diff/documentDiffProvider.ts	donaco	todo			
+src/vs/editor/common/diff/externalLinesDiffComputer.ts	donaco	todo			
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	donaco	todo			
+src/vs/editor/common/diff/linesDiffComputer.ts	donaco	todo			
+src/vs/editor/common/diff/linesDiffComputers.ts	donaco	todo			
+src/vs/editor/common/diff/linesDiffWithFallback.ts	donaco	todo			
+src/vs/editor/common/diff/rangeMapping.ts	donaco	todo			
+src/vs/editor/common/diff/verifyLinesDiff.ts	donaco	todo			
+src/vs/editor/common/editorAction.ts	donaco	todo			
+src/vs/editor/common/editorCommon.ts	donaco	todo			
+src/vs/editor/common/editorContextKeys.ts	donaco	todo			
+src/vs/editor/common/editorFeatures.ts	donaco	todo			
+src/vs/editor/common/editorTheme.ts	donaco	todo			
+src/vs/editor/common/encodedTokenAttributes.ts	donaco	todo			
+src/vs/editor/common/inputMode.ts	donaco	todo			
+src/vs/editor/common/languageFeatureRegistry.ts	donaco	todo			
+src/vs/editor/common/languageSelector.ts	donaco	todo			
+src/vs/editor/common/languages.ts	donaco	todo			
+src/vs/editor/common/languages/autoIndent.ts	donaco	todo			
+src/vs/editor/common/languages/defaultDocumentColorsComputer.ts	donaco	todo			
+src/vs/editor/common/languages/enterAction.ts	donaco	todo			
+src/vs/editor/common/languages/language.ts	donaco	todo			
+src/vs/editor/common/languages/languageConfiguration.ts	donaco	todo			
+src/vs/editor/common/languages/languageConfigurationRegistry.ts	donaco	todo			
+src/vs/editor/common/languages/linkComputer.ts	donaco	todo			
+src/vs/editor/common/languages/modesRegistry.ts	donaco	todo			
+src/vs/editor/common/languages/nullTokenize.ts	donaco	todo			
+src/vs/editor/common/languages/supports.ts	donaco	todo			
+src/vs/editor/common/languages/supports/characterPair.ts	donaco	todo			
+src/vs/editor/common/languages/supports/electricCharacter.ts	donaco	todo			
+src/vs/editor/common/languages/supports/indentRules.ts	donaco	todo			
+src/vs/editor/common/languages/supports/indentationLineProcessor.ts	donaco	todo			
+src/vs/editor/common/languages/supports/inplaceReplaceSupport.ts	donaco	todo			
+src/vs/editor/common/languages/supports/languageBracketsConfiguration.ts	donaco	todo			
+src/vs/editor/common/languages/supports/onEnter.ts	donaco	todo			
+src/vs/editor/common/languages/supports/richEditBrackets.ts	donaco	todo			
+src/vs/editor/common/languages/supports/tokenization.ts	donaco	todo			
+src/vs/editor/common/languages/textToHtmlTokenizer.ts	donaco	todo			
+src/vs/editor/common/model.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/ast.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/beforeEditPositionMapper.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/bracketPairsTree.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/brackets.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/combineTextEditInfos.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/concat23Trees.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/length.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/nodeReader.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/parser.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/smallImmutableSet.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.ts	donaco	todo			
+src/vs/editor/common/model/bracketPairsTextModelPart/fixBrackets.ts	donaco	todo			
+src/vs/editor/common/model/decorationProvider.ts	donaco	todo			
+src/vs/editor/common/model/editStack.ts	donaco	todo			
+src/vs/editor/common/model/fixedArray.ts	donaco	todo			
+src/vs/editor/common/model/guidesTextModelPart.ts	donaco	todo			
+src/vs/editor/common/model/indentationGuesser.ts	donaco	todo			
+src/vs/editor/common/model/intervalTree.ts	donaco	todo			
+src/vs/editor/common/model/mirrorTextModel.ts	donaco	todo			
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	donaco	todo			
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	donaco	todo			
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBufferBuilder.ts	donaco	todo			
+src/vs/editor/common/model/pieceTreeTextBuffer/rbTreeBase.ts	donaco	todo			
+src/vs/editor/common/model/prefixSumComputer.ts	donaco	todo			
+src/vs/editor/common/model/textModel.ts	donaco	todo			
+src/vs/editor/common/model/textModelPart.ts	donaco	todo			
+src/vs/editor/common/model/textModelSearch.ts	donaco	todo			
+src/vs/editor/common/model/textModelStringEdit.ts	donaco	todo			
+src/vs/editor/common/model/textModelText.ts	donaco	todo			
+src/vs/editor/common/model/textModelTokens.ts	donaco	todo			
+src/vs/editor/common/model/tokens/abstractSyntaxTokenBackend.ts	donaco	todo			
+src/vs/editor/common/model/tokens/annotations.ts	donaco	todo			
+src/vs/editor/common/model/tokens/tokenizationFontDecorationsProvider.ts	donaco	todo			
+src/vs/editor/common/model/tokens/tokenizationTextModelPart.ts	donaco	todo			
+src/vs/editor/common/model/tokens/tokenizerSyntaxTokenBackend.ts	donaco	todo			
+src/vs/editor/common/model/tokens/treeSitter/cursorUtils.ts	donaco	todo			
+src/vs/editor/common/model/tokens/treeSitter/tokenStore.ts	donaco	todo			
+src/vs/editor/common/model/tokens/treeSitter/treeSitterSyntaxTokenBackend.ts	donaco	todo			
+src/vs/editor/common/model/tokens/treeSitter/treeSitterTokenizationImpl.ts	donaco	todo			
+src/vs/editor/common/model/tokens/treeSitter/treeSitterTree.ts	donaco	todo			
+src/vs/editor/common/model/utils.ts	donaco	todo			
+src/vs/editor/common/modelLineProjectionData.ts	donaco	todo			
+src/vs/editor/common/multiDiffEditor.ts	donaco	todo			
+src/vs/editor/common/services/completionsEnablement.ts	donaco	todo			
+src/vs/editor/common/services/diffTiming.ts	donaco	todo			
+src/vs/editor/common/services/editorBaseApi.ts	donaco	todo			
+src/vs/editor/common/services/editorWebWorker.ts	donaco	todo			
+src/vs/editor/common/services/editorWebWorkerMain.ts	donaco	todo			
+src/vs/editor/common/services/editorWorker.ts	donaco	todo			
+src/vs/editor/common/services/editorWorkerHost.ts	donaco	todo			
+src/vs/editor/common/services/findSectionHeaders.ts	donaco	todo			
+src/vs/editor/common/services/getIconClasses.ts	donaco	todo			
+src/vs/editor/common/services/inMemoryTextModelService.ts	donaco	todo			
+src/vs/editor/common/services/languageFeatureDebounce.ts	donaco	todo			
+src/vs/editor/common/services/languageFeatures.ts	donaco	todo			
+src/vs/editor/common/services/languageFeaturesService.ts	donaco	todo			
+src/vs/editor/common/services/languageService.ts	donaco	todo			
+src/vs/editor/common/services/languagesAssociations.ts	donaco	todo			
+src/vs/editor/common/services/languagesRegistry.ts	donaco	todo			
+src/vs/editor/common/services/markerDecorations.ts	donaco	todo			
+src/vs/editor/common/services/markerDecorationsService.ts	donaco	todo			
+src/vs/editor/common/services/model.ts	donaco	todo			
+src/vs/editor/common/services/modelService.ts	donaco	todo			
+src/vs/editor/common/services/modelUndoRedoParticipant.ts	donaco	todo			
+src/vs/editor/common/services/resolverService.ts	donaco	todo			
+src/vs/editor/common/services/semanticTokensDto.ts	donaco	todo			
+src/vs/editor/common/services/semanticTokensProviderStyling.ts	donaco	todo			
+src/vs/editor/common/services/semanticTokensStyling.ts	donaco	todo			
+src/vs/editor/common/services/semanticTokensStylingService.ts	donaco	todo			
+src/vs/editor/common/services/textModelSync/textModelSync.impl.ts	donaco	todo			
+src/vs/editor/common/services/textModelSync/textModelSync.protocol.ts	donaco	todo			
+src/vs/editor/common/services/textResourceConfiguration.ts	donaco	todo			
+src/vs/editor/common/services/textResourceConfigurationService.ts	donaco	todo			
+src/vs/editor/common/services/treeSitter/treeSitterLibraryService.ts	donaco	todo			
+src/vs/editor/common/services/treeSitter/treeSitterThemeService.ts	donaco	todo			
+src/vs/editor/common/services/treeViewsDnd.ts	donaco	todo			
+src/vs/editor/common/services/treeViewsDndService.ts	donaco	todo			
+src/vs/editor/common/services/unicodeTextModelHighlighter.ts	donaco	todo			
+src/vs/editor/common/standalone/standaloneEnums.ts	donaco	todo			
+src/vs/editor/common/standaloneStrings.ts	donaco	todo			
+src/vs/editor/common/textModelBracketPairs.ts	donaco	todo			
+src/vs/editor/common/textModelEditSource.ts	donaco	todo			
+src/vs/editor/common/textModelEvents.ts	donaco	todo			
+src/vs/editor/common/textModelGuides.ts	donaco	todo			
+src/vs/editor/common/tokenizationRegistry.ts	donaco	todo			
+src/vs/editor/common/tokenizationTextModelPart.ts	donaco	todo			
+src/vs/editor/common/tokens/common.ts	donaco	todo			
+src/vs/editor/common/tokens/contiguousMultilineTokens.ts	donaco	todo			
+src/vs/editor/common/tokens/contiguousMultilineTokensBuilder.ts	donaco	todo			
+src/vs/editor/common/tokens/contiguousTokensEditing.ts	donaco	todo			
+src/vs/editor/common/tokens/contiguousTokensStore.ts	donaco	todo			
+src/vs/editor/common/tokens/lineTokens.ts	donaco	todo			
+src/vs/editor/common/tokens/sparseMultilineTokens.ts	donaco	todo			
+src/vs/editor/common/tokens/sparseTokensStore.ts	donaco	todo			
+src/vs/editor/common/tokens/tokenWithTextArray.ts	donaco	todo			
+src/vs/editor/common/viewEventHandler.ts	donaco	todo			
+src/vs/editor/common/viewEvents.ts	donaco	todo			
+src/vs/editor/common/viewLayout/lineDecorations.ts	donaco	todo			
+src/vs/editor/common/viewLayout/lineHeights.ts	donaco	todo			
+src/vs/editor/common/viewLayout/linePart.ts	donaco	todo			
+src/vs/editor/common/viewLayout/linesLayout.ts	donaco	todo			
+src/vs/editor/common/viewLayout/viewLayout.ts	donaco	todo			
+src/vs/editor/common/viewLayout/viewLineRenderer.ts	donaco	todo			
+src/vs/editor/common/viewLayout/viewLinesViewportData.ts	donaco	todo			
+src/vs/editor/common/viewModel.ts	donaco	todo			
+src/vs/editor/common/viewModel/glyphLanesModel.ts	donaco	todo			
+src/vs/editor/common/viewModel/inlineDecorations.ts	donaco	todo			
+src/vs/editor/common/viewModel/minimapTokensColorTracker.ts	donaco	todo			
+src/vs/editor/common/viewModel/modelLineProjection.ts	donaco	todo			
+src/vs/editor/common/viewModel/monospaceLineBreaksComputer.ts	donaco	todo			
+src/vs/editor/common/viewModel/overviewZoneManager.ts	donaco	todo			
+src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	donaco	todo			
+src/vs/editor/common/viewModel/viewContext.ts	donaco	todo			
+src/vs/editor/common/viewModel/viewModelDecoration.ts	donaco	todo			
+src/vs/editor/common/viewModel/viewModelDecorations.ts	donaco	todo			
+src/vs/editor/common/viewModel/viewModelImpl.ts	donaco	todo			
+src/vs/editor/common/viewModel/viewModelLines.ts	donaco	todo			
+src/vs/editor/common/viewModelEventDispatcher.ts	donaco	todo			
+src/vs/editor/contrib/anchorSelect/browser/anchorSelect.ts	tbd	todo			
+src/vs/editor/contrib/bracketMatching/browser/bracketMatching.ts	tbd	todo			
+src/vs/editor/contrib/caretOperations/browser/caretOperations.ts	tbd	todo			
+src/vs/editor/contrib/caretOperations/browser/moveCaretCommand.ts	tbd	todo			
+src/vs/editor/contrib/caretOperations/browser/transpose.ts	tbd	todo			
+src/vs/editor/contrib/clipboard/browser/clipboard.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/browser/codeAction.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/browser/codeActionCommands.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/browser/codeActionContributions.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/browser/codeActionController.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/browser/codeActionKeybindingResolver.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/browser/codeActionMenu.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/browser/codeActionModel.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/browser/lightBulbWidget.ts	tbd	todo			
+src/vs/editor/contrib/codeAction/common/types.ts	tbd	todo			
+src/vs/editor/contrib/codelens/browser/codeLensCache.ts	tbd	todo			
+src/vs/editor/contrib/codelens/browser/codelens.ts	tbd	todo			
+src/vs/editor/contrib/codelens/browser/codelensController.ts	tbd	todo			
+src/vs/editor/contrib/codelens/browser/codelensWidget.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/color.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorDetector.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerContribution.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerModel.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerParticipantUtils.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerBody.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerCloseButton.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerHeader.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerInsertButton.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerSaturationBox.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerParts/colorPickerStrip.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/colorPickerWidget.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/defaultDocumentColorProvider.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/hoverColorPicker/hoverColorPicker.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/hoverColorPicker/hoverColorPickerContribution.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/hoverColorPicker/hoverColorPickerParticipant.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerActions.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerController.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerParticipant.ts	tbd	todo			
+src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerWidget.ts	tbd	todo			
+src/vs/editor/contrib/comment/browser/blockCommentCommand.ts	tbd	todo			
+src/vs/editor/contrib/comment/browser/comment.ts	tbd	todo			
+src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	tbd	todo			
+src/vs/editor/contrib/contextmenu/browser/contextmenu.ts	tbd	todo			
+src/vs/editor/contrib/cursorUndo/browser/cursorUndo.ts	tbd	todo			
+src/vs/editor/contrib/diffEditorBreadcrumbs/browser/contribution.ts	tbd	todo			
+src/vs/editor/contrib/dnd/browser/dnd.ts	tbd	todo			
+src/vs/editor/contrib/dnd/browser/dragAndDropCommand.ts	tbd	todo			
+src/vs/editor/contrib/documentSymbols/browser/documentSymbols.ts	tbd	todo			
+src/vs/editor/contrib/documentSymbols/browser/outlineModel.ts	tbd	todo			
+src/vs/editor/contrib/dropOrPasteInto/browser/copyPasteContribution.ts	tbd	todo			
+src/vs/editor/contrib/dropOrPasteInto/browser/copyPasteController.ts	tbd	todo			
+src/vs/editor/contrib/dropOrPasteInto/browser/defaultProviders.ts	tbd	todo			
+src/vs/editor/contrib/dropOrPasteInto/browser/dropIntoEditorContribution.ts	tbd	todo			
+src/vs/editor/contrib/dropOrPasteInto/browser/dropIntoEditorController.ts	tbd	todo			
+src/vs/editor/contrib/dropOrPasteInto/browser/edit.ts	tbd	todo			
+src/vs/editor/contrib/dropOrPasteInto/browser/pasteEditSession.ts	tbd	todo			
+src/vs/editor/contrib/dropOrPasteInto/browser/postEditWidget.ts	tbd	todo			
+src/vs/editor/contrib/editorState/browser/editorState.ts	tbd	todo			
+src/vs/editor/contrib/editorState/browser/keybindingCancellation.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/findController.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/findDecorations.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/findModel.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/findOptionsWidget.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/findState.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/findWidget.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/findWidgetSearchHistory.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/replaceAllCommand.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/replacePattern.ts	tbd	todo			
+src/vs/editor/contrib/find/browser/replaceWidgetHistory.ts	tbd	todo			
+src/vs/editor/contrib/floatingMenu/browser/floatingMenu.contribution.ts	tbd	todo			
+src/vs/editor/contrib/floatingMenu/browser/floatingMenu.ts	tbd	todo			
+src/vs/editor/contrib/folding/browser/folding.ts	tbd	todo			
+src/vs/editor/contrib/folding/browser/foldingDecorations.ts	tbd	todo			
+src/vs/editor/contrib/folding/browser/foldingModel.ts	tbd	todo			
+src/vs/editor/contrib/folding/browser/foldingRanges.ts	tbd	todo			
+src/vs/editor/contrib/folding/browser/hiddenRangeModel.ts	tbd	todo			
+src/vs/editor/contrib/folding/browser/indentRangeProvider.ts	tbd	todo			
+src/vs/editor/contrib/folding/browser/syntaxRangeProvider.ts	tbd	todo			
+src/vs/editor/contrib/fontZoom/browser/fontZoom.ts	tbd	todo			
+src/vs/editor/contrib/format/browser/format.ts	tbd	todo			
+src/vs/editor/contrib/format/browser/formatActions.ts	tbd	todo			
+src/vs/editor/contrib/format/browser/formattingEdit.ts	tbd	todo			
+src/vs/editor/contrib/gotoError/browser/gotoError.ts	tbd	todo			
+src/vs/editor/contrib/gotoError/browser/gotoErrorWidget.ts	tbd	todo			
+src/vs/editor/contrib/gotoError/browser/markerNavigationService.ts	tbd	todo			
+src/vs/editor/contrib/gotoError/browser/markerSelectionStatus.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/goToCommands.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/goToSymbol.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/link/clickLinkGesture.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/peek/referencesController.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/peek/referencesTree.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/peek/referencesWidget.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/referencesModel.ts	tbd	todo			
+src/vs/editor/contrib/gotoSymbol/browser/symbolNavigation.ts	tbd	todo			
+src/vs/editor/contrib/gpu/browser/gpuActions.ts	-	skip			WebGPU rendering; the views draw natively
+src/vs/editor/contrib/hover/browser/contentHoverComputer.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/contentHoverController.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/contentHoverRendered.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/contentHoverStatusBar.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/contentHoverTypes.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/contentHoverWidget.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/contentHoverWidgetWrapper.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/getHover.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/glyphHoverComputer.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/glyphHoverController.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/glyphHoverWidget.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/hoverAccessibleViews.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/hoverActionIds.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/hoverActions.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/hoverContribution.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/hoverCopyButton.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/hoverOperation.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/hoverTypes.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/hoverUtils.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/markdownHoverParticipant.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/markerHoverParticipant.ts	tbd	todo			
+src/vs/editor/contrib/hover/browser/resizableContentWidget.ts	tbd	todo			
+src/vs/editor/contrib/inPlaceReplace/browser/inPlaceReplace.ts	tbd	todo			
+src/vs/editor/contrib/inPlaceReplace/browser/inPlaceReplaceCommand.ts	tbd	todo			
+src/vs/editor/contrib/indentation/browser/indentation.ts	tbd	todo			
+src/vs/editor/contrib/indentation/common/indentUtils.ts	tbd	todo			
+src/vs/editor/contrib/indentation/common/indentation.ts	tbd	todo			
+src/vs/editor/contrib/inlayHints/browser/inlayHints.ts	tbd	todo			
+src/vs/editor/contrib/inlayHints/browser/inlayHintsContribution.ts	tbd	todo			
+src/vs/editor/contrib/inlayHints/browser/inlayHintsController.ts	tbd	todo			
+src/vs/editor/contrib/inlayHints/browser/inlayHintsHover.ts	tbd	todo			
+src/vs/editor/contrib/inlayHints/browser/inlayHintsLocations.ts	tbd	todo			
+src/vs/editor/contrib/inlineCompletions/browser/controller/commandIds.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/controller/commands.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/controller/common.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/controller/inlineCompletionContextKeys.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/controller/inlineCompletionsController.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/hintsWidget/hoverParticipant.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/hintsWidget/inlineCompletionsHintsWidget.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/inlineCompletions.contribution.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/inlineCompletionsAccessibleView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/InlineSuggestAlternativeAction.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/changeRecorder.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/computeGhostText.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/editKind.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/ghostText.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/graph.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/inlineCompletionIsVisible.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/inlineCompletionsModel.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/inlineCompletionsSource.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/inlineSuggestionItem.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/provideInlineCompletions.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/renameSymbolProcessor.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/singleTextEditHelpers.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/suggestWidgetAdapter.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/textModelValueReference.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/model/typingSpeed.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/structuredLogger.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/telemetry.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/utils.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/ghostText/ghostTextView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/components/gutterIndicatorMenu.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/components/gutterIndicatorView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditWithChanges.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsModel.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsNewUsers.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViewInterface.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViewProducer.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/debugVisualization.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsCollapsedView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsCustomView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsDeletionView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsInsertionView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsLineReplacementView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsSideBySideView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsWordReplacementView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/jumpToView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/longDistanceHint/inlineEditsLongDistanceHint.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/longDistanceHint/longDistancePreviewEditor.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/longDistanceHint/longDistnaceWidgetPlacement.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/originalEditorInlineDiffView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/theme.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/utils/flexBoxLayout.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/utils/towersLayout.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/utils/utils.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineSuggestionsView.ts	-	skip			AI features are out of scope
+src/vs/editor/contrib/inlineProgress/browser/inlineProgress.ts	tbd	todo			
+src/vs/editor/contrib/insertFinalNewLine/browser/insertFinalNewLine.ts	tbd	todo			
+src/vs/editor/contrib/insertFinalNewLine/browser/insertFinalNewLineCommand.ts	tbd	todo			
+src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	tbd	todo			
+src/vs/editor/contrib/linesOperations/browser/copyLinesCommand.ts	tbd	todo			
+src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	tbd	todo			
+src/vs/editor/contrib/linesOperations/browser/moveLinesCommand.ts	tbd	todo			
+src/vs/editor/contrib/linesOperations/browser/sortLinesCommand.ts	tbd	todo			
+src/vs/editor/contrib/linkedEditing/browser/linkedEditing.ts	tbd	todo			
+src/vs/editor/contrib/links/browser/getLinks.ts	tbd	todo			
+src/vs/editor/contrib/links/browser/links.ts	tbd	todo			
+src/vs/editor/contrib/longLinesHelper/browser/longLinesHelper.ts	tbd	todo			
+src/vs/editor/contrib/message/browser/messageController.ts	tbd	todo			
+src/vs/editor/contrib/middleScroll/browser/middleScroll.contribution.ts	tbd	todo			
+src/vs/editor/contrib/middleScroll/browser/middleScrollController.ts	tbd	todo			
+src/vs/editor/contrib/multicursor/browser/multicursor.ts	tbd	todo			
+src/vs/editor/contrib/parameterHints/browser/parameterHints.ts	tbd	todo			
+src/vs/editor/contrib/parameterHints/browser/parameterHintsModel.ts	tbd	todo			
+src/vs/editor/contrib/parameterHints/browser/parameterHintsWidget.ts	tbd	todo			
+src/vs/editor/contrib/parameterHints/browser/provideSignatureHelp.ts	tbd	todo			
+src/vs/editor/contrib/peekView/browser/peekView.ts	tbd	todo			
+src/vs/editor/contrib/placeholderText/browser/placeholderText.contribution.ts	tbd	todo			
+src/vs/editor/contrib/placeholderText/browser/placeholderTextContribution.ts	tbd	todo			
+src/vs/editor/contrib/quickAccess/browser/commandsQuickAccess.ts	tbd	todo			
+src/vs/editor/contrib/quickAccess/browser/editorNavigationQuickAccess.ts	tbd	todo			
+src/vs/editor/contrib/quickAccess/browser/gotoLineQuickAccess.ts	tbd	todo			
+src/vs/editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.ts	tbd	todo			
+src/vs/editor/contrib/readOnlyMessage/browser/contribution.ts	tbd	todo			
+src/vs/editor/contrib/rename/browser/rename.ts	tbd	todo			
+src/vs/editor/contrib/rename/browser/renameWidget.ts	tbd	todo			
+src/vs/editor/contrib/sectionHeaders/browser/sectionHeaders.ts	tbd	todo			
+src/vs/editor/contrib/semanticTokens/browser/documentSemanticTokens.ts	tbd	todo			
+src/vs/editor/contrib/semanticTokens/browser/viewportSemanticTokens.ts	tbd	todo			
+src/vs/editor/contrib/semanticTokens/common/getSemanticTokens.ts	tbd	todo			
+src/vs/editor/contrib/semanticTokens/common/semanticTokensConfig.ts	tbd	todo			
+src/vs/editor/contrib/smartSelect/browser/bracketSelections.ts	tbd	todo			
+src/vs/editor/contrib/smartSelect/browser/smartSelect.ts	tbd	todo			
+src/vs/editor/contrib/smartSelect/browser/wordSelections.ts	tbd	todo			
+src/vs/editor/contrib/snippet/browser/snippetController2.ts	tbd	todo			
+src/vs/editor/contrib/snippet/browser/snippetParser.ts	tbd	todo			
+src/vs/editor/contrib/snippet/browser/snippetSession.ts	tbd	todo			
+src/vs/editor/contrib/snippet/browser/snippetVariables.ts	tbd	todo			
+src/vs/editor/contrib/stickyScroll/browser/stickyScrollActions.ts	tbd	todo			
+src/vs/editor/contrib/stickyScroll/browser/stickyScrollContribution.ts	tbd	todo			
+src/vs/editor/contrib/stickyScroll/browser/stickyScrollController.ts	tbd	todo			
+src/vs/editor/contrib/stickyScroll/browser/stickyScrollElement.ts	tbd	todo			
+src/vs/editor/contrib/stickyScroll/browser/stickyScrollModelProvider.ts	tbd	todo			
+src/vs/editor/contrib/stickyScroll/browser/stickyScrollProvider.ts	tbd	todo			
+src/vs/editor/contrib/stickyScroll/browser/stickyScrollWidget.ts	tbd	todo			
+src/vs/editor/contrib/structuralDiff/common/structuralDiff.contribution.ts	tbd	todo			
+src/vs/editor/contrib/structuralDiff/common/structuralDiff.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/completionModel.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggest.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestAlternatives.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestCommitCharacters.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestController.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestInlineCompletions.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestMemory.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestModel.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestOvertypingCapturer.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestWidget.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestWidgetDetails.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestWidgetRenderer.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/suggestWidgetStatus.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/wordContextKey.ts	tbd	todo			
+src/vs/editor/contrib/suggest/browser/wordDistance.ts	tbd	todo			
+src/vs/editor/contrib/symbolIcons/browser/symbolIcons.ts	tbd	todo			
+src/vs/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode.ts	tbd	todo			
+src/vs/editor/contrib/tokenization/browser/tokenization.ts	tbd	todo			
+src/vs/editor/contrib/unicodeHighlighter/browser/bannerController.ts	tbd	todo			
+src/vs/editor/contrib/unicodeHighlighter/browser/unicodeHighlighter.ts	tbd	todo			
+src/vs/editor/contrib/unusualLineTerminators/browser/unusualLineTerminators.ts	tbd	todo			
+src/vs/editor/contrib/wordHighlighter/browser/highlightDecorations.ts	tbd	todo			
+src/vs/editor/contrib/wordHighlighter/browser/textualHighlightProvider.ts	tbd	todo			
+src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	tbd	todo			
+src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	tbd	todo			
+src/vs/editor/contrib/wordPartOperations/browser/wordPartOperations.ts	tbd	todo			
+src/vs/editor/contrib/zoneWidget/browser/zoneWidget.ts	tbd	todo			
+src/vs/editor/editor.all.ts	donaco	todo			
+src/vs/editor/editor.api.ts	donaco	todo			
+src/vs/editor/editor.main.ts	donaco	todo			
+src/vs/editor/editor.worker.start.ts	donaco	todo			
+src/vs/editor/standalone/browser/colorizer.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/iPadShowKeyboard/iPadShowKeyboard.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/inspectTokens/inspectTokens.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/quickAccess/standaloneCommandsQuickAccess.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/quickAccess/standaloneGotoLineQuickAccess.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/quickAccess/standaloneGotoSymbolQuickAccess.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/quickAccess/standaloneHelpQuickAccess.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/quickInput/standaloneQuickInputService.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/referenceSearch/standaloneReferenceSearch.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/services/standaloneWebWorkerService.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneCodeEditor.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneCodeEditorService.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneEditor.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneLanguages.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneLayoutService.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneServices.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneThemeService.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneTreeSitterLibraryService.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/standaloneWebWorker.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/browser/toggleHighContrast/toggleHighContrast.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/common/monarch/monarchCommon.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/common/monarch/monarchCompile.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/common/monarch/monarchLexer.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/common/monarch/monarchTypes.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/common/standaloneTheme.ts	-	skip			Embedding API of the web build
+src/vs/editor/standalone/common/themes.ts	-	skip			Embedding API of the web build

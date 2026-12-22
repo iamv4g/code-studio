@@ -1,0 +1,48 @@
+import 'package:code_studio_tools/ledger.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('units survive a round trip, sorted', () {
+    final content = formatUnits([
+      Unit(upstream: 'b.ts', package: 'donaco', status: UnitStatus.todo),
+      Unit(
+        upstream: 'a.ts',
+        package: 'donaco',
+        status: UnitStatus.verified,
+        dart: 'a.dart',
+        tests: 'a_test.dart;b_test.dart',
+      ),
+    ]);
+    final units = parseUnits(content);
+    expect(units.map((unit) => unit.upstream), ['a.ts', 'b.ts']);
+    expect(units.first.testPaths, ['a_test.dart', 'b_test.dart']);
+    expect(formatUnits(units), content);
+  });
+
+  test('a new unit starts as todo unless it is out of scope', () {
+    final model = defaultUnit('src/vs/editor/common/model/textModel.ts');
+    expect(model.status, UnitStatus.todo);
+    expect(model.package, 'donaco');
+    expect(
+      defaultUnit('src/vs/editor/contrib/find/browser/findModel.ts').package,
+      'tbd',
+    );
+    final ai = defaultUnit(
+      'src/vs/editor/contrib/inlineCompletions/browser/a.ts',
+    );
+    expect(ai.status, UnitStatus.skip);
+    expect(ai.note, isNotEmpty);
+  });
+
+  test('missing tests respect duplicates and excuses', () {
+    expect(missingTests(['a', 'a', 'b', 'c'], ['a', 'b'], ['c']), ['a']);
+  });
+
+  test('reads the upstream marker', () {
+    expect(
+      upstreamTestOf('// Upstream: src/vs/editor/test/a.test.ts\n'),
+      'src/vs/editor/test/a.test.ts',
+    );
+    expect(upstreamTestOf('// nothing'), isNull);
+  });
+}

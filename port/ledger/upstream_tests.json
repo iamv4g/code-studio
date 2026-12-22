@@ -1,0 +1,4240 @@
+{
+ "src/vs/editor/contrib/anchorSelect/test/browser/anchorSelect.test.ts": {
+  "active": [
+   "Go to Selection Anchor reveals the anchor"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/bracketMatching/test/browser/bracketMatching.test.ts": {
+  "active": [
+   "issue #183: jump to matching bracket position",
+   "Jump to next bracket",
+   "Select to next bracket",
+   "issue #1772: jump to enclosing brackets",
+   "issue #43371: argument to not select brackets",
+   "issue #45369: Select to Bracket with multicursor",
+   "Removes brackets"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/caretOperations/test/browser/moveCarretCommand.test.ts": {
+  "active": [
+   "move selection to left",
+   "move selection to right",
+   "move selection to left - from first column - no change",
+   "move selection to right - from last column - no change"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/codeAction/test/browser/codeAction.test.ts": {
+  "active": [
+   "CodeActions are sorted by type, #38623",
+   "getCodeActions should filter by scope",
+   "getCodeActions should forward requested scope to providers",
+   "getCodeActions should not return source code action by default",
+   "getCodeActions should support filtering out some requested source code actions #84602",
+   "getCodeActions no invoke a provider that has been excluded #84602",
+   "getCodeActions should not invoke code action providers filtered out by providedCodeActionKinds"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/codeAction/test/browser/codeActionKeybindingResolver.test.ts": {
+  "active": [
+   "Should match refactor keybindings",
+   "Should prefer most specific keybinding",
+   "Organize imports should still return a keybinding even though it does not have args"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/codeAction/test/browser/codeActionModel.test.ts": {
+  "active": [
+   "Oracle -> marker added",
+   "Oracle -> position changed",
+   "Oracle -> should only auto trigger once for cursor and marker update right after each other",
+   "disposes manually triggered code actions when the editor model is cleared",
+   "does not dispose claimed manual code actions when a canceled automatic request completes",
+   "does not replace manual code actions when a canceled automatic request completes before claim"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/colorPicker/test/browser/colorDetector.test.ts": {
+  "active": [
+   "does not restyle the editor container when there are no color decorations",
+   "sets the decorator size properties once color decorations are shown and removes them on dispose",
+   "sets the decorator size properties when the editor switches to a model with colors",
+   "does not expand color decorations into text typed over deleted colors"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/colorPicker/test/browser/colorPickerPointerMonitor.test.ts": {
+  "active": [],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/contrib/colorPicker/test/browser/defaultDocumentColorProvider.test.ts": {
+  "active": [
+   "Color presentations should not include alpha channel when alpha is 1",
+   "Color presentations should include alpha channel when alpha is not 1",
+   "Color presentations should include alpha channel when alpha is between 0 and 1",
+   "Regression test for issue #243746: opacity should be preserved when switching to hex format",
+   "Regression test for issue #256853: fully opaque colors should not add unnecessary alpha suffix"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/colorPicker/test/browser/hoverColorPicker.test.ts": {
+  "active": [
+   "recognizes the mouse on the decorator of the color the picker shows",
+   "moves the color range of the shown picker when its edits move the color",
+   "forgets the picker when the hover drops it, but not a newer picker"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/comment/test/browser/blockCommentCommand.test.ts": {
+  "active": [
+   "empty selection wraps itself",
+   "invisible selection ignored",
+   "bug9511",
+   "one line selection",
+   "one line selection toggle",
+   "multi line selection",
+   "multi line selection toggle",
+   "fuzzy removes",
+   "bug #30358",
+   "issue #34618",
+   "insertSpace false",
+   "insertSpace false does not remove space"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/comment/test/browser/lineCommentCommand.test.ts": {
+  "active": [
+   "comment single line",
+   "case insensitive",
+   "comment with token column fixed",
+   "_analyzeLines",
+   "_normalizeInsertionPoint",
+   "detects indentation",
+   "detects mixed indentation",
+   "ignores whitespace lines",
+   "removes its own",
+   "works in only whitespace",
+   "bug 9697 - whitespace before comment token",
+   "bug 10162 - line comment before caret",
+   "comment single line - leading whitespace",
+   "ignores invisible selection",
+   "multiple lines",
+   "multiple modes on multiple lines",
+   "toggle single line",
+   "toggle multiple lines",
+   "issue #5964: Ctrl+/ to create comment when cursor is at the beginning of the line puts the cursor in a strange position",
+   "issue #35673: Comment hotkeys throws the cursor before the comment",
+   "issue #2837 \"Add Line Comment\" fault when blank lines involved",
+   "issue #47004: Toggle comments shouldn't move cursor",
+   "insertSpace false",
+   "insertSpace false does not remove space",
+   "#352537: comment token ending with a space does not get a second space",
+   "does not ignore whitespace lines",
+   "removes its own",
+   "works in only whitespace",
+   "comments single line",
+   "detects indentation",
+   "fall back to block comment command",
+   "fall back to block comment command - toggle",
+   "bug 9513 - expand single line to uncomment auto block",
+   "bug 9691 - always expand selection to line boundaries",
+   "no selection => uses indentation",
+   "can remove",
+   "issue #993: Remove comment does not work consistently in HTML",
+   "issue #24047 (part 1): Commenting code in JSX files",
+   "issue #24047 (part 2): Commenting code in JSX files",
+   "issue #36173: Commenting code in JSX tag body"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/cursorUndo/test/browser/cursorUndo.test.ts": {
+  "active": [
+   "issue #82535: Edge case with cursorUndo",
+   "issue #82535: Edge case with cursorUndo (reverse)"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/documentSymbols/test/browser/outlineModel.test.ts": {
+  "active": [
+   "OutlineModel#create, cached",
+   "OutlineModel#create, cached/cancel",
+   "OutlineModel#create, cancelling an older version keeps the request of the newer version",
+   "OutlineModel#create, a reply after cancellation builds no outline",
+   "OutlineElement - updateMarker",
+   "OutlineElement - updateMarker, 2",
+   "OutlineElement - updateMarker/multiple groups",
+   "OutlineElement - updateMarker, elements without markers don't scan all markers"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/dropOrPasteInto/test/browser/copyPasteController.test.ts": {
+  "active": [
+   "finishedPaste reports cancellation of an explicit paste"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/contrib/dropOrPasteInto/test/browser/editSort.test.ts": {
+  "active": [
+   "Should noop for empty edits",
+   "Yielded to edit should get sorted after target",
+   "Should handle chain of yield to",
+   "Should not reorder when yield to isn't used"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/editorState/test/browser/editorState.test.ts": {
+  "active": [
+   "empty editor state should be valid",
+   "different model URIs should be invalid",
+   "different model versions should be invalid",
+   "different positions should be invalid",
+   "different selections should be invalid",
+   "different scroll positions should be invalid"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/find/test/browser/find.test.ts": {
+  "active": [
+   "large match sets keep the match foreground decoration",
+   "search string at position",
+   "search string with selection",
+   "search string with multiline selection"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/find/test/browser/findController.test.ts": {
+  "active": [
+   "reads from the global clipboard buffer on next find action if buffer exists",
+   "writes to the global clipboard buffer when text changes",
+   "issue #1857: F3, Find Next, acts like \"Find Under Cursor\"",
+   "issue #3090: F3 does not loop with two matches on a single line",
+   "issue #6149: Auto-escape highlighted text for search and replace regex mode",
+   "issue #41027: Don't replace find input value on replace action if find input is active",
+   "editor.find.closeOnResult: closes find widget when a match is found from explicit navigation",
+   "editor.find.closeOnResult: keeps find widget open when no match is found",
+   "editor.find.closeOnResult: disabled keeps find widget open after navigation",
+   "issue #9043: Clear search scope when find widget is hidden",
+   "issue #18111: Regex replace with single space replaces with no space",
+   "issue #24714: Regular expression with ^ in search & replace",
+   "issue #38232: Find Next Selection, regex enabled",
+   "issue #38232: Find Next Selection, regex enabled, find widget open",
+   "issue #47400, CMD+E supports feeding multiple line of text into the find widget",
+   "issue #109756, CMD+E with empty cursor should always work",
+   "matchCase",
+   "wholeWord",
+   "toggling options is saved",
+   "issue #27083: Update search scope once find widget becomes visible",
+   "issue #58604: Do not update searchScope if it is empty",
+   "issue #58604: Update searchScope if it is not empty",
+   "issue #27083: Find in selection when multiple lines are selected"
+  ],
+  "skipped": [],
+  "dynamic": 2
+ },
+ "src/vs/editor/contrib/find/test/browser/findModel.test.ts": {
+  "active": [
+   "issue #288515: Wrong current index in find widget if matches > 1000"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/contrib/find/test/browser/replacePattern.test.ts": {
+  "active": [
+   "parse replace string",
+   "parse replace string with case modifiers",
+   "replace has JavaScript semantics",
+   "get replace string if given text is a complete match",
+   "get replace string if match is sub-string of the text",
+   "issue #19740 Find and replace capture group/backreference inserts `undefined` instead of empty string",
+   "buildReplaceStringWithCasePreserved test",
+   "preserve case"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/folding/test/browser/foldingModel.test.ts": {
+  "active": [
+   "getRegionAtLine",
+   "collapse",
+   "update",
+   "delete",
+   "getRegionsInside",
+   "getRegionsInsideWithLevel",
+   "getRegionAtLine2",
+   "setCollapseStateRecursivly",
+   "setCollapseStateAtLevel",
+   "setCollapseStateLevelsDown",
+   "setCollapseStateLevelsUp",
+   "setCollapseStateUp",
+   "setCollapseStateForMatchingLines",
+   "setCollapseStateForRest",
+   "folding decoration",
+   "fold jumping",
+   "fold jumping issue #129503",
+   "removeManualRanges - cursor on manual range removes innermost only",
+   "removeManualRanges - cursor skips provider ranges to remove nearest manual range",
+   "removeManualRanges - cursor not on manual range removes all manual ranges",
+   "removeManualRanges - single-line selection removes all intersecting manual ranges",
+   "removeManualRanges - selection range removes intersecting manual ranges"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/folding/test/browser/foldingRanges.test.ts": {
+  "active": [
+   "test max folding regions",
+   "findRange",
+   "setCollapsed",
+   "sanitizeAndMerge1",
+   "sanitizeAndMerge2",
+   "sanitizeAndMerge3",
+   "sanitizeAndMerge4"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/folding/test/browser/hiddenRangeModel.test.ts": {
+  "active": [
+   "hasRanges"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/folding/test/browser/indentFold.test.ts": {
+  "active": [
+   "Limit by indent"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/folding/test/browser/indentRangeProvider.test.ts": {
+  "active": [
+   "Fold one level",
+   "Fold two levels",
+   "Fold three levels",
+   "Fold decreasing indent",
+   "Fold Java",
+   "Fold Javadoc",
+   "Fold Whitespace Java",
+   "Fold Whitespace Python",
+   "Fold Tabs",
+   "Inside region, indented",
+   "Inside region, not indented",
+   "Empty Regions",
+   "Nested Regions",
+   "Nested Regions 2",
+   "Incomplete Regions",
+   "Incomplete Regions 2",
+   "Indented region before",
+   "Indented region before 2",
+   "Indented region in-between",
+   "Indented region after",
+   "With off-side",
+   "Nested with off-side",
+   "Issue 35981",
+   "Misspelled Markers",
+   "Issue 79359",
+   "Markers with stateful flags"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/folding/test/browser/syntaxFold.test.ts": {
+  "active": [
+   "Limit by nesting level"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/gotoSymbol/test/browser/referencesModel.test.ts": {
+  "active": [
+   "nearestReference"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/hover/test/browser/contentHover.test.ts": {
+  "active": [
+   "issue #151235: Gitlens hover shows up in the wrong place",
+   "issue #95328: Hover placement with word-wrap",
+   "verbosity actions stay at the bottom of the hover row after the verbosity changes",
+   "copies the link destination instead of the follow-link label",
+   "copies a URI link destination with the keyboard",
+   "copies displayed text for unresolved links without resolving them",
+   "copies ordinary markdown hover text rather than its link destination"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/hover/test/browser/hoverCopyButton.test.ts": {
+  "active": [
+   "should create button element in container",
+   "should add hover-row-with-copy class to container",
+   "should have copy icon",
+   "should copy content on click",
+   "should copy content on Enter key",
+   "should copy content on Space key"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/hover/test/browser/hoverLinkColors.test.ts": {
+  "active": [
+   "customizes links on hover-colored surfaces and restores global colors"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/hover/test/browser/hoverUtils.test.ts": {
+  "active": [
+   "returns true when enabled is \"on\"",
+   "returns false when enabled is \"off\"",
+   "returns true with ctrl pressed when multiCursorModifier is altKey",
+   "returns false without ctrl pressed when multiCursorModifier is altKey",
+   "returns true with metaKey pressed when multiCursorModifier is altKey",
+   "returns true with alt pressed when multiCursorModifier is ctrlKey",
+   "returns false without alt pressed when multiCursorModifier is ctrlKey",
+   "returns true with alt pressed when multiCursorModifier is metaKey",
+   "ignores alt when multiCursorModifier is altKey",
+   "ignores ctrl when multiCursorModifier is ctrlKey",
+   "returns true when mouse is inside element bounds",
+   "returns true when mouse is on element edges",
+   "returns false when mouse is left of element",
+   "returns false when mouse is right of element",
+   "returns false when mouse is above element",
+   "returns false when mouse is below element",
+   "handles element at origin (0,0)",
+   "handles small elements (1x1)",
+   "returns true with ctrl pressed when multiCursorModifier is altKey",
+   "returns true with metaKey pressed when multiCursorModifier is altKey",
+   "returns true with both ctrl and metaKey pressed when multiCursorModifier is altKey",
+   "returns false without ctrl or metaKey when multiCursorModifier is altKey",
+   "returns false with alt pressed when multiCursorModifier is altKey",
+   "returns true with alt pressed when multiCursorModifier is ctrlKey",
+   "returns false without alt pressed when multiCursorModifier is ctrlKey",
+   "returns false with ctrl pressed when multiCursorModifier is ctrlKey",
+   "returns true with alt pressed when multiCursorModifier is metaKey",
+   "returns false without alt pressed when multiCursorModifier is metaKey",
+   "returns false with metaKey pressed when multiCursorModifier is metaKey"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/hover/test/browser/markerHoverParticipant.test.ts": {
+  "active": [
+   "renders diagnostics by severity without changing equal-severity order or input",
+   "preserves a single diagnostic with multiline text, code and related information"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/indentation/test/browser/indentation.test.ts": {
+  "active": [
+   "single tabs only at start of line",
+   "multiple tabs at start of line",
+   "multiple tabs",
+   "empty lines",
+   "spaces only at start of line",
+   "multiple spaces at start of line",
+   "multiple spaces",
+   "issue #45996",
+   "issue #119225: Do not add extra leading space when pasting JSDoc",
+   "issue #167299: Blank line removes indent",
+   "issue #29803: do not indent when pasting text with only one line",
+   "issue #29753: incorrect indentation after comment",
+   "issue #29753: incorrect indentation of header comment",
+   "issue #209859: do not do change indentation when pasted inside of a string",
+   "issue #208215: indent after arrow function",
+   "issue #208215: indent after arrow function 2",
+   "issue #116843: indent after arrow function",
+   "issue #29755: do not add indentation on enter if indentation is already valid",
+   "issue #36090",
+   "issue #115304: indent block comment onEnter",
+   "issue #43244: indent when lambda arrow function is detected, outdent when end is reached",
+   "issue #43244: incorrect indentation after if/for/while without braces",
+   "issue #208232: incorrect indentation inside of comments",
+   "issue #209802: allman style braces in JavaScript",
+   "issue #225916: surrounding with brackets works after arrow function",
+   "closing brace after braceless if followed by another statement keeps block indentation",
+   "issue #198350: in or when incorrectly match non keywords for Ruby",
+   "issue #199050: should not indent after { detected in a string",
+   "issue #118932: no indentation in visual basic files",
+   "issue #118932: indent after Module declaration",
+   "issue #118932: indent after Sub declaration",
+   "issue #118932: dedent on End Sub",
+   "issue #118932: dedent on End Module",
+   "issue #118932: indent after Function declaration",
+   "issue #118932: dedent on End Function",
+   "issue #118932: indent after If Then",
+   "issue #118932: indent after ElseIf Then",
+   "issue #118932: dedent and indent on Else",
+   "issue #118932: indent after While",
+   "issue #118932: dedent on End While",
+   "issue #118932: indent after For",
+   "issue #118932: dedent on Next",
+   "issue #118932: indent after Do",
+   "issue #118932: dedent on Loop",
+   "issue #118932: indent after Select Case",
+   "issue #118932: dedent on End Select",
+   "issue #118932: indent after Try",
+   "issue #118932: dedent and indent on Catch",
+   "issue #118932: dedent and indent on Finally",
+   "issue #118932: dedent on End Try",
+   "issue #118932: indent after Class",
+   "issue #118932: dedent on End Class",
+   "issue #118932: full program indentation flow"
+  ],
+  "skipped": [
+   "issue #63388: perserve correct indentation on tab 1",
+   "issue #63388: perserve correct indentation on tab 2",
+   "issue #181065: Incorrect paste of object within comment",
+   "issue #86301: preserve cursor at inserted indentation level",
+   "issue #85781: indent line with extra white space",
+   "issue #29589: incorrect indentation of closing brace on paste",
+   "issue #201420: incorrect indentation when first line is comment",
+   "issue #43244: indent after equal sign is detected",
+   "issue #43244: indent after dot detected after object/array signifying a method call",
+   "issue #43244: indent after dot detected on a subsequent line after object/array signifying a method call",
+   "issue #43244: keep indentation when methods called on object/array",
+   "issue #43244: keep indentation when chained methods called on object/array",
+   "issue #43244: outdent when a semi-color is detected indicating the end of the assignment",
+   "issue #40115: keep indentation when added",
+   "issue #193875: incorrect indentation on enter",
+   "issue #67678: indent on typing curly brace",
+   "issue #46401: outdent when encountering bracket on line - allman style indentation",
+   "issue #125261: typing closing brace does not keep the current indentation",
+   "issue #199846: in or when incorrectly match non keywords for Ruby",
+   "issue #199050: should not indent after { detected in a string",
+   "issue #178334: incorrect outdent of } when signature spans multiple lines",
+   "issue #118929: incorrect indent when // follows curly brace",
+   "issue #111265: auto indentation set to \"none\" still changes the indentation",
+   "issue #61510: incorrect indentation after // in html file",
+   "issue #178075: no auto closing pair when indentation done",
+   "issue #178075: no auto closing pair when indentation done"
+  ],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/indentation/test/browser/indentationLineProcessor.test.ts": {
+  "active": [
+   "brackets inside of string",
+   "brackets inside of comment",
+   "brackets inside of regex",
+   "should increase",
+   "should decrease",
+   "should increase next line"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/computeGhostText.test.ts": {
+  "active": [
+   "Basic",
+   "Empty ghost text",
+   "Whitespace (indentation)",
+   "Whitespace (outside of indentation)",
+   "Unsupported Case",
+   "New Line",
+   "Multi Part Diffing",
+   "Multi Part Diffing 1",
+   "Multi Part Diffing 2",
+   "Parenthesis Matching"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/editKind.test.ts": {
+  "active": [
+   "single character insert - syntactical",
+   "single character insert - identifier",
+   "single character insert - whitespace",
+   "word insert",
+   "multiple words insert",
+   "multi-line insert",
+   "insert at end of line",
+   "insert on empty line",
+   "insert at start of line",
+   "insert in middle of line",
+   "insert relative to cursor - at cursor",
+   "insert relative to cursor - before cursor on same line",
+   "insert relative to cursor - after cursor on same line",
+   "insert relative to cursor - lines above",
+   "insert relative to cursor - lines below",
+   "duplicated whitespace insert",
+   "single character delete - identifier",
+   "single character delete - syntactical",
+   "word delete",
+   "multi-line delete",
+   "delete entire line content",
+   "word to word replacement",
+   "additive replacement",
+   "subtractive replacement",
+   "single line to multi-line replacement",
+   "multi-line to single line replacement",
+   "single line to single line replacement",
+   "empty edit returns undefined",
+   "multiple inserts",
+   "mixed operations"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/getSecondaryEdits.test.ts": {
+  "active": [
+   "preserves a common prefix containing a surrogate pair",
+   "basic",
+   "cursor not on same line as primary edit 1",
+   "cursor not on same line as primary edit 2"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/ghostTextView.test.ts": {
+  "active": [
+   "sanitizes the initial configured font family",
+   "preserves valid font lists and sanitizes configuration updates",
+   "accepting a multi-line insertion preserves the viewport",
+   "dismissing a multi-line insertion keeps the cursor stable"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/graph.test.ts": {
+  "active": [
+   "from - creates empty graph",
+   "from - creates graph with single node",
+   "from - creates graph with nodes and edges",
+   "from - handles duplicate edges",
+   "removeCycles - no cycles",
+   "removeCycles - simple cycle",
+   "removeCycles - self loop",
+   "removeCycles - complex cycle",
+   "removeCycles - multiple disconnected cycles",
+   "getOutgoing - non-existent node",
+   "with number nodes"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/inlineCompletions.test.ts": {
+  "active": [
+   "Emits empty response telemetry after instantiation service disposal",
+   "Does not trigger automatically if disabled",
+   "Ghost text is shown after trigger",
+   "Ghost text is shown automatically when configured",
+   "Ghost text is updated automatically",
+   "Unindent whitespace",
+   "Unindent tab",
+   "No unindent after indentation",
+   "Next/previous",
+   "Calling the provider is debounced",
+   "Backspace is debounced",
+   "Typing agrees",
+   "Support forward instability",
+   "when accepting word by word",
+   "when accepting undo",
+   "Support backward instability",
+   "Push item to preserve to front",
+   "No race conditions",
+   "Do not reuse cache from previous session (#132516)",
+   "Additional Text Edits",
+   "Basic",
+   "Multi Part",
+   "Multi Part and Different Cursor Columns",
+   "Basic Partial Completion",
+   "Partial Multi-Part Completion",
+   "Partial Mutli-Part and Different Cursor Columns Completion",
+   "Change hint is passed from onDidChange to provideInlineCompletions",
+   "Change hint is undefined when onDidChange fires without hint"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/inlineEdits.test.ts": {
+  "active": [
+   "Can Accept Inline Edit",
+   "Can Type Inline Edit",
+   "Inline Edit Is Correctly Shifted When Typing",
+   "Inline Edit Stays On Unrelated Edit"
+  ],
+  "skipped": [],
+  "dynamic": 2
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/layout.test.ts": {
+  "active": [
+   "tower fits within single available area",
+   "max height available in area",
+   "tower extends beyond available width",
+   "tower fits across multiple available areas",
+   "min height across overlapping areas",
+   "tower at left edge of available areas",
+   "tower at right edge of available areas",
+   "tower exactly matches available area",
+   "empty available areas",
+   "tower spans exactly two available areas",
+   "tower starts at boundary between two areas",
+   "tower with varying height available areas",
+   "tower beyond all available areas to the right"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/longDistanceWidgetPlacement.test.ts": {
+  "active": [
+   "computes available space sizes correctly with no padding",
+   "computes available space sizes with end of line padding",
+   "available space width is never negative",
+   "preserves heights in available space sizes",
+   "computes height prefix sums correctly",
+   "prefix sums start with 0 and have length = sizes.length + 1",
+   "transposes width and height correctly",
+   "computes vertical outline for first line",
+   "computes vertical outline for second line",
+   "works with zero margins",
+   "returns undefined when no line has enough width",
+   "finds widget outline on target line when it has enough space",
+   "searches outward from target line",
+   "prefers closer lines to target",
+   "horizontal widget range ends at editor content right",
+   "handles single line range",
+   "handles empty content lines (width 0)",
+   "handles varying line heights",
+   "handles very large line numbers"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/renameSymbolProcessor.test.ts": {
+  "active": [
+   "Full identifier rename",
+   "Prefix rename - replacement",
+   "Prefix rename - full line",
+   "Insertion - with whitespace",
+   "Insertion - with whitespace - full line",
+   "Insertion - no word",
+   "Insertion - no word - full line",
+   "Suffix rename - replacement",
+   "Suffix rename - full line",
+   "Prefix and suffix rename - full line",
+   "Prefix and suffix rename - replacement",
+   "No rename - different identifiers - replacement",
+   "No rename - different identifiers - full line",
+   "Suffix insertion"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/scrollToReveal.test.ts": {
+  "active": [
+   "should not scroll when content is already visible",
+   "should not scroll when content exactly fits the visible window",
+   "should scroll left when content starts before visible window",
+   "should scroll right when content ends after visible window",
+   "should show start of content when content is larger than window",
+   "should handle edge case with zero-width content",
+   "should handle edge case with zero window width",
+   "should handle content at exact window boundaries - left edge",
+   "should handle content at exact window boundaries - right edge",
+   "should scroll right when content extends beyond right boundary",
+   "should scroll left when content extends beyond left boundary",
+   "should handle content overlapping both boundaries",
+   "should handle negative scroll positions",
+   "should handle large numbers",
+   "should prioritize left scroll when content spans window but starts before",
+   "should handle single character content requiring scroll",
+   "should handle content just barely outside visible area - left",
+   "should handle content just barely outside visible area - right",
+   "should handle fractional-like scenarios with minimum window",
+   "should preserve scroll when content partially visible on left",
+   "should preserve scroll when content partially visible on right"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/inlineCompletions/test/browser/suggestWidgetModel.test.ts": {
+  "active": [
+   "Ghost Text",
+   "offWhenInlineCompletions: conflicting inline completion does not render over the suggest widget"
+  ],
+  "skipped": [
+   "Active"
+  ],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/lineSelection/test/browser/lineSelection.test.ts": {
+  "active": [
+   ""
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/linesOperations/test/browser/copyLinesCommand.test.ts": {
+  "active": [
+   "copy first line down",
+   "copy first line up",
+   "copy last line down",
+   "copy last line up",
+   "issue #1322: copy line up",
+   "issue #1322: copy last line up",
+   "copy many lines up",
+   "ignore empty selection",
+   "empty selection",
+   "with selection"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/linesOperations/test/browser/linesOperations.test.ts": {
+  "active": [
+   "should sort selected lines in ascending order",
+   "should sort lines in ascending order",
+   "should sort multiple selections in ascending order",
+   "applies to whole document when selection is single line",
+   "should sort selected lines in descending order",
+   "should sort multiple selections in descending order",
+   "should remove duplicate lines within selection",
+   "should remove duplicate lines",
+   "should remove duplicate lines in multiple selections",
+   "applies to whole document when selection is single line",
+   "should delete to the left of the cursor",
+   "should jump to the previous line when on first column",
+   "should keep deleting lines in multi cursor mode",
+   "should work in multi cursor mode",
+   "issue #36234: should push undo stop",
+   "should join lines and insert space if necessary",
+   "#50471 Join lines at the end of document",
+   "should work in multi cursor mode",
+   "should push undo stop",
+   "reverses lines",
+   "excludes empty last line",
+   "updates cursor",
+   "preserves cursor on empty last line",
+   "does not duplicate a line when another cursor is on the empty last line",
+   "is a no-op on an empty document",
+   "preserves selected text when selections do not span lines",
+   "reverses lines within selection",
+   "reverses lines within partial selection",
+   "reverses lines with multiple selections",
+   "updates selection positions after reversal",
+   "applies to whole document when selection is single line",
+   "excludes end line when selection ends at column 1",
+   "applies to whole document when selection is single line",
+   "transpose",
+   "toggle case",
+   "should be noop on empty",
+   "should delete selected range",
+   "should delete to the right of the cursor",
+   "should join two lines, if at the end of the line",
+   "should work with multiple cursors",
+   "should work with undo/redo",
+   "InsertLineBeforeAction",
+   "InsertLineAfterAction",
+   "Bug 18276:[editor] Indentation broken when selection is empty",
+   "issue #80736: Indenting while the cursor is at the start of a line of text causes the added spaces or tab to be selected",
+   "Indenting on empty line should move cursor",
+   "issue #62112: Delete line does not work properly when multiple cursors are on line",
+   "empty selection in middle of lines",
+   "empty selection at top of lines",
+   "empty selection at end of lines",
+   "with selection in middle of lines",
+   "with selection at top of lines",
+   "with selection at end of lines",
+   "with full line selection in middle of lines",
+   "with full line selection at top of lines",
+   "with full line selection at end of lines",
+   "multicursor 1"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/linesOperations/test/browser/moveLinesCommand.test.ts": {
+  "active": [
+   "move first up / last down disabled",
+   "move first line down",
+   "move 2nd line up",
+   "issue #1322a: move 2nd line up",
+   "issue #1322b: move last line up",
+   "issue #1322c: move last line selected up",
+   "move last line up",
+   "move 4th line down",
+   "move multiple lines down",
+   "invisible selection is ignored",
+   "issue #117255: moving lines preserves a selection ending at the next line",
+   "moving lines preserves a selection ending within removed indentation",
+   "first line indentation adjust to 0",
+   "move lines across block",
+   "move line should still work as before if there is no indentation rules",
+   "issue #54829. move block across block"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/linesOperations/test/browser/sortLinesCommand.test.ts": {
+  "active": [
+   "no op unless at least two lines selected 1",
+   "no op unless at least two lines selected 2",
+   "sorting two lines ascending",
+   "sorting first 4 lines ascending",
+   "sorting all lines ascending",
+   "sorting first 4 lines descending",
+   "sorting all lines descending"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/linkedEditing/test/browser/linkedEditing.test.ts": {
+  "active": [],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/contrib/message/test/browser/messageController.test.ts": {
+  "active": [
+   "applies the editor markdownImages option to Markdown messages"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/multicursor/test/browser/multicursor.test.ts": {
+  "active": [
+   "issue #26393: Multiple cursors + Word wrap",
+   "issue #2205: Multi-cursor pastes in reverse order",
+   "issue #1336: Insert cursor below on last line adds a cursor to the end of the current line",
+   "issue #8817: Cursor position changes when you cancel multicursor",
+   "issue #5400: \"Select All Occurrences of Find Match\" does not select all if find uses regex",
+   "AddSelectionToNextFindMatchAction can work with multiline",
+   "issue #6661: AddSelectionToNextFindMatchAction can work with touching ranges",
+   "issue #23541: Multiline Ctrl+D does not work in CRLF files",
+   "AddSelectionToNextFindMatchAction starting with single collapsed selection",
+   "AddSelectionToNextFindMatchAction starting with two selections, one being collapsed 1)",
+   "AddSelectionToNextFindMatchAction starting with two selections, one being collapsed 2)",
+   "AddSelectionToNextFindMatchAction starting with all collapsed selections",
+   "AddSelectionToNextFindMatchAction starting with all collapsed selections on different words",
+   "issue #20651: AddSelectionToNextFindMatchAction case insensitive",
+   "defaults to Find and reports live option changes",
+   "default selected-text matching uses Find match case and whole word options",
+   "issue #18239: replacing selected prefixes preserves differently cased identifiers",
+   "select all replaces only selected-text occurrences while regex Find is visible",
+   "changing Find options ends caret-started sessions before applying the selected-text matching setting",
+   "mixed-case initial selections are compared using the selection setting, not Find",
+   "Find-focused mixed-case initial selections respect Find match case false",
+   "Find-focused mixed-case initial selections respect Find match case true",
+   "switching focus transfers matching rules between selection and Find sessions",
+   "the default Find session survives returning focus to the editor",
+   "a selection session does not survive replacing the editor model",
+   "multiline CRLF selections match literal substrings with match case false",
+   "multiline CRLF selections match literal substrings with match case true",
+   "Find-focused regex select all follows Find options in both independent matching modes",
+   "add next occurrence does not highlight unrelated Find options",
+   "add previous occurrence does not highlight unrelated Find options",
+   "select all occurrences does not highlight unrelated Find options",
+   "Find-focused occurrence selection still highlights Find options",
+   "selection highlighting uses match case false, editor focused true",
+   "only suppress duplicate Find highlights with the same matching rules, match case false",
+   "selection highlighting uses match case true, editor focused true",
+   "only suppress duplicate Find highlights with the same matching rules, match case true",
+   "selection highlighting refreshes on case-only configuration changes without cursor movement",
+   "Find regex select-all discards an existing selection-driven session",
+   "caret-started sessions temporarily override and restore Find options in every matching mode",
+   "changing Find options ends a default caret-started session without reverting user preferences",
+   "enters mode",
+   "leaves mode when selection changes",
+   "Select Highlights respects mode "
+  ],
+  "skipped": [],
+  "dynamic": 33
+ },
+ "src/vs/editor/contrib/parameterHints/test/browser/parameterHintsModel.test.ts": {
+  "active": [
+   "Provider should get trigger character on type",
+   "Provider should be retriggered if already active",
+   "Provider should not be retriggered if previous help is canceled first",
+   "Provider should get last trigger character when triggered multiple times and only be invoked once",
+   "Provider should be retriggered if already active",
+   "Should cancel existing request when new request comes in",
+   "Provider should be retriggered by retrigger character",
+   "should use first result from multiple providers",
+   "Quick typing should use the first trigger character",
+   "Retrigger while a pending resolve is still going on should preserve last active signature #96702"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/quickAccess/test/browser/gotoLineQuickAccess.test.ts": {
+  "active": [
+   "parsePosition works as expected",
+   "parsePosition works with tabs"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/semanticTokens/test/browser/documentSemanticTokens.test.ts": {
+  "active": [
+   "theme listeners do not grow with semantic coloring models",
+   "theme changes clear semantic tokens and refetch with the new styling",
+   "theme changes do not register models disposed by token listeners",
+   "theme changes continue refreshing models after a provider release error",
+   "enabling semantic coloring through a theme immediately fetches only attached models",
+   "DocumentSemanticTokens should be fetched when the result is empty if there are pending changes",
+   "issue #149412: VS Code hangs when bad semantic token data is received",
+   "issue #322571: semantic token edits cannot delete more data than the previous result contains",
+   "invalid semantic token edits without a previous result are not retried",
+   "issue #161573: onDidChangeSemanticTokens doesn't consistently trigger provideDocumentSemanticTokens",
+   "DocumentSemanticTokens should be pick the token provider with actual items"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/semanticTokens/test/browser/getSemanticTokens.test.ts": {
+  "active": [
+   "issue #136540: semantic highlighting flickers"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/semanticTokens/test/browser/viewportSemanticTokens.test.ts": {
+  "active": [
+   "DocumentRangeSemanticTokens provider onDidChange event should trigger refresh"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/smartSelect/test/browser/smartSelect.test.ts": {
+  "active": [
+   "getRangesToPosition #1",
+   "config: selectLeadingAndTrailingWhitespace",
+   "getRangesToPosition #56886. Skip empty lines correctly.",
+   "getRangesToPosition #56886. Do not skip lines with only whitespaces.",
+   "getRangesToPosition #40658. Cursor at first position inside brackets should select line inside.",
+   "getRangesToPosition #40658. Cursor in empty brackets should reveal brackets first.",
+   "getRangesToPosition #40658. Tokens before bracket will be revealed first.",
+   "bracket selection",
+   "bracket with leading/trailing",
+   "in-word ranges",
+   "in-word ranges with selectSubwords=false",
+   "Default selection should select current word/hump first in camelCase #67493",
+   "Smart select: only add line ranges if they're contained by the next range #73850",
+   "Expand selection in words with underscores is inconsistent #90589"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/snippet/test/browser/snippetController2.old.test.ts": {
+  "active": [
+   "Simple accepted",
+   "Simple canceled",
+   "Stops when calling model.setValue()",
+   "Stops when undoing",
+   "Stops when moving cursor outside",
+   "Stops when disconnecting editor model",
+   "Stops when disposing editor",
+   "Final tabstop with multiple selections",
+   "Final tabstop, #11742 simple",
+   "Final tabstop, #11742 different indents",
+   "Final tabstop, #11890 stay at the beginning",
+   "Final tabstop, no tabstop",
+   "Multiple cursor and overwriteBefore/After, issue #11060",
+   "Multiple cursor and overwriteBefore/After, #16277",
+   "Insert snippet twice, #19449"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/snippet/test/browser/snippetController2.test.ts": {
+  "active": [
+   "creation",
+   "insert, insert -> abort",
+   "insert, insert -> tab, tab, done",
+   "insert, insert -> cursor moves out (left/right)",
+   "insert, insert -> cursor moves out (up/down)",
+   "insert, insert -> cursors collapse",
+   "insert, insert plain text -> no snippet mode",
+   "insert, delete snippet text",
+   "insert, nested trivial snippet",
+   "insert, nested snippet",
+   "insert, nested plain text",
+   "Nested snippets without final placeholder jumps to next outer placeholder, #27898",
+   "Inconsistent tab stop behaviour with recursive snippets and tab / shift tab, #27543",
+   "Snippet tabstop selecting content of previously entered variable only works when separated by space, #23728",
+   "HTML Snippets Combine, #32211",
+   "Problems with nested snippet insertion #39594",
+   "Problems with nested snippet insertion #39594 (part2)",
+   "“Nested” snippets terminating abruptly in VSCode 1.19.2. #42012",
+   "Placeholders order #58267",
+   "Must tab through deleted tab stops in snippets #31619",
+   "Cancelling snippet mode should discard added cursors #68512 (soft cancel)",
+   "Cancelling snippet mode should discard added cursors #68512 (hard cancel)",
+   "User defined snippet tab stops ignored #72862",
+   "Optional tabstop in snippets #72358",
+   "issue #90135: confusing trim whitespace edits",
+   "issue #145727: insertSnippet can put snippet selections in wrong positions (1 of 2)",
+   "issue #145727: insertSnippet can put snippet selections in wrong positions (2 of 2)",
+   "leading TAB by snippets won't replace by spaces #101870",
+   "leading TAB by snippets won't replace by spaces #101870 (part 2)",
+   "apply, tab, done",
+   "apply, tab, done with special final tabstop",
+   "apply, tab, tab, done",
+   "nested into apply works",
+   "nested into insert abort \"outer\" snippet",
+   "nested into \"insert\" abort \"outer\" snippet (2)",
+   "Bug: cursor position $0 with user snippets #163808",
+   "EOL-Sequence (CRLF) shifts tab stop in isFileTemplate snippets #167386",
+   "\"Surround With\" code action snippets use incorrect indentation levels and styles #169319",
+   "$TM_SELECTED_TEXT resolves per edit, not the last selection (multi-cursor wrap snippet) #206121",
+   "apply with multiple cursors threads $CURSOR_NUMBER per edit",
+   "undo restores original selection after apply (regression for #170041)"
+  ],
+  "skipped": [
+   "Snippet transformation does not work after inserting variable using intellisense, #112362"
+  ],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/snippet/test/browser/snippetParser.test.ts": {
+  "active": [
+   "Scanner",
+   "Parser, escaped",
+   "Parser, text",
+   "Parser, TM text",
+   "Parser, placeholder",
+   "Parser, literal code",
+   "Parser, variables/tabstop",
+   "Parser, variables/placeholder with defaults",
+   "Parser, variable transforms",
+   "Parser, placeholder transforms",
+   "No way to escape forward slash in snippet regex #36715",
+   "No way to escape forward slash in snippet format section #37562",
+   "Parser, placeholder with choice",
+   "Snippet choices: unable to escape comma and pipe, #31521",
+   "Marker, toTextmateString()",
+   "Marker, toTextmateString() <-> identity",
+   "Parser, choise marker",
+   "Backslash character escape in choice tabstop doesn't work #58494",
+   "Parser, only textmate",
+   "Parser, real world",
+   "Parser, transform example",
+   "Parser, default placeholder values",
+   "Parser, default placeholder values and one transform",
+   "Repeated snippet placeholder should always inherit, #31040",
+   "backspace esapce in TM only, #16212",
+   "colon as variable/placeholder value, #16717",
+   "incomplete placeholder",
+   "marker#len",
+   "parser, parent node",
+   "TextmateSnippet#enclosingPlaceholders",
+   "TextmateSnippet#offset",
+   "TextmateSnippet#placeholder",
+   "TextmateSnippet#replace 1/2",
+   "TextmateSnippet#replace 2/2",
+   "Snippet order for placeholders, #28185",
+   "Maximum call stack size exceeded, #28983",
+   "Snippet can freeze the editor, #30407",
+   "Snippets: make parser ignore `${0|choice|}`, #31599",
+   "Transform -> FormatString#resolve",
+   "Unicode Variable Transformations",
+   "Snippet variable transformation doesn't work if regex is complicated and snippet body contains '$$' #55627",
+   "[BUG] HTML attribute suggestions: Snippet session does not have end-position set, #33147",
+   "Snippet optional transforms are not applied correctly when reusing the same variable, #37702",
+   "problem with snippets regex #40570",
+   "Variable transformation doesn't work if undefined variables are used in the same snippet #51769",
+   "transform serialization joins children without comma",
+   "Snippet parser freeze #53144",
+   "snippets variable not resolved in JSON proposal #52931",
+   "Mirroring sequence of nested placeholders not selected properly on backjumping #58736",
+   "Backspace can't be escaped in snippet variable transforms #65412",
+   "Snippet cannot escape closing bracket inside conditional insertion variable replacement #78883",
+   "Snippet escape backslashes inside conditional insertion variable replacement #80394",
+   "Snippet placeholder empty right after expansion #152553",
+   "Snippet choices are incorrectly escaped/applied #180132"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/snippet/test/browser/snippetSession.test.ts": {
+  "active": [
+   "normalize whitespace",
+   "adjust selection (overwrite[Before|After])",
+   "text edits & selection",
+   "text edit with reversed selection",
+   "snippets, repeated tabstops",
+   "snippets, just text",
+   "snippets, selections and new text with newlines",
+   "snippets, newline NO whitespace adjust",
+   "snippets, selections -> next/prev",
+   "snippets, selections & typing",
+   "snippets, insert shorter snippet into non-empty selection",
+   "snippets, insert longer snippet into non-empty selection",
+   "snippets, don't grow final tabstop",
+   "snippets, don't merge touching tabstops 1/2",
+   "snippets, don't merge touching tabstops 2/2",
+   "snippets, gracefully move over final tabstop",
+   "snippets, overwriting nested placeholder",
+   "snippets, selections and snippet ranges",
+   "snippets, nested sessions",
+   "snippets, typing at final tabstop",
+   "snippets, typing at beginning",
+   "snippets, typing with nested placeholder",
+   "snippets, snippet with variables",
+   "snippets, merge",
+   "snippets, next does not throw when placeholder decorations are missing",
+   "snippets, deep merge does not produce phantom cursors (#279349)",
+   "snippets, merge preserves mirrors in nested snippet",
+   "snippets, merge does not throw when placeholder occurrences collapse to same position",
+   "snippets, transform",
+   "snippets, multi placeholder same index one transform",
+   "snippets, transform example",
+   "snippets, transform with indent",
+   "snippets, transform example hit if",
+   "Snippet tab stop selection issue #96545, snippets, transform adjacent to previous placeholder",
+   "Snippet tab stop selection issue #96545",
+   "Snippet placeholder index incorrect after using 2+ snippets in a row that each end with a placeholder, #30769",
+   "Snippet variable text isn't whitespace normalised, #31124",
+   "Selecting text from left to right, and choosing item messes up code, #31199",
+   "Tabs don't get replaced with spaces in snippet transformations #103818",
+   "empty",
+   "basic",
+   "with $SELECTION variable",
+   "$TM_SELECTED_TEXT resolves per edit, not the primary selection #206121",
+   "$TM_LINE_NUMBER resolves per edit",
+   "per-edit resolution does not corrupt earlier edits when value lengths differ",
+   "$CURSOR_NUMBER uses caller-supplied edit order, not range-sorted order",
+   "cross-edit placeholder backfill resolves variables in earlier edit"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/snippet/test/browser/snippetVariables.test.ts": {
+  "active": [
+   "editor variables, basics",
+   "editor variables, file/dir",
+   "Path delimiters in code snippet variables aren't specific to remote OS #76840",
+   "editor variables, selection",
+   "TextmateSnippet, resolve variable",
+   "TextmateSnippet, resolve variable with default",
+   "More useful environment variables for snippets, #32737",
+   "Variable Snippet Transform",
+   "Snippet transforms do not handle regex with alternatives or optional matches, #36089",
+   "Add variable to insert value from clipboard to a snippet #40153",
+   "Add variable to insert value from clipboard to a snippet #40153, 2",
+   "Add time variables for snippets #41631, #43140",
+   "Time-based snippet variables have deterministic millisecond and unix values",
+   "Time-based snippet variables resolve to the same values even as time progresses",
+   "creating snippet - format-condition doesn't work #53617",
+   "Add workspace name and folder variables for snippets #68261",
+   "Add RELATIVE_FILEPATH snippet variable #114208"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/stickyScroll/test/browser/stickyScroll.test.ts": {
+  "active": [
+   "Testing the function getCandidateStickyLinesIntersecting",
+   "issue #350683: reuses the document symbols that other consumers requested for the same version",
+   "issue #157180: Render the correct line corresponding to the scope definition",
+   "issue #156268 : Do not reveal sticky lines when they are in a folded region ",
+   "issue #159271 : render the correct widget state when the child scope starts on the same line as the parent scope"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/structuralDiff/test/common/structuralDiff.test.ts": {
+  "active": [
+   "computes paired character changes and selects using the modified model",
+   "reports provider errors, also to the caller, and tries the next provider",
+   "reports a result that violates the provider contract and tries the next provider",
+   "accepts valid results and describes the first violation of the provider contract",
+   "accepts a complete result only if it covers each text change without gaps",
+   "accepts a partial result without merging providers",
+   "does not compute a text diff when no provider matches",
+   "supplies an empty change list for identical documents",
+   "rejects children for identical documents, even in an incomplete result",
+   "accepts a node that contains only a later text change",
+   "cancels while computing the text diff",
+   "does not invoke providers for an already cancelled request",
+   "does not fall back after provider cancellation"
+  ],
+  "skipped": [],
+  "dynamic": 7
+ },
+ "src/vs/editor/contrib/suggest/test/browser/completionModel.test.ts": {
+  "active": [
+   "filtering - cached",
+   "complete/incomplete",
+   "Fuzzy matching of snippets stopped working with inline snippet suggestions #49895",
+   "proper current word when length=0, #16380",
+   "keep snippet sorting with prefix: top, #25495",
+   "keep snippet sorting with prefix: bottom, #25495",
+   "keep snippet sorting with prefix: inline, #25495",
+   "filterText seems ignored in autocompletion, #26874",
+   "Vscode 1.12 no longer obeys 'sortText' in completion items (from language server), #26096",
+   "Completion item sorting broken when using label details #153026",
+   "Score only filtered items when typing more, score all when typing less",
+   "Have more relaxed suggest matching algorithm #15419",
+   "Emmet suggestion not appearing at the top of the list in jsx files, #39518"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/suggest/test/browser/suggest.test.ts": {
+  "active": [
+   "sort - snippet inline",
+   "sort - snippet top",
+   "sort - snippet bottom",
+   "sort - snippet none",
+   "only from",
+   "Ctrl+space completions stopped working with the latest Insiders, #97650"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/suggest/test/browser/suggestController.test.ts": {
+  "active": [
+   "postfix completion reports incorrect position #86984",
+   "use additionalTextEdits sync when possible",
+   "resolve additionalTextEdits async when needed",
+   "resolve additionalTextEdits async when needed (typing)",
+   "resolve additionalTextEdits async when needed (simple conflict)",
+   "resolve additionalTextEdits async when needed (conflict)",
+   "resolve additionalTextEdits async when needed (cancel)",
+   "Completion edits are applied inconsistently when additionalTextEdits and textEdit start at the same offset #143888",
+   "Pressing enter on autocomplete should always apply the selected dropdown completion, not a different, hidden one #161883",
+   "Fast autocomple typing selects the previous autocomplete suggestion, #71795",
+   "Ranges where additionalTextEdits are applied are not appropriate when characters are typed #177591"
+  ],
+  "skipped": [
+   "Suggest widget gets orphaned in editor #187779",
+   "[Bug] \"No suggestions\" persists while typing if the completion helper is set to return an empty list for empty content#3557"
+  ],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/suggest/test/browser/suggestInlineCompletions.test.ts": {
+  "active": [
+   "Aggressive inline completions when typing within line #146948",
+   "Snippets show in inline suggestions even though they are turned off #175190"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/suggest/test/browser/suggestMemory.test.ts": {
+  "active": [
+   "AbstractMemory, select",
+   "[No|Prefix|LRU]Memory honor selection boost",
+   "NoMemory",
+   "LRUMemory",
+   "`\"editor.suggestSelection\": \"recentlyUsed\"` should be a little more sticky #78571",
+   "intellisense is not showing top options first #43429",
+   "PrefixMemory"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/suggest/test/browser/suggestModel.test.ts": {
+  "active": [
+   "Context - shouldAutoTrigger",
+   "shouldAutoTrigger at embedded language boundaries",
+   "events - cancel/trigger",
+   "events - suggest/empty",
+   "trigger - on type",
+   "#17400: Keep filtering suggestModel.ts after space",
+   "#21484: Trigger character always force a new completion session",
+   "Intellisense Completion doesn't respect space after equal sign (.html file), #29353 [1/2]",
+   "Intellisense Completion doesn't respect space after equal sign (.html file), #29353 [2/2]",
+   "Incomplete suggestion results cause re-triggering when typing w/o further context, #28400 (1/2)",
+   "Incomplete suggestion results cause re-triggering when typing w/o further context, #28400 (2/2)",
+   "Trigger character is provided in suggest context",
+   "Mac press and hold accent character insertion does not update suggestions, #35269",
+   "Backspace should not always cancel code completion, #36491",
+   "Text changes for completion CodeAction are affected by the completion #39893",
+   "Completion unexpectedly triggers on second keypress of an edit group in a snippet #43523",
+   "Fails to render completion details #47988",
+   "Trigger (full) completions when (incomplete) completions are already active #99504",
+   "registerCompletionItemProvider with letters as trigger characters block other completion items to show up #127815",
+   "Unexpected suggest scoring #167242",
+   "Completion list closes unexpectedly when typing a digit after a word separator #169390",
+   "Set refilter-flag, keep triggerKind",
+   "Snippets gone from IntelliSense #173244",
+   "offWhenInlineCompletions - allows quick suggest when inline provider returns empty results",
+   "offWhenInlineCompletions - allows quick suggest when no inline provider exists",
+   "offWhenInlineCompletions - allows quick suggest when inlineSuggest is disabled",
+   "string shorthand - \"off\" disables quick suggestions for all token types",
+   "string shorthand - \"offWhenInlineCompletions\" allows quick suggest when inline provider returns empty",
+   "reopenOnDelete brings back suggestions on Backspace",
+   "reopenOnDelete does not bring back suggestions after Escape, cursor keys, typing past the text, or turning it off",
+   "reopenOnDelete brings back only suggestions that showed, from the providers that they came from",
+   "reopenOnDelete brings back suggestions that another trigger character added to",
+   "suppresses quick suggest when inline completions are showing ghost text",
+   "allows quick suggest when inline completions resolve with no results",
+   "allows quick suggest when inlineSuggest is disabled even with provider",
+   "does not trigger after the inline model is disposed mid-wait (e.g., readonly toggled)"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/suggest/test/browser/suggestWidget.test.ts": {
+  "active": [
+   "measures suggestions in an auxiliary window"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/suggest/test/browser/suggestWidgetColors.test.ts": {
+  "active": [
+   "inverts suggest widget colors for high contrast selection",
+   "focused match highlights follow the source of the focused row background"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/suggest/test/browser/wordDistance.test.ts": {
+  "active": [
+   "Suggest locality bonus can boost current word #90515"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/wordHighlighter/test/browser/wordHighlighter.test.ts": {
+  "active": [
+   "keeps the first answer when merging is disabled",
+   "an empty answer still stops the default provider search",
+   "queries different priorities concurrently and deduplicates ranges in provider order",
+   "reports provider failures without discarding successful results",
+   "uses textual fallback only when no other provider matches",
+   "keeps wildcard extension providers but excludes the built-in textual provider",
+   "preserves textual fallback after a declined answer when merging is disabled",
+   "preserves exclusive document selectors",
+   "returns an empty map without providers",
+   "releases stored decoration IDs when the last editor detaches its model",
+   "releases stored decoration IDs for a replaced model",
+   "releases stored decoration IDs when the model is disposed",
+   "preserves stored decoration IDs until the last editor using a model detaches",
+   "releases stored decoration IDs when the remaining editor has no highlighter",
+   "cancels in-flight merged results when the setting is disabled",
+   "does not start highlighting when occurrences are disabled",
+   "discards merged results from a replaced model"
+  ],
+  "skipped": [],
+  "dynamic": 2
+ },
+ "src/vs/editor/contrib/wordOperations/test/browser/wordOperations.test.ts": {
+  "active": [
+   "cursorWordLeft - simple",
+   "cursorWordLeft - with selection",
+   "cursorWordLeft - issue #832",
+   "cursorWordLeft - issue #48046: Word selection doesn't work as usual",
+   "cursorWordLeft - Recognize words",
+   "cursorWordLeft - Does not recognize words",
+   "cursorWordLeft - issue #169904: cursors out of sync",
+   "cursorWordLeftSelect - issue #74369: cursorWordLeft and cursorWordLeftSelect do not behave consistently",
+   "cursorWordStartLeft",
+   "cursorWordStartLeft - issue #51119: regression makes VS compatibility impossible",
+   "issue #51275 - cursorWordStartLeft does not push undo/redo stack element",
+   "cursorWordEndLeft",
+   "cursorWordRight - simple",
+   "cursorWordRight - selection",
+   "cursorWordRight - issue #832",
+   "cursorWordRight - issue #41199",
+   "cursorWordRight - Recognize words",
+   "cursorWordRight - Does not recognize words",
+   "moveWordEndRight",
+   "moveWordStartRight",
+   "issue #51119: cursorWordStartRight regression makes VS compatibility impossible",
+   "issue #64810: cursorWordStartRight skips first word after newline",
+   "cursorWordAccessibilityLeft",
+   "cursorWordAccessibilityRight",
+   "deleteWordLeft for non-empty selection",
+   "deleteWordLeft for cursor at beginning of document",
+   "deleteWordLeft for cursor at end of whitespace",
+   "deleteWordLeft for cursor just behind a word",
+   "deleteWordLeft for cursor inside of a word",
+   "deleteWordRight for non-empty selection",
+   "deleteWordRight for cursor at end of document",
+   "deleteWordRight for cursor at beggining of whitespace",
+   "deleteWordRight for cursor just before a word",
+   "deleteWordRight for cursor inside of a word",
+   "deleteWordLeft - issue #832",
+   "deleteWordStartLeft",
+   "deleteWordEndLeft",
+   "deleteWordLeft - issue #24947",
+   "deleteWordRight - issue #832",
+   "deleteWordRight - issue #3882",
+   "deleteWordStartRight - issue #3882",
+   "deleteWordEndRight - issue #3882",
+   "deleteWordStartRight",
+   "deleteWordEndRight",
+   "deleteWordRight - issue #3882 (1): Ctrl+Delete removing entire line when used at the end of line",
+   "deleteWordLeft - issue #3882 (2): Ctrl+Delete removing entire line when used at the end of line",
+   "deleteWordLeft - issue #91855: Matching (quote, bracket, paren) doesn't get deleted when hitting Ctrl+Backspace",
+   "deleteInsideWord - empty line",
+   "deleteInsideWord - in whitespace 1",
+   "deleteInsideWord - in whitespace 2",
+   "deleteInsideWord - in whitespace 3",
+   "deleteInsideWord - in non-words",
+   "deleteInsideWord - in words 1",
+   "deleteInsideWord - in words 2",
+   "deleteInsideWord - onlyWord: does not delete whitespace before last word",
+   "deleteInsideWord - onlyWord: deletes just the word (leaves double spaces)"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/wordPartOperations/test/browser/wordPartOperations.test.ts": {
+  "active": [
+   "cursorWordPartLeft - basic",
+   "cursorWordPartLeft - issue #53899: whitespace",
+   "cursorWordPartLeft - issue #53899: underscores",
+   "cursorWordPartRight - basic",
+   "cursorWordPartRight - issue #53899: whitespace",
+   "cursorWordPartRight - issue #53899: underscores",
+   "cursorWordPartRight - issue #53899: second case",
+   "issue #93239 - cursorWordPartRight",
+   "issue #93239 - cursorWordPartLeft",
+   "deleteWordPartLeft - basic",
+   "deleteWordPartRight - basic",
+   "issue #158667: cursorWordPartLeft stops at \"-\" even when \"-\" is not in word separators",
+   "issue #158667: cursorWordPartRight stops at \"-\" even when \"-\" is not in word separators",
+   "issue #158667: deleteWordPartLeft stops at \"-\" even when \"-\" is not in word separators",
+   "issue #158667: deleteWordPartRight stops at \"-\" even when \"-\" is not in word separators"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/contrib/zoneWidget/test/browser/zoneWidget.test.ts": {
+  "active": [
+   "issue #343610: sash top is a number before the widget is shown"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/standalone/test/browser/monarch.test.ts": {
+  "active": [
+   "Ensure @rematch and nextEmbedded can be used together in Monarch grammar",
+   "Test nextEmbedded: \"@pop\" in cases statement",
+   "microsoft/monaco-editor#1235: Empty Line Handling",
+   "microsoft/monaco-editor#2265: Exit a state at end of line",
+   "issue #115662: monarchCompile function need an extra option which can control replacement",
+   "microsoft/monaco-editor#2424: Allow to target @@",
+   "microsoft/monaco-editor#3025: Check maxTokenizationLineLength before tokenizing",
+   "microsoft/monaco-editor#3128: allow state access within rules",
+   "microsoft/monaco-editor#4775: Raw-strings in c++ can break monarch"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/standalone/test/browser/standaloneCodeEditor.test.ts": {
+  "active": [
+   "blocks remote images by default",
+   "keeps blocking when the option is reset",
+   "leaves updates without markdownImages unchanged"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/standalone/test/browser/standaloneLanguages.test.ts": {
+  "active": [
+   "score",
+   "tokens always start at index 0",
+   "tokens always start after each other"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/standalone/test/browser/standaloneServices.test.ts": {
+  "active": [
+   "reentrant opens from onModelAdded share the creator reference",
+   "does not take ownership of externally created models",
+   "releases failed acquisitions so a later open can succeed",
+   "issue microsoft/monaco-editor#167"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/browser/commands/shiftCommand.test.ts": {
+  "active": [
+   "Bug 9503: Shifting without any selection",
+   "shift on single line selection 1",
+   "shift on single line selection 2",
+   "simple shift",
+   "shifting on two separate lines",
+   "shifting on two lines",
+   "shifting on two lines again",
+   "shifting at end of file",
+   "issue #1120 TAB should not indent empty lines in a multi-line selection",
+   "unshift on single line selection 1",
+   "unshift on single line selection 2",
+   "simple unshift",
+   "unshifting on two lines 1",
+   "unshifting on two lines 2",
+   "unshifting at the end of the file",
+   "unshift many times + shift",
+   "Bug 9119: Unshift from first column doesn't work",
+   "issue #348: indenting around doc block comments",
+   "issue #1609: Wrong indentation of block comments",
+   "issue #1620: a) Line indent doesn't handle leading whitespace properly",
+   "issue #1620: b) Line indent doesn't handle leading whitespace properly",
+   "issue #1620: c) Line indent doesn't handle leading whitespace properly",
+   "issue #1620: d) Line indent doesn't handle leading whitespace properly",
+   "issue microsoft/monaco-editor#443: Indentation of a single row deletes selected text in some cases",
+   "bug #16815:Shift+Tab doesn't go back to tabstop"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/commands/sideEditing.test.ts": {
+  "active": [
+   "replace at selection",
+   "replace at selection 2",
+   "insert at selection",
+   "insert at selection sitting on max column",
+   "issue #3994: replace on top of selection",
+   "issue #15267: Suggestion that adds a line - cursor goes to the wrong line ",
+   "issue #15236: Selections broke after deleting text using vscode.TextEditor.edit "
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/browser/commands/trimTrailingWhitespaceCommand.test.ts": {
+  "active": [
+   "remove trailing whitespace",
+   "skips strings and regex if configured"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/config/editorConfiguration.test.ts": {
+  "active": [
+   "editor-view failure makes editorView validate to off, keeps the schema and notifies once",
+   "Zoom Level",
+   "wordWrap default",
+   "wordWrap compat false",
+   "wordWrap compat true",
+   "wordWrap on",
+   "wordWrap on without minimap",
+   "wordWrap on does not use wordWrapColumn",
+   "wordWrap off",
+   "wordWrap off does not use wordWrapColumn",
+   "wordWrap wordWrapColumn uses default wordWrapColumn",
+   "wordWrap wordWrapColumn uses wordWrapColumn",
+   "wordWrap wordWrapColumn validates wordWrapColumn",
+   "wordWrap bounded uses default wordWrapColumn",
+   "wordWrap bounded uses wordWrapColumn",
+   "wordWrap bounded validates wordWrapColumn",
+   "issue #53152: Cannot assign to read only property 'enabled' of object",
+   "does not emit event when nothing changes",
+   "issue #94931: Unable to open source file",
+   "issue #102920: Can't snap or split view with JSON files",
+   "issue #151926: Untyped editor options apply",
+   "inherits the global mode unless explicitly enabled",
+   "emits only effective changes when updating the editor option",
+   "accessibilitySupport on auto honors a detected screen reader that is turned off",
+   "wordWrap",
+   "lineNumbers",
+   "autoClosingBrackets",
+   "cursorBlinking",
+   "renderWhitespace",
+   "renderLineHighlight",
+   "acceptSuggestionOnEnter",
+   "tabCompletion",
+   "suggest.filteredTypes",
+   "quickSuggestions",
+   "hover",
+   "parameterHints",
+   "autoIndent",
+   "matchBrackets",
+   "renderIndentGuides, highlightActiveIndentGuide",
+   "migration does not overwrite new setting"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/config/editorLayoutProvider.test.ts": {
+  "active": [
+   "issue #236999: the minimap scale does not jump when the pixel ratio crosses 2",
+   "issue #31312: When wrapping, leave 2px for the cursor",
+   "leaves the rightmost column for the word wrap indicator when wrapping to the viewport"
+  ],
+  "skipped": [],
+  "dynamic": 2
+ },
+ "src/vs/editor/test/browser/config/fontMeasurements.test.ts": {
+  "active": [
+   "classifies width-preserving fi ligatures as monospace",
+   "classifies fi ligatures narrower just inside the tolerance as monospace",
+   "classifies fi ligatures wider just inside the tolerance as monospace",
+   "classifies fi ligatures narrower just outside the tolerance as non-monospace",
+   "classifies fi ligatures wider just outside the tolerance as non-monospace",
+   "classifies width-preserving <= ligatures as monospace",
+   "classifies <= ligatures narrower just inside the tolerance as monospace",
+   "classifies <= ligatures wider just inside the tolerance as monospace",
+   "classifies <= ligatures narrower just outside the tolerance as non-monospace",
+   "classifies <= ligatures wider just outside the tolerance as non-monospace",
+   "classifies width-preserving => ligatures as monospace",
+   "classifies => ligatures narrower just inside the tolerance as monospace",
+   "classifies => ligatures wider just inside the tolerance as monospace",
+   "classifies => ligatures narrower just outside the tolerance as non-monospace",
+   "classifies => ligatures wider just outside the tolerance as non-monospace",
+   "classifies width-preserving === ligatures as monospace",
+   "classifies === ligatures narrower just inside the tolerance as monospace",
+   "classifies === ligatures wider just inside the tolerance as monospace",
+   "classifies === ligatures narrower just outside the tolerance as non-monospace",
+   "classifies === ligatures wider just outside the tolerance as non-monospace",
+   "releases readings for unregistered windows without invalidating the main window",
+   "does not emit a delayed font change for an unregistered window",
+   "allows closed-window font measurements to be garbage collected",
+   "preserves restored untrusted font information through eviction",
+   "serializes empty current-session failed font measurements"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/controller/clipboardUtils.test.ts": {
+  "active": [
+   "pasting files copied in a file manager generates text from their paths, falling back to their names"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/controller/columnSelectionPaste.test.ts": {
+  "active": [
+   "inserts successive rows from a single cursor",
+   "replaces a single-line selection with the first row",
+   "uses the start of a reversed selection",
+   "replaces an equal-height continuous selection with the first row",
+   "replaces a reversed equal-height continuous selection",
+   "replaces a full-line selection including its final newline",
+   "preserves the suffix when a reversed selection ends at column one",
+   "replaces a shorter continuous selection with the first row",
+   "replaces a taller continuous selection with the first row",
+   "pads short and empty lines to the block column",
+   "appends missing rows without moving the existing suffix",
+   "appends rows when the cursor is at the end of the file",
+   "pastes into an empty document",
+   "preserves empty and trailing copied rows",
+   "pads short lines for empty and trailing copied rows",
+   "appends empty and trailing copied rows",
+   "aligns using visible columns across tabs and spaces",
+   "pads short lines using the configured tab size",
+   "pads using visible widths of graphemes and full-width characters",
+   "uses grapheme boundaries and full-width character columns",
+   "pads copied rows to the same visible width",
+   "uses successive model lines when word wrap is enabled",
+   "does not create cursors or truncate at the multi-cursor limit",
+   "distributes matching cursors in document order",
+   "distributes matching non-empty selections",
+   "repeats the whole text when multiple cursor counts differ",
+   "uses normal replacement for multiple destinations including a multiline selection",
+   "retains ordinary trailing-newline handling when spreading to multiple cursors",
+   "block mode respects multiCursorPaste full for multiple destinations without row metadata",
+   "full mode retains single-cursor multiline pasting",
+   "full mode retains existing multi-cursor metadata distribution",
+   "ordinary multiline copies spread into a rectangle at a single cursor",
+   "missing block metadata still spreads multiline text at a single cursor",
+   "preserves ordinary spread pasting without metadata",
+   "preserves ordinary full pasting without metadata",
+   "does not edit a read-only document",
+   "preserves multi-cursor distribution through undo and redo in block mode",
+   "replaces a multiline selection and aligns later rows through undo and redo",
+   "preserves CRLF line endings",
+   "leaves the cursor after rectangular padding on an empty trailing pasted row",
+   "leaves the cursor after padding on an empty trailing pasted row",
+   "leaves the cursor after padding on an appended empty row",
+   "undo and redo preserve text and the original single selection",
+   "changes only the row ranges in one content change",
+   "reports pasted ranges for cursors and multiline destination selections",
+   "responds to spread, full, and spread configuration transitions",
+   "respects overtype and pads short rows",
+   "copy retains rectangular identity through clipboard serialization",
+   "cut retains rectangular identity through clipboard serialization",
+   "copies reversed rectangles in document order",
+   "single-row column copies preserve the single-selection clipboard shape",
+   "aligned ordinary multi-selections are not rectangular copies",
+   "zero-width column selections retain ordinary whole-line copying",
+   "changing the selection clears rectangular identity",
+   "in-memory clipboard fallback retains rectangular identity only for matching text",
+   "pastes a copied rectangle into another editor using serialized metadata",
+   "older clipboard metadata without a block flag uses normal paste"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/controller/cursor.test.ts": {
+  "active": [
+   "cursor initialized",
+   "move and then select",
+   "move left on top left position",
+   "move down",
+   "move down with selection",
+   "move down with tabs",
+   "move up",
+   "move up with selection",
+   "move up and down with tabs",
+   "move up and down with end of lines starting from a long one",
+   "issue #44465: cursor position not correct when move",
+   "issue #144041: Cursor up/down works",
+   "issue #140195: Cursor up/down makes progress",
+   "move to beginning of line",
+   "move to end of line",
+   "move to beginning of buffer",
+   "move to end of buffer",
+   "select all",
+   "no move doesn't trigger event",
+   "move eventing",
+   "move in selection mode eventing",
+   "saveState & restoreState",
+   "Independent model edit 1",
+   "column select 1",
+   "grapheme breaking",
+   "issue #4905 - column select is biased to the right",
+   "issue #20087: column select with mouse",
+   "issue #20087: column select with keyboard",
+   "issue #118062: Column selection cannot select first position of a line",
+   "column select with keyboard",
+   "setSelection / setPosition with source",
+   "issue microsoft/monaco-editor#443: Indentation of a single row deletes selected text in some cases",
+   "Bug 9121: Auto indent + undo + redo is funky",
+   "issue #23539: Setting model EOL isn't undoable",
+   "issue #47733: Undo mangles unicode characters",
+   "issue #46208: Allow empty selections in the undo/redo stack",
+   "bug #16815:Shift+Tab doesn't go back to tabstop",
+   "Bug #18293:[regression][editor] Can't outdent whitespace line",
+   "issue #95591: Unindenting moves cursor to beginning of line",
+   "Bug #16657: [editor] Tab on empty line of zero indentation moves cursor to position (1,1)",
+   "bug #16740: [editor] Cut line doesn't quite cut the last line",
+   "issue #128602: When cutting multiple lines (ctrl x), the last line will not be erased",
+   "Bug #11476: Double bracket surrounding + undo is broken",
+   "issue #206774: SurroundSelectionCommand with empty charAfterSelection should not throw",
+   "issue #1140: Backspace stops prematurely",
+   "issue #10212: Pasting entire line does not replace selection",
+   "issue #74722: Pasting whole line does not replace selection",
+   "issue #4996: Multiple cursor paste pastes contents of all cursors",
+   "issue #256039: paste from multiple cursors with empty selections and multiCursorPaste full",
+   "issue #3071: Investigate why undo stack gets corrupted",
+   "issue #12950: Cannot Double Click To Insert Emoji Using OSX Emoji Panel",
+   "issue #3463: pressing tab adds spaces, but not as many as for a tab",
+   "issue #4312: trying to type a tab character over a sequence of spaces results in unexpected behaviour",
+   "issue #832: word right",
+   "issue #33788: Wrong cursor position when double click to select a word",
+   "issue #12887: Double-click highlighting separating white space",
+   "Double-click on punctuation should select the character, not adjacent space",
+   "issue #9675: Undo/Redo adds a stop in between CHN Characters",
+   "issue #23983: Calling model.setEOL does not reset cursor position",
+   "issue #23983: Calling model.setValue() resets cursor position",
+   "issue #36740: wordwrap creates an extra step / character at the wrapping point",
+   "issue #110376: multiple selections with wordwrap behave differently",
+   "issue #98320: Multi-Cursor, Wrap lines and cursorSelectRight ==> cursors out of sync",
+   "issue #41573 - delete across multiple lines does not shrink the selection when word wraps",
+   "issue #22717: Moving text cursor cause an incorrect position in Chinese",
+   "issue #112301: new stickyTabStops feature interferes with word wrap",
+   "issue #44805: Should not be able to undo in readonly editor",
+   "issue #46314: ViewModel is out of sync with Model!",
+   "issue #37967: problem replacing consecutive characters",
+   "issue #15761: Cursor doesn't move in a redo operation",
+   "issue #42783: API Calls with Undo Leave Cursor in Wrong Position",
+   "issue #85712: Paste line moves cursor to start of current line rather than start of next line",
+   "issue #99629: Emoji modifiers in text treated separately when using backspace",
+   "issue #99629: Emoji modifiers in text treated separately when using backspace (ZWJ sequence)",
+   "issue #105730: move left behaves differently for multiple cursors",
+   "issue #105730: move right should always skip wrap point",
+   "move right normalizes the cursor to the next wrapped line",
+   "issue #123178: sticky tab in consecutive wrapped lines",
+   "Cursor honors insertSpaces configuration on new line",
+   "Cursor honors insertSpaces configuration on tab",
+   "issue #148256: Pressing Enter creates line with bad indent with insertSpaces: true",
+   "issue #148256: Pressing Enter creates line with bad indent with insertSpaces: false",
+   "removeAutoWhitespace off",
+   "removeAutoWhitespace on: removes only whitespace the cursor added 1",
+   "issue #115033: indent and appendText",
+   "issue #6862: Editor removes auto inserted indentation when formatting on type",
+   "removeAutoWhitespace on: removes only whitespace the cursor added 2",
+   "removeAutoWhitespace on: test 1",
+   "issue #15118: remove auto whitespace when pasting entire line",
+   "issue #40695: maintain cursor position when copying lines using ctrl+c, ctrl+v",
+   "UseTabStops is off",
+   "Backspace removes whitespaces with tab size",
+   "PR #5423: Auto indent + undo + redo is funky",
+   "issue #90973: Undo brings back model alternative version",
+   "Enter honors increaseIndentPattern",
+   "Type honors decreaseIndentPattern",
+   "Enter honors unIndentedLinePattern",
+   "Enter honors indentNextLinePattern",
+   "Enter honors indentNextLinePattern 2",
+   "Enter honors intential indent",
+   "Enter supports selection 1",
+   "Enter supports selection 2",
+   "Enter honors tabSize and insertSpaces 1",
+   "Enter supports intentional indentation",
+   "Enter should adjust cursor position when press enter in the middle of leading whitespaces 3",
+   "Enter should adjust cursor position when press enter in the middle of leading whitespaces 4",
+   "Enter should adjust cursor position when press enter in the middle of leading whitespaces 5",
+   "onEnter works if there are no indentation rules",
+   "onEnter works if there are no indentation rules 2",
+   "bug #16543: Tab should indent to correct indentation spot immediately",
+   "bug #31015: When pressing Tab on lines and Enter rules are avail, indent straight to the right spotTab",
+   "type honors indentation rules: ruby keywords",
+   "Auto indent on type: increaseIndentPattern has higher priority than decreaseIndent when inheriting",
+   "type honors users indentation adjustment",
+   "bug 29972: if a line is line comment, open bracket should not indent next line",
+   "issue #38261: TAB key results in bizarre indentation in C++ mode ",
+   "issue #57197: indent rules regex should be stateless",
+   "typing in json",
+   "issue #111128: Multicursor `Enter` issue with indentation",
+   "issue #122714: tabSize=1 prevent typing a string matching decreaseIndentPattern in an empty file",
+   "issue #125261: changing autoIndent updates closing bracket behavior",
+   "ElectricCharacter - is no-op if matching bracket is on the same line",
+   "ElectricCharacter - issue #23711: Replacing selected text with )]} fails to delete old text with backwards-dragged selection",
+   "issue #61070: backtick (`) should auto-close after a word character",
+   "issue #132912: quotes should not auto-close if they are closing a string",
+   "autoClosingPairs - open parens: default",
+   "autoClosingPairs - open parens: whitespace",
+   "autoClosingPairs - open parens disabled/enabled open quotes enabled/disabled",
+   "autoClosingPairs - configurable open parens",
+   "autoClosingPairs - auto-pairing can be disabled",
+   "autoClosingPairs - auto wrapping is configurable",
+   "autoClosingPairs - quote",
+   "autoClosingPairs - multi-character autoclose",
+   "issue #338693: undo after multi-character autoclose first removes only the auto-closed characters",
+   "issue #338693: multi-character autoclose does not insert an orphan close when a listener reentrantly removes the typed character",
+   "issue #338693: multi-character autoclose does not use stale selections after a reentrant edit",
+   "issue #338693: undo after multi-character autoclose with auto-indentation first removes only the auto-closed characters",
+   "autoClosingPairs - beforeText",
+   "autoClosingPairs - beforeText falls back to a shorter pair",
+   "autoClosingPairs - beforeText falls back to a shorter pair after composition",
+   "autoClosingPairs - doc comments can be turned off",
+   "issue #72177: multi-character autoclose with conflicting patterns",
+   "issue #55314: Do not auto-close when ending with open",
+   "issue #27937: Trying to add an item to the front of a list is cumbersome",
+   "issue #6841: Auto closing brackets should balance brackets",
+   "issue #25658 - Do not auto-close single/double quotes after word characters",
+   "issue #37315 - overtypes only those characters that it inserted",
+   "issue #37315 - stops overtyping once cursor leaves area",
+   "issue #37315 - it overtypes only once",
+   "issue #37315 - it can remember multiple auto-closed instances",
+   "issue #205598 - retains auto-closed actions created by a reentrant decorations listener",
+   "issue #118270 - auto closing deletes only those characters that it inserted",
+   "issue #78527 - does not close quote on odd count",
+   "issue #85983 - editor.autoClosingBrackets: beforeWhitespace is incorrect for Python",
+   "issue #78975 - Parentheses swallowing does not work when parentheses are inserted by autocomplete",
+   "issue #315131 - Parentheses inserted by a suggestion are tracked as auto-closed",
+   "issue #78833 - Add config to use old brackets/quotes overtyping",
+   "issue #15825: accents on mac US intl keyboard",
+   "issue #90016: allow accents on mac US intl keyboard to surround selection",
+   "issue #53357: Over typing ignores characters after backslash",
+   "issue #84998: Overtyping Brackets doesn't work after backslash",
+   "issue #2773: Accents (´`¨^, others?) are inserted in the wrong position (Mac)",
+   "issue #26820: auto close quotes when not used as accents",
+   "issue #144690: Quotes do not overtype when using US Intl PC keyboard layout",
+   "issue #144693: Typing a quote using US Intl PC keyboard layout always surrounds words",
+   "issue #82701: auto close does not execute when IME is canceled via backspace",
+   "issue #20891: All cursors should do the same thing",
+   "issue #41825: Special handling of quotes in surrounding pairs",
+   "All cursors should do the same thing when deleting left",
+   "issue #7100: Mouse word selection is strange when non-word character is at the end of line",
+   "issue #112039: shift-continuing a double/triple-click and drag selection does not remember its starting mode",
+   "issue #158236: Shift click selection does not work on line number indicator",
+   "issue #111513: Text gets automatically selected when typing at the same location in another editor",
+   "there is an undo stop between deleting left and typing",
+   "there is an undo stop between deleting left and deleting right",
+   "there is an undo stop between deleting right and typing",
+   "there is an undo stop between deleting right and deleting left",
+   "inserts undo stop when typing space",
+   "can undo typing and EOL change in one undo stop",
+   "issue #93585: Undo multi cursor edit corrupts document",
+   "there is a single undo stop for consecutive whitespaces",
+   "there is no undo stop after a single whitespace",
+   "simple type",
+   "multi-line selection type",
+   "simple paste",
+   "multi-line selection paste",
+   "paste multi-line text",
+   "composition type"
+  ],
+  "skipped": [],
+  "dynamic": 21
+ },
+ "src/vs/editor/test/browser/controller/cursorMoveCommand.test.ts": {
+  "active": [
+   "move left should move to left character",
+   "move left should move to left by n characters",
+   "move left should move to left by half line",
+   "move left moves to previous line",
+   "move right should move to right character",
+   "move right should move to right by n characters",
+   "move right should move to right by half line",
+   "move right moves to next line",
+   "move to first character of line from middle",
+   "move to first character of line from first non white space character",
+   "move to first character of line from first character",
+   "move to first non white space character of line from middle",
+   "move to first non white space character of line from first non white space character",
+   "move to first non white space character of line from first character",
+   "move to end of line from middle",
+   "move to end of line from last non white space character",
+   "move to end of line from line end",
+   "move to last non white space character from middle",
+   "move to last non white space character from last non white space character",
+   "move to last non white space character from line end",
+   "move to center of line not from center",
+   "move to center of line from center",
+   "move to center of line from start",
+   "move to center of line from end",
+   "move up by cursor move command",
+   "move up by model line cursor move command",
+   "move down by model line cursor move command",
+   "move up with selection by cursor move command",
+   "move up and down with tabs by cursor move command",
+   "move up and down with end of lines starting from a long one by cursor move command",
+   "move to view top line moves to first visible line if it is first line",
+   "move to view top line moves to top visible line when first line is not visible",
+   "move to view top line moves to nth line from top",
+   "move to view top line moves to last line if n is greater than last visible line number",
+   "move to view center line moves to the center line",
+   "move to view bottom line moves to last visible line if it is last line",
+   "move to view bottom line moves to last visible line when last line is not visible",
+   "move to view bottom line moves to nth line from bottom",
+   "move to view bottom line moves to first line if n is lesser than first visible line number",
+   "move down should move to start of next blank line",
+   "move up should move to start of previous blank line",
+   "move down should skip over whitespace if already on blank line",
+   "move up should skip over whitespace if already on blank line",
+   "move up should go to first column of first line if not empty",
+   "move down should go to first column of last line if not empty",
+   "select down should select to start of next blank line",
+   "select up should select to start of previous blank line",
+   "move down by foldedLine skips a fold below the cursor",
+   "move up by foldedLine skips a fold above the cursor",
+   "move down by foldedLine with count treats each fold as one step",
+   "move down by foldedLine skips a multi-line fold as one step",
+   "move down by foldedLine at last line stays at last line",
+   "move up by foldedLine at first line stays at first line",
+   "move down by foldedLine with count clamps to last visible line after fold",
+   "move up by foldedLine with count clamps to first visible line before fold"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/controller/mouseTarget.test.ts": {
+  "active": [
+   "a renderer hit test on injected text reports it, like the DOM hit test"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/controller/nativeEditContextUtils.test.ts": {
+  "active": [
+   "tracks focus in the DOM node owner document"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/controller/textAreaInput.test.ts": {
+  "active": [
+   "macOS - Chrome - Korean using 2-Set Korean (1)",
+   "macOS - Chrome - Korean using 2-Set Korean (2)",
+   "macOS - Chrome - Japanese using Hiragana (Google)",
+   "macOS - Chrome - Chinese using Pinyin - Traditional",
+   "macOS - Chrome - long press with arrow keys",
+   "macOS - Chrome - pressing quotes on US Intl",
+   "macOS - Chrome - inserting emoji using ctrl+cmd+space",
+   "macOS - Firefox - long press with mouse",
+   "macOS - Firefox - inserting emojis",
+   "macOS - Safari - Chinese - issue #119469",
+   "Windows - Chrome - Japanese using Hiragana",
+   "Windows 11 - Chrome - Japanese using Hiragana",
+   "Windows - Chrome - Korean (1)",
+   "Windows 11 - Chrome - Korean (1)",
+   "Windows - Chrome - Korean (2)",
+   "Windows 11 - Chrome - Korean (2)",
+   "Windows - Chrome - Chinese",
+   "Windows 11 - Chrome - Chinese",
+   "Linux - Chrome - Korean"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/controller/textAreaState.test.ts": {
+  "active": [
+   "fromTextArea",
+   "applyToTextArea",
+   "extractNewText - no previous state with selection",
+   "issue #2586: Replacing selected end-of-line with newline locks up the document",
+   "extractNewText - no previous state without selection",
+   "extractNewText - typing does not cause a selection",
+   "extractNewText - had the textarea empty",
+   "extractNewText - had the entire line selected",
+   "extractNewText - had previous text 1",
+   "extractNewText - had previous text 2",
+   "extractNewText - had previous text 3",
+   "extractNewText - IME",
+   "extractNewText - isInOverwriteMode",
+   "extractMacReplacedText - does nothing if there is selection",
+   "extractMacReplacedText - does nothing if there is more than one extra char",
+   "extractMacReplacedText - does nothing if there is more than one changed char",
+   "extractMacReplacedText",
+   "issue #25101 - First key press ignored",
+   "issue #16520 - Cmd-d of single character followed by typing same character as has no effect",
+   "Android composition input 1",
+   "Android composition input 2",
+   "Android composition input 3",
+   "Android backspace",
+   "simple",
+   "multiline",
+   "page"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/editorMarkdownSanitizer.test.ts": {
+  "active": [
+   "allows all images by default",
+   "blocks remote images when no origin is allowed, keeps data images and links",
+   "allows images from the allowed origins only",
+   "validates and normalizes allowed origins",
+   "checks the origin the browser requests, not a decoded form of it"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/gpu/atlas/textureAtlas.test.ts": {
+  "active": [
+   "get single glyph",
+   "get multiple glyphs",
+   "adding glyph to full page creates new page",
+   "adding a glyph larger than the atlas",
+   "adding a glyph larger than the standard slab size",
+   "adding a non-first glyph larger than the standard slab size, causing an overflow to a new page"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/gpu/atlas/textureAtlasAllocator.test.ts": {
+  "active": [
+   "single allocation",
+   "wrapping",
+   "full",
+   "single allocation",
+   "single slab single glyph full",
+   "single slab multiple glyph full",
+   "allocate 1x1 to multiple slabs until full",
+   "glyph too large for slab (increase slab size for first glyph)",
+   "glyph too large for slab (undefined as it's not the first glyph)",
+   "separate slabs for different sized glyphs"
+  ],
+  "skipped": [],
+  "dynamic": 2
+ },
+ "src/vs/editor/test/browser/gpu/bufferDirtyTracker.test.ts": {
+  "active": [
+   "flag(index)",
+   "flag(index, length)"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/gpu/decorationCssRulerExtractor.test.ts": {
+  "active": [
+   "unknown class should give no styles",
+   "single style should be picked up",
+   "multiple styles from the same selector should be picked up",
+   "multiple styles from  different selectors should be picked up",
+   "multiple styles from the different stylesheets should be picked up",
+   "should not pick up styles from selectors where the prefix is the class",
+   "should pick up styles with pseudo-class selectors",
+   "should pick up styles when className has multiple space-separated classes"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/gpu/objectCollectionBuffer.test.ts": {
+  "active": [
+   "createEntry",
+   "createEntry beyond capacity",
+   "dispose entry",
+   "entryCount, viewUsedSize, bufferUsedSize",
+   "entry.get",
+   "entry.set"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/gpu/viewGpuContext.test.ts": {
+  "active": [
+   "static getter throws before the device is resolved"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/services/decorationRenderOptions.test.ts": {
+  "active": [
+   "register and resolve decoration type",
+   "remove decoration type",
+   "css properties",
+   "theme color",
+   "theme overrides",
+   "css properties, gutterIconPaths"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/services/diffAlgorithmRollout.test.ts": {
+  "active": [
+   "samples by caller rate and respects the minimum interval",
+   "caps measured calls per caller and session",
+   "logs the experiment trigger in every arm and follows the setting",
+   "does not measure when usage telemetry is disabled",
+   "logs one event per timing"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/services/openerService.test.ts": {
+  "active": [
+   "delegate to editorService, scheme:///fff",
+   "delegate to editorService, scheme:///fff#L123",
+   "delegate to editorService, scheme:///fff#123,123",
+   "delegate to commandsService, command:someid",
+   "delegate to commandsService, command:someid, 2",
+   "links are protected by validators",
+   "links validated by validators go to openers",
+   "contributed external URI openers run before validators",
+   "external URI opener contexts normalize placement without forwarding openToSide, and carry the window the link was activated in",
+   "external URI openers receive the original URL before port forwarding",
+   "external URI fallback validates the resolved URI",
+   "default external URI opener validates before regular openers",
+   "default external URI opener skips contributed openers",
+   "external URI fallback preserves strings for validation and opening",
+   "links aren't manipulated before being passed to validator: PR #118226",
+   "links validated by multiple validators",
+   "links invalidated by first validator do not continue validating",
+   "matchesScheme",
+   "matchesSomeScheme",
+   "resolveExternalUri",
+   "vscode.open command can't open HTTP URL with hash (#) in it [extension development] #140907"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/domLineBreaksComputer.test.ts": {
+  "active": [
+   "a full-width character does not shift the narrow characters that follow it",
+   "a space that ends the line after injected text reserving space does not prevent wrapping",
+   "a space between injected texts reserving space stays on the line it ends"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/minimapCharRenderer.test.ts": {
+  "active": [
+   "letter d @ 2x",
+   "letter d @ 1x"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/minimapDirtyRows.test.ts": {
+  "active": [
+   "finds the band of rows drawn differently"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/minimapLayout.test.ts": {
+  "active": [
+   "slider moves only forward when scrolling down through view zones, padding, taller and zero-height lines",
+   "fit/fill slider follows the lines, not the view zones, padding and taller lines",
+   "fit/fill slider position does not map back to editor positions inside a view zone or past the last lines"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/renderingContext.test.ts": {
+  "active": [
+   "linesVisibleRangesForRanges merges the DOM lines' ranges with what GPU lines measure in one call",
+   "linesVisibleRangesForRanges measures one range at a time for lines that cannot measure several",
+   "linesVisibleRangesForRanges asks ViewLines for every range in one call when it can"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/viewController.test.ts": {
+  "active": [
+   "Select content after opening curly brace",
+   "Select content before closing curly brace",
+   "Select content after opening parenthesis",
+   "Select content before closing parenthesis",
+   "Select content after opening square bracket",
+   "Select content before closing square bracket",
+   "Select innermost bracket content with nested brackets",
+   "Empty brackets create empty selection",
+   "Select string content clicking right after opening double quote",
+   "Select string content clicking at closing double quote",
+   "Select string content with single quotes",
+   "Select string content with backtick quotes",
+   "Select string content containing escape characters",
+   "Click in middle of string does not select whole string",
+   "Separate quote tokens fall back to word select",
+   "RTL content in string falls back to word select",
+   "String token without matching closing quote falls back to word select"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/viewLayer.test.ts": {
+  "active": [],
+  "skipped": [],
+  "dynamic": 4
+ },
+ "src/vs/editor/test/browser/view/viewLine.test.ts": {
+  "active": [
+   "cursor is painted after a before decoration on an empty line (#215390)",
+   "cursor is painted after all before decorations on an empty line (#215390)",
+   "cursor is painted between before and after decorations on an empty line",
+   "cursor is painted before an after decoration on an empty line"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/viewLines.test.ts": {
+  "active": [
+   "measures the text through the text renderer",
+   "renders no DOM lines while the text renderer paints, and renders them again without it"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/viewOverlays.test.ts": {
+  "active": [
+   "a layer that omits empty lines keeps no line nodes while its overlays render nothing",
+   "other layers keep a node for every visible line"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/view/whitespace.test.ts": {
+  "active": [
+   "batches whitespace into one SVG path per line",
+   "leaves SVGs empty on lines without whitespace",
+   "preserves circle and tab-arrow geometry in separate closed subpaths",
+   "renders only the selected spaces and tabs",
+   "respects stopRenderingLineAfter",
+   "reads no decorations from the model",
+   "leaves font rendering unchanged",
+   "does not render an overlay when the legacy renderer is enabled"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/browser/view/wordWrapIndicator.test.ts": {
+  "active": [
+   "renders an indicator for every soft wrapped view line",
+   "does not construct line rendering data to find wrapped lines",
+   "renders nothing when the indicator is disabled",
+   "renders nothing when the setting is left at its default",
+   "renders nothing when word wrap is off",
+   "renders nothing for the last view line of the model",
+   "positions the indicator at the wrapping column",
+   "renders an indicator when a word is broken mid token",
+   "keeps the indicator at the wrapping column while horizontally scrolled",
+   "keeps the indicator past a fixed wrapping column wider than the viewport",
+   "renders only the view lines inside the viewport",
+   "renders nothing before prepareRender has run",
+   "sizes the indicator to the height of its view line",
+   "asks for a rerender on every event that can affect an indicator",
+   "asks for no rerender at all while it renders nothing",
+   "ignores token changes",
+   "renders after being re-enabled on the same overlay",
+   "asks for a rerender only on configuration changes that matter"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/viewModel/modelLineProjection.test.ts": {
+  "active": [
+   "SplitLine",
+   "Invalid line numbers",
+   "issue #3662",
+   "getViewLinesData - no wrapping",
+   "getViewLinesData - with wrapping",
+   "getViewLinesData - with wrapping and injected text"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/viewModel/viewModelDecorations.test.ts": {
+  "active": [
+   "getDecorationsViewportData",
+   "issue #17208: Problem scrolling in 1.8.0",
+   "issue #37401: Allow both before and after decorations on empty line",
+   "scrolling reads the model decorations of a wider range once, an edit reads exactly the viewport",
+   "a viewport read while an edit is being reported is not answered from decorations read before the edit",
+   "the decorations of a viewport equal those read for exactly that viewport"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/viewModel/viewModelImpl.test.ts": {
+  "active": [
+   "issue #21073: SplitLinesCollection: attempt to access a 'newer' model",
+   "issue #44805: SplitLinesCollection: attempt to access a 'newer' model",
+   "view models react first to model changes",
+   "issue #44805: No visible lines via API call",
+   "issue #44805: No visible lines via undoing",
+   "getPlainTextToCopy 0/1",
+   "getPlainTextToCopy 0/1 - emptySelectionClipboard",
+   "getPlainTextToCopy 1/1",
+   "getPlainTextToCopy 1/1 - emptySelectionClipboard",
+   "getPlainTextToCopy 0/2",
+   "getPlainTextToCopy 0/2 - emptySelectionClipboard",
+   "issue #256039: getPlainTextToCopy with multiple cursors and empty selections should return array",
+   "getPlainTextToCopy 1/2",
+   "getPlainTextToCopy 1/2 - emptySelectionClipboard",
+   "getPlainTextToCopy 2/2",
+   "getPlainTextToCopy 2/2 reversed",
+   "getPlainTextToCopy 0/3 - emptySelectionClipboard",
+   "issue #22688 - always use CRLF for clipboard on Windows",
+   "issue #40926: Incorrect spacing when inserting new line after multiple folded blocks of code",
+   "normalizePosition with multiple touching injected text",
+   "issue #193262: Incorrect implementation of modifyPosition",
+   "replacing the only visible line content does not make it hidden",
+   "deleting the only visible line when it is the last line",
+   "deleting the only visible line when it is in the middle",
+   "undo that removes the only visible line",
+   "deleting the only visible line between two hidden areas leaves all lines hidden",
+   "multiple visible lines deleted leaving only hidden lines",
+   "hidden areas from multiple sources that overlap produce valid merged result",
+   "tab size change with drifted hidden area decorations must not leave 0 visible lines"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/viewParts/editorViewGpu/editorViewDecorations.test.ts": {
+  "active": [
+   "resolves the computed cascade without class-name semantics and caches it",
+   "keeps only the classic DOM newline geometry exception for findMatch",
+   "recognizes the supported SVG wave by computed paint shape",
+   "resolves background and supported border paints independently",
+   "resolves solid, dotted and dashed bottom strokes with CSS box placement",
+   "resolves a marker's box fill and double border in DOM paint order",
+   "keeps unsupported computed paint on the DOM fallback",
+   "resolves rules scoped to a focused editor in the focus state it is given",
+   "resolves the text paint inline decorations apply to token spans",
+   "keeps the token color when a token rule wins the cascade, as in the DOM",
+   "keeps the paint of inline decorations the renderer can draw and leaves out the rest",
+   "resolves the underlines and line-throughs of deprecated symbols and links",
+   "resolves the mouse cursor inline decorations set on token spans",
+   "resolves before and after content to labels in the editor font",
+   "parses computed content strings and nothing else",
+   "resolves inlay hint boxes and width-only space when the renderer draws inline boxes",
+   "resolves fixed-size inline-blocks such as color swatches when the renderer draws inline blocks",
+   "resolves font family and size changes to token fonts"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/browser/viewParts/editorViewGpu/editorViewGpu.test.ts": {
+  "active": [
+   "reads the smoothing the editor inherits, with the browser's own as default",
+   "combines separate overlapping decorations and injected text as the DOM does"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/viewParts/editorViewGpu/editorViewGuides.test.ts": {
+  "active": [
+   "converts vertical and horizontal model/visual columns without measuring in the host",
+   "matches bracket color fallbacks, transparent overrides and filtered palette cycling",
+   "honors explicit guide colors independently of bracket glyph colors",
+   "missing palette is invisible and unknown guide classes are rejected"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/viewParts/editorViewGpu/editorViewLineState.test.ts": {
+  "active": [
+   "sends values once, then only the runs that change",
+   "a line sent again brings its folding control and loses its guides",
+   "inserted lines have nothing yet and the lines below keep what they have"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/viewParts/editorViewGpu/editorViewModelSync.test.ts": {
+  "active": [
+   "initial state schedules a full reload, then a clean incremental state",
+   "a full reload sends no line until one is needed",
+   "single-line content change -> one stale line",
+   "token change -> stale lines (no structure)",
+   "content and token changes of one line mark it stale once",
+   "insert emits a splice by count; the new lines are unsent",
+   "delete emits a structural splice and no stale lines",
+   "a change is shifted by a later insert above it",
+   "a stale line removed by a later delete is dropped",
+   "interleaved insert + change + delete + tokens stays consistent",
+   "crossing 20,000 lines keeps the mirror incremental",
+   "edits and token updates deep in a large document remain incremental",
+   "large document rebuilds and coalesced edits keep sent lines current",
+   "scheduleFullReload discards pending incremental work",
+   "empty plan when nothing changed",
+   "hasPendingChanges tracks whether takePlan would do work",
+   "randomized edits and partial sends never leave a sent line stale"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/viewParts/editorViewGpu/editorViewTextStyles.test.ts": {
+  "active": [
+   "splits tokens at run edges and patches only covered pieces",
+   "opacity multiplies the alpha of the resulting foreground",
+   "runs outside the tokens and empty runs change nothing",
+   "font changes draw the covered pieces in their family and size",
+   "recolored pieces keep the token's own color as their base foreground",
+   "decoration lines replace the token's own and keep a fixed color under later recoloring"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/widget/codeEditorWidget.test.ts": {
+  "active": [
+   "issue #347431: native edit context releases focus when another editor is focused while IME is disabled",
+   "preserves the documentation link when the cursor limit is reached",
+   "onDidChangeModelDecorations",
+   "onDidChangeModelLanguage",
+   "onDidChangeModelLanguageConfiguration",
+   "onDidChangeModelContent",
+   "onDidChangeModelOptions",
+   "issue #145872 - Model change events are emitted before the selection updates",
+   "monaco-editor issue #2774 - Wrong order of events onDidChangeModelContent and onDidChangeCursorSelection on redo",
+   "issue #146174: Events delivered out of order when adding decorations in content change listener (1 of 2)",
+   "issue #146174: Events delivered out of order when adding decorations in content change listener (2 of 2)",
+   "getBottomForLineNumber should handle invalid line numbers gracefully",
+   "issue #146841: widgets do not keep the DOM of a detached view alive",
+   "mouse down just below an empty line at a sub-pixel editor offset targets that line",
+   "issue #271597: an overflowing content widget as wide as the window keeps clear of both window edges"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/browser/widget/compressedVirtualizedScrollLayout.test.ts": {
+  "active": [
+   "describes mixed-height content in complete and rendered coordinates",
+   "conserves vertical displacement",
+   "keeps transient scroll slack outside logical item ranges",
+   "maps a revisioned viewport anchor through simultaneous size edits",
+   "keeps the rendered anchor stable when content grows above it",
+   "does not treat item-local scrolling as anchor movement",
+   "moves native scrolling of the content into the virtual scroll position",
+   "preserves geometry compensation during outer scrolling",
+   "uses trailing slack to preserve a near-bottom anchor and consumes it when scrolling up",
+   "uses leading slack for an operation anchor and consumes it when scrolling down",
+   "resets transient scroll state when equal-height items are replaced",
+   "converts logical reveal positions after leading slack",
+   "keeps an item-local semantic anchor stable when its offset and item size change",
+   "anchors geometry edits based on recent scroll direction",
+   "keeps a shrunk item in view when it removes the content at a viewport-bottom anchor"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/widget/diffEditorWidget.test.ts": {
+  "active": [
+   "commits temporary inline when smoothly enlarging from automatic inline",
+   "keeps auto layout after a non-resize layout change",
+   "Everything changed",
+   "Nothing changed",
+   "Change in the middle",
+   "Change at the end",
+   "lays out its items as the editor scrolls without reading its height"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/browser/widget/multiDiffEditorWidget.test.ts": {
+  "active": [
+   "uses closed variant configurations",
+   "resolves original line number visibility from variant and explicit options",
+   "switches variants while preserving view state, focus, and sticky state",
+   "models bottom padding as trailing scroll content",
+   "user navigation supersedes a clamped restored scroll state",
+   "reveals a range far into a file by scrolling the list, so that later layouts keep it visible",
+   "reveals the row of a wrapped line that shows the range",
+   "reveals a range of the original document in the modified editor of an inline diff",
+   "reveals a range once the diff of its file is computed, unless another reveal supersedes it",
+   "stops waiting for the diff of a file that is removed while a range in it waits to be revealed",
+   "reveals deleted text of an inline diff in the view zone that shows it",
+   "highlights text next to replaced text of an inline diff without the replacement",
+   "reveals and highlights the modified lines of a change without inner changes in an inline diff, and the rest of a range after them",
+   "reveals the row of a wrapped deleted line of an inline diff that shows the range",
+   "reveals deleted and replaced text that a true inline diff shows in the wrapped rows of modified lines",
+   "reveals text that a true inline diff shows after wrapped deleted text",
+   "expands a collapsed file to reveal a range in it",
+   "reveals a range beyond the right edge by scrolling all files horizontally, and keeps the editor where the list scrolled it",
+   "exposes the host view model and the diff items visible in the viewport",
+   "renders binary files as a placeholder",
+   "applies document and responsive layout options before attaching the diff model",
+   "uses the taller side while binding a deleted file",
+   "preserves expanded height when a collapsed template is recycled",
+   "restores the diff at the top of the viewport into a new view model of changed files",
+   "keeps the split view ratio with its file when templates are recycled",
+   "resizes the split of all files together while it is synced"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/widget/observableCodeEditor.test.ts": {
+  "active": [
+   "setPosition",
+   "keyboard.type",
+   "keyboard.type and set position",
+   "listener interaction (unforced)",
+   "listener interaction ()"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/browser/widget/virtualizedItemManager.test.ts": {
+  "active": [
+   "strictly transfers a pooled template between typed bindings",
+   "uses separate pools for different template IDs",
+   "preserves a new binding when unbinding triggers synchronous template reuse",
+   "manager disposal releases both active and idle templates",
+   "idle templates allow previous bindings and items to be collected after repeated reuse",
+   "isolates a failed binding without changing cached layout state"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/controller/cursorAtomicMoveOperations.test.ts": {
+  "active": [
+   "Test whitespaceVisibleColumn",
+   "Test atomicPosition"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/core/characterClassifier.test.ts": {
+  "active": [
+   "works"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/core/cursorColumns.test.ts": {
+  "active": [
+   "visibleColumnFromColumn",
+   "toStatusbarColumn",
+   "columnFromVisibleColumn"
+  ],
+  "skipped": [],
+  "dynamic": 2
+ },
+ "src/vs/editor/test/common/core/lineRange.test.ts": {
+  "active": [
+   "contains",
+   "addRange",
+   "getUnion",
+   "intersects"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/core/lineTokens.test.ts": {
+  "active": [
+   "withInserted 1",
+   "withInserted (tokens at the same position)",
+   "withInserted (tokens at the end)",
+   "basics",
+   "findToken",
+   "inflate",
+   "sliceAndInflate"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/core/positionOffsetTransformer.test.ts": {
+  "active": [
+   "getPosition",
+   "getOffset"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/core/range.test.ts": {
+  "active": [
+   "empty range",
+   "swap start and stop same line",
+   "swap start and stop",
+   "no swap same line",
+   "no swap",
+   "compareRangesUsingEnds",
+   "containsPosition",
+   "containsRange",
+   "areIntersecting"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/core/stringBuilder.test.ts": {
+  "active": [
+   "issue #118041: unicode character undo bug 1",
+   "issue #118041: unicode character undo bug 2",
+   "issue #118041: unicode character undo bug 3",
+   "basic"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/core/stringEdit.test.ts": {
+  "active": [
+   "basic",
+   "equals",
+   "getNewRanges",
+   "getJoinedReplaceRange",
+   "getLengthDelta",
+   "adjacent edit and insert should rebase successfully",
+   "concurrent inserts at same position should conflict",
+   "tryRebase should return undefined when rebasing would produce non-disjoint edits (negative offset case)",
+   "tryRebase should succeed when edits remain disjoint after rebasing",
+   "rebaseSkipConflicting should skip edits that would produce non-disjoint results",
+   "basic"
+  ],
+  "skipped": [
+   "fuzz",
+   "fuzz"
+  ],
+  "dynamic": 4
+ },
+ "src/vs/editor/test/common/core/textEdit.test.ts": {
+  "active": [
+   "insertion of a surrogate pair",
+   "multiline replacement ending in surrogate pairs",
+   "multiple replacements containing surrogate pairs on the same line",
+   "preserves surrogate pairs around the changed text"
+  ],
+  "skipped": [
+   "brute-force",
+   "fuzz"
+  ],
+  "dynamic": 2
+ },
+ "src/vs/editor/test/common/core/textLength.test.ts": {
+  "active": [
+   "ofText counts UTF-16 code units",
+   "ofText counts UTF-16 columns after the last newline"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/diff/diffComputer.test.ts": {
+  "active": [
+   "one inserted line below",
+   "two inserted lines below",
+   "one inserted line above",
+   "two inserted lines above",
+   "one inserted line in middle",
+   "two inserted lines in middle",
+   "two inserted lines in middle interrupted",
+   "one deleted line below",
+   "two deleted lines below",
+   "one deleted lines above",
+   "two deleted lines above",
+   "one deleted line in middle",
+   "two deleted lines in middle",
+   "two deleted lines in middle interrupted",
+   "one line changed: chars inserted at the end",
+   "one line changed: chars inserted at the beginning",
+   "one line changed: chars inserted in the middle",
+   "one line changed: chars inserted in the middle (two spots)",
+   "one line changed: chars deleted 1",
+   "one line changed: chars deleted 2",
+   "two lines changed 1",
+   "two lines changed 2",
+   "two lines changed 3",
+   "two lines changed 4",
+   "empty original sequence in char diff",
+   "three lines changed",
+   "big change part 1",
+   "big change part 2",
+   "char change postprocessing merges",
+   "ignore trim whitespace",
+   "issue #12122 r.hasOwnProperty is not a function",
+   "empty diff 1",
+   "empty diff 2",
+   "empty diff 3",
+   "empty diff 4",
+   "empty diff 5",
+   "pretty diff 1",
+   "pretty diff 2",
+   "pretty diff 3",
+   "issue #23636",
+   "issue #43922",
+   "issue #42751",
+   "does not give character changes",
+   "issue #44422: Less than ideal diff results",
+   "gives preference to matching longer lines",
+   "issue #119051: gives preference to fewer diff hunks",
+   "issue #121436: Diff chunk contains an unchanged line part 1",
+   "issue #121436: Diff chunk contains an unchanged line part 2",
+   "issue #169552: Assertion error when having both leading and trailing whitespace diffs"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/languages/defaultDocumentColorsComputer.test.ts": {
+  "active": [
+   "Hex colors in strings should be detected",
+   "Hex colors in double quotes should be detected",
+   "Multiple hex colors in array should be detected",
+   "Existing functionality should still work",
+   "issue #261765: hex-like identifiers are not detected as colors",
+   "8-digit hex colors should also work",
+   "hsl 100 percent saturation works with decimals",
+   "hsl 100 percent saturation works without decimals",
+   "hsl not 100 percent saturation should also work",
+   "hsl with decimal hue values should work",
+   "hsla with decimal values should work",
+   "hsl with space separator (CSS Level 4 syntax) should work",
+   "rgb and rgba with CSS Level 4 space-separated syntax should work"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/annotations.test.ts": {
+  "active": [
+   "setAnnotations 1",
+   "setAnnotations 2",
+   "setAnnotations 3",
+   "setAnnotations 4",
+   "getAnnotationsIntersecting 1",
+   "getAnnotationsIntersecting 2",
+   "getAnnotationsIntersecting 3",
+   "getAnnotationsIntersecting 4",
+   "getAnnotationsIntersecting 5",
+   "getAnnotationsIntersecting 6",
+   "applyEdit 1 - deletion within annotation",
+   "applyEdit 2 - deletion and insertion within annotation",
+   "applyEdit 3 - deletion across several annotations",
+   "applyEdit 4 - deletion between annotations",
+   "applyEdit 5 - deletion that covers annotation",
+   "applyEdit 6 - several edits",
+   "applyEdit 7 - several edits",
+   "applyEdit 9 - insertion at end of annotation",
+   "applyEdit 10 - insertion in middle of annotation",
+   "applyEdit 11 - replacement consuming annotation",
+   "applyEdit 12 - multiple disjoint edits",
+   "applyEdit 13 - edit on the left border",
+   "rebase"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/bracketPairColorizer/beforeEditPositionMapper.test.ts": {
+  "active": [
+   "Single-Line 1",
+   "Single-Line 2",
+   "Multi-Line Replace 1",
+   "Multi-Line Replace 2",
+   "Multi-Line Replace 3",
+   "Multi-Line Insert 1",
+   "Multi-Line Insert 2",
+   "Multi-Line Replace/Insert 1",
+   "Multi-Line Replace/Insert 2"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/bracketPairColorizer/brackets.test.ts": {
+  "active": [
+   "Basic"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/bracketPairColorizer/combineTextEditInfos.test.ts": {
+  "active": [],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/common/model/bracketPairColorizer/concat23Trees.test.ts": {
+  "active": [
+   "Clone",
+   "Empty List",
+   "Same Height Lists",
+   "Different Height Lists 1",
+   "Different Height Lists 2",
+   "Different Height Lists 3"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/bracketPairColorizer/getBracketPairsInRange.test.ts": {
+  "active": [
+   "Basic 1",
+   "Basic 2",
+   "Basic Empty",
+   "unmatched closing brackets after position",
+   "unmatched closing bracket query waits for background tokenization",
+   "unmatched closing brackets are language scoped",
+   "Basic All",
+   "getBracketsInRange",
+   "Test Error Brackets",
+   "colorizedBracketsVSBrackets"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/bracketPairColorizer/length.test.ts": {
+  "active": [
+   "Basic",
+   "lengthDiffNonNeg"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/bracketPairColorizer/smallImmutableSet.test.ts": {
+  "active": [
+   "Basic",
+   "Many Elements"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/bracketPairColorizer/tokenizer.test.ts": {
+  "active": [
+   "Basic"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/editStack.test.ts": {
+  "active": [
+   "issue #118041: unicode character undo bug"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/editableTextModel.test.ts": {
+  "active": [
+   "start with RTL, insert LTR",
+   "start with RTL, delete RTL",
+   "start with RTL, insert RTL",
+   "start with LTR, insert LTR",
+   "start with LTR, insert RTL 1",
+   "start with LTR, insert RTL 2",
+   "start with NON-ASCII, insert ASCII",
+   "start with NON-ASCII, delete NON-ASCII",
+   "start with NON-ASCII, insert NON-ASCII",
+   "start with ASCII, insert ASCII",
+   "start with ASCII, insert NON-ASCII",
+   "high-low surrogates 1",
+   "high-low surrogates 2",
+   "high-low surrogates 3",
+   "high-low surrogates 4",
+   "Bug 19872: Undo is funky",
+   "Bug 19872: Undo is funky (2)",
+   "insert empty text",
+   "last op is no-op",
+   "insert text without newline 1",
+   "insert text without newline 2",
+   "insert one newline",
+   "insert text with one newline",
+   "insert text with two newlines",
+   "insert text with many newlines",
+   "insert multiple newlines",
+   "delete empty text",
+   "delete text from one line",
+   "delete text from one line 2",
+   "delete all text from a line",
+   "delete text from two lines",
+   "delete text from many lines",
+   "delete everything",
+   "two unrelated edits",
+   "two edits on one line",
+   "many edits",
+   "many edits reversed",
+   "replacing newlines 1",
+   "replacing newlines 2",
+   "advanced 1",
+   "advanced simplified",
+   "issue #144",
+   "issue #2586 Replacing selected end-of-line with newline locks up the document",
+   "issue #3980",
+   "touching edits: two inserts at the same position",
+   "touching edits: insert and replace touching",
+   "overlapping edits: two overlapping replaces",
+   "overlapping edits: two overlapping deletes",
+   "touching edits: two touching replaces",
+   "touching edits: two touching deletes",
+   "touching edits: insert and replace",
+   "touching edits: replace and insert",
+   "change while emitting events 1",
+   "change while emitting events 2",
+   "issue #1580: Changes in line endings are not correctly reflected in the extension host, leading to invalid offsets sent to external refactoring tools",
+   "issue #47733: Undo mangles unicode characters",
+   "issue #48741: Broken undo stack with move lines up with multiple cursors",
+   "edit ending with \\r followed by \\n in buffer should strip trailing \\r",
+   "edit ending with \\r\\n should NOT be modified",
+   "edit ending with \\r NOT followed by \\n should NOT be modified",
+   "edit in LF buffer should NOT strip trailing \\r",
+   "LSP include sorting scenario - edit ending with \\r should be normalized"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/editableTextModelAuto.test.ts": {
+  "active": [
+   "auto1",
+   "auto2",
+   "auto3",
+   "auto4"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/intervalTree.test.ts": {
+  "active": [
+   "gen01",
+   "gen02",
+   "gen03",
+   "gen04",
+   "gen05",
+   "gen06",
+   "gen07",
+   "gen08",
+   "gen09",
+   "gen10",
+   "gen11",
+   "gen12",
+   "gen13",
+   "gen14",
+   "gen15",
+   "gen16",
+   "gen17",
+   "gen18",
+   "force delta overflow",
+   "cormen 1->2",
+   "cormen 4->8",
+   "cormen 10->15",
+   "cormen 21->25",
+   "cormen 24->24",
+   "nodeAcceptEdit"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/linesTextBuffer/linesTextBuffer.test.ts": {
+  "active": [
+   "single insert",
+   "Bug 19872: Undo is funky",
+   "two single unrelated inserts",
+   "two single inserts 1",
+   "two single inserts 2",
+   "multiline insert",
+   "two unrelated multiline inserts",
+   "two multiline inserts 1",
+   "single delete",
+   "two single unrelated deletes",
+   "two single deletes 1",
+   "two single deletes 2",
+   "multiline delete",
+   "two unrelated multiline deletes",
+   "two multiline deletes 1",
+   "single replace",
+   "two replaces",
+   "many edits",
+   "one edit op is unchanged",
+   "two edits on one line",
+   "insert multiple newlines",
+   "delete empty text",
+   "two unrelated edits",
+   "many edits",
+   "many edits reversed",
+   "replacing newlines 1",
+   "replacing newlines 2",
+   "advanced",
+   "advanced simplified"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/linesTextBuffer/linesTextBufferBuilder.test.ts": {
+  "active": [
+   "t1",
+   "t2",
+   "t3",
+   "t4",
+   "carriage return detection (1 \\r\\n 2 \\n)",
+   "carriage return detection (2 \\r\\n 1 \\n)",
+   "carriage return detection (3 \\r\\n 0 \\n)",
+   "BOM handling",
+   "RTL handling 2",
+   "RTL handling 3",
+   "ASCII handling 1",
+   "ASCII handling 2"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/model.line.test.ts": {
+  "active": [
+   "getIndentLevel",
+   "insertion on empty line"
+  ],
+  "skipped": [],
+  "dynamic": 4
+ },
+ "src/vs/editor/test/common/model/model.modes.test.ts": {
+  "active": [
+   "model calls syntax highlighter 1",
+   "model calls syntax highlighter 2",
+   "model caches states",
+   "model invalidates states for one line insert",
+   "model invalidates states for many lines insert",
+   "model invalidates states for one new line",
+   "model invalidates states for one line delete",
+   "model invalidates states for many lines delete",
+   "getTokensForInvalidLines one text insert",
+   "getTokensForInvalidLines two text insert",
+   "getTokensForInvalidLines one multi-line text insert, one small text insert",
+   "getTokensForInvalidLines one delete text",
+   "getTokensForInvalidLines one line delete text",
+   "getTokensForInvalidLines multiple lines delete text"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/model.test.ts": {
+  "active": [
+   "model getValue",
+   "model insert empty text",
+   "model insert text without newline 1",
+   "model insert text without newline 2",
+   "model insert text with one newline",
+   "model insert text with two newlines",
+   "model insert text with many newlines",
+   "model insert empty text does not trigger eventing",
+   "model insert text without newline eventing",
+   "model insert text with one newline eventing",
+   "model delete empty text",
+   "model delete text from one line",
+   "model delete text from one line 2",
+   "model delete all text from a line",
+   "model delete text from two lines",
+   "model delete text from many lines",
+   "model delete everything",
+   "model delete empty text does not trigger eventing",
+   "model delete text from one line eventing",
+   "model delete all text from a line eventing",
+   "model delete text from two lines eventing",
+   "model delete text from many lines eventing",
+   "getValueInRange",
+   "getValueLengthInRange",
+   "setValue eventing",
+   "issue #46342: Maintain edit operation order in applyEdits",
+   "model getValue",
+   "model lines",
+   "Bug 13333:Model should line break on lonely CR too",
+   "Get word at position",
+   "getWordAtPosition at embedded language boundaries",
+   "issue #61296: VS code freezes when editing CSS file with emoji"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/modelDecorations.test.ts": {
+  "active": [
+   "single character decoration",
+   "injected text width must be finite and non-negative",
+   "injected text class names are cleaned",
+   "line decoration",
+   "full line decoration",
+   "multiple line decoration",
+   "decoration gets removed",
+   "decorations get removed",
+   "decoration range can be changed",
+   "decorations emit event on add",
+   "decorations emit event on change",
+   "decorations emit event on remove",
+   "decorations emit event when inserting one line text before it",
+   "decorations do not emit event on no-op deltaDecorations",
+   "decorations are updated when changing EOL",
+   "an apparently simple edit",
+   "removeAllDecorationsWithOwnerId can be called after model dispose",
+   "removeAllDecorationsWithOwnerId works",
+   "result respects input",
+   "deltaDecorations 1",
+   "deltaDecorations 2",
+   "deltaDecorations 3",
+   "issue #4317: editor.setDecorations doesn't update the hover message",
+   "hover copy content survives decoration updates and can be cleared",
+   "model doesn't get confused with individual tracked ranges",
+   "issue #16922: Clicking on link doesn't seem to do anything",
+   "issue #41492: URL highlighting persists after pasting over url"
+  ],
+  "skipped": [],
+  "dynamic": 2
+ },
+ "src/vs/editor/test/common/model/modelEditOperation.test.ts": {
+  "active": [
+   "Insert inline",
+   "Replace inline/inline 1",
+   "Replace inline/inline 2",
+   "Replace inline/inline 3",
+   "Replace inline/multi line 1",
+   "Replace inline/multi line 2",
+   "Replace inline/multi line 3",
+   "Replace muli line/multi line"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/modelInjectedText.test.ts": {
+  "active": [
+   "Basic"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.test.ts": {
+  "active": [
+   "basic insert/delete",
+   "more inserts",
+   "more deletes",
+   "random test 1",
+   "random test 2",
+   "random test 3",
+   "random delete 1",
+   "random delete 2",
+   "random delete 3",
+   "random insert/delete \\r bug 1",
+   "random insert/delete \\r bug 2",
+   "random insert/delete \\r bug 3",
+   "random insert/delete \\r bug 4s",
+   "random insert/delete \\r bug 5",
+   "basic",
+   "append",
+   "insert",
+   "delete",
+   "add+delete 1",
+   "insert random bug 1: prefixSumComputer.removeValues(start, cnt) cnt is 1 based.",
+   "insert random bug 2: prefixSumComputer initialize does not do deep copy of UInt32Array.",
+   "delete random bug 1: I forgot to update the lineFeedCnt when deletion is on one single piece.",
+   "delete random bug rb tree 1",
+   "delete random bug rb tree 2",
+   "delete random bug rb tree 3",
+   "random tests bug 1",
+   "getContentInRange",
+   "random test value in range",
+   "random test value in range exception",
+   "random tests bug 1",
+   "random tests bug 2",
+   "get line content",
+   "get line content basic",
+   "get line content after inserts/deletes",
+   "random 1",
+   "random 2",
+   "delete CR in CRLF 1",
+   "delete CR in CRLF 2",
+   "random bug 1",
+   "random bug 2",
+   "random bug 3",
+   "random bug 4",
+   "random bug 5",
+   "random bug 6",
+   "random bug 8",
+   "random bug 7",
+   "random bug 10",
+   "random bug 9",
+   "delete CR in CRLF 1",
+   "delete CR in CRLF 2",
+   "random bug 1",
+   "random bug 2",
+   "random bug 3",
+   "random bug 4",
+   "random bug 5",
+   "random bug 6",
+   "random bug 7",
+   "random bug 8",
+   "random bug 9",
+   "random bug 10",
+   "random chunk bug 1",
+   "random chunk bug 2",
+   "random chunk bug 3",
+   "random chunk bug 4",
+   "splitting large change buffer",
+   "random insert delete",
+   "random chunks",
+   "random chunks 2",
+   "equal",
+   "equal with more chunks",
+   "equal 2, empty buffer",
+   "equal 3, empty buffer",
+   "getLineCharCode - issue #45735",
+   "getLineCharCode - issue #47733",
+   "getNearestChunk",
+   "render white space exception",
+   "Line breaks replacement is not necessary when EOL is normalized",
+   "Line breaks replacement is not necessary when EOL is normalized 2",
+   "Line breaks replacement is not necessary when EOL is normalized 3",
+   "Line breaks replacement is not necessary when EOL is normalized 4",
+   "bug #45564, piece tree pieces should be immutable",
+   "immutable snapshot 1",
+   "immutable snapshot 2",
+   "immutable snapshot 3",
+   "#45892. For some cases, the buffer is empty but we still try to search",
+   "#45770. FindInNode should not cross node boundary.",
+   "search searching from the middle",
+   "#348942. Search should not read buffer text past the end of the search range"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/textChange.test.ts": {
+  "active": [
+   "simple 1",
+   "simple 2",
+   "complex1",
+   "gen1",
+   "gen2",
+   "gen3",
+   "gen4",
+   "gen5",
+   "gen6",
+   "issue #118041: unicode character undo bug"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/textModel.test.ts": {
+  "active": [
+   "one line text",
+   "multiline text",
+   "Non Basic ASCII 1",
+   "containsRTL 1",
+   "containsRTL 2",
+   "TextModel does not use events internally",
+   "getValueLengthInRange",
+   "getValueLengthInRange different EOL",
+   "guess indentation 1",
+   "issue #44991: Wrong indentation size auto-detection",
+   "issue #55818: Broken indentation detection",
+   "issue #70832: Broken indentation detection",
+   "issue #62143: Broken indentation detection",
+   "issue #84217: Broken indentation detection",
+   "issue #65668: YAML file indented with 2 spaces",
+   "issue #249040: 4-space indent should win over 2-space when predominant",
+   "validatePosition",
+   "validatePosition around high-low surrogate pairs 1",
+   "validatePosition around high-low surrogate pairs 2",
+   "validatePosition handle NaN.",
+   "issue #71480: validatePosition handle floats",
+   "issue #71480: validateRange handle floats",
+   "validateRange around high-low surrogate pairs 1",
+   "validateRange around high-low surrogate pairs 2",
+   "modifyPosition",
+   "normalizeIndentation 1",
+   "normalizeIndentation 2",
+   "getLineFirstNonWhitespaceColumn",
+   "getLineLastNonWhitespaceColumn",
+   "#50471. getValueInRange with invalid range",
+   "issue #168836: updating tabSize should also update indentSize when indentSize is set to \"tabSize\"",
+   "nope",
+   "yes",
+   "setValue resets 1",
+   "setValue resets 2",
+   "empty file",
+   "file with BOM",
+   "regular file",
+   "large file",
+   "issue #119632: invalid range"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/textModelSearch.test.ts": {
+  "active": [
+   "Simple find",
+   "Case sensitive find",
+   "Whole words find",
+   "/^/ find",
+   "/$/ find",
+   "/.*/ find",
+   "/^$/ find",
+   "multiline find 1",
+   "multiline find 2",
+   "multiline find 3",
+   "multiline find 4",
+   "multiline find with line beginning regex",
+   "matching empty lines using boundary expression",
+   "matching lines starting with A and ending with B",
+   "multiline find with line ending regex",
+   "issue #4836 - ^.*$",
+   "multiline find for non-regex string",
+   "issue #3623: Match whole word does not work for not latin characters",
+   "issue #27459: Match whole words regression",
+   "issue #27594: Search results disappear",
+   "findNextMatch without regex",
+   "findNextMatch with beginning boundary regex",
+   "findNextMatch with beginning boundary regex and line has repetitive beginnings",
+   "findNextMatch with beginning boundary multiline regex and line has repetitive beginnings",
+   "findNextMatch with ending boundary regex",
+   "findMatches with capturing matches",
+   "findMatches multiline with capturing matches",
+   "findNextMatch with capturing matches",
+   "findNextMatch multiline with capturing matches",
+   "findPreviousMatch with capturing matches",
+   "findPreviousMatch multiline with capturing matches",
+   "\\n matches \\r\\n",
+   "\\r can never be found",
+   "parseSearchRequest invalid",
+   "parseSearchRequest non regex",
+   "parseSearchRequest regex",
+   "issue #53415. W should match line break.",
+   "Simple find using unicode escape sequences",
+   "isMultilineRegexSource",
+   "isMultilineRegexSource correctly identifies multiline patterns",
+   "issue #74715. \\d* finds empty string and stops searching.",
+   "issue #100134. Zero-length matches should properly step over surrogate pairs"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/textModelTokens.test.ts": {
+  "active": [
+   "addRange",
+   "addRangeAndResize"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/textModelWithTokens.test.ts": {
+  "active": [
+   "brackets1",
+   "bracket matching 1",
+   "bracket matching 2",
+   "bracket matching 3",
+   "bracket matching 4",
+   "issue #95843: Highlighting of closing braces is indicating wrong brace when cursor is behind opening brace",
+   "issue #88075: TypeScript brace matching is incorrect in `${}` strings",
+   "microsoft/monaco-editor#122: Unhandled Exception: TypeError: Unable to get property 'replace' of undefined or null reference",
+   "microsoft/monaco-editor#133: Error: Cannot read property 'modeId' of undefined",
+   "issue #11856: Bracket matching does not work as expected if the opening brace symbol is contained in the closing brace symbol",
+   "issue #63822: Wrong embedded language detected for empty lines",
+   "getLineIndentGuide one level 2",
+   "getLineIndentGuide two levels",
+   "getLineIndentGuide three levels",
+   "getLineIndentGuide decreasing indent",
+   "getLineIndentGuide Java",
+   "getLineIndentGuide Javadoc",
+   "getLineIndentGuide Whitespace",
+   "getLineIndentGuide Tabs",
+   "getLineIndentGuide checker.ts",
+   "issue #8425 - Missing indentation lines for first level indentation",
+   "issue #8952 - Indentation guide lines going through text on .yml file",
+   "issue #11892 - Indent guides look funny",
+   "issue #12398 - Problem in indent guidelines",
+   "issue #49173",
+   "tweaks - no active",
+   "tweaks - inside scope",
+   "tweaks - scope start",
+   "tweaks - empty line"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/tokenStore.test.ts": {
+  "active": [
+   "constructs with empty model",
+   "builds store with single token",
+   "builds store with multiple tokens",
+   "creates balanced tree structure",
+   "creates deep tree structure",
+   "updates single token in middle",
+   "updates multiple consecutive tokens",
+   "updates tokens at start of document",
+   "updates tokens at end of document",
+   "updates length of tokens",
+   "update deeply nested tree with new token length in the middle",
+   "update deeply nested tree with a range of tokens that causes tokens to split",
+   "getTokensInRange returns tokens in middle of document",
+   "getTokensInRange returns tokens at start of document",
+   "getTokensInRange returns tokens at end of document",
+   "getTokensInRange returns multiple tokens across nodes",
+   "Realistic scenario one",
+   "Realistic scenario two",
+   "Realistic scenario three",
+   "Realistic scenario four",
+   "Insert new line and remove tabs (split tokens)",
+   "delete removes tokens in the middle",
+   "delete merges partially affected token",
+   "replace a token with a slightly larger token",
+   "replace a character from a large token"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/model/tokensStore.test.ts": {
+  "active": [
+   "issue #86303 - color shifting between different tokens",
+   "deleting a newline",
+   "inserting a newline",
+   "deleting a newline 2",
+   "issue #179268: a complex edit",
+   "issue #91936: Semantic token color highlighting fails on line with selected text",
+   "issue #147944: Language id \"vs.editor.nullLanguage\" is not configured nor known",
+   "partial tokens 1",
+   "partial tokens 2",
+   "partial tokens 3",
+   "issue #94133: Semantic colors stick around when using (only) range provider",
+   "bug",
+   "issue #95949: Identifiers are colored in bold when targetting keywords",
+   "BUG: setPartial with startLineNumber > 1 and token removal creates invalid state",
+   "BUG: setPartial with split that creates empty first piece with invalid line numbers",
+   "addSparseTokens skips overlapping semantic tokens that produce backward endOffsets",
+   "piece with startLineNumber 0 and endLineNumber -1 after encompassing deletion"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/languageConfiguration.test.ts": {
+  "active": [
+   "Missing notIn",
+   "Empty notIn",
+   "Invalid notIn",
+   "notIn in strings",
+   "notIn in comments",
+   "notIn in regex",
+   "notIn in strings nor comments",
+   "notIn in strings nor regex",
+   "notIn in comments nor regex",
+   "notIn in strings, comments nor regex",
+   "language configurations priorities"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/languageSelector.test.ts": {
+  "active": [
+   "score, invalid selector",
+   "score, any language",
+   "score, default schemes",
+   "score, filter",
+   "score, max(filters)",
+   "score hasAccessToAllModels",
+   "score, notebookType",
+   "Snippet choices lost #149363",
+   "Document selector match - unexpected result value #60232",
+   "Document selector match - platform paths #99938",
+   "NotebookType without notebook",
+   "selectLanguageIds"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/linkComputer.test.ts": {
+  "active": [
+   "Null model",
+   "Parsing",
+   "issue #7855",
+   "issue #62278: \"Ctrl + click to follow link\" for IPv6 URLs",
+   "issue #70254: bold links dont open in markdown file using editor mode with ctrl + click",
+   "issue #86358: URL wrong recognition pattern",
+   "issue #67022: Space as end of hyperlink isn't always good idea",
+   "issue #100353: Link detection stops at ＆(double-byte)",
+   "issue #121438: Link detection stops at【...】",
+   "issue #121438: Link detection stops at《...》",
+   "issue #121438: Link detection stops at “...”",
+   "issue #150905: Colon after bare hyperlink is treated as its part",
+   "issue #156875: Links include quotes ",
+   "issue #225513: Cmd-Click doesn't work on JSDoc {@link URL|LinkText} format "
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/supports/characterPair.test.ts": {
+  "active": [
+   "only autoClosingPairs",
+   "only empty autoClosingPairs",
+   "only brackets",
+   "only empty brackets",
+   "only surroundingPairs",
+   "only empty surroundingPairs",
+   "brackets is ignored when having autoClosingPairs",
+   "shouldAutoClosePair in empty line",
+   "shouldAutoClosePair in not interesting line 1",
+   "shouldAutoClosePair in not interesting line 2",
+   "shouldAutoClosePair in interesting line 1",
+   "shouldAutoClosePair in interesting line 2",
+   "shouldAutoClosePair in interesting line 3"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/supports/electricCharacter.test.ts": {
+  "active": [
+   "getElectricCharacters uses all sources and dedups",
+   "matchOpenBracket"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/supports/onEnter.test.ts": {
+  "active": [
+   "uses brackets",
+   "Issue #121125: onEnterRules with global modifier",
+   "uses regExpRules",
+   "issue #141816"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/supports/richEditBrackets.test.ts": {
+  "active": [
+   "findPrevBracketInToken one char 1",
+   "findPrevBracketInToken one char 2",
+   "findPrevBracketInToken one char 3",
+   "findPrevBracketInToken more chars 1",
+   "findPrevBracketInToken more chars 2",
+   "findPrevBracketInToken more chars 3",
+   "findNextBracketInToken one char",
+   "findNextBracketInToken more chars",
+   "findNextBracketInToken with emoty result",
+   "issue #3894: [Handlebars] Curly braces edit issues"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/supports/tokenization.test.ts": {
+  "active": [
+   "preserves font lists and positive fractional sizes and deduplicates rules",
+   "sanitizes font families before inserting them into CSS",
+   "ignores nonpositive and nonfinite sizes without dropping the font family",
+   "does not interpolate nonnumeric font sizes from configuration",
+   "gives higher priority to deeper matches",
+   "can match",
+   "can parse",
+   "strcmp works",
+   "always has defaults",
+   "respects incoming defaults 1",
+   "respects incoming defaults 2",
+   "respects incoming defaults 3",
+   "respects incoming defaults 4",
+   "respects incoming defaults 5",
+   "can merge incoming defaults",
+   "defaults are inherited",
+   "same rules get merged",
+   "rules are inherited 1",
+   "rules are inherited 2",
+   "custom colors are first in color map"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/modes/textToHtmlTokenizer.test.ts": {
+  "active": [
+   "TextToHtmlTokenizer 1",
+   "TextToHtmlTokenizer 2",
+   "tokenizeLineToHTML",
+   "tokenizeLineToHTML handle spaces #35954",
+   "tokenizeLineToHTML with tabs and non-zero startOffset #263387"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/editorWebWorker.test.ts": {
+  "active": [
+   "falls back when the package throws",
+   "falls back when a verified package diff is invalid, but only checks when verifying",
+   "falls back when the package fails to load",
+   "diffs the model state after the backend has loaded",
+   "never falls back for the built-in algorithms",
+   "dirty diff: the package finds the same lines as the legacy algorithm",
+   "dirty diff: records the timing of a measured call",
+   "dirty diff: uses the legacy algorithm if the package fails to load",
+   "minimal edits: uses the legacy algorithm until the package has loaded, then the package",
+   "ICommonModel#offsetAt",
+   "ICommonModel#positionAt",
+   "ICommonModel#validatePosition, issue #15882",
+   "MoreMinimal",
+   "MoreMinimal, merge adjacent edits",
+   "MoreMinimal, issue #15385 newline changes only",
+   "MoreMinimal, issue #15385 newline changes and other",
+   "MoreMinimal, issue #15385 newline changes and other 2/2",
+   "MoreMinimal preserves surrogate pairs",
+   "MoreMinimal falls back when a range follows an unpaired high surrogate",
+   "MoreMinimal can delete an unpaired high surrogate at the end of a line",
+   "MoreMinimal falls back when inserting after an unpaired high surrogate at the end of a line",
+   "computeHumanReadableDiff 1",
+   "computeHumanReadableDiff 2",
+   "computeHumanReadableDiff 3",
+   "computeHumanReadableDiff 4",
+   "[Bug] Getting Message \"Overlapping ranges are not allowed\" and nothing happens with Inline-Chat ",
+   "ICommonModel#getValueInRange, issue #17424",
+   "textualSuggest, issue #17785",
+   "get words via iterator, issue #46930"
+  ],
+  "skipped": [],
+  "dynamic": 2
+ },
+ "src/vs/editor/test/common/services/findSectionHeaders.test.ts": {
+  "active": [
+   "finds simple section headers",
+   "finds section headers with separators",
+   "finds multi-line section headers with separators",
+   "handles overlapping multi-line section headers correctly",
+   "section headers must be in comments when specified",
+   "handles section headers at chunk boundaries",
+   "handles empty regex gracefully without infinite loop",
+   "handles whitespace-only regex gracefully without infinite loop",
+   "correctly advances past matches without infinite loop",
+   "handles consecutive section headers correctly",
+   "handles nested separators correctly",
+   "handles section headers at chunk boundaries correctly",
+   "handles overlapping section headers without duplicates",
+   "handles partially overlapping multiline section headers correctly",
+   "strips the block comment end token from mark section header labels",
+   "keeps the separator when the block comment end token is split across the separator and the label",
+   "determines the block comment context from the captured text",
+   "supports identical block comment start and end tokens",
+   "keeps mark section header labels without block comment tokens unchanged",
+   "takes region section header labels from the `label` group of the folding start marker"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/languageService.test.ts": {
+  "active": [
+   "LanguageSelection does not leak a disposable",
+   "live text models share a registry listener and release it when disposed",
+   "language notifications tolerate removing and adding observed selections"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/common/services/languagesAssociations.test.ts": {
+  "active": [
+   "Dynamically Register Text Mime",
+   "Mimes Priority",
+   "Specificity priority 1",
+   "Specificity priority 2",
+   "Mimes Priority - Longest Extension wins",
+   "Mimes Priority - User configured wins",
+   "Mimes Priority - Pattern matches on path if specified",
+   "Mimes Priority - Last registered mime wins",
+   "Data URIs",
+   "Shebang detection for TypeScript runtimes"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/languagesRegistry.test.ts": {
+  "active": [
+   "output language does not have a name",
+   "language with alias does have a name",
+   "language without alias gets a name",
+   "bug #4360: f# not shown in status bar",
+   "issue #5278: Extension cannot override language name anymore",
+   "mimetypes are generated if necessary",
+   "first mimetype wins",
+   "first mimetype wins 2",
+   "aliases",
+   "empty aliases array means no alias",
+   "extensions",
+   "extensions of primary language registration come first",
+   "filenames",
+   "configuration"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/markerDecorationsService.test.ts": {
+  "active": [
+   "reports overflow only above 5000 while preserving all diagnostics",
+   "separately notifies when only the limit changes, without replacing decorations",
+   "reports diagnostic truncation independently of the decoration limit",
+   "honors resource filters and restores the limit when filtering ends",
+   "preserves suppression after applying the decoration limit",
+   "keeps limits separate for resources with the same path",
+   "clears the limit on model disposal and restores it when reopening",
+   "initializes limits for existing models and diagnostics"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/modelService.test.ts": {
+  "active": [
+   "EOL setting respected depending on root",
+   "_computeEdits no change",
+   "_computeEdits first line changed",
+   "_computeEdits EOL changed",
+   "_computeEdits EOL and other change 1",
+   "_computeEdits EOL and other change 2",
+   "generated1",
+   "generated2",
+   "generated3",
+   "generated4",
+   "does insertions in the middle of the document",
+   "does insertions at the end of the document",
+   "does insertions at the beginning of the document",
+   "does replacements",
+   "does deletions",
+   "does insert, replace, and delete",
+   "maintains undo for same resource and same content",
+   "maintains version id and alternative version id for same resource and same content",
+   "does not maintain undo for same resource and different content",
+   "setValue should clear undo stack"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/semanticTokensDto.test.ts": {
+  "active": [
+   "full encoding",
+   "delta encoding",
+   "partial array buffer",
+   "issue #94521: unusual backing array buffer"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/semanticTokensProviderStyling.test.ts": {
+  "active": [
+   "issue #134973: invalid semantic tokens should be handled better",
+   "issue #148651: VSCode UI process can hang if a semantic token with negative values is returned by language service",
+   "issue #149130: vscode freezes because of Bracket Pair Colorization"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/textResourceConfigurationService.test.ts": {
+  "active": [
+   "updateValue writes without target and overrides when no language is defined",
+   "updateValue writes with target and without overrides when no language is defined",
+   "updateValue writes into given memory target without overrides",
+   "updateValue writes into given workspace target without overrides",
+   "updateValue writes into given user target without overrides",
+   "updateValue writes into given workspace folder target with overrides",
+   "updateValue writes into derived workspace folder target without overrides",
+   "updateValue writes into derived workspace folder target with overrides",
+   "updateValue writes into derived workspace target without overrides",
+   "updateValue writes into derived workspace target with overrides",
+   "updateValue writes into derived workspace target with overrides and value defined in folder",
+   "updateValue writes into derived user remote target without overrides",
+   "updateValue writes into derived user remote target with overrides",
+   "updateValue writes into derived user remote target with overrides and value defined in workspace",
+   "updateValue writes into derived user remote target with overrides and value defined in workspace folder",
+   "updateValue writes into derived user target without overrides",
+   "updateValue writes into derived user target with overrides",
+   "updateValue writes into derived user target with overrides and value is defined in remote",
+   "updateValue writes into derived user target with overrides and value is defined in workspace",
+   "updateValue writes into derived user target with overrides and value is defined in workspace folder",
+   "updateValue writes into derived user target when overridden in default and not in user",
+   "updateValue when not changed"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/services/unicodeTextModelHighlighter.test.ts": {
+  "active": [
+   "computeUnicodeHighlights (#168068)",
+   "matches whole code points when highlighting non-basic ASCII (#269591)",
+   "matches supplementary ambiguous characters once in the candidate scan"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/view/overviewZoneManager.test.ts": {
+  "active": [
+   "pixel ratio 1, dom height 600",
+   "pixel ratio 1, dom height 300",
+   "pixel ratio 2, dom height 300"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewLayout/lineDecorations.test.ts": {
+  "active": [
+   "Bug 9827:Overlapping inline decorations can cause wrong inline class to be applied",
+   "issue #3462: no whitespace shown at the end of a decorated line",
+   "issue #3661: Link decoration bleeds to next line when wrapping",
+   "issue #37401: Allow both before and after decorations on empty line",
+   "empty width only decorations are kept, empty regular ones are not",
+   "width only decorations come before other decorations at the same position",
+   "width only decorations are not turned into pseudo elements",
+   "ViewLineParts"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewLayout/lineHeights.test.ts": {
+  "active": [
+   "default line height is used when no custom heights exist",
+   "can change default line height",
+   "can add single custom line height",
+   "lists custom line heights once per line, as the same array until they change",
+   "can add multiple custom line heights",
+   "can add range of custom line heights",
+   "can change existing custom line height",
+   "can remove custom line height",
+   "handles overlapping custom line heights (last one wins)",
+   "handles deleting lines before custom line heights",
+   "handles deleting lines overlapping with custom line heights",
+   "handles deleting lines containing custom line heights completely",
+   "handles deleting lines at the very beginning",
+   "handles inserting lines before custom line heights",
+   "handles inserting lines inside custom line heights range",
+   "changing decoration id maintains custom line height",
+   "accumulates heights correctly with complex setup",
+   "partial deletion with multiple lines for the same decoration ID",
+   "overlapping decorations use maximum line height",
+   "onLinesInserted with same decoration ID extending to inserted line",
+   "read after single insert without commit",
+   "read after multiple inserts without commit",
+   "read after remove without commit",
+   "insert then remove same decoration without commit",
+   "insert same decoration ID twice without commit replaces first",
+   "interleaved callers: remove must cancel queued inserts before first flush",
+   "interleaved callers: remove must cancel queued inserts before delete flush",
+   "interleaved: insert, insert, onLinesInserted, onLinesDeleted, remove, remove, insert, insert, read",
+   "interleaved: insert, onLinesInserted, remove, read",
+   "interleaved: onLinesDeleted, insert, read",
+   "interleaved: insert, onLinesDeleted, insert, read",
+   "onLinesInserted then onLinesDeleted without reads between",
+   "multiple onLinesInserted without reads between",
+   "multiple onLinesDeleted without reads between",
+   "pending insert then onLinesDeleted affecting that line",
+   "pending insert then onLinesInserted shifting that line",
+   "accumulated heights correct after interleaved ops without commit",
+   "constructor with initial data works without explicit commit",
+   "deleting line 2 with lineHeightsRemoved re-adding at line 1 moves special line to line 1"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewLayout/linesLayout.test.ts": {
+  "active": [
+   "LinesLayout 1",
+   "LinesLayout 2",
+   "LinesLayout Padding",
+   "LinesLayout getLineNumberAtOrAfterVerticalOffset",
+   "LinesLayout getCenteredLineInViewport",
+   "LinesLayout getLinesViewportData 1",
+   "LinesLayout getLinesViewportData 2 & getWhitespaceViewportData",
+   "LinesLayout getWhitespaceAtVerticalOffset",
+   "LinesLayout",
+   "LinesLayout findInsertionIndex",
+   "LinesLayout changeWhitespaceAfterLineNumber & getFirstWhitespaceIndexAfterLineNumber",
+   "LinesLayout Bug"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewLayout/viewLineRenderer.test.ts": {
+  "active": [
+   "replaces spaces",
+   "escapes HTML markup",
+   "replaces some bad characters",
+   "handles tabs",
+   "empty line",
+   "uses part type",
+   "two parts",
+   "overflow",
+   "typical",
+   "issue-2255-1",
+   "issue-2255-2",
+   "issue-91178",
+   "monaco-280",
+   "issue-137036",
+   "issue-99589",
+   "issue-260239",
+   "issue-274604",
+   "issue-277693",
+   "issue-6885",
+   "issue-21476",
+   "issue-20624",
+   "issue-6885-rtl",
+   "issue-95685",
+   "issue-19673",
+   "issue-18616",
+   "issue-19207",
+   "simple",
+   "two-tokens",
+   "ws-4-leading",
+   "ws-8-leading",
+   "ws-2-tabs",
+   "ws-mixed",
+   "ws-faux-indent",
+   "ws-monospace",
+   "ws-middle",
+   "ws-all-middle",
+   "ws-sel-none",
+   "ws-sel-whole",
+   "ws-sel-partial",
+   "ws-sel-multiple",
+   "ws-sel-unsorted",
+   "ws-sel-adjacent",
+   "ws-trail-no-trail",
+   "ws-trail-with-trail",
+   "ws-trail-8-8",
+   "ws-trail-only",
+   "unsorted-deco",
+   "issue-11485",
+   "issue-32436",
+   "issue-30133",
+   "issue-37208",
+   "issue-37401",
+   "issue-118759",
+   "issue-38935",
+   "issue-136622",
+   "issue-22832-1",
+   "issue-22832-2",
+   "issue-22352-1",
+   "issue-22352-2",
+   "issue-42700",
+   "issue-38123",
+   "issue-33525-1",
+   "issue-33525-2",
+   "issue-91936",
+   "issue-119416",
+   "issue-116939",
+   "issue-124038",
+   "getColumnOfLinePartOffset 1 - simple text",
+   "getColumnOfLinePartOffset 2 - regular JS",
+   "getColumnOfLinePartOffset 3 - tab with tab size 6",
+   "getColumnOfLinePartOffset 4 - once indented line, tab size 4",
+   "getColumnOfLinePartOffset 5 - twice indented line, tab size 4",
+   "a lone full-width character is centered in two cells",
+   "every full-width character of a run gets its own cell",
+   "narrow characters around a full-width character stay in shared parts",
+   "a full-width character at either end of the line is centered",
+   "full-width forms of ASCII characters are centered",
+   "CJK punctuation is centered",
+   "Hangul Jamo outside the shared full-width classification is left alone",
+   "half-width katakana is left alone",
+   "non-ASCII narrow characters are left alone",
+   "characters included by the shared full-width classification are centered",
+   "the cell width follows the space width",
+   "nothing changes when the setting is off",
+   "basic ASCII lines are untouched",
+   "RTL parts preserve bidi isolation without centering",
+   "a full-width character carrying a combining mark is centered by code point",
+   "a full-width character followed by a variation selector is centered by code point",
+   "characters outside the shared full-width classification are not centered",
+   "supplementary characters with variation selectors are left intact",
+   "emoji modifier and ZWJ sequences are left intact",
+   "token boundaries are preserved",
+   "a token boundary in the middle of a run of full-width characters is preserved",
+   "inline decorations are preserved",
+   "rendered whitespace next to a full-width character is preserved",
+   "stopRenderingLineAfter truncates before centering",
+   "the character mapping is unaffected by the extra parts"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewModel/glyphLanesModel.test.ts": {
+  "active": [
+   "handles empty",
+   "works with a single line range",
+   "persists ranges",
+   "handles overlaps"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewModel/inlineDecorations.test.ts": {
+  "active": [
+   "no decorations",
+   "inline class name decoration on a single line",
+   "inlineClassName with affectsLetterSpacing",
+   "beforeContentClassName decoration",
+   "afterContentClassName decoration",
+   "all decoration types combined",
+   "decoration spanning multiple lines",
+   "decoration with affectsFont sets hasVariableFonts",
+   "multiple decorations on different lines",
+   "decoration cache is used for same decoration id",
+   "reset clears decoration cache",
+   "getInlineDecorations returns inline decorations for a model line",
+   "no injections returns empty",
+   "single injection with inlineClassName on a single output line",
+   "injection without inlineClassName produces no inline decorations",
+   "fixed width injection uses its regular inline decoration",
+   "injection with inlineClassNameAffectsLetterSpacing",
+   "multiple injections on a single output line",
+   "injection spanning across wrapped lines",
+   "injection with wrappedTextIndentLength on wrapped lines",
+   "injection starting in later wrapped line",
+   "base view line number offsets correctly",
+   "range uses view line number, not model line number",
+   "range uses view line number on wrapped lines, not model line number",
+   "spacing-only injection in the middle of a line",
+   "spacing-only injection at the beginning of a line",
+   "spacing-only injection on an empty line",
+   "spacing-only injection at a wrap boundary belongs to the following line",
+   "spacing-only injection at the end of a line",
+   "spacing-only injection next to an injection with content",
+   "spacing-only injection without inlineClassName produces no inline decorations"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewModel/lineBreakData.test.ts": {
+  "active": [
+   "Basic",
+   "getInputOffsetOfOutputPosition",
+   "getOutputPositionOfInputOffset",
+   "getInputOffsetOfOutputPosition is inverse of getOutputPositionOfInputOffset",
+   "normalization",
+   "getInputOffsetOfOutputPosition",
+   "getInputOffsetOfOutputPosition is inverse of getOutputPositionOfInputOffset",
+   "getInputOffsetOfOutputPosition",
+   "getInputOffsetOfOutputPosition is inverse of getOutputPositionOfInputOffset"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewModel/monospaceLineBreaksComputer.test.ts": {
+  "active": [
+   "MonospaceLineBreaksComputer",
+   "accounts for fixed injected text width when wrapping",
+   "treats multi-character fixed-width injected text as an atomic span",
+   "wraps after an escaped line feed followed by fixed-width injected text",
+   "treats adjacent fixed-width injected texts as separate atomic spans",
+   "keeps fixed-width injected text wider than the wrap column atomic",
+   "wraps before a tab that no longer fits after fixed-width injected text",
+   "expands a tab following fixed-width injected text from the character column",
+   "reserves width for a spacing-only injection at the beginning of a line",
+   "does not create empty lines for oversized spacing-only injected text",
+   "lets a spacing-only injection in the middle of a line inherit surrounding break opportunities",
+   "ignores a spacing-only injection at the end of a line",
+   "expands a tab following a spacing-only injection from the character column",
+   "does not use fixed-width injected whitespace as continuation indentation",
+   "MonospaceLineBreaksComputer incremental 1",
+   "issue #95686: CRITICAL: loop forever on the monospaceLineBreaksComputer",
+   "issue #110392: Occasional crash when resize with panel on the right",
+   "MonospaceLineBreaksComputer - CJK and Kinsoku Shori",
+   "MonospaceLineBreaksComputer - two-cell full-width character width",
+   "MonospaceLineBreaksComputer - two-cell width determines whether continuation indentation fits",
+   "MonospaceLineBreaksComputer - two-cell width uses shared full-width classification",
+   "MonospaceLineBreaksComputer - two-cell width preserves natural control-character metrics",
+   "MonospaceLineBreaksComputer - two-cell width treats combining marks independently",
+   "MonospaceLineBreaksComputer - two-cell width supports incremental line breaks",
+   "MonospaceLineBreaksComputer - WrappingIndent.Same",
+   "issue #16332: Scroll bar overlaying on top of text",
+   "issue #35162: wrappingIndent not consistently working",
+   "issue #75494: surrogate pairs",
+   "issue #75494: surrogate pairs overrun 1",
+   "issue #75494: surrogate pairs overrun 2",
+   "MonospaceLineBreaksComputer - WrappingIndent.DeepIndent",
+   "issue #33366: Word wrap algorithm behaves differently around punctuation",
+   "issue #152773: Word wrap algorithm behaves differently with bracket followed by comma",
+   "issue #112382: Word wrap doesn't work well with control characters",
+   "Word break work well with Chinese/Japanese/Korean (CJK) text when setting normal",
+   "Word break work well with Chinese/Japanese/Korean (CJK) text when setting keepAll",
+   "issue #258022: wrapOnEscapedLineFeeds: should work correctly after editor resize"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/common/viewModel/prefixSumComputer.test.ts": {
+  "active": [
+   "comprehensive setValue and getIndexOf",
+   "getTotalSum with typical values",
+   "getTotalSum with all zeroes",
+   "getTotalSum with empty array",
+   "getTotalSum with single element",
+   "getPrefixSum with typical values",
+   "getPrefixSum with all zeroes",
+   "getPrefixSum with single element",
+   "getPrefixSum with empty array",
+   "getPrefixSum with leading/trailing zeroes",
+   "getIndexOf with typical values",
+   "getIndexOf with all zeroes",
+   "getIndexOf with single zero",
+   "getIndexOf with single element",
+   "getIndexOf with leading zeroes",
+   "getIndexOf with trailing zeroes",
+   "getIndexOf with interleaved zeroes",
+   "getIndexOf with all ones",
+   "getIndexOf with large value in single element",
+   "setValue no-op when value unchanged",
+   "setValue increase",
+   "setValue decrease",
+   "setValue to zero",
+   "setValue from zero",
+   "setValue on first element",
+   "setValue on last element",
+   "set all values to zero then restore",
+   "setValue multiple times on same index",
+   "insertValues at beginning",
+   "insertValues at end",
+   "insertValues in the middle",
+   "insertValues with zeroes",
+   "insertValues into all-zeroes",
+   "insertValues into empty computer",
+   "removeValues from beginning",
+   "removeValues from end",
+   "removeValues from the middle",
+   "removeValues all",
+   "removeValues single element",
+   "removeValues zero-valued elements",
+   "insert then remove",
+   "remove then insert at same position",
+   "setValue then insert then remove",
+   "multiple queries between mutations are consistent",
+   "large values",
+   "many elements",
+   "many elements all zeroes",
+   "setValue between queries re-validates correctly"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/editor/test/node/diffing/defaultLinesDiffComputer.test.ts": {
+  "active": [
+   "captures short matches without changing display ranges",
+   "preserves the timeout signal for raw character changes",
+   "move detection does not throw when a move starts in the first line of only one side",
+   "1",
+   "Simple",
+   "Empty Lines",
+   "translateOffset",
+   "extendToFullLines"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/node/diffing/fixtures.test.ts": {
+  "active": [
+   "test",
+   "all diff algorithms produce valid diffs on all fixtures",
+   "@vscode/diff (TS) agrees with the built-in algorithm on all fixtures",
+   "@vscode/diff: ignoreTrimWhitespace hides only leading/trailing whitespace changes"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "src/vs/editor/test/node/diffing/verifyLinesDiff.test.ts": {
+  "active": [
+   "valid, invalid and unverified diffs"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ }
+}

@@ -1,0 +1,35 @@
+---
+name: ts-to-dart
+description: Differences between TypeScript and Dart that compile but change behavior. Read before translating upstream code or debugging a port that differs from upstream.
+---
+
+# TypeScript to Dart
+
+## Silent differences
+
+| TypeScript | Dart |
+|---|---|
+| `array.sort()` is stable | `List.sort` is not. Use `mergeSort` from `package:collection` when equal elements can occur |
+| `a / b` on integers, then `\| 0` | `a ~/ b` |
+| `a % b` keeps the sign of `a` | `%` is never negative. Use `a.remainder(b)` |
+| `\| & ^ ~ <<` give signed 32-bit results | 64-bit on the VM, unsigned 32-bit on the web. Finish with `.toSigned(32)`, or `.toUnsigned(32)` for `>>> 0` |
+| `Math.round(-1.5)` is `-1` | `(-1.5).round()` is `-2`. Use `(x + 0.5).floor()` |
+| `s.charCodeAt(i)` out of range is `NaN` | `codeUnitAt` throws |
+| `s.substring(a, b)` clamps and swaps | Throws. Clamp first |
+| `s.slice(-1)`, `array[-1]`, `array[length]` | Throws. Handle the edge explicitly |
+| `value \|\| fallback` replaces `0`, `''` and `false` | `??` replaces only `null` |
+| `if (x)` on a number or string | Compare with `0` or `isNotEmpty` |
+| `undefined` and `null` differ | Only `null`. Check whether upstream tells them apart |
+| `===` on objects is identity | `==` is identity too, unless the class overrides it |
+| `1.0.toString()` | `1.0` on the VM, `1` on the web |
+
+## Same in both
+
+Strings are UTF-16 with the same offsets. `RegExp` has JavaScript syntax. `Map` and `Set` keep insertion order.
+
+`RegExp` has no `lastIndex`: use `allMatches(s, start)` for the `g` flag and `matchAsPrefix(s, start)` for the `y` flag.
+
+## Language limits
+
+- A Dart class cannot have a static and an instance member with one name; upstream does this often (`Range.isEmpty`). Reserved words such as `with` cannot name a method. Follow the naming decision in `port/notes/`; if there is none, ask the owner before inventing one.
+- An `interface` that upstream satisfies with object literals needs a class or a record.

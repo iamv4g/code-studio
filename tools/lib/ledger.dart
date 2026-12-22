@@ -1,0 +1,149 @@
+/// The port ledger: one row per upstream source file.
+library;
+
+/// How far the port of an upstream file is.
+enum UnitStatus { todo, partial, verified, skip }
+
+/// One row of `port/ledger/units.tsv`.
+class Unit {
+  Unit({
+    required this.upstream,
+    required this.package,
+    required this.status,
+    this.dart = '',
+    this.tests = '',
+    this.note = '',
+  });
+
+  /// Path of the upstream file, from the root of the VS Code repository.
+  final String upstream;
+
+  /// The package that owns the port, or `tbd` while that is undecided.
+  final String package;
+  final UnitStatus status;
+
+  /// Path of the Dart file, from the root of this repository.
+  final String dart;
+
+  /// Dart test files that prove the unit, separated by `;`.
+  final String tests;
+
+  /// Why the unit is skipped, or what is still open.
+  final String note;
+
+  List<String> get testPaths =>
+      tests.split(';').where((path) => path.isNotEmpty).toList();
+}
+
+const _header = 'upstream\tpackage\tstatus\tdart\ttests\tnote';
+
+String formatUnits(Iterable<Unit> units) {
+  final sorted = units.toList()
+    ..sort((a, b) => a.upstream.compareTo(b.upstream));
+  return [
+    _header,
+    for (final unit in sorted)
+      [
+        unit.upstream,
+        unit.package,
+        unit.status.name,
+        unit.dart,
+        unit.tests,
+        unit.note,
+      ].join('\t'),
+    '',
+  ].join('\n');
+}
+
+List<Unit> parseUnits(String content) {
+  final lines = content.split('\n').where((line) => line.isNotEmpty).toList();
+  if (lines.isEmpty || lines.first != _header) {
+    throw const FormatException('units.tsv has an unexpected header');
+  }
+  return [for (final line in lines.skip(1)) _parseUnit(line)];
+}
+
+Unit _parseUnit(String line) {
+  final cells = line.split('\t');
+  if (cells.length != 6) {
+    throw FormatException('Expected 6 cells, found ${cells.length}', line);
+  }
+  return Unit(
+    upstream: cells[0],
+    package: cells[1],
+    status: UnitStatus.values.byName(cells[2]),
+    dart: cells[3],
+    tests: cells[4],
+    note: cells[5],
+  );
+}
+
+/// The initial row for a source file of `src/vs/editor`.
+Unit defaultUnit(String upstream) {
+  const skipped = {
+    'src/vs/editor/contrib/inlineCompletions/': 'AI features are out of scope',
+    'src/vs/editor/contrib/gpu/': 'WebGPU rendering; the views draw natively',
+    'src/vs/editor/browser/gpu/': 'WebGPU rendering; the views draw natively',
+    'src/vs/editor/standalone/': 'Embedding API of the web build',
+  };
+  for (final MapEntry(key: prefix, value: reason) in skipped.entries) {
+    if (upstream.startsWith(prefix)) {
+      return Unit(
+        upstream: upstream,
+        package: '-',
+        status: UnitStatus.skip,
+        note: reason,
+      );
+    }
+  }
+  return Unit(
+    upstream: upstream,
+    package: _defaultPackage(upstream),
+    status: UnitStatus.todo,
+  );
+}
+
+String _defaultPackage(String upstream) {
+  // Upstream keeps view code and platform-independent logic of a contribution
+  // side by side in `browser/`, so each file needs a decision of its own.
+  if (upstream.startsWith('src/vs/editor/contrib/')) return 'tbd';
+  if (upstream.startsWith('src/vs/editor/browser/')) return 'fonaco';
+  return 'donaco';
+}
+
+/// Whether [path] is a source file the ledger tracks.
+bool isTrackedSource(String path) =>
+    path.startsWith('src/vs/editor/') &&
+    path.endsWith('.ts') &&
+    !path.endsWith('.d.ts') &&
+    !path.contains('/test/');
+
+/// The upstream test file a Dart test declares with an `Upstream:` comment.
+String? upstreamTestOf(String dartSource) => RegExp(
+  r'^// Upstream: (\S+\.test\.ts)$',
+  multiLine: true,
+).firstMatch(dartSource)?[1];
+
+/// Names of [upstream] that [dart] neither declares nor excuses.
+///
+/// A name upstream declares twice must be declared twice.
+List<String> missingTests(
+  List<String> upstream,
+  List<String> dart,
+  Iterable<String> excused,
+) {
+  final available = <String, int>{};
+  for (final name in dart.followedBy(excused)) {
+    available.update(name, (count) => count + 1, ifAbsent: () => 1);
+  }
+  final missing = <String>[];
+  for (final name in upstream) {
+    final count = available[name] ?? 0;
+    if (count == 0) {
+      missing.add(name);
+    } else {
+      available[name] = count - 1;
+    }
+  }
+  return missing;
+}

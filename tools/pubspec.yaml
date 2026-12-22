@@ -1,0 +1,8 @@
+name: code_studio_tools
+description: Repository checks and port bookkeeping for code-studio.
+publish_to: none
+environment:
+  sdk: ^3.14.0
+resolution: workspace
+dev_dependencies:
+  test: ^1.34.0

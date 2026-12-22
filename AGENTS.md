@@ -1,0 +1,35 @@
+# Agent instructions
+
+code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARCHITECTURE.md) before the first change. The owner's message wins over this file; this file wins over a skill.
+
+## Rules
+
+- **Upstream is the specification.** Match its behavior and its tests. Write a deliberate difference down in `port/notes/`.
+- **Never edit `upstream/`.**
+- **No AI attribution** in commits, pull requests or release notes: no co-author line, no "generated with". A hook and CI reject it.
+- **English** in code, comments, documents, commits and pull requests. Talk to the owner in Vietnamese.
+- **The ledger tells the truth.** A unit is `verified` only when its upstream tests are ported and pass. Never weaken, rename or delete a test to make it pass; an upstream test that cannot apply gets a row with its reason in `port/ledger/excused_tests.tsv`.
+- **`donaco` stays pure Dart.** Do not widen the allowlist in `tools/lib/purity.dart` without the owner's agreement.
+- **The repository is public.** No credentials, personal data or local paths.
+- Keep upstream's copyright header in every translated file.
+- Do not start porting a module the owner has not agreed to.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| All checks | `dart run tools/check.dart` |
+| One group | `dart run tools/check.dart static` (or `vm`, `web`) |
+| Fetch upstream | `dart run tools/fetch_upstream.dart` |
+| Refresh the ledger's lists | `dart run tools/sync_ledger.dart` |
+
+## Skills
+
+In `.claude/skills` (`.agents/skills` links to it):
+
+- `port-module`: translate one upstream module with its tests.
+- `verify-module`: check a port independently before it is called `verified`.
+- `ts-to-dart`: where the two languages differ silently.
+- `ship-change`: branch, pull request, CI and merge.
+
+For general Dart and Flutter work, use the skills of the [`dart-flutter` plugin](https://github.com/flutter/agent-plugins) when it is installed: static analysis, unit and widget tests, coverage, layout problems, FFI. This repository does not copy them. Where they disagree with this file, this file wins.

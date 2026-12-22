@@ -1,0 +1,34 @@
+# Architecture
+
+## Layers
+
+```
+apps/code_studio   desktop app                       (planned)
+packages/fonaco    Flutter view    packages/jonaco   Jaspr view   (planned)
+packages/donaco    pure Dart core
+```
+
+Dependencies point down only. `fonaco` and `jonaco` never depend on each other.
+
+**`donaco`** owns everything that does not need a screen: `src/vs/editor/common` and the logic of `src/vs/editor/contrib`. It imports only the SDK libraries and packages allowed in [`tools/lib/purity.dart`](tools/lib/purity.dart). `tools/check_port.dart` enforces this. Its tests run on the VM and compiled to JavaScript, because integers behave differently on the two.
+
+**`fonaco`** replaces the DOM code of `src/vs/editor/browser` with Flutter render objects. That part is a redesign, not a line-by-line port: upstream's behavior and measurements stay the specification.
+
+**`jonaco`** draws with the DOM, as upstream does, so it can follow `src/vs/editor/browser` closely.
+
+Upstream keeps logic and view code of a contribution together in `contrib/*/browser`. Each of those files is assigned to a package when its port is planned; until then its ledger row says `tbd`.
+
+## File layout
+
+A ported file keeps its upstream path below `src/vs`, in snake case:
+
+| Upstream | Here |
+|---|---|
+| `src/vs/editor/common/core/range.ts` | `packages/donaco/lib/src/editor/common/core/range.dart` |
+| `src/vs/editor/test/common/core/range.test.ts` | `packages/donaco/test/editor/test/common/core/range_test.dart` |
+
+## Other directories
+
+- `port/`: the pinned upstream version, the ledger and the notes.
+- `tools/`: repository checks, with their own tests.
+- `upstream/`: the VS Code checkout. Not committed, never edited.

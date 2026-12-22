@@ -1,0 +1,6 @@
+{
+  "repository": "https://github.com/microsoft/vscode",
+  "version": "1.151.0",
+  "commit": "b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97",
+  "paths": ["src/vs/editor", "src/vs/base", "src/vs/platform"]
+}

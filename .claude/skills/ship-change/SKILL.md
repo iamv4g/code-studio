@@ -1,0 +1,17 @@
+---
+name: ship-change
+description: Commit, open a pull request, wait for CI and merge in this repository. Use when a change is ready to leave the machine.
+---
+
+# Ship a change
+
+`main` is protected. Every change goes through a pull request.
+
+1. Start from a fresh `main`: `git switch -c <type>/<topic> origin/main`.
+2. Run `dart run tools/check.dart`. Do not push while it fails.
+3. Commit as `type(scope): subject`, with `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci` or `chore`. No AI attribution, in the commit or in the pull request.
+4. Push the branch and open the pull request with `gh pr create`. The body says what changed, which ledger rows moved, which checks ran with their result, and what is still open.
+5. Wait with `gh pr checks <n> --watch`. Fix failures on the branch. Never bypass or weaken a check.
+6. When CI is green: `gh pr merge <n> --squash --delete-branch`.
+
+Never force-push to `main` and never change the branch protection without the owner's agreement.
