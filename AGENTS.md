@@ -9,6 +9,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 - **No AI attribution** in commits, pull requests or release notes: no co-author line, no "generated with". A hook and CI reject it.
 - **English** in code, comments, documents, commits and pull requests. Talk to the owner in Vietnamese.
 - **The ledger tells the truth.** A unit is `verified` only when its upstream tests are ported and pass. Never weaken, rename or delete a test to make it pass; an upstream test that cannot apply gets a row with its reason in `port/ledger/excused_tests.tsv`.
+- **Gates are not yours to loosen.** Do not change `port/gates.json`, remove a check from CI or shrink the inputs of a scenario without the owner's agreement. An entry in `equivalent_mutants.tsv` or `excused_tests.tsv` needs a reason that a reader can verify.
 - **`donaco` stays pure Dart.** Do not widen the allowlist in `tools/lib/purity.dart` without the owner's agreement.
 - **The repository is public.** No credentials, personal data or local paths.
 - Keep upstream's copyright header in every translated file.
@@ -20,6 +21,8 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 |---|---|
 | All checks | `dart run tools/check.dart` |
 | One group | `dart run tools/check.dart static` (or `vm`, `web`) |
+| Compare with upstream | `dart run parity/bin/parity.dart` |
+| Test the tests | `dart run tools/mutate.dart FILE` |
 | Fetch upstream | `dart run tools/fetch_upstream.dart` |
 | Refresh the ledger's lists | `dart run tools/sync_ledger.dart` |
 

@@ -4,5 +4,8 @@
 /// libraries, so that both Flutter and Jaspr views can be built on it.
 library;
 
+export 'src/editor/common/core/position.dart';
+export 'src/editor/common/core/range.dart';
+
 /// The VS Code release this package follows.
 const String upstreamVersion = '1.151.0';

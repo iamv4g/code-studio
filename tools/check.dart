@@ -1,4 +1,5 @@
-/// Runs the checks CI runs. A change is ready to push when this passes.
+/// Runs the fast checks of CI. A change to a port also needs the gates in
+/// `port/README.md`.
 ///
 /// Usage: dart run tools/check.dart [static|vm|web]
 ///
@@ -20,15 +21,24 @@ const _groups = <String, List<_Step>>{
         '--output=none',
         '--set-exit-if-changed',
         'packages',
+        'parity',
         'tools',
       ],
     ),
     (
       name: 'analyze',
       directory: '.',
-      command: ['dart', 'analyze', '--fatal-infos', 'packages', 'tools'],
+      command: [
+        'dart',
+        'analyze',
+        '--fatal-infos',
+        'packages',
+        'parity',
+        'tools',
+      ],
     ),
     (name: 'tools', directory: 'tools', command: ['dart', 'test']),
+    (name: 'parity tool', directory: 'parity', command: ['dart', 'test']),
     (
       name: 'port',
       directory: '.',

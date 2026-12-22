@@ -2,18 +2,18 @@
 
 A port of the VS Code editor (Monaco) from TypeScript to Dart, and a native code editor built on it with Flutter. No WebView, no JavaScript engine in the editor.
 
-**Status: the repository is set up, nothing is ported yet.** The target is VS Code 1.151.0, on macOS first.
+**Status: the port has just started; there is no usable editor yet.** The target is VS Code 1.151.0, on macOS first.
 
 | Package | What it is | State |
 |---|---|---|
-| [`donaco`](packages/donaco) | The editor core in pure Dart: text model, cursors, view model, logic of editor features | Empty |
+| [`donaco`](packages/donaco) | The editor core in pure Dart: text model, cursors, view model, logic of editor features | Started |
 | [`fonaco`](packages/fonaco) | The Flutter view: painting, text input, mouse, scrolling | Placeholder |
 | [`jonaco`](packages/jonaco) | The [Jaspr](https://jaspr.site) view, drawing with the DOM | Placeholder, after `fonaco` |
 | `code_studio` | The desktop app | Planned |
 
 ## Proof, not claims
 
-Upstream is the specification. The [ledger](port/README.md) has one row per upstream source file, and a row is `verified` only when the upstream tests that cover it are ported and pass. CI compares the test names with upstream's and runs `donaco` on the Dart VM and on Chrome.
+Upstream is the specification. The [ledger](port/README.md) has one row per upstream source file, and a row is `verified` only when the upstream tests that cover it are ported and pass. CI compares the test names with upstream's, runs `donaco` on the Dart VM and on Chrome, compares its results with the original TypeScript on generated inputs, and puts small faults into changed files to see that the checks notice. See the [gates](port/README.md#gates).
 
 ## Development
 

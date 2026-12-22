@@ -1,0 +1,230 @@
+/// Puts small faults into ported files and checks that something notices.
+///
+/// Each fault is tried against stored upstream results, first a few and then,
+/// if those agree, all of them after the tests of the file's ledger row. The
+/// order is by cost. A fault nothing notices is a
+/// survivor: add a test, or explain in `port/ledger/equivalent_mutants.tsv`
+/// why it cannot change the behavior.
+///
+/// Usage: dart run tools/mutate.dart [--changed=GIT_REF | FILE...]
+///
+/// Without an argument it tries every ported file. Run
+/// `dart run parity/bin/parity.dart` first; it stores the upstream results.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:code_studio_tools/ledger.dart';
+import 'package:code_studio_tools/mutants.dart';
+
+enum _Outcome { tests, parity, timeout, invalid, survived }
+
+const _timeout = Duration(seconds: 20);
+
+Future<void> main(List<String> arguments) async {
+  final units = [
+    for (final unit in parseUnits(
+      File('port/ledger/units.tsv').readAsStringSync(),
+    ))
+      if (unit.dart.startsWith('packages/donaco/')) unit,
+  ];
+  final selected = switch (arguments) {
+    [] => units,
+    [final argument] when argument.startsWith('--changed=') => _changed(
+      units,
+      argument.substring('--changed='.length),
+    ),
+    _ => [
+      for (final path in arguments)
+        units.firstWhere(
+          (unit) => unit.dart == path,
+          orElse: () => throw ArgumentError('$path is not in the ledger'),
+        ),
+    ],
+  };
+  if (selected.isEmpty) {
+    stdout.writeln('No ported file to mutate.');
+    return;
+  }
+  const cases = 'parity/build/cases.json';
+  const results = 'parity/build/upstream.json';
+  if (!File(cases).existsSync() || !File(results).existsSync()) {
+    stderr.writeln('Run `dart run parity/bin/parity.dart` first.');
+    exit(2);
+  }
+  final gates = jsonDecode(
+    File('port/gates.json').readAsStringSync(),
+  ) as Map<String, Object?>;
+  final allowed =
+      (gates['mutation']!
+              as Map<String, Object?>)['maximumUnexplainedSurvivors']!
+          as int;
+  final explained = _readExplained();
+
+  final temp = Directory.systemTemp.createTempSync('mutate');
+  var unexplained = 0;
+  try {
+    // Half of the cores, so that the machine stays usable.
+    final workers = [
+      for (var i = 0; i < max(1, Platform.numberOfProcessors ~/ 2); i++)
+        _Worker(
+          '${temp.path}/$i',
+          File(cases).absolute.path,
+          File(results).absolute.path,
+        ),
+    ];
+    for (final unit in selected) {
+      unexplained += await _mutate(unit, workers, explained);
+    }
+  } finally {
+    temp.deleteSync(recursive: true);
+  }
+  if (unexplained > allowed) {
+    stderr.writeln('$unexplained unexplained survivors, $allowed allowed.');
+    exit(1);
+  }
+}
+
+Future<int> _mutate(
+  Unit unit,
+  List<_Worker> workers,
+  Set<(String, String)> explained,
+) async {
+  final source = File(unit.dart).readAsStringSync();
+  final mutants = createMutants(source);
+  // Without this, a broken setup would look like perfect tests.
+  final baseline = await workers.first.attempt(unit, source);
+  if (baseline != _Outcome.survived) {
+    stderr.writeln('${unit.dart}: the unchanged file fails ($baseline).');
+    exit(2);
+  }
+
+  final outcomes = <Mutant, _Outcome>{};
+  final queue = mutants.reversed.toList();
+  await Future.wait([
+    for (final worker in workers)
+      () async {
+        while (queue.isNotEmpty) {
+          final mutant = queue.removeLast();
+          outcomes[mutant] = await worker.attempt(unit, mutant.apply(source));
+        }
+        worker.restore(unit, source);
+      }(),
+  ]);
+
+  int count(_Outcome outcome) =>
+      outcomes.values.where((value) => value == outcome).length;
+  final survivors = [
+    for (final mutant in mutants)
+      if (outcomes[mutant] == _Outcome.survived) mutant,
+  ];
+  final open = [
+    for (final mutant in survivors)
+      if (!explained.contains((unit.dart, mutant.id))) mutant,
+  ];
+  stdout.writeln(
+    '${unit.dart}: ${mutants.length} faults, ${count(_Outcome.parity)} found '
+    'by parity, ${count(_Outcome.tests)} only by tests, '
+    '${count(_Outcome.timeout)} timed out, ${count(_Outcome.invalid)} did not '
+    'compile, ${survivors.length} survived (${open.length} unexplained).',
+  );
+  for (final mutant in open) {
+    stdout.writeln('  survived: ${unit.dart}:${mutant.line} ${mutant.id}');
+  }
+  return open.length;
+}
+
+/// A copy of the packages in which one fault at a time is tried.
+class _Worker {
+  _Worker(this.root, this.cases, this.results) {
+    for (final directory in ['packages/donaco', 'parity/lib', 'parity/bin']) {
+      for (final entity in Directory(directory).listSync(recursive: true)) {
+        if (entity is File) {
+          final target = File('$root/${entity.path}');
+          target.parent.createSync(recursive: true);
+          entity.copySync(target.path);
+        }
+      }
+    }
+    Directory('$root/.dart_tool').createSync();
+    File('.dart_tool/package_config.json')
+        .copySync('$root/.dart_tool/package_config.json');
+  }
+
+  final String root;
+  final String cases;
+  final String results;
+
+  void restore(Unit unit, String source) =>
+      File('$root/${unit.dart}').writeAsStringSync(source);
+
+  Future<_Outcome> attempt(Unit unit, String source) async {
+    restore(unit, source);
+    const replay = 'parity/bin/replay.dart';
+    final quick = await _run([replay, cases, results, '1000'], _Outcome.parity);
+    if (quick != null) return quick;
+    for (final test in unit.testPaths) {
+      final failure = await _run([test], _Outcome.tests);
+      if (failure != null) return failure;
+    }
+    return await _run([replay, cases, results], _Outcome.parity) ??
+        _Outcome.survived;
+  }
+
+  Future<_Outcome?> _run(List<String> arguments, _Outcome onFailure) async {
+    final process = await Process.start('dart', [
+      '--packages=.dart_tool/package_config.json',
+      ...arguments,
+    ], workingDirectory: root);
+    final output = Future.wait([
+      process.stdout.drain<void>(),
+      process.stderr.drain<void>(),
+    ]);
+    var timedOut = false;
+    final code = await process.exitCode.timeout(
+      _timeout,
+      onTimeout: () {
+        timedOut = true;
+        process.kill(ProcessSignal.sigkill);
+        return process.exitCode;
+      },
+    );
+    await output;
+    if (timedOut) return _Outcome.timeout;
+    // The VM's exit code for a compile error.
+    if (code == 254) return _Outcome.invalid;
+    return code == 0 ? null : onFailure;
+  }
+}
+
+List<Unit> _changed(List<Unit> units, String reference) {
+  final diff = Process.runSync('git', ['diff', '--name-only', reference]);
+  if (diff.exitCode != 0) {
+    stderr.write(diff.stderr);
+    exit(2);
+  }
+  final paths = (diff.stdout as String).split('\n').toSet();
+  return [
+    for (final unit in units)
+      if (paths.contains(unit.dart) || unit.testPaths.any(paths.contains)) unit,
+  ];
+}
+
+Set<(String, String)> _readExplained() {
+  final lines = File('port/ledger/equivalent_mutants.tsv')
+      .readAsLinesSync()
+      .skip(1)
+      .where((line) => line.isNotEmpty);
+  return {
+    for (final line in lines)
+      switch (line.split('\t')) {
+        [final file, final id, final reason] when reason.trim().isNotEmpty => (
+          file,
+          id,
+        ),
+        _ => throw FormatException('Expected file, fault and reason', line),
+      },
+  };
+}

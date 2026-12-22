@@ -195,8 +195,8 @@ src/vs/editor/common/core/misc/eolCounter.ts	donaco	todo
 src/vs/editor/common/core/misc/indentation.ts	donaco	todo			
 src/vs/editor/common/core/misc/rgba.ts	donaco	todo			
 src/vs/editor/common/core/misc/textModelDefaults.ts	donaco	todo			
-src/vs/editor/common/core/position.ts	donaco	todo			
-src/vs/editor/common/core/range.ts	donaco	todo			
+src/vs/editor/common/core/position.ts	donaco	verified	packages/donaco/lib/src/editor/common/core/position.dart	packages/donaco/test/editor/test/common/core/position_test.dart	
+src/vs/editor/common/core/range.ts	donaco	verified	packages/donaco/lib/src/editor/common/core/range.dart	packages/donaco/test/editor/test/common/core/range_test.dart	
 src/vs/editor/common/core/ranges/columnRange.ts	donaco	todo			
 src/vs/editor/common/core/ranges/lineRange.ts	donaco	todo			
 src/vs/editor/common/core/ranges/offsetRange.ts	donaco	todo			
