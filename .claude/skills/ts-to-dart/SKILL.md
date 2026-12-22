@@ -21,7 +21,7 @@ description: Differences between TypeScript and Dart that compile but change beh
 | `value \|\| fallback` replaces `0`, `''` and `false` | `??` replaces only `null` |
 | `if (x)` on a number or string | Compare with `0` or `isNotEmpty` |
 | `undefined` and `null` differ | Only `null`. Check whether upstream tells them apart |
-| `===` on objects is identity | `==` is identity too, unless the class overrides it |
+| `===` on objects is identity | `identical(a, b)`. Values such as `Position` and `Range` override `==`; so `Set` and `Map` keyed by them need `.identity()` |
 | `1.0.toString()` | `1.0` on the VM, `1` on the web |
 
 ## Same in both
@@ -32,5 +32,5 @@ Strings are UTF-16 with the same offsets. `RegExp` has JavaScript syntax. `Map` 
 
 ## Language limits
 
-- A Dart class cannot have a static and an instance member with one name; upstream does this often (`Range.isEmpty`). Reserved words such as `with` cannot name a method. See `port/notes/naming.md`.
+- A Dart class cannot have a static and an instance member with one name; upstream does this often (`Range.isEmpty`); only the method of the object remains. Reserved words such as `with` cannot name a method. See `port/notes/naming.md`.
 - Dart accepts a value as an interface only if its class declares it. What an upstream `interface` becomes is decided in `port/ledger/interfaces.tsv`; see `port/README.md`.

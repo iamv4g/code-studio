@@ -1,16 +1,18 @@
 import '../../../../base/common/char_code.dart';
 
 /// The line endings of a text, combined with `|`.
-abstract final class StringEOL {
-  static const int unknown = 0;
-  static const int invalid = 3;
-  static const int lf = 1;
-  static const int crlf = 2;
+extension type const StringEOL(int value) {
+  static const unknown = StringEOL(0);
+  static const invalid = StringEOL(3);
+  static const lf = StringEOL(1);
+  static const crlf = StringEOL(2);
+
+  StringEOL operator |(StringEOL other) => StringEOL(value | other.value);
 }
 
-/// Returns the number of line endings, the length of the first line, the length
-/// of the last line and the [StringEOL] of [text].
-(int, int, int, int) countEOL(String text) {
+/// Counts the line endings of [text] and says which kinds it has.
+({int eolCount, int firstLineLength, int lastLineLength, StringEOL eol})
+countEOL(String text) {
   var eolCount = 0;
   var firstLineLength = 0;
   var lastLineStart = 0;
@@ -25,16 +27,16 @@ abstract final class StringEOL {
       eolCount++;
       if (i + 1 < len && text.codeUnitAt(i + 1) == CharCode.LineFeed) {
         // \r\n... case
-        eol |= StringEOL.crlf;
+        eol |= .crlf;
         i++; // skip \n
       } else {
         // \r... case
-        eol |= StringEOL.invalid;
+        eol |= .invalid;
       }
       lastLineStart = i + 1;
     } else if (chr == CharCode.LineFeed) {
       // \n... case
-      eol |= StringEOL.lf;
+      eol |= .lf;
       if (eolCount == 0) {
         firstLineLength = i;
       }
@@ -45,5 +47,10 @@ abstract final class StringEOL {
   if (eolCount == 0) {
     firstLineLength = text.length;
   }
-  return (eolCount, firstLineLength, text.length - lastLineStart, eol);
+  return (
+    eolCount: eolCount,
+    firstLineLength: firstLineLength,
+    lastLineLength: text.length - lastLineStart,
+    eol: eol,
+  );
 }

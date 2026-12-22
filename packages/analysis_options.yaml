@@ -1,0 +1,14 @@
+include: ../analysis_options.yaml
+
+# Keeps ported code in the style of `port/notes/style.md`.
+linter:
+  rules:
+    - avoid_equals_and_hash_code_on_mutable_classes
+    - exhaustive_cases
+    - prefer_const_constructors
+    - prefer_constructors_over_static_methods
+    - unnecessary_primary_constructor_body
+    - unnecessary_type_name_in_constructor
+    - use_declaring_parameters
+    - use_enums
+    - use_null_aware_elements

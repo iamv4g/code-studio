@@ -19,12 +19,6 @@ export function position([al, ac, bl, bc, dl, dc, omit]: number[]): unknown {
 		a.isBeforeOrEqual(b),
 		Position.isBeforeOrEqual(b, a),
 		Position.compare(a, b),
-		a.clone(),
-		a.clone() === a,
 		a.toString(),
-		Position.lift(a),
-		Position.lift(a) === a,
-		Position.isIPosition(left),
-		Position.isIPosition('text'),
 	];
 }

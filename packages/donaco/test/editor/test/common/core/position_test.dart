@@ -11,8 +11,8 @@ void main() {
 
   test('copyWith keeps the instance when nothing changes', () {
     const position = Position(3, 5);
-    expect(position.copyWith(3), same(position));
-    expect(position.copyWith(null, 1).toString(), '(3,1)');
+    expect(position.copyWith(lineNumber: 3), same(position));
+    expect(position.copyWith(column: 1).toString(), '(3,1)');
   });
 
   test('order', () {
@@ -22,18 +22,21 @@ void main() {
     expect(b.isBefore(a), isFalse);
     expect(a.isBefore(a), isFalse);
     expect(a.isBeforeOrEqual(a), isTrue);
-    expect(Position.compare(a, b), isNegative);
+    expect(a.compareTo(b), isNegative);
   });
 
   test('compare wraps to 32 bits, as upstream does', () {
     // Number.MAX_SAFE_INTEGER, which upstream uses as a column.
     const last = Position(1, 9007199254740991);
-    expect(Position.compare(last, const Position(1, 5)), -6);
+    expect(last.compareTo(const Position(1, 5)), -6);
   });
 
-  test('null equals only null', () {
-    expect(Position.equalsOf(null, null), isTrue);
-    expect(Position.equalsOf(null, const Position(1, 1)), isFalse);
-    expect(Position.equalsOf(const Position(1, 1), null), isFalse);
+  test('equality looks at the line and the column', () {
+    // Not constant, so that the two are different objects.
+    final position = const Position(1, 1).delta(2, 4);
+    expect(position, const Position(3, 5));
+    expect(position.hashCode, const Position(3, 5).hashCode);
+    expect(position, isNot(const Position(4, 5)));
+    expect(position, isNot(const Position(3, 6)));
   });
 }

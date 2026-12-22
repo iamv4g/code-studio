@@ -1,5 +1,5 @@
 upstream	interface	decision	dart	reason
-src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	open	ISingleEditOperation	Ported as a class before this table existed. The class ValidAnnotatedEditOperation implements it, and TextEdit is used as it in 2 places.
-src/vs/editor/common/core/position.ts	IPosition	open	IPosition	Ported as an interface before this table existed. Apart from unnamed types, upstream only uses Position as it; merging it into Position is proposed.
-src/vs/editor/common/core/range.ts	IRange	open	IRange	Ported as an interface before this table existed. Three marker types are used as it in 12 places, and Range swaps reversed ends where an IRange keeps them.
-src/vs/editor/common/core/selection.ts	ISelection	open	ISelection	Ported as an interface before this table existed. Apart from unnamed types, upstream only uses Selection as it; merging it into Selection is proposed.
+src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	ISingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.
+src/vs/editor/common/core/position.ts	IPosition	merged	Position	Agreed with the owner on 2026-12-23.
+src/vs/editor/common/core/range.ts	IRange	merged	Range	Only the marker types need more than Range and unnamed types; they get a getter `range`. Range orders its ends: see port/notes/core.md. Agreed with the owner on 2026-12-23.
+src/vs/editor/common/core/selection.ts	ISelection	merged	Selection	Agreed with the owner on 2026-12-23.

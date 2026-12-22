@@ -9,16 +9,17 @@ void main() {
     expect([color.r, color.g, color.b, color.a], [0, 0, 255, 255]);
   });
 
-  test('equals compares every component', () {
+  test('equality compares every component', () {
     final color = RGBA8(1, 2, 3, 4);
-    expect(color.equals(RGBA8(1, 2, 3, 4)), isTrue);
-    expect(color.equals(RGBA8(9, 2, 3, 4)), isFalse);
-    expect(color.equals(RGBA8(1, 9, 3, 4)), isFalse);
-    expect(color.equals(RGBA8(1, 2, 9, 4)), isFalse);
-    expect(color.equals(RGBA8(1, 2, 3, 9)), isFalse);
+    expect(color, RGBA8(1, 2, 3, 4));
+    expect(color.hashCode, RGBA8(1, 2, 3, 4).hashCode);
+    expect(color, isNot(RGBA8(9, 2, 3, 4)));
+    expect(color, isNot(RGBA8(1, 9, 3, 4)));
+    expect(color, isNot(RGBA8(1, 2, 9, 4)));
+    expect(color, isNot(RGBA8(1, 2, 3, 9)));
   });
 
   test('empty is transparent black', () {
-    expect(RGBA8.empty.equals(RGBA8(0, 0, 0, 0)), isTrue);
+    expect(RGBA8.empty, RGBA8(0, 0, 0, 0));
   });
 }
