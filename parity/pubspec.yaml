@@ -1,0 +1,10 @@
+name: code_studio_parity
+description: Runs the Dart port and the original TypeScript on the same inputs and compares the results.
+publish_to: none
+environment:
+  sdk: ^3.14.0
+resolution: workspace
+dependencies:
+  donaco: any
+dev_dependencies:
+  test: ^1.34.0

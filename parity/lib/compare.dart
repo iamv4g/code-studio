@@ -1,0 +1,80 @@
+/// Compares the results of two implementations.
+library;
+
+import 'dart:convert';
+
+/// The smallest input on which the implementations differ.
+typedef Mismatch = ({String scenario, String input, String detail, int count});
+
+/// Compares [actual] with [expected] for every input of [cases].
+List<Mismatch> compareResults(
+  Map<String, Object?> cases,
+  Map<String, Object?> expected,
+  Map<String, Object?> actual,
+) {
+  final mismatches = <Mismatch>[];
+  for (final MapEntry(key: name, value: inputs) in cases.entries) {
+    inputs as List<Object?>;
+    final want = expected[name] as List<Object?>? ?? const [];
+    final got = actual[name] as List<Object?>? ?? const [];
+    if (want.length != inputs.length || got.length != inputs.length) {
+      mismatches.add((
+        scenario: name,
+        input: '',
+        detail:
+            '${inputs.length} inputs, ${want.length} upstream results, '
+            '${got.length} port results',
+        count: 1,
+      ));
+      continue;
+    }
+    String? smallest;
+    var detail = '';
+    var count = 0;
+    for (var i = 0; i < inputs.length; i++) {
+      final difference = _difference(want[i], got[i], '');
+      if (difference == null) continue;
+      count++;
+      final input = jsonEncode(inputs[i]);
+      if (smallest == null || input.length < smallest.length) {
+        smallest = input;
+        detail = difference;
+      }
+    }
+    if (smallest != null) {
+      mismatches.add((
+        scenario: name,
+        input: smallest,
+        detail: detail,
+        count: count,
+      ));
+    }
+  }
+  return mismatches;
+}
+
+String? _difference(Object? want, Object? got, String path) {
+  if (want is List<Object?> && got is List<Object?>) {
+    if (want.length != got.length) {
+      return 'at $path: upstream has ${want.length} items, '
+          'the port ${got.length}';
+    }
+    for (var i = 0; i < want.length; i++) {
+      final difference = _difference(want[i], got[i], '$path[$i]');
+      if (difference != null) return difference;
+    }
+    return null;
+  }
+  if (want is Map<String, Object?> && got is Map<String, Object?>) {
+    for (final key in {...want.keys, ...got.keys}) {
+      if (want.containsKey(key) != got.containsKey(key)) {
+        return 'at $path: only one side has "$key"';
+      }
+      final difference = _difference(want[key], got[key], '$path.$key');
+      if (difference != null) return difference;
+    }
+    return null;
+  }
+  if (want == got) return null;
+  return 'at $path: upstream ${jsonEncode(want)}, port ${jsonEncode(got)}';
+}

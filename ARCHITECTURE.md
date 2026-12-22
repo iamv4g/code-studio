@@ -30,5 +30,6 @@ A ported file keeps its upstream path below `src/vs`, in snake case:
 ## Other directories
 
 - `port/`: the pinned upstream version, the ledger and the notes.
+- `parity/`: runs the port and the original TypeScript on the same inputs.
 - `tools/`: repository checks, with their own tests.
 - `upstream/`: the VS Code checkout. Not committed, never edited.

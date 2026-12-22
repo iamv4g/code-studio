@@ -1,5 +1,6 @@
 # Notes
 
-One file per area, for example `text_model.md`. Each entry says what was decided or found, why, and which upstream file it concerns.
+One file per area. Each entry says what was decided or found, why, and which upstream file it concerns.
 
-No entries yet.
+- [naming.md](naming.md): names that cannot be the same as upstream's.
+- [core.md](core.md): `common/core`.

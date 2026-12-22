@@ -1,0 +1,2 @@
+file	fault	reason
+packages/donaco/lib/src/editor/common/core/range.dart	constructor: startColumn > endColumn => startColumn >= endColumn #1	On one line with equal columns, swapping the ends gives the same range.

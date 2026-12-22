@@ -1,0 +1,8 @@
+{
+  "parity": {
+    "casesPerScenario": 20000
+  },
+  "mutation": {
+    "maximumUnexplainedSurvivors": 0
+  }
+}
