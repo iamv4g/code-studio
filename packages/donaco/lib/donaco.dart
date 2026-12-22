@@ -4,7 +4,9 @@
 /// libraries, so that both Flutter and Jaspr views can be built on it.
 library;
 
+export 'src/editor/common/core/character_classifier.dart';
 export 'src/editor/common/core/edit_operation.dart';
+export 'src/editor/common/core/misc/eol_counter.dart';
 export 'src/editor/common/core/misc/rgba.dart';
 export 'src/editor/common/core/misc/text_model_defaults.dart';
 export 'src/editor/common/core/position.dart';

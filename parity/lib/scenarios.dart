@@ -2,18 +2,26 @@
 library;
 
 import 'scenario.dart';
+import 'scenarios/char_code.dart';
+import 'scenarios/character_classifier.dart';
 import 'scenarios/edit_operation.dart';
+import 'scenarios/eol_counter.dart';
 import 'scenarios/position.dart';
 import 'scenarios/range.dart';
 import 'scenarios/rgba.dart';
 import 'scenarios/selection.dart';
+import 'scenarios/uint.dart';
 
 const scenarios = <Scenario>[
+  CharCodeScenario(),
+  CharacterClassifierScenario(),
   EditOperationScenario(),
+  EolCounterScenario(),
   PositionScenario(),
   RangeScenario(),
   RgbaScenario(),
   SelectionScenario(),
+  UintScenario(),
 ];
 
 /// Runs every input of [cases], which maps scenario names to input lists.

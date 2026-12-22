@@ -23,6 +23,12 @@ enum _Outcome { tests, parity, timeout, invalid, survived }
 
 const _timeout = Duration(seconds: 20);
 
+/// How many inputs per scenario are tried before the tests.
+const _quickInputs = 1000;
+
+/// A pair of files with inputs and their upstream results.
+typedef _Stored = ({String cases, String results});
+
 Future<void> main(List<String> arguments) async {
   final units = [
     for (final unit in parseUnits(
@@ -48,9 +54,11 @@ Future<void> main(List<String> arguments) async {
     stdout.writeln('No ported file to mutate.');
     return;
   }
-  const cases = 'parity/build/cases.json';
-  const results = 'parity/build/upstream.json';
-  if (!File(cases).existsSync() || !File(results).existsSync()) {
+  final all = (
+    cases: File('parity/build/cases.json').absolute.path,
+    results: File('parity/build/upstream.json').absolute.path,
+  );
+  if (!File(all.cases).existsSync() || !File(all.results).existsSync()) {
     stderr.writeln('Run `dart run parity/bin/parity.dart` first.');
     exit(2);
   }
@@ -66,14 +74,15 @@ Future<void> main(List<String> arguments) async {
   final temp = Directory.systemTemp.createTempSync('mutate');
   var unexplained = 0;
   try {
+    // Reading everything takes longer than most faults survive.
+    final quick = (
+      cases: _writeFirst(all.cases, '${temp.path}/cases.json'),
+      results: _writeFirst(all.results, '${temp.path}/results.json'),
+    );
     // Half of the cores, so that the machine stays usable.
     final workers = [
       for (var i = 0; i < max(1, Platform.numberOfProcessors ~/ 2); i++)
-        _Worker(
-          '${temp.path}/$i',
-          File(cases).absolute.path,
-          File(results).absolute.path,
-        ),
+        _Worker('${temp.path}/$i', quick, all),
     ];
     for (final unit in selected) {
       unexplained += await _mutate(unit, workers, explained);
@@ -85,6 +94,19 @@ Future<void> main(List<String> arguments) async {
     stderr.writeln('$unexplained unexplained survivors, $allowed allowed.');
     exit(1);
   }
+}
+
+/// Copies the first [_quickInputs] entries of each scenario to [target].
+String _writeFirst(String source, String target) {
+  final content =
+      jsonDecode(File(source).readAsStringSync()) as Map<String, Object?>;
+  File(target).writeAsStringSync(
+    jsonEncode({
+      for (final MapEntry(:key, :value) in content.entries)
+        key: (value! as List<Object?>).take(_quickInputs).toList(),
+    }),
+  );
+  return target;
 }
 
 Future<int> _mutate(
@@ -138,7 +160,7 @@ Future<int> _mutate(
 
 /// A copy of the packages in which one fault at a time is tried.
 class _Worker {
-  _Worker(this.root, this.cases, this.results) {
+  _Worker(this.root, this.quick, this.all) {
     for (final directory in ['packages/donaco', 'parity/lib', 'parity/bin']) {
       for (final entity in Directory(directory).listSync(recursive: true)) {
         if (entity is File) {
@@ -154,24 +176,28 @@ class _Worker {
   }
 
   final String root;
-  final String cases;
-  final String results;
+  final _Stored quick;
+  final _Stored all;
 
   void restore(Unit unit, String source) =>
       File('$root/${unit.dart}').writeAsStringSync(source);
 
   Future<_Outcome> attempt(Unit unit, String source) async {
     restore(unit, source);
-    const replay = 'parity/bin/replay.dart';
-    final quick = await _run([replay, cases, results, '1000'], _Outcome.parity);
-    if (quick != null) return quick;
+    final early = await _replay(quick);
+    if (early != null) return early;
     for (final test in unit.testPaths) {
       final failure = await _run([test], _Outcome.tests);
       if (failure != null) return failure;
     }
-    return await _run([replay, cases, results], _Outcome.parity) ??
-        _Outcome.survived;
+    return await _replay(all) ?? _Outcome.survived;
   }
+
+  Future<_Outcome?> _replay(_Stored stored) => _run([
+    'parity/bin/replay.dart',
+    stored.cases,
+    stored.results,
+  ], _Outcome.parity);
 
   Future<_Outcome?> _run(List<String> arguments, _Outcome onFailure) async {
     final process = await Process.start('dart', [

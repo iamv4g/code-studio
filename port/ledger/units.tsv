@@ -1,4 +1,6 @@
 upstream	package	status	lines	dart	tests	note
+src/vs/base/common/charCode.ts	donaco	verified	450	packages/donaco/lib/src/base/common/char_code.dart	packages/donaco/test/base/test/common/char_code_test.dart	
+src/vs/base/common/uint.ts	donaco	verified	59	packages/donaco/lib/src/base/common/uint.dart	packages/donaco/test/base/test/common/uint_test.dart	
 src/vs/editor/browser/config/charWidthReader.ts	fonaco	todo	143			
 src/vs/editor/browser/config/domFontInfo.ts	fonaco	todo	27			
 src/vs/editor/browser/config/editorConfiguration.ts	fonaco	todo	371			
@@ -181,7 +183,7 @@ src/vs/editor/common/core/2d/dimension.ts	donaco	todo	9
 src/vs/editor/common/core/2d/point.ts	donaco	todo	58			
 src/vs/editor/common/core/2d/rect.ts	donaco	todo	273			
 src/vs/editor/common/core/2d/size.ts	donaco	todo	61			
-src/vs/editor/common/core/characterClassifier.ts	donaco	todo	86			
+src/vs/editor/common/core/characterClassifier.ts	donaco	verified	86	packages/donaco/lib/src/editor/common/core/character_classifier.dart	packages/donaco/test/editor/test/common/core/character_classifier_test.dart	
 src/vs/editor/common/core/cursorColumns.ts	donaco	todo	149			
 src/vs/editor/common/core/editOperation.ts	donaco	verified	60	packages/donaco/lib/src/editor/common/core/edit_operation.dart	packages/donaco/test/editor/test/common/core/edit_operation_test.dart	
 src/vs/editor/common/core/editorColorRegistry.ts	donaco	todo	115			
@@ -191,7 +193,7 @@ src/vs/editor/common/core/edits/lengthEdit.ts	donaco	todo	130
 src/vs/editor/common/core/edits/lineEdit.ts	donaco	todo	412			
 src/vs/editor/common/core/edits/stringEdit.ts	donaco	todo	613			
 src/vs/editor/common/core/edits/textEdit.ts	donaco	todo	784			
-src/vs/editor/common/core/misc/eolCounter.ts	donaco	todo	51			
+src/vs/editor/common/core/misc/eolCounter.ts	donaco	verified	51	packages/donaco/lib/src/editor/common/core/misc/eol_counter.dart	packages/donaco/test/editor/test/common/core/misc/eol_counter_test.dart	
 src/vs/editor/common/core/misc/indentation.ts	donaco	todo	41			
 src/vs/editor/common/core/misc/rgba.ts	donaco	verified	57	packages/donaco/lib/src/editor/common/core/misc/rgba.dart	packages/donaco/test/editor/test/common/core/misc/rgba_test.dart	
 src/vs/editor/common/core/misc/textModelDefaults.ts	donaco	verified	17	packages/donaco/lib/src/editor/common/core/misc/text_model_defaults.dart	packages/donaco/test/editor/test/common/core/misc/text_model_defaults_test.dart	

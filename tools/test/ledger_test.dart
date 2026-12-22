@@ -38,6 +38,18 @@ void main() {
     expect(missingTests(['a', 'a', 'b', 'c'], ['a', 'b'], ['c']), ['a']);
   });
 
+  test('finds the upstream tests of files outside of the editor', () {
+    expect(
+      siblingTestOf('src/vs/base/common/charCode.ts'),
+      'src/vs/base/test/common/charCode.test.ts',
+    );
+    expect(
+      siblingTestOf('src/vs/platform/undoRedo/common/undoRedoService.ts'),
+      'src/vs/platform/undoRedo/test/common/undoRedoService.test.ts',
+    );
+    expect(siblingTestOf('src/vs/editor/common/core/range.ts'), isNull);
+  });
+
   test('reads the upstream marker', () {
     expect(
       upstreamTestOf('// Upstream: src/vs/editor/test/a.test.ts\n'),

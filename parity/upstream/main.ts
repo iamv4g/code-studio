@@ -1,17 +1,25 @@
 // Runs the original TypeScript. Usage: node upstream.mjs <cases.json> <results.json>
 import { readFileSync, writeFileSync } from 'node:fs';
+import { characterClassifier } from './characterClassifier.js';
+import { charCode } from './charCode.js';
 import { editOperation } from './editOperation.js';
+import { eolCounter } from './eolCounter.js';
 import { position } from './position.js';
 import { range } from './range.js';
 import { rgba } from './rgba.js';
 import { selection } from './selection.js';
+import { uint } from './uint.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
+	characterClassifier,
+	charCode,
 	editOperation,
+	eolCounter,
 	position,
 	range,
 	rgba,
 	selection,
+	uint,
 };
 
 const [casesPath, resultsPath] = process.argv.slice(2);
