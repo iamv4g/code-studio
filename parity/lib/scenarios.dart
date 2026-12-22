@@ -2,10 +2,19 @@
 library;
 
 import 'scenario.dart';
+import 'scenarios/edit_operation.dart';
 import 'scenarios/position.dart';
 import 'scenarios/range.dart';
+import 'scenarios/rgba.dart';
+import 'scenarios/selection.dart';
 
-const scenarios = <Scenario>[PositionScenario(), RangeScenario()];
+const scenarios = <Scenario>[
+  EditOperationScenario(),
+  PositionScenario(),
+  RangeScenario(),
+  RgbaScenario(),
+  SelectionScenario(),
+];
 
 /// Runs every input of [cases], which maps scenario names to input lists.
 Map<String, Object?> runAll(Map<String, Object?> cases) => {

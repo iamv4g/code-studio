@@ -183,7 +183,7 @@ src/vs/editor/common/core/2d/rect.ts	donaco	todo	273
 src/vs/editor/common/core/2d/size.ts	donaco	todo	61			
 src/vs/editor/common/core/characterClassifier.ts	donaco	todo	86			
 src/vs/editor/common/core/cursorColumns.ts	donaco	todo	149			
-src/vs/editor/common/core/editOperation.ts	donaco	todo	60			
+src/vs/editor/common/core/editOperation.ts	donaco	verified	60	packages/donaco/lib/src/editor/common/core/edit_operation.dart	packages/donaco/test/editor/test/common/core/edit_operation_test.dart	
 src/vs/editor/common/core/editorColorRegistry.ts	donaco	todo	115			
 src/vs/editor/common/core/edits/arrayEdit.ts	donaco	todo	90			
 src/vs/editor/common/core/edits/edit.ts	donaco	todo	398			
@@ -193,8 +193,8 @@ src/vs/editor/common/core/edits/stringEdit.ts	donaco	todo	613
 src/vs/editor/common/core/edits/textEdit.ts	donaco	todo	784			
 src/vs/editor/common/core/misc/eolCounter.ts	donaco	todo	51			
 src/vs/editor/common/core/misc/indentation.ts	donaco	todo	41			
-src/vs/editor/common/core/misc/rgba.ts	donaco	todo	57			
-src/vs/editor/common/core/misc/textModelDefaults.ts	donaco	todo	17			
+src/vs/editor/common/core/misc/rgba.ts	donaco	verified	57	packages/donaco/lib/src/editor/common/core/misc/rgba.dart	packages/donaco/test/editor/test/common/core/misc/rgba_test.dart	
+src/vs/editor/common/core/misc/textModelDefaults.ts	donaco	verified	17	packages/donaco/lib/src/editor/common/core/misc/text_model_defaults.dart	packages/donaco/test/editor/test/common/core/misc/text_model_defaults_test.dart	
 src/vs/editor/common/core/position.ts	donaco	verified	184	packages/donaco/lib/src/editor/common/core/position.dart	packages/donaco/test/editor/test/common/core/position_test.dart	
 src/vs/editor/common/core/range.ts	donaco	verified	520	packages/donaco/lib/src/editor/common/core/range.dart	packages/donaco/test/editor/test/common/core/range_test.dart	
 src/vs/editor/common/core/ranges/columnRange.ts	donaco	todo	41			
@@ -202,7 +202,7 @@ src/vs/editor/common/core/ranges/lineRange.ts	donaco	todo	414
 src/vs/editor/common/core/ranges/offsetRange.ts	donaco	todo	290			
 src/vs/editor/common/core/ranges/rangeMapping.ts	donaco	todo	73			
 src/vs/editor/common/core/ranges/rangeSingleLine.ts	donaco	todo	29			
-src/vs/editor/common/core/selection.ts	donaco	todo	220			
+src/vs/editor/common/core/selection.ts	donaco	verified	220	packages/donaco/lib/src/editor/common/core/selection.dart	packages/donaco/test/editor/test/common/core/selection_test.dart	
 src/vs/editor/common/core/stringBuilder.ts	donaco	todo	146			
 src/vs/editor/common/core/text/abstractText.ts	donaco	todo	130			
 src/vs/editor/common/core/text/getPositionOffsetTransformerFromTextModel.ts	donaco	todo	26			
