@@ -7,8 +7,8 @@ A port of the VS Code editor (Monaco) from TypeScript to Dart, and a native code
 | Package | What it is | State |
 |---|---|---|
 | [`donaco`](packages/donaco) | The editor core in pure Dart: text model, cursors, view model, logic of editor features | Empty |
-| `fonaco` | The Flutter view: painting, text input, mouse, scrolling | Planned |
-| `jonaco` | The [Jaspr](https://jaspr.site) view, drawing with the DOM | Planned, after `fonaco` |
+| [`fonaco`](packages/fonaco) | The Flutter view: painting, text input, mouse, scrolling | Placeholder |
+| [`jonaco`](packages/jonaco) | The [Jaspr](https://jaspr.site) view, drawing with the DOM | Placeholder, after `fonaco` |
 | `code_studio` | The desktop app | Planned |
 
 ## Proof, not claims
@@ -28,6 +28,8 @@ dart run tools/check.dart            # everything CI checks
 
 [AGENTS.md](AGENTS.md) has the working rules and [ARCHITECTURE.md](ARCHITECTURE.md) the structure.
 
-## Credits
+## License
 
-The port is derived from [Visual Studio Code](https://github.com/microsoft/vscode), copyright Microsoft Corporation, under the MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The process is inspired by [RSCode](https://github.com/rokartur/rscode). This project is not affiliated with Microsoft.
+[Apache-2.0](LICENSE). The port is derived from [Visual Studio Code](https://github.com/microsoft/vscode) by Microsoft, whose MIT notice is kept in [NOTICE](NOTICE). The process is inspired by [RSCode](https://github.com/rokartur/rscode).
+
+Not affiliated with Microsoft. Visual Studio Code is a trademark of Microsoft.

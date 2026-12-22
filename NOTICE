@@ -1,12 +1,12 @@
-# Third-party notices
+code-studio
+Copyright (c) 2026 - present iamv4g
 
-## Visual Studio Code
+Licensed under the Apache License, Version 2.0 (LICENSE).
 
-The packages of this repository contain code translated from https://github.com/microsoft/vscode, version 1.151.0.
+code-studio is derived from Visual Studio Code, whose code it keeps under the
+MIT License below.
 
-```
-MIT License
-
+Visual Studio Code
 Copyright (c) 2015 - present Microsoft Corporation
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -26,5 +26,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-```
