@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../core/range.dart';
 import '../encoded_token_attributes.dart';
@@ -109,6 +110,10 @@ class SparseTokensStore(final ILanguageIdCodec _languageIdCodec) {
     return range;
   }
 
+  /// Room for the tokens of a line in [addSparseTokens], since a typed list
+  /// takes long to allocate on the web.
+  Uint32List _buffer = Uint32List(0);
+
   /// Returns [aTokens] with what the tokens of the line [lineNumber] say about
   /// colors and font styles.
   LineTokens addSparseTokens(int lineNumber, LineTokens aTokens) {
@@ -130,9 +135,16 @@ class SparseTokensStore(final ILanguageIdCodec _languageIdCodec) {
     }
 
     final aLen = aTokens.count;
+    final bLen = bTokens.count;
 
     var aIndex = 0;
-    final result = <int>[];
+    // Each token from `a` ends once, and each one from `b` starts and ends once.
+    final maxLength = 2 * (aLen + 2 * bLen);
+    if (_buffer.length < maxLength) {
+      _buffer = Uint32List(maxLength);
+    }
+    final result = _buffer;
+    var resultLen = 0;
     var lastEndOffset = 0;
 
     void emitToken(int endOffset, int metadata) {
@@ -140,12 +152,11 @@ class SparseTokensStore(final ILanguageIdCodec _languageIdCodec) {
         return;
       }
       lastEndOffset = endOffset;
-      result
-        ..add(endOffset)
-        ..add(metadata);
+      result[resultLen++] = endOffset;
+      result[resultLen++] = metadata;
     }
 
-    for (var bIndex = 0; bIndex < bTokens.count; bIndex++) {
+    for (var bIndex = 0; bIndex < bLen; bIndex++) {
       // bTokens is not validated yet, but aTokens is. We want to make sure that
       // the LineTokens we return are valid, so we clamp the ranges to ensure
       // that.
@@ -204,7 +215,11 @@ class SparseTokensStore(final ILanguageIdCodec _languageIdCodec) {
       aIndex++;
     }
 
-    return LineTokens(.fromList(result), aTokens.lineContent, _languageIdCodec);
+    return LineTokens(
+      result.sublist(0, resultLen),
+      aTokens.lineContent,
+      _languageIdCodec,
+    );
   }
 
   /// The bits of the metadata that a semantic token sets.

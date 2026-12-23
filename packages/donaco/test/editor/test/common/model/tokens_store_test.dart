@@ -688,6 +688,19 @@ void main() {
       expect(messages, hasLength(1));
     });
 
+    test('the tokens of a line stay when those of another are asked for', () {
+      const color = _kSemanticColor << kForegroundOffset;
+      final store = storeOf([
+        create(1, [0, 1, 2, color | 16]),
+        create(2, [0, 1, 3, color | 16]),
+      ]);
+      // One token ends, and one within it starts and ends.
+      final first = store.addSparseTokens(1, lineOf([4, 5], 'abcd'));
+      final second = store.addSparseTokens(2, lineOf([4, 6], 'abcd'));
+      expect(toArr(first), [1, 5, 2, color | 5, 4, 5]);
+      expect(toArr(second), [1, 6, 3, color | 6, 4, 6]);
+    });
+
     test('addSparseTokens to a line with too few tokens', () {
       // The line reports that its tokens do not fit its text.
       final errors = <Object>[];
