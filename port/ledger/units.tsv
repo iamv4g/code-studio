@@ -2,7 +2,7 @@ upstream	package	status	lines	dart	tests	note
 src/vs/base/common/arraysFind.ts	donaco	verified	226	packages/donaco/lib/src/base/common/arrays_find.dart	packages/donaco/test/base/test/common/arrays_find_test.dart	Only what the SDK lacks; port/notes/base.md lists the rest
 src/vs/base/common/charCode.ts	donaco	verified	450	packages/donaco/lib/src/base/common/char_code.dart	packages/donaco/test/base/test/common/char_code_test.dart	
 src/vs/base/common/errors.ts	donaco	verified	357	packages/donaco/lib/src/base/common/errors.dart	packages/donaco/test/base/test/common/errors_test.dart	Only what the editor uses; port/notes/base.md lists the rest
-src/vs/base/common/strings.ts	donaco	partial	1465	packages/donaco/lib/src/base/common/strings.dart	packages/donaco/test/base/test/common/strings_test.dart	Waits for the independent review
+src/vs/base/common/strings.ts	donaco	verified	1465	packages/donaco/lib/src/base/common/strings.dart	packages/donaco/test/base/test/common/strings_test.dart	Only what the editor and base/common use; port/notes/base.md lists the rest
 src/vs/base/common/uint.ts	donaco	verified	59	packages/donaco/lib/src/base/common/uint.dart	packages/donaco/test/base/test/common/uint_test.dart	
 src/vs/editor/browser/config/charWidthReader.ts	fonaco	todo	143			
 src/vs/editor/browser/config/domFontInfo.ts	fonaco	todo	27			
@@ -187,7 +187,7 @@ src/vs/editor/common/core/2d/point.ts	donaco	verified	58	packages/donaco/lib/src
 src/vs/editor/common/core/2d/rect.ts	donaco	verified	273	packages/donaco/lib/src/editor/common/core/2d/rect.dart	packages/donaco/test/editor/test/common/core/2d/rect_test.dart	
 src/vs/editor/common/core/2d/size.ts	donaco	verified	61	packages/donaco/lib/src/editor/common/core/2d/size.dart	packages/donaco/test/editor/test/common/core/2d/size_test.dart	
 src/vs/editor/common/core/characterClassifier.ts	donaco	verified	86	packages/donaco/lib/src/editor/common/core/character_classifier.dart	packages/donaco/test/editor/test/common/core/character_classifier_test.dart	
-src/vs/editor/common/core/cursorColumns.ts	donaco	partial	149	packages/donaco/lib/src/editor/common/core/cursor_columns.dart	packages/donaco/test/editor/test/common/core/cursor_columns_test.dart	Waits for the independent review
+src/vs/editor/common/core/cursorColumns.ts	donaco	verified	149	packages/donaco/lib/src/editor/common/core/cursor_columns.dart	packages/donaco/test/editor/test/common/core/cursor_columns_test.dart	
 src/vs/editor/common/core/editOperation.ts	donaco	verified	60	packages/donaco/lib/src/editor/common/core/edit_operation.dart	packages/donaco/test/editor/test/common/core/edit_operation_test.dart	
 src/vs/editor/common/core/editorColorRegistry.ts	donaco	todo	115			
 src/vs/editor/common/core/edits/arrayEdit.ts	donaco	todo	90			
@@ -197,7 +197,7 @@ src/vs/editor/common/core/edits/lineEdit.ts	donaco	todo	412
 src/vs/editor/common/core/edits/stringEdit.ts	donaco	todo	613			
 src/vs/editor/common/core/edits/textEdit.ts	donaco	todo	784			
 src/vs/editor/common/core/misc/eolCounter.ts	donaco	verified	51	packages/donaco/lib/src/editor/common/core/misc/eol_counter.dart	packages/donaco/test/editor/test/common/core/misc/eol_counter_test.dart	
-src/vs/editor/common/core/misc/indentation.ts	donaco	partial	41	packages/donaco/lib/src/editor/common/core/misc/indentation.dart	packages/donaco/test/editor/test/common/core/misc/indentation_test.dart	Waits for the independent review
+src/vs/editor/common/core/misc/indentation.ts	donaco	verified	41	packages/donaco/lib/src/editor/common/core/misc/indentation.dart	packages/donaco/test/editor/test/common/core/misc/indentation_test.dart	
 src/vs/editor/common/core/misc/rgba.ts	donaco	verified	57	packages/donaco/lib/src/editor/common/core/misc/rgba.dart	packages/donaco/test/editor/test/common/core/misc/rgba_test.dart	
 src/vs/editor/common/core/misc/textModelDefaults.ts	donaco	verified	17	packages/donaco/lib/src/editor/common/core/misc/text_model_defaults.dart	packages/donaco/test/editor/test/common/core/misc/text_model_defaults_test.dart	
 src/vs/editor/common/core/position.ts	donaco	verified	184	packages/donaco/lib/src/editor/common/core/position.dart	packages/donaco/test/editor/test/common/core/position_test.dart	

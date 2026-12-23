@@ -52,6 +52,7 @@ export function stringsScenario(input: Input): unknown {
 		strings.isHighSurrogate(code),
 		strings.isLowSurrogate(code),
 		strings.singleLetterHash(code),
+		strings.noBreakWhitespace,
 		strings.isBasicASCII(a),
 		strings.containsUnusualLineTerminators(a),
 		strings.startsWithUTF8BOM(a),

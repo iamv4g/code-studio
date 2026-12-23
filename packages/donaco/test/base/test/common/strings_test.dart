@@ -544,6 +544,20 @@ void main() {
       );
     });
 
+    test('format takes indexes of more than one digit', () {
+      final args = [for (var i = 0; i < 11; i++) 'arg$i'];
+      expect(strings.format('{10} {01}', args), 'arg10 arg1');
+      const tooLarge = '{99999999999999999999999}';
+      expect(strings.format(tooLarge, args), tooLarge);
+    });
+
+    test('the invisible code points cannot be changed', () {
+      expect(
+        () => strings.invisibleCodePoints.add(0x61),
+        throwsUnsupportedError,
+      );
+    });
+
     test('the end of a line counts as a character of length 1', () {
       expect(strings.getCharContainingOffset('ab', 2), (
         startOffset: 2,

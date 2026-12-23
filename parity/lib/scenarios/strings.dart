@@ -12,8 +12,31 @@ class StringsScenario extends Scenario {
   static const _pieces = [
     ...['a', 'A', 'b', 'B', 'a', 'A', 'z', 'Z', 'ä', 'Ä', '0', '9', r'\'],
     ...[' ', '\t', ' ', '\r', '\n', '\u2028', '\ufeff', '\u0085', '\xa0'],
-    ...['<', '>', '&', '"', "'", '{0}', '{1}', '{2}', '{x}', '@', '[', '`'],
-    ...['\x7f', '\x80', '\x1f', '~', '😀', 'א'],
+    ...[
+      '<',
+      '>',
+      '&',
+      '"',
+      "'",
+      '{0}',
+      '{1}',
+      '{2}',
+      '{x}',
+      '{10}',
+      '@',
+      '[',
+      '`',
+    ],
+    ...[
+      '{00}',
+      '{99999999999999999999999}',
+      '\x7f',
+      '\x80',
+      '\x1f',
+      '~',
+      '😀',
+      'א',
+    ],
   ];
   static const _patterns = [
     ...['a', 'b', ' ', '^', r'$', r'^$', r'^\s*$', 'a*', '(a|b)', r'\s', '.'],
@@ -60,9 +83,12 @@ class StringsScenario extends Scenario {
       'code': switch (rng.below(4)) {
         0 => rng.below(0x10000),
         1 => _surrogateBounds[rng.below(_surrogateBounds.length)],
-        _ => rng.below(130),
+        _ => rng.below(260) - 130,
       },
-      'args': [for (var i = rng.below(3); i > 0; i--) _text(rng, 3)],
+      'args': [
+        for (var i = rng.below(10) == 0 ? 11 : rng.below(3); i > 0; i--)
+          _text(rng, 3),
+      ],
       'pattern': [
         for (var i = rng.below(4); i > 0; i--)
           _patterns[rng.below(_patterns.length)],
@@ -125,6 +151,7 @@ class StringsScenario extends Scenario {
       isHighSurrogate(code),
       isLowSurrogate(code),
       singleLetterHash(code),
+      kNoBreakWhitespace,
       isBasicAscii(a),
       containsUnusualLineTerminators(a),
       startsWithUtf8Bom(a),

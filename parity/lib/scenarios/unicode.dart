@@ -28,6 +28,11 @@ class UnicodeScenario extends Scenario {
     ],
   ];
 
+  static const _locales = [
+    ...['cs', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pl', 'pt-BR', 'qps-ploc'],
+    ...['ru', 'tr', 'zh-hans', 'zh-hant', 'xx', '_common'],
+  ];
+
   @override
   String get name => 'unicode';
 
@@ -51,9 +56,11 @@ class UnicodeScenario extends Scenario {
         2 => 0xfe00 + rng.below(0x200),
         _ => rng.below(0x20000),
       },
+      // Every code point, which takes too long for each input.
+      'all': rng.below(2000) == 0,
       'locales': [
         for (var i = rng.below(4); i > 0; i--)
-          const ['de', 'ja', 'ru', 'zh-hans', 'xx', '_common'][rng.below(6)],
+          _locales[rng.below(_locales.length)],
       ],
     };
   }
@@ -99,26 +106,46 @@ class UnicodeScenario extends Scenario {
         tabSize,
         insertSpaces: offset.isEven,
       ).codeUnits,
-      ambiguous.confusableCodePoints.length,
+      _hash(0, [
+        for (final x in ambiguous.confusableCodePoints) ...[
+          x,
+          ambiguous.getPrimaryConfusable(x)!,
+        ],
+      ]),
       AmbiguousCharacters.locales.elementAtOrNull(offset + tabSize - 1),
       _runBlock(number('block'), ambiguous),
+      if (input['all']! as bool) _hashAll(ambiguous),
     ];
   }
+
+  static int _hash(int start, List<int> values) =>
+      values.fold(start, (hash, value) => (hash * 31 + value + 1) % 2147483647);
+
+  /// One number for the properties of all code points.
+  static int _hashAll(AmbiguousCharacters ambiguous) {
+    var hash = 0;
+    for (var x = 0; x < 0x110000; x++) {
+      hash = _hash(hash, _properties(x, ambiguous));
+    }
+    return hash;
+  }
+
+  static List<int> _properties(int x, AmbiguousCharacters ambiguous) => [
+    getGraphemeBreakType(x).index,
+    isFullWidthCharacter(x) ? 1 : 0,
+    isEmojiImprecise(x) ? 1 : 0,
+    isInvisibleCharacter(x) ? 1 : 0,
+    containsRtl(String.fromCharCode(x)) ? 1 : 0,
+    ambiguous.isAmbiguous(x) ? 1 : 0,
+    ambiguous.getPrimaryConfusable(x) ?? -1,
+  ];
 
   /// The properties of 64 code points, written once for equal neighbors.
   static List<Object?> _runBlock(int start, AmbiguousCharacters ambiguous) {
     final result = <Object?>[];
     var last = '';
     for (var x = start; x < start + 64; x++) {
-      final properties = [
-        getGraphemeBreakType(x).index,
-        isFullWidthCharacter(x) ? 1 : 0,
-        isEmojiImprecise(x) ? 1 : 0,
-        isInvisibleCharacter(x) ? 1 : 0,
-        containsRtl(String.fromCharCode(x)) ? 1 : 0,
-        ambiguous.isAmbiguous(x) ? 1 : 0,
-        ambiguous.getPrimaryConfusable(x) ?? -1,
-      ].join(',');
+      final properties = _properties(x, ambiguous).join(',');
       if (properties != last) {
         result.add([x, properties]);
         last = properties;

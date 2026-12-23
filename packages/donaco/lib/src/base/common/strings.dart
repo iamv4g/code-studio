@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -413,7 +414,8 @@ int prevCharLength(String str, int initialOffset) =>
 
 /// The start and the end of the grapheme at [offset].
 ///
-/// As upstream, the end of [str] counts as a character of length 1.
+/// As upstream, the end of [str] counts as a character of length 1, which joins
+/// a leading consonant of Hangul or a prepended character before it.
 ({int startOffset, int endOffset}) getCharContainingOffset(
   String str,
   int offset,
@@ -541,7 +543,8 @@ bool containsUppercaseCharacter(
 String singleLetterHash(int n) {
   const lettersCnt = CharCode.upperZ - CharCode.upperA + 1;
 
-  n = n % (2 * lettersCnt);
+  // Keeps the sign, as in JavaScript.
+  n = n.remainder(2 * lettersCnt);
 
   if (n < lettersCnt) {
     return String.fromCharCode(CharCode.lowerA + n);
@@ -811,7 +814,9 @@ class AmbiguousCharacters._(final Map<int, int> _confusableDictionary) {
 }
 
 /// The code points that are not visible, although they take part in a text.
-final Set<int> invisibleCodePoints = {
+final Set<int> invisibleCodePoints = UnmodifiableSetView(_invisibleCodePoints);
+
+final Set<int> _invisibleCodePoints = {
   for (final codePoints in (jsonDecode(
     kInvisibleCharacterRawData,
   ) as Map<String, Object?>).values)
@@ -819,7 +824,7 @@ final Set<int> invisibleCodePoints = {
 };
 
 bool isInvisibleCharacter(int codePoint) =>
-    invisibleCodePoints.contains(codePoint);
+    _invisibleCodePoints.contains(codePoint);
 
 /// As upstream, a space counts here, but not in [isInvisibleCharacter].
 bool containsInvisibleCharacter(String str) {

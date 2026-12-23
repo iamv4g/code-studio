@@ -9,10 +9,11 @@ interface Input {
 	visibleColumn: number;
 	tabSize: number;
 	block: number;
+	all: boolean;
 	locales: string[];
 }
 
-export function unicode({ units, offset, column, visibleColumn, tabSize, block, locales }: Input): unknown {
+export function unicode({ units, offset, column, visibleColumn, tabSize, block, all, locales }: Input): unknown {
 	const text = String.fromCharCode(...units);
 	const forwards = new strings.GraphemeIterator(text);
 	const next: number[] = [];
@@ -44,9 +45,34 @@ export function unicode({ units, offset, column, visibleColumn, tabSize, block, 
 		CursorColumns.prevRenderTabStop(visibleColumn, tabSize),
 		CursorColumns.prevIndentTabStop(visibleColumn, tabSize),
 		Array.from({ length: normalized.length }, (_, i) => normalized.charCodeAt(i)),
-		ambiguous.getConfusableCodePoints().size,
+		hash(0, [...ambiguous.getConfusableCodePoints()].flatMap(x => [x, ambiguous.getPrimaryConfusable(x)!])),
 		strings.AmbiguousCharacters.getLocales()[offset + tabSize - 1] ?? null,
 		runBlock(block, ambiguous),
+		...(all ? [hashAll(ambiguous)] : []),
+	];
+}
+
+function hash(start: number, values: number[]): number {
+	return values.reduce((hash, value) => (hash * 31 + value + 1) % 2147483647, start);
+}
+
+function hashAll(ambiguous: strings.AmbiguousCharacters): number {
+	let result = 0;
+	for (let x = 0; x < 0x110000; x++) {
+		result = hash(result, properties(x, ambiguous));
+	}
+	return result;
+}
+
+function properties(x: number, ambiguous: strings.AmbiguousCharacters): number[] {
+	return [
+		strings.getGraphemeBreakType(x),
+		strings.isFullWidthCharacter(x) ? 1 : 0,
+		strings.isEmojiImprecise(x) ? 1 : 0,
+		strings.InvisibleCharacters.isInvisibleCharacter(x) ? 1 : 0,
+		strings.containsRTL(String.fromCodePoint(x)) ? 1 : 0,
+		ambiguous.isAmbiguous(x) ? 1 : 0,
+		ambiguous.getPrimaryConfusable(x) ?? -1,
 	];
 }
 
@@ -54,18 +80,10 @@ function runBlock(start: number, ambiguous: strings.AmbiguousCharacters): unknow
 	const result: unknown[] = [];
 	let last = '';
 	for (let x = start; x < start + 64; x++) {
-		const properties = [
-			strings.getGraphemeBreakType(x),
-			strings.isFullWidthCharacter(x) ? 1 : 0,
-			strings.isEmojiImprecise(x) ? 1 : 0,
-			strings.InvisibleCharacters.isInvisibleCharacter(x) ? 1 : 0,
-			strings.containsRTL(String.fromCodePoint(x)) ? 1 : 0,
-			ambiguous.isAmbiguous(x) ? 1 : 0,
-			ambiguous.getPrimaryConfusable(x) ?? -1,
-		].join(',');
-		if (properties !== last) {
-			result.push([x, properties]);
-			last = properties;
+		const current = properties(x, ambiguous).join(',');
+		if (current !== last) {
+			result.push([x, current]);
+			last = current;
 		}
 	}
 	return result;
