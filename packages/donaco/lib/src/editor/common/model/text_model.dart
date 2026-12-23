@@ -1,9 +1,83 @@
 import 'dart:math' as math;
 
+import '../../../base/common/char_code.dart';
 import '../../../base/common/html_content.dart';
+import '../encoded_token_attributes.dart';
 import '../model.dart';
+import '../tokens/line_tokens.dart';
+import 'piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
+
+ITextBufferFactory createTextBufferFactory(String text) =>
+    (PieceTreeTextBufferBuilder()..acceptChunk(text)).finish();
+
+/// Reads the text of [stream], for example of a file.
+///
+/// An error of the stream ends the future.
+///
+/// Whoever decodes bytes for it has to take care of what `utf8.decoder` does
+/// not do: the first chunk begins with U+FEFF if the file has a byte order
+/// mark, which is lost otherwise when the file is saved, and an invalid byte
+/// is U+FFFD, as with `Utf8Decoder(allowMalformed: true)`.
+Future<ITextBufferFactory> createTextBufferFactoryFromStream(
+  Stream<String> stream,
+) async {
+  final builder = PieceTreeTextBufferBuilder();
+  await stream.forEach(builder.acceptChunk);
+  return builder.finish();
+}
+
+ITextBufferFactory createTextBufferFactoryFromSnapshot(ITextSnapshot snapshot) {
+  final builder = PieceTreeTextBufferBuilder();
+  for (var chunk = snapshot.read(); chunk != null; chunk = snapshot.read()) {
+    builder.acceptChunk(chunk);
+  }
+  return builder.finish();
+}
 
 const _kLineHeightCeiling = 300.0;
+
+/// Returns [tokens] with those of the texts that are injected into the line,
+/// each of [injectionOptions] at the same place of [injectionOffsets].
+LineTokens getLineTokensWithInjections(
+  LineTokens tokens,
+  List<InjectedTextOptions>? injectionOptions,
+  List<int>? injectionOffsets,
+) => injectionOffsets == null
+    ? tokens
+    : tokens.withInserted([
+        for (final (index, offset) in injectionOffsets.indexed)
+          ..._tokensToInsert(injectionOptions![index], offset),
+      ]);
+
+List<({int offset, String text, TokenMetadata tokenMetadata})> _tokensToInsert(
+  InjectedTextOptions options,
+  int offset,
+) =>
+    options.tokens?.map(
+      (range, info) => (
+        offset: offset,
+        text: range.substring(options.content),
+        tokenMetadata: info.metadata,
+      ),
+    ) ??
+    [
+      (
+        offset: offset,
+        text: options.content,
+        tokenMetadata: LineTokens.defaultTokenMetadata,
+      ),
+    ];
+
+/// The number of spaces and tabs at the start of [line].
+int indentOfLine(String line) {
+  var indent = 0;
+  while (indent < line.length &&
+      (line.codeUnitAt(indent) == CharCode.space ||
+          line.codeUnitAt(indent) == CharCode.tab)) {
+    indent++;
+  }
+  return indent;
+}
 
 /// Options for a model decoration.
 ///

@@ -213,6 +213,101 @@ void main() {
       );
       expect(PathStyle.posix.normalize('foo/bar\\baz'), 'foo/bar\\baz');
     });
+
+    test('basename', () {
+      expect(PathStyle.posix.basename('/dir/path.test.js'), 'path.test.js');
+      expect(PathStyle.posix.basename('/dir/path.test.js', '.js'), 'path.test');
+      expect(PathStyle.posix.basename('.js', '.js'), '');
+      expect(PathStyle.posix.basename(''), '');
+      expect(PathStyle.posix.basename('/dir/basename.ext'), 'basename.ext');
+      expect(PathStyle.posix.basename('/basename.ext'), 'basename.ext');
+      expect(PathStyle.posix.basename('basename.ext'), 'basename.ext');
+      expect(PathStyle.posix.basename('basename.ext/'), 'basename.ext');
+      expect(PathStyle.posix.basename('basename.ext//'), 'basename.ext');
+      expect(PathStyle.posix.basename('aaa/bbb', '/bbb'), 'bbb');
+      expect(PathStyle.posix.basename('aaa/bbb', 'a/bbb'), 'bbb');
+      expect(PathStyle.posix.basename('aaa/bbb', 'bbb'), 'bbb');
+      expect(PathStyle.posix.basename('aaa/bbb//', 'bbb'), 'bbb');
+      expect(PathStyle.posix.basename('aaa/bbb', 'bb'), 'b');
+      expect(PathStyle.posix.basename('aaa/bbb', 'b'), 'bb');
+      expect(PathStyle.posix.basename('/aaa/bbb', '/bbb'), 'bbb');
+      expect(PathStyle.posix.basename('/aaa/bbb', 'a/bbb'), 'bbb');
+      expect(PathStyle.posix.basename('/aaa/bbb', 'bbb'), 'bbb');
+      expect(PathStyle.posix.basename('/aaa/bbb//', 'bbb'), 'bbb');
+      expect(PathStyle.posix.basename('/aaa/bbb', 'bb'), 'b');
+      expect(PathStyle.posix.basename('/aaa/bbb', 'b'), 'bb');
+      expect(PathStyle.posix.basename('/aaa/bbb'), 'bbb');
+      expect(PathStyle.posix.basename('/aaa/'), 'aaa');
+      expect(PathStyle.posix.basename('/aaa/b'), 'b');
+      expect(PathStyle.posix.basename('/a/b'), 'b');
+      expect(PathStyle.posix.basename('//a'), 'a');
+      expect(PathStyle.posix.basename('a', 'a'), '');
+
+      // On Windows a backslash acts as a path separator.
+      expect(PathStyle.win32.basename('\\dir\\basename.ext'), 'basename.ext');
+      expect(PathStyle.win32.basename('\\basename.ext'), 'basename.ext');
+      expect(PathStyle.win32.basename('basename.ext'), 'basename.ext');
+      expect(PathStyle.win32.basename('basename.ext\\'), 'basename.ext');
+      expect(PathStyle.win32.basename('basename.ext\\\\'), 'basename.ext');
+      expect(PathStyle.win32.basename('foo'), 'foo');
+      expect(PathStyle.win32.basename('aaa\\bbb', '\\bbb'), 'bbb');
+      expect(PathStyle.win32.basename('aaa\\bbb', 'a\\bbb'), 'bbb');
+      expect(PathStyle.win32.basename('aaa\\bbb', 'bbb'), 'bbb');
+      expect(PathStyle.win32.basename('aaa\\bbb\\\\\\\\', 'bbb'), 'bbb');
+      expect(PathStyle.win32.basename('aaa\\bbb', 'bb'), 'b');
+      expect(PathStyle.win32.basename('aaa\\bbb', 'b'), 'bb');
+      expect(PathStyle.win32.basename('C:'), '');
+      expect(PathStyle.win32.basename('C:.'), '.');
+      expect(PathStyle.win32.basename('C:\\'), '');
+      expect(PathStyle.win32.basename('C:\\dir\\base.ext'), 'base.ext');
+      expect(PathStyle.win32.basename('C:\\basename.ext'), 'basename.ext');
+      expect(PathStyle.win32.basename('C:basename.ext'), 'basename.ext');
+      expect(PathStyle.win32.basename('C:basename.ext\\'), 'basename.ext');
+      expect(PathStyle.win32.basename('C:basename.ext\\\\'), 'basename.ext');
+      expect(PathStyle.win32.basename('C:foo'), 'foo');
+      expect(PathStyle.win32.basename('file:stream'), 'file:stream');
+      expect(PathStyle.win32.basename('a', 'a'), '');
+
+      // On unix a backslash is just treated as any other character.
+      expect(
+        PathStyle.posix.basename('\\dir\\basename.ext'),
+        '\\dir\\basename.ext',
+      );
+      expect(PathStyle.posix.basename('\\basename.ext'), '\\basename.ext');
+      expect(PathStyle.posix.basename('basename.ext'), 'basename.ext');
+      expect(PathStyle.posix.basename('basename.ext\\'), 'basename.ext\\');
+      expect(PathStyle.posix.basename('basename.ext\\\\'), 'basename.ext\\\\');
+      expect(PathStyle.posix.basename('foo'), 'foo');
+
+      // POSIX filenames may include control characters
+      // c.f. http://www.dwheeler.com/essays/fixing-unix-linux-filenames.html
+      const controlCharFilename = 'Icon\r';
+      expect(
+        PathStyle.posix.basename('/a/b/$controlCharFilename'),
+        controlCharFilename,
+      );
+
+      // Tests from VSCode
+      expect(PathStyle.posix.basename('foo/bar'), 'bar');
+      expect(PathStyle.posix.basename('foo\\bar'), 'foo\\bar');
+      expect(PathStyle.win32.basename('foo\\bar'), 'bar');
+      expect(PathStyle.posix.basename('/foo/bar'), 'bar');
+      expect(PathStyle.posix.basename('\\foo\\bar'), '\\foo\\bar');
+      expect(PathStyle.win32.basename('\\foo\\bar'), 'bar');
+      expect(PathStyle.posix.basename('./bar'), 'bar');
+      expect(PathStyle.posix.basename('.\\bar'), '.\\bar');
+      expect(PathStyle.win32.basename('.\\bar'), 'bar');
+      expect(PathStyle.posix.basename('/bar'), 'bar');
+      expect(PathStyle.posix.basename('\\bar'), '\\bar');
+      expect(PathStyle.win32.basename('\\bar'), 'bar');
+      expect(PathStyle.posix.basename('bar/'), 'bar');
+      expect(PathStyle.posix.basename('bar\\'), 'bar\\');
+      expect(PathStyle.win32.basename('bar\\'), 'bar');
+      expect(PathStyle.posix.basename('bar'), 'bar');
+      expect(PathStyle.posix.basename('////////'), '');
+      expect(PathStyle.posix.basename('\\\\\\\\'), '\\\\\\\\');
+      expect(PathStyle.win32.basename('\\\\\\\\'), '');
+    });
   });
 
   // The tests below are our own.
@@ -253,5 +348,17 @@ void main() {
       expect(PathStyle.posix.normalize(path), posix, reason: path);
       expect(PathStyle.win32.normalize(path), win32, reason: path);
     }
+  });
+
+  test('a suffix that is longer than the name', () {
+    // As Node.js, which keeps the separators at the end only if the suffix
+    // ends with the name.
+    expect(PathStyle.posix.basename('a/bc//', 'xbc'), 'bc//');
+    expect(PathStyle.posix.basename('a/bc//', 'xbd'), 'bc');
+    expect(PathStyle.posix.basename('///', 'x'), '///');
+    expect(PathStyle.posix.basename('//', 'abc'), '');
+    expect(PathStyle.win32.basename(r'C:\\', 'x'), r'\\');
+    expect(PathStyle.win32.basename('C:', 'x'), '');
+    expect(PathStyle.win32.basename('1:a/'), '1:a');
   });
 }

@@ -112,6 +112,7 @@ src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/smallImmut
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts	ITokenizerSource	contract	ITokenizerSource	It has methods, and the text model is passed as it.
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts	Tokenizer	contract	ITokenizer	
 src/vs/editor/common/model/decorationProvider.ts	DecorationProvider	contract	IDecorationProvider	
+src/vs/editor/common/model/editStack.ts	IUndoRedoDelegate	contract	IUndoRedoDelegate	
 src/vs/editor/common/model/indentationGuesser.ts	IGuessedIndentation	value	GuessedIndentation	
 src/vs/editor/common/model/mirrorTextModel.ts	IModelContentChange	value	ModelContentChange	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	BufferCursor	value	BufferCursor	

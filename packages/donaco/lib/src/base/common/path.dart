@@ -96,6 +96,59 @@ enum PathStyle {
     posix => _joinPosix(paths),
     win32 => _joinWin32(paths),
   };
+
+  /// Returns the last part of [path], without the separators at its end and
+  /// without [suffix]. A part that is equal to [suffix] stays, unless it is the
+  /// whole [path].
+  String basename(String path, [String suffix = '']) => switch (this) {
+    posix => _basename(path, suffix, _isSlash, 0),
+    win32 => _basename(
+      path,
+      suffix,
+      _isSlashOrBackslash,
+      // Check for a drive letter prefix so as not to mistake the following
+      // path separator as an extra separator at the end of the path that can be
+      // disregarded
+      path.length >= 2 &&
+              _isWindowsDeviceRoot(path.codeUnitAt(0)) &&
+              path.codeUnitAt(1) == CharCode.colon
+          ? 2
+          : 0,
+    ),
+  };
+}
+
+String _basename(
+  String path,
+  String suffix,
+  bool Function(int code) isPathSeparator,
+  int start,
+) {
+  final hasSuffix = suffix.isNotEmpty && suffix.length <= path.length;
+  if (hasSuffix && suffix == path) {
+    return '';
+  }
+
+  // The end without the separators
+  var end = path.length;
+  while (end > start && isPathSeparator(path.codeUnitAt(end - 1))) {
+    end--;
+  }
+
+  var nameStart = end;
+  while (nameStart > start &&
+      !isPathSeparator(path.codeUnitAt(nameStart - 1))) {
+    nameStart--;
+  }
+
+  final name = path.substring(nameStart, end);
+  if (hasSuffix && name.length < suffix.length && suffix.endsWith(name)) {
+    // Node.js keeps the separators at the end in this case.
+    return path.substring(nameStart);
+  }
+  return hasSuffix && name != suffix && name.endsWith(suffix)
+      ? name.substring(0, name.length - suffix.length)
+      : name;
 }
 
 String _normalizePosix(String path) {

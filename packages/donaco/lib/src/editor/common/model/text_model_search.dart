@@ -1,8 +1,100 @@
 import '../../../base/common/char_code.dart';
 import '../../../base/common/strings.dart';
+import '../core/position.dart';
 import '../core/range.dart';
 import '../core/word_character_classifier.dart';
 import '../model.dart';
+
+/// How many matches a search backward over several lines looks at, divided by
+/// 10.
+const _kLimitFindCount = 999;
+
+/// What a user searches for.
+class const SearchParams(
+  final String searchString, {
+  required final bool isRegex,
+  required final bool matchCase,
+
+  /// The characters that separate words, to find only whole words. Null or
+  /// empty finds parts of words too.
+  required final String? wordSeparators,
+}) {
+  /// Returns null if there is nothing to search for, or if [searchString] is
+  /// not a valid regular expression.
+  SearchData? parseSearchRequest() {
+    if (searchString.isEmpty) {
+      return null;
+    }
+
+    // Try to create a RegExp out of the params
+    final multiline = isRegex
+        ? isMultilineRegexSource(searchString)
+        : searchString.contains('\n');
+
+    final RegExp regex;
+    try {
+      regex = createRegExp(
+        searchString,
+        isRegex: isRegex,
+        matchCase: matchCase,
+        multiline: multiline,
+        unicode: true,
+      );
+    } on FormatException {
+      return null;
+    }
+
+    final canUseSimpleSearch =
+        !isRegex &&
+        !multiline &&
+        (matchCase || !_hasCase.hasMatch(searchString));
+
+    return SearchData(regex, switch (wordSeparators) {
+      final separators? when separators.isNotEmpty => .forSeparators(
+        separators,
+        const [],
+      ),
+      _ => null,
+    }, canUseSimpleSearch ? searchString : null);
+  }
+}
+
+/// A character for which casing makes a difference.
+///
+/// Not `toLowerCase` and `toUpperCase`, which leave out many letters on the VM
+/// that a [RegExp] knows.
+final _hasCase = RegExp(r'\p{Changes_When_Casemapped}', unicode: true);
+
+/// Whether a match of the regular expression [searchString] can go over the end
+/// of a line.
+bool isMultilineRegexSource(String searchString) {
+  for (var i = 0; i < searchString.length; i++) {
+    final chCode = searchString.codeUnitAt(i);
+
+    if (chCode == CharCode.lineFeed) {
+      return true;
+    }
+
+    if (chCode == CharCode.backslash) {
+      // move to next char
+      i++;
+
+      if (i >= searchString.length) {
+        // string ends with a \
+        break;
+      }
+
+      final nextChCode = searchString.codeUnitAt(i);
+      if (nextChCode == CharCode.lowerN ||
+          nextChCode == CharCode.lowerR ||
+          nextChCode == CharCode.upperW) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
 
 FindMatch createFindMatch(
   Range range,
@@ -14,6 +106,442 @@ FindMatch createFindMatch(
       ? [for (var i = 0; i <= rawMatches.groupCount; i++) rawMatches[i]]
       : null,
 );
+
+/// The places of the `\n` in a text.
+class _LineFeedCounter(String text) {
+  final List<int> _lineFeedsOffsets = [
+    for (var i = text.indexOf('\n'); i != -1; i = text.indexOf('\n', i + 1)) i,
+  ];
+
+  int findLineFeedCountBeforeOffset(int offset) {
+    var min = 0;
+    var max = _lineFeedsOffsets.length;
+    while (min < max) {
+      final mid = (min + max) ~/ 2;
+      if (_lineFeedsOffsets[mid] < offset) {
+        min = mid + 1;
+      } else {
+        max = mid;
+      }
+    }
+    return min;
+  }
+}
+
+/// Searches in the lines of [_model].
+///
+/// The ranges and positions it is given have to be in the text.
+class const TextModelSearch(final ITextModel _model) {
+  /// Finds the first [limitResultCount] matches in [searchRange].
+  List<FindMatch> findMatches(
+    SearchParams searchParams,
+    Range searchRange, {
+    required bool captureMatches,
+    required int limitResultCount,
+  }) {
+    final searchData = searchParams.parseSearchRequest();
+    if (searchData == null) {
+      return [];
+    }
+
+    return searchData.regex.isMultiLine
+        ? _findMatchesMultiline(
+            searchRange,
+            Searcher(searchData.wordSeparators, searchData.regex),
+            captureMatches: captureMatches,
+            limitResultCount: limitResultCount,
+          )
+        : _findMatchesLineByLine(
+            searchRange,
+            searchData,
+            captureMatches: captureMatches,
+            limitResultCount: limitResultCount,
+          );
+  }
+
+  /// Multiline search always executes on the lines concatenated with \n.
+  /// We must therefore compensate for the count of \n in case the model is CRLF
+  Range _getMultilineMatchRange(
+    int deltaOffset,
+    _LineFeedCounter? lfCounter,
+    RegExpMatch match,
+  ) {
+    var startOffset = deltaOffset + match.start;
+    var endOffset = deltaOffset + match.end;
+    if (lfCounter != null) {
+      // add as many \r as there were \n
+      startOffset += lfCounter.findLineFeedCountBeforeOffset(match.start);
+      endOffset += lfCounter.findLineFeedCountBeforeOffset(match.end);
+    }
+    return .fromPositions(
+      _model.getPositionAt(startOffset),
+      _model.getPositionAt(endOffset),
+    );
+  }
+
+  List<FindMatch> _findMatchesMultiline(
+    Range searchRange,
+    Searcher searcher, {
+    required bool captureMatches,
+    required int limitResultCount,
+  }) {
+    final deltaOffset = _model.getOffsetAt(searchRange.startPosition);
+    // We always execute multiline search over the lines joined with \n
+    // This makes it that \n will match the EOL for both CRLF and LF models
+    // We compensate for offset errors in `_getMultilineMatchRange`
+    final text = _model.getValueInRange(searchRange, .lf);
+    final lfCounter = _model.eol == '\r\n' ? _LineFeedCounter(text) : null;
+
+    final result = <FindMatch>[];
+    searcher.reset(0);
+    for (
+      var match = searcher.next(text);
+      match != null;
+      match = searcher.next(text)
+    ) {
+      result.add(
+        createFindMatch(
+          _getMultilineMatchRange(deltaOffset, lfCounter, match),
+          match,
+          captureMatches: captureMatches,
+        ),
+      );
+      if (result.length >= limitResultCount) {
+        return result;
+      }
+    }
+    return result;
+  }
+
+  List<FindMatch> _findMatchesLineByLine(
+    Range searchRange,
+    SearchData searchData, {
+    required bool captureMatches,
+    required int limitResultCount,
+  }) {
+    final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
+        searchRange;
+    final searcher = Searcher(searchData.wordSeparators, searchData.regex);
+    final result = <FindMatch>[];
+
+    for (
+      var lineNumber = startLineNumber;
+      lineNumber <= endLineNumber;
+      lineNumber++
+    ) {
+      final line = _model.getLineContent(lineNumber);
+      final deltaOffset = lineNumber == startLineNumber ? startColumn - 1 : 0;
+      _findMatchesInLine(
+        searchData,
+        searcher,
+        line.substring(
+          deltaOffset,
+          lineNumber == endLineNumber ? endColumn - 1 : null,
+        ),
+        lineNumber,
+        deltaOffset,
+        result,
+        captureMatches: captureMatches,
+        limitResultCount: limitResultCount,
+      );
+      if (result.length >= limitResultCount) {
+        break;
+      }
+    }
+    return result;
+  }
+
+  void _findMatchesInLine(
+    SearchData searchData,
+    Searcher searcher,
+    String text,
+    int lineNumber,
+    int deltaOffset,
+    List<FindMatch> result, {
+    required bool captureMatches,
+    required int limitResultCount,
+  }) {
+    Range rangeOf(int start, int end) => Range(
+      lineNumber,
+      start + 1 + deltaOffset,
+      lineNumber,
+      end + 1 + deltaOffset,
+    );
+
+    if (searchData.simpleSearch case final searchString? when !captureMatches) {
+      final wordSeparators = searchData.wordSeparators;
+      final searchLength = searchString.length;
+      for (
+        var index = text.indexOf(searchString);
+        index != -1;
+        index = text.indexOf(searchString, index + searchLength)
+      ) {
+        if (wordSeparators == null ||
+            isValidMatch(wordSeparators, text, index, searchLength)) {
+          result.add(FindMatch(rangeOf(index, index + searchLength), null));
+          if (result.length >= limitResultCount) {
+            return;
+          }
+        }
+      }
+      return;
+    }
+
+    // Reset regex to search from the beginning
+    searcher.reset(0);
+    for (
+      var match = searcher.next(text);
+      match != null;
+      match = searcher.next(text)
+    ) {
+      result.add(
+        createFindMatch(
+          rangeOf(match.start, match.end),
+          match,
+          captureMatches: captureMatches,
+        ),
+      );
+      if (result.length >= limitResultCount) {
+        return;
+      }
+    }
+  }
+
+  /// Finds the first match from [searchStart] on. After the end of the text it
+  /// goes on at the top.
+  FindMatch? findNextMatch(
+    SearchParams searchParams,
+    Position searchStart, {
+    required bool captureMatches,
+  }) {
+    final searchData = searchParams.parseSearchRequest();
+    if (searchData == null) {
+      return null;
+    }
+
+    final searcher = Searcher(searchData.wordSeparators, searchData.regex);
+
+    return searchData.regex.isMultiLine
+        ? _findNextMatchMultiline(
+            searchStart,
+            searcher,
+            captureMatches: captureMatches,
+          )
+        : _findNextMatchLineByLine(
+            searchStart,
+            searcher,
+            captureMatches: captureMatches,
+          );
+  }
+
+  FindMatch? _findNextMatchMultiline(
+    Position searchStart,
+    Searcher searcher, {
+    required bool captureMatches,
+  }) {
+    final searchTextStart = Position(searchStart.lineNumber, 1);
+    final deltaOffset = _model.getOffsetAt(searchTextStart);
+    // We always execute multiline search over the lines joined with \n
+    // This makes it that \n will match the EOL for both CRLF and LF models
+    // We compensate for offset errors in `_getMultilineMatchRange`
+    final text = _model.getValueInRange(
+      .fromPositions(searchTextStart, _model.fullModelRange.endPosition),
+      .lf,
+    );
+    searcher.reset(searchStart.column - 1);
+    if (searcher.next(text) case final match?) {
+      final lfCounter = _model.eol == '\r\n' ? _LineFeedCounter(text) : null;
+      return createFindMatch(
+        _getMultilineMatchRange(deltaOffset, lfCounter, match),
+        match,
+        captureMatches: captureMatches,
+      );
+    }
+
+    if (searchStart.lineNumber != 1 || searchStart.column != 1) {
+      // Try again from the top
+      return _findNextMatchMultiline(
+        const Position(1, 1),
+        searcher,
+        captureMatches: captureMatches,
+      );
+    }
+
+    return null;
+  }
+
+  FindMatch? _findNextMatchLineByLine(
+    Position searchStart,
+    Searcher searcher, {
+    required bool captureMatches,
+  }) {
+    final lineCount = _model.lineCount;
+    final startLineNumber = searchStart.lineNumber;
+
+    // Look in first line
+    if (_findFirstMatchInLine(
+          searcher,
+          startLineNumber,
+          searchStart.column,
+          captureMatches: captureMatches,
+        )
+        case final match?) {
+      return match;
+    }
+
+    for (var i = 1; i <= lineCount; i++) {
+      final lineIndex = (startLineNumber + i - 1) % lineCount;
+      if (_findFirstMatchInLine(
+            searcher,
+            lineIndex + 1,
+            1,
+            captureMatches: captureMatches,
+          )
+          case final match?) {
+        return match;
+      }
+    }
+
+    return null;
+  }
+
+  FindMatch? _findFirstMatchInLine(
+    Searcher searcher,
+    int lineNumber,
+    int fromColumn, {
+    required bool captureMatches,
+  }) {
+    // Set regex to search from column
+    searcher.reset(fromColumn - 1);
+    return _createLineMatch(
+      searcher.next(_model.getLineContent(lineNumber)),
+      lineNumber,
+      captureMatches: captureMatches,
+    );
+  }
+
+  static FindMatch? _createLineMatch(
+    RegExpMatch? match,
+    int lineNumber, {
+    required bool captureMatches,
+  }) => match == null
+      ? null
+      : createFindMatch(
+          Range(lineNumber, match.start + 1, lineNumber, match.end + 1),
+          match,
+          captureMatches: captureMatches,
+        );
+
+  /// Finds the last match before [searchStart]. From the top of the text it
+  /// goes on at the end.
+  FindMatch? findPreviousMatch(
+    SearchParams searchParams,
+    Position searchStart, {
+    required bool captureMatches,
+  }) {
+    final searchData = searchParams.parseSearchRequest();
+    if (searchData == null) {
+      return null;
+    }
+
+    final searcher = Searcher(searchData.wordSeparators, searchData.regex);
+
+    return searchData.regex.isMultiLine
+        ? _findPreviousMatchMultiline(
+            searchStart,
+            searcher,
+            captureMatches: captureMatches,
+          )
+        : _findPreviousMatchLineByLine(
+            searchStart,
+            searcher,
+            captureMatches: captureMatches,
+          );
+  }
+
+  FindMatch? _findPreviousMatchMultiline(
+    Position searchStart,
+    Searcher searcher, {
+    required bool captureMatches,
+  }) {
+    final matches = _findMatchesMultiline(
+      .fromPositions(const Position(1, 1), searchStart),
+      searcher,
+      captureMatches: captureMatches,
+      limitResultCount: 10 * _kLimitFindCount,
+    );
+    if (matches.isNotEmpty) {
+      return matches.last;
+    }
+
+    final end = _model.fullModelRange.endPosition;
+    if (searchStart != end) {
+      // Try again with all content
+      return _findPreviousMatchMultiline(
+        end,
+        searcher,
+        captureMatches: captureMatches,
+      );
+    }
+
+    return null;
+  }
+
+  FindMatch? _findPreviousMatchLineByLine(
+    Position searchStart,
+    Searcher searcher, {
+    required bool captureMatches,
+  }) {
+    final lineCount = _model.lineCount;
+    final startLineNumber = searchStart.lineNumber;
+
+    // Look in first line
+    if (_findLastMatchInLine(
+          searcher,
+          _model
+              .getLineContent(startLineNumber)
+              .substring(0, searchStart.column - 1),
+          startLineNumber,
+          captureMatches: captureMatches,
+        )
+        case final match?) {
+      return match;
+    }
+
+    for (var i = 1; i <= lineCount; i++) {
+      final lineIndex = (lineCount + startLineNumber - i - 1) % lineCount;
+      if (_findLastMatchInLine(
+            searcher,
+            _model.getLineContent(lineIndex + 1),
+            lineIndex + 1,
+            captureMatches: captureMatches,
+          )
+          case final match?) {
+        return match;
+      }
+    }
+
+    return null;
+  }
+
+  FindMatch? _findLastMatchInLine(
+    Searcher searcher,
+    String text,
+    int lineNumber, {
+    required bool captureMatches,
+  }) {
+    RegExpMatch? last;
+    searcher.reset(0);
+    for (
+      var match = searcher.next(text);
+      match != null;
+      match = searcher.next(text)
+    ) {
+      last = match;
+    }
+    return _createLineMatch(last, lineNumber, captureMatches: captureMatches);
+  }
+}
 
 bool _leftIsWordBoundary(
   WordCharacterClassifier wordSeparators,
