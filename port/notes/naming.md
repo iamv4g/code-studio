@@ -37,4 +37,12 @@ To find the Dart form of an upstream call:
 | `rgba.equals(other)` | `rgba == other` |
 | `ISingleEditOperation` | `SingleEditOperation` |
 | `EditOperation.insert(...)`, `delete`, `replace`, `replaceMove` | `SingleEditOperation.insert(...)`, `delete`, `replace`, `replaceMove` |
+| `errorHandler.getUnexpectedErrorHandler()`, `setUnexpectedErrorHandler(f)` | `errorHandler.unexpectedErrorHandler`, also to assign |
+| `isCancellationError(e)` | `e is CancellationError`, or `on CancellationError catch` |
+| `canceled()` | `const CancellationError()` |
+| `illegalArgument(name)`, `illegalState(name)` | `ArgumentError(...)`, `StateError(...)` |
+| `new NotSupportedError()`, `new NotImplementedError()`, `new ReadonlyError(name)` | `UnsupportedError(...)`, `UnimplementedError(...)`, `UnsupportedError(...)` |
+| `IOffsetRange` | `OffsetRange` |
+| `OffsetRange.fromTo(start, end)` | `OffsetRange(start, end)` |
+| `OffsetRange.addRange(range, sortedRanges)` | `range.addTo(sortedRanges)` |
 | `Constants.MAX_UINT_8` and the others of `uint.ts` | `maxUint8` and so on, at the top of the file |
