@@ -1,10 +1,12 @@
 import 'core/range.dart';
 import 'encoded_token_attributes.dart';
+import 'model/bracket_pairs_text_model_part/bracket_pairs_tree/tokenizer.dart';
 import 'tokens/line_tokens.dart';
 import 'tokens/sparse_multiline_tokens.dart';
 
 /// Provides tokenization related functionality of the text model.
-abstract interface class ITokenizationTextModelPart {
+abstract interface class ITokenizationTextModelPart
+    implements ILineTokensSource {
   bool get hasTokens;
 
   /// Replaces all semantic tokens with the provided [tokens].
@@ -45,6 +47,7 @@ abstract interface class ITokenizationTextModelPart {
   /// Get the tokens for the line [lineNumber].
   /// The tokens might be inaccurate. Use [forceTokenization] to ensure accurate
   /// tokens.
+  @override
   LineTokens getLineTokens(int lineNumber);
 
   /// Returns the standard token type for a character if the character were to be

@@ -46,7 +46,7 @@ The scan covers the files in `units.tsv` and what they import, without tests and
 
 ## Test matching
 
-A ported test file starts with `// Upstream: src/vs/.../name.test.ts`. `tools/check_port.dart` then requires every literal test name of that upstream file. Two kinds of test are invisible to this check and need a review by hand: tests with a computed name (counted as `dynamic`), and tests declared through a helper that is not called `test`.
+The row of a unit in `units.tsv` names each test file that covers it: `tools/mutate.dart` runs only these for its faults, so that a fault can survive although a test in another file would find it. A ported test file starts with `// Upstream: src/vs/.../name.test.ts`. `tools/check_port.dart` then requires every literal test name of that upstream file. Two kinds of test are invisible to this check and need a review by hand: tests with a computed name (counted as `dynamic`), and tests declared through a helper that is not called `test`.
 
 ## Gates
 

@@ -1,14 +1,12 @@
+// Upstream: src/vs/editor/test/common/modes/languageConfiguration.test.ts
+import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
 import '../modes_test_utils.dart';
+import 'test_language_configuration_service.dart';
 
-// The first group has the tests of upstream's
-// src/vs/editor/test/common/modes/languageConfiguration.test.ts. Open is
-// "language configurations priorities", which tests the registry of
-// languageConfigurationRegistry.ts. With it this file gets the line that
-// declares the upstream file.
 void main() {
   StandardAutoClosingPairConditional create({
     required String open,
@@ -109,6 +107,27 @@ void main() {
       expect(v.isOK(.comment), false);
       expect(v.isOK(.string), false);
       expect(v.isOK(.regEx), false);
+    });
+
+    test('language configurations priorities', () {
+      final service = TestLanguageConfigurationService();
+      const id = 'testLang1';
+      IDisposable register(String comment, int priority) => service.register(
+        id,
+        LanguageConfiguration(
+          comments: CommentRule(lineComment: .new(comment: comment)),
+        ),
+        priority: priority,
+      );
+      final d1 = register('1', 100);
+      final d2 = register('2', 10);
+      expect(
+        service.getLanguageConfiguration(id).comments?.lineCommentToken,
+        '1',
+      );
+      d1.dispose();
+      d2.dispose();
+      service.dispose();
     });
   });
 

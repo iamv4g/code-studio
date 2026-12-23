@@ -19,6 +19,7 @@ import 'core/word_character_classifier.dart';
 import 'core/word_helper.dart';
 import 'languages.dart';
 import 'languages/language.dart';
+import 'model/bracket_pairs_text_model_part/bracket_pairs_tree/tokenizer.dart';
 import 'model/mirror_text_model.dart';
 import 'model/text_model.dart';
 import 'text_model_bracket_pairs.dart';
@@ -533,7 +534,7 @@ const kFirstLineDetectionLengthLimit = 1000;
 ///
 /// Without a value a flag is false, an owner id 0, which stands for all owners,
 /// and the end of a line [EndOfLinePreference.textDefined].
-abstract interface class ITextModel implements IDisposable {
+abstract interface class ITextModel implements IDisposable, ITokenizerSource {
   /// Gets the resource associated with this editor model.
   ResourceUri get uri;
 
@@ -624,6 +625,7 @@ abstract interface class ITextModel implements IDisposable {
   bool isDominatedByLongLines();
 
   /// Get the number of lines in the model.
+  @override
   int get lineCount;
 
   /// Get the text for a certain line.
@@ -633,6 +635,7 @@ abstract interface class ITextModel implements IDisposable {
   List<LineInjectedText> getLineInjectedText(int lineNumber, {int ownerId});
 
   /// Get the text length for a certain line.
+  @override
   int getLineLength(int lineNumber);
 
   /// Get the text for all lines.
@@ -1085,6 +1088,7 @@ abstract interface class ITextModel implements IDisposable {
   /// Returns an object that can be used to query indent guides.
   IGuidesTextModelPart get guides;
 
+  @override
   ITokenizationTextModelPart get tokenization;
 }
 

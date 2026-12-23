@@ -207,3 +207,13 @@ To find the Dart form of an upstream call:
 | `Color.Format.CSS.format(color)` | `color.toString()` |
 | `Color.Format.CSS.parse(text)`, `parseHex(text)` | `EditorColor.parse(text)`, `EditorColor.parseHex(text)` |
 | `ProviderId.fromExtensionId(id)` | `ProviderId(extensionId: id)` |
+| `BracketTokens.createFromLanguage(config, provider)` | `BracketTokens.fromLanguage(config, provider)` |
+| `tokens.getRegExpStr()`, `regExpGlobal` | `tokens.regExpPattern`, `regExp` |
+| `new Token(length, TokenKind.Text, -1, ids, node)` | `TextToken(length)`; `OpeningBracketToken(node, bracketId: ...)` and `ClosingBracketToken(...)` for the others |
+| `parseDocument(tokenizer, edits, oldNode, createImmutableLists)` | `parseDocument(tokenizer, edits, oldNode: ..., createImmutableLists: ...)` |
+| `service.register(languageId, configuration, priority)` | `service.register(languageId, configuration, priority: ...)` |
+| `config.getAutoClosingPairs()`, `getSurroundingPairs()`, `getWordDefinition()` | `config.autoClosingPairs`, `surroundingPairs`, `wordDefinition` |
+| `PLAINTEXT_LANGUAGE_ID`, `PLAINTEXT_EXTENSION`, `NullState` | `kPlaintextLanguageId`, `kPlaintextExtension`, `kNullState` |
+| `ModesRegistry`, `TokenizationRegistry` as objects | `modesRegistry`, `tokenizationRegistry` |
+| `support.tokenize(line, hasEOL, state)`, `tokenizeEncoded(line, hasEOL, state)` | `support.tokenize(line, state, hasEol: ...)`, `tokenizeEncoded(line, state, hasEol: ...)` |
+| `registry.getColorMap()`, `getDefaultBackground()` | `registry.colorMap`, `defaultBackground` |
