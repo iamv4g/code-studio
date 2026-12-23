@@ -252,15 +252,21 @@ class Derived<T, S, C>(
   }
 
   void _updateChangeSummary(IChangeTracker<S> changeTracker, S changeSummary) {
-    _isInBeforeUpdate = true;
+    // Another computation that runs meanwhile resets [_isInBeforeUpdate]. It
+    // then decides whether there is one more.
+    late final bool isAlone;
     try {
-      changeTracker.beforeUpdate(this, changeSummary);
+      _isInBeforeUpdate = true;
+      try {
+        changeTracker.beforeUpdate(this, changeSummary);
+      } finally {
+        isAlone = _isInBeforeUpdate;
+        _isInBeforeUpdate = false;
+      }
       _changeSummary = changeTracker.createChangeSummary(changeSummary);
     } catch (_) {
-      // Another computation that ran meanwhile has reset [_isInBeforeUpdate],
-      // and decides whether there is one more. Otherwise upstream tries it
-      // again without end.
-      if (_isInBeforeUpdate) {
+      // Otherwise upstream tries it again without end.
+      if (isAlone) {
         // This asks the dependencies once more, because one that was not read
         // may have changed without having said so. A change of an old one is a
         // reason to try again, too.
@@ -271,8 +277,6 @@ class Derived<T, S, C>(
           ..clear();
       }
       rethrow;
-    } finally {
-      _isInBeforeUpdate = false;
     }
   }
 
