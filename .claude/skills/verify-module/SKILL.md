@@ -7,6 +7,8 @@ description: Check a ported module against upstream before its ledger row become
 
 Try to prove the port wrong.
 
+In Claude Code the agent `port-reviewer` does this. It fixes the model and the effort, so that the check does not depend on the session that asks for it. Do not pass another model.
+
 1. **Members.** List the exported members upstream and in Dart. Each missing one is a gap.
 2. **Interfaces.** Read the unit's rows in `port/ledger/interfaces.tsv`. Run `dart run tools/scan_interfaces.dart NAME` for each and look at the places it lists: does the reason hold?
 3. **Tests by hand.** Compare the assertions of each test with upstream, not only the names. Look at the tests the name check cannot see: computed names and helper-declared tests.

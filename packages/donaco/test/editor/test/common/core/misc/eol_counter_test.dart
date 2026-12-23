@@ -57,4 +57,22 @@ void main() {
       eol: StringEOL.invalid,
     ));
   });
+
+  test('a CRLF at the end is one line ending', () {
+    expect(countEOL('a\r\n'), (
+      eolCount: 1,
+      firstLineLength: 1,
+      lastLineLength: 0,
+      eol: StringEOL.crlf,
+    ));
+  });
+
+  test('a later LF keeps the first line and the earlier kinds', () {
+    expect(countEOL('a\r\nbc\n'), (
+      eolCount: 2,
+      firstLineLength: 1,
+      lastLineLength: 0,
+      eol: StringEOL.invalid,
+    ));
+  });
 }

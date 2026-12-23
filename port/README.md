@@ -52,7 +52,7 @@ A ported test file starts with `// Upstream: src/vs/.../name.test.ts`. `tools/ch
 | Upstream tests | `dart run tools/check.dart` | All are ported or excused with a reason, and pass on the VM and Chrome |
 | Parity | `dart run parity/bin/parity.dart` | The Dart port, on the VM and as JavaScript, gives the results of the original TypeScript on generated inputs |
 | Mutation | `dart run tools/mutate.dart FILE` | Every small fault put into the port is noticed, or explained |
-| Independent review | The `verify-module` skill, by an agent that did not write the port | No open finding |
+| Independent review | The `verify-module` skill, by the agent `port-reviewer` or another one that did not write the port | No open finding |
 | View comparison | Not built yet, starts with `fonaco` | The view places carets, lines and selections where Monaco does in Chrome |
 | Performance | Not built yet, starts with `fonaco` | Frame time and typing latency stay within `gates.json` |
 

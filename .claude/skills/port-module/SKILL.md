@@ -15,6 +15,6 @@ description: Translate one upstream VS Code editor module to Dart together with 
 8. **Compare with upstream.** Add a parity scenario that calls every public member, and use `coordinate` for lines and columns, so that large values occur. Compare identity where upstream makes a new object or returns the same one; JSON hides it. Then run `dart run parity/bin/parity.dart`. For a stateful class, generate a sequence of operations and return the state after each one.
 9. **Test the tests:** `dart run tools/mutate.dart <dart file>`. For each survivor add a test or better inputs. Explain it in `equivalent_mutants.tsv` only if it cannot change the behavior.
 10. **Update the ledger row:** Dart path, tests, status. `partial` needs a note that names every open gap. Write decisions and traps into `port/notes/`. Then run `dart run tools/status.dart`.
-11. Have `verify-module` done by an agent that did not write the port before setting `verified`, then `ship-change`.
+11. Have `verify-module` done by the agent `port-reviewer`, or by another agent that did not write the port, before setting `verified`, then `ship-change`.
 
 Done when `dart run tools/check.dart` passes and the row describes what is really there.

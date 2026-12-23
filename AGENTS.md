@@ -44,4 +44,11 @@ In `.claude/skills` (`.agents/skills` links to it):
 - `ts-to-dart`: where the two languages differ silently.
 - `ship-change`: branch, pull request, CI and merge.
 
+In `.claude/agents`, with a fixed model and effort for Claude Code:
+
+- `port-reviewer`: does `verify-module` independently.
+- `upstream-search`: lists and counts in the VS Code sources.
+
+Port in the main session, which knows the decisions made so far. Add an agent only for work that needs a view of its own, or that would fill the context with output nobody reads again.
+
 For general Dart and Flutter work, use the skills of the [`dart-flutter` plugin](https://github.com/flutter/agent-plugins) when it is installed: static analysis, unit and widget tests, coverage, layout problems, FFI. This repository does not copy them. Where they disagree with this file, this file wins.
