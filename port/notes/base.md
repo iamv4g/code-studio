@@ -63,7 +63,7 @@
 - **`LinkedList`** is an `Iterable`, with `length` for `size`. `push` and `unshift` return the function that removes the element. When it is called after `shift`, `pop` or `clear` took the element, the list loses others: one more at that end, or all if the element was the only one or `clear` took it. Upstream does the same, and `keybindingCancellation.ts` runs into it. One difference: upstream's mark for "no element" is a node that all lists share and change, so that such a call can throw there or bring back elements, also of another list. In the port nothing more happens.
 - **`CancellationToken`** is a class with the constants `none` and `cancelled`. `CancellationToken.throwIfCanceled(token)` is `token.throwIfCanceled()`, `isCancellationToken(x)` is `x is CancellationToken`, and `source.dispose(true)` is `source.dispose(cancel: true)`.
 
-**Open:** `Event.fromObservable` and `fromObservableLight` need the observables. `Event.toPromise` returns a `CancelablePromise` of `async.ts`, which uses it itself, as do tests of the editor.
+**Open:** `Event.toPromise` returns a `CancelablePromise` of `async.ts`, which uses it itself, as do tests of the editor.
 
 **Not ported.** Counted on 2026-12-23 over the units of the ledger that are not `skip`, by their imports; `base/common` and `platform` may need more when their port starts.
 
@@ -71,6 +71,78 @@
 - **The warnings of upstream's development** about an emitter that is disposed of with listeners and about a `snapshot` without a store. Upstream has them switched off.
 - **`ListenerLeakError.is`** is `error is ListenerLeakError`. Upstream also accepts an error that lost its class, for its telemetry.
 - **`cancellation.ts`:** `CancellationTokenPool`, and the conversions from and to an `AbortSignal`, which Dart does not have.
+
+## Observables
+
+Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `Stream` or a `ValueNotifier`, because neither knows a transaction or asks lazily whether something changed.
+
+[naming.md](naming.md) has the table of the names.
+
+- **No owner and no name are needed.** `debugName` is optional; `toString` and the message about an endless autorun use it.
+- **`IObservable<T>` does not say how it changes.** Upstream has the type `IObservableWithChange<T, TChange>` for all, which with `unknown` says nothing. In Dart it is a subtype. A change without a description is null, so that null cannot describe one.
+- **Two values are equal as with `===`:** `strictEquals` of `equals.dart` compares numbers, strings and booleans with `==`, and all else by identity. An equal new `OffsetRange` is thus a change, as upstream. `NaN` never equals itself. Functions are compared with `==`, because a method taken from an object is another object each time. **For a record give `equals`:** Dart leaves open whether two records are identical. `waitForState` therefore reads the observable itself and not through a derived with a record.
+- **The observers are a `LiveSet` of `live_map.dart`,** which is ours. An observer may add and remove others while it is told of a change. An iteration then goes on as that of a JavaScript `Set`; the set of Dart throws. The scenario `liveSet` compares the two. See below for its speed.
+- **A derived whose computation throws.** Upstream reports the error and gives `undefined`. In Dart that is no value of most types:
+  - With observers the error is reported once, and `get()` throws it again, without a new computation, until a dependency changes. If null is a value of the type, `get()` gives null instead.
+  - If there was a value before, that one stays, as upstream, and the observers are not told.
+  - The first value after an error is a change. `equals` is not called, because there is nothing to compare with; for a type with null it gets null.
+  - Who reads such a derived gets the error too and reports it once more. It depends on the derived all the same, and runs again when the error is over. Upstream adds the dependency only after the value was there.
+  - Without observers `get()` throws, as upstream, and leaves no subscription behind. Upstream keeps them until there is a value. In the port that would also hold for a derived that only reads the one with the error, and would keep the old error.
+  - `reportChanges()` of a derived does not throw while it is observed. `runOnChange` calls nothing before there is a first value, and `recomputeInitiallyAndOnChange` reports the error instead of a value. Upstream lets that error out of the transaction if the reaction was disposed of in it.
+- **An unobserved derived whose computation brings an observer,** for example through an autorun that a change starts, keeps the subscriptions for it. Upstream ends them, and that observer misses all changes until something else runs it.
+- **`observableFromEvent` whose function throws** at the first read: the reader is told with the first event that gives a value. Upstream never runs it again. In between it has no changes to report, so that `reportChanges()` throws only the first time.
+- **A function given to `recomputeInitiallyAndOnChange` that throws** is called again with the next value. Upstream never calls it again.
+- **A `beforeUpdate` or `createChangeSummary` of a change tracker that throws.** For a derived upstream then tries it again without end. The port reports the error once and counts as up to date, with the earlier value if there is one. It tries again when something changes that it had read before the error or for its last value, and then gets all changes since that value. What such a function itself sets or disposes of before it throws is not seen as a change; it should only read. This holds only when the function fails by itself: when another computation of the same derived ran meanwhile, and made the reader invalid, it goes on as upstream. An autorun ends in upstream too. It keeps only the dependencies it had read before the error, and the changes.
+- **`derivedDisposable` can be read while it is computed,** by a reaction that this starts and that ends again. Upstream then fails with a `TypeError`.
+- **`waitForState` always takes a predicate.** Without one upstream waits for a value: `(value) => value != null`. An error is what `isError` returns, apart from null and false; upstream also leaves out 0 and an empty string.
+- **`runOnChange<T, C>` cannot infer `C`** from an observable that does not say how it changes. Write the types; a wrong `C` fails with the first change.
+- **`handleBugIndicatingErrorRecovery` only reports the error,** and does not write it to the console too.
+- **`runOnChange` also gets runs without a change:** an autorun can run again only because a dependency might have changed, when a computation sets a value.
+- **The scenario `observables`** compares random graphs. All its types have null, and it leaves out what the points above say of functions that throw, apart from computations. The TypeScript side ends the subscriptions of a derived without observers as the port does, so it proves nothing about that. The tests in `observable_more_test.dart` cover the rest.
+
+**Open,** each with the unit that uses it first. Counted in `src/vs/editor` without its tests:
+
+| Name | Users |
+|---|---|
+| `arrayEquals`, `equalsIfDefined`, `thisEquals` of `equals.ts`, mostly in the forms that end in `C`; also as `equals.arrayC` and so on | The only ones that `editor/common` needs: `abstractSyntaxTokenBackend.ts`. Then `observableCodeEditor.ts`, `multiDiffEditorWidgetImpl.ts`, `ghostTextView.ts`, `inlineCompletionsModel.ts`, `inlineCompletionsSource.ts`, `inlineEditsView.ts` |
+| `structuralEquals` | `placeholderTextContribution.ts` |
+| The option `lazy` of `observableValueOpts`, with `LazyObservableValue` | `observableCodeEditor.ts` |
+| `derivedWithSetter` | `observableCodeEditor.ts`, `diffEditorSash.ts`, `gutterFeature.ts` |
+| `subtransaction` | `accessibleDiffViewer.ts`, `diffEditorWidget.ts`, `inlineCompletionsModel.ts` |
+| `disposableObservableValue` | `diffEditorWidget.ts`, `middleScrollController.ts` |
+| `observableFromEvent.batchEventsGlobally` | `diffEditorWidget.ts` |
+| `derivedConstOnceDefined` | `diffEditorOptions.ts` |
+| `globalTransaction` | `compressedVirtualizedScrollView.ts`, `diffEditorItemTemplate.ts` |
+| `ObservablePromise`, `ObservableResolvedPromise`, `observableFromValueWithChangeEvent`, `derivedObservableWithWritableCache` | `multiDiffEditorViewModel.ts`; the first one also in the tokenization with tree-sitter, which comes later |
+| `mapObservableArrayCached` (6 files), `derivedObservableWithCache` (8 files) | The multi-file diff editor and the inline completions; the second one also in `placeholderTextContribution.ts` |
+| `registerAutorunSelfDisposable` | `suggestModel.ts` |
+| `recordChangesLazy`, `asyncTransaction`, `autorunDelta`, `runOnChangeWithStore`, `runOnChangeWithCancellationToken`, `debouncedObservable`, `debouncedObservable2`, `observableFromPromise`, `observableReducerSettable` | One file each in `contrib/inlineCompletions` |
+
+**Not ported:**
+
+- **Without a user in `src/vs/editor`:** `ObservableMap`, `ObservableSet`, `ObservableLazy`, `ObservableLazyPromise`, `autorunPerKeyedItem`, `autorunSelfDisposable`, `autorunIterableDelta`, `derivedWithStore`, `derivedWithCancellationToken`, `isObservable`, `latestChangedValue`, `signalFromObservable`, `throttledObservable`, `wasEventTriggeredRecently` and `ValueWithChangeEventFromObservable`.
+- **The logging and the debugger,** about a third of the lines, with `debugName.ts`, `debugLocation.ts` and `log` of an observable. They serve an extension of VS Code.
+- **Tests elsewhere:** `debouncedObservable.test.ts` comes with its function. `throttledObservable.test.ts` tests a function without a user, and `debug.test.ts` and `rpc.test.ts` test the debugger. Upstream skips the test `catches cyclic dependencies`, and so does the port. A derived that reads itself in a circle gets the last value, or `undefined` when there is none; in the port that is null, or an error if the type has no null.
+
+**Speed.** `dart run parity/bin/benchmark.dart observables` measures the port and upstream with the same graphs. What made the difference:
+
+- A map of identities in each derived and each source cost more than all else, so `LiveSet` searches at the expected place first, and a set of more than 8 elements has a small hash table of places instead of a map. With the map, observing 1000 deriveds and leaving them took 1.4 times as long as upstream, and 2.4 times on the web; now it takes as long.
+- The question whether a dependency still counts, `_isDependency`, asks the set of the dependencies to be removed first. The other order misses the expected place each time and builds the index.
+- A long chain of deriveds is computed by recursion, as upstream. `dart run parity/bin/benchmark.dart chain_length` finds where the stack ends once the code is warm: at 2460 deriveds compiled ahead of time, about 2600 to 3900 on the web, and about 5000 upstream in Node. In a fresh process a chain ends at about 1100 on the web and upstream; ahead of time it makes no difference. `Derived._recompute` therefore keeps little on the stack during the computation, and `derived` hands over its function without a closure around it; before, it ended at 1701 ahead of time.
+- **Open:** an update of a chain of 1000 deriveds took 216 ns for each derived ahead of time and 243 ns on the web, against 190 ns upstream. That is one run, while the load of the machine fell from above 20 to 7; four earlier runs gave 217 to 237, 238 to 257 and 185 to 211. Measure it on a quiet machine before you change code for it. It is not the closure that `derived` had, which is gone. An object for each computation, `_Computation`, is new and keeps the stack short; the version without it reached 2022 deriveds.
+
+## Schedulers and the color theme: what is known
+
+Not started. Counted in upstream; what is said of the port is a proposal.
+
+- **`RunOnceScheduler`** (`async.ts`) has 31 users in the editor, 2 of them in `editor/common`: `viewModelImpl.ts` and `abstractSyntaxTokenBackend.ts`. `schedule()` starts the time anew, `isScheduled()` is already false while the function runs, and after `dispose()` a new `schedule()` calls nothing. A small class around a `Timer` is enough. `async.test.ts` has no test of it, only of `ProcessTimeRunOnceScheduler`, which the editor does not use.
+- **`runWhenGlobalIdle` and `setTimeout0`** have one user in `editor/common` without tree-sitter: `textModelTokens.ts`, for the tokenization in the background. It reads `timeRemaining()` once, works at least 1 ms at a time and yields in between.
+- **There is no idle callback in pure Dart.** Upstream then falls back to `setTimeout0` with 15 ms, and that branch runs on the VM too. An application with frames has to be able to set a better one, as it sets the operating system in `platform.dart`; upstream has `installFakeRunWhenIdle` for the same purpose.
+- **`setTimeout0` exists because browsers delay a nested `setTimeout(0)` by 4 ms.** On the VM `Timer.run` has no such delay. On the web it is that `setTimeout`, so measure it there. `scheduleMicrotask` is no substitute: it does not let the event loop go on.
+- **Tests with timers** need no real time: the scenario `debounce` shows how the port and upstream run on a time of their own.
+- **`IColorTheme`** has 8 members. Most of the editor reads only `type` and `getColor`. `defines` is for the highlight of the current line, `getTokenStyleMetadata` and `semanticHighlighting` for semantic tokens, `tokenColorMap` for the view on the GPU; nothing in the editor reads `label` and `tokenFontMap`. `editor/common` needs it in `textModel.ts` (`getColor` of the decorations for the minimap and the overview ruler), `editorTheme.ts`, `viewEvents.ts`, `viewContext.ts` and `editorColorRegistry.ts`.
+- **`themeService.ts` and `colorRegistry.ts` each hold two things:** the types, and a registry with services, JSON schemas and CSS of the workbench. `textModel.ts` needs only the types with `isDark` of `theme.ts`. `editorColorRegistry.ts` needs `registerColor`, `registerThemingParticipant`, and some of the color ids in `theme/common/colors`; one of those, `editorFindMatchHighlight`, uses a transform of `colorUtils.ts`, `transparent`.
+- **`ColorValue` is a color, a text or a transform.** A text is a hexadecimal color if it starts with `#`, and otherwise the id of another color. That is a sealed class in Dart.
 
 ## URI, path and color
 

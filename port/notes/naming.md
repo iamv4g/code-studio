@@ -217,3 +217,11 @@ To find the Dart form of an upstream call:
 | `ModesRegistry`, `TokenizationRegistry` as objects | `modesRegistry`, `tokenizationRegistry` |
 | `support.tokenize(line, hasEOL, state)`, `tokenizeEncoded(line, hasEOL, state)` | `support.tokenize(line, state, hasEol: ...)`, `tokenizeEncoded(line, state, hasEol: ...)` |
 | `registry.getColorMap()`, `getDefaultBackground()` | `registry.colorMap`, `defaultBackground` |
+| `observableValue('name', 0)`, `observableValueOpts({ equalsFn }, 0)` | `ObservableValue(0, equals: ...)` |
+| `observableValue<number, string>('name', 0)` | `ObservableValueWithChange<int, String>(0)` |
+| `value.set(1, undefined)` | `value.set(1, null)` |
+| `observableSignal<T>('name')`, `constObservable(1)` | `ObservableSignal<T>()`, `ConstObservable(1)` |
+| `derived(this, reader => ...)`, `derivedOpts({ equalsFn }, ...)` | `derived((reader) => ..., equals: ...)` |
+| `autorunWithStore((reader, store) => ...)` | `autorun((reader) {...})` with `reader.store` |
+| `recordChanges({ a, b })`, `changes.a`, `change.key` | `recordChanges([a, b])`, `changes.valueOf(a)`, `change.observable` |
+| `Event.fromObservable(obs, store)`, `Event.fromObservableLight(obs)` | `Event.fromObservable(obs, store)`, `Event.fromObservableLight(obs)` |

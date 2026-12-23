@@ -20,6 +20,9 @@
  "src/vs/base/common/color.ts": [
   "src/vs/base/common/charCode.ts"
  ],
+ "src/vs/base/common/equals.ts": [
+  "src/vs/base/common/arrays.ts"
+ ],
  "src/vs/base/common/errors.ts": [],
  "src/vs/base/common/event.ts": [
   "src/vs/base/common/async.ts",
@@ -51,6 +54,169 @@
   "src/vs/base/common/uri.ts"
  ],
  "src/vs/base/common/linkedList.ts": [],
+ "src/vs/base/common/observable.ts": [
+  "src/vs/base/common/observableInternal/index.ts"
+ ],
+ "src/vs/base/common/observableInternal/base.ts": [
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts"
+ ],
+ "src/vs/base/common/observableInternal/changeTracker.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts"
+ ],
+ "src/vs/base/common/observableInternal/index.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/changeTracker.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/experimental/utils.ts",
+  "src/vs/base/common/observableInternal/logging/consoleObservableLogger.ts",
+  "src/vs/base/common/observableInternal/logging/debugGetDependencyGraph.ts",
+  "src/vs/base/common/observableInternal/logging/debugger/devToolsLogger.ts",
+  "src/vs/base/common/observableInternal/logging/logging.ts",
+  "src/vs/base/common/observableInternal/map.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts",
+  "src/vs/base/common/observableInternal/observables/constObservable.ts",
+  "src/vs/base/common/observableInternal/observables/derived.ts",
+  "src/vs/base/common/observableInternal/observables/derivedImpl.ts",
+  "src/vs/base/common/observableInternal/observables/observableFromEvent.ts",
+  "src/vs/base/common/observableInternal/observables/observableSignal.ts",
+  "src/vs/base/common/observableInternal/observables/observableSignalFromEvent.ts",
+  "src/vs/base/common/observableInternal/observables/observableValue.ts",
+  "src/vs/base/common/observableInternal/observables/observableValueOpts.ts",
+  "src/vs/base/common/observableInternal/reactions/autorun.ts",
+  "src/vs/base/common/observableInternal/set.ts",
+  "src/vs/base/common/observableInternal/transaction.ts",
+  "src/vs/base/common/observableInternal/utils/promise.ts",
+  "src/vs/base/common/observableInternal/utils/runOnChange.ts",
+  "src/vs/base/common/observableInternal/utils/utils.ts",
+  "src/vs/base/common/observableInternal/utils/utilsCancellation.ts",
+  "src/vs/base/common/observableInternal/utils/valueWithChangeEvent.ts",
+  "src/vs/base/common/process.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/baseObservable.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/logging/debugGetDependencyGraph.ts",
+  "src/vs/base/common/observableInternal/logging/logging.ts",
+  "src/vs/base/common/observableInternal/observables/derived.ts",
+  "src/vs/base/common/observableInternal/utils/utils.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/constObservable.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/derived.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/changeTracker.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts",
+  "src/vs/base/common/observableInternal/observables/derivedImpl.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/derivedImpl.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/changeTracker.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/logging/logging.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/observableFromEvent.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/logging/logging.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts",
+  "src/vs/base/common/observableInternal/transaction.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/observableSignal.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts",
+  "src/vs/base/common/observableInternal/transaction.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/observableSignalFromEvent.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts",
+  "src/vs/base/common/observableInternal/transaction.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/observableValue.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/logging/logging.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts",
+  "src/vs/base/common/observableInternal/transaction.ts"
+ ],
+ "src/vs/base/common/observableInternal/observables/observableValueOpts.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/observables/lazyObservableValue.ts",
+  "src/vs/base/common/observableInternal/observables/observableValue.ts"
+ ],
+ "src/vs/base/common/observableInternal/reactions/autorun.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/changeTracker.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/observables/observableValue.ts",
+  "src/vs/base/common/observableInternal/reactions/autorunImpl.ts",
+  "src/vs/base/common/observableInternal/transaction.ts"
+ ],
+ "src/vs/base/common/observableInternal/reactions/autorunImpl.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/changeTracker.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/logging/logging.ts"
+ ],
+ "src/vs/base/common/observableInternal/transaction.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/logging/logging.ts"
+ ],
+ "src/vs/base/common/observableInternal/utils/runOnChange.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/cancellation.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/reactions/autorun.ts"
+ ],
+ "src/vs/base/common/observableInternal/utils/utils.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/observables/baseObservable.ts",
+  "src/vs/base/common/observableInternal/observables/derived.ts",
+  "src/vs/base/common/observableInternal/observables/observableFromEvent.ts",
+  "src/vs/base/common/observableInternal/observables/observableSignal.ts",
+  "src/vs/base/common/observableInternal/observables/observableValue.ts",
+  "src/vs/base/common/observableInternal/reactions/autorun.ts"
+ ],
+ "src/vs/base/common/observableInternal/utils/utilsCancellation.ts": [
+  "src/vs/base/common/observableInternal/base.ts",
+  "src/vs/base/common/observableInternal/commonFacade/cancellation.ts",
+  "src/vs/base/common/observableInternal/commonFacade/deps.ts",
+  "src/vs/base/common/observableInternal/debugLocation.ts",
+  "src/vs/base/common/observableInternal/debugName.ts",
+  "src/vs/base/common/observableInternal/observables/derivedImpl.ts",
+  "src/vs/base/common/observableInternal/reactions/autorun.ts"
+ ],
  "src/vs/base/common/path.ts": [
   "src/vs/base/common/process.ts"
  ],
