@@ -12,7 +12,8 @@ class WordsScenario extends Scenario {
     ...['(', ')', r'\', '/', '"', "'", '`', r'$', '😀', 'é', '漢字', '\u00a0'],
   ];
 
-  /// With their flags: ignore case, multiline and unicode. None matches an empty text: upstream does not end then.
+  /// With their flags: ignore case, multiline and unicode. None matches an
+  /// empty text: upstream does not end then.
   static const _definitions = [
     (null, false, false, false),
     (r'\w+', false, false, false),

@@ -16,6 +16,10 @@ void main() {
       expect(matches(regExp, 'a'), isEmpty);
     });
 
+    test('starts at the start of the text', () {
+      expect(RegExp('a').matchesFrom('ab').single.start, 0);
+    });
+
     test('goes on after an empty match', () {
       expect(matches(RegExp('a*'), 'baa'), [(0, 0), (1, 3), (3, 3)]);
       expect(matches(RegExp(''), '😀'), [(0, 0), (1, 1), (2, 2)]);

@@ -1,3 +1,4 @@
+import 'package:donaco/src/base/common/reg_exp.dart';
 import 'package:donaco/src/base/common/strings.dart';
 
 import '../scenario.dart';
@@ -179,33 +180,13 @@ class StringsScenario extends Scenario {
       return [
         regExp.pattern,
         regExpLeadsToEndlessLoop(regExp),
-        _matches(regExp, text),
+        [
+          for (final match in regExp.matchesFrom(text))
+            [match.start, match.end],
+        ],
       ];
     } on Object {
       return 'invalid';
     }
-  }
-
-  /// The start and the end of every match.
-  ///
-  /// Steps over empty matches itself, as JavaScript's `matchAll` does, because
-  /// `allMatches` may not end on the web, see `port/notes/base.md`.
-  static List<List<int>> _matches(RegExp regExp, String text) {
-    final result = <List<int>>[];
-    for (var start = 0; start <= text.length;) {
-      final match = regExp.allMatches(text, start).firstOrNull;
-      if (match == null) {
-        break;
-      }
-      result.add([match.start, match.end]);
-      start = match.end;
-      if (match.start == match.end) {
-        final isPair =
-            regExp.isUnicode &&
-            getNextCodePoint(text, text.length, start) > 0xffff;
-        start += isPair ? 2 : 1;
-      }
-    }
-    return result;
   }
 }
