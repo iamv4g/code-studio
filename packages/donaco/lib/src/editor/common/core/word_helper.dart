@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 
+import '../../../base/common/reg_exp.dart';
+
 const kUsualWordSeparators = '`~!@#\$%^&*()-=+[{]}\\|;:\'",.<>/?';
 
 /// Word inside a model.
@@ -141,10 +143,7 @@ RegExpMatch? _findRegexMatchEnclosingPosition(
   required int pos,
   required int stopPos,
 }) {
-  if (startPos > text.length) {
-    return null;
-  }
-  for (final match in wordDefinition.allMatches(text, startPos)) {
+  for (final match in wordDefinition.matchesFrom(text, startPos)) {
     if (match.start <= pos && match.end >= pos) {
       return match;
     } else if (stopPos > 0 && match.start > stopPos) {

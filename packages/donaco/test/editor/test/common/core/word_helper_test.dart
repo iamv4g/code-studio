@@ -51,12 +51,32 @@ void main() {
       expect(wordAt('a  bc', 2, wordDefinition: RegExp('b*')), ('', 2, 2));
     });
 
+    test('a unicode definition that matches an empty text ends', () {
+      final definition = RegExp(r'\b', unicode: true);
+      expect(wordAt('zAAB😀', 6, wordDefinition: definition), null);
+      expect(wordAt('zAAB😀', 5, wordDefinition: definition), ('', 5, 5));
+    });
+
+    test('the default limits', () {
+      const config = GetWordAtTextConfig();
+      expect(config.maxLen, 1000);
+      expect(config.windowSize, 15);
+      expect(config.timeBudget, 150);
+    });
+
     test('WordAtPosition is a value', () {
-      WordAtPosition word(String word) =>
-          WordAtPosition(word: word, startColumn: 1, endColumn: 2);
-      expect(word('a'), word('a'));
-      expect(word('a').hashCode, word('a').hashCode);
-      expect(word('a'), isNot(word('b')));
+      WordAtPosition word(String word, int startColumn, int endColumn) =>
+          WordAtPosition(
+            word: word,
+            startColumn: startColumn,
+            endColumn: endColumn,
+          );
+      expect(word('a', 1, 2), word('a', 1, 2));
+      expect(word('a', 1, 2).hashCode, word('a', 1, 2).hashCode);
+      for (final other in [word('b', 1, 2), word('a', 0, 2), word('a', 1, 3)]) {
+        expect(word('a', 1, 2), isNot(other));
+        expect(word('a', 1, 2).hashCode, isNot(other.hashCode));
+      }
     });
   });
 }

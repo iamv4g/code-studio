@@ -12,14 +12,15 @@ class WordsScenario extends Scenario {
     ...['(', ')', r'\', '/', '"', "'", '`', r'$', '😀', 'é', '漢字', '\u00a0'],
   ];
 
-  /// With their flags. None matches an empty text: upstream does not end then.
+  /// With their flags: ignore case, multiline and unicode. None matches an empty text: upstream does not end then.
   static const _definitions = [
-    (null, false, false),
-    (r'\w+', false, false),
-    ('[a-f]+', true, false),
-    (r'\S+', false, false),
-    (r'^\w+', false, true),
-    (r'(foo|\d+)\s?', false, false),
+    (null, false, false, false),
+    (r'\w+', false, false, false),
+    ('[a-f]+', true, false, false),
+    (r'\S+', false, false, false),
+    (r'^\w+', false, true, false),
+    (r'(foo|\d+)\s?', false, false, false),
+    (r'[^\s\w]|\p{L}+', false, false, true),
   ];
 
   static const _separators = [
@@ -72,12 +73,18 @@ class WordsScenario extends Scenario {
     input as Map<String, Object?>;
     int number(String key) => input[key]! as int;
     final text = input['text']! as String;
-    final (source, ignoreCase, multiLine) = _definitions[number('definition')];
+    final (source, ignoreCase, multiLine, unicode) =
+        _definitions[number('definition')];
     final word = getWordAtText(
       number('column'),
       source == null
           ? kDefaultWordRegExp
-          : RegExp(source, caseSensitive: !ignoreCase, multiLine: multiLine),
+          : RegExp(
+              source,
+              caseSensitive: !ignoreCase,
+              multiLine: multiLine,
+              unicode: unicode,
+            ),
       text,
       number('textOffset'),
       config: GetWordAtTextConfig(

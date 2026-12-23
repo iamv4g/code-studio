@@ -24,8 +24,6 @@ class const TextChange(
 
   int get newEnd => newPosition + newText.length;
 
-  int get _lengthDelta => newLength - oldLength;
-
   @override
   bool operator ==(Object other) =>
       other is TextChange &&
@@ -108,14 +106,75 @@ List<TextChange> compressConsecutiveTextChanges(
   if (prevEdits == null || prevEdits.isEmpty) {
     return currEdits;
   }
-  return _TextChangeCompressor(prevEdits, currEdits).compress();
+  return _TextChangeCompressor(
+    [for (final edit in prevEdits) _Change.of(edit)],
+    [for (final edit in currEdits) _Change.of(edit)],
+  ).compress();
+}
+
+/// A part of a text. To split it copies nothing: a change that is split many
+/// times would otherwise be copied each time.
+class const _Slice(final String source, final int start, final int end) {
+  new of(String source) : this(source, 0, source.length);
+
+  static const empty = _Slice('', 0, 0);
+
+  int get length => end - start;
+
+  (_Slice, _Slice) split(int offset) => (
+    _Slice(source, start, start + offset),
+    _Slice(source, start + offset, end),
+  );
+
+  @override
+  String toString() => source.substring(start, end);
+}
+
+/// A [TextChange] whose texts are parts of others.
+class const _Change(
+  final int oldPosition,
+  final _Slice oldText,
+  final int newPosition,
+  final _Slice newText,
+) {
+  new of(TextChange change)
+    : this(
+        change.oldPosition,
+        _Slice.of(change.oldText),
+        change.newPosition,
+        _Slice.of(change.newText),
+      );
+
+  int get oldEnd => oldPosition + oldText.length;
+
+  int get newEnd => newPosition + newText.length;
+
+  int get lengthDelta => newText.length - oldText.length;
+
+  /// Splits the new text at [offset].
+  (_Change, _Change) splitNew(int offset) {
+    final (preText, postText) = newText.split(offset);
+    return (
+      _Change(oldPosition, oldText, newPosition, preText),
+      _Change(oldEnd, _Slice.empty, newPosition + offset, postText),
+    );
+  }
+
+  /// Splits the old text at [offset].
+  (_Change, _Change) splitOld(int offset) {
+    final (preText, postText) = oldText.split(offset);
+    return (
+      _Change(oldPosition, preText, newPosition, newText),
+      _Change(oldPosition + offset, postText, newEnd, _Slice.empty),
+    );
+  }
 }
 
 class _TextChangeCompressor(
-  final List<TextChange> _prevEdits,
-  final List<TextChange> _currEdits,
+  final List<_Change> _prevEdits,
+  final List<_Change> _currEdits,
 ) {
-  final List<TextChange> _result = [];
+  final List<_Change> _result = [];
 
   int _prevDeltaOffset = 0;
   int _currDeltaOffset = 0;
@@ -156,8 +215,7 @@ class _TextChangeCompressor(
       }
 
       if (currEdit.oldPosition < prevEdit.newPosition) {
-        final (e1, e2) = _splitCurr(
-          currEdit,
+        final (e1, e2) = currEdit.splitOld(
           prevEdit.newPosition - currEdit.oldPosition,
         );
         _acceptCurr(e1);
@@ -166,8 +224,7 @@ class _TextChangeCompressor(
       }
 
       if (prevEdit.newPosition < currEdit.oldPosition) {
-        final (e1, e2) = _splitPrev(
-          prevEdit,
+        final (e1, e2) = prevEdit.splitNew(
           currEdit.oldPosition - prevEdit.newPosition,
         );
         _acceptPrev(e1);
@@ -177,8 +234,8 @@ class _TextChangeCompressor(
 
       // At this point, currEdit.oldPosition == prevEdit.newPosition
 
-      final TextChange mergePrev;
-      final TextChange mergeCurr;
+      final _Change mergePrev;
+      final _Change mergeCurr;
 
       if (currEdit.oldEnd == prevEdit.newEnd) {
         mergePrev = prevEdit;
@@ -186,13 +243,13 @@ class _TextChangeCompressor(
         prevEdit = _prevEdits.elementAtOrNull(++prevIndex);
         currEdit = _currEdits.elementAtOrNull(++currIndex);
       } else if (currEdit.oldEnd < prevEdit.newEnd) {
-        final (e1, e2) = _splitPrev(prevEdit, currEdit.oldLength);
+        final (e1, e2) = prevEdit.splitNew(currEdit.oldText.length);
         mergePrev = e1;
         mergeCurr = currEdit;
         prevEdit = e2;
         currEdit = _currEdits.elementAtOrNull(++currIndex);
       } else {
-        final (e1, e2) = _splitCurr(currEdit, prevEdit.newLength);
+        final (e1, e2) = currEdit.splitOld(prevEdit.newText.length);
         mergePrev = prevEdit;
         mergeCurr = e1;
         prevEdit = _prevEdits.elementAtOrNull(++prevIndex);
@@ -200,15 +257,15 @@ class _TextChangeCompressor(
       }
 
       _result.add(
-        TextChange(
+        _Change(
           mergePrev.oldPosition,
           mergePrev.oldText,
           mergeCurr.newPosition,
           mergeCurr.newText,
         ),
       );
-      _prevDeltaOffset += mergePrev._lengthDelta;
-      _currDeltaOffset += mergeCurr._lengthDelta;
+      _prevDeltaOffset += mergePrev.lengthDelta;
+      _currDeltaOffset += mergeCurr.lengthDelta;
     }
 
     return [
@@ -218,65 +275,35 @@ class _TextChangeCompressor(
     ];
   }
 
-  void _acceptCurr(TextChange currEdit) {
+  void _acceptCurr(_Change currEdit) {
     _result.add(
-      TextChange(
+      _Change(
         currEdit.oldPosition - _prevDeltaOffset,
         currEdit.oldText,
         currEdit.newPosition,
         currEdit.newText,
       ),
     );
-    _currDeltaOffset += currEdit._lengthDelta;
+    _currDeltaOffset += currEdit.lengthDelta;
   }
 
-  void _acceptPrev(TextChange prevEdit) {
+  void _acceptPrev(_Change prevEdit) {
     _result.add(
-      TextChange(
+      _Change(
         prevEdit.oldPosition,
         prevEdit.oldText,
         prevEdit.newPosition + _currDeltaOffset,
         prevEdit.newText,
       ),
     );
-    _prevDeltaOffset += prevEdit._lengthDelta;
+    _prevDeltaOffset += prevEdit.lengthDelta;
   }
 
-  static (TextChange, TextChange) _splitPrev(TextChange edit, int offset) => (
-    TextChange(
-      edit.oldPosition,
-      edit.oldText,
-      edit.newPosition,
-      edit.newText.substring(0, offset),
-    ),
-    TextChange(
-      edit.oldEnd,
-      '',
-      edit.newPosition + offset,
-      edit.newText.substring(offset),
-    ),
-  );
-
-  static (TextChange, TextChange) _splitCurr(TextChange edit, int offset) => (
-    TextChange(
-      edit.oldPosition,
-      edit.oldText.substring(0, offset),
-      edit.newPosition,
-      edit.newText,
-    ),
-    TextChange(
-      edit.oldPosition + offset,
-      edit.oldText.substring(offset),
-      edit.newEnd,
-      '',
-    ),
-  );
-
   /// Joins changes that touch in the old text.
-  static List<TextChange> _merge(List<TextChange> edits) {
+  static List<TextChange> _merge(List<_Change> edits) {
     final result = <TextChange>[];
-    TextChange? first;
-    var oldEnd = 0;
+    _Change? first;
+    late int oldEnd;
     // Each `+` of two strings would copy them on the VM.
     var oldText = StringBuffer();
     var newText = StringBuffer();
