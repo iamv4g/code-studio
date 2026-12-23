@@ -30,6 +30,33 @@ void main() {
       expect(wordAt(text, 100), null);
     });
 
+    group('searches from further back until that finds nothing:', () {
+      (String, int, int)? search(
+        String text,
+        int column,
+        String definition,
+        int windowSize,
+      ) => wordAt(
+        text,
+        column,
+        wordDefinition: RegExp(definition),
+        config: GetWordAtTextConfig(windowSize: windowSize),
+      );
+
+      test('the first search starts one window back', () {
+        expect(search('ababa', 5, 'aba', 2), ('aba', 3, 6));
+      });
+
+      test('a search stops after the start of the one before', () {
+        expect(search('abcdefgh', 6, r'\w{2}', 4), ('de', 4, 6));
+      });
+
+      test('a search does not stop at the start of the one before', () {
+        const text = '"abcdefghijkl"';
+        expect(search(text, 11, r'"[^"]*"|\w{2}', 4), (text, 1, 15));
+      });
+    });
+
     test('finds a word that is longer than the window', () {
       final word = 'a' * 100;
       expect(wordAt('x $word', 60), (word, 3, 103));

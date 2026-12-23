@@ -22,6 +22,8 @@ const definitions = [
 	/^\w+/m,
 	/(foo|\d+)\s?/g,
 	/[^\s\w]|\p{L}+/u,
+	/\w{2}/g,
+	/"[^"]*"|\S{2}/g,
 ];
 
 const separators = [USUAL_WORD_SEPARATORS, '', ' .', 'ab\u6f22', '\t-😀'];

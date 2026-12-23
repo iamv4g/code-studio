@@ -22,6 +22,9 @@ class WordsScenario extends Scenario {
     (r'^\w+', false, true, false),
     (r'(foo|\d+)\s?', false, false, false),
     (r'[^\s\w]|\p{L}+', false, false, true),
+    // What these find depends on where the search starts.
+    (r'\w{2}', false, false, false),
+    (r'"[^"]*"|\S{2}', false, false, false),
   ];
 
   static const _separators = [
