@@ -1,6 +1,6 @@
 # Unattended port loop
 
-One iteration ports one small group of units and merges it. Read `AGENTS.md` first and follow "Start of a session". The stages are those of `stages.json`; `STATUS.md` lists the next units.
+One iteration ports one group of units and merges it. Read `AGENTS.md` first and follow "Start of a session". The stages are those of `stages.json`; `STATUS.md` lists the next units.
 
 ## Order
 
@@ -14,23 +14,34 @@ One iteration ports one small group of units and merges it. Read `AGENTS.md` fir
 
 ## One iteration
 
-1. Start from a clean, fresh `main`. If a pull request of an earlier iteration is open, see "While CI runs".
-2. Choose the next units in the order above whose dependencies are ported. Keep the change small enough to review: usually one to five files.
-3. Follow `port-module`, then `verify-module` by the agent `port-reviewer`, then `ship-change`.
-4. While CI runs, start the next iteration as described below. Otherwise continue with it after the merge.
+1. Start from a clean, fresh `main`. If a pull request of an earlier iteration is open, see "While the review and CI run".
+2. Choose the next units in the order above whose dependencies are ported. A group has 1500 to 2000 lines of upstream code, because review, CI and merge take about the same time for any size. Take less for code that is hard to get right, such as the piece tree: one file there is a group. Take less also when the units have nothing to do with each other.
+3. Follow `port-module`, then `verify-module` by the agent `port-reviewer`, then `ship-change`. For more than 1000 lines start two reviewers at the same time, each with its own units, so that a larger group is not read less closely.
+4. While the review and CI run, start the next iteration as described below.
 
 A row of `src/vs/base` or `src/vs/platform` is added to `units.tsv` when its port starts. Port only what a unit needs.
 
-## While CI runs
+## While the review and CI run
 
-CI runs on GitHub, so the time until the merge can go into the next group. Work one group ahead at most, and never have two port pull requests open: every group changes the same files of the ledger, and `main` accepts only a branch that is up to date.
+The time until the merge can go into the next group. Work one group ahead at most, and never have two port pull requests open: every group changes the same files of the ledger, and `main` accepts only a branch that is up to date. Below, `<open>` is the branch in review or in CI and `<next>` the one after it.
 
-1. Wait for CI in the background. Create the next branch from the branch of the open pull request: `git switch -c <next> <open>`.
-2. Read upstream, write the port and its tests, and commit on the new branch. Do not open its pull request yet.
-3. When CI fails, commit what is there, go back to the open pull request and fix it first. Then rebase the next branch onto it.
-4. When CI is green, note the last commit of the open branch that the next one contains (`git merge-base <open> <next>`), then merge. The squash gives the merged commits a new identity, so move only the new ones: `git fetch`, then `git rebase --onto origin/main <noted commit> <next>`.
-5. In a conflict in the ledger or the notes, keep the rows and texts of both sides. Generated files are not merged by hand: run `dart run tools/sync_ledger.dart`, `dart run tools/scan_interfaces.dart` and `dart run tools/status.dart` again.
-6. Run every gate on the rebased branch, also those that passed before, and only then open its pull request.
+1. Finish the gates of `<open>` and commit it before its review starts. `tools/mutate.dart` reads the working directory while it runs, so do not switch branches under it.
+2. Give the reviewers a copy of their own, because the working directory moves on:
+
+   ```sh
+   git worktree add --detach <copy> <open>
+   ln -s "$PWD/upstream" <copy>/upstream
+   ln -s "$PWD/parity/node_modules" <copy>/parity/node_modules
+   (cd <copy> && flutter pub get --enforce-lockfile)
+   ```
+
+   `<copy>` is a new path in the scratch directory. Tell the reviewers to work there and to change nothing. Afterwards remove the two links first, then the copy with `git worktree remove <copy>`.
+3. Create the next branch with `git switch -c <next> <open>`. Read upstream, write the port and its tests, and commit there. Do not open its pull request yet.
+4. When the review reports, or CI fails, commit what is there and go back to `<open>`. Fix the findings, run the gates again, and push. Then `git rebase <open> <next>`.
+5. Open the pull request of `<open>` only when no finding is open. Wait for CI in the background.
+6. When CI is green, note the last commit of `<open>` that the next branch contains (`git merge-base <open> <next>`), then merge. The squash gives the merged commits a new identity, so move only the new ones: `git fetch`, then `git rebase --onto origin/main <noted commit> <next>`.
+7. In a conflict in the ledger or the notes, keep the rows and texts of both sides. Generated files are not merged by hand: run `dart run tools/sync_ledger.dart`, `dart run tools/scan_interfaces.dart` and `dart run tools/status.dart` again.
+8. Run every gate on the rebased branch, also those that passed before. Only then does it become `<open>` and go into review.
 
 ## When something does not work
 
