@@ -1516,6 +1516,24 @@ void main() {
     expect(log, [0]);
   });
 
+  test('debounce waits 100 milliseconds unless told otherwise', () {
+    final delays = <int>[];
+    runZoned(
+      () {
+        final emitter = Emitter<int>();
+        emitter.event.debounce<int>((_, e) => e).listen((_) {});
+        emitter.fire(1);
+      },
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, callback) {
+          delays.add(duration.inMilliseconds);
+          return parent.createTimer(zone, Duration.zero, callback);
+        },
+      ),
+    );
+    expect(delays, [100]);
+  });
+
   test('debounce fires no missing event', () async {
     final log = <int>[];
     final emitter = Emitter<int>();
@@ -1566,6 +1584,62 @@ void main() {
       });
       expect(traces, hasLength(2));
       expect(traces[1], traces[0]);
+    });
+
+    test('emitters without a name get numbers', () {
+      final names = <String>[];
+      _quiet(() {
+        for (var i = 0; i < 20; i++) {
+          final emitter = Emitter<void>(
+            leakWarningThreshold: 2,
+            onListenerError: (error, _) => names.add(
+              (error as ListenerLeakError).details.split(' ').first,
+            ),
+          );
+          emitter.event.listen((_) {});
+          emitter.event.listen((_) {});
+        }
+      });
+      expect(names, everyElement(matches(r'^\[[0-9a-f]{3}\]$')));
+      final numbers = [
+        for (final name in names) int.parse(name.substring(1, 4), radix: 16),
+      ];
+      expect(numbers, [for (var i = 0; i < 20; i++) numbers.first + i]);
+    });
+
+    test('a removed listener leaves the others of its place', () {
+      final details = <String>[];
+      final emitter = Emitter<void>(
+        leakWarningThreshold: 2,
+        onListenerError: (error, _) =>
+            details.add((error as ListenerLeakError).details),
+      );
+      IDisposable add() => emitter.event.listen((_) {});
+      _quiet(() {
+        for (var i = 0; i < 4; i++) {
+          final listener = add();
+          if (i == 2) listener.dispose();
+        }
+      });
+      expect(details.map((text) => text.split('listener ').last), [
+        '(1):',
+        '(2):',
+        '(2):',
+      ]);
+    });
+
+    test('a global threshold of 0 is none', () {
+      final restore = setGlobalLeakWarningThreshold(0);
+      addTearDown(restore.dispose);
+      final emitter = Emitter<int>(
+        onListenerError: (_, _) => fail('no warning'),
+      );
+      final log = <int>[];
+      for (var i = 0; i < 3; i++) {
+        emitter.event.listen(log.add);
+      }
+      emitter.fire(1);
+      expect(log, [1, 1, 1]);
     });
 
     test('the global threshold can be restored more than once', () {

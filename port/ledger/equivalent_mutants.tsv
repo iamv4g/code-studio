@@ -1,4 +1,12 @@
 file	fault	reason
+packages/donaco/lib/src/base/common/event.dart	_globalLeakWarningThreshold: 1 => 2 #1	Below 0 the value only means that there is none: it is compared with 0 and used above it.
+packages/donaco/lib/src/base/common/event.dart	_id: 1 => 2 #1	The numbers only tell emitters without a name apart, so that their start does not matter.
+packages/donaco/lib/src/base/common/event.dart	_warnCountdown: 0 => 1 #1	The first check takes off 1 and warns at 0 or below, so that it warns with both.
+packages/donaco/lib/src/base/common/event.dart	check: 0 => 1 #4	Both are at most 1, so that the missing entry is removed.
+packages/donaco/lib/src/base/common/event.dart	_listen: 1 => 2 #2	_LeakageMonitor.check compares the count with the threshold again and records nothing below it.
+packages/donaco/lib/src/base/common/event.dart	_removeListener: size * _kCompactionThreshold => size ~/ _kCompactionThreshold #1	The list is then compacted at each removal. That takes longer, but the order stays and a delivery that goes on has its position moved along.
+packages/donaco/lib/src/base/common/event.dart	_i: 1 => 2 #1	_enqueue sets it before anything reads it.
+packages/donaco/lib/src/base/common/event.dart	_end: 0 => 1 #1	_enqueue sets it before anything reads it.
 packages/donaco/lib/src/base/common/lifecycle.dart	_idx: 0 => 1 #1	The numbers only put earlier leaks first, so that their start does not matter.
 packages/donaco/lib/src/base/common/strings.dart	_getOffsetBeforeLastEmojiComponent: resultOffset > 0 => resultOffset >= 0 #1	At 0 there is no code point before, so prevCodePoint gives kNoCodePoint, which is not the ZWJ, and the result stays 0.
 packages/donaco/lib/src/base/common/strings.dart	containsAmbiguousCharacter: i < str.length => i <= str.length #1	At the length getNextCodePoint gives kNoCodePoint, which the table does not have.
