@@ -45,6 +45,16 @@ class Unit {
     note: note,
   );
 
+  Unit withTests(Iterable<String> paths) => Unit(
+    upstream: upstream,
+    package: package,
+    status: status,
+    lines: lines,
+    dart: dart,
+    tests: paths.join(';'),
+    note: note,
+  );
+
   List<String> get testPaths =>
       tests.split(';').where((path) => path.isNotEmpty).toList();
 }
@@ -171,6 +181,22 @@ List<String> missingTests(
     }
   }
   return missing;
+}
+
+/// Returns one unit for each Dart file of [units], with the tests of all of them.
+///
+/// Some files hold the port of more than one upstream file. Each of those has a
+/// row in the ledger, but whoever works on the Dart files must see them once.
+List<Unit> oncePerFile(List<Unit> units) {
+  final files = <String, Unit>{};
+  for (final unit in units) {
+    files.update(
+      unit.dart,
+      (first) => first.withTests({...first.testPaths, ...unit.testPaths}),
+      ifAbsent: () => unit,
+    );
+  }
+  return [...files.values];
 }
 
 /// Returns a unit for each source file among [paths] of `donaco` that no unit

@@ -58,6 +58,25 @@ void main() {
     expect(upstreamTestOf('// nothing'), isNull);
   });
 
+  test('a file that ports two upstream files is one unit with all tests', () {
+    Unit unit(String upstream, String dart, String tests) => Unit(
+      upstream: upstream,
+      package: 'donaco',
+      status: UnitStatus.verified,
+      dart: dart,
+      tests: tests,
+    );
+    final units = oncePerFile([
+      unit('a.ts', 'a.dart', 'a_test.dart;both_test.dart'),
+      unit('b.ts', 'b.dart', ''),
+      unit('aImpl.ts', 'a.dart', 'both_test.dart;impl_test.dart'),
+    ]);
+    expect(
+      [for (final unit in units) (unit.dart, unit.tests)],
+      [('a.dart', 'a_test.dart;both_test.dart;impl_test.dart'), ('b.dart', '')],
+    );
+  });
+
   test('files that upstream does not have are units with their own test', () {
     final ported = [
       Unit(
