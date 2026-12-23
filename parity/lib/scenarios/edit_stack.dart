@@ -38,6 +38,7 @@ class EditStackScenario extends Scenario {
       for (var i = 1 + rng.below(3); i > 0; i--)
         _paths[rng.below(_paths.length)],
     ],
+    'crlf': rng.below(2) == 0,
     'before': _selections(rng),
     'operations': [
       for (var i = 1 + rng.below(12); i > 0; i--)
@@ -88,7 +89,7 @@ class EditStackScenario extends Scenario {
     final before = _toSelections(input['before']);
     final models = [
       for (final path in input['paths']! as List<Object?>)
-        _Model(path! as String, log),
+        _Model(path! as String, log, isCrlf: input['crlf']! as bool),
     ];
     final singles = [
       for (final model in models)
@@ -170,7 +171,11 @@ class EditStackScenario extends Scenario {
   ];
 }
 
-class _Model(String path, final List<Object?> _log) implements ITextModel {
+class _Model(
+  String path,
+  final List<Object?> _log, {
+  required final bool isCrlf,
+}) implements ITextModel {
   @override
   final ResourceUri uri = ResourceUri(scheme: 'test', path: path);
 
@@ -178,7 +183,7 @@ class _Model(String path, final List<Object?> _log) implements ITextModel {
   int get alternativeVersionId => 1;
 
   @override
-  EndOfLineSequence get endOfLineSequence => .lf;
+  EndOfLineSequence get endOfLineSequence => isCrlf ? .crlf : .lf;
 
   @override
   void applyUndo(

@@ -43,7 +43,7 @@ const describeData = (data: SingleModelEditStackData) => [
 	data.changes.join(', '),
 ];
 
-function createModel(path: string, log: unknown[]): ITextModel {
+function createModel(path: string, crlf: boolean, log: unknown[]): ITextModel {
 	const uri = URI.from({ scheme: 'test', path });
 	const apply = (name: string) => (changes: TextChange[], eol: EndOfLineSequence, version: number, selection: Selection[] | null) => {
 		log.push([`${name} ${uri}`, changes.join(', '), eol, version, describeSelections(selection)]);
@@ -51,17 +51,17 @@ function createModel(path: string, log: unknown[]): ITextModel {
 	const model = {
 		uri,
 		getAlternativeVersionId: () => 1,
-		getEOL: () => '\n',
+		getEOL: () => crlf ? '\r\n' : '\n',
 		_applyUndo: apply('undo'),
 		_applyRedo: apply('redo'),
 	};
 	return model as unknown as ITextModel;
 }
 
-export function editStack(input: { paths: string[]; before: Selections; operations: Operation[] }): unknown {
+export function editStack(input: { paths: string[]; crlf: boolean; before: Selections; operations: Operation[] }): unknown {
 	const log: unknown[] = [];
 	const before = toSelections(input.before);
-	const models = input.paths.map(path => createModel(path, log));
+	const models = input.paths.map(path => createModel(path, input.crlf, log));
 	const singles = models.map(model => new SingleModelEditStackElement('label', 'code', model, before));
 	const multi = new MultiModelEditStackElement('label', 'code', singles);
 

@@ -71,6 +71,25 @@ void main() {
       expect(SingleModelEditStackData.deserialize(part).changes, data.changes);
     });
 
+    test('keeps each line ending in its place', () {
+      for (final before in EndOfLineSequence.values) {
+        for (final after in EndOfLineSequence.values) {
+          final bytes = SingleModelEditStackData(
+            beforeVersionId: 0,
+            afterVersionId: 0,
+            beforeEol: before,
+            afterEol: after,
+            beforeCursorState: null,
+            afterCursorState: null,
+            changes: const [],
+          ).serialize();
+          expect(bytes.sublist(8, 10), [before.index, after.index]);
+          final read = SingleModelEditStackData.deserialize(bytes);
+          expect((read.beforeEol, read.afterEol), (before, after));
+        }
+      }
+    });
+
     test('joins the changes that are appended', () {
       final data = SingleModelEditStackData.create(_Model('a', 'a'), const [
         Selection(1, 1, 1, 1),
