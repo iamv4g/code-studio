@@ -59,13 +59,13 @@ class const Range._(
   /// Line number on which the range starts (starts at 1).
   final int startLineNumber;
 
-  /// Column on which the range starts in line `startLineNumber` (starts at 1).
+  /// Column on which the range starts in line [startLineNumber] (starts at 1).
   final int startColumn;
 
   /// Line number on which the range ends.
   final int endLineNumber;
 
-  /// Column on which the range ends in line `endLineNumber`.
+  /// Column on which the range ends in line [endLineNumber].
   final int endColumn;
 
   /// Test if this range is empty.
@@ -89,7 +89,7 @@ class const Range._(
     return true;
   }
 
-  /// Test if `position` is in this range.
+  /// Test if [position] is in this range.
   /// If the position is at the edges, will return false.
   bool strictContainsPosition(Position position) {
     if (position.lineNumber < startLineNumber ||
@@ -127,7 +127,7 @@ class const Range._(
     return true;
   }
 
-  /// Test if `range` is strictly in this range. `range` must start after and
+  /// Test if [range] is strictly in this range. [range] must start after and
   /// end before this range for the result to be true.
   bool strictContainsRange(Range range) {
     if (range.startLineNumber < startLineNumber ||

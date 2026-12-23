@@ -1,5 +1,5 @@
 upstream	interface	decision	dart	reason
-src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	ISingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.
+src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	SingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/position.ts	IPosition	merged	Position	Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/range.ts	IRange	merged	Range	Only the marker types need more than Range and unnamed types; they get a getter `range`. Range orders its ends: see port/notes/core.md. Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/selection.ts	ISelection	merged	Selection	Agreed with the owner on 2026-12-23.

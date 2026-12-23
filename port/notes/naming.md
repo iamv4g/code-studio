@@ -8,10 +8,12 @@ Names follow upstream, except:
 - **`with` becomes `copyWith`.** It is a reserved word.
 - **`toJSON` becomes `toJson`**, which `jsonEncode` calls.
 - Files are in snake case.
-- **Constants and enum members are in lower camel case**, as Dart's lints require: `RGBA8.Empty` is `RGBA8.empty`, `SelectionDirection.LTR` is `SelectionDirection.ltr`, `EDITOR_MODEL_DEFAULTS` is `editorModelDefaults`.
-- **A member with a leading underscore that other files use loses it:** `RGBA8._clamp` is `RGBA8.clamp`. In Dart it would be private to its file.
+- **Constants and enum members are in lower camel case**, as Dart's lints require: `RGBA8.Empty` is `Rgba8.empty`, `SelectionDirection.LTR` is `SelectionDirection.ltr`, `EDITOR_MODEL_DEFAULTS` is `editorModelDefaults`.
+- **A member with a leading underscore that other files use loses it:** `RGBA8._clamp` is `Rgba8.clamp`. In Dart it would be private to its file.
 - `_...Brand` fields are left out: Dart types are nominal.
-- **`CharCode` keeps upstream's names**, against the lint: `A` and `a` would become the same name.
+- **Only an interface starts with `I`.** `ITextModel` stays, `ISingleEditOperation` is the class `SingleEditOperation`. The rule and its check are in [the port's README](../README.md#interfaces). Agreed with the owner on 2026-12-23.
+- **An abbreviation of three or more letters is written like a word:** `StringEOL` is `StringEol`, `RGBA8` is `Rgba8`. This holds for functions too: `countEol`. When the result is taken, choose another name: `Uri` belongs to `dart:core`, and `uri.ts` has both `URI` and `Uri`.
+- **`CharCode`** has `upperA` for `A`, `lowerA` for `a` and `nul` for `Null`, which is a reserved word in lower case. Names with underscores are joined and keep the leading `u`: `U_Combining_Grave_Accent` is `uCombiningGraveAccent`, `UTF8_BOM` is `utf8Bom`.
 
 ## Converted members
 
@@ -33,3 +35,6 @@ To find the Dart form of an upstream call:
 | `selection.getPosition()`, `getSelectionStart()`, `getDirection()` | `selection.position`, `selectionStart`, `direction` |
 | `Selection.createWithDirection(...)` | `Selection.withDirection(...)` |
 | `rgba.equals(other)` | `rgba == other` |
+| `ISingleEditOperation` | `SingleEditOperation` |
+| `EditOperation.insert(...)`, `delete`, `replace`, `replaceMove` | `SingleEditOperation.insert(...)`, `delete`, `replace`, `replaceMove` |
+| `Constants.MAX_UINT_8` and the others of `uint.ts` | `maxUint8` and so on, at the top of the file |

@@ -1,33 +1,31 @@
-abstract final class Constants {
-  /// MAX SMI (SMall Integer) as defined in v8.
-  /// one bit is lost for boxing/unboxing flag.
-  /// one bit is lost for sign flag.
-  static const int maxSafeSmallInteger = 1 << 30;
+/// MAX SMI (SMall Integer) as defined in v8.
+/// one bit is lost for boxing/unboxing flag.
+/// one bit is lost for sign flag.
+const int maxSafeSmallInteger = 1 << 30;
 
-  /// MIN SMI (SMall Integer) as defined in v8.
-  /// one bit is lost for boxing/unboxing flag.
-  /// one bit is lost for sign flag.
-  static const int minSafeSmallInteger = -(1 << 30);
+/// MIN SMI (SMall Integer) as defined in v8.
+/// one bit is lost for boxing/unboxing flag.
+/// one bit is lost for sign flag.
+const int minSafeSmallInteger = -(1 << 30);
 
-  /// Max unsigned integer that fits on 8 bits.
-  static const int maxUint8 = 255; // 2^8 - 1
+/// Max unsigned integer that fits on 8 bits.
+const int maxUint8 = 255; // 2^8 - 1
 
-  /// Max unsigned integer that fits on 16 bits.
-  static const int maxUint16 = 65535; // 2^16 - 1
+/// Max unsigned integer that fits on 16 bits.
+const int maxUint16 = 65535; // 2^16 - 1
 
-  /// Max unsigned integer that fits on 32 bits.
-  static const int maxUint32 = 4294967295; // 2^32 - 1
+/// Max unsigned integer that fits on 32 bits.
+const int maxUint32 = 4294967295; // 2^32 - 1
 
-  static const int unicodeSupplementaryPlaneBegin = 0x010000;
-}
+const int unicodeSupplementaryPlaneBegin = 0x010000;
 
 /// Limits [v] to 0 up to 255 and cuts its fraction. Not a number gives 0.
 int toUint8(num v) {
   if (v < 0) {
     return 0;
   }
-  if (v > Constants.maxUint8) {
-    return Constants.maxUint8;
+  if (v > maxUint8) {
+    return maxUint8;
   }
   return v.isNaN ? 0 : v.toInt();
 }
@@ -40,8 +38,8 @@ int toUint32(int v) {
   if (v < 0) {
     return 0;
   }
-  if (v > Constants.maxUint32) {
-    return Constants.maxUint32;
+  if (v > maxUint32) {
+    return maxUint32;
   }
   return v.toSigned(32);
 }

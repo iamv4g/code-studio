@@ -24,12 +24,12 @@ class EolCounterScenario extends Scenario {
 
   @override
   Object? run(Object? input) {
-    final (:eolCount, :firstLineLength, :lastLineLength, :eol) = countEOL(
+    final (:eolCount, :firstLineLength, :lastLineLength, :eol) = countEol(
       input! as String,
     );
     return [
       [eolCount, firstLineLength, lastLineLength, eol],
-      [StringEOL.unknown, StringEOL.invalid, StringEOL.lf, StringEOL.crlf],
+      [StringEol.unknown, StringEol.invalid, StringEol.lf, StringEol.crlf],
     ];
   }
 }

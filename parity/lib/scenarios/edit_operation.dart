@@ -2,7 +2,7 @@ import 'package:donaco/donaco.dart';
 
 import '../scenario.dart';
 
-/// Covers every member of `EditOperation`.
+/// Covers the named constructors of `SingleEditOperation`.
 class EditOperationScenario extends Scenario {
   const EditOperationScenario();
 
@@ -22,10 +22,10 @@ class EditOperationScenario extends Scenario {
     final range = Range(a, b, c, d);
     return [
       for (final operation in [
-        EditOperation.insert(Position(a, b), text ?? 'none'),
-        EditOperation.delete(range),
-        EditOperation.replace(range, text),
-        EditOperation.replaceMove(range, text),
+        SingleEditOperation.insert(Position(a, b), text ?? 'none'),
+        SingleEditOperation.delete(range),
+        SingleEditOperation.replace(range, text),
+        SingleEditOperation.replaceMove(range, text),
       ]) ...[
         operation.range,
         identical(operation.range, range),

@@ -231,6 +231,22 @@ List<String> checkInterfaces({
   return problems;
 }
 
+/// The prefix that tells an interface from a class: `IModel` and `_IModel`,
+/// but not `Item`.
+final _interfaceName = RegExp('^_?I[A-Z]');
+
+/// Finds interfaces without the prefix `I`, and other types that have it.
+List<String> checkInterfaceNames(
+  Map<String, Map<String, DartKind>> declarations,
+) => [
+  for (final MapEntry(key: path, value: types) in declarations.entries)
+    for (final MapEntry(key: name, value: kind) in types.entries)
+      if (_interfaceName.hasMatch(name) != (kind == DartKind.contract))
+        kind == DartKind.contract
+            ? '$path: the interface $name needs the prefix I'
+            : '$path: $name is no interface and may not have the prefix I',
+];
+
 /// What is wrong with the Dart code of [row], or null.
 String? _compare(
   Unit unit,
@@ -240,6 +256,16 @@ String? _compare(
   Map<String, Map<String, DartKind>> declarations,
 ) {
   final own = declarations[unit.dart]?[row.dart];
+  final name = row.name.split('.').last;
+  if (row.decision != InterfaceDecision.open && row.dart != name) {
+    for (final MapEntry(key: path, value: types) in declarations.entries) {
+      if (types.containsKey(name) &&
+          !_ownsName(path, name, unit, units, uses)) {
+        return '$path declares $name, but the decision is '
+            '${row.decision.name}${row.dart.isEmpty ? '' : ' as ${row.dart}'}';
+      }
+    }
+  }
   switch (row.decision) {
     case InterfaceDecision.open:
       return null;
@@ -258,15 +284,9 @@ String? _compare(
       return own == DartKind.value
           ? null
           : '${row.dart} must be a concrete class or a record';
-    case InterfaceDecision.merged || InterfaceDecision.omitted:
-      final name = row.name.split('.').last;
-      for (final MapEntry(key: path, value: types) in declarations.entries) {
-        if (types.containsKey(name) &&
-            !_ownsName(path, name, unit, units, uses)) {
-          return 'is ${row.decision.name}, but $path declares $name';
-        }
-      }
-      if (row.decision == InterfaceDecision.omitted) return null;
+    case InterfaceDecision.omitted:
+      return null;
+    case InterfaceDecision.merged:
       return declarations.values.any(
             (types) => types[row.dart] == DartKind.value,
           )
