@@ -25,27 +25,24 @@ class PositionScenario extends Scenario {
     final b = Position(bl, bc);
     final left = omit & 1 != 0 ? null : a;
     final right = omit & 2 != 0 ? null : b;
-    final changed = a.copyWith(left?.lineNumber, right?.column);
+    final changed = a.copyWith(
+      lineNumber: left?.lineNumber,
+      column: right?.column,
+    );
     return [
       changed.toJson(),
       identical(changed, a),
       a.delta(dl, dc).toJson(),
       a.delta(dl).toJson(),
       a.delta().toJson(),
-      a.equals(b),
-      Position.equalsOf(left, right),
+      a == b,
+      left == right,
       a.isBefore(b),
-      Position.isBeforeOf(b, a),
+      b.isBefore(a),
       a.isBeforeOrEqual(b),
-      Position.isBeforeOrEqualOf(b, a),
-      Position.compare(a, b),
-      a.clone().toJson(),
-      identical(a.clone(), a),
+      b.isBeforeOrEqual(a),
+      a.compareTo(b),
       a.toString(),
-      Position.lift(a).toJson(),
-      identical(Position.lift(a), a),
-      Position.isIPosition(left),
-      Position.isIPosition('text'),
     ];
   }
 }

@@ -3,20 +3,15 @@ import 'dart:typed_data';
 import '../../../base/common/uint.dart';
 
 /// A fast character classifier that uses a compact array for ASCII values.
-class CharacterClassifier {
-  CharacterClassifier(int defaultValue) : this._(toUint8(defaultValue));
-
-  CharacterClassifier._(this._defaultValue)
-    : _asciiMap = _createAsciiMap(_defaultValue);
+class CharacterClassifier._(final int _defaultValue) {
+  new(int defaultValue) : this._(toUint8(defaultValue));
 
   /// Maintain a compact (fully initialized ASCII map for quickly classifying
   /// ASCII characters - used more often in code).
-  final Uint8List _asciiMap;
+  final Uint8List _asciiMap = _createAsciiMap(_defaultValue);
 
   /// The entire map (sparse array).
   final Map<int, int> _map = {};
-
-  final int _defaultValue;
 
   static Uint8List _createAsciiMap(int defaultValue) =>
       Uint8List(256)..fillRange(0, 256, defaultValue);
@@ -36,8 +31,10 @@ class CharacterClassifier {
       return _asciiMap[charCode];
     } else {
       // Upstream uses `||`, so that a stored 0 also gives the default.
-      final value = _map[charCode];
-      return value == null || value == 0 ? _defaultValue : value;
+      return switch (_map[charCode]) {
+        null || 0 => _defaultValue,
+        final value => value,
+      };
     }
   }
 

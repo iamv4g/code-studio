@@ -5,21 +5,56 @@ import 'package:test/test.dart';
 
 void main() {
   test('text without a line ending', () {
-    expect(countEOL(''), (0, 0, 0, StringEOL.unknown));
-    expect(countEOL('abc'), (0, 3, 3, StringEOL.unknown));
+    expect(countEOL(''), (
+      eolCount: 0,
+      firstLineLength: 0,
+      lastLineLength: 0,
+      eol: StringEOL.unknown,
+    ));
+    expect(countEOL('abc'), (
+      eolCount: 0,
+      firstLineLength: 3,
+      lastLineLength: 3,
+      eol: StringEOL.unknown,
+    ));
   });
 
   test('each kind of line ending', () {
-    expect(countEOL('ab\ncde'), (1, 2, 3, StringEOL.lf));
-    expect(countEOL('ab\r\ncde'), (1, 2, 3, StringEOL.crlf));
-    expect(countEOL('ab\rcde'), (1, 2, 3, StringEOL.invalid));
+    expect(countEOL('ab\ncde'), (
+      eolCount: 1,
+      firstLineLength: 2,
+      lastLineLength: 3,
+      eol: StringEOL.lf,
+    ));
+    expect(countEOL('ab\r\ncde'), (
+      eolCount: 1,
+      firstLineLength: 2,
+      lastLineLength: 3,
+      eol: StringEOL.crlf,
+    ));
+    expect(countEOL('ab\rcde'), (
+      eolCount: 1,
+      firstLineLength: 2,
+      lastLineLength: 3,
+      eol: StringEOL.invalid,
+    ));
   });
 
   test('a carriage return at the end', () {
-    expect(countEOL('ab\r'), (1, 2, 0, StringEOL.invalid));
+    expect(countEOL('ab\r'), (
+      eolCount: 1,
+      firstLineLength: 2,
+      lastLineLength: 0,
+      eol: StringEOL.invalid,
+    ));
   });
 
   test('LF and CRLF together are invalid', () {
-    expect(countEOL('a\nb\r\n'), (2, 1, 0, StringEOL.invalid));
+    expect(countEOL('a\nb\r\n'), (
+      eolCount: 2,
+      firstLineLength: 1,
+      lastLineLength: 0,
+      eol: StringEOL.invalid,
+    ));
   });
 }

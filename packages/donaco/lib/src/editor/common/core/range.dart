@@ -1,27 +1,35 @@
 import 'dart:math' as math;
 
+import 'package:meta/meta.dart';
+
 import 'position.dart';
-
-/// A range in the editor. This interface is suitable for serialization.
-abstract interface class IRange {
-  /// Line number on which the range starts (starts at 1).
-  int get startLineNumber;
-
-  /// Column on which the range starts in line `startLineNumber` (starts at 1).
-  int get startColumn;
-
-  /// Line number on which the range ends.
-  int get endLineNumber;
-
-  /// Column on which the range ends in line `endLineNumber`.
-  int get endColumn;
-}
 
 /// A range in the editor.
 /// (startLineNumber,startColumn) is <= (endLineNumber,endColumn)
-class Range implements IRange {
-  Range(int startLineNumber, int startColumn, int endLineNumber, int endColumn)
-    : this._(
+///
+/// It also takes the place of upstream's `IRange`, which would keep reversed
+/// ends.
+@immutable
+class const Range._(
+  int startLineNumber,
+  int startColumn,
+  int endLineNumber,
+  int endColumn,
+  bool swap,
+) {
+  this
+    : startLineNumber = swap ? endLineNumber : startLineNumber,
+      startColumn = swap ? endColumn : startColumn,
+      endLineNumber = swap ? startLineNumber : endLineNumber,
+      endColumn = swap ? startColumn : endColumn;
+
+  /// Creates a range between two positions, in either order.
+  const new(
+    int startLineNumber,
+    int startColumn,
+    int endLineNumber,
+    int endColumn,
+  ) : this._(
         startLineNumber,
         startColumn,
         endLineNumber,
@@ -30,73 +38,69 @@ class Range implements IRange {
             (startLineNumber == endLineNumber && startColumn > endColumn),
       );
 
-  Range._(
-    int startLineNumber,
-    int startColumn,
-    int endLineNumber,
-    int endColumn,
-    bool swap,
-  ) : startLineNumber = swap ? endLineNumber : startLineNumber,
-      startColumn = swap ? endColumn : startColumn,
-      endLineNumber = swap ? startLineNumber : endLineNumber,
-      endColumn = swap ? startColumn : endColumn;
+  /// Creates a range from one or two positions.
+  new fromPositions(Position start, [Position? end])
+    : this(
+        start.lineNumber,
+        start.column,
+        (end ?? start).lineNumber,
+        (end ?? start).column,
+      );
 
-  @override
+  /// Creates a plain range with the ends of [range], which may be a selection.
+  new lift(Range range)
+    : this(
+        range.startLineNumber,
+        range.startColumn,
+        range.endLineNumber,
+        range.endColumn,
+      );
+
+  /// Line number on which the range starts (starts at 1).
   final int startLineNumber;
 
-  @override
+  /// Column on which the range starts in line `startLineNumber` (starts at 1).
   final int startColumn;
 
-  @override
+  /// Line number on which the range ends.
   final int endLineNumber;
 
-  @override
+  /// Column on which the range ends in line `endLineNumber`.
   final int endColumn;
 
   /// Test if this range is empty.
-  bool isEmpty() => isEmptyOf(this);
-
-  /// Test if `range` is empty.
-  static bool isEmptyOf(IRange range) =>
-      range.startLineNumber == range.endLineNumber &&
-      range.startColumn == range.endColumn;
+  bool get isEmpty =>
+      startLineNumber == endLineNumber && startColumn == endColumn;
 
   /// Test if position is in this range.
   /// If the position is at the edges, will return true.
-  bool containsPosition(IPosition position) =>
-      containsPositionOf(this, position);
-
-  /// Test if `position` is in `range`.
-  /// If the position is at the edges, will return true.
-  static bool containsPositionOf(IRange range, IPosition position) {
-    if (position.lineNumber < range.startLineNumber ||
-        position.lineNumber > range.endLineNumber) {
+  bool containsPosition(Position position) {
+    if (position.lineNumber < startLineNumber ||
+        position.lineNumber > endLineNumber) {
       return false;
     }
-    if (position.lineNumber == range.startLineNumber &&
-        position.column < range.startColumn) {
+    if (position.lineNumber == startLineNumber &&
+        position.column < startColumn) {
       return false;
     }
-    if (position.lineNumber == range.endLineNumber &&
-        position.column > range.endColumn) {
+    if (position.lineNumber == endLineNumber && position.column > endColumn) {
       return false;
     }
     return true;
   }
 
-  /// Test if `position` is in `range`.
+  /// Test if `position` is in this range.
   /// If the position is at the edges, will return false.
-  static bool strictContainsPosition(IRange range, IPosition position) {
-    if (position.lineNumber < range.startLineNumber ||
-        position.lineNumber > range.endLineNumber) {
+  bool strictContainsPosition(Position position) {
+    if (position.lineNumber < startLineNumber ||
+        position.lineNumber > endLineNumber) {
       return false;
     }
-    if (position.lineNumber == range.startLineNumber &&
-        position.column <= range.startColumn) {
+    if (position.lineNumber == startLineNumber &&
+        position.column <= startColumn) {
       return false;
     }
-    if (position.lineNumber == range.endLineNumber &&
-        position.column >= range.endColumn) {
+    if (position.lineNumber == endLineNumber && position.column >= endColumn) {
       return false;
     }
     return true;
@@ -104,25 +108,20 @@ class Range implements IRange {
 
   /// Test if range is in this range.
   /// If the range is equal to this range, will return true.
-  bool containsRange(IRange range) => containsRangeOf(this, range);
-
-  /// Test if `otherRange` is in `range`.
-  /// If the ranges are equal, will return true.
-  static bool containsRangeOf(IRange range, IRange otherRange) {
-    if (otherRange.startLineNumber < range.startLineNumber ||
-        otherRange.endLineNumber < range.startLineNumber) {
+  bool containsRange(Range range) {
+    if (range.startLineNumber < startLineNumber ||
+        range.endLineNumber < startLineNumber) {
       return false;
     }
-    if (otherRange.startLineNumber > range.endLineNumber ||
-        otherRange.endLineNumber > range.endLineNumber) {
+    if (range.startLineNumber > endLineNumber ||
+        range.endLineNumber > endLineNumber) {
       return false;
     }
-    if (otherRange.startLineNumber == range.startLineNumber &&
-        otherRange.startColumn < range.startColumn) {
+    if (range.startLineNumber == startLineNumber &&
+        range.startColumn < startColumn) {
       return false;
     }
-    if (otherRange.endLineNumber == range.endLineNumber &&
-        otherRange.endColumn > range.endColumn) {
+    if (range.endLineNumber == endLineNumber && range.endColumn > endColumn) {
       return false;
     }
     return true;
@@ -130,25 +129,20 @@ class Range implements IRange {
 
   /// Test if `range` is strictly in this range. `range` must start after and
   /// end before this range for the result to be true.
-  bool strictContainsRange(IRange range) => strictContainsRangeOf(this, range);
-
-  /// Test if `otherRange` is strictly in `range` (must start after, and end
-  /// before). If the ranges are equal, will return false.
-  static bool strictContainsRangeOf(IRange range, IRange otherRange) {
-    if (otherRange.startLineNumber < range.startLineNumber ||
-        otherRange.endLineNumber < range.startLineNumber) {
+  bool strictContainsRange(Range range) {
+    if (range.startLineNumber < startLineNumber ||
+        range.endLineNumber < startLineNumber) {
       return false;
     }
-    if (otherRange.startLineNumber > range.endLineNumber ||
-        otherRange.endLineNumber > range.endLineNumber) {
+    if (range.startLineNumber > endLineNumber ||
+        range.endLineNumber > endLineNumber) {
       return false;
     }
-    if (otherRange.startLineNumber == range.startLineNumber &&
-        otherRange.startColumn <= range.startColumn) {
+    if (range.startLineNumber == startLineNumber &&
+        range.startColumn <= startColumn) {
       return false;
     }
-    if (otherRange.endLineNumber == range.endLineNumber &&
-        otherRange.endColumn >= range.endColumn) {
+    if (range.endLineNumber == endLineNumber && range.endColumn >= endColumn) {
       return false;
     }
     return true;
@@ -156,54 +150,47 @@ class Range implements IRange {
 
   /// A reunion of the two ranges. The smallest position will be used as the
   /// start point, and the largest one as the end point.
-  Range plusRange(IRange range) => plusRangeOf(this, range);
-
-  /// A reunion of the two ranges. The smallest position will be used as the
-  /// start point, and the largest one as the end point.
-  static Range plusRangeOf(IRange a, IRange b) {
+  Range plusRange(Range range) {
     final int startLineNumber;
     final int startColumn;
     final int endLineNumber;
     final int endColumn;
 
-    if (b.startLineNumber < a.startLineNumber) {
-      startLineNumber = b.startLineNumber;
-      startColumn = b.startColumn;
-    } else if (b.startLineNumber == a.startLineNumber) {
-      startLineNumber = b.startLineNumber;
-      startColumn = math.min(b.startColumn, a.startColumn);
+    if (range.startLineNumber < this.startLineNumber) {
+      startLineNumber = range.startLineNumber;
+      startColumn = range.startColumn;
+    } else if (range.startLineNumber == this.startLineNumber) {
+      startLineNumber = range.startLineNumber;
+      startColumn = math.min(range.startColumn, this.startColumn);
     } else {
-      startLineNumber = a.startLineNumber;
-      startColumn = a.startColumn;
+      startLineNumber = this.startLineNumber;
+      startColumn = this.startColumn;
     }
 
-    if (b.endLineNumber > a.endLineNumber) {
-      endLineNumber = b.endLineNumber;
-      endColumn = b.endColumn;
-    } else if (b.endLineNumber == a.endLineNumber) {
-      endLineNumber = b.endLineNumber;
-      endColumn = math.max(b.endColumn, a.endColumn);
+    if (range.endLineNumber > this.endLineNumber) {
+      endLineNumber = range.endLineNumber;
+      endColumn = range.endColumn;
+    } else if (range.endLineNumber == this.endLineNumber) {
+      endLineNumber = range.endLineNumber;
+      endColumn = math.max(range.endColumn, this.endColumn);
     } else {
-      endLineNumber = a.endLineNumber;
-      endColumn = a.endColumn;
+      endLineNumber = this.endLineNumber;
+      endColumn = this.endColumn;
     }
 
     return Range(startLineNumber, startColumn, endLineNumber, endColumn);
   }
 
   /// A intersection of the two ranges.
-  Range? intersectRanges(IRange range) => intersectRangesOf(this, range);
-
-  /// A intersection of the two ranges.
-  static Range? intersectRangesOf(IRange a, IRange b) {
-    var resultStartLineNumber = a.startLineNumber;
-    var resultStartColumn = a.startColumn;
-    var resultEndLineNumber = a.endLineNumber;
-    var resultEndColumn = a.endColumn;
-    final otherStartLineNumber = b.startLineNumber;
-    final otherStartColumn = b.startColumn;
-    final otherEndLineNumber = b.endLineNumber;
-    final otherEndColumn = b.endColumn;
+  Range? intersectRanges(Range range) {
+    var resultStartLineNumber = startLineNumber;
+    var resultStartColumn = startColumn;
+    var resultEndLineNumber = endLineNumber;
+    var resultEndColumn = endColumn;
+    final otherStartLineNumber = range.startLineNumber;
+    final otherStartColumn = range.startColumn;
+    final otherEndLineNumber = range.endLineNumber;
+    final otherEndColumn = range.endColumn;
 
     if (resultStartLineNumber < otherStartLineNumber) {
       resultStartLineNumber = otherStartLineNumber;
@@ -235,39 +222,30 @@ class Range implements IRange {
     );
   }
 
-  /// Test if this range equals other.
-  bool equalsRange(IRange? other) => equalsRangeOf(this, other);
+  /// Test if the ends of this range equal those of [range].
+  ///
+  /// Unlike `==`, this ignores the direction of a selection.
+  bool equalsRange(Range? range) =>
+      range != null &&
+      startLineNumber == range.startLineNumber &&
+      startColumn == range.startColumn &&
+      endLineNumber == range.endLineNumber &&
+      endColumn == range.endColumn;
 
-  /// Test if range `a` equals `b`.
-  static bool equalsRangeOf(IRange? a, IRange? b) {
-    if (a == null && b == null) {
-      return true;
-    }
-    return a != null &&
-        b != null &&
-        a.startLineNumber == b.startLineNumber &&
-        a.startColumn == b.startColumn &&
-        a.endLineNumber == b.endLineNumber &&
-        a.endColumn == b.endColumn;
-  }
+  /// A plain range never equals a selection, which also has a direction.
+  @override
+  bool operator ==(Object other) =>
+      other is Range && other.runtimeType == runtimeType && equalsRange(other);
 
-  /// Return the end position (which will be after or equal to the start
-  /// position).
-  Position getEndPosition() => getEndPositionOf(this);
+  @override
+  int get hashCode =>
+      Object.hash(startLineNumber, startColumn, endLineNumber, endColumn);
 
-  /// Return the end position (which will be after or equal to the start
-  /// position).
-  static Position getEndPositionOf(IRange range) =>
-      Position(range.endLineNumber, range.endColumn);
+  /// The end position (which will be after or equal to the start position).
+  Position get endPosition => Position(endLineNumber, endColumn);
 
-  /// Return the start position (which will be before or equal to the end
-  /// position).
-  Position getStartPosition() => getStartPositionOf(this);
-
-  /// Return the start position (which will be before or equal to the end
-  /// position).
-  static Position getStartPositionOf(IRange range) =>
-      Position(range.startLineNumber, range.startColumn);
+  /// The start position (which will be before or equal to the end position).
+  Position get startPosition => Position(startLineNumber, startColumn);
 
   /// Transform to a user presentable string representation.
   @override
@@ -285,26 +263,12 @@ class Range implements IRange {
       Range(startLineNumber, startColumn, endLineNumber, endColumn);
 
   /// Create a new empty range using this range's start position.
-  Range collapseToStart() => collapseToStartOf(this);
-
-  /// Create a new empty range using this range's start position.
-  static Range collapseToStartOf(IRange range) => Range(
-    range.startLineNumber,
-    range.startColumn,
-    range.startLineNumber,
-    range.startColumn,
-  );
+  Range collapseToStart() =>
+      Range(startLineNumber, startColumn, startLineNumber, startColumn);
 
   /// Create a new empty range using this range's end position.
-  Range collapseToEnd() => collapseToEndOf(this);
-
-  /// Create a new empty range using this range's end position.
-  static Range collapseToEndOf(IRange range) => Range(
-    range.endLineNumber,
-    range.endColumn,
-    range.endLineNumber,
-    range.endColumn,
-  );
+  Range collapseToEnd() =>
+      Range(endLineNumber, endColumn, endLineNumber, endColumn);
 
   /// Moves the range by the given amount of lines.
   Range delta(int lineCount) => Range(
@@ -315,40 +279,24 @@ class Range implements IRange {
   );
 
   /// Test if this range starts and ends on the same line.
-  bool isSingleLine() => startLineNumber == endLineNumber;
+  bool get isSingleLine => startLineNumber == endLineNumber;
 
-  static Range fromPositions(IPosition start, [IPosition? end]) {
-    end ??= start;
-    return Range(start.lineNumber, start.column, end.lineNumber, end.column);
-  }
-
-  /// Create a `Range` from an `IRange`.
-  static Range? lift(IRange? range) {
-    if (range == null) {
-      return null;
-    }
-    return Range(
-      range.startLineNumber,
-      range.startColumn,
-      range.endLineNumber,
-      range.endColumn,
-    );
-  }
-
-  /// Test if `obj` is an `IRange`.
-  static bool isIRange(Object? obj) => obj is IRange;
+  /// Test if this range spans multiple lines.
+  bool get spansMultipleLines => endLineNumber > startLineNumber;
 
   /// Test if the two ranges are touching in any way.
-  static bool areIntersectingOrTouching(IRange a, IRange b) {
-    // Check if `a` is before `b`
-    if (a.endLineNumber < b.startLineNumber ||
-        (a.endLineNumber == b.startLineNumber && a.endColumn < b.startColumn)) {
+  bool isIntersectingOrTouching(Range range) {
+    // Check if this range is before `range`
+    if (endLineNumber < range.startLineNumber ||
+        (endLineNumber == range.startLineNumber &&
+            endColumn < range.startColumn)) {
       return false;
     }
 
-    // Check if `b` is before `a`
-    if (b.endLineNumber < a.startLineNumber ||
-        (b.endLineNumber == a.startLineNumber && b.endColumn < a.startColumn)) {
+    // Check if `range` is before this range
+    if (range.endLineNumber < startLineNumber ||
+        (range.endLineNumber == startLineNumber &&
+            range.endColumn < startColumn)) {
       return false;
     }
 
@@ -356,20 +304,20 @@ class Range implements IRange {
     return true;
   }
 
-  /// Test if the two ranges are intersecting. If the ranges are touching it
-  /// returns true.
-  static bool areIntersecting(IRange a, IRange b) {
-    // Check if `a` is before `b`
-    if (a.endLineNumber < b.startLineNumber ||
-        (a.endLineNumber == b.startLineNumber &&
-            a.endColumn <= b.startColumn)) {
+  /// Test if the two ranges are intersecting. If they only touch, the result
+  /// will be false; upstream's comment says otherwise.
+  bool isIntersecting(Range range) {
+    // Check if this range is before `range`
+    if (endLineNumber < range.startLineNumber ||
+        (endLineNumber == range.startLineNumber &&
+            endColumn <= range.startColumn)) {
       return false;
     }
 
-    // Check if `b` is before `a`
-    if (b.endLineNumber < a.startLineNumber ||
-        (b.endLineNumber == a.startLineNumber &&
-            b.endColumn <= a.startColumn)) {
+    // Check if `range` is before this range
+    if (range.endLineNumber < startLineNumber ||
+        (range.endLineNumber == startLineNumber &&
+            range.endColumn <= startColumn)) {
       return false;
     }
 
@@ -378,18 +326,18 @@ class Range implements IRange {
   }
 
   /// Test if the two ranges are intersecting, but not touching at all.
-  static bool areOnlyIntersecting(IRange a, IRange b) {
-    // Check if `a` is before `b`
-    if (a.endLineNumber < (b.startLineNumber - 1) ||
-        (a.endLineNumber == b.startLineNumber &&
-            a.endColumn < (b.startColumn - 1))) {
+  bool isOnlyIntersecting(Range range) {
+    // Check if this range is before `range`
+    if (endLineNumber < (range.startLineNumber - 1) ||
+        (endLineNumber == range.startLineNumber &&
+            endColumn < (range.startColumn - 1))) {
       return false;
     }
 
-    // Check if `b` is before `a`
-    if (b.endLineNumber < (a.startLineNumber - 1) ||
-        (b.endLineNumber == a.startLineNumber &&
-            b.endColumn < (a.startColumn - 1))) {
+    // Check if `range` is before this range
+    if (range.endLineNumber < (startLineNumber - 1) ||
+        (range.endLineNumber == startLineNumber &&
+            range.endColumn < (startColumn - 1))) {
       return false;
     }
 
@@ -400,7 +348,7 @@ class Range implements IRange {
   /// A function that compares ranges, useful for sorting ranges.
   /// It will first compare ranges on the startPosition and then on the
   /// endPosition.
-  static int compareRangesUsingStarts(IRange? a, IRange? b) {
+  static int compareRangesUsingStarts(Range? a, Range? b) {
     if (a != null && b != null) {
       // Callers pass columns beyond 32 bits, which upstream wraps with `| 0`.
       final aStartLineNumber = a.startLineNumber.toSigned(32);
@@ -431,7 +379,7 @@ class Range implements IRange {
   /// A function that compares ranges, useful for sorting ranges.
   /// It will first compare ranges on the endPosition and then on the
   /// startPosition.
-  static int compareRangesUsingEnds(IRange a, IRange b) {
+  static int compareRangesUsingEnds(Range a, Range b) {
     if (a.endLineNumber == b.endLineNumber) {
       if (a.endColumn == b.endColumn) {
         if (a.startLineNumber == b.startLineNumber) {
@@ -443,10 +391,6 @@ class Range implements IRange {
     }
     return a.endLineNumber - b.endLineNumber;
   }
-
-  /// Test if the range spans multiple lines.
-  static bool spansMultipleLines(IRange range) =>
-      range.endLineNumber > range.startLineNumber;
 
   Map<String, Object?> toJson() => {
     'startLineNumber': startLineNumber,

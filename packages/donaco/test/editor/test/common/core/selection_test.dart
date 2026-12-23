@@ -6,25 +6,25 @@ import 'package:donaco/src/editor/common/core/selection.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final forward = Selection(1, 2, 3, 4);
-  final backward = Selection(3, 4, 1, 2);
+  const forward = Selection(1, 2, 3, 4);
+  const backward = Selection(3, 4, 1, 2);
 
   test('keeps its orientation while the range is ordered', () {
     expect(backward.toString(), '[3,4 -> 1,2]');
     expect(Range.lift(backward).toString(), '[1,2 -> 3,4]');
-    expect(backward.getSelectionStart().toString(), '(3,4)');
-    expect(backward.getPosition().toString(), '(1,2)');
+    expect(backward.selectionStart.toString(), '(3,4)');
+    expect(backward.position.toString(), '(1,2)');
   });
 
   test('direction', () {
-    expect(forward.getDirection(), SelectionDirection.ltr);
-    expect(backward.getDirection(), SelectionDirection.rtl);
-    expect(Selection(2, 5, 2, 1).getDirection(), SelectionDirection.rtl);
-    expect(Selection(1, 1, 1, 1).getDirection(), SelectionDirection.ltr);
+    expect(forward.direction, SelectionDirection.ltr);
+    expect(backward.direction, SelectionDirection.rtl);
+    expect(const Selection(2, 5, 2, 1).direction, SelectionDirection.rtl);
+    expect(const Selection(1, 1, 1, 1).direction, SelectionDirection.ltr);
   });
 
   test('moving an end keeps the direction, also through Range', () {
-    final Range range = backward;
+    const Range range = backward;
     expect(range.setEndPosition(5, 6).toString(), '[5,6 -> 1,2]');
     expect(range.setStartPosition(1, 1).toString(), '[3,4 -> 1,1]');
     expect(forward.setEndPosition(5, 6).toString(), '[1,2 -> 5,6]');
@@ -38,27 +38,26 @@ void main() {
       Selection.fromPositions(start, const Position(1, 2)).toString(),
       '[3,4 -> 1,2]',
     );
+    expect(Selection.fromRange(forward, .rtl).toString(), '[3,4 -> 1,2]');
     expect(
-      Selection.fromRange(forward, SelectionDirection.rtl).toString(),
-      '[3,4 -> 1,2]',
-    );
-    expect(
-      Selection.createWithDirection(
-        1,
-        2,
-        3,
-        4,
-        SelectionDirection.rtl,
-      ).toString(),
+      const Selection.withDirection(1, 2, 3, 4, .rtl).toString(),
       '[3,4 -> 1,2]',
     );
   });
 
   test('equality looks at the orientation', () {
     expect(forward.equalsRange(backward), isTrue);
-    expect(forward.equalsSelection(backward), isFalse);
+    expect(forward == backward, isFalse);
+    // Not constant, so that the two are different objects.
+    final copy = Selection.fromRange(forward, .ltr);
+    expect(copy, forward);
+    expect(copy.hashCode, forward.hashCode);
+    expect(forward, isNot(const Selection(9, 2, 3, 4)));
+    expect(forward, isNot(const Selection(1, 9, 3, 4)));
+    expect(forward, isNot(const Selection(1, 2, 9, 4)));
+    expect(forward, isNot(const Selection(1, 2, 3, 9)));
     expect(
-      Selection.selectionsArrEqual([forward], [Selection(1, 2, 3, 4)]),
+      Selection.selectionsArrEqual([forward], [const Selection(1, 2, 3, 4)]),
       isTrue,
     );
     expect(Selection.selectionsArrEqual([forward], [backward]), isFalse);

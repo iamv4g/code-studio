@@ -28,7 +28,7 @@ class RgbaScenario extends Scenario {
     return [
       fields(a),
       fields(b),
-      a.equals(b),
+      a == b,
       fields(RGBA8.empty),
       RGBA8.clamp(components[0]),
     ];

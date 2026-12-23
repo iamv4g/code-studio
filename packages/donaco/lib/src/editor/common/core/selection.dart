@@ -1,21 +1,7 @@
+import 'package:meta/meta.dart';
+
 import 'position.dart';
 import 'range.dart';
-
-/// A selection in the editor.
-/// The selection is a range that has an orientation.
-abstract interface class ISelection {
-  /// The line number on which the selection has started.
-  int get selectionStartLineNumber;
-
-  /// The column on `selectionStartLineNumber` where the selection has started.
-  int get selectionStartColumn;
-
-  /// The line number on which the selection has ended.
-  int get positionLineNumber;
-
-  /// The column on `positionLineNumber` where the selection has ended.
-  int get positionColumn;
-}
 
 /// The direction of a selection.
 enum SelectionDirection {
@@ -28,30 +14,59 @@ enum SelectionDirection {
 
 /// A selection in the editor.
 /// The selection is a range that has an orientation.
-class Selection extends Range implements ISelection {
-  Selection(
-    this.selectionStartLineNumber,
-    this.selectionStartColumn,
-    this.positionLineNumber,
-    this.positionColumn,
-  ) : super(
-        selectionStartLineNumber,
-        selectionStartColumn,
-        positionLineNumber,
-        positionColumn,
+///
+/// It also takes the place of upstream's `ISelection`.
+@immutable
+class const Selection(
+  super.selectionStartLineNumber,
+  super.selectionStartColumn,
+  super.positionLineNumber,
+  super.positionColumn,
+) extends Range {
+  /// The line number on which the selection has started.
+  final int selectionStartLineNumber = selectionStartLineNumber;
+
+  /// The column on `selectionStartLineNumber` where the selection has started.
+  final int selectionStartColumn = selectionStartColumn;
+
+  /// The line number on which the selection has ended.
+  final int positionLineNumber = positionLineNumber;
+
+  /// The column on `positionLineNumber` where the selection has ended.
+  final int positionColumn = positionColumn;
+
+  /// Creates a selection from one or two positions.
+  new fromPositions(Position start, [Position? end])
+    : this(
+        start.lineNumber,
+        start.column,
+        (end ?? start).lineNumber,
+        (end ?? start).column,
       );
 
-  @override
-  final int selectionStartLineNumber;
+  /// Creates a selection from a range, given a direction.
+  new fromRange(Range range, SelectionDirection direction)
+    : this.withDirection(
+        range.startLineNumber,
+        range.startColumn,
+        range.endLineNumber,
+        range.endColumn,
+        direction,
+      );
 
-  @override
-  final int selectionStartColumn;
-
-  @override
-  final int positionLineNumber;
-
-  @override
-  final int positionColumn;
+  /// Creates a selection from the ends of its range and a direction.
+  const new withDirection(
+    int startLineNumber,
+    int startColumn,
+    int endLineNumber,
+    int endColumn,
+    SelectionDirection direction,
+  ) : this(
+        direction == .ltr ? startLineNumber : endLineNumber,
+        direction == .ltr ? startColumn : endColumn,
+        direction == .ltr ? endLineNumber : startLineNumber,
+        direction == .ltr ? endColumn : startColumn,
+      );
 
   /// Transform to a human-readable representation.
   @override
@@ -59,94 +74,62 @@ class Selection extends Range implements ISelection {
       '[$selectionStartLineNumber,$selectionStartColumn -> '
       '$positionLineNumber,$positionColumn]';
 
-  /// Test if equals other selection.
-  bool equalsSelection(ISelection other) => selectionsEqual(this, other);
+  /// Test if equals other selection, including the direction.
+  @override
+  bool operator ==(Object other) =>
+      other is Selection &&
+      selectionStartLineNumber == other.selectionStartLineNumber &&
+      selectionStartColumn == other.selectionStartColumn &&
+      positionLineNumber == other.positionLineNumber &&
+      positionColumn == other.positionColumn;
 
-  /// Test if the two selections are equal.
-  static bool selectionsEqual(ISelection a, ISelection b) =>
-      a.selectionStartLineNumber == b.selectionStartLineNumber &&
-      a.selectionStartColumn == b.selectionStartColumn &&
-      a.positionLineNumber == b.positionLineNumber &&
-      a.positionColumn == b.positionColumn;
+  @override
+  int get hashCode => Object.hash(
+    selectionStartLineNumber,
+    selectionStartColumn,
+    positionLineNumber,
+    positionColumn,
+  );
 
-  /// Get directions (LTR or RTL).
-  SelectionDirection getDirection() {
-    if (selectionStartLineNumber == startLineNumber &&
-        selectionStartColumn == startColumn) {
-      return SelectionDirection.ltr;
-    }
-    return SelectionDirection.rtl;
-  }
+  /// The direction (LTR or RTL).
+  SelectionDirection get direction =>
+      selectionStartLineNumber == startLineNumber &&
+          selectionStartColumn == startColumn
+      ? .ltr
+      : .rtl;
 
   /// Create a new selection with a different `positionLineNumber` and
   /// `positionColumn`.
   @override
-  Selection setEndPosition(int endLineNumber, int endColumn) {
-    if (getDirection() == SelectionDirection.ltr) {
-      return Selection(startLineNumber, startColumn, endLineNumber, endColumn);
-    }
-    return Selection(endLineNumber, endColumn, startLineNumber, startColumn);
-  }
+  Selection setEndPosition(int endLineNumber, int endColumn) => .withDirection(
+    startLineNumber,
+    startColumn,
+    endLineNumber,
+    endColumn,
+    direction,
+  );
 
-  /// Get the position at `positionLineNumber` and `positionColumn`.
-  Position getPosition() => Position(positionLineNumber, positionColumn);
+  /// The position at `positionLineNumber` and `positionColumn`.
+  Position get position => Position(positionLineNumber, positionColumn);
 
-  /// Get the position at the start of the selection.
-  Position getSelectionStart() =>
+  /// The position at the start of the selection.
+  Position get selectionStart =>
       Position(selectionStartLineNumber, selectionStartColumn);
 
   /// Create a new selection with a different `selectionStartLineNumber` and
   /// `selectionStartColumn`.
   @override
-  Selection setStartPosition(int startLineNumber, int startColumn) {
-    if (getDirection() == SelectionDirection.ltr) {
-      return Selection(startLineNumber, startColumn, endLineNumber, endColumn);
-    }
-    return Selection(endLineNumber, endColumn, startLineNumber, startColumn);
-  }
-
-  // ----
-
-  /// Create a `Selection` from one or two positions
-  static Selection fromPositions(IPosition start, [IPosition? end]) {
-    end ??= start;
-    return Selection(
-      start.lineNumber,
-      start.column,
-      end.lineNumber,
-      end.column,
-    );
-  }
-
-  /// Creates a `Selection` from a range, given a direction.
-  static Selection fromRange(Range range, SelectionDirection direction) {
-    if (direction == SelectionDirection.ltr) {
-      return Selection(
-        range.startLineNumber,
-        range.startColumn,
-        range.endLineNumber,
-        range.endColumn,
+  Selection setStartPosition(int startLineNumber, int startColumn) =>
+      .withDirection(
+        startLineNumber,
+        startColumn,
+        endLineNumber,
+        endColumn,
+        direction,
       );
-    } else {
-      return Selection(
-        range.endLineNumber,
-        range.endColumn,
-        range.startLineNumber,
-        range.startColumn,
-      );
-    }
-  }
 
-  /// Create a `Selection` from an `ISelection`.
-  static Selection liftSelection(ISelection sel) => Selection(
-    sel.selectionStartLineNumber,
-    sel.selectionStartColumn,
-    sel.positionLineNumber,
-    sel.positionColumn,
-  );
-
-  /// `a` equals `b`.
-  static bool selectionsArrEqual(List<ISelection>? a, List<ISelection>? b) {
+  /// Test if two lists have equal selections in the same order.
+  static bool selectionsArrEqual(List<Selection>? a, List<Selection>? b) {
     if (a == null || b == null) {
       return a == null && b == null;
     }
@@ -154,29 +137,11 @@ class Selection extends Range implements ISelection {
       return false;
     }
     for (var i = 0; i < a.length; i++) {
-      if (!selectionsEqual(a[i], b[i])) {
+      if (a[i] != b[i]) {
         return false;
       }
     }
     return true;
-  }
-
-  /// Test if `obj` is an `ISelection`.
-  static bool isISelection(Object? obj) => obj is ISelection;
-
-  /// Create with a direction.
-  static Selection createWithDirection(
-    int startLineNumber,
-    int startColumn,
-    int endLineNumber,
-    int endColumn,
-    SelectionDirection direction,
-  ) {
-    if (direction == SelectionDirection.ltr) {
-      return Selection(startLineNumber, startColumn, endLineNumber, endColumn);
-    }
-
-    return Selection(endLineNumber, endColumn, startLineNumber, startColumn);
   }
 
   @override

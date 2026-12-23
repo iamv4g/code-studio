@@ -6,7 +6,7 @@ import 'package:donaco/src/editor/common/core/range.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final range = Range(1, 2, 3, 4);
+  const range = Range(1, 2, 3, 4);
 
   test('insert is an empty range that moves markers', () {
     final operation = EditOperation.insert(const Position(2, 3), 'text');

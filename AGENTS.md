@@ -11,6 +11,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 ## Rules
 
 - **Upstream is the specification.** Match its behavior and its tests. Write a deliberate difference down in `port/notes/`.
+- **Write native Dart.** Behavior comes from upstream, expression from Dart: primary and named constructors, sealed classes, records, patterns, extension types, dot shorthands. See [port/notes/style.md](port/notes/style.md).
 - **Never edit `upstream/`.**
 - **No AI attribution** in commits, pull requests or release notes: no co-author line, no "generated with". A hook and CI reject it.
 - **English** in code, comments, documents, commits and pull requests. Talk to the owner in Vietnamese.
