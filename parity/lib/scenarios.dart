@@ -4,8 +4,11 @@ library;
 import 'scenario.dart';
 import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
+import 'scenarios/column_range.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/eol_counter.dart';
+import 'scenarios/errors.dart';
+import 'scenarios/offset_range.dart';
 import 'scenarios/position.dart';
 import 'scenarios/range.dart';
 import 'scenarios/rgba.dart';
@@ -15,8 +18,11 @@ import 'scenarios/uint.dart';
 const scenarios = <Scenario>[
   CharCodeScenario(),
   CharacterClassifierScenario(),
+  ColumnRangeScenario(),
   EditOperationScenario(),
   EolCounterScenario(),
+  ErrorsScenario(),
+  OffsetRangeScenario(),
   PositionScenario(),
   RangeScenario(),
   RgbaScenario(),

@@ -1,5 +1,11 @@
 {
  "src/vs/base/common/charCode.ts": {},
+ "src/vs/base/common/errors.ts": {
+  "ErrorListenerCallback": {"members":0,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ErrorListenerUnbind": {"members":0,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "SerializedError": {"members":7,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "V8CallSite": {"members":14,"methods":14,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/base/common/uint.ts": {},
  "src/vs/editor/browser/config/charWidthReader.ts": {},
  "src/vs/editor/browser/config/domFontInfo.ts": {},

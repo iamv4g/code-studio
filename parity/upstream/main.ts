@@ -2,8 +2,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { characterClassifier } from './characterClassifier.js';
 import { charCode } from './charCode.js';
+import { columnRange } from './columnRange.js';
 import { editOperation } from './editOperation.js';
 import { eolCounter } from './eolCounter.js';
+import { errors } from './errors.js';
+import { offsetRange } from './offsetRange.js';
 import { position } from './position.js';
 import { range } from './range.js';
 import { rgba } from './rgba.js';
@@ -13,8 +16,11 @@ import { uint } from './uint.js';
 const scenarios: Record<string, (input: any) => unknown> = {
 	characterClassifier,
 	charCode,
+	columnRange,
 	editOperation,
 	eolCounter,
+	errors,
+	offsetRange,
 	position,
 	range,
 	rgba,

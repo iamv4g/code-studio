@@ -1,6 +1,8 @@
 /// The contract between the generated inputs and the two implementations.
 library;
 
+import 'package:donaco/donaco.dart';
+
 /// A module to compare. The TypeScript side has a function with the same name
 /// in `parity/upstream/`.
 abstract class Scenario {
@@ -37,4 +39,16 @@ class Rng {
 int coordinate(Rng rng) {
   const large = [0x7fffffff, 0x80000000, 0x100000002, 0x1ffffffffffff0];
   return rng.below(20) == 0 ? large[rng.below(4)] : 1 + rng.below(4);
+}
+
+/// Returns the result of [body], or the message of the bug it reports.
+///
+/// For scenarios that go on after an error. The messages are upstream's own,
+/// so they must be the same.
+Object? attempt(Object? Function() body) {
+  try {
+    return body();
+  } on BugIndicatingError catch (error) {
+    return {'bug': error.message};
+  }
 }

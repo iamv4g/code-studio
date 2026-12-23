@@ -1,5 +1,6 @@
 upstream	package	status	lines	dart	tests	note
 src/vs/base/common/charCode.ts	donaco	verified	450	packages/donaco/lib/src/base/common/char_code.dart	packages/donaco/test/base/test/common/char_code_test.dart	
+src/vs/base/common/errors.ts	donaco	verified	357	packages/donaco/lib/src/base/common/errors.dart	packages/donaco/test/base/test/common/errors_test.dart	Only what the editor uses; port/notes/base.md lists the rest
 src/vs/base/common/uint.ts	donaco	verified	59	packages/donaco/lib/src/base/common/uint.dart	packages/donaco/test/base/test/common/uint_test.dart	
 src/vs/editor/browser/config/charWidthReader.ts	fonaco	todo	143			
 src/vs/editor/browser/config/domFontInfo.ts	fonaco	todo	27			
@@ -199,11 +200,11 @@ src/vs/editor/common/core/misc/rgba.ts	donaco	verified	57	packages/donaco/lib/sr
 src/vs/editor/common/core/misc/textModelDefaults.ts	donaco	verified	17	packages/donaco/lib/src/editor/common/core/misc/text_model_defaults.dart	packages/donaco/test/editor/test/common/core/misc/text_model_defaults_test.dart	
 src/vs/editor/common/core/position.ts	donaco	verified	184	packages/donaco/lib/src/editor/common/core/position.dart	packages/donaco/test/editor/test/common/core/position_test.dart	
 src/vs/editor/common/core/range.ts	donaco	verified	520	packages/donaco/lib/src/editor/common/core/range.dart	packages/donaco/test/editor/test/common/core/range_test.dart	
-src/vs/editor/common/core/ranges/columnRange.ts	donaco	todo	41			
+src/vs/editor/common/core/ranges/columnRange.ts	donaco	verified	41	packages/donaco/lib/src/editor/common/core/ranges/column_range.dart	packages/donaco/test/editor/test/common/core/ranges/column_range_test.dart	
 src/vs/editor/common/core/ranges/lineRange.ts	donaco	todo	414			
-src/vs/editor/common/core/ranges/offsetRange.ts	donaco	todo	290			
+src/vs/editor/common/core/ranges/offsetRange.ts	donaco	verified	290	packages/donaco/lib/src/editor/common/core/ranges/offset_range.dart	packages/donaco/test/editor/test/common/core/ranges/offset_range_test.dart	
 src/vs/editor/common/core/ranges/rangeMapping.ts	donaco	todo	73			
-src/vs/editor/common/core/ranges/rangeSingleLine.ts	donaco	todo	29			
+src/vs/editor/common/core/ranges/rangeSingleLine.ts	donaco	verified	29	packages/donaco/lib/src/editor/common/core/ranges/range_single_line.dart	packages/donaco/test/editor/test/common/core/ranges/range_single_line_test.dart	
 src/vs/editor/common/core/selection.ts	donaco	verified	220	packages/donaco/lib/src/editor/common/core/selection.dart	packages/donaco/test/editor/test/common/core/selection_test.dart	
 src/vs/editor/common/core/stringBuilder.ts	donaco	todo	146			
 src/vs/editor/common/core/text/abstractText.ts	donaco	todo	130			
