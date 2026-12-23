@@ -3,12 +3,14 @@
 /// Each fault is tried against stored upstream results, first a few and then,
 /// if those agree, all of them after the tests of the file's ledger row. The
 /// order is by cost. A file of our own, which has no row, is tried with the test
-/// at the same place under `test/`. A fault nothing notices is a survivor: add a test, or explain in `port/ledger/equivalent_mutants.tsv`
-/// why it cannot change the behavior.
+/// at the same place under `test/`. A fault nothing notices is a survivor: add a
+/// test, or explain in `port/ledger/equivalent_mutants.tsv` why it cannot change
+/// the behavior.
 ///
-/// Usage: dart run tools/mutate.dart [--changed=GIT_REF | FILE...]
+/// Usage: dart run tools/mutate.dart [--part=I/N] [--changed=GIT_REF | FILE...]
 ///
-/// Without an argument it tries every file of `donaco`. Run
+/// Without a file it tries every file of `donaco`. With `--part` it tries only
+/// each Nth fault of a file, for CI, which tries the parts side by side. Run
 /// `dart run parity/bin/parity.dart` first; it stores the upstream results.
 library;
 
@@ -21,10 +23,10 @@ import 'package:code_studio_tools/mutants.dart';
 
 enum _Outcome { tests, parity, timeout, invalid, survived }
 
-/// The limit for one run of the unchanged file.
+/// The limit for each step with the unchanged file.
 const _baselineLimit = Duration(minutes: 5);
 
-/// The shortest limit for one run with a fault.
+/// The shortest limit for one step with a fault.
 const _minimumLimit = Duration(seconds: 20);
 
 /// The memory for the objects of one run, in megabytes.
@@ -37,7 +39,20 @@ const _heapLimit = 1024;
 /// A pair of files with inputs and their upstream results.
 typedef _Stored = ({String cases, String results});
 
-Future<void> main(List<String> arguments) async {
+Future<void> main(List<String> allArguments) async {
+  const partOption = '--part=';
+  final arguments = [
+    for (final argument in allArguments)
+      if (!argument.startsWith(partOption)) argument,
+  ];
+  final part = Part.parse(
+    allArguments
+        .firstWhere(
+          (argument) => argument.startsWith(partOption),
+          orElse: () => '${partOption}1/1',
+        )
+        .substring(partOption.length),
+  );
   final ported = [
     for (final unit in parseUnits(
       File('port/ledger/units.tsv').readAsStringSync(),
@@ -102,7 +117,7 @@ Future<void> main(List<String> arguments) async {
         _Worker('${temp.path}/$i', quick, all),
     ];
     for (final unit in selected) {
-      unexplained += await _mutate(unit, workers, explained);
+      unexplained += await _mutate(unit, part, workers, explained);
     }
   } finally {
     temp.deleteSync(recursive: true);
@@ -131,26 +146,27 @@ Future<String> _writeFirst(String source, String target) async {
 
 Future<int> _mutate(
   Unit unit,
+  Part part,
   List<_Worker> workers,
   Set<(String, String)> explained,
 ) async {
   final source = File(unit.dart).readAsStringSync();
-  final mutants = createMutants(source);
+  final mutants = part.of(createMutants(source));
+  if (mutants.isEmpty) return 0;
   // Without this, a broken setup would look like perfect tests.
-  final baseline = await workers.first.attempt(
-    unit,
-    source,
-    limit: _baselineLimit,
-  );
+  final baseline = await workers.first.attempt(unit, source, limits: const {});
   if (baseline != _Outcome.survived) {
     stderr.writeln('${unit.dart}: the unchanged file fails ($baseline).');
     exit(2);
   }
 
   // A fault that ends in a loop counts as found. A run that is only slow, as
-  // when all workers are busy, must not.
-  final slowest = workers.first.slowest * 4;
-  final limit = slowest > _minimumLimit ? slowest : _minimumLimit;
+  // when all workers are busy, must not. Each step has its own limit: the last
+  // one takes ten times as long as the first, which finds most loops.
+  final limits = {
+    for (final MapEntry(:key, :value) in workers.first.durations.entries)
+      key: value * 4 > _minimumLimit ? value * 4 : _minimumLimit,
+  };
 
   final outcomes = <Mutant, _Outcome>{};
   final queue = mutants.reversed.toList();
@@ -162,7 +178,7 @@ Future<int> _mutate(
           outcomes[mutant] = await worker.attempt(
             unit,
             mutant.apply(source),
-            limit: limit,
+            limits: limits,
           );
         }
         worker.restore(unit, source);
@@ -217,10 +233,13 @@ class _Worker {
   final _Stored quick;
   final _Stored all;
 
-  /// The longest run of the last [attempt].
-  Duration slowest = Duration.zero;
+  /// The time that each step of the last [attempt] took.
+  final Map<String, Duration> durations = {};
 
-  late Duration _limit;
+  late Map<String, Duration> _limits;
+
+  /// The scenario that found the last fault, which often finds the next one.
+  String? _lastScenario;
 
   void restore(Unit unit, String source) =>
       File('$root/${unit.dart}').writeAsStringSync(source);
@@ -228,12 +247,12 @@ class _Worker {
   Future<_Outcome> attempt(
     Unit unit,
     String source, {
-    required Duration limit,
+    required Map<String, Duration> limits,
   }) async {
-    _limit = limit;
-    slowest = Duration.zero;
+    _limits = limits;
+    durations.clear();
     restore(unit, source);
-    final early = await _replay(quick);
+    final early = await _replay(quick, first: _lastScenario ?? '');
     if (early != null) return early;
     for (final test in unit.testPaths) {
       final failure = await _run([test], _Outcome.tests);
@@ -242,10 +261,13 @@ class _Worker {
     return await _replay(all) ?? _Outcome.survived;
   }
 
-  Future<_Outcome?> _replay(_Stored stored) => _run([
+  /// Tries [stored] inputs, with those of the scenario [first] at the start if
+  /// it is not null.
+  Future<_Outcome?> _replay(_Stored stored, {String? first}) => _run([
     'parity/bin/replay.dart',
     stored.cases,
     stored.results,
+    ?first,
   ], _Outcome.parity);
 
   Future<_Outcome?> _run(List<String> arguments, _Outcome onFailure) async {
@@ -255,25 +277,28 @@ class _Worker {
       '--packages=.dart_tool/package_config.json',
       ...arguments,
     ], workingDirectory: root);
-    final output = Future.wait([
-      process.stdout.drain<void>(),
-      process.stderr.drain<void>(),
-    ]);
+    final output = process.stdout.transform(utf8.decoder).join();
+    final errors = process.stderr.drain<void>();
+    // The file with the inputs or the test.
+    final step = arguments[arguments.length > 1 ? 1 : 0];
     var timedOut = false;
     final code = await process.exitCode.timeout(
-      _limit,
+      _limits[step] ?? _baselineLimit,
       onTimeout: () {
         timedOut = true;
         process.kill(ProcessSignal.sigkill);
         return process.exitCode;
       },
     );
-    await output;
-    if (watch.elapsed > slowest) slowest = watch.elapsed;
+    final printed = await output;
+    await errors;
+    durations[step] = watch.elapsed;
     if (timedOut) return _Outcome.timeout;
     // The VM's exit code for a compile error.
     if (code == 254) return _Outcome.invalid;
-    return code == 0 ? null : onFailure;
+    if (code == 0) return null;
+    if (onFailure == .parity && printed.isNotEmpty) _lastScenario = printed;
+    return onFailure;
   }
 }
 

@@ -36,4 +36,24 @@ List<int> f(int a, int b) {
       containsAll(['f: a > 0 => a >= 0 #1', 'f: a > 0 => a >= 0 #2']),
     );
   });
+
+  group('Part', () {
+    test('has each fault in one part', () {
+      final all = [for (var i = 0; i < 10; i++) i];
+      final parts = [for (var i = 1; i <= 4; i++) Part.parse('$i/4').of(all)];
+      expect(parts, [
+        [0, 4, 8],
+        [1, 5, 9],
+        [2, 6],
+        [3, 7],
+      ]);
+      expect(Part.parse('1/1').of(all), all);
+    });
+
+    test('takes no part that does not exist', () {
+      expect(() => Part.parse('0/4'), throwsArgumentError);
+      expect(() => Part.parse('5/4'), throwsArgumentError);
+      expect(() => Part.parse('x/4'), throwsFormatException);
+    });
+  });
 }

@@ -57,9 +57,15 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart run tools/check.dart ${{ matrix.platform }}
 
-  gates:
+  faults:
+    name: faults (${{ matrix.part }})
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,7 +84,36 @@ jobs:
       - name: Same results as upstream
         run: dart run parity/bin/parity.dart
       - name: Faults are noticed
-        if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: dart run tools/mutate.dart "--changed=$BASE"
+          PART: ${{ matrix.part }}
+        run: dart run tools/mutate.dart "--part=$PART" "--changed=$BASE"
+
+  # `main` requires this check. It must fail, not be skipped, when a part of the
+  # faults fails: GitHub takes a skipped check for a passed one.
+  gates:
+    needs: faults
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Faults are noticed
+        if: github.event_name == 'pull_request'
+        env:
+          FAULTS: ${{ needs.faults.result }}
+        run: test "$FAULTS" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: flutter pub get --enforce-lockfile
+      - run: npm ci --prefix parity --no-audit --no-fund
+      - run: dart run tools/fetch_upstream.dart
+      - name: Same results as upstream
+        run: dart run parity/bin/parity.dart
