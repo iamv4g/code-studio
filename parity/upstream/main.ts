@@ -1,30 +1,40 @@
 // Runs the original TypeScript. Usage: node upstream.mjs <cases.jsonl> <results.jsonl>
 import { runBatches } from '../batches.mjs';
-import { characterClassifier } from './characterClassifier.js';
+import { arraysFind } from './arraysFind.js';
 import { charCode } from './charCode.js';
+import { characterClassifier } from './characterClassifier.js';
 import { columnRange } from './columnRange.js';
 import { editOperation } from './editOperation.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
+import { lineRange } from './lineRange.js';
 import { offsetRange } from './offsetRange.js';
 import { position } from './position.js';
 import { range } from './range.js';
+import { rangeMapping } from './rangeMapping.js';
+import { rect } from './rect.js';
 import { rgba } from './rgba.js';
 import { selection } from './selection.js';
+import { textLength } from './textLength.js';
 import { uint } from './uint.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
-	characterClassifier,
+	arraysFind,
 	charCode,
+	characterClassifier,
 	columnRange,
 	editOperation,
 	eolCounter,
 	errors,
+	lineRange,
 	offsetRange,
 	position,
 	range,
+	rangeMapping,
+	rect,
 	rgba,
 	selection,
+	textLength,
 	uint,
 };
 

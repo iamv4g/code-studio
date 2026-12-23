@@ -1,4 +1,5 @@
 {
+ "src/vs/base/common/arraysFind.ts": {},
  "src/vs/base/common/charCode.ts": {},
  "src/vs/base/common/errors.ts": {
   "ErrorListenerCallback": {"members":0,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},

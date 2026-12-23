@@ -1,4 +1,13 @@
 {
+ "src/vs/base/test/common/arraysFind.test.ts": {
+  "active": [
+   "findLastMonotonous",
+   "findFirstMonotonous",
+   "MonotonousArray"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/charCode.test.ts": {
   "active": [
    "has good values"
