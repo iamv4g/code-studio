@@ -49,6 +49,22 @@ void main() {
       expect(edit.inverse(lines).apply(after), lines);
     });
 
+    test('a replacement after the last line', () {
+      final edit = LineEdit([
+        LineReplacement(LineRange(1, 5), ['a']),
+        LineReplacement(LineRange(5, 5), ['b']),
+      ]);
+      expect(edit.apply(['x', 'y']), ['a', 'b']);
+    });
+
+    test('the patch of an empty list starts without a separator', () {
+      final edit = LineEdit([
+        LineReplacement(LineRange(1, 1), []),
+        LineReplacement(LineRange(9, 9), ['a']),
+      ]);
+      expect(edit.humanReadablePatch([]), startsWith('---\n'));
+    });
+
     test('fromTextEdit joins replacements that share a line', () {
       final text = StringText('ab\ncd\nef');
       final textEdit = TextEdit(const [

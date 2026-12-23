@@ -150,10 +150,11 @@ class LineEdit(
 
     var lineDelta = 0;
 
-    for (final edits in replacements.splitBetween(
+    final groups = replacements.splitBetween(
       (e1, e2) => e1.lineRange.distanceToRange(e2.lineRange) > 5,
-    )) {
-      if (result.isNotEmpty) {
+    );
+    for (final (index, edits) in groups.indexed) {
+      if (index > 0) {
         result.add('---');
       }
 
@@ -202,7 +203,7 @@ class LineEdit(
     for (final edit in replacements) {
       final start = edit.lineRange.startLineNumber - 1;
       result
-        ..addAll(lines.getRange(currentLineIndex, start))
+        ..addAll(lines.skip(currentLineIndex).take(start - currentLineIndex))
         ..addAll(edit.newLines);
       currentLineIndex = edit.lineRange.endLineNumberExclusive - 1;
     }

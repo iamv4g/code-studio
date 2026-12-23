@@ -35,6 +35,7 @@ void main() {
         expect(decodeUtf16Le(_encode('a\ud83d'), 0, 2), 'a\ufffd');
         expect(decodeUtf16Le(_encode('\ude00😀'), 0, 3), '\ufffd😀');
         expect(decodeUtf16Le(_encode('\ufeff\ud83d'), 0, 2), '\ufeff\ud83d');
+        expect(decodeUtf16Le(_encode('\ufffe\ud83d'), 0, 2), '\ufffe\ud83d');
       },
     );
   });

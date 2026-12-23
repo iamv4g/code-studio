@@ -65,7 +65,7 @@ Object? _run(Scenario scenario, Object? input) {
   try {
     return scenario.run(input);
   } on Object {
-    // Error texts differ between the languages; that both fail is compared.
+    // The comparison reports this, also when upstream fails for the same input.
     return const {'threw': true};
   }
 }
