@@ -2,13 +2,13 @@
 ///
 /// Each fault is tried against stored upstream results, first a few and then,
 /// if those agree, all of them after the tests of the file's ledger row. The
-/// order is by cost. A fault nothing notices is a
-/// survivor: add a test, or explain in `port/ledger/equivalent_mutants.tsv`
+/// order is by cost. A file of our own, which has no row, is tried with the test
+/// at the same place under `test/`. A fault nothing notices is a survivor: add a test, or explain in `port/ledger/equivalent_mutants.tsv`
 /// why it cannot change the behavior.
 ///
 /// Usage: dart run tools/mutate.dart [--changed=GIT_REF | FILE...]
 ///
-/// Without an argument it tries every ported file. Run
+/// Without an argument it tries every file of `donaco`. Run
 /// `dart run parity/bin/parity.dart` first; it stores the upstream results.
 library;
 
@@ -38,11 +38,20 @@ const _heapLimit = 1024;
 typedef _Stored = ({String cases, String results});
 
 Future<void> main(List<String> arguments) async {
-  final units = [
+  final ported = [
     for (final unit in parseUnits(
       File('port/ledger/units.tsv').readAsStringSync(),
     ))
       if (unit.dart.startsWith('packages/donaco/')) unit,
+  ];
+  final units = [
+    ...ported,
+    ...ownUnits(ported, [
+      for (final entity in Directory(
+        'packages/donaco',
+      ).listSync(recursive: true))
+        if (entity is File) entity.path,
+    ]),
   ];
   final selected = switch (arguments) {
     [] => units,
@@ -54,7 +63,7 @@ Future<void> main(List<String> arguments) async {
       for (final path in arguments)
         units.firstWhere(
           (unit) => unit.dart == path,
-          orElse: () => throw ArgumentError('$path is not in the ledger'),
+          orElse: () => throw ArgumentError('$path is not a file of donaco'),
         ),
     ],
   };

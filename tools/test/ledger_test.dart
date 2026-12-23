@@ -57,4 +57,32 @@ void main() {
     );
     expect(upstreamTestOf('// nothing'), isNull);
   });
+
+  test('files that upstream does not have are units with their own test', () {
+    final ported = [
+      Unit(
+        upstream: 'src/vs/base/common/uint.ts',
+        package: 'donaco',
+        status: UnitStatus.verified,
+        dart: 'packages/donaco/lib/src/base/common/uint.dart',
+      ),
+    ];
+    final units = ownUnits(ported, [
+      'packages/donaco/lib/donaco.dart',
+      'packages/donaco/lib/src/base/common/uint.dart',
+      'packages/donaco/lib/src/base/common/reg_exp.dart',
+      'packages/donaco/lib/src/base/common/data.dart',
+      'packages/donaco/test/base/test/common/reg_exp_test.dart',
+    ]);
+    expect(
+      [for (final unit in units) (unit.dart, unit.testPaths.join())],
+      [
+        ('packages/donaco/lib/src/base/common/data.dart', ''),
+        (
+          'packages/donaco/lib/src/base/common/reg_exp.dart',
+          'packages/donaco/test/base/test/common/reg_exp_test.dart',
+        ),
+      ],
+    );
+  });
 }
