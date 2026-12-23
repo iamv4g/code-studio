@@ -14,12 +14,23 @@ One iteration ports one small group of units and merges it. Read `AGENTS.md` fir
 
 ## One iteration
 
-1. Start from a clean, fresh `main`. If a pull request of an earlier iteration is open, finish it first.
+1. Start from a clean, fresh `main`. If a pull request of an earlier iteration is open, see "While CI runs".
 2. Choose the next units in the order above whose dependencies are ported. Keep the change small enough to review: usually one to five files.
 3. Follow `port-module`, then `verify-module` by the agent `port-reviewer`, then `ship-change`.
-4. Continue with the next iteration.
+4. While CI runs, start the next iteration as described below. Otherwise continue with it after the merge.
 
 A row of `src/vs/base` or `src/vs/platform` is added to `units.tsv` when its port starts. Port only what a unit needs.
+
+## While CI runs
+
+CI runs on GitHub, so the time until the merge can go into the next group. Work one group ahead at most, and never have two port pull requests open: every group changes the same files of the ledger, and `main` accepts only a branch that is up to date.
+
+1. Wait for CI in the background. Create the next branch from the branch of the open pull request: `git switch -c <next> <open>`.
+2. Read upstream, write the port and its tests, and commit on the new branch. Do not open its pull request yet.
+3. When CI fails, commit what is there, go back to the open pull request and fix it first. Then rebase the next branch onto it.
+4. When CI is green, note the last commit of the open branch that the next one contains (`git merge-base <open> <next>`), then merge. The squash gives the merged commits a new identity, so move only the new ones: `git fetch`, then `git rebase --onto origin/main <noted commit> <next>`.
+5. In a conflict in the ledger or the notes, keep the rows and texts of both sides. Generated files are not merged by hand: run `dart run tools/sync_ledger.dart`, `dart run tools/scan_interfaces.dart` and `dart run tools/status.dart` again.
+6. Run every gate on the rebased branch, also those that passed before, and only then open its pull request.
 
 ## When something does not work
 
