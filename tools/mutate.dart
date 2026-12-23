@@ -326,6 +326,9 @@ class _Worker {
   Future<_Outcome?> _run(List<String> arguments, _Outcome onFailure) async {
     final watch = Stopwatch()..start();
     final process = await Process.start('dart', [
+      // As `dart test` does. Without it no test could notice a fault in an
+      // assert, nor one that only an assert finds.
+      '--enable-asserts',
       '--old_gen_heap_size=$_heapLimit',
       '--packages=.dart_tool/package_config.json',
       ...arguments,
