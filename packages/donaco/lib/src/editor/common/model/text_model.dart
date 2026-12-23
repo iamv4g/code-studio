@@ -1782,10 +1782,7 @@ class TextModel({
     Range range, {
     int ownerId = 0,
   }) => _decorationsTrees.inRange(
-    Range.fromPositions(
-      validatePosition(range.startPosition),
-      validatePosition(range.endPosition),
-    ),
+    _clampRange(range),
     ownerId: ownerId,
     where: _hasLineHeight,
   );
@@ -2134,9 +2131,26 @@ class _DidChangeDecorationsEmitter(final _TellWhatDecorationsAffect _beforeFire)
 }
 
 final _kTrackedRangeOptions = {
-  for (final stickiness in TrackedRangeStickiness.values)
+  for (final (stickiness, description) in const [
+    (
+      TrackedRangeStickiness.alwaysGrowsWhenTypingAtEdges,
+      'tracked-range-always-grows-when-typing-at-edges',
+    ),
+    (
+      TrackedRangeStickiness.neverGrowsWhenTypingAtEdges,
+      'tracked-range-never-grows-when-typing-at-edges',
+    ),
+    (
+      TrackedRangeStickiness.growsOnlyWhenTypingBefore,
+      'tracked-range-grows-only-when-typing-before',
+    ),
+    (
+      TrackedRangeStickiness.growsOnlyWhenTypingAfter,
+      'tracked-range-grows-only-when-typing-after',
+    ),
+  ])
     stickiness: ModelDecorationOptions(
-      description: 'tracked-range-${stickiness.name}',
+      description: description,
       stickiness: stickiness,
     ),
 };
