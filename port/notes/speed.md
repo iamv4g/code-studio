@@ -21,12 +21,15 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **`+` of two strings is a call into the runtime on the VM,** 50 to 70 ns. `StringBuffer.write` takes 14 ns, but `toString` copies.
 - **A line in several pieces is joined by copying on the VM.** V8 only links the parts. The cost is linear: each part is copied out of its buffer, `StringBuffer` keeps the parts, and `toString` copies them once more into the line. A list of code units of the known length would save one copy, but making a string of it costs more than that: 123 ns for 25 characters. For 3 parts `StringBuffer` takes 125 ns, `List.join` 72 ns and `+` 105 ns on the VM; on the web 10, 105 and 9 ns. `+` is faster for 2 or 3 parts but quadratic in their number, so that the port keeps `StringBuffer`.
 - **An iteration with `sync*` is slow on both.** An iterator class of its own for `LiveMap` took the row "map with 2" from 132 to 69 ns on the VM and from 139 to 99 ns on the web.
+- **A view of a typed list is slow to make on the web.** To write and read a text change made six of them, and took 571 ns; with fewer it takes 339 ns.
 
 ## Behind upstream for a reason
 
 - **Edited lines, ahead of time:** a line that was edited in one place has 2 or 3 pieces. To find and join it takes 1.6 times as long as upstream in a large file and 2.8 times in one of 100 lines, and 1.4 to 1.6 times with reading its characters in the small one. This is the copy above. On the web such a line takes 1.3 times as long in the small file and less than upstream in the large one. A line that nobody edited is read faster than upstream.
 - **To fire an event, ahead of time:** 3 to 5 ns more for each listener. The call of a closure is not inlined, and the value is checked against the type of the listener, because emitters of different types may share a queue.
 - **Stores and maps of disposables:** the port has a list with a hash table, and a map with a linked list, where upstream has the `Set` and the `Map` of V8. A store with 2 elements is as fast as upstream on the web. One with 100 takes 1.5 to 1.6 times as long on the VM, and a map with 2, which has to allocate an entry for each key, 1.8 times on the VM and 2.6 times on the web. The collections of Dart cannot change while something iterates over them.
+- **Joining a typed character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more for a key. The VM copies each part, and `+` is a call into the runtime. With 1000 changes in one element the port takes 1.3 times as long.
+- **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 
 Slower than it was in the port, but not than upstream: `getCharCode` of a character that was just typed takes 161 ns instead of 67 ns, because it joins what was typed. Upstream takes about 1300 ns.
@@ -36,8 +39,7 @@ Slower than it was in the port, but not than upstream: `getCharCode` of a charac
 Behind by more than 5%, and not yet worked on. The tables have the numbers.
 
 - **The next match of a plain text in a large file, on the VM:** 37 µs instead of 1.3 µs in 10000 lines, and more the larger the file. `_findMatchesInNode` of the piece tree copies the rest of the piece before it searches, which is the rest of the file if nobody has edited it. V8 only makes a view. To search in the buffer itself takes 0.8 µs, tried with a piece that ends with its buffer. One that ends before needs something else, because the search must not see what follows.
-- The elements of the undo stack and the joining of text changes
-- Typing in the text buffer
+- To undo and redo, and on the VM to get the last element of the undo stack
 - The parser of brackets
 - The interval tree of the decorations
 - The chain of deriveds
@@ -79,31 +81,31 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Text buffer
 
-`text_buffer`, load 2.84 before and 2.67 after, spread up to 11%.
+`text_buffer`, 5 runs in turn, load 2.30 before and 3.14 after, spread up to 17%.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| type 100000 characters and read | 2996.5 | 502.8 | 435.1 | 0.17 | 0.15 |
-| 100 lines: open, for each line | 92.1 | 86.2 | 95.3 | 0.94 | 1.03 |
-| 100 lines: type in one place | 276.3 | 319.1 | 311.1 | 1.15 | 1.13 |
-| 100 lines: type and read the line | 604.8 | 633.3 | 718.4 | 1.05 | 1.19 |
-| 100 lines: edit in scattered places | 617.6 | 710.8 | 656.7 | 1.15 | 1.06 |
-| 100 lines: read all lines | 79.3 | 306.6 | 142.9 | 3.87 | 1.80 |
-| 100 lines: read all characters | 222.3 | 352.8 | 282.2 | 1.59 | 1.27 |
-| 100 lines: read scattered lines | 110.4 | 311.5 | 146.8 | 2.82 | 1.33 |
-| 100 lines: read the edited lines | 114.4 | 319.7 | 152.8 | 2.79 | 1.34 |
-| 100 lines: read scattered characters | 250.4 | 349.0 | 278.4 | 1.39 | 1.11 |
-| 100 lines: offset to position and back | 94.8 | 98.9 | 87.1 | 1.04 | 0.92 |
-| 100000 lines: open, for each line | 119.3 | 90.5 | 127.6 | 0.76 | 1.07 |
-| 100000 lines: type in one place | 323.8 | 363.4 | 342.8 | 1.12 | 1.06 |
-| 100000 lines: type and read the line | 697.3 | 733.7 | 791.5 | 1.05 | 1.14 |
-| 100000 lines: edit in scattered places | 914.1 | 847.8 | 839.7 | 0.93 | 0.92 |
-| 100000 lines: read all lines | 33.5 | 52.5 | 39.6 | 1.57 | 1.18 |
-| 100000 lines: read all characters | 121.7 | 91.4 | 125.7 | 0.75 | 1.03 |
-| 100000 lines: read scattered lines | 185.6 | 122.8 | 102.1 | 0.66 | 0.55 |
-| 100000 lines: read the edited lines | 182.6 | 295.7 | 140.4 | 1.62 | 0.77 |
-| 100000 lines: read scattered characters | 276.1 | 163.3 | 193.3 | 0.59 | 0.70 |
-| 100000 lines: offset to position and back | 255.8 | 168.6 | 167.1 | 0.66 | 0.65 |
+| type 100000 characters and read | 2997.9 | 476.1 | 365.0 | 0.16 | 0.12 |
+| 100 lines: open, for each line | 92.5 | 86.9 | 95.0 | 0.94 | 1.03 |
+| 100 lines: type in one place | 277.9 | 293.2 | 232.2 | 1.06 | 0.84 |
+| 100 lines: type and read the line | 609.2 | 606.6 | 649.1 | 1.00 | 1.07 |
+| 100 lines: edit in scattered places | 623.3 | 679.3 | 577.6 | 1.09 | 0.93 |
+| 100 lines: read all lines | 79.9 | 307.0 | 145.1 | 3.84 | 1.82 |
+| 100 lines: read all characters | 222.6 | 352.9 | 286.0 | 1.59 | 1.28 |
+| 100 lines: read scattered lines | 112.4 | 311.3 | 150.7 | 2.77 | 1.34 |
+| 100 lines: read the edited lines | 116.4 | 319.7 | 156.6 | 2.75 | 1.35 |
+| 100 lines: read scattered characters | 253.6 | 348.6 | 283.3 | 1.37 | 1.12 |
+| 100 lines: offset to position and back | 92.3 | 94.9 | 92.1 | 1.03 | 1.00 |
+| 100000 lines: open, for each line | 119.5 | 91.1 | 128.6 | 0.76 | 1.08 |
+| 100000 lines: type in one place | 329.7 | 340.0 | 277.8 | 1.03 | 0.84 |
+| 100000 lines: type and read the line | 705.1 | 707.9 | 733.2 | 1.00 | 1.04 |
+| 100000 lines: edit in scattered places | 916.6 | 824.5 | 729.2 | 0.90 | 0.80 |
+| 100000 lines: read all lines | 33.3 | 52.5 | 41.0 | 1.58 | 1.23 |
+| 100000 lines: read all characters | 121.5 | 91.3 | 128.3 | 0.75 | 1.06 |
+| 100000 lines: read scattered lines | 187.7 | 122.0 | 108.5 | 0.65 | 0.58 |
+| 100000 lines: read the edited lines | 184.5 | 293.0 | 165.8 | 1.59 | 0.90 |
+| 100000 lines: read scattered characters | 278.1 | 163.8 | 196.9 | 0.59 | 0.71 |
+| 100000 lines: offset to position and back | 245.4 | 171.8 | 165.4 | 0.70 | 0.67 |
 
 ### Disposables and events
 
@@ -129,20 +131,22 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Undo
 
-`undo`, load 3.18 before and 2.84 after, spread up to 2%.
+`undo`, 5 runs in turn, load 8.16 before and 2.28 after, spread up to 5%.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 10 elements: push | 41.1 | 203.6 | 190.0 | 4.95 | 4.62 |
-| 10 elements: undo all and redo all | 71.8 | 111.4 | 91.3 | 1.55 | 1.27 |
-| 10 elements: get the last one | 10.3 | 21.0 | 9.7 | 2.04 | 0.94 |
-| 1000 elements: push | 36.3 | 187.0 | 177.3 | 5.15 | 4.88 |
-| 1000 elements: undo all and redo all | 70.3 | 97.0 | 85.8 | 1.38 | 1.22 |
-| 1000 elements: get the last one | 10.8 | 21.1 | 9.8 | 1.95 | 0.91 |
-| type 10 characters into one change | 59.4 | 258.5 | 162.6 | 4.35 | 2.74 |
-| type 1000 characters into one change | 64.2 | 305.4 | 168.3 | 4.76 | 2.62 |
-| join 1000 changes with 1000 others | 40.2 | 187.0 | 106.4 | 4.65 | 2.65 |
-| write 1000 changes and read them | 236.5 | 125.8 | 571.0 | 0.53 | 2.41 |
+| 10 elements: push | 40.7 | 69.5 | 59.6 | 1.71 | 1.46 |
+| 10 elements: undo all and redo all | 70.7 | 110.0 | 89.9 | 1.56 | 1.27 |
+| 10 elements: get the last one | 10.1 | 21.1 | 9.7 | 2.09 | 0.96 |
+| 1000 elements: push | 35.9 | 58.8 | 49.8 | 1.64 | 1.39 |
+| 1000 elements: undo all and redo all | 69.2 | 96.7 | 86.2 | 1.40 | 1.25 |
+| 1000 elements: get the last one | 10.7 | 21.2 | 9.6 | 1.98 | 0.90 |
+| type 10 characters into one change | 58.7 | 146.1 | 98.8 | 2.49 | 1.68 |
+| type 1000 characters into one change | 63.3 | 181.7 | 106.8 | 2.87 | 1.69 |
+| edit 10 scattered places in one element | 139.5 | 255.8 | 237.1 | 1.83 | 1.70 |
+| edit 1000 scattered places in one element | 13164.2 | 16900.5 | 17740.0 | 1.28 | 1.35 |
+| join 1000 changes with 1000 others | 57.2 | 69.4 | 75.9 | 1.21 | 1.33 |
+| write 1000 changes and read them | 234.2 | 99.4 | 339.2 | 0.42 | 1.45 |
 
 ### Observables
 
