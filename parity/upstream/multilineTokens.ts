@@ -5,6 +5,7 @@ import { ILanguageIdCodec } from '../../upstream/src/vs/editor/common/languages.
 import { ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import { ContiguousMultilineTokens } from '../../upstream/src/vs/editor/common/tokens/contiguousMultilineTokens.js';
 import { ContiguousMultilineTokensBuilder } from '../../upstream/src/vs/editor/common/tokens/contiguousMultilineTokensBuilder.js';
+import { ContiguousTokensEditing, EMPTY_LINE_TOKENS } from '../../upstream/src/vs/editor/common/tokens/contiguousTokensEditing.js';
 import { ContiguousTokensStore } from '../../upstream/src/vs/editor/common/tokens/contiguousTokensStore.js';
 import { LineTokens } from '../../upstream/src/vs/editor/common/tokens/lineTokens.js';
 import { SparseMultilineTokens } from '../../upstream/src/vs/editor/common/tokens/sparseMultilineTokens.js';
@@ -111,13 +112,34 @@ type StoreStep =
 	| ['multi', lengths: number[], blocks: [number, number[][]][]]
 	| ['edit', lengths: number[], range: [number, number, number, number], eolCount: number, firstLineLength: number];
 
+/**
+ * Runs `run` with the same list for every line whose tokens are all deleted.
+ *
+ * Upstream returns a new empty list instead of `EMPTY_LINE_TOKENS` when the
+ * tokens ended before the text. It does not recognize that list later, and the
+ * port does, so that the comparison proves nothing for this one case: a test in
+ * contiguous_tokens_store_test.dart has it. See port/notes/tokens.md.
+ */
+function withOneEmptyList<T>(run: () => T): T {
+	const original = ContiguousTokensEditing.delete;
+	ContiguousTokensEditing.delete = (lineTokens, fromChIndex, toChIndex) => {
+		const result = original(lineTokens, fromChIndex, toChIndex);
+		return result !== null && result !== EMPTY_LINE_TOKENS && result.byteLength === 0 ? EMPTY_LINE_TOKENS : result;
+	};
+	try {
+		return run();
+	} finally {
+		ContiguousTokensEditing.delete = original;
+	}
+}
+
 export function contiguousTokensStore({ steps }: { steps: StoreStep[] }): unknown {
 	// Edits can leave a line with tokens that end before it, which is reported.
 	let errors = 0;
 	const previous = errorHandler.getUnexpectedErrorHandler();
 	setUnexpectedErrorHandler(() => errors++);
 	try {
-		const states = storeStates(steps);
+		const states = withOneEmptyList(() => storeStates(steps));
 		return [states, errors];
 	} finally {
 		setUnexpectedErrorHandler(previous);
