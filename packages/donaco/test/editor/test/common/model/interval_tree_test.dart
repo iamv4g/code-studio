@@ -2946,6 +2946,13 @@ void main() {
       }
     });
 
+    test('neither collapses nor changes the font by default', () {
+      final node = add('a', 3, 6);
+      expect(filter(font: true), ['a']);
+      node.acceptEdit(2, 7, 5, forceMoveMarkers: false);
+      expect((node.start, node.end), (3, 6));
+    });
+
     test('collapses a decoration that asks for it', () {
       for (final (collapse, expected) in [(true, (2, 2)), (false, (3, 6))]) {
         final node = IntervalNode('', 3, 6)
