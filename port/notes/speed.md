@@ -20,21 +20,33 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **`String.fromCharCodes` of a part of a `Uint16List` is slow on the web:** 1145 ns for 25 characters, against 5 ns for a substring. The SDK goes through `skip` and `take` and checks each character. Only `Uint8List` and plain lists have a short way. On the VM it takes 123 ns, a substring 14 ns.
 - **`+` of two strings is a call into the runtime on the VM,** 50 to 70 ns. `StringBuffer.write` takes 14 ns, but `toString` copies.
 - **A line in several pieces is joined by copying on the VM.** V8 only links the parts. The cost is linear: each part is copied out of its buffer, `StringBuffer` keeps the parts, and `toString` copies them once more into the line. A list of code units of the known length would save one copy, but making a string of it costs more than that: 123 ns for 25 characters. For 3 parts `StringBuffer` takes 125 ns, `List.join` 72 ns and `+` 105 ns on the VM; on the web 10, 105 and 9 ns. `+` is faster for 2 or 3 parts but quadratic in their number, so that the port keeps `StringBuffer`.
+- **An iteration with `sync*` is slow on both.** An iterator class of its own for `LiveMap` took the row "map with 2" from 132 to 69 ns on the VM and from 139 to 99 ns on the web.
 
 ## Behind upstream for a reason
 
 - **Edited lines, ahead of time:** a line that was edited in one place has 2 or 3 pieces. To find and join it takes 1.6 times as long as upstream in a large file and 2.8 times in one of 100 lines, and 1.4 to 1.6 times with reading its characters in the small one. This is the copy above. On the web such a line takes 1.3 times as long in the small file and less than upstream in the large one. A line that nobody edited is read faster than upstream.
+- **To fire an event, ahead of time:** 3 to 5 ns more for each listener. The call of a closure is not inlined, and the value is checked against the type of the listener, because emitters of different types may share a queue.
+- **Stores and maps of disposables:** the port has a list with a hash table, and a map with a linked list, where upstream has the `Set` and the `Map` of V8. A store with 2 elements is as fast as upstream on the web. One with 100 takes 1.5 to 1.6 times as long on the VM, and a map with 2, which has to allocate an entry for each key, 1.8 times on the VM and 2.6 times on the web. The collections of Dart cannot change while something iterates over them.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets.
 
 Slower than it was in the port, but not than upstream: `getCharCode` of a character that was just typed takes 161 ns instead of 67 ns, because it joins what was typed. Upstream takes about 1300 ns.
 
 ## Open
 
-Behind by more than 5%, and not yet worked on: disposables and events; the elements of the undo stack and the joining of text changes; typing in the text buffer; the parser of brackets; the interval tree of the decorations; the chain of deriveds; the semantic tokens and the breaking of a line among the tokens of 10000 lines. The tables have the numbers.
+Behind by more than 5%, and not yet worked on. The tables have the numbers.
+
+- The elements of the undo stack and the joining of text changes
+- Typing in the text buffer
+- The parser of brackets
+- The interval tree of the decorations
+- The chain of deriveds
+- The semantic tokens, and to type in a line with tokens on the VM
+
+Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
 ## Measurements
 
-2026-12-24, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. The text buffer was measured on `c134a52` before and after the change, disposables and undo on `c134a52`, all else on `42c5bc8`.
+2026-12-24, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. Each table is from the state after the last change of its subject.
 
 ### Text buffer, before the change of the change buffer
 
@@ -94,22 +106,25 @@ Behind by more than 5%, and not yet worked on: disposables and events; the eleme
 
 ### Disposables and events
 
-`disposables`, load 5.92 before and 3.18 after, spread up to 13%.
+`disposables`, 5 runs in turn, load 4.85 before and 8.16 after, spread up to 9%.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| store with 2: add all and dispose | 35.4 | 141.4 | 203.4 | 3.99 | 5.75 |
-| store with 2: delete one and add it | 26.7 | 78.0 | 230.6 | 2.92 | 8.64 |
-| store with 100: add all and dispose | 27.8 | 121.5 | 164.6 | 4.37 | 5.92 |
-| store with 100: delete one and add it | 38.1 | 83.8 | 249.7 | 2.20 | 6.55 |
-| store with 10000: add all and dispose | 40.2 | 146.0 | 164.1 | 3.63 | 4.08 |
-| store with 10000: delete one and add it | 76.1 | 100.6 | 406.6 | 1.32 | 5.34 |
-| emitter with 1: listen and dispose | 87.7 | 221.2 | 334.2 | 2.52 | 3.81 |
-| emitter with 1: fire, for each listener | 6.3 | 11.8 | 6.4 | 1.87 | 1.02 |
-| emitter with 3: listen and dispose | 85.8 | 157.7 | 254.8 | 1.84 | 2.97 |
-| emitter with 3: fire, for each listener | 8.0 | 18.0 | 6.5 | 2.25 | 0.81 |
-| emitter with 1000: listen and dispose | 116.6 | 240.4 | 447.7 | 2.06 | 3.84 |
-| emitter with 1000: fire, for each listener | 6.5 | 15.6 | 6.5 | 2.40 | 1.00 |
+| store with 2: add all and dispose | 37.0 | 41.7 | 35.7 | 1.13 | 0.96 |
+| store with 2: delete one and add it | 28.9 | 27.4 | 30.0 | 0.95 | 1.04 |
+| map with 2: set all and clear | 38.6 | 68.5 | 98.9 | 1.77 | 2.56 |
+| store with 100: add all and dispose | 31.0 | 47.0 | 38.0 | 1.52 | 1.23 |
+| store with 100: delete one and add it | 37.1 | 59.2 | 51.2 | 1.60 | 1.38 |
+| map with 100: set all and clear | 34.0 | 67.5 | 44.6 | 1.99 | 1.31 |
+| store with 10000: add all and dispose | 42.8 | 66.0 | 44.1 | 1.54 | 1.03 |
+| store with 10000: delete one and add it | 77.4 | 84.8 | 64.0 | 1.10 | 0.83 |
+| map with 10000: set all and clear | 64.6 | 88.2 | 41.5 | 1.37 | 0.64 |
+| emitter with 1: listen and dispose | 106.8 | 82.8 | 96.0 | 0.78 | 0.90 |
+| emitter with 1: fire, for each listener | 6.4 | 10.3 | 6.4 | 1.61 | 1.00 |
+| emitter with 3: listen and dispose | 96.8 | 62.5 | 76.2 | 0.65 | 0.79 |
+| emitter with 3: fire, for each listener | 8.1 | 13.0 | 6.6 | 1.60 | 0.81 |
+| emitter with 1000: listen and dispose | 124.6 | 78.7 | 74.0 | 0.63 | 0.59 |
+| emitter with 1000: fire, for each listener | 6.6 | 9.3 | 6.6 | 1.41 | 1.00 |
 
 ### Undo
 
