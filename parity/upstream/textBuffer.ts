@@ -20,6 +20,7 @@ interface Round {
 	trim: boolean;
 	repeat: number;
 	overlap: boolean;
+	inside: boolean;
 	edits: Edit[];
 }
 
@@ -28,11 +29,13 @@ function toEdits(buffer: PieceTreeTextBuffer, round: Round): ValidAnnotatedEditO
 	for (let i = 0; i < round.repeat; i++) {
 		inputs.push(...round.edits);
 	}
+	const inside = round.inside && buffer.getEOL() === '\r\n';
 	const positions: Position[] = [];
 	for (const { place: [a, b, c, d] } of inputs) {
 		for (const [line, column] of [[a, b], [c, d]]) {
 			const lineNumber = 1 + line % buffer.getLineCount();
-			positions.push(new Position(lineNumber, 1 + column % buffer.getLineMaxColumn(lineNumber)));
+			const columns = buffer.getLineMaxColumn(lineNumber) + (inside && lineNumber < buffer.getLineCount() ? 1 : 0);
+			positions.push(new Position(lineNumber, 1 + column % Math.max(columns, 1)));
 		}
 	}
 	if (!round.overlap) {

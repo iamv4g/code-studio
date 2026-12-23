@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer.dart';
@@ -36,6 +38,8 @@ class TextBufferScenario extends Scenario {
           // As many edits as become a single one
           'repeat': rng.below(400) == 0 ? 300 : 1,
           'overlap': rng.below(20) == 0,
+          // Columns between the \r and the \n of a line ending
+          'inside': rng.below(20) == 0,
           'edits': [
             for (var j = rng.below(6); j > 0; j--)
               {
@@ -149,17 +153,17 @@ class TextBufferScenario extends Scenario {
       for (var i = round['repeat']! as int; i > 0; i--)
         ...(round['edits']! as List<Object?>).cast<Map<String, Object?>>(),
     ];
+    final isInside = round['inside']! as bool && buffer.eol == '\r\n';
     final positions = <Position>[];
     for (final input in inputs) {
       final [a, b, c, d] = (input['place']! as List<Object?>).cast<int>();
       for (final (line, column) in [(a, b), (c, d)]) {
         final lineNumber = 1 + line % buffer.lineCount;
-        positions.add(
-          Position(
-            lineNumber,
-            1 + column % buffer.getLineMaxColumn(lineNumber),
-          ),
-        );
+        final columns =
+            buffer.getLineMaxColumn(lineNumber) +
+            (isInside && lineNumber < buffer.lineCount ? 1 : 0);
+        // After an edit inside a line ending a line can have no column.
+        positions.add(Position(lineNumber, 1 + column % max(columns, 1)));
       }
     }
     if (!(round['overlap']! as bool)) {

@@ -76,6 +76,13 @@ void main() {
       );
     });
 
+    test('gives the text as it is after an edit inside a line ending', () {
+      final buffer = _buffer('a\r\nb\r\nc');
+      _apply(buffer, [_edit(const Range(1, 3, 2, 1), 'x')]);
+      // The buffer takes the line endings for normalized, as upstream.
+      expect(buffer.getValueInRange(const Range(1, 1, 3, 1)), 'a\rxb\r\n');
+    });
+
     test('makes insertions at one place in the given order', () {
       final buffer = _buffer('ab');
       const range = Range(1, 2, 1, 2);
