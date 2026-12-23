@@ -9,9 +9,56 @@ import 'measure.dart';
 
 /// The same work as in `text_buffer.ts`, on a small file and on one of 5 MB.
 void main() {
+  _measureTyping(100000);
   _measureFile(100);
   _measureFile(100000);
 }
+
+/// Types lines of 50 characters into an empty file and reads each of them after
+/// each character, as the editor does. This shows whether a character costs
+/// more the more was typed.
+void _measureTyping(int characters) {
+  var sum = 0;
+  measure('type $characters characters and read', characters, (_) {
+    final buffer = (PieceTreeTextBufferBuilder()..acceptChunk(''))
+        .finish()
+        .create(.lf);
+    var line = 1;
+    var column = 1;
+    for (var i = 1; i <= characters; i++) {
+      final isLineEnd = i % 50 == 0;
+      _edit(buffer, Range(line, column, line, column), isLineEnd ? '\n' : 'x');
+      if (isLineEnd) {
+        line++;
+        column = 1;
+      } else {
+        column++;
+      }
+      sum = (sum + buffer.getLineContent(line).length) % 1000003;
+    }
+  });
+  keep(sum);
+}
+
+/// Returns the offset of the edit.
+int _edit(PieceTreeTextBuffer buffer, Range range, String text) => buffer
+    .applyEdits(
+      [
+        ValidAnnotatedEditOperation(
+          identifier: null,
+          range: range,
+          text: text,
+          forceMoveMarkers: false,
+          isAutoWhitespaceEdit: false,
+          isTracked: false,
+        ),
+      ],
+      recordTrimAutoWhitespace: false,
+      computeUndoEdits: true,
+    )
+    .changes
+    .first
+    .rangeOffset;
 
 void _measureFile(int lines) {
   const count = 1000;
@@ -34,30 +81,36 @@ void _measureFile(int lines) {
   var sum = 0;
   void add(int value) => sum = (sum + value) % 1000003;
 
-  void edit(PieceTreeTextBuffer buffer, Range range, String text) {
-    final result = buffer.applyEdits(
-      [
-        ValidAnnotatedEditOperation(
-          identifier: null,
-          range: range,
-          text: text,
-          forceMoveMarkers: false,
-          isAutoWhitespaceEdit: false,
-          isTracked: false,
-        ),
-      ],
-      recordTrimAutoWhitespace: false,
-      computeUndoEdits: true,
-    );
-    add(result.changes.first.rangeOffset);
+  // Made before the clock runs: `%` takes long for such numbers on the web.
+  var random = 1;
+  final randoms = [
+    for (var i = 0; i < 2 * count; i++) random = random * 48271 % 2147483647,
+  ];
+  final editedLines = [
+    for (final random in randoms.take(count)) 1 + random % lines,
+  ];
+  final randomLines = [
+    for (final random in randoms.skip(count)) 1 + random % lines,
+  ];
+  final randomOffsets = [
+    for (final random in randoms.skip(count)) random % text.length,
+  ];
+
+  /// Reads all characters, since a substring of V8 copies none of them.
+  void addCharacters(String text) {
+    var hash = 0;
+    for (var i = 0; i < text.length; i++) {
+      hash = (hash + text.codeUnitAt(i)) & 0xffff;
+    }
+    add(hash);
   }
+
+  void edit(PieceTreeTextBuffer buffer, Range range, String text) =>
+      add(_edit(buffer, range, text));
 
   PieceTreeTextBuffer scattered() {
     final buffer = factory.create(.lf);
-    var random = 1;
-    for (var i = 0; i < count; i++) {
-      random = random * 48271 % 2147483647;
-      final line = 1 + random % lines;
+    for (final (i, line) in editedLines.indexed) {
       edit(
         buffer,
         Range(line, 3, line, i.isEven ? 3 : 8),
@@ -93,26 +146,27 @@ void _measureFile(int lines) {
   });
   measure('$lines lines: read all characters', lines, (_) {
     for (var line = 1; line <= lines; line++) {
-      final content = buffer.getLineContent(line);
-      var hash = 0;
-      for (var i = 0; i < content.length; i++) {
-        hash = (hash + content.codeUnitAt(i)) & 0xffff;
-      }
-      add(hash);
+      addCharacters(buffer.getLineContent(line));
     }
   });
   measure('$lines lines: read scattered lines', count, (_) {
-    var random = 1;
-    for (var i = 0; i < count; i++) {
-      random = random * 48271 % 2147483647;
-      add(buffer.getLineContent(1 + random % lines).length);
+    for (final line in randomLines) {
+      add(buffer.getLineContent(line).length);
+    }
+  });
+  measure('$lines lines: read the edited lines', count, (_) {
+    for (final line in editedLines) {
+      add(buffer.getLineContent(line).length);
+    }
+  });
+  measure('$lines lines: read scattered characters', count, (_) {
+    for (final line in randomLines) {
+      addCharacters(buffer.getLineContent(line));
     }
   });
   measure('$lines lines: offset to position and back', count, (_) {
-    var random = 1;
-    for (var i = 0; i < count; i++) {
-      random = random * 48271 % 2147483647;
-      final position = buffer.getPositionAt(random % buffer.length);
+    for (final offset in randomOffsets) {
+      final position = buffer.getPositionAt(offset);
       add(buffer.getOffsetAt(position.lineNumber, position.column));
     }
   });

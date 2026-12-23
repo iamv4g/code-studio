@@ -15,39 +15,54 @@ final RegExp _lineEnding = RegExp(r'\r\n|\r|\n');
 
 /// The starts of the lines of a text, and what [createLineStarts] saw there.
 class const LineStarts(
-  final List<int> lineStarts, {
+  final Uint32List lineStarts, {
   required final int cr,
   required final int lf,
   required final int crlf,
   required final bool isBasicAscii,
 });
 
-/// Adds the starts of the lines after each line ending of [text] to [target],
-/// for a text that starts at [offset].
-void _addLineStarts(List<int> target, String text, int offset) {
-  for (var i = 0, len = text.length; i < len; i++) {
-    final chr = text.codeUnitAt(i);
-    if (chr == CharCode.carriageReturn) {
-      if (i + 1 < len && text.codeUnitAt(i + 1) == CharCode.lineFeed) {
-        i++; // skip \n
+/// The starts of the lines of a text that grows.
+class _LineStartsBuilder {
+  /// Only the first [count] are in use.
+  Uint32List lineStarts = Uint32List(16);
+
+  /// The first line starts at 0.
+  int count = 1;
+
+  void add(int lineStart) {
+    if (count == lineStarts.length) {
+      lineStarts = Uint32List(2 * count)..setRange(0, count, lineStarts);
+    }
+    lineStarts[count++] = lineStart;
+  }
+
+  /// Adds the start of the line after each line ending of [text], which starts
+  /// at [offset].
+  void addText(String text, int offset) {
+    for (var i = 0, len = text.length; i < len; i++) {
+      final chr = text.codeUnitAt(i);
+      if (chr == CharCode.carriageReturn) {
+        if (i + 1 < len && text.codeUnitAt(i + 1) == CharCode.lineFeed) {
+          i++; // skip \n
+        }
+        add(offset + i + 1);
+      } else if (chr == CharCode.lineFeed) {
+        add(offset + i + 1);
       }
-      target.add(offset + i + 1);
-    } else if (chr == CharCode.lineFeed) {
-      target.add(offset + i + 1);
     }
   }
+
+  Uint32List build() => lineStarts.sublist(0, count);
 }
 
 /// Returns the starts of the lines of [text].
-List<int> createLineStartsFast(String text) {
-  final result = [0];
-  _addLineStarts(result, text, 0);
-  return Uint32List.fromList(result);
-}
+Uint32List createLineStartsFast(String text) =>
+    (_LineStartsBuilder()..addText(text, 0)).build();
 
 /// Returns the starts of the lines of [text], and counts the line endings.
 LineStarts createLineStarts(String text) {
-  final lineStarts = [0];
+  final lineStarts = _LineStartsBuilder();
   var cr = 0;
   var lf = 0;
   var crlf = 0;
@@ -72,7 +87,7 @@ LineStarts createLineStarts(String text) {
     }
   }
   return LineStarts(
-    Uint32List.fromList(lineStarts),
+    lineStarts.build(),
     cr: cr,
     lf: lf,
     crlf: crlf,
@@ -118,9 +133,14 @@ class const _NodePosition(
 
 /// A text that pieces are parts of, with the starts of its lines.
 sealed class _Buffer {
-  List<int> get lineStarts;
-
   int get length;
+
+  /// The offsets where the lines start. After [lineCount] of them there can be
+  /// free places.
+  Uint32List get lineStarts;
+
+  /// The number of lines, which is one more than that of line endings.
+  int get lineCount;
 
   /// Returns the code unit at [offset], or -1 outside of the text.
   int codeUnitAt(int offset);
@@ -131,6 +151,9 @@ sealed class _Buffer {
   /// Like `substring` of JavaScript: a place outside of the text is moved into
   /// it, and [start] and [end] may be in any order.
   String substring(int start, int end) {
+    if (0 <= start && start <= end && end <= length) {
+      return _read(start, end);
+    }
     start = start.clamp(0, length);
     end = end.clamp(0, length);
     return start <= end ? _read(start, end) : _read(end, start);
@@ -140,16 +163,19 @@ sealed class _Buffer {
 }
 
 /// A text that never changes, such as a part of a file.
-class TextChunk(final String text, @override final List<int> lineStarts)
+class TextChunk(final String text, @override final Uint32List lineStarts)
     extends _Buffer {
   new of(String text) : this(text, createLineStartsFast(text));
 
   @override
   int get length => text.length;
 
+  @override
+  int get lineCount => lineStarts.length;
+
   /// The piece with the whole text, for the buffer at [bufferIndex].
   Piece _piece(int bufferIndex) {
-    final lineFeedCount = lineStarts.length - 1;
+    final lineFeedCount = lineCount - 1;
     return Piece(
       bufferIndex,
       BufferCursor.zero,
@@ -169,35 +195,83 @@ class TextChunk(final String text, @override final List<int> lineStarts)
 
 /// The text of small insertions, which only grows.
 ///
-/// Upstream adds to a string, which V8 does without copying it.
+/// Upstream adds to one string, which V8 does without copying it. The VM copies
+/// both parts, so that the text is in blocks here, and what was added is only
+/// joined when it is read. An insertion then costs the same however long the
+/// text is.
 class _ChangeBuffer extends _Buffer {
-  @override
-  final List<int> lineStarts = [0];
+  /// Most lines are in one block, and to copy a block is a small part of the
+  /// work for an edit.
+  static const _blockBits = 8;
+  static const _blockLength = 1 << _blockBits;
 
-  Uint16List _units = Uint16List(64);
+  final _lineStarts = _LineStartsBuilder();
+
+  /// All of these have [_blockLength], but not the last one, which is shorter.
+  final List<String> _blocks = [''];
+
+  /// The text after [_blocks], in the parts in which it was added.
+  final List<String> _added = [];
 
   @override
   int length = 0;
 
+  @override
+  Uint32List get lineStarts => _lineStarts.lineStarts;
+
+  @override
+  int get lineCount => _lineStarts.count;
+
+  int get lastLineStart => lineStarts[lineCount - 1];
+
+  /// Forgets the last line ending, which becomes a part of the next one.
+  void removeLastLineStart() => _lineStarts.count--;
+
   void add(String text) {
-    final offset = length;
+    _lineStarts.addText(text, length);
+    _added.add(text);
     length += text.length;
-    if (length > _units.length) {
-      _units = Uint16List(math.max(length, _units.length * 2))
-        ..setRange(0, offset, _units);
+  }
+
+  /// Returns the blocks with the whole text.
+  List<String> _joined() {
+    if (_added.isNotEmpty) {
+      final last = _blocks.removeLast();
+      final text = _added.length == 1
+          ? last + _added.single
+          : last + _added.join();
+      _added.clear();
+      var start = 0;
+      for (; text.length - start >= _blockLength; start += _blockLength) {
+        _blocks.add(text.substring(start, start + _blockLength));
+      }
+      _blocks.add(text.substring(start));
     }
-    for (var i = 0; i < text.length; i++) {
-      _units[offset + i] = text.codeUnitAt(i);
-    }
-    _addLineStarts(lineStarts, text, offset);
+    return _blocks;
   }
 
   @override
-  int codeUnitAt(int offset) =>
-      offset >= 0 && offset < length ? _units[offset] : -1;
+  int codeUnitAt(int offset) => offset >= 0 && offset < length
+      ? _joined()[offset >> _blockBits].codeUnitAt(offset & _blockLength - 1)
+      : -1;
 
   @override
-  String _read(int start, int end) => String.fromCharCodes(_units, start, end);
+  String _read(int start, int end) {
+    final blocks = _joined();
+    final first = start >> _blockBits;
+    final last = end >> _blockBits;
+    final firstStart = start & _blockLength - 1;
+    final lastEnd = end & _blockLength - 1;
+    if (first == last) {
+      return blocks[first].substring(firstStart, lastEnd);
+    }
+    final result = StringBuffer(blocks[first].substring(firstStart));
+    for (var i = first + 1; i < last; i++) {
+      result.write(blocks[i]);
+    }
+    result.write(blocks[last].substring(0, lastEnd));
+    return result.toString();
+  }
 }
 
 /// Readonly snapshot for piece tree.
@@ -470,7 +544,6 @@ class PieceTreeBase {
       }
 
       final buffer = _buffers[piece.bufferIndex];
-      final lineStarts = buffer.lineStarts;
       final startLine = piece.start.line;
       final endLineIndex = piece.end.line;
       var startOffset = buffer.offsetAt(piece.start);
@@ -494,7 +567,7 @@ class PieceTreeBase {
 
       if (startLine != endLineIndex) {
         // add the text before the first line start in this piece
-        final nextLineStart = lineStarts[startLine + 1];
+        final nextLineStart = buffer.lineStarts[startLine + 1];
         endLine(
           // The piece may start in the line ending.
           _eolNormalized && nextLineStart - _eol.length < startOffset
@@ -502,9 +575,11 @@ class PieceTreeBase {
               : lineText(startOffset, nextLineStart),
         );
         for (var line = startLine + 1; line < endLineIndex; line++) {
-          lines.add(lineText(lineStarts[line], lineStarts[line + 1]));
+          lines.add(
+            lineText(buffer.lineStarts[line], buffer.lineStarts[line + 1]),
+          );
         }
-        startOffset = lineStarts[endLineIndex];
+        startOffset = buffer.lineStarts[endLineIndex];
       }
 
       danglingCr =
@@ -1007,7 +1082,6 @@ class PieceTreeBase {
   BufferCursor _positionInBuffer(TreeNode node, int remainder) {
     final piece = node.piece;
     final buffer = _bufferOf(node);
-    final lineStarts = buffer.lineStarts;
     final offset = buffer.offsetAt(piece.start) + remainder;
 
     // binary search offset between startOffset and endOffset
@@ -1017,14 +1091,14 @@ class PieceTreeBase {
     int midStart;
     do {
       mid = low + (high - low) ~/ 2;
-      midStart = lineStarts[mid];
+      midStart = buffer.lineStarts[mid];
 
       if (mid == high) {
         break;
       }
       if (offset < midStart) {
         high = mid - 1;
-      } else if (offset >= lineStarts[mid + 1]) {
+      } else if (offset >= buffer.lineStarts[mid + 1]) {
         low = mid + 1;
       } else {
         break;
@@ -1049,19 +1123,18 @@ class PieceTreeBase {
       return count;
     }
 
-    final lineStarts = buffer.lineStarts;
-    if (end.line == lineStarts.length - 1) {
+    if (end.line == buffer.lineCount - 1) {
       // it means, there is no \n after end, otherwise, there will be one more
       // line start.
       return count;
     }
 
     final endOffset = buffer.offsetAt(end);
-    if (lineStarts[end.line + 1] > endOffset + 1) {
+    if (buffer.lineStarts[end.line + 1] > endOffset + 1) {
       // there are more than 1 character after end, which means it can't be \n
       return count;
     }
-    // endOffset + 1 == lineStarts[end.line + 1]
+    // endOffset + 1 == buffer.lineStarts[end.line + 1]
     // character at endOffset is \n, so we check the character before first
     // if character at endOffset is \r, end.column is 0 and we can't get here.
     return buffer.codeUnitAt(endOffset - 1) == CharCode.carriageReturn
@@ -1125,7 +1198,7 @@ class PieceTreeBase {
 
     final buffer = _changeBuffer;
     if (buffer.length > 0 &&
-        buffer.lineStarts.last == buffer.length &&
+        buffer.lastLineStart == buffer.length &&
         _startsWithLf(text) &&
         buffer.codeUnitAt(buffer.length - 1) == CharCode.carriageReturn) {
       // Keeps the \r before from ending a line together with this \n.
@@ -1143,10 +1216,10 @@ class PieceTreeBase {
   }
 
   BufferCursor get _changeBufferEnd {
-    final lineStarts = _changeBuffer.lineStarts;
+    final buffer = _changeBuffer;
     return BufferCursor(
-      lineStarts.length - 1,
-      _changeBuffer.length - lineStarts.last,
+      buffer.lineCount - 1,
+      buffer.length - buffer.lastLineStart,
     );
   }
 
@@ -1162,23 +1235,21 @@ class PieceTreeBase {
   /// Returns a line with its ending, without the last [endOffset] characters.
   String getLineRawContent(int lineNumber, [int endOffset = 0]) {
     var x = _tree.root;
-
-    final result = StringBuffer();
+    // The place of the line in the piece of x, from 0.
+    var index = 0;
     if (_searchCache case _CacheEntry(:final node, :final nodeStartLineNumber?)
         when nodeStartLineNumber < lineNumber &&
             nodeStartLineNumber + node.piece.lineFeedCount >= lineNumber) {
       x = node;
-      final index = lineNumber - nodeStartLineNumber;
-      final start = _accumulatedValue(x, index - 1);
+      index = lineNumber - nodeStartLineNumber;
       if (index != x.piece.lineFeedCount) {
-        return _textInNode(x, start, _accumulatedValue(x, index) - endOffset);
+        return _lineInNode(x, index, endOffset);
       }
-      result.write(_textInNode(x, start, x.piece.length));
     } else {
       var nodeStartOffset = 0;
       final originalLineNumber = lineNumber;
       while (x != kSentinel) {
-        final index = lineNumber - 1 - x.lineFeedsLeft;
+        index = lineNumber - 1 - x.lineFeedsLeft;
         if (x.left != kSentinel && index <= 0) {
           x = x.left;
         } else if (x.piece.lineFeedCount > index) {
@@ -1188,15 +1259,8 @@ class PieceTreeBase {
             nodeStartOffset,
             originalLineNumber - index,
           );
-          return _textInNode(
-            x,
-            _accumulatedValue(x, index - 1),
-            _accumulatedValue(x, index) - endOffset,
-          );
+          return _lineInNode(x, index, endOffset);
         } else if (x.piece.lineFeedCount == index) {
-          result.write(
-            _textInNode(x, _accumulatedValue(x, index - 1), x.piece.length),
-          );
           break;
         } else {
           lineNumber -= x.lineFeedsLeft + x.piece.lineFeedCount;
@@ -1206,15 +1270,18 @@ class PieceTreeBase {
       }
     }
 
+    // The line goes on after this piece.
+    final result = StringBuffer(
+      _textInNode(x, _accumulatedValue(x, index - 1), x.piece.length),
+    );
     // search in order, to find the node contains end column
     for (x = x.next; x != kSentinel; x = x.next) {
       if (x.piece.lineFeedCount > 0) {
-        result.write(_textInNode(x, 0, _accumulatedValue(x, 0) - endOffset));
+        result.write(_lineInNode(x, 0, endOffset));
         break;
       }
-      result.write(_textInNode(x, 0, x.piece.length));
+      result.write(_nodeContent(x));
     }
-
     return result.toString();
   }
 
@@ -1262,11 +1329,29 @@ class PieceTreeBase {
     }
     final piece = node.piece;
     final buffer = _bufferOf(node);
-    final expectedLineStartIndex = piece.start.line + index + 1;
-    final end = expectedLineStartIndex > piece.end.line
+    return _lineEndIn(buffer, piece, index) - buffer.offsetAt(piece.start);
+  }
+
+  /// Returns the offset in [buffer] after [index] + 1 line endings of [piece],
+  /// or its end.
+  static int _lineEndIn(_Buffer buffer, Piece piece, int index) {
+    final line = piece.start.line + index + 1;
+    return line > piece.end.line
         ? buffer.offsetAt(piece.end)
-        : buffer.lineStarts[expectedLineStartIndex];
-    return end - buffer.offsetAt(piece.start);
+        : buffer.lineStarts[line];
+  }
+
+  /// Returns a line that ends in [node], from the one with the [index] 0 on,
+  /// without its last [endOffset] characters.
+  String _lineInNode(TreeNode node, int index, int endOffset) {
+    final piece = node.piece;
+    final buffer = _bufferOf(node);
+    return buffer.substring(
+      index <= 0
+          ? buffer.offsetAt(piece.start)
+          : _lineEndIn(buffer, piece, index - 1),
+      _lineEndIn(buffer, piece, index) - endOffset,
+    );
   }
 
   /// Gives [node] another part of its buffer, which may be empty.
@@ -1309,7 +1394,7 @@ class PieceTreeBase {
 
     if (_shouldCheckCrlf && _startsWithLf(value) && _nodeEndsWithCr(node)) {
       // The \r no longer ends a line on its own.
-      _changeBuffer.lineStarts.removeLast();
+      _changeBuffer.removeLastLineStart();
     }
     _changeBuffer.add(value);
 
@@ -1437,13 +1522,13 @@ class PieceTreeBase {
   void _fixCrlf(TreeNode prev, TreeNode next) {
     // update node
     final piece = prev.piece;
-    final lineStarts = _bufferOf(prev).lineStarts;
+    final buffer = _bufferOf(prev);
     final end = piece.end;
     final newEnd = end.column == 0
         // it means, last line ends with \r, not \r\n
         ? BufferCursor(
             end.line - 1,
-            lineStarts[end.line] - lineStarts[end.line - 1] - 1,
+            buffer.lineStarts[end.line] - buffer.lineStarts[end.line - 1] - 1,
           )
         // \r\n
         : BufferCursor(end.line, end.column - 1);

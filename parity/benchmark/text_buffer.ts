@@ -2,7 +2,35 @@ import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { DefaultEndOfLine, ValidAnnotatedEditOperation } from '../../upstream/src/vs/editor/common/model.js';
 import { PieceTreeTextBuffer } from '../../upstream/src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.js';
 import { PieceTreeTextBufferBuilder } from '../../upstream/src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBufferBuilder.js';
-import { check, measure } from './measure.js';
+import { check, keep, measure } from './measure.js';
+
+function measureTyping(characters: number): void {
+	let sum = 0;
+	measure(`type ${characters} characters and read`, characters, () => {
+		const builder = new PieceTreeTextBufferBuilder();
+		builder.acceptChunk('');
+		const buffer = builder.finish().create(DefaultEndOfLine.LF).textBuffer as PieceTreeTextBuffer;
+		let line = 1;
+		let column = 1;
+		for (let i = 1; i <= characters; i++) {
+			const isLineEnd = i % 50 === 0;
+			edit(buffer, new Range(line, column, line, column), isLineEnd ? '\n' : 'x');
+			if (isLineEnd) {
+				line++;
+				column = 1;
+			} else {
+				column++;
+			}
+			sum = (sum + buffer.getLineContent(line).length) % 1000003;
+		}
+	});
+	keep(sum);
+}
+
+/** Returns the offset of the edit. */
+function edit(buffer: PieceTreeTextBuffer, range: Range, text: string): number {
+	return buffer.applyEdits([new ValidAnnotatedEditOperation(null, range, text, false, false, false)], false, true).changes[0].rangeOffset;
+}
 
 function measureFile(lines: number): void {
 	const count = 1000;
@@ -22,18 +50,25 @@ function measureFile(lines: number): void {
 	let sum = 0;
 	const add = (value: number) => { sum = (sum + value) % 1000003; };
 
-	const edit = (buffer: PieceTreeTextBuffer, range: Range, text: string) => {
-		const result = buffer.applyEdits([new ValidAnnotatedEditOperation(null, range, text, false, false, false)], false, true);
-		add(result.changes[0].rangeOffset);
+	let random = 1;
+	const randoms = Array.from({ length: 2 * count }, () => random = random * 48271 % 2147483647);
+	const editedLines = randoms.slice(0, count).map(random => 1 + random % lines);
+	const randomLines = randoms.slice(count).map(random => 1 + random % lines);
+	const randomOffsets = randoms.slice(count).map(random => random % text.length);
+
+	const addCharacters = (text: string) => {
+		let hash = 0;
+		for (let i = 0; i < text.length; i++) {
+			hash = (hash + text.charCodeAt(i)) & 0xffff;
+		}
+		add(hash);
 	};
 
 	const scattered = () => {
 		const buffer = create();
-		let random = 1;
 		for (let i = 0; i < count; i++) {
-			random = random * 48271 % 2147483647;
-			const line = 1 + random % lines;
-			edit(buffer, new Range(line, 3, line, i % 2 === 0 ? 3 : 8), i % 2 === 0 ? 'abcde' : '');
+			const line = editedLines[i];
+			add(edit(buffer, new Range(line, 3, line, i % 2 === 0 ? 3 : 8), i % 2 === 0 ? 'abcde' : ''));
 		}
 		return buffer;
 	};
@@ -45,13 +80,13 @@ function measureFile(lines: number): void {
 	measure(`${lines} lines: type in one place`, count, () => {
 		const buffer = create();
 		for (let i = 1; i <= count; i++) {
-			edit(buffer, new Range(middle, i, middle, i), 'x');
+			add(edit(buffer, new Range(middle, i, middle, i), 'x'));
 		}
 	});
 	measure(`${lines} lines: type and read the line`, 100, () => {
 		const buffer = create();
 		for (let i = 1; i <= 100; i++) {
-			edit(buffer, new Range(middle, i, middle, i), 'x');
+			add(edit(buffer, new Range(middle, i, middle, i), 'x'));
 			add(buffer.getLineContent(middle).charCodeAt(i));
 		}
 	});
@@ -64,26 +99,27 @@ function measureFile(lines: number): void {
 	});
 	measure(`${lines} lines: read all characters`, lines, () => {
 		for (let line = 1; line <= lines; line++) {
-			const content = buffer.getLineContent(line);
-			let hash = 0;
-			for (let i = 0; i < content.length; i++) {
-				hash = (hash + content.charCodeAt(i)) & 0xffff;
-			}
-			add(hash);
+			addCharacters(buffer.getLineContent(line));
 		}
 	});
 	measure(`${lines} lines: read scattered lines`, count, () => {
-		let random = 1;
-		for (let i = 0; i < count; i++) {
-			random = random * 48271 % 2147483647;
-			add(buffer.getLineContent(1 + random % lines).length);
+		for (const line of randomLines) {
+			add(buffer.getLineContent(line).length);
+		}
+	});
+	measure(`${lines} lines: read the edited lines`, count, () => {
+		for (const line of editedLines) {
+			add(buffer.getLineContent(line).length);
+		}
+	});
+	measure(`${lines} lines: read scattered characters`, count, () => {
+		for (const line of randomLines) {
+			addCharacters(buffer.getLineContent(line));
 		}
 	});
 	measure(`${lines} lines: offset to position and back`, count, () => {
-		let random = 1;
-		for (let i = 0; i < count; i++) {
-			random = random * 48271 % 2147483647;
-			const position = buffer.getPositionAt(random % buffer.getLength());
+		for (const offset of randomOffsets) {
+			const position = buffer.getPositionAt(offset);
 			add(buffer.getOffsetAt(position.lineNumber, position.column));
 		}
 	});
@@ -96,5 +132,6 @@ function measureFile(lines: number): void {
 	check(`${lines} lines`, `${sum} ${last.getLength()}`);
 }
 
+measureTyping(100000);
 measureFile(100);
 measureFile(100000);

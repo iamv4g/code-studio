@@ -70,6 +70,54 @@ void main() {
       expect(_pieceLengths(tree), [1, 1]);
     });
 
+    test('reads what was typed, however long it is', () {
+      // Typed text is kept in blocks of 256 characters.
+      const lengths = [1, 255, 256, 257, 100, 156, 600, 1, 1];
+      for (final readsBetween in [false, true]) {
+        final tree = _tree([]);
+        var text = '';
+        for (final length in lengths) {
+          final typed = String.fromCharCodes([
+            for (var i = 0; i < length; i++) 0x4e00 + text.length + i,
+          ]);
+          tree.insert(text.length, typed);
+          text += typed;
+          if (readsBetween) {
+            expect(tree.getLineContent(1), text);
+          }
+        }
+        expect(_pieceLengths(tree), [text.length]);
+        const places = [0, 1, 255, 256, 257, 511, 512, 513, 1024, 1626, 1627];
+        for (final start in places) {
+          for (final end in places.where((end) => end >= start)) {
+            expect(
+              tree.getValueInRange(Range(1, start + 1, 1, end + 1)),
+              text.substring(start, end),
+            );
+          }
+        }
+        expect([
+          for (var i = 0; i < text.length; i++) tree.getCharCode(i),
+        ], text.codeUnits);
+      }
+    });
+
+    test('knows the lines of what was typed, however many they are', () {
+      final tree = _tree([]);
+      final lines = [for (var i = 0; i < 100; i++) '$i'];
+      for (final line in lines) {
+        tree.insert(tree.length, '$line\n');
+      }
+      expect(tree.getLinesContent(), [...lines, '']);
+      for (final (i, line) in lines.indexed) {
+        expect(tree.getLineContent(i + 1), line);
+        expect(
+          tree.getOffsetAt(i + 1, 1),
+          lines.take(i).join(' ').length + (i == 0 ? 0 : 1),
+        );
+      }
+    });
+
     test('splits a long text', () {
       final tree = _tree(['ab'])..insert(1, 'x' * _kLimit);
       expect(_pieceLengths(tree), [1, _kLimit, 1]);
