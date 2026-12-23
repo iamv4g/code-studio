@@ -9,8 +9,9 @@ One iteration ports one group of units and merges it. Read `AGENTS.md` first and
 3. Text model and undo (`common/model`).
 4. Cursor (`common/cursor`), with word and type operations.
 5. View model and view layout (`common/viewModel`, `common/viewLayout`), as far as a first view needs them.
-6. First `fonaco`: painting, scrolling, caret, selection, mouse and text input. Build the view and performance gates first. Add the macOS job to CI.
-7. The rest of `common/`, then `contrib/` one contribution at a time.
+6. First `fonaco`: painting, scrolling, caret, selection, mouse, text input and a simple copy and paste. Build the view and performance gates first. Add the macOS job to CI.
+7. Stage 6b: the other view parts, the services for features and the support for screen readers. See `notes/view.md`.
+8. The rest of `common/`, then `contrib/` one contribution at a time. The diff editors and the minimap come here.
 
 ## One iteration
 

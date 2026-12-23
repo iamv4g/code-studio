@@ -1,0 +1,10 @@
+# View
+
+What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed with the owner on 2026-12-23. `port/stages.json` has the paths.
+
+- **Stage 6 is what a person needs to type in an editor**: lines, scrolling, caret, selection, mouse, keyboard, line numbers and the basic commands. It also needs a simple copy and paste, although `clipboardUtils.ts` with its rich formats belongs to stage 6b.
+- **Stage 6b completes the editor**: the other view parts, the services for features and the support for screen readers.
+- **The diff editors and the minimap are part of stage 7.**
+- **The GPU renderers are skipped** (`viewLinesGpu`, `editorViewGpu`, `rulersGpu`, `gpuMark`). Upstream uses them only with `editor.experimentalGpuAcceleration`, which is `off` by default, and Flutter draws on the GPU by itself. `RenderingContext` merges the ranges of `ViewLinesGpu` with those of `ViewLines`; here there is only one source.
+- **Text input through a hidden `textarea` is skipped**, because Flutter gets text from the system. `jonaco` may need it. Two names of the skipped files are used by files that stay: `IVisibleRangeProvider` in `nativeEditContext.ts`, and `TextAreaSyntethicEvents.Tap` in `pointerHandler.ts`.
+- **The upstream tests of skipped files still count in `STATUS.md`.** Decide for each file when its area is ported: `textAreaInput.test.ts` has recorded sequences of input methods that are useful for Flutter too.
