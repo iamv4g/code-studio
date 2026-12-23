@@ -57,6 +57,27 @@ T _quiet<T>(T Function() body, [List<String>? printed]) => runZoned(
 );
 
 void main() {
+  // Our own. It has to be the first test, because the numbers go on in all
+  // tests of this file.
+  test('emitters without a name are numbered from 1', () {
+    final names = <String>[];
+    _quiet(() {
+      for (var i = 0; i < 20; i++) {
+        final emitter = Emitter<void>(
+          leakWarningThreshold: 2,
+          onListenerError: (error, _) =>
+              names.add((error as ListenerLeakError).details.split(' ').first),
+        );
+        emitter.event.listen((_) {});
+        emitter.event.listen((_) {});
+      }
+    });
+    expect(
+      [names.first, names[9], names[15], names[19]],
+      ['[001]', '[00a]', '[010]', '[014]'],
+    );
+  });
+
   group('Event utils dispose', () {
     final ds = ensureNoDisposablesAreLeakedInTestSuite();
 
@@ -1465,6 +1486,35 @@ void main() {
       expect(log.skip(4), ['a2', 'b2']);
     });
 
+    test('a listener removed after such an error costs no other its event', () {
+      final log = <String>[];
+      final queue = EventDeliveryQueue();
+      final first = Emitter<int>(deliveryQueue: queue);
+      final second = Emitter<int>(
+        deliveryQueue: queue,
+        onListenerError: (error, _) => throw error,
+      );
+      late final IDisposable a;
+      a = first.event.listen((e) {
+        log.add('a$e');
+        try {
+          second.fire(2);
+        } on _Nine {
+          // The queue still belongs to the second one.
+        }
+        a.dispose();
+      });
+      for (final name in ['b', 'c', 'd', 'e']) {
+        first.event.listen((e) => log.add('$name$e'));
+      }
+      second.event.listen((_) => throw _Nine());
+      for (var i = 0; i < 4; i++) {
+        second.event.listen((_) {});
+      }
+      first.fire(1);
+      expect(log.join(' '), 'a1 b1 c1 d1 e1 b2 c2 d2 e2');
+    });
+
     test('the first listener replaces those that its callback adds', () {
       final log = <String>[];
       var didAdd = false;
@@ -1502,6 +1552,16 @@ void main() {
       emitter.fire(1);
       expect(log, [1, 1]);
     });
+  });
+
+  test('latch compares with the event before, also one it left out', () {
+    final log = <int>[];
+    final emitter = Emitter<int>();
+    emitter.event
+        .chain((chain) => chain.latch((a, b) => (a - b).abs() <= 1))
+        .listen(log.add);
+    [1, 2, 3, 5, 4, 1].forEach(emitter.fire);
+    expect(log, [1, 5, 1]);
   });
 
   test('Event.any keeps the events it got', () {
@@ -1584,27 +1644,6 @@ void main() {
       });
       expect(traces, hasLength(2));
       expect(traces[1], traces[0]);
-    });
-
-    test('emitters without a name get numbers', () {
-      final names = <String>[];
-      _quiet(() {
-        for (var i = 0; i < 20; i++) {
-          final emitter = Emitter<void>(
-            leakWarningThreshold: 2,
-            onListenerError: (error, _) => names.add(
-              (error as ListenerLeakError).details.split(' ').first,
-            ),
-          );
-          emitter.event.listen((_) {});
-          emitter.event.listen((_) {});
-        }
-      });
-      expect(names, everyElement(matches(r'^\[[0-9a-f]{3}\]$')));
-      final numbers = [
-        for (final name in names) int.parse(name.substring(1, 4), radix: 16),
-      ];
-      expect(numbers, [for (var i = 0; i < 20; i++) numbers.first + i]);
     });
 
     test('a removed listener leaves the others of its place', () {
