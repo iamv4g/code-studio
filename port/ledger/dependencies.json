@@ -5,8 +5,26 @@
  "src/vs/base/common/assert.ts": [
   "src/vs/base/common/errors.ts"
  ],
+ "src/vs/base/common/cancellation.ts": [
+  "src/vs/base/common/errors.ts",
+  "src/vs/base/common/event.ts",
+  "src/vs/base/common/lifecycle.ts"
+ ],
  "src/vs/base/common/charCode.ts": [],
  "src/vs/base/common/errors.ts": [],
+ "src/vs/base/common/event.ts": [
+  "src/vs/base/common/async.ts",
+  "src/vs/base/common/cancellation.ts",
+  "src/vs/base/common/collections.ts",
+  "src/vs/base/common/errors.ts",
+  "src/vs/base/common/functional.ts",
+  "src/vs/base/common/lifecycle.ts",
+  "src/vs/base/common/linkedList.ts",
+  "src/vs/base/common/observable.ts",
+  "src/vs/base/common/process.ts",
+  "src/vs/base/common/stopwatch.ts",
+  "src/vs/base/common/symbols.ts"
+ ],
  "src/vs/base/common/lifecycle.ts": [
   "src/vs/base/common/arrays.ts",
   "src/vs/base/common/collections.ts",
@@ -16,6 +34,7 @@
   "src/vs/base/common/map.ts",
   "src/vs/base/common/uri.ts"
  ],
+ "src/vs/base/common/linkedList.ts": [],
  "src/vs/base/common/strings.ts": [
   "src/vs/base/common/cache.ts",
   "src/vs/base/common/charCode.ts",

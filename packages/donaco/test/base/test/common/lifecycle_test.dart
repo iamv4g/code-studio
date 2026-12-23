@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:donaco/src/base/common/errors.dart';
+import 'package:donaco/src/base/common/event.dart';
 import 'package:donaco/src/base/common/lifecycle.dart';
 import 'package:test/test.dart';
 
@@ -336,11 +337,29 @@ void main() {
     );
 
     group('throwIfDisposablesAreLeaked', () {
+      test('throws if an event subscription is not cleaned up', () {
+        final eventEmitter = Emitter<void>();
+
+        expect(
+          () => throwIfDisposablesAreLeaked(() {
+            eventEmitter.event.listen((_) {});
+          }),
+          throwsLeak,
+        );
+      });
+
       test('throws if a disposable is not disposed', () {
         expect(
           () => throwIfDisposablesAreLeaked(DisposableStore.new),
           throwsLeak,
         );
+      });
+
+      test('does not throw if all event subscriptions are cleaned up', () {
+        final eventEmitter = Emitter<void>();
+        throwIfDisposablesAreLeaked(() {
+          eventEmitter.event.listen((_) {}).dispose();
+        });
       });
 
       test('does not throw if all disposables are disposed', () {

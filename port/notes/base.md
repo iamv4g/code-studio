@@ -42,13 +42,25 @@
 - **The tracker is ported because upstream's tests look for leaks with it.** `ensureNoDisposablesAreLeakedInTestSuite` is in `test/base/test/common/utils.dart`. Call it in every group where upstream does. It reports the leaks of a test that failed too, because a tear down cannot tell; upstream does not. It costs nothing when no tracker is set.
 - **Not ported,** because neither the editor nor `base/common` uses them: `DisposableSet`, `DisposableResourceMap`, `MandatoryMutableDisposable`, `AsyncReferenceCollection`, `ImmortalReference`, `disposeIfDisposable`, `thenIfNotDisposed`, `thenRegisterOrDispose`, `GCBasedDisposableTracker`, `DISABLE_DISPOSED_WARNING` and the parameter `preComputedLeaks`. `isDisposable(x)` is `x is IDisposable`; upstream also accepts a type with an optional `dispose`, such as `CompletionList`, which then must declare it. `acquire` and `release` of `RefCountedDisposable` return nothing, because no caller uses the result.
 
-## Events: what to port
+## Events
 
-Not ported yet. Counted on 2026-12-23 over the units of the ledger that are not `skip`, by their imports. `base/common` and `platform` are not in it: their rows enter the ledger when their port starts, and may need more.
+- **An `Event` is a class around a function.** `event(listener)` is `event.listen(listener)`, and `Event.once(event)`, `filter`, `debounce`, `chain` and `runAndSubscribe` are methods. An event of our own is `Event((listener) => ...)`, which returns an `IDisposable`.
+- **`listen` takes only the listener.** `event(this.f, this, store)` is `store.add(event.listen(_f))`: in Dart a method keeps its object.
+- **An event without a value is an `Event<void>`,** fired with `fire(null)`. Its listeners have a parameter: `listen((_) => ...)`.
+- **The options of an `Emitter` are named parameters.** The callbacks such as `onWillAddFirstListener` get no emitter. `onListenerError` also gets the stack trace.
+- **An emitter in a field** is registered in the body of the constructor, see "Lifecycle".
+- **The same function can be added twice** and is then called twice, as in upstream.
+- **Listeners are called at once and in order.** A `fire` during a delivery first finishes that delivery. `EventDeliveryQueue()` does this for several emitters; upstream's name is `createEventDeliveryQueue()`.
+- **`debounce`:** `delay` is a `Duration`, and null means the end of the microtask, for upstream's `MicrotaskDelay`. One difference: upstream sometimes calls the listeners with `undefined`, after a listener of a `leading` event fired the source again, and with `flushOnListenerRemove` when the time is over after a removed listener made the events fire early. The port leaves that call out if the type of the event has no null, and passes null otherwise.
+- **`chain`:** `latch` compares as `===` does: numbers and strings by value, other objects by identity. Pass `equals` for more.
+- **`LinkedList`** is an `Iterable`, with `length` for `size`. `push` and `unshift` return the function that removes the element. When it is called after `shift`, `pop` or `clear` took the element, the list loses others: one more at that end, or all if the element was the only one or `clear` took it. Upstream does the same, and `keybindingCancellation.ts` runs into it. One difference: upstream's mark for "no element" is a node that all lists share and change, so that such a call can throw there or bring back elements, also of another list. In the port nothing more happens.
+- **`CancellationToken`** is a class with the constants `none` and `cancelled`. `CancellationToken.throwIfCanceled(token)` is `token.throwIfCanceled()`, `isCancellationToken(x)` is `x is CancellationToken`, and `source.dispose(true)` is `source.dispose(cancel: true)`.
 
-- **`event.ts`, used:** `Event` in 81 files and `Emitter` in 79. In one file each: `PauseableEmitter` (`suggestWidget.ts`), `EmitterOptions`, `EventDeliveryQueue` and `createEventDeliveryQueue` (`codeEditorWidget.ts`), `IValueWithChangeEvent` (`multiDiffEditor/model.ts`).
-- **Members of `Event`, used:** `runAndSubscribe`, `once`, `any`, `debounce`, `filter`, `chain`, `None`, `fromObservable` and `fromObservableLight`. The last two need the observables.
-- **Options of an `Emitter`, used:** `deliveryQueue`, `leakWarningThreshold` and `leakWarningName`. None of the callbacks such as `onWillAddFirstListener`, but `event.ts` itself needs them for `Event.filter`, `Event.debounce` and `Event.fromObservable`.
-- **`event.ts`, not used by the editor:** `AsyncEmitter`, `DebounceEmitter`, `MicrotaskEmitter`, `EventMultiplexer`, `DynamicListEventMultiplexer`, `EventBufferer`, `Relay`, `ValueWithChangeEvent`, `trackSetChanges`, and of `Event` `map`, `forEach`, `signal`, `reduce`, `accumulate`, `throttle`, `latch`, `split`, `buffer`, `defer`, `onceIf`, `toPromise`, `forward` and the two for emitters of Node and the DOM. The trees and lists of `base/browser/ui` use some of them, such as `Relay`, `EventBufferer`, `Event.map` and `Event.signal`, and `async.ts` uses `Event.toPromise`.
-- **Tests:** `event.test.ts` has 94 tests, many of them for names that are left out. These need rows in `excused_tests.tsv`.
-- `event.ts` imports `lifecycle.ts`, not the other way round. How the calls look in Dart is decided in [style.md](style.md).
+**Open:** `Event.fromObservable` and `fromObservableLight` need the observables. `Event.toPromise` returns a `CancelablePromise` of `async.ts`, which uses it itself, as do tests of the editor.
+
+**Not ported.** Counted on 2026-12-23 over the units of the ledger that are not `skip`, by their imports; `base/common` and `platform` may need more when their port starts.
+
+- **`event.ts`:** `AsyncEmitter`, `DebounceEmitter`, `MicrotaskEmitter`, `EventMultiplexer`, `DynamicListEventMultiplexer`, `EventBufferer`, `Relay`, `ValueWithChangeEvent`, `trackSetChanges`, `EventProfiling`, and of `Event` `map`, `forEach`, `signal`, `reduce`, `accumulate`, `throttle`, `latch`, `split`, `buffer`, `defer`, `onceIf`, `forward` and the two for emitters of Node and the DOM. The trees and lists of `base/browser/ui` use some of them, such as `Relay`, `EventBufferer`, `Event.map` and `Event.signal`.
+- **The warnings of upstream's development** about an emitter that is disposed of with listeners and about a `snapshot` without a store. Upstream has them switched off.
+- **`ListenerLeakError.is`** is `error is ListenerLeakError`. Upstream also accepts an error that lost its class, for its telemetry.
+- **`cancellation.ts`:** `CancellationTokenPool`, and the conversions from and to an `AbortSignal`, which Dart does not have.
