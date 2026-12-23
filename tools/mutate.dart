@@ -7,11 +7,14 @@
 /// test, or explain in `port/ledger/equivalent_mutants.tsv` why it cannot change
 /// the behavior.
 ///
-/// Usage: dart run tools/mutate.dart [--part=I/N] [--changed=GIT_REF | FILE...]
+/// Usage: dart run tools/mutate.dart [--part=I/N] [--jobs=N]
+///     [--changed=GIT_REF | FILE...]
 ///
 /// Without a file it tries every file of `donaco`. With `--part` it tries only
-/// each Nth fault of a file, for CI, which tries the parts side by side. Run
-/// `dart run parity/bin/parity.dart` first; it stores the upstream results.
+/// each Nth fault of a file, for CI, which tries the parts side by side. It
+/// tries `--jobs` faults at a time, by default half as many as there are cores,
+/// so that the machine stays usable. Run `dart run parity/bin/parity.dart`
+/// first; it stores the upstream results.
 library;
 
 import 'dart:convert';
@@ -41,18 +44,22 @@ typedef _Stored = ({String cases, String results});
 
 Future<void> main(List<String> allArguments) async {
   const partOption = '--part=';
+  const jobsOption = '--jobs=';
   final arguments = [
     for (final argument in allArguments)
-      if (!argument.startsWith(partOption)) argument,
+      if (!argument.startsWith(partOption) && !argument.startsWith(jobsOption))
+        argument,
   ];
-  final part = Part.parse(
-    allArguments
-        .firstWhere(
-          (argument) => argument.startsWith(partOption),
-          orElse: () => '${partOption}1/1',
-        )
-        .substring(partOption.length),
-  );
+  String? valueOf(String option) => allArguments
+      .where((argument) => argument.startsWith(option))
+      .firstOrNull
+      ?.substring(option.length);
+  final part = Part.parse(valueOf(partOption) ?? '1/1');
+  final jobs = switch (valueOf(jobsOption)) {
+    null => max(1, Platform.numberOfProcessors ~/ 2),
+    final text => int.parse(text),
+  };
+  if (jobs < 1) throw ArgumentError('There must be at least one job');
   final ported = [
     for (final unit in parseUnits(
       File('port/ledger/units.tsv').readAsStringSync(),
@@ -111,10 +118,8 @@ Future<void> main(List<String> allArguments) async {
       cases: await _writeFirst(all.cases, '${temp.path}/cases.jsonl'),
       results: await _writeFirst(all.results, '${temp.path}/results.jsonl'),
     );
-    // Half of the cores, so that the machine stays usable.
     final workers = [
-      for (var i = 0; i < max(1, Platform.numberOfProcessors ~/ 2); i++)
-        _Worker('${temp.path}/$i', quick, all),
+      for (var i = 0; i < jobs; i++) _Worker('${temp.path}/$i', quick, all),
     ];
     for (final unit in selected) {
       unexplained += await _mutate(unit, part, workers, explained);
@@ -153,20 +158,31 @@ Future<int> _mutate(
   final source = File(unit.dart).readAsStringSync();
   final mutants = part.of(createMutants(source));
   if (mutants.isEmpty) return 0;
-  // Without this, a broken setup would look like perfect tests.
-  final baseline = await workers.first.attempt(unit, source, limits: const {});
-  if (baseline != _Outcome.survived) {
-    stderr.writeln('${unit.dart}: the unchanged file fails ($baseline).');
-    exit(2);
+  // Without this, a broken setup would look like perfect tests. All workers do
+  // it at the same time, because the limits below need the time that a step
+  // takes while the others are busy.
+  final baselines = await Future.wait([
+    for (final worker in workers)
+      worker.attempt(unit, source, limits: const {}),
+  ]);
+  for (final baseline in baselines) {
+    if (baseline != _Outcome.survived) {
+      stderr.writeln('${unit.dart}: the unchanged file fails ($baseline).');
+      exit(2);
+    }
   }
 
-  // A fault that ends in a loop counts as found. A run that is only slow, as
-  // when all workers are busy, must not. Each step has its own limit: the last
-  // one takes ten times as long as the first, which finds most loops.
-  final limits = {
-    for (final MapEntry(:key, :value) in workers.first.durations.entries)
-      key: value * 4 > _minimumLimit ? value * 4 : _minimumLimit,
-  };
+  // A fault that ends in a loop counts as found. A run that is only slow must
+  // not. Each step has its own limit, from the slowest worker: the last step
+  // takes ten times as long as the first, which finds most loops.
+  final limits = <String, Duration>{};
+  for (final worker in workers) {
+    for (final MapEntry(:key, :value) in worker.durations.entries) {
+      final limit = value * 4;
+      if (limit > (limits[key] ?? _minimumLimit)) limits[key] = limit;
+      limits.putIfAbsent(key, () => _minimumLimit);
+    }
+  }
 
   final outcomes = <Mutant, _Outcome>{};
   final queue = mutants.reversed.toList();
