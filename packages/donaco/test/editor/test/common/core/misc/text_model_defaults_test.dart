@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 
 void main() {
   test('has the values of upstream', () {
-    expect(editorModelDefaults, (
+    expect(kEditorModelDefaults, (
       tabSize: 4,
       indentSize: 4,
       insertSpaces: true,

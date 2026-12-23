@@ -2,7 +2,7 @@ file	fault	reason
 packages/donaco/lib/src/editor/common/core/range.dart	constructor: startColumn > endColumn => startColumn >= endColumn #1	On one line with equal columns, swapping the ends gives the same range.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: v < 0 => v <= 0 #1	For 0 both branches give 0.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: 0 => 1 #1	The condition becomes v < 1; from 0 up to 1 cutting the fraction gives 0 as well.
-packages/donaco/lib/src/base/common/uint.dart	toUint8: v > maxUint8 => v >= maxUint8 #1	For 255 both branches give 255.
+packages/donaco/lib/src/base/common/uint.dart	toUint8: v > kMaxUint8 => v >= kMaxUint8 #1	For 255 both branches give 255.
 packages/donaco/lib/src/base/common/uint.dart	toUint32: v < 0 => v <= 0 #1	For 0 both branches give 0.
 packages/donaco/lib/src/base/common/uint.dart	toUint32: 0 => 1 #1	The condition becomes v < 1; among integers that adds only 0, for which both branches give 0.
 packages/donaco/lib/src/editor/common/core/misc/eol_counter.dart	countEol: 0 => 1 #2	The initial firstLineLength is never read: the first line ending sets it, and without one the end of the function does.

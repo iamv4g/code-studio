@@ -20,7 +20,7 @@ What must stay is the behavior, the algorithm and its cost, the order of members
 | `Partial<T>`, options object | Named parameters |
 | Chain of `if` on one value, `instanceof` with a cast | A `switch` expression or a pattern |
 | Class or namespace with only static functions | Functions of the file, or named constructors of what they create |
-| Class or namespace with only constants | Constants of the file. `CharCode` stays a class, because `comma` alone says too little |
+| Class or namespace with only constants | Constants of the file, with the prefix `k`. `CharCode` stays a class, because `comma` alone says too little |
 | `Emitter` and `Event` | Our own classes with the calls of Dart: `onDidChange.listen(...)`. Not a `Stream`: by default it tells its listeners later, while `Emitter.fire` calls them at once and in order, and the editor relies on that. `MicrotaskEmitter`, `DebounceEmitter` and `PauseableEmitter` wait on purpose; their ports must too |
 | Service injected with `@IModelService` | A constructor parameter |
 | `throw new Error(...)` | `ArgumentError`, `StateError`, or an error class of its own |
