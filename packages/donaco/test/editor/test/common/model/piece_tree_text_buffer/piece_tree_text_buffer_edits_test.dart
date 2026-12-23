@@ -187,6 +187,20 @@ void main() {
       expect(result.trimAutoWhitespaceLineNumbers, [2, 1]);
     });
 
+    test('also does so for many lines', () {
+      // List.sort keeps the order of equal elements only in a short list.
+      const count = 50;
+      final result = _apply(_buffer(List.filled(count, '  ').join('\n')), [
+        for (var line = 1; line <= count; line++) ...[
+          _edit(Range(line, 2, line, 2), '\n', auto: true),
+          _edit(Range(line, 3, line, 3), ' ', auto: true),
+        ],
+      ], trim: true);
+      expect(result.trimAutoWhitespaceLineNumbers, [
+        for (var line = 2 * count; line > 0; line--) line,
+      ]);
+    });
+
     test('gives the offsets of a change in the old and the new text', () {
       final result = _apply(_buffer('abcdef'), [
         _edit(const Range(1, 2, 1, 3), 'xyz'),
