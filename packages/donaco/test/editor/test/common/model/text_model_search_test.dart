@@ -1,11 +1,12 @@
 // Upstream: src/vs/editor/test/common/model/textModelSearch.test.ts
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model/text_model_search.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
-import '../buffer_text_model.dart';
+import '../test_text_model.dart';
 
 // --------- Find
 void main() {
@@ -120,9 +121,9 @@ void main() {
         wordSeparators: wordSeparators,
       );
 
-      assertFindMatchesIn(BufferTextModel(text), searchParams, expectedMatches);
+      assertFindMatchesIn(_model(text), searchParams, expectedMatches);
       assertFindMatchesIn(
-        BufferTextModel(text)..setEol(.crlf),
+        _model(text)..setEol(.crlf),
         searchParams,
         expectedMatches,
       );
@@ -430,7 +431,7 @@ void main() {
     });
 
     test('findNextMatch without regex', () {
-      final model = BufferTextModel('line line one\nline two\nthree');
+      final model = _model('line line one\nline two\nthree');
 
       final searchParams = const SearchParams(
         'line',
@@ -476,7 +477,7 @@ void main() {
     });
 
     test('findNextMatch with beginning boundary regex', () {
-      final model = BufferTextModel('line one\nline two\nthree');
+      final model = _model('line one\nline two\nthree');
 
       final searchParams = const SearchParams(
         '^line',
@@ -515,7 +516,7 @@ void main() {
     });
 
     test('findNextMatch with beginning boundary regex and line has repetitive beginnings', () {
-      final model = BufferTextModel('line line one\nline two\nthree');
+      final model = _model('line line one\nline two\nthree');
 
       final searchParams = const SearchParams(
         '^line',
@@ -554,9 +555,7 @@ void main() {
     });
 
     test('findNextMatch with beginning boundary multiline regex and line has repetitive beginnings', () {
-      final model = BufferTextModel(
-        'line line one\nline two\nline three\nline four',
-      );
+      final model = _model('line line one\nline two\nline three\nline four');
 
       final searchParams = const SearchParams(
         '^line.*\\nline',
@@ -588,7 +587,7 @@ void main() {
     });
 
     test('findNextMatch with ending boundary regex', () {
-      final model = BufferTextModel('one line line\ntwo line\nthree');
+      final model = _model('one line line\ntwo line\nthree');
 
       final searchParams = const SearchParams(
         'line\$',
@@ -627,7 +626,7 @@ void main() {
     });
 
     test('findMatches with capturing matches', () {
-      final model = BufferTextModel('one line line\ntwo line\nthree');
+      final model = _model('one line line\ntwo line\nthree');
 
       final searchParams = const SearchParams(
         '(l(in)e)',
@@ -650,7 +649,7 @@ void main() {
     });
 
     test('findMatches multiline with capturing matches', () {
-      final model = BufferTextModel('one line line\ntwo line\nthree');
+      final model = _model('one line line\ntwo line\nthree');
 
       final searchParams = const SearchParams(
         '(l(in)e)\\n',
@@ -672,7 +671,7 @@ void main() {
     });
 
     test('findNextMatch with capturing matches', () {
-      final model = BufferTextModel('one line line\ntwo line\nthree');
+      final model = _model('one line line\ntwo line\nthree');
 
       final searchParams = const SearchParams(
         '(l(in)e)',
@@ -688,7 +687,7 @@ void main() {
     });
 
     test('findNextMatch multiline with capturing matches', () {
-      final model = BufferTextModel('one line line\ntwo line\nthree');
+      final model = _model('one line line\ntwo line\nthree');
 
       final searchParams = const SearchParams(
         '(l(in)e)\\n',
@@ -708,7 +707,7 @@ void main() {
     });
 
     test('findPreviousMatch with capturing matches', () {
-      final model = BufferTextModel('one line line\ntwo line\nthree');
+      final model = _model('one line line\ntwo line\nthree');
 
       final searchParams = const SearchParams(
         '(l(in)e)',
@@ -726,7 +725,7 @@ void main() {
     });
 
     test('findPreviousMatch multiline with capturing matches', () {
-      final model = BufferTextModel('one line line\ntwo line\nthree');
+      final model = _model('one line line\ntwo line\nthree');
 
       final searchParams = const SearchParams(
         '(l(in)e)\\n',
@@ -748,9 +747,7 @@ void main() {
     });
 
     test('\\n matches \\r\\n', () {
-      final model = BufferTextModel(
-        'a\r\nb\r\nc\r\nd\r\ne\r\nf\r\ng\r\nh\r\ni',
-      );
+      final model = _model('a\r\nb\r\nc\r\nd\r\ne\r\nf\r\ng\r\nh\r\ni');
 
       expect(model.eol, '\r\n');
 
@@ -807,9 +804,7 @@ void main() {
     });
 
     test('\\r can never be found', () {
-      final model = BufferTextModel(
-        'a\r\nb\r\nc\r\nd\r\ne\r\nf\r\ng\r\nh\r\ni',
-      );
+      final model = _model('a\r\nb\r\nc\r\nd\r\ne\r\nf\r\ng\r\nh\r\ni');
 
       expect(model.eol, '\r\n');
 
@@ -1144,7 +1139,7 @@ void main() {
     });
 
     test('issue #74715. \\d* finds empty string and stops searching.', () {
-      final model = BufferTextModel('10.243.30.10');
+      final model = _model('10.243.30.10');
 
       final searchParams = const SearchParams(
         '\\d*',
@@ -1259,18 +1254,17 @@ void main() {
       String? wordSeparators,
     }) => [
       for (final match
-          in TextModelSearch(BufferTextModel(text.replaceAll('\n', eol)))
-              .findMatches(
-                SearchParams(
-                  pattern,
-                  isRegex: isRegex,
-                  matchCase: true,
-                  wordSeparators: wordSeparators,
-                ),
-                range,
-                captureMatches: false,
-                limitResultCount: limit,
-              ))
+          in TextModelSearch(_model(text.replaceAll('\n', eol))).findMatches(
+            SearchParams(
+              pattern,
+              isRegex: isRegex,
+              matchCase: true,
+              wordSeparators: wordSeparators,
+            ),
+            range,
+            captureMatches: false,
+            limitResultCount: limit,
+          ))
         '${match.range}',
     ];
 
@@ -1313,7 +1307,7 @@ void main() {
 
     test('gives the text that it finds without a pattern', () {
       for (final captureMatches in [true, false]) {
-        final match = TextModelSearch(BufferTextModel('a 12'))
+        final match = TextModelSearch(_model('a 12'))
             .findMatches(
               const SearchParams(
                 '12',
@@ -1376,7 +1370,7 @@ void main() {
       String pattern,
       Position start, {
       String? wordSeparators,
-    }) => TextModelSearch(BufferTextModel(text))
+    }) => TextModelSearch(_model(text))
         .findNextMatch(
           SearchParams(
             pattern,
@@ -1391,7 +1385,7 @@ void main() {
         .toString();
 
     String? previous(String text, String pattern, Position start) =>
-        TextModelSearch(BufferTextModel(text))
+        TextModelSearch(_model(text))
             .findPreviousMatch(
               SearchParams(
                 pattern,
@@ -1434,7 +1428,7 @@ void main() {
         expect(previous('a\nb', pattern, const Position(2, 1)), isNull);
       }
       expect(
-        TextModelSearch(BufferTextModel('a')).findMatches(
+        TextModelSearch(_model('a')).findMatches(
           const SearchParams(
             '(',
             isRegex: true,
@@ -1604,4 +1598,10 @@ void main() {
       );
     });
   });
+}
+
+TextModel _model(String text) {
+  final model = createTextModel(text);
+  addTearDown(model.dispose);
+  return model;
 }
