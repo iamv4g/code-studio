@@ -4,6 +4,7 @@ import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { TextEdit, TextReplacement } from '../../upstream/src/vs/editor/common/core/edits/textEdit.js';
+import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
 import { EndOfLinePreference, EndOfLineSequence, FindMatch, IIdentifiedSingleEditOperation, IValidEditOperation } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
@@ -23,6 +24,7 @@ interface Operation {
 	cursors: number[] | null;
 	words: string;
 	pattern: string;
+	scopes: number[];
 }
 
 interface Input {
@@ -138,6 +140,8 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 	store.add(model.onDidChangeOptions(event => told('options', [event.tabSize, event.indentSize, event.insertSpaces, event.trimAutoWhitespace])));
 	store.add(model.onDidChangeLanguage(event => told('language', [event.oldLanguage, event.newLanguage, event.source])));
 	store.add(model.onDidChangeLanguageConfiguration(() => told('configuration', null)));
+	store.add(model.onDidChangeTokens(event => told('tokens', [event.semanticTokensApplied, event.ranges.map(range => [range.fromLineNumber, range.toLineNumber])])));
+	store.add(model.bracketPairs.onDidChange(() => told('brackets', null)));
 	store.add(model.onDidChangeAttached(() => told('attached', model.isAttachedToEditor())));
 	store.add(model.onWillDispose(() => told('dispose', null)));
 
@@ -276,12 +280,17 @@ function perform(model: TextModel, operation: Operation): unknown {
 				model.equalsTextBuffer(model.getTextBuffer()),
 			];
 		}
+		case 27: return TokenizationRegistry.handleChange([has(1) ? 'plaintext' : 'other', 'words']);
 		default: {
 			const { pattern } = operation;
 			const start = ranges.length ? ranges[0].getStartPosition() : new Position(1, 1);
 			const separators = has(4) ? ' .' : null;
+			const scopes = [...ranges];
+			for (let i = 0; i + 1 < operation.scopes.length; i += 2) {
+				scopes.push(Range.fromPositions(...[0, 1].map(j => model.getPositionAt(operation.scopes[i + j] % (length + 1))) as [Position, Position]));
+			}
 			return [
-				model.findMatches(pattern, has(16) || !ranges.length ? has(16) : ranges, has(1), has(2), separators, has(8), 1 + flags % 7).map(showMatch),
+				model.findMatches(pattern, has(16) || !scopes.length ? has(16) : scopes, has(1), has(2), separators, has(8), 1 + flags % 7).map(showMatch),
 				showMatch(model.findNextMatch(pattern, start, has(1), has(2), separators, has(8))),
 				showMatch(model.findPreviousMatch(pattern, start, has(1), has(2), separators, has(8))),
 			];

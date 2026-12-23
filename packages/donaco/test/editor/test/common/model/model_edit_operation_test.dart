@@ -92,34 +92,29 @@ void main() {
     });
 
     test('Replace inline/inline 3', () {
-      assertSingleEditOp(createSingleEditOp('My First Line.', 1, 1, 1, 14), [
-        'My First Line.',
-        line2,
-        line3,
-        line4,
-        line5,
-      ]);
+      assertSingleEditOp(
+        createSingleEditOp('My new First Line.', 1, 1, 1, 14),
+        ['My new First Line.', line2, line3, line4, line5],
+      );
     });
 
     test('Replace inline/multi line 1', () {
-      assertSingleEditOp(createSingleEditOp('My First Line.', 1, 1, 3, 15), [
-        'My First Line.',
-        line4,
-        line5,
-      ]);
+      assertSingleEditOp(
+        createSingleEditOp('My new First Line.', 1, 1, 3, 15),
+        ['My new First Line.', line4, line5],
+      );
     });
 
     test('Replace inline/multi line 2', () {
-      assertSingleEditOp(createSingleEditOp('My First Line.', 1, 2, 3, 15), [
-        'MMy First Line.',
-        line4,
-        line5,
-      ]);
+      assertSingleEditOp(
+        createSingleEditOp('My new First Line.', 1, 2, 3, 15),
+        ['MMy new First Line.', line4, line5],
+      );
     });
 
     test('Replace inline/multi line 3', () {
-      assertSingleEditOp(createSingleEditOp('My First Line.', 1, 2, 3, 2), [
-        'MMy First Line.   Third Line',
+      assertSingleEditOp(createSingleEditOp('My new First Line.', 1, 2, 3, 2), [
+        'MMy new First Line.   Third Line',
         line4,
         line5,
       ]);

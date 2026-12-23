@@ -605,6 +605,24 @@ void main() {
       expect(find(model, ''), isEmpty);
     });
 
+    test('keeps the order of ranges that start at the same place', () {
+      final model = create('a' * 12);
+      // An empty range intersects none that starts where it does, so that one
+      // in between would give the same matches again.
+      final found = find(
+        model,
+        'a',
+        searchScope: [
+          for (var i = 0; i < 60; i++)
+            Range(1, 1 + i * 7 % 5, 1, i < 30 ? 1 + i * 7 % 5 : 13),
+        ],
+      );
+      expect(found, [
+        for (var column = 1; column < 13; column++)
+          Range(1, column, 1, column + 1),
+      ]);
+    });
+
     test('goes on at the other end of the text', () {
       final model = create('ab\nab\nb');
       FindMatch? next(String text, Position start) => model.findNextMatch(
@@ -722,12 +740,17 @@ void main() {
     });
 
     test('reads a snapshot in parts of 64 KB at least', () {
-      final model = create('a' * 100000);
+      final model = create('');
+      // Each edit is a piece of its own.
+      for (var i = 0; i < 100; i++) {
+        model.applyEdits([replace(1, 1, 1, 1, 'a' * 1024)]);
+      }
       final snapshot = model.createSnapshot();
       model.setValue('');
-      final parts = [snapshot.read(), snapshot.read(), snapshot.read()];
-      expect(parts.nonNulls.join(), 'a' * 100000);
-      expect(parts.last, isNull);
+      expect(snapshot.read(), 'a' * 64 * 1024);
+      expect(snapshot.read(), 'a' * 36 * 1024);
+      expect(snapshot.read(), isNull);
+      expect(snapshot.read(), isNull);
     });
   });
 
@@ -742,13 +765,15 @@ void main() {
           ),
         )
         ..onDidChangeLanguageConfiguration.hear((_) => log.add('config'))
+        ..onDidChangeTokens.hear((_) => log.add('tokens'))
         ..setLanguage('plaintext')
         ..setLanguage('dart')
         ..setLanguage('js', 'user');
       expect(model.languageId, 'js');
       expect(model.getLanguageIdAtPosition(1, 1), 'js');
       expect(log, [
-        ...['plaintext dart api', 'config', 'dart js user', 'config'],
+        ...['tokens', 'plaintext dart api', 'config'],
+        ...['tokens', 'dart js user', 'config'],
       ]);
     });
 
@@ -902,6 +927,17 @@ void main() {
       model.onDidChangeTokens.hear((event) => ranges.addAll(event.ranges));
       tokens.resetTokenization();
       expect(ranges, [(fromLineNumber: 1, toLineNumber: 1)]);
+    });
+
+    test('tell that the tokenizer of the language has changed', () {
+      final model = create('a\nb');
+      final events = <ModelTokensChangedEvent>[];
+      model.onDidChangeTokens.hear(events.add);
+      tokenizationRegistry.handleChange(['other']);
+      expect(events, isEmpty);
+      tokenizationRegistry.handleChange(['other', 'plaintext']);
+      expect(events.single.semanticTokensApplied, isFalse);
+      expect(events.single.ranges, [(fromLineNumber: 1, toLineNumber: 2)]);
     });
 
     test('throw for a language with a tokenizer', () {

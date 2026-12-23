@@ -325,10 +325,10 @@ void main() {
       testApplyEditsWithSyncedModels(
         ['My First Line', '\t\tMy Second Line', '    Third Line', '', '1'],
         [
-          editOp(1, 3, 1, 3, [' line', 'No longer']),
+          editOp(1, 3, 1, 3, [' new line', 'No longer']),
         ],
         [
-          'My line',
+          'My new line',
           'No longer First Line',
           '\t\tMy Second Line',
           '    Third Line',
@@ -343,13 +343,13 @@ void main() {
         ['My First Line', '\t\tMy Second Line', '    Third Line', '', '1'],
         [
           editOp(1, 3, 1, 3, [
-            ' line',
+            ' new line',
             'One more line in the middle',
             'No longer',
           ]),
         ],
         [
-          'My line',
+          'My new line',
           'One more line in the middle',
           'No longer First Line',
           '\t\tMy Second Line',

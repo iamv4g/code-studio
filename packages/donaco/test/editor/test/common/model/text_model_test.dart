@@ -859,6 +859,7 @@ void main() {
       expect(m.validatePosition(const Position(2, 30)), const Position(1, 5));
 
       expect(
+        // Upstream has fractions here, as in the test before.
         m.validatePosition(const Position(-123, -1)),
         const Position(1, 1),
       );

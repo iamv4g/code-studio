@@ -13,7 +13,7 @@ import 'package:donaco/src/editor/common/view_model.dart';
 
 import '../scenario.dart';
 
-/// Covers `textModel.ts` with all events in their order, also when a listener
+/// Covers `textModel.ts` with its events in their order, also when a listener
 /// throws, edits the text, or disposes of the model.
 ///
 /// It leaves out what the port does not have yet: the decorations, the tokens
@@ -37,7 +37,7 @@ class TextModelScenario extends Scenario {
 
   static const _listeners = [
     ...['a', 'a', 'b', 'a emit', 'b emit', 'content', 'content', 'second'],
-    ...['decorations', 'options', 'language', 'attached', 'dispose'],
+    ...['decorations', 'options', 'language', 'attached', 'dispose', 'tokens'],
   ];
 
   static const _actions = [
@@ -79,7 +79,7 @@ class TextModelScenario extends Scenario {
     'operations': [
       for (var i = 1 + rng.below(9); i > 0; i--)
         {
-          'kind': rng.below(29),
+          'kind': rng.below(30),
           'offsets': [
             for (var j = 2 * rng.below(4); j > 0; j--) rng.below(1 << 20),
           ],
@@ -96,6 +96,11 @@ class TextModelScenario extends Scenario {
               : [for (var j = rng.below(3); j > 0; j--) rng.below(1 << 20)],
           'words': _text(rng, 5),
           'pattern': _patterns[rng.below(_patterns.length)],
+          // Enough of them to tell a sort that is not stable
+          'scopes': [
+            if (rng.below(8) == 0)
+              for (var j = 80 + rng.below(40); j > 0; j--) rng.below(1 << 20),
+          ],
         },
     ],
   };
@@ -237,6 +242,20 @@ class TextModelScenario extends Scenario {
         model.onDidChangeLanguageConfiguration.listen(
           (_) => told('configuration', null),
         ),
+      )
+      ..add(
+        model.onDidChangeTokens.listen(
+          (event) => told('tokens', [
+            event.semanticTokensApplied,
+            [
+              for (final range in event.ranges)
+                [range.fromLineNumber, range.toLineNumber],
+            ],
+          ]),
+        ),
+      )
+      ..add(
+        model.bracketPairs.onDidChange.listen((_) => told('brackets', null)),
       )
       ..add(
         model.onDidChangeAttached.listen(
@@ -422,6 +441,11 @@ class _Operation(final TextModel model, final Map<String, Object?> input) {
         ];
       case 26:
         return _readAll();
+      case 27:
+        tokenizationRegistry.handleChange([
+          has(1) ? 'plaintext' : 'other',
+          'words',
+        ]);
       default:
         return _find();
     }
@@ -547,11 +571,19 @@ class _Operation(final TextModel model, final Map<String, Object?> input) {
     final pattern = input['pattern']! as String;
     final start = allRanges.firstOrNull?.startPosition ?? const Position(1, 1);
     final wordSeparators = has(4) ? ' .' : null;
+    Position positionOf(Object? offset) =>
+        model.getPositionAt((offset! as int) % (length + 1));
+    final offsets = input['scopes']! as List<Object?>;
+    final scopes = [
+      ...allRanges,
+      for (var i = 0; i + 1 < offsets.length; i += 2)
+        Range.fromPositions(positionOf(offsets[i]), positionOf(offsets[i + 1])),
+    ];
     return [
       model
           .findMatches(
             pattern,
-            searchScope: has(16) || allRanges.isEmpty ? null : allRanges,
+            searchScope: has(16) || scopes.isEmpty ? null : scopes,
             isRegex: has(1),
             matchCase: has(2),
             wordSeparators: wordSeparators,

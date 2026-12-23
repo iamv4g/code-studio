@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart' show mergeSort;
+
 import '../../../base/common/arrays.dart';
 import '../../../base/common/char_code.dart';
 import '../../../base/common/errors.dart';
@@ -185,6 +187,9 @@ class TextModel({
     registerDisposable(_bracketPairs);
     registerDisposable(_guides);
 
+    // DECORATIONS: the trees, the provider for the fonts of the tokens and the
+    // one for the colors of the brackets, and what they do when they change.
+
     _languageService.requestRichLanguageFeatures(languageId);
     registerDisposable(
       _languageConfigurationService.onDidChange.listen((event) {
@@ -354,6 +359,7 @@ class TextModel({
     }
     _tokenization.handleDidChangeContent(change);
     _bracketPairs.handleDidChangeContent(change);
+    // DECORATIONS: `handleDidChangeContent` of the fonts of the tokens.
     final event = InternalModelContentChangeEvent(
       ModelRawContentChangedEvent(
         changes: rawChanges,
@@ -563,6 +569,7 @@ class TextModel({
     _options = newOptions;
 
     _bracketPairs.handleDidChangeOptions(event);
+    // DECORATIONS: `handleDidChangeOptions` of the colors of the brackets.
     _onDidChangeOptions.fire(event);
   }
 
@@ -926,13 +933,14 @@ class TextModel({
 
   /// Returns [ranges] in the order of the text, those that intersect as one.
   List<Range> _joinRanges(List<Range> ranges) {
-    final sorted = ranges.map(validateRange).toList()
-      ..sort(
-        (a, b) => switch (a.startLineNumber - b.startLineNumber) {
-          0 => a.startColumn - b.startColumn,
-          final difference => difference,
-        },
-      );
+    final sorted = ranges.map(validateRange).toList();
+    mergeSort(
+      sorted,
+      compare: (a, b) => switch (a.startLineNumber - b.startLineNumber) {
+        0 => a.startColumn - b.startColumn,
+        final difference => difference,
+      },
+    );
     final result = <Range>[];
     for (final range in sorted) {
       if (result.isNotEmpty && result.last.isIntersecting(range)) {
@@ -1547,6 +1555,7 @@ class _DidChangeDecorationsEmitter() implements IDisposable {
   }
 
   void _doFire() {
+    // DECORATIONS: `handleBeforeFire`, for injected texts, heights and fonts.
     _shouldFireDeferred = false;
     _actual.fire(
       const ModelDecorationsChangedEvent(
@@ -1615,6 +1624,13 @@ class _TokenizationTextModelPart(
     registerDisposable(_onDidChangeLanguage);
     registerDisposable(_onDidChangeLanguageConfiguration);
     registerDisposable(_onDidChangeTokens);
+    registerDisposable(
+      tokenizationRegistry.onDidChange.listen((event) {
+        if (event.changedLanguages.contains(_languageId)) {
+          _tellThatAllTokensChanged();
+        }
+      }),
+    );
   }
 
   final _onDidChangeLanguage = Emitter<ModelLanguageChangedEvent>();
@@ -1687,6 +1703,13 @@ class _TokenizationTextModelPart(
   @override
   void resetTokenization() {
     _assertNoTokenizer();
+    _tellThatAllTokensChanged();
+  }
+
+  void _tellThatAllTokensChanged() {
+    if (_textModel._isDisposing) {
+      return;
+    }
     _onDidChangeTokens.fire(
       ModelTokensChangedEvent(
         semanticTokensApplied: false,
@@ -1806,6 +1829,7 @@ class _TokenizationTextModelPart(
       source: source ?? 'api',
     );
     _languageId = languageId;
+    _tellThatAllTokensChanged();
     _textModel._bracketPairs.handleDidChangeLanguage(event);
     _onDidChangeLanguage.fire(event);
     _onDidChangeLanguageConfiguration.fire(const .new());
@@ -1813,6 +1837,8 @@ class _TokenizationTextModelPart(
 }
 
 /// Stands in for `bracketPairsImpl.ts`, as long as the language has no brackets.
+///
+/// It never fires [onDidChange], which upstream does when it makes its tree.
 class _BracketPairsTextModelPart(final TextModel _textModel)
     extends TextModelPart
     implements IBracketPairsTextModelPart {

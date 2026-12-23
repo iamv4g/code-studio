@@ -66,10 +66,13 @@ void main() {
 
     test('model insert text with one newline', () {
       model.applyEdits([
-        SingleEditOperation.insert(const Position(1, 3), ' line\nNo longer'),
+        SingleEditOperation.insert(
+          const Position(1, 3),
+          ' new line\nNo longer',
+        ),
       ]);
       expect(model.lineCount, 6);
-      expect(model.getLineContent(1), 'My line');
+      expect(model.getLineContent(1), 'My new line');
       expect(model.getLineContent(2), 'No longer First Line');
     });
 
@@ -77,11 +80,11 @@ void main() {
       model.applyEdits([
         SingleEditOperation.insert(
           const Position(1, 3),
-          ' line\nOne more line in the middle\nNo longer',
+          ' new line\nOne more line in the middle\nNo longer',
         ),
       ]);
       expect(model.lineCount, 7);
-      expect(model.getLineContent(1), 'My line');
+      expect(model.getLineContent(1), 'My new line');
       expect(model.getLineContent(2), 'One more line in the middle');
       expect(model.getLineContent(3), 'No longer First Line');
     });
@@ -142,7 +145,10 @@ void main() {
     test('model insert text with one newline eventing', () {
       final e = withEventCapturing(() {
         model.applyEdits([
-          SingleEditOperation.insert(const Position(1, 3), ' line\nNo longer'),
+          SingleEditOperation.insert(
+            const Position(1, 3),
+            ' new line\nNo longer',
+          ),
         ]);
       });
       expectChanges(e, [
@@ -328,7 +334,7 @@ void main() {
     // --------- setValue
     test('setValue eventing', () {
       final e = withEventCapturing(() {
-        model.setValue('value');
+        model.setValue('new value');
       });
       expectChanges(e, [const ModelRawFlush()]);
     });

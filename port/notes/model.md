@@ -70,7 +70,8 @@ The decorations are not there yet, nor the parts for tokens, brackets and guides
 
 - They implement the interfaces that are there already, so that the port of a part replaces a class and changes no caller.
 - They answer what upstream answers for a language without a tokenizer and without brackets: the default token and no brackets. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up. The guides always throw, because every text has them.
-- `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They only add decorations.
+- They fire the events of a language without a tokenizer, among them `onDidChangeTokens` when the language changes, although no token does. One is missing: the first question about brackets makes a tree upstream, and then, and with each change of the options, the language or its configuration after that, `bracketPairs.onDidChange` and `onDidChangeDecorations` are fired.
+- `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They add decorations, and tell when these change.
 - The upstream tests that need real tokens or brackets are open at those units, not excused.
 - The scenario `textModel` leaves out what they answer, and says so. Open for the port of `tokenizationTextModelPart.ts`: it has to bring its answers into the scenario, and the call of `onBeforeDetached` on a model that a listener has disposed of, where upstream throws.
 
