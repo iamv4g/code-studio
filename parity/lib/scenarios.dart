@@ -24,8 +24,10 @@ import 'scenarios/line_range.dart';
 import 'scenarios/line_tokens.dart';
 import 'scenarios/linked_list.dart';
 import 'scenarios/live_map.dart';
+import 'scenarios/live_set.dart';
 import 'scenarios/model_utils.dart';
 import 'scenarios/multiline_tokens.dart';
+import 'scenarios/observables.dart';
 import 'scenarios/offset_range.dart';
 import 'scenarios/path.dart';
 import 'scenarios/piece_tree.dart';
@@ -77,7 +79,9 @@ const scenarios = <Scenario>[
   LinkedListScenario(),
   LiveMapScenario(),
   ModelOptionsScenario(),
+  LiveSetScenario(),
   ModelUtilsScenario(),
+  ObservablesScenario(),
   OffsetRangeScenario(),
   PathScenario(),
   PieceTreeScenario(),

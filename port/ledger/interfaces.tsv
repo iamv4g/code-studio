@@ -1,6 +1,7 @@
 upstream	interface	decision	dart	reason
 src/vs/base/common/arrays.ts	IMutableSplice	omitted		Only the result of sortedDiff while it is built, which is not ported yet.
 src/vs/base/common/cancellation.ts	CancellationToken	value	CancellationToken	A class with the constants none and cancelled; in the sources only cancellation.ts implements it, with MutableToken. A test of the observables builds one from an event and can implement the class.
+src/vs/base/common/equals.ts	IEquatable	omitted		Only a method equals; in Dart that is `==`. Only thisEqualsC takes it, which is not ported.
 src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signature: the function type `ErrorListener`, which also gets the stack trace.
 src/vs/base/common/errors.ts	ErrorListenerUnbind	omitted		Only a call signature: `void Function()`.
 src/vs/base/common/errors.ts	SerializedError	omitted		Only transformErrorForSerialization, its counterpart and worker/webWorker.ts use it, and they are not ported. See port/notes/base.md.
@@ -20,6 +21,20 @@ src/vs/base/common/lifecycle.ts	DisposableInfo	value	DisposableInfo
 src/vs/base/common/lifecycle.ts	IDisposable	contract	IDisposable	
 src/vs/base/common/lifecycle.ts	IDisposableTracker	contract	IDisposableTracker	
 src/vs/base/common/lifecycle.ts	IReference	contract	IReference	
+src/vs/base/common/observableInternal/base.ts	IObservable	contract	IObservable	BaseObservable, ConstObservable and an observable of each test file implement it.
+src/vs/base/common/observableInternal/base.ts	IObservableWithChange	contract	IObservableWithChange	
+src/vs/base/common/observableInternal/base.ts	IObserver	contract	IObserver	
+src/vs/base/common/observableInternal/base.ts	IReader	contract	IReader	
+src/vs/base/common/observableInternal/base.ts	IReaderWithStore	omitted		Each reader has the two stores, so that they are members of `IReader`.
+src/vs/base/common/observableInternal/base.ts	ISettable	omitted		Only a part of ISettableObservable, and nothing else uses it.
+src/vs/base/common/observableInternal/base.ts	ISettableObservable	contract	ISettableObservable	
+src/vs/base/common/observableInternal/base.ts	ITransaction	contract	ITransaction	
+src/vs/base/common/observableInternal/changeTracker.ts	IChangeContext	value	ChangeContext	Upstream only writes it as an object literal, in derivedImpl.ts and autorunImpl.ts.
+src/vs/base/common/observableInternal/changeTracker.ts	IChangeTracker	contract	IChangeTracker	It has only methods. Upstream writes it as object literals; in Dart each is a class.
+src/vs/base/common/observableInternal/observables/derivedImpl.ts	IDerivedReader	contract	IDerivedReader	
+src/vs/base/common/observableInternal/observables/observableSignal.ts	IObservableSignal	value	ObservableSignal	ObservableSignal is the only class that implements it.
+src/vs/base/common/observableInternal/reactions/autorun.ts	ICell	omitted		Only for autorunPerKeyedItem, which no file of src/vs/editor uses.
+src/vs/base/common/observableInternal/reactions/autorun.ts	IReaderWithDispose	omitted		Only for autorunSelfDisposable, which no file of src/vs/editor uses. It comes with registerAutorunSelfDisposable if that needs it.
 src/vs/base/common/path.ts	IPath	value	PathStyle	The two styles of paths, posix and win32: an enum with the functions as methods.
 src/vs/base/common/path.ts	ParsedPath	omitted		Only for parse and format, which no file of the units in scope uses.
 src/vs/base/common/platform.ts	INavigator	omitted		Describes the browser, from which upstream finds out the system. In Dart the application sets it.

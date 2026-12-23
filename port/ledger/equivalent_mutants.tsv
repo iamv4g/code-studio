@@ -183,3 +183,21 @@ packages/donaco/lib/src/platform/undo_redo/common/undo_redo_service.dart	version
 packages/donaco/lib/src/platform/undo_redo/common/undo_redo_service.dart	restoreSnapshot: 1 => 2 #5	In removeFutureBefore != -1. With -1 the fault copies the whole list, and no value is -2.
 packages/donaco/lib/src/platform/undo_redo/common/undo_redo.dart	_lastId: 0 => 1 #1	The ids of groups are only compared with each other and with 0, which stands for none. They start at 2 after the fault.
 packages/donaco/lib/src/platform/undo_redo/common/undo_redo.dart	_lastId: 0 => 1 #2	The ids of sources are only compared with each other and with 0, which stands for none. They start at 2 after the fault.
+packages/donaco/lib/src/base/common/live_map.dart	_maxLengthWithoutIndex: 8 => 9 #1	Only decides which of two searches with the same result is used, and when the gaps are taken out.
+packages/donaco/lib/src/base/common/live_map.dart	_last: 0 => 1 #1	Only decides where the next search looks first. Each place is compared before it is returned.
+packages/donaco/lib/src/base/common/live_map.dart	_indexed: 0 => 1 #1	_find sets it to 0 when it makes the index, and nothing reads it before.
+packages/donaco/lib/src/base/common/live_map.dart	_indexOf: 1 => 2 #1	In last + 1 < elements.length: the search does not look at the last place first, and finds it afterwards.
+packages/donaco/lib/src/base/common/live_map.dart	_indexOf: elements.length > _maxLengthWithoutIndex => elements.length >= _maxLengthWithoutIndex #1	Only decides which of two searches with the same result is used.
+packages/donaco/lib/src/base/common/live_map.dart	_find: index.length < 2 * elements.length => index.length <= 2 * elements.length #1	Only makes the table larger or replaces it earlier. The new size is still a power of two and at least twice the number of elements.
+packages/donaco/lib/src/base/common/live_map.dart	_find: 2 => 3 #1	Only makes the table larger or replaces it earlier. The new size is still a power of two and at least twice the number of elements.
+packages/donaco/lib/src/base/common/live_map.dart	_find: 1 => 2 #1	Only makes the table larger or replaces it earlier. The new size is still a power of two and at least twice the number of elements.
+packages/donaco/lib/src/base/common/live_map.dart	_find: 4 => 5 #1	Only makes the table larger or replaces it earlier. The new size is still a power of two and at least twice the number of elements.
+packages/donaco/lib/src/base/common/live_map.dart	_find: 0 => 1 #1	The index then lacks the element at the first place, for which _indexOf looks before it calls _find.
+packages/donaco/lib/src/base/common/live_map.dart	remove: _slots.elements.length > 2 * _length + _maxLengthWithoutIndex => _slots.elements.length >= 2 * _length + _maxLengthWithoutIndex #1	Only decides when the gaps are taken out. An iteration and a search leave them out in any case.
+packages/donaco/lib/src/base/common/live_map.dart	remove: 2 => 3 #1	Only decides when the gaps are taken out. An iteration and a search leave them out in any case.
+packages/donaco/lib/src/base/common/live_map.dart	remove: 2 * _length + _maxLengthWithoutIndex => 2 * _length - _maxLengthWithoutIndex #1	Only decides when the gaps are taken out. An iteration and a search leave them out in any case.
+packages/donaco/lib/src/base/common/live_map.dart	clear: 1 => 2 #1	An iteration only asks whether the number has changed.
+packages/donaco/lib/src/base/common/live_map.dart	_compact: 0 => 1 #1	Only decides where the next search looks first. Each place is compared before it is returned.
+packages/donaco/lib/src/base/common/observable_internal/observables/derived_impl.dart	_didReportChange: false => true #1	_startComputation sets it to false before the first computation, and nothing reads it before.
+packages/donaco/lib/src/base/common/observable_internal/reactions/autorun_impl.dart	_isRunning: false => true #1	The constructor runs the function, which sets it to true and then to false. Before that nobody has the reader.
+packages/donaco/lib/src/base/common/observable_internal/reactions/autorun_impl.dart	_iteration: 0 => 1 #1	endUpdate sets it to 1 before it counts. Before that it is only compared with 100.

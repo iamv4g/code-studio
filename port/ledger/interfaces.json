@@ -9,6 +9,9 @@
  },
  "src/vs/base/common/charCode.ts": {},
  "src/vs/base/common/color.ts": {},
+ "src/vs/base/common/equals.ts": {
+  "IEquatable": {"members":1,"methods":1,"anonymous":0,"implementers":["TextReplacement"],"pair":{},"others":{}}
+ },
  "src/vs/base/common/errors.ts": {
   "ErrorListenerCallback": {"members":0,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "ErrorListenerUnbind": {"members":0,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
@@ -37,6 +40,44 @@
   "IReference": {"members":2,"methods":1,"anonymous":5,"implementers":["BaseRefCounted","ClonedRefCounted","ImmortalReference","RefCounted"],"pair":{},"others":{}}
  },
  "src/vs/base/common/linkedList.ts": {},
+ "src/vs/base/common/observable.ts": {},
+ "src/vs/base/common/observableInternal/base.ts": {
+  "IObservable": {"members":12,"methods":10,"anonymous":0,"implementers":[],"pair":{},"others":{"BaseObservable":5,"ConstObservable":1,"ConvenientObservable":4,"Derived":24,"FromEventObservable":7,"FromEventObservableSignal":1,"IObservableWithChange":68,"ISettableObservable":55,"LazyObservableValue":7,"ObservableValue":5}},
+  "IObservableWithChange": {"members":12,"methods":10,"anonymous":0,"implementers":["BaseObservable","ConstObservable","ConvenientObservable","Derived","DerivedWithSetter","DisposableObservableValue","FromEventObservable","FromEventObservableSignal","LazyObservableValue","ObservableSignal","ObservableValue"],"pair":{},"others":{}},
+  "IObserver": {"members":4,"methods":4,"anonymous":2,"implementers":["AutorunObserver","Derived","DerivedWithSetter","EmitterObserver","KeepAliveObserver"],"pair":{},"others":{}},
+  "IReader": {"members":1,"methods":1,"anonymous":0,"implementers":["AutorunObserver","Derived","DerivedWithSetter"],"pair":{},"others":{}},
+  "ISettable": {"members":1,"methods":1,"anonymous":0,"implementers":["DerivedWithSetter","DisposableObservableValue","LazyObservableValue","ObservableValue"],"pair":{},"others":{}},
+  "ITransaction": {"members":1,"methods":1,"anonymous":0,"implementers":["TransactionImpl"],"pair":{},"others":{}},
+  "ISettableObservable": {"members":13,"methods":11,"anonymous":0,"implementers":["DerivedWithSetter","DisposableObservableValue","LazyObservableValue","ObservableValue"],"pair":{},"others":{}},
+  "IReaderWithStore": {"members":3,"methods":1,"anonymous":0,"implementers":["AutorunObserver","Derived","DerivedWithSetter"],"pair":{},"others":{}}
+ },
+ "src/vs/base/common/observableInternal/changeTracker.ts": {
+  "IChangeTracker": {"members":3,"methods":3,"anonymous":12,"implementers":[],"pair":{},"others":{}},
+  "IChangeContext": {"members":3,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/base/common/observableInternal/index.ts": {},
+ "src/vs/base/common/observableInternal/observables/baseObservable.ts": {},
+ "src/vs/base/common/observableInternal/observables/constObservable.ts": {},
+ "src/vs/base/common/observableInternal/observables/derived.ts": {},
+ "src/vs/base/common/observableInternal/observables/derivedImpl.ts": {
+  "IDerivedReader": {"members":4,"methods":2,"anonymous":0,"implementers":["Derived","DerivedWithSetter"],"pair":{},"others":{}}
+ },
+ "src/vs/base/common/observableInternal/observables/observableFromEvent.ts": {},
+ "src/vs/base/common/observableInternal/observables/observableSignal.ts": {
+  "IObservableSignal": {"members":13,"methods":11,"anonymous":0,"implementers":["ObservableSignal"],"pair":{},"others":{}}
+ },
+ "src/vs/base/common/observableInternal/observables/observableSignalFromEvent.ts": {},
+ "src/vs/base/common/observableInternal/observables/observableValue.ts": {},
+ "src/vs/base/common/observableInternal/observables/observableValueOpts.ts": {},
+ "src/vs/base/common/observableInternal/reactions/autorun.ts": {
+  "ICell": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IReaderWithDispose": {"members":4,"methods":2,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/base/common/observableInternal/reactions/autorunImpl.ts": {},
+ "src/vs/base/common/observableInternal/transaction.ts": {},
+ "src/vs/base/common/observableInternal/utils/runOnChange.ts": {},
+ "src/vs/base/common/observableInternal/utils/utils.ts": {},
+ "src/vs/base/common/observableInternal/utils/utilsCancellation.ts": {},
  "src/vs/base/common/path.ts": {
   "ParsedPath": {"members":5,"methods":0,"anonymous":8,"implementers":[],"pair":{},"others":{}},
   "IPath": {"members":15,"methods":11,"anonymous":2,"implementers":[],"pair":{},"others":{}}

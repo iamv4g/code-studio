@@ -22,8 +22,10 @@ import { lineRange } from './lineRange.js';
 import { lineTokens } from './lineTokens.js';
 import { linkedList } from './linkedList.js';
 import { liveMap } from './liveMap.js';
+import { liveSet } from './liveSet.js';
 import { modelUtils } from './modelUtils.js';
 import { contiguousTokens, contiguousTokensStore, sparseTokens, sparseTokensStore } from './multilineTokens.js';
+import { observables } from './observables.js';
 import { offsetRange } from './offsetRange.js';
 import { path } from './path.js';
 import { pieceTree } from './pieceTree.js';
@@ -75,7 +77,9 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	linkedList,
 	liveMap,
 	modelOptions,
+	liveSet,
 	modelUtils,
+	observables,
 	offsetRange,
 	path,
 	pieceTree,

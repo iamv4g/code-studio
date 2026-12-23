@@ -103,7 +103,6 @@ src/vs/base/test/common/event.test.ts	adds to disposables array	Tests Event.toPr
 src/vs/base/test/common/event.test.ts	cancel removes from DisposableStore	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
 src/vs/base/test/common/event.test.ts	cancel removes from disposables array	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
 src/vs/base/test/common/event.test.ts	cancel does not resolve promise	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
-src/vs/base/test/common/event.test.ts	fromObservable	Tests Event.fromObservable, which needs the observables. It comes with them; until then event.ts is partial.
 src/vs/base/test/common/color.test.ts	should return undefined if the color already meets the contrast ratio (black bg)	Tests ensureConstrast, which no file of the units in scope uses. See port/notes/base.md.
 src/vs/base/test/common/color.test.ts	should return a color that meets the contrast ratio (black bg)	Tests ensureConstrast, which no file of the units in scope uses. See port/notes/base.md.
 src/vs/base/test/common/color.test.ts	should return undefined if the color already meets the contrast ratio (white bg)	Tests ensureConstrast, which no file of the units in scope uses. See port/notes/base.md.
@@ -117,3 +116,8 @@ src/vs/base/test/common/path.test.ts	isAbsolute	Tests isAbsolute of path.ts, whi
 src/vs/base/test/common/path.test.ts	path	Tests the constants sep and delimiter of path.ts, which are not ported yet. They come with the first unit that needs them; until then path.ts is partial.
 src/vs/base/test/common/uri.test.ts	Bug in URI.isUri() that fails `thing` type comparison #114971	Tests which objects look like a URI. In Dart that is `x is ResourceUri`.
 src/vs/base/test/common/uri.test.ts	isUriComponents	Tests isUriComponents, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/observables/observable.test.ts	main	Tests observableReducer, which comes with its first user, inlineCompletionsSource.ts. See port/notes/base.md.
+src/vs/base/test/common/observables/observable.test.ts	runs setup once per key, fires per-key observable on in-place value change, disposes on removal	Tests autorunPerKeyedItem, which no file of src/vs/editor uses. See port/notes/base.md.
+src/vs/base/test/common/observables/observable.test.ts	batches per-key value updates atomically across one items change	Tests autorunPerKeyedItem, which no file of src/vs/editor uses. See port/notes/base.md.
+src/vs/base/test/common/observables/observable.test.ts	does not fire per-key observable when same item identity is reused	Tests autorunPerKeyedItem, which no file of src/vs/editor uses. See port/notes/base.md.
+src/vs/base/test/common/observables/observable.test.ts	per-key setup fires when items derived through observableFromEvent chain updates	Tests autorunPerKeyedItem, which no file of src/vs/editor uses. See port/notes/base.md.
