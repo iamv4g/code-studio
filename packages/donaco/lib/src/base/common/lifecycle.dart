@@ -234,17 +234,17 @@ class AggregateError(
 /// Disposes of each one, also when some throw, and throws the errors at the
 /// end.
 void _disposeEach(Iterable<IDisposable> disposables) {
-  final errors = <AsyncError>[];
+  List<AsyncError>? errors;
   for (final disposable in disposables) {
     try {
       disposable.dispose();
     } catch (error, stackTrace) {
-      errors.add(AsyncError(error, stackTrace));
+      (errors ??= []).add(AsyncError(error, stackTrace));
     }
   }
 
   switch (errors) {
-    case []:
+    case null:
       break;
     case [final single]:
       Error.throwWithStackTrace(single.error, single.stackTrace);
@@ -308,7 +308,7 @@ class DisposableStore() implements IDisposable {
     trackDisposable(this);
   }
 
-  final LiveMap<IDisposable, IDisposable> _toDispose = .identity();
+  final LiveSet<IDisposable> _toDispose = .new();
   bool _isDisposed = false;
 
   /// Dispose of all registered disposables and mark this object as disposed.
@@ -332,8 +332,12 @@ class DisposableStore() implements IDisposable {
   /// Dispose of all registered disposables but do not mark this object as
   /// disposed.
   void clear() {
+    if (_toDispose.isEmpty) {
+      return;
+    }
+
     try {
-      _disposeEach(_toDispose.values);
+      _disposeEach(_toDispose);
     } finally {
       _toDispose.clear();
     }
@@ -356,7 +360,7 @@ class DisposableStore() implements IDisposable {
         StackTrace.current,
       );
     } else {
-      _toDispose[o] = o;
+      _toDispose.add(o);
     }
 
     return o;
@@ -375,7 +379,7 @@ class DisposableStore() implements IDisposable {
 
   /// Deletes the value from the store, but does not dispose it.
   void deleteAndLeak(IDisposable o) {
-    if (_toDispose.remove(o) != null) {
+    if (_toDispose.remove(o)) {
       _setParentOfDisposable(o, null);
     }
   }

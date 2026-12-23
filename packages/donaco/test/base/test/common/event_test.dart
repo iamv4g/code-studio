@@ -79,6 +79,89 @@ void main() {
     );
   });
 
+  // Our own.
+  test('listeners are removed in any order while others come', () {
+    var random = 1;
+    int next(int limit) => (random = random * 48271 % 2147483647) % limit;
+    for (var round = 0; round < 50; round++) {
+      final emitter = Emitter<void>();
+      final listeners = <(int, IDisposable)>[];
+      final log = <int>[];
+      var id = 0;
+      for (var i = 0; i < 60; i++) {
+        // First more of them come, then more of them go.
+        if (listeners.isEmpty || next(60) > i) {
+          final own = id++;
+          listeners.add((own, emitter.event.listen((_) => log.add(own))));
+        } else {
+          final (_, listener) = listeners.removeAt(next(listeners.length));
+          listener
+            ..dispose()
+            ..dispose();
+        }
+        log.clear();
+        emitter.fire(null);
+        expect(log, [for (final (id, _) in listeners) id]);
+      }
+    }
+  });
+
+  test('disposing of a listener twice leaves the others', () {
+    final emitter = Emitter<void>();
+    final log = <String>[];
+    // The next listener takes the place of the first, alone and in a list.
+    final first = emitter.event.listen((_) => log.add('first'))..dispose();
+    final second = emitter.event.listen((_) => log.add('second'));
+    first.dispose();
+    emitter.fire(null);
+    expect(log, ['second']);
+
+    final third = emitter.event.listen((_) => log.add('third'));
+    emitter.event.listen((_) => log.add('fourth'));
+    second.dispose();
+    third.dispose();
+    emitter.event.listen((_) => log.add('fifth'));
+    second.dispose();
+    third.dispose();
+    log.clear();
+    emitter.fire(null);
+    expect(log, ['fourth', 'fifth']);
+  });
+
+  test('a listener disposes of others during a delivery', () {
+    for (final count in [2, 3, 10]) {
+      for (var from = 0; from < count; from++) {
+        for (var other = 0; other < count; other++) {
+          final emitter = Emitter<void>();
+          final log = <int>[];
+          final listeners = <IDisposable>[];
+          for (var i = 0; i < count; i++) {
+            listeners.add(
+              emitter.event.listen((_) {
+                log.add(i);
+                if (i == from) {
+                  listeners[other].dispose();
+                }
+              }),
+            );
+          }
+          emitter.fire(null);
+          // One that had no turn yet gets nothing.
+          expect(log, [
+            for (var i = 0; i < count; i++)
+              if (i != other || other <= from) i,
+          ]);
+          log.clear();
+          emitter.fire(null);
+          expect(log, [
+            for (var i = 0; i < count; i++)
+              if (i != other) i,
+          ]);
+        }
+      }
+    }
+  });
+
   group('Event utils dispose', () {
     final ds = ensureNoDisposablesAreLeakedInTestSuite();
 
@@ -507,6 +590,32 @@ void main() {
           ),
         ],
       );
+    });
+
+    test('not in upstream: a listener is not counted while it is removed', () {
+      final counts = <String>[];
+      void Function()? onWillRemove;
+      final emitter = ds.add(
+        Emitter<void>(
+          leakWarningThreshold: 2,
+          onListenerError: (error, _) => counts.add(
+            (error as ListenerLeakError).details.split('listener ').last,
+          ),
+          onWillRemoveListener: () => onWillRemove?.call(),
+        ),
+      );
+      _quiet(() {
+        // The last two have the same stack.
+        final listeners = [
+          for (var i = 0; i < 3; i++) ds.add(emitter.event.listen((_) {})),
+        ];
+        onWillRemove = () {
+          onWillRemove = null;
+          ds.add(emitter.event.listen((_) {}));
+        };
+        listeners.last.dispose();
+      });
+      expect(counts, ['(1):', '(2):', '(1):']);
     });
 
     test('Emitter lazily generates stable names for unnamed leak warnings', () {
@@ -1562,6 +1671,40 @@ void main() {
       emitter.event.listen((e) => log.add('p$e'));
       emitter.fire(2);
       expect(log, ['o1', 'o2', 'p2']);
+    });
+
+    test('a listener that its emitter forgot cannot be removed', () {
+      final forgotten = <IDisposable>[];
+      final log = <String>[];
+      var didAdd = false;
+      late final Emitter<int> emitter;
+      emitter = Emitter(
+        onWillAddFirstListener: () {
+          if (!didAdd) {
+            didAdd = true;
+            for (var i = 0; i < 4; i++) {
+              forgotten.add(emitter.event.listen((_) => log.add('forgotten')));
+            }
+          }
+        },
+      );
+      emitter.event.listen((e) => log.add('o$e'));
+      emitter.event.listen((e) => log.add('p$e'));
+      // They had the places 0 to 3 of a list, which now has 2.
+      for (final listener in forgotten) {
+        expect(
+          listener.dispose,
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'Attempted to dispose unknown listener',
+            ),
+          ),
+        );
+      }
+      emitter.fire(1);
+      expect(log, ['o1', 'p1']);
     });
 
     test('a pauseable emitter fires with a size below zero', () {
