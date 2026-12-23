@@ -10,9 +10,9 @@ import 'package:donaco/src/editor/common/core/range.dart';
 import 'package:donaco/src/editor/common/core/ranges/offset_range.dart';
 import 'package:donaco/src/editor/common/core/text/abstract_text.dart';
 
-const _basicAlphabet =
+const _kBasicAlphabet =
     '      abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-const _basicAlphabetMultiline =
+const _kBasicAlphabetMultiline =
     '      \n\n\nabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
     '0123456789';
 
@@ -63,7 +63,7 @@ class Random {
     return (_nextInt() / (0x100000000 / range)).floor() + start;
   }
 
-  String nextString(int length, [String alphabet = _basicAlphabet]) => [
+  String nextString(int length, [String alphabet = _kBasicAlphabet]) => [
     for (var i = 0; i < length; i++) alphabet[nextIntRange(0, alphabet.length)],
   ].join();
 
@@ -106,13 +106,13 @@ class Random {
   TextReplacement _nextTextReplacement(Position start, Position end) =>
       TextReplacement(
         Range.fromPositions(start, end),
-        nextString(end.column - start.column, _basicAlphabetMultiline),
+        nextString(end.column - start.column, _kBasicAlphabetMultiline),
       );
 
   StringEdit nextStringEdit(
     String target,
     int singleTextEditCount, [
-    String newTextAlphabet = _basicAlphabetMultiline,
+    String newTextAlphabet = _kBasicAlphabetMultiline,
   ]) {
     final positions = nextConsecutiveOffsets(
       OffsetRange(0, target.length),

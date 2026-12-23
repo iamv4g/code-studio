@@ -1,9 +1,11 @@
 // Upstream: src/vs/editor/test/common/core/textEdit.test.ts
 
+import 'package:donaco/src/base/common/errors.dart';
 import 'package:donaco/src/editor/common/core/edits/text_edit.dart';
 import 'package:donaco/src/editor/common/core/position.dart';
 import 'package:donaco/src/editor/common/core/range.dart';
 import 'package:donaco/src/editor/common/core/ranges/offset_range.dart';
+import 'package:donaco/src/editor/common/core/selection.dart';
 import 'package:donaco/src/editor/common/core/text/abstract_text.dart';
 import 'package:test/test.dart';
 
@@ -98,6 +100,44 @@ void main() {
           expect(combinedEdits.applyToString(s0.value), s2);
         });
       }
+    });
+  });
+
+  group('TextEdit, not in upstream:', () {
+    test('replacements at the same position keep their order', () {
+      // More than 32, because the sort of the SDK keeps the order of fewer.
+      final edit = TextEdit.fromParallelReplacementsUnsorted([
+        for (var i = 0; i < 50; i++)
+          TextReplacement(const Range(1, 1, 1, 1), '$i,'),
+      ]);
+      expect(
+        edit.applyToString(''),
+        [for (var i = 0; i < 50; i++) '$i,'].join(),
+      );
+    });
+
+    test('equal edits have the same hash code', () {
+      TextEdit edit(String text) =>
+          TextEdit.replace(const Range(1, 2, 3, 4), text);
+      expect(edit('a'), edit('a'));
+      expect(edit('a').hashCode, edit('a').hashCode);
+      expect(edit('a'), isNot(edit('b')));
+      expect(edit('a').hashCode, isNot(edit('b').hashCode));
+      expect(edit('a'), isNot(TextEdit(const [])));
+    });
+
+    test('a selection is equal to its range in a replacement', () {
+      const range = TextReplacement(Range(1, 2, 3, 4), 'a');
+      const selection = TextReplacement(Selection(3, 4, 1, 2), 'a');
+      expect(range, selection);
+      expect(range.hashCode, selection.hashCode);
+    });
+
+    test('there is nothing to join without replacements', () {
+      expect(
+        () => TextEdit(const []).toReplacement(StringText('a')),
+        throwsA(isA<BugIndicatingError>()),
+      );
     });
   });
 }

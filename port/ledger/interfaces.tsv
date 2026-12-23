@@ -6,7 +6,10 @@ src/vs/base/common/errors.ts	V8CallSite	omitted		Describes the stack traces of t
 src/vs/base/common/strings.ts	RegExpOptions	omitted		Only the options of createRegExp, which are named parameters in Dart. The two others that take it, createBracketOrRegExp of richEditBrackets.ts and getBracketRegExp of languageBracketsConfiguration.ts, only pass it on and can have the same parameters.
 src/vs/editor/common/core/2d/dimension.ts	IDimension	value	Dimension	Only width and height, and upstream writes object literals of it. The scan also names IDimension itself, in 2 calls of diffEditor/utils.ts that pass a parameter on. The class Dimension of base/browser/dom.ts has the same two fields and can become this class.
 src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	SingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.
+src/vs/editor/common/core/edits/stringEdit.ts	IEditData	contract	IEditData	
+src/vs/editor/common/core/edits/stringEdit.ts	ISerializedStringReplacement	omitted		The form of a replacement in JSON: `toJson` returns a map with the keys `txt`, `pos` and `len`, and `StringReplacement.fromJson` takes one.
 src/vs/editor/common/core/position.ts	IPosition	merged	Position	Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/range.ts	IRange	merged	Range	Only the marker types need more than Range and unnamed types; they get a getter `range`. Range orders its ends: see port/notes/core.md. Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/ranges/offsetRange.ts	IOffsetRange	merged	OffsetRange	Apart from OffsetRange only 2 object literals in contentHoverRendered.ts are used as it, and their ends are never reversed, which OffsetRange would reject.
 src/vs/editor/common/core/selection.ts	ISelection	merged	Selection	Agreed with the owner on 2026-12-23.
+src/vs/editor/common/core/text/positionToOffsetImpl.ts	IDeps	omitted		It hands over the four edit classes, which positionToOffsetImpl.ts cannot import without a circle. Dart allows circular imports.

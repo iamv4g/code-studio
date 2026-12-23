@@ -1,4 +1,5 @@
 upstream	name	reason
+src/vs/base/test/common/assert.test.ts	ok	Tests ok, which upstream has deprecated and no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/errors.test.ts	Get Error Message	Tests toErrorMessage of base/common/errorMessage.ts, not errors.ts. It belongs to the port of that file.
 src/vs/base/test/common/errors.test.ts	Get Error Code	Tests getErrorCode, which reads the `code` property of any object. No file of src/vs/editor or src/vs/base/common uses it.
 src/vs/base/test/common/errors.test.ts	Transform Error for Serialization	Tests transformErrorForSerialization, which is not ported: in src/vs/editor and src/vs/base/common only worker/webWorker.ts uses it. See port/notes/base.md.
