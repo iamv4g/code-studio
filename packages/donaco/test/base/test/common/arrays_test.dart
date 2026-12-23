@@ -23,6 +23,12 @@ void main() {
       expect(binarySearch2(10, compareTo(70)), -11);
       expect(binarySearch2(2, compareTo(5)), -3);
     });
+
+    // Our own.
+    test('binarySearch2 looks at the lower of two middle elements', () {
+      expect(binarySearch2(2, (_) => 0), 0);
+      expect(binarySearch2(4, (_) => 0), 1);
+    });
   });
 
   // Our own: upstream has no tests for it.
