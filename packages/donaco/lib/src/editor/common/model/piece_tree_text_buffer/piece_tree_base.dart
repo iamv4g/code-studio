@@ -204,8 +204,8 @@ class _ChangeBuffer extends _Buffer {
 ///
 /// The pieces are immutable and the buffers only grow, so that it keeps its text
 /// when the tree changes. As upstream, there is one exception: a `\n` that is
-/// typed after a `\r` at its end can become part of it, because the line ending
-/// moves the end of the piece.
+/// typed after a `\r` can become part of it, because the line ending moves the
+/// end of the piece that has the `\r`.
 class _PieceTreeSnapshot implements ITextSnapshot {
   new(PieceTreeBase tree, this._bom)
     : _buffers = tree._buffers,

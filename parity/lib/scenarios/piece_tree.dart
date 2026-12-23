@@ -53,6 +53,8 @@ class PieceTreeScenario extends Scenario {
   Object? generate(Rng rng) {
     // Longer than a buffer, so that insertions and a new line ending split it
     final isLong = rng.below(1500) == 0;
+    // The change buffer takes up to 65535 characters at once.
+    final fillsBuffer = !isLong && rng.below(200) == 0;
     int repeat() => isLong ? 1 + rng.below(40000) : 1;
     return {
       'chunks': [
@@ -70,8 +72,7 @@ class PieceTreeScenario extends Scenario {
             1 + rng.below(rng.below(4) == 0 ? 20 : 3),
             _text(rng, 4),
             repeat(),
-            // The longest text for the change buffer has 65535.
-            isLong && rng.below(3) == 0 ? 65529 + rng.below(8) : 0,
+            fillsBuffer && rng.below(3) == 0 ? 65529 + rng.below(8) : 0,
           ],
       ],
       'pattern': rng.below(_patterns.length),
