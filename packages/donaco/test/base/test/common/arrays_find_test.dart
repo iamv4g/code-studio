@@ -55,28 +55,48 @@ void main() {
     });
   });
 
-  // The next three are in upstream's arrays.test.ts.
-  group('of arrays.test.ts', () {
-    const array = [
-      (v: 3, id: 'a'),
-      (v: 5, id: 'b'),
-      (v: 2, id: 'c'),
-      (v: 2, id: 'd'),
-      (v: 5, id: 'e'),
-    ];
+  // Upstream: src/vs/base/test/common/arrays.test.ts has the tests of these
+  // functions.
+  group('arrays.test.ts', () {
+    test('findFirst', () {
+      const array = [1, 4, 5, 7, 55, 59, 60, 61, 64, 69];
 
-    int compare(({int v, String id}) a, ({int v, String id}) b) => a.v - b.v;
+      var idx = findFirstIdxMonotonousOrArrLen(array, (e) => e >= 0);
+      expect(array[idx], 1);
+
+      idx = findFirstIdxMonotonousOrArrLen(array, (e) => e > 1);
+      expect(array[idx], 4);
+
+      idx = findFirstIdxMonotonousOrArrLen(array, (e) => e >= 8);
+      expect(array[idx], 55);
+
+      idx = findFirstIdxMonotonousOrArrLen(array, (e) => e >= 61);
+      expect(array[idx], 61);
+
+      idx = findFirstIdxMonotonousOrArrLen(array, (e) => e >= 69);
+      expect(array[idx], 69);
+
+      idx = findFirstIdxMonotonousOrArrLen(array, (e) => e >= 70);
+      expect(idx, array.length);
+
+      idx = findFirstIdxMonotonousOrArrLen(<int>[], (e) => e >= 0);
+      expect(array[idx], 1);
+    });
+
+    // Without `==`, so that `indexOf` finds the object itself.
+    final array = [_Item(3), _Item(5), _Item(2), _Item(2), _Item(2), _Item(5)];
+    int compare(_Item a, _Item b) => a.v - b.v;
 
     test('findMaxBy', () {
-      expect(findFirstMax(array, compare)!.id, 'b');
+      expect(array.indexOf(findFirstMax(array, compare)!), 1);
     });
 
     test('findLastMaxBy', () {
-      expect(findLastMax(array, compare)!.id, 'e');
+      expect(array.indexOf(findLastMax(array, compare)!), 5);
     });
 
     test('findMinBy', () {
-      expect(findFirstMin(array, compare)!.id, 'c');
+      expect(array.indexOf(findFirstMin(array, compare)!), 2);
     });
   });
 
@@ -143,3 +163,5 @@ void main() {
     expect(checked.findLastMonotonous((n) => n <= 3), 3);
   });
 }
+
+class _Item(final int v);

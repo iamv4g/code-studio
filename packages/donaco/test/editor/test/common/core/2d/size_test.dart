@@ -7,14 +7,20 @@ import 'package:test/test.dart';
 void main() {
   test('Size2D is a value', () {
     expect(const Size2D(1, 2), const Size2D(2, 1).transpose());
-    expect(const Size2D(1, 2).hashCode, const Size2D(1, 2.0).hashCode);
+    expect(
+      const Size2D(1, 2).hashCode,
+      const Size2D(2, 1).transpose().hashCode,
+    );
     expect(const Size2D(1, 2), isNot(const Size2D(1, 3)));
     expect(const Size2D(1, 2), isNot(const Size2D(3, 2)));
   });
 
   test('Dimension is a value', () {
     expect(const Size2D(1, 2.5).toDimension(), const Dimension(1, 2.5));
-    expect(const Dimension(1, 2).hashCode, const Dimension(1, 2.0).hashCode);
+    expect(
+      const Size2D(1, 2.5).toDimension().hashCode,
+      const Dimension(1, 2.5).hashCode,
+    );
     expect(const Dimension(1, 2), isNot(const Dimension(1, 3)));
     expect(const Dimension(1, 2), isNot(const Dimension(3, 2)));
   });

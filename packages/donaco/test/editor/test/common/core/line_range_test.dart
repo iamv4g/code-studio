@@ -89,6 +89,10 @@ void main() {
       final joined = LineRange.joinMany([first]);
       expect(joined, first);
       expect(joined, isNot(same(first)));
+
+      final joinedWithEmpty = LineRange.joinMany([[], first]);
+      expect(joinedWithEmpty, first);
+      expect(joinedWithEmpty, isNot(same(first)));
     });
 
     test('an inclusive range ends at the largest column', () {
@@ -122,5 +126,10 @@ void main() {
     final empty = LineRangeSet();
     expect(set.getUnion(empty), same(set));
     expect(empty.getUnion(set), same(set));
+  });
+
+  test('LineRangeSet keeps the list it is given', () {
+    final ranges = [LineRange(1, 2)];
+    expect(LineRangeSet(ranges).ranges, same(ranges));
   });
 }
