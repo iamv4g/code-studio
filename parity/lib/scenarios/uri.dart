@@ -16,6 +16,8 @@ class UriScenario extends Scenario {
     '%EF%BB%BF', '%zz', '%4', 'C:', 'c:', 'a', 'Bc', '~', '.', '..', '-', '_',
     ' ', "'", '"', r'\', '+', '&', '=', '\u00e9', '\u{1F600}', '\ud800',
     '\n', '<', '\u0000',
+    // Bytes that are only right in some places.
+    '%41', '%80', '%90', '%A0', '%BF', '%C2', '%E0', '%E1', '%ED', '%F0', '%F4',
   ];
 
   static String _text(Rng rng, int max) => [

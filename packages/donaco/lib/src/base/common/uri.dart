@@ -29,7 +29,7 @@ final _regexp = RegExp(
 /// ```
 ///
 /// Unlike [Uri] it keeps its components decoded and does not normalize them.
-/// Two are equal if all components are.
+/// Two are equal if [toString] gives the same.
 @immutable
 class ResourceUri._(
   /// scheme is the 'http' part of
@@ -326,8 +326,7 @@ class ResourceUri._(
   /// * The result will be encoded using the percentage encoding and encoding
   ///   happens mostly ignore the scheme-specific encoding rules.
   ///
-  /// With [skipEncoding] only `#` and `?` are encoded, where they would end a
-  /// component.
+  /// With [skipEncoding] only `#` and `?` are encoded, and not in the fragment.
   @override
   String toString({bool skipEncoding = false}) =>
       // we don't cache the second one
@@ -411,17 +410,15 @@ class ResourceUri._(
     if (fragment.isNotEmpty) 'fragment': fragment,
   };
 
+  /// Compares [toString], as upstream's `ResourceMap` and `isEqual` do. So the
+  /// case of a drive letter and of the authority does not matter.
   @override
   bool operator ==(Object other) =>
-      other is ResourceUri &&
-      scheme == other.scheme &&
-      authority == other.authority &&
-      path == other.path &&
-      query == other.query &&
-      fragment == other.fragment;
+      identical(this, other) ||
+      other is ResourceUri && _formatted == other._formatted;
 
   @override
-  int get hashCode => Object.hash(scheme, authority, path, query, fragment);
+  int get hashCode => _formatted.hashCode;
 }
 
 /// `MarshalledId.Uri` of `marshallingIds.ts`.
@@ -549,29 +546,61 @@ String _encodeUriComponentMinimal(
 // --- decode
 
 /// Decodes [str], which has only triples such as `%C3`, from the first one from
-/// where on they are right.
+/// where on all are right.
 String _decodeUriComponentGraceful(String str) {
-  for (var start = 0; start < str.length; start += 3) {
-    try {
-      return str.substring(0, start) + _decode(str.substring(start));
-    } on FormatException {
-      // Try it with one less.
+  final bytes = [
+    for (var i = 0; i < str.length; i += 3)
+      // -1 is never right.
+      int.tryParse(str.substring(i + 1, i + 3), radix: 16) ?? -1,
+  ];
+  // Upstream tries again one triple later after each error. The one after the
+  // last error is found in one pass: a start before it, also one within a
+  // character, meets the same or an earlier error.
+  var start = 0;
+  for (var i = 0; i < bytes.length;) {
+    final length = _utf8Length(bytes, i);
+    if (length == 0) {
+      start = ++i;
+    } else {
+      i += length;
     }
   }
-  return str;
+  if (start == bytes.length) {
+    return str;
+  }
+  // [Utf8Decoder] leaves out a byte order mark at the start. With a character
+  // before it, the mark counts as a character.
+  return str.substring(0, start * 3) +
+      utf8.decode([CharCode.space, ...bytes.skip(start)]).substring(1);
 }
 
-/// `decodeURIComponent` of JavaScript, for triples only.
-///
-/// [Uri.decodeComponent] leaves out a byte order mark.
-String _decode(String str) => utf8
-    .decode([
-      // With a character before it, the mark counts as a character.
-      CharCode.space,
-      for (var i = 0; i < str.length; i += 3)
-        int.parse(str.substring(i + 1, i + 3), radix: 16),
-    ])
-    .substring(1);
+/// Returns how many bytes the character at [index] has, or 0 if it is wrong.
+int _utf8Length(List<int> bytes, int index) {
+  final (length, low, high) = switch (bytes[index]) {
+    >= 0 && < 0x80 => (1, 0, 0),
+    >= 0xC2 && <= 0xDF => (2, 0x80, 0xBF),
+    0xE0 => (3, 0xA0, 0xBF),
+    // Without the surrogates.
+    0xED => (3, 0x80, 0x9F),
+    >= 0xE1 && <= 0xEF => (3, 0x80, 0xBF),
+    0xF0 => (4, 0x90, 0xBF),
+    >= 0xF1 && <= 0xF3 => (4, 0x80, 0xBF),
+    0xF4 => (4, 0x80, 0x8F),
+    _ => (0, 0, 0),
+  };
+  if (index + length > bytes.length) {
+    return 0;
+  }
+  if (length > 1 && (bytes[index + 1] < low || bytes[index + 1] > high)) {
+    return 0;
+  }
+  for (var i = index + 2; i < index + length; i++) {
+    if (bytes[i] < 0x80 || bytes[i] > 0xBF) {
+      return 0;
+    }
+  }
+  return length;
+}
 
 final _encodedAsHex = RegExp('(?:%[0-9A-Za-z][0-9A-Za-z])+');
 

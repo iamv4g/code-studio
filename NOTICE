@@ -27,8 +27,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The functions for paths in donaco (path.dart) come from Node.js by way of Visual
-Studio Code.
+The functions for paths in donaco (path.dart) and their tests (path_test.dart)
+come from Node.js by way of Visual Studio Code.
 
 Node.js
 Copyright Joyent, Inc. and other Node contributors.
