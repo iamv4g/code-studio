@@ -162,7 +162,7 @@ export function pieceTree(input: Input): unknown {
 		tree.getValueInRange(range),
 		tree.getValueInRange(range, '\n'),
 		tree.getValueInRange(range, '\r\n'),
-		upTo(length + 1).map(i => `${tree.getPositionAt(i)}`).join(''),
+		upTo(length + 3).map(i => `${tree.getPositionAt(i)}`).join(''),
 		upTo(length).map(i => charCode(tree.getCharCode(i))).join(' '),
 		upTo(length + 1).map(i => length === 0 ? 0 : tree.getNearestChunk(i).length).join(' '),
 		tree.getLinesContent(),

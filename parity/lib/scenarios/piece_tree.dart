@@ -203,7 +203,7 @@ class PieceTreeScenario extends Scenario {
       tree.getValueInRange(range),
       tree.getValueInRange(range, '\n'),
       tree.getValueInRange(range, '\r\n'),
-      [for (var i = 0; i <= tree.length; i++) tree.getPositionAt(i)].join(),
+      [for (var i = 0; i <= tree.length + 2; i++) tree.getPositionAt(i)].join(),
       [for (var i = 0; i < tree.length; i++) tree.getCharCode(i)].join(' '),
       [for (var i = 0; i <= tree.length; i++) _nearestChunk(tree, i).length]
           .join(' '),

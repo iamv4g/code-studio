@@ -53,6 +53,16 @@ void main() {
     });
   });
 
+  group('TextChunk, not in upstream:', () {
+    test('has no code unit outside of its text', () {
+      final chunk = TextChunk.of('ab');
+      expect(
+        [for (var i = -1; i <= 2; i++) chunk.codeUnitAt(i)],
+        [-1, ...'ab'.codeUnits, -1],
+      );
+    });
+  });
+
   group('PieceTreeBase, not in upstream:', () {
     test('leaves out empty chunks', () {
       final tree = _tree(['', 'a', '', 'b']);
@@ -95,6 +105,12 @@ void main() {
       }
     });
 
+    test('does not split at the end of the text', () {
+      final text = '${'x' * (2 * _kLimit - 1)}\r';
+      final tree = _tree([])..insert(0, text);
+      expect(_pieceLengths(tree), [_kLimit, _kLimit]);
+    });
+
     test('adds a long text not to the last piece', () {
       final tree = _tree([])
         ..insert(0, 'a')
@@ -125,6 +141,26 @@ void main() {
       // A piece ends when it has more than 43690 and the next one would bring it
       // to 87380.
       expect(_pieceLengths(tree), [80000, 20000]);
+    });
+
+    test('joins pieces of up to 87379 characters', () {
+      // It joins as long as it has at most 43690.
+      for (final (first, second, expected) in [
+        (43690, 43690, [87380]),
+        (43691, 43688, [87379]),
+        (43691, 43689, [43691, 43689]),
+      ]) {
+        final tree = _tree(['x' * first, 'y' * second])..setEol('\n');
+        expect(_pieceLengths(tree), expected);
+      }
+    });
+
+    test('gives the last position for an offset after the end', () {
+      final tree = _tree(['a\nb', 'cd\ne', 'f']);
+      expect(tree.length, 8);
+      for (final offset in [8, 9, 100]) {
+        expect(tree.getPositionAt(offset), const Position(3, 3));
+      }
     });
 
     test('has the same text as another tree', () {
@@ -184,6 +220,13 @@ void main() {
     test('ends a range at the end of the line', () {
       final tree = _tree(['ab\nc']);
       expect(tree.getValueInRange(const Range(1, 1, 1, 9)), 'ab\n');
+      for (final next in ['b\ncdefghijk', 'b\nc\ndefghijk']) {
+        expect(
+          _tree(['a', next]).getValueInRange(const Range(1, 1, 1, 9)),
+          'ab\n',
+          reason: 'the line ends in the next piece',
+        );
+      }
     });
 
     test('gives the lines when a piece starts inside of a line ending', () {

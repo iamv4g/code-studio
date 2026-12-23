@@ -1013,9 +1013,9 @@ class PieceTreeBase {
     // binary search offset between startOffset and endOffset
     var low = piece.start.line;
     var high = piece.end.line;
-    var mid = 0;
-    var midStart = 0;
-    while (low <= high) {
+    int mid;
+    int midStart;
+    do {
       mid = low + (high - low) ~/ 2;
       midStart = lineStarts[mid];
 
@@ -1029,7 +1029,7 @@ class PieceTreeBase {
       } else {
         break;
       }
-    }
+    } while (low <= high);
 
     return BufferCursor(mid, offset - midStart);
   }
