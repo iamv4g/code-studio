@@ -430,49 +430,114 @@ typedef _Encoder = String Function(
   bool isAuthority,
 });
 
-// Everything but the unreserved characters is encoded, and what is allowed in
-// each part: https://tools.ietf.org/html/rfc3986#section-2.3
-final _toEncode = RegExp(r'[^\w.~-]+');
-final _toEncodeInPath = RegExp(r'[^\w.~/-]+');
-final _toEncodeInAuthority = RegExp(r'[^\w.~\[\]:-]+');
+// reserved characters: https://tools.ietf.org/html/rfc3986#section-2.2
+const _kEncodeTable = {
+  CharCode.colon: '%3A', // gen-delims
+  CharCode.slash: '%2F',
+  CharCode.questionMark: '%3F',
+  CharCode.hash: '%23',
+  CharCode.openSquareBracket: '%5B',
+  CharCode.closeSquareBracket: '%5D',
+  CharCode.atSign: '%40',
+
+  CharCode.exclamationMark: '%21', // sub-delims
+  CharCode.dollarSign: '%24',
+  CharCode.ampersand: '%26',
+  CharCode.singleQuote: '%27',
+  CharCode.openParen: '%28',
+  CharCode.closeParen: '%29',
+  CharCode.asterisk: '%2A',
+  CharCode.plus: '%2B',
+  CharCode.comma: '%2C',
+  CharCode.semicolon: '%3B',
+  CharCode.equals: '%3D',
+
+  CharCode.space: '%20',
+};
+
+/// Matches any character that [_encodeUriComponentFast] changes in a path
+final _pathCharsToEncode = RegExp(r'[^\w.~/-]');
 
 String _encodeUriComponentFast(
   String uriComponent, {
   bool isPath = false,
   bool isAuthority = false,
-}) => uriComponent.replaceAllMapped(
-  isPath
-      ? _toEncodeInPath
-      : isAuthority
-      ? _toEncodeInAuthority
-      : _toEncode,
-  (match) => _encode(match[0]!),
-);
+}) {
+  if (isPath && !_pathCharsToEncode.hasMatch(uriComponent)) {
+    return uriComponent;
+  }
+
+  StringBuffer? res;
+  var nativeEncodePos = -1;
+
+  for (var pos = 0; pos < uriComponent.length; pos++) {
+    final code = uriComponent.codeUnitAt(pos);
+
+    // unreserved characters: https://tools.ietf.org/html/rfc3986#section-2.3
+    if ((code >= CharCode.lowerA && code <= CharCode.lowerZ) ||
+        (code >= CharCode.upperA && code <= CharCode.upperZ) ||
+        (code >= CharCode.digit0 && code <= CharCode.digit9) ||
+        code == CharCode.dash ||
+        code == CharCode.period ||
+        code == CharCode.underline ||
+        code == CharCode.tilde ||
+        (isPath && code == CharCode.slash) ||
+        (isAuthority && code == CharCode.openSquareBracket) ||
+        (isAuthority && code == CharCode.closeSquareBracket) ||
+        (isAuthority && code == CharCode.colon)) {
+      // check if we are delaying native encode
+      if (nativeEncodePos != -1) {
+        res!.write(_encode(uriComponent.substring(nativeEncodePos, pos)));
+        nativeEncodePos = -1;
+      }
+      // check if we write into a new string (by default we try to return the
+      // param)
+      res?.writeCharCode(code);
+    } else {
+      // encoding needed, we need to allocate a new string
+      res ??= StringBuffer(uriComponent.substring(0, pos));
+
+      // check with default table first
+      if (_kEncodeTable[code] case final escaped?) {
+        // check if we are delaying native encode
+        if (nativeEncodePos != -1) {
+          res.write(_encode(uriComponent.substring(nativeEncodePos, pos)));
+          nativeEncodePos = -1;
+        }
+
+        // append escaped variant to result
+        res.write(escaped);
+      } else if (nativeEncodePos == -1) {
+        // use native encode only when needed
+        nativeEncodePos = pos;
+      }
+    }
+  }
+
+  if (nativeEncodePos != -1) {
+    res!.write(_encode(uriComponent.substring(nativeEncodePos)));
+  }
+
+  return res?.toString() ?? uriComponent;
+}
 
 final _loneSurrogate = RegExp(r'\p{Surrogate}', unicode: true);
 
-/// The reserved characters that [Uri.encodeComponent] leaves as they are.
-final _leftReserved = RegExp("[!'()*]");
-
-/// Encodes all of [text]. Throws for half of a surrogate pair, as
-/// `encodeURIComponent` of JavaScript does, where [Uri] writes a replacement
-/// character.
+/// `encodeURIComponent` of JavaScript, which throws where [Uri] writes a
+/// replacement character.
 String _encode(String text) {
   if (_loneSurrogate.hasMatch(text)) {
     throw const FormatException('URI malformed');
   }
-  return Uri.encodeComponent(text).replaceAllMapped(
-    _leftReserved,
-    (match) => '%${match[0]!.codeUnitAt(0).toRadixString(16).toUpperCase()}',
-  );
+  return Uri.encodeComponent(text);
 }
 
 final _hashOrQuestionMark = RegExp('[#?]');
 
 String _encodeUriComponentMinimal(
   String path, {
-  bool isPath = false,
-  bool isAuthority = false,
+  bool? isPath,
+  bool? isAuthority,
 }) => path.replaceAllMapped(
   _hashOrQuestionMark,
   (match) => match[0] == '#' ? '%23' : '%3F',
