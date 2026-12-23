@@ -350,6 +350,26 @@ void main() {
         expect(log.getAndClearEntries(), ['error: before']);
       });
 
+      test('a change made for the next summary is not in this one', () {
+        final source = ObservableValueWithChange<int, String>(0);
+        final d = derivedHandleChanges<int, List<Object?>, Never>(
+          (reader, changes) {
+            log.log('$changes');
+            return source.read(reader);
+          },
+          changeTracker: _SummaryTracker(() {
+            if (source.get() == 1) {
+              source.set(2, null, 'two');
+            }
+          }),
+        );
+        ds.add(keepObserved(d));
+        d.get();
+        source.set(1, null, 'one');
+        expect(d.get(), 2);
+        expect(log.getAndClearEntries(), ['[]', '[one]']);
+      });
+
       test('a derived whose tracker cannot make a summary', () {
         final d = derivedHandleChanges<int, List<String>, Never>(
           (reader, _) => read.read(reader),
@@ -1346,4 +1366,24 @@ class _FunctionTracker(final void Function() _beforeUpdate)
 
   @override
   void beforeUpdate(IReader reader, Null changeSummary) => _beforeUpdate();
+}
+
+class _SummaryTracker(final void Function() _createSummary)
+    implements IChangeTracker<List<Object?>> {
+  @override
+  List<Object?> createChangeSummary(List<Object?>? previousChangeSummary) {
+    if (previousChangeSummary != null) {
+      _createSummary();
+    }
+    return [];
+  }
+
+  @override
+  bool handleChange(ChangeContext context, List<Object?> changeSummary) {
+    changeSummary.add(context.change);
+    return true;
+  }
+
+  @override
+  void beforeUpdate(IReader reader, List<Object?> changeSummary) {}
 }

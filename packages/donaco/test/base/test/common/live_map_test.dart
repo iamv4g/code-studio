@@ -185,7 +185,7 @@ void main() {
       final other = Object();
       final watch = Stopwatch()..start();
       // Takes a fraction of a second. If it depended on the number of elements,
-      // each of the two would take more than ten.
+      // both together would take more than ten.
       for (var i = 0; i < 99999; i++) {
         set.add(other);
         set.remove(other);
