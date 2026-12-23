@@ -1,5 +1,6 @@
 // Runs the original TypeScript. Usage: node upstream.mjs <cases.jsonl> <results.jsonl>
 import { runBatches } from '../batches.mjs';
+import { arrays } from './arrays.js';
 import { arraysFind } from './arraysFind.js';
 import { cancellation } from './cancellation.js';
 import { charCode } from './charCode.js';
@@ -41,6 +42,7 @@ import { uri } from './uri.js';
 import { words } from './words.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
+	arrays,
 	arraysFind,
 	cancellation,
 	charCode,

@@ -1,4 +1,5 @@
 upstream	package	status	lines	dart	tests	note
+src/vs/base/common/arrays.ts	donaco	partial	956	packages/donaco/lib/src/base/common/arrays.dart	packages/donaco/test/base/test/common/arrays_test.dart	Only binarySearch2 and CallbackIterable, which the text model needs. Open: the rest with its tests, for the units that need it; port/notes/base.md lists what the SDK has
 src/vs/base/common/arraysFind.ts	donaco	verified	226	packages/donaco/lib/src/base/common/arrays_find.dart	packages/donaco/test/base/test/common/arrays_find_test.dart	Only what the SDK lacks; port/notes/base.md lists the rest
 src/vs/base/common/assert.ts	donaco	verified	89	packages/donaco/lib/src/base/common/assert.dart	packages/donaco/test/base/test/common/assert_test.dart	Only what the editor uses; port/notes/base.md lists the rest
 src/vs/base/common/cancellation.ts	donaco	verified	276	packages/donaco/lib/src/base/common/cancellation.dart	packages/donaco/test/base/test/common/cancellation_test.dart	Only what the editor uses; port/notes/base.md lists the rest
@@ -6,13 +7,16 @@ src/vs/base/common/charCode.ts	donaco	verified	450	packages/donaco/lib/src/base/
 src/vs/base/common/color.ts	donaco	verified	942	packages/donaco/lib/src/base/common/color.dart	packages/donaco/test/base/test/common/color_test.dart	Only what the editor and the themes use; port/notes/base.md lists the rest
 src/vs/base/common/errors.ts	donaco	verified	357	packages/donaco/lib/src/base/common/errors.dart	packages/donaco/test/base/test/common/errors_test.dart	Only what the editor uses; port/notes/base.md lists the rest
 src/vs/base/common/event.ts	donaco	partial	1991	packages/donaco/lib/src/base/common/event.dart	packages/donaco/test/base/test/common/event_test.dart	Only what the editor uses; port/notes/base.md lists the rest. Open: Event.fromObservable and fromObservableLight, which need the observables, and Event.toPromise, which needs async.ts
+src/vs/base/common/htmlContent.ts	donaco	partial	366	packages/donaco/lib/src/base/common/html_content.dart	packages/donaco/test/base/test/common/html_content_test.dart	Only the types MarkdownString and MarkdownTrust. Open: the functions that build and escape Markdown, for the first unit that shows it, and their tests
 src/vs/base/common/lifecycle.ts	donaco	verified	974	packages/donaco/lib/src/base/common/lifecycle.dart	packages/donaco/test/base/test/common/lifecycle_test.dart	Only what the editor and its tests use; port/notes/base.md lists the rest
 src/vs/base/common/linkedList.ts	donaco	verified	151	packages/donaco/lib/src/base/common/linked_list.dart	packages/donaco/test/base/test/common/linked_list_test.dart	
 src/vs/base/common/path.ts	donaco	partial	1589	packages/donaco/lib/src/base/common/path.dart	packages/donaco/test/base/test/common/path_test.dart	Only normalize and join, which uri.ts needs. Open: the other functions and their tests, for the units that import them, such as languagesAssociations.ts
 src/vs/base/common/platform.ts	donaco	partial	291	packages/donaco/lib/src/base/common/platform.dart		Only the operating system, which the application sets. Open: the rest, for the units that need it
 src/vs/base/common/strings.ts	donaco	verified	1465	packages/donaco/lib/src/base/common/strings.dart	packages/donaco/test/base/test/common/strings_test.dart	Only what the editor and base/common use; port/notes/base.md lists the rest
+src/vs/base/common/themables.ts	donaco	partial	117	packages/donaco/lib/src/base/common/themables.dart	packages/donaco/test/base/test/common/themables_test.dart	Only the types ThemeColor and ThemeIcon. Open: the functions of ThemeIcon, for the units that show icons; they need codicons.ts
 src/vs/base/common/uint.ts	donaco	verified	59	packages/donaco/lib/src/base/common/uint.dart	packages/donaco/test/base/test/common/uint_test.dart	
 src/vs/base/common/uri.ts	donaco	verified	772	packages/donaco/lib/src/base/common/uri.dart	packages/donaco/test/base/test/common/uri_test.dart	Only what the editor uses; port/notes/base.md lists the rest
+src/vs/base/common/uuid.ts	donaco	verified	70	packages/donaco/lib/src/base/common/uuid.dart	packages/donaco/test/base/test/common/uuid_test.dart	Without isUUID, which no unit in scope uses
 src/vs/editor/browser/config/charWidthReader.ts	fonaco	todo	143			
 src/vs/editor/browser/config/domFontInfo.ts	fonaco	todo	27			
 src/vs/editor/browser/config/editorConfiguration.ts	fonaco	todo	371			
