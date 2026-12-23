@@ -15,7 +15,7 @@ void main() {
     String text(List<String> chunks, {bool normalizeEol = false}) => _factory(
       chunks,
       normalizeEol: normalizeEol,
-    ).createPieceTree(.lf).getLinesRawContent();
+    ).create(.lf).pieceTree.getLinesRawContent();
 
     test('joins the chunks', () {
       expect(text(['ab', '', 'c\n', 'd']), 'abc\nd');
@@ -25,17 +25,17 @@ void main() {
 
     test('takes a byte order mark from the first chunk only', () {
       final factory = _factory(['\ufeffab', '\ufeffc'], normalizeEol: false);
-      expect(factory.bom, '\ufeff');
-      expect(factory.createPieceTree(.lf).getLinesRawContent(), 'ab\ufeffc');
-      expect(_factory(['ab']).bom, '');
-      expect(_factory(['\ufeff']).bom, '\ufeff');
+      expect(factory.create(.lf).bom, '\ufeff');
+      expect(factory.create(.lf).pieceTree.getLinesRawContent(), 'ab\ufeffc');
+      expect(_factory(['ab']).create(.lf).bom, '');
+      expect(_factory(['\ufeff']).create(.lf).bom, '\ufeff');
       expect(text(['\ufeff']), '');
       expect(text(['\ufeff', 'a']), 'a');
     });
 
     test('keeps a line ending in one piece', () {
       final factory = _factory(['a\r', '\nb'], normalizeEol: false);
-      final tree = factory.createPieceTree(.lf);
+      final tree = factory.create(.lf).pieceTree;
       expect(tree.eol, '\r\n');
       expect(tree.getLinesRawContent(), 'a\r\nb');
       expect(tree.getLinesContent(), ['a', 'b']);
@@ -43,7 +43,7 @@ void main() {
     });
 
     test('keeps a surrogate pair in one piece', () {
-      final tree = _factory(['a\ud83d', '\ude00b']).createPieceTree(.lf);
+      final tree = _factory(['a\ud83d', '\ude00b']).create(.lf).pieceTree;
       expect(tree.getLinesRawContent(), 'a😀b');
       expect([for (final node in tree.tree.nodes) node.piece.length], [1, 3]);
     });
@@ -51,7 +51,7 @@ void main() {
     test('adds what was held back to the last chunk', () {
       expect(text(['a\r']), 'a\r');
       expect(text(['a\ud83d']), 'a\ud83d');
-      expect(_factory(['a\r']).createPieceTree(.crlf).lineCount, 2);
+      expect(_factory(['a\r']).create(.crlf).pieceTree.lineCount, 2);
       expect(text(['\ud83d']), '\ud83d\ud83d', reason: 'as upstream');
       expect(text(['\r']), '\r\r', reason: 'as upstream');
     });
@@ -65,18 +65,18 @@ void main() {
     test('can be finished only once with something held back', () {
       final builder = PieceTreeTextBufferBuilder()..acceptChunk('a\r');
       for (var i = 0; i < 2; i++) {
-        final tree = builder.finish(normalizeEol: false).createPieceTree(.lf);
+        final tree = builder.finish(normalizeEol: false).create(.lf).pieceTree;
         expect(tree.getLinesRawContent(), 'a\r');
       }
     });
 
     test('sees what the text contains', () {
       (bool, bool, bool) flags(List<String> chunks) {
-        final factory = _factory(chunks);
+        final buffer = _factory(chunks).create(.lf);
         return (
-          factory.isBasicAscii,
-          factory.containsRtl,
-          factory.containsUnusualLineTerminators,
+          !buffer.mightContainNonBasicAscii,
+          buffer.mightContainRtl,
+          buffer.mightContainUnusualLineTerminators,
         );
       }
 
@@ -91,7 +91,7 @@ void main() {
 
   group('PieceTreeTextBufferFactory', () {
     String eol(String text, {bool crlf = false}) =>
-        _factory([text]).createPieceTree(crlf ? .crlf : .lf).eol;
+        _factory([text]).create(crlf ? .crlf : .lf).pieceTree.eol;
 
     test('takes the default line ending only without a line ending', () {
       expect(eol('a'), '\n');
@@ -110,18 +110,18 @@ void main() {
     test('replaces other line endings only if asked', () {
       const mixed = 'a\r\nb\nc\rd\r\n';
       expect(
-        _factory([mixed]).createPieceTree(.lf).getLinesRawContent(),
+        _factory([mixed]).create(.lf).pieceTree.getLinesRawContent(),
         'a\r\nb\r\nc\r\nd\r\n',
       );
       expect(
         _factory([
           mixed,
-        ], normalizeEol: false).createPieceTree(.lf).getLinesRawContent(),
+        ], normalizeEol: false).create(.lf).pieceTree.getLinesRawContent(),
         mixed,
       );
       for (final text in ['a\nb\r\nc\n', 'a\nb\rc\n']) {
         expect(
-          _factory([text]).createPieceTree(.lf).getLinesRawContent(),
+          _factory([text]).create(.lf).pieceTree.getLinesRawContent(),
           'a\nb\nc\n',
         );
       }
@@ -129,8 +129,8 @@ void main() {
 
     test('makes any number of trees', () {
       final factory = _factory(['a\r\nb\n']);
-      expect(factory.createPieceTree(.lf).getLinesRawContent(), 'a\nb\n');
-      expect(factory.createPieceTree(.lf).getLinesRawContent(), 'a\nb\n');
+      expect(factory.create(.lf).pieceTree.getLinesRawContent(), 'a\nb\n');
+      expect(factory.create(.lf).pieceTree.getLinesRawContent(), 'a\nb\n');
     });
 
     test('gives the start of the first line', () {

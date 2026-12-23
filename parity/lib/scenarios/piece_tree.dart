@@ -104,12 +104,14 @@ class PieceTreeScenario extends Scenario {
       );
     }
     final factory = builder.finish(normalizeEol: flag('normalize'));
-    final tree = factory.createPieceTree(flag('crlf') ? .crlf : .lf);
+    final buffer = factory.create(flag('crlf') ? .crlf : .lf);
+    // ignore: invalid_use_of_visible_for_testing_member
+    final tree = buffer.pieceTree;
     final results = <Object?>[
-      factory.bom,
-      factory.containsRtl,
-      factory.containsUnusualLineTerminators,
-      factory.isBasicAscii,
+      buffer.bom,
+      buffer.mightContainRtl,
+      buffer.mightContainUnusualLineTerminators,
+      !buffer.mightContainNonBasicAscii,
       factory.getFirstLineText(5),
       _describe(tree),
     ];
