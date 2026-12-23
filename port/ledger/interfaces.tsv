@@ -1,5 +1,10 @@
 upstream	interface	decision	dart	reason
+src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signature: the function type `ErrorListener`, which also gets the stack trace.
+src/vs/base/common/errors.ts	ErrorListenerUnbind	omitted		Only a call signature: `void Function()`.
+src/vs/base/common/errors.ts	SerializedError	omitted		Only transformErrorForSerialization, its counterpart and worker/webWorker.ts use it, and they are not ported. See port/notes/base.md.
+src/vs/base/common/errors.ts	V8CallSite	omitted		Describes the stack traces of the JavaScript engine V8.
 src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	SingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/position.ts	IPosition	merged	Position	Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/range.ts	IRange	merged	Range	Only the marker types need more than Range and unnamed types; they get a getter `range`. Range orders its ends: see port/notes/core.md. Agreed with the owner on 2026-12-23.
+src/vs/editor/common/core/ranges/offsetRange.ts	IOffsetRange	merged	OffsetRange	Apart from OffsetRange only 2 object literals in contentHoverRendered.ts are used as it, and their ends are never reversed, which OffsetRange would reject.
 src/vs/editor/common/core/selection.ts	ISelection	merged	Selection	Agreed with the owner on 2026-12-23.

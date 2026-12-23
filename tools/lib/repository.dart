@@ -22,7 +22,7 @@ class PortedTests {
   final Set<String> complete;
   final int matched;
 
-  /// Upstream tests in scope that have a literal name.
+  /// Upstream tests in scope that have a literal name and are not excused.
   final int total;
   final List<String> problems;
 }
@@ -49,12 +49,10 @@ PortedTests readPortedTests() {
       continue;
     }
     final names = (entry['active']! as List<Object?>).cast<String>();
-    final missing = missingTests(
-      names,
-      readTestNames(source).active,
-      excused[upstream] ?? const [],
-    );
-    matched += names.length - missing.length;
+    final ported = readTestNames(source).active;
+    final missing = missingTests(names, ported, excused[upstream] ?? const []);
+    // An excused test is not a ported one.
+    matched += names.length - missingTests(names, ported, const []).length;
     if (missing.isEmpty) complete.add(file.path);
     for (final name in missing) {
       problems.add('${file.path}: missing upstream test "$name"');
@@ -63,7 +61,9 @@ PortedTests readPortedTests() {
   var total = 0;
   for (final MapEntry(key: path, value: entry) in upstreamTests.entries) {
     if (defaultUnit(path).status == UnitStatus.skip) continue;
-    total += ((entry! as Map<String, Object?>)['active']! as List).length;
+    final names = ((entry! as Map<String, Object?>)['active']! as List<Object?>)
+        .cast<String>();
+    total += missingTests(names, const [], excused[path] ?? const []).length;
   }
   return PortedTests(
     complete: complete,

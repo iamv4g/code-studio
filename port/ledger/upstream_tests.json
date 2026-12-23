@@ -6,6 +6,18 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/base/test/common/errors.test.ts": {
+  "active": [
+   "Get Error Message",
+   "Get Error Code",
+   "Transform Error for Serialization",
+   "Transform Error with Cause for Serialization",
+   "Transform Error from Serialization",
+   "Transform Error with Cause from Serialization"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/editor/contrib/anchorSelect/test/browser/anchorSelect.test.ts": {
   "active": [
    "Go to Selection Anchor reveals the anchor"
