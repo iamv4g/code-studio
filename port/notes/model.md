@@ -32,7 +32,7 @@
 - **A node keeps its flags in fields**, upstream in the bits of one number to save memory. `NodeColor` is that of the piece tree.
 - **`setOptions` is the setter `options`**, `setNodeStickiness` the field `stickiness`, `nodeAcceptEdit(node, ...)` the method `acceptEdit`, and `recomputeMaxEnd(node)` a method too. The editor needs `recomputeMaxEnd` after it has changed the offsets of a node itself, when it changes the line endings.
 - **The deltas are corrected past 2^30 as upstream.** Many random edits of a small text make them overflow 64 bits otherwise, not only the 53 of JavaScript.
-- **`resolveNode` and `delete` throw a `StateError` for a node that is not in the tree.** Upstream fails with a `TypeError` for one that was deleted, and `resolveNode` runs without an end for one that was never in a tree or is in another.
+- **`resolveNode` and `delete` throw a `StateError` for a node that is not in the tree.** Upstream only fails for one that was deleted. With one that was never in a tree both run without an end, and with one of another tree `resolveNode` does too, unless the tree is empty, while `delete` takes the node out of the other tree and can damage both.
 
 ## Prefix sums, indentation and guides
 

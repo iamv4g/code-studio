@@ -22,13 +22,14 @@ class IntervalTreeScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) {
-    // The offsets of a few texts are so large that the deltas have to be
-    // corrected.
-    final scale = rng.below(20) == 0 ? 1 << 27 : 1;
+    // The offsets of some texts are so large that the deltas have to be
+    // corrected. It takes many operations until a deletion needs that.
+    final large = rng.below(40) == 0;
+    final scale = large ? 1 << 24 + rng.below(5) : 1;
     int offset() => rng.below(40) * scale;
     int length() => rng.below(rng.below(4) == 0 ? 20 : 4) * scale;
     return [
-      for (var i = rng.below(rng.below(200) == 0 ? 200 : 40); i > 0; i--)
+      for (var i = rng.below(large ? 120 : 40); i > 0; i--)
         [
           rng.below(19),
           rng.below(1000000),

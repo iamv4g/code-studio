@@ -622,6 +622,22 @@ void main() {
       expect(guess(lines), (tabSize: 7, insertSpaces: true));
       expect(guess(lines, tabSize: 6, insertSpaces: true).tabSize, 6);
       expect(guess(['const a = 1;', '      b = 2;']).tabSize, 6);
+      expect(guess(['a ,', '  b']), (tabSize: 7, insertSpaces: true));
+    });
+
+    test('compares with the line before what looks like an alignment', () {
+      // The second line is aligned by one space after the tab. So the third has
+      // 3 spaces more than the first, not 2 more than the second.
+      final spaces = '${' ' * 9}d';
+      expect(
+        guess([
+          ' \ta,',
+          ' \t b',
+          ' \t   c',
+          for (var i = 0; i < 4; i++) spaces,
+        ]),
+        (tabSize: 3, insertSpaces: true),
+      );
     });
 
     test('divides spaces by the tabs they stand for', () {

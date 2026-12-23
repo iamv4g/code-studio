@@ -37,10 +37,8 @@ _SpacesDiff _spacesDiff(String a, int aLength, String b, int bLength) {
       // const a = b + c,
       //       d = b - c;
       looksLikeAlignment:
-          spacesDiff > 0 &&
-          0 < bSpaces &&
+          bSpaces > 0 &&
           bSpaces - 1 < a.length &&
-          bSpaces < b.length &&
           b.codeUnitAt(bSpaces) != CharCode.space &&
           a.codeUnitAt(bSpaces - 1) == CharCode.space &&
           a.codeUnitAt(a.length - 1) == CharCode.comma,
@@ -183,7 +181,6 @@ GuessedIndentation guessIndentation(
   // might be some 4-space diffs from deeper nesting, while still preferring 4
   // when it's clearly predominant
   if (tabSize == 4 &&
-      spacesDiffCount[4] > 0 &&
       spacesDiffCount[2] > 0 &&
       spacesDiffCount[2] * 3 >= spacesDiffCount[4] * 2) {
     tabSize = 2;

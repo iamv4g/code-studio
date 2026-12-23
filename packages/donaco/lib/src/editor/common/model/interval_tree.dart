@@ -451,15 +451,24 @@ class IntervalTree {
   }
 
   void delete(IntervalNode node) {
-    if (node != root && !node._hasParent) {
-      throw StateError('The node is not in the tree');
-    }
+    // For the check that the node is in this tree
+    _deltaAbove(node);
     _delete(node);
     _normalizeDeltaIfNecessary();
   }
 
   /// Sets the cached offsets of [node].
   void resolveNode(IntervalNode node, int cachedVersionId) {
+    final delta = _deltaAbove(node);
+    node.setCachedOffsets(
+      node.start + delta,
+      node.end + delta,
+      cachedVersionId,
+    );
+  }
+
+  /// Returns what the nodes above add to the offsets of [node].
+  int _deltaAbove(IntervalNode node) {
     var delta = 0;
     var child = node;
     for (; child._hasParent; child = child.parent) {
@@ -470,11 +479,7 @@ class IntervalTree {
     if (child != root) {
       throw StateError('The node is not in the tree');
     }
-    node.setCachedOffsets(
-      node.start + delta,
-      node.end + delta,
-      cachedVersionId,
-    );
+    return delta;
   }
 
   /// Moves the intervals as the replacement of [length] characters at [offset]

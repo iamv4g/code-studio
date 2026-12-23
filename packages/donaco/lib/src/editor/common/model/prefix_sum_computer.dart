@@ -68,7 +68,7 @@ class PrefixSumComputer(
   }
 
   /// The sum of all values.
-  int get totalSum => _values.isEmpty ? 0 : getPrefixSum(_values.length - 1);
+  int get totalSum => getPrefixSum(_values.length - 1);
 
   /// Returns the sum of the values up to [index], with the value there. An
   /// [index] after the last value gives the sum of all.

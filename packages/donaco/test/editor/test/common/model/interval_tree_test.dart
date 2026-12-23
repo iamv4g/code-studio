@@ -2808,6 +2808,32 @@ void main() {
       expect(ids(tree.collectNodesFromOwner(0)), ['c']);
     });
 
+    test(
+      'filters a node without options only when it is not in the margin',
+      () {
+        final node = IntervalNode('a', 1, 2);
+        tree.insert(node);
+        expect(node.ownerId, 0);
+        expect(filter(ownerId: 1, validation: true, font: true), ['a']);
+        expect(filter(margin: true), isEmpty);
+      },
+    );
+
+    test('has all nodes in order, whatever they are', () {
+      add('b', 2, 2, ownerId: 2);
+      add(
+        'c',
+        3,
+        3,
+        options: const ModelDecorationOptions(
+          className: ClassName.editorErrorDecoration,
+          affectsFont: true,
+        ),
+      );
+      add('a', 1, 1, ownerId: 1);
+      expect(ids(tree.getAllInOrder()), ['a', 'b', 'c']);
+    });
+
     test('filters by the options', () {
       for (final (i, className) in const [
         ClassName.editorErrorDecoration,
@@ -2897,9 +2923,9 @@ void main() {
       for (var i = 0; i < 5; i++) {
         other.insert(IntervalNode('other $i', i, i));
       }
-      for (final node in other.collectNodesPostOrder()) {
-        expect(() => tree.resolveNode(node, 1), throwsStateError);
-      }
+      other.collectNodesPostOrder().forEach(expectRefused);
+      _expectTreeInvariants(tree);
+      _expectTreeInvariants(other);
     });
 
     test('moves what is behind an edit', () {
