@@ -3,6 +3,7 @@ import 'core/position.dart';
 import 'core/range.dart';
 import 'core/text_change.dart';
 import 'core/word_character_classifier.dart';
+import 'tokenization_text_model_part.dart';
 
 /// End of line character preference.
 enum EndOfLinePreference {
@@ -192,4 +193,16 @@ abstract interface class ITextBuffer implements IReadonlyTextBuffer {
     required bool recordTrimAutoWhitespace,
     required bool computeUndoEdits,
   });
+}
+
+/// A model.
+///
+/// Only what the tokens need. The rest comes with the text model.
+abstract interface class ITextModel {
+  /// The part that has the tokens.
+  ITokenizationTextModelPart get tokenization;
+
+  int get lineCount;
+
+  int getLineLength(int lineNumber);
 }

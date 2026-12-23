@@ -11,8 +11,10 @@ import { intervalTree } from './intervalTree.js';
 import { lifecycle } from './lifecycle.js';
 import { lineEdit } from './lineEdit.js';
 import { lineRange } from './lineRange.js';
+import { lineTokens } from './lineTokens.js';
 import { liveMap } from './liveMap.js';
 import { modelUtils } from './modelUtils.js';
+import { contiguousTokens, sparseTokens } from './multilineTokens.js';
 import { offsetRange } from './offsetRange.js';
 import { pieceTree } from './pieceTree.js';
 import { position } from './position.js';
@@ -36,6 +38,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	charCode,
 	characterClassifier,
 	columnRange,
+	contiguousTokens,
 	editOperation,
 	eolCounter,
 	errors,
@@ -43,6 +46,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	lifecycle,
 	lineEdit,
 	lineRange,
+	lineTokens,
 	liveMap,
 	modelUtils,
 	offsetRange,
@@ -53,6 +57,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	rect,
 	rgba,
 	selection,
+	sparseTokens,
 	stringEdit,
 	strings: stringsScenario,
 	textBuffer,

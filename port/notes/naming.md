@@ -111,3 +111,19 @@ To find the Dart form of an upstream call:
 | `for (const [key, value] of disposableMap)` | `for (final MapEntry(:key, :value) in disposableMap.entries)` |
 | `collection.acquire(key, a, b)` | `collection.acquire(key, (a, b))` |
 | `tracker.computeLeakingDisposables(10)` | `tracker.computeLeakingDisposables(maxReported: 10)` |
+| `MetadataConsts.LANGUAGEID_MASK`, `SEMANTIC_USE_BOLD`, `FOREGROUND_OFFSET` and the others | `kLanguageIdMask`, `kSemanticUseBold`, `kForegroundOffset` and so on |
+| `LanguageId.Null` | `LanguageId.nullLanguage` |
+| `TokenMetadata.getForeground(metadata)` and the others | `metadata.foreground` of a `TokenMetadata`, which `getMetadata` returns; `TokenMetadata(number).foreground` for a number from a list |
+| `TokenMetadata.getClassNameFromMetadata(m)`, `getInlineStyleFromMetadata(m, colorMap)`, `getPresentationFromMetadata(m)` | `m.className`, `m.getInlineStyle(colorMap)`, `m.presentation` |
+| `ITokenMetadata`, `TokenMetadata` of `tokenWithTextArray.ts` | `TokenMetadata` of `encoded_token_attributes.dart` |
+| `fontStyle & FontStyle.Bold` as a condition | `fontStyle.contains(.bold)` |
+| `LineTokens.createEmpty(text, codec)`, `createFromTextAndMetadata(data, codec)` | `LineTokens.empty(text, codec)`, `LineTokens.fromTextAndMetadata(data, codec)` |
+| `tokens.getCount()`, `getLineContent()`, `getTextLength()` | `tokens.count`, `lineContent`, `textLength` |
+| `TokenArray.create(list)`, `TokenWithTextArray.create(list)` | `TokenArray(list)`, `TokenWithTextArray(list)` |
+| `ContiguousTokensEditing.delete`, `deleteBeginning`, `deleteEnding`, `append`, `insert` | `deleteLineTokens`, `deleteLineTokensBeginning`, `deleteLineTokensEnding`, `joinLineTokens`, `insertIntoLineTokens` |
+| `EMPTY_LINE_TOKENS`, `toUint32Array(tokens)` | `kEmptyLineTokens`, `tokens` itself |
+| `ContiguousMultilineTokens.deserialize(buff, offset, result)` | `ContiguousMultilineTokens.deserialize(buff, offset)`, a record with `tokens` and `end` |
+| `tokens.serializeSize()`, `getLineRange()` | `tokens.serializeSize`, `lineRange` |
+| `SparseMultilineTokens.create(line, tokens)` | `SparseMultilineTokens(line, tokens)` |
+| `const [a, b] = tokens.split(range)`, `getRange()`, `isEmpty()` | `final (:before, :after) = tokens.split(range)`, `range`, `isEmpty` |
+| `tokenization.setSemanticTokens(tokens, isComplete)`, `getLanguageId()` | `tokenization.setSemanticTokens(tokens, isComplete: ...)`, `languageId` |
