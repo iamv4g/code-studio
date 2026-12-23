@@ -59,3 +59,14 @@ To find the Dart form of an upstream call:
 | `result.position` or `result.range` of `mapPosition` | A `switch` over `MappedPosition` and `MappedRange` |
 | `findLastIdxMonotonous(array, f, start, end)` | `findLastIdxMonotonous(array, f, startIdx: start, endIdxEx: end)` |
 | `Number.MAX_SAFE_INTEGER` | `kMaxSafeInteger` |
+| `strings.compare(a, b)` | `a.compareTo(b)` |
+| `strings.escapeRegExpCharacters(value)` | `RegExp.escape(value)` |
+| `strings.format(value, a, b)` | `format(value, [a, b])` |
+| `strings.equals(a, b, true)` | `equals(a, b, ignoreCase: true)` |
+| `createRegExp(s, isRegex, { matchCase, ... })` | `createRegExp(s, isRegex: ..., matchCase: ...)` |
+| `iterator.setOffset(offset)`, `iterator.eol()` | `iterator.offset = offset`, `iterator.eol` |
+| `getCharContainingOffset(...)`, a pair | A record with `startOffset` and `endOffset` |
+| `AmbiguousCharacters.getInstance(locales)`, `getLocales()` | `AmbiguousCharacters.forLocales(locales)`, `AmbiguousCharacters.locales` |
+| `InvisibleCharacters.isInvisibleCharacter(x)`, `containsInvisibleCharacter`, `codePoints` | `isInvisibleCharacter(x)`, `containsInvisibleCharacter`, `invisibleCodePoints` at the top of `strings.dart` |
+| `UNUSUAL_LINE_TERMINATORS`, `UTF8_BOM_CHARACTER`, `noBreakWhitespace` | `unusualLineTerminators`, `utf8BomCharacter`, `kNoBreakWhitespace` |
+| `CursorColumns.visibleColumnFromColumn(...)` and the others | Functions of `cursor_columns.dart` |

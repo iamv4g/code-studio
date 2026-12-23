@@ -4,6 +4,12 @@
  ],
  "src/vs/base/common/charCode.ts": [],
  "src/vs/base/common/errors.ts": [],
+ "src/vs/base/common/strings.ts": [
+  "src/vs/base/common/cache.ts",
+  "src/vs/base/common/charCode.ts",
+  "src/vs/base/common/lazy.ts",
+  "src/vs/base/common/uint.ts"
+ ],
  "src/vs/base/common/uint.ts": [],
  "src/vs/editor/browser/config/charWidthReader.ts": [
   "src/vs/editor/browser/config/domFontInfo.ts",
