@@ -100,29 +100,30 @@ Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `St
 - **`runOnChange` also gets runs without a change:** an autorun can run again only because a dependency might have changed, when a computation sets a value.
 - **The scenario `observables`** compares random graphs. All its types have null, and it leaves out what the points above say of functions that throw, apart from computations. The TypeScript side ends the subscriptions of a derived without observers as the port does, so it proves nothing about that. The tests in `observable_more_test.dart` cover the rest.
 
-**Open,** each with the unit that uses it first. Counted in `src/vs/editor` without its tests:
+**Open,** each with the units in scope that use it. Counted in `src/vs/editor`, `src/vs/base` and `src/vs/platform` without their tests:
 
 | Name | Users |
 |---|---|
-| `arrayEquals`, `equalsIfDefined`, `thisEquals` of `equals.ts`, mostly in the forms that end in `C`; also as `equals.arrayC` and so on | The only ones that `editor/common` needs: `abstractSyntaxTokenBackend.ts`. Then `observableCodeEditor.ts`, `multiDiffEditorWidgetImpl.ts`, `ghostTextView.ts`, `inlineCompletionsModel.ts`, `inlineCompletionsSource.ts`, `inlineEditsView.ts` |
+| `arrayEquals`, `equalsIfDefined`, `thisEquals` of `equals.ts`, mostly in the forms that end in `C`; also as `equals.arrayC` and so on | The only ones that `editor/common` needs: `abstractSyntaxTokenBackend.ts`. Then `observableCodeEditor.ts`, `multiDiffEditorWidgetImpl.ts` |
 | `structuralEquals` | `placeholderTextContribution.ts` |
 | The option `lazy` of `observableValueOpts`, with `LazyObservableValue` | `observableCodeEditor.ts` |
 | `derivedWithSetter` | `observableCodeEditor.ts`, `diffEditorSash.ts`, `gutterFeature.ts` |
-| `subtransaction` | `accessibleDiffViewer.ts`, `diffEditorWidget.ts`, `inlineCompletionsModel.ts` |
+| `subtransaction` | `accessibleDiffViewer.ts`, `diffEditorWidget.ts` |
 | `disposableObservableValue` | `diffEditorWidget.ts`, `middleScrollController.ts` |
 | `observableFromEvent.batchEventsGlobally` | `diffEditorWidget.ts` |
 | `derivedConstOnceDefined` | `diffEditorOptions.ts` |
 | `globalTransaction` | `compressedVirtualizedScrollView.ts`, `diffEditorItemTemplate.ts` |
 | `ObservablePromise`, `ObservableResolvedPromise`, `observableFromValueWithChangeEvent`, `derivedObservableWithWritableCache` | `multiDiffEditorViewModel.ts`; the first one also in the tokenization with tree-sitter, which comes later |
-| `mapObservableArrayCached` (6 files), `derivedObservableWithCache` (8 files) | The multi-file diff editor and the inline completions; the second one also in `placeholderTextContribution.ts` |
+| `mapObservableArrayCached` | `multiDiffEditorViewModel.ts`, `multiDiffEditorWidgetImpl.ts`, `virtualizedItemManager.ts` |
+| `derivedObservableWithCache` | `placeholderTextContribution.ts` |
 | `registerAutorunSelfDisposable` | `suggestModel.ts` |
-| `recordChangesLazy`, `asyncTransaction`, `autorunDelta`, `runOnChangeWithStore`, `runOnChangeWithCancellationToken`, `debouncedObservable`, `debouncedObservable2`, `observableFromPromise`, `observableReducerSettable` | One file each in `contrib/inlineCompletions` |
 
 **Not ported:**
 
+- **Only for units that are out of scope,** one file of `contrib/inlineCompletions` each: `recordChangesLazy`, `asyncTransaction`, `autorunDelta`, `runOnChangeWithStore`, `runOnChangeWithCancellationToken`, `debouncedObservable`, `debouncedObservable2`, `observableFromPromise` and `observableReducerSettable`; `observableReducer` has only a test.
 - **Without a user in `src/vs/editor`:** `ObservableMap`, `ObservableSet`, `ObservableLazy`, `ObservableLazyPromise`, `autorunPerKeyedItem`, `autorunSelfDisposable`, `autorunIterableDelta`, `derivedWithStore`, `derivedWithCancellationToken`, `isObservable`, `latestChangedValue`, `signalFromObservable`, `throttledObservable`, `wasEventTriggeredRecently` and `ValueWithChangeEventFromObservable`.
 - **The logging and the debugger,** about a third of the lines, with `debugName.ts`, `debugLocation.ts` and `log` of an observable. They serve an extension of VS Code.
-- **Tests elsewhere:** `debouncedObservable.test.ts` comes with its function. `throttledObservable.test.ts` tests a function without a user, and `debug.test.ts` and `rpc.test.ts` test the debugger. Upstream skips the test `catches cyclic dependencies`, and so does the port. A derived that reads itself in a circle gets the last value, or `undefined` when there is none; in the port that is null, or an error if the type has no null.
+- **Tests elsewhere:** `debouncedObservable.test.ts` tests a function that only a unit out of scope uses, `throttledObservable.test.ts` one without a user, and `debug.test.ts` and `rpc.test.ts` test the debugger. Upstream skips the test `catches cyclic dependencies`, and so does the port. A derived that reads itself in a circle gets the last value, or `undefined` when there is none; in the port that is null, or an error if the type has no null.
 
 **Speed.** `dart run parity/bin/benchmark.dart observables` measures the port and upstream with the same graphs. What made the difference:
 
