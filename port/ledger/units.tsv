@@ -12,7 +12,7 @@ src/vs/base/common/path.ts	donaco	partial	1589	packages/donaco/lib/src/base/comm
 src/vs/base/common/platform.ts	donaco	partial	291	packages/donaco/lib/src/base/common/platform.dart		Only the operating system, which the application sets. Open: the rest, for the units that need it
 src/vs/base/common/strings.ts	donaco	verified	1465	packages/donaco/lib/src/base/common/strings.dart	packages/donaco/test/base/test/common/strings_test.dart	Only what the editor and base/common use; port/notes/base.md lists the rest
 src/vs/base/common/uint.ts	donaco	verified	59	packages/donaco/lib/src/base/common/uint.dart	packages/donaco/test/base/test/common/uint_test.dart	
-src/vs/base/common/uri.ts	donaco	partial	772	packages/donaco/lib/src/base/common/uri.dart	packages/donaco/test/base/test/common/uri_test.dart	Only what the editor uses; port/notes/base.md lists the rest. Open: the review
+src/vs/base/common/uri.ts	donaco	verified	772	packages/donaco/lib/src/base/common/uri.dart	packages/donaco/test/base/test/common/uri_test.dart	Only what the editor uses; port/notes/base.md lists the rest
 src/vs/editor/browser/config/charWidthReader.ts	fonaco	todo	143			
 src/vs/editor/browser/config/domFontInfo.ts	fonaco	todo	27			
 src/vs/editor/browser/config/editorConfiguration.ts	fonaco	todo	371			
