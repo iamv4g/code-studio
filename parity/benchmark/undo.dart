@@ -121,10 +121,14 @@ void main() {
     for (final change in format) {
       offset = change.write(bytes, offset);
     }
+    final read = <TextChange>[];
     for (var offset = 0; offset < bytes.length;) {
       final (:change, :end) = TextChange.read(bytes, offset);
-      sum += change.newLength;
+      read.add(change);
       offset = end;
+    }
+    for (final change in read) {
+      sum += change.newLength;
     }
   });
   keep(sum + _Element.calls);

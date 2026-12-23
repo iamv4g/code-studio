@@ -1324,17 +1324,17 @@ class PieceTreeBase {
 
   /// Returns the offset in [node] after [index] + 1 line endings, or its end.
   int _accumulatedValue(TreeNode node, int index) {
-    if (index < 0) {
-      return 0;
-    }
     final piece = node.piece;
     final buffer = _bufferOf(node);
     return _lineEndIn(buffer, piece, index) - buffer.offsetAt(piece.start);
   }
 
   /// Returns the offset in [buffer] after [index] + 1 line endings of [piece],
-  /// or its end.
+  /// or its end. For a negative [index] it is the start of [piece].
   static int _lineEndIn(_Buffer buffer, Piece piece, int index) {
+    if (index < 0) {
+      return buffer.offsetAt(piece.start);
+    }
     final line = piece.start.line + index + 1;
     return line > piece.end.line
         ? buffer.offsetAt(piece.end)
@@ -1347,9 +1347,7 @@ class PieceTreeBase {
     final piece = node.piece;
     final buffer = _bufferOf(node);
     return buffer.substring(
-      index <= 0
-          ? buffer.offsetAt(piece.start)
-          : _lineEndIn(buffer, piece, index - 1),
+      _lineEndIn(buffer, piece, index - 1),
       _lineEndIn(buffer, piece, index) - endOffset,
     );
   }

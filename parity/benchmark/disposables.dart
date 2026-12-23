@@ -18,12 +18,16 @@ void main() {
     measure('store with $count: add all and dispose', stores * count, (_) {
       for (var i = 0; i < stores; i++) {
         final store = DisposableStore();
-        disposables.forEach(store.add);
+        for (final disposable in disposables) {
+          store.add(disposable);
+        }
         store.dispose();
       }
     });
     final store = DisposableStore();
-    disposables.forEach(store.add);
+    for (final disposable in disposables) {
+      store.add(disposable);
+    }
     measure('store with $count: delete one and add it', 1000, (_) {
       for (var i = 0; i < 1000; i++) {
         final disposable = disposables[i * 7919 % count];
