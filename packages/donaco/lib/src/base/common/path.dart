@@ -98,7 +98,8 @@ enum PathStyle {
   };
 
   /// Returns the last part of [path], without the separators at its end and
-  /// without [suffix], unless that is the whole part.
+  /// without [suffix]. A part that is equal to [suffix] stays, unless it is the
+  /// whole [path].
   String basename(String path, [String suffix = '']) => switch (this) {
     posix => _basename(path, suffix, _isSlash, 0),
     win32 => _basename(
@@ -134,17 +135,16 @@ String _basename(
     end--;
   }
 
-  for (var i = end - 1; i >= start; i--) {
-    if (isPathSeparator(path.codeUnitAt(i))) {
-      start = i + 1;
-      break;
-    }
+  var nameStart = end;
+  while (nameStart > start &&
+      !isPathSeparator(path.codeUnitAt(nameStart - 1))) {
+    nameStart--;
   }
 
-  final name = path.substring(start, end);
+  final name = path.substring(nameStart, end);
   if (hasSuffix && name.length < suffix.length && suffix.endsWith(name)) {
     // Node.js keeps the separators at the end in this case.
-    return path.substring(start);
+    return path.substring(nameStart);
   }
   return hasSuffix && name != suffix && name.endsWith(suffix)
       ? name.substring(0, name.length - suffix.length)

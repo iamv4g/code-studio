@@ -1311,6 +1311,26 @@ void main() {
       }
     });
 
+    test('gives the text that it finds without a pattern', () {
+      for (final captureMatches in [true, false]) {
+        final match = TextModelSearch(BufferTextModel('a 12'))
+            .findMatches(
+              const SearchParams(
+                '12',
+                isRegex: false,
+                matchCase: false,
+                wordSeparators: null,
+              ),
+              const Range(1, 1, 1, 5),
+              captureMatches: captureMatches,
+              limitResultCount: 9,
+            )
+            .single;
+        expect(match.range, const Range(1, 3, 1, 5));
+        expect(match.matches, captureMatches ? ['12'] : null);
+      }
+    });
+
     test('finds only whole words without a pattern', () {
       expect(
         find(

@@ -375,16 +375,20 @@ void main() {
     });
 
     test('sorts the changes, and keeps the order at one place', () {
-      stack.pushEditOperation(null, const [
-        SingleEditOperation(range: Range(1, 5, 1, 8), text: 'x'),
-        SingleEditOperation(range: Range(1, 1, 1, 4), text: 'y'),
-        SingleEditOperation(range: Range(1, 4, 1, 4), text: '-'),
-        SingleEditOperation(range: Range(1, 4, 1, 4), text: '+'),
+      // `List.sort` keeps the order of a few changes too, but not of so many.
+      stack.pushEditOperation(null, [
+        const SingleEditOperation(range: Range(1, 5, 1, 8), text: 'x'),
+        const SingleEditOperation(range: Range(1, 1, 1, 4), text: 'y'),
+        for (var i = 0; i < 60; i++)
+          SingleEditOperation(range: const Range(1, 4, 1, 4), text: '$i'),
       ], null);
       expect(
         '${elements().single}',
-        '(replace@0 "one" with "y"), (insert@3 "-"), (insert@3 "+"), '
-            '(replace@4 "two" with "x")',
+        [
+          '(replace@0 "one" with "y")',
+          for (var i = 0; i < 60; i++) '(insert@3 "$i")',
+          '(replace@4 "two" with "x")',
+        ].join(', '),
       );
     });
 
