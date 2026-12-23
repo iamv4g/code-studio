@@ -12,3 +12,5 @@
 - **`ContiguousMultilineTokens.getLineTokens` throws a `RangeError` for a line outside of its lines**, where upstream returns `undefined`.
 - **`SparseMultilineTokens.reportIfInvalid` uses `print`**, upstream `console.error`, and its message says `model.lineCount`, not `model.getLineCount()`. Its `rateLimiter` can be replaced, for tests only.
 - **A `RateLimiter` for `double.infinity` runs always.** The tests use it.
+- **`SparseTokensStore.set` copies the list of pieces**, which upstream keeps and changes. The pieces are the same objects.
+- **`ContiguousTokensStore.setTokens` always compares the tokens with those of before.** Upstream leaves it out for the lines after the first change of a block, whose result it does not need.

@@ -26,7 +26,7 @@ src/vs/base/common/platform.ts	INavigator	omitted		Describes the browser, from w
 src/vs/base/common/platform.ts	INodeProcess	omitted		Describes the process of Node.js, from which upstream finds out the system. In Dart the application sets it.
 src/vs/base/common/platform.ts	IProcessEnvironment	omitted		Describes the process of Node.js, from which upstream finds out the system. In Dart the application sets it.
 src/vs/base/common/platform.ts	IQueueElement	omitted		Only for setTimeout0, which stands for the timer of a browser. In Dart that is Timer.run.
-src/vs/base/common/strings.ts	RegExpOptions	omitted		Only the options of createRegExp, which are named parameters in Dart. The two others that take it, createBracketOrRegExp of richEditBrackets.ts and getBracketRegExp of languageBracketsConfiguration.ts, only pass it on and can have the same parameters.
+src/vs/base/common/strings.ts	RegExpOptions	omitted		Only the options of createRegExp, which are named parameters in Dart. The two others that take it, createBracketOrRegExp of richEditBrackets.ts and getBracketRegExp of languageBracketsConfiguration.ts, only pass it on. Their callers set nothing but global, which a RegExp of Dart does not need.
 src/vs/base/common/themables.ts	ThemeColor	value	ThemeColor	
 src/vs/base/common/themables.ts	ThemeIcon	value	ThemeIcon	Apart from unnamed types only IconContribution of iconRegistry.ts is used as it: registerIcon returns one that exists. Its port has to make a ThemeIcon of the id there.
 src/vs/base/common/uri.ts	UriComponents	omitted		The parts are named parameters of the constructor of ResourceUri, and the JSON of a URI is a Map. Where languages.ts and editorCommon.ts have it as the type of a field, the field is a ResourceUri, so that URI.revive has nothing to do.
@@ -44,6 +44,23 @@ src/vs/editor/common/core/wordCharacterClassifier.ts	IntlWordSegmentData	value	W
 src/vs/editor/common/core/wordHelper.ts	IGetWordAtTextConfig	value	GetWordAtTextConfig	
 src/vs/editor/common/core/wordHelper.ts	IWordAtPosition	value	WordAtPosition	
 src/vs/editor/common/encodedTokenAttributes.ts	ITokenPresentation	value	TokenPresentation	
+src/vs/editor/common/languages/languageConfiguration.ts	CommentRule	value	CommentRule	
+src/vs/editor/common/languages/languageConfiguration.ts	CompleteEnterAction	value	CompleteEnterAction	
+src/vs/editor/common/languages/languageConfiguration.ts	EnterAction	value	EnterAction	
+src/vs/editor/common/languages/languageConfiguration.ts	FoldingMarkers	value	FoldingMarkers	
+src/vs/editor/common/languages/languageConfiguration.ts	FoldingRules	value	FoldingRules	
+src/vs/editor/common/languages/languageConfiguration.ts	IAutoClosingPair	value	AutoClosingPair	StandardAutoClosingPairConditional is used as it in characterPair.ts, and extends it in Dart.
+src/vs/editor/common/languages/languageConfiguration.ts	IAutoClosingPairConditional	value	AutoClosingPairConditional	
+src/vs/editor/common/languages/languageConfiguration.ts	IDocComment	value	DocComment	
+src/vs/editor/common/languages/languageConfiguration.ts	IndentationRule	value	IndentationRule	
+src/vs/editor/common/languages/languageConfiguration.ts	LanguageConfiguration	value	LanguageConfiguration	
+src/vs/editor/common/languages/languageConfiguration.ts	LineCommentConfig	value	LineCommentConfig	
+src/vs/editor/common/languages/languageConfiguration.ts	OnEnterRule	value	OnEnterRule	
+src/vs/editor/common/languages/supports.ts	ILineWordScope	value	LineWordScope	
+src/vs/editor/common/languages/supports/electricCharacter.ts	IElectricAction	value	ElectricAction	
+src/vs/editor/common/languages/supports/onEnter.ts	IOnEnterSupportOptions	omitted		Only the options of the constructor of OnEnterSupport, which are named parameters in Dart. languageConfigurationRegistry.ts passes a whole LanguageConfiguration, into which the constructor writes the default brackets: see port/notes/languages.md.
+src/vs/editor/common/languages/supports/onEnter.ts	IProcessedBracketPair	omitted		Not exported: an unnamed record in OnEnterSupport with the two regular expressions. Upstream never reads the texts beside them.
+src/vs/editor/common/languages/supports/richEditBrackets.ts	InternalBracket	omitted		Not exported: the private record type _InternalBracket.
 src/vs/editor/common/model/indentationGuesser.ts	IGuessedIndentation	value	GuessedIndentation	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	BufferCursor	value	BufferCursor	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	CacheEntry	value	_CacheEntry	

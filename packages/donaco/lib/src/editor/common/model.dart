@@ -205,4 +205,7 @@ abstract interface class ITextModel {
   int get lineCount;
 
   int getLineLength(int lineNumber);
+
+  /// The language associated with this model.
+  String get languageId;
 }

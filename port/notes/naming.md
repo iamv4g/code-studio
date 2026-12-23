@@ -128,6 +128,22 @@ To find the Dart form of an upstream call:
 | `SparseMultilineTokens.create(line, tokens)` | `SparseMultilineTokens(line, tokens)` |
 | `const [a, b] = tokens.split(range)`, `getRange()`, `isEmpty()` | `final (:before, :after) = tokens.split(range)`, `range`, `isEmpty` |
 | `tokenization.setSemanticTokens(tokens, isComplete)`, `getLanguageId()` | `tokenization.setSemanticTokens(tokens, isComplete: ...)`, `languageId` |
+| `store.set(pieces, isComplete, textModel)`, `isComplete()` | `store.set(pieces, isComplete: ..., textModel: ...)`, `isComplete` |
+| `store.setTokens(languageId, line, length, tokens, checkEquality)` | `store.setTokens(languageId, line, length, tokens)`, which always says whether the line changed |
+| `store.setMultilineTokens(tokens, textModel).changes` | `store.setMultilineTokens(tokens, textModel)` |
+| `CharacterPair`, `[open, close]` | `CharacterPair`, a record `(open: ..., close: ...)` |
+| `lineComment: '//'` | `lineComment: LineCommentConfig(comment: '//')` |
+| `__electricCharacterSupport: { docComment }` | `docComment` |
+| `pair.findNeutralCharacter()` | `pair.neutralCharacter` |
+| `createScopedLineTokens(context, offset)` | `ScopedLineTokens.atOffset(context, offset)` |
+| `scope.getWordScope(languageConfigurationService)` | `scope.getWordScope(wordDefinition)`, with the word definition of `scope.languageId` |
+| `support.getElectricCharacters()`, `getAutoClosingPairs()`, `getSurroundingPairs()` | `support.electricCharacters`, `autoClosingPairs`, `surroundingPairs` |
+| `support.getAutoCloseBeforeSet(forQuotes)` | `support.getAutoCloseBeforeSet(forQuotes: ...)` |
+| `metadata & IndentConsts.DECREASE_MASK` as a condition | `metadata.contains(.decrease)` of an `IndentMetadata` |
+| `bracket.isOpeningBracket` | A `switch` over `OpeningBracketKind` and `ClosingBracketKind` |
+| `closing.getOpeningBrackets()`, `config.getBracketRegExp({ global: true })` | `closing.openingBrackets`, `config.bracketRegExp` |
+| `support.onEnter(autoIndent, previous, before, after)` | `support.onEnter(autoIndent, previousLineText: ..., beforeEnterText: ..., afterEnterText: ...)` |
+| `BracketsUtils.findPrevBracketInRange(...)` and the others | `findPrevBracketInRange(...)` and so on, functions of the file |
 | `event(listener)`, `event(this.f, this, store)` | `event.listen(listener)`, `store.add(event.listen(_f))` |
 | `emitter.fire()` of an `Event<void>` | `emitter.fire(null)` |
 | `emitter.hasListeners()` | `emitter.hasListeners` |

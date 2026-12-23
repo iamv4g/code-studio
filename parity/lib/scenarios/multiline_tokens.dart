@@ -1,9 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
+import 'package:donaco/src/editor/common/languages.dart';
+import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens_builder.dart';
+import 'package:donaco/src/editor/common/tokens/contiguous_tokens_store.dart';
+import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/sparse_multiline_tokens.dart';
+import 'package:donaco/src/editor/common/tokens/sparse_tokens_store.dart';
 
 import '../scenario.dart';
 
@@ -220,4 +226,307 @@ class SparseTokensScenario extends Scenario {
     }
     return result;
   }
+}
+
+/// Covers `sparseTokensStore.ts`.
+class SparseTokensStoreScenario extends Scenario {
+  const SparseTokensStoreScenario();
+
+  static const _lineCount = 12;
+
+  @override
+  String get name => 'sparseTokensStore';
+
+  @override
+  Object? generate(Rng rng) => {
+    'line': [
+      for (var i = rng.below(4), end = 0; i >= 0; i--) ...[
+        end += rng.below(5),
+        rng.below(1 << 16) * (1 << 16) + rng.below(1 << 16),
+      ],
+    ],
+    'operations': [
+      for (var i = rng.below(6); i >= 0; i--)
+        [_operation(rng), _pieces(rng), rng.below(2)],
+    ],
+  };
+
+  /// Pieces one after the other, sometimes with tokens that overlap.
+  static List<Object?> _pieces(Rng rng) {
+    var line = 1 + rng.below(4);
+    var character = 0;
+    return [
+      for (var i = rng.below(4); i > 0; i--)
+        () {
+          final start = line;
+          final tokens = [
+            for (var j = rng.below(5); j > 0; j--)
+              ...() {
+                if (rng.below(2) == 0) {
+                  line += 1 + rng.below(2);
+                  character = 0;
+                }
+                final start = character + rng.below(3);
+                final end = start + rng.below(5);
+                character = rng.below(6) == 0 ? start : end;
+                return [
+                  line,
+                  start,
+                  end,
+                  rng.below(1 << 16) * (1 << 16) + rng.below(1 << 16),
+                ];
+              }(),
+          ];
+          line += rng.below(2);
+          return [
+            start,
+            [
+              for (final (j, value) in tokens.indexed)
+                j % 4 == 0 ? value - start : value,
+            ],
+          ];
+        }(),
+    ];
+  }
+
+  @override
+  Object? run(Object? input) {
+    input as Map<String, Object?>;
+    const codec = _Codec();
+    final numbers = (input['line']! as List<Object?>).cast<int>();
+    final line = LineTokens(
+      .fromList(numbers),
+      'a' * numbers[numbers.length - 2],
+      codec,
+    );
+    final store = SparseTokensStore(codec);
+    return [
+      for (final step in input['operations']! as List<Object?>)
+        () {
+          final [operation, pieces as List<Object?>, isComplete as int] =
+              step! as List<Object?>;
+          final [(:kind, place: _, :range, :text)] = _operations([operation])
+              .toList();
+          final tokens = [
+            for (final piece in pieces)
+              if (piece case [final int start, final List<Object?> tokens])
+                SparseMultilineTokens(start, .fromList(tokens.cast())),
+          ];
+          String? changed;
+          switch (kind) {
+            case 0:
+              store.set(tokens, isComplete: isComplete == 1);
+            case 1 || 2:
+              changed = store.setPartial(range, tokens).toString();
+            default:
+              final (:eolCount, :firstLineLength, :lastLineLength, eol: _) =
+                  countEol(text);
+              store.acceptEdit(
+                range,
+                eolCount: eolCount,
+                firstLineLength: firstLineLength,
+                lastLineLength: lastLineLength,
+                firstCharCode: text.isEmpty ? 0 : text.codeUnitAt(0),
+              );
+          }
+          return [
+            changed,
+            store.isEmpty,
+            store.isComplete,
+            for (var i = 1; i <= _lineCount; i++)
+              _tokensOf(store.addSparseTokens(i, line)),
+          ];
+        }(),
+    ];
+  }
+}
+
+/// Covers `contiguousTokensStore.ts`.
+class ContiguousTokensStoreScenario extends Scenario {
+  const ContiguousTokensStoreScenario();
+
+  @override
+  String get name => 'contiguousTokensStore';
+
+  /// Each step has the lengths of the lines after it. All edits are valid in a
+  /// text with such lines, as in a text model.
+  @override
+  Object? generate(Rng rng) {
+    // They may end before their line, but not after it.
+    List<int> tokens(int length) {
+      var end = 0;
+      return [
+        for (var i = rng.below(4); i > 0; i--) ...[
+          end = math.min(length, end + rng.below(5)),
+          rng.below(3) | rng.below(1000) << 8,
+        ],
+      ];
+    }
+
+    final lengths = [for (var i = rng.below(5); i >= 0; i--) rng.below(9)];
+    return {
+      'steps': [
+        for (var i = 2 + rng.below(7); i > 0; i--)
+          () {
+            final line = rng.below(lengths.length);
+            switch (rng.below(3)) {
+              case 0:
+                return [
+                  'set',
+                  [...lengths],
+                  line,
+                  rng.below(5) == 0 ? null : tokens(lengths[line]),
+                ];
+              case 1:
+                return [
+                  'multi',
+                  [...lengths],
+                  [
+                    for (var j = rng.below(3); j > 0; j--)
+                      () {
+                        final start = rng.below(lengths.length);
+                        final count = 1 + rng.below(lengths.length - start);
+                        return [
+                          start + 1,
+                          [
+                            for (var k = 0; k < count; k++)
+                              tokens(lengths[start + k]),
+                          ],
+                        ];
+                      }(),
+                  ],
+                ];
+              default:
+                final endLine =
+                    line +
+                    (rng.below(2) == 0 ? 0 : rng.below(lengths.length - line));
+                final start = rng.below(lengths[line] + 1);
+                final end = line == endLine
+                    ? start + rng.below(lengths[line] + 1 - start)
+                    : rng.below(lengths[endLine] + 1);
+                final eolCount = rng.below(3) == 0 ? 1 + rng.below(2) : 0;
+                final first = rng.below(4);
+                final last = eolCount == 0 ? 0 : rng.below(4);
+                final rest = lengths[endLine] - end;
+                lengths.replaceRange(line, endLine + 1, [
+                  start + first + (eolCount == 0 ? rest : 0),
+                  for (var j = 1; j < eolCount; j++) 0,
+                  if (eolCount > 0) last + rest,
+                ]);
+                return [
+                  'edit',
+                  [...lengths],
+                  [line + 1, start + 1, endLine + 1, end + 1],
+                  eolCount,
+                  first,
+                ];
+            }
+          }(),
+      ],
+    };
+  }
+
+  @override
+  Object? run(Object? input) {
+    input as Map<String, Object?>;
+    // Edits can leave a line with tokens that end before it, which is reported.
+    var errors = 0;
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (_, _) => errors++;
+    try {
+      final states = _run(input['steps']! as List<Object?>);
+      return [states, errors];
+    } finally {
+      errorHandler.unexpectedErrorHandler = previous;
+    }
+  }
+
+  static List<Object?> _run(List<Object?> steps) {
+    final store = ContiguousTokensStore(const _Codec());
+    return [
+      for (final step in steps)
+        () {
+          final [_, lineLengths as List<Object?>, ...] = step! as List<Object?>;
+          final lengths = lineLengths.cast<int>();
+          final result = switch (step) {
+            ['set', _, final int line, final List<Object?>? tokens] =>
+              store.setTokens(
+                'l1',
+                line,
+                lengths[line],
+                tokens == null ? null : .fromList(tokens.cast()),
+              ),
+            ['multi', _, final List<Object?> blocks] => [
+              for (final (:fromLineNumber, :toLineNumber)
+                  in store.setMultilineTokens([
+                    for (final block in blocks)
+                      if (block case [
+                        final int start,
+                        final List<Object?> lines,
+                      ])
+                        ContiguousMultilineTokens(start, [
+                          for (final line in lines)
+                            .fromList((line! as List<Object?>).cast()),
+                        ]),
+                  ], _Model(lengths)))
+                [fromLineNumber, toLineNumber],
+            ],
+            [
+              'edit',
+              _,
+              [
+                final int startLine,
+                final int startColumn,
+                final int endLine,
+                final int endColumn,
+              ],
+              final int eolCount,
+              final int firstLineLength,
+            ] =>
+              () {
+                store.acceptEdit(
+                  Range(startLine, startColumn, endLine, endColumn),
+                  eolCount: eolCount,
+                  firstLineLength: firstLineLength,
+                );
+                return null;
+              }(),
+            _ => throw FormatException('$step'),
+          };
+          return [
+            result,
+            store.hasTokens,
+            for (final (i, length) in lengths.indexed)
+              _tokensOf(store.getTokens('l1', i, 'a' * length)),
+          ];
+        }(),
+    ];
+  }
+}
+
+List<int> _tokensOf(LineTokens tokens) => [
+  for (var i = 0; i < tokens.count; i++) ...[
+    tokens.getEndOffset(i),
+    tokens.getMetadata(i),
+  ],
+];
+
+class const _Codec() implements ILanguageIdCodec {
+  @override
+  LanguageId encodeLanguageId(String languageId) =>
+      LanguageId(int.parse(languageId.substring(1)));
+
+  @override
+  String decodeLanguageId(LanguageId languageId) => 'l${languageId.value}';
+}
+
+class const _Model(final List<int> _lengths) implements ITextModel {
+  @override
+  String get languageId => 'l1';
+
+  @override
+  int getLineLength(int lineNumber) => _lengths[lineNumber - 1];
+
+  @override
+  Never noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
