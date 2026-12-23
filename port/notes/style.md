@@ -21,6 +21,15 @@ What must stay is the behavior, the algorithm and its cost, the order of members
 | Chain of `if` on one value, `instanceof` with a cast | A `switch` expression or a pattern |
 | Name of a type the context already gives | A dot shorthand: `direction == .ltr` |
 
+## Parameters
+
+Agreed with the owner on 2026-12-23, for constructors and functions alike:
+
+- **Named** when there is a `bool`, an optional parameter, or three or more parameters whose order is not obvious: `ISingleEditOperation(range: range, text: text)`, `position.copyWith(column: 3)`.
+- **Positional** for small values with a familiar order: `Position(line, column)`, `Range(1, 2, 3, 4)`, `Selection`, `RGBA8(r, g, b, a)`. Upstream creates the first three in thousands of places, mostly tests, which stay easy to compare this way.
+- The compiler does not notice two swapped numbers. With two positions at hand, write `Range.fromPositions(start, end)`.
+- An optional parameter may stay positional where its meaning is obvious, as in `fromPositions(start, [end])` and `delta(lines, columns)`.
+
 ## Limits
 
 - **Operators:** `==` for values. Another operator only where the SDK has it for a similar type. `DateTime` has `isBefore`, so `Position` does too.
