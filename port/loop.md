@@ -26,7 +26,7 @@ A row of `src/vs/base` or `src/vs/platform` is added to `units.tsv` when its por
 
 The time until the merge can go into the next group. Work one group ahead at most, and never have two port pull requests of one session open: every group changes the same files of the ledger, and `main` accepts only a branch that is up to date. Below, `<open>` is the branch in review or in CI and `<next>` the one after it.
 
-1. Finish the gates of `<open>` and commit it before its review starts. That includes `dart run tools/mutate.dart --changed=origin/main`: a fault that only CI finds costs another round of CI. `tools/mutate.dart` reads the working directory while it runs, so do not switch branches under it.
+1. Run `dart run tools/check.dart` and `dart run parity/bin/parity.dart` for `<open>` and commit it, then start its review. Run `dart run tools/mutate.dart --changed=origin/main` beside the review, not before it. It reads the working directory while it runs, so run it in a copy like that of the reviewers, with the files of `parity/build`, or do not switch branches under it. Be done with its survivors before the pull request opens: a fault that only CI finds costs another round of CI.
 2. Give the reviewers a copy of their own, because the working directory moves on:
 
    ```sh
@@ -42,7 +42,8 @@ The time until the merge can go into the next group. Work one group ahead at mos
 5. Open the pull request of `<open>` only when no finding is open. Wait for CI in the background.
 6. When CI is green, note the last commit of `<open>` that the next branch contains (`git merge-base <open> <next>`), then merge. The squash gives the merged commits a new identity, so move only the new ones: `git fetch`, then `git rebase --onto origin/main <noted commit> <next>`.
 7. In a conflict in the ledger or the notes, keep the rows and texts of both sides. Generated files are not merged by hand: run `dart run tools/sync_ledger.dart`, `dart run tools/scan_interfaces.dart` and `dart run tools/status.dart` again.
-8. Run every gate on the rebased branch, also those that passed before. Only then does it become `<open>` and go into review.
+8. Run `check.dart` and `parity.dart` on the rebased branch, also when they passed before. Only then does it become `<open>` and go into review.
+9. After a rebase or a small fix of a branch whose faults were tried before, push as soon as `check.dart` and `parity.dart` pass. CI tries the faults again, so do not wait for a run on the machine. For a fix of ported code, try its file alone beside CI. The owner agreed to this on 2026-12-23.
 
 ## Under a coordinator
 
