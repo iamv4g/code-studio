@@ -121,18 +121,12 @@ TextModelResolvedOptions resolveTextModelOptions(
 
 /// Joins the small chunks of [_source].
 class _TextModelSnapshot(final ITextSnapshot _source) implements ITextSnapshot {
-  bool _isAtEnd = false;
-
   @override
   String? read() {
-    if (_isAtEnd) {
-      return null;
-    }
     final result = StringBuffer();
     while (result.length < 64 * 1024) {
       final chunk = _source.read();
       if (chunk == null) {
-        _isAtEnd = true;
         return result.isEmpty ? null : result.toString();
       }
       result.write(chunk);
@@ -826,7 +820,7 @@ class TextModel({
     if (lineNumber > lineCount) {
       return Position(lineCount, getLineMaxColumn(lineCount));
     }
-    return Position(lineNumber, column < 1 ? 1 : getLineMaxColumn(lineNumber));
+    return Position(lineNumber, column.clamp(1, getLineMaxColumn(lineNumber)));
   }
 
   @override

@@ -304,6 +304,25 @@ void main() {
       trimAutoWhitespace: trimAutoWhitespace,
     )..pushEditOperations(cursors, edits, null)).getValue();
 
+    test('with an edit that is like any other', () {
+      final model = create('a\n${'b\n' * 1000}')
+        ..pushEditOperations(null, [
+          replace(1, 2, 1, 2, '\n    ', isAutoWhitespaceEdit: true),
+        ], null);
+      final changes = <InternalModelContentChange>[];
+      model
+        ..onDidChangeContent.hear(
+          (event) => changes.addAll(event.changes.cast()),
+        )
+        // More than 1000 edits are joined, if none of them is tracked.
+        ..pushEditOperations(null, [
+          for (var line = 3; line < 1003; line++)
+            replace(line, 1, line, 1, 'x'),
+        ], null);
+      expect(changes.single.range, const Range(2, 1, 1002, 1));
+      expect(changes.single.forceMoveMarkers, isFalse);
+    });
+
     test('when a line is inserted behind or before it', () {
       expect(after([replace(2, 5, 2, 5, '\n    ')]), 'a\n\n    \nb');
       expect(after([replace(2, 1, 2, 1, 'x\n')]), 'a\nx\n\nb');
@@ -364,6 +383,21 @@ void main() {
   });
 
   group('edits', () {
+    test('move the markers at an insertion only if they say so', () {
+      final model = create('a');
+      final log = <bool>[];
+      model
+        ..onDidChangeContent.hear(
+          (event) => log.addAll([
+            for (final change in event.changes)
+              (change as InternalModelContentChange).forceMoveMarkers,
+          ]),
+        )
+        ..applyEdits([replace(1, 1, 1, 1, 'x')])
+        ..applyEdits([SingleEditOperation.insert(const Position(1, 1), 'x')]);
+      expect(log, [false, true]);
+    });
+
     test('lose a lone CR before a line ending CRLF', () {
       expect(
         (create('a\r\nb')..applyEdits([replace(1, 2, 1, 2, 'x\r')])).getValue(),
@@ -737,6 +771,17 @@ void main() {
       final short = 'a' * 5000;
       expect(create('$long\n$short').isDominatedByLongLines(), isTrue);
       expect(create('$long\n$short\n$short').isDominatedByLongLines(), isFalse);
+      final shorter = 'a' * 4999;
+      expect(
+        create('$long\n$short\n$shorter').isDominatedByLongLines(),
+        isTrue,
+      );
+    });
+
+    test('gives a snapshot the mark of the encoding only if asked', () {
+      final model = create('\uFEFFa');
+      expect(model.createSnapshot().read(), 'a');
+      expect(model.createSnapshot(preserveBom: true).read(), '\uFEFFa');
     });
 
     test('reads a snapshot in parts of 64 KB at least', () {
@@ -804,11 +849,14 @@ void main() {
       expect(model.getWordAtPosition(const Position(1, 2))!.word, 'foo');
       final registrations = [
         configurations.register('js', const LanguageConfiguration()),
+      ];
+      expect(count, 0);
+      registrations.add(
         configurations.register(
           'dart',
           LanguageConfiguration(wordPattern: RegExp('[a-z-]+')),
         ),
-      ];
+      );
       expect(count, 1);
       expect(model.getWordAtPosition(const Position(1, 2))!.word, 'foo-bar');
       for (final registration in registrations) {
@@ -845,6 +893,30 @@ void main() {
       expect(model.attachedEditorCount, 0);
       expect(log, [true, false]);
     });
+  });
+
+  test('has listeners as long as one of its events has one', () {
+    final model = create('');
+    for (final (name, event) in <(String, Event<Object?>)>[
+      ('onWillDispose', model.onWillDispose),
+      ('onDidChangeDecorations', model.onDidChangeDecorations),
+      ('onDidChangeLanguage', model.onDidChangeLanguage),
+      (
+        'onDidChangeLanguageConfiguration',
+        model.onDidChangeLanguageConfiguration,
+      ),
+      ('onDidChangeTokens', model.onDidChangeTokens),
+      ('onDidChangeOptions', model.onDidChangeOptions),
+      ('onDidChangeAttached', model.onDidChangeAttached),
+      ('onDidChangeLineHeight', model.onDidChangeLineHeight),
+      ('onDidChangeFont', model.onDidChangeFont),
+      ('onDidChangeContent', model.onDidChangeContent),
+    ]) {
+      expect(model.hasListeners, isFalse, reason: name);
+      final subscription = event.listen((_) {});
+      expect(model.hasListeners, isTrue, reason: name);
+      subscription.dispose();
+    }
   });
 
   group('dispose', () {
@@ -1118,13 +1190,13 @@ class _FakeFactory(final int _length, final int _lineCount)
 class _FakeBuffer(final int _length, @override final int lineCount)
     implements ITextBuffer {
   @override
-  int getLineLength(int lineNumber) => 0;
+  int getLineLength(int lineNumber) => lineNumber == lineCount ? 5 : 0;
 
   @override
   int getValueLengthInRange(
     Range range, [
     EndOfLinePreference eol = .textDefined,
-  ]) => _length;
+  ]) => range == Range(1, 1, lineCount, 6) ? _length : 0;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
