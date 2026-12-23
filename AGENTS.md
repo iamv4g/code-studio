@@ -10,7 +10,8 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 
 ## Rules
 
-- **Upstream is the specification.** Match its behavior and its tests. Write a deliberate difference down in `port/notes/`.
+- **Upstream is the model and the measure, not the limit.** The port is at least as good: the same behavior in valid use, all of its tests, no slower algorithm. Where Dart can do clearly better, do it: a crash or a hang that cannot happen, a wrong state that does not compile, less work for the same result.
+- **Prove what is better.** Measure it, or run the case in both, best in VS Code itself with a control beside it. Write each deliberate difference down in `port/notes/` with its reason, so that the place is found again when upstream changes. A user who would notice it in valid use is a reason to ask the owner first.
 - **Write native Dart.** Behavior comes from upstream, expression from Dart: primary and named constructors, sealed classes, records, patterns, extension types, dot shorthands. See [port/notes/style.md](port/notes/style.md).
 - **Never edit `upstream/`.**
 - **No AI attribution** in commits, pull requests or release notes: no co-author line, no "generated with". A hook and CI reject it.
