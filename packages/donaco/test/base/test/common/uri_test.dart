@@ -1053,12 +1053,30 @@ void main() {
       ('%zz%41', '%zzA'),
       ('%4', '%4'),
       ('%ED%A0%80', '%ED%A0%80'),
+      ('%C3%B6%80%C3%B6', '%C3%B6%80\u00F6'),
+      ('%C1%81', '%C1%81'),
+      ('%C2%80%DF%BF', '\u0080\u07FF'),
+      ('%C2%C0', '%C2%C0'),
+      ('%E0%9F%BF', '%E0%9F%BF'),
+      ('%E0%A0%80%EF%BF%BF', '\u0800\uFFFF'),
+      ('%E1%80%80%EC%BF%BF', '\u1000\uCFFF'),
+      ('%E1%80%7F', '%E1%80\u007F'),
+      ('%E1%80%C0', '%E1%80%C0'),
+      ('%ED%9F%BF%EE%80%80', '\uD7FF\uE000'),
+      ('%F0%8F%BF%BF', '%F0%8F%BF%BF'),
+      ('%F0%90%80%80%F4%8F%BF%BF', '\u{10000}\u{10FFFF}'),
+      ('%F1%80%80%80%F3%BF%BF%BF', '\u{40000}\u{FFFFF}'),
+      ('%F4%90%80%80', '%F4%90%80%80'),
+      ('%F5%80%80%80', '%F5%80%80%80'),
+      ('%F1%80%80', '%F1%80%80'),
+      ('%F1%80%80%41', '%F1%80%80A'),
+      ('%E1%zz%80', '%E1%zz%80'),
     ]) {
       expect(ResourceUri.parse('a:$encoded').path, path);
     }
   });
 
-  test('equal are those with equal components', () {
+  test('equal are those with the same text', () {
     final uri = ResourceUri.parse('a://b/c?d#e');
     expect(ResourceUri.parse('a://b/c?d#e'), uri);
     expect(ResourceUri.parse('a://b/c?d#e').hashCode, uri.hashCode);
@@ -1071,6 +1089,25 @@ void main() {
     ]) {
       expect(other, isNot(uri));
     }
+    for (final (a, b) in [
+      ('file:///C:/a', 'file:///c:/a'),
+      ('http://EXAMPLE.com/a', 'http://example.com/a'),
+    ]) {
+      expect(ResourceUri.parse(a), ResourceUri.parse(b));
+      expect({ResourceUri.parse(a): 1}[ResourceUri.parse(b)], 1);
+    }
+    expect(
+      ResourceUri.parse('http://a/C:/a'),
+      isNot(ResourceUri.parse('http://a/c:/a')),
+    );
+  });
+
+  test('joinPath on Windows', () {
+    operatingSystem = .windows;
+    addTearDown(() => operatingSystem = .linux);
+    expect(ResourceUri.parse('file:///C:/a').joinPath(['b']).path, '/C:/a/b');
+    // Only a file has the paths of Windows.
+    expect(ResourceUri.parse(r'a:/x\y').joinPath(['b']).path, r'/x\y/b');
   });
 
   test('JSON has only the components that are not empty', () {
