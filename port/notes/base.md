@@ -76,7 +76,7 @@
 - **The host in `toString` is written in the lower case of the SDK,** see `strings.ts` above for the letters beyond ASCII.
 - **Not ported of `uri.ts`:** `isUri` is `x is ResourceUri`. `isUriComponents` is used by neither the editor nor `base/common`. The type `UriDto` describes values that were sent to another process, and `debug.description` is for the debugger of JavaScript.
 - **`path.ts` has `PathStyle.posix`, `PathStyle.win32` and `PathStyle.platform`,** with the functions as methods; `join` takes a list. Only `normalize` and `join` are ported, which `uri.ts` needs.
-- **`operatingSystem` is set by the application,** because pure Dart does not know the system. It is a variable and no constant of the build, since a web application runs on every system. Nothing may keep a value that depends on it. A test that sets it sets it back to `.linux`.
+- **`operatingSystem` is set by the application,** because pure Dart does not know the system. It is a variable and no constant of the build, since a web application runs on every system. Nothing may keep a value that depends on it. A test that sets it sets it back to `.linux`. Agreed with the owner on 2026-12-23.
 - **`Color` is `EditorColor`,** see the rule in [naming.md](naming.md).
 - **`Rgba` has `a` from 0 to 1, `Rgba8` of `misc/rgba.dart` from 0 to 255.** `Rgba` limits and cuts what it gets, as upstream's constructor does.
 - **`EditorColor.hsla(...)` and `.hsva(...)` keep what they got,** because `rgba` is less exact. Two colors are equal only if all three are, as upstream.
