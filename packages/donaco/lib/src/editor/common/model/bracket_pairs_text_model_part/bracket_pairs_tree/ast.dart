@@ -165,14 +165,13 @@ sealed class ListAstNode._(
         item3 != null && item1.listHeight != item3.listHeight) {
       throw ArgumentError('Invalid list heights');
     }
-    final (length, missingOpeningBracketIds) = _sum([item1, item2, ?item3]);
     return _TwoThreeListAstNode(
-      length,
+      _TwoThreeListAstNode._sumLengths(item1, item2, item3),
       item1.listHeight + 1,
       item1,
       item2,
       item3,
-      missingOpeningBracketIds,
+      _TwoThreeListAstNode._mergeMissingIds(item1, item2, item3),
       immutable,
     );
   }
@@ -250,11 +249,12 @@ sealed class ListAstNode._(
   /// Updates what this node knows of its children.
   void handleChildrenChanged() {
     _throwIfImmutable();
-    final (length, missingOpeningBracketIds) = _sum(children);
-    _length = length;
-    _missingOpeningBracketIds = missingOpeningBracketIds;
+    _updateSums();
     _cachedMinIndentation = null;
   }
+
+  /// Updates [length] and [missingOpeningBracketIds].
+  void _updateSums();
 
   @override
   ListAstNode flattenLists() => ListAstNode([
@@ -303,6 +303,28 @@ class _TwoThreeListAstNode(
   super._immutable,
 ) extends ListAstNode {
   this : super._();
+
+  static Length _sumLengths(AstNode item1, AstNode item2, AstNode? item3) {
+    final length = item1.length.add(item2.length);
+    return item3 == null ? length : length.add(item3.length);
+  }
+
+  static SmallImmutableSet _mergeMissingIds(
+    AstNode item1,
+    AstNode item2,
+    AstNode? item3,
+  ) {
+    final ids = item1.missingOpeningBracketIds.merge(
+      item2.missingOpeningBracketIds,
+    );
+    return item3 == null ? ids : ids.merge(item3.missingOpeningBracketIds);
+  }
+
+  @override
+  void _updateSums() {
+    _length = _sumLengths(_item1, _item2, _item3);
+    _missingOpeningBracketIds = _mergeMissingIds(_item1, _item2, _item3);
+  }
 
   @override
   int get childrenLength => _item3 == null ? 2 : 3;
@@ -413,6 +435,13 @@ class _ArrayListAstNode(
   super._immutable,
 ) extends ListAstNode {
   this : super._();
+
+  @override
+  void _updateSums() {
+    final (length, missingOpeningBracketIds) = ListAstNode._sum(children);
+    _length = length;
+    _missingOpeningBracketIds = missingOpeningBracketIds;
+  }
 
   @override
   int get childrenLength => children.length;

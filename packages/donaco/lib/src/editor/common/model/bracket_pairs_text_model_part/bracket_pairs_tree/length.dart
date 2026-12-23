@@ -54,7 +54,10 @@ extension type const Length._(int _value) {
   int get lineCount => _value ~/ _kFactor;
 
   /// The number of columns in the last line.
-  int get columnCount => _value % _kFactor;
+  ///
+  /// `%` gives the same but takes more than twice as long on the web for numbers
+  /// from 2^31 on, which are those from line 32 on.
+  int get columnCount => _value - _value ~/ _kFactor * _kFactor;
 
   TextLength toTextLength() => TextLength(lineCount, columnCount);
 
@@ -71,7 +74,8 @@ extension type const Length._(int _value) {
   /// [10 lines, 5 columns] and [20 lines, 3 columns] are
   /// [30 lines, 3 columns].
   Length add(Length other) => Length._(
-    _value + other._value - (other._value >= _kFactor ? columnCount : 0),
+    other._value +
+        (other._value < _kFactor ? _value : _value ~/ _kFactor * _kFactor),
   );
 
   /// Returns the length `result` for which `add(result)` is [end], or [zero] if
