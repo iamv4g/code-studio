@@ -730,11 +730,21 @@ void main() {
     disposable.dispose();
     expect(count, 1);
 
+    // The object is still there while it is destroyed, so that it can be
+    // acquired again.
     late final IReference<String> reference;
-    final collection = _Texts(onDestroy: () => reference.dispose());
+    late final _Texts collection;
+    IReference<String>? again;
+    collection = _Texts(
+      onDestroy: () {
+        again = collection.acquire('key');
+        reference.dispose();
+      },
+    );
     reference = collection.acquire('key');
     reference.dispose();
     expect(collection.destroyed, ['key: key null']);
+    expect(again!.object, same(reference.object));
   });
 
   group('the tracker knows the parent of', () {
@@ -758,6 +768,13 @@ void main() {
       expect(leaks(), [value, store]);
       store.add(value);
       store.dispose();
+      expect(leaks(), isEmpty);
+    });
+
+    test('nothing, when it is disposed of although a child throws', () {
+      final owner = _Owner();
+      owner.own(toDisposable(() => throw StateError('child')));
+      expect(owner.dispose, throwsStateError);
       expect(leaks(), isEmpty);
     });
 
