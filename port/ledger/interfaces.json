@@ -33,7 +33,6 @@
   "IClipboardPasteEvent": {"members":7,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/browser/controller/editContext/editContext.ts": {},
- "src/vs/editor/browser/controller/editContext/native/debugEditContext.ts": {},
  "src/vs/editor/browser/controller/editContext/native/editContextFactory.ts": {},
  "src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts": {
   "ITextUpdateEvent": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
@@ -52,25 +51,8 @@
   "IPagedScreenReaderStrategy": {"members":1,"methods":1,"anonymous":0,"implementers":["RichPagedScreenReaderStrategy","SimplePagedScreenReaderStrategy"],"pair":{},"others":{}},
   "ISimpleScreenReaderContentState": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
- "src/vs/editor/browser/controller/editContext/textArea/textAreaEditContext.ts": {
-  "IVisibleRangeProvider": {"members":2,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{"RenderingContext":1}},
-  "IRenderData": {"members":12,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}}
- },
- "src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextInput.ts": {
-  "ICompositionData": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"CompositionEvent":2}},
-  "IPasteData": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
-  "ITextAreaInputHost": {"members":4,"methods":3,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "ICompositionStartEvent": {"members":1,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
-  "ICompleteTextAreaWrapper": {"members":24,"methods":9,"anonymous":0,"implementers":["TextAreaWrapper"],"pair":{},"others":{}},
-  "IBrowser": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
- },
- "src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextRegistry.ts": {},
- "src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextState.ts": {
-  "ITextAreaWrapper": {"members":5,"methods":5,"anonymous":0,"implementers":["TextAreaWrapper"],"pair":{},"others":{}},
-  "ITypeData": {"members":4,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}}
- },
  "src/vs/editor/browser/controller/mouseHandler.ts": {
-  "IViewLineHitTestProvider": {"members":2,"methods":2,"anonymous":0,"implementers":["EditorViewGpu","ViewLinesGpu"],"pair":{},"others":{}},
+  "IViewLineHitTestProvider": {"members":2,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "IPointerHandlerHelper": {"members":14,"methods":9,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/browser/controller/mouseTarget.ts": {
@@ -192,8 +174,8 @@
  "src/vs/editor/browser/view/domLineBreaksComputer.ts": {},
  "src/vs/editor/browser/view/dynamicViewOverlay.ts": {},
  "src/vs/editor/browser/view/renderingContext.ts": {
-  "IViewLines": {"members":3,"methods":3,"anonymous":0,"implementers":["EditorViewGpu","ViewLines","ViewLinesGpu"],"pair":{},"others":{}},
-  "ILinesVisibleRangesRequest": {"members":2,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+  "IViewLines": {"members":3,"methods":3,"anonymous":0,"implementers":["ViewLines"],"pair":{},"others":{}},
+  "ILinesVisibleRangesRequest": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/browser/view/viewController.ts": {
   "IMouseDispatchData": {"members":13,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
@@ -221,64 +203,10 @@
   "INormalDecoration": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/browser/viewParts/editorScrollbar/editorScrollbar.ts": {},
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewDecorations.ts": {
-  "IResolvedDecorationPaint": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "IBorderSide": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "IInlineTextStyle": {"members":12,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
-  "IInlineBoxStyle": {"members":11,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
-  "IContentLabel": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
- },
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewGpu.ts": {
-  "EditorViewGpuCapabilities": {"members":15,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "IInlineStyleRun": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "ILineTextStyle": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
- },
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewGuides.ts": {},
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewLineState.ts": {
-  "IFoldingControlsRun": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "IIndentGuidesRun": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
- },
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewMinimap.ts": {},
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewModelSync.ts": {
-  "IEditorViewLineSplice": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
-  "IEditorViewSyncPlan": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
- },
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewOverviewRuler.ts": {},
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewSurfaces.ts": {
-  "IEditorViewSurfaceHost": {"members":4,"methods":3,"anonymous":1,"implementers":[],"pair":{},"others":{}}
- },
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewTextStyles.ts": {
-  "ITextDecorationLines": {"members":4,"methods":0,"anonymous":5,"implementers":[],"pair":{},"others":{}},
-  "ITextStylePatch": {"members":8,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
-  "ITextStyleRun": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
- },
- "src/vs/editor/browser/viewParts/editorViewGpu/editorViewTypes.ts": {
-  "EditorViewConfig": {"members":53,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "CursorInput": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "SelectionInput": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "TokenInput": {"members":13,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{"rest":1}},
-  "LineInput": {"members":12,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}},
-  "InlineBoxInput": {"members":14,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
-  "LineLabelInput": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "DecorationInput": {"members":12,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "DecorationRangeInput": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "VerticalLayoutInput": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "MinimapConfig": {"members":11,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "MinimapDecorationInput": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "MinimapRenderInput": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "OverviewRulerConfig": {"members":7,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "OverviewRulerDecorationGroup": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "OverviewRulerCursorInput": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "SolidRectInput": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
-  "EditorView": {"members":33,"methods":29,"anonymous":0,"implementers":[],"pair":{},"others":{}},
-  "EditorViewGroup": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
-  "EditorViewModule": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
- },
  "src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts": {
   "IWidgetData": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
   "IRenderInfo": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
- "src/vs/editor/browser/viewParts/gpuMark/gpuMark.ts": {},
  "src/vs/editor/browser/viewParts/indentGuides/indentGuides.ts": {},
  "src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.ts": {},
  "src/vs/editor/browser/viewParts/linesDecorations/linesDecorations.ts": {},
@@ -287,7 +215,7 @@
  "src/vs/editor/browser/viewParts/minimap/minimap.ts": {
   "IMinimapPainterDecoration": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
   "IMinimapPainterFrame": {"members":19,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "IMinimapPainter": {"members":5,"methods":3,"anonymous":0,"implementers":["EditorViewMinimapPainter"],"pair":{},"others":{}},
+  "IMinimapPainter": {"members":5,"methods":3,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "IMinimapModel": {"members":18,"methods":16,"anonymous":0,"implementers":["Minimap"],"pair":{},"others":{}},
   "IMinimapRenderingContext": {"members":11,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
   "SamplingStateLinesDeletedEvent": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
@@ -308,11 +236,10 @@
  },
  "src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts": {
   "IOverviewRulerPainterFrame": {"members":11,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
-  "IOverviewRulerPainter": {"members":4,"methods":2,"anonymous":0,"implementers":["EditorViewOverviewRulerPainter"],"pair":{},"others":{}}
+  "IOverviewRulerPainter": {"members":4,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/browser/viewParts/overviewRuler/overviewRuler.ts": {},
  "src/vs/editor/browser/viewParts/rulers/rulers.ts": {},
- "src/vs/editor/browser/viewParts/rulersGpu/rulersGpu.ts": {},
  "src/vs/editor/browser/viewParts/scrollDecoration/scrollDecoration.ts": {},
  "src/vs/editor/browser/viewParts/selections/selections.ts": {
   "IVisibleRangeEndPointStyle": {"members":2,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
@@ -328,10 +255,9 @@
  },
  "src/vs/editor/browser/viewParts/viewLines/viewLineOptions.ts": {},
  "src/vs/editor/browser/viewParts/viewLines/viewLines.ts": {
-  "IEditorViewLineWidthProvider": {"members":2,"methods":2,"anonymous":0,"implementers":["EditorViewGpu"],"pair":{},"others":{}},
+  "IEditorViewLineWidthProvider": {"members":2,"methods":2,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "IViewLinesTextRenderer": {"members":6,"methods":6,"anonymous":0,"implementers":[],"pair":{},"others":{"EditorViewGpu":1}}
  },
- "src/vs/editor/browser/viewParts/viewLinesGpu/viewLinesGpu.ts": {},
  "src/vs/editor/browser/viewParts/viewZones/viewZones.ts": {
   "IMyViewZone": {"members":6,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
   "IComputedViewZoneProps": {"members":4,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
@@ -538,10 +464,10 @@
  "src/vs/editor/common/core/misc/rgba.ts": {},
  "src/vs/editor/common/core/misc/textModelDefaults.ts": {},
  "src/vs/editor/common/core/position.ts": {
-  "IPosition": {"members":2,"methods":0,"anonymous":49,"implementers":[],"pair":{"Position":393},"others":{}}
+  "IPosition": {"members":2,"methods":0,"anonymous":49,"implementers":[],"pair":{"Position":388},"others":{}}
  },
  "src/vs/editor/common/core/range.ts": {
-  "IRange": {"members":4,"methods":0,"anonymous":31,"implementers":[],"pair":{"Range":352,"Selection":52},"others":{"IMarker":8,"IOutlineMarker":3,"IRelatedInformation":1}}
+  "IRange": {"members":4,"methods":0,"anonymous":31,"implementers":[],"pair":{"Range":351,"Selection":52},"others":{"IMarker":8,"IOutlineMarker":3,"IRelatedInformation":1}}
  },
  "src/vs/editor/common/core/ranges/columnRange.ts": {},
  "src/vs/editor/common/core/ranges/lineRange.ts": {},
@@ -685,7 +611,7 @@
  },
  "src/vs/editor/common/editorTheme.ts": {},
  "src/vs/editor/common/encodedTokenAttributes.ts": {
-  "ITokenPresentation": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+  "ITokenPresentation": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/common/inputMode.ts": {},
  "src/vs/editor/common/languageFeatureRegistry.ts": {
@@ -1149,7 +1075,7 @@
  "src/vs/editor/common/textModelGuides.ts": {
   "IGuidesTextModelPart": {"members":3,"methods":3,"anonymous":0,"implementers":["GuidesTextModelPart"],"pair":{},"others":{}},
   "IActiveIndentGuideInfo": {"members":3,"methods":0,"anonymous":4,"implementers":[],"pair":{},"others":{}},
-  "BracketGuideOptions": {"members":3,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+  "BracketGuideOptions": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/common/tokenizationRegistry.ts": {},
  "src/vs/editor/common/tokenizationTextModelPart.ts": {

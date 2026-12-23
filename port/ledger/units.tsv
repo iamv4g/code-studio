@@ -12,7 +12,7 @@ src/vs/editor/browser/config/tabFocus.ts	fonaco	todo	30
 src/vs/editor/browser/controller/dragScrolling.ts	fonaco	todo	218			
 src/vs/editor/browser/controller/editContext/clipboardUtils.ts	fonaco	todo	338			
 src/vs/editor/browser/controller/editContext/editContext.ts	fonaco	todo	31			
-src/vs/editor/browser/controller/editContext/native/debugEditContext.ts	fonaco	todo	245			
+src/vs/editor/browser/controller/editContext/native/debugEditContext.ts	-	skip	245			Draws debug marks for the EditContext of the browser
 src/vs/editor/browser/controller/editContext/native/editContextFactory.ts	fonaco	todo	15			
 src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts	fonaco	todo	649			
 src/vs/editor/browser/controller/editContext/native/nativeEditContextRegistry.ts	fonaco	todo	27			
@@ -22,10 +22,10 @@ src/vs/editor/browser/controller/editContext/native/screenReaderContentSimple.ts
 src/vs/editor/browser/controller/editContext/native/screenReaderSupport.ts	fonaco	todo	192			
 src/vs/editor/browser/controller/editContext/native/screenReaderUtils.ts	fonaco	todo	42			
 src/vs/editor/browser/controller/editContext/screenReaderUtils.ts	fonaco	todo	149			
-src/vs/editor/browser/controller/editContext/textArea/textAreaEditContext.ts	fonaco	todo	923			
-src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextInput.ts	fonaco	todo	800			
-src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextRegistry.ts	fonaco	todo	27			
-src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextState.ts	fonaco	todo	251			
+src/vs/editor/browser/controller/editContext/textArea/textAreaEditContext.ts	-	skip	923			Text input through a hidden textarea of the browser; fonaco uses Flutter's text input. Decide again for jonaco
+src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextInput.ts	-	skip	800			Text input through a hidden textarea of the browser; fonaco uses Flutter's text input. Decide again for jonaco
+src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextRegistry.ts	-	skip	27			Text input through a hidden textarea of the browser; fonaco uses Flutter's text input. Decide again for jonaco
+src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextState.ts	-	skip	251			Text input through a hidden textarea of the browser; fonaco uses Flutter's text input. Decide again for jonaco
 src/vs/editor/browser/controller/mouseHandler.ts	fonaco	todo	761			
 src/vs/editor/browser/controller/mouseTarget.ts	fonaco	todo	1226			
 src/vs/editor/browser/controller/pointerHandler.ts	fonaco	todo	157			
@@ -85,18 +85,18 @@ src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	fonaco	todo	643
 src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.ts	fonaco	todo	264			
 src/vs/editor/browser/viewParts/decorations/decorations.ts	fonaco	todo	285			
 src/vs/editor/browser/viewParts/editorScrollbar/editorScrollbar.ts	fonaco	todo	189			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewDecorations.ts	fonaco	todo	1110			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewGpu.ts	fonaco	todo	2324			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewGuides.ts	fonaco	todo	61			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewLineState.ts	fonaco	todo	111			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewMinimap.ts	fonaco	todo	167			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewModelSync.ts	fonaco	todo	158			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewOverviewRuler.ts	fonaco	todo	102			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewSurfaces.ts	fonaco	todo	106			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewTextStyles.ts	fonaco	todo	100			
-src/vs/editor/browser/viewParts/editorViewGpu/editorViewTypes.ts	fonaco	todo	375			
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewDecorations.ts	-	skip	1110			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewGpu.ts	-	skip	2324			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewGuides.ts	-	skip	61			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewLineState.ts	-	skip	111			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewMinimap.ts	-	skip	167			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewModelSync.ts	-	skip	158			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewOverviewRuler.ts	-	skip	102			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewSurfaces.ts	-	skip	106			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewTextStyles.ts	-	skip	100			WebGPU rendering; the views draw natively
+src/vs/editor/browser/viewParts/editorViewGpu/editorViewTypes.ts	-	skip	375			WebGPU rendering; the views draw natively
 src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	fonaco	todo	515			
-src/vs/editor/browser/viewParts/gpuMark/gpuMark.ts	fonaco	todo	97			
+src/vs/editor/browser/viewParts/gpuMark/gpuMark.ts	-	skip	97			WebGPU rendering; the views draw natively
 src/vs/editor/browser/viewParts/indentGuides/indentGuides.ts	fonaco	todo	345			
 src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.ts	fonaco	todo	239			
 src/vs/editor/browser/viewParts/linesDecorations/linesDecorations.ts	fonaco	todo	125			
@@ -112,7 +112,7 @@ src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.ts	fonaco	todo	240
 src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	fonaco	todo	643			
 src/vs/editor/browser/viewParts/overviewRuler/overviewRuler.ts	fonaco	todo	172			
 src/vs/editor/browser/viewParts/rulers/rulers.ts	fonaco	todo	99			
-src/vs/editor/browser/viewParts/rulersGpu/rulersGpu.ts	fonaco	todo	80			
+src/vs/editor/browser/viewParts/rulersGpu/rulersGpu.ts	-	skip	80			WebGPU rendering; the views draw natively
 src/vs/editor/browser/viewParts/scrollDecoration/scrollDecoration.ts	fonaco	todo	88			
 src/vs/editor/browser/viewParts/selections/selections.ts	fonaco	todo	409			
 src/vs/editor/browser/viewParts/viewCursors/viewCursor.ts	fonaco	todo	283			
@@ -122,7 +122,7 @@ src/vs/editor/browser/viewParts/viewLines/rangeUtil.ts	fonaco	todo	159
 src/vs/editor/browser/viewParts/viewLines/viewLine.ts	fonaco	todo	753			
 src/vs/editor/browser/viewParts/viewLines/viewLineOptions.ts	fonaco	todo	69			
 src/vs/editor/browser/viewParts/viewLines/viewLines.ts	fonaco	todo	1069			
-src/vs/editor/browser/viewParts/viewLinesGpu/viewLinesGpu.ts	fonaco	todo	798			
+src/vs/editor/browser/viewParts/viewLinesGpu/viewLinesGpu.ts	-	skip	798			WebGPU rendering; the views draw natively
 src/vs/editor/browser/viewParts/viewZones/viewZones.ts	fonaco	todo	423			
 src/vs/editor/browser/viewParts/whitespace/whitespace.ts	fonaco	todo	331			
 src/vs/editor/browser/viewParts/wordWrapIndicator/wordWrapIndicator.ts	fonaco	todo	148			
