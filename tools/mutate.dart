@@ -15,6 +15,9 @@
 /// tries `--jobs` faults at a time, by default half as many as there are cores,
 /// so that the machine stays usable. Run `dart run parity/bin/parity.dart`
 /// first; it stores the upstream results.
+///
+/// Only one run at a time works in all worktrees of the repository, others wait
+/// for it: together they would only make each other slow.
 library;
 
 import 'dart:convert';
@@ -110,6 +113,7 @@ Future<void> main(List<String> allArguments) async {
           as int;
   final explained = _readExplained();
 
+  final lock = await _waitForTurn();
   final temp = Directory.systemTemp.createTempSync('mutate');
   var unexplained = 0;
   try {
@@ -126,11 +130,36 @@ Future<void> main(List<String> allArguments) async {
     }
   } finally {
     temp.deleteSync(recursive: true);
+    await lock.close();
   }
   if (unexplained > allowed) {
     stderr.writeln('$unexplained unexplained survivors, $allowed allowed.');
     exit(1);
   }
+}
+
+/// Waits until no other run works in a worktree of this repository.
+///
+/// The system releases the lock when the process ends, however it ends.
+Future<RandomAccessFile> _waitForTurn() async {
+  final git = Process.runSync('git', [
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-common-dir',
+  ]);
+  if (git.exitCode != 0) {
+    stderr.write(git.stderr);
+    exit(2);
+  }
+  final directory = (git.stdout as String).trim();
+  final lock = await File('$directory/mutate.lock').open(mode: .append);
+  try {
+    await lock.lock();
+  } on FileSystemException {
+    stdout.writeln('Waiting for another run of this tool to end.');
+    await lock.lock(.blockingExclusive);
+  }
+  return lock;
 }
 
 /// Copies the first batch of each scenario to [target].
