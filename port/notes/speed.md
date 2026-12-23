@@ -24,6 +24,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **A view of a typed list is slow to make on the web.** To write and read a text change made six of them, and took 571 ns; with fewer it takes 339 ns.
 - **`%` on numbers from 2^31 on is slow on the web,** more than twice as long as a division, a product and a difference.
 - **A typed list is slow to allocate on the web.** With two of them for each line, to add the semantic tokens took 515 ns in one run, with one 190 ns. On the VM a list that grows and closures are the slow part: 344 ns, and 141 ns without them.
+- **`-x` is `-0` for 0 on the web,** a floating-point number. V8 then keeps the field that it is added to as one, for all objects of the class. In the interval tree one such place made filling a tree of 30000 nodes take almost twice as long. Write `0 - x`.
 
 ## Behind upstream for a reason
 
@@ -47,7 +48,7 @@ Behind by more than 5%, and not yet worked on. The tables have the numbers.
 - **A search in one very long line** copies the rest of the line, on the VM.
 - To undo and redo, and on the VM to get the last element of the undo stack
 - The parser of brackets in a small file: 1.3 times as long on the VM
-- The interval tree of the decorations
+- To fill the interval tree of the decorations: 1.2 to 1.3 times as long
 - The chain of deriveds on the web: 1.1 times as long
 - To type in a line with tokens on the VM
 
@@ -205,27 +206,27 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Decorations
 
-`interval_tree`, load 2.50 before and 2.23 after, spread up to 4%.
+`interval_tree`, 5 runs in turn, load 2.06 before and 3.04 after, spread up to 23%.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 decorations: insert, resolve and delete | 53.1 | 92.0 | 93.9 | 1.73 | 1.77 |
-| 100 decorations: type and delete a character | 223.1 | 262.6 | 290.4 | 1.18 | 1.30 |
-| 100 decorations: search 1000 characters | 429.5 | 677.1 | 574.5 | 1.58 | 1.34 |
-| 100 decorations: get all | 9.3 | 15.1 | 13.2 | 1.62 | 1.42 |
-| 30000 decorations: insert, resolve and delete | 220.4 | 302.4 | 416.7 | 1.37 | 1.89 |
-| 30000 decorations: type and delete a character | 404.1 | 444.7 | 463.6 | 1.10 | 1.15 |
-| 30000 decorations: search 1000 characters | 853.5 | 984.5 | 882.5 | 1.15 | 1.03 |
-| 30000 decorations: get all | 10.9 | 18.7 | 17.5 | 1.72 | 1.61 |
+| 100 decorations: insert, resolve and delete | 53.5 | 65.8 | 65.6 | 1.23 | 1.23 |
+| 100 decorations: type and delete a character | 232.5 | 176.0 | 147.7 | 0.76 | 0.64 |
+| 100 decorations: search 1000 characters | 433.5 | 338.6 | 267.6 | 0.78 | 0.62 |
+| 100 decorations: get all | 9.4 | 7.3 | 6.3 | 0.78 | 0.67 |
+| 30000 decorations: insert, resolve and delete | 229.8 | 270.8 | 290.9 | 1.18 | 1.27 |
+| 30000 decorations: type and delete a character | 411.7 | 287.2 | 248.7 | 0.70 | 0.60 |
+| 30000 decorations: search 1000 characters | 853.1 | 514.0 | 436.1 | 0.60 | 0.51 |
+| 30000 decorations: get all | 11.1 | 12.3 | 8.3 | 1.11 | 0.75 |
 
 ### Text model
 
-`text_model`, on `8b7f76a` with the decorations, load 2.59 before and 2.57 after, spread up to 6%. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. Upstream also has its parts for tokens and brackets, which do little for a text without a language.
+`text_model`, on `8b7f76a` with the decorations, load 2.59 before and 2.57 after, spread up to 6%. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. The rows of typing, editing and decorations are from 5 runs after the changes of the interval tree, load 3.2 before and 2.8 after. Upstream also has its parts for tokens and brackets, which do little for a text without a language.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: type 100 characters and undo them | 1053.6 | 1530.3 | 1775.7 | 1.45 | 1.69 |
-| 100 lines: edit in 100 places at once | 1002.6 | 1136.0 | 1116.4 | 1.13 | 1.11 |
+| 100 lines: type 100 characters and undo them | 1053.7 | 1321.6 | 1608.4 | 1.25 | 1.53 |
+| 100 lines: edit in 100 places at once | 1004.0 | 1106.8 | 1125.0 | 1.10 | 1.12 |
 | 100 lines: word at a position | 394.6 | 1219.8 | 404.6 | 3.09 | 1.03 |
 | 100 lines: find a text, for each line | 98.6 | 307.2 | 114.3 | 3.12 | 1.16 |
 | 100 lines: find a text, with the case, for each line | 122.0 | 306.0 | 124.7 | 2.51 | 1.02 |
@@ -237,12 +238,12 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 | 100 lines: find `[a-z]+Q`, for each line | 279.4 | 3039.4 | 299.1 | 10.88 | 1.07 |
 | 100 lines: find `;\n\s+const`, for each line | 170.7 | 296.2 | 159.4 | 1.74 | 0.93 |
 | 100 lines: find the next match | 966.6 | 1597.9 | 701.6 | 1.65 | 0.73 |
-| 100 lines: replace all decorations | 208.2 | 324.6 | 314.9 | 1.56 | 1.51 |
-| 100 lines: type and replace all decorations | 227.2 | 342.6 | 313.0 | 1.51 | 1.38 |
-| 100 lines: decorations of a line | 427.3 | 231.7 | 285.8 | 0.54 | 0.67 |
-| 100 lines: type among 1000 decorations and read 50 lines | 8933.1 | 9334.2 | 8771.8 | 1.04 | 0.98 |
-| 10000 lines: type 100 characters and undo them | 1185.0 | 1508.0 | 1850.7 | 1.27 | 1.56 |
-| 10000 lines: edit in 100 places at once | 1196.3 | 1136.5 | 1192.3 | 0.95 | 1.00 |
+| 100 lines: replace all decorations | 208.4 | 286.1 | 228.3 | 1.37 | 1.10 |
+| 100 lines: type and replace all decorations | 227.1 | 305.0 | 249.9 | 1.34 | 1.10 |
+| 100 lines: decorations of a line | 431.3 | 156.3 | 235.6 | 0.36 | 0.55 |
+| 100 lines: type among 1000 decorations and read 50 lines | 8948.8 | 8473.9 | 7212.0 | 0.95 | 0.81 |
+| 10000 lines: type 100 characters and undo them | 1184.4 | 1304.2 | 1644.1 | 1.10 | 1.39 |
+| 10000 lines: edit in 100 places at once | 1214.1 | 1108.5 | 1150.7 | 0.91 | 0.95 |
 | 10000 lines: word at a position | 398.0 | 1240.2 | 415.5 | 3.12 | 1.04 |
 | 10000 lines: find a text, for each line | 194.0 | 373.9 | 139.3 | 1.93 | 0.72 |
 | 10000 lines: find a text, with the case, for each line | 203.4 | 375.1 | 145.8 | 1.84 | 0.72 |
@@ -254,10 +255,10 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 | 10000 lines: find `[a-z]+Q`, for each line | 277.1 | 3108.4 | 294.3 | 11.22 | 1.06 |
 | 10000 lines: find `;\n\s+const`, for each line | 336.9 | 364.4 | 222.9 | 1.08 | 0.66 |
 | 10000 lines: find the next match | 1262.2 | 37476.7 | 811.3 | 29.69 | 0.64 |
-| 10000 lines: replace all decorations | 296.5 | 409.8 | 459.6 | 1.38 | 1.55 |
-| 10000 lines: type and replace all decorations | 309.6 | 424.5 | 488.3 | 1.37 | 1.58 |
-| 10000 lines: decorations of a line | 638.3 | 344.9 | 505.9 | 0.54 | 0.79 |
-| 10000 lines: type among 1000 decorations and read 50 lines | 16046.6 | 12187.6 | 11306.1 | 0.76 | 0.70 |
+| 10000 lines: replace all decorations | 306.5 | 361.2 | 315.5 | 1.18 | 1.03 |
+| 10000 lines: type and replace all decorations | 318.1 | 376.7 | 327.2 | 1.18 | 1.03 |
+| 10000 lines: decorations of a line | 643.5 | 235.1 | 328.8 | 0.37 | 0.51 |
+| 10000 lines: type among 1000 decorations and read 50 lines | 16015.9 | 11363.3 | 9287.6 | 0.71 | 0.58 |
 
 ### Search in the piece tree
 
