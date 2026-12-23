@@ -649,6 +649,15 @@ void main() {
       expect(computer.totalSum, 3);
     });
 
+    test(
+      'finds the same index as upstream after a sum of more than 32 bits',
+      () {
+        // Two values have the sum 0 then, and the order of the search decides.
+        final computer = PrefixSumComputer(.fromList([0xffffffff, 2, 5]));
+        expect(computer.getIndexOf(0), (index: 1, remainder: 1));
+      },
+    );
+
     test('gives the sum of all values for an index after the last one', () {
       final computer = PrefixSumComputer(.fromList([1, 2]));
       expect(computer.getPrefixSum(9), 3);
