@@ -321,7 +321,7 @@ class StringEdit(super.replacements)
   /// The replacements are applied in order!
   /// Equals `StringEdit.composeAll(replacements.map((r) => r.toEdit()))`, but
   /// is much more performant.
-  static StringEdit composeSequentialReplacements(
+  factory composeSequentialReplacements(
     Iterable<StringReplacement> replacements,
   ) {
     var edit = empty;
