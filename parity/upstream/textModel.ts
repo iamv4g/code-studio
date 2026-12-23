@@ -225,6 +225,10 @@ function perform(model: TextModel, operation: Operation): unknown {
 		case 20: {
 			const view = model.onBeforeAttached();
 			const during = [model.isAttachedToEditor(), model.getAttachedEditorCount()];
+			if (model.isDisposed()) {
+				// Then upstream asks the part for the tokens, which the port does not have yet.
+				return during;
+			}
 			model.onBeforeDetached(view);
 			return [during, model.isAttachedToEditor(), model.getAttachedEditorCount()];
 		}

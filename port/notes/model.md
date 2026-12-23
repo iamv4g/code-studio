@@ -79,12 +79,12 @@ Differences from upstream:
 - **The services are parameters of the constructor.** Of `ILanguageService` the model only calls `requestRichLanguageFeatures` and reads `languageIdCodec`. The instantiation service only makes the part for the tokens and falls away.
 - **The source of the text is always an `ITextBufferFactory`.** For a text it is `createTextBufferFactory(text)`.
 - **The constructor takes the name of a language, not an `ILanguageSelection`.** To follow a selection from the start, create the model with its language and call `setLanguageSelection`.
-- **`edit` passes its `reason` on.** Upstream has the option and forgets it, so that the event always says `applyEdits`. Agreed with the coordinator on 2026-12-24; only code that reads the reason of an event can see it.
+- **`edit` passes its `reason` on.** Upstream has the option and forgets it, so that the event always says `unknown`. Agreed with the coordinator on 2026-12-24; only code that reads the reason of an event can see it.
 - **A search in an empty list of ranges finds nothing.** Upstream throws a `TypeError`. `findNextMatch` also leaves out a search of upstream whose result is not used.
 - **A view model that is registered while the others hear of a change does not hear of that change.** It was made with the new text. Upstream tells it, because a JavaScript `Set` also visits what is added during the loop. One that is unregistered meanwhile hears nothing in both.
 - **The event of the content is fired without the raw one.** Upstream has both in one object, and at the end of an undo sets the selections in the raw one again, which nobody reads any more: the view models get it before.
 - **`onDidChangeDecorations` is asked for once for each edit**, not once for each change in it. It is deferred to the end anyway, so that the listeners hear it once in both.
-- **`getValue()` with the wrong arguments does not compile.** The tests of upstream with `NaN`, fractions and `undefined` as a line or a column have rows in `excused_tests.tsv`.
+- **A line and a column are integers.** `NaN`, fractions and `undefined`, for which upstream has five tests, do not compile. Those have rows in `excused_tests.tsv`.
 
 What to know:
 

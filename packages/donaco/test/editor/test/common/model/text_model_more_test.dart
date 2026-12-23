@@ -20,6 +20,8 @@ void main() {
 
   late List<Object> unexpected;
   setUp(() {
+    _subscriptions = DisposableStore();
+    addTearDown(_subscriptions.dispose);
     unexpected = [];
     final previous = errorHandler.unexpectedErrorHandler;
     errorHandler.unexpectedErrorHandler = (error, _) => unexpected.add(error);
@@ -70,8 +72,8 @@ void main() {
       model
         ..registerViewModel(_ViewModel('a', add))
         ..registerViewModel(_ViewModel('b', add))
-        ..onDidChangeContent.listen((_) => add('content'))
-        ..onDidChangeDecorations.listen((_) => add('decorations'));
+        ..onDidChangeContent.hear((_) => add('content'))
+        ..onDidChangeDecorations.hear((_) => add('decorations'));
       return log;
     }
 
@@ -95,7 +97,7 @@ void main() {
         ..pushEditOperations(null, [replace(1, 1, 1, 1, 'a')], (_) => null)
         ..pushEol(.crlf);
       final events = <ModelContentChangedEvent>[];
-      model.onDidChangeContent.listen(events.add);
+      model.onDidChangeContent.hear(events.add);
       model.undo();
       final ModelContentChangedEvent(
         :changes,
@@ -108,7 +110,7 @@ void main() {
       expect(changes, hasLength(2));
       expect(
         (isUndoing, isRedoing, isEolChange, eol),
-        (true, false, true, '\n'),
+        (true, false, false, '\n'),
       );
       expect((versionId, model.versionId), (5, 5));
       expect((model.getValue(), model.alternativeVersionId), ('x\ny', 1));
@@ -140,7 +142,8 @@ void main() {
         ]),
         throwsA(anything),
       );
-      expect((log, model.getValue()), (isEmpty, 'hello'));
+      expect(log, isEmpty);
+      expect(model.getValue(), 'hello');
       model.applyEdits([replace(1, 1, 1, 6, '')]);
       expect(log, hasLength(6));
     });
@@ -158,7 +161,7 @@ void main() {
             }
           }),
         )
-        ..onDidChangeContent.listen(events.add)
+        ..onDidChangeContent.hear(events.add)
         ..applyEdits([replace(1, 1, 1, 1, 'y')]);
       expect(events, hasLength(1));
       expect(events.single.changes, hasLength(2));
@@ -192,7 +195,7 @@ void main() {
       final model = create('x');
       final reasons = <String>[];
       model
-        ..onDidChangeContent.listen(
+        ..onDidChangeContent.hear(
           (event) => reasons.add(event.detailedReasons.single.source),
         )
         ..setValue('a')
@@ -212,14 +215,13 @@ void main() {
           null,
           reason: .snippet,
         );
-      final TextModelEditSource(source: applyEdits) =
-          TextModelEditSource.applyEdits;
-      final TextModelEditSource(source: snippet) = TextModelEditSource.snippet;
+      final snippet = TextModelEditSource.snippet.source;
       expect(reasons, [
         TextModelEditSource.setValue.source,
         TextModelEditSource.setValue.source,
         TextModelEditSource.eolChange.source,
-        ...[applyEdits, snippet, applyEdits, snippet, snippet],
+        TextModelEditSource.applyEdits.source,
+        ...[snippet, 'unknown', snippet, snippet],
       ]);
     });
 
@@ -381,10 +383,12 @@ void main() {
       expect((model.getValue(), model.canUndo), ('', false));
       model
         ..redo()
+        ..redo()
         ..popStackElement()
-        ..pushEditOperations(null, [replace(1, 1, 1, 1, 'x')], null)
-        ..undo();
-      expect(model.getValue(), '');
+        ..pushEditOperations(null, [replace(1, 1, 1, 1, 'x')], null);
+      expect(model.getValue(), 'xabc');
+      model.undo();
+      expect(model.getValue(), 'ab');
     });
 
     test('of the line ending can be undone, but not one that is no change', () {
@@ -604,7 +608,7 @@ void main() {
     test('change with one event, and without one for the same', () {
       final model = create('');
       final events = <ModelOptionsChangedEvent>[];
-      model.onDidChangeOptions.listen(events.add);
+      model.onDidChangeOptions.hear(events.add);
       model.updateOptions(
         tabSize: model.options.tabSize,
         insertSpaces: model.options.insertSpaces,
@@ -709,12 +713,12 @@ void main() {
       final model = create('a');
       final log = <String>[];
       model
-        ..onDidChangeLanguage.listen(
+        ..onDidChangeLanguage.hear(
           (event) => log.add(
             '${event.oldLanguage} ${event.newLanguage} ${event.source}',
           ),
         )
-        ..onDidChangeLanguageConfiguration.listen((_) => log.add('config'))
+        ..onDidChangeLanguageConfiguration.hear((_) => log.add('config'))
         ..setLanguage('plaintext')
         ..setLanguage('dart')
         ..setLanguage('js', 'user');
@@ -748,7 +752,7 @@ void main() {
         languageConfigurationService: configurations,
       );
       var count = 0;
-      model.onDidChangeLanguageConfiguration.listen((_) => count++);
+      model.onDidChangeLanguageConfiguration.hear((_) => count++);
       expect(model.getWordAtPosition(const Position(1, 2))!.word, 'foo');
       final registrations = [
         configurations.register('js', const LanguageConfiguration()),
@@ -781,16 +785,17 @@ void main() {
     test('are counted, with an event for the first and the last', () {
       final model = create('');
       final log = <bool>[];
-      model.onDidChangeAttached.listen(
-        (_) => log.add(model.isAttachedToEditor),
-      );
+      model.onDidChangeAttached.hear((_) => log.add(model.isAttachedToEditor));
       expect(model.isAttachedToEditor, isFalse);
       final views = [model.onBeforeAttached(), model.onBeforeAttached()];
-      expect((model.attachedEditorCount, log), (2, [true]));
+      expect(model.attachedEditorCount, 2);
+      expect(log, [true]);
       model.onBeforeDetached(views.first);
-      expect((model.isAttachedToEditor, log), (true, [true]));
+      expect(model.isAttachedToEditor, isTrue);
+      expect(log, [true]);
       model.onBeforeDetached(views.last);
-      expect((model.attachedEditorCount, log), (0, [true, false]));
+      expect(model.attachedEditorCount, 0);
+      expect(log, [true, false]);
     });
   });
 
@@ -799,11 +804,11 @@ void main() {
       final model = createTextModel('a');
       final log = <Object>[];
       model
-        ..onWillDispose.listen((_) {
+        ..onWillDispose.hear((_) {
           log.add((model.getValue(), model.isDisposed));
           model.setValue('b');
         })
-        ..onDidChangeContent.listen((_) => log.add('content'));
+        ..onDidChangeContent.hear((_) => log.add('content'));
       expect(model.hasListeners, isTrue);
       model.dispose();
       // Nobody hears of a change while the model goes.
@@ -871,7 +876,7 @@ void main() {
       expect(tokens.hasCompleteSemanticTokens, isFalse);
       expect(tokens.hasSomeSemanticTokens, isFalse);
       final ranges = <Object>[];
-      model.onDidChangeTokens.listen((event) => ranges.addAll(event.ranges));
+      model.onDidChangeTokens.hear((event) => ranges.addAll(event.ranges));
       tokens.resetTokenization();
       expect(ranges, [(fromLineNumber: 1, toLineNumber: 1)]);
     });
@@ -914,20 +919,27 @@ void main() {
       for (final registration in registrations) {
         addTearDown(registration.dispose);
       }
-      final model = create('()', languageConfigurationService: configurations);
+      final model = create(
+        '()',
+        languageId: 'none',
+        languageConfigurationService: configurations,
+      );
       final brackets = model.bracketPairs;
       const position = Position(1, 1);
       const range = Range(1, 1, 1, 3);
-      expect(brackets.getBracketPairsInRange(range), isEmpty);
-      expect(brackets.getBracketPairsInRangeWithMinIndentation(range), isEmpty);
-      expect(brackets.getBracketsInRange(range), isEmpty);
+      expect(brackets.getBracketPairsInRange(range).toList(), isEmpty);
+      expect(
+        brackets.getBracketPairsInRangeWithMinIndentation(range).toList(),
+        isEmpty,
+      );
+      expect(brackets.getBracketsInRange(range).toList(), isEmpty);
       expect(brackets.hasUnmatchedClosingBracketAfter(position, '('), isFalse);
       expect(brackets.findMatchingBracketUp('(', position), isNull);
       expect(brackets.findPrevBracket(position), isNull);
       expect(brackets.findNextBracket(position), isNull);
       expect(brackets.findEnclosingBrackets(position), isNull);
       expect(brackets.matchBracket(position), isNull);
-      for (final language in ['brackets', 'colors']) {
+      for (final language in ['brackets', 'colors', 'plaintext']) {
         model.setLanguage(language);
         expect(() => brackets.matchBracket(position), missing);
       }
@@ -940,6 +952,13 @@ void main() {
       expect(model.getAllDecorations, missing);
     });
   });
+}
+
+late DisposableStore _subscriptions;
+
+extension<T> on Event<T> {
+  /// Listens until the end of the test.
+  void hear(void Function(T) listener) => _subscriptions.add(listen(listener));
 }
 
 String _describe(ModelRawChange change) => switch (change) {

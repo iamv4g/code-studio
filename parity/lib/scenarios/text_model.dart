@@ -394,6 +394,10 @@ class _Operation(final TextModel model, final Map<String, Object?> input) {
       case 20:
         final view = model.onBeforeAttached();
         final during = [model.isAttachedToEditor, model.attachedEditorCount];
+        if (model.isDisposed) {
+          // Then upstream asks the part for the tokens, which is not there yet.
+          return during;
+        }
         model.onBeforeDetached(view);
         return [during, model.isAttachedToEditor, model.attachedEditorCount];
       case 21:

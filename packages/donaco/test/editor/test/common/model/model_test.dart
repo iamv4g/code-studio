@@ -9,11 +9,11 @@ import '../../../../base/test/common/utils.dart';
 import '../modes/test_language_configuration_service.dart';
 import '../test_text_model.dart';
 
-const line1 = 'My First Line';
-const line2 = '\t\tMy Second Line';
-const line3 = '    Third Line';
-const line4 = '';
-const line5 = '1';
+const kLine1 = 'My First Line';
+const kLine2 = '\t\tMy Second Line';
+const kLine3 = '    Third Line';
+const kLine4 = '';
+const kLine5 = '1';
 
 // The tests of src/vs/editor/test/common/model/model.test.ts, without
 // "getWordAtPosition at embedded language boundaries", which needs the tokens
@@ -23,7 +23,7 @@ void main() {
     late TextModel model;
 
     setUp(() {
-      final text = '$line1\r\n$line2\n$line3\n$line4\r\n$line5';
+      final text = '$kLine1\r\n$kLine2\n$kLine3\n$kLine4\r\n$kLine5';
       model = createTextModel(text);
     });
 
@@ -349,7 +349,7 @@ void main() {
     late TextModel model;
 
     setUp(() {
-      final text = '$line1\u2028$line2\n$line3\u2028$line4\r\n$line5';
+      final text = '$kLine1\u2028$kLine2\n$kLine3\u2028$kLine4\r\n$kLine5';
       model = createTextModel(text);
     });
 
