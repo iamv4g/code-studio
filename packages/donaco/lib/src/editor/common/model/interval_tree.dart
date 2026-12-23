@@ -261,6 +261,9 @@ class IntervalNode(final String id, var int start, var int end) {
     return node;
   }
 
+  /// Not for the root of a tree, nor for a node that is in none.
+  bool get _hasParent => parent != kSentinel && parent != this;
+
   void _detach() => parent = left = right = kSentinel;
 }
 
@@ -448,6 +451,9 @@ class IntervalTree {
   }
 
   void delete(IntervalNode node) {
+    if (node != root && !node._hasParent) {
+      throw StateError('The node is not in the tree');
+    }
     _delete(node);
     _normalizeDeltaIfNecessary();
   }
@@ -455,10 +461,14 @@ class IntervalTree {
   /// Sets the cached offsets of [node].
   void resolveNode(IntervalNode node, int cachedVersionId) {
     var delta = 0;
-    for (var child = node; child != root; child = child.parent) {
+    var child = node;
+    for (; child._hasParent; child = child.parent) {
       if (child == child.parent.right) {
         delta += child.parent.delta;
       }
+    }
+    if (child != root) {
+      throw StateError('The node is not in the tree');
     }
     node.setCachedOffsets(
       node.start + delta,

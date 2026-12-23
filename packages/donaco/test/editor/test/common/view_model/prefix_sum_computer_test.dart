@@ -635,9 +635,18 @@ void main() {
       expect(computer.count, 4);
       expect(computer.removeValues(4, 1), isFalse);
       expect(computer.removeValues(0, 0), isFalse);
+      expect(computer.removeValues(1, -1), isFalse);
       expect(computer.removeValues(3, 9), isTrue);
       expect(computer.count, 3);
       expect(computer.totalSum, 10);
+    });
+
+    test('has unsigned numbers of 32 bits', () {
+      final computer = PrefixSumComputer(.fromList([0xffffffff, 3]));
+      expect(computer.totalSum, 2);
+      expect(computer.setValue(0, -5), isTrue);
+      expect(computer.setValue(0, -5), isFalse);
+      expect(computer.totalSum, 3);
     });
 
     test('gives the sum of all values for an index after the last one', () {

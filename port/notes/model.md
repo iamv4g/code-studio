@@ -31,14 +31,15 @@
 - **The searches are recursive.** Upstream goes down and up again without recursion and marks the nodes it has visited, which it has to clear afterwards. The order of the nodes and what a search passes over are the same. A tree of a million nodes is at most 40 deep.
 - **A node keeps its flags in fields**, upstream in the bits of one number to save memory. `NodeColor` is that of the piece tree.
 - **`setOptions` is the setter `options`**, `setNodeStickiness` the field `stickiness`, `nodeAcceptEdit(node, ...)` the method `acceptEdit`, and `recomputeMaxEnd(node)` a method too. The editor needs `recomputeMaxEnd` after it has changed the offsets of a node itself, when it changes the line endings.
-- **The deltas are corrected past 2^30 as upstream**, although only a number on the web can overflow.
+- **The deltas are corrected past 2^30 as upstream.** Many random edits of a small text make them overflow 64 bits otherwise, not only the 53 of JavaScript.
+- **`resolveNode` and `delete` throw a `StateError` for a node that is not in the tree.** Upstream fails with a `TypeError` for one that was deleted, and `resolveNode` runs without an end for one that was never in a tree or is in another.
 
 ## Prefix sums, indentation and guides
 
-- **`PrefixSumComputer` throws for an index outside of its values** where upstream converts it with `toUint32` and then does something without meaning, such as to say that it has changed a value that does not exist. As upstream, `getPrefixSum` takes an index after the last value for the last one, and one below 0 as no value.
-- **`ConstantTimePrefixSumComputer` takes over the list it is given**, as upstream: it changes the list, which must be growable.
-- **`guessIndentation` reads each line as a text.** Upstream reads the characters of a line with more than 65536 of them from the buffer, because V8 would copy the line first.
-- **An `IndentGuide` has `null` for a column that is not set**, upstream -1.
+- **An index outside of the values throws**, except in the cases below. `PrefixSumComputer` of upstream converts an index with `toUint32` and then does something without meaning, such as to say that it has changed a value that does not exist; `ConstantTimePrefixSumComputer` gives `undefined` or does nothing. As upstream, `PrefixSumComputer.removeValues` says that nothing has changed when it starts after the last value, and `getPrefixSum` takes an index after the last value for the last one and one below 0 for no value. Without values, `getPrefixSum(0)` throws, where upstream gives `undefined`.
+- **`ConstantTimePrefixSumComputer` always changes the list it is given**, which must be growable. Upstream makes a new list with the first insertion. The only caller, `viewModelLines.ts`, does not use its list again.
+- **`guessIndentation` reads each line as a text.** Upstream reads the characters of a line with more than 65536 of them from the buffer, because V8 would copy the line first. It also takes the length of a line from `getLineLength`, which is wrong when a text has two kinds of line endings. Only tests make such a buffer, with `finish(false)`.
+- **An `IndentGuide` has `null` for a column that is not set**, upstream -1. Whoever compares columns has to put `null` before every column: `indentGuides.ts` takes the guides whose `visibleColumn` is less than another, and relies on -1.
 - **`FixedArray` has the operators `[]` and `[]=`** for `get` and `set`.
 
 ## Search

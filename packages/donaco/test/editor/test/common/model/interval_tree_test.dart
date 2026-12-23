@@ -2856,6 +2856,52 @@ void main() {
       expect(_offsets([node]).single, (30, 40));
     });
 
+    test('takes over what a reset gives', () {
+      final node = IntervalNode('', 1, 2)
+        ..reset(3, 4, versionId: 5, range: const Range(1, 4, 1, 5));
+      expect((node.start, node.end, node.maxEnd), (3, 4, 4));
+      expect((node.cachedAbsoluteStart, node.cachedAbsoluteEnd), (3, 4));
+      expect(node.cachedVersionId, 5);
+      expect(node.range, const Range(1, 4, 1, 5));
+    });
+
+    test('takes the stickiness from the options', () {
+      final node = IntervalNode('', 0, 0);
+      expect(
+        node.stickiness,
+        TrackedRangeStickiness.neverGrowsWhenTypingAtEdges,
+      );
+      node.options = const ModelDecorationOptions(
+        stickiness: .growsOnlyWhenTypingAfter,
+      );
+      expect(node.stickiness, TrackedRangeStickiness.growsOnlyWhenTypingAfter);
+    });
+
+    test('refuses a node that is not in the tree', () {
+      final other = IntervalTree();
+      void expectRefused(IntervalNode node) {
+        expect(() => tree.resolveNode(node, 1), throwsStateError);
+        expect(() => tree.delete(node), throwsStateError);
+      }
+
+      final only = add('a', 1, 1);
+      tree.delete(only);
+      expectRefused(only);
+
+      final [first, ...] = [for (var i = 0; i < 5; i++) add('$i', i, i)];
+      tree.delete(first);
+      expectRefused(first);
+      expectRefused(IntervalNode('new', 1, 1));
+      _expectTreeInvariants(tree);
+
+      for (var i = 0; i < 5; i++) {
+        other.insert(IntervalNode('other $i', i, i));
+      }
+      for (final node in other.collectNodesPostOrder()) {
+        expect(() => tree.resolveNode(node, 1), throwsStateError);
+      }
+    });
+
     test('moves what is behind an edit', () {
       final nodes = [
         for (var i = 0; i < 20; i++) add('$i', i * 10, i * 10 + 5),

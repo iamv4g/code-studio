@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../../base/common/uint.dart';
+
 /// The value that a sum ends in, and how far the sum goes into it.
 typedef PrefixSumIndexOfResult = ({int index, int remainder});
 
@@ -31,6 +33,7 @@ class PrefixSumComputer(
 
   /// Returns whether something has changed.
   bool setValue(int index, int value) {
+    value = toUint32(value);
     if (_values[index] == value) {
       return false;
     }
@@ -41,7 +44,7 @@ class PrefixSumComputer(
 
   /// Returns whether something has changed.
   bool removeValues(int startIndex, int count) {
-    if (startIndex >= _values.length || count == 0) {
+    if (startIndex >= _values.length || count <= 0) {
       return false;
     }
     _replaceValues(
@@ -112,6 +115,9 @@ class PrefixSumComputer(
 ///
 /// It needs memory for each number up to the sum of all values, and so it is for
 /// small values, such as the numbers of view lines that model lines have.
+///
+/// It changes the list it is given, which must be growable, and whose owner may
+/// not use it any more.
 class ConstantTimePrefixSumComputer(final List<int> _values) {
   /// The values before this index have their sums.
   int _validCount = 0;
