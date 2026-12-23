@@ -21,7 +21,11 @@ import 'package:code_studio_tools/mutants.dart';
 
 enum _Outcome { tests, parity, timeout, invalid, survived }
 
-const _timeout = Duration(seconds: 20);
+/// The limit for one run of the unchanged file.
+const _baselineLimit = Duration(minutes: 5);
+
+/// The shortest limit for one run with a fault.
+const _minimumLimit = Duration(seconds: 20);
 
 /// A pair of files with inputs and their upstream results.
 typedef _Stored = ({String cases, String results});
@@ -117,11 +121,20 @@ Future<int> _mutate(
   final source = File(unit.dart).readAsStringSync();
   final mutants = createMutants(source);
   // Without this, a broken setup would look like perfect tests.
-  final baseline = await workers.first.attempt(unit, source);
+  final baseline = await workers.first.attempt(
+    unit,
+    source,
+    limit: _baselineLimit,
+  );
   if (baseline != _Outcome.survived) {
     stderr.writeln('${unit.dart}: the unchanged file fails ($baseline).');
     exit(2);
   }
+
+  // A fault that ends in a loop counts as found. A run that is only slow, as
+  // when all workers are busy, must not.
+  final slowest = workers.first.slowest * 4;
+  final limit = slowest > _minimumLimit ? slowest : _minimumLimit;
 
   final outcomes = <Mutant, _Outcome>{};
   final queue = mutants.reversed.toList();
@@ -130,7 +143,11 @@ Future<int> _mutate(
       () async {
         while (queue.isNotEmpty) {
           final mutant = queue.removeLast();
-          outcomes[mutant] = await worker.attempt(unit, mutant.apply(source));
+          outcomes[mutant] = await worker.attempt(
+            unit,
+            mutant.apply(source),
+            limit: limit,
+          );
         }
         worker.restore(unit, source);
       }(),
@@ -152,6 +169,11 @@ Future<int> _mutate(
     '${count(_Outcome.timeout)} timed out, ${count(_Outcome.invalid)} did not '
     'compile, ${survivors.length} survived (${open.length} unexplained).',
   );
+  for (final mutant in mutants) {
+    if (outcomes[mutant] == _Outcome.timeout) {
+      stdout.writeln('  timed out: ${unit.dart}:${mutant.line} ${mutant.id}');
+    }
+  }
   for (final mutant in open) {
     stdout.writeln('  survived: ${unit.dart}:${mutant.line} ${mutant.id}');
   }
@@ -179,10 +201,21 @@ class _Worker {
   final _Stored quick;
   final _Stored all;
 
+  /// The longest run of the last [attempt].
+  Duration slowest = Duration.zero;
+
+  late Duration _limit;
+
   void restore(Unit unit, String source) =>
       File('$root/${unit.dart}').writeAsStringSync(source);
 
-  Future<_Outcome> attempt(Unit unit, String source) async {
+  Future<_Outcome> attempt(
+    Unit unit,
+    String source, {
+    required Duration limit,
+  }) async {
+    _limit = limit;
+    slowest = Duration.zero;
     restore(unit, source);
     final early = await _replay(quick);
     if (early != null) return early;
@@ -200,6 +233,7 @@ class _Worker {
   ], _Outcome.parity);
 
   Future<_Outcome?> _run(List<String> arguments, _Outcome onFailure) async {
+    final watch = Stopwatch()..start();
     final process = await Process.start('dart', [
       '--packages=.dart_tool/package_config.json',
       ...arguments,
@@ -210,7 +244,7 @@ class _Worker {
     ]);
     var timedOut = false;
     final code = await process.exitCode.timeout(
-      _timeout,
+      _limit,
       onTimeout: () {
         timedOut = true;
         process.kill(ProcessSignal.sigkill);
@@ -218,6 +252,7 @@ class _Worker {
       },
     );
     await output;
+    if (watch.elapsed > slowest) slowest = watch.elapsed;
     if (timedOut) return _Outcome.timeout;
     // The VM's exit code for a compile error.
     if (code == 254) return _Outcome.invalid;

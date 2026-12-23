@@ -56,8 +56,10 @@ class UnicodeScenario extends Scenario {
         2 => 0xfe00 + rng.below(0x200),
         _ => rng.below(0x20000),
       },
-      // Every code point, which takes too long for each input.
-      'all': rng.below(2000) == 0,
+      // These take too long for each input: the table of the locales, and the
+      // properties of every code point.
+      'table': rng.below(20) == 0,
+      'all': rng.below(4000) == 0,
       'locales': [
         for (var i = rng.below(4); i > 0; i--)
           _locales[rng.below(_locales.length)],
@@ -106,12 +108,13 @@ class UnicodeScenario extends Scenario {
         tabSize,
         insertSpaces: offset.isEven,
       ).codeUnits,
-      _hash(0, [
-        for (final x in ambiguous.confusableCodePoints) ...[
-          x,
-          ambiguous.getPrimaryConfusable(x)!,
-        ],
-      ]),
+      if (input['table']! as bool)
+        _hash(0, [
+          for (final x in ambiguous.confusableCodePoints) ...[
+            x,
+            ambiguous.getPrimaryConfusable(x)!,
+          ],
+        ]),
       AmbiguousCharacters.locales.elementAtOrNull(offset + tabSize - 1),
       _runBlock(number('block'), ambiguous),
       if (input['all']! as bool) _hashAll(ambiguous),

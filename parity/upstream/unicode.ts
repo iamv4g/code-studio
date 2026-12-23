@@ -9,11 +9,12 @@ interface Input {
 	visibleColumn: number;
 	tabSize: number;
 	block: number;
+	table: boolean;
 	all: boolean;
 	locales: string[];
 }
 
-export function unicode({ units, offset, column, visibleColumn, tabSize, block, all, locales }: Input): unknown {
+export function unicode({ units, offset, column, visibleColumn, tabSize, block, table, all, locales }: Input): unknown {
 	const text = String.fromCharCode(...units);
 	const forwards = new strings.GraphemeIterator(text);
 	const next: number[] = [];
@@ -45,7 +46,7 @@ export function unicode({ units, offset, column, visibleColumn, tabSize, block, 
 		CursorColumns.prevRenderTabStop(visibleColumn, tabSize),
 		CursorColumns.prevIndentTabStop(visibleColumn, tabSize),
 		Array.from({ length: normalized.length }, (_, i) => normalized.charCodeAt(i)),
-		hash(0, [...ambiguous.getConfusableCodePoints()].flatMap(x => [x, ambiguous.getPrimaryConfusable(x)!])),
+		...(table ? [hash(0, [...ambiguous.getConfusableCodePoints()].flatMap(x => [x, ambiguous.getPrimaryConfusable(x)!]))] : []),
 		strings.AmbiguousCharacters.getLocales()[offset + tabSize - 1] ?? null,
 		runBlock(block, ambiguous),
 		...(all ? [hashAll(ambiguous)] : []),
