@@ -12,6 +12,8 @@ Dependencies point down only. `fonaco` and `jonaco` never depend on each other.
 
 **`donaco`** owns everything that does not need a screen: `src/vs/editor/common` and the logic of `src/vs/editor/contrib`. It imports only the SDK libraries and packages allowed in [`tools/lib/purity.dart`](tools/lib/purity.dart). `tools/check_port.dart` enforces this. Its tests run on the VM and compiled to JavaScript, because integers behave differently on the two.
 
+Pure Dart knows neither the process nor the browser, so `donaco` does not find out on which operating system it runs. The view package sets `operatingSystem` of `base/common/platform.dart` once, before it uses the editor. Without that `donaco` follows the conventions of Linux, and file paths are wrong on Windows. Nothing in `donaco` may keep a value that depends on it from before it is set. Agreed with the owner on 2026-12-23.
+
 **`fonaco`** replaces the DOM code of `src/vs/editor/browser` with Flutter render objects. That part is a redesign, not a line-by-line port: upstream's behavior and measurements stay the specification.
 
 **`jonaco`** draws with the DOM, as upstream does, so it can follow `src/vs/editor/browser` closely.
