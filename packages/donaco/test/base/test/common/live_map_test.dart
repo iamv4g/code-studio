@@ -129,6 +129,17 @@ void main() {
   });
 
   group('LiveSet', () {
+    test('only is the element of a set that has one', () {
+      final set = LiveSet<String>();
+      expect(set.only, isNull);
+      set.add('a');
+      expect(set.only, 'a');
+      set.add('b');
+      expect(set.only, isNull);
+      set.remove('a');
+      expect(set.only, 'b');
+    });
+
     test('keeps each element once, in the order in which they came', () {
       final set = LiveSet<String>();
       expect([set.isEmpty, set.isNotEmpty], [true, false]);

@@ -181,6 +181,16 @@ class LiveSet<T extends Object> extends Iterable<T> {
   @override
   Iterator<T> get iterator => _LiveSetIterator(_slots);
 
+  /// The element if there is exactly one, and otherwise null.
+  T? get only {
+    if (_length != 1) {
+      return null;
+    }
+    final elements = _slots.elements;
+    // Mostly there are no gaps.
+    return elements[0] ?? first;
+  }
+
   int? _indexOf(Object? element) {
     if (_length == 0) {
       return null;

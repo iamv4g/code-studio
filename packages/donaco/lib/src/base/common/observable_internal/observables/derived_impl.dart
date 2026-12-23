@@ -332,10 +332,12 @@ class Derived<T, S, C>(
     // temporarily) not being observed.
     // Thus, we only unsubscribe from observables that are definitely not read
     // anymore.
-    for (final observable in _dependenciesToBeRemoved) {
-      observable.removeObserver(this);
+    if (_dependenciesToBeRemoved.isNotEmpty) {
+      for (final observable in _dependenciesToBeRemoved) {
+        observable.removeObserver(this);
+      }
+      _dependenciesToBeRemoved.clear();
     }
-    _dependenciesToBeRemoved.clear();
 
     delayedStore?.dispose();
   }
@@ -388,9 +390,13 @@ class Derived<T, S, C>(
   void endUpdate(IObservable<Object?> observable) {
     _updateCount--;
     if (_updateCount == 0) {
-      // End update could change the observer list.
-      for (final observer in [...observers]) {
+      if (observers.only case final observer?) {
         observer.endUpdate(this);
+      } else {
+        // End update could change the observer list.
+        for (final observer in [...observers]) {
+          observer.endUpdate(this);
+        }
       }
       if (_removedObserverToCallEndUpdateOn case final removed?) {
         _removedObserverToCallEndUpdateOn = null;
