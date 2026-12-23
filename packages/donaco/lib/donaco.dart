@@ -14,4 +14,4 @@ export 'src/editor/common/core/range.dart';
 export 'src/editor/common/core/selection.dart';
 
 /// The VS Code release this package follows.
-const String upstreamVersion = '1.151.0';
+const String kUpstreamVersion = '1.151.0';

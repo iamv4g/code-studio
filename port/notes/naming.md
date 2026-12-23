@@ -8,7 +8,8 @@ Names follow upstream, except:
 - **`with` becomes `copyWith`.** It is a reserved word.
 - **`toJSON` becomes `toJson`**, which `jsonEncode` calls.
 - Files are in snake case.
-- **Constants and enum members are in lower camel case**, as Dart's lints require: `RGBA8.Empty` is `Rgba8.empty`, `SelectionDirection.LTR` is `SelectionDirection.ltr`, `EDITOR_MODEL_DEFAULTS` is `editorModelDefaults`.
+- **Constants and enum members are in lower camel case**, as Dart's lints require: `RGBA8.Empty` is `Rgba8.empty`, `SelectionDirection.LTR` is `SelectionDirection.ltr`, `EDITOR_MODEL_DEFAULTS` is `kEditorModelDefaults`.
+- **A constant of a file starts with `k`, as in Flutter:** `kMaxUint8`, or `_kMaxUint8` when it is private. A constant of a class and an enum member never do: the type already says where they belong, and `.crlf` stays short. `tools/check_port.dart` checks both. This holds for `packages/`; `tools/` and `parity/` are not ported code. Agreed with the owner on 2026-12-23.
 - **A member with a leading underscore that other files use loses it:** `RGBA8._clamp` is `Rgba8.clamp`. In Dart it would be private to its file.
 - `_...Brand` fields are left out: Dart types are nominal.
 - **Only an interface starts with `I`.** `ITextModel` stays, `ISingleEditOperation` is the class `SingleEditOperation`. The rule and its check are in [the port's README](../README.md#interfaces). Agreed with the owner on 2026-12-23.
@@ -37,4 +38,4 @@ To find the Dart form of an upstream call:
 | `rgba.equals(other)` | `rgba == other` |
 | `ISingleEditOperation` | `SingleEditOperation` |
 | `EditOperation.insert(...)`, `delete`, `replace`, `replaceMove` | `SingleEditOperation.insert(...)`, `delete`, `replace`, `replaceMove` |
-| `Constants.MAX_UINT_8` and the others of `uint.ts` | `maxUint8` and so on, at the top of the file |
+| `Constants.MAX_UINT_8` and the others of `uint.ts` | `kMaxUint8` and so on, at the top of the file |

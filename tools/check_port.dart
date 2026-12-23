@@ -5,6 +5,7 @@ library;
 
 import 'dart:io';
 
+import 'package:code_studio_tools/constants.dart';
 import 'package:code_studio_tools/interfaces.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/purity.dart';
@@ -16,6 +17,12 @@ void main() {
   for (final file in dartFiles('packages/donaco/lib')) {
     for (final uri in findForbiddenImports(file.readAsStringSync())) {
       problems.add('${file.path}: donaco may not use $uri');
+    }
+  }
+
+  for (final file in dartFiles('packages')) {
+    for (final problem in checkConstantNames(file.readAsStringSync())) {
+      problems.add('${file.path}: $problem');
     }
   }
 
