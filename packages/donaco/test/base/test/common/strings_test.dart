@@ -534,4 +534,26 @@ void main() {
       '&lt;&gt;&amp;&apos;&quot;',
     );
   });
+
+  group('not in upstream', () {
+    test('createRegExp is in unicode mode only when asked', () {
+      expect(strings.createRegExp('.', isRegex: true).isUnicode, false);
+      expect(
+        strings.createRegExp('.', isRegex: true, unicode: true).isUnicode,
+        true,
+      );
+    });
+
+    test('the end of a line counts as a character of length 1', () {
+      expect(strings.getCharContainingOffset('ab', 2), (
+        startOffset: 2,
+        endOffset: 3,
+      ));
+    });
+
+    test('a leading consonant joins the end of the line, as in upstream', () {
+      expect(strings.nextCharLength('\u1100', 0), 1);
+      expect(strings.prevCharLength('\u1100', 2), 2);
+    });
+  });
 }
