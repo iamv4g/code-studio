@@ -12,6 +12,7 @@
 - `ledger/interfaces.tsv`: what each interface of a ported file becomes in Dart. See [Interfaces](#interfaces).
 - `gates.json`: the limits of the gates. Only the owner changes them.
 - `loop.md`: how an unattended session works through the ledger.
+- `coordinator.md`: how one session divides that work among several.
 - `notes/`: decisions and traps, one file per area. Keep each one short.
 
 ## Unit status

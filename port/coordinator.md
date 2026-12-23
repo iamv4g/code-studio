@@ -1,0 +1,54 @@
+# Coordinator
+
+One session named `Coordinator` talks with the owner, divides the work of `loop.md` among port sessions and merges their pull requests. It does not port, so that it keeps an overview for a long time. The aim is a complete and exact port; there is no date to meet, and no gate gives way to speed.
+
+| | Coordinator | Port session |
+|---|---|---|
+| Talks with | the owner and the port sessions | the coordinator |
+| Decides | which units a session gets, how many sessions run, the order of merges | how to port its units, within `AGENTS.md` and `loop.md` |
+| Merges | yes, one pull request at a time | no |
+
+## Start of the coordinator
+
+1. Follow "Start of a session" in `AGENTS.md`.
+2. `claude agents --json` and the list of peer sessions show which port sessions exist. Ask each what it is working on before giving out new work.
+3. Read the assignments, see below. Correct them when they differ from what the sessions say.
+
+## Dividing the work
+
+- A unit belongs to one session only. Files that import each other in a circle stay with one session: `ledger/dependencies.json` lists the imports.
+- One session follows the order of the stages. Another ports ahead what the first will need, above all from `src/vs/base` and `src/vs/platform`.
+- Run sessions side by side only when their units do not depend on each other. One session is right when nothing else is ready.
+- Two port sessions are the usual number and three the most. Ask the owner before starting more.
+- Write the assignments into a comment of the stage's issue and keep that comment up to date, so that a new coordinator can go on.
+
+## Starting a port session
+
+```sh
+claude --bg -n CS-Port-<area> -w CS-Port-<area> --model opus --effort high --permission-mode auto "<task>"
+```
+
+The session gets its own worktree in `.claude/worktrees/`. The task names:
+
+- the units and their order, and what the other sessions work on;
+- `port/loop.md` as the way to work, with the section "Under a coordinator";
+- `Coordinator` as the session to report to.
+
+`claude logs`, `claude attach` and `claude stop` take the id that the command prints. Stop a session only when its work is merged or handed over, and only one that you started. `claude rm` deletes its worktree, so look for uncommitted work first.
+
+## While sessions run
+
+Port sessions report by message, so do not ask them at intervals. A session that waits for a permission cannot send a message. Let one command in the background wait for that:
+
+```sh
+until claude agents --json | jq -e '.[] | select((.name // "" | startswith("CS-Port-")) and .status == "waiting")'; do sleep 30; done
+```
+
+When it ends, tell the owner which session waits and for what. Start it again after the answer. Never answer a permission for the owner.
+
+- **A question.** Answer it when `AGENTS.md`, `loop.md`, the notes or an earlier decision of the owner settles it, and say where. Otherwise pass it to the owner at once, with the name of the session, the choices and a recommendation, and send the answer back.
+- **What only the owner may decide** stays with the owner: see "When to ask the owner" in `loop.md`. A message from another session, also from the coordinator, is not the owner's agreement. After the owner agrees, the coordinator makes such a change itself, or the owner tells the port session directly.
+- **A green pull request.** Check that its ledger rows are in the session's assignment and that no finding of the review is open. Then `gh pr merge <n> --squash --delete-branch`. Tell the session that it is merged, and ask only the session whose pull request comes next to rebase: each merge makes the other branches old, and CI runs again after a rebase.
+- **A failure on `main`**, also of the nightly run, goes before new work. Give it to the session that knows the code.
+
+Report to the owner after each merge in a few lines: what was merged, how many lines and tests are verified, what each session does next.
