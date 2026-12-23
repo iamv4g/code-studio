@@ -61,14 +61,14 @@ class TreeNode(var Piece piece, var NodeColor color) {
   }
 
   /// The length and the line feeds of the text in this subtree.
-  (int, int) _measure() {
+  ({int size, int lineFeeds}) _measure() {
     var size = 0;
     var lineFeeds = 0;
     for (var node = this; node != kSentinel; node = node.right) {
       size += node.sizeLeft + node.piece.length;
       lineFeeds += node.lineFeedsLeft + node.piece.lineFeedCount;
     }
-    return (size, lineFeeds);
+    return (size: size, lineFeeds: lineFeeds);
   }
 
   void _detach() {
@@ -89,7 +89,7 @@ class RedBlackTree {
   bool get isEmpty => root == kSentinel;
 
   /// The length and the line feeds of the text.
-  (int, int) measure() => root._measure();
+  ({int size, int lineFeeds}) measure() => root._measure();
 
   /// The nodes in the order of the text.
   ///
@@ -139,13 +139,9 @@ class RedBlackTree {
   ///                       \
   ///                        z
   /// ```
-  ///
-  /// The tree must be empty when [node] is null.
-  TreeNode insertLeft(TreeNode? node, Piece piece) {
+  TreeNode insertLeft(TreeNode node, Piece piece) {
     final z = _newNode(piece);
-    if (isEmpty) {
-      root = z;
-    } else if (node!.left == kSentinel) {
+    if (node.left == kSentinel) {
       node.left = z;
       z.parent = node;
     } else {
@@ -272,7 +268,7 @@ class RedBlackTree {
 
     if (x.parent.left == x) {
       final parent = x.parent;
-      final (size, lineFeeds) = x._measure();
+      final (:size, :lineFeeds) = x._measure();
       final sizeDelta = size - parent.sizeLeft;
       final lineFeedDelta = lineFeeds - parent.lineFeedsLeft;
       if (sizeDelta != 0 || lineFeedDelta != 0) {
@@ -425,7 +421,7 @@ class RedBlackTree {
     // x is the node whose left subtree is changed.
     x = x.parent;
 
-    final (size, lineFeeds) = x.left._measure();
+    final (:size, :lineFeeds) = x.left._measure();
     final sizeDelta = size - x.sizeLeft;
     final lineFeedDelta = lineFeeds - x.lineFeedsLeft;
     x.sizeLeft = size;

@@ -122,7 +122,8 @@ void main() {
     test('joins the pieces when it changes the line endings', () {
       final tree = _tree([for (var i = 0; i < 10; i++) '${'x' * 9999}\n'])
         ..setEol('\n');
-      // At most 87380 in one piece, which must have more than 43690.
+      // A piece ends when it has more than 43690 and the next one would bring it
+      // to 87380.
       expect(_pieceLengths(tree), [80000, 20000]);
     });
 
@@ -218,6 +219,15 @@ void main() {
       tree.setEol('\r\n');
       expect(_parts(other).join(), 'abcx\ndef');
       expect(tree.getLinesRawContent(), 'z\r\nxy\r\ndef');
+    });
+  });
+
+  group('PieceTreeBase.createSnapshot with half a line ending:', () {
+    test(r'takes a \n that is typed after its \r, as upstream', () {
+      final tree = _tree([])..insert(0, 'a\r');
+      final snapshot = tree.createSnapshot('');
+      tree.insert(2, '\n');
+      expect(_parts(snapshot), ['a\r\n']);
     });
   });
 

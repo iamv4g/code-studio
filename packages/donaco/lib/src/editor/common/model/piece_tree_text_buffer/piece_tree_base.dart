@@ -95,11 +95,17 @@ class const BufferCursor(
 class const Piece(
   final int bufferIndex,
   final BufferCursor start,
-  final BufferCursor end,
-  final int lineFeedCount,
-  final int length,
-) {
-  static const empty = Piece(0, BufferCursor.zero, BufferCursor.zero, 0, 0);
+  final BufferCursor end, {
+  required final int lineFeedCount,
+  required final int length,
+}) {
+  static const empty = Piece(
+    0,
+    BufferCursor.zero,
+    BufferCursor.zero,
+    lineFeedCount: 0,
+    length: 0,
+  );
 }
 
 /// A place in a piece.
@@ -148,8 +154,8 @@ class TextChunk(final String text, @override final List<int> lineStarts)
       bufferIndex,
       BufferCursor.zero,
       BufferCursor(lineFeedCount, length - lineStarts.last),
-      lineFeedCount,
-      length,
+      lineFeedCount: lineFeedCount,
+      length: length,
     );
   }
 
@@ -196,8 +202,10 @@ class _ChangeBuffer extends _Buffer {
 
 /// Readonly snapshot for piece tree.
 ///
-/// The pieces are immutable and the buffers only grow, so that it does not
-/// change with the tree.
+/// The pieces are immutable and the buffers only grow, so that it keeps its text
+/// when the tree changes. As upstream, there is one exception: a `\n` that is
+/// typed after a `\r` at its end can become part of it, because the line ending
+/// moves the end of the piece.
 class _PieceTreeSnapshot implements ITextSnapshot {
   new(PieceTreeBase tree, this._bom)
     : _buffers = tree._buffers,
@@ -261,7 +269,7 @@ class PieceTreeBase {
 
   /// Upstream has a list, but never more than one entry.
   _CacheEntry? _searchCache;
-  (int, String)? _lastVisitedLine;
+  ({int lineNumber, String value})? _lastVisitedLine;
 
   void _create(
     List<TextChunk> chunks,
@@ -527,8 +535,8 @@ class PieceTreeBase {
 
   /// Returns the line without its ending.
   String getLineContent(int lineNumber) {
-    if (_lastVisitedLine case (final number, final value)
-        when number == lineNumber) {
+    if (_lastVisitedLine case (lineNumber: final visited, :final value)
+        when visited == lineNumber) {
       return value;
     }
 
@@ -540,7 +548,7 @@ class PieceTreeBase {
     } else {
       value = _withoutLineEnding(getLineRawContent(lineNumber));
     }
-    _lastVisitedLine = (lineNumber, value);
+    _lastVisitedLine = (lineNumber: lineNumber, value: value);
     return value;
   }
 
@@ -1068,8 +1076,8 @@ class PieceTreeBase {
       bufferIndex,
       start,
       end,
-      _lineFeedCount(buffer, start, end),
-      buffer.offsetAt(end) - buffer.offsetAt(start),
+      lineFeedCount: _lineFeedCount(buffer, start, end),
+      length: buffer.offsetAt(end) - buffer.offsetAt(start),
     );
   }
 
@@ -1080,8 +1088,12 @@ class PieceTreeBase {
       piece.bufferIndex,
       start,
       piece.end,
-      _lineFeedCount(_buffers[piece.bufferIndex], start, piece.end),
-      piece.length - 1,
+      lineFeedCount: _lineFeedCount(
+        _buffers[piece.bufferIndex],
+        start,
+        piece.end,
+      ),
+      length: piece.length - 1,
     );
   }
 
@@ -1207,10 +1219,10 @@ class PieceTreeBase {
   }
 
   void _computeBufferMetadata() {
-    final (length, lineFeedCount) = _tree.measure();
-    _length = length;
-    _lineCount = lineFeedCount + 1;
-    _validateSearchCache(length);
+    final (:size, :lineFeeds) = _tree.measure();
+    _length = size;
+    _lineCount = lineFeeds + 1;
+    _validateSearchCache(size);
   }
 
   /// Forgets the last node if it was deleted or starts at or after [offset].
@@ -1441,8 +1453,8 @@ class PieceTreeBase {
         piece.bufferIndex,
         piece.start,
         newEnd,
-        piece.lineFeedCount - 1,
-        piece.length - 1,
+        lineFeedCount: piece.lineFeedCount - 1,
+        length: piece.length - 1,
       ),
     );
 

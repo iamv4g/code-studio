@@ -10,10 +10,10 @@ import { SENTINEL } from '../../upstream/src/vs/editor/common/model/pieceTreeTex
 
 interface Input {
 	chunks: [string, number][];
-	bom: boolean;
+	bom: number;
 	normalize: boolean;
 	crlf: boolean;
-	operations: [number, number, number, string, number][];
+	operations: [number, number, number, string, number, number][];
 	pattern: number;
 	wholeWord: boolean;
 	capture: boolean;
@@ -76,13 +76,19 @@ function describe(tree: PieceTreeBase): unknown[] {
 	return [tree.getEOL(), tree.getLength(), tree.getLineCount(), nodes, short(tree.getLinesRawContent())];
 }
 
+function treeOf(text: string): PieceTreeBase {
+	const builder = new PieceTreeTextBufferBuilder();
+	builder.acceptChunk(text);
+	return (builder.finish(false).create(DefaultEndOfLine.LF).textBuffer as PieceTreeTextBuffer).getPieceTree();
+}
+
 export function pieceTree(input: Input): unknown {
 	const builder = new PieceTreeTextBufferBuilder();
-	if (input.bom) {
+	if (input.bom === 1) {
 		builder.acceptChunk('\ufeff');
 	}
-	for (const [text, count] of input.chunks) {
-		builder.acceptChunk(text.repeat(count));
+	for (const [i, [text, count]] of input.chunks.entries()) {
+		builder.acceptChunk((input.bom === 2 && i === 0 ? '\ufeff' : '') + text.repeat(count));
 	}
 	const factory = builder.finish(input.normalize);
 	const buffer = factory.create(input.crlf ? DefaultEndOfLine.CRLF : DefaultEndOfLine.LF).textBuffer as PieceTreeTextBuffer;
@@ -97,9 +103,9 @@ export function pieceTree(input: Input): unknown {
 	];
 
 	let snapshot: ITextSnapshot | null = null;
-	for (const [kind, place, length, text, count] of input.operations) {
+	for (const [kind, place, length, text, count, pad] of input.operations) {
 		const offset = place % (tree.getLength() + 1);
-		const value = text.repeat(count);
+		const value = 'x'.repeat(pad) + text.repeat(count);
 		if (kind === 0) {
 			tree.setEOL(length % 2 === 0 ? '\n' : '\r\n');
 			snapshot = null;
@@ -120,6 +126,12 @@ export function pieceTree(input: Input): unknown {
 
 	results.push(describe(tree), snapshot && read(snapshot), read(tree.createSnapshot('bom')));
 	const length = tree.getLength();
+	const content = tree.getLinesRawContent();
+	results.push([
+		...(length > 0 ? [tree.equal(treeOf(content))] : []),
+		tree.equal(treeOf(content + 'a')),
+		...(length > 0 ? [tree.equal(treeOf('b' + content.substring(1)))] : []),
+	]);
 	if (length > 200) {
 		return results;
 	}

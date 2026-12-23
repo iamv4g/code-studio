@@ -56,6 +56,12 @@ void main() {
       expect(text(['\r']), '\r\r', reason: 'as upstream');
     });
 
+    test('normalizes line endings if nothing else is said', () {
+      final builder = PieceTreeTextBufferBuilder()..acceptChunk('a\r\nb\nc\n');
+      final tree = builder.finish().createPieceTree(.lf);
+      expect(tree.getLinesRawContent(), 'a\nb\nc\n');
+    });
+
     test('can be finished only once with something held back', () {
       final builder = PieceTreeTextBufferBuilder()..acceptChunk('a\r');
       for (var i = 0; i < 2; i++) {

@@ -44,6 +44,16 @@ void main() {
       expect(matches(RegExp(''), 'a😀b'), [(0, 0), (1, 1), (3, 3), (4, 4)]);
     });
 
+    test('steps over exactly the characters beyond U+FFFF', () {
+      final empty = RegExp('', unicode: true);
+      expect(matches(empty, '\uffffa'), [(0, 0), (1, 1), (2, 2)]);
+      expect(matches(empty, '\u{10000}a'), [(0, 0), (2, 2), (3, 3)]);
+    });
+
+    test('finds an empty match in an empty text without a reset', () {
+      expect(Searcher(null, RegExp('')).next('')?.start, 0);
+    });
+
     test('ends after a match at the end of the text', () {
       expect(matches(RegExp(r'a*$'), 'baa'), [(1, 3)]);
       expect(matches(RegExp(r'$'), 'ab'), [(2, 2)]);

@@ -54,7 +54,8 @@ class PieceTreeScenario extends Scenario {
       'chunks': [
         for (var i = rng.below(5); i > 0; i--) [_text(rng, 6), repeat()],
       ],
-      'bom': rng.below(8) == 0,
+      // In a chunk of its own, or before the first text
+      'bom': rng.below(8) == 0 ? 1 + rng.below(2) : 0,
       'normalize': rng.below(2) == 0,
       'crlf': rng.below(2) == 0,
       'operations': [
@@ -65,6 +66,8 @@ class PieceTreeScenario extends Scenario {
             1 + rng.below(rng.below(4) == 0 ? 20 : 3),
             _text(rng, 4),
             repeat(),
+            // The longest text for the change buffer has 65535.
+            isLong && rng.below(3) == 0 ? 65529 + rng.below(8) : 0,
           ],
       ],
       'pattern': rng.below(_patterns.length),
@@ -85,12 +88,15 @@ class PieceTreeScenario extends Scenario {
     bool flag(String key) => input[key]! as bool;
 
     final builder = PieceTreeTextBufferBuilder();
-    if (flag('bom')) {
+    if (number('bom') == 1) {
       builder.acceptChunk('\ufeff');
     }
-    for (final chunk in input['chunks']! as List<Object?>) {
+    for (final (i, chunk) in (input['chunks']! as List<Object?>).indexed) {
       final [text, count] = chunk! as List;
-      builder.acceptChunk(_repeated(text, count));
+      builder.acceptChunk(
+        '${number('bom') == 2 && i == 0 ? '\ufeff' : ''}'
+        '${_repeated(text, count)}',
+      );
     }
     final factory = builder.finish(normalizeEol: flag('normalize'));
     final tree = factory.createPieceTree(flag('crlf') ? .crlf : .lf);
@@ -105,10 +111,16 @@ class PieceTreeScenario extends Scenario {
 
     ITextSnapshot? snapshot;
     for (final operation in input['operations']! as List<Object?>) {
-      final [kind as int, place as int, length as int, text, count] =
-          operation! as List;
+      final [
+        kind as int,
+        place as int,
+        length as int,
+        text,
+        count,
+        pad as int,
+      ] = operation! as List;
       final offset = place % (tree.length + 1);
-      final value = _repeated(text, count);
+      final value = 'x' * pad + _repeated(text, count);
       switch (kind) {
         case 0:
           tree.setEol(length.isEven ? '\n' : '\r\n');
@@ -138,7 +150,16 @@ class PieceTreeScenario extends Scenario {
     results
       ..add(_describe(tree))
       ..add(snapshot == null ? null : _read(snapshot))
-      ..add(_read(tree.createSnapshot('bom')));
+      ..add(_read(tree.createSnapshot('bom')))
+      ..add([
+        // Both sides throw for an empty piece and a tree without pieces.
+        for (final suffix in [if (tree.length > 0) '', 'a'])
+          tree.hasSameTextAs(_treeOf(tree.getLinesRawContent() + suffix)),
+        if (tree.length > 0)
+          tree.hasSameTextAs(
+            _treeOf('b${tree.getLinesRawContent().substring(1)}'),
+          ),
+      ]);
     if (tree.length > 200) {
       return results;
     }
@@ -231,6 +252,11 @@ class PieceTreeScenario extends Scenario {
       return 'throws';
     }
   }
+
+  static PieceTreeBase _treeOf(String text) =>
+      (PieceTreeTextBufferBuilder()..acceptChunk(text))
+          .finish(normalizeEol: false)
+          .createPieceTree(.lf);
 
   /// A long text as its length and a hash, so that the results stay small.
   static String _short(String text) {
