@@ -16,7 +16,7 @@ One iteration ports one small group of units and merges it. Read `AGENTS.md` fir
 
 1. Start from a clean, fresh `main`. If a pull request of an earlier iteration is open, finish it first.
 2. Choose the next units in the order above whose dependencies are ported. Keep the change small enough to review: usually one to five files.
-3. Follow `port-module`, then `verify-module` by a separate agent, then `ship-change`.
+3. Follow `port-module`, then `verify-module` by the agent `port-reviewer`, then `ship-change`.
 4. Continue with the next iteration.
 
 A row of `src/vs/base` or `src/vs/platform` is added to `units.tsv` when its port starts. Port only what a unit needs.
