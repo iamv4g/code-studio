@@ -74,6 +74,45 @@ List<Mutant> createMutants(String source) {
   ];
 }
 
+/// Reads `port/ledger/equivalent_mutants.tsv`: the file and the [Mutant.id] of
+/// each fault that cannot change the behavior.
+List<(String, String)> parseExplainedMutants(String content) => [
+  for (final line in content.split('\n').skip(1))
+    if (line.isNotEmpty)
+      switch (line.split('\t')) {
+        [final file, final id, final reason] when reason.trim().isNotEmpty => (
+          file,
+          id,
+        ),
+        _ => throw FormatException('Expected file, fault and reason', line),
+      },
+];
+
+/// Finds the rows of [explained] that match no fault of their file, for example
+/// because the code has changed or its member has another name.
+///
+/// [read] returns the source of a file, or null if there is no such file.
+List<String> checkExplainedMutants(
+  List<(String, String)> explained,
+  String? Function(String file) read,
+) {
+  final faults = <String, Set<String>?>{};
+  Set<String>? faultsOf(String file) => switch (read(file)) {
+    final source? => {for (final mutant in createMutants(source)) mutant.id},
+    null => null,
+  };
+  return [
+    for (final (file, id) in explained)
+      if (faults.putIfAbsent(file, () => faultsOf(file)) case final ids?) ...[
+        if (!ids.contains(id))
+          '$file: equivalent_mutants.tsv explains "$id", which is no fault of '
+              'this file',
+      ] else
+        '$file: equivalent_mutants.tsv explains "$id", but there is no such '
+            'file',
+  ];
+}
+
 class _MutantVisitor extends RecursiveAstVisitor<void> {
   _MutantVisitor(this._source, this._lineInfo);
 

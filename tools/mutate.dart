@@ -105,7 +105,9 @@ Future<void> main(List<String> allArguments) async {
       (gates['mutation']!
               as Map<String, Object?>)['maximumUnexplainedSurvivors']!
           as int;
-  final explained = _readExplained();
+  final explained = parseExplainedMutants(
+    File('port/ledger/equivalent_mutants.tsv').readAsStringSync(),
+  ).toSet();
 
   // A part gets neighbors, not each Nth fault: the first run of a file, with no
   // fault, takes as long as dozens of faults, and each part repeats it.
@@ -366,21 +368,4 @@ List<Unit> _changed(List<Unit> units, String reference) {
     for (final unit in units)
       if (paths.contains(unit.dart) || unit.testPaths.any(paths.contains)) unit,
   ];
-}
-
-Set<(String, String)> _readExplained() {
-  final lines = File('port/ledger/equivalent_mutants.tsv')
-      .readAsLinesSync()
-      .skip(1)
-      .where((line) => line.isNotEmpty);
-  return {
-    for (final line in lines)
-      switch (line.split('\t')) {
-        [final file, final id, final reason] when reason.trim().isNotEmpty => (
-          file,
-          id,
-        ),
-        _ => throw FormatException('Expected file, fault and reason', line),
-      },
-  };
 }
