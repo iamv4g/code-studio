@@ -41,6 +41,7 @@ import 'scenarios/text_change.dart';
 import 'scenarios/text_edit.dart';
 import 'scenarios/text_length.dart';
 import 'scenarios/uint.dart';
+import 'scenarios/undo_redo.dart';
 import 'scenarios/unicode.dart';
 import 'scenarios/uri.dart';
 import 'scenarios/words.dart';
@@ -91,6 +92,7 @@ const scenarios = <Scenario>[
   TextEditScenario(),
   TextLengthScenario(),
   UintScenario(),
+  UndoRedoScenario(),
   UnicodeScenario(),
   UriScenario(),
   WordsScenario(),

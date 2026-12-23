@@ -6,6 +6,7 @@ src/vs/base/test/common/errors.test.ts	Transform Error for Serialization	Tests t
 src/vs/base/test/common/errors.test.ts	Transform Error with Cause for Serialization	Tests transformErrorForSerialization, which is not ported: in src/vs/editor and src/vs/base/common only worker/webWorker.ts uses it. See port/notes/base.md.
 src/vs/base/test/common/errors.test.ts	Transform Error from Serialization	Tests transformErrorFromSerialization, which is not ported: in src/vs/editor, src/vs/base/common and src/vs/platform only tests use it.
 src/vs/base/test/common/errors.test.ts	Transform Error with Cause from Serialization	Tests transformErrorFromSerialization, which is not ported: in src/vs/editor, src/vs/base/common and src/vs/platform only tests use it.
+src/vs/base/test/common/nls.test.ts	localize2 replaces multi digit placeholders	Tests localize2 of nls.ts, which is not ported yet. It comes with the first unit that needs it; until then nls.ts is partial.
 src/vs/base/test/common/strings.test.ts	format2	Tests format2, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/strings.test.ts	lcut	Tests lcut, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/strings.test.ts	rcut	Tests rcut, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.

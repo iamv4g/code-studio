@@ -74,3 +74,61 @@ src/vs/editor/common/textModelGuides.ts	IActiveIndentGuideInfo	value	ActiveInden
 src/vs/editor/common/textModelGuides.ts	IGuidesTextModelPart	contract	IGuidesTextModelPart	
 src/vs/editor/common/tokenizationTextModelPart.ts	ITokenizationTextModelPart	contract	ITokenizationTextModelPart	
 src/vs/editor/common/tokens/lineTokens.ts	IViewLineTokens	contract	IViewLineTokens	
+src/vs/nls.ts	ILanguagePack	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.
+src/vs/nls.ts	ILocalizeInfo	omitted		Only the key and the comments for translators: in Dart a parameter and comments of the code.
+src/vs/nls.ts	ILocalizedString	omitted		Only the result of localize2, which is not ported yet.
+src/vs/nls.ts	INLSConfiguration	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.
+src/vs/nls.ts	INLSLanguagePackConfiguration	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.
+src/vs/platform/dialogs/common/dialogs.ts	FileFilter	omitted		Dialogs for files, which no unit in scope uses.
+src/vs/platform/dialogs/common/dialogs.ts	IAsyncPromptResult	omitted		How VS Code builds its own dialogs. In Dart the application implements IDialogService.
+src/vs/platform/dialogs/common/dialogs.ts	IAsyncPromptResultWithCancel	omitted		How VS Code builds its own dialogs. In Dart the application implements IDialogService.
+src/vs/platform/dialogs/common/dialogs.ts	IBaseDialogOptions	omitted		Options that no caller in the ported units uses.
+src/vs/platform/dialogs/common/dialogs.ts	ICheckbox	omitted		Options that no caller in the ported units uses.
+src/vs/platform/dialogs/common/dialogs.ts	ICheckboxResult	omitted		Options that no caller in the ported units uses.
+src/vs/platform/dialogs/common/dialogs.ts	IConfirmDialogArgs	omitted		How VS Code builds its own dialogs. In Dart the application implements IDialogService.
+src/vs/platform/dialogs/common/dialogs.ts	IConfirmation	omitted		The options of confirm are named parameters, and the result is a bool. No caller in scope uses the check box.
+src/vs/platform/dialogs/common/dialogs.ts	IConfirmationResult	omitted		The options of confirm are named parameters, and the result is a bool. No caller in scope uses the check box.
+src/vs/platform/dialogs/common/dialogs.ts	ICustomDialogMarkdown	omitted		Options that no caller in the ported units uses.
+src/vs/platform/dialogs/common/dialogs.ts	ICustomDialogOptions	omitted		Options that no caller in the ported units uses.
+src/vs/platform/dialogs/common/dialogs.ts	IDialogArgs	omitted		How VS Code builds its own dialogs. In Dart the application implements IDialogService.
+src/vs/platform/dialogs/common/dialogs.ts	IDialogHandler	omitted		How VS Code builds its own dialogs. In Dart the application implements IDialogService.
+src/vs/platform/dialogs/common/dialogs.ts	IDialogService	contract	IDialogService	It has methods, and the application implements it.
+src/vs/platform/dialogs/common/dialogs.ts	IFileDialogService	omitted		Dialogs for files, which no unit in scope uses.
+src/vs/platform/dialogs/common/dialogs.ts	IInput	omitted		Only for IDialogService.input, which is not ported yet.
+src/vs/platform/dialogs/common/dialogs.ts	IInputDialogArgs	omitted		How VS Code builds its own dialogs. In Dart the application implements IDialogService.
+src/vs/platform/dialogs/common/dialogs.ts	IInputElement	omitted		Only for IDialogService.input, which is not ported yet.
+src/vs/platform/dialogs/common/dialogs.ts	IInputResult	omitted		Only for IDialogService.input, which is not ported yet.
+src/vs/platform/dialogs/common/dialogs.ts	INativeOpenDialogOptions	omitted		Dialogs for files, which no unit in scope uses.
+src/vs/platform/dialogs/common/dialogs.ts	IOpenDialogOptions	omitted		Dialogs for files, which no unit in scope uses.
+src/vs/platform/dialogs/common/dialogs.ts	IPickAndOpenOptions	omitted		Dialogs for files, which no unit in scope uses.
+src/vs/platform/dialogs/common/dialogs.ts	IPrompt	omitted		The options of prompt are named parameters. A button is a record with a label and a value, and the result is that value.
+src/vs/platform/dialogs/common/dialogs.ts	IPromptBaseButton	omitted		The options of prompt are named parameters. A button is a record with a label and a value, and the result is that value.
+src/vs/platform/dialogs/common/dialogs.ts	IPromptButton	omitted		The options of prompt are named parameters. A button is a record with a label and a value, and the result is that value.
+src/vs/platform/dialogs/common/dialogs.ts	IPromptCancelButton	omitted		The options of prompt are named parameters. A button is a record with a label and a value, and the result is that value.
+src/vs/platform/dialogs/common/dialogs.ts	IPromptDialogArgs	omitted		How VS Code builds its own dialogs. In Dart the application implements IDialogService.
+src/vs/platform/dialogs/common/dialogs.ts	IPromptResult	omitted		The options of prompt are named parameters. A button is a record with a label and a value, and the result is that value.
+src/vs/platform/dialogs/common/dialogs.ts	IPromptResultWithCancel	omitted		The options of prompt are named parameters. A button is a record with a label and a value, and the result is that value.
+src/vs/platform/dialogs/common/dialogs.ts	IPromptWithCustomCancel	omitted		The options of prompt are named parameters. A button is a record with a label and a value, and the result is that value.
+src/vs/platform/dialogs/common/dialogs.ts	IPromptWithDefaultCancel	omitted		Options that no caller in the ported units uses.
+src/vs/platform/dialogs/common/dialogs.ts	ISaveDialogOptions	omitted		Dialogs for files, which no unit in scope uses.
+src/vs/platform/notification/common/notification.ts	IBasePromptChoice	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INeverShowAgainOptions	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INotification	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INotificationActions	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INotificationHandle	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INotificationProgress	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INotificationProgressProperties	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INotificationProperties	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INotificationService	contract	INotificationService	It has methods, and the application implements it.
+src/vs/platform/notification/common/notification.ts	INotificationSource	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	INotificationSourceFilter	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	IPromptChoice	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	IPromptChoiceWithMenu	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	IPromptOptions	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	IStatusHandle	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/notification/common/notification.ts	IStatusMessageOptions	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/undoRedo/common/undoRedo.ts	IPastFutureElements	value	PastFutureElements	A record.
+src/vs/platform/undoRedo/common/undoRedo.ts	IResourceUndoRedoElement	contract	IResourceUndoRedoElement	
+src/vs/platform/undoRedo/common/undoRedo.ts	IUndoRedoService	contract	IUndoRedoService	
+src/vs/platform/undoRedo/common/undoRedo.ts	IWorkspaceUndoRedoElement	contract	IWorkspaceUndoRedoElement	
+src/vs/platform/undoRedo/common/undoRedo.ts	UriComparisonKeyComputer	contract	IUriComparisonKeyComputer	Only a method. registerUriComparisonKeyComputer finds it again by its identity.

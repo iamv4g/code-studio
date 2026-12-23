@@ -17,6 +17,9 @@ final class const MarkdownTrust._(
 ) {
   /// Trusts a text, but lets it run only [enabledCommands]. Also without any,
   /// [isTrusted] is true.
+  ///
+  /// The list is not copied, so that this can be `const`. It must not change
+  /// afterwards.
   const new only(List<String> enabledCommands) : this._(true, enabledCommands);
 
   static const none = MarkdownTrust._(false, []);

@@ -8923,5 +8923,45 @@
   "src/vs/editor/common/core/editorColorRegistry.ts",
   "src/vs/editor/standalone/common/standaloneTheme.ts",
   "src/vs/platform/theme/common/colorRegistry.ts"
+ ],
+ "src/vs/nls.ts": [],
+ "src/vs/platform/dialogs/common/dialogs.ts": [
+  "src/vs/base/common/cancellation.ts",
+  "src/vs/base/common/event.ts",
+  "src/vs/base/common/htmlContent.ts",
+  "src/vs/base/common/resources.ts",
+  "src/vs/base/common/severity.ts",
+  "src/vs/base/common/themables.ts",
+  "src/vs/base/common/uri.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/instantiation/common/instantiation.ts",
+  "src/vs/platform/telemetry/common/telemetry.ts"
+ ],
+ "src/vs/platform/notification/common/notification.ts": [
+  "src/vs/base/common/actions.ts",
+  "src/vs/base/common/event.ts",
+  "src/vs/base/common/severity.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/instantiation/common/instantiation.ts",
+  "src/vs/platform/notification/common/notificationLegacy.ts",
+  "src/vs/platform/notification/common/notificationMessage.ts",
+  "src/vs/platform/notification/common/notificationTelemetry.ts"
+ ],
+ "src/vs/platform/undoRedo/common/undoRedo.ts": [
+  "src/vs/base/common/lifecycle.ts",
+  "src/vs/base/common/uri.ts",
+  "src/vs/platform/instantiation/common/instantiation.ts"
+ ],
+ "src/vs/platform/undoRedo/common/undoRedoService.ts": [
+  "src/vs/base/common/errors.ts",
+  "src/vs/base/common/lifecycle.ts",
+  "src/vs/base/common/network.ts",
+  "src/vs/base/common/severity.ts",
+  "src/vs/base/common/uri.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/dialogs/common/dialogs.ts",
+  "src/vs/platform/instantiation/common/extensions.ts",
+  "src/vs/platform/notification/common/notification.ts",
+  "src/vs/platform/undoRedo/common/undoRedo.ts"
  ]
 }

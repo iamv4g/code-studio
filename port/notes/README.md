@@ -9,4 +9,5 @@ One file per area. Each entry says what was decided or found, why, and which ups
 - [model.md](model.md): `common/model`.
 - [tokens.md](tokens.md): `common/tokens` and `encodedTokenAttributes.ts`.
 - [languages.md](languages.md): `common/languages`.
+- [platform.md](platform.md): `src/vs/platform` and `nls.ts`.
 - [view.md](view.md): what `fonaco` takes from `src/vs/editor/browser`, and in which order.
