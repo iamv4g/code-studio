@@ -98,6 +98,26 @@ void main() {
     expect(get(1, 'xy'), [2, defaults | 1]);
   });
 
+  // The comparison with upstream leaves this case out: port/notes/tokens.md.
+  test('a line whose tokens ended before its text gets the default', () {
+    void edit(Range range, int length) =>
+        store.acceptEdit(range, eolCount: 0, firstLineLength: length);
+
+    set(0, 1, [1, 7]);
+    set(1, 0, null);
+    // Type `xyz` in the empty line, and join it with the one before.
+    edit(const Range(2, 1, 2, 1), 3);
+    edit(const Range(1, 2, 2, 1), 0);
+
+    // Upstream has no token at all here.
+    edit(const Range(1, 1, 1, 5), 3);
+    expect(get(0, 'new'), [3, defaults | 1]);
+
+    // And here one of length 0 with the metadata 0.
+    edit(const Range(1, 2, 1, 3), 0);
+    expect(get(0, 'nw'), [2, defaults | 1]);
+  });
+
   test('setMultilineTokens returns the lines that changed', () {
     ContiguousMultilineTokens block(int start, List<int> metadata) =>
         ContiguousMultilineTokens(start, [
