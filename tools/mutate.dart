@@ -27,6 +27,13 @@ const _baselineLimit = Duration(minutes: 5);
 /// The shortest limit for one run with a fault.
 const _minimumLimit = Duration(seconds: 20);
 
+/// The memory for the objects of one run, in megabytes.
+///
+/// A fault can make a loop without an end that collects results. Without a
+/// limit it takes more than a gigabyte each second, until the machine has none
+/// left. The unchanged files need about 400.
+const _heapLimit = 1024;
+
 /// A pair of files with inputs and their upstream results.
 typedef _Stored = ({String cases, String results});
 
@@ -235,6 +242,7 @@ class _Worker {
   Future<_Outcome?> _run(List<String> arguments, _Outcome onFailure) async {
     final watch = Stopwatch()..start();
     final process = await Process.start('dart', [
+      '--old_gen_heap_size=$_heapLimit',
       '--packages=.dart_tool/package_config.json',
       ...arguments,
     ], workingDirectory: root);
