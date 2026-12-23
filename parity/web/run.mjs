@@ -6,4 +6,4 @@ import { runBatches } from '../batches.mjs';
 const [portPath, casesPath, resultsPath] = process.argv.slice(2);
 globalThis.self = globalThis;
 runInThisContext(readFileSync(portPath, 'utf8'), { filename: portPath });
-runBatches(casesPath, resultsPath, globalThis.runDartPort);
+await runBatches(casesPath, resultsPath, globalThis.runDartPort);

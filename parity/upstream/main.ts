@@ -39,6 +39,7 @@ import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
 import { uint } from './uint.js';
+import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
 import { uri } from './uri.js';
 import { words } from './words.js';
@@ -89,13 +90,14 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textEdit,
 	textLength,
 	uint,
+	undoRedo,
 	unicode,
 	uri,
 	words,
 };
 
 const [casesPath, resultsPath] = process.argv.slice(2);
-runBatches(casesPath, resultsPath, (line: string) => {
+await runBatches(casesPath, resultsPath, async (line: string) => {
 	const cases: Record<string, unknown[]> = JSON.parse(line);
 	const results: Record<string, unknown[]> = {};
 	for (const [name, inputs] of Object.entries(cases)) {
@@ -103,13 +105,20 @@ runBatches(casesPath, resultsPath, (line: string) => {
 		if (!run) {
 			throw new Error(`No upstream scenario "${name}"`);
 		}
-		results[name] = inputs.map(input => {
+		results[name] = [];
+		for (const input of inputs) {
+			let result: unknown;
 			try {
-				return run(input) ?? null;
+				result = run(input);
+				// Only then, because waiting costs time.
+				if (result instanceof Promise) {
+					result = await result;
+				}
 			} catch {
-				return { threw: true };
+				result = { threw: true };
 			}
-		});
+			results[name].push(result ?? null);
+		}
 	}
 	return JSON.stringify(results);
 });

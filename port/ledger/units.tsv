@@ -703,3 +703,8 @@ src/vs/editor/standalone/common/monarch/monarchLexer.ts	-	skip	916			Embedding A
 src/vs/editor/standalone/common/monarch/monarchTypes.ts	-	skip	148			Embedding API of the web build
 src/vs/editor/standalone/common/standaloneTheme.ts	-	skip	42			Embedding API of the web build
 src/vs/editor/standalone/common/themes.ts	-	skip	271			Embedding API of the web build
+src/vs/nls.ts	donaco	partial	250	packages/donaco/lib/src/nls.dart	packages/donaco/test/base/test/common/nls_test.dart	Open: localize2 and getNLSLanguage, for the first unit that uses them. The files of a language pack are left to the application; see port/notes/platform.md
+src/vs/platform/dialogs/common/dialogs.ts	donaco	partial	647	packages/donaco/lib/src/platform/dialogs/common/dialogs.dart		Only confirm and prompt of IDialogService. Open: the rest, for the units that need it
+src/vs/platform/notification/common/notification.ts	donaco	partial	508	packages/donaco/lib/src/platform/notification/common/notification.dart		Only warn and error of INotificationService. Open: the rest, for the units that need it
+src/vs/platform/undoRedo/common/undoRedo.ts	donaco	verified	190	packages/donaco/lib/src/platform/undo_redo/common/undo_redo.dart	packages/donaco/test/platform/undo_redo/test/common/undo_redo_service_test.dart	
+src/vs/platform/undoRedo/common/undoRedoService.ts	donaco	verified	1399	packages/donaco/lib/src/platform/undo_redo/common/undo_redo_service.dart	packages/donaco/test/platform/undo_redo/test/common/undo_redo_service_test.dart	

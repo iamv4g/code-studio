@@ -445,6 +445,26 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/platform/undoRedo/test/common/undoRedoService.test.ts": {
+  "active": [
+   "simple single resource elements",
+   "multi resource elements",
+   "UndoRedoGroup.None uses id 0",
+   "restoreSnapshot preserves elements that match the snapshot"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/base/test/common/nls.test.ts": {
+  "active": [
+   "localize replaces placeholders by index",
+   "localize replaces multi digit placeholders",
+   "localize keeps placeholders that are not replaceable",
+   "localize2 replaces multi digit placeholders"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/editor/contrib/anchorSelect/test/browser/anchorSelect.test.ts": {
   "active": [
    "Go to Selection Anchor reveals the anchor"
