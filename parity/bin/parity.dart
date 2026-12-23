@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:code_studio_parity/batches.dart';
 import 'package:code_studio_parity/compare.dart';
 import 'package:code_studio_parity/scenario.dart';
 import 'package:code_studio_parity/scenarios.dart';
@@ -33,13 +34,8 @@ Future<void> main(List<String> arguments) async {
   }
 
   final build = Directory('parity/build')..createSync(recursive: true);
-  final rng = Rng(seed);
-  final cases = <String, Object?>{
-    for (final scenario in scenarios)
-      scenario.name: [for (var i = 0; i < count; i++) scenario.generate(rng)],
-  };
-  final casesFile = File('${build.path}/cases.json')
-    ..writeAsStringSync(jsonEncode(cases));
+  final casesPath = '${build.path}/cases.jsonl';
+  writeBatches(casesPath, generateBatches(scenarios, Rng(seed), count));
 
   await Future.wait([
     _run('parity/node_modules/.bin/esbuild', [
@@ -61,24 +57,33 @@ Future<void> main(List<String> arguments) async {
       'parity/web/main.dart',
     ]),
   ]);
-  final expectedPath = '${build.path}/upstream.json';
-  final webPath = '${build.path}/web.json';
+  final expectedPath = '${build.path}/upstream.jsonl';
+  final webPath = '${build.path}/web.jsonl';
   await Future.wait([
-    _run('node', ['${build.path}/upstream.mjs', casesFile.path, expectedPath]),
+    _run('node', ['${build.path}/upstream.mjs', casesPath, expectedPath]),
     _run('node', [
       'parity/web/run.mjs',
       '${build.path}/port.js',
-      casesFile.path,
+      casesPath,
       webPath,
     ]),
   ]);
 
-  final expected = _read(expectedPath);
-  // The JSON round trip gives the VM's results the shape of the others.
-  final vm = jsonDecode(jsonEncode(runAll(cases))) as Map<String, Object?>;
+  final onVm = <Mismatch>[];
+  final onWeb = <Mismatch>[];
+  await for (final [cases, expected, web] in readBatches([
+    casesPath,
+    expectedPath,
+    webPath,
+  ])) {
+    // The JSON round trip gives the VM's results the shape of the others.
+    final vm = jsonDecode(jsonEncode(runAll(cases))) as Map<String, Object?>;
+    onVm.addAll(compareResults(cases, expected, vm));
+    onWeb.addAll(compareResults(cases, expected, web));
+  }
   var failed = false;
-  for (final (platform, actual) in [('VM', vm), ('web', _read(webPath))]) {
-    for (final mismatch in compareResults(cases, expected, actual)) {
+  for (final (platform, mismatches) in [('VM', onVm), ('web', onWeb)]) {
+    for (final mismatch in mergeMismatches(mismatches)) {
       failed = true;
       stderr.writeln(
         '${mismatch.scenario} on the $platform differs for '
@@ -93,9 +98,6 @@ Future<void> main(List<String> arguments) async {
   );
   if (failed) exit(1);
 }
-
-Map<String, Object?> _read(String path) =>
-    jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>;
 
 Future<void> _run(String executable, List<String> arguments) async {
   final result = await Process.run(executable, arguments);
