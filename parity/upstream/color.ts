@@ -2,7 +2,9 @@ import { Color, HSLA, HSVA, RGBA } from '../../upstream/src/vs/base/common/color
 
 type ColorInput = [number, [number, number, number], [number, number, number, number]];
 
-export function color({ colors, factor, css }: { colors: ColorInput[]; factor: number; css: string }): unknown {
+export function color({ colors, factor, css }: { colors: ColorInput[]; factor: number | null; css: string }): unknown {
+	// JSON has no NaN.
+	factor ??= NaN;
 	const [a, b, c] = colors.map(create);
 	let parsed: unknown;
 	try {
@@ -27,7 +29,7 @@ export function color({ colors, factor, css }: { colors: ColorInput[]; factor: n
 			Color.getLighterColor(a, b, factor),
 			Color.getDarkerColor(a, b, factor),
 			Color.fromHex(css),
-		].map(describe),
+		].flatMap(color => [describe(color), format(color)]),
 		parsed,
 		a.equals(b),
 		a.equals(new Color(a.rgba)),
@@ -37,15 +39,6 @@ export function color({ colors, factor, css }: { colors: ColorInput[]; factor: n
 		a.isDarkerThan(b),
 		a.isTransparent(),
 		a.isOpaque(),
-		a.toNumber32Bit(),
-		a.toString(),
-		Color.Format.CSS.formatRGB(a),
-		Color.Format.CSS.formatRGBA(a),
-		Color.Format.CSS.formatHSL(a),
-		Color.Format.CSS.formatHSLA(a),
-		Color.Format.CSS.formatHex(a),
-		Color.Format.CSS.formatHexA(a),
-		Color.Format.CSS.formatHexA(a, true),
 	];
 }
 
@@ -55,6 +48,20 @@ function create([kind, [r, g, b], [s, l, v, a]]: ColorInput): Color {
 		case 2: return new Color(new HSLA(r + g, s, l, a));
 		default: return new Color(new HSVA(r + g, s, v, a));
 	}
+}
+
+function format(color: Color): unknown {
+	return [
+		color.toNumber32Bit(),
+		color.toString(),
+		Color.Format.CSS.formatRGB(color),
+		Color.Format.CSS.formatRGBA(color),
+		Color.Format.CSS.formatHSL(color),
+		Color.Format.CSS.formatHSLA(color),
+		Color.Format.CSS.formatHex(color),
+		Color.Format.CSS.formatHexA(color),
+		Color.Format.CSS.formatHexA(color, true),
+	];
 }
 
 function describe(color: Color | null): unknown {

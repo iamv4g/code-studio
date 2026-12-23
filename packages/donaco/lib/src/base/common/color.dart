@@ -340,7 +340,7 @@ class EditorColor._(final Rgba rgba, final Hsla? _hsla, final Hsva? _hsva) {
   /// [factor]: 0 means this color, 1 means the input color, 0.5 means equal
   /// mix.
   EditorColor mix(EditorColor color, [double factor = 0.5]) {
-    final normalize = factor.clamp(0, 1);
+    final normalize = factor.isNaN ? factor : factor.clamp(0, 1);
     final other = color.rgba;
 
     final r = rgba.r + (other.r - rgba.r) * normalize;
@@ -393,34 +393,39 @@ class EditorColor._(final Rgba rgba, final Hsla? _hsla, final Hsva? _hsva) {
   }
 
   /// The color as 0xRRGGBBAA.
-  int toNumber32Bit() =>
+  int toNumber32Bit() => _number32Bit;
+
+  late final int _number32Bit =
       // Not with shifts, whose result has a sign on the web.
       ((rgba.r * 0x100 + rgba.g) * 0x100 + rgba.b) * 0x100 +
-      (rgba.a * 0xFF).toInt();
+      (rgba.a.isNaN ? 0 : (rgba.a * 0xFF).toInt());
 
   /// Returns this color, made lighter if it is not lighter than [relative].
   ///
-  /// A [factor] of 0 counts as 0.5.
+  /// A [factor] that is 0 or not a number counts as 0.5.
   EditorColor toLighterThan(EditorColor relative, [double factor = 0.5]) {
     if (isLighterThan(relative)) {
       return this;
     }
     final lum1 = relativeLuminance;
     final lum2 = relative.relativeLuminance;
-    return lighten((factor == 0 ? 0.5 : factor) * (lum2 - lum1) / lum2);
+    return lighten(_factorOrHalf(factor) * (lum2 - lum1) / lum2);
   }
 
   /// Returns this color, made darker if it is not darker than [relative].
   ///
-  /// A [factor] of 0 counts as 0.5.
+  /// A [factor] that is 0 or not a number counts as 0.5.
   EditorColor toDarkerThan(EditorColor relative, [double factor = 0.5]) {
     if (isDarkerThan(relative)) {
       return this;
     }
     final lum1 = relativeLuminance;
     final lum2 = relative.relativeLuminance;
-    return darken((factor == 0 ? 0.5 : factor) * (lum1 - lum2) / lum1);
+    return darken(_factorOrHalf(factor) * (lum1 - lum2) / lum1);
   }
+
+  static double _factorOrHalf(double factor) =>
+      factor == 0 || factor.isNaN ? 0.5 : factor;
 
   static final white = EditorColor(Rgba(255, 255, 255));
   static final black = EditorColor(Rgba(0, 0, 0));
@@ -454,7 +459,8 @@ class EditorColor._(final Rgba rgba, final Hsla? _hsla, final Hsva? _hsva) {
     return 'hsla($h, ${_percent(s)}, ${_percent(l)}, ${a.toStringAsFixed(2)})';
   }
 
-  static String _percent(double value) => '${(value * 100).round()}%';
+  static String _percent(double value) =>
+      value.isNaN ? 'NaN%' : '${(value * 100).round()}%';
 
   static String _toTwoDigitHex(int n) => n.toRadixString(16).padLeft(2, '0');
 
@@ -469,11 +475,15 @@ class EditorColor._(final Rgba rgba, final Hsla? _hsla, final Hsva? _hsva) {
   /// #RRGGBB
   String formatHexA({bool compact = false}) => compact && isOpaque
       ? formatHex()
-      : formatHex() + _toTwoDigitHex((rgba.a * 255).round());
+      : formatHex() +
+            // As upstream writes it.
+            (rgba.a.isNaN ? '0NaN' : _toTwoDigitHex((rgba.a * 255).round()));
 
   /// The default format will use HEX if opaque and RGBA otherwise.
   @override
-  String toString() => isOpaque ? formatHex() : formatRgba();
+  String toString() => _formatted;
+
+  late final String _formatted = isOpaque ? formatHex() : formatRgba();
 
   /// Parse a CSS color and return a [EditorColor], or null if it is none.
   ///
