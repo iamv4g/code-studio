@@ -7,8 +7,10 @@ import { columnRange } from './columnRange.js';
 import { editOperation } from './editOperation.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
+import { intervalTree } from './intervalTree.js';
 import { lineEdit } from './lineEdit.js';
 import { lineRange } from './lineRange.js';
+import { modelUtils } from './modelUtils.js';
 import { offsetRange } from './offsetRange.js';
 import { pieceTree } from './pieceTree.js';
 import { position } from './position.js';
@@ -35,8 +37,10 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	editOperation,
 	eolCounter,
 	errors,
+	intervalTree,
 	lineEdit,
 	lineRange,
+	modelUtils,
 	offsetRange,
 	pieceTree,
 	position,

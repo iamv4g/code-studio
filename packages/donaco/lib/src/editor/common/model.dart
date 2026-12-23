@@ -29,6 +29,16 @@ enum DefaultEndOfLine {
 /// asked for.
 class const FindMatch(final Range range, final List<String?>? matches);
 
+/// Describes the behavior of decorations when typing/editing near their edges.
+/// Note: Please do not edit the order, as it carefully matches
+/// `DecorationRangeBehavior`
+enum TrackedRangeStickiness {
+  alwaysGrowsWhenTypingAtEdges,
+  neverGrowsWhenTypingAtEdges,
+  growsOnlyWhenTypingBefore,
+  growsOnlyWhenTypingAfter,
+}
+
 /// Text snapshot that works like an iterator.
 abstract interface class ITextSnapshot {
   /// Returns the next part of the text, of roughly 64 KB, or null when finished.
