@@ -72,7 +72,7 @@ The decorations are not there yet, nor the parts for tokens, brackets and guides
 - They answer what upstream answers for a language without a tokenizer and without brackets: the default token and no brackets. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up. The guides always throw, because every text has them.
 - `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They only add decorations.
 - The upstream tests that need real tokens or brackets are open at those units, not excused.
-- The scenario `textModel` leaves out what they answer, and says so.
+- The scenario `textModel` leaves out what they answer, and says so. Open for the port of `tokenizationTextModelPart.ts`: it has to bring its answers into the scenario, and the call of `onBeforeDetached` on a model that a listener has disposed of, where upstream throws.
 
 Differences from upstream:
 
@@ -81,7 +81,7 @@ Differences from upstream:
 - **The constructor takes the name of a language, not an `ILanguageSelection`.** To follow a selection from the start, create the model with its language and call `setLanguageSelection`.
 - **`edit` passes its `reason` on.** Upstream has the option and forgets it, so that the event always says `unknown`. Agreed with the coordinator on 2026-12-24; only code that reads the reason of an event can see it.
 - **A search in an empty list of ranges finds nothing.** Upstream throws a `TypeError`. `findNextMatch` also leaves out a search of upstream whose result is not used.
-- **A view model that is registered while the others hear of a change does not hear of that change.** It was made with the new text. Upstream tells it, because a JavaScript `Set` also visits what is added during the loop. One that is unregistered meanwhile hears nothing in both.
+- **A view model that is registered while the others hear of a change does not hear of that change.** It was made with the text after it. Upstream tells it, because a JavaScript `Set` also visits what is added during the loop. There `ViewModelLinesFromProjectedModel` drops such an event by its version, but `ViewModelLinesFromModelAsIs`, for a file that is too large for tokens, does not, and the layout then counts the inserted or deleted lines twice. One that is unregistered meanwhile hears nothing in both. Agreed with the coordinator on 2026-12-24.
 - **The event of the content is fired without the raw one.** Upstream has both in one object, and at the end of an undo sets the selections in the raw one again, which nobody reads any more: the view models get it before.
 - **`onDidChangeDecorations` is asked for once for each edit**, not once for each change in it. It is deferred to the end anyway, so that the listeners hear it once in both.
 - **A line and a column are integers.** `NaN`, fractions and `undefined`, for which upstream has five tests, do not compile. Those have rows in `excused_tests.tsv`.

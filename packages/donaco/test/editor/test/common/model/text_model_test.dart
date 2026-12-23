@@ -825,6 +825,7 @@ void main() {
       expect(m.validatePosition(const Position(30, 30)), const Position(2, 9));
 
       expect(
+        // Upstream has -123.123 and -0.5 here, and other fractions below.
         m.validatePosition(const Position(-123, -1)),
         const Position(1, 1),
       );

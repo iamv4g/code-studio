@@ -168,27 +168,50 @@ void main() {
       expect(model.getValue(), 'zyx');
     });
 
-    test('do not go to a view model that is unregistered meanwhile, nor to '
-        'one that is new', () {
+    test('do not go to a view model that an earlier one has unregistered', () {
       final model = create('x');
       final log = <String>[];
       final b = _ViewModel('b', log.add);
-      final c = _ViewModel('c', log.add);
-      late final IViewModel a;
-      a = _ViewModel('a', (name) {
+      final a = _ViewModel('a', (name) {
         log.add(name);
-        model
-          ..unregisterViewModel(b)
-          ..registerViewModel(c);
+        model.unregisterViewModel(b);
       });
       model
         ..registerViewModel(a)
         ..registerViewModel(b)
         ..applyEdits([replace(1, 1, 1, 1, 'y')]);
       expect(log, ['a', 'a emit']);
+      // Between the two calls it hears the first only.
       log.clear();
-      model.applyEdits([replace(1, 1, 1, 1, 'z')]);
-      expect(log, ['a', 'c', 'a emit', 'c emit']);
+      model
+        ..registerViewModel(b)
+        ..unregisterViewModel(a)
+        ..registerViewModel(
+          _ViewModel('c', (name) {
+            log.add(name);
+            model.unregisterViewModel(b);
+          }),
+        )
+        ..applyEdits([replace(1, 1, 1, 1, 'z')]);
+      expect(log, ['b', 'c', 'c emit']);
+    });
+
+    test('do not go to a view model that is new, because it was made with the '
+        'text after the change', () {
+      final model = create('1\n2');
+      _LineCounter? counter;
+      model
+        ..registerViewModel(
+          _ViewModel('a', (_) {
+            if (counter == null) {
+              model.registerViewModel(counter = _LineCounter(model.lineCount));
+            }
+          }),
+        )
+        ..applyEdits([replace(2, 1, 2, 1, 'a\nb\n')]);
+      expect((counter!.count, model.lineCount), (4, 4));
+      model.applyEdits([replace(1, 1, 3, 1, '')]);
+      expect((counter!.count, model.lineCount), (2, 2));
     });
 
     test('name the reason of the change', () {
@@ -984,6 +1007,27 @@ class _ViewModel(final String _name, final void Function(String) _told)
   @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
       _told('$_name emit');
+}
+
+/// Counts the lines of a model by its events, as the layout of a view does.
+class _LineCounter(var int count) implements IViewModel {
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) {
+    final raw =
+        (event as InternalModelContentChangeEvent).rawContentChangedEvent;
+    for (final change in raw.changes) {
+      if (change is ModelRawLinesInserted) {
+        count += change.count;
+      } else if (change is ModelRawLinesDeleted) {
+        count -= change.toLineNumber - change.fromLineNumber + 1;
+      }
+    }
+  }
+
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
 }
 
 class _RawViewModel(final void Function(ModelRawContentChangedEvent) _told)
