@@ -17,24 +17,28 @@ class PieceTreeScenario extends Scenario {
     ...['\r\n', '😀', '\ud83d', '\ude00', '\u05d0', '\u2028', '\t', 'ſ'],
   ];
 
-  /// With their flags: ignore case, multiline and unicode.
+  /// With the text for a simple search and their flags.
   static const _patterns = [
-    ('a', '', false, false, false),
-    ('ab', 'ab', false, false, true),
-    ('b', '', true, true, true),
-    (r'\ba', '', true, false, true),
-    (r'^a|b$', '', false, true, true),
-    ('^a', '', false, false, false),
-    ('(?<=a)b', '', false, false, true),
-    ('(?<!a)b', '', false, false, false),
-    ('', '', false, false, true),
-    ('', '', false, false, false),
-    ('a*', '', false, false, true),
-    ('(a)|(b)', '', false, false, true),
-    ('[^a]', '', false, false, true),
-    (r'\W', '', false, false, false),
-    (r'\n', '', false, false, true),
-    ('.', '', true, false, true),
+    ('a', '', ''),
+    ('ab', 'ab', 'u'),
+    ('b', '', 'imu'),
+    (r'\ba', '', 'iu'),
+    (r'^a|b$', '', 'mu'),
+    ('^a', '', ''),
+    ('(?<=a)b', '', 'u'),
+    ('(?<!a)b', '', ''),
+    ('', '', 'u'),
+    ('', '', ''),
+    ('a*', '', 'u'),
+    ('(a)|(b)', '', 'u'),
+    ('[^a]', '', 'u'),
+    (r'\W', '', ''),
+    (r'\n', '', 'u'),
+    ('.', '', 'iu'),
+    ('(?<=a.b)a', '', 'su'),
+    (r'(?<=(b|\n)a)[^]', '', ''),
+    (r'(a|b)\1', '', 'iu'),
+    ('b.+a', '', 's'),
   ];
 
   @override
@@ -73,7 +77,7 @@ class PieceTreeScenario extends Scenario {
       'pattern': rng.below(_patterns.length),
       'wholeWord': rng.below(3) == 0,
       'capture': rng.below(2) == 0,
-      'limit': rng.below(3) == 0 ? 1 + rng.below(4) : 1000,
+      'limit': rng.below(3) == 0 ? rng.below(5) : 1000,
       'range': [rng.below(1000000), rng.below(1000000)],
     };
   }
@@ -164,14 +168,14 @@ class PieceTreeScenario extends Scenario {
       return results;
     }
 
-    final (pattern, simple, ignoreCase, multiLine, unicode) =
-        _patterns[number('pattern')];
+    final (pattern, simple, flags) = _patterns[number('pattern')];
     final searchData = SearchData(
       RegExp(
         pattern,
-        caseSensitive: !ignoreCase,
-        multiLine: multiLine,
-        unicode: unicode,
+        caseSensitive: !flags.contains('i'),
+        multiLine: flags.contains('m'),
+        unicode: flags.contains('u'),
+        dotAll: flags.contains('s'),
       ),
       flag('wholeWord')
           ? WordCharacterClassifier(kUsualWordSeparators, const [])
@@ -229,8 +233,8 @@ class PieceTreeScenario extends Scenario {
   static String _nearestChunk(PieceTreeBase tree, int offset) =>
       tree.length == 0 ? '' : tree.getNearestChunk(offset);
 
-  /// Both sides throw when the `\n` of a `\r\n` was deleted and the search
-  /// starts in the line after it, see `port/notes/model.md`.
+  /// Both sides may throw when a `\r\n` was taken apart and the search starts in
+  /// the line after it, see `port/notes/model.md`.
   static Object _findMatches(
     PieceTreeBase tree,
     Range range,

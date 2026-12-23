@@ -38,6 +38,10 @@ const patterns: [RegExp, string | null][] = [
 	[/\W/g, null],
 	[/\n/gu, null],
 	[/./giu, null],
+	[/(?<=a.b)a/gsu, null],
+	[/(?<=(b|\n)a)[^]/g, null],
+	[/(a|b)\1/giu, null],
+	[/b.+a/gs, null],
 ];
 
 function short(text: string): string {

@@ -181,6 +181,18 @@ void main() {
       expect(tree.getValueInRange(const Range(1, 1, 4, 2), '\n'), 'a\nb\nc\nd');
     });
 
+    test('ends a range at the end of the line', () {
+      final tree = _tree(['ab\nc']);
+      expect(tree.getValueInRange(const Range(1, 1, 1, 9)), 'ab\n');
+    });
+
+    test('gives the lines when a piece starts inside of a line ending', () {
+      final tree = _tree(['a\r\nb\r\n'], eol: '\r\n', eolNormalized: true)
+        ..delete(0, 2);
+      expect(tree.getLinesRawContent(), '\nb\r\n');
+      expect(tree.getLinesContent(), ['', 'b', '']);
+    });
+
     test('does nothing when nothing is deleted', () {
       final tree = _tree(['ab'])
         ..delete(1, 0)
@@ -305,6 +317,57 @@ void main() {
       expect(find(tree, RegExp('^a', multiLine: true), range: range), [
         (2, 1, 2),
       ]);
+    });
+
+    test('sees all of the text before the range that a lookbehind needs', () {
+      expect(
+        find(
+          _tree(['xyzab']),
+          RegExp('(?<=xyz)a'),
+          range: const Range(1, 4, 1, 6),
+        ),
+        [(1, 4, 5)],
+      );
+    });
+
+    test('sees a whole surrogate pair before the range', () {
+      expect(
+        find(
+          _tree(['a😀b']),
+          RegExp(r'\b.', unicode: true),
+          range: const Range(1, 3, 1, 5),
+        ),
+        [(1, 2, 4), (1, 4, 5)],
+        reason: 'as upstream: the match starts before the range',
+      );
+    });
+
+    test('sees nothing before the range with word separators', () {
+      final tree = _tree(['xab']);
+      const range = Range(1, 2, 1, 4);
+      expect(find(tree, RegExp('(?<!x)ab'), range: range, wholeWords: true), [
+        (1, 2, 4),
+      ]);
+    });
+
+    test('ends at the end of the range in a line of several pieces', () {
+      final tree = _tree(['aa', 'aa\na', 'aaa']);
+      for (final simple in [null, 'a']) {
+        expect(
+          find(
+            tree,
+            RegExp('a'),
+            simple: simple,
+            range: const Range(1, 2, 2, 3),
+          ),
+          [(1, 2, 3), (1, 3, 4), (1, 4, 5), (2, 1, 2), (2, 2, 3)],
+        );
+      }
+    });
+
+    test('knows the line of a match in a later piece', () {
+      final tree = _tree(['x\nx', 'x\nx\na\nx', 'x\na\nx']);
+      expect(find(tree, RegExp('a')), [(4, 1, 2), (6, 1, 2)]);
     });
 
     test('finds only what is in the range', () {
