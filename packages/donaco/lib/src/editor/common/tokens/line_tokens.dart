@@ -2,22 +2,12 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../base/common/errors.dart';
+import '../core/clamped_substring.dart';
 import '../core/position.dart';
 import '../core/ranges/offset_range.dart';
 import '../encoded_token_attributes.dart';
 import '../languages.dart';
 import '../model.dart';
-
-/// Returns the part of [text] between two offsets, in either order. What is
-/// outside of the text is cut.
-///
-/// Tokens may be older than the text of their line. [LineTokens] reports that
-/// and goes on.
-String _substring(String text, int start, int end) {
-  start = start.clamp(0, text.length);
-  end = end.clamp(0, text.length);
-  return text.substring(math.min(start, end), math.max(start, end));
-}
 
 /// The tokens of a line, or of a part of it, for the view.
 abstract interface class IViewLineTokens {
@@ -239,7 +229,7 @@ class LineTokens(
               nextOriginalTokenEndOffset <= nextInsertToken.offset)) {
         // original token ends before next insert token
         text.write(
-          _substring(_text, originalEndOffset, nextOriginalTokenEndOffset),
+          _text.clampedSubstring(originalEndOffset, nextOriginalTokenEndOffset),
         );
         newTokens
           ..add(text.length)
@@ -250,7 +240,7 @@ class LineTokens(
         if (nextInsertToken.offset > originalEndOffset) {
           // insert token is in the middle of the next token.
           text.write(
-            _substring(_text, originalEndOffset, nextInsertToken.offset),
+            _text.clampedSubstring(originalEndOffset, nextInsertToken.offset),
           );
           newTokens
             ..add(text.length)
@@ -300,8 +290,10 @@ class LineTokens(
   }
 
   @override
-  String getTokenText(int tokenIndex) =>
-      _substring(_text, getStartOffset(tokenIndex), getEndOffset(tokenIndex));
+  String getTokenText(int tokenIndex) => _text.clampedSubstring(
+    getStartOffset(tokenIndex),
+    getEndOffset(tokenIndex),
+  );
 
   @override
   void forEach(void Function(int tokenIndex) callback) {
@@ -351,7 +343,7 @@ class _SliceLineTokens(
 
   @override
   String get lineContent =>
-      _substring(_source.lineContent, _startOffset, _endOffset);
+      _source.lineContent.clampedSubstring(_startOffset, _endOffset);
 
   @override
   bool equals(IViewLineTokens other) =>
@@ -403,10 +395,16 @@ class _SliceLineTokens(
     final tokenEndOffset = _source.getEndOffset(adjustedTokenIndex);
     var text = _source.getTokenText(adjustedTokenIndex);
     if (tokenStartOffset < _startOffset) {
-      text = _substring(text, _startOffset - tokenStartOffset, text.length);
+      text = text.clampedSubstring(
+        _startOffset - tokenStartOffset,
+        text.length,
+      );
     }
     if (tokenEndOffset > _endOffset) {
-      text = _substring(text, 0, text.length - (tokenEndOffset - _endOffset));
+      text = text.clampedSubstring(
+        0,
+        text.length - (tokenEndOffset - _endOffset),
+      );
     }
     return text;
   }

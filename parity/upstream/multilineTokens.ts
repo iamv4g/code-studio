@@ -1,7 +1,14 @@
+import { errorHandler, setUnexpectedErrorHandler } from '../../upstream/src/vs/base/common/errors.js';
+import { countEOL } from '../../upstream/src/vs/editor/common/core/misc/eolCounter.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
+import { ILanguageIdCodec } from '../../upstream/src/vs/editor/common/languages.js';
+import { ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import { ContiguousMultilineTokens } from '../../upstream/src/vs/editor/common/tokens/contiguousMultilineTokens.js';
 import { ContiguousMultilineTokensBuilder } from '../../upstream/src/vs/editor/common/tokens/contiguousMultilineTokensBuilder.js';
+import { ContiguousTokensStore } from '../../upstream/src/vs/editor/common/tokens/contiguousTokensStore.js';
+import { LineTokens } from '../../upstream/src/vs/editor/common/tokens/lineTokens.js';
 import { SparseMultilineTokens } from '../../upstream/src/vs/editor/common/tokens/sparseMultilineTokens.js';
+import { SparseTokensStore } from '../../upstream/src/vs/editor/common/tokens/sparseTokensStore.js';
 
 type Operation = [kind: number, place: number, startLineNumber: number, startColumn: number, endLineNumber: number, endColumn: number, text: string];
 
@@ -65,4 +72,72 @@ export function sparseTokens({ startLineNumber, tokens, operations }: { startLin
 		result.push(pieces.map(sparseState));
 	}
 	return result;
+}
+
+const codec: ILanguageIdCodec = {
+	encodeLanguageId: languageId => Number(languageId.substring(1)),
+	decodeLanguageId: languageId => `l${languageId}`,
+};
+
+function tokensOf(tokens: LineTokens): number[] {
+	const result: number[] = [];
+	for (let i = 0; i < tokens.getCount(); i++) {
+		result.push(tokens.getEndOffset(i), tokens.getMetadata(i));
+	}
+	return result;
+}
+
+export function sparseTokensStore({ line: numbers, operations }: { line: number[]; operations: [Operation, [number, number[]][], number][] }): unknown {
+	const line = new LineTokens(new Uint32Array(numbers), 'a'.repeat(numbers.at(-2)!), codec);
+	const store = new SparseTokensStore(codec);
+	return operations.map(([[kind, , startLineNumber, startColumn, endLineNumber, endColumn, text], pieces, isComplete]) => {
+		const range = new Range(startLineNumber, startColumn, endLineNumber, endColumn);
+		const tokens = pieces.map(([start, tokens]) => SparseMultilineTokens.create(start, new Uint32Array(tokens)));
+		let changed: string | null = null;
+		if (kind === 0) {
+			store.set(tokens, isComplete === 1);
+		} else if (kind < 3) {
+			changed = store.setPartial(range, tokens).toString();
+		} else {
+			const [eolCount, firstLineLength, lastLineLength] = countEOL(text);
+			store.acceptEdit(range, eolCount, firstLineLength, lastLineLength, text.length > 0 ? text.charCodeAt(0) : 0);
+		}
+		return [changed, store.isEmpty(), store.isComplete(), ...Array.from({ length: 12 }, (_, i) => tokensOf(store.addSparseTokens(i + 1, line)))];
+	});
+}
+
+type StoreStep =
+	| ['set', lengths: number[], line: number, tokens: number[] | null]
+	| ['multi', lengths: number[], blocks: [number, number[][]][]]
+	| ['edit', lengths: number[], range: [number, number, number, number], eolCount: number, firstLineLength: number];
+
+export function contiguousTokensStore({ steps }: { steps: StoreStep[] }): unknown {
+	// Edits can leave a line with tokens that end before it, which is reported.
+	let errors = 0;
+	const previous = errorHandler.getUnexpectedErrorHandler();
+	setUnexpectedErrorHandler(() => errors++);
+	try {
+		const states = storeStates(steps);
+		return [states, errors];
+	} finally {
+		setUnexpectedErrorHandler(previous);
+	}
+}
+
+function storeStates(steps: StoreStep[]): unknown[] {
+	const store = new ContiguousTokensStore(codec);
+	return steps.map(step => {
+		const lengths = step[1];
+		let result: unknown = null;
+		if (step[0] === 'set') {
+			result = store.setTokens('l1', step[2], lengths[step[2]], step[3] && new Uint32Array(step[3]), true);
+		} else if (step[0] === 'multi') {
+			const model = { getLanguageId: () => 'l1', getLineLength: (lineNumber: number) => lengths[lineNumber - 1] } as unknown as ITextModel;
+			const blocks = step[2].map(([start, lines]) => new ContiguousMultilineTokens(start, lines.map(line => new Uint32Array(line))));
+			result = store.setMultilineTokens(blocks, model).changes.map(change => [change.fromLineNumber, change.toLineNumber]);
+		} else {
+			store.acceptEdit(new Range(...step[2]), step[3], step[4]);
+		}
+		return [result, store.hasTokens, ...lengths.map((length, i) => tokensOf(store.getTokens('l1', i, 'a'.repeat(length))))];
+	});
 }

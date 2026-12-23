@@ -14,6 +14,7 @@ import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
 import 'scenarios/interval_tree.dart';
+import 'scenarios/language_supports.dart';
 import 'scenarios/lifecycle.dart';
 import 'scenarios/line_edit.dart';
 import 'scenarios/line_range.dart';
@@ -50,12 +51,15 @@ const scenarios = <Scenario>[
   ColorScenario(),
   ColumnRangeScenario(),
   ContiguousTokensScenario(),
+  ContiguousTokensStoreScenario(),
   DebounceScenario(),
   EditOperationScenario(),
   EolCounterScenario(),
   ErrorsScenario(),
   EventScenario(),
   IntervalTreeScenario(),
+  LanguageBracketsScenario(),
+  LanguageSupportsScenario(),
   LifecycleScenario(),
   LineEditScenario(),
   LineRangeScenario(),
@@ -73,6 +77,7 @@ const scenarios = <Scenario>[
   RgbaScenario(),
   SelectionScenario(),
   SparseTokensScenario(),
+  SparseTokensStoreScenario(),
   StringEditScenario(),
   StringsScenario(),
   TextBufferScenario(),

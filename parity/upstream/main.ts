@@ -12,6 +12,7 @@ import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
 import { intervalTree } from './intervalTree.js';
+import { languageBrackets, languageSupports } from './languageSupports.js';
 import { lifecycle } from './lifecycle.js';
 import { lineEdit } from './lineEdit.js';
 import { lineRange } from './lineRange.js';
@@ -19,7 +20,7 @@ import { lineTokens } from './lineTokens.js';
 import { linkedList } from './linkedList.js';
 import { liveMap } from './liveMap.js';
 import { modelUtils } from './modelUtils.js';
-import { contiguousTokens, sparseTokens } from './multilineTokens.js';
+import { contiguousTokens, contiguousTokensStore, sparseTokens, sparseTokensStore } from './multilineTokens.js';
 import { offsetRange } from './offsetRange.js';
 import { path } from './path.js';
 import { pieceTree } from './pieceTree.js';
@@ -48,12 +49,15 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	color,
 	columnRange,
 	contiguousTokens,
+	contiguousTokensStore,
 	debounce,
 	editOperation,
 	eolCounter,
 	errors,
 	event,
 	intervalTree,
+	languageBrackets,
+	languageSupports,
 	lifecycle,
 	lineEdit,
 	lineRange,
@@ -71,6 +75,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	rgba,
 	selection,
 	sparseTokens,
+	sparseTokensStore,
 	stringEdit,
 	strings: stringsScenario,
 	textBuffer,

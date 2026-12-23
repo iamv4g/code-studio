@@ -5,6 +5,7 @@ import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens_builder.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_tokens_editing.dart';
+import 'package:donaco/src/editor/common/tokens/contiguous_tokens_store.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:test/test.dart';
 
@@ -30,14 +31,17 @@ Uint32List _toTokens(_Tokens tokens, int lineLength) {
 /// The end offset and the color of each token. As in a text model, a line
 /// without tokens has one with the default color.
 List<(int, int)> _render(Uint32List? tokens, String line) {
-  final lineTokens = tokens == null || tokens.isEmpty
-      ? LineTokens.empty(line, TestLanguageIdCodec())
-      : LineTokens(tokens, line, TestLanguageIdCodec());
-  return [
-    for (var i = 0; i < lineTokens.count; i++)
-      (lineTokens.getEndOffset(i), lineTokens.getForeground(i).value),
-  ];
+  return _renderLine(
+    tokens == null || tokens.isEmpty
+        ? LineTokens.empty(line, TestLanguageIdCodec())
+        : LineTokens(tokens, line, TestLanguageIdCodec()),
+  );
 }
+
+List<(int, int)> _renderLine(LineTokens tokens) => [
+  for (var i = 0; i < tokens.count; i++)
+    (tokens.getEndOffset(i), tokens.getForeground(i).value),
+];
 
 ContiguousMultilineTokens _create(List<_Line> lines, {int start = 1}) =>
     ContiguousMultilineTokens(start, [
@@ -50,10 +54,22 @@ void _testApplyEdits(
   List<_Line> expected,
 ) {
   final tokens = _create(initial);
+  final store = ContiguousTokensStore(TestLanguageIdCodec());
+  for (final (i, (text, tokens)) in initial.indexed) {
+    store.setTokens('null', i, text.length, _toTokens(tokens, text.length));
+  }
 
   // The last edit first, as the text model does
   for (final (range, text) in edits.reversed) {
     tokens.applyEdit(range, text);
+    final (:eolCount, :firstLineLength, lastLineLength: _, eol: _) = countEol(
+      text,
+    );
+    store.acceptEdit(
+      range,
+      eolCount: eolCount,
+      firstLineLength: firstLineLength,
+    );
   }
 
   final edit = TextEdit([
@@ -65,16 +81,18 @@ void _testApplyEdits(
   expect(lines, [for (final (text, _) in expected) text]);
   expect(tokens.startLineNumber, 1);
   expect(tokens.endLineNumber, expected.length);
-  expect(
-    [
-      for (final (i, line) in lines.indexed)
-        _render(tokens.getLineTokens(i + 1), line),
-    ],
-    [
-      for (final (text, tokens) in expected)
-        _render(_toTokens(tokens, text.length), text),
-    ],
-  );
+  final rendered = [
+    for (final (text, tokens) in expected)
+      _render(_toTokens(tokens, text.length), text),
+  ];
+  expect([
+    for (final (i, line) in lines.indexed)
+      _render(tokens.getLineTokens(i + 1), line),
+  ], rendered);
+  expect([
+    for (final (i, line) in lines.indexed)
+      _renderLine(store.getTokens('null', i, line)),
+  ], rendered);
 }
 
 void main() {
