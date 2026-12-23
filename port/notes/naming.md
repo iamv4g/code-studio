@@ -3,7 +3,7 @@
 Names follow upstream, except:
 
 - **A static that takes an object of its class becomes a method of the object**, and when upstream has both, only the method remains: `Range.containsPosition(range, position)` is `range.containsPosition(position)`. Dart does not allow a static and an instance member with one name. Where the object may be null, the caller decides. Agreed with the owner on 2026-12-23; the suffix `Of` of before is gone.
-- **Where the two cannot be one, the static gets a name that says what it does:** `LineRange.join(list)` becomes `joinAll`. Other examples are `RangeMapping.join`, `EditorCommand.runEditorCommand`, `ReplacePiece.staticValue` and `PositionOrRange.position`. A named constructor clashes with an instance member in the same way.
+- **Where the two cannot be one, the static gets a name that says what it does:** `LineRange.join(list)` becomes `joinAll`. Other examples are `RangeMapping.join`, `EditorCommand.runEditorCommand` and `ReplacePiece.staticValue`. A named constructor clashes with an instance member in the same way.
 - **`getX()` becomes the getter `x`.** `isX()` keeps its name and becomes a getter.
 - **`with` becomes `copyWith`.** It is a reserved word.
 - **`toJSON` becomes `toJson`**, which `jsonEncode` calls.
@@ -47,3 +47,15 @@ To find the Dart form of an upstream call:
 | `OffsetRange.fromTo(start, end)` | `OffsetRange(start, end)` |
 | `OffsetRange.addRange(range, sortedRanges)` | `range.addTo(sortedRanges)` |
 | `Constants.MAX_UINT_8` and the others of `uint.ts` | `kMaxUint8` and so on, at the top of the file |
+| `IDimension` | `Dimension` |
+| `Point.equals(a, b)`, `Size2D.equals(a, b)` | `a == b` |
+| `Rect.fromLeftTopRightBottom(...)` | `Rect(...)` |
+| `rect.getLeftTop()` and the other corners, `getSize()` | `rect.leftTop`, `rect.size` |
+| `rect.getHorizontalRange()`, `getVerticalRange()` | `rect.horizontalRange`, `rect.verticalRange`, each a `PixelRange` |
+| `LineRange.subtract(a, b)` | `a.subtract(b)` |
+| `LineRange.join(list)` | `LineRange.joinAll(list)` |
+| `TextLength.lengthDiffNonNegative(start, end)` | `start.lengthDiffNonNegative(end)` |
+| `a.compare(b)` of `TextLength` | `a.compareTo(b)` |
+| `result.position` or `result.range` of `mapPosition` | A `switch` over `MappedPosition` and `MappedRange` |
+| `findLastIdxMonotonous(array, f, start, end)` | `findLastIdxMonotonous(array, f, startIdx: start, endIdxEx: end)` |
+| `Number.MAX_SAFE_INTEGER` | `kMaxSafeInteger` |

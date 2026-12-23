@@ -13,9 +13,11 @@ export 'src/editor/common/core/misc/text_model_defaults.dart';
 export 'src/editor/common/core/position.dart';
 export 'src/editor/common/core/range.dart';
 export 'src/editor/common/core/ranges/column_range.dart';
+export 'src/editor/common/core/ranges/line_range.dart';
 export 'src/editor/common/core/ranges/offset_range.dart';
 export 'src/editor/common/core/ranges/range_single_line.dart';
 export 'src/editor/common/core/selection.dart';
+export 'src/editor/common/core/text/text_length.dart';
 
 /// The VS Code release this package follows.
 const String kUpstreamVersion = '1.151.0';
