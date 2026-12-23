@@ -4,7 +4,7 @@ Names follow upstream, except:
 
 - **A static that takes an object of its class becomes a method of the object**, and when upstream has both, only the method remains: `Range.containsPosition(range, position)` is `range.containsPosition(position)`. Dart does not allow a static and an instance member with one name. Where the object may be null, the caller decides. Agreed with the owner on 2026-12-23; the suffix `Of` of before is gone.
 - **Where the two cannot be one, the static gets a name that says what it does:** `LineRange.join(list)` becomes `joinAll`. Other examples are `RangeMapping.join`, `EditorCommand.runEditorCommand` and `ReplacePiece.staticValue`. A named constructor clashes with an instance member in the same way.
-- **`getX()` becomes the getter `x`.** `isX()` keeps its name and becomes a getter.
+- **`getX()` becomes the getter `x`.** `getLinesContent()` and `getLinesRawContent()` of the piece tree and the text buffer are exceptions: they collect the whole text again with every call, so that they stay methods. `value` and `lines` of an `AbstractText` do so only in some of its classes. `isX()` keeps its name and becomes a getter.
 - **`with` becomes `copyWith`.** It is a reserved word.
 - **`toJSON` becomes `toJson`**, which `jsonEncode` calls.
 - Files are in snake case.
@@ -89,3 +89,11 @@ To find the Dart form of an upstream call:
 | `IWordAtPosition`, `IGetWordAtTextConfig`, `IntlWordSegmentData` | `WordAtPosition`, `GetWordAtTextConfig`, `WordSegment` |
 | `USUAL_WORD_SEPARATORS`, `DEFAULT_WORD_REGEXP` | `kUsualWordSeparators`, `kDefaultWordRegExp` |
 | `getMapForWordSeparators(separators, locales)` | `WordCharacterClassifier.forSeparators(separators, locales)` |
+| `tree.getEOL()`, `setEOL(eol)`, `getLength()`, `getLineCount()` | `tree.eol`, `setEol(eol)`, `length`, `lineCount` |
+| `tree.equal(other)` | `tree.hasSameTextAs(other)` |
+| `tree.root`, `rbInsertRight(tree, node, piece)`, `rbDelete(tree, node)` | `tree.tree.root`, `tree.tree.insertRight(node, piece)`, `tree.tree.delete(node)` |
+| `tree.iterate(node, callback)` | `for (final node in tree.tree.nodes)` |
+| `node.size_left`, `node.lf_left`, `piece.lineFeedCnt` | `node.sizeLeft`, `node.lineFeedsLeft`, `piece.lineFeedCount` |
+| `leftest(node)`, `righttest(node)`, `node.next()`, `node.prev()`, `SENTINEL` | `node.leftmost`, `node.rightmost`, `node.next`, `node.prev`, `kSentinel` |
+| `StringBuffer` of `pieceTreeBase.ts` | `TextChunk`, because `dart:core` has a `StringBuffer` |
+| `isCompletelyBasicASCII`, `containsRTL` of the builder | `isBasicAscii`, `containsRtl` |

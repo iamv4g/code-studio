@@ -12,6 +12,7 @@ import 'scenarios/errors.dart';
 import 'scenarios/line_edit.dart';
 import 'scenarios/line_range.dart';
 import 'scenarios/offset_range.dart';
+import 'scenarios/piece_tree.dart';
 import 'scenarios/position.dart';
 import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
@@ -38,6 +39,7 @@ const scenarios = <Scenario>[
   LineEditScenario(),
   LineRangeScenario(),
   OffsetRangeScenario(),
+  PieceTreeScenario(),
   PositionScenario(),
   RangeScenario(),
   RangeMappingScenario(),

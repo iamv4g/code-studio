@@ -10,6 +10,7 @@ import { errors } from './errors.js';
 import { lineEdit } from './lineEdit.js';
 import { lineRange } from './lineRange.js';
 import { offsetRange } from './offsetRange.js';
+import { pieceTree } from './pieceTree.js';
 import { position } from './position.js';
 import { range } from './range.js';
 import { rangeMapping } from './rangeMapping.js';
@@ -36,6 +37,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	lineEdit,
 	lineRange,
 	offsetRange,
+	pieceTree,
 	position,
 	range,
 	rangeMapping,

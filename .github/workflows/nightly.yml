@@ -34,7 +34,31 @@ jobs:
         env:
           SEED: ${{ github.run_id }}
         run: dart run parity/bin/parity.dart "--seed=$SEED" --cases=200000
+
+  faults:
+    name: faults (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: flutter pub get --enforce-lockfile
+      - run: npm ci --prefix parity --no-audit --no-fund
+      - run: dart run tools/fetch_upstream.dart
+      - run: dart run parity/bin/parity.dart
       - name: Faults are noticed
-        run: |
-          dart run parity/bin/parity.dart
-          dart run tools/mutate.dart
+        env:
+          PART: ${{ matrix.part }}
+        run: dart run tools/mutate.dart "--part=$PART"
