@@ -13,7 +13,7 @@ class PrefixSumComputer(
   var Uint32List _values,
 ) {
   /// The sum of the values up to each index, with the value there.
-  late Uint32List _prefixSum = Uint32List(_values.length);
+  Uint32List _prefixSum = Uint32List(_values.length);
 
   /// The sums up to this index can be trusted.
   int _validIndex = -1;

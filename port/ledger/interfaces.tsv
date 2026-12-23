@@ -16,8 +16,12 @@ src/vs/editor/common/core/text/positionToOffsetImpl.ts	IDeps	omitted		It hands o
 src/vs/editor/common/core/wordCharacterClassifier.ts	IntlWordSegmentData	value	WordSegment	Dart has no Intl.SegmentData, so that the class also stands for the segments between words, which the classifier leaves out.
 src/vs/editor/common/core/wordHelper.ts	IGetWordAtTextConfig	value	GetWordAtTextConfig	
 src/vs/editor/common/core/wordHelper.ts	IWordAtPosition	value	WordAtPosition	
+src/vs/editor/common/model/indentationGuesser.ts	IGuessedIndentation	value	GuessedIndentation	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	BufferCursor	value	BufferCursor	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	CacheEntry	value	_CacheEntry	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	NodePosition	value	_NodePosition	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	IReverseSingleEditOperation	omitted		A ValidEditOperation with the index to sort by, which the port keeps beside it in a record.
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	IValidatedEditOperation	value	ValidatedEditOperation	
+src/vs/editor/common/textModelGuides.ts	BracketGuideOptions	value	BracketGuideOptions	
+src/vs/editor/common/textModelGuides.ts	IActiveIndentGuideInfo	value	ActiveIndentGuideInfo	
+src/vs/editor/common/textModelGuides.ts	IGuidesTextModelPart	contract	IGuidesTextModelPart	

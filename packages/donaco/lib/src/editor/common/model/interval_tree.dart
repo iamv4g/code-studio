@@ -37,7 +37,7 @@ class IntervalNode(final String id, var int start, var int end) {
   int delta = 0;
 
   /// The largest [end] in this subtree.
-  late int maxEnd = end;
+  int maxEnd = end;
 
   NodeColor color = .red;
   late IntervalNode parent = this;
@@ -54,8 +54,8 @@ class IntervalNode(final String id, var int start, var int end) {
   bool _collapseOnReplaceEdit = false;
 
   int cachedVersionId = 0;
-  late int cachedAbsoluteStart = start;
-  late int cachedAbsoluteEnd = end;
+  int cachedAbsoluteStart = start;
+  int cachedAbsoluteEnd = end;
 
   /// The range of the cached offsets, once someone has asked for it.
   Range? range;
@@ -460,7 +460,11 @@ class IntervalTree {
         delta += child.parent.delta;
       }
     }
-    node.setCachedOffsets(node.start + delta, node.end + delta, cachedVersionId);
+    node.setCachedOffsets(
+      node.start + delta,
+      node.end + delta,
+      cachedVersionId,
+    );
   }
 
   /// Moves the intervals as the replacement of [length] characters at [offset]
@@ -834,8 +838,10 @@ class IntervalTree {
 
   static void _resetSentinel() => kSentinel
     ..parent = kSentinel
-    ..delta = 0 // optional
-    ..start = 0 // optional
+    ..delta =
+        0 // optional
+    ..start =
+        0 // optional
     ..end = 0; // optional
 
   // #endregion

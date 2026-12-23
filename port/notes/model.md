@@ -26,6 +26,21 @@
 - **`_getInverseEditRange` is not ported**: nothing calls it.
 - **`InternalModelContentChange` stands alone** until `mirrorTextModel.ts` brings `IModelContentChange`, which upstream's interface extends.
 
+## Interval tree
+
+- **The searches are recursive.** Upstream goes down and up again without recursion and marks the nodes it has visited, which it has to clear afterwards. The order of the nodes and what a search passes over are the same. A tree of a million nodes is at most 40 deep.
+- **A node keeps its flags in fields**, upstream in the bits of one number to save memory. `NodeColor` is that of the piece tree.
+- **`setOptions` is the setter `options`**, `setNodeStickiness` the field `stickiness`, `nodeAcceptEdit(node, ...)` the method `acceptEdit`, and `recomputeMaxEnd(node)` a method too. The editor needs `recomputeMaxEnd` after it has changed the offsets of a node itself, when it changes the line endings.
+- **The deltas are corrected past 2^30 as upstream**, although only a number on the web can overflow.
+
+## Prefix sums, indentation and guides
+
+- **`PrefixSumComputer` throws for an index outside of its values** where upstream converts it with `toUint32` and then does something without meaning, such as to say that it has changed a value that does not exist. As upstream, `getPrefixSum` takes an index after the last value for the last one, and one below 0 as no value.
+- **`ConstantTimePrefixSumComputer` takes over the list it is given**, as upstream: it changes the list, which must be growable.
+- **`guessIndentation` reads each line as a text.** Upstream reads the characters of a line with more than 65536 of them from the buffer, because V8 would copy the line first.
+- **An `IndentGuide` has `null` for a column that is not set**, upstream -1.
+- **`FixedArray` has the operators `[]` and `[]=`** for `get` and `set`.
+
 ## Search
 
 - **`Searcher` keeps `lastIndex` itself**, because a `RegExp` of Dart has none. A search that fails sets it to 0, as in JavaScript.
