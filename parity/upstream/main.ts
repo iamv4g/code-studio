@@ -2,6 +2,7 @@
 import { runBatches } from '../batches.mjs';
 import { arrays } from './arrays.js';
 import { arraysFind } from './arraysFind.js';
+import { bracketEdits, bracketLength, bracketTree } from './bracketTree.js';
 import { cancellation } from './cancellation.js';
 import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
@@ -45,6 +46,9 @@ import { words } from './words.js';
 const scenarios: Record<string, (input: any) => unknown> = {
 	arrays,
 	arraysFind,
+	bracketEdits,
+	bracketLength,
+	bracketTree,
 	cancellation,
 	charCode,
 	characterClassifier,

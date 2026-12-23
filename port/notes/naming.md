@@ -144,6 +144,20 @@ To find the Dart form of an upstream call:
 | `closing.getOpeningBrackets()`, `config.getBracketRegExp({ global: true })` | `closing.openingBrackets`, `config.bracketRegExp` |
 | `support.onEnter(autoIndent, previous, before, after)` | `support.onEnter(autoIndent, previousLineText: ..., beforeEnterText: ..., afterEnterText: ...)` |
 | `BracketsUtils.findPrevBracketInRange(...)` and the others | `findPrevBracketInRange(...)` and so on, functions of the file |
+| `toLength(lines, columns)`, `lengthZero`, `positionToLength(p)`, `lengthOfString(s)` | `Length(lines, columns)`, `Length.zero`, `Length.fromPosition(p)`, `Length.ofString(s)` |
+| `lengthDiff(startLine, startColumn, endLine, endColumn)` | `Length.between(startLineCount: ..., ...)` |
+| `lengthToObj(l)`, `lengthToPosition(l)`, `lengthsToRange(a, b)` | `l.toTextLength()`, `l.toPosition()`, `a.toRange(b)` |
+| `lengthAdd(a, b)`, `sumLengths(items, f)`, `lengthMax(a, b)` | `a.add(b)`, `Length.sum(items, f)`, `Length.max(a, b)` |
+| `lengthDiffNonNegative(a, b)`, `lengthEquals(a, b)`, `lengthCompare(a, b)`, `lengthIsZero(l)` | `a.lengthDiffNonNegative(b)`, `a == b`, `a.compareTo(b)`, `l.isZero` |
+| `lengthLessThan`, `lengthLessThanEqual`, `lengthGreaterThanEqual` | `isLessThan`, `isLessThanOrEqualTo`, `isGreaterThanOrEqualTo` |
+| `lengthGetLineCount(l)`, `lengthGetColumnCountIfZeroLineCount(l)` | `l.lineCount`, `l.columnCount` |
+| `SmallImmutableSet.getEmpty()`, `a.equals(b)` | `SmallImmutableSet.empty`, `a == b` |
+| `set.add(value, provider)`, `set.has(value, provider)` | `set.add(provider.getKey(value))`, `set.has(provider.getKey(value))`; for ids of brackets `set.add(id)` |
+| `provider.keys()` | `provider.values` |
+| `node.kind === AstNodeKind.List` | `node is ListAstNode`, or a `switch` over the node |
+| `PairAstNode.create(...)`, `BracketAstNode.create(...)`, `ListAstNode.create(items, immutable)`, `getEmpty()` | `PairAstNode(...)`, `BracketAstNode(...)`, `ListAstNode(items, immutable: ...)`, `ListAstNode.empty()` |
+| `concat23TreesOfSameHeight(items, createImmutableLists)` | `concat23TreesOfSameHeight(items, createImmutableLists: ...)` |
+| `model.getOptions()` | `model.options` |
 | `event(listener)`, `event(this.f, this, store)` | `event.listen(listener)`, `store.add(event.listen(_f))` |
 | `emitter.fire()` of an `Event<void>` | `emitter.fire(null)` |
 | `emitter.hasListeners()` | `emitter.hasListeners` |
