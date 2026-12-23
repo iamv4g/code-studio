@@ -13,8 +13,10 @@ import 'scenarios/interval_tree.dart';
 import 'scenarios/lifecycle.dart';
 import 'scenarios/line_edit.dart';
 import 'scenarios/line_range.dart';
+import 'scenarios/line_tokens.dart';
 import 'scenarios/live_map.dart';
 import 'scenarios/model_utils.dart';
+import 'scenarios/multiline_tokens.dart';
 import 'scenarios/offset_range.dart';
 import 'scenarios/piece_tree.dart';
 import 'scenarios/position.dart';
@@ -38,6 +40,7 @@ const scenarios = <Scenario>[
   CharCodeScenario(),
   CharacterClassifierScenario(),
   ColumnRangeScenario(),
+  ContiguousTokensScenario(),
   EditOperationScenario(),
   EolCounterScenario(),
   ErrorsScenario(),
@@ -45,6 +48,7 @@ const scenarios = <Scenario>[
   LifecycleScenario(),
   LineEditScenario(),
   LineRangeScenario(),
+  LineTokensScenario(),
   LiveMapScenario(),
   ModelUtilsScenario(),
   OffsetRangeScenario(),
@@ -55,6 +59,7 @@ const scenarios = <Scenario>[
   RectScenario(),
   RgbaScenario(),
   SelectionScenario(),
+  SparseTokensScenario(),
   StringEditScenario(),
   StringsScenario(),
   TextBufferScenario(),

@@ -255,11 +255,11 @@ src/vs/editor/common/editorCommon.ts	donaco	todo	783
 src/vs/editor/common/editorContextKeys.ts	donaco	todo	101			
 src/vs/editor/common/editorFeatures.ts	donaco	todo	29			
 src/vs/editor/common/editorTheme.ts	donaco	todo	34			
-src/vs/editor/common/encodedTokenAttributes.ts	donaco	todo	193			
+src/vs/editor/common/encodedTokenAttributes.ts	donaco	verified	193	packages/donaco/lib/src/editor/common/encoded_token_attributes.dart	packages/donaco/test/editor/test/common/encoded_token_attributes_test.dart;packages/donaco/test/editor/test/common/core/line_tokens_test.dart	
 src/vs/editor/common/inputMode.ts	donaco	todo	27			
 src/vs/editor/common/languageFeatureRegistry.ts	donaco	todo	244			
 src/vs/editor/common/languageSelector.ts	donaco	todo	159			
-src/vs/editor/common/languages.ts	donaco	todo	2718			
+src/vs/editor/common/languages.ts	donaco	todo	2718	packages/donaco/lib/src/editor/common/languages.dart		Only ILanguageIdCodec, which the tokens need, is in the Dart file
 src/vs/editor/common/languages/autoIndent.ts	donaco	todo	477			
 src/vs/editor/common/languages/defaultDocumentColorsComputer.ts	donaco	todo	152			
 src/vs/editor/common/languages/enterAction.ts	donaco	todo	65			
@@ -280,7 +280,7 @@ src/vs/editor/common/languages/supports/onEnter.ts	donaco	todo	135
 src/vs/editor/common/languages/supports/richEditBrackets.ts	donaco	todo	483			
 src/vs/editor/common/languages/supports/tokenization.ts	donaco	todo	469			
 src/vs/editor/common/languages/textToHtmlTokenizer.ts	donaco	todo	170			
-src/vs/editor/common/model.ts	donaco	todo	1633	packages/donaco/lib/src/editor/common/model.dart		Only what the text buffer, the piece tree and the interval tree need is in the Dart file: the buffer interfaces, the edits they take and give, the types of a search and TrackedRangeStickiness. The text model needs the rest
+src/vs/editor/common/model.ts	donaco	todo	1633	packages/donaco/lib/src/editor/common/model.dart		Only what the text buffer, the piece tree, the interval tree and the tokens need is in the Dart file: the buffer interfaces, the edits they take and give, the types of a search, TrackedRangeStickiness, and of ITextModel the members tokenization, lineCount and getLineLength. The text model needs the rest
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.ts	donaco	todo	871			
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/ast.ts	donaco	todo	706			
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/beforeEditPositionMapper.ts	donaco	todo	143			
@@ -368,16 +368,16 @@ src/vs/editor/common/textModelEditSource.ts	donaco	todo	305
 src/vs/editor/common/textModelEvents.ts	donaco	todo	638			
 src/vs/editor/common/textModelGuides.ts	donaco	verified	72	packages/donaco/lib/src/editor/common/text_model_guides.dart	packages/donaco/test/editor/test/common/text_model_guides_test.dart	No upstream test covers it
 src/vs/editor/common/tokenizationRegistry.ts	donaco	todo	152			
-src/vs/editor/common/tokenizationTextModelPart.ts	donaco	todo	102			
-src/vs/editor/common/tokens/common.ts	donaco	todo	22			
-src/vs/editor/common/tokens/contiguousMultilineTokens.ts	donaco	todo	229			
-src/vs/editor/common/tokens/contiguousMultilineTokensBuilder.ts	donaco	todo	66			
-src/vs/editor/common/tokens/contiguousTokensEditing.ts	donaco	todo	144			
+src/vs/editor/common/tokenizationTextModelPart.ts	donaco	verified	102	packages/donaco/lib/src/editor/common/tokenization_text_model_part.dart	packages/donaco/test/editor/test/common/core/line_tokens_test.dart	Only an interface and an enum, without upstream tests. The test implements it for getStandardTokenTypeAtPosition
+src/vs/editor/common/tokens/common.ts	donaco	verified	22	packages/donaco/lib/src/editor/common/tokens/common.dart	packages/donaco/test/editor/test/common/tokens/common_test.dart	
+src/vs/editor/common/tokens/contiguousMultilineTokens.ts	donaco	verified	229	packages/donaco/lib/src/editor/common/tokens/contiguous_multiline_tokens.dart	packages/donaco/test/editor/test/common/tokens/contiguous_multiline_tokens_test.dart	
+src/vs/editor/common/tokens/contiguousMultilineTokensBuilder.ts	donaco	verified	66	packages/donaco/lib/src/editor/common/tokens/contiguous_multiline_tokens_builder.dart	packages/donaco/test/editor/test/common/tokens/contiguous_multiline_tokens_test.dart	
+src/vs/editor/common/tokens/contiguousTokensEditing.ts	donaco	verified	144	packages/donaco/lib/src/editor/common/tokens/contiguous_tokens_editing.dart	packages/donaco/test/editor/test/common/tokens/contiguous_multiline_tokens_test.dart	
 src/vs/editor/common/tokens/contiguousTokensStore.ts	donaco	todo	257			
-src/vs/editor/common/tokens/lineTokens.ts	donaco	todo	527			
-src/vs/editor/common/tokens/sparseMultilineTokens.ts	donaco	todo	617			
+src/vs/editor/common/tokens/lineTokens.ts	donaco	verified	527	packages/donaco/lib/src/editor/common/tokens/line_tokens.dart	packages/donaco/test/editor/test/common/core/line_tokens_test.dart	
+src/vs/editor/common/tokens/sparseMultilineTokens.ts	donaco	partial	617	packages/donaco/lib/src/editor/common/tokens/sparse_multiline_tokens.dart	packages/donaco/test/editor/test/common/tokens/sparse_multiline_tokens_test.dart	The code is complete. Open: 11 of the 17 tests of tokensStore.test.ts, which need the SparseTokensStore or the text model. The Dart test has the other 6, which only move tokens, without the store and the model around them
 src/vs/editor/common/tokens/sparseTokensStore.ts	donaco	todo	260			
-src/vs/editor/common/tokens/tokenWithTextArray.ts	donaco	todo	109			
+src/vs/editor/common/tokens/tokenWithTextArray.ts	donaco	verified	109	packages/donaco/lib/src/editor/common/tokens/token_with_text_array.dart	packages/donaco/test/editor/test/common/tokens/token_with_text_array_test.dart	
 src/vs/editor/common/viewEventHandler.ts	donaco	todo	220			
 src/vs/editor/common/viewEvents.ts	donaco	todo	325			
 src/vs/editor/common/viewLayout/lineDecorations.ts	donaco	todo	267			
