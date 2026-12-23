@@ -9,8 +9,10 @@ import 'scenarios/column_range.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
+import 'scenarios/interval_tree.dart';
 import 'scenarios/line_edit.dart';
 import 'scenarios/line_range.dart';
+import 'scenarios/model_utils.dart';
 import 'scenarios/offset_range.dart';
 import 'scenarios/piece_tree.dart';
 import 'scenarios/position.dart';
@@ -37,8 +39,10 @@ const scenarios = <Scenario>[
   EditOperationScenario(),
   EolCounterScenario(),
   ErrorsScenario(),
+  IntervalTreeScenario(),
   LineEditScenario(),
   LineRangeScenario(),
+  ModelUtilsScenario(),
   OffsetRangeScenario(),
   PieceTreeScenario(),
   PositionScenario(),
