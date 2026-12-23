@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'console.dart';
 import 'errors.dart';
 import 'lifecycle.dart';
+import 'observable_internal/base.dart';
 
 /// An event that can be subscribed to.
 ///
@@ -35,6 +36,33 @@ class const Event<T>(
       ]),
     );
   }
+
+  /// Creates an event that fires with the new value when the observable
+  /// changes.
+  ///
+  /// The listeners share one [Emitter], which is added to [store].
+  factory fromObservable(IObservable<T> observable, [DisposableStore? store]) {
+    late final Emitter<T> emitter;
+    final observer = _ListenerObserver(
+      observable,
+      () => emitter.fire(observable.get()),
+    );
+    emitter = Emitter(
+      onWillAddFirstListener: observer.attach,
+      onDidRemoveLastListener: observer.dispose,
+    );
+    store?.add(emitter);
+    return emitter.event;
+  }
+
+  /// Creates an event that fires when the observable changes.
+  ///
+  /// Each listener is attached to the observable directly.
+  static Event<void> fromObservableLight(IObservable<Object?> observable) =>
+      Event(
+        (listener) =>
+            _ListenerObserver(observable, () => listener(null))..attach(),
+      );
 
   /// Returns another event which only fires once.
   Event<T> once() => Event((listener) {
@@ -210,6 +238,50 @@ class const Event<T>(
     handler(initial);
     return listen(handler);
   }
+}
+
+/// Calls a function when an observable has changed.
+///
+/// Unlike the result of [toDisposable] it does not count as a leak.
+class _ListenerObserver(
+  final IObservable<Object?> _observable,
+  final void Function() _onDidChange,
+) implements IObserver, IDisposable {
+  int _counter = 0;
+  bool _hasChanged = false;
+
+  void attach() {
+    _observable
+      ..addObserver(this)
+      // Communicate to the observable that we received its current value and
+      // would like to be notified about future changes.
+      ..reportChanges();
+  }
+
+  @override
+  void dispose() => _observable.removeObserver(this);
+
+  @override
+  void beginUpdate(IObservable<Object?> observable) => _counter++;
+
+  @override
+  void endUpdate(IObservable<Object?> observable) {
+    _counter--;
+    if (_counter == 0) {
+      _observable.reportChanges();
+      if (_hasChanged) {
+        _hasChanged = false;
+        _onDidChange();
+      }
+    }
+  }
+
+  @override
+  void handlePossibleChange(IObservable<Object?> observable) {}
+
+  @override
+  void handleChange(IObservable<Object?> observable, Object? change) =>
+      _hasChanged = true;
 }
 
 const _kHaltChainable = Object();

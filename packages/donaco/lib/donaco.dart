@@ -11,6 +11,7 @@ export 'src/base/common/errors.dart';
 export 'src/base/common/event.dart';
 export 'src/base/common/html_content.dart';
 export 'src/base/common/lifecycle.dart';
+export 'src/base/common/observable.dart';
 export 'src/base/common/platform.dart';
 export 'src/base/common/themables.dart';
 export 'src/base/common/uri.dart';

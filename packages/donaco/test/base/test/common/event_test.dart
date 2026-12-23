@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:donaco/src/base/common/errors.dart';
 import 'package:donaco/src/base/common/event.dart';
 import 'package:donaco/src/base/common/lifecycle.dart';
+import 'package:donaco/src/base/common/observable.dart';
 import 'package:test/test.dart';
 
 import 'utils.dart';
@@ -793,6 +794,34 @@ void main() {
       emitter.pause();
       emitter.resume();
       expect(data, isEmpty);
+    });
+  });
+
+  group('Event utils - ensureNoDisposablesAreLeakedInTestSuite', () {
+    ensureNoDisposablesAreLeakedInTestSuite();
+
+    test('fromObservable', () {
+      final obs = ObservableValue(12);
+      final event = Event.fromObservable(obs);
+
+      final values = <int>[];
+      final d = event.listen(values.add);
+
+      obs
+        ..set(3, null)
+        ..set(13, null)
+        ..set(3, null)
+        ..set(33, null)
+        ..set(1, null);
+
+      transaction((tx) {
+        obs
+          ..set(334, tx)
+          ..set(99, tx);
+      });
+
+      expect(values, [3, 13, 3, 33, 1, 99]);
+      d.dispose();
     });
   });
 
