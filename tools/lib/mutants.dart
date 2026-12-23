@@ -178,8 +178,8 @@ class _MutantVisitor extends RecursiveAstVisitor<void> {
 
 /// Selects a share of the faults, so that several machines can try them.
 ///
-/// `2/4` is every fourth one from the second on. The parts `1/4` to `4/4`
-/// have each fault once.
+/// `2/4` is the second quarter of the list. The parts `1/4` to `4/4` have each
+/// fault once, and their sizes differ by one at most.
 class Part {
   Part(this.number, this.count) {
     if (number < 1 || number > count) {
@@ -195,7 +195,8 @@ class Part {
   final int number;
   final int count;
 
-  List<T> of<T>(List<T> all) => [
-    for (var i = number - 1; i < all.length; i += count) all[i],
-  ];
+  List<T> of<T>(List<T> all) => all.sublist(
+    all.length * (number - 1) ~/ count,
+    all.length * number ~/ count,
+  );
 }

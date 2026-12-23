@@ -88,7 +88,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           PART: ${{ matrix.part }}
-        run: dart run tools/mutate.dart "--part=$PART" "--jobs=$(nproc)" "--changed=$BASE"
+        run: dart run tools/mutate.dart "--part=$PART" "--changed=$BASE"
 
   parity:
     runs-on: ubuntu-24.04

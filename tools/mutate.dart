@@ -7,14 +7,12 @@
 /// test, or explain in `port/ledger/equivalent_mutants.tsv` why it cannot change
 /// the behavior.
 ///
-/// Usage: dart run tools/mutate.dart [--part=I/N] [--jobs=N]
-///     [--changed=GIT_REF | FILE...]
+/// Usage: dart run tools/mutate.dart [--part=I/N] [--changed=GIT_REF | FILE...]
 ///
 /// Without a file it tries every file of `donaco`. With `--part` it tries only
-/// each Nth fault of a file, for CI, which tries the parts side by side. It
-/// tries `--jobs` faults at a time, by default half as many as there are cores,
-/// so that the machine stays usable. Run `dart run parity/bin/parity.dart`
-/// first; it stores the upstream results.
+/// one of N equal pieces of the list of faults, for CI, which tries the parts
+/// side by side. Run `dart run parity/bin/parity.dart` first; it stores the
+/// upstream results.
 ///
 /// Only one run at a time works in all worktrees of the repository, others wait
 /// for it: together they would only make each other slow.
@@ -47,22 +45,18 @@ typedef _Stored = ({String cases, String results});
 
 Future<void> main(List<String> allArguments) async {
   const partOption = '--part=';
-  const jobsOption = '--jobs=';
   final arguments = [
     for (final argument in allArguments)
-      if (!argument.startsWith(partOption) && !argument.startsWith(jobsOption))
-        argument,
+      if (!argument.startsWith(partOption)) argument,
   ];
-  String? valueOf(String option) => allArguments
-      .where((argument) => argument.startsWith(option))
-      .firstOrNull
-      ?.substring(option.length);
-  final part = Part.parse(valueOf(partOption) ?? '1/1');
-  final jobs = switch (valueOf(jobsOption)) {
-    null => max(1, Platform.numberOfProcessors ~/ 2),
-    final text => int.parse(text),
-  };
-  if (jobs < 1) throw ArgumentError('There must be at least one job');
+  final part = Part.parse(
+    allArguments
+        .firstWhere(
+          (argument) => argument.startsWith(partOption),
+          orElse: () => '${partOption}1/1',
+        )
+        .substring(partOption.length),
+  );
   final ported = [
     for (final unit in parseUnits(
       File('port/ledger/units.tsv').readAsStringSync(),
@@ -113,6 +107,14 @@ Future<void> main(List<String> allArguments) async {
           as int;
   final explained = _readExplained();
 
+  // A part gets neighbors, not each Nth fault: the first run of a file, with no
+  // fault, takes as long as dozens of faults, and each part repeats it.
+  final chosen = part.of([
+    for (final unit in selected)
+      for (final mutant in createMutants(File(unit.dart).readAsStringSync()))
+        (unit, mutant),
+  ]);
+
   final lock = await _waitForTurn();
   final temp = Directory.systemTemp.createTempSync('mutate');
   var unexplained = 0;
@@ -122,11 +124,18 @@ Future<void> main(List<String> allArguments) async {
       cases: await _writeFirst(all.cases, '${temp.path}/cases.jsonl'),
       results: await _writeFirst(all.results, '${temp.path}/results.jsonl'),
     );
+    // Half of the cores: the VM uses more than one for each run. As many runs as
+    // cores took as long for each fault in CI, and twice as long for the first.
     final workers = [
-      for (var i = 0; i < jobs; i++) _Worker('${temp.path}/$i', quick, all),
+      for (var i = 0; i < max(1, Platform.numberOfProcessors ~/ 2); i++)
+        _Worker('${temp.path}/$i', quick, all),
     ];
     for (final unit in selected) {
-      unexplained += await _mutate(unit, part, workers, explained);
+      final mutants = [
+        for (final (owner, mutant) in chosen)
+          if (owner == unit) mutant,
+      ];
+      unexplained += await _mutate(unit, mutants, workers, explained);
     }
   } finally {
     temp.deleteSync(recursive: true);
@@ -180,12 +189,11 @@ Future<String> _writeFirst(String source, String target) async {
 
 Future<int> _mutate(
   Unit unit,
-  Part part,
+  List<Mutant> mutants,
   List<_Worker> workers,
   Set<(String, String)> explained,
 ) async {
   final source = File(unit.dart).readAsStringSync();
-  final mutants = part.of(createMutants(source));
   if (mutants.isEmpty) return 0;
   // Without this, a broken setup would look like perfect tests. All workers do
   // it at the same time, because the limits below need the time that a step
