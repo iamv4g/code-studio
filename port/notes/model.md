@@ -54,6 +54,7 @@
 - **Positions and ranges have to be in the text.** All callers are in `textModel.ts`, which validates them first.
 - **`Searcher` is made once for each search,** upstream once for each line, and the backward search makes a `FindMatch` only for the last match of a line.
 - **The backward search over several lines gives the last of the first 9990 matches,** as upstream, also when there are more before the start.
+- **A `RegExp` of the SDK is slower on the VM than in Node, so a search that can do without one should do without one.** Measured alone, without code of the port, on a text of 2000 statements and on a busy machine, so the numbers are rough: `\w+x` takes 9 times as long, `"[^"]*"` 16, `[a-z]+Q` without a match 14, `compute\(\d+` 7. JIT and AOT are alike, and dart2js is level with Node. A plain literal without a match, `zzz`, is level too. `String.indexOf` takes about 5 times as long. The search makes no more steps than upstream. What to do about it is open until the search is measured on the text model, because it also concerns each tokenizer that works with expressions.
 
 ## Undo stack: `editStack.ts`
 
