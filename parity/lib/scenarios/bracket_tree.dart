@@ -1,3 +1,4 @@
+import 'package:donaco/src/editor/common/core/misc/text_model_defaults.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/supports/language_brackets_configuration.dart';
 import 'package:donaco/src/editor/common/model.dart';
@@ -392,8 +393,15 @@ class BracketTreeScenario extends Scenario {
 /// A text that repeats some lines without an end.
 class _TextModel(final List<String> _lines) implements ITextModel {
   @override
-  TextModelResolvedOptions get options =>
-      const TextModelResolvedOptions(tabSize: 4);
+  TextModelResolvedOptions get options => TextModelResolvedOptions(
+    tabSize: 4,
+    indentSize: .tabSize,
+    insertSpaces: true,
+    defaultEol: .lf,
+    trimAutoWhitespace: true,
+    bracketPairColorizationOptions:
+        kEditorModelDefaults.bracketPairColorizationOptions,
+  );
 
   @override
   String getLineContent(int lineNumber) =>

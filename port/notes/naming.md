@@ -4,7 +4,7 @@ Names follow upstream, except:
 
 - **A static that takes an object of its class becomes a method of the object**, and when upstream has both, only the method remains: `Range.containsPosition(range, position)` is `range.containsPosition(position)`. Dart does not allow a static and an instance member with one name. Where the object may be null, the caller decides. Agreed with the owner on 2026-12-23; the suffix `Of` of before is gone.
 - **Where the two cannot be one, the static gets a name that says what it does:** `LineRange.join(list)` becomes `joinAll`. Other examples are `RangeMapping.join`, `EditorCommand.runEditorCommand` and `ReplacePiece.staticValue`. A named constructor clashes with an instance member in the same way.
-- **`getX()` becomes the getter `x`.** `getLinesContent()` and `getLinesRawContent()` of the piece tree and the text buffer are exceptions: they collect the whole text again with every call, so that they stay methods. `value` and `lines` of an `AbstractText` do so only in some of its classes. `isX()` keeps its name and becomes a getter.
+- **`getX()` becomes the getter `x`.** `getLinesContent()` and `getLinesRawContent()` of the piece tree and the text buffer are exceptions: they collect the whole text again with every call, so that they stay methods. `value` and `lines` of an `AbstractText` do so only in some of its classes. `isDominatedByLongLines()` stays a method for the same reason: it goes through all lines. `isX()` keeps its name and becomes a getter.
 - **`with` becomes `copyWith`.** It is a reserved word.
 - **`toJSON` becomes `toJson`**, which `jsonEncode` calls.
 - Files are in snake case.
@@ -14,7 +14,7 @@ Names follow upstream, except:
 - `_...Brand` fields are left out: Dart types are nominal.
 - **Only an interface starts with `I`.** `ITextModel` stays, `ISingleEditOperation` is the class `SingleEditOperation`. The rule and its check are in [the port's README](../README.md#interfaces). Agreed with the owner on 2026-12-23.
 - **An abbreviation of three or more letters is written like a word:** `StringEOL` is `StringEol`, `RGBA8` is `Rgba8`. This holds for functions too: `countEol`. When the result is taken, choose another name: `Uri` belongs to `dart:core`, and `uri.ts` has both `URI` and `Uri`, so that `URI` is `ResourceUri`.
-- **A class that `donaco.dart` exports gets another name when Flutter exports the same one,** because an application imports both: `Color` is `EditorColor`. `Rect` of `core/2d` keeps its name, since `donaco.dart` does not export it (see [core.md](core.md)). A color cannot stay hidden in the same way: the theme and the tokens show it to callers.
+- **A class that `donaco.dart` exports gets another name when Flutter exports the same one,** because an application imports both: `Color` is `EditorColor`, and `TextDirection` is `EditorTextDirection`. `Rect` of `core/2d` keeps its name, since `donaco.dart` does not export it (see [core.md](core.md)). A color cannot stay hidden in the same way: the theme and the tokens show it to callers.
 - **`CharCode`** has `upperA` for `A`, `lowerA` for `a` and `nul` for `Null`, which is a reserved word in lower case. Names with underscores are joined and keep the leading `u`: `U_Combining_Grave_Accent` is `uCombiningGraveAccent`, `UTF8_BOM` is `utf8Bom`.
 
 ## Converted members
@@ -157,7 +157,25 @@ To find the Dart form of an upstream call:
 | `node.kind === AstNodeKind.List` | `node is ListAstNode`, or a `switch` over the node |
 | `PairAstNode.create(...)`, `BracketAstNode.create(...)`, `ListAstNode.create(items, immutable)`, `getEmpty()` | `PairAstNode(...)`, `BracketAstNode(...)`, `ListAstNode(items, immutable: ...)`, `ListAstNode.empty()` |
 | `concat23TreesOfSameHeight(items, createImmutableLists)` | `concat23TreesOfSameHeight(items, createImmutableLists: ...)` |
-| `model.getOptions()` | `model.options` |
+| `model.getOptions()`, `getVersionId()`, `getLanguageId()`, `getEOL()`, `getFullModelRange()`, `isDisposed()`, `canUndo()` | `model.options`, `versionId`, `languageId`, `eol`, `fullModelRange`, `isDisposed`, `canUndo` |
+| `model.getValue(eol, preserveBOM)`, `getValueLength(eol, preserveBOM)` | `model.getValue(eol: ..., preserveBom: ...)`, `getValueLength(...)` |
+| `model.setValue(snapshot)`, `setLanguage(selection, source)` | `model.setValueFromSnapshot(snapshot)`, `setLanguageSelection(selection, source)` |
+| `model.findMatches(text, scope, isRegex, matchCase, wordSeparators, captureMatches, limit)` | `model.findMatches(text, searchScope: ..., isRegex: ..., ...)` |
+| `model.getDecorationsInRange(range, ownerId, filterOutValidation, ...)` and the others | `model.getDecorationsInRange(range, ownerId: ..., ...)` |
+| `model._setTrackedRange`, `_getTrackedRange`, `_applyUndo`, `_applyRedo` | `model.setTrackedRange`, `getTrackedRange`, `applyUndo`, `applyRedo` |
+| `model.updateOptions({ tabSize })`, `edit(edit, { reason })` | `model.updateOptions(tabSize: ...)`, `edit(edit, reason: ...)` |
+| `isITextModel(x)`, `isITextSnapshot(x)` | `x is ITextModel`, `x is ITextSnapshot` |
+| `ModelConstants.FIRST_LINE_DETECTION_LENGTH_LIMIT` | `kFirstLineDetectionLengthLimit` |
+| `ModelDecorationOptions.register(options)`, `createDynamic(options)`, `EMPTY` | `ModelDecorationOptions(...)`, `ModelDecorationOptions.empty` |
+| `TextDirection.RTL` | `EditorTextDirection.rtl` |
+| `indentSize: 'tabSize'`, `options.originalIndentSize` | `indentSize: .tabSize`, `options.originalIndentSize`, an `IndentSize` |
+| `EditSources.setValue()`, `EditSources.cursor({ kind: 'type', detailedSource })` and the others | `TextModelEditSource.setValue`, `TextModelEditSource.cursor(.type, detailedSource: ...)` |
+| `source.getType()`, `source.props`, `isAiEdit(source)`, `isUserEdit(source)` | `source.type`, `source.metadata`, `source.isAiEdit`, `source.isUserEdit` |
+| `change.changeType === RawContentChangedType.Flush` | `change is ModelRawFlush`, or a `switch` over the change |
+| `event.containsEvent(RawContentChangedType.Flush)` | `event.containsEvent<ModelRawFlush>()` |
+| `ModelRawContentChangedEvent.merge(a, b)` | `a.merge(b)` |
+| `new LineInjectedText(ownerId, line, column, options, order)` | `LineInjectedText(ownerId: ..., lineNumber: ..., ...)` |
+| `AnnotationsUpdate.create(annotations)`, `{ range, annotation: undefined }` | `AnnotationsUpdate(annotations)`, `Annotation(range, null)` |
 | `event(listener)`, `event(this.f, this, store)` | `event.listen(listener)`, `store.add(event.listen(_f))` |
 | `emitter.fire()` of an `Event<void>` | `emitter.fire(null)` |
 | `emitter.hasListeners()` | `emitter.hasListeners` |
@@ -188,3 +206,4 @@ To find the Dart form of an upstream call:
 | `Color.Format.CSS.formatHex(color)`, `formatHexA(color, true)`, `formatRGB(color)`, `formatHSL(color)` | `color.formatHex()`, `formatHexA(compact: true)`, `formatRgb()`, `formatHsl()` |
 | `Color.Format.CSS.format(color)` | `color.toString()` |
 | `Color.Format.CSS.parse(text)`, `parseHex(text)` | `EditorColor.parse(text)`, `EditorColor.parseHex(text)` |
+| `ProviderId.fromExtensionId(id)` | `ProviderId(extensionId: id)` |

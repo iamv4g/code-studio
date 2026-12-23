@@ -1,5 +1,6 @@
 // Runs the original TypeScript. Usage: node upstream.mjs <cases.jsonl> <results.jsonl>
 import { runBatches } from '../batches.mjs';
+import { annotations } from './annotations.js';
 import { arrays } from './arrays.js';
 import { arraysFind } from './arraysFind.js';
 import { bracketEdits, bracketLength, bracketTree } from './bracketTree.js';
@@ -38,6 +39,7 @@ import { textBuffer } from './textBuffer.js';
 import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
+import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
@@ -45,6 +47,7 @@ import { uri } from './uri.js';
 import { words } from './words.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
+	annotations,
 	arrays,
 	arraysFind,
 	bracketEdits,
@@ -71,6 +74,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	lineTokens,
 	linkedList,
 	liveMap,
+	modelOptions,
 	modelUtils,
 	offsetRange,
 	path,
@@ -89,6 +93,8 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textChange,
 	textEdit,
 	textLength,
+	textModelEditSource,
+	textModelEvents,
 	uint,
 	undoRedo,
 	unicode,

@@ -2750,11 +2750,11 @@ void main() {
       int start,
       int end, {
       int ownerId = 0,
-      ModelDecorationOptions options = const ModelDecorationOptions(),
+      ModelDecorationOptions? options,
     }) {
       final node = IntervalNode(id, start, end)
         ..ownerId = ownerId
-        ..options = options;
+        ..options = options ?? ModelDecorationOptions.empty;
       tree.insert(node);
       return node;
     }
@@ -2825,9 +2825,10 @@ void main() {
         'c',
         3,
         3,
-        options: const ModelDecorationOptions(
+        options: ModelDecorationOptions(
+          description: 'test',
           className: ClassName.editorErrorDecoration,
-          affectsFont: true,
+          fontSize: '1px',
         ),
       );
       add('a', 1, 1, ownerId: 1);
@@ -2841,14 +2842,30 @@ void main() {
         ClassName.editorInfoDecoration,
         ClassName.editorHintDecoration,
       ].indexed) {
-        add('$i', i, i, options: ModelDecorationOptions(className: className));
+        add(
+          '$i',
+          i,
+          i,
+          options: ModelDecorationOptions(
+            description: 'test',
+            className: className,
+          ),
+        );
       }
-      add('4', 4, 4, options: const ModelDecorationOptions(affectsFont: true));
+      add(
+        '4',
+        4,
+        4,
+        options: ModelDecorationOptions(description: 'test', fontSize: '1px'),
+      );
       add(
         '5',
         5,
         5,
-        options: const ModelDecorationOptions(glyphMarginClassName: 'x'),
+        options: ModelDecorationOptions(
+          description: 'test',
+          glyphMarginClassName: 'x',
+        ),
       );
       expect(filter(), ['0', '1', '2', '3', '4', '5']);
       expect(filter(validation: true), ['3', '4', '5']);
@@ -2897,7 +2914,8 @@ void main() {
         node.stickiness,
         TrackedRangeStickiness.neverGrowsWhenTypingAtEdges,
       );
-      node.options = const ModelDecorationOptions(
+      node.options = ModelDecorationOptions(
+        description: 'test',
         stickiness: .growsOnlyWhenTypingAfter,
       );
       expect(node.stickiness, TrackedRangeStickiness.growsOnlyWhenTypingAfter);
@@ -2957,6 +2975,7 @@ void main() {
       for (final (collapse, expected) in [(true, (2, 2)), (false, (3, 6))]) {
         final node = IntervalNode('', 3, 6)
           ..options = ModelDecorationOptions(
+            description: 'test',
             collapseOnReplaceEdit: collapse,
             stickiness: .neverGrowsWhenTypingAtEdges,
           )
@@ -2965,7 +2984,10 @@ void main() {
       }
       // Not when the edit leaves a part of it.
       final node = IntervalNode('', 3, 6)
-        ..options = const ModelDecorationOptions(collapseOnReplaceEdit: true)
+        ..options = ModelDecorationOptions(
+          description: 'test',
+          collapseOnReplaceEdit: true,
+        )
         ..acceptEdit(4, 6, 1, forceMoveMarkers: false);
       expect((node.start, node.end), (3, 5));
     });

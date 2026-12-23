@@ -2,6 +2,7 @@
 library;
 
 import 'scenario.dart';
+import 'scenarios/annotations.dart';
 import 'scenarios/arrays.dart';
 import 'scenarios/arrays_find.dart';
 import 'scenarios/bracket_tree.dart';
@@ -40,6 +41,7 @@ import 'scenarios/text_buffer.dart';
 import 'scenarios/text_change.dart';
 import 'scenarios/text_edit.dart';
 import 'scenarios/text_length.dart';
+import 'scenarios/text_model_events.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
 import 'scenarios/unicode.dart';
@@ -47,6 +49,7 @@ import 'scenarios/uri.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
+  AnnotationsScenario(),
   ArraysScenario(),
   ArraysFindScenario(),
   BracketEditsScenario(),
@@ -73,6 +76,7 @@ const scenarios = <Scenario>[
   LineTokensScenario(),
   LinkedListScenario(),
   LiveMapScenario(),
+  ModelOptionsScenario(),
   ModelUtilsScenario(),
   OffsetRangeScenario(),
   PathScenario(),
@@ -91,6 +95,8 @@ const scenarios = <Scenario>[
   TextChangeScenario(),
   TextEditScenario(),
   TextLengthScenario(),
+  TextModelEditSourceScenario(),
+  TextModelEventsScenario(),
   UintScenario(),
   UndoRedoScenario(),
   UnicodeScenario(),

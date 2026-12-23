@@ -20,6 +20,8 @@ void main() {
     expect(operation.range, same(range));
     expect(operation.text, isNull);
     expect(operation.forceMoveMarkers, isNull);
+    expect(operation.isAutoWhitespaceEdit, isFalse);
+    expect(operation.isTracked, isFalse);
   });
 
   test('only replaceMove moves markers', () {

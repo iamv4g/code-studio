@@ -1,5 +1,6 @@
 // Upstream: src/vs/editor/test/common/model/bracketPairColorizer/concat23Trees.test.ts
 
+import 'package:donaco/src/editor/common/core/misc/text_model_defaults.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/ast.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/concat23_trees.dart';
@@ -197,8 +198,15 @@ void main() {
 /// A text in which all lines but one are indented by 3 columns.
 class _TextModel({required final int lessIndentedLine}) implements ITextModel {
   @override
-  TextModelResolvedOptions get options =>
-      const TextModelResolvedOptions(tabSize: 4);
+  TextModelResolvedOptions get options => TextModelResolvedOptions(
+    tabSize: 4,
+    indentSize: .tabSize,
+    insertSpaces: true,
+    defaultEol: .lf,
+    trimAutoWhitespace: true,
+    bracketPairColorizationOptions:
+        kEditorModelDefaults.bracketPairColorizationOptions,
+  );
 
   @override
   String getLineContent(int lineNumber) =>
