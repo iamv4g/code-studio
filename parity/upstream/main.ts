@@ -8,8 +8,10 @@ import { editOperation } from './editOperation.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { intervalTree } from './intervalTree.js';
+import { lifecycle } from './lifecycle.js';
 import { lineEdit } from './lineEdit.js';
 import { lineRange } from './lineRange.js';
+import { liveMap } from './liveMap.js';
 import { modelUtils } from './modelUtils.js';
 import { offsetRange } from './offsetRange.js';
 import { pieceTree } from './pieceTree.js';
@@ -38,8 +40,10 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	eolCounter,
 	errors,
 	intervalTree,
+	lifecycle,
 	lineEdit,
 	lineRange,
+	liveMap,
 	modelUtils,
 	offsetRange,
 	pieceTree,

@@ -7,6 +7,15 @@
  ],
  "src/vs/base/common/charCode.ts": [],
  "src/vs/base/common/errors.ts": [],
+ "src/vs/base/common/lifecycle.ts": [
+  "src/vs/base/common/arrays.ts",
+  "src/vs/base/common/collections.ts",
+  "src/vs/base/common/errors.ts",
+  "src/vs/base/common/functional.ts",
+  "src/vs/base/common/iterator.ts",
+  "src/vs/base/common/map.ts",
+  "src/vs/base/common/uri.ts"
+ ],
  "src/vs/base/common/strings.ts": [
   "src/vs/base/common/cache.ts",
   "src/vs/base/common/charCode.ts",

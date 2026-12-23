@@ -31,3 +31,17 @@ src/vs/base/test/common/strings.test.ts	removeAnsiEscapeCodesFromPrompt	Tests re
 src/vs/base/test/common/strings.test.ts	count	Tests count, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/strings.test.ts	multibyteAwareBtoa	Tests multibyteAwareBtoa, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/editor/test/common/core/stringBuilder.test.ts	basic	Tests the class StringBuilder. StringBuffer of dart:core takes its place, see port/notes/core.md.
+src/vs/base/test/common/lifecycle.test.ts	Action bar has broken accessibility #100273	Tests what dispose returns for a collection: a new empty array. disposeAll of the port returns nothing.
+src/vs/base/test/common/lifecycle.test.ts	dispose should dispose all values and mark as disposed	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	clearAndDisposeAll should dispose values but not mark as disposed	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	has should return true if value exists	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	deleteAndDispose should remove and dispose the value	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	deleteAndLeak should remove but not dispose the value	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	deleteAndLeak should return undefined if value not in set	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	values should iterate over all values	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	Symbol.iterator should allow for-of iteration	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	dispose should call all child disposes even if a child throws on dispose	Upstream has two tests of this name. The one of DisposableStore is ported, the one of DisposableSet is not, see the rows above.
+src/vs/base/test/common/lifecycle.test.ts	throws if an event subscription is not cleaned up	Needs Emitter of event.ts, which is not ported yet. The row goes and the test comes with that port; until then lifecycle.ts is partial.
+src/vs/base/test/common/lifecycle.test.ts	does not throw if all event subscriptions are cleaned up	Needs Emitter of event.ts, which is not ported yet. The row goes and the test comes with that port; until then lifecycle.ts is partial.
+src/vs/base/test/common/lifecycle.test.ts	normal case	Tests thenIfNotDisposed, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/lifecycle.test.ts	disposed before promise resolves	Tests thenIfNotDisposed, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.

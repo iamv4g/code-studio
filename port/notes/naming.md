@@ -102,3 +102,12 @@ To find the Dart form of an upstream call:
 | `ISingleEditOperationIdentifier`, `IValidEditOperation`, `IInternalModelContentChange` | `SingleEditOperationIdentifier`, `ValidEditOperation`, `InternalModelContentChange` |
 | `operation._isTracked` | `operation.isTracked` |
 | `PieceTreeTextBuffer._getInverseEditRanges`, `_toSingleEditOperation` | `getInverseEditRanges`, `toSingleEditOperation`, for tests only |
+| `dispose(x)`, `dispose(list)` | `x?.dispose()`, `list.disposeAll()` |
+| `this._register(x)`, `this._store` in a subclass of `Disposable` | `registerDisposable(x)`, `store` |
+| `Disposable.None` | `Disposable.none` |
+| `isDisposable(x)` | `x is IDisposable` |
+| `combinedDisposable(a, b)` | `combinedDisposable([a, b])` |
+| `map.set(key, value, true)` of a `DisposableMap` | `map.set(key, value, skipDisposeOnOverwrite: true)` |
+| `for (const [key, value] of disposableMap)` | `for (final MapEntry(:key, :value) in disposableMap.entries)` |
+| `collection.acquire(key, a, b)` | `collection.acquire(key, (a, b))` |
+| `tracker.computeLeakingDisposables(10)` | `tracker.computeLeakingDisposables(maxReported: 10)` |

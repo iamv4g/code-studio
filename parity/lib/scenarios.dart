@@ -10,8 +10,10 @@ import 'scenarios/edit_operation.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/interval_tree.dart';
+import 'scenarios/lifecycle.dart';
 import 'scenarios/line_edit.dart';
 import 'scenarios/line_range.dart';
+import 'scenarios/live_map.dart';
 import 'scenarios/model_utils.dart';
 import 'scenarios/offset_range.dart';
 import 'scenarios/piece_tree.dart';
@@ -40,8 +42,10 @@ const scenarios = <Scenario>[
   EolCounterScenario(),
   ErrorsScenario(),
   IntervalTreeScenario(),
+  LifecycleScenario(),
   LineEditScenario(),
   LineRangeScenario(),
+  LiveMapScenario(),
   ModelUtilsScenario(),
   OffsetRangeScenario(),
   PieceTreeScenario(),
