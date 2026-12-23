@@ -1,3 +1,4 @@
+import 'core/edit_operation.dart';
 import 'core/position.dart';
 import 'core/range.dart';
 import 'core/text_change.dart';
@@ -64,9 +65,9 @@ class const ValidEditOperation({
 /// An edit whose range is in the text.
 class const ValidAnnotatedEditOperation({
   required final SingleEditOperationIdentifier? identifier,
-  required final Range range,
-  required final String? text,
-  required final bool forceMoveMarkers,
+  @override required final Range range,
+  @override required final String? text,
+  @override required final bool forceMoveMarkers,
 
   /// Whether the operation inserts automatic whitespace that can be removed on
   /// the next edit.
@@ -75,7 +76,7 @@ class const ValidAnnotatedEditOperation({
   /// Whether the operation is in a set of operations that are tracked and
   /// should not be "simplified".
   required final bool isTracked,
-});
+}) implements SingleEditOperation;
 
 /// A change of the text, with the place it had before the change.
 class const InternalModelContentChange({

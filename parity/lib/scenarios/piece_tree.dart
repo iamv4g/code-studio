@@ -260,10 +260,12 @@ class PieceTreeScenario extends Scenario {
     }
   }
 
-  static PieceTreeBase _treeOf(String text) =>
-      (PieceTreeTextBufferBuilder()..acceptChunk(text))
-          .finish(normalizeEol: false)
-          .createPieceTree(.lf);
+  static PieceTreeBase _treeOf(String text) {
+    final builder = PieceTreeTextBufferBuilder()..acceptChunk(text);
+    final buffer = builder.finish(normalizeEol: false).create(.lf);
+    // ignore: invalid_use_of_visible_for_testing_member
+    return buffer.pieceTree;
+  }
 
   /// A long text as its length and a hash, so that the results stay small.
   static String _short(String text) {

@@ -19,6 +19,7 @@ import { rgba } from './rgba.js';
 import { selection } from './selection.js';
 import { stringEdit } from './stringEdit.js';
 import { stringsScenario } from './strings.js';
+import { textBuffer } from './textBuffer.js';
 import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
@@ -46,6 +47,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	selection,
 	stringEdit,
 	strings: stringsScenario,
+	textBuffer,
 	textChange,
 	textEdit,
 	textLength,

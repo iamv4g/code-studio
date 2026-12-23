@@ -58,7 +58,7 @@ void main() {
 
     test('normalizes line endings if nothing else is said', () {
       final builder = PieceTreeTextBufferBuilder()..acceptChunk('a\r\nb\nc\n');
-      final tree = builder.finish().createPieceTree(.lf);
+      final tree = builder.finish().create(.lf).pieceTree;
       expect(tree.getLinesRawContent(), 'a\nb\nc\n');
     });
 
