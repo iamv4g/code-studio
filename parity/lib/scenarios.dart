@@ -6,6 +6,7 @@ import 'scenarios/arrays_find.dart';
 import 'scenarios/cancellation.dart';
 import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
+import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
 import 'scenarios/debounce.dart';
 import 'scenarios/edit_operation.dart';
@@ -22,6 +23,7 @@ import 'scenarios/live_map.dart';
 import 'scenarios/model_utils.dart';
 import 'scenarios/multiline_tokens.dart';
 import 'scenarios/offset_range.dart';
+import 'scenarios/path.dart';
 import 'scenarios/piece_tree.dart';
 import 'scenarios/position.dart';
 import 'scenarios/range.dart';
@@ -37,6 +39,7 @@ import 'scenarios/text_edit.dart';
 import 'scenarios/text_length.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/unicode.dart';
+import 'scenarios/uri.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
@@ -44,6 +47,7 @@ const scenarios = <Scenario>[
   CancellationScenario(),
   CharCodeScenario(),
   CharacterClassifierScenario(),
+  ColorScenario(),
   ColumnRangeScenario(),
   ContiguousTokensScenario(),
   DebounceScenario(),
@@ -60,6 +64,7 @@ const scenarios = <Scenario>[
   LiveMapScenario(),
   ModelUtilsScenario(),
   OffsetRangeScenario(),
+  PathScenario(),
   PieceTreeScenario(),
   PositionScenario(),
   RangeMappingScenario(),
@@ -76,6 +81,7 @@ const scenarios = <Scenario>[
   TextLengthScenario(),
   UintScenario(),
   UnicodeScenario(),
+  UriScenario(),
   WordsScenario(),
 ];
 

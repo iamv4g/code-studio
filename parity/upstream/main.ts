@@ -4,6 +4,7 @@ import { arraysFind } from './arraysFind.js';
 import { cancellation } from './cancellation.js';
 import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
+import { color } from './color.js';
 import { columnRange } from './columnRange.js';
 import { debounce } from './debounce.js';
 import { editOperation } from './editOperation.js';
@@ -20,6 +21,7 @@ import { liveMap } from './liveMap.js';
 import { modelUtils } from './modelUtils.js';
 import { contiguousTokens, sparseTokens } from './multilineTokens.js';
 import { offsetRange } from './offsetRange.js';
+import { path } from './path.js';
 import { pieceTree } from './pieceTree.js';
 import { position } from './position.js';
 import { range } from './range.js';
@@ -35,6 +37,7 @@ import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
 import { uint } from './uint.js';
 import { unicode } from './unicode.js';
+import { uri } from './uri.js';
 import { words } from './words.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
@@ -42,6 +45,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	cancellation,
 	charCode,
 	characterClassifier,
+	color,
 	columnRange,
 	contiguousTokens,
 	debounce,
@@ -58,6 +62,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	liveMap,
 	modelUtils,
 	offsetRange,
+	path,
 	pieceTree,
 	position,
 	range,
@@ -74,6 +79,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textLength,
 	uint,
 	unicode,
+	uri,
 	words,
 };
 

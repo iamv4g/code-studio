@@ -103,3 +103,16 @@ src/vs/base/test/common/event.test.ts	cancel removes from DisposableStore	Tests 
 src/vs/base/test/common/event.test.ts	cancel removes from disposables array	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
 src/vs/base/test/common/event.test.ts	cancel does not resolve promise	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
 src/vs/base/test/common/event.test.ts	fromObservable	Tests Event.fromObservable, which needs the observables. It comes with them; until then event.ts is partial.
+src/vs/base/test/common/color.test.ts	should return undefined if the color already meets the contrast ratio (black bg)	Tests ensureConstrast, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/color.test.ts	should return a color that meets the contrast ratio (black bg)	Tests ensureConstrast, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/color.test.ts	should return undefined if the color already meets the contrast ratio (white bg)	Tests ensureConstrast, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/color.test.ts	should return a color that meets the contrast ratio (white bg)	Tests ensureConstrast, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/path.test.ts	dirname	Tests dirname of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
+src/vs/base/test/common/path.test.ts	extname	Tests extname of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
+src/vs/base/test/common/path.test.ts	resolve	Tests resolve of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
+src/vs/base/test/common/path.test.ts	basename	Tests basename of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
+src/vs/base/test/common/path.test.ts	relative	Tests relative of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
+src/vs/base/test/common/path.test.ts	isAbsolute	Tests isAbsolute of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
+src/vs/base/test/common/path.test.ts	path	Tests the constants sep and delimiter of path.ts, which are not ported yet. They come with the first unit that needs them; until then path.ts is partial.
+src/vs/base/test/common/uri.test.ts	Bug in URI.isUri() that fails `thing` type comparison #114971	Tests which objects look like a URI. In Dart that is `x is ResourceUri`.
+src/vs/base/test/common/uri.test.ts	isUriComponents	Tests isUriComponents, which no file of the units in scope uses. See port/notes/base.md.
