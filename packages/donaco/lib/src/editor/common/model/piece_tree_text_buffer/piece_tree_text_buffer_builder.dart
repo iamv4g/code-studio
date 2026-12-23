@@ -2,23 +2,22 @@ import '../../../../base/common/char_code.dart';
 import '../../../../base/common/strings.dart' as strings;
 import '../../model.dart';
 import 'piece_tree_base.dart';
+import 'piece_tree_text_buffer.dart';
 
 final RegExp _lineEnding = RegExp(r'\r\n|\r|\n');
 
 /// Makes text buffers of the chunks that a [PieceTreeTextBufferBuilder] got.
 class PieceTreeTextBufferFactory._(
   final List<TextChunk> _chunks, {
-
-  /// The byte order mark at the start of the text, or an empty text.
-  required final String bom,
+  required final String _bom,
   required final int _cr,
   required final int _lf,
   required final int _crlf,
-  required final bool containsRtl,
-  required final bool containsUnusualLineTerminators,
-  required final bool isBasicAscii,
+  required final bool _containsRtl,
+  required final bool _containsUnusualLineTerminators,
+  required final bool _isBasicAscii,
   required final bool _normalizeEol,
-}) {
+}) implements ITextBufferFactory {
   String _eol(DefaultEndOfLine defaultEol) {
     final totalEolCount = _cr + _lf + _crlf;
     final totalCrCount = _cr + _crlf;
@@ -31,11 +30,11 @@ class PieceTreeTextBufferFactory._(
     return totalCrCount > totalEolCount / 2 ? '\r\n' : '\n';
   }
 
-  /// Returns the text as a tree, with [defaultEol] if it has no line ending.
-  PieceTreeBase createPieceTree(DefaultEndOfLine defaultEol) {
+  @override
+  PieceTreeTextBuffer create(DefaultEndOfLine defaultEol) {
     final eol = _eol(defaultEol);
     final hasOtherEol = _cr > 0 || (eol == '\n' ? _crlf : _lf) > 0;
-    return PieceTreeBase(
+    final pieceTree = PieceTreeBase(
       _normalizeEol && hasOtherEol
           ? [
               for (final chunk in _chunks)
@@ -45,9 +44,16 @@ class PieceTreeTextBufferFactory._(
       eol,
       eolNormalized: _normalizeEol,
     );
+    return PieceTreeTextBuffer(
+      pieceTree,
+      bom: _bom,
+      containsRtl: _containsRtl,
+      containsUnusualLineTerminators: _containsUnusualLineTerminators,
+      isBasicAscii: _isBasicAscii,
+    );
   }
 
-  /// Returns the first line, of which only [lengthLimit] characters are read.
+  @override
   String getFirstLineText(int lengthLimit) {
     final text = _chunks.first.text;
     return (text.length > lengthLimit ? text.substring(0, lengthLimit) : text)
@@ -57,7 +63,7 @@ class PieceTreeTextBufferFactory._(
 }
 
 /// Collects the parts of a text, such as those read from a file.
-class PieceTreeTextBufferBuilder {
+class PieceTreeTextBufferBuilder implements ITextBufferBuilder {
   final List<TextChunk> _chunks = [];
   String _bom = '';
 
@@ -72,6 +78,7 @@ class PieceTreeTextBufferBuilder {
   bool _containsUnusualLineTerminators = false;
   bool _isBasicAscii = true;
 
+  @override
   void acceptChunk(String chunk) {
     if (chunk.isEmpty) {
       return;
@@ -116,6 +123,7 @@ class PieceTreeTextBufferBuilder {
     }
   }
 
+  @override
   PieceTreeTextBufferFactory finish({bool normalizeEol = true}) {
     if (_chunks.isEmpty) {
       _addChunk(_heldBack);

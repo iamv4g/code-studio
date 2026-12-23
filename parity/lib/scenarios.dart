@@ -21,6 +21,7 @@ import 'scenarios/rgba.dart';
 import 'scenarios/selection.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
+import 'scenarios/text_buffer.dart';
 import 'scenarios/text_change.dart';
 import 'scenarios/text_edit.dart';
 import 'scenarios/text_length.dart';
@@ -48,6 +49,7 @@ const scenarios = <Scenario>[
   SelectionScenario(),
   StringEditScenario(),
   StringsScenario(),
+  TextBufferScenario(),
   TextChangeScenario(),
   TextEditScenario(),
   TextLengthScenario(),

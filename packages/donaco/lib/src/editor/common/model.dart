@@ -1,5 +1,20 @@
+import 'core/edit_operation.dart';
+import 'core/position.dart';
 import 'core/range.dart';
+import 'core/text_change.dart';
 import 'core/word_character_classifier.dart';
+
+/// End of line character preference.
+enum EndOfLinePreference {
+  /// Use the end of line character identified in the text buffer.
+  textDefined,
+
+  /// Use line feed (`\n`) as the end of line character.
+  lf,
+
+  /// Use carriage return and line feed (`\r\n`) as the end of line character.
+  crlf,
+}
 
 /// The default end of line to use when instantiating models.
 enum DefaultEndOfLine {
@@ -30,3 +45,141 @@ class const SearchData(
   /// The simple string to search for (if possible).
   final String? simpleSearch,
 );
+
+/// An identifier for a single edit operation.
+class const SingleEditOperationIdentifier(final int major, final int minor);
+
+/// An edit that was made, or that undoes one.
+class const ValidEditOperation({
+  /// An identifier associated with this single edit operation.
+  required final SingleEditOperationIdentifier? identifier,
+
+  /// The range to replace. This can be empty to emulate a simple insert.
+  required final Range range,
+
+  /// The text to replace with. This can be empty to emulate a simple delete.
+  required final String text,
+  required final TextChange textChange,
+});
+
+/// An edit whose range is in the text.
+class const ValidAnnotatedEditOperation({
+  required final SingleEditOperationIdentifier? identifier,
+  @override required final Range range,
+  @override required final String? text,
+  @override required final bool forceMoveMarkers,
+
+  /// Whether the operation inserts automatic whitespace that can be removed on
+  /// the next edit.
+  required final bool isAutoWhitespaceEdit,
+
+  /// Whether the operation is in a set of operations that are tracked and
+  /// should not be "simplified".
+  required final bool isTracked,
+}) implements SingleEditOperation;
+
+/// A change of the text, with the place it had before the change.
+class const InternalModelContentChange({
+  /// The range that was replaced.
+  required final Range range,
+
+  /// The offset of the range that was replaced.
+  required final int rangeOffset,
+
+  /// The length of the range that was replaced.
+  required final int rangeLength,
+
+  /// The new text for the range.
+  required final String text,
+  required final bool forceMoveMarkers,
+});
+
+class const ApplyEditsResult({
+  /// The edits that undo the changes, if they were asked for.
+  required final List<ValidEditOperation>? reverseEdits,
+  required final List<InternalModelContentChange> changes,
+
+  /// The lines whose automatic whitespace the next edit may remove, the last
+  /// one first.
+  required final List<int>? trimAutoWhitespaceLineNumbers,
+});
+
+/// Collects the parts of a text.
+abstract interface class ITextBufferBuilder {
+  void acceptChunk(String chunk);
+
+  ITextBufferFactory finish();
+}
+
+abstract interface class ITextBufferFactory {
+  /// Returns the text with [defaultEol] if it has no line ending.
+  ITextBuffer create(DefaultEndOfLine defaultEol);
+
+  /// Returns the first line, of which only [lengthLimit] characters are read.
+  String getFirstLineText(int lengthLimit);
+}
+
+/// A text that can be read. Line numbers and columns start at 1.
+abstract interface class IReadonlyTextBuffer {
+  /// Whether [other] has the same text, line ending and byte order mark.
+  bool equals(ITextBuffer other);
+
+  bool get mightContainRtl;
+  bool get mightContainUnusualLineTerminators;
+  void resetMightContainUnusualLineTerminators();
+  bool get mightContainNonBasicAscii;
+
+  /// The byte order mark, or an empty text.
+  String get bom;
+  String get eol;
+
+  int getOffsetAt(int lineNumber, int column);
+  Position getPositionAt(int offset);
+  Range getRangeAt(int offset, int length);
+
+  String getValueInRange(Range range, [EndOfLinePreference eol]);
+  ITextSnapshot createSnapshot({required bool preserveBom});
+  int getValueLengthInRange(Range range, [EndOfLinePreference eol]);
+
+  /// Returns the number of code points in [range].
+  int getCharacterCountInRange(Range range, [EndOfLinePreference eol]);
+  int get length;
+  int get lineCount;
+  List<String> getLinesContent();
+  String getLineContent(int lineNumber);
+
+  /// Returns the code unit at [index], from 0, of a line.
+  int getLineCharCode(int lineNumber, int index);
+  int getCharCode(int offset);
+  int getLineLength(int lineNumber);
+  int getLineMinColumn(int lineNumber);
+  int getLineMaxColumn(int lineNumber);
+
+  /// Returns the column of the first character that is no whitespace, or 0.
+  int getLineFirstNonWhitespaceColumn(int lineNumber);
+
+  /// Returns the column after the last character that is no whitespace, or 0.
+  int getLineLastNonWhitespaceColumn(int lineNumber);
+
+  List<FindMatch> findMatchesLineByLine(
+    Range searchRange,
+    SearchData searchData, {
+    required bool captureMatches,
+    required int limitResultCount,
+  });
+
+  /// Get nearest chunk of text after [offset] in the text buffer.
+  String getNearestChunk(int offset);
+}
+
+abstract interface class ITextBuffer implements IReadonlyTextBuffer {
+  /// Replaces every line ending by [newEol].
+  void setEol(String newEol);
+
+  /// Makes all edits at once: each range is a place in the text before.
+  ApplyEditsResult applyEdits(
+    List<ValidAnnotatedEditOperation> rawOperations, {
+    required bool recordTrimAutoWhitespace,
+    required bool computeUndoEdits,
+  });
+}

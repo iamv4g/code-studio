@@ -96,4 +96,9 @@ To find the Dart form of an upstream call:
 | `node.size_left`, `node.lf_left`, `piece.lineFeedCnt` | `node.sizeLeft`, `node.lineFeedsLeft`, `piece.lineFeedCount` |
 | `leftest(node)`, `righttest(node)`, `node.next()`, `node.prev()`, `SENTINEL` | `node.leftmost`, `node.rightmost`, `node.next`, `node.prev`, `kSentinel` |
 | `StringBuffer` of `pieceTreeBase.ts` | `TextChunk`, because `dart:core` has a `StringBuffer` |
-| `isCompletelyBasicASCII`, `containsRTL` of the builder | `isBasicAscii`, `containsRtl` |
+| `buffer.getBOM()`, `mightContainRTL()`, `mightContainNonBasicASCII()`, `getPieceTree()` | `buffer.bom`, `mightContainRtl`, `mightContainNonBasicAscii`, `pieceTree` |
+| `buffer.createSnapshot(preserveBOM)` | `buffer.createSnapshot(preserveBom: ...)` |
+| `buffer.applyEdits(edits, recordTrimAutoWhitespace, computeUndoEdits)` | `buffer.applyEdits(edits, recordTrimAutoWhitespace: ..., computeUndoEdits: ...)` |
+| `ISingleEditOperationIdentifier`, `IValidEditOperation`, `IInternalModelContentChange` | `SingleEditOperationIdentifier`, `ValidEditOperation`, `InternalModelContentChange` |
+| `operation._isTracked` | `operation.isTracked` |
+| `PieceTreeTextBuffer._getInverseEditRanges`, `_toSingleEditOperation` | `getInverseEditRanges`, `toSingleEditOperation`, for tests only |

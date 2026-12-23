@@ -16,6 +16,16 @@
 - **`PieceTreeTextBufferFactory` does not change its chunks**, so that it can make a second tree. Upstream normalizes them in place, which gives the same text.
 - **`length` and `lineCount` are getters** although upstream has `getLength()` and `getLineCount()`, and `getLineFeedCnt` with its cursor stays private. `setEOL` is a method, not a setter, because it rebuilds the tree.
 
+## Text buffer
+
+- **`ITextBuffer` has no `onDidChangeContent` and no `dispose`.** Upstream fires the event, but in all of VS Code only the notebooks of the workbench listen to it (`workbench/contrib/notebook`), which are not part of the editor, and `dispose` only frees it. So `ITextBufferFactory.create` returns the buffer alone.
+- **`applyEdits` makes the reverse edits in the order of the text when two ranges touch**, and otherwise in the order that was given. Whoever undoes them may rely on this.
+- **The first candidate of a line counts for `trimAutoWhitespaceLineNumbers`.** Upstream sorts the candidates by line only and relies on a stable sort, which `List.sort` is not: the port uses `mergeSort`.
+- **`ValidatedEditOperation` counts the lines of its text itself**, upstream stores the result of `countEOL` in it.
+- **`getCharacterCountInRange` throws for a column after the end of its line** when the buffer has more than basic ASCII, where upstream counts such columns. `TextModel` validates the range before.
+- **`_getInverseEditRange` is not ported**: nothing calls it.
+- **`InternalModelContentChange` stands alone** until `mirrorTextModel.ts` brings `IModelContentChange`, which upstream's interface extends.
+
 ## Search
 
 - **`Searcher` keeps `lastIndex` itself**, because a `RegExp` of Dart has none. A search that fails sets it to 0, as in JavaScript.

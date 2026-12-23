@@ -22,7 +22,7 @@ PieceTreeBase _createPieceTree(
 }) {
   final builder = PieceTreeTextBufferBuilder();
   chunks.forEach(builder.acceptChunk);
-  return builder.finish(normalizeEol: normalizeEol).createPieceTree(.lf);
+  return builder.finish(normalizeEol: normalizeEol).create(.lf).pieceTree;
 }
 
 /// A piece tree next to the text it should have.

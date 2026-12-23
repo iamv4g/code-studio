@@ -19,3 +19,5 @@ src/vs/editor/common/core/wordHelper.ts	IWordAtPosition	value	WordAtPosition
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	BufferCursor	value	BufferCursor	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	CacheEntry	value	_CacheEntry	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	NodePosition	value	_NodePosition	
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	IReverseSingleEditOperation	omitted		A ValidEditOperation with the index to sort by, which the port keeps beside it in a record.
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	IValidatedEditOperation	value	ValidatedEditOperation	
