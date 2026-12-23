@@ -65,6 +65,15 @@ void main() {
       expect(edit.humanReadablePatch([]), startsWith('---\n'));
     });
 
+    test('a carriage return at the end of a line is not a part of it', () {
+      final text = ArrayText(['ab\r', 'c']);
+      final edit = LineReplacement.fromSingleTextEdit(
+        const TextReplacement(Range(1, 1, 1, 2), 'X'),
+        text,
+      );
+      expect(edit.newLines, ['Xb']);
+    });
+
     test('fromTextEdit joins replacements that share a line', () {
       final text = StringText('ab\ncd\nef');
       final textEdit = TextEdit(const [
