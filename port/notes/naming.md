@@ -13,7 +13,8 @@ Names follow upstream, except:
 - **A member with a leading underscore that other files use loses it:** `RGBA8._clamp` is `Rgba8.clamp`. In Dart it would be private to its file.
 - `_...Brand` fields are left out: Dart types are nominal.
 - **Only an interface starts with `I`.** `ITextModel` stays, `ISingleEditOperation` is the class `SingleEditOperation`. The rule and its check are in [the port's README](../README.md#interfaces). Agreed with the owner on 2026-12-23.
-- **An abbreviation of three or more letters is written like a word:** `StringEOL` is `StringEol`, `RGBA8` is `Rgba8`. This holds for functions too: `countEol`. When the result is taken, choose another name: `Uri` belongs to `dart:core`, and `uri.ts` has both `URI` and `Uri`.
+- **An abbreviation of three or more letters is written like a word:** `StringEOL` is `StringEol`, `RGBA8` is `Rgba8`. This holds for functions too: `countEol`. When the result is taken, choose another name: `Uri` belongs to `dart:core`, and `uri.ts` has both `URI` and `Uri`, so that `URI` is `ResourceUri`.
+- **A class that `donaco.dart` exports gets another name when Flutter exports the same one,** because an application imports both: `Color` is `EditorColor`. `Rect` of `core/2d` keeps its name, since `donaco.dart` does not export it (see [core.md](core.md)). A color cannot stay hidden in the same way: the theme and the tokens show it to callers.
 - **`CharCode`** has `upperA` for `A`, `lowerA` for `a` and `nul` for `Null`, which is a reserved word in lower case. Names with underscores are joined and keep the leading `u`: `U_Combining_Grave_Accent` is `uCombiningGraveAccent`, `UTF8_BOM` is `utf8Bom`.
 
 ## Converted members
@@ -139,3 +140,21 @@ To find the Dart form of an upstream call:
 | `new Emitter({ deliveryQueue: queue })`, `createEventDeliveryQueue()` | `Emitter(deliveryQueue: queue)`, `EventDeliveryQueue()` |
 | `CancellationToken.None`, `CancellationToken.Cancelled` | `CancellationToken.none`, `CancellationToken.cancelled` |
 | `list.size`, `list.isEmpty()` of a `LinkedList` | `list.length`, `list.isEmpty` |
+| `URI.from({ scheme, path }, strict)` | `ResourceUri(scheme: scheme, path: path, strict: ...)` |
+| `URI.parse(text, true)`, `URI.file(path)` | `ResourceUri.parse(text, strict: true)`, `ResourceUri.file(path)` |
+| `URI.revive(data)`, `uri.toJSON()` | `ResourceUri.fromJson(map)`, `uri.toJson()` |
+| `URI.isUri(x)` | `x is ResourceUri` |
+| `uri.with({ path, query: null })` | `uri.copyWith(path: path, query: '')` |
+| `uri.toString(true)` | `uri.toString(skipEncoding: true)` |
+| `URI.joinPath(uri, a, b)` | `uri.joinPath([a, b])` |
+| `uriToFsPath(uri, true)` | `uri.toFsPath(keepDriveLetterCasing: true)` |
+| `posix.join(a, b)`, `win32.normalize(a)`, `join(a, b)` | `PathStyle.posix.join([a, b])`, `PathStyle.win32.normalize(a)`, `PathStyle.platform.join([a, b])` |
+| `new Color(new RGBA(r, g, b, a))`, `new Color(new HSLA(...))`, `new Color(new HSVA(...))` | `EditorColor(Rgba(r, g, b, a))`, `EditorColor.hsla(Hsla(...))`, `EditorColor.hsva(Hsva(...))` |
+| `HSLA.fromRGBA(rgba)`, `HSLA.toRGBA(hsla)` and those of `HSVA` | `Hsla.fromRgba(rgba)`, `hsla.toRgba()` |
+| `color.transparent(factor)` | `color.fade(factor)`, because `EditorColor.transparent` is a constant |
+| `color.getRelativeLuminance()` | `color.relativeLuminance` |
+| `color.flatten(a, b)` | `color.flatten([a, b])` |
+| `Color.getLighterColor(of, relative, factor)`, `getDarkerColor` | `of.toLighterThan(relative, factor)`, `toDarkerThan` |
+| `Color.Format.CSS.formatHex(color)`, `formatHexA(color, true)`, `formatRGB(color)`, `formatHSL(color)` | `color.formatHex()`, `formatHexA(compact: true)`, `formatRgb()`, `formatHsl()` |
+| `Color.Format.CSS.format(color)` | `color.toString()` |
+| `Color.Format.CSS.parse(text)`, `parseHex(text)` | `EditorColor.parse(text)`, `EditorColor.parseHex(text)` |

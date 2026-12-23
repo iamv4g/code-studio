@@ -6,18 +6,26 @@ src/vs/base/common/errors.ts	SerializedError	omitted		Only transformErrorForSeri
 src/vs/base/common/errors.ts	V8CallSite	omitted		Describes the stack traces of the JavaScript engine V8.
 src/vs/base/common/event.ts	EmitterOptions	omitted		The options are named parameters of the constructor of `Emitter`.
 src/vs/base/common/event.ts	Event	value	Event	Only a call signature: a class around the function, so that once, filter, debounce and chain are methods.
+src/vs/base/common/event.ts	Event.DOMEventEmitter	omitted		Only for the events of the DOM.
+src/vs/base/common/event.ts	Event.IChainableSythensis	value	ChainableSynthesis	Only ChainableSynthesis of event.ts implements it.
+src/vs/base/common/event.ts	Event.NodeEventEmitter	omitted		Only for the events of Node.
 src/vs/base/common/event.ts	EventDeliveryQueue	value	EventDeliveryQueue	Upstream hides the members of its one class behind this interface; in Dart they are private.
 src/vs/base/common/event.ts	IDynamicListEventMultiplexer	omitted		Only for DynamicListEventMultiplexer, which no file of the units in scope uses.
 src/vs/base/common/event.ts	IValueWithChangeEvent	contract	IValueWithChangeEvent	Two classes of event.ts and one of the observables implement it.
 src/vs/base/common/event.ts	IWaitUntil	omitted		Only for AsyncEmitter, which no file of the units in scope uses.
-src/vs/base/common/event.ts	Event.IChainableSythensis	value	ChainableSynthesis	Only ChainableSynthesis of event.ts implements it.
-src/vs/base/common/event.ts	Event.NodeEventEmitter	omitted		Only for the events of Node.
-src/vs/base/common/event.ts	Event.DOMEventEmitter	omitted		Only for the events of the DOM.
 src/vs/base/common/lifecycle.ts	DisposableInfo	value	DisposableInfo	
 src/vs/base/common/lifecycle.ts	IDisposable	contract	IDisposable	
 src/vs/base/common/lifecycle.ts	IDisposableTracker	contract	IDisposableTracker	
 src/vs/base/common/lifecycle.ts	IReference	contract	IReference	
+src/vs/base/common/path.ts	IPath	value	PathStyle	The two styles of paths, posix and win32: an enum with the functions as methods.
+src/vs/base/common/path.ts	ParsedPath	omitted		Only for parse and format, which no file of the units in scope uses.
+src/vs/base/common/platform.ts	INavigator	omitted		Describes the browser, from which upstream finds out the system. In Dart the application sets it.
+src/vs/base/common/platform.ts	INodeProcess	omitted		Describes the process of Node.js, from which upstream finds out the system. In Dart the application sets it.
+src/vs/base/common/platform.ts	IProcessEnvironment	omitted		Describes the process of Node.js, from which upstream finds out the system. In Dart the application sets it.
+src/vs/base/common/platform.ts	IQueueElement	omitted		Only for setTimeout0, which stands for the timer of a browser. In Dart that is Timer.run.
 src/vs/base/common/strings.ts	RegExpOptions	omitted		Only the options of createRegExp, which are named parameters in Dart. The two others that take it, createBracketOrRegExp of richEditBrackets.ts and getBracketRegExp of languageBracketsConfiguration.ts, only pass it on and can have the same parameters.
+src/vs/base/common/uri.ts	UriComponents	omitted		The parts are named parameters of the constructor of ResourceUri, and the JSON of a URI is a Map. Where languages.ts and editorCommon.ts have it as the type of a field, the field is a ResourceUri, so that URI.revive has nothing to do.
+src/vs/base/common/uri.ts	UriState	omitted		The JSON of a URI with its caches, which the port does not write. See port/notes/base.md.
 src/vs/editor/common/core/2d/dimension.ts	IDimension	value	Dimension	Only width and height, and upstream writes object literals of it. The scan also names IDimension itself, in 2 calls of diffEditor/utils.ts that pass a parameter on. The class Dimension of base/browser/dom.ts has the same two fields and can become this class.
 src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	SingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/edits/stringEdit.ts	IEditData	contract	IEditData	

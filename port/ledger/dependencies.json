@@ -11,6 +11,9 @@
   "src/vs/base/common/lifecycle.ts"
  ],
  "src/vs/base/common/charCode.ts": [],
+ "src/vs/base/common/color.ts": [
+  "src/vs/base/common/charCode.ts"
+ ],
  "src/vs/base/common/errors.ts": [],
  "src/vs/base/common/event.ts": [
   "src/vs/base/common/async.ts",
@@ -35,6 +38,12 @@
   "src/vs/base/common/uri.ts"
  ],
  "src/vs/base/common/linkedList.ts": [],
+ "src/vs/base/common/path.ts": [
+  "src/vs/base/common/process.ts"
+ ],
+ "src/vs/base/common/platform.ts": [
+  "src/vs/nls.ts"
+ ],
  "src/vs/base/common/strings.ts": [
   "src/vs/base/common/cache.ts",
   "src/vs/base/common/charCode.ts",
@@ -42,6 +51,12 @@
   "src/vs/base/common/uint.ts"
  ],
  "src/vs/base/common/uint.ts": [],
+ "src/vs/base/common/uri.ts": [
+  "src/vs/base/common/charCode.ts",
+  "src/vs/base/common/marshallingIds.ts",
+  "src/vs/base/common/path.ts",
+  "src/vs/base/common/platform.ts"
+ ],
  "src/vs/editor/browser/config/charWidthReader.ts": [
   "src/vs/editor/browser/config/domFontInfo.ts",
   "src/vs/editor/common/config/fontInfo.ts"

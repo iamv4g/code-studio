@@ -5,6 +5,7 @@
   "CancellationToken": {"members":2,"methods":0,"anonymous":65,"implementers":["MutableToken"],"pair":{},"others":{}}
  },
  "src/vs/base/common/charCode.ts": {},
+ "src/vs/base/common/color.ts": {},
  "src/vs/base/common/errors.ts": {
   "ErrorListenerCallback": {"members":0,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "ErrorListenerUnbind": {"members":0,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
@@ -29,10 +30,24 @@
   "IReference": {"members":2,"methods":1,"anonymous":5,"implementers":["BaseRefCounted","ClonedRefCounted","ImmortalReference","RefCounted"],"pair":{},"others":{}}
  },
  "src/vs/base/common/linkedList.ts": {},
+ "src/vs/base/common/path.ts": {
+  "ParsedPath": {"members":5,"methods":0,"anonymous":8,"implementers":[],"pair":{},"others":{}},
+  "IPath": {"members":15,"methods":11,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/base/common/platform.ts": {
+  "IProcessEnvironment": {"members":0,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "INodeProcess": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "INavigator": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IQueueElement": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/base/common/strings.ts": {
   "RegExpOptions": {"members":5,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/base/common/uint.ts": {},
+ "src/vs/base/common/uri.ts": {
+  "UriComponents": {"members":5,"methods":0,"anonymous":10,"implementers":["URI","Uri"],"pair":{},"others":{}},
+  "UriState": {"members":9,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/editor/browser/config/charWidthReader.ts": {},
  "src/vs/editor/browser/config/domFontInfo.ts": {},
  "src/vs/editor/browser/config/editorConfiguration.ts": {
