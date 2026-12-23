@@ -1,4 +1,10 @@
 file	fault	reason
+packages/donaco/lib/src/base/common/strings.dart	getLeadingWhitespace: i < end => i <= end #1	At end the loop returns the same part as the line after it, or stops.
+packages/donaco/lib/src/base/common/strings.dart	kNoCodePoint: 1 => 2 #1	Stands for no character. Any negative number does, because no code point is negative and the uses compare with the constant or with ranges above 0.
+packages/donaco/lib/src/base/common/strings.dart	getGraphemeBreakType: nodeIndex <= nodeCount => nodeIndex < nodeCount #1	nodeCount also counts the unused first entry of the data, so the last node has the index nodeCount - 1. A search of every code point ends before the index nodeCount.
+packages/donaco/lib/src/base/common/strings.dart	_getOffsetBeforeLastEmojiComponent: resultOffset > 0 => resultOffset >= 0 #1	At 0 there is no code point before, so prevCodePoint gives kNoCodePoint, which is not the ZWJ, and the result stays 0.
+packages/donaco/lib/src/base/common/strings.dart	containsAmbiguousCharacter: i < str.length => i <= str.length #1	At the length getNextCodePoint gives kNoCodePoint, which the table does not have.
+packages/donaco/lib/src/base/common/strings.dart	containsInvisibleCharacter: i < str.length => i <= str.length #1	At the length getNextCodePoint gives kNoCodePoint, which is neither in the table nor a space.
 packages/donaco/lib/src/editor/common/core/range.dart	constructor: startColumn > endColumn => startColumn >= endColumn #1	On one line with equal columns, swapping the ends gives the same range.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: v < 0 => v <= 0 #1	For 0 both branches give 0.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: 0 => 1 #1	The condition becomes v < 1; from 0 up to 1 cutting the fraction gives 0 as well.

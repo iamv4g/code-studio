@@ -17,8 +17,10 @@ import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
 import 'scenarios/selection.dart';
+import 'scenarios/strings.dart';
 import 'scenarios/text_length.dart';
 import 'scenarios/uint.dart';
+import 'scenarios/unicode.dart';
 
 const scenarios = <Scenario>[
   ArraysFindScenario(),
@@ -36,8 +38,10 @@ const scenarios = <Scenario>[
   RectScenario(),
   RgbaScenario(),
   SelectionScenario(),
+  StringsScenario(),
   TextLengthScenario(),
   UintScenario(),
+  UnicodeScenario(),
 ];
 
 /// Runs every input of [cases], which maps scenario names to input lists.

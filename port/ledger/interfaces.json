@@ -7,6 +7,9 @@
   "SerializedError": {"members":7,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "V8CallSite": {"members":14,"methods":14,"anonymous":0,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/base/common/strings.ts": {
+  "RegExpOptions": {"members":5,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/base/common/uint.ts": {},
  "src/vs/editor/browser/config/charWidthReader.ts": {},
  "src/vs/editor/browser/config/domFontInfo.ts": {},

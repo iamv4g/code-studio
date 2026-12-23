@@ -15,8 +15,10 @@ import { rangeMapping } from './rangeMapping.js';
 import { rect } from './rect.js';
 import { rgba } from './rgba.js';
 import { selection } from './selection.js';
+import { stringsScenario } from './strings.js';
 import { textLength } from './textLength.js';
 import { uint } from './uint.js';
+import { unicode } from './unicode.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
 	arraysFind,
@@ -34,8 +36,10 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	rect,
 	rgba,
 	selection,
+	strings: stringsScenario,
 	textLength,
 	uint,
+	unicode,
 };
 
 const [casesPath, resultsPath] = process.argv.slice(2);

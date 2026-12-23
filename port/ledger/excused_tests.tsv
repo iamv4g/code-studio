@@ -5,3 +5,27 @@ src/vs/base/test/common/errors.test.ts	Transform Error for Serialization	Tests t
 src/vs/base/test/common/errors.test.ts	Transform Error with Cause for Serialization	Tests transformErrorForSerialization, which is not ported: in src/vs/editor and src/vs/base/common only worker/webWorker.ts uses it. See port/notes/base.md.
 src/vs/base/test/common/errors.test.ts	Transform Error from Serialization	Tests transformErrorFromSerialization, which is not ported: in src/vs/editor, src/vs/base/common and src/vs/platform only tests use it.
 src/vs/base/test/common/errors.test.ts	Transform Error with Cause from Serialization	Tests transformErrorFromSerialization, which is not ported: in src/vs/editor, src/vs/base/common and src/vs/platform only tests use it.
+src/vs/base/test/common/strings.test.ts	format2	Tests format2, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	lcut	Tests lcut, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	rcut	Tests rcut, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	escapeControlAndFormatCharacters	Tests escapeControlAndFormatCharacters, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	fuzzyContains	Tests fuzzyContains, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	stripUTF8BOM	Tests stripUTF8BOM, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	uppercaseFirstLetter	Tests uppercaseFirstLetter, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	getNLines	Tests getNLines, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	truncate	Tests truncate, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	truncateMiddle	Tests truncateMiddle, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	truncateLongLines	Tests truncateLongLines, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	replaceAsync	Tests replaceAsync, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	CSI sequences	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	ESC ] Ps ; Pt ESC \	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	ESC ] Ps ; Pt BEL	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	ESC ] Ps ; Pt ST	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	OSC Ps ; Pt ESC \	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	OSC Ps ; Pt BEL	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	OSC Ps ; Pt ST	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	ESC sequences	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	#209937	Tests removeAnsiEscapeCodes, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	removeAnsiEscapeCodesFromPrompt	Tests removeAnsiEscapeCodesFromPrompt, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	count	Tests count, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/strings.test.ts	multibyteAwareBtoa	Tests multibyteAwareBtoa, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
