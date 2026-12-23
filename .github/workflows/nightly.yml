@@ -61,4 +61,4 @@ jobs:
       - name: Faults are noticed
         env:
           PART: ${{ matrix.part }}
-        run: dart run tools/mutate.dart "--part=$PART" "--jobs=$(nproc)"
+        run: dart run tools/mutate.dart "--part=$PART"

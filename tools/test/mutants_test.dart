@@ -42,12 +42,21 @@ List<int> f(int a, int b) {
       final all = [for (var i = 0; i < 10; i++) i];
       final parts = [for (var i = 1; i <= 4; i++) Part.parse('$i/4').of(all)];
       expect(parts, [
-        [0, 4, 8],
-        [1, 5, 9],
-        [2, 6],
-        [3, 7],
+        [0, 1],
+        [2, 3, 4],
+        [5, 6],
+        [7, 8, 9],
       ]);
       expect(Part.parse('1/1').of(all), all);
+    });
+
+    test('loses no fault when there are more parts than faults', () {
+      for (var length = 0; length < 20; length++) {
+        final all = [for (var i = 0; i < length; i++) i];
+        expect([
+          for (var i = 1; i <= 8; i++) ...Part.parse('$i/8').of(all),
+        ], all);
+      }
     });
 
     test('takes no part that does not exist', () {
