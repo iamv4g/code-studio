@@ -8,6 +8,7 @@ import { OffsetRange } from '../../upstream/src/vs/editor/common/core/ranges/off
 import { AbstractText, ArrayText, StringText } from '../../upstream/src/vs/editor/common/core/text/abstractText.js';
 import '../../upstream/src/vs/editor/common/core/text/positionToOffset.js';
 import { attempt } from './attempt.js';
+import { pick } from './stringEdit.js';
 
 type RawEdit = [number, number | null, string][];
 
@@ -26,8 +27,8 @@ function toEdit(raw: RawEdit, text: StringText): TextEdit {
 	const result: TextReplacement[] = [];
 	let last = 0;
 	for (const [start, end, newText] of raw) {
-		const from = last + Math.floor(start % (length - last + 1) / 2);
-		const to = end === null ? from : from + Math.floor(end % (length - from + 1) / 2);
+		const from = last + pick(start, length - last);
+		const to = end === null ? from : from + pick(end, length - from);
 		result.push(new TextReplacement(text.getTransformer().getRange(new OffsetRange(from, to)), newText));
 		last = to;
 	}

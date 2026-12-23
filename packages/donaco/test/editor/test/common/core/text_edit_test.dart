@@ -1,6 +1,7 @@
 // Upstream: src/vs/editor/test/common/core/textEdit.test.ts
 
 import 'package:donaco/src/base/common/errors.dart';
+import 'package:donaco/src/base/common/js_number.dart';
 import 'package:donaco/src/editor/common/core/edits/text_edit.dart';
 import 'package:donaco/src/editor/common/core/position.dart';
 import 'package:donaco/src/editor/common/core/range.dart';
@@ -124,6 +125,11 @@ void main() {
       expect(edit('a'), isNot(edit('b')));
       expect(edit('a').hashCode, isNot(edit('b').hashCode));
       expect(edit('a'), isNot(TextEdit(const [])));
+    });
+
+    test('the largest column stands for the end of a line', () {
+      final edit = TextEdit.replace(const Range(1, 1, 1, kMaxSafeInteger), 'x');
+      expect(edit.applyToString('ab'), 'x');
     });
 
     test('a selection is equal to its range in a replacement', () {

@@ -7,7 +7,19 @@ import '../scenario.dart';
 class StringEditScenario extends Scenario {
   const StringEditScenario();
 
-  static const _parts = ['a', 'b', 'a', 'b', 'c', '\n', '\r\n', '😀', '"'];
+  static const _parts = [
+    'a',
+    'b',
+    'a',
+    'b',
+    'c',
+    '\n',
+    '\r\n',
+    '😀',
+    '"',
+    r'\',
+    '\x01',
+  ];
 
   static String text(Rng rng, int max) => [
     for (var i = rng.below(max); i > 0; i--) _parts[rng.below(_parts.length)],
@@ -46,6 +58,11 @@ class StringEditScenario extends Scenario {
     };
   }
 
+  /// A number from 0 to [max], so that the end of a text is reached, but small
+  /// ones are more frequent to leave room for the next replacement.
+  static int pick(int number, int max) =>
+      number % (max + 1) ~/ (1 + number % 3);
+
   /// Spreads the replacements over a text of [length], in order. Those that
   /// end where the next one starts are frequent.
   static List<StringReplacement> _edit(Object? raw, int length) {
@@ -53,8 +70,8 @@ class StringEditScenario extends Scenario {
     var last = 0;
     for (final item in raw! as List<Object?>) {
       final [start as int, end as int?, text as String] = item! as List;
-      final from = last + start % (length - last + 1) ~/ 2;
-      final to = end == null ? from : from + end % (length - from + 1) ~/ 2;
+      final from = last + pick(start, length - last);
+      final to = end == null ? from : from + pick(end, length - from);
       result.add(StringReplacement(OffsetRange(from, to), text));
       last = to;
     }

@@ -19,6 +19,8 @@ export 'src/editor/common/core/range.dart';
 export 'src/editor/common/core/ranges/column_range.dart';
 export 'src/editor/common/core/ranges/line_range.dart';
 export 'src/editor/common/core/ranges/offset_range.dart';
+export 'src/editor/common/core/ranges/range_mapping.dart'
+    show MappedPosition, MappedRange, PositionOrRange;
 export 'src/editor/common/core/ranges/range_single_line.dart';
 export 'src/editor/common/core/selection.dart';
 export 'src/editor/common/core/text/abstract_text.dart';

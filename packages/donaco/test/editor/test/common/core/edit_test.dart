@@ -42,6 +42,19 @@ void main() {
       );
     });
 
+    test('equal annotations are joined, also when they are not identical', () {
+      final edit = Edit([
+        for (var i = 0; i < 2; i++)
+          AnnotationReplacement(OffsetRange(i, i + 1), 1, _Data([7].first)),
+      ]);
+      expect(
+        edit.normalize(),
+        Edit.single(
+          AnnotationReplacement(OffsetRange(0, 2), 2, const _Data(7)),
+        ),
+      );
+    });
+
     test('equal edits have the same hash code', () {
       final range = OffsetRange(1, 2);
       void check(Object a, Object b, Object other) {

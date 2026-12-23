@@ -343,6 +343,36 @@ class StringEdit(super.replacements)
     return edit.compose(StringEdit([...curEditReplacements.reversed]));
   }
 
+  /// Joins the texts of touching replacements at once, because each `+` copies
+  /// the text on the VM.
+  @override
+  StringEdit normalize() {
+    final result = <StringReplacement>[];
+    OffsetRange? range;
+    var text = StringBuffer();
+    void add() {
+      if (range case final range?) {
+        result.add(StringReplacement(range, text.toString()));
+      }
+    }
+
+    for (final r in replacements) {
+      if (r.isEmpty) {
+        continue;
+      }
+      if (range != null && range.endExclusive == r.replaceRange.start) {
+        range = range.joinRightTouching(r.replaceRange);
+        text.write(r.newText);
+      } else {
+        add();
+        range = r.replaceRange;
+        text = StringBuffer(r.newText);
+      }
+    }
+    add();
+    return StringEdit(result);
+  }
+
   @override
   StringEdit createNew(List<StringReplacement> replacements) =>
       StringEdit(replacements);

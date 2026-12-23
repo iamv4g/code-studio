@@ -19,12 +19,17 @@ interface Input {
 	unsorted: [number, number, string][];
 }
 
+/** A number from 0 to `max`; small ones are more frequent. */
+export function pick(number: number, max: number): number {
+	return Math.floor(number % (max + 1) / (1 + number % 3));
+}
+
 function toEdit(raw: RawEdit, length: number): StringEdit {
 	const result: StringReplacement[] = [];
 	let last = 0;
 	for (const [start, end, text] of raw) {
-		const from = last + Math.floor(start % (length - last + 1) / 2);
-		const to = end === null ? from : from + Math.floor(end % (length - from + 1) / 2);
+		const from = last + pick(start, length - last);
+		const to = end === null ? from : from + pick(end, length - from);
 		result.push(new StringReplacement(new OffsetRange(from, to), text));
 		last = to;
 	}

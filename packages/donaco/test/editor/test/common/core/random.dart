@@ -1,5 +1,8 @@
 /// The random inputs of upstream's tests, `src/vs/editor/test/common/core/random.ts`.
 ///
+/// Without `nextUuid`, `nextRandomValues`, `nextSingleStringEdit` and
+/// `sequenceGenerator`, which no other file of upstream uses.
+///
 /// The same seed gives the same inputs as upstream, on the VM and on the web.
 library;
 

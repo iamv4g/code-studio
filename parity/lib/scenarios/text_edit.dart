@@ -1,5 +1,5 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/core/ranges/range_mapping.dart';
+import 'package:donaco/src/base/common/js_number.dart';
 
 import '../scenario.dart';
 import 'string_edit.dart';
@@ -22,6 +22,11 @@ class TextEditScenario extends Scenario {
         ],
     ];
     List<int> position() => [rng.below(6), rng.below(8)];
+    // The largest column stands for the end of a line.
+    List<int> freePosition() => [
+      1 + rng.below(4),
+      if (rng.below(6) == 0) kMaxSafeInteger else 1 + rng.below(8),
+    ];
     return {
       'text': StringEditScenario.text(rng, 16),
       'e1': edit(),
@@ -33,10 +38,7 @@ class TextEditScenario extends Scenario {
       'free': [
         for (var i = rng.below(3); i > 0; i--)
           [
-            [
-              for (final x in position()) x + 1,
-              for (final x in position()) x + 1,
-            ],
+            [...freePosition(), ...freePosition()],
             StringEditScenario.text(rng, 4),
           ],
       ],
@@ -49,8 +51,10 @@ class TextEditScenario extends Scenario {
     var last = 0;
     for (final item in raw! as List<Object?>) {
       final [start as int, end as int?, newText as String] = item! as List;
-      final from = last + start % (length - last + 1) ~/ 2;
-      final to = end == null ? from : from + end % (length - from + 1) ~/ 2;
+      final from = last + StringEditScenario.pick(start, length - last);
+      final to = end == null
+          ? from
+          : from + StringEditScenario.pick(end, length - from);
       result.add(
         TextReplacement(
           text.transformer.getRange(OffsetRange(from, to)),

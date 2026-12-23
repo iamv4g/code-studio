@@ -12,4 +12,4 @@ src/vs/editor/common/core/position.ts	IPosition	merged	Position	Agreed with the 
 src/vs/editor/common/core/range.ts	IRange	merged	Range	Only the marker types need more than Range and unnamed types; they get a getter `range`. Range orders its ends: see port/notes/core.md. Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/ranges/offsetRange.ts	IOffsetRange	merged	OffsetRange	Apart from OffsetRange only 2 object literals in contentHoverRendered.ts are used as it, and their ends are never reversed, which OffsetRange would reject.
 src/vs/editor/common/core/selection.ts	ISelection	merged	Selection	Agreed with the owner on 2026-12-23.
-src/vs/editor/common/core/text/positionToOffsetImpl.ts	IDeps	omitted		It hands over the four edit classes, which positionToOffsetImpl.ts cannot import without a circle. Dart allows circular imports.
+src/vs/editor/common/core/text/positionToOffsetImpl.ts	IDeps	omitted		It hands over the edit classes and TextLength, so that positionToOffsetImpl.ts does not import the edits in a circle. Dart allows circular imports.

@@ -57,17 +57,26 @@ class TextEdit(final List<TextReplacement> replacements) {
   /// Joins touching edits and removes empty edits.
   TextEdit normalize() {
     final result = <TextReplacement>[];
-    for (final r in replacements) {
-      if (result.lastOrNull case final last?
-          when last.range.endPosition == r.range.startPosition) {
-        result.last = TextReplacement(
-          last.range.plusRange(r.range),
-          last.text + r.text,
-        );
-      } else if (!r.isEmpty) {
-        result.add(r);
+    Range? range;
+    // Each `+` of two strings would copy them on the VM.
+    var text = StringBuffer();
+    void add() {
+      if (range case final range?) {
+        result.add(TextReplacement(range, text.toString()));
       }
     }
+
+    for (final r in replacements) {
+      if (range != null && range.endPosition == r.range.startPosition) {
+        range = range.plusRange(r.range);
+        text.write(r.text);
+      } else if (!r.isEmpty) {
+        add();
+        range = r.range;
+        text = StringBuffer(r.text);
+      }
+    }
+    add();
     return TextEdit(result);
   }
 
