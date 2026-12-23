@@ -12,6 +12,6 @@ description: Commit, open a pull request, wait for CI and merge in this reposito
 3. Commit as `type(scope): subject`, with `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci` or `chore`. No AI attribution, in the commit or in the pull request.
 4. Push the branch and open the pull request with `gh pr create --assignee iamv4g`. Every pull request is assigned to the owner. The body says what changed, which ledger rows moved, which checks ran with their result, and what is still open. Refer to the stage's issue (`Part of #N`, from `port/stages.json`); write `Closes #N` only when the stage is finished.
 5. Wait with `gh pr checks <n> --watch`, in the background. Fix failures on the branch. Never bypass or weaken a check.
-6. When CI is green: `gh pr merge <n> --squash --delete-branch`.
+6. When CI is green: `gh pr merge <n> --squash --delete-branch`. A port session under a coordinator reports the number instead, see `port/loop.md`.
 
 Never force-push to `main` and never change the branch protection without the owner's agreement.

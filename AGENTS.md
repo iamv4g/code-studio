@@ -6,7 +6,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 
 1. Read [port/STATUS.md](port/STATUS.md): progress, half-finished units and what is next. It is generated from the ledger and CI rejects an old one.
 2. `git status`, then `gh pr list` and `gh issue list --label blocked` and `--label needs-owner`: work in flight and open questions.
-3. Finish what is in flight before starting something new. Continue with [port/loop.md](port/loop.md).
+3. Finish what is in flight before starting something new. Continue with [port/loop.md](port/loop.md), or with [port/coordinator.md](port/coordinator.md) if the session is named `Coordinator`.
 
 ## Rules
 

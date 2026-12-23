@@ -24,9 +24,9 @@ A row of `src/vs/base` or `src/vs/platform` is added to `units.tsv` when its por
 
 ## While the review and CI run
 
-The time until the merge can go into the next group. Work one group ahead at most, and never have two port pull requests open: every group changes the same files of the ledger, and `main` accepts only a branch that is up to date. Below, `<open>` is the branch in review or in CI and `<next>` the one after it.
+The time until the merge can go into the next group. Work one group ahead at most, and never have two port pull requests of one session open: every group changes the same files of the ledger, and `main` accepts only a branch that is up to date. Below, `<open>` is the branch in review or in CI and `<next>` the one after it.
 
-1. Finish the gates of `<open>` and commit it before its review starts. `tools/mutate.dart` reads the working directory while it runs, so do not switch branches under it.
+1. Finish the gates of `<open>` and commit it before its review starts. That includes `dart run tools/mutate.dart --changed=origin/main`: a fault that only CI finds costs another round of CI. `tools/mutate.dart` reads the working directory while it runs, so do not switch branches under it.
 2. Give the reviewers a copy of their own, because the working directory moves on:
 
    ```sh
@@ -44,6 +44,16 @@ The time until the merge can go into the next group. Work one group ahead at mos
 7. In a conflict in the ledger or the notes, keep the rows and texts of both sides. Generated files are not merged by hand: run `dart run tools/sync_ledger.dart`, `dart run tools/scan_interfaces.dart` and `dart run tools/status.dart` again.
 8. Run every gate on the rebased branch, also those that passed before. Only then does it become `<open>` and go into review.
 
+## Under a coordinator
+
+Several sessions can port at the same time when a session named `Coordinator` divides the work, see `coordinator.md`. A session that it started, or that it gave work to, differs in these points:
+
+- Work in your own worktree, never in the directory of another session. Before the first gate, link `upstream` and `parity/node_modules` to those of the main directory as shown above and run `flutter pub get --enforce-lockfile`. Do not commit the links.
+- Port only the units you were given. If you need another one, ask for it.
+- Send every question to `Coordinator` by message, at once, also one that the owner must answer. Never wait for an answer in your own window, where nobody reads it. Say what you need, the choices and what you recommend, and go on with work that does not depend on the answer.
+- When CI is green, send the number of the pull request to `Coordinator` and do not merge. Rebase when it asks for it.
+- Report also when the assigned work is finished, when a unit becomes `partial`, and when a gate on `main` fails.
+
 ## When something does not work
 
 - After three different attempts at one unit, set it to `partial`, write what was tried and the evidence into its area's notes, open an issue labeled `blocked`, and take other work.
@@ -52,7 +62,7 @@ The time until the merge can go into the next group. Work one group ahead at mos
 
 ## When to ask the owner
 
-Only when all remaining work is blocked, or for a change of scope, architecture, a gate's limit or the branch protection. Real Telex input needs a recording by the owner; use simulated input until then, and keep the row `partial`.
+Only when all remaining work is blocked, or for a change of scope, architecture, a gate's limit or the branch protection. Under a coordinator, ask through it. Real Telex input needs a recording by the owner; use simulated input until then, and keep the row `partial`.
 
 ## Done
 
