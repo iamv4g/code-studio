@@ -172,3 +172,37 @@ List<String> missingTests(
   }
   return missing;
 }
+
+/// Returns a unit for each source file among [paths] of `donaco` that no unit
+/// of [ported] names, with the test at the same place if there is one.
+///
+/// These are files that upstream does not have. They have no row in the ledger,
+/// but must be tested as well.
+List<Unit> ownUnits(List<Unit> ported, List<String> paths) {
+  const sources = 'packages/donaco/lib/src/';
+  const tests = 'packages/donaco/test/';
+  final known = {for (final unit in ported) unit.dart};
+  final existing = paths.toSet();
+  return [
+    for (final path in paths.toList()..sort())
+      if (path.startsWith(sources) &&
+          path.endsWith('.dart') &&
+          !known.contains(path))
+        Unit(
+          upstream: '',
+          package: 'donaco',
+          status: UnitStatus.partial,
+          dart: path,
+          tests: switch (_testOf(path.substring(sources.length))) {
+            final test when existing.contains('$tests$test') => '$tests$test',
+            _ => '',
+          },
+        ),
+  ];
+}
+
+/// Upstream puts `test/` before `common/`: `base/common/uri.ts` is tested in
+/// `base/test/common/uri.test.ts`.
+String _testOf(String source) => source
+    .replaceFirst('/common/', '/test/common/')
+    .replaceFirst(RegExp(r'\.dart$'), '_test.dart');

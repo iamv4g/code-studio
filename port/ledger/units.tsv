@@ -194,7 +194,7 @@ src/vs/editor/common/core/editorColorRegistry.ts	donaco	todo	115
 src/vs/editor/common/core/edits/arrayEdit.ts	donaco	verified	90	packages/donaco/lib/src/editor/common/core/edits/array_edit.dart	packages/donaco/test/editor/test/common/core/string_edit_test.dart;packages/donaco/test/editor/test/common/core/edit_test.dart	
 src/vs/editor/common/core/edits/edit.ts	donaco	verified	398	packages/donaco/lib/src/editor/common/core/edits/edit.dart	packages/donaco/test/editor/test/common/core/edit_test.dart;packages/donaco/test/editor/test/common/core/string_edit_test.dart	
 src/vs/editor/common/core/edits/lengthEdit.ts	donaco	verified	130	packages/donaco/lib/src/editor/common/core/edits/length_edit.dart	packages/donaco/test/editor/test/common/core/edit_test.dart	
-src/vs/editor/common/core/edits/lineEdit.ts	donaco	todo	412			
+src/vs/editor/common/core/edits/lineEdit.ts	donaco	verified	412	packages/donaco/lib/src/editor/common/core/edits/line_edit.dart	packages/donaco/test/editor/test/common/core/line_edit_test.dart	
 src/vs/editor/common/core/edits/stringEdit.ts	donaco	verified	613	packages/donaco/lib/src/editor/common/core/edits/string_edit.dart	packages/donaco/test/editor/test/common/core/string_edit_test.dart;packages/donaco/test/editor/test/common/core/edit_test.dart	
 src/vs/editor/common/core/edits/textEdit.ts	donaco	verified	784	packages/donaco/lib/src/editor/common/core/edits/text_edit.dart	packages/donaco/test/editor/test/common/core/text_edit_test.dart	
 src/vs/editor/common/core/misc/eolCounter.ts	donaco	verified	51	packages/donaco/lib/src/editor/common/core/misc/eol_counter.dart	packages/donaco/test/editor/test/common/core/misc/eol_counter_test.dart	
@@ -209,15 +209,15 @@ src/vs/editor/common/core/ranges/offsetRange.ts	donaco	verified	290	packages/don
 src/vs/editor/common/core/ranges/rangeMapping.ts	donaco	verified	73	packages/donaco/lib/src/editor/common/core/ranges/range_mapping.dart	packages/donaco/test/editor/test/common/core/ranges/range_mapping_test.dart	
 src/vs/editor/common/core/ranges/rangeSingleLine.ts	donaco	verified	29	packages/donaco/lib/src/editor/common/core/ranges/range_single_line.dart	packages/donaco/test/editor/test/common/core/ranges/range_single_line_test.dart	
 src/vs/editor/common/core/selection.ts	donaco	verified	220	packages/donaco/lib/src/editor/common/core/selection.dart	packages/donaco/test/editor/test/common/core/selection_test.dart	
-src/vs/editor/common/core/stringBuilder.ts	donaco	todo	146			
+src/vs/editor/common/core/stringBuilder.ts	donaco	verified	146	packages/donaco/lib/src/editor/common/core/string_builder.dart	packages/donaco/test/editor/test/common/core/string_builder_test.dart	Only decodeUTF16LE; port/notes/core.md tells the rest
 src/vs/editor/common/core/text/abstractText.ts	donaco	verified	130	packages/donaco/lib/src/editor/common/core/text/abstract_text.dart	packages/donaco/test/editor/test/common/core/abstract_text_test.dart	
 src/vs/editor/common/core/text/getPositionOffsetTransformerFromTextModel.ts	donaco	todo	26			
 src/vs/editor/common/core/text/positionToOffset.ts	donaco	verified	24	packages/donaco/lib/src/editor/common/core/text/position_to_offset.dart	packages/donaco/test/editor/test/common/core/position_offset_transformer_test.dart	
 src/vs/editor/common/core/text/positionToOffsetImpl.ts	donaco	verified	158	packages/donaco/lib/src/editor/common/core/text/position_to_offset.dart	packages/donaco/test/editor/test/common/core/position_offset_transformer_test.dart	
 src/vs/editor/common/core/text/textLength.ts	donaco	verified	148	packages/donaco/lib/src/editor/common/core/text/text_length.dart	packages/donaco/test/editor/test/common/core/text_length_test.dart	
-src/vs/editor/common/core/textChange.ts	donaco	todo	346			
-src/vs/editor/common/core/wordCharacterClassifier.ts	donaco	todo	112			
-src/vs/editor/common/core/wordHelper.ts	donaco	todo	179			
+src/vs/editor/common/core/textChange.ts	donaco	verified	346	packages/donaco/lib/src/editor/common/core/text_change.dart	packages/donaco/test/editor/test/common/model/text_change_test.dart	
+src/vs/editor/common/core/wordCharacterClassifier.ts	donaco	verified	112	packages/donaco/lib/src/editor/common/core/word_character_classifier.dart	packages/donaco/test/editor/test/common/core/word_character_classifier_test.dart	
+src/vs/editor/common/core/wordHelper.ts	donaco	verified	179	packages/donaco/lib/src/editor/common/core/word_helper.dart	packages/donaco/test/editor/test/common/core/word_helper_test.dart	Only what the editor uses; port/notes/core.md lists the rest
 src/vs/editor/common/cursor/cursor.ts	donaco	todo	1126			
 src/vs/editor/common/cursor/cursorAtomicMoveOperations.ts	donaco	todo	160			
 src/vs/editor/common/cursor/cursorCollection.ts	donaco	todo	252			

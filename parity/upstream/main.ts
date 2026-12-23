@@ -7,6 +7,7 @@ import { columnRange } from './columnRange.js';
 import { editOperation } from './editOperation.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
+import { lineEdit } from './lineEdit.js';
 import { lineRange } from './lineRange.js';
 import { offsetRange } from './offsetRange.js';
 import { position } from './position.js';
@@ -17,10 +18,12 @@ import { rgba } from './rgba.js';
 import { selection } from './selection.js';
 import { stringEdit } from './stringEdit.js';
 import { stringsScenario } from './strings.js';
+import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
 import { uint } from './uint.js';
 import { unicode } from './unicode.js';
+import { words } from './words.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
 	arraysFind,
@@ -30,6 +33,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	editOperation,
 	eolCounter,
 	errors,
+	lineEdit,
 	lineRange,
 	offsetRange,
 	position,
@@ -40,10 +44,12 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	selection,
 	stringEdit,
 	strings: stringsScenario,
+	textChange,
 	textEdit,
 	textLength,
 	uint,
 	unicode,
+	words,
 };
 
 const [casesPath, resultsPath] = process.argv.slice(2);

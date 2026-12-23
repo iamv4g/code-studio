@@ -25,7 +25,7 @@ class StringEditScenario extends Scenario {
     for (var i = rng.below(max); i > 0; i--) _parts[rng.below(_parts.length)],
   ].join();
 
-  /// Offsets as numbers of any size, which [_edit] fits into a text, because
+  /// Offsets as numbers of any size, which [replacements] fits into a text, because
   /// the text of the second edit is a result of the first.
   static List<Object?> _rawEdit(Rng rng) => [
     for (var i = rng.below(5); i > 0; i--)
@@ -65,7 +65,7 @@ class StringEditScenario extends Scenario {
 
   /// Spreads the replacements over a text of [length], in order. Those that
   /// end where the next one starts are frequent.
-  static List<StringReplacement> _edit(Object? raw, int length) {
+  static List<StringReplacement> replacements(Object? raw, int length) {
     final result = <StringReplacement>[];
     var last = 0;
     for (final item in raw! as List<Object?>) {
@@ -82,10 +82,10 @@ class StringEditScenario extends Scenario {
   Object? run(Object? input) {
     input as Map<String, Object?>;
     final s0 = input['text']! as String;
-    final e1 = StringEdit(_edit(input['e1'], s0.length));
+    final e1 = StringEdit(replacements(input['e1'], s0.length));
     final s1 = e1.apply(s0);
-    final e2 = StringEdit(_edit(input['e2'], s1.length));
-    final other = StringEdit(_edit(input['e3'], s0.length));
+    final e2 = StringEdit(replacements(input['e2'], s1.length));
+    final other = StringEdit(replacements(input['e3'], s0.length));
     final offsets = (input['ranges']! as List<Object?>).cast<int>();
     final sorted = [...offsets]..sort();
     final ranges = [

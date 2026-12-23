@@ -51,6 +51,24 @@ void main() {
     expect(mismatch.detail, 'at [0]: upstream true, port false');
   });
 
+  test('an input for which both sides throw is a mismatch', () {
+    final results = {
+      'a': [
+        {'threw': true},
+      ],
+    };
+    expect(
+      compareResults(
+        {
+          'a': [1],
+        },
+        results,
+        results,
+      ),
+      hasLength(1),
+    );
+  });
+
   test('a missing scenario or key is a mismatch', () {
     final cases = {
       'a': [1],
