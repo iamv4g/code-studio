@@ -34,7 +34,22 @@ void main() {
       expect(result.substring(namespace.length + 1), matches(_uuid));
     });
 
-    // Our own.
+    // The tests below are our own.
+
+    test('no digit repeats another one', () {
+      final ids = [for (var i = 0; i < 200; i++) generateUuid()];
+      // Without the dashes and the version.
+      final places = [
+        for (var i = 0; i < 36; i++)
+          if (!const [8, 13, 14, 18, 23].contains(i)) i,
+      ];
+      for (final a in places) {
+        for (final b in places.where((b) => b > a)) {
+          expect(ids.every((id) => id[a] == id[b]), isFalse, reason: '$a, $b');
+        }
+      }
+    });
+
     test('every digit apart from the version takes all its values', () {
       final seen = [for (var i = 0; i < 36; i++) <String>{}];
       for (var i = 0; i < 2000; i++) {

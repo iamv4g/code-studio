@@ -6,22 +6,21 @@ import 'package:test/test.dart';
 void main() {
   test('nothing is allowed by default', () {
     const text = MarkdownString('text');
-    expect(text.isTrusted, isFalse);
+    expect(text.trust, MarkdownTrust.none);
     expect(text.supportThemeIcons, isFalse);
     expect(text.supportHtml, isFalse);
     expect(text.supportAlertSyntax, isFalse);
   });
 
-  test('only a trusted text can name commands', () {
-    const text = MarkdownString(
-      'text',
-      isTrusted: true,
-      enabledCommands: ['a'],
-    );
-    expect(text.enabledCommands, ['a']);
-    expect(
-      () => MarkdownString('text', enabledCommands: [text.value]),
-      throwsA(isA<AssertionError>()),
-    );
+  test('a text is trusted for no command, for all or for some', () {
+    for (final (MarkdownTrust trust, isTrusted, allowed) in [
+      (.none, false, <String>[]),
+      (.all, true, ['a', 'b']),
+      (const .only(['a']), true, ['a']),
+      (const .only([]), true, <String>[]),
+    ]) {
+      expect(trust.isTrusted, isTrusted);
+      expect(['a', 'b'].where(trust.allows), allowed);
+    }
   });
 }

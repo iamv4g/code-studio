@@ -14,8 +14,8 @@ src/vs/base/common/event.ts	EventDeliveryQueue	value	EventDeliveryQueue	Upstream
 src/vs/base/common/event.ts	IDynamicListEventMultiplexer	omitted		Only for DynamicListEventMultiplexer, which no file of the units in scope uses.
 src/vs/base/common/event.ts	IValueWithChangeEvent	contract	IValueWithChangeEvent	Two classes of event.ts and one of the observables implement it.
 src/vs/base/common/event.ts	IWaitUntil	omitted		Only for AsyncEmitter, which no file of the units in scope uses.
-src/vs/base/common/htmlContent.ts	IMarkdownString	merged	MarkdownString	Only data, and MarkdownString is the only class with it. A flag that upstream leaves undefined is false: the editor and markdownRenderer.ts only ask whether it is set.
-src/vs/base/common/htmlContent.ts	MarkdownStringTrustedOptions	merged	MarkdownString	Its only member is the field enabledCommands of MarkdownString, next to isTrusted.
+src/vs/base/common/htmlContent.ts	IMarkdownString	merged	MarkdownString	Only data, and MarkdownString is the only class with it. A flag that upstream leaves undefined is false, and so is isTrusted: both files called markdownRenderer.ts treat the two alike.
+src/vs/base/common/htmlContent.ts	MarkdownStringTrustedOptions	merged	MarkdownTrust	Its only member is what MarkdownTrust.only takes. MarkdownTrust also stands for the boolean of isTrusted.
 src/vs/base/common/lifecycle.ts	DisposableInfo	value	DisposableInfo	
 src/vs/base/common/lifecycle.ts	IDisposable	contract	IDisposable	
 src/vs/base/common/lifecycle.ts	IDisposableTracker	contract	IDisposableTracker	
