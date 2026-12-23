@@ -53,6 +53,23 @@ List<Mismatch> compareResults(
   return mismatches;
 }
 
+/// Combines the mismatches of several batches into one for each scenario.
+List<Mismatch> mergeMismatches(Iterable<Mismatch> mismatches) {
+  final merged = <String, Mismatch>{};
+  for (final next in mismatches) {
+    merged.update(next.scenario, (known) {
+      final smallest = next.input.length < known.input.length ? next : known;
+      return (
+        scenario: known.scenario,
+        input: smallest.input,
+        detail: smallest.detail,
+        count: known.count + next.count,
+      );
+    }, ifAbsent: () => next);
+  }
+  return [...merged.values];
+}
+
 String? _difference(Object? want, Object? got, String path) {
   if (want is List<Object?> && got is List<Object?>) {
     if (want.length != got.length) {

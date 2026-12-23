@@ -23,9 +23,6 @@ enum _Outcome { tests, parity, timeout, invalid, survived }
 
 const _timeout = Duration(seconds: 20);
 
-/// How many inputs per scenario are tried before the tests.
-const _quickInputs = 1000;
-
 /// A pair of files with inputs and their upstream results.
 typedef _Stored = ({String cases, String results});
 
@@ -55,8 +52,8 @@ Future<void> main(List<String> arguments) async {
     return;
   }
   final all = (
-    cases: File('parity/build/cases.json').absolute.path,
-    results: File('parity/build/upstream.json').absolute.path,
+    cases: File('parity/build/cases.jsonl').absolute.path,
+    results: File('parity/build/upstream.jsonl').absolute.path,
   );
   if (!File(all.cases).existsSync() || !File(all.results).existsSync()) {
     stderr.writeln('Run `dart run parity/bin/parity.dart` first.');
@@ -76,8 +73,8 @@ Future<void> main(List<String> arguments) async {
   try {
     // Reading everything takes longer than most faults survive.
     final quick = (
-      cases: _writeFirst(all.cases, '${temp.path}/cases.json'),
-      results: _writeFirst(all.results, '${temp.path}/results.json'),
+      cases: await _writeFirst(all.cases, '${temp.path}/cases.jsonl'),
+      results: await _writeFirst(all.results, '${temp.path}/results.jsonl'),
     );
     // Half of the cores, so that the machine stays usable.
     final workers = [
@@ -96,16 +93,19 @@ Future<void> main(List<String> arguments) async {
   }
 }
 
-/// Copies the first [_quickInputs] entries of each scenario to [target].
-String _writeFirst(String source, String target) {
-  final content =
-      jsonDecode(File(source).readAsStringSync()) as Map<String, Object?>;
-  File(target).writeAsStringSync(
-    jsonEncode({
-      for (final MapEntry(:key, :value) in content.entries)
-        key: (value! as List<Object?>).take(_quickInputs).toList(),
-    }),
-  );
+/// Copies the first batch of each scenario to [target].
+Future<String> _writeFirst(String source, String target) async {
+  final scenarios = <String>{};
+  final lines = File(source)
+      .openRead()
+      .transform(utf8.decoder)
+      .transform(const LineSplitter());
+  final first = [
+    await for (final line in lines)
+      // A line starts with the name of its scenario: `{"range":[`.
+      if (scenarios.add(line.substring(0, line.indexOf(':')))) '$line\n',
+  ];
+  File(target).writeAsStringSync(first.join());
   return target;
 }
 
