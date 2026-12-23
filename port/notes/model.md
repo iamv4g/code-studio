@@ -2,7 +2,7 @@
 
 ## Piece tree
 
-- **The change buffer is a list of code units**, upstream a string to which every insertion adds. V8 joins strings without copying them, Dart's VM does not: each typed character would copy everything that was typed before.
+- **The change buffer is a list of blocks of 256 characters**, upstream one string to which every insertion adds. V8 joins strings without copying them, Dart's VM does not: each typed character would copy everything that was typed before. What was added since the last read is joined when it is read, so that several edits in a row pay for that once. A list of code units, which the port had first, is as fast to add to, but slow to make a text of, above all on the web; see [speed.md](speed.md).
 - **The starts of lines in the change buffer are changed in place.** Upstream copies the list with every insertion, which costs more the more was typed. Only `_appendToNode` takes an entry away, when a `\n` follows a `\r`, and puts another one there.
 - **A search copies the piece and two characters before it**, and the buffer from its start only for a pattern with a lookbehind. Upstream passes the buffer from its start to the end of the piece to the regular expression and sets `lastIndex`. Two characters are enough for `^`, `\b` and `\B`, also after a surrogate pair. With word separators upstream copies only the piece, and then a lookbehind does not see what is before it; the port keeps that. A lookbehind costs more here than in V8, which copies nothing: 155 ms instead of 10 ms for a buffer with 4000 pieces.
 - **The search cache has one entry.** Upstream has a list with a limit, but only ever passes the limit 1.

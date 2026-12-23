@@ -1,0 +1,193 @@
+# Speed
+
+The aim: no operation more than 5% slower than upstream, compiled ahead of time and on the web, compared with upstream in Node. It is an aim and no gate. What stays behind has its reason here, or is under "Open".
+
+## How to measure
+
+`dart run parity/bin/benchmark.dart NAME [RUNS [ONLY]]` runs the same work in upstream, in the port compiled ahead of time and in the port on the web, in turn, and gives the median of the runs, the smallest and the largest. The rows `check` have to be equal on all sides. The programs are in `parity/benchmark`.
+
+- Measure on a quiet machine. Other work shifts the sides differently.
+- Measure small and large inputs. A gain at 100 can hide a cost that grows with the square.
+- **A substring of V8 is a view of the text and copies nothing;** the VM copies it. A row that only asks for the length of a line counts the copy on one side alone. The rows that read the characters are the fair ones.
+- **On the web, ask for the profile without minified names:** `dart compile js -O4 --no-minify`, then `node --cpu-prof`.
+- **Do not hand over a generic method as a function,** as in `list.forEach(store.add)`. On the VM that is a call into the runtime, about 260 ns each time.
+- **Prepare numbers before the clock starts.** `%` on numbers above 2^31 took 30% of one row on the web.
+
+## What is known of the platforms
+
+Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
+
+- **`String.fromCharCodes` of a part of a `Uint16List` is slow on the web:** 1145 ns for 25 characters, against 5 ns for a substring. The SDK goes through `skip` and `take` and checks each character. Only `Uint8List` and plain lists have a short way. On the VM it takes 123 ns, a substring 14 ns.
+- **`+` of two strings is a call into the runtime on the VM,** 50 to 70 ns. `StringBuffer.write` takes 14 ns, but `toString` copies.
+- **A line in several pieces is joined by copying on the VM.** V8 only links the parts. The cost is linear: each part is copied out of its buffer, `StringBuffer` keeps the parts, and `toString` copies them once more into the line. A list of code units of the known length would save one copy, but making a string of it costs more than that: 123 ns for 25 characters. For 3 parts `StringBuffer` takes 125 ns, `List.join` 72 ns and `+` 105 ns on the VM; on the web 10, 105 and 9 ns. `+` is faster for 2 or 3 parts but quadratic in their number, so that the port keeps `StringBuffer`.
+
+## Behind upstream for a reason
+
+- **Edited lines, ahead of time:** a line that was edited in one place has 2 or 3 pieces. To find and join it takes 1.6 times as long as upstream in a large file and 2.8 times in one of 100 lines, and 1.4 to 1.6 times with reading its characters in the small one. This is the copy above. On the web such a line takes 1.3 times as long in the small file and less than upstream in the large one. A line that nobody edited is read faster than upstream.
+- **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets.
+
+Slower than it was in the port, but not than upstream: `getCharCode` of a character that was just typed takes 161 ns instead of 67 ns, because it joins what was typed. Upstream takes about 1300 ns.
+
+## Open
+
+Behind by more than 5%, and not yet worked on: disposables and events; the elements of the undo stack and the joining of text changes; typing in the text buffer; the parser of brackets; the interval tree of the decorations; the chain of deriveds; the semantic tokens and the breaking of a line among the tokens of 10000 lines. The tables have the numbers.
+
+## Measurements
+
+2026-12-24, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. The text buffer was measured on `c134a52` before and after the change, disposables and undo on `c134a52`, all else on `42c5bc8`.
+
+### Text buffer, before the change of the change buffer
+
+`text_buffer`, load 3.24 before and 3.15 after, spread up to 10%.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| type 100000 characters and read | 2997.9 | 513.9 | 1584.2 | 0.17 | 0.53 |
+| 100 lines: open, for each line | 92.0 | 88.5 | 92.4 | 0.96 | 1.00 |
+| 100 lines: type in one place | 274.3 | 329.5 | 328.0 | 1.20 | 1.20 |
+| 100 lines: type and read the line | 606.1 | 790.1 | 3238.4 | 1.30 | 5.34 |
+| 100 lines: edit in scattered places | 621.6 | 721.0 | 780.8 | 1.16 | 1.26 |
+| 100 lines: read all lines | 78.9 | 416.3 | 939.4 | 5.28 | 11.91 |
+| 100 lines: read all characters | 222.1 | 463.5 | 1085.8 | 2.09 | 4.89 |
+| 100 lines: read scattered lines | 111.3 | 417.3 | 905.6 | 3.75 | 8.14 |
+| 100 lines: read the edited lines | 115.4 | 433.8 | 989.4 | 3.76 | 8.57 |
+| 100 lines: read scattered characters | 250.7 | 456.6 | 1044.0 | 1.82 | 4.16 |
+| 100 lines: offset to position and back | 95.7 | 111.8 | 85.2 | 1.17 | 0.89 |
+| 100000 lines: open, for each line | 119.3 | 92.7 | 126.2 | 0.78 | 1.06 |
+| 100000 lines: type in one place | 323.8 | 372.0 | 353.6 | 1.15 | 1.09 |
+| 100000 lines: type and read the line | 699.3 | 885.9 | 3321.9 | 1.27 | 4.75 |
+| 100000 lines: edit in scattered places | 910.1 | 921.1 | 842.4 | 1.01 | 0.93 |
+| 100000 lines: read all lines | 33.1 | 79.5 | 50.0 | 2.40 | 1.51 |
+| 100000 lines: read all characters | 120.6 | 121.8 | 137.6 | 1.01 | 1.14 |
+| 100000 lines: read scattered lines | 184.7 | 149.1 | 127.5 | 0.81 | 0.69 |
+| 100000 lines: read the edited lines | 182.1 | 343.1 | 364.9 | 1.88 | 2.00 |
+| 100000 lines: read scattered characters | 276.0 | 188.8 | 218.3 | 0.68 | 0.79 |
+| 100000 lines: offset to position and back | 243.2 | 196.8 | 180.9 | 0.81 | 0.74 |
+
+### Text buffer
+
+`text_buffer`, load 2.84 before and 2.67 after, spread up to 11%.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| type 100000 characters and read | 2996.5 | 502.8 | 435.1 | 0.17 | 0.15 |
+| 100 lines: open, for each line | 92.1 | 86.2 | 95.3 | 0.94 | 1.03 |
+| 100 lines: type in one place | 276.3 | 319.1 | 311.1 | 1.15 | 1.13 |
+| 100 lines: type and read the line | 604.8 | 633.3 | 718.4 | 1.05 | 1.19 |
+| 100 lines: edit in scattered places | 617.6 | 710.8 | 656.7 | 1.15 | 1.06 |
+| 100 lines: read all lines | 79.3 | 306.6 | 142.9 | 3.87 | 1.80 |
+| 100 lines: read all characters | 222.3 | 352.8 | 282.2 | 1.59 | 1.27 |
+| 100 lines: read scattered lines | 110.4 | 311.5 | 146.8 | 2.82 | 1.33 |
+| 100 lines: read the edited lines | 114.4 | 319.7 | 152.8 | 2.79 | 1.34 |
+| 100 lines: read scattered characters | 250.4 | 349.0 | 278.4 | 1.39 | 1.11 |
+| 100 lines: offset to position and back | 94.8 | 98.9 | 87.1 | 1.04 | 0.92 |
+| 100000 lines: open, for each line | 119.3 | 90.5 | 127.6 | 0.76 | 1.07 |
+| 100000 lines: type in one place | 323.8 | 363.4 | 342.8 | 1.12 | 1.06 |
+| 100000 lines: type and read the line | 697.3 | 733.7 | 791.5 | 1.05 | 1.14 |
+| 100000 lines: edit in scattered places | 914.1 | 847.8 | 839.7 | 0.93 | 0.92 |
+| 100000 lines: read all lines | 33.5 | 52.5 | 39.6 | 1.57 | 1.18 |
+| 100000 lines: read all characters | 121.7 | 91.4 | 125.7 | 0.75 | 1.03 |
+| 100000 lines: read scattered lines | 185.6 | 122.8 | 102.1 | 0.66 | 0.55 |
+| 100000 lines: read the edited lines | 182.6 | 295.7 | 140.4 | 1.62 | 0.77 |
+| 100000 lines: read scattered characters | 276.1 | 163.3 | 193.3 | 0.59 | 0.70 |
+| 100000 lines: offset to position and back | 255.8 | 168.6 | 167.1 | 0.66 | 0.65 |
+
+### Disposables and events
+
+`disposables`, load 5.92 before and 3.18 after, spread up to 13%.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| store with 2: add all and dispose | 35.4 | 141.4 | 203.4 | 3.99 | 5.75 |
+| store with 2: delete one and add it | 26.7 | 78.0 | 230.6 | 2.92 | 8.64 |
+| store with 100: add all and dispose | 27.8 | 121.5 | 164.6 | 4.37 | 5.92 |
+| store with 100: delete one and add it | 38.1 | 83.8 | 249.7 | 2.20 | 6.55 |
+| store with 10000: add all and dispose | 40.2 | 146.0 | 164.1 | 3.63 | 4.08 |
+| store with 10000: delete one and add it | 76.1 | 100.6 | 406.6 | 1.32 | 5.34 |
+| emitter with 1: listen and dispose | 87.7 | 221.2 | 334.2 | 2.52 | 3.81 |
+| emitter with 1: fire, for each listener | 6.3 | 11.8 | 6.4 | 1.87 | 1.02 |
+| emitter with 3: listen and dispose | 85.8 | 157.7 | 254.8 | 1.84 | 2.97 |
+| emitter with 3: fire, for each listener | 8.0 | 18.0 | 6.5 | 2.25 | 0.81 |
+| emitter with 1000: listen and dispose | 116.6 | 240.4 | 447.7 | 2.06 | 3.84 |
+| emitter with 1000: fire, for each listener | 6.5 | 15.6 | 6.5 | 2.40 | 1.00 |
+
+### Undo
+
+`undo`, load 3.18 before and 2.84 after, spread up to 2%.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 10 elements: push | 41.1 | 203.6 | 190.0 | 4.95 | 4.62 |
+| 10 elements: undo all and redo all | 71.8 | 111.4 | 91.3 | 1.55 | 1.27 |
+| 10 elements: get the last one | 10.3 | 21.0 | 9.7 | 2.04 | 0.94 |
+| 1000 elements: push | 36.3 | 187.0 | 177.3 | 5.15 | 4.88 |
+| 1000 elements: undo all and redo all | 70.3 | 97.0 | 85.8 | 1.38 | 1.22 |
+| 1000 elements: get the last one | 10.8 | 21.1 | 9.8 | 1.95 | 0.91 |
+| type 10 characters into one change | 59.4 | 258.5 | 162.6 | 4.35 | 2.74 |
+| type 1000 characters into one change | 64.2 | 305.4 | 168.3 | 4.76 | 2.62 |
+| join 1000 changes with 1000 others | 40.2 | 187.0 | 106.4 | 4.65 | 2.65 |
+| write 1000 changes and read them | 236.5 | 125.8 | 571.0 | 0.53 | 2.41 |
+
+### Observables
+
+`observables`, load 3.82 before and 3.08 after, spread up to 7%.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| deriveds of one source | 251.3 | 254.4 | 218.3 | 1.01 | 0.87 |
+| chain of deriveds | 176.1 | 211.4 | 225.5 | 1.20 | 1.28 |
+| sources in a transaction | 127.9 | 107.6 | 86.1 | 0.84 | 0.67 |
+| autoruns of one source | 152.2 | 105.8 | 110.4 | 0.70 | 0.73 |
+| deriveds observed and left | 257.5 | 264.8 | 280.1 | 1.03 | 1.09 |
+| reads of a known value | 8.3 | 4.1 | 5.0 | 0.49 | 0.60 |
+
+### Tokens
+
+`tokens`, load 3.08 before and 2.88 after, spread up to 6%.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: set the tokens | 65.0 | 34.3 | 49.1 | 0.53 | 0.76 |
+| 100 lines: get the tokens and read them | 56.4 | 48.6 | 51.5 | 0.86 | 0.91 |
+| 100 lines: find the token of each character | 9.1 | 6.1 | 6.6 | 0.67 | 0.73 |
+| 100 lines: type and delete a character | 37.0 | 59.1 | 22.3 | 1.60 | 0.60 |
+| 100 lines: break and join a line | 142.3 | 168.9 | 119.0 | 1.19 | 0.84 |
+| 100 lines: write the tokens and read them | 71.7 | 74.2 | 124.9 | 1.03 | 1.74 |
+| 100 lines: add the semantic tokens | 222.6 | 321.2 | 198.1 | 1.44 | 0.89 |
+| 100 lines: type among semantic tokens | 4.8 | 4.7 | 5.7 | 0.98 | 1.19 |
+| 10000 lines: set the tokens | 75.3 | 34.7 | 51.6 | 0.46 | 0.69 |
+| 10000 lines: get the tokens and read them | 50.9 | 48.4 | 51.5 | 0.95 | 1.01 |
+| 10000 lines: find the token of each character | 10.4 | 6.0 | 6.6 | 0.58 | 0.63 |
+| 10000 lines: type and delete a character | 41.9 | 58.3 | 22.4 | 1.39 | 0.53 |
+| 10000 lines: break and join a line | 4793.4 | 13677.3 | 6354.6 | 2.85 | 1.33 |
+| 10000 lines: write the tokens and read them | 72.2 | 91.9 | 120.7 | 1.27 | 1.67 |
+| 10000 lines: add the semantic tokens | 273.1 | 343.0 | 212.4 | 1.26 | 0.78 |
+| 10000 lines: type among semantic tokens | 4.5 | 4.2 | 5.2 | 0.93 | 1.16 |
+
+### Brackets
+
+`bracket_pairs`, load 2.88 before and 2.50 after, spread up to 14%.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: read the tokens | 75.9 | 205.4 | 93.4 | 2.71 | 1.23 |
+| 100 lines: parse tokens | 22.3 | 40.5 | 36.2 | 1.82 | 1.62 |
+| 100 lines: parse after typing | 3462.3 | 5117.5 | 4320.0 | 1.48 | 1.25 |
+| 10000 lines: read the tokens | 77.5 | 205.1 | 91.9 | 2.65 | 1.19 |
+| 10000 lines: parse tokens | 29.3 | 41.5 | 43.3 | 1.42 | 1.48 |
+| 10000 lines: parse after typing | 6133.7 | 8079.4 | 8449.2 | 1.32 | 1.38 |
+
+### Decorations
+
+`interval_tree`, load 2.50 before and 2.23 after, spread up to 4%.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 decorations: insert, resolve and delete | 53.1 | 92.0 | 93.9 | 1.73 | 1.77 |
+| 100 decorations: type and delete a character | 223.1 | 262.6 | 290.4 | 1.18 | 1.30 |
+| 100 decorations: search 1000 characters | 429.5 | 677.1 | 574.5 | 1.58 | 1.34 |
+| 100 decorations: get all | 9.3 | 15.1 | 13.2 | 1.62 | 1.42 |
+| 30000 decorations: insert, resolve and delete | 220.4 | 302.4 | 416.7 | 1.37 | 1.89 |
+| 30000 decorations: type and delete a character | 404.1 | 444.7 | 463.6 | 1.10 | 1.15 |
+| 30000 decorations: search 1000 characters | 853.5 | 984.5 | 882.5 | 1.15 | 1.03 |
+| 30000 decorations: get all | 10.9 | 18.7 | 17.5 | 1.72 | 1.61 |

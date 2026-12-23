@@ -100,36 +100,37 @@ Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `St
 - **`runOnChange` also gets runs without a change:** an autorun can run again only because a dependency might have changed, when a computation sets a value.
 - **The scenario `observables`** compares random graphs. All its types have null, and it leaves out what the points above say of functions that throw, apart from computations. The TypeScript side ends the subscriptions of a derived without observers as the port does, so it proves nothing about that. The tests in `observable_more_test.dart` cover the rest.
 
-**Open,** each with the unit that uses it first. Counted in `src/vs/editor` without its tests:
+**Open,** each with the units in scope that use it. Counted in `src/vs/editor`, `src/vs/base` and `src/vs/platform` without their tests:
 
 | Name | Users |
 |---|---|
-| `arrayEquals`, `equalsIfDefined`, `thisEquals` of `equals.ts`, mostly in the forms that end in `C`; also as `equals.arrayC` and so on | The only ones that `editor/common` needs: `abstractSyntaxTokenBackend.ts`. Then `observableCodeEditor.ts`, `multiDiffEditorWidgetImpl.ts`, `ghostTextView.ts`, `inlineCompletionsModel.ts`, `inlineCompletionsSource.ts`, `inlineEditsView.ts` |
+| `arrayEquals`, `equalsIfDefined`, `thisEquals` of `equals.ts`, mostly in the forms that end in `C`; also as `equals.arrayC` and so on | The only ones that `editor/common` needs: `abstractSyntaxTokenBackend.ts`. Then `observableCodeEditor.ts`, `multiDiffEditorWidgetImpl.ts` |
 | `structuralEquals` | `placeholderTextContribution.ts` |
 | The option `lazy` of `observableValueOpts`, with `LazyObservableValue` | `observableCodeEditor.ts` |
 | `derivedWithSetter` | `observableCodeEditor.ts`, `diffEditorSash.ts`, `gutterFeature.ts` |
-| `subtransaction` | `accessibleDiffViewer.ts`, `diffEditorWidget.ts`, `inlineCompletionsModel.ts` |
+| `subtransaction` | `accessibleDiffViewer.ts`, `diffEditorWidget.ts` |
 | `disposableObservableValue` | `diffEditorWidget.ts`, `middleScrollController.ts` |
 | `observableFromEvent.batchEventsGlobally` | `diffEditorWidget.ts` |
 | `derivedConstOnceDefined` | `diffEditorOptions.ts` |
 | `globalTransaction` | `compressedVirtualizedScrollView.ts`, `diffEditorItemTemplate.ts` |
 | `ObservablePromise`, `ObservableResolvedPromise`, `observableFromValueWithChangeEvent`, `derivedObservableWithWritableCache` | `multiDiffEditorViewModel.ts`; the first one also in the tokenization with tree-sitter, which comes later |
-| `mapObservableArrayCached` (6 files), `derivedObservableWithCache` (8 files) | The multi-file diff editor and the inline completions; the second one also in `placeholderTextContribution.ts` |
+| `mapObservableArrayCached` | `multiDiffEditorViewModel.ts`, `multiDiffEditorWidgetImpl.ts`, `virtualizedItemManager.ts` |
+| `derivedObservableWithCache` | `placeholderTextContribution.ts` |
 | `registerAutorunSelfDisposable` | `suggestModel.ts` |
-| `recordChangesLazy`, `asyncTransaction`, `autorunDelta`, `runOnChangeWithStore`, `runOnChangeWithCancellationToken`, `debouncedObservable`, `debouncedObservable2`, `observableFromPromise`, `observableReducerSettable` | One file each in `contrib/inlineCompletions` |
 
 **Not ported:**
 
+- **Only for units that are out of scope,** one file of `contrib/inlineCompletions` each: `recordChangesLazy`, `asyncTransaction`, `autorunDelta`, `runOnChangeWithStore`, `runOnChangeWithCancellationToken`, `debouncedObservable`, `debouncedObservable2`, `observableFromPromise` and `observableReducerSettable`; `observableReducer` has only a test.
 - **Without a user in `src/vs/editor`:** `ObservableMap`, `ObservableSet`, `ObservableLazy`, `ObservableLazyPromise`, `autorunPerKeyedItem`, `autorunSelfDisposable`, `autorunIterableDelta`, `derivedWithStore`, `derivedWithCancellationToken`, `isObservable`, `latestChangedValue`, `signalFromObservable`, `throttledObservable`, `wasEventTriggeredRecently` and `ValueWithChangeEventFromObservable`.
 - **The logging and the debugger,** about a third of the lines, with `debugName.ts`, `debugLocation.ts` and `log` of an observable. They serve an extension of VS Code.
-- **Tests elsewhere:** `debouncedObservable.test.ts` comes with its function. `throttledObservable.test.ts` tests a function without a user, and `debug.test.ts` and `rpc.test.ts` test the debugger. Upstream skips the test `catches cyclic dependencies`, and so does the port. A derived that reads itself in a circle gets the last value, or `undefined` when there is none; in the port that is null, or an error if the type has no null.
+- **Tests elsewhere:** `debouncedObservable.test.ts` tests a function that only a unit out of scope uses, `throttledObservable.test.ts` one without a user, and `debug.test.ts` and `rpc.test.ts` test the debugger. Upstream skips the test `catches cyclic dependencies`, and so does the port. A derived that reads itself in a circle gets the last value, or `undefined` when there is none; in the port that is null, or an error if the type has no null.
 
 **Speed.** `dart run parity/bin/benchmark.dart observables` measures the port and upstream with the same graphs. What made the difference:
 
 - A map of identities in each derived and each source cost more than all else, so `LiveSet` searches at the expected place first, and a set of more than 8 elements has a small hash table of places instead of a map. With the map, observing 1000 deriveds and leaving them took 1.4 times as long as upstream, and 2.4 times on the web; now it takes as long.
 - The question whether a dependency still counts, `_isDependency`, asks the set of the dependencies to be removed first. The other order misses the expected place each time and builds the index.
 - A long chain of deriveds is computed by recursion, as upstream. `dart run parity/bin/benchmark.dart chain_length` finds where the stack ends once the code is warm: at 2460 deriveds compiled ahead of time, about 2600 to 3900 on the web, and about 5000 upstream in Node. In a fresh process a chain ends at about 1100 on the web and upstream; ahead of time it makes no difference. `Derived._recompute` therefore keeps little on the stack during the computation, and `derived` hands over its function without a closure around it; before, it ended at 1701 ahead of time.
-- **Open:** an update of a chain of 1000 deriveds took 216 ns for each derived ahead of time and 243 ns on the web, against 190 ns upstream. That is one run, while the load of the machine fell from above 20 to 7; four earlier runs gave 217 to 237, 238 to 257 and 185 to 211. Five runs of each in turn, while a fault run was on, gave 220, 237 and 204: 8% and 16% behind. Measure it on a quiet machine before you change code for it. It is not the closure that `derived` had, which is gone. An object for each computation, `_Computation`, is new and keeps the stack short; the version without it reached 2022 deriveds.
+- **Open:** an update of a chain of 1000 deriveds takes 211 ns for each derived ahead of time and 226 ns on the web, against 176 ns upstream: 20% and 28% behind, see [speed.md](speed.md). It is not the closure that `derived` had, which is gone. An object for each computation, `_Computation`, is new and keeps the stack short; the version without it reached 2022 deriveds.
 
 ## Schedulers and the color theme: what is known
 
