@@ -102,6 +102,26 @@ void main() {
       }
     });
   }
+  for (final count in [10, 1000]) {
+    // Each in its place in a large text, all in one element of the undo stack
+    var random = 1;
+    final edits = [
+      for (var i = 0; i < count; i++)
+        TextChange(
+          (random = random * 48271 % 2147483647) % 1000000,
+          '',
+          random % 1000000,
+          'x',
+        ),
+    ];
+    measure('edit $count scattered places in one element', count, (_) {
+      List<TextChange>? changes;
+      for (final edit in edits) {
+        changes = compressConsecutiveTextChanges(changes, [edit]);
+      }
+      sum += changes!.length;
+    });
+  }
   // The changes that a formatter makes in 1000 lines, and then in others.
   final format = [
     for (var i = 0; i < 1000; i++) TextChange(40 * i, '\t', 41 * i, '  '),

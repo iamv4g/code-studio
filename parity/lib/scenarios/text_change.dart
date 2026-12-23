@@ -38,6 +38,8 @@ class TextChangeScenario extends Scenario {
       'position': rng.below(2) == 0 ? rng.below(0x100000000) : rng.below(9),
       // Upstream reads code units at even offsets only.
       'offset': 2 * rng.below(4),
+      // Edits after the second, as while someone types
+      'more': [for (var i = rng.below(13); i > 0; i--) edit()],
     };
   }
 
@@ -87,7 +89,14 @@ class TextChangeScenario extends Scenario {
     input as Map<String, Object?>;
     final text = input['text']! as String;
     final (c1, after) = _changes(input['e1'], text);
-    final (c2, _) = _changes(input['e2'], after);
+    final (c2, afterSecond) = _changes(input['e2'], after);
+    var chain = compressConsecutiveTextChanges(c1, c2);
+    var current = afterSecond;
+    for (final raw in input['more']! as List<Object?>) {
+      final (changes, next) = _changes(raw, current);
+      chain = compressConsecutiveTextChanges(chain, changes);
+      current = next;
+    }
     final units = (input['units']! as List<Object?>).cast<int>();
     final position = input['position']! as int;
     final offset = input['offset']! as int;
@@ -110,6 +119,7 @@ class TextChangeScenario extends Scenario {
         for (final change in compressConsecutiveTextChanges(c2, c1))
           _describe(change),
       ],
+      [for (final change in chain) _describe(change)],
       identical(compressConsecutiveTextChanges(null, c2), c2),
       identical(compressConsecutiveTextChanges(c1, c2), c2),
       end,
@@ -119,7 +129,11 @@ class TextChangeScenario extends Scenario {
       read.change.oldText.codeUnits,
       read.change.newPosition,
       read.change.newText,
-      decodeUtf16Le(buffer, offset + 12, units.length).codeUnits,
+      decodeUtf16Le(
+        ByteData.sublistView(buffer),
+        offset + 12,
+        units.length,
+      ).codeUnits,
     ];
   }
 }
