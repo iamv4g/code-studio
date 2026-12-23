@@ -2,8 +2,8 @@ import 'package:meta/meta.dart';
 
 /// A very VM friendly rgba datastructure.
 @immutable
-class RGBA8(int r, int g, int b, int a) {
-  static final empty = RGBA8(0, 0, 0, 0);
+class Rgba8(int r, int g, int b, int a) {
+  static final empty = Rgba8(0, 0, 0, 0);
 
   /// Red: integer in [0-255]
   final int r = clamp(r);
@@ -19,7 +19,7 @@ class RGBA8(int r, int g, int b, int a) {
 
   @override
   bool operator ==(Object other) =>
-      other is RGBA8 &&
+      other is Rgba8 &&
       r == other.r &&
       g == other.g &&
       b == other.b &&

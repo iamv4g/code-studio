@@ -5,74 +5,74 @@ import 'package:test/test.dart';
 
 void main() {
   test('text without a line ending', () {
-    expect(countEOL(''), (
+    expect(countEol(''), (
       eolCount: 0,
       firstLineLength: 0,
       lastLineLength: 0,
-      eol: StringEOL.unknown,
+      eol: StringEol.unknown,
     ));
-    expect(countEOL('abc'), (
+    expect(countEol('abc'), (
       eolCount: 0,
       firstLineLength: 3,
       lastLineLength: 3,
-      eol: StringEOL.unknown,
+      eol: StringEol.unknown,
     ));
   });
 
   test('each kind of line ending', () {
-    expect(countEOL('ab\ncde'), (
+    expect(countEol('ab\ncde'), (
       eolCount: 1,
       firstLineLength: 2,
       lastLineLength: 3,
-      eol: StringEOL.lf,
+      eol: StringEol.lf,
     ));
-    expect(countEOL('ab\r\ncde'), (
+    expect(countEol('ab\r\ncde'), (
       eolCount: 1,
       firstLineLength: 2,
       lastLineLength: 3,
-      eol: StringEOL.crlf,
+      eol: StringEol.crlf,
     ));
-    expect(countEOL('ab\rcde'), (
+    expect(countEol('ab\rcde'), (
       eolCount: 1,
       firstLineLength: 2,
       lastLineLength: 3,
-      eol: StringEOL.invalid,
+      eol: StringEol.invalid,
     ));
   });
 
   test('a carriage return at the end', () {
-    expect(countEOL('ab\r'), (
+    expect(countEol('ab\r'), (
       eolCount: 1,
       firstLineLength: 2,
       lastLineLength: 0,
-      eol: StringEOL.invalid,
+      eol: StringEol.invalid,
     ));
   });
 
   test('LF and CRLF together are invalid', () {
-    expect(countEOL('a\nb\r\n'), (
+    expect(countEol('a\nb\r\n'), (
       eolCount: 2,
       firstLineLength: 1,
       lastLineLength: 0,
-      eol: StringEOL.invalid,
+      eol: StringEol.invalid,
     ));
   });
 
   test('a CRLF at the end is one line ending', () {
-    expect(countEOL('a\r\n'), (
+    expect(countEol('a\r\n'), (
       eolCount: 1,
       firstLineLength: 1,
       lastLineLength: 0,
-      eol: StringEOL.crlf,
+      eol: StringEol.crlf,
     ));
   });
 
   test('a later LF keeps the first line and the earlier kinds', () {
-    expect(countEOL('a\r\nbc\n'), (
+    expect(countEol('a\r\nbc\n'), (
       eolCount: 2,
       firstLineLength: 1,
       lastLineLength: 0,
-      eol: StringEOL.invalid,
+      eol: StringEol.invalid,
     ));
   });
 }

@@ -45,12 +45,14 @@ void main() {
   }
 
   final interfaces = readInterfaceRows();
+  final declarations = readPackageDeclarations();
+  problems.addAll(checkInterfaceNames(declarations));
   problems.addAll(
     checkInterfaces(
       units: units,
       uses: readInterfaceUses(),
       rows: interfaces,
-      declarations: readPackageDeclarations(),
+      declarations: declarations,
     ),
   );
   final open = interfaces.where((r) => r.decision == InterfaceDecision.open);

@@ -154,11 +154,11 @@ typedef Callback = void Function();
 
     test('needs a reason unless the figures agree', () {
       const declarations = {
-        'a.dart': {'IA': DartKind.value},
+        'a.dart': {'A': DartKind.value},
       };
       List<String> value(InterfaceUse use, [String reason = '']) => check(
         uses: {'IA': use},
-        rows: [row(InterfaceDecision.value, reason: reason)],
+        rows: [row(InterfaceDecision.value, dart: 'A', reason: reason)],
         declarations: declarations,
       );
       expect(value(data), isEmpty);
@@ -180,9 +180,9 @@ typedef Callback = void Function();
       ]) => check(
         status: status,
         uses: {'IA': decision == InterfaceDecision.contract ? methods : data},
-        rows: [row(decision)],
+        rows: [row(decision, dart: decision == .contract ? 'IA' : 'A')],
         declarations: {
-          'a.dart': {'IA': ?kind},
+          'a.dart': {(decision == .contract ? 'IA' : 'A'): ?kind},
         },
       );
       const contract = InterfaceDecision.contract;
@@ -194,6 +194,19 @@ typedef Callback = void Function();
       expect(of(value, DartKind.contract).single, contains('must be'));
       expect(of(value, null).single, contains('not declared'));
       expect(of(value, null, UnitStatus.partial), isEmpty);
+    });
+
+    test('keeps the old name of a renamed interface away', () {
+      List<String> renamed(Map<String, DartKind> types) => check(
+        uses: {'IA': data},
+        rows: [row(InterfaceDecision.value, dart: 'A')],
+        declarations: {'a.dart': types},
+      );
+      expect(renamed({'A': DartKind.value}), isEmpty);
+      expect(
+        renamed({'A': DartKind.value, 'IA': DartKind.value}).single,
+        contains('a.dart declares IA'),
+      );
     });
 
     test('keeps a merged interface away', () {
@@ -251,5 +264,20 @@ typedef Callback = void Function();
         contains('declares IA'),
       );
     });
+  });
+
+  test('only an interface has the prefix I', () {
+    List<String> named(String name, DartKind kind) => checkInterfaceNames({
+      'a.dart': {name: kind},
+    });
+    for (final name in ['IA', '_IA', 'IModel']) {
+      expect(named(name, DartKind.contract), isEmpty);
+      expect(named(name, DartKind.value).single, contains('no interface'));
+      expect(named(name, DartKind.other).single, contains('no interface'));
+    }
+    for (final name in ['A', 'Item', 'UIElement', 'InlineProvider']) {
+      expect(named(name, DartKind.value), isEmpty);
+      expect(named(name, DartKind.contract).single, contains('needs'));
+    }
   });
 }

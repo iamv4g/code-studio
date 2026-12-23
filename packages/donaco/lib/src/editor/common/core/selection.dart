@@ -26,13 +26,13 @@ class const Selection(
   /// The line number on which the selection has started.
   final int selectionStartLineNumber = selectionStartLineNumber;
 
-  /// The column on `selectionStartLineNumber` where the selection has started.
+  /// The column on [selectionStartLineNumber] where the selection has started.
   final int selectionStartColumn = selectionStartColumn;
 
   /// The line number on which the selection has ended.
   final int positionLineNumber = positionLineNumber;
 
-  /// The column on `positionLineNumber` where the selection has ended.
+  /// The column on [positionLineNumber] where the selection has ended.
   final int positionColumn = positionColumn;
 
   /// Creates a selection from one or two positions.
@@ -98,8 +98,8 @@ class const Selection(
       ? .ltr
       : .rtl;
 
-  /// Create a new selection with a different `positionLineNumber` and
-  /// `positionColumn`.
+  /// Create a new selection with a different [positionLineNumber] and
+  /// [positionColumn].
   @override
   Selection setEndPosition(int endLineNumber, int endColumn) => .withDirection(
     startLineNumber,
@@ -109,15 +109,15 @@ class const Selection(
     direction,
   );
 
-  /// The position at `positionLineNumber` and `positionColumn`.
+  /// The position at [positionLineNumber] and [positionColumn].
   Position get position => Position(positionLineNumber, positionColumn);
 
   /// The position at the start of the selection.
   Position get selectionStart =>
       Position(selectionStartLineNumber, selectionStartColumn);
 
-  /// Create a new selection with a different `selectionStartLineNumber` and
-  /// `selectionStartColumn`.
+  /// Create a new selection with a different [selectionStartLineNumber] and
+  /// [selectionStartColumn].
   @override
   Selection setStartPosition(int startLineNumber, int startColumn) =>
       .withDirection(

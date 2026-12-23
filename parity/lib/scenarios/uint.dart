@@ -25,12 +25,12 @@ class UintScenario extends Scenario {
       toUint8(byte),
       toUint32(edge.toInt()),
       toUint32(large.toInt()),
-      Constants.maxSafeSmallInteger,
-      Constants.minSafeSmallInteger,
-      Constants.maxUint8,
-      Constants.maxUint16,
-      Constants.maxUint32,
-      Constants.unicodeSupplementaryPlaneBegin,
+      maxSafeSmallInteger,
+      minSafeSmallInteger,
+      maxUint8,
+      maxUint16,
+      maxUint32,
+      unicodeSupplementaryPlaneBegin,
     ];
   }
 }

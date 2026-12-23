@@ -37,7 +37,9 @@ TypeScript accepts any value with the right members as an interface. Dart accept
 
 `dart run tools/scan_interfaces.dart NAME` shows the figures and every place where another type is used as the interface. A row needs a reason when the figures do not decide it, or say something else. Check for `merged` that the class treats its values as the interface does: `Range` swaps reversed ends, an `IRange` keeps them.
 
-`tools/check_port.dart` requires a row for every interface of a `partial` or `verified` unit and compares it with the Dart code. An interface that is `merged` or `omitted` may not come back in another file. Use `open` only when the choice changes what the owner agreed to, not to put a decision off.
+The prefix `I` tells an interface from a class at a glance: a `contract` always has it, also where upstream leaves it out, and the class of a `value` or `merged` never has it. When the name without `I` is taken by another type, choose one that says what the class is.
+
+`tools/check_port.dart` requires a row for every interface of a `partial` or `verified` unit and compares it with the Dart code. It also checks the prefix of every class in the packages. The upstream name of an interface that is `merged`, `omitted` or renamed may not come back. Use `open` only when the choice changes what the owner agreed to, not to put a decision off.
 
 The scan covers the files in `units.tsv` and what they import, without tests and skipped units. It does not see a type that reaches an interface only inside another named type, or through a function's signature. Run `dart run tools/scan_interfaces.dart` without a name after adding a row to `units.tsv`.
 

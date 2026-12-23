@@ -2,7 +2,7 @@ import 'package:donaco/donaco.dart';
 
 import '../scenario.dart';
 
-/// Covers every member of `RGBA8`.
+/// Covers every member of `Rgba8`.
 class RgbaScenario extends Scenario {
   const RgbaScenario();
 
@@ -19,8 +19,8 @@ class RgbaScenario extends Scenario {
   @override
   Object? run(Object? input) {
     final [...components, changed] = (input! as List<Object?>).cast<int>();
-    List<int> fields(RGBA8 color) => [color.r, color.g, color.b, color.a];
-    RGBA8 create(List<int> c) => RGBA8(c[0], c[1], c[2], c[3]);
+    List<int> fields(Rgba8 color) => [color.r, color.g, color.b, color.a];
+    Rgba8 create(List<int> c) => Rgba8(c[0], c[1], c[2], c[3]);
     final a = create(components);
     final b = create([
       for (var i = 0; i < 4; i++) components[i] + (i == changed ? 1 : 0),
@@ -29,8 +29,8 @@ class RgbaScenario extends Scenario {
       fields(a),
       fields(b),
       a == b,
-      fields(RGBA8.empty),
-      RGBA8.clamp(components[0]),
+      fields(Rgba8.empty),
+      Rgba8.clamp(components[0]),
     ];
   }
 }
