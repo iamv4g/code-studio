@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:code_studio_tools/constants.dart';
 import 'package:code_studio_tools/interfaces.dart';
 import 'package:code_studio_tools/ledger.dart';
+import 'package:code_studio_tools/mutants.dart';
 import 'package:code_studio_tools/purity.dart';
 import 'package:code_studio_tools/repository.dart';
 
@@ -50,6 +51,15 @@ void main() {
         }
     }
   }
+
+  problems.addAll(
+    checkExplainedMutants(
+      parseExplainedMutants(
+        File('port/ledger/equivalent_mutants.tsv').readAsStringSync(),
+      ),
+      (path) => File(path).existsSync() ? File(path).readAsStringSync() : null,
+    ),
+  );
 
   final interfaces = readInterfaceRows();
   final declarations = readPackageDeclarations();

@@ -37,6 +37,38 @@ List<int> f(int a, int b) {
     );
   });
 
+  group('explained faults', () {
+    const header = 'file\tfault\treason\n';
+
+    test('are read with their file', () {
+      expect(parseExplainedMutants('${header}a.dart\tf: 1 => 2 #1\tWhy.\n'), [
+        ('a.dart', 'f: 1 => 2 #1'),
+      ]);
+      for (final row in ['a.dart\tf: 1 => 2 #1', 'a.dart\tf: 1 => 2 #1\t ']) {
+        expect(
+          () => parseExplainedMutants('$header$row\n'),
+          throwsFormatException,
+        );
+      }
+    });
+
+    test('must be faults of their file', () {
+      const sources = {'a.dart': 'int f() => 1 + 1;'};
+      List<String> check(String file, String id) =>
+          checkExplainedMutants([(file, id)], (file) => sources[file]);
+      expect(check('a.dart', 'f: 1 => 2 #1'), isEmpty);
+      expect(check('a.dart', 'f: 1 => 2 #2'), isEmpty);
+      for (final id in ['f: 1 => 2 #3', 'g: 1 => 2 #1']) {
+        expect(check('a.dart', id), [
+          allOf(startsWith('a.dart: '), contains('"$id"')),
+        ]);
+      }
+      expect(check('b.dart', 'f: 1 => 2 #1'), [
+        allOf(startsWith('b.dart: '), contains('no such file')),
+      ]);
+    });
+  });
+
   group('Part', () {
     test('has each fault in one part', () {
       final all = [for (var i = 0; i < 10; i++) i];
