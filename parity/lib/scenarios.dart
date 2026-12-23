@@ -9,6 +9,7 @@ import 'scenarios/column_range.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
+import 'scenarios/line_edit.dart';
 import 'scenarios/line_range.dart';
 import 'scenarios/offset_range.dart';
 import 'scenarios/position.dart';
@@ -19,10 +20,12 @@ import 'scenarios/rgba.dart';
 import 'scenarios/selection.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
+import 'scenarios/text_change.dart';
 import 'scenarios/text_edit.dart';
 import 'scenarios/text_length.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/unicode.dart';
+import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
   ArraysFindScenario(),
@@ -32,6 +35,7 @@ const scenarios = <Scenario>[
   EditOperationScenario(),
   EolCounterScenario(),
   ErrorsScenario(),
+  LineEditScenario(),
   LineRangeScenario(),
   OffsetRangeScenario(),
   PositionScenario(),
@@ -42,10 +46,12 @@ const scenarios = <Scenario>[
   SelectionScenario(),
   StringEditScenario(),
   StringsScenario(),
+  TextChangeScenario(),
   TextEditScenario(),
   TextLengthScenario(),
   UintScenario(),
   UnicodeScenario(),
+  WordsScenario(),
 ];
 
 /// Runs every input of [cases], which maps scenario names to input lists.

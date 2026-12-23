@@ -30,3 +30,4 @@ src/vs/base/test/common/strings.test.ts	#209937	Tests removeAnsiEscapeCodes, whi
 src/vs/base/test/common/strings.test.ts	removeAnsiEscapeCodesFromPrompt	Tests removeAnsiEscapeCodesFromPrompt, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/strings.test.ts	count	Tests count, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/strings.test.ts	multibyteAwareBtoa	Tests multibyteAwareBtoa, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/editor/test/common/core/stringBuilder.test.ts	basic	Tests the class StringBuilder. StringBuffer of dart:core takes its place, see port/notes/core.md.

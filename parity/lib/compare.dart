@@ -32,7 +32,10 @@ List<Mismatch> compareResults(
     var detail = '';
     var count = 0;
     for (var i = 0; i < inputs.length; i++) {
-      final difference = _difference(want[i], got[i], '');
+      final difference =
+          _difference(want[i], got[i], '') ??
+          // The other results of this input would not be compared.
+          (_threw(got[i]) ? 'both throw: catch it with attempt' : null);
       if (difference == null) continue;
       count++;
       final input = jsonEncode(inputs[i]);
@@ -69,6 +72,9 @@ List<Mismatch> mergeMismatches(Iterable<Mismatch> mismatches) {
   }
   return [...merged.values];
 }
+
+bool _threw(Object? result) =>
+    result is Map<String, Object?> && result['threw'] == true;
 
 String? _difference(Object? want, Object? got, String path) {
   if (want is List<Object?> && got is List<Object?>) {

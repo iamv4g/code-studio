@@ -7,7 +7,7 @@ import { StringText } from '../../upstream/src/vs/editor/common/core/text/abstra
 import '../../upstream/src/vs/editor/common/core/text/positionToOffset.js';
 import { attempt } from './attempt.js';
 
-type RawEdit = [number, number | null, string][];
+export type RawEdit = [number, number | null, string][];
 
 interface Input {
 	text: string;
@@ -24,7 +24,7 @@ export function pick(number: number, max: number): number {
 	return Math.floor(number % (max + 1) / (1 + number % 3));
 }
 
-function toEdit(raw: RawEdit, length: number): StringEdit {
+export function toEdit(raw: RawEdit, length: number): StringEdit {
 	const result: StringReplacement[] = [];
 	let last = 0;
 	for (const [start, end, text] of raw) {

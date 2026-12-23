@@ -82,3 +82,10 @@ To find the Dart form of an upstream call:
 | `normalizeEOL(eol)` | `normalizeEol(eol)` |
 | `textEdit.toString(text)` with a text | `textEdit.toStringOn(text)` |
 | `text.getTransformer()`, `getValue()`, `getLines()` | `text.transformer`, `text.value`, `text.lines` |
+| `new StringBuilder(capacity)`, `appendString(s)`, `appendCharCode(c)`, `appendASCIICharCode(c)`, `build()` | `StringBuffer()`, `write(s)`, `writeCharCode(c)`, `writeCharCode(c)`, `toString()` |
+| `lineEdit.getNewLineRanges()` | `lineEdit.newLineRanges` |
+| `change.writeSize()` | `change.writeSize` |
+| `TextChange.read(b, offset, dest)` | `TextChange.read(b, offset)`, a record with `change` and `end` |
+| `IWordAtPosition`, `IGetWordAtTextConfig`, `IntlWordSegmentData` | `WordAtPosition`, `GetWordAtTextConfig`, `WordSegment` |
+| `USUAL_WORD_SEPARATORS`, `DEFAULT_WORD_REGEXP` | `kUsualWordSeparators`, `kDefaultWordRegExp` |
+| `getMapForWordSeparators(separators, locales)` | `WordCharacterClassifier.forSeparators(separators, locales)` |
