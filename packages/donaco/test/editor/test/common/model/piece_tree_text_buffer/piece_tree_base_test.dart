@@ -143,8 +143,8 @@ void main() {
       expect(_pieceLengths(tree), [80000, 20000]);
     });
 
-    test('joins pieces of up to 87379 characters', () {
-      // It joins as long as it has at most 43690.
+    test('joins pieces up to about 87380 characters', () {
+      // One with at most 43690 always takes the next one.
       for (final (first, second, expected) in [
         (43690, 43690, [87380]),
         (43691, 43688, [87379]),
@@ -242,6 +242,16 @@ void main() {
         ..delete(1, -1);
       expect(tree.getLinesRawContent(), 'ab');
       expect(_pieceLengths(tree), [2]);
+    });
+
+    test('counts the lines when a piece takes the place of a deleted one', () {
+      // Both have one character, but only the next one is a line feed, so that
+      // the length above them stays the same and the number of lines does not.
+      final tree = _tree([for (var i = 0; i < 38; i++) i == 4 ? '\n' : 'a'])
+        ..delete(3, 1);
+      expect(tree.getLinesRawContent(), 'aaa\n${'a' * 33}');
+      expect(tree.lineCount, 2);
+      expect(tree.getOffsetAt(2, 1), 4);
     });
 
     test('leaves no empty piece', () {
