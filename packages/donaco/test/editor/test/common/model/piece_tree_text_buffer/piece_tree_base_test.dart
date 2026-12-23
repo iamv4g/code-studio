@@ -1,0 +1,315 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_base.dart';
+import 'package:test/test.dart';
+
+/// The longest text that goes into the change buffer.
+const _kLimit = 65535;
+
+PieceTreeBase _tree(
+  List<String> chunks, {
+  String eol = '\n',
+  bool eolNormalized = false,
+}) => PieceTreeBase(
+  [for (final chunk in chunks) TextChunk.of(chunk)],
+  eol,
+  eolNormalized: eolNormalized,
+);
+
+List<int> _pieceLengths(PieceTreeBase tree) => [
+  for (final node in tree.tree.nodes) node.piece.length,
+];
+
+List<String> _parts(ITextSnapshot snapshot) {
+  final parts = <String>[];
+  for (var part = snapshot.read(); part != null; part = snapshot.read()) {
+    parts.add(part);
+  }
+  return parts;
+}
+
+void main() {
+  group('createLineStarts', () {
+    test('finds every line ending', () {
+      const text = 'a\nb\r\nc\rd';
+      expect(createLineStartsFast(text), [0, 2, 5, 7]);
+      final lineStarts = createLineStarts(text);
+      expect(lineStarts.lineStarts, [0, 2, 5, 7]);
+      expect((lineStarts.cr, lineStarts.lf, lineStarts.crlf), (1, 1, 1));
+    });
+
+    test('knows basic ASCII', () {
+      for (final text in ['', 'a\t\r\n~ ']) {
+        expect(createLineStarts(text).isBasicAscii, isTrue);
+      }
+      for (final text in ['\x1f', '\x7f', 'é']) {
+        expect(createLineStarts(text).isBasicAscii, isFalse);
+      }
+    });
+
+    test(r'takes \r at the end as a line ending', () {
+      expect(createLineStartsFast('a\r'), [0, 2]);
+      expect(createLineStarts('a\r').cr, 1);
+    });
+  });
+
+  group('PieceTreeBase, not in upstream:', () {
+    test('leaves out empty chunks', () {
+      final tree = _tree(['', 'a', '', 'b']);
+      expect(tree.getLinesRawContent(), 'ab');
+      expect(_pieceLengths(tree), [1, 1]);
+    });
+
+    test('splits a long text', () {
+      final tree = _tree(['ab'])..insert(1, 'x' * _kLimit);
+      expect(_pieceLengths(tree), [1, _kLimit, 1]);
+      tree.insert(1, 'y' * (_kLimit + 1));
+      expect(_pieceLengths(tree), [1, _kLimit, 1, _kLimit, 1]);
+      expect(
+        tree.getLinesRawContent(),
+        'a${'y' * (_kLimit + 1)}${'x' * _kLimit}b',
+      );
+    });
+
+    test('splits a long text in an empty tree', () {
+      final tree = _tree([])..insert(0, 'x' * (2 * _kLimit + 1));
+      expect(_pieceLengths(tree), [_kLimit, _kLimit, 1]);
+      expect(tree.length, 2 * _kLimit + 1);
+    });
+
+    test('splits a long text at the start and at the end', () {
+      final long = 'x' * (_kLimit + 2);
+      final tree = _tree(['ab'])
+        ..insert(0, long)
+        ..insert(_kLimit + 4, long);
+      expect(_pieceLengths(tree), [_kLimit, 2, 2, _kLimit, 2]);
+      expect(tree.getLinesRawContent(), '${long}ab$long');
+    });
+
+    test('does not split a line ending or a surrogate pair', () {
+      for (final pair in ['\r\n', '😀']) {
+        final text = '${'x' * (_kLimit - 1)}${pair}y';
+        final tree = _tree([])..insert(0, text);
+        expect(_pieceLengths(tree), [_kLimit - 1, 3]);
+        expect(tree.getLinesRawContent(), text);
+      }
+    });
+
+    test('adds a long text not to the last piece', () {
+      final tree = _tree([])
+        ..insert(0, 'a')
+        ..insert(1, 'b' * (_kLimit - 1));
+      expect(_pieceLengths(tree), [_kLimit]);
+      tree.insert(_kLimit, 'c' * _kLimit);
+      expect(_pieceLengths(tree), [_kLimit, _kLimit]);
+    });
+
+    test('changes the line endings', () {
+      final tree = _tree(['a\nb\r', '\nc\r'])..setEol('\r\n');
+      expect(tree.eol, '\r\n');
+      expect(tree.getLinesRawContent(), 'a\r\nb\r\nc\r\n');
+      expect(tree.getLinesContent(), ['a', 'b', 'c', '']);
+      expect(tree.lineCount, 4);
+      tree.setEol('\n');
+      expect(tree.getLinesRawContent(), 'a\nb\nc\n');
+    });
+
+    test('changes the line endings of an empty text', () {
+      final tree = _tree([])..setEol('\r\n');
+      expect((tree.eol, tree.length, tree.lineCount), ('\r\n', 0, 1));
+    });
+
+    test('joins the pieces when it changes the line endings', () {
+      final tree = _tree([for (var i = 0; i < 10; i++) '${'x' * 9999}\n'])
+        ..setEol('\n');
+      // At most 87380 in one piece, which must have more than 43690.
+      expect(_pieceLengths(tree), [80000, 20000]);
+    });
+
+    test('has the same text as another tree', () {
+      final tree = _tree(['ab', 'c\nd']);
+      expect(tree.hasSameTextAs(_tree(['a', 'bc', '\nd'])), isTrue);
+      expect(tree.hasSameTextAs(_tree(['abc\ne'])), isFalse);
+      expect(tree.hasSameTextAs(_tree(['ab\ncd'])), isFalse);
+      expect(tree.hasSameTextAs(_tree(['abc d'])), isFalse);
+      expect(tree.hasSameTextAs(_tree(['abc\nde'])), isFalse);
+      expect(_tree([]).hasSameTextAs(_tree([])), isTrue);
+    });
+
+    test('gives the length of a line', () {
+      final tree = _tree(['ab\r\n', '\r\nc'], eol: '\r\n', eolNormalized: true);
+      expect(
+        [for (var line = 1; line <= 3; line++) tree.getLineLength(line)],
+        [2, 0, 1],
+      );
+    });
+
+    test('gives characters', () {
+      final tree = _tree(['ab', '\nc']);
+      expect([
+        for (var i = 0; i < 4; i++) tree.getCharCode(i),
+      ], 'ab\nc'.codeUnits);
+      expect(tree.getLineCharCode(2, 0), 'c'.codeUnitAt(0));
+      expect(() => tree.getCharCode(4), throwsRangeError);
+    });
+
+    test('gives the text up to the end of a piece', () {
+      final tree = _tree(['abc', 'def']);
+      expect(tree.getNearestChunk(0), 'abc');
+      expect(tree.getNearestChunk(2), 'c');
+      expect(tree.getNearestChunk(3), 'def');
+      expect(tree.getNearestChunk(6), '');
+    });
+
+    test('gives a range with other line endings', () {
+      final tree = _tree(['a\r\nb\nc']);
+      const range = Range(1, 1, 3, 2);
+      expect(tree.getValueInRange(range), 'a\r\nb\nc');
+      expect(tree.getValueInRange(range, '\n'), 'a\nb\nc');
+      expect(tree.getValueInRange(range, '\r\n'), 'a\r\nb\r\nc');
+      expect(tree.getValueInRange(const Range(2, 1, 2, 1)), '');
+    });
+
+    test('knows after an insertion whether the line endings are alike', () {
+      final tree = _tree(['a\n'], eolNormalized: true)
+        ..insert(2, 'b\n', eolNormalized: true);
+      expect(tree.getValueInRange(const Range(1, 1, 3, 1), '\n'), 'a\nb\n');
+      tree.insert(4, 'c\r\nd');
+      expect(tree.getLinesContent(), ['a', 'b', 'c', 'd']);
+      expect(tree.getLineContent(3), 'c');
+      expect(tree.getValueInRange(const Range(1, 1, 4, 2), '\n'), 'a\nb\nc\nd');
+    });
+
+    test('does nothing when nothing is deleted', () {
+      final tree = _tree(['ab'])
+        ..delete(1, 0)
+        ..delete(1, -1);
+      expect(tree.getLinesRawContent(), 'ab');
+      expect(_pieceLengths(tree), [2]);
+    });
+
+    test('leaves no empty piece', () {
+      // The \n moves to the new text, which leaves nothing of the old piece.
+      final tree = _tree(['a', '\n'])..insert(1, 'b\r');
+      expect(tree.getLinesRawContent(), 'ab\r\n');
+      expect(tree.lineCount, 2);
+      expect(_pieceLengths(tree), everyElement(isPositive));
+    });
+  });
+
+  group('PieceTreeBase.createSnapshot, not in upstream:', () {
+    test('starts with the byte order mark', () {
+      final tree = _tree(['ab', 'c']);
+      expect(_parts(tree.createSnapshot('')), ['ab', 'c']);
+      expect(_parts(tree.createSnapshot('\ufeff')), ['\ufeffab', 'c']);
+      expect(_parts(_tree([]).createSnapshot('\ufeff')), ['\ufeff']);
+      expect(_parts(_tree([]).createSnapshot('')), ['']);
+    });
+
+    test('does not change with the tree', () {
+      final tree = _tree(['abc\ndef'])..insert(3, 'x');
+      final snapshot = tree.createSnapshot('');
+      final other = tree.createSnapshot('');
+      tree
+        ..insert(4, 'y')
+        ..delete(0, 3)
+        ..insert(0, 'z\n');
+      expect(_parts(snapshot).join(), 'abcx\ndef');
+      tree.setEol('\r\n');
+      expect(_parts(other).join(), 'abcx\ndef');
+      expect(tree.getLinesRawContent(), 'z\r\nxy\r\ndef');
+    });
+  });
+
+  group('PieceTreeBase.findMatchesLineByLine, not in upstream:', () {
+    List<(int, int, int)> find(
+      PieceTreeBase tree,
+      RegExp regExp, {
+      Range? range,
+      String? simple,
+      bool wholeWords = false,
+      int limit = 1000,
+    }) => [
+      for (final FindMatch(:range, :matches) in tree.findMatchesLineByLine(
+        range ??
+            Range.fromPositions(
+              tree.getPositionAt(0),
+              tree.getPositionAt(tree.length),
+            ),
+        SearchData(
+          regExp,
+          wholeWords
+              ? WordCharacterClassifier(kUsualWordSeparators, const [])
+              : null,
+          simple,
+        ),
+        captureMatches: false,
+        limitResultCount: limit,
+      ))
+        if (matches == null && range.startLineNumber == range.endLineNumber)
+          (range.startLineNumber, range.startColumn, range.endColumn),
+    ];
+
+    test('finds a match that goes over the border of two pieces', () {
+      final tree = _tree(['a foo', 'bar b\nfoob', 'ar\n']);
+      for (final simple in [null, 'foobar']) {
+        expect(find(tree, RegExp('foobar'), simple: simple), [
+          (1, 3, 9),
+          (2, 1, 7),
+        ]);
+      }
+    });
+
+    test('stops at the limit', () {
+      final tree = _tree(['a a\na a\n', 'a a', ' a a\na a']);
+      for (final simple in [null, 'a']) {
+        final all = find(tree, RegExp('a'), simple: simple);
+        expect(all, hasLength(10));
+        for (var limit = 1; limit <= 10; limit++) {
+          expect(
+            find(tree, RegExp('a'), simple: simple, limit: limit),
+            all.take(limit),
+          );
+        }
+      }
+    });
+
+    test('finds only whole words', () {
+      final tree = _tree(['foo food\nfo', 'o\nfoo', 'd foo']);
+      for (final simple in [null, 'foo']) {
+        expect(find(tree, RegExp('foo'), simple: simple, wholeWords: true), [
+          (1, 1, 4),
+          (2, 1, 4),
+          (3, 6, 9),
+        ]);
+      }
+    });
+
+    test('sees the text before the range in the same piece', () {
+      final tree = _tree(['xab\nab']);
+      const range = Range(1, 2, 2, 3);
+      expect(find(tree, RegExp('(?<=x)a'), range: range), [(1, 2, 3)]);
+      expect(find(tree, RegExp('(?<!x)a'), range: range), [(2, 1, 2)]);
+      expect(find(tree, RegExp(r'\ba'), range: range), [(2, 1, 2)]);
+      expect(find(tree, RegExp('^a'), range: range), isEmpty);
+      expect(find(tree, RegExp('^a', multiLine: true), range: range), [
+        (2, 1, 2),
+      ]);
+    });
+
+    test('finds only what is in the range', () {
+      final tree = _tree(['aaa\naaa\naaa']);
+      expect(find(tree, RegExp('a'), range: const Range(1, 3, 3, 2)), [
+        (1, 3, 4),
+        (2, 1, 2),
+        (2, 2, 3),
+        (2, 3, 4),
+        (3, 1, 2),
+      ]);
+    });
+
+    test('finds nothing in an empty text', () {
+      expect(find(_tree([]), RegExp('a')), isEmpty);
+    });
+  });
+}

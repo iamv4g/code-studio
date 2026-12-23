@@ -9,7 +9,7 @@ import '../../model.dart';
 import '../text_model_search.dart';
 import 'rb_tree_base.dart';
 
-const int _averageBufferSize = 65535;
+const int _kAverageBufferSize = 65535;
 
 final RegExp _lineEnding = RegExp(r'\r\n|\r|\n');
 
@@ -288,7 +288,7 @@ class PieceTreeBase {
   }
 
   void _normalizeEol(String eol) {
-    const min = _averageBufferSize - _averageBufferSize ~/ 3;
+    const min = _kAverageBufferSize - _kAverageBufferSize ~/ 3;
     const max = min * 2;
 
     var tempChunk = StringBuffer();
@@ -841,7 +841,7 @@ class PieceTreeBase {
           piece.end.line == _lastChangeBufferPos.line &&
           piece.end.column == _lastChangeBufferPos.column &&
           nodeEndOffset == offset &&
-          value.length < _averageBufferSize) {
+          value.length < _kAverageBufferSize) {
         // changed buffer
         _appendToNode(node, value);
       } else if (nodeStartOffset == offset) {
@@ -960,7 +960,9 @@ class PieceTreeBase {
 
   void _insertContentToNodeLeft(String value, TreeNode node) {
     // we are inserting content to the beginning of node
-    if (_shouldCheckCrlf && _endsWithCr(value) && _nodeStartsWithLf(node)) {
+    final movesLineFeed =
+        _shouldCheckCrlf && _endsWithCr(value) && _nodeStartsWithLf(node);
+    if (movesLineFeed) {
       // move `\n` to new node.
       _deleteFirstLineFeed(node);
       value += '\n';
@@ -971,7 +973,7 @@ class PieceTreeBase {
       newNode = _tree.insertLeft(newNode, piece);
     }
     _validateCrlfWithPrevNode(newNode);
-    if (node.piece.length == 0) {
+    if (movesLineFeed && node.piece.length == 0) {
       _tree.delete(node);
     }
   }
@@ -1085,15 +1087,15 @@ class PieceTreeBase {
 
   /// Puts [text] into the buffers.
   List<Piece> _createNewPieces(String text) {
-    if (text.length > _averageBufferSize) {
+    if (text.length > _kAverageBufferSize) {
       // the content is large, operations like substring, charCode becomes slow
       // so here we split it into smaller chunks, just like what we did for
       // CR/LF normalization
       final newPieces = <Piece>[];
       for (var start = 0; start < text.length;) {
         var end = text.length;
-        if (end - start > _averageBufferSize) {
-          end = start + _averageBufferSize;
+        if (end - start > _kAverageBufferSize) {
+          end = start + _kAverageBufferSize;
           final lastChar = text.codeUnitAt(end - 1);
           if (lastChar == CharCode.carriageReturn ||
               isHighSurrogate(lastChar)) {

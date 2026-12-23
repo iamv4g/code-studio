@@ -6,4 +6,5 @@ One file per area. Each entry says what was decided or found, why, and which ups
 - [naming.md](naming.md): names that cannot be the same as upstream's.
 - [base.md](base.md): `src/vs/base/common`.
 - [core.md](core.md): `common/core`.
+- [model.md](model.md): `common/model`.
 - [view.md](view.md): what `fonaco` takes from `src/vs/editor/browser`, and in which order.

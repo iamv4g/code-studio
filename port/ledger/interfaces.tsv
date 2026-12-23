@@ -16,3 +16,6 @@ src/vs/editor/common/core/text/positionToOffsetImpl.ts	IDeps	omitted		It hands o
 src/vs/editor/common/core/wordCharacterClassifier.ts	IntlWordSegmentData	value	WordSegment	Dart has no Intl.SegmentData, so that the class also stands for the segments between words, which the classifier leaves out.
 src/vs/editor/common/core/wordHelper.ts	IGetWordAtTextConfig	value	GetWordAtTextConfig	
 src/vs/editor/common/core/wordHelper.ts	IWordAtPosition	value	WordAtPosition	
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	BufferCursor	value	BufferCursor	
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	CacheEntry	value	_CacheEntry	
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	NodePosition	value	_NodePosition	

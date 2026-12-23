@@ -51,6 +51,11 @@ function short(text: string): string {
 	return `${text.length} ${hash}`;
 }
 
+/** `NaN`, which it gives before an empty piece, is -1 in the port. */
+function charCode(code: number): number {
+	return Number.isNaN(code) ? -1 : code;
+}
+
 function read(snapshot: ITextSnapshot): string {
 	const parts: string[] = [];
 	for (let part = snapshot.read(); part !== null; part = snapshot.read()) {
@@ -142,7 +147,7 @@ export function pieceTree(input: Input): unknown {
 		tree.getValueInRange(range, '\n'),
 		tree.getValueInRange(range, '\r\n'),
 		upTo(length + 1).map(i => `${tree.getPositionAt(i)}`).join(''),
-		upTo(length).map(i => tree.getCharCode(i)).join(' '),
+		upTo(length).map(i => charCode(tree.getCharCode(i))).join(' '),
 		upTo(length + 1).map(i => length === 0 ? 0 : tree.getNearestChunk(i).length).join(' '),
 		tree.getLinesContent(),
 		upTo(tree.getLineCount()).map(i => [
@@ -151,7 +156,7 @@ export function pieceTree(input: Input): unknown {
 			tree.getLineLength(i + 1),
 			tree.getOffsetAt(i + 1, 1),
 			tree.getOffsetAt(i + 1, 3),
-			...(tree.getLineLength(i + 1) > 0 ? [tree.getLineCharCode(i + 1, 0)] : []),
+			...(tree.getLineLength(i + 1) > 0 ? [charCode(tree.getLineCharCode(i + 1, 0))] : []),
 		]),
 	);
 	return results;

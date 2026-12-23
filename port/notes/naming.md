@@ -89,3 +89,11 @@ To find the Dart form of an upstream call:
 | `IWordAtPosition`, `IGetWordAtTextConfig`, `IntlWordSegmentData` | `WordAtPosition`, `GetWordAtTextConfig`, `WordSegment` |
 | `USUAL_WORD_SEPARATORS`, `DEFAULT_WORD_REGEXP` | `kUsualWordSeparators`, `kDefaultWordRegExp` |
 | `getMapForWordSeparators(separators, locales)` | `WordCharacterClassifier.forSeparators(separators, locales)` |
+| `tree.getEOL()`, `setEOL(eol)`, `getLength()`, `getLineCount()` | `tree.eol`, `setEol(eol)`, `length`, `lineCount` |
+| `tree.equal(other)` | `tree.hasSameTextAs(other)` |
+| `tree.root`, `rbInsertRight(tree, node, piece)`, `rbDelete(tree, node)` | `tree.tree.root`, `tree.tree.insertRight(node, piece)`, `tree.tree.delete(node)` |
+| `tree.iterate(node, callback)` | `for (final node in tree.tree.nodes)` |
+| `node.size_left`, `node.lf_left`, `piece.lineFeedCnt` | `node.sizeLeft`, `node.lineFeedsLeft`, `piece.lineFeedCount` |
+| `leftest(node)`, `righttest(node)`, `node.next()`, `node.prev()`, `SENTINEL` | `node.leftmost`, `node.rightmost`, `node.next`, `node.prev`, `kSentinel` |
+| `StringBuffer` of `pieceTreeBase.ts` | `TextChunk`, because `dart:core` has a `StringBuffer` |
+| `isCompletelyBasicASCII`, `containsRTL` of the builder | `isBasicAscii`, `containsRtl` |

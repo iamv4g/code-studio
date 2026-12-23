@@ -279,7 +279,7 @@ src/vs/editor/common/languages/supports/onEnter.ts	donaco	todo	135
 src/vs/editor/common/languages/supports/richEditBrackets.ts	donaco	todo	483			
 src/vs/editor/common/languages/supports/tokenization.ts	donaco	todo	469			
 src/vs/editor/common/languages/textToHtmlTokenizer.ts	donaco	todo	170			
-src/vs/editor/common/model.ts	donaco	todo	1633			
+src/vs/editor/common/model.ts	donaco	todo	1633	packages/donaco/lib/src/editor/common/model.dart		Only DefaultEndOfLine, FindMatch, ITextSnapshot and SearchData are in the Dart file, which the piece tree needs; the text model needs the rest
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.ts	donaco	todo	871			
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/ast.ts	donaco	todo	706			
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/beforeEditPositionMapper.ts	donaco	todo	143			
@@ -301,14 +301,14 @@ src/vs/editor/common/model/guidesTextModelPart.ts	donaco	todo	602
 src/vs/editor/common/model/indentationGuesser.ts	donaco	todo	221			
 src/vs/editor/common/model/intervalTree.ts	donaco	todo	1281			
 src/vs/editor/common/model/mirrorTextModel.ts	donaco	todo	197			
-src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	donaco	todo	1884			
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	donaco	partial	1884	packages/donaco/lib/src/editor/common/model/piece_tree_text_buffer/piece_tree_base.dart	packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_base_test.dart;packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_text_buffer_test.dart	Waits for the independent review
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	donaco	todo	629			
-src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBufferBuilder.ts	donaco	todo	188			
-src/vs/editor/common/model/pieceTreeTextBuffer/rbTreeBase.ts	donaco	todo	425			
+src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBufferBuilder.ts	donaco	partial	188	packages/donaco/lib/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder.dart	packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder_test.dart;packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_text_buffer_test.dart	Waits for the independent review
+src/vs/editor/common/model/pieceTreeTextBuffer/rbTreeBase.ts	donaco	partial	425	packages/donaco/lib/src/editor/common/model/piece_tree_text_buffer/rb_tree_base.dart	packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_text_buffer_test.dart;packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_base_test.dart	Waits for the independent review
 src/vs/editor/common/model/prefixSumComputer.ts	donaco	todo	308			
 src/vs/editor/common/model/textModel.ts	donaco	todo	2747			
 src/vs/editor/common/model/textModelPart.ts	donaco	todo	20			
-src/vs/editor/common/model/textModelSearch.ts	donaco	todo	555			
+src/vs/editor/common/model/textModelSearch.ts	donaco	partial	555	packages/donaco/lib/src/editor/common/model/text_model_search.dart	packages/donaco/test/editor/test/common/model/text_model_search_test.dart	Only createFindMatch, isValidMatch and Searcher, which the piece tree needs. Open: SearchParams, TextModelSearch, isMultilineRegexSource and the upstream tests, which need the text model
 src/vs/editor/common/model/textModelStringEdit.ts	donaco	todo	61			
 src/vs/editor/common/model/textModelText.ts	donaco	todo	29			
 src/vs/editor/common/model/textModelTokens.ts	donaco	todo	559			

@@ -63,8 +63,7 @@ class PieceTreeScenario extends Scenario {
             rng.below(isLong ? 6 : 24),
             rng.below(1000000),
             1 + rng.below(rng.below(4) == 0 ? 20 : 3),
-            // Upstream leaves an empty node for an empty text.
-            '${_text(rng, 3)}${_parts[rng.below(_parts.length)]}',
+            _text(rng, 4),
             repeat(),
           ],
       ],

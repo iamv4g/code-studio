@@ -9,7 +9,7 @@ import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/rb_tree_base.dart';
 import 'package:test/test.dart';
 
-const _alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\r\n';
+const _kAlphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\r\n';
 
 final RegExp _lineEnding = RegExp(r'\r\n|\r|\n');
 
@@ -98,7 +98,8 @@ class _Document(List<String> chunks, {bool normalizeEol = true}) {
 
 String _randomText(Random random, int length) => [
   // Upstream makes one less than it says.
-  for (var i = 1; i < length; i++) _alphabet[random.nextInt(_alphabet.length)],
+  for (var i = 1; i < length; i++)
+    _kAlphabet[random.nextInt(_kAlphabet.length)],
 ].join();
 
 void _expectValidTree(RedBlackTree tree) {
@@ -1283,6 +1284,67 @@ void main() {
         doc.expectValidTree();
       },
     );
+  });
+
+  // Upstream edits a text model, which passes each edit on as a deletion and an
+  // insertion, and reads the snapshot of the tree through its own.
+  group('snapshot', () {
+    void edit(PieceTreeBase tree, Range range, String text) {
+      final start = tree.getOffsetAt(range.startLineNumber, range.startColumn);
+      final end = tree.getOffsetAt(range.endLineNumber, range.endColumn);
+      tree.delete(start, end - start);
+      if (text.isNotEmpty) {
+        tree.insert(start, text);
+      }
+    }
+
+    String valueOf(ITextSnapshot snapshot) {
+      final result = StringBuffer();
+      for (var part = snapshot.read(); part != null; part = snapshot.read()) {
+        result.write(part);
+      }
+      return result.toString();
+    }
+
+    test('bug #45564, piece tree pieces should be immutable', () {
+      final tree = _createPieceTree(['\n']);
+      edit(tree, const Range(2, 1, 2, 1), '!');
+      final snapshot = tree.createSnapshot('');
+      final snapshot1 = tree.createSnapshot('');
+      expect(tree.getLinesContent().join('\n'), valueOf(snapshot));
+
+      edit(tree, const Range(2, 1, 2, 2), '');
+      edit(tree, const Range(2, 1, 2, 1), '!');
+
+      expect(tree.getLinesContent().join('\n'), valueOf(snapshot1));
+    });
+
+    test('immutable snapshot 1', () {
+      final tree = _createPieceTree(['abc\ndef']);
+      final snapshot = tree.createSnapshot('');
+      edit(tree, const Range(2, 1, 2, 4), '');
+      edit(tree, const Range(1, 1, 2, 1), 'abc\ndef');
+
+      expect(tree.getLinesContent().join('\n'), valueOf(snapshot));
+    });
+
+    test('immutable snapshot 2', () {
+      final tree = _createPieceTree(['abc\ndef']);
+      final snapshot = tree.createSnapshot('');
+      edit(tree, const Range(2, 1, 2, 1), '!');
+      edit(tree, const Range(2, 1, 2, 2), '');
+
+      expect(tree.getLinesContent().join('\n'), valueOf(snapshot));
+    });
+
+    test('immutable snapshot 3', () {
+      final tree = _createPieceTree(['abc\ndef']);
+      edit(tree, const Range(2, 4, 2, 4), '!');
+      final snapshot = tree.createSnapshot('');
+      edit(tree, const Range(2, 5, 2, 5), '!');
+
+      expect(tree.getLinesContent().join('\n'), isNot(valueOf(snapshot)));
+    });
   });
 
   group('chunk based search', () {
