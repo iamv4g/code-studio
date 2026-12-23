@@ -1,4 +1,41 @@
 {
+ "src/vs/base/test/common/arrays.test.ts": {
+  "active": [
+   "removeFastWithoutKeepingOrder",
+   "findFirst",
+   "quickSelect",
+   "quickSelect validates nth",
+   "sortedDiff",
+   "delta sorted arrays",
+   "sortedDiff and delta handle large arrays without overflowing the call stack (#349117)",
+   "binarySearch",
+   "binarySearch2",
+   "distinct",
+   "top",
+   "topAsync",
+   "coalesce",
+   "coalesce - inplace",
+   "insert, remove",
+   "splice",
+   "findMaxBy",
+   "findLastMaxBy",
+   "findMinBy",
+   "TakeWhile 1",
+   "TakeFromEndWhile 1",
+   "takeWhile and takeFromEndWhile mixed",
+   "TakeWhile 1",
+   "TakeWhile 2",
+   "TakeWhile 3",
+   "TakeWhile 4",
+   "TakeWhile 5",
+   "TakeWhile 6",
+   "TakeWhile 7",
+   "TakeWhile 8",
+   "TakeWhile Empty"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/arraysFind.test.ts": {
   "active": [
    "findLastMonotonous",
@@ -205,6 +242,25 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/base/test/common/htmlContent.test.ts": {
+  "active": [
+   "wraps plain text in single backticks",
+   "chooses a fence longer than any backtick run in the content",
+   "pads with spaces when the content begins or ends with a backtick",
+   "does not pad when backticks are only in the interior",
+   "handles content composed entirely of backticks",
+   "passes plain text through unchanged",
+   "escapes only `\\` and `]`",
+   "does not escape characters that are safe in link text",
+   "escapes inline syntax tokens anywhere",
+   "does not escape mid-line dashes",
+   "escapes dashes that start a line",
+   "escaped text renders as text only",
+   "collapses whitespace and keeps ordinary text readable"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/lifecycle.test.ts": {
   "active": [
    "dispose single disposable",
@@ -378,6 +434,15 @@
    "Links in markdown are broken if url contains encoded parameters #79474",
    "Uri#parse can break path-component #45515"
   ],
+  "dynamic": 0
+ },
+ "src/vs/base/test/common/uuid.test.ts": {
+  "active": [
+   "generation",
+   "self-check",
+   "prefixedUuid"
+  ],
+  "skipped": [],
   "dynamic": 0
  },
  "src/vs/editor/contrib/anchorSelect/test/browser/anchorSelect.test.ts": {

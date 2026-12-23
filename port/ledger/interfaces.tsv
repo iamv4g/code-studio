@@ -1,4 +1,5 @@
 upstream	interface	decision	dart	reason
+src/vs/base/common/arrays.ts	IMutableSplice	omitted		Only the result of sortedDiff while it is built, which is not ported yet.
 src/vs/base/common/cancellation.ts	CancellationToken	value	CancellationToken	A class with the constants none and cancelled; in the sources only cancellation.ts implements it, with MutableToken. A test of the observables builds one from an event and can implement the class.
 src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signature: the function type `ErrorListener`, which also gets the stack trace.
 src/vs/base/common/errors.ts	ErrorListenerUnbind	omitted		Only a call signature: `void Function()`.
@@ -13,6 +14,8 @@ src/vs/base/common/event.ts	EventDeliveryQueue	value	EventDeliveryQueue	Upstream
 src/vs/base/common/event.ts	IDynamicListEventMultiplexer	omitted		Only for DynamicListEventMultiplexer, which no file of the units in scope uses.
 src/vs/base/common/event.ts	IValueWithChangeEvent	contract	IValueWithChangeEvent	Two classes of event.ts and one of the observables implement it.
 src/vs/base/common/event.ts	IWaitUntil	omitted		Only for AsyncEmitter, which no file of the units in scope uses.
+src/vs/base/common/htmlContent.ts	IMarkdownString	merged	MarkdownString	Only data, and MarkdownString is the only class with it. A flag that upstream leaves undefined is false: the editor and markdownRenderer.ts only ask whether it is set.
+src/vs/base/common/htmlContent.ts	MarkdownStringTrustedOptions	merged	MarkdownString	Its only member is the field enabledCommands of MarkdownString, next to isTrusted.
 src/vs/base/common/lifecycle.ts	DisposableInfo	value	DisposableInfo	
 src/vs/base/common/lifecycle.ts	IDisposable	contract	IDisposable	
 src/vs/base/common/lifecycle.ts	IDisposableTracker	contract	IDisposableTracker	
@@ -24,6 +27,8 @@ src/vs/base/common/platform.ts	INodeProcess	omitted		Describes the process of No
 src/vs/base/common/platform.ts	IProcessEnvironment	omitted		Describes the process of Node.js, from which upstream finds out the system. In Dart the application sets it.
 src/vs/base/common/platform.ts	IQueueElement	omitted		Only for setTimeout0, which stands for the timer of a browser. In Dart that is Timer.run.
 src/vs/base/common/strings.ts	RegExpOptions	omitted		Only the options of createRegExp, which are named parameters in Dart. The two others that take it, createBracketOrRegExp of richEditBrackets.ts and getBracketRegExp of languageBracketsConfiguration.ts, only pass it on and can have the same parameters.
+src/vs/base/common/themables.ts	ThemeColor	value	ThemeColor	
+src/vs/base/common/themables.ts	ThemeIcon	value	ThemeIcon	Apart from unnamed types only IconContribution of iconRegistry.ts is used as it, in a function that reads its id.
 src/vs/base/common/uri.ts	UriComponents	omitted		The parts are named parameters of the constructor of ResourceUri, and the JSON of a URI is a Map. Where languages.ts and editorCommon.ts have it as the type of a field, the field is a ResourceUri, so that URI.revive has nothing to do.
 src/vs/base/common/uri.ts	UriState	omitted		The JSON of a URI with its caches, which the port does not write. See port/notes/base.md.
 src/vs/editor/common/core/2d/dimension.ts	IDimension	value	Dimension	Only width and height, and upstream writes object literals of it. The scan also names IDimension itself, in 2 calls of diffEditor/utils.ts that pass a parameter on. The class Dimension of base/browser/dom.ts has the same two fields and can become this class.

@@ -1,4 +1,10 @@
 {
+ "src/vs/base/common/arrays.ts": [
+  "src/vs/base/common/arraysFind.ts",
+  "src/vs/base/common/cancellation.ts",
+  "src/vs/base/common/errors.ts",
+  "src/vs/base/common/sequence.ts"
+ ],
  "src/vs/base/common/arraysFind.ts": [
   "src/vs/base/common/arrays.ts"
  ],
@@ -28,6 +34,13 @@
   "src/vs/base/common/stopwatch.ts",
   "src/vs/base/common/symbols.ts"
  ],
+ "src/vs/base/common/htmlContent.ts": [
+  "src/vs/base/common/errors.ts",
+  "src/vs/base/common/iconLabels.ts",
+  "src/vs/base/common/network.ts",
+  "src/vs/base/common/resources.ts",
+  "src/vs/base/common/uri.ts"
+ ],
  "src/vs/base/common/lifecycle.ts": [
   "src/vs/base/common/arrays.ts",
   "src/vs/base/common/collections.ts",
@@ -50,6 +63,9 @@
   "src/vs/base/common/lazy.ts",
   "src/vs/base/common/uint.ts"
  ],
+ "src/vs/base/common/themables.ts": [
+  "src/vs/base/common/codicons.ts"
+ ],
  "src/vs/base/common/uint.ts": [],
  "src/vs/base/common/uri.ts": [
   "src/vs/base/common/charCode.ts",
@@ -57,6 +73,7 @@
   "src/vs/base/common/path.ts",
   "src/vs/base/common/platform.ts"
  ],
+ "src/vs/base/common/uuid.ts": [],
  "src/vs/editor/browser/config/charWidthReader.ts": [
   "src/vs/editor/browser/config/domFontInfo.ts",
   "src/vs/editor/common/config/fontInfo.ts"
