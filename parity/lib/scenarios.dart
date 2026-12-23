@@ -2,6 +2,7 @@
 library;
 
 import 'scenario.dart';
+import 'scenarios/arrays.dart';
 import 'scenarios/arrays_find.dart';
 import 'scenarios/cancellation.dart';
 import 'scenarios/char_code.dart';
@@ -44,6 +45,7 @@ import 'scenarios/uri.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
+  ArraysScenario(),
   ArraysFindScenario(),
   CancellationScenario(),
   CharCodeScenario(),

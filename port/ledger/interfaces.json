@@ -1,4 +1,7 @@
 {
+ "src/vs/base/common/arrays.ts": {
+  "IMutableSplice": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/base/common/arraysFind.ts": {},
  "src/vs/base/common/assert.ts": {},
  "src/vs/base/common/cancellation.ts": {
@@ -23,6 +26,10 @@
   "IDynamicListEventMultiplexer": {"members":2,"methods":1,"anonymous":0,"implementers":["DynamicListEventMultiplexer"],"pair":{},"others":{}},
   "IValueWithChangeEvent": {"members":2,"methods":0,"anonymous":2,"implementers":["ConstValueWithChangeEvent","ValueWithChangeEvent","ValueWithChangeEventFromObservable"],"pair":{},"others":{}}
  },
+ "src/vs/base/common/htmlContent.ts": {
+  "MarkdownStringTrustedOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IMarkdownString": {"members":7,"methods":0,"anonymous":13,"implementers":["MarkdownString"],"pair":{},"others":{}}
+ },
  "src/vs/base/common/lifecycle.ts": {
   "IDisposableTracker": {"members":4,"methods":4,"anonymous":0,"implementers":["(anonymous)","DisposableTracker","GCBasedDisposableTracker"],"pair":{},"others":{}},
   "DisposableInfo": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
@@ -43,11 +50,16 @@
  "src/vs/base/common/strings.ts": {
   "RegExpOptions": {"members":5,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/base/common/themables.ts": {
+  "ThemeColor": {"members":1,"methods":0,"anonymous":48,"implementers":[],"pair":{},"others":{}},
+  "ThemeIcon": {"members":2,"methods":0,"anonymous":8,"implementers":[],"pair":{},"others":{"IconContribution":1}}
+ },
  "src/vs/base/common/uint.ts": {},
  "src/vs/base/common/uri.ts": {
   "UriComponents": {"members":5,"methods":0,"anonymous":10,"implementers":["URI","Uri"],"pair":{},"others":{}},
   "UriState": {"members":9,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/base/common/uuid.ts": {},
  "src/vs/editor/browser/config/charWidthReader.ts": {},
  "src/vs/editor/browser/config/domFontInfo.ts": {},
  "src/vs/editor/browser/config/editorConfiguration.ts": {
