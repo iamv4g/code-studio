@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 
 import 'console.dart';
 import 'errors.dart';
+import 'live_map.dart';
 
 // #region Disposable Tracking
 
@@ -230,55 +231,29 @@ class AggregateError(
   String toString() => 'AggregateError: $message\n${errors.join('\n')}';
 }
 
-/// Collects the errors of several disposables, so that each has its turn.
-class _DisposeErrors {
-  final List<AsyncError> _errors = [];
-
-  void dispose(IDisposable disposable) {
+/// Disposes of each one, also when some throw, and throws the errors at the
+/// end.
+void _disposeEach(Iterable<IDisposable> disposables) {
+  final errors = <AsyncError>[];
+  for (final disposable in disposables) {
     try {
       disposable.dispose();
     } catch (error, stackTrace) {
-      _errors.add(AsyncError(error, stackTrace));
+      errors.add(AsyncError(error, stackTrace));
     }
   }
 
-  void throwIfAny() {
-    switch (_errors) {
-      case []:
-        break;
-      case [final single]:
-        Error.throwWithStackTrace(single.error, single.stackTrace);
-      case _:
-        throw AggregateError(
-          _errors,
-          'Encountered errors while disposing of store',
-        );
-    }
-  }
-}
-
-/// Disposes of what [find] gives for each of [keys], a collection that may
-/// change meanwhile.
-///
-/// As an iterator of JavaScript does, this leaves out a key that was removed
-/// before its turn, and reaches one that was added.
-void _disposeLive<K>(Iterable<K> keys, IDisposable? Function(K key) find) {
-  final errors = _DisposeErrors();
-  var visited = <K>[];
-  while (true) {
-    // New keys come after the old ones.
-    final next = keys.skip(visited.length).toList();
-    if (next.isEmpty) {
+  switch (errors) {
+    case []:
       break;
-    }
-    for (final key in next) {
-      if (find(key) case final disposable?) {
-        errors.dispose(disposable);
-      }
-    }
-    visited = [...visited, ...next].where((k) => find(k) != null).toList();
+    case [final single]:
+      Error.throwWithStackTrace(single.error, single.stackTrace);
+    case _:
+      throw AggregateError(
+        errors,
+        'Encountered errors while disposing of store',
+      );
   }
-  errors.throwIfAny();
 }
 
 extension DisposeAll on Iterable<IDisposable> {
@@ -286,17 +261,14 @@ extension DisposeAll on Iterable<IDisposable> {
   ///
   /// When some of them throw, the others are disposed of nevertheless. Then it
   /// throws the error, or an [AggregateError] if there are several.
-  void disposeAll() {
-    final errors = _DisposeErrors();
-    toList().forEach(errors.dispose);
-    errors.throwIfAny();
-  }
+  void disposeAll() => _disposeEach(toList());
 }
 
 /// Combine multiple disposable values into a single [IDisposable].
 IDisposable combinedDisposable(List<IDisposable> disposables) {
-  final parent = toDisposable(disposables.disposeAll);
-  for (final child in disposables) {
+  final children = disposables.toList();
+  final parent = toDisposable(children.disposeAll);
+  for (final child in children) {
     _setParentOfDisposable(child, parent);
   }
   return parent;
@@ -336,7 +308,7 @@ class DisposableStore() implements IDisposable {
     trackDisposable(this);
   }
 
-  final Set<IDisposable> _toDispose = .identity();
+  final LiveMap<IDisposable, IDisposable> _toDispose = .identity();
   bool _isDisposed = false;
 
   /// Dispose of all registered disposables and mark this object as disposed.
@@ -361,7 +333,7 @@ class DisposableStore() implements IDisposable {
   /// disposed.
   void clear() {
     try {
-      _disposeLive(_toDispose, _toDispose.lookup);
+      _disposeEach(_toDispose.values);
     } finally {
       _toDispose.clear();
     }
@@ -384,7 +356,7 @@ class DisposableStore() implements IDisposable {
         StackTrace.current,
       );
     } else {
-      _toDispose.add(o);
+      _toDispose[o] = o;
     }
 
     return o;
@@ -403,7 +375,7 @@ class DisposableStore() implements IDisposable {
 
   /// Deletes the value from the store, but does not dispose it.
   void deleteAndLeak(IDisposable o) {
-    if (_toDispose.remove(o)) {
+    if (_toDispose.remove(o) != null) {
       _setParentOfDisposable(o, null);
     }
   }
@@ -592,13 +564,18 @@ void disposeOnReturn(void Function(DisposableStore store) fn) {
 }
 
 /// A map the manages the lifecycle of the values that it stores.
-class DisposableMap<K, V extends IDisposable>([Map<K, V>? store])
+class DisposableMap<K, V extends IDisposable>._(final LiveMap<K, V> _store)
     implements IDisposable {
   this {
     trackDisposable(this);
   }
 
-  final Map<K, V> _store = store ?? {};
+  /// Compares keys with `==`.
+  new() : this._(.new());
+
+  /// Compares keys by identity, as upstream does for objects.
+  new identity() : this._(.identity());
+
   bool _isDisposed = false;
 
   /// Disposes of all stored values and mark this object as disposed.
@@ -615,7 +592,7 @@ class DisposableMap<K, V extends IDisposable>([Map<K, V>? store])
   /// object as disposed.
   void clearAndDisposeAll() {
     try {
-      _disposeLive(_store.keys, get);
+      _disposeEach(_store.values);
     } finally {
       _store.clear();
     }

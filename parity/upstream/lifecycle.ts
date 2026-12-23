@@ -80,6 +80,7 @@ class Run {
 	private readonly _items: Item[];
 	private readonly _counted: RefCountedDisposable;
 	private _depth = 0;
+	private _changes = 0;
 
 	constructor(private readonly _log: unknown[], private readonly _kinds: number[]) {
 		this._collection = new Collection(_log);
@@ -91,10 +92,11 @@ class Run {
 		return new Item(id, () => {
 			this._log.push(`dispose ${id}`);
 			// Disposables that dispose of each other would never end.
-			if (this._depth > 3) {
+			if (this._depth > 3 || this._changes++ > 30) {
 				return;
 			}
 			this._depth++;
+			const next = this._items[(id + 1) % this._items.length];
 			const other = this._items[(id + 3) % this._items.length];
 			try {
 				switch (this._kinds[id]) {
@@ -112,6 +114,16 @@ class Run {
 						break;
 					case 4:
 						this._map.set(other.id, other);
+						break;
+					case 5:
+						this._store.deleteAndLeak(next);
+						this._store.add(other);
+						this._store.add(next);
+						break;
+					case 6:
+						this._map.deleteAndLeak(next.id);
+						this._map.set(other.id, other, true);
+						this._map.set(next.id, next);
 						break;
 				}
 			} finally {

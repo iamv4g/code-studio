@@ -135,12 +135,14 @@ class _Run(final List<Object?> _log, final List<int> _kinds) {
   late final _items = [for (var i = 0; i < _kinds.length; i++) _create(i)];
   late final _counted = RefCountedDisposable(_items[0]);
   int _depth = 0;
+  int _changes = 0;
 
   _Item _create(int id) => _Item(id, () {
     _log.add('dispose $id');
     // Disposables that dispose of each other would never end.
-    if (_depth > 3) return;
+    if (_depth > 3 || _changes++ > 30) return;
     _depth++;
+    final next = _items[(id + 1) % _items.length];
     final other = _items[(id + 3) % _items.length];
     try {
       switch (_kinds[id]) {
@@ -155,6 +157,14 @@ class _Run(final List<Object?> _log, final List<int> _kinds) {
           _map.deleteAndLeak(other.id);
         case 4:
           _map.set(other.id, other);
+        case 5:
+          _store.deleteAndLeak(next);
+          _store.add(other);
+          _store.add(next);
+        case 6:
+          _map.deleteAndLeak(next.id);
+          _map.set(other.id, other, skipDisposeOnOverwrite: true);
+          _map.set(next.id, next);
       }
     } finally {
       _depth--;

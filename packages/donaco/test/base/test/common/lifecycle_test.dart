@@ -64,6 +64,22 @@ class _Log {
       });
 }
 
+/// Equal to all others of its kind.
+class _Equal implements IDisposable {
+  int count = 0;
+
+  @override
+  void dispose() => count++;
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) => other is _Equal;
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => 0;
+}
+
 /// Unlike the result of [toDisposable] it does its work every time.
 class _Repeatable(final void Function() _onDispose) implements IDisposable {
   @override
@@ -418,6 +434,25 @@ void main() {
       expect(store.isDisposed, isFalse);
     });
 
+    test('a store disposes again of what was removed and added again', () {
+      final store = DisposableStore();
+      final first = log.disposable(1);
+      store.add(first);
+      var isFirstTime = true;
+      store.add(
+        log.disposable(2, () {
+          if (!isFirstTime) return;
+          isFirstTime = false;
+          store
+            ..deleteAndLeak(first)
+            ..add(log.disposable(3))
+            ..add(first);
+        }),
+      );
+      store.clear();
+      expect(log.entries, [1, 2, 3, 1]);
+    });
+
     test('a map leaves out what was removed and reaches what was added', () {
       final map = DisposableMap<String, IDisposable>();
       map.set(
@@ -512,6 +547,13 @@ void main() {
     final log = _Log();
     combinedDisposable([log.disposable(1), log.disposable(2)]).dispose();
     expect(log.entries, [1, 2]);
+
+    // It does not follow the list.
+    final list = [log.disposable(3)];
+    final combined = combinedDisposable(list);
+    list.clear();
+    combined.dispose();
+    expect(log.entries, [1, 2, 3]);
   });
 
   group('MutableDisposable', () {
@@ -646,13 +688,53 @@ void main() {
       expect(map.size, 1);
     });
 
-    test('takes a map with other keys', () {
-      final store = Map<Object, IDisposable>.identity();
-      final map = DisposableMap(store)..set('a', _Disposable());
-      expect(store, hasLength(1));
-      map.dispose();
-      expect(store, isEmpty);
+    test('compares keys with == or by identity', () {
+      final [a, b] = [_Equal(), _Equal()];
+      final byValue = DisposableMap<_Equal, IDisposable>()
+        ..set(a, _Disposable())
+        ..set(b, _Disposable());
+      expect(byValue.size, 1);
+      final byIdentity = DisposableMap<_Equal, IDisposable>.identity()
+        ..set(a, _Disposable())
+        ..set(b, _Disposable());
+      expect(byIdentity.size, 2);
     });
+  });
+
+  test('disposables are told apart by identity', () {
+    final tracker = DisposableTracker();
+    final [a, b] = [_Equal(), _Equal()];
+    final store = DisposableStore()
+      ..add(a)
+      ..add(b);
+    final mutable = MutableDisposable<_Equal>()..value = a;
+    tracker
+      ..trackDisposable(a)
+      ..trackDisposable(b);
+    expect(tracker.getTrackedDisposables(), [same(a), same(b)]);
+
+    mutable.value = b;
+    expect([a.count, b.count], [1, 0]);
+    expect(mutable.value, same(b));
+    store.dispose();
+    expect([a.count, b.count], [2, 1]);
+  });
+
+  test('a disposable that disposes of itself does so once', () {
+    var count = 0;
+    late final IDisposable disposable;
+    disposable = toDisposable(() {
+      count++;
+      disposable.dispose();
+    });
+    disposable.dispose();
+    expect(count, 1);
+
+    late final IReference<String> reference;
+    final collection = _Texts(onDestroy: () => reference.dispose());
+    reference = collection.acquire('key');
+    reference.dispose();
+    expect(collection.destroyed, ['key: key null']);
   });
 
   group('the tracker knows the parent of', () {
@@ -676,6 +758,14 @@ void main() {
       expect(leaks(), [value, store]);
       store.add(value);
       store.dispose();
+      expect(leaks(), isEmpty);
+    });
+
+    test('a value that comes too late', () {
+      final store = DisposableStore()..dispose();
+      final value = toDisposable(() {});
+      _printed(() => store.add(value));
+      markAsSingleton(store);
       expect(leaks(), isEmpty);
     });
 
@@ -763,7 +853,8 @@ class _Collection extends ReferenceCollection<int, Never> {
   void destroyReferencedObject(String key, int object) => count--;
 }
 
-class _Texts extends ReferenceCollection<String, String> {
+class _Texts({final void Function()? _onDestroy})
+    extends ReferenceCollection<String, String> {
   final List<String> destroyed = [];
 
   @override
@@ -771,6 +862,8 @@ class _Texts extends ReferenceCollection<String, String> {
       '$key $arguments';
 
   @override
-  void destroyReferencedObject(String key, String object) =>
-      destroyed.add('$key: $object');
+  void destroyReferencedObject(String key, String object) {
+    destroyed.add('$key: $object');
+    _onDestroy?.call();
+  }
 }
