@@ -22,6 +22,8 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **A line in several pieces is joined by copying on the VM.** V8 only links the parts. The cost is linear: each part is copied out of its buffer, `StringBuffer` keeps the parts, and `toString` copies them once more into the line. A list of code units of the known length would save one copy, but making a string of it costs more than that: 123 ns for 25 characters. For 3 parts `StringBuffer` takes 125 ns, `List.join` 72 ns and `+` 105 ns on the VM; on the web 10, 105 and 9 ns. `+` is faster for 2 or 3 parts but quadratic in their number, so that the port keeps `StringBuffer`.
 - **An iteration with `sync*` is slow on both.** An iterator class of its own for `LiveMap` took the row "map with 2" from 132 to 69 ns on the VM and from 139 to 99 ns on the web.
 - **A view of a typed list is slow to make on the web.** To write and read a text change made six of them, and took 571 ns; with fewer it takes 339 ns.
+- **`%` on numbers from 2^31 on is slow on the web,** more than twice as long as a division, a product and a difference.
+- **A typed list is slow to allocate on the web.** With two of them for each line, to add the semantic tokens took 515 ns in one run, with one 190 ns. On the VM a list that grows and closures are the slow part: 344 ns, and 141 ns without them.
 
 ## Behind upstream for a reason
 
@@ -30,6 +32,8 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Stores and maps of disposables:** the port has a list with a hash table, and a map with a linked list, where upstream has the `Set` and the `Map` of V8. A store with 2 elements is as fast as upstream on the web. One with 100 takes 1.5 to 1.6 times as long on the VM, and a map with 2, which has to allocate an entry for each key, 1.8 times on the VM and 2.6 times on the web. The collections of Dart cannot change while something iterates over them.
 - **Joining a typed character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more for a key. The VM copies each part, and `+` is a call into the runtime. With 1000 changes in one element the port takes 1.3 times as long.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
+- **To break a line among the tokens of 10000 lines:** 14 µs against 5 µs upstream on the VM. The list of the lines grows by one in the middle, and a growable list of the VM copies in a loop with a check for each element. Only its lists of a fixed length copy a block.
+- **To write tokens and read them:** 1.7 times as long on the web, where each line needs a view, see above.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 
 Slower than it was in the port, but not than upstream: `getCharCode` of a character that was just typed takes 161 ns instead of 67 ns, because it joins what was typed. Upstream takes about 1300 ns.
@@ -42,10 +46,10 @@ Behind by more than 5%, and not yet worked on. The tables have the numbers.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
 - **A search in one very long line** copies the rest of the line, on the VM.
 - To undo and redo, and on the VM to get the last element of the undo stack
-- The parser of brackets
+- The parser of brackets in a small file: 1.3 times as long on the VM
 - The interval tree of the decorations
-- The chain of deriveds
-- The semantic tokens, and to type in a line with tokens on the VM
+- The chain of deriveds on the web: 1.1 times as long
+- To type in a line with tokens on the VM
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -152,52 +156,52 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Observables
 
-`observables`, load 3.82 before and 3.08 after, spread up to 7%.
+`observables`, 5 runs in turn, load 2.42 before and 2.30 after, spread up to 15%.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| deriveds of one source | 251.3 | 254.4 | 218.3 | 1.01 | 0.87 |
-| chain of deriveds | 176.1 | 211.4 | 225.5 | 1.20 | 1.28 |
-| sources in a transaction | 127.9 | 107.6 | 86.1 | 0.84 | 0.67 |
-| autoruns of one source | 152.2 | 105.8 | 110.4 | 0.70 | 0.73 |
-| deriveds observed and left | 257.5 | 264.8 | 280.1 | 1.03 | 1.09 |
-| reads of a known value | 8.3 | 4.1 | 5.0 | 0.49 | 0.60 |
+| deriveds of one source | 248.4 | 234.9 | 185.7 | 0.95 | 0.75 |
+| chain of deriveds | 184.8 | 185.4 | 207.6 | 1.00 | 1.12 |
+| sources in a transaction | 127.4 | 108.0 | 85.2 | 0.85 | 0.67 |
+| autoruns of one source | 152.6 | 107.2 | 110.2 | 0.70 | 0.72 |
+| deriveds observed and left | 256.8 | 262.4 | 265.9 | 1.02 | 1.04 |
+| reads of a known value | 8.3 | 4.1 | 5.1 | 0.49 | 0.61 |
 
 ### Tokens
 
-`tokens`, load 3.08 before and 2.88 after, spread up to 6%.
+`tokens`, 5 runs in turn, load 3.04 before and 2.33 after, spread up to 7%.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: set the tokens | 65.0 | 34.3 | 49.1 | 0.53 | 0.76 |
-| 100 lines: get the tokens and read them | 56.4 | 48.6 | 51.5 | 0.86 | 0.91 |
+| 100 lines: set the tokens | 65.8 | 33.8 | 49.5 | 0.51 | 0.75 |
+| 100 lines: get the tokens and read them | 56.5 | 48.3 | 51.5 | 0.85 | 0.91 |
 | 100 lines: find the token of each character | 9.1 | 6.1 | 6.6 | 0.67 | 0.73 |
-| 100 lines: type and delete a character | 37.0 | 59.1 | 22.3 | 1.60 | 0.60 |
-| 100 lines: break and join a line | 142.3 | 168.9 | 119.0 | 1.19 | 0.84 |
-| 100 lines: write the tokens and read them | 71.7 | 74.2 | 124.9 | 1.03 | 1.74 |
-| 100 lines: add the semantic tokens | 222.6 | 321.2 | 198.1 | 1.44 | 0.89 |
+| 100 lines: type and delete a character | 37.4 | 58.0 | 22.5 | 1.55 | 0.60 |
+| 100 lines: break and join a line | 142.1 | 169.5 | 119.1 | 1.19 | 0.84 |
+| 100 lines: write the tokens and read them | 71.6 | 74.4 | 126.4 | 1.04 | 1.77 |
+| 100 lines: add the semantic tokens | 222.6 | 117.3 | 175.7 | 0.53 | 0.79 |
 | 100 lines: type among semantic tokens | 4.8 | 4.7 | 5.7 | 0.98 | 1.19 |
-| 10000 lines: set the tokens | 75.3 | 34.7 | 51.6 | 0.46 | 0.69 |
-| 10000 lines: get the tokens and read them | 50.9 | 48.4 | 51.5 | 0.95 | 1.01 |
+| 10000 lines: set the tokens | 75.9 | 34.5 | 51.6 | 0.45 | 0.68 |
+| 10000 lines: get the tokens and read them | 51.7 | 48.1 | 51.5 | 0.93 | 1.00 |
 | 10000 lines: find the token of each character | 10.4 | 6.0 | 6.6 | 0.58 | 0.63 |
-| 10000 lines: type and delete a character | 41.9 | 58.3 | 22.4 | 1.39 | 0.53 |
-| 10000 lines: break and join a line | 4793.4 | 13677.3 | 6354.6 | 2.85 | 1.33 |
-| 10000 lines: write the tokens and read them | 72.2 | 91.9 | 120.7 | 1.27 | 1.67 |
-| 10000 lines: add the semantic tokens | 273.1 | 343.0 | 212.4 | 1.26 | 0.78 |
+| 10000 lines: type and delete a character | 42.1 | 57.3 | 22.5 | 1.36 | 0.53 |
+| 10000 lines: break and join a line | 4797.7 | 13644.1 | 6356.7 | 2.84 | 1.32 |
+| 10000 lines: write the tokens and read them | 72.5 | 91.2 | 120.8 | 1.26 | 1.67 |
+| 10000 lines: add the semantic tokens | 275.4 | 140.7 | 191.3 | 0.51 | 0.69 |
 | 10000 lines: type among semantic tokens | 4.5 | 4.2 | 5.2 | 0.93 | 1.16 |
 
 ### Brackets
 
-`bracket_pairs`, load 2.88 before and 2.50 after, spread up to 14%.
+`bracket_pairs`, 5 runs in turn, load 2.28 before and 2.06 after, spread up to 22%.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: read the tokens | 75.9 | 205.4 | 93.4 | 2.71 | 1.23 |
-| 100 lines: parse tokens | 22.3 | 40.5 | 36.2 | 1.82 | 1.62 |
-| 100 lines: parse after typing | 3462.3 | 5117.5 | 4320.0 | 1.48 | 1.25 |
-| 10000 lines: read the tokens | 77.5 | 205.1 | 91.9 | 2.65 | 1.19 |
-| 10000 lines: parse tokens | 29.3 | 41.5 | 43.3 | 1.42 | 1.48 |
-| 10000 lines: parse after typing | 6133.7 | 8079.4 | 8449.2 | 1.32 | 1.38 |
+| 100 lines: read the tokens | 81.0 | 203.7 | 89.7 | 2.51 | 1.11 |
+| 100 lines: parse tokens | 22.4 | 28.6 | 29.0 | 1.28 | 1.29 |
+| 100 lines: parse after typing | 3593.9 | 4642.5 | 3743.4 | 1.29 | 1.04 |
+| 10000 lines: read the tokens | 81.4 | 203.4 | 88.6 | 2.50 | 1.09 |
+| 10000 lines: parse tokens | 30.9 | 30.2 | 34.8 | 0.98 | 1.13 |
+| 10000 lines: parse after typing | 6380.9 | 6814.8 | 6333.0 | 1.07 | 0.99 |
 
 ### Decorations
 
