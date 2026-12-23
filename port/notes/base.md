@@ -68,7 +68,7 @@
 ## URI, path and color
 
 - **`URI` is `ResourceUri`,** because `Uri` belongs to `dart:core`. `Uri` cannot take its place: it changes what it parses, and the editor compares the exact components and texts.
-- **`==` of a `ResourceUri` compares `toString()`,** as upstream's `isEqual` and `ResourceMap` do. `file:///C:/a` and `file:///c:/a` are equal although `path` differs. So a `Map<ResourceUri, ...>` can stand for a `ResourceMap` without a function for the key. As in upstream, comparing one with half of a surrogate pair throws.
+- **`==` of a `ResourceUri` compares `toString()`,** as upstream's `isEqual` and `ResourceMap` do. `file:///C:/a` and `file:///c:/a` are equal although `path` differs. So a `Map<ResourceUri, ...>` finds what a `ResourceMap` finds, without a function for the key. One difference: when an equal key is set again, a `ResourceMap` and a `ResourceSet` give back the last one, a `Map` and a `Set` the first one. Code that shows the keys has to remove the entry first, which also moves it to the end. As in upstream, comparing one with half of a surrogate pair throws.
 - **A `ResourceUri` is made in four ways:** `ResourceUri(scheme: ..., path: ...)` is `URI.from`, and `parse`, `file` and `fromJson` are `parse`, `file` and `revive`. `fromJson` checks nothing, as upstream.
 - **`copyWith` is `with`.** An empty string removes a component, for which upstream also takes null.
 - **`toJson` leaves out the caches `external`, `fsPath` and `_sep`,** which upstream writes when they are filled and reads again. `fsPath` is computed at each call, so that it follows `operatingSystem`.
