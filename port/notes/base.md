@@ -64,3 +64,22 @@
 - **The warnings of upstream's development** about an emitter that is disposed of with listeners and about a `snapshot` without a store. Upstream has them switched off.
 - **`ListenerLeakError.is`** is `error is ListenerLeakError`. Upstream also accepts an error that lost its class, for its telemetry.
 - **`cancellation.ts`:** `CancellationTokenPool`, and the conversions from and to an `AbortSignal`, which Dart does not have.
+
+## URI, path and color
+
+- **`URI` is `ResourceUri`,** because `Uri` belongs to `dart:core`. `Uri` cannot take its place: it changes what it parses, and the editor compares the exact components and texts.
+- **A `ResourceUri` has `==`, by its components.** Upstream compares two with `toString()`, as a key of a map too.
+- **A `ResourceUri` is made in four ways:** `ResourceUri(scheme: ..., path: ...)` is `URI.from`, and `parse`, `file` and `fromJson` are `parse`, `file` and `revive`. `fromJson` checks nothing, as upstream.
+- **`copyWith` is `with`.** An empty string removes a component, for which upstream also takes null.
+- **`toJson` leaves out the caches `external`, `fsPath` and `_sep`,** which upstream writes when they are filled and reads again. `fsPath` is computed at each call, so that it follows `operatingSystem`.
+- **The errors:** `parse`, `file`, the constructor and `copyWith` throw a `FormatException`, `joinPath` without a path a `StateError`, both with upstream's text. `toString` throws a `FormatException` for half of a surrogate pair, where upstream has a `URIError`. `Uri.encodeComponent` would write a replacement character.
+- **The host in `toString` is written in the lower case of the SDK,** see `strings.ts` above for the letters beyond ASCII.
+- **Not ported of `uri.ts`:** `isUri` is `x is ResourceUri`. `isUriComponents` is used by neither the editor nor `base/common`.
+- **`path.ts` has `PathStyle.posix`, `PathStyle.win32` and `PathStyle.platform`,** with the functions as methods; `join` takes a list. Only `normalize` and `join` are ported, which `uri.ts` needs.
+- **`operatingSystem` is set by the application,** because pure Dart does not know the system. It is a variable and no constant of the build, since a web application runs on every system. Nothing may keep a value that depends on it. A test that sets it sets it back to `.linux`.
+- **`Color` is `EditorColor`,** see the rule in [naming.md](naming.md).
+- **`Rgba` has `a` from 0 to 1, `Rgba8` of `misc/rgba.dart` from 0 to 255.** `Rgba` limits and cuts what it gets, as upstream's constructor does.
+- **`EditorColor.hsla(...)` and `.hsva(...)` keep what they got,** because `rgba` is less exact. Two colors are equal only if all three are, as upstream.
+- **`Color.Format.CSS` is split up:** the formats are methods, `parse` and `parseHex` constructors or static methods of `EditorColor`. `parse` gives null for an unknown color and throws a `FormatException` for a wrong `rgb(...)`, where upstream throws an `Error`.
+- **A color that is made lighter than black compared with black is not a number** in `hsla.l`, as in upstream. `num.clamp` takes such a value for the largest one, so that `Rgba` and the others look for it first.
+- **Not ported of `color.ts`:** `ensureConstrast`, `getContrastRatio`, `reduceRelativeLuminace`, `increaseRelativeLuminace` and `isDarker`, which neither the editor, nor `base/common`, nor the themes use.

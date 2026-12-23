@@ -58,6 +58,41 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/base/test/common/color.test.ts": {
+  "active": [
+   "isLighterColor",
+   "getLighterColor",
+   "isDarkerColor",
+   "getDarkerColor",
+   "luminance",
+   "blending",
+   "alpha channel",
+   "opaque",
+   "alpha channel",
+   "opaque",
+   "HSLA.toRGBA",
+   "HSLA.fromRGBA",
+   "HSVA.toRGBA",
+   "HSVA.fromRGBA",
+   "Keep hue value when saturation is 0",
+   "bug#36240",
+   "invalid",
+   "transparent",
+   "named keyword",
+   "hex-color",
+   "rgb()",
+   "rgba()",
+   "parseHex",
+   "formatHSL should use whole numbers for percentages",
+   "formatHSLA should use whole numbers for percentages",
+   "should return undefined if the color already meets the contrast ratio (black bg)",
+   "should return a color that meets the contrast ratio (black bg)",
+   "should return undefined if the color already meets the contrast ratio (white bg)",
+   "should return a color that meets the contrast ratio (white bg)"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/errors.test.ts": {
   "active": [
    "Get Error Message",
@@ -219,6 +254,21 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/base/test/common/path.test.ts": {
+  "active": [
+   "join",
+   "dirname",
+   "extname",
+   "resolve",
+   "basename",
+   "relative",
+   "normalize",
+   "isAbsolute",
+   "path"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/strings.test.ts": {
   "active": [
    "equalsIgnoreCase",
@@ -273,6 +323,61 @@
    "htmlAttributeEncodeValue"
   ],
   "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/base/test/common/uri.test.ts": {
+  "active": [
+   "file#toString",
+   "URI.file (win-special)",
+   "file#fsPath (win-special)",
+   "URI#fsPath - no `fsPath` when no `path`",
+   "http#toString",
+   "http#toString, encode=FALSE",
+   "toString, minimal encoding preserves delimiter boundaries and unchanged runs",
+   "toString, minimal component encoding is independent of normal serialization caching",
+   "with, identity",
+   "with, changes",
+   "with, remove components #8465",
+   "with, validation",
+   "parse",
+   "parse, disallow //path when no authority",
+   "URI#file, win-speciale",
+   "VSCode URI module's driveLetterPath regex is incorrect, #32961",
+   "URI#file, no path-is-uri check",
+   "URI#file, always slash",
+   "URI.toString, only scheme and query",
+   "URI#toString, upper-case percent espaces",
+   "URI#toString, lower-case windows drive letter",
+   "URI#toString preserves drive-like HTTP path case",
+   "URI#toString retains non-HTTP drive-letter normalization",
+   "URI#toString, escape all the bits",
+   "URI#toString, don't encode port",
+   "URI#toString, user information in authority",
+   "URI#toString, colon in password splits userinfo at the first colon",
+   "correctFileUriToFilePath2",
+   "file:///c:/alex.txt",
+   "file:///c:/Source/Z%C3%BCrich%20or%20Zurich%20(%CB%88zj%CA%8A%C9%99r%C9%AAk,/Code/resources/app/plugins",
+   "file://monacotools/folder/isi.txt",
+   "file://monacotools1/certificates/SSL/",
+   "URI - http, query & toString",
+   "class URI cannot represent relative file paths #34449",
+   "Ctrl click to follow hash query param url gets urlencoded #49628",
+   "Unable to open '%A0.txt': URI malformed #76506",
+   "Bug in URI.isUri() that fails `thing` type comparison #114971",
+   "isUriComponents",
+   "from, from(strict), revive",
+   "Unable to open '%A0.txt': URI malformed #76506, part 2",
+   "URI - (de)serialize",
+   "URI#joinPath",
+   "URI#joinPath (posix)",
+   "URI#joinPath (windows)",
+   "vscode-uri: URI.toString() wrongly encode IPv6 literals #154048",
+   "File paths containing apostrophes break URI parsing and cannot be opened #276075"
+  ],
+  "skipped": [
+   "Links in markdown are broken if url contains encoded parameters #79474",
+   "Uri#parse can break path-component #45515"
+  ],
   "dynamic": 0
  },
  "src/vs/editor/contrib/anchorSelect/test/browser/anchorSelect.test.ts": {
