@@ -370,12 +370,14 @@ class TextModel({
   void _onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   ) {
+    // One that is registered meanwhile already knows the new text.
+    final viewModels = _viewModels.toList();
     for (final notify in [
       (IViewModel viewModel) =>
           viewModel.onDidChangeContentOrInjectedText(event),
       (IViewModel viewModel) => viewModel.emitContentChangeEvent(event),
     ]) {
-      for (final viewModel in _viewModels.toList()) {
+      for (final viewModel in viewModels) {
         // One that an earlier one has unregistered is not told any more.
         if (!_viewModels.contains(viewModel)) {
           continue;

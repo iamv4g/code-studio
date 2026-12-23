@@ -44,6 +44,7 @@ import { textBuffer } from './textBuffer.js';
 import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
+import { textModel } from './textModel.js';
 import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
 import { textModelSearch } from './textModelSearch.js';
 import { uint } from './uint.js';
@@ -104,6 +105,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textChange,
 	textEdit,
 	textLength,
+	textModel,
 	textModelEditSource,
 	textModelEvents,
 	textModelSearch,

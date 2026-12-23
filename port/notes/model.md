@@ -64,6 +64,35 @@
 - **A state of the cursors that was null is an empty list after that,** as upstream. So `applyUndo` and `applyRedo` get an empty list, not null.
 - **The numbers are written with `ByteData`** instead of the functions of `buffer.ts`, big endian as there. The scenario `editStack` compares the bytes.
 
+## Text model: `textModel.ts`
+
+The decorations are not there yet, nor the parts for tokens, brackets and guides. Private classes in `text_model.dart` stand in for the units `tokenizationTextModelPart.ts`, `bracketPairsImpl.ts` and `guidesTextModelPart.ts`:
+
+- They implement the interfaces that are there already, so that the port of a part replaces a class and changes no caller.
+- They answer what upstream answers for a language without a tokenizer and without brackets: the default token and no brackets. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up. The guides always throw, because every text has them.
+- `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They only add decorations.
+- The upstream tests that need real tokens or brackets are open at those units, not excused.
+- The scenario `textModel` leaves out what they answer, and says so.
+
+Differences from upstream:
+
+- **The services are parameters of the constructor.** Of `ILanguageService` the model only calls `requestRichLanguageFeatures` and reads `languageIdCodec`. The instantiation service only makes the part for the tokens and falls away.
+- **The source of the text is always an `ITextBufferFactory`.** For a text it is `createTextBufferFactory(text)`.
+- **The constructor takes the name of a language, not an `ILanguageSelection`.** To follow a selection from the start, create the model with its language and call `setLanguageSelection`.
+- **`edit` passes its `reason` on.** Upstream has the option and forgets it, so that the event always says `applyEdits`. Agreed with the coordinator on 2026-12-24; only code that reads the reason of an event can see it.
+- **A search in an empty list of ranges finds nothing.** Upstream throws a `TypeError`. `findNextMatch` also leaves out a search of upstream whose result is not used.
+- **A view model that is registered while the others hear of a change does not hear of that change.** It was made with the new text. Upstream tells it, because a JavaScript `Set` also visits what is added during the loop. One that is unregistered meanwhile hears nothing in both.
+- **The event of the content is fired without the raw one.** Upstream has both in one object, and at the end of an undo sets the selections in the raw one again, which nobody reads any more: the view models get it before.
+- **`onDidChangeDecorations` is asked for once for each edit**, not once for each change in it. It is deferred to the end anyway, so that the listeners hear it once in both.
+- **`getValue()` with the wrong arguments does not compile.** The tests of upstream with `NaN`, fractions and `undefined` as a line or a column have rows in `excused_tests.tsv`.
+
+What to know:
+
+- **The order of an edit** is: the version, the view models with the raw event, all of them again with `emitContentChangeEvent`, and at the end of the outermost edit `onDidChangeContent` and `onDidChangeDecorations`. An undo tells the view models before it sets the line ending and the alternative version. `setValue` and `setEol` are not deferred. A listener that throws stops nobody else. The scenario compares all of this, also with listeners that throw, edit, undo or dispose of the model.
+- **`findMatches` finds 999 matches** if it is given no limit. `TextModelSearch.findMatches` always gets one. The constant of the same name in `textModelSearch.ts` is only for the search backward over several lines, which takes ten times as many, 9990.
+- **`TextModel` is an `ITokenizerSource` through `ITextModel`.** The tokens it gives may end before the text of a line; the tokenizer of the brackets can take that.
+- **What a line of code costs with a long line** is in [languages.md](languages.md), "What to look for". `textModelSearch.ts` goes from match to match too, but cuts the text only once before.
+
 ## Types of the text model
 
 `model.ts`, `textModelEvents.ts`, `textModelEditSource.ts`, `textModelBracketPairs.ts`, `model/decorationProvider.ts` and `model/tokens/annotations.ts`
@@ -111,20 +140,10 @@
 
 An entry moves to the section of its unit when that is ported.
 
-`textModel.ts` without tokens and brackets:
+`textModel.ts`, the decorations:
 
-- **`TextModel.findMatches` finds 999 matches** if it is given no limit. `TextModelSearch.findMatches` always gets one. The constant of the same name in `textModelSearch.ts` is only for the search backward over several lines, which takes ten times as many, 9990.
 - **`DidChangeDecorationsEmitter` keeps the last of the changes with one `key`** for the height and the font of a line; see `LineHeightChangingDecoration.toKey` above.
-- **The constructor of `TextModel` makes all its parts:** the tokens, the fonts of the tokens, the pairs of brackets with their decorations, and the guides. `tokenizationTextModelPart.ts`, `tokenizationFontDecorationsProvider.ts`, `bracketPairsImpl.ts`, `colorizedBracketPairsDecorationProvider.ts` and `guidesTextModelPart.ts` are `todo`, so that private classes in `text_model.dart` stand in for them first:
-  - They implement the interfaces that are there already, so that the port of a part replaces a class and changes no caller.
-  - They answer what upstream answers for a text without a tokenizer and without brackets: the default token, no brackets, no guides. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up.
-  - The ledger row of `textModel.ts` stays partial and names each of them with the unit that replaces it.
-  - The upstream tests that need real tokens or brackets are open at those units, not excused. Read a test to decide whether it needs them, not its imports.
-  - The comparison with upstream leaves out what they answer, and says so.
-- **Its services become parameters of the constructor.** The undo service and the registry of configurations are there, the latter for tests as `TestLanguageConfigurationService`. Of `ILanguageService` it only calls `requestRichLanguageFeatures`, so that a test needs no `LanguageService`. The instantiation service only makes the part for the tokens and falls away. The many services of upstream's helper `testTextModel.ts` are mostly for tests of other units.
-- **`textModelSearch.test.ts` runs on `BufferTextModel` until there is a text model.** Then it gets the text model, and its row can become verified. The tests for the guess of an indentation are in `indentation_guesser_test.dart` and belong to `textModel.test.ts`.
-- **What a line of code costs with a long line** is in [languages.md](languages.md), "What to look for". `textModelSearch.ts` goes from match to match too, but cuts the text only once before.
-- **`TextModel` is an `ITokenizerSource` through `ITextModel`.** The tokens it gives may end before the text of a line; the tokenizer of the brackets can take that.
+- **The places in `text_model.dart` where the decorations belong have the comment `DECORATIONS`.** Their own members throw an `UnimplementedError` until then.
 
 `model/tokens`:
 

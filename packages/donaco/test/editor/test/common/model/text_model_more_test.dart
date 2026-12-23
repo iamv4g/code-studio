@@ -1,0 +1,1032 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/languages.dart';
+import 'package:donaco/src/editor/common/languages/language.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/text_model_edit_source.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
+import 'package:donaco/src/editor/common/view_model.dart';
+import 'package:test/test.dart';
+
+import '../../../../base/test/common/utils.dart';
+import '../modes/test_language_configuration_service.dart';
+import '../test_text_model.dart';
+
+// These are our own tests of the class TextModel, for what the tests of
+// upstream do not look at.
+void main() {
+  ensureNoDisposablesAreLeakedInTestSuite();
+
+  late List<Object> unexpected;
+  setUp(() {
+    unexpected = [];
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (error, _) => unexpected.add(error);
+    addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+  });
+
+  TextModel create(
+    String text, {
+    String languageId = 'plaintext',
+    TestLanguageConfigurationService? languageConfigurationService,
+    bool? trimAutoWhitespace,
+    DefaultEndOfLine? defaultEol,
+  }) {
+    final model = createTextModel(
+      text,
+      languageId: languageId,
+      languageConfigurationService: languageConfigurationService,
+      trimAutoWhitespace: trimAutoWhitespace,
+      defaultEol: defaultEol,
+    );
+    addTearDown(model.dispose);
+    return model;
+  }
+
+  SingleEditOperation replace(
+    int startLine,
+    int startColumn,
+    int endLine,
+    int endColumn,
+    String? text, {
+    bool isAutoWhitespaceEdit = false,
+  }) => SingleEditOperation(
+    range: Range(startLine, startColumn, endLine, endColumn),
+    text: text,
+    isAutoWhitespaceEdit: isAutoWhitespaceEdit,
+  );
+
+  group('events', () {
+    /// Writes down which listener of [model] hears what, with the version and
+    /// the text at that time.
+    List<String> record(TextModel model, {void Function(String)? then}) {
+      final log = <String>[];
+      void add(String name) {
+        log.add('$name ${model.versionId} ${model.getValue()}');
+        then?.call(name);
+      }
+
+      model
+        ..registerViewModel(_ViewModel('a', add))
+        ..registerViewModel(_ViewModel('b', add))
+        ..onDidChangeContent.listen((_) => add('content'))
+        ..onDidChangeDecorations.listen((_) => add('decorations'));
+      return log;
+    }
+
+    test('tell all view models first, and the listeners at the end', () {
+      final model = create('x');
+      final log = record(model);
+      model.applyEdits([replace(1, 1, 1, 1, 'y')]);
+      expect(log, [
+        ...['a 2 yx', 'b 2 yx', 'a emit 2 yx', 'b emit 2 yx'],
+        ...['content 2 yx', 'decorations 2 yx'],
+      ]);
+      log.clear();
+      model.setValue('z');
+      expect(log, [
+        ...['a 3 z', 'b 3 z', 'a emit 3 z', 'b emit 3 z', 'content 3 z'],
+      ]);
+    });
+
+    test('are one event for an undo that also changes the line endings', () {
+      final model = create('x\ny')
+        ..pushEditOperations(null, [replace(1, 1, 1, 1, 'a')], (_) => null)
+        ..pushEol(.crlf);
+      final events = <ModelContentChangedEvent>[];
+      model.onDidChangeContent.listen(events.add);
+      model.undo();
+      final ModelContentChangedEvent(
+        :changes,
+        :isUndoing,
+        :isRedoing,
+        :isEolChange,
+        :eol,
+        :versionId,
+      ) = events.single;
+      expect(changes, hasLength(2));
+      expect(
+        (isUndoing, isRedoing, isEolChange, eol),
+        (true, false, true, '\n'),
+      );
+      expect((versionId, model.versionId), (5, 5));
+      expect((model.getValue(), model.alternativeVersionId), ('x\ny', 1));
+      model.redo();
+      expect((events.last.isUndoing, events.last.isRedoing), (false, true));
+      expect((model.getValue(), model.alternativeVersionId), ('ax\r\ny', 3));
+    });
+
+    test('go to the others when a listener throws', () {
+      final model = create('x');
+      final log = record(model, then: (name) => throw StateError(name));
+      model.applyEdits([replace(1, 1, 1, 1, 'y')]);
+      expect(log, hasLength(6));
+      expect(unexpected, hasLength(6));
+      // The model is ready for the next edit, and tells it again.
+      log.clear();
+      model.applyEdits([replace(1, 1, 1, 1, 'z')]);
+      expect(log, hasLength(6));
+      expect(model.getValue(), 'zyx');
+    });
+
+    test('are told after an edit that throws', () {
+      final model = create('hello');
+      final log = record(model);
+      expect(
+        () => model.applyEdits([
+          replace(1, 1, 1, 3, 'a'),
+          replace(1, 2, 1, 4, 'b'),
+        ]),
+        throwsA(anything),
+      );
+      expect((log, model.getValue()), (isEmpty, 'hello'));
+      model.applyEdits([replace(1, 1, 1, 6, '')]);
+      expect(log, hasLength(6));
+    });
+
+    test('of an edit in an event become one with those of the first', () {
+      final model = create('x');
+      var isFirst = true;
+      final events = <ModelContentChangedEvent>[];
+      model
+        ..registerViewModel(
+          _ViewModel('a', (_) {
+            if (isFirst) {
+              isFirst = false;
+              model.applyEdits([replace(1, 1, 1, 1, 'z')]);
+            }
+          }),
+        )
+        ..onDidChangeContent.listen(events.add)
+        ..applyEdits([replace(1, 1, 1, 1, 'y')]);
+      expect(events, hasLength(1));
+      expect(events.single.changes, hasLength(2));
+      expect(model.getValue(), 'zyx');
+    });
+
+    test('do not go to a view model that is unregistered meanwhile, nor to '
+        'one that is new', () {
+      final model = create('x');
+      final log = <String>[];
+      final b = _ViewModel('b', log.add);
+      final c = _ViewModel('c', log.add);
+      late final IViewModel a;
+      a = _ViewModel('a', (name) {
+        log.add(name);
+        model
+          ..unregisterViewModel(b)
+          ..registerViewModel(c);
+      });
+      model
+        ..registerViewModel(a)
+        ..registerViewModel(b)
+        ..applyEdits([replace(1, 1, 1, 1, 'y')]);
+      expect(log, ['a', 'a emit']);
+      log.clear();
+      model.applyEdits([replace(1, 1, 1, 1, 'z')]);
+      expect(log, ['a', 'c', 'a emit', 'c emit']);
+    });
+
+    test('name the reason of the change', () {
+      final model = create('x');
+      final reasons = <String>[];
+      model
+        ..onDidChangeContent.listen(
+          (event) => reasons.add(event.detailedReasons.single.source),
+        )
+        ..setValue('a')
+        ..setValueFromSnapshot(_Snapshot(['b']))
+        ..setEol(.crlf)
+        ..applyEdits([replace(1, 1, 1, 1, 'c')])
+        ..applyEdits([replace(1, 1, 1, 1, 'c')], reason: .snippet)
+        ..edit(TextEdit([const TextReplacement(Range(1, 1, 1, 1), 'd')]))
+        // Upstream forgets this one.
+        ..edit(
+          TextEdit([const TextReplacement(Range(1, 1, 1, 1), 'e')]),
+          reason: .snippet,
+        )
+        ..pushEditOperations(
+          null,
+          [replace(1, 1, 1, 1, 'f')],
+          null,
+          reason: .snippet,
+        );
+      final TextModelEditSource(source: applyEdits) =
+          TextModelEditSource.applyEdits;
+      final TextModelEditSource(source: snippet) = TextModelEditSource.snippet;
+      expect(reasons, [
+        TextModelEditSource.setValue.source,
+        TextModelEditSource.setValue.source,
+        TextModelEditSource.eolChange.source,
+        ...[applyEdits, snippet, applyEdits, snippet, snippet],
+      ]);
+    });
+
+    test('say which lines an edit changes, deletes and inserts', () {
+      final model = create('1\n2\n3\n4\n5');
+      late List<ModelRawChange> changes;
+      model
+        ..registerViewModel(_RawViewModel((raw) => changes = raw.changes))
+        ..applyEdits([
+          replace(1, 1, 3, 1, 'a\n'),
+          replace(4, 1, 4, 1, 'b\nc\n'),
+        ]);
+      expect(model.getValue(), 'a\n3\nb\nc\n4\n5');
+      expect(changes.map(_describe), [
+        'changed 4 3',
+        'inserted 5 4 2',
+        ...['changed 2 2', 'changed 1 1', 'deleted 3-3 2'],
+      ]);
+    });
+
+    test('carry the selections of an undo to the view models', () {
+      final model = create('x');
+      final selections = <List<Selection>?>[];
+      model
+        ..registerViewModel(
+          _RawViewModel((raw) => selections.add(raw.resultingSelection)),
+        )
+        ..pushEditOperations(
+          const [Selection(1, 2, 1, 2)],
+          [replace(1, 1, 1, 1, 'y')],
+          (_) => const [Selection(1, 1, 1, 2)],
+        )
+        ..undo()
+        ..redo();
+      expect(selections, [
+        null,
+        const [Selection(1, 2, 1, 2)],
+        const [Selection(1, 1, 1, 2)],
+      ]);
+    });
+  });
+
+  group('trims the automatic whitespace of the line before', () {
+    TextModel withIndent({bool? trimAutoWhitespace}) =>
+        create('a\nb', trimAutoWhitespace: trimAutoWhitespace)
+          ..pushEditOperations(null, [
+            replace(1, 2, 1, 2, '\n    ', isAutoWhitespaceEdit: true),
+          ], null);
+
+    const cursor = [Selection(2, 5, 2, 5)];
+
+    String after(
+      List<SingleEditOperation> edits, {
+      List<Selection>? cursors = cursor,
+      bool? trimAutoWhitespace,
+    }) => (withIndent(
+      trimAutoWhitespace: trimAutoWhitespace,
+    )..pushEditOperations(cursors, edits, null)).getValue();
+
+    test('when a line is inserted behind or before it', () {
+      expect(after([replace(2, 5, 2, 5, '\n    ')]), 'a\n\n    \nb');
+      expect(after([replace(2, 1, 2, 1, 'x\n')]), 'a\nx\n\nb');
+    });
+
+    test('when the edit is elsewhere and the cursor is with it', () {
+      final edits = [replace(3, 1, 3, 1, 'x')];
+      expect(after(edits, cursors: null), 'a\n\nxb');
+      expect(after(edits, cursors: const [Selection(3, 1, 3, 1)]), 'a\n\nxb');
+      expect(after(edits, cursors: const [Selection(2, 5, 3, 1)]), 'a\n\nxb');
+      expect(
+        after(
+          [replace(1, 1, 1, 1, 'x')],
+          cursors: const [Selection(1, 1, 2, 1)],
+        ),
+        'xa\n\nb',
+      );
+    });
+
+    test('but not when a cursor is not with an edit', () {
+      final edits = [replace(3, 1, 3, 1, 'x')];
+      expect(after(edits), 'a\n    \nxb');
+      expect(
+        after(
+          edits,
+          cursors: const [Selection(3, 1, 3, 1), Selection(1, 1, 1, 1)],
+        ),
+        'a\n    \nxb',
+      );
+    });
+
+    test('but not when the edit is in it', () {
+      expect(after([replace(2, 5, 2, 5, 'x')]), 'a\n    x\nb');
+      expect(after([replace(2, 1, 2, 1, 'x')]), 'a\nx    \nb');
+      expect(after([replace(2, 3, 2, 3, '\n')]), 'a\n  \n  \nb');
+      expect(after([replace(2, 4, 2, 5, '\n')]), 'a\n   \n\nb');
+      expect(after([replace(1, 1, 2, 2, 'x\n')]), 'x\n   \nb');
+      expect(after([replace(2, 5, 2, 5, null)]), 'a\n    \nb');
+    });
+
+    test('but not without the option, nor a second time', () {
+      expect(
+        after([replace(2, 5, 2, 5, '\n')], trimAutoWhitespace: false),
+        'a\n    \n\nb',
+      );
+      final model = withIndent()
+        ..pushEditOperations(cursor, [replace(2, 5, 2, 5, 'x')], null)
+        ..pushEditOperations(null, [replace(1, 1, 1, 1, 'y')], null);
+      expect(model.getValue(), 'ya\n    x\nb');
+    });
+
+    test('but not after setValue', () {
+      final model = withIndent()
+        ..setValue('a\n    \nb')
+        ..pushEditOperations(null, [replace(1, 1, 1, 1, 'y')], null);
+      expect(model.getValue(), 'ya\n    \nb');
+    });
+  });
+
+  group('edits', () {
+    test('lose a lone CR before a line ending CRLF', () {
+      expect(
+        (create('a\r\nb')..applyEdits([replace(1, 2, 1, 2, 'x\r')])).getValue(),
+        'ax\r\nb',
+      );
+      expect(
+        (create(
+          'ab\r\nc',
+        )..applyEdits([replace(1, 2, 1, 2, 'x\r')])).getValue(),
+        'ax\r\nb\r\nc',
+      );
+      expect(
+        (create('a\nb')..applyEdits([replace(1, 2, 1, 2, 'x\r')])).getValue(),
+        'ax\n\nb',
+      );
+    });
+
+    test('give the edits back that undo them only when asked', () {
+      final model = create('ab');
+      expect(model.applyEdits([replace(1, 1, 1, 2, 'x')]), isNull);
+      final inverse = model.applyEdits([
+        replace(1, 1, 1, 2, 'yz'),
+      ], computeUndoEdits: true)!;
+      expect(
+        (inverse.single.range, inverse.single.text),
+        (const Range(1, 1, 1, 3), 'x'),
+      );
+    });
+
+    test('are in one undo step up to pushStackElement', () {
+      final model = create('')
+        ..pushEditOperations(null, [replace(1, 1, 1, 1, 'a')], null)
+        ..pushEditOperations(null, [replace(1, 2, 1, 2, 'b')], null)
+        ..pushStackElement()
+        ..pushEditOperations(null, [replace(1, 3, 1, 3, 'c')], null);
+      expect((model.canUndo, model.canRedo), (true, false));
+      model.undo();
+      expect((model.getValue(), model.canRedo), ('ab', true));
+      model.undo();
+      expect((model.getValue(), model.canUndo), ('', false));
+      model
+        ..redo()
+        ..popStackElement()
+        ..pushEditOperations(null, [replace(1, 1, 1, 1, 'x')], null)
+        ..undo();
+      expect(model.getValue(), '');
+    });
+
+    test('of the line ending can be undone, but not one that is no change', () {
+      final model = create('a\nb')
+        ..pushEol(.lf)
+        ..setEol(.lf);
+      expect((model.canUndo, model.versionId), (false, 1));
+      model.pushEol(.crlf);
+      expect(
+        (model.eol, model.endOfLineSequence),
+        ('\r\n', EndOfLineSequence.crlf),
+      );
+      model.undo();
+      expect(
+        (model.eol, model.endOfLineSequence),
+        ('\n', EndOfLineSequence.lf),
+      );
+      model.setEol(.crlf);
+      expect((model.getValue(), model.versionId), ('a\r\nb', 4));
+    });
+
+    test('keep the undo stack from before the first one', () {
+      final model = create('a');
+      expect(model.initialUndoRedoSnapshot, isNull);
+      model.pushEditOperations(null, [replace(1, 1, 1, 1, 'b')], null);
+      final snapshot = model.initialUndoRedoSnapshot;
+      expect(snapshot, isNotNull);
+      model.pushEol(.crlf);
+      expect(model.initialUndoRedoSnapshot, same(snapshot));
+      model.overwriteInitialUndoRedoSnapshot(null);
+      model.pushEol(.lf);
+      expect(model.initialUndoRedoSnapshot, isNotNull);
+    });
+
+    test('of setValue end the history', () {
+      final model = create('a')
+        ..pushEditOperations(null, [replace(1, 1, 1, 1, 'b')], null)
+        ..setValueFromSnapshot(_Snapshot(['c', 'd']));
+      expect((model.getValue(), model.canUndo), ('cd', false));
+    });
+
+    test('remove unusual line terminators', () {
+      final model = create('a\u2028b\u2029\nc');
+      expect(model.mightContainUnusualLineTerminators, isTrue);
+      model.removeUnusualLineTerminators();
+      expect(model.getValue(), 'ab\nc');
+      expect(model.mightContainUnusualLineTerminators, isFalse);
+      model.undo();
+      expect(model.getValue(), 'a\u2028b\u2029\nc');
+    });
+
+    test('start with a version that can be set', () {
+      final model = create('')
+        ..overwriteVersionId(7)
+        ..overwriteAlternativeVersionId(5);
+      expect((model.versionId, model.alternativeVersionId), (7, 5));
+      model.applyEdits([replace(1, 1, 1, 1, 'a')]);
+      expect((model.versionId, model.alternativeVersionId), (8, 8));
+    });
+  });
+
+  group('positions', () {
+    test('that are valid stay the same object', () {
+      final model = create('a😀b\nc');
+      for (final position in const [Position(1, 5), Position(2, 2)]) {
+        expect(model.validatePosition(position), same(position));
+      }
+      const range = Range(1, 2, 2, 1);
+      expect(model.validateRange(range), same(range));
+      expect(
+        model.validateRange(const Selection(2, 1, 1, 2)),
+        isNot(isA<Selection>()),
+      );
+    });
+
+    test('are not changed from the middle of a pair to an offset', () {
+      final model = create('a😀b');
+      expect(model.getOffsetAt(const Position(1, 3)), 2);
+      expect(model.getOffsetAt(const Position(1, 99)), 4);
+      expect(model.getPositionAt(-1), const Position(1, 1));
+      expect(model.getPositionAt(99), const Position(1, 5));
+    });
+
+    test('are valid ranges only inside of the text', () {
+      final model = create('a😀b\nc');
+      for (final (range, isValid) in const [
+        (Range(1, 1, 2, 2), true),
+        (Range(1, 2, 1, 4), true),
+        (Range(0, 1, 1, 1), false),
+        (Range(1, 0, 1, 1), false),
+        (Range(1, 1, 2, 3), false),
+        (Range(1, 1, 3, 1), false),
+        (Range(1, 3, 1, 4), false),
+        (Range(1, 1, 1, 3), false),
+      ]) {
+        expect(model.isValidRange(range), isValid, reason: '$range');
+      }
+    });
+
+    test('behind half a pair at the end of a line', () {
+      final model = create('a\ud83d\nb');
+      expect(
+        model.validatePosition(const Position(1, 3)),
+        const Position(1, 3),
+      );
+      expect(
+        model.validateRange(const Range(1, 3, 1, 3)),
+        const Range(1, 2, 1, 2),
+      );
+      expect(
+        model.validateRange(const Range(1, 3, 2, 1)),
+        const Range(1, 2, 2, 1),
+      );
+      expect(
+        model.validateRange(const Range(1, 1, 1, 3)),
+        const Range(1, 1, 1, 3),
+      );
+    });
+
+    test('of lines outside of the text throw', () {
+      final model = create('a\nb');
+      for (final line in [0, 3]) {
+        for (final read in [
+          model.getLineContent,
+          model.getLineLength,
+          model.getLineMaxColumn,
+          model.getLineFirstNonWhitespaceColumn,
+          model.getLineLastNonWhitespaceColumn,
+          model.getLineIndentColumn,
+          model.tokenization.getLineTokens,
+        ]) {
+          expect(() => read(line), throwsA(anything), reason: '$line');
+        }
+      }
+      expect(model.getLineMinColumn(1), 1);
+      expect(create('  \ta').getLineIndentColumn(1), 4);
+    });
+  });
+
+  group('find', () {
+    List<Range> find(
+      TextModel model,
+      String text, {
+      List<Range>? searchScope,
+      bool isRegex = false,
+      int? limitResultCount,
+    }) => [
+      for (final match in model.findMatches(
+        text,
+        searchScope: searchScope,
+        isRegex: isRegex,
+        matchCase: true,
+        wordSeparators: null,
+        captureMatches: false,
+        limitResultCount: limitResultCount,
+      ))
+        match.range,
+    ];
+
+    test('takes 999 matches without a limit', () {
+      final model = create('a' * 1100);
+      for (final isRegex in [false, true]) {
+        expect(find(model, 'a', isRegex: isRegex), hasLength(999));
+        expect(
+          find(model, 'a', isRegex: isRegex, limitResultCount: 1050),
+          hasLength(1050),
+        );
+      }
+    });
+
+    test('joins the ranges that intersect, in the order of the text', () {
+      final model = create('aaaa\naaaa');
+      const found = [Range(1, 1, 1, 2), Range(1, 2, 1, 3), Range(2, 1, 2, 2)];
+      for (final isRegex in [false, true]) {
+        expect(
+          find(
+            model,
+            'a',
+            isRegex: isRegex,
+            searchScope: const [
+              Range(2, 1, 2, 2),
+              Range(1, 2, 1, 3),
+              Range(1, 1, 1, 3),
+            ],
+          ),
+          found,
+        );
+        // Upstream throws for no range at all.
+        expect(find(model, 'a', isRegex: isRegex, searchScope: []), isEmpty);
+      }
+      expect(find(model, ''), isEmpty);
+    });
+
+    test('goes on at the other end of the text', () {
+      final model = create('ab\nab\nb');
+      FindMatch? next(String text, Position start) => model.findNextMatch(
+        text,
+        start,
+        isRegex: false,
+        matchCase: true,
+        wordSeparators: null,
+        captureMatches: false,
+      );
+      expect(next('a', const Position(1, 2))!.range, const Range(2, 1, 2, 2));
+      expect(next('a', const Position(2, 2))!.range, const Range(1, 1, 1, 2));
+      expect(next('ab', const Position(2, 2))!.range, const Range(1, 1, 1, 3));
+      expect(
+        next('b\na', const Position(9, 9))!.range,
+        const Range(1, 2, 2, 2),
+      );
+      expect(next('x', const Position(1, 1)), isNull);
+      expect(next('', const Position(1, 1)), isNull);
+    });
+  });
+
+  group('options', () {
+    test('change with one event, and without one for the same', () {
+      final model = create('');
+      final events = <ModelOptionsChangedEvent>[];
+      model.onDidChangeOptions.listen(events.add);
+      model.updateOptions(
+        tabSize: model.options.tabSize,
+        insertSpaces: model.options.insertSpaces,
+      );
+      expect(events, isEmpty);
+      model.updateOptions(tabSize: 3, trimAutoWhitespace: false);
+      final ModelOptionsChangedEvent(
+        :tabSize,
+        :indentSize,
+        :insertSpaces,
+        :trimAutoWhitespace,
+      ) = events.single;
+      expect(
+        (tabSize, indentSize, insertSpaces, trimAutoWhitespace),
+        (true, false, false, true),
+      );
+      expect(model.formattingOptions.tabSize, 4);
+      model.updateOptions(indentSize: .tabSize, insertSpaces: false);
+      final FormattingOptions(tabSize: size, insertSpaces: spaces) =
+          model.formattingOptions;
+      expect((size, spaces), (3, false));
+    });
+
+    test('are guessed from the text', () {
+      final model = create('a\n  b\n    c\n  d')
+        ..detectIndentation(defaultInsertSpaces: false, defaultTabSize: 8);
+      final options = model.options;
+      expect(
+        (options.tabSize, options.indentSize, options.insertSpaces),
+        (2, 2, true),
+      );
+      expect(model.normalizeIndentation('\ta'), '  a');
+    });
+
+    test('give the line ending of a text that has none', () {
+      expect(create('a', defaultEol: .crlf).eol, '\r\n');
+      expect((create('a', defaultEol: .crlf)..setValue('b')).eol, '\r\n');
+    });
+  });
+
+  group('size', () {
+    TextModel ofSize(int length, {int lineCount = 1, bool? optimizes}) {
+      final model = createTextModel(
+        '',
+        source: _FakeFactory(length, lineCount),
+        largeFileOptimizations: optimizes,
+      );
+      addTearDown(model.dispose);
+      return model;
+    }
+
+    const mega = 1024 * 1024;
+
+    test('decides once what a model leaves out', () {
+      (bool, bool, bool) limits(TextModel model) => (
+        model.isTooLargeForTokenization,
+        model.isTooLargeForSyncing,
+        model.isTooLargeForHeapOperation,
+      );
+      expect(limits(ofSize(20 * mega)), (false, false, false));
+      expect(limits(ofSize(20 * mega + 1)), (true, false, false));
+      expect(limits(ofSize(1, lineCount: 300000)), (false, false, false));
+      expect(limits(ofSize(1, lineCount: 300001)), (true, false, false));
+      expect(limits(ofSize(50 * mega)), (true, false, false));
+      expect(limits(ofSize(50 * mega + 1)), (true, true, false));
+      expect(limits(ofSize(256 * mega)), (true, true, false));
+      expect(limits(ofSize(256 * mega + 1)), (true, true, true));
+      expect(
+        limits(ofSize(256 * mega + 1, lineCount: 300001, optimizes: false)),
+        (false, true, false),
+      );
+    });
+
+    test('keeps a huge text from being copied', () {
+      final model = ofSize(256 * mega + 1);
+      expect(model.getValue, throwsA(isA<BugIndicatingError>()));
+      expect(model.getLinesContent, throwsA(isA<BugIndicatingError>()));
+      expect(model.isDominatedByLongLines(), isFalse);
+    });
+
+    test('says whether most of the text is in long lines', () {
+      final long = 'a' * 10000;
+      expect(create(long).isDominatedByLongLines(), isTrue);
+      expect(create('a' * 9999).isDominatedByLongLines(), isFalse);
+      final short = 'a' * 5000;
+      expect(create('$long\n$short').isDominatedByLongLines(), isTrue);
+      expect(create('$long\n$short\n$short').isDominatedByLongLines(), isFalse);
+    });
+
+    test('reads a snapshot in parts of 64 KB at least', () {
+      final model = create('a' * 100000);
+      final snapshot = model.createSnapshot();
+      model.setValue('');
+      final parts = [snapshot.read(), snapshot.read(), snapshot.read()];
+      expect(parts.nonNulls.join(), 'a' * 100000);
+      expect(parts.last, isNull);
+    });
+  });
+
+  group('language', () {
+    test('changes with its events, and not for the same one', () {
+      final model = create('a');
+      final log = <String>[];
+      model
+        ..onDidChangeLanguage.listen(
+          (event) => log.add(
+            '${event.oldLanguage} ${event.newLanguage} ${event.source}',
+          ),
+        )
+        ..onDidChangeLanguageConfiguration.listen((_) => log.add('config'))
+        ..setLanguage('plaintext')
+        ..setLanguage('dart')
+        ..setLanguage('js', 'user');
+      expect(model.languageId, 'js');
+      expect(model.getLanguageIdAtPosition(1, 1), 'js');
+      expect(log, [
+        ...['plaintext dart api', 'config', 'dart js user', 'config'],
+      ]);
+    });
+
+    test('follows a selection until the next one', () {
+      final model = create('a');
+      final selection = _LanguageSelection('dart');
+      addTearDown(selection.dispose);
+      model.setLanguageSelection(selection);
+      expect(model.languageId, 'dart');
+      selection.change('js');
+      expect(model.languageId, 'js');
+      model.setLanguage('css');
+      selection.change('html');
+      expect(model.languageId, 'css');
+      expect(selection.hasListeners, isFalse);
+    });
+
+    test('tells when its configuration changes', () {
+      final configurations = TestLanguageConfigurationService();
+      addTearDown(configurations.dispose);
+      final model = create(
+        'foo-bar',
+        languageId: 'dart',
+        languageConfigurationService: configurations,
+      );
+      var count = 0;
+      model.onDidChangeLanguageConfiguration.listen((_) => count++);
+      expect(model.getWordAtPosition(const Position(1, 2))!.word, 'foo');
+      final registrations = [
+        configurations.register('js', const LanguageConfiguration()),
+        configurations.register(
+          'dart',
+          LanguageConfiguration(wordPattern: RegExp('[a-z-]+')),
+        ),
+      ];
+      expect(count, 1);
+      expect(model.getWordAtPosition(const Position(1, 2))!.word, 'foo-bar');
+      for (final registration in registrations) {
+        registration.dispose();
+      }
+    });
+
+    test('gives the word up to a position', () {
+      final model = create('foo bar  ');
+      (String, int, int) until(int column) {
+        final word = model.getWordUntilPosition(Position(1, column));
+        return (word.word, word.startColumn, word.endColumn);
+      }
+
+      expect(until(6), ('b', 5, 6));
+      expect(until(8), ('bar', 5, 8));
+      expect(until(9), ('', 9, 9));
+    });
+  });
+
+  group('attached editors', () {
+    test('are counted, with an event for the first and the last', () {
+      final model = create('');
+      final log = <bool>[];
+      model.onDidChangeAttached.listen(
+        (_) => log.add(model.isAttachedToEditor),
+      );
+      expect(model.isAttachedToEditor, isFalse);
+      final views = [model.onBeforeAttached(), model.onBeforeAttached()];
+      expect((model.attachedEditorCount, log), (2, [true]));
+      model.onBeforeDetached(views.first);
+      expect((model.isAttachedToEditor, log), (true, [true]));
+      model.onBeforeDetached(views.last);
+      expect((model.attachedEditorCount, log), (0, [true, false]));
+    });
+  });
+
+  group('dispose', () {
+    test('tells first, and then the model has no text', () {
+      final model = createTextModel('a');
+      final log = <Object>[];
+      model
+        ..onWillDispose.listen((_) {
+          log.add((model.getValue(), model.isDisposed));
+          model.setValue('b');
+        })
+        ..onDidChangeContent.listen((_) => log.add('content'));
+      expect(model.hasListeners, isTrue);
+      model.dispose();
+      // Nobody hears of a change while the model goes.
+      expect(log, [('a', false)]);
+      expect((model.isDisposed, model.hasListeners), (true, false));
+      expect(model.mightContainNonBasicAscii, isFalse);
+      for (final read in <Object? Function()>[
+        model.getValue,
+        () => model.versionId,
+        () => model.options,
+        () => model.textBuffer,
+        () => model.lineCount,
+        () => model.validatePosition(const Position(1, 1)),
+        () => model.setValue(''),
+      ]) {
+        expect(read, throwsA(isA<BugIndicatingError>()));
+      }
+    });
+
+    test('ends the listening to the selection of a language', () {
+      final selection = _LanguageSelection('dart');
+      createTextModel('')
+        ..setLanguageSelection(selection)
+        ..dispose();
+      expect(selection.hasListeners, isFalse);
+      selection.dispose();
+    });
+  });
+
+  test('has a number and an address of its own', () {
+    final a = create('');
+    final b = create('');
+    expect(a.id, startsWith(r'$model'));
+    expect(a.id, isNot(b.id));
+    expect('${a.uri}', isNot('${b.uri}'));
+    final uri = ResourceUri.parse('file:///a');
+    final c = createTextModel('', uri: uri, isForSimpleWidget: true);
+    expect((c.uri, c.isForSimpleWidget), (uri, true));
+    expect(a.isForSimpleWidget, isFalse);
+    c.dispose();
+  });
+
+  test('compares its text with another buffer', () {
+    final model = create('a\nb');
+    expect(model.equalsTextBuffer(create('a\nb').textBuffer), isTrue);
+    expect(model.equalsTextBuffer(create('a\nc').textBuffer), isFalse);
+  });
+
+  group('the parts that stand in for others', () {
+    final missing = throwsA(isA<UnimplementedError>());
+
+    test('answer for a language without a tokenizer', () {
+      final model = create('ab');
+      final tokens = model.tokenization;
+      expect(tokens.hasTokens, isFalse);
+      final line = tokens.getLineTokens(1);
+      expect((line.lineContent, line.count), ('ab', 1));
+      expect(line.getLanguageId(0), 'plaintext');
+      tokens
+        ..forceTokenization(1)
+        ..tokenizeIfCheap(1);
+      expect(tokens.hasAccurateTokensForLine(1), isTrue);
+      expect(tokens.isCheapToTokenize(1), isTrue);
+      expect(tokens.tokenizeLinesAt(1, ['a']), isNull);
+      expect(tokens.hasCompleteSemanticTokens, isFalse);
+      expect(tokens.hasSomeSemanticTokens, isFalse);
+      final ranges = <Object>[];
+      model.onDidChangeTokens.listen((event) => ranges.addAll(event.ranges));
+      tokens.resetTokenization();
+      expect(ranges, [(fromLineNumber: 1, toLineNumber: 1)]);
+    });
+
+    test('throw for a language with a tokenizer', () {
+      final registration = tokenizationRegistry.register(
+        'withTokens',
+        _TokenizationSupport(),
+      );
+      addTearDown(registration.dispose);
+      final model = create('ab', languageId: 'withTokens');
+      final tokens = model.tokenization;
+      for (final read in <Object? Function()>[
+        () => tokens.hasTokens,
+        () => tokens.getLineTokens(1),
+        () => tokens.isCheapToTokenize(1),
+        () => tokens.tokenizeLinesAt(1, ['a']),
+        () => tokens.setSemanticTokens(null, isComplete: true),
+        () => tokens.setPartialSemanticTokens(const Range(1, 1, 1, 1), null),
+      ]) {
+        expect(read, missing);
+      }
+    });
+
+    test('find no brackets in a language that has none', () {
+      final configurations = TestLanguageConfigurationService();
+      addTearDown(configurations.dispose);
+      final registrations = [
+        configurations.register(
+          'brackets',
+          const LanguageConfiguration(brackets: [(open: '(', close: ')')]),
+        ),
+        configurations.register(
+          'colors',
+          const LanguageConfiguration(
+            colorizedBracketPairs: [(open: '(', close: ')')],
+          ),
+        ),
+      ];
+      for (final registration in registrations) {
+        addTearDown(registration.dispose);
+      }
+      final model = create('()', languageConfigurationService: configurations);
+      final brackets = model.bracketPairs;
+      const position = Position(1, 1);
+      const range = Range(1, 1, 1, 3);
+      expect(brackets.getBracketPairsInRange(range), isEmpty);
+      expect(brackets.getBracketPairsInRangeWithMinIndentation(range), isEmpty);
+      expect(brackets.getBracketsInRange(range), isEmpty);
+      expect(brackets.hasUnmatchedClosingBracketAfter(position, '('), isFalse);
+      expect(brackets.findMatchingBracketUp('(', position), isNull);
+      expect(brackets.findPrevBracket(position), isNull);
+      expect(brackets.findNextBracket(position), isNull);
+      expect(brackets.findEnclosingBrackets(position), isNull);
+      expect(brackets.matchBracket(position), isNull);
+      for (final language in ['brackets', 'colors']) {
+        model.setLanguage(language);
+        expect(() => brackets.matchBracket(position), missing);
+      }
+    });
+
+    test('have no guides and no decorations yet', () {
+      final model = create('a');
+      expect(() => model.guides.getLinesIndentGuides(1, 1), missing);
+      expect(() => model.guides.getActiveIndentGuide(1, 1, 1), missing);
+      expect(model.getAllDecorations, missing);
+    });
+  });
+}
+
+String _describe(ModelRawChange change) => switch (change) {
+  ModelRawFlush() => 'flush',
+  ModelRawEolChanged() => 'eol',
+  ModelRawLineChanged() =>
+    'changed ${change.lineNumber} ${change.lineNumberPostEdit}',
+  ModelRawLinesDeleted() =>
+    'deleted ${change.fromLineNumber}-${change.toLineNumber} '
+        '${change.lastUntouchedLinePostEdit}',
+  ModelRawLinesInserted() =>
+    'inserted ${change.fromLineNumber} ${change.fromLineNumberPostEdit} '
+        '${change.count}',
+};
+
+class _ViewModel(final String _name, final void Function(String) _told)
+    implements IViewModel {
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) => _told(_name);
+
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
+      _told('$_name emit');
+}
+
+class _RawViewModel(final void Function(ModelRawContentChangedEvent) _told)
+    implements IViewModel {
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) => _told((event as InternalModelContentChangeEvent).rawContentChangedEvent);
+
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
+}
+
+class _Snapshot(final List<String> _parts) implements ITextSnapshot {
+  @override
+  String? read() => _parts.isEmpty ? null : _parts.removeAt(0);
+}
+
+class _LanguageSelection(@override var String languageId)
+    implements ILanguageSelection {
+  final _onDidChange = Emitter<String>();
+
+  @override
+  Event<String> get onDidChange => _onDidChange.event;
+
+  bool get hasListeners => _onDidChange.hasListeners;
+
+  void change(String languageId) {
+    this.languageId = languageId;
+    _onDidChange.fire(languageId);
+  }
+
+  void dispose() => _onDidChange.dispose();
+}
+
+class _TokenizationSupport implements ITokenizationSupport {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Makes a buffer that only knows how large its text is.
+class _FakeFactory(final int _length, final int _lineCount)
+    implements ITextBufferFactory {
+  @override
+  ITextBuffer create(DefaultEndOfLine defaultEol) =>
+      _FakeBuffer(_length, _lineCount);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBuffer(final int _length, @override final int lineCount)
+    implements ITextBuffer {
+  @override
+  int getLineLength(int lineNumber) => 0;
+
+  @override
+  int getValueLengthInRange(
+    Range range, [
+    EndOfLinePreference eol = .textDefined,
+  ]) => _length;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

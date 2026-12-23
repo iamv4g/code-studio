@@ -1,0 +1,699 @@
+import 'dart:math' as math;
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
+import 'package:donaco/src/editor/common/languages.dart';
+import 'package:donaco/src/editor/common/languages/language.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
+import 'package:donaco/src/editor/common/view_model.dart';
+
+import '../scenario.dart';
+
+/// Covers `textModel.ts` with all events in their order, also when a listener
+/// throws, edits the text, or disposes of the model.
+///
+/// It leaves out what the port does not have yet: the decorations, the tokens
+/// of a language with a tokenizer, the pairs of brackets and the guides. It
+/// also leaves out the deliberate differences of `port/notes/model.md`: the
+/// reason given to `edit`, a search in no range at all, and a view model that
+/// is registered during an event.
+class TextModelScenario extends Scenario {
+  const TextModelScenario();
+
+  static const _texts = [
+    ...['a', 'b', 'foo', 'A', ' ', '  ', '    ', '\t', '.', '1'],
+    ...['\n', '\n', '\n', '\r\n', '\r\n', '\r', '\n    ', '\n\t'],
+    ...['😀', '\ud83d', '\ude00', 'é', 'א', '\u2028', '\u2029', '\ufeff'],
+  ];
+
+  static const _patterns = [
+    ...['a', 'foo', '.', r'\n', '^', r'$', r'^\s+', r'\w+', r'a\n', '('],
+    ...[' ', '\n', '', '(a)(b)?', '😀'],
+  ];
+
+  static const _listeners = [
+    ...['a', 'a', 'b', 'a emit', 'b emit', 'content', 'content', 'second'],
+    ...['decorations', 'options', 'language', 'attached', 'dispose'],
+  ];
+
+  static const _actions = [
+    ...['throw', 'throw', 'edit', 'push', 'undo', 'setValue', 'unregister'],
+    'dispose',
+  ];
+
+  @override
+  String get name => 'textModel';
+
+  static String _text(Rng rng, int max) => [
+    for (var i = rng.below(max + 1); i > 0; i--)
+      _texts[rng.below(_texts.length)],
+  ].join();
+
+  static int _wild(Rng rng) => rng.below(8) == 0
+      ? const [-1, 0, 1000, 0x1fffffffffffff][rng.below(4)]
+      : 1 + rng.below(6);
+
+  @override
+  Object? generate(Rng rng) => {
+    'text': _text(rng, 24),
+    'options': {
+      'tabSize': 1 + rng.below(8),
+      'indentSize': rng.below(2) == 0 ? null : 1 + rng.below(8),
+      'insertSpaces': rng.below(2) == 0,
+      'detectIndentation': rng.below(2) == 0,
+      'trimAutoWhitespace': rng.below(4) > 0,
+      'crlf': rng.below(2) == 0,
+    },
+    'actions': [
+      for (var i = rng.below(3); i > 0; i--)
+        [
+          _listeners[rng.below(_listeners.length)],
+          1 + rng.below(4),
+          _actions[rng.below(_actions.length)],
+        ],
+    ],
+    'operations': [
+      for (var i = 1 + rng.below(9); i > 0; i--)
+        {
+          'kind': rng.below(29),
+          'offsets': [
+            for (var j = 2 * rng.below(4); j > 0; j--) rng.below(1 << 20),
+          ],
+          'wild': [
+            if (rng.below(4) == 0) [for (var j = 0; j < 4; j++) _wild(rng)],
+          ],
+          'texts': [
+            for (var j = 1 + rng.below(3); j > 0; j--)
+              rng.below(8) == 0 ? null : _text(rng, 3),
+          ],
+          'flags': rng.below(64),
+          'cursors': rng.below(3) == 0
+              ? null
+              : [for (var j = rng.below(3); j > 0; j--) rng.below(1 << 20)],
+          'words': _text(rng, 5),
+          'pattern': _patterns[rng.below(_patterns.length)],
+        },
+    ],
+  };
+
+  @override
+  Object? run(Object? input) {
+    final log = <Object?>[];
+    final store = DisposableStore();
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (error, _) =>
+        log.add(['unexpected', error is _Thrown]);
+    try {
+      _run(input! as Map<String, Object?>, log, store);
+      return log;
+    } finally {
+      store.dispose();
+      errorHandler.unexpectedErrorHandler = previous;
+    }
+  }
+
+  static void _run(
+    Map<String, Object?> input,
+    List<Object?> log,
+    DisposableStore store,
+  ) {
+    final configurations = store.add<_Configurations>(_Configurations());
+    final options = input['options']! as Map<String, Object?>;
+    final services = _Services(log);
+    final model = TextModel(
+      source: createTextBufferFactory(input['text']! as String),
+      languageId: 'plaintext',
+      creationOptions: TextModelCreationOptions(
+        tabSize: options['tabSize']! as int,
+        indentSize: switch (options['indentSize'] as int?) {
+          null => .tabSize,
+          final columns => .new(columns),
+        },
+        insertSpaces: options['insertSpaces']! as bool,
+        detectIndentation: options['detectIndentation']! as bool,
+        trimAutoWhitespace: options['trimAutoWhitespace']! as bool,
+        defaultEol: options['crlf']! as bool ? .crlf : .lf,
+        isForSimpleWidget: false,
+        largeFileOptimizations: true,
+        bracketPairColorizationOptions:
+            kDefaultTextModelCreationOptions.bracketPairColorizationOptions,
+      ),
+      undoRedoService: UndoRedoService(services, services),
+      languageService: services,
+      languageConfigurationService: configurations,
+    );
+    store.add<TextModel>(model);
+
+    Object state() => model.isDisposed
+        ? 'disposed'
+        : [
+            model.versionId,
+            model.alternativeVersionId,
+            model.getValue(),
+            model.canUndo,
+            model.canRedo,
+          ];
+
+    late final List<IViewModel> viewModels;
+    void act(String action) {
+      switch (action) {
+        case 'throw':
+          throw _Thrown();
+        case 'edit':
+          model.applyEdits(const [
+            SingleEditOperation(range: Range(1, 1, 1, 1), text: 'X'),
+          ]);
+        case 'push':
+          model.pushEditOperations(null, const [
+            SingleEditOperation(range: Range(1, 1, 1, 2), text: 'Y\n'),
+          ], (_) => null);
+        case 'undo':
+          model.undo();
+        case 'setValue':
+          model.setValue('new');
+        case 'unregister':
+          model.unregisterViewModel(viewModels[1]);
+        case 'dispose':
+          model.dispose();
+      }
+    }
+
+    final counts = <String, int>{};
+    void told(String name, Object? event) {
+      log.add([name, event, state()]);
+      final count = counts[name] = (counts[name] ?? 0) + 1;
+      for (final action in input['actions']! as List<Object?>) {
+        final [listener, at, what as String] = action! as List<Object?>;
+        if (listener == name && at == count) {
+          act(what);
+        }
+      }
+    }
+
+    viewModels = [_ViewModel('a', told), _ViewModel('b', told)]
+      ..forEach(model.registerViewModel);
+    for (final name in ['content', 'second']) {
+      store.add(
+        model.onDidChangeContent.listen(
+          (event) => told(name, _showContentChange(event)),
+        ),
+      );
+    }
+    store
+      ..add(
+        model.onDidChangeDecorations.listen(
+          (event) => told('decorations', [
+            event.affectsMinimap,
+            event.affectsOverviewRuler,
+            event.affectsGlyphMargin,
+            event.affectsLineNumber,
+          ]),
+        ),
+      )
+      ..add(
+        model.onDidChangeOptions.listen(
+          (event) => told('options', [
+            event.tabSize,
+            event.indentSize,
+            event.insertSpaces,
+            event.trimAutoWhitespace,
+          ]),
+        ),
+      )
+      ..add(
+        model.onDidChangeLanguage.listen(
+          (event) => told('language', [
+            event.oldLanguage,
+            event.newLanguage,
+            event.source,
+          ]),
+        ),
+      )
+      ..add(
+        model.onDidChangeLanguageConfiguration.listen(
+          (_) => told('configuration', null),
+        ),
+      )
+      ..add(
+        model.onDidChangeAttached.listen(
+          (_) => told('attached', model.isAttachedToEditor),
+        ),
+      )
+      ..add(model.onWillDispose.listen((_) => told('dispose', null)));
+
+    for (final operation in input['operations']! as List<Object?>) {
+      if (model.isDisposed) {
+        break;
+      }
+      operation as Map<String, Object?>;
+      Object? result;
+      try {
+        result = _Operation(model, operation).perform();
+      } on Object {
+        result = 'threw';
+      }
+      log.add([operation['kind'], result, state()]);
+    }
+    if (!model.isDisposed) {
+      model.dispose();
+    }
+    log.add(model.isDisposed);
+  }
+
+  static Object _showContentChange(ModelContentChangedEvent event) => [
+    [
+      for (final change in event.changes)
+        [
+          '${change.range}',
+          change.rangeOffset,
+          change.rangeLength,
+          change.text,
+        ],
+    ],
+    event.eol,
+    event.versionId,
+    event.isUndoing,
+    event.isRedoing,
+    event.isFlush,
+    event.isEolChange,
+    [for (final reason in event.detailedReasons) reason.source],
+    event.detailedReasonsChangeLengths,
+  ];
+}
+
+class _Thrown implements Exception;
+
+List<String>? _showSelections(List<Selection>? selections) =>
+    selections?.map((selection) => '$selection').toList();
+
+List<Object?>? _showInverse(List<ValidEditOperation>? edits) =>
+    edits?.map((edit) => ['${edit.range}', edit.text]).toList();
+
+Object? _showMatch(FindMatch? match) =>
+    match == null ? null : ['${match.range}', match.matches];
+
+/// One call of the model, with what the input says about it.
+class _Operation(final TextModel model, final Map<String, Object?> input) {
+  this {
+    int offsetOf(Object? raw) => (raw! as int) % (length + 1);
+    final offsets = (input['offsets']! as List<Object?>).map(offsetOf).toList()
+      ..sort();
+    ranges = [
+      for (var i = 0; i + 1 < offsets.length; i += 2)
+        Range.fromPositions(
+          model.getPositionAt(offsets[i]),
+          model.getPositionAt(offsets[i + 1]),
+        ),
+    ];
+    wild = [
+      for (final range in input['wild']! as List<Object?>)
+        if ((range! as List<Object?>).cast<int>() case [
+          final a,
+          final b,
+          final c,
+          final d,
+        ])
+          Range(a, b, c, d),
+    ];
+    cursors = (input['cursors'] as List<Object?>?)?.map((raw) {
+      final Position(:lineNumber, :column) = model.getPositionAt(offsetOf(raw));
+      return Selection(lineNumber, 1, lineNumber, column);
+    }).toList();
+  }
+
+  late final int length = model.getValueLength();
+
+  /// Ranges in the text, one behind the other.
+  late final List<Range> ranges;
+
+  /// Ranges that can be outside of the text.
+  late final List<Range> wild;
+  late final List<Selection>? cursors;
+
+  late final List<Range> allRanges = [...wild, ...ranges];
+  late final List<String?> texts = (input['texts']! as List<Object?>).cast();
+  late final flags = input['flags']! as int;
+  late final words = input['words']! as String;
+
+  bool has(int bit) => flags & bit != 0;
+
+  List<SingleEditOperation> get edits => [
+    for (final (i, range) in allRanges.indexed)
+      SingleEditOperation(
+        range: range,
+        text: texts[i % texts.length],
+        forceMoveMarkers: has(1),
+        isAutoWhitespaceEdit: has(2),
+      ),
+  ];
+
+  EndOfLineSequence get eol => has(1) ? .crlf : .lf;
+
+  Object? perform() {
+    switch (input['kind']! as int) {
+      case 0:
+        return _showInverse(model.applyEdits(edits, computeUndoEdits: true));
+      case 1:
+        return _showInverse(model.applyEdits(edits));
+      case 2 || 3 || 4 || 5:
+        return _push();
+      case 6:
+        model.edit(
+          TextEdit([
+            for (final (i, range) in ranges.indexed)
+              TextReplacement(range, texts[i % texts.length] ?? ''),
+          ]),
+        );
+      case 7:
+        model.pushStackElement();
+      case 8:
+        model.popStackElement();
+      case 9 || 10 || 11:
+        model.undo();
+      case 12 || 13:
+        model.redo();
+      case 14:
+        model.setValue(words);
+      case 15:
+        model.setValueFromSnapshot(_Snapshot([words, texts[0] ?? '']));
+      case 16:
+        model.setEol(eol);
+      case 17:
+        model.pushEol(eol);
+      case 18:
+        return _updateOptions();
+      case 19:
+        model.detectIndentation(
+          defaultInsertSpaces: has(1),
+          defaultTabSize: 1 + (flags >> 1),
+        );
+      case 20:
+        final view = model.onBeforeAttached();
+        final during = [model.isAttachedToEditor, model.attachedEditorCount];
+        model.onBeforeDetached(view);
+        return [during, model.isAttachedToEditor, model.attachedEditorCount];
+      case 21:
+        model.setLanguage(
+          const ['plaintext', 'other', 'words'][flags % 3],
+          has(8) ? words : null,
+        );
+        return model.languageId;
+      case 22:
+        model.removeUnusualLineTerminators(cursors);
+      case 23:
+        model.overwriteAlternativeVersionId(flags);
+      case 24:
+        model.overwriteVersionId(model.versionId + flags);
+      case 25:
+        return [
+          ...allRanges.map(_readRange),
+          for (final range in allRanges) ...[
+            _readPosition(range.startPosition),
+            _readPosition(range.endPosition),
+          ],
+        ];
+      case 26:
+        return _readAll();
+      default:
+        return _find();
+    }
+    return null;
+  }
+
+  Object _push() {
+    List<Object?>? inverse;
+    final selections = model.pushEditOperations(
+      cursors,
+      edits,
+      has(4)
+          ? null
+          : (operations) {
+              if (has(32) && has(1)) {
+                throw _Thrown();
+              }
+              inverse = _showInverse(operations);
+              return has(8)
+                  ? cursors
+                  : [
+                      for (final ValidEditOperation(:range) in operations)
+                        Selection(
+                          range.endLineNumber,
+                          range.endColumn,
+                          range.startLineNumber,
+                          range.startColumn,
+                        ),
+                    ];
+            },
+      group: has(16) ? UndoRedoGroup() : null,
+    );
+    return [_showSelections(selections), inverse];
+  }
+
+  Object _updateOptions() {
+    model.updateOptions(
+      tabSize: has(1) ? 1 + (flags >> 3) : null,
+      indentSize: !has(2)
+          ? null
+          : has(8)
+          ? .tabSize
+          : .new(1 + (flags >> 4)),
+      insertSpaces: has(4) ? has(8) : null,
+      trimAutoWhitespace: has(16) ? has(8) : null,
+    );
+    final options = model.options;
+    final formatting = model.formattingOptions;
+    return [
+      options.tabSize,
+      options.indentSize,
+      options.originalIndentSize == .tabSize,
+      options.insertSpaces,
+      options.trimAutoWhitespace,
+      options.defaultEol == .lf ? 1 : 2,
+      formatting.tabSize,
+      formatting.insertSpaces,
+    ];
+  }
+
+  Object _readRange(Range range) => [
+    for (final eol in const <EndOfLinePreference>[.textDefined, .lf, .crlf])
+      [
+        model.getValueInRange(range, eol),
+        model.getValueLengthInRange(range, eol),
+        model.getCharacterCountInRange(range, eol),
+      ],
+    '${model.validateRange(range)}',
+    model.isValidRange(range),
+    '${model.modifyPosition(range.startPosition, flags - 16)}',
+  ];
+
+  Object _readPosition(Position position) {
+    final valid = model.validatePosition(position);
+    List<Object?>? show(WordAtPosition? word) =>
+        word == null ? null : [word.word, word.startColumn, word.endColumn];
+    return [
+      '$valid',
+      model.getOffsetAt(position),
+      '${model.getPositionAt(position.column)}',
+      show(model.getWordAtPosition(position)),
+      show(model.getWordUntilPosition(position)),
+      model.getLanguageIdAtPosition(valid.lineNumber, valid.column),
+    ];
+  }
+
+  Object _readAll() {
+    final snapshot = model.createSnapshot(preserveBom: has(1));
+    return [
+      [
+        for (var line = 1; line <= model.lineCount; line++)
+          [
+            model.getLineContent(line),
+            model.getLineLength(line),
+            model.getLineMinColumn(line),
+            model.getLineMaxColumn(line),
+            model.getLineFirstNonWhitespaceColumn(line),
+            model.getLineLastNonWhitespaceColumn(line),
+            model.getLineIndentColumn(line),
+          ],
+      ],
+      model.getLinesContent(),
+      model.eol,
+      model.endOfLineSequence == .lf ? 0 : 1,
+      '${model.fullModelRange}',
+      snapshot.read(),
+      snapshot.read(),
+      model.getValue(eol: .crlf, preserveBom: true),
+      model.getValueLength(eol: .lf, preserveBom: true),
+      model.normalizeIndentation(words),
+      model.mightContainRtl,
+      model.mightContainNonBasicAscii,
+      model.mightContainUnusualLineTerminators,
+      model.isDominatedByLongLines(),
+      model.isTooLargeForSyncing,
+      model.isTooLargeForTokenization,
+      model.isTooLargeForHeapOperation,
+      model.equalsTextBuffer(model.textBuffer),
+    ];
+  }
+
+  Object _find() {
+    final pattern = input['pattern']! as String;
+    final start = allRanges.firstOrNull?.startPosition ?? const Position(1, 1);
+    final wordSeparators = has(4) ? ' .' : null;
+    return [
+      model
+          .findMatches(
+            pattern,
+            searchScope: has(16) || allRanges.isEmpty ? null : allRanges,
+            isRegex: has(1),
+            matchCase: has(2),
+            wordSeparators: wordSeparators,
+            captureMatches: has(8),
+            limitResultCount: 1 + flags % 7,
+          )
+          .map(_showMatch)
+          .toList(),
+      _showMatch(
+        model.findNextMatch(
+          pattern,
+          start,
+          isRegex: has(1),
+          matchCase: has(2),
+          wordSeparators: wordSeparators,
+          captureMatches: has(8),
+        ),
+      ),
+      _showMatch(
+        model.findPreviousMatch(
+          pattern,
+          start,
+          isRegex: has(1),
+          matchCase: has(2),
+          wordSeparators: wordSeparators,
+          captureMatches: has(8),
+        ),
+      ),
+    ];
+  }
+}
+
+class _ViewModel(
+  final String _name,
+  final void Function(String name, Object? event) _told,
+) implements IViewModel {
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) {
+    final raw =
+        (event as InternalModelContentChangeEvent).rawContentChangedEvent;
+    _told(_name, [
+      [
+        for (final change in raw.changes)
+          switch (change) {
+            ModelRawFlush() => 'flush',
+            ModelRawEolChanged() => 'eol',
+            ModelRawLineChanged() => [
+              'changed',
+              change.lineNumber,
+              change.lineNumberPostEdit,
+            ],
+            ModelRawLinesDeleted() => [
+              'deleted',
+              change.fromLineNumber,
+              change.toLineNumber,
+              change.lastUntouchedLinePostEdit,
+            ],
+            ModelRawLinesInserted() => [
+              'inserted',
+              change.fromLineNumber,
+              change.fromLineNumberPostEdit,
+              change.count,
+            ],
+          },
+      ],
+      raw.versionId,
+      raw.isUndoing,
+      raw.isRedoing,
+      _showSelections(raw.resultingSelection),
+    ]);
+  }
+
+  @override
+  void emitContentChangeEvent(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) => _told(
+    '$_name emit',
+    (event as InternalModelContentChangeEvent).contentChangedEvent.versionId,
+  );
+}
+
+class _Snapshot(final List<String> _parts) implements ITextSnapshot {
+  @override
+  String? read() => _parts.isEmpty ? null : _parts.removeAt(0);
+}
+
+/// Writes down what the model asks of the languages and tells the user.
+class _Services(final List<Object?> _log)
+    implements
+        IDialogService,
+        INotificationService,
+        ILanguageService,
+        ILanguageIdCodec {
+  static const _languages = ['null', 'plaintext', 'other', 'words'];
+
+  @override
+  ILanguageIdCodec get languageIdCodec => this;
+
+  @override
+  LanguageId encodeLanguageId(String languageId) =>
+      LanguageId(math.max(0, _languages.indexOf(languageId)));
+
+  @override
+  String decodeLanguageId(LanguageId languageId) =>
+      _languages[languageId.value];
+
+  @override
+  void requestRichLanguageFeatures(String languageId) =>
+      _log.add(['request', languageId]);
+
+  @override
+  void warn(String message) => _log.add('warn');
+
+  @override
+  void error(Object error) => _log.add('error');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Has a pattern of its own for the words of the language `words`.
+class _Configurations()
+    extends Disposable
+    implements ILanguageConfigurationService {
+  this {
+    registerDisposable(_registry);
+    registerDisposable(
+      _registry.register(
+        'words',
+        LanguageConfiguration(wordPattern: RegExp('[a-z.]+')),
+      ),
+    );
+  }
+
+  final _registry = LanguageConfigurationRegistry();
+
+  @override
+  Event<LanguageConfigurationServiceChangeEvent> get onDidChange => .none;
+
+  @override
+  ResolvedLanguageConfiguration getLanguageConfiguration(String languageId) =>
+      _registry.getLanguageConfiguration(languageId) ??
+      ResolvedLanguageConfiguration('unknown', const .new());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

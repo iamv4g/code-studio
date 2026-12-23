@@ -120,3 +120,8 @@ src/vs/base/test/common/observables/observable.test.ts	runs setup once per key, 
 src/vs/base/test/common/observables/observable.test.ts	batches per-key value updates atomically across one items change	Tests autorunPerKeyedItem, which no file of src/vs/editor uses. See port/notes/base.md.
 src/vs/base/test/common/observables/observable.test.ts	does not fire per-key observable when same item identity is reused	Tests autorunPerKeyedItem, which no file of src/vs/editor uses. See port/notes/base.md.
 src/vs/base/test/common/observables/observable.test.ts	per-key setup fires when items derived through observableFromEvent chain updates	Tests autorunPerKeyedItem, which no file of src/vs/editor uses. See port/notes/base.md.
+src/vs/editor/test/common/model/textModel.test.ts	validatePosition handle NaN.	Passes NaN as a line or a column. Position has integers in Dart, so that the test does not compile.
+src/vs/editor/test/common/model/textModel.test.ts	issue #71480: validatePosition handle floats	Passes fractions as a line or a column. Position has integers in Dart, so that the test does not compile.
+src/vs/editor/test/common/model/textModel.test.ts	issue #71480: validateRange handle floats	Passes fractions as lines and columns. Range has integers in Dart, so that the test does not compile.
+src/vs/editor/test/common/model/textModel.test.ts	#50471. getValueInRange with invalid range	Passes NaN as lines and columns. Range has integers in Dart, so that the test does not compile.
+src/vs/editor/test/common/model/textModel.test.ts	issue #119632: invalid range	Passes undefined as a line. Range has integers that cannot be null in Dart, so that the test does not compile.
