@@ -61,7 +61,9 @@ src/vs/editor/common/languages/supports/electricCharacter.ts	IElectricAction	val
 src/vs/editor/common/languages/supports/onEnter.ts	IOnEnterSupportOptions	omitted		Only the options of the constructor of OnEnterSupport, which are named parameters in Dart. languageConfigurationRegistry.ts passes a whole LanguageConfiguration, into which the constructor writes the default brackets: see port/notes/languages.md.
 src/vs/editor/common/languages/supports/onEnter.ts	IProcessedBracketPair	omitted		Not exported: an unnamed record in OnEnterSupport with the two regular expressions. Upstream never reads the texts beside them.
 src/vs/editor/common/languages/supports/richEditBrackets.ts	InternalBracket	omitted		Not exported: the private record type _InternalBracket.
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/smallImmutableSet.ts	IDenseKeyProvider	omitted		A SmallImmutableSet takes the numbers themselves, so that the caller asks its DenseKeyProvider for the key. The only other provider, identityKeyProvider, returns the number that it is given.
 src/vs/editor/common/model/indentationGuesser.ts	IGuessedIndentation	value	GuessedIndentation	
+src/vs/editor/common/model/mirrorTextModel.ts	IModelContentChange	value	ModelContentChange	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	BufferCursor	value	BufferCursor	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	CacheEntry	value	_CacheEntry	
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.ts	NodePosition	value	_NodePosition	

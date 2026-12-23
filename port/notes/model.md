@@ -24,7 +24,7 @@
 - **`ValidatedEditOperation` counts the lines of its text itself**, upstream stores the result of `countEOL` in it.
 - **`getCharacterCountInRange` throws for a column after the end of its line** when the buffer has more than basic ASCII, where upstream counts such columns. `TextModel` validates the range before.
 - **`_getInverseEditRange` is not ported**: nothing calls it.
-- **`InternalModelContentChange` stands alone** until `mirrorTextModel.ts` brings `IModelContentChange`, which upstream's interface extends.
+- **`InternalModelContentChange` extends `ModelContentChange`** of `mirrorTextModel.ts`, as upstream's interfaces do. Neither has `==`: nothing in the editor compares two of them.
 
 ## Interval tree
 
@@ -47,3 +47,14 @@
 - **`Searcher` keeps `lastIndex` itself**, because a `RegExp` of Dart has none. A search that fails sets it to 0, as in JavaScript.
 - **Do not replace `Searcher` by `RegExp.matchesFrom`** of `base/common/reg_exp.dart`. After an empty match `Searcher` steps over a surrogate pair also without the flag `u`, and it stops at a match that reaches the end of the text.
 - **A stored `RegExp` has the flag `g` upstream.** Every pattern of Dart can be searched from any place, so that `SearchData` does not check it.
+
+## Tree of brackets
+
+`model/bracketPairsTextModelPart/bracketPairsTree`
+
+- **`Length` is an extension type** with the number of upstream in it, and its functions are the methods, with the names of `TextLength`. The upper half of the number is the line and the lower half the column, 26 bits each. The operators for bits would lose the upper half on the web, so that it uses `~/` and `%`.
+- **`lengthOfRange` and `lengthOfStringObj` are left out.** They give a `TextLength`: `TextLength.ofRange(range)` does the first, and `Length.ofString(text).toTextLength()` the second, which nothing calls. `TextLength.ofText` differs from it for a single `\r`. Nothing calls `lengthHash` either; a `Length` has a `hashCode`. `lengthGetColumnCountIfZeroLineCount` is `columnCount`, which is the same for a length without lines. All callers have one.
+- **`SmallImmutableSet` is a set of numbers**, not of any type with a provider of keys. All sets of upstream have the ids of brackets, which are numbers already. `DenseKeyProvider` still gives numbers to other values.
+- **`SmallImmutableSet` has no cache** of the sets with up to 7 elements. `merge` returns one of the two sets when it has all elements and all are below 32, so that a merge seldom makes a new set, which is a small object. Only a long text with closing brackets of different kinds that nothing opens gets one for each list.
+- **The kinds of nodes are sealed classes**, so that `AstNodeKind` is left out. An immutable list is one with a flag, not a subclass of the mutable one: the `toMutable` of upstream's two subclasses and their `throwIfImmutable` do nothing else.
+- **`computeMinIndentation` returns `kMaxSafeInteger`** when no line counts, as upstream.

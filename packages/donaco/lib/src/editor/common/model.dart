@@ -3,6 +3,7 @@ import 'core/position.dart';
 import 'core/range.dart';
 import 'core/text_change.dart';
 import 'core/word_character_classifier.dart';
+import 'model/mirror_text_model.dart';
 import 'tokenization_text_model_part.dart';
 
 /// End of line character preference.
@@ -89,21 +90,14 @@ class const ValidAnnotatedEditOperation({
   required final bool isTracked,
 }) implements SingleEditOperation;
 
-/// A change of the text, with the place it had before the change.
+/// A change that a text buffer made.
 class const InternalModelContentChange({
-  /// The range that was replaced.
-  required final Range range,
-
-  /// The offset of the range that was replaced.
-  required final int rangeOffset,
-
-  /// The length of the range that was replaced.
-  required final int rangeLength,
-
-  /// The new text for the range.
-  required final String text,
+  required super.range,
+  required super.rangeOffset,
+  required super.rangeLength,
+  required super.text,
   required final bool forceMoveMarkers,
-});
+}) extends ModelContentChange;
 
 class const ApplyEditsResult({
   /// The edits that undo the changes, if they were asked for.
@@ -195,9 +189,14 @@ abstract interface class ITextBuffer implements IReadonlyTextBuffer {
   });
 }
 
+/// The options of a text model.
+///
+/// Only what the tree of brackets needs. The rest comes with the text model.
+class const TextModelResolvedOptions({required final int tabSize});
+
 /// A model.
 ///
-/// Only what the tokens need. The rest comes with the text model.
+/// Only what the tokens and the tree of brackets need. The rest comes with the text model.
 abstract interface class ITextModel {
   /// The part that has the tokens.
   ITokenizationTextModelPart get tokenization;
@@ -208,4 +207,12 @@ abstract interface class ITextModel {
 
   /// The language associated with this model.
   String get languageId;
+
+  TextModelResolvedOptions get options;
+
+  String getLineContent(int lineNumber);
+
+  /// Returns the column before the first character of a line that is not
+  /// whitespace, or 0 if there is none.
+  int getLineFirstNonWhitespaceColumn(int lineNumber);
 }
