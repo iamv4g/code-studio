@@ -57,7 +57,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: npm ci --prefix parity --no-audit --no-fund
       - run: dart run tools/fetch_upstream.dart
-      - run: dart run parity/bin/parity.dart
+      - run: dart run parity/bin/parity.dart --upstream-only
       - name: Faults are noticed
         env:
           PART: ${{ matrix.part }}
