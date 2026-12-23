@@ -37,6 +37,42 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/base/test/common/lifecycle.test.ts": {
+  "active": [
+   "dispose single disposable",
+   "dispose disposable array",
+   "dispose disposables",
+   "dispose array should dispose all if a child throws on dispose",
+   "dispose array should rethrow composite error if multiple entries throw on dispose",
+   "Action bar has broken accessibility #100273",
+   "does not format stacks while tracking, disposing, or excluding singletons",
+   "formats allocation stacks when reporting leaks",
+   "retains the original allocation site when tracking a disposable again",
+   "dispose should call all child disposes even if a child throws on dispose",
+   "dispose should throw composite error if multiple children throw on dispose",
+   "delete should evict and dispose of the disposables",
+   "deleteAndLeak should evict and not dispose of the disposables",
+   "dispose should dispose all values and mark as disposed",
+   "dispose should call all child disposes even if a child throws on dispose",
+   "clearAndDisposeAll should dispose values but not mark as disposed",
+   "has should return true if value exists",
+   "deleteAndDispose should remove and dispose the value",
+   "deleteAndLeak should remove but not dispose the value",
+   "deleteAndLeak should return undefined if value not in set",
+   "values should iterate over all values",
+   "Symbol.iterator should allow for-of iteration",
+   "simple",
+   "throws if an event subscription is not cleaned up",
+   "throws if a disposable is not disposed",
+   "does not throw if all event subscriptions are cleaned up",
+   "does not throw if all disposables are disposed",
+   "Basic Test",
+   "normal case",
+   "disposed before promise resolves"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/strings.test.ts": {
   "active": [
    "equalsIgnoreCase",

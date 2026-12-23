@@ -3,6 +3,10 @@ src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signatur
 src/vs/base/common/errors.ts	ErrorListenerUnbind	omitted		Only a call signature: `void Function()`.
 src/vs/base/common/errors.ts	SerializedError	omitted		Only transformErrorForSerialization, its counterpart and worker/webWorker.ts use it, and they are not ported. See port/notes/base.md.
 src/vs/base/common/errors.ts	V8CallSite	omitted		Describes the stack traces of the JavaScript engine V8.
+src/vs/base/common/lifecycle.ts	DisposableInfo	value	DisposableInfo	
+src/vs/base/common/lifecycle.ts	IDisposable	contract	IDisposable	
+src/vs/base/common/lifecycle.ts	IDisposableTracker	contract	IDisposableTracker	
+src/vs/base/common/lifecycle.ts	IReference	contract	IReference	
 src/vs/base/common/strings.ts	RegExpOptions	omitted		Only the options of createRegExp, which are named parameters in Dart. The two others that take it, createBracketOrRegExp of richEditBrackets.ts and getBracketRegExp of languageBracketsConfiguration.ts, only pass it on and can have the same parameters.
 src/vs/editor/common/core/2d/dimension.ts	IDimension	value	Dimension	Only width and height, and upstream writes object literals of it. The scan also names IDimension itself, in 2 calls of diffEditor/utils.ts that pass a parameter on. The class Dimension of base/browser/dom.ts has the same two fields and can become this class.
 src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	SingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.
