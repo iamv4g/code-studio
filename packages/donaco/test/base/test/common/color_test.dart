@@ -1295,6 +1295,11 @@ void main() {
       );
     });
 
+    test('a luminosity of one half belongs to the upper half', () {
+      // The formula for the lower half would give 111 for green.
+      expect(Hsla(5, 0.16, 0.5, 1).toRgba(), Rgba(148, 110, 107));
+    });
+
     test('the constants', () {
       expect(
         [

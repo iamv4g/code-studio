@@ -224,6 +224,15 @@ void main() {
     expect(PathStyle.platform, PathStyle.win32);
   });
 
+  test('every letter can be a drive', () {
+    for (final letter in ['A', 'M', 'Z', 'a', 'm', 'z']) {
+      expect(PathStyle.win32.normalize('$letter:/x/../..'), '$letter:\\');
+    }
+    for (final other in ['@', '[', '`', '{']) {
+      expect(PathStyle.win32.normalize('$other:/x/../..'), r'.\.');
+    }
+  });
+
   test('normalizes what is short or empty', () {
     for (final (path, posix, win32) in [
       ('', '.', '.'),
