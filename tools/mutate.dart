@@ -57,12 +57,12 @@ Future<void> main(List<String> allArguments) async {
         )
         .substring(partOption.length),
   );
-  final ported = [
+  final ported = oncePerFile([
     for (final unit in parseUnits(
       File('port/ledger/units.tsv').readAsStringSync(),
     ))
       if (unit.dart.startsWith('packages/donaco/')) unit,
-  ];
+  ]);
   final units = [
     ...ported,
     ...ownUnits(ported, [
