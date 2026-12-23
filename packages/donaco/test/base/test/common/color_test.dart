@@ -1159,6 +1159,7 @@ void main() {
       expect(color.mix(EditorColor.black).rgba, Rgba(50, 75, 100, 0.75));
       expect(color.mix(EditorColor.black, 0.1).rgba, Rgba(90, 135, 180, 0.55));
       expect(color.mix(EditorColor.black, 2).rgba, Rgba(0, 0, 0));
+      expect(color.mix(EditorColor.black, -1).rgba, color.rgba);
       expect(color.blend(EditorColor.transparent).rgba, color.rgba);
       expect(
         EditorColor.transparent.blend(EditorColor(Rgba(1, 2, 3, 0))),
@@ -1223,6 +1224,67 @@ void main() {
         EditorColor.hsva(Hsva(10, 0, 0, 1)),
         isNot(EditorColor.hsva(Hsva(20, 0, 0, 1))),
       );
+    });
+
+    test('equality looks at every value', () {
+      final values = [
+        [Rgba(1, 2, 3, 1), Rgba(1, 2, 3, 1)],
+        [Hsla(1, 0.2, 0.3, 1), Hsla(1, 0.2, 0.3, 1)],
+        [Hsva(1, 0.2, 0.3, 1), Hsva(1, 0.2, 0.3, 1)],
+      ];
+      for (final [a, b] in values) {
+        expect(a, b);
+        expect(a.hashCode, b.hashCode);
+      }
+      for (final (a, b) in [
+        (Rgba(1, 2, 3, 1), Rgba(0, 2, 3, 1)),
+        (Rgba(1, 2, 3, 1), Rgba(1, 0, 3, 1)),
+        (Rgba(1, 2, 3, 1), Rgba(1, 2, 0, 1)),
+        (Rgba(1, 2, 3, 1), Rgba(1, 2, 3, 0)),
+        (Hsla(1, 0.2, 0.3, 1), Hsla(0, 0.2, 0.3, 1)),
+        (Hsla(1, 0.2, 0.3, 1), Hsla(1, 0, 0.3, 1)),
+        (Hsla(1, 0.2, 0.3, 1), Hsla(1, 0.2, 0, 1)),
+        (Hsla(1, 0.2, 0.3, 1), Hsla(1, 0.2, 0.3, 0)),
+        (Hsva(1, 0.2, 0.3, 1), Hsva(0, 0.2, 0.3, 1)),
+        (Hsva(1, 0.2, 0.3, 1), Hsva(1, 0, 0.3, 1)),
+        (Hsva(1, 0.2, 0.3, 1), Hsva(1, 0.2, 0, 1)),
+        (Hsva(1, 0.2, 0.3, 1), Hsva(1, 0.2, 0.3, 0)),
+      ]) {
+        expect(a, isNot(b));
+      }
+      // So close that they have the same hue, saturation and so on.
+      final a = EditorColor(Rgba(255, 0, 0));
+      final b = EditorColor(Rgba(255, 1, 0));
+      expect((a.hsla, a.hsva), (b.hsla, b.hsva));
+      expect(a, isNot(b));
+    });
+
+    test('what is not a number', () {
+      final mixed = EditorColor.red.mix(EditorColor.blue, double.nan).rgba;
+      expect([mixed.r, mixed.g, mixed.b, mixed.a], [0, 0, 0, isNaN]);
+      expect(
+        EditorColor.red.toDarkerThan(EditorColor.blue, double.nan).rgba,
+        Rgba(171, 0, 0),
+      );
+      final black = EditorColor.black.toLighterThan(EditorColor.black);
+      expect(black.formatHsl(), 'hsl(0, 0%, NaN%)');
+      final color = EditorColor(Rgba(1, 2, 3, double.nan));
+      expect(color.formatHexA(), '#0102030NaN');
+      expect(color.toNumber32Bit(), 0x01020300);
+      expect('$color', 'rgba(1, 2, 3, NaN)');
+    });
+
+    test('parses as loosely as upstream', () {
+      expect(EditorColor.parse('rgb(1,  2,3)')!.rgba, Rgba(1, 2, 3));
+      expect(EditorColor.parse('rgb(1,2,3)x')!.rgba, Rgba(1, 2, 3));
+      expect(EditorColor.parse('rgb(x) rgb(4,5,6)')!.rgba, Rgba(4, 5, 6));
+      expect(
+        EditorColor.parse('rgba(1,2,3,  0.25)x')!.rgba,
+        Rgba(1, 2, 3, 0.25),
+      );
+      expect(() => EditorColor.parse('rgb(1,\t2,3)'), throwsFormatException);
+      expect(() => EditorColor.parse('rgba(1,2,3,\t1)'), throwsFormatException);
+      expect(EditorColor.parse(' red'), isNull);
     });
 
     test('a color that cannot be made lighter stays black', () {

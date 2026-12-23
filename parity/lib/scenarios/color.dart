@@ -9,7 +9,7 @@ class ColorScenario extends Scenario {
   @override
   String get name => 'color';
 
-  static const _names = ['red', 'transparent', 'rebeccapurple', 'Red', 'none'];
+  static const _names = ['red', 'transparent', 'rebeccapurple', 'Red', ' red'];
   static const _numbers = ['0', '7', '-1', '+12', '128', '255', '256', '1.5'];
 
   static int _byte(Rng rng) =>
@@ -30,7 +30,7 @@ class ColorScenario extends Scenario {
         '0123456789abcdefABCDEFgG-'[rng.below(25)],
     ].join(),
     final kind =>
-      '${kind == 2 ? 'rgb' : 'rgba'}(${[for (var i = kind + 1; i > 0; i--) _numbers[rng.below(_numbers.length)]].join(const [',', ', ', ' ,'][rng.below(12) % 3])})',
+      '${kind == 2 ? 'rgb' : 'rgba'}(${[for (var i = kind + 1; i > 0; i--) _numbers[rng.below(_numbers.length)]].join(const [',', ', ', ',  ', ',', ', ', ' ,', ',\t'][rng.below(7)])})${const ['', '', ' x'][rng.below(3)]}',
   };
 
   @override
@@ -43,7 +43,12 @@ class ColorScenario extends Scenario {
           [_fraction(rng), _fraction(rng), _fraction(rng), _fraction(rng)],
         ],
     ],
-    'factor': _fraction(rng),
+    // Null stands for what is not a number.
+    'factor': switch (rng.below(8)) {
+      0 => null,
+      1 => -_fraction(rng),
+      _ => _fraction(rng),
+    },
     'css': _css(rng),
   };
 
@@ -74,6 +79,18 @@ class ColorScenario extends Scenario {
           ],
         ];
 
+  static List<Object?> _format(EditorColor color) => [
+    color.toNumber32Bit(),
+    '$color',
+    color.formatRgb(),
+    color.formatRgba(),
+    color.formatHsl(),
+    color.formatHsla(),
+    color.formatHex(),
+    color.formatHexA(),
+    color.formatHexA(compact: true),
+  ];
+
   /// JSON of JavaScript has null for what is not a number.
   static double? _json(double value) => value.isNaN ? null : value;
 
@@ -81,7 +98,7 @@ class ColorScenario extends Scenario {
   Object? run(Object? input) {
     input as Map<String, Object?>;
     final [a, b, c] = (input['colors']! as List<Object?>).map(_create).toList();
-    final factor = _double(input['factor']);
+    final factor = (input['factor'] as num?)?.toDouble() ?? double.nan;
     final css = input['css']! as String;
     Object? parsed;
     try {
@@ -106,8 +123,7 @@ class ColorScenario extends Scenario {
         a.toLighterThan(b, factor),
         a.toDarkerThan(b, factor),
         EditorColor.fromHex(css),
-      ])
-        _describe(color),
+      ]) ...[_describe(color), _format(color)],
       parsed,
       a == b,
       a == EditorColor(a.rgba),
@@ -117,15 +133,6 @@ class ColorScenario extends Scenario {
       a.isDarkerThan(b),
       a.isTransparent,
       a.isOpaque,
-      a.toNumber32Bit(),
-      '$a',
-      a.formatRgb(),
-      a.formatRgba(),
-      a.formatHsl(),
-      a.formatHsla(),
-      a.formatHex(),
-      a.formatHexA(),
-      a.formatHexA(compact: true),
     ];
   }
 }

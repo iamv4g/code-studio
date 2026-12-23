@@ -81,5 +81,5 @@
 - **`Rgba` has `a` from 0 to 1, `Rgba8` of `misc/rgba.dart` from 0 to 255.** `Rgba` limits and cuts what it gets, as upstream's constructor does.
 - **`EditorColor.hsla(...)` and `.hsva(...)` keep what they got,** because `rgba` is less exact. Two colors are equal only if all three are, as upstream.
 - **`Color.Format.CSS` is split up:** the formats are methods, `parse` and `parseHex` constructors or static methods of `EditorColor`. `parse` gives null for an unknown color and throws a `FormatException` for a wrong `rgb(...)`, where upstream throws an `Error`.
-- **A color that is made lighter than black compared with black is not a number** in `hsla.l`, as in upstream. `num.clamp` takes such a value for the largest one, so that `Rgba` and the others look for it first.
+- **A black color that is made lighter than black is not a number** in `hsla.l`, as in upstream, and `formatHsl` writes `NaN%`. `num.clamp` takes such a value for the largest one and `round` throws, so that the port looks for it first.
 - **Not ported of `color.ts`:** `ensureConstrast`, `getContrastRatio`, `reduceRelativeLuminace`, `increaseRelativeLuminace` and `isDarker`, which neither the editor, nor `base/common`, nor the themes use.
