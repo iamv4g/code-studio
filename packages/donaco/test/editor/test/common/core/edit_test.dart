@@ -1,3 +1,4 @@
+import 'package:donaco/src/base/common/errors.dart';
 import 'package:donaco/src/editor/common/core/edits/array_edit.dart';
 import 'package:donaco/src/editor/common/core/edits/edit.dart';
 import 'package:donaco/src/editor/common/core/edits/length_edit.dart';
@@ -88,6 +89,14 @@ void main() {
         AnnotatedStringReplacement(range, 'a', const _Data(1)),
         AnnotatedStringReplacement(range, 'a', const _Data(1)),
         AnnotatedStringReplacement(range, 'a', const _Data(2)),
+      );
+    });
+
+    test('an edit starts at -1 at the earliest', () {
+      expect(StringEdit.insert(-1, 'a').replacements, hasLength(1));
+      expect(
+        () => StringEdit.insert(-2, 'a'),
+        throwsA(isA<BugIndicatingError>()),
       );
     });
 

@@ -260,10 +260,10 @@ class TextEdit(final List<TextReplacement> replacements) {
     var lastEdit1EndInS0 = const Position(1, 1);
 
     // The range of the head in s0. Its text is null when it is unchanged.
-    var headSrcStart = const Position(1, 1);
-    var headSrcEnd = const Position(1, 1);
+    late Position headSrcStart;
+    late Position headSrcEnd;
     String? headText;
-    var headLength = TextLength.zero;
+    late TextLength headLength;
 
     var headHasValue = false;
     // After the last replacement of this edit
