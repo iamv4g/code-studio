@@ -5,6 +5,7 @@ import 'scenario.dart';
 import 'scenarios/annotations.dart';
 import 'scenarios/arrays.dart';
 import 'scenarios/arrays_find.dart';
+import 'scenarios/bracket_parser.dart';
 import 'scenarios/bracket_tree.dart';
 import 'scenarios/cancellation.dart';
 import 'scenarios/char_code.dart';
@@ -17,6 +18,7 @@ import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
 import 'scenarios/interval_tree.dart';
+import 'scenarios/language_registry.dart';
 import 'scenarios/language_supports.dart';
 import 'scenarios/lifecycle.dart';
 import 'scenarios/line_edit.dart';
@@ -54,6 +56,7 @@ const scenarios = <Scenario>[
   ArraysFindScenario(),
   BracketEditsScenario(),
   BracketLengthScenario(),
+  BracketParserScenario(),
   BracketTreeScenario(),
   CancellationScenario(),
   CharCodeScenario(),
@@ -69,6 +72,7 @@ const scenarios = <Scenario>[
   EventScenario(),
   IntervalTreeScenario(),
   LanguageBracketsScenario(),
+  LanguageRegistryScenario(),
   LanguageSupportsScenario(),
   LifecycleScenario(),
   LineEditScenario(),
@@ -97,6 +101,7 @@ const scenarios = <Scenario>[
   TextLengthScenario(),
   TextModelEditSourceScenario(),
   TextModelEventsScenario(),
+  TokenizationRegistryScenario(),
   UintScenario(),
   UndoRedoScenario(),
   UnicodeScenario(),

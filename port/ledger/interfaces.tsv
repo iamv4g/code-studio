@@ -44,6 +44,11 @@ src/vs/editor/common/core/wordCharacterClassifier.ts	IntlWordSegmentData	value	W
 src/vs/editor/common/core/wordHelper.ts	IGetWordAtTextConfig	value	GetWordAtTextConfig	
 src/vs/editor/common/core/wordHelper.ts	IWordAtPosition	value	WordAtPosition	
 src/vs/editor/common/encodedTokenAttributes.ts	ITokenPresentation	value	TokenPresentation	
+src/vs/editor/common/languages/language.ts	ILanguageExtensionPoint	value	LanguageExtensionPoint	
+src/vs/editor/common/languages/language.ts	ILanguageIcon	value	LanguageIcon	
+src/vs/editor/common/languages/language.ts	ILanguageNameIdPair	value	LanguageNameIdPair	
+src/vs/editor/common/languages/language.ts	ILanguageSelection	contract	ILanguageSelection	It has an event, and languageService.ts implements it with the class LanguageSelection, whose value follows the registry.
+src/vs/editor/common/languages/language.ts	ILanguageService	contract	ILanguageService	
 src/vs/editor/common/languages/languageConfiguration.ts	CommentRule	value	CommentRule	
 src/vs/editor/common/languages/languageConfiguration.ts	CompleteEnterAction	value	CompleteEnterAction	
 src/vs/editor/common/languages/languageConfiguration.ts	EnterAction	value	EnterAction	
@@ -56,6 +61,8 @@ src/vs/editor/common/languages/languageConfiguration.ts	IndentationRule	value	In
 src/vs/editor/common/languages/languageConfiguration.ts	LanguageConfiguration	value	LanguageConfiguration	
 src/vs/editor/common/languages/languageConfiguration.ts	LineCommentConfig	value	LineCommentConfig	
 src/vs/editor/common/languages/languageConfiguration.ts	OnEnterRule	value	OnEnterRule	
+src/vs/editor/common/languages/languageConfigurationRegistry.ts	ICommentsConfiguration	value	CommentsConfiguration	
+src/vs/editor/common/languages/languageConfigurationRegistry.ts	ILanguageConfigurationService	contract	ILanguageConfigurationService	
 src/vs/editor/common/languages/supports.ts	ILineWordScope	value	LineWordScope	
 src/vs/editor/common/languages/supports/electricCharacter.ts	IElectricAction	value	ElectricAction	
 src/vs/editor/common/languages/supports/onEnter.ts	IOnEnterSupportOptions	omitted		Only the options of the constructor of OnEnterSupport, which are named parameters in Dart. languageConfigurationRegistry.ts passes a whole LanguageConfiguration, into which the constructor writes the default brackets: see port/notes/languages.md.
@@ -87,6 +94,8 @@ src/vs/editor/common/model.ts	ITextSnapshot	contract	ITextSnapshot
 src/vs/editor/common/model.ts	IValidEditOperation	value	ValidEditOperation	
 src/vs/editor/common/model.ts	InjectedTextOptions	value	InjectedTextOptions	Only data. ModelDecorationInjectedTextOptions of textModel.ts, the only class with it, has the same members; ModelDecorationOptions does what its constructor does.
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/smallImmutableSet.ts	IDenseKeyProvider	omitted		A SmallImmutableSet takes the numbers themselves, so that the caller asks its DenseKeyProvider for the key. The only other provider, identityKeyProvider, returns the number that it is given.
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts	ITokenizerSource	contract	ITokenizerSource	It has methods, and the text model is passed as it.
+src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts	Tokenizer	contract	ITokenizer	
 src/vs/editor/common/model/decorationProvider.ts	DecorationProvider	contract	IDecorationProvider	
 src/vs/editor/common/model/indentationGuesser.ts	IGuessedIndentation	value	GuessedIndentation	
 src/vs/editor/common/model/mirrorTextModel.ts	IModelContentChange	value	ModelContentChange	

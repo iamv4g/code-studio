@@ -3,6 +3,7 @@ import { runBatches } from '../batches.mjs';
 import { annotations } from './annotations.js';
 import { arrays } from './arrays.js';
 import { arraysFind } from './arraysFind.js';
+import { bracketParser } from './bracketParser.js';
 import { bracketEdits, bracketLength, bracketTree } from './bracketTree.js';
 import { cancellation } from './cancellation.js';
 import { charCode } from './charCode.js';
@@ -15,6 +16,7 @@ import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
 import { intervalTree } from './intervalTree.js';
+import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
 import { lifecycle } from './lifecycle.js';
 import { lineEdit } from './lineEdit.js';
@@ -52,6 +54,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	arraysFind,
 	bracketEdits,
 	bracketLength,
+	bracketParser,
 	bracketTree,
 	cancellation,
 	charCode,
@@ -67,6 +70,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	event,
 	intervalTree,
 	languageBrackets,
+	languageRegistry,
 	languageSupports,
 	lifecycle,
 	lineEdit,
@@ -95,6 +99,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textLength,
 	textModelEditSource,
 	textModelEvents,
+	tokenizationRegistry,
 	uint,
 	undoRedo,
 	unicode,

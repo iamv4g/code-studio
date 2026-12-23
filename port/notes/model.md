@@ -83,3 +83,40 @@
 - **`SmallImmutableSet` has no cache** of the sets with up to 7 elements. `merge` returns one of the two sets when it has all elements and all are below 32, so that a merge seldom makes a new set, which is a small object. Only a long text with closing brackets of different kinds that nothing opens gets one for each list.
 - **The kinds of nodes are sealed classes**, so that `AstNodeKind` is left out. An immutable list is one with a flag, not a subclass of the mutable one: the `toMutable` of upstream's two subclasses and their `throwIfImmutable` do nothing else.
 - **`computeMinIndentation` returns `kMaxSafeInteger`** when no line counts, as upstream.
+- **A `Token` of `tokenizer.ts` is a sealed class** with one subclass for each kind. Its node has the length and the ids of the brackets.
+- **`read` of `TextBufferTokenizer` goes on after `peek`.** Upstream keeps the token that was peeked, and without another `peek` it returns the same one again and again. The parser peeks before each token that it reads.
+- **Text behind the last token of the last line is a text for the tokenizer**, as on any other line. Upstream returns a text of length 0 there and does not move, so that the parser collects such texts for ever: VS Code 1.151.1 froze with a last line that had lost its tokens. [tokens.md](tokens.md) says how that happens there and why it does not here; `ITokenizerSource` does not promise it.
+- **`getText`, `getValue` and `length` of the tokenizers are left out**, because nothing asks for them, and so are the counters `nodesConstructed` and `nodesReused` of the parser.
+- **A bracket with upper case letters in the configuration has no token**, as upstream, which looks for the text in lower case. `TextBufferTokenizer` takes the rest of the token of the line as text then. For `FastTokenizer` the bracket is a text too; upstream puts `undefined` in the place of the token, and its parser ends the tree there.
+- **The tokenizer looks for a bracket in a part of the line first**, with `findFirstBracket` of `rich_edit_brackets.dart`; [languages.md](languages.md) says why.
+- **`ITextModel` implements `ITokenizerSource`**, and its part for the tokens `ILineTokensSource`, the unnamed type of upstream's `tokenization`.
+
+## Decided for the units that are not ported yet
+
+An entry moves to the section of its unit when that is ported.
+
+`textModel.ts` without tokens and brackets, `editStack.ts`, and the rest of `textModelSearch.ts`:
+
+- **`createTextBufferFactoryFromStream` takes a `Stream<String>` and returns a `Future<ITextBufferFactory>`.** Its comment has to say what the caller must do when it decodes bytes: the first chunk begins with U+FEFF if the file has a byte order mark, which `utf8.decoder` of Dart drops, and invalid bytes are U+FFFD, with `allowMalformed`. Two tests of our own: a first chunk with U+FEFF, and a stream that ends with an error, which the future has to give on.
+- **`editStack.ts` writes its selections and changes with `ByteData`** instead of the functions of `buffer.ts`. Its elements need the undo service, which is there.
+- **`TextModel.findMatches` finds 999 matches** if it is given no limit. `TextModelSearch.findMatches` always gets one. The constant of the same name in `textModelSearch.ts` is only for the search backward over several lines, which takes ten times as many, 9990.
+- **`DidChangeDecorationsEmitter` keeps the last of the changes with one `key`** for the height and the font of a line; see `LineHeightChangingDecoration.toKey` above.
+- **The constructor of `TextModel` makes all its parts:** the tokens, the fonts of the tokens, the pairs of brackets with their decorations, and the guides. `tokenizationTextModelPart.ts`, `tokenizationFontDecorationsProvider.ts`, `bracketPairsImpl.ts`, `colorizedBracketPairsDecorationProvider.ts` and `guidesTextModelPart.ts` are `todo`, so that private classes in `text_model.dart` stand in for them first:
+  - They implement the interfaces that are there already, so that the port of a part replaces a class and changes no caller.
+  - They answer what upstream answers for a text without a tokenizer and without brackets: the default token, no brackets, no guides. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up.
+  - The ledger row of `textModel.ts` stays partial and names each of them with the unit that replaces it.
+  - The upstream tests that need real tokens or brackets are open at those units, not excused. Read a test to decide whether it needs them, not its imports.
+  - The comparison with upstream leaves out what they answer, and says so.
+- **Its services become parameters of the constructor.** The undo service and the registry of configurations are there, the latter for tests as `TestLanguageConfigurationService`. Of `ILanguageService` it only calls `requestRichLanguageFeatures`, so that a test needs no `LanguageService`. The instantiation service only makes the part for the tokens and falls away. The many services of upstream's helper `testTextModel.ts` are mostly for tests of other units.
+- **Two upstream tests and one file of them are open until there is a text model**, and the ledger rows of their units are partial because of them: "Basic" of `tokenizer.test.ts`, which runs in `tokenizer_test.dart` on the document itself and there has to get the text model and the line `// Upstream:`; "issue #147944" of `tokensStore.test.ts`; and all of `textModelSearch.test.ts`. The tests for the guess of an indentation are in `indentation_guesser_test.dart` and belong to `textModel.test.ts`.
+- **What a line of code costs with a long line** is in [languages.md](languages.md), "What to look for". `textModelSearch.ts` goes from match to match too, but cuts the text only once before.
+- **`TextModel` is an `ITokenizerSource` through `ITextModel`.** The tokens it gives may end before the text of a line; the tokenizer of the brackets can take that.
+
+`model/tokens`:
+
+- **The parts with observables wait for `base/common/observable`**, which is a unit of its own.
+- **Tree-sitter comes later.** Its units stay `todo` and `tokenizationTextModelPart.ts` becomes partial with a note, but the place where it chooses between the two ways to get tokens has to stay recognizable.
+
+`config/editorOptions.ts`:
+
+- **`allowedCharacters` and `allowedLocales` are compared with `MapEquality`**, because a map of Dart has no `==` for its content.

@@ -272,7 +272,7 @@ Range? findPrevBracketInRange(
   final (start, end) = _clamp(lineText, startOffset, endOffset);
   // Because a RegExp does not support backwards search, we search forwards in a
   // reversed string with a reversed regex ;)
-  final match = _findFirst(
+  final match = findFirstBracket(
     reversedBracketRegex,
     end - start,
     (length) => _reverse(lineText.substring(end - length, end)),
@@ -307,7 +307,7 @@ Range? findNextBracketInRange(
   int endOffset,
 ) {
   final (start, end) = _clamp(lineText, startOffset, endOffset);
-  final match = _findFirst(
+  final match = findFirstBracket(
     bracketRegex,
     end - start,
     (length) => lineText.substring(start, start + length),
@@ -335,19 +335,20 @@ Range? _toRange(RegExpMatch? match, int lineNumber, int offset) =>
 /// Returns the first match of [bracketRegex] in a text of [length] code units,
 /// of which [getStart] gives the first ones.
 ///
-/// The expression is one of [createBracketOrRegExp]. Another one could match
-/// more than the part of the text that this looks at.
+/// The expression only has the texts of brackets, escaped and perhaps between
+/// `\b`, as one of [createBracketOrRegExp] or of `BracketTokens`. Another one
+/// could match more than the part of the text that this looks at.
 ///
 /// It takes more of the text only when it needs it, because the callers go
 /// through a long line from bracket to bracket, each time up to its end.
-RegExpMatch? _findFirst(
+RegExpMatch? findFirstBracket(
   RegExp bracketRegex,
   int length,
   String Function(int length) getStart,
 ) {
-  // The pattern has each bracket in parentheses, so that it is longer than any
-  // of them and the character after it. That one also counts, because it can go
-  // on with the word.
+  // The pattern has each bracket, so that it is not shorter than any of them.
+  // The character after one of letters also counts, because it can go on with
+  // the word, but there the pattern has a `\b` more.
   final reach = bracketRegex.pattern.length;
   for (var part = 2 * reach; part < length; part *= 2) {
     final match = bracketRegex.firstMatch(getStart(part));
