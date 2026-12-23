@@ -270,11 +270,11 @@ src/vs/editor/common/encodedTokenAttributes.ts	donaco	verified	193	packages/dona
 src/vs/editor/common/inputMode.ts	donaco	todo	27			
 src/vs/editor/common/languageFeatureRegistry.ts	donaco	todo	244			
 src/vs/editor/common/languageSelector.ts	donaco	todo	159			
-src/vs/editor/common/languages.ts	donaco	todo	2718	packages/donaco/lib/src/editor/common/languages.dart		Only ILanguageIdCodec, which the tokens need, is in the Dart file
+src/vs/editor/common/languages.ts	donaco	todo	2718	packages/donaco/lib/src/editor/common/languages.dart		Only ILanguageIdCodec, which the tokens need, and ProviderId, VersionedExtensionId and FormattingOptions, which the types of the text model need, are in the Dart file
 src/vs/editor/common/languages/autoIndent.ts	donaco	todo	477			
 src/vs/editor/common/languages/defaultDocumentColorsComputer.ts	donaco	todo	152			
 src/vs/editor/common/languages/enterAction.ts	donaco	todo	65			
-src/vs/editor/common/languages/language.ts	donaco	todo	168			
+src/vs/editor/common/languages/language.ts	donaco	todo	168	packages/donaco/lib/src/editor/common/languages/language.dart		Only ILanguageSelection, which ITextModel needs, is in the Dart file
 src/vs/editor/common/languages/languageConfiguration.ts	donaco	partial	430	packages/donaco/lib/src/editor/common/languages/language_configuration.dart	packages/donaco/test/editor/test/common/modes/language_configuration_test.dart	The code is complete. Open: the test "language configurations priorities" of languageConfiguration.test.ts, which needs languageConfigurationRegistry.ts
 src/vs/editor/common/languages/languageConfigurationRegistry.ts	donaco	todo	480			
 src/vs/editor/common/languages/linkComputer.ts	donaco	todo	351			
@@ -291,7 +291,7 @@ src/vs/editor/common/languages/supports/onEnter.ts	donaco	verified	135	packages/
 src/vs/editor/common/languages/supports/richEditBrackets.ts	donaco	verified	483	packages/donaco/lib/src/editor/common/languages/supports/rich_edit_brackets.dart	packages/donaco/test/editor/test/common/modes/supports/rich_edit_brackets_test.dart	
 src/vs/editor/common/languages/supports/tokenization.ts	donaco	todo	469			
 src/vs/editor/common/languages/textToHtmlTokenizer.ts	donaco	todo	170			
-src/vs/editor/common/model.ts	donaco	todo	1633	packages/donaco/lib/src/editor/common/model.dart		Only what the text buffer, the piece tree, the interval tree, the tokens and the tree of brackets need is in the Dart file: the buffer interfaces, the edits they take and give, the types of a search, TrackedRangeStickiness, and of ITextModel the members tokenization, lineCount, getLineLength, languageId, options (with only tabSize), getLineContent and getLineFirstNonWhitespaceColumn. The text model needs the rest
+src/vs/editor/common/model.ts	donaco	verified	1633	packages/donaco/lib/src/editor/common/model.dart	packages/donaco/test/editor/test/common/model_test.dart	No upstream test covers it alone. ModelDecorationOptions, which takes the place of IModelDecorationOptions, is in model/text_model.dart
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.ts	donaco	todo	871			
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/ast.ts	donaco	verified	706	packages/donaco/lib/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/ast.dart	packages/donaco/test/editor/test/common/model/bracket_pair_colorizer/ast_test.dart	
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/beforeEditPositionMapper.ts	donaco	verified	143	packages/donaco/lib/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/before_edit_position_mapper.dart	packages/donaco/test/editor/test/common/model/bracket_pair_colorizer/before_edit_position_mapper_test.dart	
@@ -306,7 +306,7 @@ src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/smallImmut
 src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts	donaco	todo	396			
 src/vs/editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.ts	donaco	todo	128			
 src/vs/editor/common/model/bracketPairsTextModelPart/fixBrackets.ts	donaco	todo	85			
-src/vs/editor/common/model/decorationProvider.ts	donaco	todo	54			
+src/vs/editor/common/model/decorationProvider.ts	donaco	verified	54	packages/donaco/lib/src/editor/common/model/decoration_provider.dart	packages/donaco/test/editor/test/common/model_test.dart	No upstream test covers it
 src/vs/editor/common/model/editStack.ts	donaco	todo	451			
 src/vs/editor/common/model/fixedArray.ts	donaco	verified	77	packages/donaco/lib/src/editor/common/model/fixed_array.dart	packages/donaco/test/editor/test/common/model/fixed_array_test.dart	No upstream test covers it
 src/vs/editor/common/model/guidesTextModelPart.ts	donaco	todo	602			
@@ -318,14 +318,14 @@ src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	donaco	ver
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBufferBuilder.ts	donaco	verified	188	packages/donaco/lib/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder.dart	packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder_test.dart;packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_text_buffer_test.dart;packages/donaco/test/editor/test/common/model/lines_text_buffer/lines_text_buffer_builder_test.dart	
 src/vs/editor/common/model/pieceTreeTextBuffer/rbTreeBase.ts	donaco	verified	425	packages/donaco/lib/src/editor/common/model/piece_tree_text_buffer/rb_tree_base.dart	packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_text_buffer_test.dart;packages/donaco/test/editor/test/common/model/piece_tree_text_buffer/piece_tree_base_test.dart	
 src/vs/editor/common/model/prefixSumComputer.ts	donaco	verified	308	packages/donaco/lib/src/editor/common/model/prefix_sum_computer.dart	packages/donaco/test/editor/test/common/view_model/prefix_sum_computer_test.dart	
-src/vs/editor/common/model/textModel.ts	donaco	todo	2747	packages/donaco/lib/src/editor/common/model/text_model.dart	packages/donaco/test/editor/test/common/model/interval_tree_test.dart	Only ModelDecorationOptions is in the Dart file, with the five options that the interval tree needs. It takes them as they are: the port has to add what the constructor of upstream does with them. Its test file has the tests for the guess of an indentation, which are in indentation_guesser_test.dart until then; the one for computeIndentLevel from model.line.test.ts is in utils_test.dart
-src/vs/editor/common/model/textModelPart.ts	donaco	todo	20			
+src/vs/editor/common/model/textModel.ts	donaco	todo	2747	packages/donaco/lib/src/editor/common/model/text_model.dart	packages/donaco/test/editor/test/common/model/interval_tree_test.dart;packages/donaco/test/editor/test/common/model_test.dart	Only ModelDecorationOptions is in the Dart file. The colors of its options come with the theme. Its test file has the tests for the guess of an indentation, which are in indentation_guesser_test.dart until then; the one for computeIndentLevel from model.line.test.ts is in utils_test.dart
+src/vs/editor/common/model/textModelPart.ts	donaco	verified	20	packages/donaco/lib/src/editor/common/model/text_model_part.dart	packages/donaco/test/editor/test/common/model_test.dart	No upstream test covers it
 src/vs/editor/common/model/textModelSearch.ts	donaco	partial	555	packages/donaco/lib/src/editor/common/model/text_model_search.dart	packages/donaco/test/editor/test/common/model/text_model_search_test.dart	Only createFindMatch, isValidMatch and Searcher, which the piece tree needs. Open: SearchParams, TextModelSearch, isMultilineRegexSource and the upstream tests, which need the text model
 src/vs/editor/common/model/textModelStringEdit.ts	donaco	todo	61			
 src/vs/editor/common/model/textModelText.ts	donaco	todo	29			
 src/vs/editor/common/model/textModelTokens.ts	donaco	todo	559			
 src/vs/editor/common/model/tokens/abstractSyntaxTokenBackend.ts	donaco	todo	188			
-src/vs/editor/common/model/tokens/annotations.ts	donaco	todo	291			
+src/vs/editor/common/model/tokens/annotations.ts	donaco	verified	291	packages/donaco/lib/src/editor/common/model/tokens/annotations.dart	packages/donaco/test/editor/test/common/model/annotations_test.dart	Without serialize and deserialize; see port/notes/model.md
 src/vs/editor/common/model/tokens/tokenizationFontDecorationsProvider.ts	donaco	todo	160			
 src/vs/editor/common/model/tokens/tokenizationTextModelPart.ts	donaco	todo	321			
 src/vs/editor/common/model/tokens/tokenizerSyntaxTokenBackend.ts	donaco	todo	323			
@@ -374,9 +374,9 @@ src/vs/editor/common/services/treeViewsDndService.ts	donaco	todo	13
 src/vs/editor/common/services/unicodeTextModelHighlighter.ts	donaco	todo	257			
 src/vs/editor/common/standalone/standaloneEnums.ts	donaco	todo	1022			
 src/vs/editor/common/standaloneStrings.ts	donaco	todo	84			
-src/vs/editor/common/textModelBracketPairs.ts	donaco	todo	130			
-src/vs/editor/common/textModelEditSource.ts	donaco	todo	305			
-src/vs/editor/common/textModelEvents.ts	donaco	todo	638			
+src/vs/editor/common/textModelBracketPairs.ts	donaco	verified	130	packages/donaco/lib/src/editor/common/text_model_bracket_pairs.dart	packages/donaco/test/editor/test/common/model_test.dart	No upstream test covers it
+src/vs/editor/common/textModelEditSource.ts	donaco	verified	305	packages/donaco/lib/src/editor/common/text_model_edit_source.dart	packages/donaco/test/editor/test/common/text_model_edit_source_test.dart	No upstream test covers it.
+src/vs/editor/common/textModelEvents.ts	donaco	verified	638	packages/donaco/lib/src/editor/common/text_model_events.dart	packages/donaco/test/editor/test/common/text_model_events_test.dart	No upstream test covers it alone. Without the serialized events; see port/notes/model.md
 src/vs/editor/common/textModelGuides.ts	donaco	verified	72	packages/donaco/lib/src/editor/common/text_model_guides.dart	packages/donaco/test/editor/test/common/text_model_guides_test.dart	No upstream test covers it
 src/vs/editor/common/tokenizationRegistry.ts	donaco	todo	152			
 src/vs/editor/common/tokenizationTextModelPart.ts	donaco	verified	102	packages/donaco/lib/src/editor/common/tokenization_text_model_part.dart	packages/donaco/test/editor/test/common/core/line_tokens_test.dart	Only an interface and an enum, without upstream tests. The test implements it for getStandardTokenTypeAtPosition
@@ -398,7 +398,7 @@ src/vs/editor/common/viewLayout/linesLayout.ts	donaco	todo	920
 src/vs/editor/common/viewLayout/viewLayout.ts	donaco	todo	493			
 src/vs/editor/common/viewLayout/viewLineRenderer.ts	donaco	todo	1267			
 src/vs/editor/common/viewLayout/viewLinesViewportData.ts	donaco	todo	87			
-src/vs/editor/common/viewModel.ts	donaco	todo	453			
+src/vs/editor/common/viewModel.ts	donaco	todo	453	packages/donaco/lib/src/editor/common/view_model.dart		Only the two members of IViewModel that the text model calls are in the Dart file
 src/vs/editor/common/viewModel/glyphLanesModel.ts	donaco	todo	70			
 src/vs/editor/common/viewModel/inlineDecorations.ts	donaco	todo	296			
 src/vs/editor/common/viewModel/minimapTokensColorTracker.ts	donaco	todo	75			

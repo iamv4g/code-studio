@@ -1,5 +1,6 @@
 import 'package:donaco/src/base/common/errors.dart';
 import 'package:donaco/src/base/common/js_number.dart';
+import 'package:donaco/src/editor/common/core/misc/text_model_defaults.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/supports/language_brackets_configuration.dart';
 import 'package:donaco/src/editor/common/model.dart';
@@ -388,8 +389,15 @@ class _TextModel(final List<String> _lines) implements ITextModel {
   int queries = 0;
 
   @override
-  TextModelResolvedOptions get options =>
-      const TextModelResolvedOptions(tabSize: 4);
+  TextModelResolvedOptions get options => TextModelResolvedOptions(
+    tabSize: 4,
+    indentSize: .tabSize,
+    insertSpaces: true,
+    defaultEol: .lf,
+    trimAutoWhitespace: true,
+    bracketPairColorizationOptions:
+        kEditorModelDefaults.bracketPairColorizationOptions,
+  );
 
   @override
   String getLineContent(int lineNumber) => _lines[lineNumber - 1];

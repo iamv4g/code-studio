@@ -67,11 +67,12 @@ class IntervalTreeScenario extends Scenario {
     final tree = trees[which];
     final nodes = allNodes[which];
     ModelDecorationOptions options() => ModelDecorationOptions(
+      description: 'test',
       stickiness: TrackedRangeStickiness.values[place % 4],
       className: _classNames[className],
       glyphMarginClassName: flag(0) ? 'x' : null,
       collapseOnReplaceEdit: flag(1),
-      affectsFont: flag(2),
+      fontSize: flag(2) ? '1px' : null,
     );
     final node = nodes.isEmpty ? null : nodes[place % nodes.length];
     List<IntervalNode>? found;

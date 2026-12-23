@@ -48,6 +48,31 @@
 - **Do not replace `Searcher` by `RegExp.matchesFrom`** of `base/common/reg_exp.dart`. After an empty match `Searcher` steps over a surrogate pair also without the flag `u`, and it stops at a match that reaches the end of the text.
 - **A stored `RegExp` has the flag `g` upstream.** Every pattern of Dart can be searched from any place, so that `SearchData` does not check it.
 
+## Types of the text model
+
+`model.ts`, `textModelEvents.ts`, `textModelEditSource.ts`, `textModelBracketPairs.ts`, `model/decorationProvider.ts` and `model/tokens/annotations.ts`
+
+- **A caller creates a `ModelDecorationOptions` at once.** Upstream's text model takes any object with the options and turns it into that class, which cleans the names of classes and drops empty ones. Here its constructor does the same, so that `register`, `createDynamic` and `ModelDecorationInjectedTextOptions` are left out.
+- **The options of the two decoration providers are cleaned too.** Upstream's providers for the colors of brackets and for the fonts of tokens hand out plain objects. Their names of classes are valid already; the limit of 300 for `lineHeight` is new for the second one.
+- **`affectsFont` can be given,** because the provider for the fonts of tokens sets it without an option of a font. Upstream's text model ignores it in the options that it gets, and only looks at those of the font. No upstream test expects that: `inlineDecorations.test.ts` gives the flag to the computer of the decorations, and `viewModelDecorations.test.ts` compares two view models of one text model.
+- **A decoration provider always gets an `ownerId`.** `TextModel` passes one in every call. Upstream's provider for the colors of brackets returns nothing without one, but all brackets for 0.
+- **The tooltip of a line decoration is the text as it was given.** Upstream encodes it for HTML in the constructor, because `linesDecorations.ts` writes it into HTML. A view that writes HTML has to encode it itself.
+- **A color of a decoration is a `DecorationColor`,** one of the theme or a fixed one. Upstream takes a `ThemeColor` or a text in CSS, for which there is `EditorColor.parse`. An empty text is null. The classes with a color only keep it; what they do with the theme comes with the theme.
+- **A list of messages takes the place of one message or a list,** and a flag that upstream leaves undefined or null is false.
+- **`SingleEditOperation` has the members of `IIdentifiedSingleEditOperation` too,** because upstream passes the plain edit where the other is asked for.
+- **`IndentSize.tabSize` is upstream's text `'tabSize'`.** `TextModelResolvedOptions` keeps the size as it was given, which also says whether it follows the tab.
+- **`findMatches` has no flag for the editable range,** which `TextModel` does not look at.
+- **The defaults of the optional parameters are not in the interfaces,** `ITextModel`, `IBracketPairsTextModelPart`, `IDecorationProvider` and `IGlyphMarginLanesModel`, only in their comments; [style.md](style.md) says why. The classes that implement them have to set them and need a test for each: false for a flag, and in `TextModel` 0 for an owner and `.textDefined` for the end of a line. `textModel.ts`, `bracketPairsImpl.ts` and `piece_tree_text_buffer.dart` have the same values; the two decoration providers and `glyphLanesModel.ts` take a missing flag for false without declaring it.
+- **`setValue` and `setLanguage` are two methods each,** the second one for a snapshot and for an `ILanguageSelection`.
+- **`matchBracket` returns the two ranges without names.** With a tree of brackets the opening one is first, without it the one at the position.
+- **`ModelRawChange` is a sealed class** instead of `RawContentChangedType`: `containsEvent<ModelRawFlush>()`. The two events that a view model gets have a sealed class in common.
+- **`ModelLineHeightChangedEvent.affects` only takes a range.** For a position, `Range.fromPositions(position)` gives the same.
+- **`LineHeightChangingDecoration.toKey` and that of `LineFontChangingDecoration` are the getter `key`.** The two have no `==`: `SetWithKey` keeps the last one of those with one key, a `Set` of Dart the first. Upstream also puts them into an ordinary `Set`, which keeps all.
+- **The metadata of a `TextModelEditSource` is a map,** not a sealed class for each source, because `toKey` goes through all properties by name and level. A property without a value that the filter asks for is written as `null`, upstream as `undefined`.
+- **What only the workbench sends to a worker or to extensions is left out:** `serialize` and `deserialize` of `AnnotationsUpdate`, the two functions for the options of a font, and `ISerializedModelContentChangedEvent`. No file of the units in scope calls them, and an isolate sends objects as they are.
+- **An `AnnotatedString` copies the list it is made from.** Upstream changes that list.
+- **An empty annotation takes the one before it along** when a range starts there, as upstream. If there is none before it, upstream counts from the end of the list and replaces the wrong annotations; here only the empty one is taken. `applyEdit` drops annotations that become empty, so that only a caller can set one.
+
 ## Tree of brackets
 
 `model/bracketPairsTextModelPart/bracketPairsTree`

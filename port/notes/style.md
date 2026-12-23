@@ -42,6 +42,7 @@ Agreed with the owner on 2026-12-23, for constructors and functions alike:
 - **`===` between objects becomes `identical`**, not `==`, unless both sides give the same answer. A `Set` or `Map` keyed by objects becomes `Set.identity()` or `Map.identity()`. This also holds for shared code such as observables. The compiler does not find a mistake here.
 - **Hot code** (piece tree, tokens, rendering of a line) keeps typed lists, bit fields and loops where upstream uses them for speed. An extension type costs nothing there; an object or a record for each character does.
 - **A constant class sets a field with a conditional value (`a ? b : c`) in `this : ...`**, not at the field: the analyzer of Dart 3.14.3 rejects the latter in constants, although the compilers accept it.
+- **An abstract method declares no default for an optional parameter.** Dart does not ask for one there and takes that of the implementation, so that a value could only disagree with it. The comment says what counts without a value, and the implementation has a test for it.
 - **Comments** name parameters and members in brackets, `[range]`, so that editors link them.
 
 `packages/analysis_options.yaml` has the lints for this. They do not find everything: a class that could have a primary constructor needs a reader.
