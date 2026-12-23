@@ -41,7 +41,65 @@ src/vs/base/test/common/lifecycle.test.ts	deleteAndLeak should return undefined 
 src/vs/base/test/common/lifecycle.test.ts	values should iterate over all values	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/lifecycle.test.ts	Symbol.iterator should allow for-of iteration	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/lifecycle.test.ts	dispose should call all child disposes even if a child throws on dispose	Upstream has two tests of this name. The one of DisposableStore is ported, the one of DisposableSet is not, see the rows above.
-src/vs/base/test/common/lifecycle.test.ts	throws if an event subscription is not cleaned up	Needs Emitter of event.ts, which is not ported yet. The row goes and the test comes with that port; until then lifecycle.ts is partial.
-src/vs/base/test/common/lifecycle.test.ts	does not throw if all event subscriptions are cleaned up	Needs Emitter of event.ts, which is not ported yet. The row goes and the test comes with that port; until then lifecycle.ts is partial.
 src/vs/base/test/common/lifecycle.test.ts	normal case	Tests thenIfNotDisposed, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/lifecycle.test.ts	disposed before promise resolves	Tests thenIfNotDisposed, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	fromAbortSignal reflects current and future cancellation	Tests a conversion between a token and an AbortSignal of JavaScript, which Dart does not have. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	fromAbortSignal stops forwarding after lifetime disposal	Tests a conversion between a token and an AbortSignal of JavaScript, which Dart does not have. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	toAbortSignal reflects current and future cancellation	Tests a conversion between a token and an AbortSignal of JavaScript, which Dart does not have. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	toAbortSignal stops forwarding after lifetime disposal	Tests a conversion between a token and an AbortSignal of JavaScript, which Dart does not have. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	abortOnDispose aborts when the store is disposed	Tests a conversion between a token and an AbortSignal of JavaScript, which Dart does not have. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	empty pool token is not cancelled	Tests CancellationTokenPool, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	pool token cancels when all tokens are cancelled	Tests CancellationTokenPool, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	pool token fires cancellation event when all tokens are cancelled	Tests CancellationTokenPool, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	adding already cancelled token counts immediately	Tests CancellationTokenPool, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	adding single already cancelled token cancels pool immediately	Tests CancellationTokenPool, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	adding token after pool is done has no effect	Tests CancellationTokenPool, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	single token pool behaviour	Tests CancellationTokenPool, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/cancellation.test.ts	pool with only cancelled tokens	Tests CancellationTokenPool, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	DebounceEmitter	Tests DebounceEmitter, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	Microtask Emitter	Tests MicrotaskEmitter, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	event has waitUntil-function	Tests AsyncEmitter, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	sequential delivery	Tests AsyncEmitter, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	sequential, in-order delivery	Tests AsyncEmitter, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	catch errors	Tests AsyncEmitter, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should not buffer when not wrapped	Tests EventBufferer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should buffer when wrapped	Tests EventBufferer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should buffer events	Tests Event.buffer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should buffer events on next tick	Tests Event.buffer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should fire initial buffer events	Tests Event.buffer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	works	Tests EventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	multiplexer dispose works	Tests EventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	event dispose works	Tests EventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	mutliplexer event dispose works	Tests EventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	hot start works	Tests EventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	cold start works	Tests EventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	late add works	Tests EventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	add dispose works	Tests EventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should fire events for initial items	Tests DynamicListEventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should fire events for added items	Tests DynamicListEventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should not fire events for removed items	Tests DynamicListEventMultiplexer, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	latch	Tests Event.latch, which no file of the units in scope uses; the latch of Event.chain is tested by 'latches'. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should input work	Tests Relay, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should Relay dispose work	Tests Relay, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should not fire after a listener is disposed with undefined or []	Tests Event.accumulate, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should accumulate a single event	Tests Event.accumulate, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	should accumulate multiple events	Tests Event.accumulate, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	leading only	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	trailing only	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	both leading and trailing	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	only leading edge if no subsequent events	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	microtask delay	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	merge function accumulates values	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	rapid consecutive throttle periods	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	default parameters	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	disposal cleans up	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	no events during throttle with trailing=false	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	neither leading nor trailing	Tests Event.throttle, which no file of the units in scope uses. See port/notes/base.md.
+src/vs/base/test/common/event.test.ts	resolves on first event	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
+src/vs/base/test/common/event.test.ts	disposes listener after resolution	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
+src/vs/base/test/common/event.test.ts	adds to DisposableStore	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
+src/vs/base/test/common/event.test.ts	adds to disposables array	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
+src/vs/base/test/common/event.test.ts	cancel removes from DisposableStore	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
+src/vs/base/test/common/event.test.ts	cancel removes from disposables array	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
+src/vs/base/test/common/event.test.ts	cancel does not resolve promise	Tests Event.toPromise, which returns a CancelablePromise of base/common/async.ts. It comes with that file; until then event.ts is partial.
+src/vs/base/test/common/event.test.ts	fromObservable	Tests Event.fromObservable, which needs the observables. It comes with them; until then event.ts is partial.

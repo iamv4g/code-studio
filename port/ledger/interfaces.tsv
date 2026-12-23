@@ -1,8 +1,18 @@
 upstream	interface	decision	dart	reason
+src/vs/base/common/cancellation.ts	CancellationToken	value	CancellationToken	A class with the constants none and cancelled; in the sources only cancellation.ts implements it, with MutableToken. A test of the observables builds one from an event and can implement the class.
 src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signature: the function type `ErrorListener`, which also gets the stack trace.
 src/vs/base/common/errors.ts	ErrorListenerUnbind	omitted		Only a call signature: `void Function()`.
 src/vs/base/common/errors.ts	SerializedError	omitted		Only transformErrorForSerialization, its counterpart and worker/webWorker.ts use it, and they are not ported. See port/notes/base.md.
 src/vs/base/common/errors.ts	V8CallSite	omitted		Describes the stack traces of the JavaScript engine V8.
+src/vs/base/common/event.ts	EmitterOptions	omitted		The options are named parameters of the constructor of `Emitter`.
+src/vs/base/common/event.ts	Event	value	Event	Only a call signature: a class around the function, so that once, filter, debounce and chain are methods.
+src/vs/base/common/event.ts	EventDeliveryQueue	value	EventDeliveryQueue	Upstream hides the members of its one class behind this interface; in Dart they are private.
+src/vs/base/common/event.ts	IDynamicListEventMultiplexer	omitted		Only for DynamicListEventMultiplexer, which no file of the units in scope uses.
+src/vs/base/common/event.ts	IValueWithChangeEvent	contract	IValueWithChangeEvent	Two classes of event.ts and one of the observables implement it.
+src/vs/base/common/event.ts	IWaitUntil	omitted		Only for AsyncEmitter, which no file of the units in scope uses.
+src/vs/base/common/event.ts	Event.IChainableSythensis	value	ChainableSynthesis	Only ChainableSynthesis of event.ts implements it.
+src/vs/base/common/event.ts	Event.NodeEventEmitter	omitted		Only for the events of Node.
+src/vs/base/common/event.ts	Event.DOMEventEmitter	omitted		Only for the events of the DOM.
 src/vs/base/common/lifecycle.ts	DisposableInfo	value	DisposableInfo	
 src/vs/base/common/lifecycle.ts	IDisposable	contract	IDisposable	
 src/vs/base/common/lifecycle.ts	IDisposableTracker	contract	IDisposableTracker	

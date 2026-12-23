@@ -4,7 +4,9 @@
 /// libraries, so that both Flutter and Jaspr views can be built on it.
 library;
 
+export 'src/base/common/cancellation.dart';
 export 'src/base/common/errors.dart';
+export 'src/base/common/event.dart';
 export 'src/base/common/lifecycle.dart';
 export 'src/editor/common/core/character_classifier.dart';
 export 'src/editor/common/core/edit_operation.dart';

@@ -3,17 +3,21 @@ library;
 
 import 'scenario.dart';
 import 'scenarios/arrays_find.dart';
+import 'scenarios/cancellation.dart';
 import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
 import 'scenarios/column_range.dart';
+import 'scenarios/debounce.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
+import 'scenarios/event.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/lifecycle.dart';
 import 'scenarios/line_edit.dart';
 import 'scenarios/line_range.dart';
 import 'scenarios/line_tokens.dart';
+import 'scenarios/linked_list.dart';
 import 'scenarios/live_map.dart';
 import 'scenarios/model_utils.dart';
 import 'scenarios/multiline_tokens.dart';
@@ -37,25 +41,29 @@ import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
   ArraysFindScenario(),
+  CancellationScenario(),
   CharCodeScenario(),
   CharacterClassifierScenario(),
   ColumnRangeScenario(),
   ContiguousTokensScenario(),
+  DebounceScenario(),
   EditOperationScenario(),
   EolCounterScenario(),
   ErrorsScenario(),
+  EventScenario(),
   IntervalTreeScenario(),
   LifecycleScenario(),
   LineEditScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
+  LinkedListScenario(),
   LiveMapScenario(),
   ModelUtilsScenario(),
   OffsetRangeScenario(),
   PieceTreeScenario(),
   PositionScenario(),
-  RangeScenario(),
   RangeMappingScenario(),
+  RangeScenario(),
   RectScenario(),
   RgbaScenario(),
   SelectionScenario(),

@@ -1,17 +1,21 @@
 // Runs the original TypeScript. Usage: node upstream.mjs <cases.jsonl> <results.jsonl>
 import { runBatches } from '../batches.mjs';
 import { arraysFind } from './arraysFind.js';
+import { cancellation } from './cancellation.js';
 import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
 import { columnRange } from './columnRange.js';
+import { debounce } from './debounce.js';
 import { editOperation } from './editOperation.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
+import { event } from './event.js';
 import { intervalTree } from './intervalTree.js';
 import { lifecycle } from './lifecycle.js';
 import { lineEdit } from './lineEdit.js';
 import { lineRange } from './lineRange.js';
 import { lineTokens } from './lineTokens.js';
+import { linkedList } from './linkedList.js';
 import { liveMap } from './liveMap.js';
 import { modelUtils } from './modelUtils.js';
 import { contiguousTokens, sparseTokens } from './multilineTokens.js';
@@ -35,18 +39,22 @@ import { words } from './words.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
 	arraysFind,
+	cancellation,
 	charCode,
 	characterClassifier,
 	columnRange,
 	contiguousTokens,
+	debounce,
 	editOperation,
 	eolCounter,
 	errors,
+	event,
 	intervalTree,
 	lifecycle,
 	lineEdit,
 	lineRange,
 	lineTokens,
+	linkedList,
 	liveMap,
 	modelUtils,
 	offsetRange,

@@ -127,3 +127,15 @@ To find the Dart form of an upstream call:
 | `SparseMultilineTokens.create(line, tokens)` | `SparseMultilineTokens(line, tokens)` |
 | `const [a, b] = tokens.split(range)`, `getRange()`, `isEmpty()` | `final (:before, :after) = tokens.split(range)`, `range`, `isEmpty` |
 | `tokenization.setSemanticTokens(tokens, isComplete)`, `getLanguageId()` | `tokenization.setSemanticTokens(tokens, isComplete: ...)`, `languageId` |
+| `event(listener)`, `event(this.f, this, store)` | `event.listen(listener)`, `store.add(event.listen(_f))` |
+| `emitter.fire()` of an `Event<void>` | `emitter.fire(null)` |
+| `emitter.hasListeners()` | `emitter.hasListeners` |
+| `Event.None`, `Event.any(a, b)` | `Event.none`, `Event.any([a, b])` |
+| `Event.once(event)`, `Event.filter(event, test, store)` | `event.once()`, `event.filter(test, store)` |
+| `Event.debounce(event, merge, 50, true)` | `event.debounce(merge, delay: Duration(milliseconds: 50), leading: true)` |
+| `Event.debounce(event, merge, MicrotaskDelay)` | `event.debounce(merge, delay: null)` |
+| `Event.chain(event, $ => $.map(f))` | `event.chain((chain) => chain.map(f))` |
+| `Event.runAndSubscribe(event, handler, initial)` | `event.runAndSubscribe(handler, initial)` |
+| `new Emitter({ deliveryQueue: queue })`, `createEventDeliveryQueue()` | `Emitter(deliveryQueue: queue)`, `EventDeliveryQueue()` |
+| `CancellationToken.None`, `CancellationToken.Cancelled` | `CancellationToken.none`, `CancellationToken.cancelled` |
+| `list.size`, `list.isEmpty()` of a `LinkedList` | `list.length`, `list.isEmpty` |
