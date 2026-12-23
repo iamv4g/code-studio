@@ -14,6 +14,7 @@ import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
 import 'scenarios/debounce.dart';
 import 'scenarios/edit_operation.dart';
+import 'scenarios/edit_stack.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
@@ -46,6 +47,7 @@ import 'scenarios/text_change.dart';
 import 'scenarios/text_edit.dart';
 import 'scenarios/text_length.dart';
 import 'scenarios/text_model_events.dart';
+import 'scenarios/text_model_search.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
 import 'scenarios/unicode.dart';
@@ -69,6 +71,7 @@ const scenarios = <Scenario>[
   ContiguousTokensStoreScenario(),
   DebounceScenario(),
   EditOperationScenario(),
+  EditStackScenario(),
   EolCounterScenario(),
   ErrorsScenario(),
   EventScenario(),
@@ -105,6 +108,7 @@ const scenarios = <Scenario>[
   TextLengthScenario(),
   TextModelEditSourceScenario(),
   TextModelEventsScenario(),
+  TextModelSearchScenario(),
   TokenizationRegistryScenario(),
   UintScenario(),
   UndoRedoScenario(),

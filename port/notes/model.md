@@ -25,6 +25,8 @@
 - **`getCharacterCountInRange` throws for a column after the end of its line** when the buffer has more than basic ASCII, where upstream counts such columns. `TextModel` validates the range before.
 - **`_getInverseEditRange` is not ported**: nothing calls it.
 - **`InternalModelContentChange` extends `ModelContentChange`** of `mirrorTextModel.ts`, as upstream's interfaces do. Neither has `==`: nothing in the editor compares two of them.
+- **The functions of `textModel.ts` that create a factory** are in `text_model.dart`. `createTextBuffer` is left out: it is `factory.create(defaultEol)`.
+- **`createTextBufferFactoryFromStream` takes a `Stream<String>` and returns a `Future`,** which gives an error of the stream on. Its comment says what the caller must do when it decodes bytes: keep U+FEFF, which `utf8.decoder` of Dart drops, and allow malformed bytes.
 
 ## Interval tree
 
@@ -47,6 +49,19 @@
 - **`Searcher` keeps `lastIndex` itself**, because a `RegExp` of Dart has none. A search that fails sets it to 0, as in JavaScript.
 - **Do not replace `Searcher` by `RegExp.matchesFrom`** of `base/common/reg_exp.dart`. After an empty match `Searcher` steps over a surrogate pair also without the flag `u`, and it stops at a match that reaches the end of the text.
 - **A stored `RegExp` has the flag `g` upstream.** Every pattern of Dart can be searched from any place, so that `SearchData` does not check it.
+- **`TextModelSearch` is a class with the model in it,** and its functions are methods. It takes any `ITextModel`, not only the class `TextModel`, so that the two files do not import each other. So does `EditStack`.
+- **Whether casing makes a difference is asked with `\p{Changes_When_Casemapped}`.** Upstream compares `toLowerCase` with `toUpperCase` of the text, and searches without a pattern when they are equal. On the Dart VM they are also equal for 987 letters that have a case, so that a search for the Georgian `ა` without matching case would miss `Ა`. The property gives what JavaScript gives, compared for all characters with Node 26.5.
+- **Positions and ranges have to be in the text.** All callers are in `textModel.ts`, which validates them first.
+- **`Searcher` is made once for each search,** upstream once for each line, and the backward search makes a `FindMatch` only for the last match of a line.
+- **The backward search over several lines gives the last of the first 9990 matches,** as upstream, also when there are more before the start.
+
+## Undo stack: `editStack.ts`
+
+- **`EditStackElement` is a sealed class** with the members that upstream's two classes share, in the place of their union and of `isEditStackElement`: `element is EditStackElement`.
+- **`setModel` takes a model, and `releaseModel` a resource.** Upstream's `setModel` takes both. With a resource the element lets go of the model and keeps only its address.
+- **Nothing is appended to an element after `undo`, `redo` or `heapSize`,** as upstream, because they turn its changes into bytes. `open` turns them back.
+- **A state of the cursors that was null is an empty list after that,** as upstream. So `applyUndo` and `applyRedo` get an empty list, not null.
+- **The numbers are written with `ByteData`** instead of the functions of `buffer.ts`, big endian as there. The scenario `editStack` compares the bytes.
 
 ## Types of the text model
 
@@ -95,10 +110,8 @@
 
 An entry moves to the section of its unit when that is ported.
 
-`textModel.ts` without tokens and brackets, `editStack.ts`, and the rest of `textModelSearch.ts`:
+`textModel.ts` without tokens and brackets:
 
-- **`createTextBufferFactoryFromStream` takes a `Stream<String>` and returns a `Future<ITextBufferFactory>`.** Its comment has to say what the caller must do when it decodes bytes: the first chunk begins with U+FEFF if the file has a byte order mark, which `utf8.decoder` of Dart drops, and invalid bytes are U+FFFD, with `allowMalformed`. Two tests of our own: a first chunk with U+FEFF, and a stream that ends with an error, which the future has to give on.
-- **`editStack.ts` writes its selections and changes with `ByteData`** instead of the functions of `buffer.ts`. Its elements need the undo service, which is there.
 - **`TextModel.findMatches` finds 999 matches** if it is given no limit. `TextModelSearch.findMatches` always gets one. The constant of the same name in `textModelSearch.ts` is only for the search backward over several lines, which takes ten times as many, 9990.
 - **`DidChangeDecorationsEmitter` keeps the last of the changes with one `key`** for the height and the font of a line; see `LineHeightChangingDecoration.toKey` above.
 - **The constructor of `TextModel` makes all its parts:** the tokens, the fonts of the tokens, the pairs of brackets with their decorations, and the guides. `tokenizationTextModelPart.ts`, `tokenizationFontDecorationsProvider.ts`, `bracketPairsImpl.ts`, `colorizedBracketPairsDecorationProvider.ts` and `guidesTextModelPart.ts` are `todo`, so that private classes in `text_model.dart` stand in for them first:
@@ -108,12 +121,13 @@ An entry moves to the section of its unit when that is ported.
   - The upstream tests that need real tokens or brackets are open at those units, not excused. Read a test to decide whether it needs them, not its imports.
   - The comparison with upstream leaves out what they answer, and says so.
 - **Its services become parameters of the constructor.** The undo service and the registry of configurations are there, the latter for tests as `TestLanguageConfigurationService`. Of `ILanguageService` it only calls `requestRichLanguageFeatures`, so that a test needs no `LanguageService`. The instantiation service only makes the part for the tokens and falls away. The many services of upstream's helper `testTextModel.ts` are mostly for tests of other units.
-- **Two upstream tests and one file of them are open until there is a text model**, and the ledger rows of their units are partial because of them: "Basic" of `tokenizer.test.ts`, which runs in `tokenizer_test.dart` on the document itself and there has to get the text model and the line `// Upstream:`; "issue #147944" of `tokensStore.test.ts`; and all of `textModelSearch.test.ts`. The tests for the guess of an indentation are in `indentation_guesser_test.dart` and belong to `textModel.test.ts`.
+- **`textModelSearch.test.ts` runs on `BufferTextModel` until there is a text model.** Then it gets the text model, and its row can become verified. The tests for the guess of an indentation are in `indentation_guesser_test.dart` and belong to `textModel.test.ts`.
 - **What a line of code costs with a long line** is in [languages.md](languages.md), "What to look for". `textModelSearch.ts` goes from match to match too, but cuts the text only once before.
 - **`TextModel` is an `ITokenizerSource` through `ITextModel`.** The tokens it gives may end before the text of a line; the tokenizer of the brackets can take that.
 
 `model/tokens`:
 
+- **Two upstream tests wait for `tokenizationTextModelPart.ts`**, and the ledger rows of their units are partial because of them. "Basic" of `tokenizer.test.ts` needs the tokens of a tokenizer; it runs in `tokenizer_test.dart` on the document itself and there has to get the text model and the line `// Upstream:`. "issue #147944" of `tokensStore.test.ts` sets semantic tokens and asks for a word.
 - **The parts with observables wait for `base/common/observable`**, which is a unit of its own.
 - **Tree-sitter comes later.** Its units stay `todo` and `tokenizationTextModelPart.ts` becomes partial with a note, but the place where it chooses between the two ways to get tokens has to stay recognizable.
 

@@ -2,7 +2,7 @@ import 'package:donaco/src/base/common/path.dart';
 
 import '../scenario.dart';
 
-/// Covers `normalize` and `join` of `path.ts`, in both styles.
+/// Covers `normalize`, `join` and `basename` of `path.ts`, in both styles.
 class PathScenario extends Scenario {
   const PathScenario();
 
@@ -27,7 +27,14 @@ class PathScenario extends Scenario {
     return [
       for (final style in PathStyle.values) ...[
         style.join(paths),
-        for (final path in paths) style.normalize(path),
+        for (final path in paths) ...[
+          style.normalize(path),
+          style.basename(path),
+          for (final other in paths)
+            // Also a suffix of the path itself
+            for (final suffix in [other, path.substring(path.length ~/ 2)])
+              style.basename(path, suffix),
+        ],
       ],
     ];
   }

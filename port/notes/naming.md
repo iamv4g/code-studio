@@ -225,3 +225,8 @@ To find the Dart form of an upstream call:
 | `autorunWithStore((reader, store) => ...)` | `autorun((reader) {...})` with `reader.store` |
 | `recordChanges({ a, b })`, `changes.a`, `change.key` | `recordChanges([a, b])`, `changes.valueOf(a)`, `change.observable` |
 | `Event.fromObservable(obs, store)`, `Event.fromObservableLight(obs)` | `Event.fromObservable(obs, store)`, `Event.fromObservableLight(obs)` |
+| `TextModelSearch.findMatches(model, params, range, captureMatches, limit)` and the others | `TextModelSearch(model).findMatches(params, range, captureMatches: ..., limitResultCount: ...)` |
+| `new SearchParams(text, isRegex, matchCase, wordSeparators)` | `SearchParams(text, isRegex: ..., matchCase: ..., wordSeparators: ...)` |
+| `isEditStackElement(element)` | `element is EditStackElement` |
+| `element.setModel(uri)`, `getMissingModels()`, `setDelegate(delegate)` | `element.releaseModel(uri)`, `missingModels`, `delegate = delegate` |
+| `createTextBuffer(text, defaultEOL)` | `createTextBufferFactory(text).create(defaultEol)` |

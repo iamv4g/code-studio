@@ -110,7 +110,6 @@ src/vs/base/test/common/color.test.ts	should return a color that meets the contr
 src/vs/base/test/common/path.test.ts	dirname	Tests dirname of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
 src/vs/base/test/common/path.test.ts	extname	Tests extname of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
 src/vs/base/test/common/path.test.ts	resolve	Tests resolve of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
-src/vs/base/test/common/path.test.ts	basename	Tests basename of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
 src/vs/base/test/common/path.test.ts	relative	Tests relative of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
 src/vs/base/test/common/path.test.ts	isAbsolute	Tests isAbsolute of path.ts, which is not ported yet. It comes with the first unit that needs it; until then path.ts is partial.
 src/vs/base/test/common/path.test.ts	path	Tests the constants sep and delimiter of path.ts, which are not ported yet. They come with the first unit that needs them; until then path.ts is partial.

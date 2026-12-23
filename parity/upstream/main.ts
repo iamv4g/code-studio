@@ -12,6 +12,7 @@ import { color } from './color.js';
 import { columnRange } from './columnRange.js';
 import { debounce } from './debounce.js';
 import { editOperation } from './editOperation.js';
+import { editStack } from './editStack.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
@@ -44,6 +45,7 @@ import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
 import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
+import { textModelSearch } from './textModelSearch.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
@@ -67,6 +69,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	contiguousTokensStore,
 	debounce,
 	editOperation,
+	editStack,
 	eolCounter,
 	errors,
 	event,
@@ -103,6 +106,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textLength,
 	textModelEditSource,
 	textModelEvents,
+	textModelSearch,
 	tokenizationRegistry,
 	uint,
 	undoRedo,
