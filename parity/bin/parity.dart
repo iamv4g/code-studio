@@ -1,9 +1,13 @@
 /// Compares the Dart port with the original TypeScript on generated inputs.
 ///
 /// Usage: dart run parity/bin/parity.dart [--seed=N] [--cases=N]
+///     [--upstream-only]
 ///
 /// The number of inputs per scenario defaults to `port/gates.json`. Needs
 /// `upstream/` and `npm ci --prefix parity`.
+///
+/// With `--upstream-only` it stores the inputs and the upstream results for
+/// `tools/mutate.dart` and compares nothing.
 library;
 
 import 'dart:convert';
@@ -21,12 +25,15 @@ Future<void> main(List<String> arguments) async {
   final gate = gates['parity']! as Map<String, Object?>;
   var seed = 1;
   var count = gate['casesPerScenario']! as int;
+  var upstreamOnly = false;
   for (final argument in arguments) {
     switch (argument.split('=')) {
       case ['--seed', final value]:
         seed = int.parse(value);
       case ['--cases', final value]:
         count = int.parse(value);
+      case ['--upstream-only']:
+        upstreamOnly = true;
       default:
         stderr.writeln('Unknown argument $argument');
         exit(64);
@@ -48,26 +55,35 @@ Future<void> main(List<String> arguments) async {
           '"useDefineForClassFields":false}}',
       '--outfile=${build.path}/upstream.mjs',
     ]),
-    _run('dart', [
-      'compile',
-      'js',
-      '-O1',
-      '-o',
-      '${build.path}/port.js',
-      'parity/web/main.dart',
-    ]),
+    if (!upstreamOnly)
+      _run('dart', [
+        'compile',
+        'js',
+        '-O1',
+        '-o',
+        '${build.path}/port.js',
+        'parity/web/main.dart',
+      ]),
   ]);
   final expectedPath = '${build.path}/upstream.jsonl';
   final webPath = '${build.path}/web.jsonl';
   await Future.wait([
     _run('node', ['${build.path}/upstream.mjs', casesPath, expectedPath]),
-    _run('node', [
-      'parity/web/run.mjs',
-      '${build.path}/port.js',
-      casesPath,
-      webPath,
-    ]),
+    if (!upstreamOnly)
+      _run('node', [
+        'parity/web/run.mjs',
+        '${build.path}/port.js',
+        casesPath,
+        webPath,
+      ]),
   ]);
+  if (upstreamOnly) {
+    stdout.writeln(
+      '${scenarios.length} scenarios, $count inputs each, seed $seed: stored '
+      'the upstream results, compared nothing.',
+    );
+    return;
+  }
 
   final onVm = <Mismatch>[];
   final onWeb = <Mismatch>[];

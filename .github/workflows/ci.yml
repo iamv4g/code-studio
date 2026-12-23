@@ -81,27 +81,19 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: npm ci --prefix parity --no-audit --no-fund
       - run: dart run tools/fetch_upstream.dart
-      - name: Same results as upstream
-        run: dart run parity/bin/parity.dart
+      # The job `parity` compares them with the port.
+      - name: Upstream results
+        run: dart run parity/bin/parity.dart --upstream-only
       - name: Faults are noticed
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           PART: ${{ matrix.part }}
         run: dart run tools/mutate.dart "--part=$PART" "--jobs=$(nproc)" "--changed=$BASE"
 
-  # `main` requires this check. It must fail, not be skipped, when a part of the
-  # faults fails: GitHub takes a skipped check for a passed one.
-  gates:
-    needs: faults
-    if: always()
+  parity:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - name: Faults are noticed
-        if: github.event_name == 'pull_request'
-        env:
-          FAULTS: ${{ needs.faults.result }}
-        run: test "$FAULTS" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -117,3 +109,21 @@ jobs:
       - run: dart run tools/fetch_upstream.dart
       - name: Same results as upstream
         run: dart run parity/bin/parity.dart
+
+  # `main` requires this check. It must fail, not be skipped, when the comparison
+  # or a part of the faults fails: GitHub takes a skipped check for a passed one.
+  gates:
+    needs: [parity, faults]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Same results as upstream
+        env:
+          PARITY: ${{ needs.parity.result }}
+        run: test "$PARITY" = success
+      - name: Faults are noticed
+        if: github.event_name == 'pull_request'
+        env:
+          FAULTS: ${{ needs.faults.result }}
+        run: test "$FAULTS" = success
