@@ -15,7 +15,9 @@ import { rangeMapping } from './rangeMapping.js';
 import { rect } from './rect.js';
 import { rgba } from './rgba.js';
 import { selection } from './selection.js';
+import { stringEdit } from './stringEdit.js';
 import { stringsScenario } from './strings.js';
+import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
 import { uint } from './uint.js';
 import { unicode } from './unicode.js';
@@ -36,7 +38,9 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	rect,
 	rgba,
 	selection,
+	stringEdit,
 	strings: stringsScenario,
+	textEdit,
 	textLength,
 	uint,
 	unicode,

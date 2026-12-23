@@ -17,7 +17,9 @@ import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
 import 'scenarios/selection.dart';
+import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
+import 'scenarios/text_edit.dart';
 import 'scenarios/text_length.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/unicode.dart';
@@ -38,7 +40,9 @@ const scenarios = <Scenario>[
   RectScenario(),
   RgbaScenario(),
   SelectionScenario(),
+  StringEditScenario(),
   StringsScenario(),
+  TextEditScenario(),
   TextLengthScenario(),
   UintScenario(),
   UnicodeScenario(),

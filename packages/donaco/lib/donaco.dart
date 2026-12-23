@@ -7,6 +7,10 @@ library;
 export 'src/base/common/errors.dart';
 export 'src/editor/common/core/character_classifier.dart';
 export 'src/editor/common/core/edit_operation.dart';
+export 'src/editor/common/core/edits/edit.dart';
+export 'src/editor/common/core/edits/length_edit.dart';
+export 'src/editor/common/core/edits/string_edit.dart';
+export 'src/editor/common/core/edits/text_edit.dart';
 export 'src/editor/common/core/misc/eol_counter.dart';
 export 'src/editor/common/core/misc/rgba.dart';
 export 'src/editor/common/core/misc/text_model_defaults.dart';
@@ -15,8 +19,12 @@ export 'src/editor/common/core/range.dart';
 export 'src/editor/common/core/ranges/column_range.dart';
 export 'src/editor/common/core/ranges/line_range.dart';
 export 'src/editor/common/core/ranges/offset_range.dart';
+export 'src/editor/common/core/ranges/range_mapping.dart'
+    show MappedPosition, MappedRange, PositionOrRange;
 export 'src/editor/common/core/ranges/range_single_line.dart';
 export 'src/editor/common/core/selection.dart';
+export 'src/editor/common/core/text/abstract_text.dart';
+export 'src/editor/common/core/text/position_to_offset.dart';
 export 'src/editor/common/core/text/text_length.dart';
 
 /// The VS Code release this package follows.

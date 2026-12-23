@@ -70,3 +70,15 @@ To find the Dart form of an upstream call:
 | `InvisibleCharacters.isInvisibleCharacter(x)`, `containsInvisibleCharacter`, `codePoints` | `isInvisibleCharacter(x)`, `containsInvisibleCharacter`, `invisibleCodePoints` at the top of `strings.dart` |
 | `UNUSUAL_LINE_TERMINATORS`, `UTF8_BOM_CHARACTER`, `noBreakWhitespace` | `unusualLineTerminators`, `utf8BomCharacter`, `kNoBreakWhitespace` |
 | `CursorColumns.visibleColumnFromColumn(...)` and the others | Functions of `cursor_columns.dart` |
+| `assert(condition, messageOrError)` | `assertThat(condition, message: ...)` or `assertThat(condition, error: ...)` |
+| `edit.equals(other)`, `replacement.equals(other)` | `edit == other`, `replacement == other` |
+| `StringEdit.create(list)` and the other `create` with a list | `StringEdit(list)` |
+| `Edit.empty`, `ArrayEdit.empty`, `AnnotatedStringEdit.empty` | `Edit.empty()` and so on, because they are generic. `StringEdit.empty` and `LengthEdit.empty` stay |
+| `StringEdit.compose(edits)`, `LengthEdit.compose(edits)`, `AnnotatedStringEdit.compose(edits)` | `composeAll(edits)` |
+| `BaseStringEdit.composeOrUndefined(edits)` | `BaseStringEdit.composeOrNull(edits)` |
+| `BaseStringEdit.trySwap(e1, e2)` | `e1.trySwap(e2)` |
+| `applyToOffsetOrUndefined`, `applyToOffsetRangeOrUndefined` | `applyToOffsetOrNull`, `applyToOffsetRangeOrNull` |
+| `StringReplacement.replace(range, text)` | `StringReplacement(range, text)` |
+| `normalizeEOL(eol)` | `normalizeEol(eol)` |
+| `textEdit.toString(text)` with a text | `textEdit.toStringOn(text)` |
+| `text.getTransformer()`, `getValue()`, `getLines()` | `text.transformer`, `text.value`, `text.lines` |

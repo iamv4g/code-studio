@@ -2,6 +2,9 @@
  "src/vs/base/common/arraysFind.ts": [
   "src/vs/base/common/arrays.ts"
  ],
+ "src/vs/base/common/assert.ts": [
+  "src/vs/base/common/errors.ts"
+ ],
  "src/vs/base/common/charCode.ts": [],
  "src/vs/base/common/errors.ts": [],
  "src/vs/base/common/strings.ts": [

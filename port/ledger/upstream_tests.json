@@ -8,6 +8,16 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/base/test/common/assert.test.ts": {
+  "active": [
+   "ok",
+   "generic error",
+   "cancellation error",
+   "readonly error"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/charCode.test.ts": {
   "active": [
    "has good values"

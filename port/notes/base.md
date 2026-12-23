@@ -25,3 +25,4 @@
 - **`format` writes a value as Dart does:** null is `null` and not `undefined`, and `1.0` is `1.0` on the VM. Pass integers or strings.
 - **`containsInvisibleCharacter` counts a space, `isInvisibleCharacter` does not.** So does upstream.
 - **`strings_data.dart` was written by a script from upstream's JSON.** The scenario `unicode` compares the tables of every locale and the properties of every code point with upstream.
+- **`assert.ts` has `assertThat` for `assert`,** which is a statement in Dart that runs only in development. The error object is a parameter of its own. Not ported: `ok`, which upstream has deprecated and neither the editor nor `base/common` uses (`platform/registry/common/platform.ts` does: its port takes `assertThat`), and `assertNever` and `softAssertNever`, because a `switch` over an enum or a sealed class must cover all cases.
