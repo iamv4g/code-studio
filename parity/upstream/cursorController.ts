@@ -304,7 +304,13 @@ class Editor {
 			case 'edits': this.executeEdits('nested', [start], text, true); break;
 			case 'outside': model.applyEdits([{ range: start, text }]); break;
 			case 'move': this.collect(events => cursors.setSelections(events, 'api', [new Selection(1, 1, 1, 1)], CursorChangeReason.Explicit)); break;
-			case 'undo': model.undo(); break;
+			case 'undo':
+				// With more than one, `CommandExecutor` has not yet left out the cursors of the commands that lose, and a later
+				// redo brings them back.
+				if (cursors.getSelections().length === 1) {
+					model.undo();
+				}
+				break;
 			default: throw new Error(kind);
 		}
 	}

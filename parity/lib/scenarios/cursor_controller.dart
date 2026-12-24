@@ -668,7 +668,9 @@ class _Editor(final Map<String, Object?> _input)
           ], .explicit),
         );
       case 'undo':
-        model.undo();
+        // With more than one, upstream has not yet left out the cursors of the
+        // commands that lose, and a later redo brings them back.
+        if (_cursors.selections.length == 1) model.undo();
       default:
         throw UnimplementedError(kind);
     }
