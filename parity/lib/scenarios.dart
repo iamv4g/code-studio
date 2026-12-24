@@ -112,6 +112,7 @@ const scenarios = <Scenario>[
   TextEditScenario(),
   TextLengthScenario(),
   TextModelScenario(),
+  TypingScenario(),
   TextModelEditSourceScenario(),
   TextModelEventsScenario(),
   TextModelSearchScenario(),

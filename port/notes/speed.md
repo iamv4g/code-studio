@@ -10,6 +10,8 @@ The aim: faster than upstream, compiled ahead of time and on the web, compared w
 - Measure small and large inputs. A gain at 100 can hide a cost that grows with the square.
 - **A substring of V8 is a view of the text and copies nothing;** the VM copies it. A row that only asks for the length of a line counts the copy on one side alone. The rows that read the characters are the fair ones.
 - **On the web, ask for the profile without minified names:** `dart compile js -O4 --no-minify`, then `node --cpu-prof`.
+- **A profile ahead of time, on macOS:** compile the benchmark both as `exe` and as `aot-snapshot`, with `-Donly=ROW`. `sample` on the running program gives addresses without names, and `nm -n` on the snapshot has the names. The two differ by one constant offset, a multiple of 16 KiB: try all of them and take the one with which the samples fall on functions of the benchmark. A wrong one also gives names, only senseless ones.
+- **Compare two states in one run,** each compiled to a folder of its own and started in turn with upstream. Numbers of two runs differ by more than many a gain.
 - **Do not hand over a generic method as a function,** as in `list.forEach(store.add)`. On the VM that is a call into the runtime, about 260 ns each time.
 - **Prepare numbers before the clock starts.** `%` on numbers above 2^31 took 30% of one row on the web.
 
@@ -31,26 +33,29 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Edited lines, ahead of time:** a line that was edited in one place has 2 or 3 pieces. To find and join it takes 1.6 times as long as upstream in a large file and 2.8 times in one of 100 lines, and 1.4 to 1.6 times with reading its characters in the small one. This is the copy above. On the web such a line takes 1.3 times as long in the small file and less than upstream in the large one. A line that nobody edited is read faster than upstream.
 - **To fire an event, ahead of time:** 3 to 5 ns more for each listener. The call of a closure is not inlined, and the value is checked against the type of the listener, because emitters of different types may share a queue.
 - **Stores and maps of disposables:** the port has a list with a hash table, and a map with a linked list, where upstream has the `Set` and the `Map` of V8. A store with 2 elements is as fast as upstream on the web. One with 100 takes 1.5 to 1.6 times as long on the VM, and a map with 2, which has to allocate an entry for each key, 1.8 times on the VM and 2.6 times on the web. The collections of Dart cannot change while something iterates over them.
-- **Joining a typed character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more for a key. The VM copies each part, and `+` is a call into the runtime. With 1000 changes in one element the port takes 1.3 times as long.
+- **To compress a character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more. The VM copies each part, and `+` is a call into the runtime. Typing, an input method and deleting backwards do not take this way any more, see [model.md](model.md); what is left are edits in other places of one undo element.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
 - **To write tokens and read them:** 1.7 times as long on the web, where each line needs a view, see above.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 
-Slower than it was in the port, but not than upstream: `getCharCode` of a character that was just typed takes 161 ns instead of 67 ns, because it joins what was typed. Upstream takes about 1300 ns.
+Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 
 ## Open
 
-Behind by more than 5%, and not yet worked on. The tables have the numbers.
+For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
-- **The next match of a text, on the VM,** 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines, now that it does not grow with the file. What is left has no profile yet. The search uses a `RegExp` also for a plain text.
+- **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
 - **A search in one very long line** copies the rest of the line, on the VM.
 - **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
-- To undo and redo, and on the VM to get the last element of the undo stack
-- The parser of brackets in a small file: 1.3 times as long on the VM
-- To fill the interval tree of the decorations: 1.2 to 1.3 times as long
-- The chain of deriveds on the web: 1.1 times as long
-- To type in a line with tokens on the VM: 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization".
+- **Opening a large file** has no row in `text_model` yet: 100000 lines, and one file with a single very long line. A user notices this first.
+- **To replace all decorations,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. No profile yet since the searches are without recursion.
+- **To undo and redo,** and on the VM to get the last element of the undo stack.
+- **To find the brackets of a line, on the VM:** `brackets.dart` and `tokenizer.dart` use a `RegExp`, 2.5 times as long as upstream. A search by hand for the characters with which a bracket can begin, as `containsRtl` has it, may do for most lines. The expression has to stay for brackets that are words.
+- **The parser of brackets in a small file, on the VM,** 1.3 times as long. It makes a growing list for each pair of brackets. Idea: one list for the whole parser, of which each level uses the end, and `concat23Trees` and `concat23TreesOfSameHeight` get the place where to start. This was written and passes the tests of the brackets, but was not compared with upstream at random and not measured. Before that, look at a profile with real tokens.
+- **The chain of deriveds, on the web,** 1.1 times as long. What is left are the iterators over the observers, mostly over a single one. `LiveSet.only` in their place would be wrong: an observer that is added during the loop has to hear of the change as well. First measure what could be gained at most.
+- **The indentation of a line** copies the line, see [model.md](model.md). It needs a new member of the text buffer.
+- **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization". Measure the whole path of an edit again when the tokenizer and the brackets hang in it: the rows of `text_model` have neither.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -246,44 +251,50 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Text model
 
-`text_model`, on `8b7f76a` with the decorations, load 2.59 before and 2.57 after, spread up to 6%. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. The rows of typing, editing and decorations are from 5 runs after the changes of the interval tree, load 3.2 before and 2.8 after. Upstream also has its parts for tokens and brackets, which do little for a text without a language.
+`text_model`, 5 runs in turn, load 5.1 before, just after a build, and 2.6 after, spread up to 7%. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. Upstream also has its parts for tokens and brackets, which do little for a text without a language. "Among Vietnamese" types ASCII in a file with Vietnamese comments. The input method puts every second character in the place of the one before, `ê` in that of `e`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: type 100 characters and undo them | 1053.7 | 1321.6 | 1608.4 | 1.25 | 1.53 |
-| 100 lines: edit in 100 places at once | 1004.0 | 1106.8 | 1125.0 | 1.10 | 1.12 |
-| 100 lines: word at a position | 394.6 | 1219.8 | 404.6 | 3.09 | 1.03 |
-| 100 lines: find a text, for each line | 98.6 | 307.2 | 114.3 | 3.12 | 1.16 |
-| 100 lines: find a text, with the case, for each line | 122.0 | 306.0 | 124.7 | 2.51 | 1.02 |
-| 100 lines: find a text that is not there, for each line | 11.2 | 13.2 | 13.7 | 1.18 | 1.22 |
-| 100 lines: find a whole word, for each line | 139.9 | 240.0 | 130.4 | 1.72 | 0.93 |
-| 100 lines: find `\bvalue\d+\b`, for each line | 101.3 | 411.9 | 147.6 | 4.07 | 1.46 |
-| 100 lines: find `compute\(\d+`, for each line | 100.1 | 387.2 | 146.5 | 3.87 | 1.46 |
-| 100 lines: find `"[^"]*"`, for each line | 103.0 | 739.2 | 150.2 | 7.18 | 1.46 |
-| 100 lines: find `[a-z]+Q`, for each line | 279.4 | 3039.4 | 299.1 | 10.88 | 1.07 |
-| 100 lines: find `;\n\s+const`, for each line | 170.7 | 296.2 | 159.4 | 1.74 | 0.93 |
-| 100 lines: find the next match | 966.6 | 1597.9 | 701.6 | 1.65 | 0.73 |
-| 100 lines: replace all decorations | 208.4 | 286.1 | 228.3 | 1.37 | 1.10 |
-| 100 lines: type and replace all decorations | 227.1 | 305.0 | 249.9 | 1.34 | 1.10 |
-| 100 lines: decorations of a line | 431.3 | 156.3 | 235.6 | 0.36 | 0.55 |
-| 100 lines: type among 1000 decorations and read 50 lines | 8948.8 | 8473.9 | 7212.0 | 0.95 | 0.81 |
-| 10000 lines: type 100 characters and undo them | 1184.4 | 1304.2 | 1644.1 | 1.10 | 1.39 |
-| 10000 lines: edit in 100 places at once | 1214.1 | 1108.5 | 1150.7 | 0.91 | 0.95 |
-| 10000 lines: word at a position | 398.0 | 1240.2 | 415.5 | 3.12 | 1.04 |
-| 10000 lines: find a text, for each line | 194.0 | 373.9 | 139.3 | 1.93 | 0.72 |
-| 10000 lines: find a text, with the case, for each line | 203.4 | 375.1 | 145.8 | 1.84 | 0.72 |
-| 10000 lines: find a text that is not there, for each line | 7.9 | 8.0 | 7.6 | 1.01 | 0.96 |
-| 10000 lines: find a whole word, for each line | 212.7 | 296.8 | 155.6 | 1.40 | 0.73 |
-| 10000 lines: find `\bvalue\d+\b`, for each line | 103.6 | 437.4 | 149.8 | 4.22 | 1.45 |
-| 10000 lines: find `compute\(\d+`, for each line | 102.9 | 424.0 | 148.5 | 4.12 | 1.44 |
-| 10000 lines: find `"[^"]*"`, for each line | 104.7 | 771.9 | 150.7 | 7.37 | 1.44 |
-| 10000 lines: find `[a-z]+Q`, for each line | 277.1 | 3108.4 | 294.3 | 11.22 | 1.06 |
-| 10000 lines: find `;\n\s+const`, for each line | 336.9 | 364.4 | 222.9 | 1.08 | 0.66 |
-| 10000 lines: find the next match | 1262.2 | 37476.7 | 811.3 | 29.69 | 0.64 |
-| 10000 lines: replace all decorations | 306.5 | 361.2 | 315.5 | 1.18 | 1.03 |
-| 10000 lines: type and replace all decorations | 318.1 | 376.7 | 327.2 | 1.18 | 1.03 |
-| 10000 lines: decorations of a line | 643.5 | 235.1 | 328.8 | 0.37 | 0.51 |
-| 10000 lines: type among 1000 decorations and read 50 lines | 16015.9 | 11363.3 | 9287.6 | 0.71 | 0.58 |
+| 100 lines: type 100 characters and undo them | 1061.4 | 781.5 | 881.0 | 0.74 | 0.83 |
+| 100 lines: type 100 characters among Vietnamese and undo | 1058.2 | 771.4 | 865.5 | 0.73 | 0.82 |
+| 100 lines: type 100 Vietnamese characters and undo | 1304.7 | 797.4 | 894.7 | 0.61 | 0.69 |
+| 100 lines: type with an input method 100 times and undo | 2133.9 | 1510.8 | 1734.5 | 0.71 | 0.81 |
+| 100 lines: edit in 100 places at once | 1011.5 | 963.9 | 922.7 | 0.95 | 0.91 |
+| 100 lines: word at a position | 390.5 | 1222.1 | 402.2 | 3.13 | 1.03 |
+| 100 lines: find a text, for each line | 97.6 | 309.2 | 110.2 | 3.17 | 1.13 |
+| 100 lines: find a text, with the case, for each line | 121.7 | 307.9 | 122.1 | 2.53 | 1.00 |
+| 100 lines: find a text that is not there, for each line | 11.2 | 13.5 | 13.7 | 1.21 | 1.22 |
+| 100 lines: find a whole word, for each line | 139.2 | 242.1 | 127.0 | 1.74 | 0.91 |
+| 100 lines: find `\bvalue\d+\b`, for each line | 101.9 | 414.9 | 145.0 | 4.07 | 1.42 |
+| 100 lines: find `compute\(\d+`, for each line | 101.1 | 389.5 | 145.0 | 3.85 | 1.43 |
+| 100 lines: find `"[^"]*"`, for each line | 103.4 | 753.9 | 147.7 | 7.29 | 1.43 |
+| 100 lines: find `[a-z]+Q`, for each line | 278.4 | 3039.2 | 299.2 | 10.92 | 1.07 |
+| 100 lines: find `;\n\s+const`, for each line | 178.0 | 294.1 | 157.1 | 1.65 | 0.88 |
+| 100 lines: find the next match | 970.2 | 1043.8 | 730.1 | 1.08 | 0.75 |
+| 100 lines: replace all decorations | 208.1 | 285.5 | 247.9 | 1.37 | 1.19 |
+| 100 lines: type and replace all decorations | 227.5 | 299.0 | 244.8 | 1.31 | 1.08 |
+| 100 lines: decorations of a line | 428.6 | 157.9 | 218.9 | 0.37 | 0.51 |
+| 100 lines: type among 1000 decorations and read 50 lines | 9206.8 | 7975.3 | 6390.7 | 0.87 | 0.69 |
+| 10000 lines: type 100 characters and undo them | 1207.7 | 757.0 | 908.7 | 0.63 | 0.75 |
+| 10000 lines: type 100 characters among Vietnamese and undo | 1253.7 | 761.4 | 903.5 | 0.61 | 0.72 |
+| 10000 lines: type 100 Vietnamese characters and undo | 1505.0 | 786.0 | 936.4 | 0.52 | 0.62 |
+| 10000 lines: type with an input method 100 times and undo | 2406.9 | 1497.6 | 1796.7 | 0.62 | 0.75 |
+| 10000 lines: edit in 100 places at once | 1213.0 | 975.3 | 974.8 | 0.80 | 0.80 |
+| 10000 lines: word at a position | 403.4 | 1244.1 | 412.5 | 3.08 | 1.02 |
+| 10000 lines: find a text, for each line | 193.9 | 372.0 | 135.3 | 1.92 | 0.70 |
+| 10000 lines: find a text, with the case, for each line | 203.5 | 372.1 | 144.5 | 1.83 | 0.71 |
+| 10000 lines: find a text that is not there, for each line | 7.9 | 8.0 | 7.5 | 1.01 | 0.95 |
+| 10000 lines: find a whole word, for each line | 214.1 | 296.7 | 154.6 | 1.39 | 0.72 |
+| 10000 lines: find `\bvalue\d+\b`, for each line | 105.1 | 442.1 | 155.0 | 4.21 | 1.47 |
+| 10000 lines: find `compute\(\d+`, for each line | 103.3 | 426.8 | 153.9 | 4.13 | 1.49 |
+| 10000 lines: find `"[^"]*"`, for each line | 105.4 | 782.9 | 157.0 | 7.43 | 1.49 |
+| 10000 lines: find `[a-z]+Q`, for each line | 277.2 | 3094.2 | 297.7 | 11.16 | 1.07 |
+| 10000 lines: find `;\n\s+const`, for each line | 346.1 | 362.7 | 222.4 | 1.05 | 0.64 |
+| 10000 lines: find the next match | 1269.5 | 1225.5 | 813.6 | 0.97 | 0.64 |
+| 10000 lines: replace all decorations | 295.0 | 357.1 | 335.8 | 1.21 | 1.14 |
+| 10000 lines: type and replace all decorations | 309.0 | 370.6 | 346.4 | 1.20 | 1.12 |
+| 10000 lines: decorations of a line | 648.7 | 235.0 | 370.1 | 0.36 | 0.57 |
+| 10000 lines: type among 1000 decorations and read 50 lines | 16806.6 | 10978.9 | 9068.2 | 0.65 | 0.54 |
 
 ### Search in the piece tree
 

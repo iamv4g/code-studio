@@ -7,6 +7,7 @@ import 'package:donaco/src/editor/common/languages/language.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
 import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/edit_stack.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/text_model_events.dart';
 import 'package:donaco/src/editor/common/view_model.dart';
@@ -939,6 +940,215 @@ class _ViewModel(
 class _Snapshot(final List<String> _parts) implements ITextSnapshot {
   @override
   String? read() => _parts.isEmpty ? null : _parts.removeAt(0);
+}
+
+/// Covers what the text model does for somebody who types: one character after
+/// the other, with an input method that replaces the end of the typed text,
+/// with characters deleted, and undone in the middle.
+///
+/// [TextModelScenario] seldom has two edits at one place. Here most are, because
+/// the port collects such text and joins it when somebody reads it.
+class TypingScenario extends Scenario {
+  const TypingScenario();
+
+  /// Beside ASCII: Vietnamese, pairs and halves of surrogates, characters from
+  /// right to left and some next to them, and line endings, usual and unusual.
+  static const _texts = [
+    ...['a', 'b', 'e', 'o', 'x', ' ', 'foo', '', '\t', '\x7f', '\x00'],
+    ...['ê', 'ế', 'ộ', 'đ', 'ư', 'e\u0302', '\u00a0', '\u0900', '漢'],
+    ...['😀', '\ud83d', '\ude00', '\u{10800}', '\ud802', '\ud83b\ude00'],
+    ...['א', 'ا', '\u05be', '\u05bd', '\u08c9', '\u08ca', '\u200f'],
+    ...['\u200e', '\ufb1d', '\ufb1c', '\ufefc', '\u{1e800}', '\u{10c00}'],
+    ...['\n', '\r\n', '\r', '\u2028', '\u2029', '\u2027', '\u0085'],
+  ];
+
+  @override
+  String get name => 'typing';
+
+  static String _text(Rng rng, int max, int kinds) =>
+      [for (var i = rng.below(max + 1); i > 0; i--) _texts[rng.below(kinds)]]
+          .join();
+
+  @override
+  Object? generate(Rng rng) {
+    // Often only the first texts, so that a flag of the text stays unset.
+    final kinds = [8, 11, 20, _texts.length][rng.below(4)];
+    final text = _text(rng, 12, rng.below(3) == 0 ? _texts.length : kinds);
+    return {
+      // The buffer does not know of half a pair at the end of the file.
+      'text': switch (rng.below(6)) {
+        0 => '$text\ud83d',
+        1 => '$text\ud83d${_text(rng, 4, kinds)}',
+        _ => text,
+      },
+      'crlf': rng.below(3) == 0,
+      'operations': [
+        for (var i = 1 + rng.below(40); i > 0; i--)
+          [
+            rng.below(32),
+            rng.below(1 << 20),
+            rng.below(4),
+            _text(rng, 1 + rng.below(2), kinds),
+            rng.below(4) == 0,
+          ],
+      ],
+    };
+  }
+
+  @override
+  Object? run(Object? input) {
+    final log = <Object?>[];
+    final previous = errorHandler.unexpectedErrorHandler;
+    // An undo can fail, in upstream too.
+    errorHandler.unexpectedErrorHandler = (_, _) => log.add('unexpected');
+    try {
+      _type(input! as Map<String, Object?>, log);
+      return log;
+    } finally {
+      errorHandler.unexpectedErrorHandler = previous;
+    }
+  }
+
+  static void _type(Map<String, Object?> input, List<Object?> log) {
+    final services = _Services(log);
+    final undoRedo = UndoRedoService(services, services);
+    final configurations = _Configurations();
+    final model = TextModel(
+      source: createTextBufferFactory(input['text']! as String),
+      languageId: 'plaintext',
+      creationOptions: TextModelCreationOptions(
+        tabSize: 4,
+        indentSize: .tabSize,
+        insertSpaces: true,
+        detectIndentation: false,
+        trimAutoWhitespace: true,
+        defaultEol: input['crlf']! as bool ? .crlf : .lf,
+        isForSimpleWidget: false,
+        largeFileOptimizations: true,
+        bracketPairColorizationOptions: const (
+          enabled: false,
+          independentColorPoolPerBracketType: false,
+        ),
+      ),
+      undoRedoService: undoRedo,
+      languageService: services,
+      languageConfigurationService: configurations,
+    );
+    List<EditStackElement> elements() =>
+        undoRedo.getElements(model.uri).past.cast<EditStackElement>();
+    var cursor = model.getValueLength();
+
+    String? edit(List<(int, int, String)> edits) {
+      final position = Selection.fromPositions(model.getPositionAt(cursor));
+      String? shown;
+      final after = model.pushEditOperations(
+        [position],
+        [
+          for (final (start, end, text) in edits)
+            SingleEditOperation(
+              range: Range.fromPositions(
+                model.getPositionAt(start),
+                model.getPositionAt(end),
+              ),
+              text: text,
+              forceMoveMarkers: true,
+            ),
+        ],
+        (inverse) {
+          shown = [for (final it in inverse) '${it.range} ${it.text}'].join();
+          return [Selection.fromPositions(inverse.last.range.endPosition)];
+        },
+      );
+      cursor = model.getOffsetAt(after!.single.position);
+      return shown;
+    }
+
+    Object? perform(int kind, int place, int count, String text) {
+      final length = model.getValueLength();
+      cursor = math.min(cursor, length);
+      final before = math.max(0, cursor - count);
+      switch (kind) {
+        case < 12:
+          return edit([(cursor, cursor, text)]);
+        case < 17:
+          return edit([(before, cursor, text)]);
+        case < 19:
+          return edit([(before, cursor, '')]);
+        case 19:
+          return edit([(cursor, math.min(cursor + count, length), text)]);
+        case 20:
+          final start = place % (length + 1);
+          return edit([(start, math.min(start + count, length), text)]);
+        case 21:
+          return edit([
+            (cursor ~/ 2, cursor ~/ 2, count == 0 ? '' : text),
+            (cursor, cursor, text),
+          ]);
+        case 22:
+          cursor = place % (length + 1);
+        case 23:
+          model.pushStackElement();
+        case 24:
+          model.popStackElement();
+        case 25 || 26:
+          model.undo();
+        case 27:
+          model.redo();
+        case 28:
+          return elements().join('; ');
+        case 29:
+          return elements().lastOrNull?.heapSize(model.uri);
+        case 30:
+          final line = model.getPositionAt(cursor).lineNumber;
+          return [
+            '${model.validatePosition(model.getPositionAt(cursor))}',
+            model.getLineContent(line),
+          ];
+        case _:
+          model.pushEol(count.isEven ? .lf : .crlf);
+      }
+      return null;
+    }
+
+    List<Object?> state() => [
+      model.versionId,
+      model.alternativeVersionId,
+      model.getValueLength(),
+      model.mightContainRtl,
+      model.mightContainUnusualLineTerminators,
+      model.mightContainNonBasicAscii,
+      model.canUndo,
+      model.canRedo,
+    ];
+    log.add(state());
+    for (final operation in input['operations']! as List<Object?>) {
+      final [
+        kind as int,
+        place as int,
+        count as int,
+        text as String,
+        reads as bool,
+      ] = operation! as List<Object?>;
+      log.add([
+        kind,
+        perform(kind, place, count, text),
+        state(),
+        // To read the text always would join it always.
+        if (reads) model.getValue(),
+      ]);
+    }
+    log.add([model.getValue(), elements().join('; ')]);
+    while (model.canUndo) {
+      model.undo();
+      log.add(model.getValue());
+    }
+    while (model.canRedo) {
+      model.redo();
+      log.add(model.getValue());
+    }
+    model.dispose();
+    configurations.dispose();
+  }
 }
 
 /// Writes down what the model asks of the languages and tells the user.

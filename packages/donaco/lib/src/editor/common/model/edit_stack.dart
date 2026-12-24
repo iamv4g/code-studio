@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
@@ -14,6 +15,9 @@ import '../core/selection.dart';
 import '../core/text_change.dart';
 import '../model.dart';
 import '../text_model_edit_source.dart';
+
+/// The length of the part of a long text of which characters are deleted.
+const _kCutLength = 256;
 
 const _kNls = Nls('vs/editor/common/model/editStack');
 
@@ -32,8 +36,74 @@ class SingleModelEditStackData({
   required var EndOfLineSequence afterEol,
   required final List<Selection>? beforeCursorState,
   required var List<Selection>? afterCursorState,
-  required var List<TextChange> changes,
+  required List<TextChange> changes,
 }) implements _EditStackData {
+  List<TextChange> _changes = changes;
+
+  /// The parts of the new text of the last change while someone types at its
+  /// end, or null.
+  List<String>? _typed;
+  int _typedLength = 0;
+
+  /// Whether [_changes] went through [compressConsecutiveTextChanges]. The
+  /// changes of the first edit can still have some without effect.
+  bool _isCompressed = false;
+
+  List<TextChange> get changes {
+    if (_typed case final typed?) {
+      final last = _changes.last;
+      // Somebody else may have the list.
+      _changes = [
+        ..._changes.take(_changes.length - 1),
+        TextChange(last.oldPosition, '', last.newPosition, typed.join()),
+      ];
+      _typed = null;
+    }
+    return _changes;
+  }
+
+  /// Adds [textChanges] if they only replace the end of what the last change
+  /// has inserted, by a character or, with an input method, by other ones.
+  ///
+  /// The result is that of [compressConsecutiveTextChanges], which would copy
+  /// the whole text for each character.
+  bool _appendTyped(List<TextChange> textChanges) {
+    if (_changes.isEmpty ||
+        _changes.length > 1 && !_isCompressed ||
+        textChanges.length != 1) {
+      return false;
+    }
+    final last = _changes.last;
+    final next = textChanges.single;
+    final length = _typed == null ? last.newLength : _typedLength;
+    final newLength = length - next.oldLength + next.newLength;
+    if (last.oldText.isNotEmpty ||
+        next.oldPosition < last.newPosition ||
+        next.oldEnd != last.newPosition + length ||
+        // Then nothing of the change is left.
+        newLength == 0) {
+      return false;
+    }
+    final typed = _typed ??= [last.newText];
+    for (var left = next.oldLength; left > 0;) {
+      final part = typed.removeLast();
+      final kept = part.length - left;
+      // To delete a long text from its end then copies it once in a while, not
+      // for each character.
+      final cut = kept - _kCutLength;
+      if (cut > 0) {
+        typed.add(part.substring(0, cut));
+      }
+      if (kept > 0) {
+        typed.add(part.substring(math.max(0, cut), kept));
+      }
+      left -= part.length;
+    }
+    typed.add(next.newText);
+    _typedLength = newLength;
+    return true;
+  }
+
   factory create(ITextModel model, List<Selection>? beforeCursorState) {
     final alternativeVersionId = model.alternativeVersionId;
     final eol = model.endOfLineSequence;
@@ -85,7 +155,10 @@ class SingleModelEditStackData({
     required List<Selection>? afterCursorState,
   }) {
     if (textChanges.isNotEmpty) {
-      changes = compressConsecutiveTextChanges(changes, textChanges);
+      if (!_appendTyped(textChanges)) {
+        _isCompressed = _changes.isNotEmpty;
+        _changes = compressConsecutiveTextChanges(changes, textChanges);
+      }
     }
     this.afterEol = afterEol;
     this.afterVersionId = afterVersionId;
@@ -501,7 +574,7 @@ class EditStack(
     final inverseEditOperations = _model.applyEdits(
       editOperations,
       computeUndoEdits: true,
-      reason: reason ?? .unknown(name: 'pushEditOperation'),
+      reason: reason ?? .pushEditOperation,
     )!;
     final afterCursorState = _computeCursorState(
       cursorStateComputer,

@@ -1,4 +1,5 @@
 // Upstream: src/vs/editor/test/common/model/editStack.test.ts
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
@@ -69,6 +70,134 @@ void main() {
       final longer = Uint8List(bytes.length + 9)..setAll(5, bytes);
       final part = Uint8List.sublistView(longer, 5, 5 + bytes.length);
       expect(SingleModelEditStackData.deserialize(part).changes, data.changes);
+    });
+
+    void append(SingleModelEditStackData data, List<TextChange> changes) =>
+        data.append(
+          changes,
+          afterEol: .lf,
+          afterVersionId: 1,
+          afterCursorState: null,
+        );
+    SingleModelEditStackData empty() => SingleModelEditStackData(
+      beforeVersionId: 1,
+      afterVersionId: 1,
+      beforeEol: .lf,
+      afterEol: .lf,
+      beforeCursorState: null,
+      afterCursorState: null,
+      changes: [],
+    );
+
+    test('has what the compressor gives, also for typed text', () {
+      var random = 1;
+      int next(int limit) => (random = random * 48271 % 2147483647) % limit;
+      for (var round = 0; round < 400; round++) {
+        final data = empty();
+        var expected = <TextChange>[];
+        var text = 'some text';
+        var cursor = next(text.length + 1);
+        for (var i = 0; i < 30; i++) {
+          if (next(12) == 0) {
+            cursor = next(text.length + 1);
+          }
+          // Mostly typed at the cursor, or put in the place of what is before it
+          final starts = [
+            if (next(10) == 0) cursor ~/ 2,
+            next(3) == 0 ? cursor - next(math.min(4, cursor + 1)) : cursor,
+          ];
+          final changes = <TextChange>[];
+          var delta = 0;
+          for (final (index, start) in starts.indexed) {
+            final end = index == starts.length - 1 ? cursor : start;
+            final inserted = const ['a', 'ộ', '', 'bcd'][next(4)];
+            changes.add(
+              TextChange(
+                start,
+                text.substring(start, end),
+                start + delta,
+                inserted,
+              ),
+            );
+            delta += inserted.length - (end - start);
+          }
+          for (final change in changes.reversed) {
+            text = text.replaceRange(
+              change.oldPosition,
+              change.oldEnd,
+              change.newText,
+            );
+          }
+          cursor = changes.last.newEnd;
+          append(data, List.unmodifiable(changes));
+          expected = compressConsecutiveTextChanges(expected, changes);
+          if (next(8) == 0) {
+            expect(data.changes, expected);
+          }
+        }
+        expect(data.changes, expected);
+      }
+    });
+
+    test('leaves the lists alone that it was given and that it gave', () {
+      final data = empty();
+      final first = [const TextChange(0, '', 0, 'x')];
+      append(data, first);
+      append(data, const [TextChange(1, '', 1, 'y')]);
+      final read = data.changes;
+      expect(read, const [TextChange(0, '', 0, 'xy')]);
+      append(data, const [TextChange(2, '', 2, 'z')]);
+      expect(data.changes, const [TextChange(0, '', 0, 'xyz')]);
+      expect(read, const [TextChange(0, '', 0, 'xy')]);
+      expect(first, const [TextChange(0, '', 0, 'x')]);
+    });
+
+    test('joins typed text with changes that it already had', () {
+      // The first one has no effect, and the compressor leaves it out.
+      const had = [TextChange(0, '', 0, ''), TextChange(3, '', 3, 'q')];
+      const typed = [TextChange(4, '', 4, 'r')];
+      final data = SingleModelEditStackData(
+        beforeVersionId: 1,
+        afterVersionId: 1,
+        beforeEol: .lf,
+        afterEol: .lf,
+        beforeCursorState: null,
+        afterCursorState: null,
+        changes: had,
+      );
+      append(data, typed);
+      expect(data.changes, const [TextChange(3, '', 3, 'qr')]);
+      expect(data.changes, compressConsecutiveTextChanges(had, typed));
+    });
+
+    test('deletes the end of a text of any length', () {
+      for (var length = 250; length < 270; length++) {
+        for (var count = 1; count < 4; count++) {
+          final text = [for (var i = 0; i < length; i++) '${i % 10}'].join();
+          final start = length - count;
+          final data = empty();
+          append(data, [TextChange(0, '', 0, text)]);
+          append(data, [TextChange(start, text.substring(start), start, '')]);
+          expect(data.changes, [
+            TextChange(0, '', 0, text.substring(0, start)),
+          ]);
+        }
+      }
+    });
+
+    test('deletes a long text from its end', () {
+      final text = [for (var i = 0; i < 300; i++) '$i,'].join();
+      final data = empty();
+      append(data, [TextChange(0, '', 0, text)]);
+      for (var end = text.length; end > 1; end--) {
+        append(data, [TextChange(end - 1, text[end - 1], end - 1, '')]);
+        if (end % 100 == 0) {
+          expect(data.changes.single.newText, text.substring(0, end - 1));
+        }
+      }
+      expect(data.changes, const [TextChange(0, '', 0, '0')]);
+      append(data, const [TextChange(0, '0', 0, '')]);
+      expect(data.changes, isEmpty);
     });
 
     test('keeps each line ending in its place', () {
