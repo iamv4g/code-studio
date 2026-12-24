@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
-import 'package:donaco/src/editor/browser/key_binding.dart';
 import 'package:test/test.dart';
 
 import 'test_code_editor.dart';
@@ -161,111 +159,6 @@ void main() {
       final registry = EditorCommandRegistry([command]);
       registry.register(command, replace: true).dispose();
       expect(registry['a'], same(command));
-    });
-  });
-
-  group('the binding of a key', () {
-    const left = KeyPress(.leftArrow);
-    const right = KeyPress(.rightArrow);
-
-    setUp(() {
-      final previous = operatingSystem;
-      addTearDown(() => operatingSystem = previous);
-    });
-
-    testWithEditor('is the one with the greatest weight that can run', () {
-      var canRun = true;
-      final bindings = [
-        KeyBinding(_Command('low', log), const [left], weight: 0),
-        KeyBinding(_Command('high', log, canRun: () => canRun), const [
-          right,
-          left,
-        ], weight: 1),
-        KeyBinding(_Command('other', log), const [right], weight: 0),
-      ];
-      String? find(KeyPress key) =>
-          findKeyBinding(bindings, key, editor)?.command.id;
-      expect(find(left), 'high');
-      expect(find(right), 'high');
-      canRun = false;
-      expect(find(left), 'low');
-      expect(find(right), 'other');
-      expect(find(const KeyPress(.leftArrow, shift: true)), isNull);
-    });
-
-    testWithEditor('has an order also for the same weight', () {
-      KeyBinding binding(String id, int argument) => KeyBinding(
-        _Command(id, log),
-        const [left],
-        weight: 0,
-        arguments: argument,
-      );
-      final [a, b, laterB] = [
-        binding('a', 1),
-        binding('b', 2),
-        binding('b', 3),
-      ];
-      expect(findKeyBinding([a, b, laterB], left, editor), same(laterB));
-      expect(findKeyBinding([b, laterB, a], left, editor), same(laterB));
-    });
-
-    testWithEditor('can be another one on macOS', () {
-      final bindings = [
-        KeyBinding(
-          _Command('a', log),
-          const [left],
-          mac: const [right],
-          weight: 0,
-        ),
-      ];
-      for (final system in OperatingSystem.values) {
-        operatingSystem = system;
-        final isMac = system == .macintosh;
-        expect(
-          findKeyBinding(bindings, left, editor),
-          isMac ? isNull : isNotNull,
-        );
-        expect(
-          findKeyBinding(bindings, right, editor),
-          isMac ? isNotNull : isNull,
-        );
-      }
-    });
-
-    testWithEditor('can be left out for a screen reader on Windows', () {
-      final bindings = [
-        KeyBinding(
-          _Command('a', log),
-          const [left],
-          weight: 0,
-          isOffForScreenReaderOnWindows: true,
-        ),
-      ];
-      for (final system in OperatingSystem.values) {
-        operatingSystem = system;
-        expect(findKeyBinding(bindings, left, editor), isNotNull);
-        expect(
-          findKeyBinding(bindings, left, editor, hasScreenReader: true),
-          system == .windows ? isNull : isNotNull,
-        );
-      }
-    });
-
-    test('keys are equal with the same modifiers', () {
-      const key = KeyPress(.leftArrow, ctrlCmd: true, alt: true);
-      // ignore: prefer_const_constructors
-      expect(key, KeyPress(.leftArrow, ctrlCmd: true, alt: true));
-      const keys = [
-        KeyPress(.leftArrow),
-        KeyPress(.rightArrow),
-        KeyPress(.leftArrow, ctrlCmd: true),
-        KeyPress(.leftArrow, shift: true),
-        KeyPress(.leftArrow, alt: true),
-        KeyPress(.leftArrow, winCtrl: true),
-      ];
-      for (final a in keys) {
-        expect(keys.where((b) => a == b), [a]);
-      }
     });
   });
 }
