@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
+import 'package:donaco/src/editor/common/cursor/command_executor.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_delete_operations.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_word_operations.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
@@ -204,71 +205,46 @@ class CursorWordsScenario extends Scenario {
   }
 }
 
-/// Runs a command without the undo stack, as `cursor.ts` does for one cursor.
-class _Execution(final TextModel _model)
-    implements IEditOperationBuilder, ICursorStateComputerData {
-  final edits = <(Range, String, bool)>[];
-  final _selections = <String>[];
-  final _directions = <SelectionDirection>[];
+/// Replaces both ends of a range, one of them tracked, and follows a selection.
+class _BothEndsCommand(
+  final Range _range,
+  final String _text,
+  final Selection _selection,
+  final bool? _trackPreviousOnEmpty,
+) implements ICommand {
+  late String _id;
 
   @override
-  List<ValidEditOperation> inverseEditOperations = const [];
+  bool get insertsAutoWhitespace => false;
 
   @override
-  void addEditOperation(
-    Range range,
-    String? text, {
-    bool forceMoveMarkers = false,
-  }) => edits.add((range, text ?? '', forceMoveMarkers));
-
-  @override
-  void addTrackedEditOperation(
-    Range range,
-    String? text, {
-    bool forceMoveMarkers = false,
-  }) => edits.add((range, text ?? '', forceMoveMarkers));
-
-  @override
-  String trackSelection(Selection selection, {bool? trackPreviousOnEmpty}) {
-    _selections.add(
-      _model.setTrackedRange(null, selection, .neverGrowsWhenTypingAtEdges)!,
-    );
-    _directions.add(selection.direction);
-    return '${_selections.length - 1}';
-  }
-
-  @override
-  Selection getTrackedSelection(String id) {
-    final i = int.parse(id);
-    return Selection.fromRange(
-      _model.getTrackedRange(_selections[i])!,
-      _directions[i],
+  void getEditOperations(ITextModel model, IEditOperationBuilder builder) {
+    builder
+      ..addEditOperation(Range.fromPositions(_range.startPosition), _text)
+      ..addTrackedEditOperation(Range.fromPositions(_range.endPosition), '-');
+    _id = builder.trackSelection(
+      _selection,
+      trackPreviousOnEmpty: _trackPreviousOnEmpty,
     );
   }
 
-  Object? run(ICommand command) {
-    command.getEditOperations(_model, this);
-    inverseEditOperations = _model.applyEdits([
-      for (final (range, text, forceMoveMarkers) in edits)
-        SingleEditOperation(
-          range: range,
-          text: text,
-          forceMoveMarkers: forceMoveMarkers,
-        ),
-    ], computeUndoEdits: true)!;
-    return [
-      [
-        for (final (range, text, forceMoveMarkers) in edits)
-          [describeRange(range), text, forceMoveMarkers],
-      ],
-      command.insertsAutoWhitespace,
-      _model.getValue(),
-      describeSelection(command.computeCursorState(_model, this)),
-    ];
+  @override
+  Selection computeCursorState(
+    ITextModel model,
+    ICursorStateComputerData helper,
+  ) {
+    final edits = helper.inverseEditOperations;
+    return _trackPreviousOnEmpty ?? true
+        ? helper.getTrackedSelection(_id)
+        : Selection.fromPositions(
+            edits.first.range.startPosition,
+            edits.last.range.endPosition,
+          );
   }
 }
 
-/// Covers `cursorDeleteOperations.ts` and `replaceCommand.ts`.
+/// Covers `cursorDeleteOperations.ts`, `replaceCommand.ts` and the class
+/// `CommandExecutor` of `cursor.ts`.
 class CursorDeleteScenario extends Scenario {
   const CursorDeleteScenario();
 
@@ -306,10 +282,17 @@ class CursorDeleteScenario extends Scenario {
     // Many cursors that select nothing, or many in pairs
     'empty': rng.below(3),
     'closed': rng.below(8),
-    'command': rng.below(7),
-    'insert': _text(rng, 3),
-    'flag': rng.below(2) == 0,
-    'delta': [-rng.below(2), -rng.below(2)],
+    // One for each cursor, twice
+    'commands': [
+      for (var i = 0; i < 12; i++)
+        {
+          'kind': rng.below(9),
+          'insert': rng.below(4) == 0 ? '\n  ' : _text(rng, 3),
+          'flag': rng.below(2) == 0,
+          'track': [null, true, false][rng.below(3)],
+          'delta': [-rng.below(2), -rng.below(2)],
+        },
+    ],
   };
 
   static String _name(Rng rng, List<Enum> values) =>
@@ -333,6 +316,10 @@ class CursorDeleteScenario extends Scenario {
       tabSize: input['tabSize']! as int,
       indentSize: input['indentSize'] as int?,
     );
+    final previous = errorHandler.unexpectedErrorHandler;
+    // A command that fails, as the one that types over a selection with
+    // nothing, is ignored.
+    errorHandler.unexpectedErrorHandler = (_, _) {};
     try {
       final operations = DeleteOperations(
         CursorConfiguration(
@@ -362,35 +349,39 @@ class CursorDeleteScenario extends Scenario {
       ]);
       final cut = operations.cut(selections);
 
-      final [lineDelta, columnDelta] = (input['delta']! as List<Object?>)
-          .cast<int>();
-      final range = selections.first;
-      final text = input['insert']! as String;
-      final flag = input['flag']! as bool;
-      final command = switch (input['command']! as int) {
-        0 => ReplaceCommand(range, text, insertsAutoWhitespace: flag),
-        1 => ReplaceOvertypeCommand(range, text, insertsAutoWhitespace: flag),
-        2 => ReplaceCommandThatSelectsText(range, text),
-        3 => ReplaceCommandWithoutChangingPosition(
-          range,
-          text,
-          insertsAutoWhitespace: flag,
-        ),
-        4 => ReplaceCommandWithOffsetCursorState(
-          range,
-          text,
-          lineNumberDeltaOffset: lineDelta,
-          columnDeltaOffset: columnDelta,
-          insertsAutoWhitespace: flag,
-        ),
-        5 => ReplaceOvertypeCommandOnCompositionEnd(range),
-        _ => ReplaceCommandThatPreservesSelection(
-          range,
-          text,
-          selections.last,
-          forceMoveMarkers: flag,
-        ),
-      };
+      final executed = <Object?>[];
+      var before = selections;
+      final commands = (input['commands']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      for (final round in [commands.sublist(0, 6), commands.sublist(6)]) {
+        // The controller makes them valid too.
+        before = [
+          for (final selection in before)
+            Selection.fromRange(
+              model.validateRange(selection),
+              selection.direction,
+            ),
+        ];
+        final List<Selection>? after;
+        try {
+          after = executeCommands(model, before, [
+            for (final (i, selection) in before.indexed)
+              _createCommand(round[i], selection, before.last),
+          ]);
+        } on ArgumentError {
+          // The edits overlap only when the model has moved them out of the
+          // middle of a surrogate pair.
+          executed.add('overlapping');
+          break;
+        }
+        executed.add([
+          after?.map(describeSelection).toList(),
+          model.getValue(),
+        ]);
+        if (after == null || after.isEmpty) break;
+        before = after;
+      }
+
       return [
         [right.shouldPushStackElementBefore, describe(right.commands)],
         [left.shouldPushStackElementBefore, describe(left.commands)],
@@ -400,20 +391,51 @@ class CursorDeleteScenario extends Scenario {
           cut.shouldPushStackElementAfter,
           describe(cut.commands),
         ],
-        _execute(model, command),
+        executed,
+        // Nothing is tracked any more. Upstream leaves it there after an error.
+        if (executed.last != 'overlapping') model.getAllDecorations().length,
       ];
     } finally {
+      errorHandler.unexpectedErrorHandler = previous;
       model.dispose();
     }
   }
 
-  static Object? _execute(TextModel model, ICommand command) {
-    try {
-      return _Execution(model).run(command);
-    } on ArgumentError {
-      // Nothing to type over a selection
-      return 'negative';
-    }
+  static ICommand? _createCommand(
+    Map<String, Object?> input,
+    Selection range,
+    Selection other,
+  ) {
+    final [lineDelta, columnDelta] = (input['delta']! as List<Object?>)
+        .cast<int>();
+    final text = input['insert']! as String;
+    final flag = input['flag']! as bool;
+    return switch (input['kind']! as int) {
+      0 => ReplaceCommand(range, text, insertsAutoWhitespace: flag),
+      1 => ReplaceOvertypeCommand(range, text, insertsAutoWhitespace: flag),
+      2 => ReplaceCommandThatSelectsText(range, text),
+      3 => ReplaceCommandWithoutChangingPosition(
+        range,
+        text,
+        insertsAutoWhitespace: flag,
+      ),
+      4 => ReplaceCommandWithOffsetCursorState(
+        range,
+        text,
+        lineNumberDeltaOffset: lineDelta,
+        columnDeltaOffset: columnDelta,
+        insertsAutoWhitespace: flag,
+      ),
+      5 => ReplaceOvertypeCommandOnCompositionEnd(range),
+      6 => ReplaceCommandThatPreservesSelection(
+        range,
+        text,
+        other,
+        forceMoveMarkers: flag,
+      ),
+      7 => _BothEndsCommand(range, text, other, input['track'] as bool?),
+      _ => null,
+    };
   }
 
   static List<Selection> _selections(

@@ -125,3 +125,4 @@ src/vs/editor/test/common/model/textModel.test.ts	issue #71480: validatePosition
 src/vs/editor/test/common/model/textModel.test.ts	issue #71480: validateRange handle floats	Passes fractions as lines and columns. Range has integers in Dart, so that the test does not compile.
 src/vs/editor/test/common/model/textModel.test.ts	#50471. getValueInRange with invalid range	Passes NaN as lines and columns. Range has integers in Dart, so that the test does not compile.
 src/vs/editor/test/common/model/textModel.test.ts	issue #119632: invalid range	Passes undefined as a line. Range has integers that cannot be null in Dart, so that the test does not compile.
+src/vs/editor/contrib/wordOperations/test/browser/wordOperations.test.ts	issue #51275 - cursorWordStartLeft does not push undo/redo stack element	Types text through cursor.ts and cursorTypeOperations.ts, which are not ported yet. It comes with them; until then wordOperations.ts is partial.

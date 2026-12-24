@@ -28,3 +28,20 @@
 - **`columnSelectRight` ends at the first line that is longer**, upstream measures all lines of the selection first. The result is the same.
 - **`CursorCollection.setStates` always gets states.** Upstream also takes `null` and does nothing; whoever has none does not call it here.
 - `leftPosition` and `rightPosition` are functions of `cursor_move_operations.dart`, because `transpose.ts` calls them without a configuration.
+
+## Words, deleting and edits
+
+- **`WordOperations`, `WordPartOperations` and `DeleteOperations` are objects** with what upstream passes to each static function: the separators or the configuration, and the model.
+- **`getWordAtPosition` takes the text of the word from its line**, upstream with `getValueInRange`. That one moves a border out of the middle of a surrogate pair, which only happens next to one half of a pair. So the text of such a word can have one character more upstream; its columns are the same.
+- **`executeCommands` of `command_executor.dart` is `CommandExecutor` of `cursor.ts`.** Overlapping commands are found in one pass; upstream searches all operations again for each command that loses. After an error it lets go of the selections that it tracks, upstream leaves them in the model. The scenario `cursorDelete` compares it with up to 6 cursors.
+
+## Commands (`browser/editorExtensions.ts`)
+
+- **A command is a constant object with the id of upstream**, not a class with a registration. `EditorCommand<T>` knows the type of its arguments. A contribution has its commands and keys as lists, such as `WordCommands.all` and `WordCommands.keyBindings`, and nothing registers itself when a file is loaded.
+- **Arguments:** code gives them typed to `execute`. What comes from the settings, from a key or from another program goes through `executeJson`. `parseArguments` returns a record around them, so that "no arguments" and "not valid" are different.
+- **`isEnabled` takes the place of `precondition`** and is a question to the editor. `execute` asks it as well, as upstream.
+- **What `execute` returns** tells whether the command ran, and why not. A command that takes longer returns a `Future`, which is in `completion` with its error. The others are done when `execute` returns, and throw at once.
+- **`EditorCommandRegistry` belongs to the application**, there is no global one. Two commands with the same id throw. Upstream lets the later one win without a word; here that needs `replace: true`, and disposing of the registration gives the earlier one back.
+- **`findKeyBinding` finds the command of a key for both views:** the greatest weight first, then the greater id, as upstream, and only commands that are enabled. So Escape can belong to several commands. The view asks it only while the text has the focus, which is `textInputFocus` upstream. The one other condition so far is that of a screen reader on Windows.
+- **Undo, redo and select all** are `MultiCommand`s upstream: another part of the application takes them when it has the focus. Here the view decides that before it asks for the command.
+- **Left out:** menus, titles and descriptions, which belong to the views, and the registration for inline edits.

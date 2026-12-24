@@ -1,0 +1,95 @@
+import 'package:meta/meta.dart';
+
+import '../../base/common/platform.dart';
+import 'editor_extensions.dart';
+
+/// The keys that the commands of the editor use. The view knows which event
+/// each one is.
+enum KeyCode { leftArrow, rightArrow, backspace, delete }
+
+/// A key with the modifiers that are held down.
+@immutable
+class const KeyPress(
+  final KeyCode key, {
+
+  /// Cmd on macOS, Ctrl elsewhere.
+  final bool ctrlCmd = false,
+  final bool shift = false,
+  final bool alt = false,
+
+  /// Ctrl on macOS, the Windows key elsewhere.
+  final bool winCtrl = false,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      other is KeyPress &&
+      key == other.key &&
+      ctrlCmd == other.ctrlCmd &&
+      shift == other.shift &&
+      alt == other.alt &&
+      winCtrl == other.winCtrl;
+
+  @override
+  int get hashCode => Object.hash(key, ctrlCmd, shift, alt, winCtrl);
+}
+
+/// The weight of the bindings of VS Code. An application can use others.
+abstract final class KeyBindingWeight {
+  static const editorCore = 0;
+  static const editorContrib = 100;
+}
+
+/// Runs [command] with [arguments] when one of [keys] is pressed.
+class const KeyBinding(
+  final EditorCommand<Object?> command,
+  final List<KeyPress> keys, {
+
+  /// Of two bindings of a key the one with the greater weight comes first.
+  required final int weight,
+
+  /// The keys on macOS, if they are others.
+  final List<KeyPress>? mac,
+
+  /// As the settings have them; see [EditorCommand.executeJson].
+  final Object? arguments,
+
+  /// Whether it is left out on Windows while a screen reader is used, which
+  /// expects other commands there.
+  final bool isOffForScreenReaderOnWindows = false,
+}) {
+  List<KeyPress> keysOn(OperatingSystem system) => switch (system) {
+    .macintosh => mac ?? keys,
+    .windows || .linux => keys,
+  };
+}
+
+/// The binding to use for [key] in the present state of [editor]: the one with
+/// the greatest weight whose command is enabled. Null if there is none.
+///
+/// The view asks when the text has the focus. Where another part of the
+/// application has it, that part decides, also about the keys of undo, redo
+/// and select all.
+KeyBinding? findKeyBinding(
+  Iterable<KeyBinding> bindings,
+  KeyPress key,
+  ICommandEditor editor, {
+  bool hasScreenReader = false,
+}) {
+  final leavesOut = hasScreenReader && isWindows;
+  KeyBinding? result;
+  for (final binding in bindings) {
+    if (binding.keysOn(operatingSystem).contains(key) &&
+        !(leavesOut && binding.isOffForScreenReaderOnWindows) &&
+        (result == null || _comesBefore(binding, result)) &&
+        binding.command.isEnabled(editor)) {
+      result = binding;
+    }
+  }
+  return result;
+}
+
+/// With the same weight the greater id comes first, and of the same command the
+/// binding that is later in the list, as upstream.
+bool _comesBefore(KeyBinding a, KeyBinding b) => a.weight != b.weight
+    ? a.weight > b.weight
+    : a.command.id.compareTo(b.command.id) >= 0;

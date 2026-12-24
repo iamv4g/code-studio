@@ -1,0 +1,235 @@
+import 'package:collection/collection.dart';
+
+import '../../../base/common/errors.dart';
+import '../core/edit_operation.dart';
+import '../core/range.dart';
+import '../core/selection.dart';
+import '../editor_common.dart';
+import '../model.dart';
+import '../text_model_edit_source.dart';
+
+/// Runs [commands] on [model] as one edit. Each belongs to the selection at the
+/// same place of [selectionsBefore]; null is a cursor that does nothing.
+///
+/// Of two commands whose edits overlap only the one that comes first is run,
+/// and the selection of the other goes away. Returns the selections after the
+/// edit, or null if there was nothing to do.
+List<Selection>? executeCommands(
+  ITextModel model,
+  List<Selection> selectionsBefore,
+  List<ICommand?> commands, {
+  TextModelEditSource? reason,
+}) {
+  final tracked = _TrackedSelections(model);
+  try {
+    return _execute(model, selectionsBefore, commands, tracked, reason);
+  } finally {
+    tracked.dispose();
+  }
+}
+
+List<Selection>? _execute(
+  ITextModel model,
+  List<Selection> selectionsBefore,
+  List<ICommand?> commands,
+  _TrackedSelections tracked,
+  TextModelEditSource? reason,
+) {
+  final operations = <SingleEditOperation>[];
+  var isTracked = false;
+  for (final (i, command) in commands.indexed) {
+    if (command == null) continue;
+
+    final builder = _EditOperationBuilder(i, command, tracked);
+    try {
+      command.getEditOperations(model, builder);
+    } catch (error, stackTrace) {
+      // If the command fails, everything it has done is ignored.
+      onUnexpectedError(error, stackTrace);
+      continue;
+    }
+    operations.addAll(builder.operations);
+    isTracked |= builder.hadTrackedEditOperation;
+  }
+  if (operations.isEmpty) return null;
+
+  final losers = _findLosers(operations);
+  if (losers.contains(0)) {
+    // These commands are very messed up
+    return null;
+  }
+
+  // Remove operations belonging to losing cursors
+  final remaining = [
+    for (final operation in operations)
+      if (!losers.contains(operation.identifier!.major)) operation,
+  ];
+  if (isTracked) {
+    // One is enough to tell the model.
+    remaining.first = _asTracked(remaining.first);
+  }
+
+  final selectionsAfter =
+      model.pushEditOperations(selectionsBefore, remaining, (inverseEdits) {
+        final editsOf = <int, List<ValidEditOperation>>{};
+        for (final edit in inverseEdits) {
+          // Without an identifier it is perhaps an auto whitespace trim edit.
+          if (edit.identifier case final identifier?) {
+            (editsOf[identifier.major] ??= []).add(edit);
+          }
+        }
+        return [
+          for (final (i, selection) in selectionsBefore.indexed)
+            if (editsOf[i] case final edits?)
+              commands[i]!.computeCursorState(
+                model,
+                _CursorStateComputerData(
+                  edits
+                    ..sort((a, b) => a.identifier!.minor - b.identifier!.minor),
+                  tracked,
+                ),
+              )
+            else
+              selection,
+        ];
+      }, reason: reason ?? .unknown(name: 'executeCommands')) ??
+      selectionsBefore;
+
+  return [
+    for (final (i, selection) in selectionsAfter.indexed)
+      if (!losers.contains(i)) selection,
+  ];
+}
+
+SingleEditOperation _asTracked(SingleEditOperation operation) => .new(
+  range: operation.range,
+  text: operation.text,
+  forceMoveMarkers: operation.forceMoveMarkers,
+  identifier: operation.identifier,
+  isAutoWhitespaceEdit: operation.isAutoWhitespaceEdit,
+  isTracked: true,
+);
+
+/// The cursors whose operations overlap those of a cursor before them.
+Set<int> _findLosers(List<SingleEditOperation> operations) {
+  // Sort operations with last one first
+  final sorted = [...operations];
+  mergeSort(
+    sorted,
+    compare: (a, b) => Range.compareRangesUsingEnds(b.range, a.range),
+  );
+
+  final losers = <int>{};
+
+  /// The operations so far that do not overlap. Those of a loser are only taken
+  /// out when they are the last. Upstream searches for all of them at once.
+  final apart = <SingleEditOperation>[];
+  for (final operation in sorted) {
+    final major = operation.identifier!.major;
+    while (apart.isNotEmpty && !losers.contains(major)) {
+      final previous = apart.last;
+      final previousMajor = previous.identifier!.major;
+      if (!losers.contains(previousMajor)) {
+        if (!previous.range.startPosition.isBefore(
+          operation.range.endPosition,
+        )) {
+          break;
+        }
+        losers.add(previousMajor > major ? previousMajor : major);
+        continue;
+      }
+      apart.removeLast();
+    }
+    if (!losers.contains(major)) {
+      apart.add(operation);
+    }
+  }
+  return losers;
+}
+
+/// Selections that move with the edits of the commands.
+class _TrackedSelections(final ITextModel model) {
+  final List<(String, SelectionDirection)> _ranges = [];
+
+  String add(Selection selection, TrackedRangeStickiness stickiness) {
+    final id = model.setTrackedRange(null, selection, stickiness)!;
+    _ranges.add((id, selection.direction));
+    return '${_ranges.length - 1}';
+  }
+
+  Selection operator [](String index) {
+    final (id, direction) = _ranges[int.parse(index)];
+    return Selection.fromRange(model.getTrackedRange(id)!, direction);
+  }
+
+  void dispose() {
+    for (final (id, _) in _ranges) {
+      model.setTrackedRange(id, null, .alwaysGrowsWhenTypingAtEdges);
+    }
+  }
+}
+
+class _EditOperationBuilder(
+  final int _major,
+  final ICommand _command,
+  final _TrackedSelections _tracked,
+) implements IEditOperationBuilder {
+  final List<SingleEditOperation> operations = [];
+  bool hadTrackedEditOperation = false;
+
+  @override
+  void addEditOperation(
+    Range range,
+    String? text, {
+    bool forceMoveMarkers = false,
+  }) {
+    if (range.isEmpty && text == '') {
+      // This command wants to add a no-op => no thank you
+      return;
+    }
+    operations.add(
+      SingleEditOperation(
+        identifier: .new(_major, operations.length),
+        range: range,
+        text: text,
+        forceMoveMarkers: forceMoveMarkers,
+        isAutoWhitespaceEdit: _command.insertsAutoWhitespace,
+      ),
+    );
+  }
+
+  @override
+  void addTrackedEditOperation(
+    Range range,
+    String? text, {
+    bool forceMoveMarkers = false,
+  }) {
+    hadTrackedEditOperation = true;
+    addEditOperation(range, text, forceMoveMarkers: forceMoveMarkers);
+  }
+
+  @override
+  String trackSelection(Selection selection, {bool? trackPreviousOnEmpty}) {
+    if (!selection.isEmpty) {
+      return _tracked.add(selection, .neverGrowsWhenTypingAtEdges);
+    }
+    // Try to lock it with surrounding text
+    trackPreviousOnEmpty ??=
+        selection.startColumn ==
+        _tracked.model.getLineMaxColumn(selection.startLineNumber);
+    return _tracked.add(
+      selection,
+      trackPreviousOnEmpty
+          ? .growsOnlyWhenTypingBefore
+          : .growsOnlyWhenTypingAfter,
+    );
+  }
+}
+
+class const _CursorStateComputerData(
+  @override final List<ValidEditOperation> inverseEditOperations,
+  final _TrackedSelections _tracked,
+) implements ICursorStateComputerData {
+  @override
+  Selection getTrackedSelection(String id) => _tracked[id];
+}

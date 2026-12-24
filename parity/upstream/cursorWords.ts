@@ -1,15 +1,17 @@
+import { errorHandler } from '../../upstream/src/vs/base/common/errors.js';
 import { ReplaceCommand, ReplaceCommandThatPreservesSelection, ReplaceCommandThatSelectsText, ReplaceCommandWithOffsetCursorState, ReplaceCommandWithoutChangingPosition, ReplaceOvertypeCommand, ReplaceOvertypeCommandOnCompositionEnd } from '../../upstream/src/vs/editor/common/commands/replaceCommand.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { WordCharacterClassifier } from '../../upstream/src/vs/editor/common/core/wordCharacterClassifier.js';
+import { CommandExecutor } from '../../upstream/src/vs/editor/common/cursor/cursor.js';
 import { DeleteOperations } from '../../upstream/src/vs/editor/common/cursor/cursorDeleteOperations.js';
 import { WordNavigationType, WordOperations, WordPartOperations } from '../../upstream/src/vs/editor/common/cursor/cursorWordOperations.js';
 import { CursorConfiguration, SelectionStartKind, SingleCursorState } from '../../upstream/src/vs/editor/common/cursorCommon.js';
-import { ICommand } from '../../upstream/src/vs/editor/common/editorCommon.js';
+import { ICommand, ICursorStateComputerData, IEditOperationBuilder } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { AutoClosingPairs } from '../../upstream/src/vs/editor/common/languages/languageConfiguration.js';
 import { CharacterPairSupport } from '../../upstream/src/vs/editor/common/languages/supports/characterPair.js';
-import { IValidEditOperation, TrackedRangeStickiness } from '../../upstream/src/vs/editor/common/model.js';
+import { ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { computeOptions, createConfigurations, createModel, WrappedView } from './cursorSetup.js';
 import { describePosition, describeRange, describeSelection, describeState } from './cursors.js';
@@ -117,47 +119,49 @@ interface DeleteInput {
 	near: number;
 	empty: number;
 	closed: number;
-	command: number;
+	commands: CommandInput[];
+}
+
+interface CommandInput {
+	kind: number;
 	insert: string;
 	flag: boolean;
+	track: boolean | null;
 	delta: [number, number];
 }
 
-/** Runs a command without the undo stack, as `cursor.ts` does for one cursor. */
-function execute(model: TextModel, command: ICommand): unknown {
-	const edits: { range: Range; text: string; forceMoveMarkers: boolean }[] = [];
-	const selections: { id: string; selection: Selection }[] = [];
-	const add = (range: Range, text: string | null, forceMoveMarkers = false) => {
-		edits.push({ range, text: text ?? '', forceMoveMarkers });
-	};
-	const builder = {
-		addEditOperation: add as any,
-		addTrackedEditOperation: add as any,
-		trackSelection: (selection: Selection) => {
-			selections.push({ id: model._setTrackedRange(null, selection, TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges), selection });
-			return String(selections.length - 1);
-		},
-	};
-	try {
-		command.getEditOperations(model, builder);
-	} catch {
-		// Nothing to type over a selection
-		return 'negative';
+/** Replaces both ends of a range, one of them tracked, and follows a selection. */
+class BothEndsCommand implements ICommand {
+	private id = '';
+
+	constructor(private readonly range: Range, private readonly text: string, private readonly selection: Selection, private readonly trackPreviousOnEmpty: boolean | null) { }
+
+	getEditOperations(_model: ITextModel, builder: IEditOperationBuilder): void {
+		builder.addEditOperation(Range.fromPositions(this.range.getStartPosition()), this.text);
+		builder.addTrackedEditOperation(Range.fromPositions(this.range.getEndPosition()), '-');
+		this.id = builder.trackSelection(this.selection, this.trackPreviousOnEmpty ?? undefined);
 	}
-	const inverse: IValidEditOperation[] = model.applyEdits(edits, true);
-	const result = command.computeCursorState(model, {
-		getInverseEditOperations: () => inverse,
-		getTrackedSelection: id => {
-			const { id: decoration, selection } = selections[Number(id)];
-			return Selection.fromRange(model._getTrackedRange(decoration)!, selection.getDirection());
-		},
-	});
-	return [
-		edits.map(({ range, text, forceMoveMarkers }) => [describeRange(range), text, forceMoveMarkers]),
-		command.insertsAutoWhitespace ?? false,
-		model.getValue(),
-		describeSelection(result),
-	];
+
+	computeCursorState(_model: ITextModel, helper: ICursorStateComputerData): Selection {
+		const edits = helper.getInverseEditOperations();
+		return this.trackPreviousOnEmpty ?? true
+			? helper.getTrackedSelection(this.id)
+			: Selection.fromPositions(edits[0].range.getStartPosition(), edits[edits.length - 1].range.getEndPosition());
+	}
+}
+
+function createCommand({ kind, insert, flag, track, delta }: CommandInput, range: Selection, other: Selection): ICommand | null {
+	switch (kind) {
+		case 0: return new ReplaceCommand(range, insert, flag);
+		case 1: return new ReplaceOvertypeCommand(range, insert, flag);
+		case 2: return new ReplaceCommandThatSelectsText(range, insert);
+		case 3: return new ReplaceCommandWithoutChangingPosition(range, insert, flag);
+		case 4: return new ReplaceCommandWithOffsetCursorState(range, insert, delta[0], delta[1], flag);
+		case 5: return new ReplaceOvertypeCommandOnCompositionEnd(range);
+		case 6: return new ReplaceCommandThatPreservesSelection(range, insert, other, flag);
+		case 7: return new BothEndsCommand(range, insert, other, track);
+		default: return null;
+	}
 }
 
 function createSelections(model: TextModel, { offsets, near, empty }: DeleteInput): Selection[] {
@@ -177,6 +181,11 @@ function createSelections(model: TextModel, { offsets, near, empty }: DeleteInpu
 }
 
 export function cursorDelete(input: DeleteInput): unknown {
+	// A command that fails, as the one that types over a selection with nothing, is ignored.
+	const unexpectedErrorHandler = errorHandler.getUnexpectedErrorHandler();
+	errorHandler.setUnexpectedErrorHandler(() => { });
+	const warn = console.warn;
+	console.warn = () => { };
 	const configurations = createConfigurations({ autoClosingPairs: input.pairs.map(([open, close]) => ({ open, close })) });
 	const model = createModel(input.text, configurations, { tabSize: input.tabSize, indentSize: input.indentSize });
 	try {
@@ -192,24 +201,37 @@ export function cursorDelete(input: DeleteInput): unknown {
 		// It sorts the list that it gets.
 		const cut = DeleteOperations.cut(config, model, selections.slice());
 
-		const range = selections[0];
-		const { insert, flag, delta: [lineDelta, columnDelta] } = input;
-		const commands = [
-			() => new ReplaceCommand(range, insert, flag),
-			() => new ReplaceOvertypeCommand(range, insert, flag),
-			() => new ReplaceCommandThatSelectsText(range, insert),
-			() => new ReplaceCommandWithoutChangingPosition(range, insert, flag),
-			() => new ReplaceCommandWithOffsetCursorState(range, insert, lineDelta, columnDelta, flag),
-			() => new ReplaceOvertypeCommandOnCompositionEnd(range),
-			() => new ReplaceCommandThatPreservesSelection(range, insert, selections[selections.length - 1], flag),
-		];
+		const executed: unknown[] = [];
+		let before = selections;
+		for (const round of [input.commands.slice(0, 6), input.commands.slice(6)]) {
+			// The controller makes them valid too.
+			before = before.map(selection => Selection.fromRange(model.validateRange(selection), selection.getDirection()));
+			const commands = before.map((selection, i) => createCommand(round[i], selection, before[before.length - 1]));
+			let after: Selection[] | null;
+			try {
+				after = CommandExecutor.executeCommands(model, before, commands);
+			} catch {
+				// The edits overlap only when the model has moved them out of the middle of a surrogate pair.
+				executed.push('overlapping');
+				break;
+			}
+			executed.push([after && after.map(describeSelection), model.getValue()]);
+			if (!after || after.length === 0) {
+				break;
+			}
+			before = after;
+		}
 		return [
 			[right[0], describe(right[1])],
 			[left[0], describe(left[1])],
 			[cut.type, cut.shouldPushStackElementBefore, cut.shouldPushStackElementAfter, describe(cut.commands)],
-			execute(model, commands[input.command]()),
+			executed,
+			// Nothing is tracked any more. It stays there after an error.
+			...(executed.at(-1) === 'overlapping' ? [] : [model.getAllDecorations().length]),
 		];
 	} finally {
+		console.warn = warn;
+		errorHandler.setUnexpectedErrorHandler(unexpectedErrorHandler);
 		model.dispose();
 	}
 }

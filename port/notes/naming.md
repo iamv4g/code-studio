@@ -269,5 +269,12 @@ To find the Dart form of an upstream call:
 | `ColumnSelection.columnSelectUp(config, model, data, isPaged)` and the others | `ColumnSelection(config, model).columnSelectUp(data, isPaged: ...)` |
 | `AtomicTabMoveOperations.atomicPosition`, `whitespaceVisibleColumn`, `Direction` | `atomicTabPosition`, `whitespaceVisibleColumn`, both null instead of -1, `AtomicTabMoveDirection` |
 | `cursors.getPrimaryCursor()`, `getTopMostViewPosition()`, `getLastAddedCursorIndex()` | `cursors.primaryCursor`, `topMostViewPosition`, `lastAddedCursorIndex` |
+| `WordOperations.moveWordLeft(wordSeparators, model, position, type, hasMulticursor)` and the others, `WordPartOperations` | `WordOperations(wordSeparators, model).moveWordLeft(position, type, hasMulticursor: ...)` |
+| `DeleteOperations.deleteLeft(prevEditOperationType, config, model, selections, autoClosedCharacters)` | `DeleteOperations(config, model).deleteLeft(prevEditOperationType, selections, autoClosedCharacters)` |
+| `CommandExecutor.executeCommands(...)` of `cursor.ts` | `executeCommands(...)` of `command_executor.dart` |
+| `new CursorWordLeft()`, `new DeleteWordLeft()` and the others | `WordCommands.cursorWordLeft`, `WordCommands.deleteWordLeft`, by their ids |
+| `command.runEditorCommand(accessor, editor, args)` | `command.execute(editor, arguments)`, `command.executeJson(editor, json)` |
+| `EditorContextKeys.writable` and other preconditions | `command.isEnabled(editor)` |
+| `KeyMod.CtrlCmd \| KeyCode.LeftArrow` | `KeyPress(.leftArrow, ctrlCmd: true)` |
 | `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent` | `CursorPositionChangedEvent`, `CursorSelectionChangedEvent` |
 | `helper.getInverseEditOperations()`, `command.insertsAutoWhitespace?` | `helper.inverseEditOperations`, `command.insertsAutoWhitespace`, never null |

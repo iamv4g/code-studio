@@ -1,0 +1,133 @@
+import 'dart:async';
+
+import 'package:meta/meta.dart';
+
+import '../../base/common/lifecycle.dart';
+import '../common/editor_common.dart';
+import '../common/view_model.dart';
+
+/// What a command needs of the editor in which it runs. The view has the
+/// implementation.
+abstract interface class ICommandEditor {
+  ICursorViewModel get viewModel;
+
+  /// Ends the current step to undo.
+  void pushUndoStop();
+
+  /// Runs one command for each cursor; null does nothing. [source] says who
+  /// asks for it. Does nothing if the editor is read-only.
+  void executeCommands(String source, List<ICommand?> commands);
+}
+
+/// What came of the request to run a command.
+enum CommandStatus {
+  /// The command ran, or has started if [CommandExecution.completion] is there.
+  ran,
+
+  /// Nobody has registered it.
+  unknown,
+
+  /// It cannot run in the present state of the editor.
+  disabled,
+
+  /// It does not know what to do with the arguments.
+  invalidArguments,
+}
+
+/// [completion] ends when a command that takes longer has done its work, with
+/// its error if there is one. Null if the command had done everything when it
+/// returned; its errors are thrown at once.
+typedef CommandExecution = ({CommandStatus status, Future<void>? completion});
+
+/// Something that the user can ask the editor for, by a key, a menu or a name.
+///
+/// [T] is what it wants to know. Code that knows the command gives it to
+/// [execute]; what a key or an application brings from outside goes through
+/// [executeJson].
+@immutable
+abstract class const EditorCommand<T>(
+  /// The name, as in VS Code.
+  final String id,
+) {
+  /// Whether it can run now. A disabled command leaves its key to another one.
+  bool isEnabled(ICommandEditor editor) => true;
+
+  /// Turns what comes from outside into the arguments. Null if that is not
+  /// possible, which is not the same as arguments that are null.
+  ({T arguments})? parseArguments(Object? json);
+
+  /// Does the work, without asking [isEnabled]. A command that is done when it
+  /// returns has the return type `void`.
+  @protected
+  FutureOr<void> run(ICommandEditor editor, T arguments);
+
+  CommandExecution execute(ICommandEditor editor, T arguments) {
+    if (!isEnabled(editor)) {
+      return (status: .disabled, completion: null);
+    }
+    final result = run(editor, arguments) as Object?;
+    return (status: .ran, completion: result is Future<void> ? result : null);
+  }
+
+  CommandExecution executeJson(ICommandEditor editor, [Object? json]) =>
+      switch (parseArguments(json)) {
+        (:final arguments) => execute(editor, arguments),
+        null when isEnabled(editor) => (
+          status: .invalidArguments,
+          completion: null,
+        ),
+        null => (status: .disabled, completion: null),
+      };
+}
+
+/// A command that needs to know nothing. It ignores arguments.
+abstract class const SimpleEditorCommand(super.id) extends EditorCommand<void> {
+  @override
+  ({void arguments}) parseArguments(Object? json) => (arguments: null);
+
+  @override
+  CommandExecution execute(ICommandEditor editor, [void arguments]) =>
+      super.execute(editor, null);
+}
+
+/// One call of [EditorCommandRegistry.register]. The same command can be there
+/// more than once.
+class _Registration(final EditorCommand<Object?> command);
+
+/// The commands that an editor knows, by their names.
+class EditorCommandRegistry([
+  Iterable<EditorCommand<Object?>> commands = const [],
+]) {
+  /// The last one of an id is the one to use.
+  final Map<String, List<_Registration>> _registrations = {};
+
+  this {
+    commands.forEach(register);
+  }
+
+  /// Adds [command] until the result is disposed of.
+  ///
+  /// Throws if there is one with this id. With [replace] it takes the place of
+  /// that one, which comes back afterwards.
+  IDisposable register(EditorCommand<Object?> command, {bool replace = false}) {
+    final registrations = _registrations[command.id] ??= [];
+    if (registrations.isNotEmpty && !replace) {
+      throw ArgumentError.value(
+        command.id,
+        'command',
+        'There is a command with this id',
+      );
+    }
+    final registration = _Registration(command);
+    registrations.add(registration);
+    return toDisposable(() => registrations.remove(registration));
+  }
+
+  EditorCommand<Object?>? operator [](String id) =>
+      _registrations[id]?.lastOrNull?.command;
+
+  /// Runs the command [id] with arguments that come from outside.
+  CommandExecution execute(String id, ICommandEditor editor, [Object? json]) =>
+      this[id]?.executeJson(editor, json) ??
+      (status: .unknown, completion: null);
+}
