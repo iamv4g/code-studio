@@ -354,6 +354,184 @@ const _kExpected = {
   'editorUnicodeHighlight.background': [null, null, null, null],
 };
 
+/// For each color to which others refer: the ones that change in one of the
+/// kinds of theme when a theme sets it. Written by upstream, not by the port.
+const _kDependents = {
+  'foreground': [
+    'descriptionForeground',
+    'editor.foreground',
+    'editorWidget.foreground',
+    'editorWidget.border',
+    'editorHoverWidget.foreground',
+    'editorHoverWidget.border',
+    'diffEditor.unchangedRegionForeground',
+    'input.foreground',
+    'inputOption.activeForeground',
+    'keybindingLabel.foreground',
+    'keybindingLabel.bottomBorder',
+    'menu.separatorBackground',
+  ],
+  'icon.foreground': ['editorGutter.foldingControlForeground'],
+  'focusBorder': [
+    'contrastActiveBorder',
+    'editor.selectionHighlightBorder',
+    'editor.findMatchBackground',
+    'editor.findMatchHighlightBackground',
+    'editor.findMatchBorder',
+    'editor.findMatchHighlightBorder',
+    'editor.findRangeHighlightBorder',
+    'inputOption.activeBackground',
+    'list.highlightForeground',
+    'list.focusHighlightForeground',
+    'minimap.findMatchHighlight',
+    'quickInputList.focusHighlightForeground',
+    'editor.rangeHighlightBorder',
+    'editor.symbolHighlightBorder',
+    'editorActiveLineNumber.foreground',
+    'editorLineNumber.activeForeground',
+  ],
+  'contrastBorder': [
+    'editorStickyScroll.border',
+    'editorWidget.border',
+    'editorHoverWidget.border',
+    'diffEditor.border',
+    'widget.border',
+    'input.border',
+    'inputOption.activeBorder',
+    'inputValidation.infoBorder',
+    'keybindingLabel.border',
+    'menu.separatorBackground',
+    'minimapSlider.background',
+    'minimapSlider.hoverBackground',
+    'minimapSlider.activeBackground',
+    'scrollbarSlider.background',
+    'scrollbarSlider.hoverBackground',
+    'scrollbarSlider.activeBackground',
+    'editor.lineHighlightBorder',
+    'editorBracketMatch.border',
+    'editorUnnecessaryCode.border',
+  ],
+  'contrastActiveBorder': [
+    'editor.selectionHighlightBorder',
+    'editor.findMatchBackground',
+    'editor.findMatchHighlightBackground',
+    'editor.findMatchBorder',
+    'editor.findMatchHighlightBorder',
+    'editor.findRangeHighlightBorder',
+    'minimap.findMatchHighlight',
+    'editor.rangeHighlightBorder',
+    'editor.symbolHighlightBorder',
+    'editorActiveLineNumber.foreground',
+    'editorLineNumber.activeForeground',
+  ],
+  'editor.background': [
+    'editorStickyScroll.background',
+    'editorStickyScrollGutter.background',
+    'editor.selectionHighlightBackground',
+    'editor.findMatchBackground',
+    'minimap.selectionOccurrenceHighlight',
+    'editorGutter.background',
+  ],
+  'editorWidget.background': [
+    'editorHoverWidget.background',
+    'editorHoverWidget.statusBarBackground',
+    'editorActionList.background',
+  ],
+  'editorWidget.foreground': [
+    'editorWidget.border',
+    'editorHoverWidget.foreground',
+    'editorHoverWidget.border',
+  ],
+  'editorWidget.border': ['editorHoverWidget.border'],
+  'editorError.foreground': ['problemsErrorIcon.foreground'],
+  'editorWarning.background': ['editorUnicodeHighlight.background'],
+  'editorWarning.foreground': [
+    'problemsWarningIcon.foreground',
+    'minimap.warningHighlight',
+    'editorOverviewRuler.warningForeground',
+    'editorUnicodeHighlight.border',
+  ],
+  'editorWarning.border': [
+    'minimap.warningHighlight',
+    'editorOverviewRuler.warningForeground',
+  ],
+  'editorInfo.foreground': [
+    'problemsInfoIcon.foreground',
+    'minimap.infoHighlight',
+    'editorOverviewRuler.infoForeground',
+  ],
+  'editorInfo.border': [
+    'minimap.infoHighlight',
+    'editorOverviewRuler.infoForeground',
+  ],
+  'editor.selectionBackground': [
+    'editor.inactiveSelectionBackground',
+    'editor.selectionHighlightBackground',
+    'minimap.selectionOccurrenceHighlight',
+    'minimap.selectionHighlight',
+  ],
+  'editor.selectionHighlightBackground': [
+    'minimap.selectionOccurrenceHighlight',
+  ],
+  'editor.findMatchHighlightBackground': ['editor.symbolHighlightBackground'],
+  'editor.findMatchHighlightBorder': ['minimap.findMatchHighlight'],
+  'editorHoverWidget.background': ['editorHoverWidget.statusBarBackground'],
+  'editorInlayHint.foreground': [
+    'editorInlayHint.typeForeground',
+    'editorInlayHint.parameterForeground',
+  ],
+  'editorInlayHint.background': [
+    'editorInlayHint.typeBackground',
+    'editorInlayHint.parameterBackground',
+  ],
+  'editorLightBulb.foreground': ['editorLightBulbAi.foreground'],
+  'toolbar.hoverBackground': ['toolbar.activeBackground'],
+  'editorOverviewRuler.findMatchForeground': ['minimap.findMatchHighlight'],
+  'button.background': ['button.hoverBackground'],
+  'list.activeSelectionBackground': [
+    'list.focusHighlightForeground',
+    'quickInputList.focusBackground',
+    'quickInputList.focusHighlightForeground',
+  ],
+  'list.activeSelectionForeground': ['quickInputList.focusForeground'],
+  'list.activeSelectionIconForeground': ['quickInputList.focusIconForeground'],
+  'list.highlightForeground': [
+    'list.focusHighlightForeground',
+    'quickInputList.focusHighlightForeground',
+  ],
+  'list.focusHighlightForeground': ['quickInputList.focusHighlightForeground'],
+  'badge.background': [
+    'editorInlayHint.background',
+    'editorInlayHint.typeBackground',
+    'editorInlayHint.parameterBackground',
+  ],
+  'scrollbar.shadow': ['editorStickyScroll.shadow'],
+  'scrollbarSlider.background': ['minimapSlider.background'],
+  'scrollbarSlider.hoverBackground': ['minimapSlider.hoverBackground'],
+  'scrollbarSlider.activeBackground': ['minimapSlider.activeBackground'],
+  'quickInput.list.focusBackground': ['quickInputList.focusBackground'],
+  'editor.lineHighlightBackground': ['editor.inactiveLineHighlightBackground'],
+  'editorCursor.foreground': [
+    'editorMultiCursor.primary.foreground',
+    'editorMultiCursor.secondary.foreground',
+  ],
+  'editorCursor.background': [
+    'editorMultiCursor.primary.background',
+    'editorMultiCursor.secondary.background',
+  ],
+  'editorWhitespace.foreground': [
+    'editorWordWrapIndicator.foreground',
+    'editorIndentGuide.background',
+    'editorIndentGuide.activeBackground',
+    'editorIndentGuide.background1',
+    'editorIndentGuide.activeBackground1',
+  ],
+  'editorIndentGuide.background': ['editorIndentGuide.background1'],
+  'editorIndentGuide.activeBackground': ['editorIndentGuide.activeBackground1'],
+  'editorActiveLineNumber.foreground': ['editorLineNumber.activeForeground'],
+  'sideBar.background': ['diffEditor.unchangedRegionBackground'],
+};
+
 void main() {
   test('every color has the default of upstream in every kind of theme', () {
     final platformIds = {for (final color in kPlatformColors) color.id};
@@ -374,6 +552,41 @@ void main() {
               ).getColor(color)?.formatHexA(),
           ],
     }, _kExpected);
+  });
+
+  test('a color that a theme sets reaches those that refer to it', () {
+    Map<String, String?> resolveAll(EditorColorScheme kind, [String? changed]) {
+      final theme = DefaultColorTheme(colorRegistry, kind, {
+        ?changed: '#12345678',
+      });
+      return {
+        for (final color in colorRegistry.colors)
+          color.id: theme.getColor(color)?.formatHexA(),
+      };
+    }
+
+    final defaults = {
+      for (final kind in EditorColorScheme.values) kind: resolveAll(kind),
+    };
+    List<String> dependents(String id) => {
+      for (final MapEntry(key: kind, value: before) in defaults.entries)
+        for (final MapEntry(:key, :value) in resolveAll(kind, id).entries)
+          if (key != id && value != before[key]) key,
+    }.toList()..sort();
+
+    expect(
+      {
+        for (final id in [
+          for (final color in colorRegistry.colors) color.id,
+          'sideBar.background',
+        ])
+          if (dependents(id) case final ids when ids.isNotEmpty) id: ids,
+      },
+      {
+        for (final MapEntry(:key, :value) in _kDependents.entries)
+          key: [...value]..sort(),
+      },
+    );
   });
 
   test('the registry has the colors of the platform too', () {

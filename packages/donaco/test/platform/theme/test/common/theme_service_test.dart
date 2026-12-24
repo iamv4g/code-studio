@@ -78,12 +78,34 @@ void main() {
       expect(styles['a b'], same(styles['a b']));
     });
 
+    test('a higher priority counts before a later rule', () {
+      final styles = ThemingRegistry([
+        (theme, addStyle) {
+          addStyle('a', ClassStyle(color: red), priority: 1);
+          addStyle('b', ClassStyle(color: blue), priority: -1);
+        },
+        (theme, addStyle) {
+          addStyle('b', ClassStyle(color: green, backgroundColor: green));
+          addStyle('c', ClassStyle(color: blue));
+          addStyle('b', ClassStyle(color: blue), priority: 1);
+        },
+      ]).createStyles(TestColorTheme());
+
+      expect(styles['a c'], ClassStyle(color: red));
+      expect(styles['a b'], ClassStyle(color: blue, backgroundColor: green));
+      expect(styles.rules, [
+        ('b', ClassStyle(color: blue)),
+        ('b', ClassStyle(color: green, backgroundColor: green)),
+        ('c', ClassStyle(color: blue)),
+        ('a', ClassStyle(color: red)),
+        ('b', ClassStyle(color: blue)),
+      ]);
+    });
+
     test('register adds a participant until it is disposed', () {
       final registry = ThemingRegistry();
-      void participant(
-        IColorTheme theme,
-        void Function(String, ClassStyle) addStyle,
-      ) => addStyle('a', ClassStyle(color: red));
+      void participant(IColorTheme theme, AddStyle addStyle) =>
+          addStyle('a', ClassStyle(color: red));
       ClassStyles styles() => registry.createStyles(TestColorTheme());
 
       final before = styles();

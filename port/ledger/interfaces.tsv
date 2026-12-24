@@ -218,7 +218,7 @@ src/vs/platform/theme/common/colorUtils.ts	ColorDefaults	omitted		The defaults a
 src/vs/platform/theme/common/colorUtils.ts	IColorRegistry	omitted		Upstream has one class for it, ColorRegistry, and finds it through the registry of the platform. In Dart callers use the class.
 src/vs/platform/theme/common/themeService.ts	IColorTheme	contract	IColorTheme	It has methods, and the application implements it.
 src/vs/platform/theme/common/themeService.ts	ICssStyleCollector	omitted		A participant gets the function addStyle, which takes a class name and a ClassStyle instead of a text in CSS.
-src/vs/platform/theme/common/themeService.ts	IFileIconTheme	omitted		Icons for files. Only the workbench uses it.
+src/vs/platform/theme/common/themeService.ts	IFileIconTheme	omitted		Not ported yet: only suggestWidgetRenderer.ts of the editor reads it.
 src/vs/platform/theme/common/themeService.ts	IPartsSplash	omitted		What the workbench shows while it starts.
 src/vs/platform/theme/common/themeService.ts	IPartsSplashPartBounds	omitted		What the workbench shows while it starts.
 src/vs/platform/theme/common/themeService.ts	IProductIconTheme	omitted		Only for members of IThemeService that are not ported yet.

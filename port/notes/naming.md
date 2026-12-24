@@ -251,4 +251,4 @@ To find the Dart form of an upstream call:
 | `transparent(value, 0.5)`, `darken(value, 0.2)` and the others, `'#ffffff'`, `'foreground'` | `ColorValue.transparent(value, 0.5)`, `.darken(value, 0.2)`, `.hex('#ffffff')`, `ColorIdentifier('foreground')` |
 | `resolveColorValue(value, theme)`, `executeTransform(value, theme)` | `value.resolve(theme)` |
 | `getColorRegistry().getColors()` | `colorRegistry.colors` |
-| `registerThemingParticipant((theme, collector) => collector.addRule('.a { color: ... }'))` | `ThemingRegistry.register((theme, addStyle) => addStyle('a', ClassStyle(color: ...)))` |
+| `registerThemingParticipant((theme, collector) => collector.addRule('.a { color: ... }'))` | `registry.register((theme, addStyle) => addStyle('a', ClassStyle(color: ...)))` of a `ThemingRegistry` |

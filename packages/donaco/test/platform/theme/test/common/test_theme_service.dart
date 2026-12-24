@@ -12,23 +12,25 @@ class TestColorTheme([
   @override
   EditorColor? getColor(ThemeColor color, {bool useDefault = true}) =>
       switch (_colors[color.id]) {
-        final value? => .fromHex(value),
-        null => null,
+        null || '' => null,
+        final value => .fromHex(value),
       };
 
   @override
   bool defines(ThemeColor color) => _colors.containsKey(color.id);
 }
 
-/// A theme that sets no color itself. Not in upstream.
+/// A theme with some [colors] of its own and the defaults of [registry]. Not in
+/// upstream.
 class DefaultColorTheme(
   final ColorRegistry _registry, [
-  @override final EditorColorScheme type = .dark,
-]) implements IColorTheme {
-  @override
-  EditorColor? getColor(ThemeColor color, {bool useDefault = true}) =>
-      useDefault ? _registry.resolveDefaultColor(color, this) : null;
+  EditorColorScheme type = .dark,
+  Map<String, String> colors = const {},
+]) extends TestColorTheme {
+  this : super(colors, type);
 
   @override
-  bool defines(ThemeColor color) => false;
+  EditorColor? getColor(ThemeColor color, {bool useDefault = true}) =>
+      super.getColor(color) ??
+      (useDefault ? _registry.resolveDefaultColor(color, this) : null);
 }

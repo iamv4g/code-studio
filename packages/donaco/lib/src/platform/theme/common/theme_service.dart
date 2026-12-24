@@ -1,3 +1,6 @@
+import 'dart:collection';
+
+import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 import '../../../base/common/color.dart';
@@ -48,11 +51,23 @@ class const ClassStyle({
       'ClassStyle(color: $color, backgroundColor: $backgroundColor)';
 }
 
+/// Adds a rule: [style] for what has the class name [className].
+///
+/// A rule with a higher [priority] counts before the others, whatever the order.
+/// It is 0 without a value. A rule that upstream writes with `!important`, or
+/// with a selector that is more specific than `.monaco-editor .name`, needs a
+/// higher one.
+typedef AddStyle = void Function(
+  String className,
+  ClassStyle style, {
+  int priority,
+});
+
 /// Gives the styles of some class names for [theme], one call of [addStyle] for
 /// each rule that upstream writes in CSS.
 typedef ThemingParticipant = void Function(
   IColorTheme theme,
-  void Function(String className, ClassStyle style) addStyle,
+  AddStyle addStyle,
 );
 
 /// Who gives styles to the class names of decorations.
@@ -74,11 +89,15 @@ class ThemingRegistry([Iterable<ThemingParticipant> participants = const []]) {
   /// The view keeps the result, and asks again when the theme changes or when a
   /// contribution was added.
   ClassStyles createStyles(IColorTheme theme) {
-    final rules = <(String, ClassStyle)>[];
+    final rulesByPriority = SplayTreeMap<int, List<(String, ClassStyle)>>();
     for (final participant in _participants) {
-      participant(theme, (className, style) => rules.add((className, style)));
+      participant(
+        theme,
+        (className, style, {priority = 0}) =>
+            (rulesByPriority[priority] ??= []).add((className, style)),
+      );
     }
-    return ._(List.unmodifiable(rules));
+    return ._(List.unmodifiable(rulesByPriority.values.flattened));
   }
 }
 
@@ -90,8 +109,8 @@ class ThemingRegistry([Iterable<ThemingParticipant> participants = const []]) {
 /// because a view asks for the same few again each time it paints. So a view
 /// lets go of it when the theme changes.
 class ClassStyles._(
-  /// All rules in their order, for a view that writes CSS. A class name can
-  /// have several.
+  /// All rules, for a view that writes CSS. A later one counts before an earlier
+  /// one. A class name can have several.
   final List<(String, ClassStyle)> rules,
 ) {
   late final Map<String, List<int>> _rulesByClassName = () {
@@ -107,8 +126,8 @@ class ClassStyles._(
   /// Gives the style of [classNames], which are separated by spaces, or null if
   /// none of them has one.
   ///
-  /// Of two rules for the same property the one that was added later counts, as
-  /// in CSS, whatever the order of the names.
+  /// Of two rules for the same property the later one of [rules] counts,
+  /// whatever the order of the names.
   ClassStyle? operator [](String classNames) =>
       _styles.putIfAbsent(classNames, () => _compute(classNames));
 

@@ -58,28 +58,39 @@ class ThemeColorsScenario extends Scenario {
     'unknown',
   ];
 
-  /// Colors to which many others refer.
-  static final List<String> _referred = [
-    for (final color in const [
-      kForeground,
-      kContrastBorder,
-      kActiveContrastBorder,
-      kEditorBackground,
-      kEditorLineHighlight,
-      kEditorSelectionBackground,
-      kEditorWidgetBackground,
-      kFocusBorder,
-    ])
-      color.id,
-    'sideBar.background',
-  ];
+  /// The colors to which others refer.
+  static final List<String> _referred = {
+    for (final color in colorRegistry.colors)
+      for (final kind in EditorColorScheme.values)
+        ..._references(color.defaultFor(kind)),
+  }.toList();
+
+  static Iterable<String> _references(ColorValue? value) => switch (value) {
+    null || HexColor() || RgbaColor() => const [],
+    ColorIdentifier(:final id) => [id],
+    DarkenedColor(:final value) ||
+    LightenedColor(:final value) ||
+    FadedColor(:final value) ||
+    ColorWithOpacity(:final value) => _references(value),
+    OpaqueColor(:final value, :final background) ||
+    LessProminentColor(
+      :final value,
+      :final background,
+    ) => [..._references(value), ..._references(background)],
+    FirstColorOf(:final values) => values.expand(_references),
+    ConditionalColor(:final condition, :final then, :final otherwise) => [
+      condition.id,
+      ..._references(then),
+      ..._references(otherwise),
+    ],
+  };
 
   @override
   Object? generate(Rng rng) => {
     'theme': {
       'kind': rng.below(4),
       'colors': {
-        for (var i = rng.below(4); i > 0; i--)
+        for (var i = rng.below(6); i > 0; i--)
           _referred[rng.below(_referred.length)]: _hex(rng),
         if (rng.below(2) == 0) _ids[rng.below(_ids.length)]: _hex(rng),
       },
@@ -123,10 +134,17 @@ class ColorValuesScenario extends Scenario {
 
   static List<Object?> _value(Rng rng, int depth) {
     List<Object?> nested() => _value(rng, depth - 1);
-    return switch (rng.below(depth == 0 ? 4 : 14)) {
+    return switch (rng.below(depth == 0 ? 5 : 15)) {
       0 => ['hex', _hex(rng)],
       1 || 2 || 3 => ['reference', _ids[rng.below(_ids.length)]],
-      4 || 5 => ['darken', nested(), _factor(rng)],
+      4 => [
+        'rgba',
+        rng.below(256),
+        rng.below(256),
+        rng.below(256),
+        rng.below(1000) / 1000,
+      ],
+      5 => ['darken', nested(), _factor(rng)],
       6 => ['lighten', nested(), _factor(rng)],
       7 => ['transparent', nested(), _factor(rng)],
       8 => ['withOpacity', nested(), _factor(rng)],
@@ -159,6 +177,8 @@ class ColorValuesScenario extends Scenario {
     return switch (input! as List<Object?>) {
       ['hex', final String hex] => .hex(hex),
       ['reference', final String id] => ColorIdentifier(id),
+      ['rgba', final int red, final int green, final int blue, final alpha] =>
+        RgbaColor(red, green, blue, number(alpha)),
       ['darken', final value, final factor] => .darken(
         _create(value),
         number(factor),

@@ -130,18 +130,21 @@ void main() {
 
     test('lessProminent goes towards the background', () {
       ColorValue change(ColorValue background) =>
-          .lessProminent(gray, background, factor: 0.5, transparency: 0.5);
+          .lessProminent(gray, background, factor: 0.3, transparency: 0.5);
       final color = EditorColor.fromHex('#808080');
       final light = EditorColor.fromHex('#ffffff');
       final dark = EditorColor.fromHex('#000000');
 
       expect(
         change(white).resolve(theme),
-        color.toLighterThan(light).fade(0.5),
+        color.toLighterThan(light, 0.3).fade(0.5),
       );
-      expect(change(black).resolve(theme), color.toDarkerThan(dark).fade(0.5));
+      expect(
+        change(black).resolve(theme),
+        color.toDarkerThan(dark, 0.3).fade(0.5),
+      );
       expect(change(white).resolve(theme), isNot(change(black).resolve(theme)));
-      expect(change(missing).resolve(theme), color.fade(0.25));
+      expect(change(missing).resolve(theme), color.fade(0.3 * 0.5));
     });
 
     test('a reference equals every theme color with its name', () {
