@@ -73,7 +73,8 @@ class const ColumnSelectionPasteCommand(
     Range range,
     String text,
   ) {
-    // Nothing takes no place, for which upstream throws in this mode.
+    // A line is empty only if the whole block is, for which upstream throws in
+    // this mode if something is selected.
     final command = _overtype && text.isNotEmpty
         ? ReplaceOvertypeCommand(range, text)
         : ReplaceCommand(range, text);

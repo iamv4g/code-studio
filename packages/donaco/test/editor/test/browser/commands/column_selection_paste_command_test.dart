@@ -70,7 +70,16 @@ void main() {
       const Position(2, 4),
       overtype: true,
     );
-    // Upstream throws here.
+    // An empty line is as wide as the block.
+    check(
+      ['abcdef', 'ghijkl', 'mnopqr'],
+      const Selection(1, 2, 1, 4),
+      ['XY', '', 'ZW'],
+      ['aXYef', 'g  jkl', 'mZWpqr'],
+      const Position(3, 4),
+      overtype: true,
+    );
+    // Upstream throws for a block without any text.
     check(
       ['abcd', 'efgh'],
       const Selection(1, 2, 1, 3),
