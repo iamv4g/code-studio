@@ -10,8 +10,10 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 
 ## Rules
 
-- **Upstream is the model and the measure, not the limit.** The port is at least as good: the same behavior in valid use, all of its tests, no slower algorithm. Where Dart can do clearly better, do it: a crash or a hang that cannot happen, a wrong state that does not compile, less work for the same result.
-- **Prove what is better.** Measure it, or run the case in both, best in VS Code itself with a control beside it. Write each deliberate difference down in `port/notes/` with its reason, so that the place is found again when upstream changes. A user who would notice it in valid use is a reason to ask the owner first.
+- **Upstream gives the frame, not the limit.** It says what the editor does: the same behavior in valid use, and all of its tests. How the code does it is ours. Where Dart can do clearly better, do it: a crash or a hang that cannot happen, a wrong state that does not compile, less work for the same result.
+- **Faster than upstream.** That is the aim for everything a user does: open, type, undo, search, scroll. Choose the data structure and the algorithm for it, also when they are not those of upstream. An operation that stays behind has its numbers and its reason in [port/notes/speed.md](port/notes/speed.md), and the owner is told. Speed never pays with a wrong result: the upstream tests and the comparison with upstream stay.
+- **A later update from upstream is no reason to hold back.** Once the foundation stands, the project goes its own way.
+- **Prove what is better.** Measure it, or run the case in both, best in VS Code itself with a control beside it. Write each deliberate difference down in `port/notes/` with its reason, so that a reader knows it is meant. A user who would notice it in valid use is a reason to ask the owner first.
 - **Write native Dart.** Behavior comes from upstream, expression from Dart: primary and named constructors, sealed classes, records, patterns, extension types, dot shorthands. See [port/notes/style.md](port/notes/style.md).
 - **Never edit `upstream/`.**
 - **No AI attribution** in commits, pull requests or release notes: no co-author line, no "generated with". A hook and CI reject it.

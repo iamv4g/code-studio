@@ -1,6 +1,6 @@
 # Speed
 
-The aim: no operation more than 5% slower than upstream, compiled ahead of time and on the web, compared with upstream in Node. It is an aim and no gate. What stays behind has its reason here, or is under "Open".
+The aim: faster than upstream, compiled ahead of time and on the web, compared with upstream in Node. What a user does counts first: open, type, undo, search, scroll. It is an aim and no gate. What stays behind has its reason here, or is under "Open".
 
 ## How to measure
 
