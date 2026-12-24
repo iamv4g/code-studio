@@ -48,7 +48,15 @@ void writeBatches(String path, Iterable<Map<String, Object?>> batches) {
 /// Reads the files at [paths] side by side, one batch of each at a time.
 ///
 /// Throws a [FormatException] when one file ends before another.
-Stream<List<Map<String, Object?>>> readBatches(List<String> paths) async* {
+Stream<List<Map<String, Object?>>> readBatches(List<String> paths) =>
+    readLines(paths).map(
+      (lines) => [
+        for (final line in lines) jsonDecode(line) as Map<String, Object?>,
+      ],
+    );
+
+/// As [readBatches], with the text of each batch.
+Stream<List<String>> readLines(List<String> paths) async* {
   final files = [
     for (final path in paths)
       StreamIterator(
@@ -65,10 +73,7 @@ Stream<List<Map<String, Object?>>> readBatches(List<String> paths) async* {
       if (found.contains(false)) {
         throw FormatException('Different numbers of batches in $paths');
       }
-      yield [
-        for (final file in files)
-          jsonDecode(file.current) as Map<String, Object?>,
-      ];
+      yield [for (final file in files) file.current];
     }
   } finally {
     for (final file in files) {

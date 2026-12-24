@@ -56,6 +56,25 @@ List<Mismatch> compareResults(
   return mismatches;
 }
 
+/// As [compareResults], for the texts of the results as `jsonEncode` writes them.
+///
+/// Decoding the results of upstream takes about as long as running the port. Two
+/// equal texts have equal results, so only the others are decoded: the texts can
+/// differ for equal results, as `1.0` of the VM and `1` of JavaScript do.
+List<Mismatch> compareTexts(
+  Map<String, Object?> cases,
+  String expected,
+  String actual,
+) {
+  // An input for which both throw counts as a mismatch, see [compareResults].
+  if (expected == actual && !actual.contains('"threw":true')) return const [];
+  return compareResults(
+    cases,
+    jsonDecode(expected) as Map<String, Object?>,
+    jsonDecode(actual) as Map<String, Object?>,
+  );
+}
+
 /// Combines the mismatches of several batches into one for each scenario.
 List<Mismatch> mergeMismatches(Iterable<Mismatch> mismatches) {
   final merged = <String, Mismatch>{};

@@ -95,6 +95,44 @@ void main() {
     );
   });
 
+  group('texts', () {
+    final cases = {
+      'a': [1, 2],
+    };
+
+    test('equal ones have no mismatch', () {
+      const text = '{"a":[{"x":1},null]}';
+      expect(compareTexts(cases, text, text), isEmpty);
+    });
+
+    test('other texts of equal results have none either', () {
+      expect(
+        compareTexts(
+          cases,
+          '{"a":[{"x":1,"y":2},"\u20ac"]}',
+          r'{"a":[{"y":2.0,"x":1.0},"\u20ac"]}',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a different result is a mismatch', () {
+      final [mismatch] = compareTexts(cases, '{"a":[1,2]}', '{"a":[1,3]}');
+      expect(mismatch.scenario, 'a');
+      expect(mismatch.input, '2');
+      expect(mismatch.detail, 'at : upstream 2, port 3');
+    });
+
+    test('an input for which both sides throw is a mismatch', () {
+      const text = '{"a":[1,{"threw":true}]}';
+      expect(compareTexts(cases, text, text), hasLength(1));
+    });
+
+    test('a missing scenario is a mismatch', () {
+      expect(compareTexts(cases, '{"a":[1,2]}', '{}'), hasLength(1));
+    });
+  });
+
   test('the generator is reproducible', () {
     final a = Rng(7);
     final b = Rng(7);
