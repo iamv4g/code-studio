@@ -57,20 +57,6 @@ final class const HexColor(final String hex) extends ColorValue {
   EditorColor resolve(IColorTheme theme) => .fromHex(hex);
 }
 
-/// The same color in every theme, with an [alpha] from 0 to 1.
-///
-/// A [HexColor] knows only 256 steps of it.
-final class const RgbaColor(
-  final int red,
-  final int green,
-  final int blue,
-  final double alpha,
-) extends ColorValue {
-  @override
-  EditorColor resolve(IColorTheme theme) =>
-      EditorColor(Rgba(red, green, blue, alpha));
-}
-
 /// The color that the theme has under the name [id].
 ///
 /// Equal to every other [ThemeColor] with this name.

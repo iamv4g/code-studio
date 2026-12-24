@@ -94,8 +94,8 @@ const kButtonHoverBackground = ColorContribution(
 /// a keyboard shortcut.
 const kKeybindingLabelBackground = ColorContribution(
   'keybindingLabel.background',
-  dark: RgbaColor(128, 128, 128, 0.17),
-  light: RgbaColor(221, 221, 221, 0.4),
+  dark: .transparent(.hex('#808080'), 0.17),
+  light: .transparent(.hex('#dddddd'), 0.4),
   hcDark: .hex('#00000000'),
   hcLight: .hex('#00000000'),
 );
@@ -114,9 +114,9 @@ const kKeybindingLabelForeground = ColorContribution(
 /// keyboard shortcut.
 const kKeybindingLabelBorder = ColorContribution(
   'keybindingLabel.border',
-  dark: RgbaColor(51, 51, 51, 0.6),
-  light: RgbaColor(204, 204, 204, 0.4),
-  hcDark: RgbaColor(111, 195, 223, 1),
+  dark: .transparent(.hex('#333333'), 0.6),
+  light: .transparent(.hex('#cccccc'), 0.4),
+  hcDark: .hex('#6fc3df'),
   hcLight: kContrastBorder,
 );
 
@@ -124,9 +124,9 @@ const kKeybindingLabelBorder = ColorContribution(
 /// represent a keyboard shortcut.
 const kKeybindingLabelBottomBorder = ColorContribution(
   'keybindingLabel.bottomBorder',
-  dark: RgbaColor(68, 68, 68, 0.6),
-  light: RgbaColor(187, 187, 187, 0.4),
-  hcDark: RgbaColor(111, 195, 223, 1),
+  dark: .transparent(.hex('#444444'), 0.6),
+  light: .transparent(.hex('#bbbbbb'), 0.4),
+  hcDark: .hex('#6fc3df'),
   hcLight: kForeground,
 );
 

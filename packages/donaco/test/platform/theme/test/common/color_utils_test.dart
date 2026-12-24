@@ -80,10 +80,6 @@ void main() {
     test('literals', () {
       expect(resolve(const .hex('#1234')), '#11223344');
       expect(resolve(const .hex('nonsense')), '#ff0000ff');
-      expect(
-        const RgbaColor(1, 2, 3, 0.35).resolve(theme).rgba,
-        Rgba(1, 2, 3, 0.35),
-      );
     });
 
     test('transforms change the color', () {

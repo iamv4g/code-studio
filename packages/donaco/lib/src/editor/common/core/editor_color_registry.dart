@@ -368,15 +368,15 @@ const kGhostTextBackground = ColorContribution.all(
 /// opaque so as not to hide underlying decorations.
 const kOverviewRulerRangeHighlight = ColorContribution.all(
   'editorOverviewRuler.rangeHighlightForeground',
-  RgbaColor(0, 122, 204, 0.6),
+  .transparent(.hex('#007acc'), 0.6),
 );
 
 /// Overview ruler marker color for errors.
 const kOverviewRulerError = ColorContribution(
   'editorOverviewRuler.errorForeground',
-  dark: RgbaColor(255, 18, 18, 0.7),
-  light: RgbaColor(255, 18, 18, 0.7),
-  hcDark: RgbaColor(255, 50, 50, 1),
+  dark: .transparent(.hex('#ff1212'), 0.7),
+  light: .transparent(.hex('#ff1212'), 0.7),
+  hcDark: .hex('#ff3232'),
   hcLight: .hex('#B5200D'),
 );
 
@@ -452,9 +452,9 @@ const kEditorBracketHighlightingForeground6 = ColorContribution.all(
 /// Foreground color of unexpected brackets.
 const kEditorBracketHighlightingUnexpectedBracketForeground = ColorContribution(
   'editorBracketHighlight.unexpectedBracket.foreground',
-  dark: RgbaColor(255, 18, 18, 0.8),
-  light: RgbaColor(255, 18, 18, 0.8),
-  hcDark: RgbaColor(255, 50, 50, 1),
+  dark: .transparent(.hex('#ff1212'), 0.8),
+  light: .transparent(.hex('#ff1212'), 0.8),
+  hcDark: .hex('#ff3232'),
   hcLight: .hex('#B5200D'),
 );
 

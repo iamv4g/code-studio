@@ -45,9 +45,9 @@ const kMinimapWarning = ColorContribution(
 /// Minimap marker color for errors.
 const kMinimapError = ColorContribution(
   'minimap.errorHighlight',
-  dark: RgbaColor(255, 18, 18, 0.7),
-  light: RgbaColor(255, 18, 18, 0.7),
-  hcDark: RgbaColor(255, 50, 50, 1),
+  dark: .transparent(.hex('#ff1212'), 0.7),
+  light: .transparent(.hex('#ff1212'), 0.7),
+  hcDark: .hex('#ff3232'),
   hcLight: .hex('#B5200D'),
 );
 

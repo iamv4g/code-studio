@@ -66,7 +66,7 @@ class ThemeColorsScenario extends Scenario {
   }.toList();
 
   static Iterable<String> _references(ColorValue? value) => switch (value) {
-    null || HexColor() || RgbaColor() => const [],
+    null || HexColor() => const [],
     ColorIdentifier(:final id) => [id],
     DarkenedColor(:final value) ||
     LightenedColor(:final value) ||
@@ -134,17 +134,10 @@ class ColorValuesScenario extends Scenario {
 
   static List<Object?> _value(Rng rng, int depth) {
     List<Object?> nested() => _value(rng, depth - 1);
-    return switch (rng.below(depth == 0 ? 5 : 15)) {
+    return switch (rng.below(depth == 0 ? 4 : 14)) {
       0 => ['hex', _hex(rng)],
       1 || 2 || 3 => ['reference', _ids[rng.below(_ids.length)]],
-      4 => [
-        'rgba',
-        rng.below(256),
-        rng.below(256),
-        rng.below(256),
-        rng.below(1000) / 1000,
-      ],
-      5 => ['darken', nested(), _factor(rng)],
+      4 || 5 => ['darken', nested(), _factor(rng)],
       6 => ['lighten', nested(), _factor(rng)],
       7 => ['transparent', nested(), _factor(rng)],
       8 => ['withOpacity', nested(), _factor(rng)],
@@ -177,8 +170,6 @@ class ColorValuesScenario extends Scenario {
     return switch (input! as List<Object?>) {
       ['hex', final String hex] => .hex(hex),
       ['reference', final String id] => ColorIdentifier(id),
-      ['rgba', final int red, final int green, final int blue, final alpha] =>
-        RgbaColor(red, green, blue, number(alpha)),
       ['darken', final value, final factor] => .darken(
         _create(value),
         number(factor),

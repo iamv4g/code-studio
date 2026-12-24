@@ -1,4 +1,4 @@
-import { Color, RGBA } from '../../upstream/src/vs/base/common/color.js';
+import { Color } from '../../upstream/src/vs/base/common/color.js';
 import '../../upstream/src/vs/editor/common/core/editorColorRegistry.js';
 import * as platform from '../../upstream/src/vs/platform/registry/common/platform.js';
 import { ColorIdentifier, ColorTransform, ColorValue, darken, getColorRegistry, ifDefinedThenElse, lessProminent, lighten, oneOf, opaque, resolveColorValue, transparent, withOpacity } from '../../upstream/src/vs/platform/theme/common/colorRegistry.js';
@@ -46,7 +46,6 @@ export function themeColors({ theme: input, ids }: { theme: Theme; ids: string[]
 type Value =
 	| ['hex', string]
 	| ['reference', string]
-	| ['rgba', number, number, number, number]
 	| ['darken' | 'lighten' | 'transparent' | 'withOpacity', Value, number]
 	| ['opaque', Value, Value]
 	| ['oneOf', ...Value[]]
@@ -58,7 +57,6 @@ const transforms: Record<string, (value: ColorValue, factor: number) => ColorTra
 function create(value: Value): ColorValue {
 	switch (value[0]) {
 		case 'hex': case 'reference': return value[1];
-		case 'rgba': return new Color(new RGBA(value[1], value[2], value[3], value[4]));
 		case 'opaque': return opaque(create(value[1]), create(value[2]));
 		case 'oneOf': return oneOf(...(value.slice(1) as Value[]).map(create));
 		case 'ifDefinedThenElse': return ifDefinedThenElse(value[1], create(value[2]), create(value[3]));

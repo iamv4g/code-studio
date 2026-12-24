@@ -462,10 +462,10 @@ const kEditorLightBulbAiForeground = ColorContribution.all(
 /// Highlight background color of a snippet tabstop.
 const kSnippetTabstopHighlightBackground = ColorContribution(
   'editor.snippetTabstopHighlightBackground',
-  dark: RgbaColor(124, 124, 124, 0.3),
-  light: RgbaColor(10, 50, 100, 0.2),
-  hcDark: RgbaColor(124, 124, 124, 0.3),
-  hcLight: RgbaColor(10, 50, 100, 0.2),
+  dark: .transparent(.hex('#7c7c7c'), 0.3),
+  light: .transparent(.hex('#0a3264'), 0.2),
+  hcDark: .transparent(.hex('#7c7c7c'), 0.3),
+  hcLight: .transparent(.hex('#0a3264'), 0.2),
 );
 
 /// Highlight border color of a snippet tabstop.
@@ -484,15 +484,15 @@ const kSnippetFinalTabstopHighlightBackground = ColorContribution.all(
 const kSnippetFinalTabstopHighlightBorder = ColorContribution(
   'editor.snippetFinalTabstopHighlightBorder',
   dark: .hex('#525252'),
-  light: RgbaColor(10, 50, 100, 0.5),
+  light: .transparent(.hex('#0a3264'), 0.5),
   hcDark: .hex('#525252'),
   hcLight: .hex('#292929'),
 );
 
 // ----- diff editor
 
-const kDefaultInsertColor = RgbaColor(155, 185, 85, 0.2);
-const kDefaultRemoveColor = RgbaColor(255, 0, 0, 0.2);
+const kDefaultInsertColor = ColorValue.transparent(.hex('#9bb955'), 0.2);
+const kDefaultRemoveColor = ColorValue.transparent(.hex('#ff0000'), 0.2);
 
 /// Background color for text that got inserted. The color must not be opaque so
 /// as not to hide underlying decorations.
