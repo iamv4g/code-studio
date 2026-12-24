@@ -92,7 +92,7 @@ export class WrappedView implements ICursorSimpleModel, ICoordinatesConverter {
 	/** The line of the text and the offsets in it of each line of the view. */
 	private lines: [number, number, number][] = [];
 
-	constructor(private readonly model: ITextModel, private readonly width: number, private readonly indent: number) {
+	constructor(private readonly model: ITextModel, private readonly width: number, private readonly indent: number, private readonly hasInjectedText = false) {
 		this.update();
 	}
 
@@ -155,6 +155,19 @@ export class WrappedView implements ICursorSimpleModel, ICoordinatesConverter {
 
 	normalizePosition(position: Position, affinity: PositionAffinity): Position {
 		const { lineNumber: line, column } = position;
+		if (this.hasInjectedText && line <= this.lines.length) {
+			const toRight = affinity === PositionAffinity.Right || affinity === PositionAffinity.RightOfInjectedText;
+			const end = this.getLineMaxColumn(line);
+			if (line % 5 === 4 && column <= 3) {
+				return toRight ? new Position(line, Math.min(3, end)) : new Position(line - 1, this.getLineMaxColumn(line - 1));
+			}
+			const from = 1 + (line * 5 + 1) % 4;
+			const to = from + 1 + line % 3;
+			if (to <= end && column >= from && column <= to) {
+				const stays = affinity === PositionAffinity.None && column === to;
+				return new Position(line, toRight || stays ? to : from);
+			}
+		}
 		if (affinity === PositionAffinity.Left && this.indentOf(line) + 1 === column && this.lines[line - 1][1] > 0) {
 			return new Position(line - 1, this.getLineMaxColumn(line - 1));
 		}

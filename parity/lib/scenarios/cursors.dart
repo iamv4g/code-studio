@@ -51,6 +51,7 @@ class CursorsScenario extends Scenario {
     // Without a width the view shows the text as it is.
     'width': rng.below(3) == 0 ? 0 : 1 + rng.below(12),
     'indent': rng.below(3),
+    'injected': rng.below(2) == 0,
     'height': rng.below(200),
     'operations': [
       for (var i = 1 + rng.below(14); i > 0; i--)
@@ -126,7 +127,12 @@ class _Run(final Map<String, Object?> input) {
   );
   late final WrappedView? _wrapped = input['width'] == 0
       ? null
-      : WrappedView(_model, input['width']! as int, input['indent']! as int);
+      : WrappedView(
+          _model,
+          input['width']! as int,
+          input['indent']! as int,
+          hasInjectedText: input['injected']! as bool,
+        );
   late final ICursorSimpleModel _view = _wrapped ?? _model;
   late final ICoordinatesConverter _converter =
       _wrapped ?? IdentityCoordinatesConverter(_model);
@@ -156,17 +162,21 @@ class _Run(final Map<String, Object?> input) {
     _cursors = CursorCollection(_context);
   }
 
-  void dispose() {
+  void dispose() => _model.dispose();
+
+  List<Object?> result() {
+    final log = [
+      for (final operation in input['operations']! as List<Object?>)
+        [apply(operation! as Map<String, Object?>), ..._state()],
+    ];
     _cursors.dispose();
-    _model.dispose();
+    return [...log, _trackedCount];
   }
 
-  List<Object?> result() => [
-    for (final operation in input['operations']! as List<Object?>)
-      [apply(operation! as Map<String, Object?>), ..._state()],
-  ];
+  int get _trackedCount => _model.getAllDecorations().length;
 
   List<Object?> _state() => [
+    _trackedCount,
     [
       for (final state in _cursors.getAll())
         [describeState(state.modelState), describeState(state.viewState)],
@@ -320,11 +330,13 @@ class _Run(final Map<String, Object?> input) {
         } else {
           _cursors
             ..stopTrackingSelections()
-            ..startTrackingSelections();
-          result = _cursors
-              .readSelectionFromMarkers()
-              .map(describeSelection)
-              .toList();
+            ..ensureValidState();
+          final whileStopped = _trackedCount;
+          _cursors.startTrackingSelections();
+          result = [
+            whileStopped,
+            ..._cursors.readSelectionFromMarkers().map(describeSelection),
+          ];
         }
       case 21:
         final state = _cursors.primaryCursor;
@@ -375,15 +387,17 @@ class _Run(final Map<String, Object?> input) {
     return result;
   }
 
-  static List<Range> _withoutOverlaps(List<Selection> selections) {
+  /// Upstream refuses edits that overlap when the model has made them valid.
+  List<Range> _withoutOverlaps(List<Selection> selections) {
     final ranges = <Range>[];
     for (final selection in selections) {
+      final valid = _model.validateRange(selection);
       if (ranges.every(
         (range) =>
-            range.endPosition.isBefore(selection.startPosition) ||
-            selection.endPosition.isBefore(range.startPosition),
+            range.endPosition.isBefore(valid.startPosition) ||
+            valid.endPosition.isBefore(range.startPosition),
       )) {
-        ranges.add(selection);
+        ranges.add(valid);
       }
     }
     return ranges;
