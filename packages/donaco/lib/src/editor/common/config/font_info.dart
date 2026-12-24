@@ -15,6 +15,8 @@ class const BareFontInfo({
   @override
   bool operator ==(Object other) =>
       other is BareFontInfo &&
+      // A font that was measured is another one.
+      runtimeType == other.runtimeType &&
       pixelRatio == other.pixelRatio &&
       fontFamily == other.fontFamily &&
       fontWeight == other.fontWeight &&

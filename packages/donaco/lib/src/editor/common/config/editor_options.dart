@@ -112,7 +112,8 @@ enum EditorOption<T> {
   wordSegmenterLocales<List<String>>(_WordSegmenterLocales()),
   wordSeparators<String>(_StringOption(kUsualWordSeparators)),
 
-  // Computed options come last, because they may read those above them.
+  // They come from the environment. One that also reads other options has to be
+  // declared after them.
   fontInfo<FontInfo>(_FontInfoOption()),
   layoutInfo<EditorLayoutInfo>(_LayoutInfoOption());
 
@@ -127,7 +128,8 @@ enum EditorOption<T> {
   bool get isComputed => _definition is _ComputedOption<T>;
 
   /// The value that [input] stands for: a [T], or what the settings have for
-  /// it. The default if it is neither.
+  /// it. Anything else gives the default, except that a switch takes every
+  /// value for on or off, as JavaScript does.
   T validate(Object? input) => _definition.validate(input);
 
   // In the methods below T is known, so that no caller has to cast.
@@ -289,9 +291,12 @@ class const _LayoutInfoOption() extends _ComputedOption<EditorLayoutInfo> {
     ComputedEditorOptions options,
     EditorLayoutInfo value,
   ) => EditorLayoutInfo(
-    width: env.outerWidth.toInt(),
-    height: env.outerHeight.toInt(),
+    width: _wholePixels(env.outerWidth),
+    height: _wholePixels(env.outerHeight),
   );
+
+  /// A size without a limit, as a parent in Flutter can give it, counts as 0.
+  static int _wholePixels(double size) => size.isFinite ? size.toInt() : 0;
 }
 
 /// Configuration options for the editor, as the application sets them.
@@ -353,6 +358,12 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
   /// These options with those that [update] sets in their place.
   EditorOptions updatedWith(EditorOptions update) =>
       ._({..._values, ...update._values});
+
+  /// These options with the default for each of [options].
+  EditorOptions without(Set<EditorOption<Object?>> options) => ._({
+    for (final MapEntry(:key, :value) in _values.entries)
+      if (!options.contains(key)) key: value,
+  });
 
   ValidatedEditorOptions validate() => ValidatedEditorOptions(this);
 }

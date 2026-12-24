@@ -215,7 +215,7 @@ src/vs/editor/common/config/editorOptions.ts	donaco	partial	7158	packages/donaco
 src/vs/editor/common/config/editorZoom.ts	donaco	todo	34			
 src/vs/editor/common/config/fontInfo.ts	donaco	partial	251	packages/donaco/lib/src/editor/common/config/font_info.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only the data. Open: what makes a font of the settings, and FontInfo.equals, for the unit that measures the fonts
 src/vs/editor/common/config/fontInfoFromSettings.ts	donaco	todo	37			
-src/vs/editor/common/coordinatesConverter.ts	donaco	verified	105	packages/donaco/lib/src/editor/common/coordinates_converter.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it
+src/vs/editor/common/coordinatesConverter.ts	donaco	verified	105	packages/donaco/lib/src/editor/common/coordinates_converter.dart	packages/donaco/test/editor/test/common/coordinates_converter_test.dart	No upstream test covers it alone; inlineDecorations.test.ts uses it and comes with the view model
 src/vs/editor/common/core/2d/dimension.ts	donaco	verified	9	packages/donaco/lib/src/editor/common/core/2d/dimension.dart	packages/donaco/test/editor/test/common/core/2d/size_test.dart	
 src/vs/editor/common/core/2d/point.ts	donaco	verified	58	packages/donaco/lib/src/editor/common/core/2d/point.dart	packages/donaco/test/editor/test/common/core/2d/point_test.dart	
 src/vs/editor/common/core/2d/rect.ts	donaco	verified	273	packages/donaco/lib/src/editor/common/core/2d/rect.dart	packages/donaco/test/editor/test/common/core/2d/rect_test.dart	
@@ -288,7 +288,7 @@ src/vs/editor/common/editorContextKeys.ts	donaco	todo	101
 src/vs/editor/common/editorFeatures.ts	donaco	todo	29			
 src/vs/editor/common/editorTheme.ts	donaco	todo	34			
 src/vs/editor/common/encodedTokenAttributes.ts	donaco	verified	193	packages/donaco/lib/src/editor/common/encoded_token_attributes.dart	packages/donaco/test/editor/test/common/encoded_token_attributes_test.dart;packages/donaco/test/editor/test/common/core/line_tokens_test.dart	
-src/vs/editor/common/inputMode.ts	donaco	verified	27	packages/donaco/lib/src/editor/common/input_mode.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it
+src/vs/editor/common/inputMode.ts	donaco	verified	27	packages/donaco/lib/src/editor/common/input_mode.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursor.test.ts and columnSelectionPaste.test.ts set the mode and come with cursor.ts
 src/vs/editor/common/languageFeatureRegistry.ts	donaco	todo	244			
 src/vs/editor/common/languageSelector.ts	donaco	todo	159			
 src/vs/editor/common/languages.ts	donaco	todo	2718	packages/donaco/lib/src/editor/common/languages.dart		Only what the tokens, the tokenizers and their registry need, and ProviderId, VersionedExtensionId and FormattingOptions for the text model, are in the Dart file

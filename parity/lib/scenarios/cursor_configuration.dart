@@ -62,7 +62,13 @@ class CursorConfigurationScenario extends Scenario {
     return {
       'before': settings(3),
       'after': settings(12),
-      'height': rng.below(300) + rng.below(10) / 10,
+      'heights': [
+        for (var i = 0, height = rng.below(300); i < 2; i++)
+          height + rng.below(3) * rng.below(20) / 10,
+      ],
+      'lineHeights': [
+        for (var i = 0; i < 2; i++) rng.below(6) == 0 ? 8 + rng.below(30) : 19,
+      ],
       'clipboard': rng.below(4) > 0,
       'tabSize': 1 + rng.below(8),
       'indentSize': rng.below(2) == 0 ? null : 1 + rng.below(8),
@@ -94,18 +100,20 @@ class CursorConfigurationScenario extends Scenario {
     WordCharacterClassifier.createSegmenter = (locales) =>
         const ['vi', 'ja'].contains(locales.single) ? (_) => const [] : null;
     try {
-      ComputedEditorOptions compute(Map<String, Object?> settings) =>
+      ComputedEditorOptions compute(Map<String, Object?> settings, int i) =>
           computeOptions(
             settings,
-            height: (input['height']! as num).toDouble(),
+            height: ((input['heights']! as List<Object?>)[i]! as num)
+                .toDouble(),
+            lineHeight: (input['lineHeights']! as List<Object?>)[i]! as int,
             emptySelectionClipboard: input['clipboard']! as bool,
           );
       final before = input['before']! as Map<String, Object?>;
-      final options = compute(before);
+      final options = compute(before, 0);
       final changed = compute({
         ...before,
         ...input['after']! as Map<String, Object?>,
-      });
+      }, 1);
       final event = changed.changesFrom(options);
 
       final configurations = Configurations(

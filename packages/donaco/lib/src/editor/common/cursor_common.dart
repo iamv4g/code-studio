@@ -111,15 +111,14 @@ class CursorConfiguration(
       .comments
       ?.blockCommentStartToken;
 
-  late final ({
+  final ({
     ShouldAutoCloseBefore quote,
     ShouldAutoCloseBefore bracket,
     ShouldAutoCloseBefore comment,
   })
-  shouldAutoCloseBefore = (
-    quote: _getShouldAutoClose(autoClosingQuotes, forQuotes: true),
-    bracket: _getShouldAutoClose(autoClosingBrackets, forQuotes: false),
-    comment: _getShouldAutoClose(autoClosingComments, forQuotes: false),
+  shouldAutoCloseBefore = _shouldAutoCloseBefore(
+    options,
+    languageConfigurationService.getLanguageConfiguration(_languageId),
   );
 
   late final Set<String> electricChars = languageConfigurationService
@@ -156,8 +155,8 @@ class CursorConfiguration(
     .overtypeOnPaste,
   ];
 
-  /// How many lines a page has. Upstream divides by the height of a line also
-  /// if the font was not measured yet, and gets a page without an end.
+  /// How many lines a page has. A line of 0 pixels, as in the default of the
+  /// option, counts as one of 1.
   static int _pageSizeOf(ComputedEditorOptions options) {
     final lineHeight = math.max(1, options.get(.fontInfo).lineHeight);
     return math.max(1, options.get(.layoutInfo).height ~/ lineHeight - 2);
@@ -188,23 +187,31 @@ class CursorConfiguration(
     insertSpaces: insertSpaces,
   );
 
-  ShouldAutoCloseBefore _getShouldAutoClose(
-    EditorAutoClosingStrategy autoCloseConfig, {
-    required bool forQuotes,
-  }) {
-    switch (autoCloseConfig) {
-      case .beforeWhitespace:
-        return (character) => character == ' ' || character == '\t';
-      case .languageDefined:
-        return languageConfigurationService
-            .getLanguageConfiguration(_languageId)
-            .getAutoCloseBeforeSet(forQuotes: forQuotes)
-            .contains;
-      case .always:
-        return (_) => true;
-      case .never:
-        return (_) => false;
-    }
+  static ({
+    ShouldAutoCloseBefore quote,
+    ShouldAutoCloseBefore bracket,
+    ShouldAutoCloseBefore comment,
+  })
+  _shouldAutoCloseBefore(
+    ComputedEditorOptions options,
+    ResolvedLanguageConfiguration configuration,
+  ) {
+    ShouldAutoCloseBefore rule(
+      EditorOption<EditorAutoClosingStrategy> option, {
+      bool forQuotes = false,
+    }) => switch (options.get(option)) {
+      .beforeWhitespace => (character) => character == ' ' || character == '\t',
+      .languageDefined =>
+        configuration.getAutoCloseBeforeSet(forQuotes: forQuotes).contains,
+      .always => (_) => true,
+      .never => (_) => false,
+    };
+
+    return (
+      quote: rule(.autoClosingQuotes, forQuotes: true),
+      bracket: rule(.autoClosingBrackets),
+      comment: rule(.autoClosingComments),
+    );
   }
 
   /// Returns a visible column from a column.

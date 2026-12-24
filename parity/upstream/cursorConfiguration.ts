@@ -20,7 +20,8 @@ const autoIndents = ['none', 'keep', 'brackets', 'advanced', 'full'];
 interface Input {
 	before: Record<string, unknown>;
 	after: Record<string, unknown>;
-	height: number;
+	heights: number[];
+	lineHeights: number[];
 	clipboard: boolean;
 	tabSize: number;
 	indentSize: number | null;
@@ -46,9 +47,10 @@ function changedOptions(a: IComputedEditorOptions, b: IComputedEditorOptions): C
 }
 
 export function cursorConfiguration(input: Input): unknown {
-	const environment = { height: input.height, emptySelectionClipboard: input.clipboard };
-	const options = computeOptions(input.before, environment);
-	const event = changedOptions(options, computeOptions({ ...input.before, ...input.after }, environment));
+	const environment = (i: number) => ({ height: input.heights[i], lineHeight: input.lineHeights[i], emptySelectionClipboard: input.clipboard });
+	const options = computeOptions(input.before, environment(0));
+	const changed = computeOptions({ ...input.before, ...input.after }, environment(1));
+	const event = changedOptions(options, changed);
 
 	const configurations = createConfigurations({
 		comments: input.blockComment ? { blockComment: ['/*', '*/'] } : undefined,
@@ -65,7 +67,10 @@ export function cursorConfiguration(input: Input): unknown {
 	const result = [
 		settable.map(name => name === 'autoIndent' ? autoIndents[options.get(EditorOption[name])] : options.get(EditorOption[name])),
 		[layout.width, layout.height, font.lineHeight, font.fontFamily],
-		ported.map(name => event !== null && event.hasChanged(EditorOption[name])),
+		// The port has only these two of the layout. The others also follow the font.
+		ported.map(name => name === 'layoutInfo'
+			? (['width', 'height'] as const).some(side => layout[side] !== changed.get(EditorOption.layoutInfo)[side])
+			: event !== null && event.hasChanged(EditorOption[name])),
 		event !== null && CursorConfiguration.shouldRecreate(event),
 		[
 			config.readOnly, config.tabSize, config.indentSize, config.insertSpaces, config.stickyTabStops,

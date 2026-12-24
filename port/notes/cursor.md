@@ -6,7 +6,8 @@
 - **To add an option**, declare it in the enum and give the constructor of `EditorOptions` a parameter for it. `editor_options_test.dart` goes through `EditorOption.values` and fails until the option is in its list too. It checks for each one its default, that the constructor and the settings set it, and that comparing sees that one and no other.
 - **A set of possible values is an enum here**, upstream texts. `EditorOptions.fromJson` reads the names that the settings use, and those are the names of the enum values.
 - **How two values are compared:** with `==`. So the class of an option whose value is an object needs `==` by its content, as `EditorLayoutInfo` and `FontInfo` have it; upstream compares all the fields of any object. A list does not have that in Dart, so an option with one overrides `areEqual`.
-- **How an option gets its value from others:** `compute` gets the environment and the options computed so far, in the order of the enum. So a computed option is declared after those that it reads, at the end, as upstream. `fontInfo` and `layoutInfo` are of this kind; nobody can set them, and `fromJson` ignores their names.
+- **How an option gets its value from others:** `compute` gets the environment and the options computed so far, in the order of the enum. So an option that reads others is declared after them; upstream relies on the order of its list in the same way. `fontInfo` and `layoutInfo` come from the environment only; nobody can set them, and `fromJson` ignores their names.
+- **`updatedWith` keeps what the update does not name**, as `updateOptions` upstream. To give an option its default back, which upstream does with the value `undefined`, there is `without`.
 - **`layoutInfo` has only the width and the height of the editor.** The place of its parts comes with the view, and the options that decide about it.
 - **`wordSegmenterLocales` keeps a locale if `WordCharacterClassifier.createSegmenter` has something for it**, upstream if `Intl.Segmenter` does. Without the function the option is empty.
 - The option has no text for a settings page and no JSON schema. They are upstream's for `package.json` of VS Code.
@@ -16,8 +17,8 @@
 
 - **`CursorConfiguration` takes the computed options**, not the whole configuration of an editor, of which it reads nothing else.
 - **`shouldRecreate` does not know `stickyTabStops` and `copyWithSyntaxHighlighting`**, as upstream. So a change of only one of them has no effect on the cursor before something else makes a new configuration.
-- **The height of a page counts a line of 0 pixels as one of 1.** Before a font was measured upstream divides by 0 and gets a page without an end. Dart has no whole number for that.
-- **`PartialCursorState` is a sealed class.** A state has the side of the text, that of the view or both; upstream's union lets both be missing, and then `setState` does nothing.
+- **The height of a page counts a line of 0 pixels as one of 1.** Only the default of the option `fontInfo` has such a font; one that was measured has at least 8 pixels before the zoom. Upstream divides by 0 there, and Dart has no whole number for the result.
+- **`PartialCursorState` is a sealed class.** A state has the side of the text, that of the view or both, as each member of upstream's union. Only `Cursor.setState` takes the two apart, and does nothing without both.
 
 ## Cursors
 
