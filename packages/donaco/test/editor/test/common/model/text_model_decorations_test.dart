@@ -196,7 +196,37 @@ void main() {
       );
     });
 
-    test('takes lines that are not there', () {
+    test('for one kind has also problems and fonts', () {
+      final model = create('one');
+      model.deltaDecorations(const [], [
+        for (final after in <InjectedTextOptions?>[
+          null,
+          const .new(content: 'x'),
+        ])
+          at(
+            word,
+            ModelDecorationOptions(
+              description: 'all',
+              className: 'squiggly-error',
+              fontFamily: 'serif',
+              glyphMarginClassName: 'glyph',
+              lineHeight: 2,
+              after: after,
+            ),
+          ),
+      ]);
+      expect(model.getAllMarginDecorations(), hasLength(2));
+      expect(model.getCustomLineHeightsDecorations(), hasLength(2));
+      expect(model.getCustomLineHeightsDecorationsInRange(word), hasLength(2));
+      expect(model.getFontDecorationsInRange(word), hasLength(1));
+      expect(model.getInjectedTextDecorations(), hasLength(1));
+      expect(model.getLineInjectedText(1), hasLength(1));
+    });
+
+    test('takes the last line, and lines that are not there', () {
+      model.deltaDecorations(const [], [at(const Range(3, 1, 3, 6), plain)]);
+      expect(names(model.getLineDecorations(3)), ['plain']);
+      model.deltaDecorations([model.getLineDecorations(3).single.id], const []);
       expect(model.getLineDecorations(0), isEmpty);
       expect(model.getLineDecorations(4), isEmpty);
       expect(names(model.getLinesDecorations(-1, 9)), finds(kinds, lines: 2));
@@ -567,14 +597,38 @@ void main() {
     expect(model.getAllDecorations(), isEmpty);
   });
 
+  test('a range that is not in the text is put into it', () {
+    final model = create('one\ntwo');
+    final ids = model.deltaDecorations(const [], [
+      at(const Range(0, 5, 1, 9), plain),
+      at(const Range(1, 2, 9, 1), plain),
+      at(const Range(8, 2, 9, 1), plain),
+      at(const Selection(2, 3, 1, 2), plain),
+    ]);
+    final ranges = ids.map(model.getDecorationRange).toList();
+    expect(ranges, const [
+      Range(1, 1, 1, 4),
+      Range(1, 2, 2, 4),
+      Range(2, 4, 2, 4),
+      Range(1, 2, 2, 3),
+    ]);
+    expect(ranges.last, isNot(isA<Selection>()));
+  });
+
   test('another line ending leaves each range where it was', () {
     final model = create('one\ntwo\nthree');
     const ranges = [Range(1, 2, 3, 2), Range(2, 1, 2, 4), Range(3, 5, 3, 6)];
     final ids = model.deltaDecorations(const [], [
       for (final range in ranges) at(range, plain),
-    ]);
+    ], ownerId: 2);
     List<Range?> now() => ids.map(model.getDecorationRange).toList();
-    model.setEol(.crlf);
+    // The edits make the model forget the ranges, so that it needs them again.
+    model
+      ..applyEdits([_insert(1, 1, 'x')])
+      ..applyEdits([
+        const SingleEditOperation(range: Range(1, 1, 1, 2), text: ''),
+      ])
+      ..setEol(.crlf);
     expect(now(), ranges);
     expect(model.getLineDecorations(2), hasLength(2));
     model.applyEdits([_insert(1, 1, '\n')]);
@@ -620,6 +674,22 @@ void main() {
     }
     expect(names(model.getInjectedTextDecorations()), ['true']);
     expect(model.getLineInjectedText(1), hasLength(1));
+    model.deltaDecorations(const [], [
+      at(
+        const Range(1, 1, 1, 1),
+        ModelDecorationOptions(
+          description: 'at the start',
+          showIfCollapsed: true,
+          before: const .new(content: 'x'),
+        ),
+      ),
+    ], ownerId: 1);
+    expect(
+      [for (final text in model.getLineInjectedText(1)) text.column],
+      [1, 2],
+    );
+    expect(names(model.getInjectedTextDecorations(ownerId: 2)), ['true']);
+    model.removeAllDecorationsWithOwnerId(1);
     // The others give every decoration.
     expect(names(model.getAllDecorations()), ['false', 'true']);
   });

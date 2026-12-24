@@ -225,3 +225,6 @@ packages/donaco/lib/src/editor/common/model/text_model.dart	getLineTokens: lineN
 packages/donaco/lib/src/editor/common/model/text_model.dart	getLanguageIdAtPosition: position.column - 1 => position.column + 1 #1	A line of the stand-in is a single token.
 packages/donaco/lib/src/editor/common/model/text_model.dart	getLanguageIdAtPosition: 1 => 2 #1	A line of the stand-in is a single token.
 packages/donaco/lib/src/editor/common/model/text_model.dart	getBracketsInRange: false => true #1	onlyColorizedBrackets: the stand-in does not read it.
+packages/donaco/lib/src/editor/common/model/text_model.dart	_deltaDecorations: 0 => 1 #2	The start of a new node: _place gives it its place before anything reads it.
+packages/donaco/lib/src/editor/common/model/text_model.dart	_deltaDecorations: 0 => 1 #3	The end of a new node: _place gives it its place before anything reads it.
+packages/donaco/lib/src/editor/common/model/text_model.dart	getDecorationsInRange: false => true #3	onlyMinimapDecorations is not read, as upstream.
