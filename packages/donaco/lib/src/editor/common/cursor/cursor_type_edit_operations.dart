@@ -487,11 +487,20 @@ class const AutoClosingOpenCharacterOperation(
       if (open.length == 1 && beforeText == null) return true;
       final start = open.substring(0, open.length - 1);
       return positions.every((position) {
-        final lineBefore = model
-            .getLineContent(position.lineNumber)
-            .substring(0, position.column - 1);
-        return lineBefore.endsWith(start) &&
-            candidate.shouldAutoCloseBefore('$lineBefore$character');
+        final Position(:lineNumber, :column) = position;
+        // As a range, which half of a surrogate pair before it makes longer, so
+        // that nothing opens there.
+        final before = Range(
+          lineNumber,
+          column - start.length,
+          lineNumber,
+          column,
+        );
+        return model.getValueInRange(before) == start &&
+            candidate.shouldAutoCloseBefore(
+              model.getLineContent(lineNumber).substring(0, column - 1) +
+                  character,
+            );
       });
     },
   );
