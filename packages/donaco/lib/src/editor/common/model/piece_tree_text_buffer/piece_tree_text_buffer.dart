@@ -312,7 +312,8 @@ class PieceTreeTextBuffer implements ITextBuffer {
     List<Range> reverseRanges,
   ) {
     final candidates = <_TrimCandidate>[];
-    for (final (i, operation) in operations.indexed) {
+    for (var i = 0; i < operations.length; i++) {
+      final operation = operations[i];
       if (!operation.isAutoWhitespaceEdit || !operation.range.isEmpty) {
         continue;
       }
@@ -452,7 +453,8 @@ class PieceTreeTextBuffer implements ITextBuffer {
     List<ValidatedEditOperation> operations,
   ) {
     final contentChanges = <InternalModelContentChange>[];
-    for (final operation in operations.reversed) {
+    for (var i = operations.length - 1; i >= 0; i--) {
+      final operation = operations[i];
       final ValidatedEditOperation(:range, :rangeOffset, :rangeLength, :text) =
           operation;
       if (range.isEmpty && text.isEmpty) {

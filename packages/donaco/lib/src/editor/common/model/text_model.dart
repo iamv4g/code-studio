@@ -340,7 +340,8 @@ class TextModel({
   @override
   IGuidesTextModelPart get guides => _guides;
 
-  final Set<IViewModel> _viewModels = {};
+  /// Each once. A list, because it is short and each key goes through it.
+  final List<IViewModel> _viewModels = [];
 
   @override
   void dispose() {
@@ -371,7 +372,11 @@ class TextModel({
   }
 
   @override
-  void registerViewModel(IViewModel viewModel) => _viewModels.add(viewModel);
+  void registerViewModel(IViewModel viewModel) {
+    if (!_viewModels.contains(viewModel)) {
+      _viewModels.add(viewModel);
+    }
+  }
 
   @override
   void unregisterViewModel(IViewModel viewModel) =>

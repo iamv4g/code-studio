@@ -37,7 +37,8 @@ List<Selection>? _execute(
 ) {
   final operations = <SingleEditOperation>[];
   var isTracked = false;
-  for (final (i, command) in commands.indexed) {
+  for (var i = 0; i < commands.length; i++) {
+    final command = commands[i];
     if (command == null) continue;
 
     final builder = _EditOperationBuilder(i, command, tracked);
@@ -84,10 +85,10 @@ List<Selection>? _execute(
           }
         }
         return [
-          for (final (i, selection) in selectionsBefore.indexed)
+          for (var i = 0; i < selectionsBefore.length; i++)
             if (!losers.contains(i))
               switch (editsOf[i]) {
-                null => selection,
+                null => selectionsBefore[i],
                 final edits => commands[i]!.computeCursorState(
                   model,
                   _CursorStateComputerData(
