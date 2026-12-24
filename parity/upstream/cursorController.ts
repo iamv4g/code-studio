@@ -19,7 +19,7 @@ import { EditSources } from '../../upstream/src/vs/editor/common/textModelEditSo
 import { ViewCursorStateChangedEvent, ViewEvent, ViewRevealRangeRequestEvent, VerticalRevealType } from '../../upstream/src/vs/editor/common/viewEvents.js';
 import { CursorStateChangedEvent, OutgoingViewModelEvent, ReadOnlyEditAttemptEvent, ViewModelEventsCollector } from '../../upstream/src/vs/editor/common/viewModelEventDispatcher.js';
 import { describeSelection, describeState } from './cursors.js';
-import { computeOptions, createModel, WrappedView } from './cursorSetup.js';
+import { computeOptions, createModel, mergeOverlapping, WrappedView } from './cursorSetup.js';
 import { typingLanguages } from './cursorTyping.js';
 import { createTwoLanguages, twoLanguageNames, twoLanguagesTokenizer } from './indentation.js';
 
@@ -207,7 +207,12 @@ class Editor {
 				}
 				break;
 			case 'paste': this.edit(events => cursors.paste(events, args[0], args[1], args[2], 'keyboard', args[3])); break;
-			case 'cut': this.edit(events => cursors.cut(events, 'keyboard')); break;
+			case 'cut':
+				if (this.settings.multiCursorMergeOverlapping === false) {
+					this.collect(events => cursors.setSelections(events, 'api', mergeOverlapping(cursors.getSelections()), CursorChangeReason.Explicit));
+				}
+				this.edit(events => cursors.cut(events, 'keyboard'));
+				break;
 			case 'compose': this.compose(args[0], args[1], args[2]); break;
 			case 'replace': this.edit(events => cursors.compositionType(events, args[0], args[1], args[2], args[3], 'keyboard')); break;
 			case 'move': this.collect(events => cursors.setSelections(events, 'api', this.selectionsAt(args[0]), CursorChangeReason.Explicit)); break;

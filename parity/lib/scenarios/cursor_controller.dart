@@ -493,6 +493,16 @@ class _Editor(final Map<String, Object?> _input)
           ),
         );
       case ['cut']:
+        if (_settings['multiCursorMergeOverlapping'] == false) {
+          _collect(
+            (events) => _cursors.setSelections(
+              events,
+              kProgramSource,
+              mergeOverlapping(_cursors.selections),
+              .explicit,
+            ),
+          );
+        }
         _edit((events) => _cursors.cut(events, kKeyboardSource));
       case [
         'compose',
