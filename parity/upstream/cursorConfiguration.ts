@@ -76,7 +76,7 @@ export function cursorConfiguration(input: Input): unknown {
 			config.readOnly, config.tabSize, config.indentSize, config.insertSpaces, config.stickyTabStops,
 			config.pageSize, config.lineHeight, config.typicalHalfwidthCharacterWidth, config.useTabStops,
 			config.trimWhitespaceOnDelete, config.wordSeparators, config.emptySelectionClipboard,
-			config.copyWithSyntaxHighlighting, config.multiCursorMergeOverlapping, config.multiCursorPaste,
+			config.multiCursorMergeOverlapping, config.multiCursorPaste,
 			config.multiCursorLimit, config.autoClosingBrackets, config.autoClosingComments, config.autoClosingQuotes,
 			config.autoClosingDelete, config.autoClosingOvertype, config.autoSurround, autoIndents[config.autoIndent],
 			config.wordSegmenterLocales, config.overtypeOnPaste, config.blockCommentStartToken,

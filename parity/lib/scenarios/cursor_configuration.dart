@@ -177,7 +177,6 @@ class CursorConfigurationScenario extends Scenario {
             config.trimWhitespaceOnDelete,
             config.wordSeparators,
             config.emptySelectionClipboard,
-            config.copyWithSyntaxHighlighting,
             config.multiCursorMergeOverlapping,
             config.multiCursorPaste,
             config.multiCursorLimit,
