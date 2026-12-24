@@ -230,12 +230,10 @@ class CursorConfiguration(
       tabSize,
     );
 
-    final minColumn = model.getLineMinColumn(lineNumber);
-    if (result < minColumn) {
-      return minColumn;
-    }
-
-    return math.min(result, model.getLineMaxColumn(lineNumber));
+    return math.min(
+      math.max(result, model.getLineMinColumn(lineNumber)),
+      model.getLineMaxColumn(lineNumber),
+    );
   }
 }
 

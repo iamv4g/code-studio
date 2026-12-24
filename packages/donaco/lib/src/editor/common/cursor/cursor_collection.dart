@@ -154,7 +154,6 @@ class CursorCollection(var CursorContext _context) {
 
     /// The cursors that are gone, by index.
     final removed = List.filled(selections.length, false);
-    var removedCount = 0;
 
     /// The cursors whose selection has grown.
     final grown = <int>{};
@@ -208,7 +207,6 @@ class CursorCollection(var CursorContext _context) {
       }
 
       removed[loser] = true;
-      removedCount++;
       if (loser == lastAdded) {
         // As upstream has it, the cursor before it counts as the last one.
         do {
@@ -216,10 +214,6 @@ class CursorCollection(var CursorContext _context) {
         } while (removed[lastAdded]);
       }
       current = winner;
-    }
-
-    if (removedCount == 0) {
-      return;
     }
 
     final remaining = <Cursor>[];

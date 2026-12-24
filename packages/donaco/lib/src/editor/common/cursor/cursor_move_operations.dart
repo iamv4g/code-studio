@@ -109,12 +109,12 @@ class const MoveOperations(
   /// Adjusts the column so that it is within min/max of the line.
   Position _clipPositionColumn(Position position) {
     final Position(:lineNumber, :column) = position;
-    final minColumn = model.getLineMinColumn(lineNumber);
     return Position(
       lineNumber,
-      column < minColumn
-          ? minColumn
-          : math.min(column, model.getLineMaxColumn(lineNumber)),
+      math.min(
+        math.max(column, model.getLineMinColumn(lineNumber)),
+        model.getLineMaxColumn(lineNumber),
+      ),
     );
   }
 

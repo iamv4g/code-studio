@@ -237,6 +237,38 @@ void main() {
   });
 
   group('computed options', () {
+    test('have a default before anything is measured', () {
+      expect(
+        EditorOption.layoutInfo.defaultValue,
+        const EditorLayoutInfo(width: 0, height: 0),
+      );
+      // As `FONT_INFO_DEFAULT` of upstream, but without a name.
+      final FontInfo font = EditorOption.fontInfo.defaultValue;
+      expect([
+        font.pixelRatio,
+        font.fontSize,
+        font.lineHeight,
+        font.letterSpacing,
+        font.typicalHalfwidthCharacterWidth,
+        font.typicalFullwidthCharacterWidth,
+        font.spaceWidth,
+        font.middotWidth,
+        font.wsmiddotWidth,
+        font.maxDigitWidth,
+      ], everyElement(0));
+      expect([
+        font.fontFamily,
+        font.fontWeight,
+        font.fontFeatureSettings,
+        font.fontVariationSettings,
+      ], everyElement(''));
+      expect([
+        font.isMonospace,
+        font.canUseHalfwidthRightwardsArrow,
+        font.isTrusted,
+      ], everyElement(false));
+    });
+
     test('come from the environment', () {
       final fontInfo = createTestFontInfo();
       final options = _compute(

@@ -11,6 +11,7 @@ import 'package:donaco/src/editor/common/cursor_common.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:test/test.dart';
@@ -350,10 +351,53 @@ void main() {
         config.onElectricCharacter(character, tokens, column)?.matchOpenBracket;
     expect(bracket(')', 3), ')');
     expect(bracket(']', 3), isNull);
+    // The first character of the inner language.
+    expect(bracket(']', 5), ']');
+    expect(bracket(')', 5), isNull);
     expect(bracket(']', 7), ']');
     expect(bracket(')', 7), isNull);
     // There is other text before it.
     expect(bracket(']', 8), isNull);
+  });
+
+  group('in a view', () {
+    SingleCursorState at(int lineNumber, int column) => SingleCursorState(
+      Range(lineNumber, column, lineNumber, column),
+      .simple,
+      0,
+      Position(lineNumber, column),
+      0,
+    );
+
+    test('a tab stop in front of a wrapped line is none', () {
+      create('', options: EditorOptions(stickyTabStops: true));
+      // The line is indented by 5 columns, to which no cursor goes.
+      final moves = MoveOperations(
+        config,
+        _View('${' ' * 8}x', minColumn: 6, step: 0),
+      );
+      expect(
+        moves.moveLeft(at(1, 9), 1, inSelectionMode: false).position,
+        const Position(1, 8),
+      );
+    });
+
+    test('moving down looks for another line in at most 11 of them', () {
+      create('');
+      for (final (step, expected) in [(0, 12), (5, 6), (10, 11), (11, 12)]) {
+        final moves = MoveOperations(
+          config,
+          _View('x', minColumn: 1, step: step),
+        );
+        expect(
+          moves
+              .moveDown(at(1, 1), 1, inSelectionMode: false)
+              .position
+              .lineNumber,
+          expected,
+        );
+      }
+    });
   });
 
   test('the selection of columns leaves out shorter lines', () {
@@ -422,4 +466,40 @@ void main() {
     globalInputMode.mode = .overtype;
     expect(config.inputMode, InputMode.overtype);
   });
+}
+
+/// 100 equal lines in which the cursor starts at [_minColumn]. A position in the
+/// first [_step] lines belongs to line 1, as after an injected text; 0 stands
+/// for all lines.
+class const _View(
+  final String _line, {
+  required final int _minColumn,
+  required final int _step,
+}) implements ICursorSimpleModel {
+  @override
+  int get lineCount => 100;
+
+  @override
+  String getLineContent(int lineNumber) => _line;
+
+  @override
+  int getLineMinColumn(int lineNumber) => _minColumn;
+
+  @override
+  int getLineMaxColumn(int lineNumber) => _line.length + 1;
+
+  @override
+  int getLineFirstNonWhitespaceColumn(int lineNumber) => _line.length;
+
+  @override
+  int getLineLastNonWhitespaceColumn(int lineNumber) => _line.length + 1;
+
+  @override
+  int getLineIndentColumn(int lineNumber) => _line.length;
+
+  @override
+  Position normalizePosition(Position position, PositionAffinity affinity) =>
+      affinity == .none && (_step == 0 || position.lineNumber <= _step)
+      ? Position(1, position.column)
+      : position;
 }
