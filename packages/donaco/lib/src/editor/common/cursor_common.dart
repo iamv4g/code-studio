@@ -65,9 +65,6 @@ class CursorConfiguration(
   final bool trimWhitespaceOnDelete = options.get(.trimWhitespaceOnDelete);
   final String wordSeparators = options.get(.wordSeparators);
   final bool emptySelectionClipboard = options.get(.emptySelectionClipboard);
-  final bool copyWithSyntaxHighlighting = options.get(
-    .copyWithSyntaxHighlighting,
-  );
   final bool multiCursorMergeOverlapping = options.get(
     .multiCursorMergeOverlapping,
   );
@@ -131,8 +128,8 @@ class CursorConfiguration(
   static bool shouldRecreate(ConfigurationChangedEvent e) =>
       _optionsToRecreate.any(e.hasChanged);
 
-  // stickyTabStops and copyWithSyntaxHighlighting are missing here as they are
-  // upstream; see port/notes/cursor.md.
+  // stickyTabStops is missing here as it is upstream; see
+  // port/notes/cursor.md.
   static const List<EditorOption<Object?>> _optionsToRecreate = [
     .layoutInfo,
     .wordSeparators,

@@ -11,12 +11,13 @@
 - **`layoutInfo` has only the width and the height of the editor.** The place of its parts comes with the view, and the options that decide about it.
 - **`wordSegmenterLocales` keeps a locale if `WordCharacterClassifier.createSegmenter` has something for it**, upstream if `Intl.Segmenter` does. Without the function the option is empty.
 - The option has no text for a settings page and no JSON schema. They are upstream's for `package.json` of VS Code.
-- **Ported so far** is what the cursor reads: `autoClosing*`, `autoIndent`, `autoSurround`, `stickyTabStops`, `copyWithSyntaxHighlighting`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`.
+- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`.
 
 ## Configuration (`cursorCommon.ts`)
 
 - **`CursorConfiguration` takes the computed options**, not the whole configuration of an editor, of which it reads nothing else.
-- **`shouldRecreate` does not know `stickyTabStops` and `copyWithSyntaxHighlighting`**, as upstream. So a change of only one of them has no effect on the cursor before something else makes a new configuration.
+- **`shouldRecreate` does not know `stickyTabStops`**, as upstream. So a change of it has no effect in an open editor before something else makes a new configuration, which was seen in VS Code 1.151.1.
+- **`copyWithSyntaxHighlighting` is not part of the configuration.** Upstream has it there, but nothing reads it: `clipboardUtils.ts` asks the view model for the option.
 - **The height of a page counts a line of 0 pixels as one of 1.** Only the default of the option `fontInfo` has such a font; one that was measured has at least 8 pixels before the zoom. Upstream divides by 0 there, and Dart has no whole number for the result.
 - **`PartialCursorState` is a sealed class.** A state has the side of the text, that of the view or both, as each member of upstream's union. Only `Cursor.setState` takes the two apart, and does nothing without both.
 

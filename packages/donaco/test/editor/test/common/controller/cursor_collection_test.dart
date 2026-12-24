@@ -284,7 +284,8 @@ void main() {
   });
 
   test('which options need a new configuration', () {
-    // As upstream, where these two are missing; see port/notes/cursor.md.
+    // The first is missing upstream; see port/notes/cursor.md. The second is
+    // not part of the configuration.
     const without = <EditorOption<Object?>>{
       .stickyTabStops,
       .copyWithSyntaxHighlighting,
