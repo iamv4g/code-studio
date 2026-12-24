@@ -72,7 +72,11 @@ List<Selection>? _execute(
   // The history gets them without those of the losing cursors too, so that redo
   // does not bring these back.
   return model.pushEditOperations(selectionsBefore, remaining, (inverseEdits) {
-        final editsOf = <int, List<ValidEditOperation>>{};
+        // By the cursor. A list, because this runs with each key.
+        final editsOf = List<List<ValidEditOperation>?>.filled(
+          commands.length,
+          null,
+        );
         for (final edit in inverseEdits) {
           // Without an identifier it is perhaps an auto whitespace trim edit.
           if (edit.identifier case final identifier?) {
@@ -104,6 +108,8 @@ List<Selection>? _execute(
 
 /// The cursors whose operations overlap those of a cursor before them.
 Set<int> _findLosers(List<SingleEditOperation> operations) {
+  if (operations.length == 1) return const {};
+
   // Sort operations with last one first
   final sorted = [...operations];
   mergeSort(

@@ -30,7 +30,10 @@ bool isAutoClosingPairDelete(
   required AutoClosingPairs autoClosingPairs,
   required List<Range> autoClosedCharacters,
 }) {
-  if (autoClosingDelete == .never) return false;
+  if (autoClosingDelete == .never ||
+      autoClosingDelete == .auto && autoClosedCharacters.isEmpty) {
+    return false;
+  }
 
   /// Must delete the pair only if it was automatically inserted by the editor
   final Set<Position>? autoClosed = autoClosingDelete == .auto

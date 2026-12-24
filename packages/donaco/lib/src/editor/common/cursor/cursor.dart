@@ -354,11 +354,7 @@ class CursorsController._(
     );
 
     // Only after the view has been notified, let the rest of the world know...
-    if (before == null ||
-        before.states.length != states.length ||
-        states.indexed.any(
-          (state) => state.$2.modelState != before.states[state.$1].modelState,
-        )) {
+    if (before == null || !_haveSameModelStates(before.states, states)) {
       events.emitOutgoingEvent(
         CursorStateChangedEvent(
           oldSelections: before == null
@@ -372,6 +368,14 @@ class CursorsController._(
           reachedMaxCursorCount: reachedMaxCursorCount,
         ),
       );
+    }
+    return true;
+  }
+
+  static bool _haveSameModelStates(List<CursorState> a, List<CursorState> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].modelState != b[i].modelState) return false;
     }
     return true;
   }
