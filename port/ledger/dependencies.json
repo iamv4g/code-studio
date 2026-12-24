@@ -11,6 +11,17 @@
  "src/vs/base/common/assert.ts": [
   "src/vs/base/common/errors.ts"
  ],
+ "src/vs/base/common/async.ts": [
+  "src/vs/base/common/cancellation.ts",
+  "src/vs/base/common/errors.ts",
+  "src/vs/base/common/event.ts",
+  "src/vs/base/common/lazy.ts",
+  "src/vs/base/common/lifecycle.ts",
+  "src/vs/base/common/platform.ts",
+  "src/vs/base/common/resources.ts",
+  "src/vs/base/common/symbols.ts",
+  "src/vs/base/common/uri.ts"
+ ],
  "src/vs/base/common/cancellation.ts": [
   "src/vs/base/common/errors.ts",
   "src/vs/base/common/event.ts",

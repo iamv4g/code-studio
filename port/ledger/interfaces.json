@@ -4,6 +4,22 @@
  },
  "src/vs/base/common/arraysFind.ts": {},
  "src/vs/base/common/assert.ts": {},
+ "src/vs/base/common/async.ts": {
+  "CancelablePromise": {"members":5,"methods":4,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ITask": {"members":0,"methods":1,"anonymous":18,"implementers":[],"pair":{},"others":{"_updateHistory":1}},
+  "ICancellableTask": {"members":0,"methods":1,"anonymous":3,"implementers":[],"pair":{},"others":{"ITask":1}},
+  "IScheduledLater": {"members":2,"methods":2,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ILimitedTaskFactory": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ILimiter": {"members":3,"methods":2,"anonymous":0,"implementers":["Limiter","Queue"],"pair":{},"others":{}},
+  "IThrottledWorkerOptions": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IdleDeadline": {"members":2,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IRunningTask": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IQueuedTask": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "ITaskSequentializerWithRunningTask": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "ITaskSequentializerWithQueuedTask": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "AsyncIterableEmitter": {"members":3,"methods":3,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "AsyncIterableExecutor": {"members":0,"methods":1,"anonymous":17,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/base/common/cancellation.ts": {
   "CancellationToken": {"members":2,"methods":0,"anonymous":65,"implementers":["MutableToken"],"pair":{},"others":{}}
  },

@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'lifecycle.dart';
+
 /// The systems whose conventions the editor follows.
 enum OperatingSystem { windows, macintosh, linux }
 
@@ -9,3 +13,22 @@ enum OperatingSystem { windows, macintosh, linux }
 OperatingSystem operatingSystem = .linux;
 
 bool get isWindows => operatingSystem == .windows;
+
+/// Calls a function as soon as the event loop had a turn. Disposing of the
+/// result cancels the call.
+///
+/// The default is a timer without a delay. A browser makes such timers wait
+/// for 4 ms when one starts the other, and pure Dart has nothing better there.
+/// So the view package, `fonaco` as well as `jonaco`, sets this when it runs in
+/// a browser, for example to a function with `postMessage` as upstream has it.
+IDisposable Function(void Function() callback) setTimeout0 = _callSoon;
+
+IDisposable _callSoon(void Function() callback) =>
+    _TimerDisposable(Timer(Duration.zero, callback));
+
+/// Unlike the result of [toDisposable] it does not count as a leak: the timer
+/// ends by itself.
+class _TimerDisposable(final Timer _timer) implements IDisposable {
+  @override
+  void dispose() => _timer.cancel();
+}

@@ -1,5 +1,19 @@
 upstream	interface	decision	dart	reason
 src/vs/base/common/arrays.ts	IMutableSplice	omitted		Only the result of sortedDiff while it is built, which is not ported yet.
+src/vs/base/common/async.ts	AsyncIterableEmitter	omitted		Belongs to a part of async.ts that is not ported yet: AsyncIterableObject.
+src/vs/base/common/async.ts	AsyncIterableExecutor	omitted		Belongs to a part of async.ts that is not ported yet: AsyncIterableObject.
+src/vs/base/common/async.ts	CancelablePromise	omitted		Belongs to a part of async.ts that is not ported yet: createCancelablePromise.
+src/vs/base/common/async.ts	ICancellableTask	omitted		Belongs to a part of async.ts that is not ported yet: Throttler and ThrottledDelayer.
+src/vs/base/common/async.ts	ILimitedTaskFactory	omitted		Belongs to a part of async.ts that is not ported yet: Limiter.
+src/vs/base/common/async.ts	ILimiter	omitted		Belongs to a part of async.ts that is not ported yet: Limiter and Queue.
+src/vs/base/common/async.ts	IQueuedTask	omitted		Belongs to a part of async.ts that is not ported yet: TaskSequentializer.
+src/vs/base/common/async.ts	IRunningTask	omitted		Belongs to a part of async.ts that is not ported yet: TaskSequentializer.
+src/vs/base/common/async.ts	IScheduledLater	omitted		Belongs to a part of async.ts that is not ported yet: Delayer.
+src/vs/base/common/async.ts	ITask	omitted		Belongs to a part of async.ts that is not ported yet: Sequencer, Delayer, the queues and TaskSequentializer.
+src/vs/base/common/async.ts	ITaskSequentializerWithQueuedTask	omitted		Belongs to a part of async.ts that is not ported yet: TaskSequentializer.
+src/vs/base/common/async.ts	ITaskSequentializerWithRunningTask	omitted		Belongs to a part of async.ts that is not ported yet: TaskSequentializer.
+src/vs/base/common/async.ts	IThrottledWorkerOptions	omitted		Belongs to a part of async.ts that is not ported yet: ThrottledWorker.
+src/vs/base/common/async.ts	IdleDeadline	omitted		The callback of runWhenGlobalIdle gets the remaining time as a Duration: its only user in the editor without tree-sitter reads it once and never reads didTimeout.
 src/vs/base/common/cancellation.ts	CancellationToken	value	CancellationToken	A class with the constants none and cancelled; in the sources only cancellation.ts implements it, with MutableToken. A test of the observables builds one from an event and can implement the class.
 src/vs/base/common/equals.ts	IEquatable	omitted		Only a method equals; in Dart that is `==`. Only thisEqualsC takes it, which is not ported.
 src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signature: the function type `ErrorListener`, which also gets the stack trace.
@@ -122,6 +136,7 @@ src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	IReverseSi
 src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts	IValidatedEditOperation	value	ValidatedEditOperation	
 src/vs/editor/common/model/textModel.ts	IDecorationsTreesHost	omitted		TextModel is the only class with it. Its only user is DecorationsTrees, a private class of the same file, which takes the TextModel.
 src/vs/editor/common/model/textModel.ts	ITextStream	omitted		A stream of Node with the events data, error and end; in Dart that is `Stream<String>`.
+src/vs/editor/common/model/textModelTokens.ts	RangePriorityQueue	merged	RangePriorityQueue	Only RangePriorityQueueImpl implements it.
 src/vs/editor/common/model/tokens/annotations.ts	IAnnotatedString	contract	IAnnotatedString	
 src/vs/editor/common/model/tokens/annotations.ts	IAnnotation	value	Annotation	Only data. The one other type that is used as it is IAnnotationUpdate, which is the same class here.
 src/vs/editor/common/model/tokens/annotations.ts	IAnnotationUpdate	merged	Annotation	Only data, and the same as IAnnotation, except that the annotation may be undefined: `Annotation<T?>`.

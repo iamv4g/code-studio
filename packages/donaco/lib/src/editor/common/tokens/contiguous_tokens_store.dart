@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
@@ -8,19 +7,19 @@ import '../core/range.dart';
 import '../encoded_token_attributes.dart';
 import '../languages.dart';
 import '../model.dart';
+import '../model/fixed_array.dart';
 import 'contiguous_multiline_tokens.dart';
 import 'contiguous_tokens_editing.dart';
 import 'line_tokens.dart';
 
 /// Represents contiguous tokens in a text model.
 class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
-  /// The tokens of each line, or null where they are not known. The lines after
-  /// the last element have none either.
-  List<Uint32List?> _lineTokens = [];
+  /// The tokens of each line, or null where they are not known.
+  FixedArray<Uint32List?> _lineTokens = FixedArray(null);
 
-  void flush() => _lineTokens = [];
+  void flush() => _lineTokens = FixedArray(null);
 
-  bool get hasTokens => _lineTokens.isNotEmpty;
+  bool get hasTokens => _lineTokens.length > 0;
 
   /// Returns the tokens of a line with the text [lineText].
   LineTokens getTokens(
@@ -28,7 +27,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
     int lineIndex,
     String lineText,
   ) {
-    final rawLineTokens = _lineTokens.elementAtOrNull(lineIndex);
+    final rawLineTokens = _lineTokens[lineIndex];
     return LineTokens(
       rawLineTokens != null && rawLineTokens.isNotEmpty
           ? rawLineTokens
@@ -79,9 +78,6 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
       lineTextLength,
       tokens,
     );
-    while (lineIndex >= _lineTokens.length) {
-      _lineTokens.add(null);
-    }
     final oldTokens = _lineTokens[lineIndex];
     _lineTokens[lineIndex] = tokens;
     return !const ListEquality<int>().equals(oldTokens, tokens);
@@ -120,15 +116,15 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
         range.startColumn - 1,
       ),
       deleteLineTokensBeginning(
-        _lineTokens.elementAtOrNull(range.endLineNumber - 1),
+        _lineTokens[range.endLineNumber - 1],
         range.endColumn - 1,
       ),
     );
 
     // Delete middle lines
-    _lineTokens.removeRange(
+    _lineTokens.delete(
       range.startLineNumber,
-      math.min(range.endLineNumber, _lineTokens.length),
+      range.endLineNumber - range.startLineNumber,
     );
   }
 
@@ -148,10 +144,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
         _lineTokens[lineIndex],
         position.column - 1,
       );
-      _lineTokens.insertAll(
-        position.lineNumber,
-        List<Uint32List?>.filled(eolCount, null),
-      );
+      _lineTokens.insert(position.lineNumber, eolCount);
     }
     _lineTokens[lineIndex] = insertIntoLineTokens(
       _lineTokens[lineIndex],

@@ -107,7 +107,6 @@ packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: 0 => 
 packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: 1 => 2 #2	The index is only compared with 0, and -2 is below it as well as -1.
 packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: regexIndex <= 0 => regexIndex < 0 #1	At 0 it searches once more from the start of the text, with the same result.
 packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: start < 0 => start <= 0 #1	A start of 0 stays 0 in both branches, and adds nothing to the offset.
-packages/donaco/lib/src/editor/common/model/fixed_array.dart	replace: index >= _store.length => index > _store.length #1	At the end it adds default values, which a read after the end gives too.
 packages/donaco/lib/src/editor/common/model/indentation_guesser.dart	_spacesDiff: i < bLength => i <= bLength #1	At bLength the line b has its first character that is not white space, which no character of an indentation equals, so the loop ends there anyway.
 packages/donaco/lib/src/editor/common/model/indentation_guesser.dart	_spacesDiff: 0 => 1 #6	Only the differences from 2 to 8 count for a tab size.
 packages/donaco/lib/src/editor/common/model/indentation_guesser.dart	_spacesDiff: aTabs - bTabs => aTabs + bTabs #1	One of the two is 0. The rests of the indentations start with different characters or one of them is empty, and a rest with both spaces and tabs has returned before.
@@ -244,3 +243,15 @@ packages/donaco/lib/src/editor/common/model/text_model.dart	getBracketsInRange: 
 packages/donaco/lib/src/editor/common/model/text_model.dart	_deltaDecorations: 0 => 1 #2	The start of a new node: _place gives it its place before anything reads it.
 packages/donaco/lib/src/editor/common/model/text_model.dart	_deltaDecorations: 0 => 1 #3	The end of a new node: _place gives it its place before anything reads it.
 packages/donaco/lib/src/editor/common/model/text_model.dart	getDecorationsInRange: false => true #3	onlyMinimapDecorations is not read, as upstream.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	_numbers: 0 => 1 #1	Only the room at the start. It is a gap, and holds 0 as every gap.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	[]=: 1 => 2 #1	Only how long the gap is. It is never shorter than what the change needs.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	[]=: index + 1 - _length => index + 1 + _length #1	Only how long the gap is. It is never shorter than what the change needs.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	_moveGapTo: index < _gapStart => index <= _gapStart #1	The two are equal: no number moves, and the range to fill with 0 is empty.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	_moveGapTo: index > _gapStart => index >= _gapStart #1	The two are equal: no number moves, and the range to fill with 0 is empty.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	_reserve: _gapLength >= count => _gapLength > count #1	Only makes a longer list although the gap is just long enough.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	_reserve: needed >> 1 => needed << 1 #1	Only how long the gap is. It is never shorter than what the change needs.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	_reserve: 1 => 2 #1	Only how long the gap is. It is never shorter than what the change needs.
+packages/donaco/lib/src/editor/common/model/fixed_array.dart	_reserve: 8 => 9 #1	Only how long the gap is. It is never shorter than what the change needs.
+packages/donaco/lib/src/editor/common/model/text_model_tokens.dart	ranges: i > 0 => i >= 0 #1	The list has two numbers for each range, so that i starts odd and goes down by 2: it is never 0.
+packages/donaco/lib/src/editor/common/model/text_model_tokens.dart	addRangeAndResize: to - from => to + from #1	Both are even, so that the sum is 2 only for 0 and 2, where the difference is 2 too. Without the short way replaceRange does the same.
+packages/donaco/lib/src/editor/common/model/text_model_tokens.dart	addRangeAndResize: 2 => 3 #1	Only the short way for a range that takes the place of one. replaceRange does the same.

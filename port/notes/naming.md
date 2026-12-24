@@ -236,3 +236,9 @@ To find the Dart form of an upstream call:
 | `new TextModel(source, languageId, options, uri, ...)` | `TextModel(source: ..., languageId: ..., creationOptions: ..., uri: ..., ...)` |
 | `model.setLanguage(selection)` | `model.setLanguageSelection(selection)` |
 | `model._setValueFromTextBuffer`, `model._overwriteVersionId(1)`, `model._hasListeners()` | private, `model.overwriteVersionId(1)`, `model.hasListeners` |
+| `new TokenizerWithStateStoreAndTextModel(lineCount, support, model, codec)` | `TokenizerWithStateStore(model, support, initialState, codec)` |
+| `store.getFirstInvalidEndStateLineNumber()`, `getFirstInvalidEndStateLineNumberOrMax()`, `allStatesValid()` | `store.firstInvalidEndStateLineNumber`, `firstInvalidEndStateLineNumberOrMax`, `allStatesValid` |
+| `store.acceptChange(new LineRange(start, end), newLength)` | `store.acceptChange(start, end - start, newLength)` |
+| `queue.addRangeAndResize(range, newLength)` | `queue.addRangeAndResize(start, endExclusive, newLength)` |
+| `scheduler.isScheduled()` | `scheduler.isScheduled` |
+| `runWhenGlobalIdle(deadline => deadline.timeRemaining())` | `runWhenGlobalIdle((timeRemaining) => timeRemaining)` |

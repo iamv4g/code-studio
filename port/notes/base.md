@@ -135,15 +135,21 @@ Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `St
 - A long chain of deriveds is computed by recursion, as upstream. `dart run parity/bin/benchmark.dart chain_length` finds where the stack ends once the code is warm: at 2460 deriveds compiled ahead of time, about 2600 to 3900 on the web, and about 5000 upstream in Node. In a fresh process a chain ends at about 1100 on the web and upstream; ahead of time it makes no difference. `Derived._recompute` therefore keeps little on the stack during the computation, and `derived` hands over its function without a closure around it; before, it ended at 1701 ahead of time.
 - An update of a chain made four iterators and a list for each derived. `endUpdate` now copies the observers only if there are several, and nothing iterates over a set of dependencies to be removed that is empty. That took about 15% of the time. An object for each computation, `_Computation`, keeps the stack short; the version without it reached 2022 deriveds.
 
-## Schedulers and the color theme: what is known
+## Schedulers
+
+`async.dart` and `platform.dart` have what the tokenization needs:
+
+- **`RunOnceScheduler`** is a small class around a `Timer`. `schedule()` starts the time anew, `isScheduled` is already false while the function runs, and after `dispose()` a new `schedule()` calls nothing. The setter `delay`, `flush` and the parameter of `schedule` come with the first unit that uses them. `async.test.ts` has no test of the class, only of `ProcessTimeRunOnceScheduler`, which the editor does not use.
+- **`setTimeout0` and `runWhenGlobalIdle` are variables**, like `operatingSystem`. donaco is pure Dart and knows neither frames nor the browser, so the view package, `fonaco` or `jonaco`, sets better ones. Upstream has `installFakeRunWhenIdle`, but only for a test. A test that replaces one sets it back.
+- **On the web `fonaco` and `jonaco` have to set `setTimeout0`.** Without that it is a `Timer`, and browsers delay a nested one by 4 ms. [speed.md](speed.md) has the numbers. Upstream posts a message to the window instead. `scheduleMicrotask` is no substitute: it does not let the event loop go on.
+- **`runWhenGlobalIdle` gives the callback a `Duration`,** the time that is left, and no `IdleDeadline`. The callers read it once, and nobody reads `didTimeout`. The parameter `timeout` has no user either. Without an idle callback the time is 15 ms, as upstream.
+- **`StopWatch` is the `Stopwatch` of the SDK.**
+- **Tests with timers** need no real time: the scenario `debounce` shows how the port and upstream run on a time of their own.
+
+## The color theme: what is known
 
 Not started. Counted in upstream; what is said of the port is a proposal.
 
-- **`RunOnceScheduler`** (`async.ts`) has 31 users in the editor, 2 of them in `editor/common`: `viewModelImpl.ts` and `abstractSyntaxTokenBackend.ts`. `schedule()` starts the time anew, `isScheduled()` is already false while the function runs, and after `dispose()` a new `schedule()` calls nothing. A small class around a `Timer` is enough. `async.test.ts` has no test of it, only of `ProcessTimeRunOnceScheduler`, which the editor does not use.
-- **`runWhenGlobalIdle` and `setTimeout0`** have one user in `editor/common` without tree-sitter: `textModelTokens.ts`, for the tokenization in the background. It reads `timeRemaining()` once, works at least 1 ms at a time and yields in between.
-- **There is no idle callback in pure Dart.** Upstream then falls back to `setTimeout0` with 15 ms, and that branch runs on the VM too. An application with frames has to be able to set a better one, as it sets the operating system in `platform.dart`; upstream has `installFakeRunWhenIdle` for the same purpose.
-- **`setTimeout0` exists because browsers delay a nested `setTimeout(0)` by 4 ms.** On the VM `Timer.run` has no such delay. On the web it is that `setTimeout`, so measure it there. `scheduleMicrotask` is no substitute: it does not let the event loop go on.
-- **Tests with timers** need no real time: the scenario `debounce` shows how the port and upstream run on a time of their own.
 - **`IColorTheme`** has 8 members. Most of the editor reads only `type` and `getColor`. `defines` is for the highlight of the current line, `getTokenStyleMetadata` and `semanticHighlighting` for semantic tokens, `tokenColorMap` for the view on the GPU; nothing in the editor reads `label` and `tokenFontMap`. `editor/common` needs it in `textModel.ts` (`getColor` of the decorations for the minimap and the overview ruler), `editorTheme.ts`, `viewEvents.ts`, `viewContext.ts` and `editorColorRegistry.ts`.
 - **`themeService.ts` and `colorRegistry.ts` each hold two things:** the types, and a registry with services, JSON schemas and CSS of the workbench. `textModel.ts` needs only the types with `isDark` of `theme.ts`. `editorColorRegistry.ts` needs `registerColor`, `registerThemingParticipant`, and some of the color ids in `theme/common/colors`; one of those, `editorFindMatchHighlight`, uses a transform of `colorUtils.ts`, `transparent`.
 - **`ColorValue` is a color, a text or a transform.** A text is a hexadecimal color if it starts with `#`, and otherwise the id of another color. That is a sealed class in Dart.

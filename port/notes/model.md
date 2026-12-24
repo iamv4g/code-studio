@@ -43,7 +43,18 @@
 - **`ConstantTimePrefixSumComputer` always changes the list it is given**, which must be growable. Upstream makes a new list with the first insertion. The only caller, `viewModelLines.ts`, does not use its list again.
 - **`guessIndentation` reads each line as a text.** Upstream reads the characters of a line with more than 65536 of them from the buffer, because V8 would copy the line first. It also takes the length of a line from `getLineLength`, which is wrong when a text has two kinds of line endings. Only tests make such a buffer, with `finish(false)`.
 - **An `IndentGuide` has `null` for a column that is not set**, upstream -1. Whoever compares columns has to put `null` before every column: `indentGuides.ts` takes the guides whose `visibleColumn` is less than another, and relies on -1.
-- **`FixedArray` has the operators `[]` and `[]=`** for `get` and `set`.
+
+## States of the lines: `textModelTokens.ts` and `fixedArray.ts`
+
+- **`FixedArray` is a list with a gap.** Upstream's moves everything behind the place of a change, for the tokens and for the end states, so that a new line costs more the larger the file is. Here the free room of the list is where values were inserted or deleted last, and the next change near it moves little. `ContiguousTokensStore` uses it too. It has the operators `[]` and `[]=` for `get` and `set`.
+- **The gap moves numbers, not references.** To move a reference costs the VM about ten times as much, because of its write barrier. With references in the list, breaking and joining lines near the start and the end of 100000 lines in turn took 1.5 times as long as upstream; now it takes a fifth. The values are in a list of their own, in the order in which they came.
+- **Classes that are one here.** `TokenizerWithStateStore` is also `TokenizerWithStateStoreAndTextModel`, `TrackingTokenizationStateStore` is also `TokenizationStateStore`, and `RangePriorityQueue` is also `RangePriorityQueueImpl`.
+- **The queue of invalid lines keeps its ranges as pairs of numbers** in one list, the last range first, so that taking the first line changes the end of the list. It finds a place by binary search and makes no `OffsetRange` for a line. It does not keep empty ranges. Upstream does, and no `delete` takes one away again: with one for the first invalid line `updateTokensUntilLine` would never end. No caller of upstream passes one. `removeMin` has no user.
+- **`acceptChange` takes three numbers** instead of a `LineRange` and a length. `acceptChanges` is not there: its only user is the backend for tokenizers, which tells several stores of an edit and counts the lines of the text once for all.
+- **`tokenizeHeuristically` returns whether the tokens are a guess,** the only member of upstream's result.
+- **A line is asked for heuristically until `endLineNumber <= firstInvalidEndStateLineNumber`,** as upstream, though the end is the last line itself and not the one after it.
+- **`DefaultBackgroundTokenizer` has one step waiting at most, and `dispose` cancels it.** Upstream lets a step run and then finds out that it was disposed of; a listener that changes the text during a step can also start a second chain of steps beside the first.
+- **The scenarios** `rangePriorityQueue`, `tokenizationStates` and `textModelTokens` compare all but the background, which depends on the time. Its tests have a watch that counts lines, the parameter `createWatch` of `DefaultBackgroundTokenizer`. They add no empty range to the queue of upstream.
 
 ## Search
 
@@ -94,14 +105,12 @@ What to watch out for in `TextModel`:
 Where upstream's structure is slow in Dart, so that the port needs its own. Measured, VM against Node, with the numbers in [speed.md](speed.md):
 
 - **Expressions.** To find the brackets of a line takes 2.7 times as long, because upstream makes one expression of all brackets of a language. Most brackets are one or two signs, which a loop over the code units finds. Only brackets with letters, such as `begin`, need the borders of words, and all of them are found without regard to case. `brackets.dart` and `tokenizer.dart` have the expression now. The word at a position takes 3 times as long for the same reason, but its expression comes from the language.
-- **A list with an entry for each line.** To break and join a line among the tokens of 10000 lines takes 2.9 times as long, because everything behind it moves. The end states of the tokenizer are such a list too, `FixedArray`, so that a new line pays twice. A tree or blocks of lines would serve both.
 - **The parser of brackets** takes 1.3 to 1.8 times as long, also on the web, so it is not the expression alone.
 
 Only read in the code of upstream, so measure before and after:
 
 - **The options of a decoration for each bracket.** The provider for the colors makes them anew for each bracket and each query, and the view asks for each line. In the port the constructor of `ModelDecorationOptions` also cleans the names of classes. There are only 31 different ones, 30 levels and the bracket without a partner: make them once. The id is a text made from the range, which hardly anybody reads.
 - **The fonts of tokens when there are none,** which is the case for nearly every file. The provider still turns each edit into a `StringEdit` and asks for two offsets for each query. It can return at once.
-- **An object for each line that gets tokens:** upstream has one for the next line and its state, and up to two ranges for the queue of invalid lines, although the lines mostly follow each other. The first invalid line as a number, with ranges only behind it, needs none.
 - **The language at a position** makes the tokens of the line, with its text. While no line has a token of another language, it is the language of the text.
 - **The level of each kind of bracket** is in a map with the text of the bracket as its key. The brackets have small numbers already, `DenseKeyProvider`, so that a list does.
 - **The indentation for the guides** is computed from a copy of each line, and with blank lines the search goes up and down until it finds text. The text buffer can count the spaces without making the line. That needs a new member of the buffer.
