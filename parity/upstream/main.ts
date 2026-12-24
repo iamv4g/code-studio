@@ -12,6 +12,7 @@ import { color } from './color.js';
 import { columnRange } from './columnRange.js';
 import { cursorCommands } from './cursorCommands.js';
 import { cursorConfiguration } from './cursorConfiguration.js';
+import { cursorTyping } from './cursorTyping.js';
 import { cursorDelete, cursorWords } from './cursorWords.js';
 import { cursors } from './cursors.js';
 import { debounce } from './debounce.js';
@@ -82,6 +83,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	cursorCommands,
 	cursorConfiguration,
 	cursorDelete,
+	cursorTyping,
 	cursorWords,
 	indentation,
 	cursors,
