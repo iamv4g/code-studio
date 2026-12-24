@@ -211,11 +211,11 @@ src/vs/editor/common/commands/trimTrailingWhitespaceCommand.ts	donaco	todo	126
 src/vs/editor/common/config/diffEditor.ts	donaco	todo	41			
 src/vs/editor/common/config/editorConfiguration.ts	donaco	todo	83			
 src/vs/editor/common/config/editorConfigurationSchema.ts	donaco	todo	438			
-src/vs/editor/common/config/editorOptions.ts	donaco	todo	7158	packages/donaco/lib/src/editor/common/config/editor_options.dart		Only EditorAutoIndentStrategy, which onEnter.ts needs, is in the Dart file
+src/vs/editor/common/config/editorOptions.ts	donaco	partial	7158	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only what the cursor reads; port/notes/cursor.md lists it. Open: the other options, for the units that read them, and the layout of the parts of the editor in layoutInfo, for the view
 src/vs/editor/common/config/editorZoom.ts	donaco	todo	34			
-src/vs/editor/common/config/fontInfo.ts	donaco	todo	251			
+src/vs/editor/common/config/fontInfo.ts	donaco	partial	251	packages/donaco/lib/src/editor/common/config/font_info.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only the data. Open: what makes a font of the settings, and FontInfo.equals, for the unit that measures the fonts
 src/vs/editor/common/config/fontInfoFromSettings.ts	donaco	todo	37			
-src/vs/editor/common/coordinatesConverter.ts	donaco	todo	105			
+src/vs/editor/common/coordinatesConverter.ts	donaco	verified	105	packages/donaco/lib/src/editor/common/coordinates_converter.dart	packages/donaco/test/editor/test/common/coordinates_converter_test.dart	No upstream test covers it alone; inlineDecorations.test.ts uses it and comes with the view model
 src/vs/editor/common/core/2d/dimension.ts	donaco	verified	9	packages/donaco/lib/src/editor/common/core/2d/dimension.dart	packages/donaco/test/editor/test/common/core/2d/size_test.dart	
 src/vs/editor/common/core/2d/point.ts	donaco	verified	58	packages/donaco/lib/src/editor/common/core/2d/point.dart	packages/donaco/test/editor/test/common/core/2d/point_test.dart	
 src/vs/editor/common/core/2d/rect.ts	donaco	verified	273	packages/donaco/lib/src/editor/common/core/2d/rect.dart	packages/donaco/test/editor/test/common/core/2d/rect_test.dart	
@@ -252,19 +252,19 @@ src/vs/editor/common/core/textChange.ts	donaco	verified	346	packages/donaco/lib/
 src/vs/editor/common/core/wordCharacterClassifier.ts	donaco	verified	112	packages/donaco/lib/src/editor/common/core/word_character_classifier.dart	packages/donaco/test/editor/test/common/core/word_character_classifier_test.dart	
 src/vs/editor/common/core/wordHelper.ts	donaco	verified	179	packages/donaco/lib/src/editor/common/core/word_helper.dart	packages/donaco/test/editor/test/common/core/word_helper_test.dart	Only what the editor uses; port/notes/core.md lists the rest
 src/vs/editor/common/cursor/cursor.ts	donaco	todo	1126			
-src/vs/editor/common/cursor/cursorAtomicMoveOperations.ts	donaco	todo	160			
-src/vs/editor/common/cursor/cursorCollection.ts	donaco	todo	252			
-src/vs/editor/common/cursor/cursorColumnSelection.ts	donaco	todo	126			
-src/vs/editor/common/cursor/cursorContext.ts	donaco	todo	24			
+src/vs/editor/common/cursor/cursorAtomicMoveOperations.ts	donaco	verified	160	packages/donaco/lib/src/editor/common/cursor/cursor_atomic_move_operations.dart	packages/donaco/test/editor/test/common/controller/cursor_atomic_move_operations_test.dart	
+src/vs/editor/common/cursor/cursorCollection.ts	donaco	verified	252	packages/donaco/lib/src/editor/common/cursor/cursor_collection.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursorMoveCommand.test.ts and cursor.test.ts come with cursorMoveCommands.ts and cursor.ts
+src/vs/editor/common/cursor/cursorColumnSelection.ts	donaco	verified	126	packages/donaco/lib/src/editor/common/cursor/cursor_column_selection.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursorMoveCommand.test.ts and cursor.test.ts come with cursorMoveCommands.ts and cursor.ts
+src/vs/editor/common/cursor/cursorContext.ts	donaco	verified	24	packages/donaco/lib/src/editor/common/cursor/cursor_context.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it
 src/vs/editor/common/cursor/cursorDeleteOperations.ts	donaco	todo	299			
 src/vs/editor/common/cursor/cursorMoveCommands.ts	donaco	todo	980			
-src/vs/editor/common/cursor/cursorMoveOperations.ts	donaco	todo	356			
+src/vs/editor/common/cursor/cursorMoveOperations.ts	donaco	verified	356	packages/donaco/lib/src/editor/common/cursor/cursor_move_operations.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursorMoveCommand.test.ts and cursor.test.ts come with cursorMoveCommands.ts and cursor.ts
 src/vs/editor/common/cursor/cursorTypeEditOperations.ts	donaco	todo	1118			
 src/vs/editor/common/cursor/cursorTypeOperations.ts	donaco	todo	215			
 src/vs/editor/common/cursor/cursorWordOperations.ts	donaco	todo	868			
-src/vs/editor/common/cursor/oneCursor.ts	donaco	todo	165			
-src/vs/editor/common/cursorCommon.ts	donaco	todo	436			
-src/vs/editor/common/cursorEvents.ts	donaco	todo	95			
+src/vs/editor/common/cursor/oneCursor.ts	donaco	verified	165	packages/donaco/lib/src/editor/common/cursor/one_cursor.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursorMoveCommand.test.ts and cursor.test.ts come with cursorMoveCommands.ts and cursor.ts
+src/vs/editor/common/cursorCommon.ts	donaco	verified	436	packages/donaco/lib/src/editor/common/cursor_common.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursorMoveCommand.test.ts and cursor.test.ts come with cursorMoveCommands.ts and cursor.ts
+src/vs/editor/common/cursorEvents.ts	donaco	verified	95	packages/donaco/lib/src/editor/common/cursor_events.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	Only data. cursor.ts makes the events
 src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	donaco	todo	208			
 src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/dynamicProgrammingDiffing.ts	donaco	todo	107			
 src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/myersDiffAlgorithm.ts	donaco	todo	176			
@@ -283,12 +283,12 @@ src/vs/editor/common/diff/linesDiffWithFallback.ts	donaco	todo	71
 src/vs/editor/common/diff/rangeMapping.ts	donaco	todo	428			
 src/vs/editor/common/diff/verifyLinesDiff.ts	donaco	todo	35			
 src/vs/editor/common/editorAction.ts	donaco	todo	33			
-src/vs/editor/common/editorCommon.ts	donaco	todo	783			
+src/vs/editor/common/editorCommon.ts	donaco	partial	783	packages/donaco/lib/src/editor/common/editor_common.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	Only ICommand with what it uses. Open: the rest, for the units that need it
 src/vs/editor/common/editorContextKeys.ts	donaco	todo	101			
 src/vs/editor/common/editorFeatures.ts	donaco	todo	29			
 src/vs/editor/common/editorTheme.ts	donaco	todo	34			
 src/vs/editor/common/encodedTokenAttributes.ts	donaco	verified	193	packages/donaco/lib/src/editor/common/encoded_token_attributes.dart	packages/donaco/test/editor/test/common/encoded_token_attributes_test.dart;packages/donaco/test/editor/test/common/core/line_tokens_test.dart	
-src/vs/editor/common/inputMode.ts	donaco	todo	27			
+src/vs/editor/common/inputMode.ts	donaco	verified	27	packages/donaco/lib/src/editor/common/input_mode.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursor.test.ts and columnSelectionPaste.test.ts set the mode and come with cursor.ts
 src/vs/editor/common/languageFeatureRegistry.ts	donaco	todo	244			
 src/vs/editor/common/languageSelector.ts	donaco	todo	159			
 src/vs/editor/common/languages.ts	donaco	todo	2718	packages/donaco/lib/src/editor/common/languages.dart		Only what the tokens, the tokenizers and their registry need, and ProviderId, VersionedExtensionId and FormattingOptions for the text model, are in the Dart file

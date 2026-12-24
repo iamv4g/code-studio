@@ -1,0 +1,318 @@
+/// What the scenarios of the cursor stand on. `parity/upstream/cursorSetup.ts`
+/// has the same.
+library;
+
+import 'dart:math' as math;
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/config/editor_options.dart';
+import 'package:donaco/src/editor/common/config/font_info.dart';
+import 'package:donaco/src/editor/common/coordinates_converter.dart';
+import 'package:donaco/src/editor/common/cursor_common.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
+import 'package:donaco/src/editor/common/languages.dart';
+import 'package:donaco/src/editor/common/languages/language.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+
+/// Creates a model without a language of its own.
+TextModel createModel(
+  String text,
+  ILanguageConfigurationService configurations, {
+  int tabSize = 4,
+  int? indentSize,
+  bool insertSpaces = true,
+}) {
+  final services = _Services();
+  return TextModel(
+    source: createTextBufferFactory(text),
+    languageId: 'plaintext',
+    creationOptions: TextModelCreationOptions(
+      tabSize: tabSize,
+      indentSize: indentSize == null ? .tabSize : .new(indentSize),
+      insertSpaces: insertSpaces,
+      detectIndentation: false,
+      trimAutoWhitespace: true,
+      defaultEol: .lf,
+      isForSimpleWidget: false,
+      largeFileOptimizations: true,
+      bracketPairColorizationOptions: const (
+        enabled: false,
+        independentColorPoolPerBracketType: false,
+      ),
+    ),
+    undoRedoService: UndoRedoService(services, services),
+    languageService: services,
+    languageConfigurationService: configurations,
+  );
+}
+
+FontInfo _createFontInfo(int lineHeight) => FontInfo(
+  pixelRatio: 1,
+  fontFamily: 'mockFont',
+  fontWeight: 'normal',
+  fontSize: 14,
+  fontFeatureSettings: '"liga" off, "calt" off',
+  fontVariationSettings: 'normal',
+  lineHeight: lineHeight,
+  letterSpacing: 1.5,
+  isMonospace: true,
+  typicalHalfwidthCharacterWidth: 10,
+  typicalFullwidthCharacterWidth: 20,
+  canUseHalfwidthRightwardsArrow: true,
+  spaceWidth: 10,
+  middotWidth: 10,
+  wsmiddotWidth: 10,
+  maxDigitWidth: 10,
+  isTrusted: true,
+);
+
+ComputedEditorOptions computeOptions(
+  Map<String, Object?> settings, {
+  double height = 100,
+  int lineHeight = 19,
+  bool emptySelectionClipboard = true,
+}) => EditorOptions.fromJson(settings).validate().compute(
+  EnvironmentalOptions(
+    outerWidth: 100,
+    outerHeight: height,
+    fontInfo: _createFontInfo(lineHeight),
+    emptySelectionClipboard: emptySelectionClipboard,
+  ),
+);
+
+class _Services
+    implements
+        IDialogService,
+        INotificationService,
+        ILanguageService,
+        ILanguageIdCodec {
+  @override
+  ILanguageIdCodec get languageIdCodec => this;
+
+  @override
+  LanguageId encodeLanguageId(String languageId) => const LanguageId(1);
+
+  @override
+  String decodeLanguageId(LanguageId languageId) => 'plaintext';
+
+  @override
+  void requestRichLanguageFeatures(String languageId) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Gives all languages the same configuration.
+class Configurations(LanguageConfiguration configuration)
+    implements ILanguageConfigurationService {
+  final _resolved = ResolvedLanguageConfiguration('plaintext', configuration);
+
+  @override
+  Event<LanguageConfigurationServiceChangeEvent> get onDidChange => .none;
+
+  @override
+  ResolvedLanguageConfiguration getLanguageConfiguration(String languageId) =>
+      _resolved;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Shows at most [_width] characters of the text in a line, and indents the
+/// lines that go on by [_indent] columns, which belong to no position.
+///
+/// With [_hasInjectedText] some places behave as text that is not in the model:
+/// a position in it moves to its start or its end, and one near the start of
+/// some lines to the line before. No text is there, only [normalizePosition]
+/// knows of it.
+class WrappedView(
+  final ITextModel _model,
+  final int _width,
+  final int _indent, {
+  final bool _hasInjectedText = false,
+}) implements ICursorSimpleModel, ICoordinatesConverter {
+  /// The line of the text and the offsets in it of each line of the view.
+  List<(int, int, int)> _lines = [];
+
+  this {
+    update();
+  }
+
+  /// Has to be called after each edit.
+  void update() {
+    _lines = [];
+    for (var line = 1; line <= _model.lineCount; line++) {
+      final text = _model.getLineContent(line);
+      var start = 0;
+      do {
+        var end = math.min(text.length, start + _width);
+        // Keeps the two halves of a character together.
+        if (end < text.length && (text.codeUnitAt(end) & 0xfc00) == 0xdc00) {
+          end++;
+        }
+        _lines.add((line, start, end));
+        start = end;
+      } while (start < text.length);
+    }
+  }
+
+  int _indentOf(int lineNumber) => _lines[lineNumber - 1].$2 == 0 ? 0 : _indent;
+
+  bool _continues(int lineNumber) =>
+      lineNumber < _lines.length &&
+      _lines[lineNumber].$1 == _lines[lineNumber - 1].$1;
+
+  @override
+  int get lineCount => _lines.length;
+
+  @override
+  String getLineContent(int lineNumber) {
+    final (line, start, end) = _lines[lineNumber - 1];
+    return ' ' * _indentOf(lineNumber) +
+        _model.getLineContent(line).substring(start, end);
+  }
+
+  @override
+  int getLineMinColumn(int lineNumber) => _indentOf(lineNumber) + 1;
+
+  @override
+  int getLineMaxColumn(int lineNumber) => getLineContent(lineNumber).length + 1;
+
+  @override
+  int getLineFirstNonWhitespaceColumn(int lineNumber) =>
+      getLineContent(lineNumber).indexOf(RegExp(r'[^ \t]')) + 1;
+
+  @override
+  int getLineLastNonWhitespaceColumn(int lineNumber) {
+    final text = getLineContent(lineNumber);
+    final last = text.lastIndexOf(RegExp(r'[^ \t]'));
+    return last == -1 ? 0 : last + 2;
+  }
+
+  Position _clip(Position position) {
+    final line = position.lineNumber.clamp(1, _lines.length);
+    return Position(
+      line,
+      position.column.clamp(getLineMinColumn(line), getLineMaxColumn(line)),
+    );
+  }
+
+  @override
+  Position normalizePosition(Position position, PositionAffinity affinity) {
+    final Position(lineNumber: line, :column) = position;
+    if (_hasInjectedText && line <= _lines.length) {
+      final toRight = affinity == .right || affinity == .rightOfInjectedText;
+      final end = getLineMaxColumn(line);
+      if (line % 5 == 4 && column <= 3) {
+        return toRight
+            ? Position(line, math.min(3, end))
+            : Position(line - 1, getLineMaxColumn(line - 1));
+      }
+      final from = 1 + (line * 5 + 1) % 4;
+      final to = from + 1 + line % 3;
+      if (to <= end && column >= from && column <= to) {
+        final stays = affinity == .none && column == to;
+        return Position(line, toRight || stays ? to : from);
+      }
+    }
+    if (affinity == .left &&
+        _indentOf(line) + 1 == column &&
+        _lines[line - 1].$2 > 0) {
+      return Position(line - 1, getLineMaxColumn(line - 1));
+    }
+    if (affinity == .right &&
+        column == getLineMaxColumn(line) &&
+        _continues(line)) {
+      return Position(line + 1, getLineMinColumn(line + 1));
+    }
+    return position;
+  }
+
+  @override
+  int getLineIndentColumn(int lineNumber) => _lines[lineNumber - 1].$2 == 0
+      ? _model.getLineIndentColumn(_lines[lineNumber - 1].$1)
+      : 0;
+
+  @override
+  Position convertViewPositionToModelPosition(Position viewPosition) {
+    final position = _clip(viewPosition);
+    final (line, start, _) = _lines[position.lineNumber - 1];
+    return _model.validatePosition(
+      Position(line, start + position.column - _indentOf(position.lineNumber)),
+    );
+  }
+
+  @override
+  Range convertViewRangeToModelRange(Range viewRange) => Range.fromPositions(
+    convertViewPositionToModelPosition(viewRange.startPosition),
+    convertViewPositionToModelPosition(viewRange.endPosition),
+  );
+
+  @override
+  Position validateViewPosition(
+    Position viewPosition,
+    Position expectedModelPosition,
+  ) {
+    final position = _clip(viewPosition);
+    return convertViewPositionToModelPosition(position) == expectedModelPosition
+        ? position
+        : convertModelPositionToViewPosition(expectedModelPosition);
+  }
+
+  @override
+  Range validateViewRange(Range viewRange, Range expectedModelRange) =>
+      Range.fromPositions(
+        validateViewPosition(
+          viewRange.startPosition,
+          expectedModelRange.startPosition,
+        ),
+        validateViewPosition(
+          viewRange.endPosition,
+          expectedModelRange.endPosition,
+        ),
+      );
+
+  @override
+  Position convertModelPositionToViewPosition(
+    Position modelPosition, {
+    PositionAffinity? affinity,
+    bool allowZeroLineNumber = false,
+    bool belowHiddenRanges = false,
+  }) {
+    final position = _model.validatePosition(modelPosition);
+    final offset = position.column - 1;
+    var i = _lines.indexWhere(((int, int, int) line) {
+      return line.$1 == position.lineNumber;
+    });
+    while (_continues(i + 1) &&
+        (offset > _lines[i].$3 ||
+            offset == _lines[i].$3 && affinity != .left)) {
+      i++;
+    }
+    return Position(i + 1, offset - _lines[i].$2 + _indentOf(i + 1) + 1);
+  }
+
+  @override
+  Range convertModelRangeToViewRange(
+    Range modelRange, {
+    PositionAffinity? affinity,
+  }) => Range.fromPositions(
+    convertModelPositionToViewPosition(modelRange.startPosition),
+    convertModelPositionToViewPosition(modelRange.endPosition),
+  );
+
+  @override
+  bool modelPositionIsVisible(Position modelPosition) => true;
+
+  @override
+  int getModelLineViewLineCount(int modelLineNumber) =>
+      _lines.where((line) => line.$1 == modelLineNumber).length;
+
+  @override
+  int getViewLineNumberOfModelPosition(int modelLineNumber, int modelColumn) =>
+      convertModelPositionToViewPosition(Position(modelLineNumber, modelColumn))
+          .lineNumber;
+}
