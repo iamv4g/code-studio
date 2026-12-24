@@ -61,11 +61,12 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **The colors of brackets, on the web:** 1.1 times as long for the 50 lines that a view shows, 2 µs, and 1.1 to 1.25 times line by line. It does not grow with the file. The profile, line by line in 100 lines, puts it into the walk through the tree of brackets, `_BracketCollector`: about 46 µs against 33 in upstream, and all else takes as long as there. Seen in the walk: a hash table for each question with the texts of the open brackets (10% of the whole time), the division that takes a `Length` apart (6%), and the check of a cast to `ClosingBracketKind` (3%).
 - **Brackets in a text of more than 5 million characters,** which has no tree: 3 to 5 times as long on the VM. For the brackets around a position it is 5 times on the web too, 4 µs for each question. The search uses the regular expressions of `RichEditBrackets`.
 - **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization". Measure the whole path of an edit again when the tokenizer and the brackets hang in it: the rows of `text_model` have neither.
-- **To move the cursors:** 1.35 to 1.5 times as long on the VM and 1.1 to 1.2 times on the web, for each cursor and key 0.35 to 0.5 µs more on the VM. By words it is 1.35 to 1.6 times on the VM, 0.3 to 0.4 µs more, and 1.15 to 1.6 times on the web. It does not grow with the file. Where the time goes on the VM, with 1000 cursors in 2000 lines, as the best of 60 rounds, port and upstream: to set the states 995 and 682 ns, and in it the tracked range 236 and 148, a valid range 133 and 88, a valid position 80 and 34; to find the place on the right 189 and 94, of which the copy of the line is 95 and 26. Ideas for the text model: a valid position without a new object for the clamped one, and the character beside a cursor without the text of its line.
+- **To select with the cursors, and to move them down and up, on the VM:** 1.2 and 1.1 times as long, 0.1 to 0.2 µs more for each cursor and key. It does not grow with the file. On the web both take 0.92 to 1.01 times as long, and the moves to the side and by words take 0.77 to 1.04 times as long on both. In the profile of selecting on the web most of the time goes into the length of a line in the piece tree and into the tracked range. Ideas for the text model: a valid position without a new object for the clamped one, and the character beside a cursor without the text of its line.
+- **To select columns:** 1.15 times as long on the VM and 1.11 on the web, 0.1 µs for a line. No profile yet.
 - **The automatic indentation, on the VM:** a bracket that is typed takes 1.1 times as long as upstream and the good indentation of a line 1.6, that is 2 to 7 µs more for a key; Enter takes 0.8 in short lines. To look for white space at the end of a line takes 1.5 times as long (47 and 31 ns). On the web the port needs 0.14 to 0.21 of the time for the first three, and as long as upstream for the last. To indent and outdent a line takes 1.1 times as long on both. The regular expressions of the language are the likely reason, see above, but there is no profile yet. `indentation`, 3 runs, load 4.7. Typing as a whole is faster than upstream in short lines, see "Typing", and for Enter in long ones the next entry.
 - **Enter in a long line, on the VM,** with rules as those of TypeScript: 2.5 times as long as upstream with 2000 characters, 216 instead of 88 µs for each key of the row. To type a letter or a bracket there is not slower. The reason is the expressions of the language, which the port cannot change: on such a line `increaseIndentPattern` takes 168 µs (V8: 11), `indentNextLinePattern` 280 (23) and `decreaseIndentPattern` 44 (7). They run on the line of the cursor, and the second one again for the line above. That is about 0.77 of the 0.86 ms that one round of the row takes. It took 3.2 times as long before the line above was asked only for what counts. On the web Enter takes 0.42 times as long. To keep the results for a line does not help: no rule is asked twice about the same text for one Enter, and the next Enter has a line with another text. Only the benchmark, which presses Enter in the same line again, would look better.
 - **To type a bracket in a large file, on the web:** as fast as upstream, 0.98 times as long with the other rows and 1.03 to 1.06 times alone. In a profile 43% of the time go into bringing the tree of the brackets up to date, upstream 30%. To join its parts without casts gained only 1% and was taken back.
-- **To delete a character with one cursor, on the web:** 1.2 to 1.3 times as long as upstream, 2 to 3 µs more for a key. It does not grow with the file, and with 1000 cursors the port is faster. There is no profile yet.
+- **To delete a character with one cursor, on the web:** 0.97 to 1.05 times as long as upstream with the other rows, and 1.2 to 1.3 times alone. It was 1.24 to 1.29 and 1.36 to 1.48. It does not grow with the file, and with 1000 cursors it takes 0.78 times as long. In the profile 0.6 of 6.9 µs go into the hash table with the ids of the decorations: each key tracks the selection under a new id, as upstream.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -407,33 +408,35 @@ The price is up to 5% for all matches, and more in one case: a text that is not 
 
 ### Cursors
 
-`cursor`, load 4.7 at the start. The nanoseconds are for one cursor. The spread is up to 13% in one row and at most 5% in the others. The rows for words come from a later run of the whole table, with a spread of up to 9%; its other rows are within 0.08 of the factors here.
+`cursor`, load 3.1 at the start, the median of 3 runs. The nanoseconds are for one cursor.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| read 4 options | 1.4 | 2.5 | 2.0 | 1.79 | 1.43 |
-| 2000 lines and 1 cursor: right and left | 712.0 | 1056.8 | 814.3 | 1.48 | 1.14 |
-| 2000 lines and 1 cursor: select right and left | 709.2 | 1057.0 | 793.7 | 1.49 | 1.12 |
-| 2000 lines and 1 cursor: down and up | 1202.9 | 1700.2 | 1449.0 | 1.41 | 1.20 |
-| 2000 lines and 1 cursor: a word right and left | 618.7 | 998.6 | 981.2 | 1.61 | 1.59 |
-| 2000 lines and 1000 cursors: right and left | 914.6 | 1289.2 | 998.4 | 1.41 | 1.09 |
-| 2000 lines and 1000 cursors: select right and left | 918.4 | 1278.8 | 1001.9 | 1.39 | 1.09 |
-| 2000 lines and 1000 cursors: down and up | 1330.4 | 1795.4 | 1468.7 | 1.35 | 1.10 |
-| 2000 lines and 1000 cursors: a word right and left | 755.6 | 1036.0 | 861.4 | 1.37 | 1.14 |
-| 2000 lines and 1000 cursors: set and merge as many equal ones | 5727.2 | 2516.3 | 2765.4 | 0.44 | 0.48 |
-| 2000 lines and 1000 cursors: select columns in as many lines | 890.9 | 1027.7 | 988.7 | 1.15 | 1.11 |
-| 100000 lines and 1 cursor: right and left | 733.0 | 1055.2 | 861.0 | 1.44 | 1.17 |
-| 100000 lines and 1 cursor: select right and left | 719.7 | 1051.5 | 860.0 | 1.46 | 1.19 |
-| 100000 lines and 1 cursor: down and up | 1229.0 | 1697.0 | 1435.5 | 1.38 | 1.17 |
-| 100000 lines and 1 cursor: a word right and left | 630.4 | 993.9 | 825.8 | 1.58 | 1.31 |
-| 100000 lines and 1000 cursors: right and left | 919.4 | 1282.5 | 1022.1 | 1.39 | 1.11 |
-| 100000 lines and 1000 cursors: select right and left | 918.4 | 1280.9 | 1020.7 | 1.39 | 1.11 |
-| 100000 lines and 1000 cursors: down and up | 1365.7 | 1864.7 | 1529.2 | 1.37 | 1.12 |
-| 100000 lines and 1000 cursors: a word right and left | 770.6 | 1051.4 | 950.0 | 1.36 | 1.23 |
-| 100000 lines and 1000 cursors: set and merge as many equal ones | 5680.9 | 2518.9 | 2866.5 | 0.44 | 0.50 |
-| 100000 lines and 1000 cursors: select columns in as many lines | 891.4 | 1024.3 | 989.0 | 1.15 | 1.11 |
+| read 4 options | 1.4 | 2.4 | 1.9 | 1.71 | 1.36 |
+| 2000 lines and 1 cursor: right and left | 703.8 | 661.6 | 570.5 | 0.94 | 0.81 |
+| 2000 lines and 1 cursor: select right and left | 702.4 | 869.6 | 677.4 | 1.24 | 0.96 |
+| 2000 lines and 1 cursor: down and up | 1181.9 | 1331.8 | 1109.5 | 1.13 | 0.94 |
+| 2000 lines and 1 cursor: a word right and left | 621.3 | 553.1 | 479.9 | 0.89 | 0.77 |
+| 2000 lines and 1000 cursors: right and left | 923.0 | 897.5 | 739.6 | 0.97 | 0.80 |
+| 2000 lines and 1000 cursors: select right and left | 913.2 | 1091.7 | 875.6 | 1.20 | 0.96 |
+| 2000 lines and 1000 cursors: down and up | 1313.8 | 1396.1 | 1215.4 | 1.06 | 0.93 |
+| 2000 lines and 1000 cursors: a word right and left | 752.7 | 783.0 | 667.3 | 1.04 | 0.89 |
+| 2000 lines and 1000 cursors: set and merge as many equal ones | 5493.8 | 1933.9 | 2236.2 | 0.35 | 0.41 |
+| 2000 lines and 1000 cursors: select columns in as many lines | 881.4 | 1012.1 | 978.6 | 1.15 | 1.11 |
+| 100000 lines and 1 cursor: right and left | 732.4 | 662.5 | 596.0 | 0.90 | 0.81 |
+| 100000 lines and 1 cursor: select right and left | 718.2 | 870.3 | 727.8 | 1.21 | 1.01 |
+| 100000 lines and 1 cursor: down and up | 1211.2 | 1328.7 | 1151.1 | 1.10 | 0.95 |
+| 100000 lines and 1 cursor: a word right and left | 633.2 | 550.6 | 509.6 | 0.87 | 0.80 |
+| 100000 lines and 1000 cursors: right and left | 914.3 | 907.8 | 758.5 | 0.99 | 0.83 |
+| 100000 lines and 1000 cursors: select right and left | 919.6 | 1094.2 | 893.6 | 1.19 | 0.97 |
+| 100000 lines and 1000 cursors: down and up | 1370.9 | 1479.7 | 1266.9 | 1.08 | 0.92 |
+| 100000 lines and 1000 cursors: a word right and left | 777.3 | 798.0 | 709.1 | 1.03 | 0.91 |
+| 100000 lines and 1000 cursors: set and merge as many equal ones | 5591.7 | 1929.5 | 2299.4 | 0.35 | 0.41 |
+| 100000 lines and 1000 cursors: select columns in as many lines | 881.0 | 1014.5 | 978.5 | 1.15 | 1.11 |
 
 Before, each key sorted the cursors to merge them, 75 ns for each of 1000. When they are in order and apart that is now seen in one pass, 4 ns. Upstream always sorts.
+
+A cursor without a selection is now converted between the text and the view once, and not three times for its position and the two equal ends of its selection. To move right and left took 1.48 times as long as upstream on the VM and 1.14 on the web before that, and down and up 1.41 and 1.20. The table of the word separators is found at once when it is that of the last time: by words it was 1.61 and 1.59.
 
 ### Typing
 
@@ -460,19 +463,19 @@ Before, each key made the expression that finds the brackets of the language aga
 
 ### Keys through the controller of the cursors
 
-`cursor_controller`, load 5.4 before and 4.7 after. Spread up to 7% in upstream, 10% ahead of time, and 10% on the web, but 42% there for Enter in 100000 lines with 1 cursor. A row is as in `typing`, with the events, the closing characters that the editor follows and the cursors after undo. A pair is `(` and `)`, of which the second is typed over.
+`cursor_controller`, load 3.4 at the end, the median of 3 runs. A row is as in `typing`, with the events, the closing characters that the editor follows and the cursors after undo. A pair is `(` and `)`, of which the second is typed over.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines, 1 cursor: type a letter | 17260.3 | 7409.7 | 12265.8 | 0.43 | 0.71 |
-| 100 lines, 1 cursor: type a pair | 28851.3 | 14005.1 | 27719.0 | 0.49 | 0.96 |
-| 100 lines, 1 cursor: Enter and a letter | 65083.0 | 20833.3 | 24196.4 | 0.32 | 0.37 |
-| 100 lines, 1 cursor: delete a character | 9246.2 | 5060.7 | 11452.3 | 0.55 | 1.24 |
-| 100000 lines, 1 cursor: type a letter | 17271.2 | 7491.5 | 12042.5 | 0.43 | 0.70 |
-| 100000 lines, 1 cursor: type a pair | 31409.6 | 15609.0 | 30575.0 | 0.50 | 0.97 |
-| 100000 lines, 1 cursor: Enter and a letter | 288911.7 | 21203.4 | 23113.4 | 0.07 | 0.08 |
-| 100000 lines, 1 cursor: delete a character | 8910.3 | 5091.0 | 11522.3 | 0.57 | 1.29 |
-| 100000 lines, 1000 cursors: type a letter | 13790.2 | 8346.0 | 10686.3 | 0.61 | 0.77 |
-| 100000 lines, 1000 cursors: type a pair | 14424.0 | 9204.0 | 12633.3 | 0.64 | 0.88 |
-| 100000 lines, 1000 cursors: Enter and a letter | 218928.5 | 18290.0 | 19116.8 | 0.08 | 0.09 |
-| 100000 lines, 1000 cursors: delete a character | 8927.0 | 6012.0 | 7945.2 | 0.67 | 0.89 |
+| 100 lines, 1 cursor: type a letter | 16966.6 | 6691.3 | 9890.4 | 0.39 | 0.58 |
+| 100 lines, 1 cursor: type a pair | 28179.1 | 12901.3 | 23948.3 | 0.46 | 0.85 |
+| 100 lines, 1 cursor: Enter and a letter | 63082.9 | 17591.8 | 19015.9 | 0.28 | 0.30 |
+| 100 lines, 1 cursor: delete a character | 8911.1 | 4297.4 | 8646.7 | 0.48 | 0.97 |
+| 100000 lines, 1 cursor: type a letter | 16941.5 | 6773.3 | 9311.3 | 0.40 | 0.55 |
+| 100000 lines, 1 cursor: type a pair | 30896.1 | 14614.0 | 27710.5 | 0.47 | 0.90 |
+| 100000 lines, 1 cursor: Enter and a letter | 275469.5 | 17750.6 | 19403.4 | 0.06 | 0.07 |
+| 100000 lines, 1 cursor: delete a character | 8372.0 | 4280.3 | 8757.8 | 0.51 | 1.05 |
+| 100000 lines, 1000 cursors: type a letter | 13409.4 | 6750.8 | 8959.5 | 0.50 | 0.67 |
+| 100000 lines, 1000 cursors: type a pair | 14140.8 | 8046.8 | 11340.0 | 0.57 | 0.80 |
+| 100000 lines, 1000 cursors: Enter and a letter | 207188.7 | 14789.3 | 17618.0 | 0.07 | 0.09 |
+| 100000 lines, 1000 cursors: delete a character | 8683.8 | 4971.8 | 6807.3 | 0.57 | 0.78 |
