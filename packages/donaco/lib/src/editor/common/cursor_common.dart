@@ -128,10 +128,9 @@ class CursorConfiguration(
   static bool shouldRecreate(ConfigurationChangedEvent e) =>
       _optionsToRecreate.any(e.hasChanged);
 
-  // stickyTabStops is missing here as it is upstream; see
-  // port/notes/cursor.md.
   static const List<EditorOption<Object?>> _optionsToRecreate = [
     .layoutInfo,
+    .stickyTabStops,
     .wordSeparators,
     .emptySelectionClipboard,
     .multiCursorMergeOverlapping,
