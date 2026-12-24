@@ -2,7 +2,7 @@
 
 **A port reads like Dart written by hand, not like translated TypeScript.** Use what the language offers, above all its types, wherever it says the same with less code or lets the compiler find a mistake. Agreed with the owner on 2026-12-23.
 
-What must stay is the behavior, the algorithm and its cost, the order of members and the names apart from [naming.md](naming.md). A later upstream change has to find its place.
+What must stay is the behavior. Another algorithm or data structure is welcome where it is faster, see [speed.md](speed.md). The order of members and the names, apart from [naming.md](naming.md), stay where nothing speaks against it, so that a reviewer can compare the two.
 
 | Upstream | In Dart |
 |---|---|
