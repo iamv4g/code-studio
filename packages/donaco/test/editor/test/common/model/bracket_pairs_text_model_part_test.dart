@@ -162,12 +162,49 @@ void main() {
       expect(levels(onlyColorizedBrackets: true), [(2, 0), (3, 0)]);
     });
 
-    test('has no pairs any more after the model is gone', () {
+    test('goes with its part, and nobody can ask a model that is gone', () {
       final model = create('{}');
-      expect(textsIn(model, model.fullModelRange), hasLength(1));
       final part = BracketPairsTextModelPart(model, languages);
-      expect(part.findNextBracket(const Position(1, 1)), isNotNull);
+      final all = model.fullModelRange;
+      expect(part.getBracketPairsInRange(all).toList(), hasLength(1));
       part.dispose();
+      // Nothing tells the part of this edit, so that the tree of before would
+      // still have the pair.
+      model.setValue('  ');
+      expect(part.getBracketPairsInRange(all).toList(), isEmpty);
+
+      final brackets = model.bracketPairs;
+      model.dispose();
+      expect(
+        () => brackets.findNextBracket(const Position(1, 1)),
+        throwsA(anything),
+      );
+    });
+
+    // The parser nests 150 brackets, but it takes whole parts of the tree of
+    // before an edit.
+    test('shows 200 levels, however many the edits have nested', () {
+      final model = create('${'(' * 100}${')' * 100}');
+      final brackets = model.bracketPairs;
+      final counts = <(int, int)>[];
+      for (var i = 0; i < 100; i++) {
+        // It has to be asked, or the parser gets all edits at once.
+        final all = model.fullModelRange;
+        final middle = Position(1, all.endColumn ~/ 2 + 1);
+        final pairs = brackets.getBracketPairsInRange(all).toList().length;
+        counts.add((pairs, brackets.getBracketsInRange(all).toList().length));
+        expect(
+          brackets.matchBracket(middle),
+          i < 2 ? isNotNull : isNull,
+          reason: '${100 * (i + 1)} levels',
+        );
+        model.applyEdits([
+          .new(range: const Range(1, 1, 1, 1), text: '(' * 100),
+          .new(range: .fromPositions(all.endPosition), text: ')' * 100),
+        ]);
+      }
+      expect(counts.take(3), [(100, 200), (200, 400), (201, 400)]);
+      expect(counts.skip(3).toSet(), {(201, 400)});
     });
   });
 
@@ -326,11 +363,44 @@ void main() {
       );
     });
 
+    // A line whose tokens end before its text, until it is tokenized again. The
+    // text behind them belongs to the last token.
+    test('is searched backwards also behind the last token', () {
+      // The tokens say that they do not fit to the text.
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (_, _) {};
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      final codec = TestLanguageIdCodec();
+      final metadata =
+          codec.encodeLanguageId('test').value | kBalancedBracketsMask;
+      store.add(
+        tokenizationRegistry.register(
+          'test',
+          TestTokenizationSupport(
+            (_, state) => (tokens: [0, metadata], endState: state),
+          ),
+        ),
+      );
+      final model = create('ab\n', codec: codec);
+      final brackets = createLimited(model);
+      model
+        ..tokenization.forceTokenization(2)
+        ..applyEdits(const [.new(range: Range(2, 1, 2, 1), text: '(')])
+        ..applyEdits(const [.new(range: Range(1, 3, 2, 1), text: '')]);
+      expect(model.getValue(), 'ab(');
+      expect(model.tokenization.getLineTokens(1).getEndOffset(0), 2);
+      expect(
+        brackets.findPrevBracket(const Position(1, 4))?.range,
+        const Range(1, 3, 1, 4),
+      );
+    });
+
     test('is not searched for longer than allowed', () {
       final model = create('{\n${'()\n' * 1000}}');
       final brackets = createLimited(model);
       const start = Position(1, 1);
       final end = model.fullModelRange.endPosition;
+      final beforeEnd = Position(end.lineNumber, 1);
       for (final duration in [null, const Duration(minutes: 1)]) {
         expect(brackets.matchBracket(start, duration), isNotNull);
         expect(brackets.matchBracket(end, duration), isNotNull);
@@ -339,11 +409,11 @@ void main() {
           isNotNull,
         );
         expect(
-          brackets.findMatchingBracketUp('}', end, duration),
-          isNull,
-          reason: 'the position is behind the bracket',
+          brackets.findMatchingBracketUp('}', beforeEnd, duration),
+          const Range(1, 1, 1, 2),
         );
       }
+      expect(brackets.findMatchingBracketUp('}', beforeEnd, .zero), isNull);
       expect(brackets.matchBracket(start, .zero), isNull);
       expect(brackets.matchBracket(end, .zero), isNull);
       expect(

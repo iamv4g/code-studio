@@ -109,8 +109,8 @@ What to watch out for in `TextModel`:
 
 Where upstream's structure is slow in Dart, so that the port needs its own. Measured, VM against Node, with the numbers in [speed.md](speed.md):
 
-- **Expressions.** To find the brackets of a line takes 2.7 times as long, because upstream makes one expression of all brackets of a language. Most brackets are one or two signs, which a loop over the code units finds. Only brackets with letters, such as `begin`, need the borders of words, and all of them are found without regard to case. `brackets.dart` and `tokenizer.dart` have the expression now. The word at a position takes 3 times as long for the same reason, but its expression comes from the language.
-- **The parser of brackets** takes 1.3 to 1.8 times as long, also on the web, so it is not the expression alone.
+- **Expressions.** To find the brackets of a line takes 2.7 times as long, because upstream makes one expression of all brackets of a language. Most brackets are one or two signs, which a loop over the code units finds. Only brackets with letters, such as `begin`, need the borders of words, and all of them are found without regard to case. The tree of brackets has this loop; `RichEditBrackets`, for a text without a tree, still has the expression. The word at a position takes 3 times as long for the same reason, but its expression comes from the language.
+- **The parser of brackets** takes 1.3 times as long in a text of 100 lines, also on the web, and about as long as upstream in 10000 lines.
 
 Only read in the code of upstream, so measure before and after:
 
@@ -215,9 +215,11 @@ An entry moves to the section of its unit when that is ported.
 ## Brackets and guides of a text model: `bracketPairsTree.ts`, `bracketPairsImpl.ts`, `guidesTextModelPart.ts`
 
 - **`BracketPairsTree` calls a function when the brackets change**, and has nothing to dispose of. Upstream has an emitter with one listener, and a store for both.
-- **The functions that walk through the tree have no limit of their own.** Upstream stops at 200 levels. The parser nests at most 150, so that nothing gets there.
+- **The pairs and brackets are shown down to 200 levels,** as upstream. The parser nests at most 150, but it takes whole parts of the tree of before an edit, so that edits nest more. The walks without this limit are recursive as in upstream. In a test they overflowed the stack of the VM at 8200 levels for the bracket before a position, 10200 for the one after it, and 16200 for the indentation of a pair, after more than 80 edits of 100 levels each.
 - **The search without a tree goes over parts of a line in one language**, which `_visitSectionsAfter` and `_visitSectionsBefore` find for all five searches. Upstream has that loop in each of them. It is for a text with more than 5 million characters. `maxLengthForTree` sets another limit, only for the tests and the scenario.
-- **A search that takes too long ends with an exception** of the file, which never leaves it. Upstream hands a special object through all functions. The clock is a `Stopwatch`, so that a change of the time of the system does not matter; as upstream it is only read with each hundredth bracket.
+- **A search that takes too long ends with an exception** of the file, which never leaves it. Upstream hands a special object through all functions. The clock is a `Stopwatch`, so that a change of the time of the system does not matter. As upstream it is only read with each hundredth bracket, but `findEnclosingBrackets` goes on counting when it looks for the opening bracket, where upstream starts again at 0. So it can stop up to 99 brackets sooner.
+- **Without a tree, the text behind the last token of a line** belongs to that token when the search goes back, as upstream. When it goes on from a position there, the port finds nothing until the line is tokenized again. Upstream asks for a range that ends before it starts, finds brackets before the position, and can go on for ever. The scenario `textModelBrackets` gives upstream this rule, which about 1 of 3000 inputs need.
+- **A bracket behind half of a surrogate pair is found without a tree,** such as the `{` of `\ud83d{a}`. Upstream asks the model for its text, which makes the range larger there, and does not know the bracket.
 - **`findEnclosingBrackets` without a tree** also looks at the count after an opening bracket, as upstream: after the unmatched `)` of `) ) (` it is still -1 for the `(`, when the first one had no partner.
 - **A wrong line number for a guide throws a `BugIndicatingError`**, as in the text model. In `getLinesIndentGuides` upstream throws an `Error`. For a last line before the first one it throws a `RangeError`, and the port gives an empty list.
 - **`_IndentLevels` finds the lines with text around a blank line** for all three searches of the guides. Upstream has that code three times.

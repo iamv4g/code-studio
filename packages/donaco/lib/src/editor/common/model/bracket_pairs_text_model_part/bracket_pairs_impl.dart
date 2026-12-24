@@ -320,10 +320,12 @@ class BracketPairsTextModelPart(
       final lineTokens = _textModel.tokenization.getLineTokens(lineNumber);
       final lineText = lineTokens.lineContent;
       var last = lineTokens.count - 1;
-      var maxEnd = lineText.length;
+      // The tokens can end before the text. What is behind them belongs to the
+      // last one.
+      var end = lineText.length;
       if (lineNumber == position.lineNumber) {
-        maxEnd = position.column - 1;
-        last = lineTokens.findTokenIndexAtOffset(maxEnd);
+        end = position.column - 1;
+        last = lineTokens.findTokenIndexAtOffset(end);
       }
       while (last >= 0) {
         var start = last;
@@ -332,19 +334,19 @@ class BracketPairsTextModelPart(
             start--;
           }
           final startOffset = lineTokens.getStartOffset(start);
-          final endOffset = math.min(maxEnd, lineTokens.getEndOffset(last));
-          if (startOffset < endOffset &&
+          if (startOffset < end &&
               !visit((
                 languageId: lineTokens.getLanguageId(last),
                 lineNumber: lineNumber,
                 lineText: lineText,
                 start: startOffset,
-                end: endOffset,
+                end: end,
               ))) {
             return;
           }
         }
         last = start - 1;
+        end = lineTokens.getStartOffset(start);
       }
     }
   }

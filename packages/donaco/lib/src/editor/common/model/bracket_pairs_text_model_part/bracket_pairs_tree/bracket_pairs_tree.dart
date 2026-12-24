@@ -210,9 +210,13 @@ class BracketPairsTree(
       _getFirstBracketBefore(_flushQueue(), .zero, .fromPosition(position));
 }
 
-// In the functions below, `offset` is the start of the node in the text. They
-// are recursive: the parser does not nest more than 150 brackets, so that they
-// need no limit of their own, which upstream has at 200.
+/// The collectors do not go deeper, so that the stack is large enough for them.
+///
+/// The parser only nests 150 brackets, but it puts whole parts of the tree of
+/// before an edit into the new one, so that edits can nest more.
+const _kMaxLevel = 200;
+
+// In the functions below, `offset` is the start of the node in the text.
 
 bool _hasUnmatchedClosingBracketAfter(
   AstNode node,
@@ -324,6 +328,9 @@ class _BracketCollector(
     int levelOfEqualBracketType, {
     bool parentPairIsIncomplete = false,
   }) {
+    if (level > _kMaxLevel) {
+      return true;
+    }
     whileLoop:
     while (true) {
       switch (node) {
@@ -441,6 +448,9 @@ class _BracketPairCollector(
 
   /// Returns whether to go on after [node], which has [level] pairs around it.
   bool collect(AstNode node, Length offset, int level) {
+    if (level > _kMaxLevel) {
+      return true;
+    }
     if (node is! PairAstNode) {
       for (var i = 0; i < node.childrenLength; i++) {
         final child = node.getChild(i)!;

@@ -14,6 +14,7 @@ import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.j
 import { BracketPairInfo, IBracketPairsTextModelPart, IFoundBracket } from '../../upstream/src/vs/editor/common/textModelBracketPairs.js';
 import { IModelTokensChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { BracketGuideOptions, IndentGuide } from '../../upstream/src/vs/editor/common/textModelGuides.js';
+import { BracketsUtils } from '../../upstream/src/vs/editor/common/languages/supports/richEditBrackets.js';
 import { TestLanguageConfigurationService } from '../../upstream/src/vs/editor/test/common/modes/testLanguageConfigurationService.js';
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
@@ -167,6 +168,15 @@ export function readGuides(model: TextModel, range: Range, flags: number): unkno
 	];
 }
 
+/**
+ * Finds nothing in a range that ends before it starts, as the port. Without a tree upstream asks for such a range when
+ * the position is behind the last token of its line. It then finds brackets before the position, and can go on for
+ * ever; port/notes/model.md has it.
+ */
+const { findNextBracketInRange } = BracketsUtils;
+BracketsUtils.findNextBracketInRange = (regex, lineNumber, lineText, startOffset, endOffset) =>
+	endOffset < startOffset ? null : findNextBracketInRange.call(BracketsUtils, regex, lineNumber, lineText, startOffset, endOffset);
+
 /** Gives up its tree for a text with more than `maxLength` characters, which upstream only does for millions. */
 class LimitedPart extends BracketPairsTextModelPart {
 	constructor(model: TextModel, configurations: TestLanguageConfigurationService, maxLength: number) {
@@ -245,6 +255,17 @@ export function textModelBrackets(input: Input): unknown {
 						// Two of them start in one pair of surrogates.
 						result = 'threw';
 					}
+					break;
+				}
+				case 24:
+				case 25: {
+					// Puts pairs around the text, more than the parser nests at once.
+					const [open, close] = flags % 2 === 0 ? ['(', ')'] : ['{', '}'];
+					const count = 60 + (flags >> 1);
+					model.pushEditOperations(null, [
+						{ range: new Range(1, 1, 1, 1), text: open.repeat(count) },
+						{ range: Range.fromPositions(model.getFullModelRange().getEndPosition()), text: close.repeat(count) },
+					], () => null);
 					break;
 				}
 				case 7: model.undo(); break;

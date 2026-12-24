@@ -71,7 +71,7 @@ class TextModelBracketsScenario extends Scenario {
     'operations': [
       for (var i = 1 + rng.below(9); i > 0; i--)
         {
-          'kind': rng.below(24),
+          'kind': rng.below(26),
           'offsets': [
             for (var j = 2 * rng.below(4); j > 0; j--) rng.below(1 << 20),
           ],
@@ -186,6 +186,21 @@ class TextModelBracketsScenario extends Scenario {
               // Two of them start in one pair of surrogates.
               result = 'threw';
             }
+          case 24 || 25:
+            // Puts pairs around the text, more than the parser nests at once.
+            final (open, close) = flags.isEven ? ('(', ')') : ('{', '}');
+            final count = 60 + flags ~/ 2;
+            final end = model.fullModelRange.endPosition;
+            model.pushEditOperations(null, [
+              SingleEditOperation(
+                range: const Range(1, 1, 1, 1),
+                text: open * count,
+              ),
+              SingleEditOperation(
+                range: Range.fromPositions(end),
+                text: close * count,
+              ),
+            ], (_) => null);
           case 7:
             model.undo();
           case 8:
