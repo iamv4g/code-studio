@@ -163,6 +163,8 @@ To find the Dart form of an upstream call:
 | `model.findMatches(text, scope, isRegex, matchCase, wordSeparators, captureMatches, limit)` | `model.findMatches(text, searchScope: ..., isRegex: ..., ...)` |
 | `model.getDecorationsInRange(range, ownerId, filterOutValidation, ...)` and the others | `model.getDecorationsInRange(range, ownerId: ..., ...)` |
 | `model._setTrackedRange`, `_getTrackedRange`, `_applyUndo`, `_applyRedo` | `model.setTrackedRange`, `getTrackedRange`, `applyUndo`, `applyRedo` |
+| `model.deltaDecorations(oldIds, decorations, ownerId)`, `changeDecorations(callback, ownerId)` | `model.deltaDecorations(oldIds, decorations, ownerId: ...)`, `changeDecorations(callback, ownerId: ...)` |
+| `new TextModelText(model)`, `getPositionOffsetTransformerFromTextModel(model)`, `offsetEditFromContentChanges(changes)` | `TextModelText(model)`, `model.positionOffsetTransformer`, `changes.toStringEdit()` |
 | `model.updateOptions({ tabSize })`, `edit(edit, { reason })` | `model.updateOptions(tabSize: ...)`, `edit(edit, reason: ...)` |
 | `isITextModel(x)`, `isITextSnapshot(x)` | `x is ITextModel`, `x is ITextSnapshot` |
 | `ModelConstants.FIRST_LINE_DETECTION_LENGTH_LIMIT` | `kFirstLineDetectionLengthLimit` |

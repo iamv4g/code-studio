@@ -54,7 +54,7 @@
 - **Positions and ranges have to be in the text.** All callers are in `textModel.ts`, which validates them first.
 - **`Searcher` is made once for each search,** upstream once for each line, and the backward search makes a `FindMatch` only for the last match of a line.
 - **The backward search over several lines gives the last of the first 9990 matches,** as upstream, also when there are more before the start.
-- **A `RegExp` of the SDK is slower on the VM than in Node, so a search that can do without one should do without one.** Measured alone, without code of the port, on a text of 2000 statements and on a busy machine, so the numbers are rough: `\w+x` takes 9 times as long, `"[^"]*"` 16, `[a-z]+Q` without a match 14, `compute\(\d+` 7. JIT and AOT are alike, and dart2js is level with Node. A plain literal without a match, `zzz`, is level too. `String.indexOf` takes about 5 times as long. The search makes no more steps than upstream. What to do about it is open until the search is measured on the text model, because it also concerns each tokenizer that works with expressions.
+- **A `RegExp` of the SDK is slower on the VM than in Node, so a search that can do without one should do without one.** Measured alone, without code of the port, on a text of 2000 statements and on a busy machine, so the numbers are rough: `\w+x` takes 9 times as long, `"[^"]*"` 16, `[a-z]+Q` without a match 14, `compute\(\d+` 7. JIT and AOT are alike, and dart2js is level with Node. A plain literal without a match, `zzz`, is level too. `String.indexOf` takes about 5 times as long. The search makes no more steps than upstream. In a search through the text model it is 4 to 11 times as long, see speed.md. What to do about it is the owner's decision, because it also concerns each tokenizer that works with expressions.
 
 ## Undo stack: `editStack.ts`
 
@@ -66,12 +66,12 @@
 
 ## Text model: `textModel.ts`
 
-The decorations are not there yet, nor the parts for tokens, brackets and guides. Private classes in `text_model.dart` stand in for the units `tokenizationTextModelPart.ts`, `bracketPairsImpl.ts` and `guidesTextModelPart.ts`:
+The parts for tokens, brackets and guides are not there yet. Private classes in `text_model.dart` stand in for the units `tokenizationTextModelPart.ts`, `bracketPairsImpl.ts` and `guidesTextModelPart.ts`:
 
 - They implement the interfaces that are there already, so that the port of a part replaces a class and changes no caller.
 - They answer what upstream answers for a language without a tokenizer and without brackets: the default token and no brackets. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up. The guides always throw, because every text has them.
 - They fire the events of a language without a tokenizer, among them `onDidChangeTokens` when the language changes, although no token does. Open for the port of `bracketPairsImpl.ts`: the first question about brackets makes a tree upstream, and then, and with each change of the options, the language or its configuration after that, `bracketPairs.onDidChange` and `onDidChangeDecorations` are fired. The stand-in fires neither. The scenario already listens to the first.
-- `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They add decorations, and tell when these change.
+- `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They add decorations to what the text model answers, and tell when these change. Each query of `TextModel` for decorations that asks them upstream has to ask them too when they come.
 - The upstream tests that need real tokens or brackets are open at those units, not excused.
 - The scenario `textModel` leaves out what they answer, and says so. Open for the port of `tokenizationTextModelPart.ts`: it has to bring its answers into the scenario, and the call of `onBeforeDetached` on a model that a listener has disposed of, where upstream throws.
 
@@ -87,12 +87,28 @@ Differences from upstream:
 - **`onDidChangeDecorations` is asked for once for each edit**, not once for each change in it. It is deferred to the end anyway, so that the listeners hear it once in both.
 - **A line and a column are integers.** `NaN`, fractions and `undefined`, for which upstream has five tests, do not compile. Those have rows in `excused_tests.tsv`.
 
+- **A decoration whose options move it to another tree stays where it is in the text.** That happens when it gets or loses a color in the overview ruler, or injected text; other options leave it in its place of the tree, on which the order of equal ranges depends. Upstream's `delete` leaves the offsets relative to the nodes above, and `insert` takes them from the start of the text, so that after an edit the decoration can jump. A user sees it in Find with more than 1000 matches, where the current match goes to another tree and with fewer it does not. In VS Code 1.151.1, with 30 insertions while Find was open and then 20 jumps to the next match with one typed character after each, the highlight of the current match was missing after 4 of 20 jumps with 1500 matches, and after none with 900, or with 1500 when all edits were made before Find was opened. The selection still shows the match. Agreed with the owner's rule of 2026-12-23. In the scenario `textModel` upstream gets the rule of the port for this case: that acted in 901 of 20000 inputs, of which 816 would differ without it, and changed nothing in the others. So the comparison proves nothing about this case; a test in `text_model_decorations_test.dart` does.
+- **A query gives a `ModelDecoration` with the range and the options of that time.** Upstream gives the node of the tree, whose range changes with the text.
+- **A `deltaDecorations` inside of another one tells `onUnexpectedError` only.** Upstream also writes a warning to the console. Both do what was asked.
+- **`onlyMinimapDecorations` of `getDecorationsInRange` is not read,** as upstream. The minimap leaves out what it does not render itself.
+- **After `dispose` a decoration still has a range,** one in the empty text. Upstream throws for some of them.
+
 What to know:
 
+- **The line numbers stay affected.** From the first decoration with a `lineNumberClassName` on, each `onDidChangeDecorations` says `affectsLineNumber`, as upstream, which never sets the flag back. To set it back would need more: an edit moves such a decoration without saying so, and the view would keep the old line numbers.
+- **Of the changes with one `key` the last one counts,** for the height and the font of a line. The keys keep the order in which they came first.
+- **Font, height and injected text of a decoration are told before `onDidChangeDecorations`,** in this order: the injected text to the view models, the heights, the fonts. An edit that moves such a decoration tells nothing about it.
 - **The order of an edit** is: the version, the view models with the raw event, all of them again with `emitContentChangeEvent`, and at the end of the outermost edit `onDidChangeContent` and `onDidChangeDecorations`. An undo tells the view models before it sets the line ending and the alternative version. `setValue` and `setEol` are not deferred. A listener that throws stops nobody else. The scenario compares all of this, also with listeners that throw, edit, undo or dispose of the model.
 - **`findMatches` finds 999 matches** if it is given no limit. `TextModelSearch.findMatches` always gets one. The constant of the same name in `textModelSearch.ts` is only for the search backward over several lines, which takes ten times as many, 9990.
 - **`TextModel` is an `ITokenizerSource` through `ITextModel`.** The tokens it gives may end before the text of a line; the tokenizer of the brackets can take that.
 - **What a line of code costs with a long line** is in [languages.md](languages.md), "What to look for". `textModelSearch.ts` goes from match to match too, but cuts the text only once before.
+
+## Text and edits of a text model
+
+`textModelText.ts`, `textModelStringEdit.ts` and `core/text/getPositionOffsetTransformerFromTextModel.ts`
+
+- **The functions are members of what they take:** `changes.toStringEdit()` for `offsetEditFromContentChanges`, and `model.positionOffsetTransformer`.
+- **Three functions of `textModelStringEdit.ts` are left out,** because nothing in VS Code calls them: `offsetEditToEditOperations`, `offsetEditFromLineRangeMapping` and `linesLengthEditFromModelContentChange`. The last one is also wrong for more than one change: after a change that adds or removes lines it counts the lines of the next one from the wrong place. For a change in line 1 that adds a line and one in line 10 it gives `[8, 9)` for the second, where `[9, 10)` is right.
 
 ## Types of the text model
 
@@ -140,11 +156,6 @@ What to know:
 ## Decided for the units that are not ported yet
 
 An entry moves to the section of its unit when that is ported.
-
-`textModel.ts`, the decorations:
-
-- **`DidChangeDecorationsEmitter` keeps the last of the changes with one `key`** for the height and the font of a line; see `LineHeightChangingDecoration.toKey` above.
-- **The places in `text_model.dart` where the decorations belong have the comment `DECORATIONS`.** Their own members throw an `UnimplementedError` until then.
 
 `model/tokens`:
 

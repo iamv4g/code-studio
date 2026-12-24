@@ -16,11 +16,15 @@ import '../scenario.dart';
 /// Covers `textModel.ts` with its events in their order, also when a listener
 /// throws, edits the text, or disposes of the model.
 ///
-/// It leaves out what the port does not have yet: the decorations, the tokens
-/// of a language with a tokenizer, the pairs of brackets and the guides. It
+/// It leaves out what the port does not have yet: the tokens of a language with
+/// a tokenizer, the pairs of brackets with their colors, and the guides. It
 /// also leaves out the deliberate differences of `port/notes/model.md`: the
 /// reason given to `edit`, a search in no range at all, and a view model that
 /// is registered during an event.
+///
+/// Where upstream would put a decoration that moves to another tree at a wrong
+/// place, textModel.ts gives it the rule of this port. So this comparison proves
+/// nothing about that case: text_model_decorations_test.dart does.
 class TextModelScenario extends Scenario {
   const TextModelScenario();
 
@@ -38,11 +42,12 @@ class TextModelScenario extends Scenario {
   static const _listeners = [
     ...['a', 'a', 'b', 'a emit', 'b emit', 'content', 'content', 'second'],
     ...['decorations', 'options', 'language', 'attached', 'dispose', 'tokens'],
+    ...['decorations', 'height', 'font'],
   ];
 
   static const _actions = [
     ...['throw', 'throw', 'edit', 'push', 'undo', 'setValue', 'unregister'],
-    'dispose',
+    ...['dispose', 'decorate', 'decorate'],
   ];
 
   @override
@@ -59,7 +64,17 @@ class TextModelScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) => {
-    'text': _text(rng, 24),
+    'text': _text(rng, rng.below(4) == 0 ? 120 : 24),
+    // Enough of them for a tree with several levels
+    'start': [
+      if (rng.below(2) == 0)
+        for (var i = rng.below(30); i > 0; i--)
+          [
+            rng.below(1 << 20),
+            rng.below(6),
+            rng.below(8192) & rng.below(8192) & rng.below(8192),
+          ],
+    ],
     'options': {
       'tabSize': 1 + rng.below(8),
       'indentSize': rng.below(2) == 0 ? null : 1 + rng.below(8),
@@ -68,6 +83,8 @@ class TextModelScenario extends Scenario {
       'trimAutoWhitespace': rng.below(4) > 0,
       'crlf': rng.below(2) == 0,
     },
+    // Reading a range in an event keeps it, which could hide a mistake.
+    'reads': rng.below(2) == 0,
     'actions': [
       for (var i = rng.below(3); i > 0; i--)
         [
@@ -77,9 +94,9 @@ class TextModelScenario extends Scenario {
         ],
     ],
     'operations': [
-      for (var i = 1 + rng.below(9); i > 0; i--)
+      for (var i = 1 + rng.below(rng.below(4) == 0 ? 30 : 9); i > 0; i--)
         {
-          'kind': rng.below(30),
+          'kind': rng.below(42),
           'offsets': [
             for (var j = 2 * rng.below(4); j > 0; j--) rng.below(1 << 20),
           ],
@@ -95,6 +112,11 @@ class TextModelScenario extends Scenario {
               ? null
               : [for (var j = rng.below(3); j > 0; j--) rng.below(1 << 20)],
           'words': _text(rng, 5),
+          // The options of decorations, most of them with few bits
+          'decorations': [
+            for (var j = 1 + rng.below(3); j > 0; j--)
+              rng.below(8192) & rng.below(8192),
+          ],
           'pattern': _patterns[rng.below(_patterns.length)],
           // Enough of them to tell a sort that is not stable
           'scopes': [
@@ -144,8 +166,10 @@ class TextModelScenario extends Scenario {
         defaultEol: options['crlf']! as bool ? .crlf : .lf,
         isForSimpleWidget: false,
         largeFileOptimizations: true,
-        bracketPairColorizationOptions:
-            kDefaultTextModelCreationOptions.bracketPairColorizationOptions,
+        bracketPairColorizationOptions: const (
+          enabled: false,
+          independentColorPoolPerBracketType: false,
+        ),
       ),
       undoRedoService: UndoRedoService(services, services),
       languageService: services,
@@ -163,6 +187,25 @@ class TextModelScenario extends Scenario {
             model.canRedo,
           ];
 
+    final decorations = _Decorations(model);
+    final length = model.getValueLength();
+    decorations.ids.addAll(
+      model.deltaDecorations(const [], [
+        for (final it in input['start']! as List<Object?>)
+          if ((it! as List<Object?>).cast<int>() case [
+            final raw,
+            final size,
+            final code,
+          ])
+            _decoration(
+              Range.fromPositions(
+                model.getPositionAt(raw % (length + 1)),
+                model.getPositionAt(raw % (length + 1) + size),
+              ),
+              code,
+            ),
+      ]),
+    );
     late final List<IViewModel> viewModels;
     void act(String action) {
       switch (action) {
@@ -184,12 +227,23 @@ class TextModelScenario extends Scenario {
           model.unregisterViewModel(viewModels[1]);
         case 'dispose':
           model.dispose();
+        case 'decorate':
+          decorations.ids.addAll(
+            model.deltaDecorations(const [], [
+              _decoration(const Range(1, 1, 1, 2), 13),
+            ]),
+          );
       }
     }
 
     final counts = <String, int>{};
     void told(String name, Object? event) {
-      log.add([name, event, state()]);
+      log.add([
+        name,
+        event,
+        state(),
+        if (input['reads']! as bool) decorations.ranges(),
+      ]);
       final count = counts[name] = (counts[name] ?? 0) + 1;
       for (final action in input['actions']! as List<Object?>) {
         final [listener, at, what as String] = action! as List<Object?>;
@@ -216,6 +270,27 @@ class TextModelScenario extends Scenario {
             event.affectsOverviewRuler,
             event.affectsGlyphMargin,
             event.affectsLineNumber,
+          ]),
+        ),
+      )
+      ..add(
+        model.onDidChangeLineHeight.listen(
+          (event) => told('height', [
+            for (final change in event.changes)
+              [
+                change.ownerId,
+                _number(change.decorationId),
+                change.lineNumber,
+                change.lineHeightMultiplier,
+              ],
+          ]),
+        ),
+      )
+      ..add(
+        model.onDidChangeFont.listen(
+          (event) => told('font', [
+            for (final change in event.changes)
+              [change.ownerId, change.lineNumber],
           ]),
         ),
       )
@@ -271,12 +346,13 @@ class TextModelScenario extends Scenario {
       operation as Map<String, Object?>;
       Object? result;
       try {
-        result = _Operation(model, operation).perform();
+        result = _Operation(model, operation, decorations).perform();
       } on Object {
         result = 'threw';
       }
       log.add([operation['kind'], result, state()]);
     }
+    log.add(decorations.ranges());
     if (!model.isDisposed) {
       model.dispose();
     }
@@ -316,7 +392,11 @@ Object? _showMatch(FindMatch? match) =>
     match == null ? null : ['${match.range}', match.matches];
 
 /// One call of the model, with what the input says about it.
-class _Operation(final TextModel model, final Map<String, Object?> input) {
+class _Operation(
+  final TextModel model,
+  final Map<String, Object?> input,
+  final _Decorations decorations,
+) {
   this {
     int offsetOf(Object? raw) => (raw! as int) % (length + 1);
     final offsets = (input['offsets']! as List<Object?>).map(offsetOf).toList()
@@ -446,10 +526,154 @@ class _Operation(final TextModel model, final Map<String, Object?> input) {
           has(1) ? 'plaintext' : 'other',
           'words',
         ]);
-      default:
+      case 28 || 29:
         return _find();
+      case 30 || 31 || 32:
+        final count = decorations.ids.isEmpty
+            ? 0
+            : flags % (decorations.ids.length + 1);
+        final old = decorations.ids.take(count).toList();
+        decorations.ids.removeRange(0, count);
+        // An id can be there twice, and one can be gone.
+        decorations.ids.addAll(
+          model.deltaDecorations(
+            [...old, if (has(1)) ...old.take(1), if (has(2)) 'none'],
+            [
+              for (final (i, range) in allRanges.indexed)
+                _decoration(range, codes[i % codes.length]),
+            ],
+            ownerId: owner,
+          ),
+        );
+      case 33 || 34 || 35:
+        return _changeDecorations();
+      case 36:
+        final range = allRanges.firstOrNull;
+        final tracked = decorations.tracked = model.setTrackedRange(
+          decorations.tracked,
+          range,
+          TrackedRangeStickiness.values[flags % 4],
+        );
+        return tracked == null ? null : '${model.getTrackedRange(tracked)}';
+      case 37:
+        model.removeAllDecorationsWithOwnerId(1 + flags % 2);
+      case 38:
+        return _moveDecorations();
+      default:
+        return _readDecorations();
     }
     return null;
+  }
+
+  late final List<int> codes = (input['decorations']! as List<Object?>).cast();
+  late final int owner = flags % 3;
+
+  Object? _changeDecorations() => model.changeDecorations((accessor) {
+    final ids = decorations.ids;
+    final range = allRanges.firstOrNull ?? const Range(1, 1, 1, 2);
+    if (ids.isNotEmpty) {
+      final id = ids[flags % ids.length];
+      if (has(1)) {
+        accessor.changeDecoration(id, range);
+      }
+      if (has(2)) {
+        accessor.changeDecorationOptions(id, _options(codes.first));
+      }
+      if (has(4)) {
+        accessor.removeDecoration(id);
+      }
+    }
+    if (has(8)) {
+      ids.add(accessor.addDecoration(range, _options(codes.last)));
+    }
+    if (has(16) && has(1)) {
+      throw _Thrown();
+    }
+    return ids.length;
+  }, ownerId: owner);
+
+  /// Moves decorations to another tree between two edits before them.
+  Object? _moveDecorations() {
+    const first = SingleEditOperation(range: Range(1, 1, 1, 1), text: 'x\n');
+    final ids = decorations.ids;
+    model
+      ..applyEdits(const [first])
+      ..changeDecorations((accessor) {
+        for (var i = ids.length; i-- > 0;) {
+          if ((i + flags) % 3 == 0) {
+            accessor.changeDecorationOptions(
+              ids[i],
+              _options(codes[i % codes.length] ^ (has(8) ? 1 : 16)),
+            );
+          }
+        }
+      }, ownerId: owner)
+      ..applyEdits(const [first]);
+    return decorations.ranges();
+  }
+
+  Object _readDecorations() {
+    List<Object?> show(List<ModelDecoration> decorations) => [
+      for (final ModelDecoration(:id, :ownerId, :range, :options)
+          in decorations)
+        [_number(id), ownerId, '$range', options.description],
+    ];
+    final range = allRanges.firstOrNull ?? model.fullModelRange;
+    final Range(:startLineNumber, :endLineNumber) = range;
+    final valid = model.validateRange(range);
+    return [
+      show(
+        model.getDecorationsInRange(
+          range,
+          ownerId: owner,
+          filterOutValidation: has(8),
+          filterFontDecorations: has(16),
+          onlyMarginDecorations: has(32),
+        ),
+      ),
+      show(
+        model.getLinesDecorations(
+          startLineNumber,
+          endLineNumber,
+          ownerId: owner,
+          filterOutValidation: has(8),
+          filterFontDecorations: has(16),
+        ),
+      ),
+      show(model.getLineDecorations(startLineNumber, ownerId: owner)),
+      show(
+        model.getAllDecorations(
+          ownerId: owner,
+          filterOutValidation: has(8),
+          filterFontDecorations: has(16),
+        ),
+      ),
+      show(model.getAllMarginDecorations(ownerId: owner)),
+      show(
+        model.getOverviewRulerDecorations(
+          ownerId: owner,
+          filterOutValidation: has(8),
+          filterFontDecorations: has(16),
+        ),
+      ),
+      show(model.getInjectedTextDecorations(ownerId: owner)),
+      show(model.getCustomLineHeightsDecorations(ownerId: owner)),
+      show(model.getCustomLineHeightsDecorationsInRange(range, ownerId: owner)),
+      show(model.getFontDecorationsInRange(valid, ownerId: owner)),
+      [
+        for (final text in model.getLineInjectedText(
+          valid.startLineNumber,
+          ownerId: owner,
+        ))
+          [
+            text.ownerId,
+            text.lineNumber,
+            text.column,
+            text.options.content,
+            text.order,
+          ],
+      ],
+    ];
   }
 
   Object _push() {
@@ -616,6 +840,43 @@ class _Operation(final TextModel model, final Map<String, Object?> input) {
   }
 }
 
+/// The decorations that the calls have made so far.
+class _Decorations(final TextModel _model) {
+  final ids = <String>[];
+  String? tracked;
+
+  /// Null for a model that has been disposed of, where upstream may throw.
+  List<String>? ranges() => _model.isDisposed
+      ? null
+      : [for (final id in ids) '${_model.getDecorationRange(id)}'];
+}
+
+/// The number of a decoration in its model, without that of the model.
+int _number(String id) => int.parse(id.split(';').last);
+
+ModelDeltaDecoration _decoration(Range range, int code) =>
+    ModelDeltaDecoration(range: range, options: _options(code));
+
+ModelDecorationOptions _options(int code) {
+  bool has(int bit) => code & bit != 0;
+  final color = FixedDecorationColor(EditorColor.red);
+  return ModelDecorationOptions(
+    description: '$code',
+    after: has(1) ? const InjectedTextOptions(content: 'after') : null,
+    before: has(2) ? const InjectedTextOptions(content: 'before') : null,
+    lineHeight: has(4) ? 1.5 : null,
+    fontFamily: has(8) ? 'serif' : null,
+    overviewRuler: has(16) ? .new(color: color) : null,
+    minimap: has(32) ? .new(color: color, position: .inline) : null,
+    glyphMarginClassName: has(64) ? 'glyph' : null,
+    lineNumberClassName: has(128) ? 'number' : null,
+    showIfCollapsed: has(256),
+    collapseOnReplaceEdit: has(512),
+    className: has(1024) ? 'squiggly-error' : 'other',
+    stickiness: TrackedRangeStickiness.values[code >> 11],
+  );
+}
+
 class _ViewModel(
   final String _name,
   final void Function(String name, Object? event) _told,
@@ -624,6 +885,13 @@ class _ViewModel(
   void onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   ) {
+    if (event is ModelInjectedTextChangedEvent) {
+      _told(_name, [
+        for (final change in event.changes)
+          [change.lineNumber, change.lineNumberPostEdit],
+      ]);
+      return;
+    }
     final raw =
         (event as InternalModelContentChangeEvent).rawContentChangedEvent;
     _told(_name, [
@@ -659,12 +927,13 @@ class _ViewModel(
   }
 
   @override
-  void emitContentChangeEvent(
-    ModelContentOrInjectedTextChangedEvent event,
-  ) => _told(
-    '$_name emit',
-    (event as InternalModelContentChangeEvent).contentChangedEvent.versionId,
-  );
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
+      _told(
+        '$_name emit',
+        event is InternalModelContentChangeEvent
+            ? event.contentChangedEvent.versionId
+            : null,
+      );
 }
 
 class _Snapshot(final List<String> _parts) implements ITextSnapshot {

@@ -6,14 +6,50 @@ import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js
 import { TextEdit, TextReplacement } from '../../upstream/src/vs/editor/common/core/edits/textEdit.js';
 import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
-import { EndOfLinePreference, EndOfLineSequence, FindMatch, IIdentifiedSingleEditOperation, IValidEditOperation } from '../../upstream/src/vs/editor/common/model.js';
+import { EndOfLinePreference, EndOfLineSequence, FindMatch, IIdentifiedSingleEditOperation, IModelDecoration, IModelDecorationOptions, IValidEditOperation, MinimapPosition, OverviewRulerLane } from '../../upstream/src/vs/editor/common/model.js';
+import { IntervalNode, SENTINEL } from '../../upstream/src/vs/editor/common/model/intervalTree.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
-import { InternalModelContentChangeEvent, ModelRawChange, RawContentChangedType } from '../../upstream/src/vs/editor/common/textModelEvents.js';
+import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent, ModelRawChange, RawContentChangedType } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { IViewModel } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { TestLanguageConfigurationService } from '../../upstream/src/vs/editor/test/common/modes/testLanguageConfigurationService.js';
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { UndoRedoGroup } from '../../upstream/src/vs/platform/undoRedo/common/undoRedo.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
+
+/**
+ * Keeps a decoration in its place when its options move it to another tree, as
+ * the port does. Upstream's `delete` leaves its offsets relative to the nodes
+ * that were above it, and `insert` takes them from the start of the text;
+ * port/notes/model.md has the reasons.
+ *
+ * This only acts when there is such a move with something to add. All else is
+ * upstream's own. So this comparison proves nothing about this one case: a test
+ * in text_model_decorations_test.dart does.
+ */
+const { _changeDecorationOptionsImpl: changeOptions } = TextModel.prototype as any;
+(TextModel.prototype as any)._changeDecorationOptionsImpl = function (...args: unknown[]) {
+	const trees = this._decorationsTree;
+	trees.delete = (node: IntervalNode) => {
+		let delta = 0;
+		for (let child = node; child.parent !== SENTINEL; child = child.parent) {
+			if (child === child.parent.right) {
+				delta += child.parent.delta;
+			}
+		}
+		Object.getPrototypeOf(trees).delete.call(trees, node);
+		if (delta !== 0) {
+			node.start += delta;
+			node.end += delta;
+			node.maxEnd = node.end;
+		}
+	};
+	try {
+		return changeOptions.apply(this, args);
+	} finally {
+		// The method of the class again.
+		delete trees.delete;
+	}
+};
 
 interface Operation {
 	kind: number;
@@ -25,14 +61,51 @@ interface Operation {
 	words: string;
 	pattern: string;
 	scopes: number[];
+	decorations: number[];
 }
 
 interface Input {
 	text: string;
+	start: [number, number, number][];
 	options: { tabSize: number; indentSize: number | null; insertSpaces: boolean; detectIndentation: boolean; trimAutoWhitespace: boolean; crlf: boolean };
+	reads: boolean;
 	actions: [string, number, string][];
 	operations: Operation[];
 }
+
+/** The decorations that the calls have made so far. */
+interface Decorations {
+	ids: string[];
+	tracked: string | null;
+}
+
+const rangesOf = (model: TextModel, { ids }: Decorations) =>
+	model.isDisposed() ? null : ids.map(id => String(model.getDecorationRange(id)));
+
+/** The number of a decoration in its model, without that of the model. */
+const numberOf = (id: string) => Number(id.split(';')[1]);
+
+function optionsOf(code: number): IModelDecorationOptions {
+	const has = (bit: number) => (code & bit) !== 0;
+	return {
+		description: String(code),
+		after: has(1) ? { content: 'after' } : undefined,
+		before: has(2) ? { content: 'before' } : undefined,
+		lineHeight: has(4) ? 1.5 : undefined,
+		fontFamily: has(8) ? 'serif' : undefined,
+		overviewRuler: has(16) ? { color: '#ff0000', position: OverviewRulerLane.Center } : undefined,
+		minimap: has(32) ? { color: '#ff0000', position: MinimapPosition.Inline } : undefined,
+		glyphMarginClassName: has(64) ? 'glyph' : undefined,
+		lineNumberClassName: has(128) ? 'number' : undefined,
+		showIfCollapsed: has(256),
+		collapseOnReplaceEdit: has(512),
+		className: has(1024) ? 'squiggly-error' : 'other',
+		stickiness: code >> 11,
+	};
+}
+
+const showDecorations = (decorations: IModelDecoration[]) =>
+	decorations.map(({ id, ownerId, range, options }) => [numberOf(id), ownerId, String(range), options.description]);
 
 const languages = ['null', 'plaintext', 'other', 'words'];
 
@@ -91,7 +164,7 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		defaultEOL: crlf ? 2 : 1,
 		isForSimpleWidget: false,
 		largeFileOptimizations: true,
-		bracketPairColorizationOptions: TextModel.DEFAULT_CREATION_OPTIONS.bracketPairColorizationOptions,
+		bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
 	}, null, undoRedoService, languageService, configurations, instantiationService);
 	store.add(model);
 
@@ -99,9 +172,19 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		model.getVersionId(), model.getAlternativeVersionId(), model.getValue(), model.canUndo(), model.canRedo(),
 	];
 
+	const length = model.getValueLength();
+	const decorations: Decorations = {
+		ids: model.deltaDecorations([], input.start.map(([raw, size, code]) => {
+			const offset = raw % (length + 1);
+			return { range: Range.fromPositions(model.getPositionAt(offset), model.getPositionAt(offset + size)), options: optionsOf(code) };
+		})),
+		tracked: null,
+	};
+	const readRanges = () => rangesOf(model, decorations);
+
 	const counts = new Map<string, number>();
 	const told = (name: string, event: unknown) => {
-		log.push([name, event, state()]);
+		log.push([name, event, state(), ...(input.reads ? [readRanges()] : [])]);
 		const count = (counts.get(name) ?? 0) + 1;
 		counts.set(name, count);
 		for (const [listener, at, action] of input.actions) {
@@ -111,11 +194,16 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		}
 	};
 	const viewModels = ['a', 'b'].map(name => ({
-		onDidChangeContentOrInjectedText: (event: InternalModelContentChangeEvent) => {
+		onDidChangeContentOrInjectedText: (event: InternalModelContentChangeEvent | ModelInjectedTextChangedEvent) => {
+			if (event instanceof ModelInjectedTextChangedEvent) {
+				told(name, event.changes.map(change => [change.lineNumber, change.lineNumberPostEdit]));
+				return;
+			}
 			const raw = event.rawContentChangedEvent;
 			told(name, [raw.changes.map(showRaw), raw.versionId, raw.isUndoing, raw.isRedoing, showSelections(raw.resultingSelection)]);
 		},
-		emitContentChangeEvent: (event: InternalModelContentChangeEvent) => told(`${name} emit`, event.contentChangedEvent.versionId),
+		emitContentChangeEvent: (event: InternalModelContentChangeEvent | ModelInjectedTextChangedEvent) =>
+			told(`${name} emit`, event instanceof InternalModelContentChangeEvent ? event.contentChangedEvent.versionId : null),
 	}) as unknown as IViewModel);
 	const act = (action: string) => {
 		switch (action) {
@@ -126,6 +214,7 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 			case 'setValue': model.setValue('new'); break;
 			case 'unregister': model.unregisterViewModel(viewModels[1]); break;
 			case 'dispose': model.dispose(); break;
+			case 'decorate': decorations.ids.push(...model.deltaDecorations([], [{ range: new Range(1, 1, 1, 2), options: optionsOf(13) }])); break;
 		}
 	};
 	viewModels.forEach(viewModel => model.registerViewModel(viewModel));
@@ -137,6 +226,8 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		])));
 	}
 	store.add(model.onDidChangeDecorations(event => told('decorations', [event.affectsMinimap, event.affectsOverviewRuler, event.affectsGlyphMargin, event.affectsLineNumber])));
+	store.add(model.onDidChangeLineHeight(event => told('height', event.changes.map(change => [change.ownerId, numberOf(change.decorationId), change.lineNumber, change.lineHeightMultiplier]))));
+	store.add(model.onDidChangeFont(event => told('font', event.changes.map(change => [change.ownerId, change.lineNumber]))));
 	store.add(model.onDidChangeOptions(event => told('options', [event.tabSize, event.indentSize, event.insertSpaces, event.trimAutoWhitespace])));
 	store.add(model.onDidChangeLanguage(event => told('language', [event.oldLanguage, event.newLanguage, event.source])));
 	store.add(model.onDidChangeLanguageConfiguration(() => told('configuration', null)));
@@ -151,19 +242,20 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		}
 		let result: unknown;
 		try {
-			result = perform(model, operation) ?? null;
+			result = perform(model, operation, decorations) ?? null;
 		} catch (error) {
 			result = 'threw';
 		}
 		log.push([operation.kind, result, state()]);
 	}
+	log.push(readRanges());
 	if (!model.isDisposed()) {
 		model.dispose();
 	}
 	log.push(model.isDisposed());
 }
 
-function perform(model: TextModel, operation: Operation): unknown {
+function perform(model: TextModel, operation: Operation, decorations: Decorations): unknown {
 	const { kind, flags, texts, words } = operation;
 	const has = (bit: number) => (flags & bit) !== 0;
 	const length = model.getValueLength();
@@ -188,6 +280,9 @@ function perform(model: TextModel, operation: Operation): unknown {
 		inverse = showInverse(operations);
 		return has(8) ? cursors : operations.map(({ range }) => new Selection(range.endLineNumber, range.endColumn, range.startLineNumber, range.startColumn));
 	};
+
+	const codes = operation.decorations;
+	const owner = flags % 3;
 
 	switch (kind) {
 		case 0: return showInverse(model.applyEdits(edits, true));
@@ -281,7 +376,8 @@ function perform(model: TextModel, operation: Operation): unknown {
 			];
 		}
 		case 27: return TokenizationRegistry.handleChange([has(1) ? 'plaintext' : 'other', 'words']);
-		default: {
+		case 28:
+		case 29: {
 			const { pattern } = operation;
 			const start = ranges.length ? ranges[0].getStartPosition() : new Position(1, 1);
 			const separators = has(4) ? ' .' : null;
@@ -293,6 +389,78 @@ function perform(model: TextModel, operation: Operation): unknown {
 				model.findMatches(pattern, has(16) || !scopes.length ? has(16) : scopes, has(1), has(2), separators, has(8), 1 + flags % 7).map(showMatch),
 				showMatch(model.findNextMatch(pattern, start, has(1), has(2), separators, has(8))),
 				showMatch(model.findPreviousMatch(pattern, start, has(1), has(2), separators, has(8))),
+			];
+		}
+		case 30:
+		case 31:
+		case 32: {
+			const old = decorations.ids.splice(0, decorations.ids.length ? flags % (decorations.ids.length + 1) : 0);
+			// An id can be there twice, and one can be gone.
+			const ids = [...old, ...(has(1) ? old.slice(0, 1) : []), ...(has(2) ? ['none'] : [])];
+			decorations.ids.push(...model.deltaDecorations(ids, ranges.map((range, i) => ({ range, options: optionsOf(codes[i % codes.length]) })), owner));
+			return;
+		}
+		case 33:
+		case 34:
+		case 35: return model.changeDecorations(accessor => {
+			const { ids } = decorations;
+			const range = ranges[0] ?? new Range(1, 1, 1, 2);
+			if (ids.length) {
+				const id = ids[flags % ids.length];
+				if (has(1)) {
+					accessor.changeDecoration(id, range);
+				}
+				if (has(2)) {
+					accessor.changeDecorationOptions(id, optionsOf(codes[0]));
+				}
+				if (has(4)) {
+					accessor.removeDecoration(id);
+				}
+			}
+			if (has(8)) {
+				ids.push(accessor.addDecoration(range, optionsOf(codes[codes.length - 1])));
+			}
+			if (has(16) && has(1)) {
+				throw new Thrown();
+			}
+			return ids.length;
+		}, owner);
+		case 36: {
+			const tracked = decorations.tracked = model._setTrackedRange(decorations.tracked, (ranges[0] ?? null) as Range, flags % 4);
+			return tracked === null ? null : String(model._getTrackedRange(tracked));
+		}
+		case 37: return model.removeAllDecorationsWithOwnerId(1 + flags % 2);
+		case 38: {
+			const first = { range: new Range(1, 1, 1, 1), text: 'x\n' };
+			const { ids } = decorations;
+			model.applyEdits([first]);
+			model.changeDecorations(accessor => {
+				for (let i = ids.length; i-- > 0;) {
+					if ((i + flags) % 3 === 0) {
+						accessor.changeDecorationOptions(ids[i], optionsOf(codes[i % codes.length] ^ (has(8) ? 1 : 16)));
+					}
+				}
+			}, owner);
+			model.applyEdits([first]);
+			return rangesOf(model, decorations);
+		}
+		default: {
+			const range = ranges[0] ?? model.getFullModelRange();
+			const valid = model.validateRange(range);
+			return [
+				...[
+					model.getDecorationsInRange(range, owner, has(8), has(16), false, has(32)),
+					model.getLinesDecorations(range.startLineNumber, range.endLineNumber, owner, has(8), has(16)),
+					model.getLineDecorations(range.startLineNumber, owner),
+					model.getAllDecorations(owner, has(8), has(16)),
+					model.getAllMarginDecorations(owner),
+					model.getOverviewRulerDecorations(owner, has(8), has(16)),
+					model.getInjectedTextDecorations(owner),
+					model.getCustomLineHeightsDecorations(owner),
+					model.getCustomLineHeightsDecorationsInRange(range, owner),
+					model.getFontDecorationsInRange(valid, owner),
+				].map(showDecorations),
+				model.getLineInjectedText(valid.startLineNumber, owner).map(text => [text.ownerId, text.lineNumber, text.column, text.options.content, text.order]),
 			];
 		}
 	}

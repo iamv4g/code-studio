@@ -1076,11 +1076,10 @@ void main() {
       }
     });
 
-    test('have no guides and no decorations yet', () {
+    test('have no guides yet', () {
       final model = create('a');
       expect(() => model.guides.getLinesIndentGuides(1, 1), missing);
       expect(() => model.guides.getActiveIndentGuide(1, 1, 1), missing);
-      expect(model.getAllDecorations, missing);
     });
   });
 }

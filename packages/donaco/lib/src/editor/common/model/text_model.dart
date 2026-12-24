@@ -37,8 +37,10 @@ import '../tokens/contiguous_tokens_store.dart';
 import '../tokens/line_tokens.dart';
 import '../tokens/sparse_multiline_tokens.dart';
 import '../view_model.dart';
+import 'decoration_provider.dart';
 import 'edit_stack.dart';
 import 'indentation_guesser.dart';
+import 'interval_tree.dart';
 import 'mirror_text_model.dart';
 import 'piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
 import 'text_model_part.dart';
@@ -181,9 +183,6 @@ class TextModel({
     registerDisposable(_bracketPairs);
     registerDisposable(_guides);
 
-    // DECORATIONS: the trees, the provider for the fonts of the tokens and the
-    // one for the colors of the brackets, and what they do when they change.
-
     _languageService.requestRichLanguageFeatures(languageId);
     registerDisposable(
       _languageConfigurationService.onDidChange.listen((event) {
@@ -203,7 +202,9 @@ class TextModel({
   @override
   Event<void> get onWillDispose => _onWillDispose.event;
 
-  final _onDidChangeDecorations = _DidChangeDecorationsEmitter();
+  late final _onDidChangeDecorations = _DidChangeDecorationsEmitter(
+    _tellWhatDecorationsAffect,
+  );
   @override
   Event<ModelDecorationsChangedEvent> get onDidChangeDecorations =>
       _onDidChangeDecorations.event;
@@ -281,6 +282,11 @@ class TextModel({
   bool _isRedoing = false;
   List<int>? _trimAutoWhitespaceLines;
 
+  int _lastDecorationId = 0;
+  final _decorations = <String, IntervalNode>{};
+  late _DecorationsTrees _decorationsTrees = _DecorationsTrees(this);
+  int _deltaDecorationsCalls = 0;
+
   late final _TokenizationTextModelPart _tokenization;
   @override
   ITokenizationTextModelPart get tokenization => _tokenization;
@@ -353,7 +359,6 @@ class TextModel({
     }
     _tokenization.handleDidChangeContent(change);
     _bracketPairs.handleDidChangeContent(change);
-    // DECORATIONS: `handleDidChangeContent` of the fonts of the tokens.
     final event = InternalModelContentChangeEvent(
       ModelRawContentChangedEvent(
         changes: rawChanges,
@@ -419,7 +424,8 @@ class TextModel({
     _buffer = factory.create(_options.defaultEol);
     _increaseVersionId();
 
-    // DECORATIONS: destroy them all.
+    _decorations.clear();
+    _decorationsTrees = _DecorationsTrees(this);
 
     // Destroy the edit history and settings
     _commandManager.clear();
@@ -466,10 +472,10 @@ class TextModel({
     final oldRange = fullModelRange;
     final oldLength = getValueLengthInRange(oldRange);
 
-    // DECORATIONS: `_onBeforeEOLChange`, give each its range.
+    _decorationsTrees.ensureRanges();
     _buffer.setEol(eol == .crlf ? '\r\n' : '\n');
     _increaseVersionId();
-    // DECORATIONS: `_onAfterEOLChange`, turn the ranges into offsets again.
+    _decorationsTrees.moveToRanges();
 
     _emitContentChangedEvent(const [
       ModelRawEolChanged(),
@@ -563,7 +569,6 @@ class TextModel({
     _options = newOptions;
 
     _bracketPairs.handleDidChangeOptions(event);
-    // DECORATIONS: `handleDidChangeOptions` of the colors of the brackets.
     _onDidChangeOptions.fire(event);
   }
 
@@ -1261,7 +1266,9 @@ class TextModel({
 
     final changes = result.changes;
     if (changes.isNotEmpty) {
-      // DECORATIONS: `acceptReplace` for each change, before the events.
+      // The listeners read the decorations, so that these have to be right
+      // before the first event.
+      changes.forEach(_decorationsTrees.acceptChange);
 
       _increaseVersionId();
       _onDidChangeDecorations.fire();
@@ -1352,39 +1359,321 @@ class TextModel({
 
   // region Decorations
 
-  // DECORATIONS: the whole region.
-
-  Never _decorationsAreMissing() =>
-      throw UnimplementedError('The decorations of textModel.ts');
-
-  @override
-  List<LineInjectedText> getLineInjectedText(
-    int lineNumber, {
-    int ownerId = 0,
-  }) => _decorationsAreMissing();
+  /// Fires what comes before [onDidChangeDecorations].
+  void _tellWhatDecorationsAffect(
+    Set<int> injectedTextLines,
+    Iterable<LineHeightChangingDecoration> lineHeights,
+    Iterable<LineFontChangingDecoration> fonts,
+  ) {
+    if (injectedTextLines.isNotEmpty) {
+      _onDidChangeContentOrInjectedText(
+        ModelInjectedTextChangedEvent([
+          for (final line in injectedTextLines)
+            ModelRawLineChanged(lineNumber: line, lineNumberPostEdit: line),
+        ]),
+      );
+    }
+    if (lineHeights.isNotEmpty) {
+      _onDidChangeLineHeight.fire(
+        ModelLineHeightChangedEvent([
+          for (final change in lineHeights)
+            ModelLineHeightChanged(
+              ownerId: change.ownerId,
+              decorationId: change.decorationId,
+              lineNumber: change.lineNumber,
+              lineHeightMultiplier: change.lineHeight,
+            ),
+        ]),
+      );
+    }
+    if (fonts.isNotEmpty) {
+      _onDidChangeFont.fire(
+        ModelFontChangedEvent([
+          for (final change in fonts)
+            ModelFontChanged(
+              ownerId: change.ownerId,
+              lineNumber: change.lineNumber,
+            ),
+        ]),
+      );
+    }
+  }
 
   @override
   T? changeDecorations<T>(
     T Function(IModelDecorationsChangeAccessor changeAccessor) callback, {
     int ownerId = 0,
-  }) => _decorationsAreMissing();
+  }) {
+    _assertNotDisposed();
+    final accessor = _DecorationsChangeAccessor(this, ownerId);
+    _onDidChangeDecorations.beginDeferredEmit();
+    try {
+      return callback(accessor);
+    } catch (error, stackTrace) {
+      onUnexpectedError(error, stackTrace);
+      return null;
+    } finally {
+      accessor._isValid = false;
+      _onDidChangeDecorations.endDeferredEmit();
+    }
+  }
 
   @override
   List<String> deltaDecorations(
     List<String> oldDecorations,
     List<ModelDeltaDecoration> newDecorations, {
     int ownerId = 0,
-  }) => _decorationsAreMissing();
+  }) {
+    _assertNotDisposed();
+    if (oldDecorations.isEmpty && newDecorations.isEmpty) {
+      // Nothing to do
+      return [];
+    }
+    _deltaDecorationsCalls++;
+    try {
+      if (_deltaDecorationsCalls > 1) {
+        onUnexpectedError(
+          BugIndicatingError(
+            'Invoking deltaDecorations recursively could lead to leaking '
+            'decorations.',
+          ),
+          StackTrace.current,
+        );
+      }
+      return _deltaDecorations(ownerId, oldDecorations, newDecorations);
+    } finally {
+      _deltaDecorationsCalls--;
+    }
+  }
+
+  /// Gives the nodes of [oldIds] to [newDecorations] as far as they go, makes
+  /// the missing ones, and deletes those that are left over.
+  List<String> _deltaDecorations(
+    int ownerId,
+    List<String> oldIds,
+    List<ModelDeltaDecoration> newDecorations, {
+    bool suppressEvents = false,
+  }) {
+    var nextOldId = 0;
+    IntervalNode? takeOldNode() {
+      while (nextOldId < oldIds.length) {
+        final node = _decorations[oldIds[nextOldId++]];
+        if (node != null) {
+          if (node.options._affectsLines) {
+            _recordAffected(
+              ownerId,
+              node,
+              _decorationsTrees.rangeOf(node),
+              null,
+            );
+          }
+          _decorationsTrees.delete(node);
+          if (!suppressEvents) {
+            _onDidChangeDecorations.checkAffectedAndFire(node.options);
+          }
+          return node;
+        }
+      }
+      return null;
+    }
+
+    IntervalNode createNode() {
+      final id = '${singleLetterHash(_number)};${++_lastDecorationId}';
+      return _decorations[id] = IntervalNode(id, 0, 0);
+    }
+
+    _onDidChangeDecorations.beginDeferredEmit();
+    try {
+      final result = <String>[];
+      for (final ModelDeltaDecoration(:range, :options) in newDecorations) {
+        final node = (takeOldNode() ?? createNode())..ownerId = ownerId;
+        _place(node, range, options);
+        if (!suppressEvents) {
+          _onDidChangeDecorations.checkAffectedAndFire(options);
+        }
+        _recordAffected(ownerId, node, node.range!, options.lineHeight);
+        result.add(node.id);
+      }
+      for (var node = takeOldNode(); node != null; node = takeOldNode()) {
+        _decorations.remove(node.id);
+      }
+      return result;
+    } finally {
+      _onDidChangeDecorations.endDeferredEmit();
+    }
+  }
+
+  /// Inserts [node], which is in no tree, at [range].
+  void _place(IntervalNode node, Range range, ModelDecorationOptions options) {
+    final validRange = _clampRange(range);
+    node
+      ..reset(
+        _buffer.getOffsetAt(validRange.startLineNumber, validRange.startColumn),
+        _buffer.getOffsetAt(validRange.endLineNumber, validRange.endColumn),
+        versionId: _versionId,
+        range: validRange,
+      )
+      ..options = options;
+    _decorationsTrees.insert(node);
+  }
+
+  /// Notes the lines on which the view changes when [node] comes to or goes
+  /// from [range]. For its options before a change, give [oldOptions] too.
+  void _recordAffected(
+    int ownerId,
+    IntervalNode node,
+    Range range,
+    double? newLineHeight, [
+    ModelDecorationOptions? oldOptions,
+  ]) {
+    final options = node.options;
+    if (options.after != null || oldOptions?.after != null) {
+      _onDidChangeDecorations.injectedTextLines.add(range.endLineNumber);
+    }
+    if (options.before != null || oldOptions?.before != null) {
+      _onDidChangeDecorations.injectedTextLines.add(range.startLineNumber);
+    }
+    if (options.lineHeight != null || oldOptions?.lineHeight != null) {
+      _onDidChangeDecorations.recordLineHeight(
+        LineHeightChangingDecoration(
+          ownerId: ownerId,
+          decorationId: node.id,
+          lineNumber: range.startLineNumber,
+          lineHeight: newLineHeight,
+        ),
+      );
+    }
+    if (options.affectsFont || (oldOptions?.affectsFont ?? false)) {
+      _onDidChangeDecorations.recordFont(
+        LineFontChangingDecoration(
+          ownerId: ownerId,
+          decorationId: node.id,
+          lineNumber: range.startLineNumber,
+        ),
+      );
+    }
+  }
+
+  void _changeDecoration(int ownerId, String id, Range range) {
+    final node = _decorations[id];
+    if (node == null) {
+      return;
+    }
+    final options = node.options;
+    if (options._affectsLines) {
+      _recordAffected(ownerId, node, _decorationsTrees.rangeOf(node), null);
+    }
+    _decorationsTrees.delete(node);
+    _place(node, range, options);
+    _onDidChangeDecorations.checkAffectedAndFire(options);
+    _recordAffected(ownerId, node, node.range!, options.lineHeight);
+  }
+
+  void _changeDecorationOptions(
+    int ownerId,
+    String id,
+    ModelDecorationOptions options,
+  ) {
+    final node = _decorations[id];
+    if (node == null) {
+      return;
+    }
+    final oldOptions = node.options;
+    _onDidChangeDecorations
+      ..checkAffectedAndFire(oldOptions)
+      ..checkAffectedAndFire(options);
+
+    if (oldOptions._isInOverviewRuler != options._isInOverviewRuler ||
+        oldOptions._injectsText != options._injectsText) {
+      final range = _decorationsTrees.rangeOf(node);
+      _decorationsTrees.delete(node);
+      // Its offsets are still relative to the nodes that were above it, but
+      // `insert` takes them from the start of the text. Upstream forgets this,
+      // and the decoration jumps.
+      node
+        ..reset(
+          node.cachedAbsoluteStart,
+          node.cachedAbsoluteEnd,
+          versionId: _versionId,
+          range: range,
+        )
+        ..options = options;
+      _decorationsTrees.insert(node);
+    } else {
+      node.options = options;
+    }
+    if (oldOptions._affectsLines || options._affectsLines) {
+      _recordAffected(
+        ownerId,
+        node,
+        _decorationsTrees.rangeOf(node),
+        options.lineHeight,
+        oldOptions,
+      );
+    }
+  }
+
+  /// As [validateRange], but may leave [range] in a surrogate pair.
+  Range _clampRange(Range range) {
+    if (range is! Selection &&
+        _isInText(range.startLineNumber, range.startColumn) &&
+        _isInText(range.endLineNumber, range.endColumn)) {
+      return range;
+    }
+    return Range.fromPositions(
+      _clampPosition(range.startPosition),
+      _clampPosition(range.endPosition),
+    );
+  }
 
   @override
-  void removeAllDecorationsWithOwnerId(int ownerId) => _decorationsAreMissing();
+  Range? getTrackedRange(String id) => getDecorationRange(id);
+
+  @override
+  String? setTrackedRange(
+    String? id,
+    Range? newRange,
+    TrackedRangeStickiness newStickiness,
+  ) {
+    final node = _decorations[id];
+    if (newRange == null) {
+      if (node != null) {
+        _decorationsTrees.delete(node);
+        _decorations.remove(id);
+      }
+      return null;
+    }
+    final options = _kTrackedRangeOptions[newStickiness]!;
+    if (node == null) {
+      return _deltaDecorations(0, const [], [
+        ModelDeltaDecoration(range: newRange, options: options),
+      ], suppressEvents: true).single;
+    }
+    _decorationsTrees.delete(node);
+    _place(node, newRange, options);
+    return id;
+  }
+
+  @override
+  void removeAllDecorationsWithOwnerId(int ownerId) {
+    if (_isDisposed) {
+      return;
+    }
+    for (final node in _decorationsTrees.nodesOf(ownerId)) {
+      _decorationsTrees.delete(node);
+      _decorations.remove(node.id);
+    }
+  }
 
   @override
   ModelDecorationOptions? getDecorationOptions(String id) =>
-      _decorationsAreMissing();
+      _decorations[id]?.options;
 
   @override
-  Range? getDecorationRange(String id) => _decorationsAreMissing();
+  Range? getDecorationRange(String id) => switch (_decorations[id]) {
+    final node? => _decorationsTrees.rangeOf(node),
+    null => null,
+  };
 
   @override
   List<ModelDecoration> getLineDecorations(
@@ -1392,13 +1681,15 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-  }) => _decorationsAreMissing();
-
-  @override
-  List<ModelDecoration> getFontDecorationsInRange(
-    Range range, {
-    int ownerId = 0,
-  }) => _decorationsAreMissing();
+  }) => lineNumber < 1 || lineNumber > lineCount
+      ? []
+      : getLinesDecorations(
+          lineNumber,
+          lineNumber,
+          ownerId: ownerId,
+          filterOutValidation: filterOutValidation,
+          filterFontDecorations: filterFontDecorations,
+        );
 
   @override
   List<ModelDecoration> getLinesDecorations(
@@ -1407,7 +1698,20 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-  }) => _decorationsAreMissing();
+  }) {
+    final endLine = endLineNumber.clamp(1, lineCount);
+    return _decorationsTrees.inRange(
+      Range(
+        startLineNumber.clamp(1, lineCount),
+        1,
+        endLine,
+        getLineMaxColumn(endLine),
+      ),
+      ownerId: ownerId,
+      filterOutValidation: filterOutValidation,
+      filterFontDecorations: filterFontDecorations,
+    );
+  }
 
   @override
   List<ModelDecoration> getDecorationsInRange(
@@ -1415,51 +1719,99 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
+    // Not read, as upstream, where the minimap sorts out what it renders.
     bool onlyMinimapDecorations = false,
     bool onlyMarginDecorations = false,
-  }) => _decorationsAreMissing();
+  }) => _decorationsTrees.inRange(
+    validateRange(range),
+    ownerId: ownerId,
+    filterOutValidation: filterOutValidation,
+    filterFontDecorations: filterFontDecorations,
+    onlyMarginDecorations: onlyMarginDecorations,
+  );
 
   @override
   List<ModelDecoration> getAllDecorations({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-  }) => _decorationsAreMissing();
+  }) => _decorationsTrees.all(
+    ownerId: ownerId,
+    filterOutValidation: filterOutValidation,
+    filterFontDecorations: filterFontDecorations,
+  );
 
   @override
   List<ModelDecoration> getAllMarginDecorations({int ownerId = 0}) =>
-      _decorationsAreMissing();
+      _decorationsTrees.all(ownerId: ownerId, onlyMarginDecorations: true);
 
   @override
   List<ModelDecoration> getOverviewRulerDecorations({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-  }) => _decorationsAreMissing();
+  }) => _decorationsTrees.all(
+    kinds: const [.overviewRuler],
+    ownerId: ownerId,
+    filterOutValidation: filterOutValidation,
+    filterFontDecorations: filterFontDecorations,
+  );
 
   @override
   List<ModelDecoration> getInjectedTextDecorations({int ownerId = 0}) =>
-      _decorationsAreMissing();
+      _decorationsTrees.all(
+        kinds: const [.injectedText],
+        ownerId: ownerId,
+        where: _isInjected,
+      );
+
+  @override
+  List<LineInjectedText> getLineInjectedText(
+    int lineNumber, {
+    int ownerId = 0,
+  }) => [
+    for (final text in LineInjectedText.fromDecorations(
+      _decorationsTrees.inRange(
+        Range(lineNumber, 1, lineNumber, getLineMaxColumn(lineNumber)),
+        kinds: const [.injectedText],
+        ownerId: ownerId,
+        where: _isInjected,
+      ),
+    ))
+      if (text.lineNumber == lineNumber) text,
+  ];
+
+  /// An empty range shows its injected text only if it says so.
+  static bool _isInjected(IntervalNode node) =>
+      node.options.showIfCollapsed || node.start != node.end;
+
+  @override
+  List<ModelDecoration> getFontDecorationsInRange(
+    Range range, {
+    int ownerId = 0,
+  }) => _decorationsTrees.inRange(
+    range,
+    kinds: const [.other],
+    ownerId: ownerId,
+    where: (node) => node.options.affectsFont,
+  );
 
   @override
   List<ModelDecoration> getCustomLineHeightsDecorations({int ownerId = 0}) =>
-      _decorationsAreMissing();
+      _decorationsTrees.all(ownerId: ownerId, where: _hasLineHeight);
 
   @override
   List<ModelDecoration> getCustomLineHeightsDecorationsInRange(
     Range range, {
     int ownerId = 0,
-  }) => _decorationsAreMissing();
+  }) => _decorationsTrees.inRange(
+    _clampRange(range),
+    ownerId: ownerId,
+    where: _hasLineHeight,
+  );
 
-  @override
-  Range? getTrackedRange(String id) => _decorationsAreMissing();
-
-  @override
-  String? setTrackedRange(
-    String? id,
-    Range? newRange,
-    TrackedRangeStickiness newStickiness,
-  ) => _decorationsAreMissing();
+  static bool _hasLineHeight(IntervalNode node) =>
+      node.options.lineHeight != null;
 
   // endregion
 
@@ -1517,9 +1869,209 @@ class TextModel({
   String toString() => 'TextModel($uri)';
 }
 
+/// Changes the decorations of one owner, until [TextModel.changeDecorations] is
+/// over.
+class _DecorationsChangeAccessor(final TextModel _model, final int _ownerId)
+    implements IModelDecorationsChangeAccessor {
+  bool _isValid = true;
+
+  void _assertValid() {
+    if (!_isValid) {
+      throw BugIndicatingError('Invalid change accessor');
+    }
+  }
+
+  @override
+  String addDecoration(Range range, ModelDecorationOptions options) =>
+      deltaDecorations(const [], [
+        ModelDeltaDecoration(range: range, options: options),
+      ]).single;
+
+  @override
+  void changeDecoration(String id, Range newRange) {
+    _assertValid();
+    _model._changeDecoration(_ownerId, id, newRange);
+  }
+
+  @override
+  void changeDecorationOptions(String id, ModelDecorationOptions newOptions) {
+    _assertValid();
+    _model._changeDecorationOptions(_ownerId, id, newOptions);
+  }
+
+  @override
+  void removeDecoration(String id) => deltaDecorations([id], const []);
+
+  @override
+  List<String> deltaDecorations(
+    List<String> oldDecorations,
+    List<ModelDeltaDecoration> newDecorations,
+  ) {
+    _assertValid();
+    return _model._deltaDecorations(_ownerId, oldDecorations, newDecorations);
+  }
+}
+
+/// Which tree a decoration is in.
+enum _DecorationKind { other, overviewRuler, injectedText }
+
+extension on ModelDecorationOptions {
+  bool get _injectsText => after != null || before != null;
+
+  bool get _isInOverviewRuler => overviewRuler?.color != null;
+
+  /// Whether the view has to hear of the lines of the decoration.
+  bool get _affectsLines => _injectsText || lineHeight != null || affectsFont;
+
+  _DecorationKind get _kind => _injectsText
+      ? .injectedText
+      : _isInOverviewRuler
+      ? .overviewRuler
+      : .other;
+}
+
+/// The decorations of [_model] by the place of their ranges in the text.
+class _DecorationsTrees(final TextModel _model) {
+  final _trees = [for (final _ in _DecorationKind.values) IntervalTree()];
+
+  IntervalTree _treeOf(IntervalNode node) => _trees[node.options._kind.index];
+
+  void insert(IntervalNode node) => _treeOf(node).insert(node);
+
+  void delete(IntervalNode node) => _treeOf(node).delete(node);
+
+  Range rangeOf(IntervalNode node) {
+    if (node.cachedVersionId != _model._versionId) {
+      _treeOf(node).resolveNode(node, _model._versionId);
+    }
+    return _cachedRangeOf(node);
+  }
+
+  Range _cachedRangeOf(IntervalNode node) =>
+      node.range ??= _model._buffer.getRangeAt(
+        node.cachedAbsoluteStart,
+        node.cachedAbsoluteEnd - node.cachedAbsoluteStart,
+      );
+
+  /// Returns the decorations of [kinds] that touch [range], which has to be in
+  /// the text.
+  List<ModelDecoration> inRange(
+    Range range, {
+    required int ownerId,
+    List<_DecorationKind> kinds = _DecorationKind.values,
+    bool filterOutValidation = false,
+    bool filterFontDecorations = false,
+    bool onlyMarginDecorations = false,
+    bool Function(IntervalNode node)? where,
+  }) {
+    final buffer = _model._buffer;
+    final start = buffer.getOffsetAt(range.startLineNumber, range.startColumn);
+    final end = buffer.getOffsetAt(range.endLineNumber, range.endColumn);
+    return _decorations(
+      kinds,
+      (tree) => tree.intervalSearch(
+        start,
+        end,
+        filterOwnerId: ownerId,
+        filterOutValidation: filterOutValidation,
+        filterFontDecorations: filterFontDecorations,
+        cachedVersionId: _model._versionId,
+        onlyMarginDecorations: onlyMarginDecorations,
+      ),
+      where,
+    );
+  }
+
+  /// Returns all decorations of [kinds].
+  List<ModelDecoration> all({
+    required int ownerId,
+    List<_DecorationKind> kinds = _DecorationKind.values,
+    bool filterOutValidation = false,
+    bool filterFontDecorations = false,
+    bool onlyMarginDecorations = false,
+    bool Function(IntervalNode node)? where,
+  }) => _decorations(
+    kinds,
+    (tree) => tree.search(
+      filterOwnerId: ownerId,
+      filterOutValidation: filterOutValidation,
+      filterFontDecorations: filterFontDecorations,
+      cachedVersionId: _model._versionId,
+      onlyMarginDecorations: onlyMarginDecorations,
+    ),
+    where,
+  );
+
+  List<ModelDecoration> _decorations(
+    List<_DecorationKind> kinds,
+    List<IntervalNode> Function(IntervalTree tree) search,
+    bool Function(IntervalNode node)? where,
+  ) => [
+    for (final kind in kinds)
+      for (final node in search(_trees[kind.index]))
+        if (where == null || where(node))
+          ModelDecoration(
+            id: node.id,
+            ownerId: node.ownerId,
+            range: _cachedRangeOf(node),
+            options: node.options,
+          ),
+  ];
+
+  List<IntervalNode> nodesOf(int ownerId) => [
+    for (final tree in _trees) ...tree.collectNodesFromOwner(ownerId),
+  ];
+
+  void acceptChange(InternalModelContentChange change) {
+    for (final tree in _trees) {
+      tree.acceptReplace(
+        change.rangeOffset,
+        change.rangeLength,
+        change.text.length,
+        forceMoveMarkers: change.forceMoveMarkers,
+      );
+    }
+  }
+
+  /// Gives every node its range, for [moveToRanges].
+  void ensureRanges() => all(ownerId: 0);
+
+  /// Moves every node to its range, after the offsets in the text have changed
+  /// and the lines and columns have not.
+  void moveToRanges() {
+    final buffer = _model._buffer;
+    for (final tree in _trees) {
+      // The children come before their parent, which needs their `maxEnd`.
+      for (final node in tree.collectNodesPostOrder()) {
+        final range = node.range!;
+        final delta = node.cachedAbsoluteStart - node.start;
+        final start = buffer.getOffsetAt(
+          range.startLineNumber,
+          range.startColumn,
+        );
+        final end = buffer.getOffsetAt(range.endLineNumber, range.endColumn);
+        node
+          ..cachedAbsoluteStart = start
+          ..cachedAbsoluteEnd = end
+          ..cachedVersionId = _model._versionId
+          ..start = start - delta
+          ..end = end - delta
+          ..recomputeMaxEnd();
+      }
+    }
+  }
+}
+
+typedef _TellWhatDecorationsAffect = void Function(
+  Set<int> injectedTextLines,
+  Iterable<LineHeightChangingDecoration> lineHeights,
+  Iterable<LineFontChangingDecoration> fonts,
+);
+
 /// Fires once at the end for all that happens between [beginDeferredEmit] and
-/// [endDeferredEmit].
-class _DidChangeDecorationsEmitter() implements IDisposable {
+/// [endDeferredEmit], and calls [_beforeFire] before that.
+class _DidChangeDecorationsEmitter(final _TellWhatDecorationsAffect _beforeFire)
+    implements IDisposable {
   final _actual = Emitter<ModelDecorationsChangedEvent>();
   Event<ModelDecorationsChangedEvent> get event => _actual.event;
 
@@ -1527,20 +2079,55 @@ class _DidChangeDecorationsEmitter() implements IDisposable {
 
   int _deferredCount = 0;
   bool _shouldFireDeferred = false;
+  bool _affectsMinimap = false;
+  bool _affectsOverviewRuler = false;
+  bool _affectsGlyphMargin = false;
+  bool _affectsLineNumber = false;
 
-  // DECORATIONS: `record...` and `checkAffectedAndFire`, for what a change of
-  // the decorations themselves affects.
+  /// The lines whose injected text changes with the next event.
+  final injectedTextLines = <int>{};
+
+  // Of several changes of one line by one decoration the last one counts.
+  final _lineHeights =
+      <LineChangingDecorationKey, LineHeightChangingDecoration>{};
+  final _fonts = <LineChangingDecorationKey, LineFontChangingDecoration>{};
+
+  void recordLineHeight(LineHeightChangingDecoration change) =>
+      _lineHeights[change.key] = change;
+
+  void recordFont(LineFontChangingDecoration change) =>
+      _fonts[change.key] = change;
 
   void beginDeferredEmit() => _deferredCount++;
 
   void endDeferredEmit() {
     _deferredCount--;
-    if (_deferredCount == 0 && _shouldFireDeferred) {
-      _doFire();
+    if (_deferredCount == 0) {
+      if (_shouldFireDeferred) {
+        _doFire();
+      }
+      injectedTextLines.clear();
+      _lineHeights.clear();
+      _fonts.clear();
     }
   }
 
+  void checkAffectedAndFire(ModelDecorationOptions options) {
+    _affectsMinimap |= options.minimap != null;
+    _affectsOverviewRuler |= options._isInOverviewRuler;
+    _affectsGlyphMargin |= options.glyphMarginClassName != null;
+    _affectsLineNumber |= options.lineNumberClassName != null;
+    _tryFire();
+  }
+
   void fire() {
+    _affectsMinimap = true;
+    _affectsOverviewRuler = true;
+    _affectsGlyphMargin = true;
+    _tryFire();
+  }
+
+  void _tryFire() {
     if (_deferredCount == 0) {
       _doFire();
     } else {
@@ -1549,21 +2136,50 @@ class _DidChangeDecorationsEmitter() implements IDisposable {
   }
 
   void _doFire() {
-    // DECORATIONS: `handleBeforeFire`, for injected texts, heights and fonts.
-    _shouldFireDeferred = false;
-    _actual.fire(
-      const ModelDecorationsChangedEvent(
-        affectsMinimap: true,
-        affectsOverviewRuler: true,
-        affectsGlyphMargin: true,
-        affectsLineNumber: false,
-      ),
+    _beforeFire(injectedTextLines, _lineHeights.values, _fonts.values);
+    final event = ModelDecorationsChangedEvent(
+      affectsMinimap: _affectsMinimap,
+      affectsOverviewRuler: _affectsOverviewRuler,
+      affectsGlyphMargin: _affectsGlyphMargin,
+      affectsLineNumber: _affectsLineNumber,
     );
+    _shouldFireDeferred = false;
+    _affectsMinimap = false;
+    _affectsOverviewRuler = false;
+    _affectsGlyphMargin = false;
+    // The line numbers stay affected from the first decoration of one on, as
+    // upstream: `fire` does not know whether an edit has moved it.
+    _actual.fire(event);
   }
 
   @override
   void dispose() => _actual.dispose();
 }
+
+final _kTrackedRangeOptions = {
+  for (final (stickiness, description) in const [
+    (
+      TrackedRangeStickiness.alwaysGrowsWhenTypingAtEdges,
+      'tracked-range-always-grows-when-typing-at-edges',
+    ),
+    (
+      TrackedRangeStickiness.neverGrowsWhenTypingAtEdges,
+      'tracked-range-never-grows-when-typing-at-edges',
+    ),
+    (
+      TrackedRangeStickiness.growsOnlyWhenTypingBefore,
+      'tracked-range-grows-only-when-typing-before',
+    ),
+    (
+      TrackedRangeStickiness.growsOnlyWhenTypingAfter,
+      'tracked-range-grows-only-when-typing-after',
+    ),
+  ])
+    stickiness: ModelDecorationOptions(
+      description: description,
+      stickiness: stickiness,
+    ),
+};
 
 /// Fires one event at the end for all between [beginDeferredEmit] and
 /// [endDeferredEmit].
