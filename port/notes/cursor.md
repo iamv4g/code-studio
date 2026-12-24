@@ -36,6 +36,18 @@
 - **`executeCommands` of `command_executor.dart` is `CommandExecutor` of `cursor.ts`.** Overlapping commands are found in one pass; upstream searches all operations again for each command that loses. After an error it lets go of the selections that it tracks, upstream leaves them in the model. The scenario `cursorDelete` compares it with up to 6 cursors.
 - **`cut` sorts the selections by their starts, then by their ends.** Upstream compares the start of one with the end of the other. For selections that overlap both can come first, so the order depends on how V8 sorts: Node 24, Node 26 and VS Code 1.151.1 give three different ones for the same selections, and it decides which cursor loses. Selections only overlap when `multiCursorMergeOverlapping` is off. For all others the order is the same. So the scenarios give `cut` one selection in place of those that overlap, and a Dart test covers the order of the others.
 
+## Indentation (`languages/autoIndent.ts`, `enterAction.ts`, `commands/`)
+
+- **`AutoIndent` is an object** with what upstream passes to each function: the strategy and the service with the rules of the languages. `IndentConverter` is a value with the options of the text, upstream each caller builds an object of two functions.
+- **`ProcessedIndentRulesSupport` keeps the line it was asked for last.** The search upwards asks each line about up to four rules, and upstream takes the brackets out of its strings and comments again for each.
+- **`IndentationContext` makes each text when it is read.** Upstream makes all three, also when the rule needs one. Making them also makes the tokens of the lines, and with several languages in a text the result depends on that; so `getIndentForEnter` reads the text behind the range first.
+- **The rules for Enter count only for the line directly below** in `getGoodIndentForLine`, as upstream. Its comment says that blank lines between do not matter, but its loop begins with the inherited line, which has text. Changing that needs the owner.
+- **`ColumnSelectionPasteCommand` can paste an empty line in overtype mode.** Upstream throws "Unexpected negative delta" there. A line without text replaces nothing but the selection.
+- **`SurroundSelectionCommand` can have one empty text**, as upstream, and also two: then nothing changes.
+- **`trimTrailingWhitespace` returns ranges**, upstream edits without a text.
+- **The scenario `indentation`** compares all of this with languages that contain each other, with lines whose tokens are not made yet, and with several cursors.
+- **Left out here:** what typing does with these, which comes with `cursorTypeEditOperations.ts`, and the commands of `contrib/indentation`. Their tests, and those of `cursor.test.ts`, come with them.
+
 ## Commands (`browser/editorExtensions.ts`)
 
 - **A command is a constant object with the id of upstream**, not a class with a registration. `EditorCommand<T>` knows the type of its arguments. A contribution has its commands and keys as lists, such as `WordCommands.all` and `WordCommands.keyBindings`, and nothing registers itself when a file is loaded.

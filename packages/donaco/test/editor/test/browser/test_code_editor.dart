@@ -51,7 +51,7 @@ void withTestCodeEditor(
 /// An editor that shows each line of [model] as it is.
 class TestCodeEditor(
   final TextModel model,
-  ILanguageConfigurationService configurations, {
+  final ILanguageConfigurationService configurations, {
   EditorOptions? options,
 }) implements ICommandEditor {
   @override
