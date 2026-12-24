@@ -85,6 +85,10 @@ class ThemingRegistry([Iterable<ThemingParticipant> participants = const []]) {
 /// The styles that the participants give to class names in one theme.
 ///
 /// It does not have the class names of tokens and of their fonts.
+///
+/// It remembers every text that it was asked for, also one without a style,
+/// because a view asks for the same few again each time it paints. So a view
+/// lets go of it when the theme changes.
 class ClassStyles._(
   /// All rules in their order, for a view that writes CSS. A class name can
   /// have several.

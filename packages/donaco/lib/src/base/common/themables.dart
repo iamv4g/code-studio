@@ -4,7 +4,7 @@ import 'package:meta/meta.dart';
 ///
 /// The registered colors are `ColorIdentifier`s, which implement this class.
 @immutable
-class const ThemeColor(final String id) {
+interface class const ThemeColor(final String id) {
   @override
   bool operator ==(Object other) => other is ThemeColor && other.id == id;
 
