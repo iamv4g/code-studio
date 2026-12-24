@@ -1,29 +1,81 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
-/// An array that avoids being sparse by always filling up unused indices with a
-/// default value.
+import 'package:meta/meta.dart';
+
+/// A list with a value for every index: a default one where nothing was set.
+///
+/// The free room of the list is not at its end but where values were inserted
+/// or deleted last, so that the next change near that place moves little. What
+/// moves are not the values but their numbers: to move a reference costs the VM
+/// about ten times as much.
 class FixedArray<T>(final T _default) {
-  final List<T> _store = [];
+  /// The values, in the order in which they came. The first is the default.
+  late final List<T> _values = [_default];
 
-  T operator [](int index) => index < _store.length ? _store[index] : _default;
+  /// The values that the list refers to, which are not more than it needs.
+  @visibleForTesting
+  Iterable<T> get debugValues => _values;
+
+  /// The indexes of [_values] that are free again.
+  final List<int> _free = [];
+
+  /// The index in [_values] of each value before the gap, then the gap, which
+  /// holds only 0, and then those of the values behind it.
+  Int32List _numbers = Int32List(0);
+  int _gapStart = 0;
+
+  /// The index after the last value that was set.
+  int get length => _length;
+  int _length = 0;
+
+  int get _gapLength => _numbers.length - _length;
+
+  T operator [](int index) => index < _gapStart
+      ? _values[_numbers[index]]
+      : index < _length
+      ? _values[_numbers[index + _gapLength]]
+      : _default;
 
   void operator []=(int index, T value) {
-    while (index >= _store.length) {
-      _store.add(_default);
+    if (index >= _length) {
+      _moveGapTo(_length);
+      _reserve(index + 1 - _length);
+      _length = _gapStart = index + 1;
     }
-    _store[index] = value;
+    final place = index < _gapStart ? index : index + _gapLength;
+    final number = _numbers[place];
+    if (number != 0) {
+      _values[number] = value;
+    } else if (_free.isEmpty) {
+      _numbers[place] = _values.length;
+      _values.add(value);
+    } else {
+      _values[_numbers[place] = _free.removeLast()] = value;
+    }
   }
 
   /// Puts [newLength] default values in the place of [oldLength] values.
   void replace(int index, int oldLength, int newLength) {
-    if (index >= _store.length) {
+    if (index >= _length) {
       return;
     }
-    _store.replaceRange(
-      index,
-      math.min(index + oldLength, _store.length),
-      Iterable.generate(newLength, (_) => _default),
-    );
+    final end = math.min(index + oldLength, _length);
+    if (index == end && newLength == 0) {
+      return;
+    }
+
+    // Make the gap touch the old values, and let it swallow them.
+    _moveGapTo(_gapStart.clamp(index, end));
+    _clear(index, _gapStart);
+    final gapEnd = _gapStart + _gapLength;
+    _clear(gapEnd, gapEnd + end - _gapStart);
+    _length -= end - index;
+    _gapStart = index;
+
+    _reserve(newLength);
+    _length += newLength;
+    _gapStart += newLength;
   }
 
   void delete(int deleteIndex, int deleteCount) =>
@@ -31,4 +83,50 @@ class FixedArray<T>(final T _default) {
 
   void insert(int insertIndex, int insertCount) =>
       replace(insertIndex, 0, insertCount);
+
+  /// Lets go of the values whose numbers are from [start] to [end].
+  void _clear(int start, int end) {
+    for (var i = start; i < end; i++) {
+      final number = _numbers[i];
+      if (number != 0) {
+        _numbers[i] = 0;
+        _values[number] = _default;
+        _free.add(number);
+      }
+    }
+  }
+
+  void _moveGapTo(int index) {
+    final gapLength = _gapLength;
+    final gapEnd = _gapStart + gapLength;
+    if (index < _gapStart) {
+      final moved = _gapStart - index;
+      _numbers
+        ..setRange(gapEnd - moved, gapEnd, _numbers, index)
+        ..fillRange(index, math.min(_gapStart, index + gapLength), 0);
+    } else if (index > _gapStart) {
+      _numbers
+        ..setRange(_gapStart, index, _numbers, gapEnd)
+        ..fillRange(math.max(gapEnd, index), index + gapLength, 0);
+    }
+    _gapStart = index;
+  }
+
+  /// Makes the gap at least [count] long.
+  void _reserve(int count) {
+    if (_gapLength >= count) {
+      return;
+    }
+    final needed = _length + count;
+    final numbers = Int32List(needed + (needed >> 1) + 8);
+    numbers
+      ..setRange(0, _gapStart, _numbers)
+      ..setRange(
+        numbers.length - (_length - _gapStart),
+        numbers.length,
+        _numbers,
+        _gapStart + _gapLength,
+      );
+    _numbers = numbers;
+  }
 }
