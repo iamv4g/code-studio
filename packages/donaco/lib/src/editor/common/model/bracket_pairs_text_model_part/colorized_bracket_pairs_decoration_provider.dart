@@ -12,6 +12,17 @@ import '../text_model.dart';
 /// The decorations change with `onDidChange` of the brackets of the model.
 class ColorizedBracketPairsDecorationProvider(final ITextModel _textModel)
     implements IDecorationProvider {
+  /// Makes the tree of the brackets if there is none yet.
+  ///
+  /// That fires `onDidChange` of the brackets, whose listeners can edit the text
+  /// or change its options. So a query of the model calls this before it reads
+  /// anything. Afterwards the query itself fires nothing.
+  void prepare() {
+    if (_textModel.options.bracketPairColorizationOptions.enabled) {
+      _textModel.bracketPairs.getBracketsInRange(const Range(1, 1, 1, 1));
+    }
+  }
+
   @override
   List<ModelDecoration> getDecorationsInRange(
     Range range, {

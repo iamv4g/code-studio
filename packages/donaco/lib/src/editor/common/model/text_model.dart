@@ -1769,6 +1769,7 @@ class TextModel({
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
   }) {
+    _bracketDecorations.prepare();
     final endLine = endLineNumber.clamp(1, lineCount);
     final range = Range(
       startLineNumber.clamp(1, lineCount),
@@ -1802,6 +1803,9 @@ class TextModel({
     bool onlyMinimapDecorations = false,
     bool onlyMarginDecorations = false,
   }) {
+    if (!onlyMinimapDecorations) {
+      _bracketDecorations.prepare();
+    }
     final validated = validateRange(range);
     return _decorationsTrees.inRange(
         validated,
@@ -1830,15 +1834,17 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-  }) =>
-      _decorationsTrees.all(
-          ownerId: ownerId,
-          filterOutValidation: filterOutValidation,
-          filterFontDecorations: filterFontDecorations,
-        )
-        ..addAll(_bracketDecorations.getAllDecorations())
-        // Those of the fonts come even with filterFontDecorations, as upstream.
-        ..addAll(_fontDecorations.getAllDecorations(ownerId: ownerId));
+  }) {
+    _bracketDecorations.prepare();
+    return _decorationsTrees.all(
+        ownerId: ownerId,
+        filterOutValidation: filterOutValidation,
+        filterFontDecorations: filterFontDecorations,
+      )
+      ..addAll(_bracketDecorations.getAllDecorations())
+      // Those of the fonts come even with filterFontDecorations, as upstream.
+      ..addAll(_fontDecorations.getAllDecorations(ownerId: ownerId));
+  }
 
   @override
   List<ModelDecoration> getAllMarginDecorations({int ownerId = 0}) =>

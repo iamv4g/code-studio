@@ -168,17 +168,40 @@ function readAllBrackets(model: TextModel): unknown {
 }
 
 /**
- * Gives the colors of brackets two rules of the port, which port/notes/model.md explains:
+ * Gives the colors of brackets three rules of the port, which port/notes/model.md explains:
  * - They follow the options of the model at once. Upstream tells the listeners of the decorations first, who still get
  *   the colors of the old options, and throws when one of them disposes of the model. This only acts inside of such a
  *   listener.
  * - All decorations include the brackets of the last line, which upstream leaves out.
+ * - A query makes the tree of the brackets before it reads anything. Upstream makes it in the middle, so that the other
+ *   decorations are in the wrong places when a listener edits the text then. This only acts in the first query.
  */
 export function followOptions(model: TextModel): void {
 	const provider = model['_decorationProvider'];
 	Object.defineProperty(provider, 'colorizationOptions', { get: () => model['_options'].bracketPairColorizationOptions, set: () => { } });
 	provider.handleDidChangeOptions = () => { };
 	provider.getAllDecorations = ownerId => provider.getDecorationsInRange(model.getFullModelRange(), ownerId);
+
+	const prepare = () => {
+		if (model.getOptions().bracketPairColorizationOptions.enabled) {
+			model.bracketPairs.getBracketsInRange(new Range(1, 1, 1, 1));
+		}
+	};
+	const { getLinesDecorations, getDecorationsInRange, getAllDecorations } = model;
+	model.getLinesDecorations = (...args) => {
+		prepare();
+		return getLinesDecorations.apply(model, args);
+	};
+	model.getDecorationsInRange = (...args) => {
+		if (!args[4]) {
+			prepare();
+		}
+		return getDecorationsInRange.apply(model, args);
+	};
+	model.getAllDecorations = (...args) => {
+		prepare();
+		return getAllDecorations.apply(model, args);
+	};
 }
 
 const rangesOf = (model: TextModel, { ids }: Decorations) =>
@@ -614,21 +637,20 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 		}
 		default: {
 			const range = ranges[0] ?? model.getFullModelRange();
-			const valid = model.validateRange(range);
+			// The first query can have a listener that changes the text: each answer is shown at once.
+			const valid = () => model.validateRange(range);
 			return [
-				...[
-					model.getDecorationsInRange(range, owner, has(8), has(16), has(4), has(32)),
-					model.getLinesDecorations(range.startLineNumber, range.endLineNumber, owner, has(8), has(16)),
-					model.getLineDecorations(range.startLineNumber, owner),
-					model.getAllDecorations(owner, has(8), has(16)),
-					model.getAllMarginDecorations(owner),
-					model.getOverviewRulerDecorations(owner, has(8), has(16)),
-					model.getInjectedTextDecorations(owner),
-					model.getCustomLineHeightsDecorations(owner),
-					model.getCustomLineHeightsDecorationsInRange(range, owner),
-					model.getFontDecorationsInRange(valid, owner),
-				].map(showDecorations),
-				model.getLineInjectedText(valid.startLineNumber, owner).map(text => [text.ownerId, text.lineNumber, text.column, text.options.content, text.order]),
+				showDecorations(model.getDecorationsInRange(range, owner, has(8), has(16), has(4), has(32))),
+				showDecorations(model.getLinesDecorations(range.startLineNumber, range.endLineNumber, owner, has(8), has(16))),
+				showDecorations(model.getLineDecorations(range.startLineNumber, owner)),
+				showDecorations(model.getAllDecorations(owner, has(8), has(16))),
+				showDecorations(model.getAllMarginDecorations(owner)),
+				showDecorations(model.getOverviewRulerDecorations(owner, has(8), has(16))),
+				showDecorations(model.getInjectedTextDecorations(owner)),
+				showDecorations(model.getCustomLineHeightsDecorations(owner)),
+				showDecorations(model.getCustomLineHeightsDecorationsInRange(range, owner)),
+				showDecorations(model.getFontDecorationsInRange(valid(), owner)),
+				model.getLineInjectedText(valid().startLineNumber, owner).map(text => [text.ownerId, text.lineNumber, text.column, text.options.content, text.order]),
 			];
 		}
 	}

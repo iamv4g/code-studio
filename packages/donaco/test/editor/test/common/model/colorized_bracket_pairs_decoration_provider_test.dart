@@ -217,6 +217,72 @@ void main() {
       ]);
     });
 
+    for (final (name, query)
+        in <(String, List<ModelDecoration> Function(TextModel))>[
+          ('all', (model) => model.getAllDecorations()),
+          (
+            'of a range',
+            (model) => model.getDecorationsInRange(const Range(1, 1, 1, 6)),
+          ),
+          ('of lines', (model) => model.getLinesDecorations(1, 1)),
+        ]) {
+      test('$name are right when a listener of the first query edits', () {
+        final model = create('{()}')
+          ..deltaDecorations(const [], [
+            ModelDeltaDecoration(
+              range: const Range(1, 2, 1, 3),
+              options: ModelDecorationOptions(description: 'own'),
+            ),
+          ]);
+        var changes = 0;
+        store.add(
+          model.onDidChangeDecorations.listen((_) {
+            if (changes++ == 0) {
+              colorize(model, pools: true);
+              model.applyEdits(const [
+                SingleEditOperation(range: Range(1, 1, 1, 1), text: 'X'),
+              ]);
+            }
+          }),
+        );
+
+        expect(show(model, query(model)), [
+          '( null',
+          '{ bracket-highlighting-0',
+          '( bracket-highlighting-0',
+          ') bracket-highlighting-0',
+          '} bracket-highlighting-0',
+        ]);
+      });
+    }
+
+    test('are not prepared for the minimap or without colors', () {
+      final model = create('()');
+      var changes = 0;
+      store.add(model.bracketPairs.onDidChange.listen((_) => changes++));
+
+      model.getDecorationsInRange(
+        const Range(1, 1, 1, 3),
+        onlyMinimapDecorations: true,
+      );
+      colorize(model, enabled: false);
+      model.getAllDecorations();
+
+      expect(changes, 0);
+    });
+
+    test('change before the listeners of the options hear of them', () {
+      final model = create('()')..getAllDecorations();
+      final events = <String>[];
+      store
+        ..add(model.onDidChangeOptions.listen((_) => events.add('options')))
+        ..add(model.onDidChangeDecorations.listen((_) => events.add('colors')));
+
+      colorize(model, enabled: false);
+
+      expect(events, ['colors', 'options']);
+    });
+
     test('a listener can dispose of the model when the options change', () {
       final model = create('()');
       expect(model.getAllDecorations(), hasLength(2));

@@ -681,7 +681,8 @@ class _Operation(
     ];
     final range = allRanges.firstOrNull ?? model.fullModelRange;
     final Range(:startLineNumber, :endLineNumber) = range;
-    final valid = model.validateRange(range);
+    // The first query can have a listener that changes the text.
+    Range valid() => model.validateRange(range);
     return [
       show(
         model.getDecorationsInRange(
@@ -721,10 +722,10 @@ class _Operation(
       show(model.getInjectedTextDecorations(ownerId: owner)),
       show(model.getCustomLineHeightsDecorations(ownerId: owner)),
       show(model.getCustomLineHeightsDecorationsInRange(range, ownerId: owner)),
-      show(model.getFontDecorationsInRange(valid, ownerId: owner)),
+      show(model.getFontDecorationsInRange(valid(), ownerId: owner)),
       [
         for (final text in model.getLineInjectedText(
-          valid.startLineNumber,
+          valid().startLineNumber,
           ownerId: owner,
         ))
           [
