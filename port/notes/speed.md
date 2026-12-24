@@ -58,6 +58,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **Other questions about brackets, on the VM:** the first tree with tokens takes 1.1 to 1.2 times as long. In 100 lines, to match a bracket takes 1.2 times and to find the next and the last one 1.1 times.
 - **The guides of the indentation:** 1.2 to 1.5 times as long. On the VM each line is copied to read its first characters, see [model.md](model.md). It needs a new member of the text buffer. Not looked at on the web.
 - **To ask for brackets on the web:** up to 1.9 times as long, 1 to 7 µs more for each question. Typing with brackets is faster than upstream in total. No profile yet.
+- **The colors of brackets, on the web:** 1.1 times as long for the 50 lines that a view shows, 2 µs, and 1.1 to 1.25 times line by line. It does not grow with the file. The profile, line by line in 100 lines, puts it into the walk through the tree of brackets, `_BracketCollector`: about 46 µs against 33 in upstream, and all else takes as long as there. Seen in the walk: a hash table for each question with the texts of the open brackets (10% of the whole time), the division that takes a `Length` apart (6%), and the check of a cast to `ClosingBracketKind` (3%).
 - **Brackets in a text of more than 5 million characters,** which has no tree: 3 to 5 times as long on the VM. For the brackets around a position it is 5 times on the web too, 4 µs for each question. The search uses the regular expressions of `RichEditBrackets`.
 - **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization". Measure the whole path of an edit again when the tokenizer and the brackets hang in it: the rows of `text_model` have neither.
 - **To move the cursors:** 1.35 to 1.5 times as long on the VM and 1.1 to 1.2 times on the web, for each cursor and key 0.35 to 0.5 µs more on the VM. It does not grow with the file. Where the time goes on the VM, with 1000 cursors in 2000 lines, as the best of 60 rounds, port and upstream: to set the states 995 and 682 ns, and in it the tracked range 236 and 148, a valid range 133 and 88, a valid position 80 and 34; to find the place on the right 189 and 94, of which the copy of the line is 95 and 26. Ideas for the text model: a valid position without a new object for the clamped one, and the character beside a cursor without the text of its line.
@@ -287,6 +288,19 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 | 100000 lines: the guides of the brackets of 50 lines | 28148.3 | 27146.4 | 31550.3 | 0.96 | 1.12 |
 | 100000 lines: match a bracket without a tree, for each line | 207.1 | 684.5 | 248.9 | 3.31 | 1.20 |
 | 100000 lines: the brackets around, without a tree | 792.5 | 3897.9 | 3819.4 | 4.92 | 4.82 |
+
+The colors of the brackets of 50 lines. A view asks for all that it shows at once; a hover, the light bulb and the inlay hints ask for a single line. 3 runs in turn, load 3.9 before and 8.1 after, spread up to 16% for upstream and 5% for the port:
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: at once | 21597.9 | 10516.9 | 23565.5 | 0.49 | 1.09 |
+| 100 lines: line by line | 57499.6 | 33831.4 | 72023.9 | 0.59 | 1.25 |
+| 10000 lines: at once | 22435.8 | 10485.7 | 24307.8 | 0.47 | 1.08 |
+| 10000 lines: line by line | 75317.2 | 36341.5 | 82942.0 | 0.48 | 1.10 |
+| 100000 lines: at once | 22487.4 | 10497.9 | 24867.0 | 0.47 | 1.11 |
+| 100000 lines: line by line | 79860.0 | 36750.3 | 87072.3 | 0.46 | 1.09 |
+
+Before, each line asked three times whether the text is short enough for a tree, which reads the length of the whole text. Line by line that took 1.27 to 1.50 times as long as upstream on the web, and 0.60 to 0.78 on the VM. Now it asks once, and a second time only after the text has changed.
 
 ### Decorations
 

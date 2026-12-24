@@ -8,6 +8,7 @@ import '../../base/common/event.dart';
 import '../../base/common/lifecycle.dart';
 import '../../base/common/themables.dart';
 import '../../base/common/uri.dart';
+import '../../platform/theme/common/theme_service.dart';
 import '../../platform/undo_redo/common/undo_redo.dart';
 import 'core/edit_operation.dart';
 import 'core/edits/text_edit.dart';
@@ -101,7 +102,15 @@ class const DecorationOptions({
 
   /// The color to render with a dark theme, or null for [color].
   final DecorationColor? darkColor,
-});
+}) {
+  /// The color to render with [theme], or null for none.
+  EditorColor? getColor(IColorTheme theme) =>
+      switch (theme.type.isDark ? darkColor ?? color : color) {
+        ThemeDecorationColor(:final color) => theme.getColor(color),
+        FixedDecorationColor(:final color) => color,
+        null => null,
+      };
+}
 
 class const ModelDecorationGlyphMarginOptions({
   /// The position in the glyph margin.

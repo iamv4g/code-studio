@@ -34,6 +34,7 @@ import '../tokenization_text_model_part.dart';
 import '../tokens/line_tokens.dart';
 import '../view_model.dart';
 import 'bracket_pairs_text_model_part/bracket_pairs_impl.dart';
+import 'bracket_pairs_text_model_part/colorized_bracket_pairs_decoration_provider.dart';
 import 'decoration_provider.dart';
 import 'edit_stack.dart';
 import 'guides_text_model_part.dart';
@@ -194,8 +195,11 @@ class TextModel({
     registerDisposable(_guides);
 
     registerDisposable(
+      _bracketPairs.onDidChange.listen((_) => _tellAboutComputedDecorations()),
+    );
+    registerDisposable(
       _fontDecorations.onDidChangeLineHeight.listen(
-        (changes) => _tellAboutFontDecorations(
+        (changes) => _tellAboutComputedDecorations(
           () => _fireOnDidChangeLineHeight(changes),
         ),
       ),
@@ -203,7 +207,7 @@ class TextModel({
     registerDisposable(
       _fontDecorations.onDidChangeFont.listen(
         (changes) =>
-            _tellAboutFontDecorations(() => _fireOnDidChangeFont(changes)),
+            _tellAboutComputedDecorations(() => _fireOnDidChangeFont(changes)),
       ),
     );
 
@@ -327,6 +331,10 @@ class TextModel({
   );
   @override
   IBracketPairsTextModelPart get bracketPairs => _bracketPairs;
+
+  late final _bracketDecorations = ColorizedBracketPairsDecorationProvider(
+    this,
+  );
 
   late final _guides = GuidesTextModelPart(this, _languageConfigurationService);
   @override
@@ -1451,12 +1459,13 @@ class TextModel({
     );
   }
 
-  /// The fonts of tokens are decorations that no tree has.
-  void _tellAboutFontDecorations(void Function() fire) {
+  /// The colors of brackets and the fonts of tokens are decorations that no
+  /// tree has.
+  void _tellAboutComputedDecorations([void Function()? fire]) {
     _onDidChangeDecorations
       ..beginDeferredEmit()
       ..fire();
-    fire();
+    fire?.call();
     _onDidChangeDecorations.endDeferredEmit();
   }
 
@@ -1742,15 +1751,23 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-  }) => lineNumber < 1 || lineNumber > lineCount
-      ? []
-      : getLinesDecorations(
-          lineNumber,
-          lineNumber,
-          ownerId: ownerId,
-          filterOutValidation: filterOutValidation,
-          filterFontDecorations: filterFontDecorations,
-        );
+  }) {
+    bool isInText() => lineNumber >= 1 && lineNumber <= lineCount;
+    if (!isInText()) {
+      return [];
+    }
+    _bracketDecorations.prepare();
+    // A listener can have removed the line.
+    return isInText()
+        ? getLinesDecorations(
+            lineNumber,
+            lineNumber,
+            ownerId: ownerId,
+            filterOutValidation: filterOutValidation,
+            filterFontDecorations: filterFontDecorations,
+          )
+        : [];
+  }
 
   @override
   List<ModelDecoration> getLinesDecorations(
@@ -1760,6 +1777,7 @@ class TextModel({
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
   }) {
+    _bracketDecorations.prepare();
     final endLine = endLineNumber.clamp(1, lineCount);
     final range = Range(
       startLineNumber.clamp(1, lineCount),
@@ -1768,17 +1786,19 @@ class TextModel({
       getLineMaxColumn(endLine),
     );
     return _decorationsTrees.inRange(
-      range,
-      ownerId: ownerId,
-      filterOutValidation: filterOutValidation,
-      filterFontDecorations: filterFontDecorations,
-    )..addAll(
-      _fontDecorations.getDecorationsInRange(
         range,
         ownerId: ownerId,
+        filterOutValidation: filterOutValidation,
         filterFontDecorations: filterFontDecorations,
-      ),
-    );
+      )
+      ..addAll(_bracketDecorations.getDecorationsInRange(range))
+      ..addAll(
+        _fontDecorations.getDecorationsInRange(
+          range,
+          ownerId: ownerId,
+          filterFontDecorations: filterFontDecorations,
+        ),
+      );
   }
 
   @override
@@ -1787,24 +1807,34 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-    // Not read, as upstream, where the minimap sorts out what it renders.
+    // Only read for the brackets, as upstream: the minimap sorts out the others.
     bool onlyMinimapDecorations = false,
     bool onlyMarginDecorations = false,
   }) {
+    if (!onlyMinimapDecorations) {
+      _bracketDecorations.prepare();
+    }
     final validated = validateRange(range);
     return _decorationsTrees.inRange(
-      validated,
-      ownerId: ownerId,
-      filterOutValidation: filterOutValidation,
-      filterFontDecorations: filterFontDecorations,
-      onlyMarginDecorations: onlyMarginDecorations,
-    )..addAll(
-      _fontDecorations.getDecorationsInRange(
         validated,
         ownerId: ownerId,
+        filterOutValidation: filterOutValidation,
         filterFontDecorations: filterFontDecorations,
-      ),
-    );
+        onlyMarginDecorations: onlyMarginDecorations,
+      )
+      ..addAll(
+        _bracketDecorations.getDecorationsInRange(
+          validated,
+          onlyMinimapDecorations: onlyMinimapDecorations,
+        ),
+      )
+      ..addAll(
+        _fontDecorations.getDecorationsInRange(
+          validated,
+          ownerId: ownerId,
+          filterFontDecorations: filterFontDecorations,
+        ),
+      );
   }
 
   @override
@@ -1812,12 +1842,17 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-  }) => _decorationsTrees.all(
-    ownerId: ownerId,
-    filterOutValidation: filterOutValidation,
-    filterFontDecorations: filterFontDecorations,
-    // Those of the fonts come even then, as upstream.
-  )..addAll(_fontDecorations.getAllDecorations(ownerId: ownerId));
+  }) {
+    _bracketDecorations.prepare();
+    return _decorationsTrees.all(
+        ownerId: ownerId,
+        filterOutValidation: filterOutValidation,
+        filterFontDecorations: filterFontDecorations,
+      )
+      ..addAll(_bracketDecorations.getAllDecorations())
+      // Those of the fonts come even with filterFontDecorations, as upstream.
+      ..addAll(_fontDecorations.getAllDecorations(ownerId: ownerId));
+  }
 
   @override
   List<ModelDecoration> getAllMarginDecorations({int ownerId = 0}) =>

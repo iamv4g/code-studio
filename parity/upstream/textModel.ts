@@ -114,7 +114,7 @@ interface Input {
 	language: string;
 	verifies: boolean;
 	start: [number, number, number][];
-	options: { tabSize: number; indentSize: number | null; insertSpaces: boolean; detectIndentation: boolean; trimAutoWhitespace: boolean; crlf: boolean };
+	options: { tabSize: number; indentSize: number | null; insertSpaces: boolean; detectIndentation: boolean; trimAutoWhitespace: boolean; crlf: boolean; colorized: boolean; independent: boolean };
 	reads: boolean;
 	actions: [string, number, string][];
 	operations: Operation[];
@@ -167,11 +167,55 @@ function readAllBrackets(model: TextModel): unknown {
 	}
 }
 
+/**
+ * Gives the colors of brackets three rules of the port, which port/notes/model.md explains:
+ * - They follow the options of the model at once. Upstream tells the listeners of the decorations first, who still get
+ *   the colors of the old options, and throws when one of them disposes of the model. This only acts inside of such a
+ *   listener.
+ * - All decorations include the brackets of the last line, which upstream leaves out.
+ * - A query makes the tree of the brackets before it reads anything. Upstream makes it in the middle, so that the other
+ *   decorations are in the wrong places when a listener edits the text then. This only acts in a query that makes
+ *   the tree, which is the first one.
+ */
+export function followOptions(model: TextModel): void {
+	const provider = model['_decorationProvider'];
+	Object.defineProperty(provider, 'colorizationOptions', { get: () => model['_options'].bracketPairColorizationOptions, set: () => { } });
+	provider.handleDidChangeOptions = () => { };
+	provider.getAllDecorations = ownerId => provider.getDecorationsInRange(model.getFullModelRange(), ownerId);
+
+	const prepare = () => {
+		if (model.getOptions().bracketPairColorizationOptions.enabled) {
+			model.bracketPairs.getBracketsInRange(new Range(1, 1, 1, 1));
+		}
+	};
+	const { getLineDecorations, getLinesDecorations, getDecorationsInRange, getAllDecorations } = model;
+	model.getLineDecorations = (...args) => {
+		if (args[0] >= 1 && args[0] <= model.getLineCount()) {
+			prepare();
+		}
+		return getLineDecorations.apply(model, args);
+	};
+	model.getLinesDecorations = (...args) => {
+		prepare();
+		return getLinesDecorations.apply(model, args);
+	};
+	model.getDecorationsInRange = (...args) => {
+		if (!args[4]) {
+			prepare();
+		}
+		return getDecorationsInRange.apply(model, args);
+	};
+	model.getAllDecorations = (...args) => {
+		prepare();
+		return getAllDecorations.apply(model, args);
+	};
+}
+
 const rangesOf = (model: TextModel, { ids }: Decorations) =>
 	model.isDisposed() ? null : ids.map(id => String(model.getDecorationRange(id)));
 
-/** The number of a decoration in its model, without that of the model. The fonts of tokens are counted over all models. */
-const numberOf = (id: string) => id.startsWith('tokenization-font-') ? 'font' : Number(id.split(';')[1]);
+/** The number of a decoration in its model, without that of the model. The fonts of tokens are counted over all models, and a bracket has no number. */
+const numberOf = (id: string) => id.startsWith('tokenization-font-') ? 'font' : id.startsWith('bracket') ? id : Number(id.split(';')[1]);
 
 function optionsOf(code: number): IModelDecorationOptions {
 	const has = (bit: number) => (code & bit) !== 0;
@@ -248,20 +292,17 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 
 	const tokens: Tokens = { background: null, view: null };
 	registerTokenizers(log, store, input.verifies, tokens);
-	const { crlf, indentSize, ...options } = input.options;
+	const { crlf, indentSize, colorized, independent, ...options } = input.options;
 	const model = new TextModel(input.text, input.language, {
 		...options,
 		indentSize: indentSize ?? 'tabSize',
 		defaultEOL: crlf ? 2 : 1,
 		isForSimpleWidget: false,
 		largeFileOptimizations: true,
-		bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
+		bracketPairColorizationOptions: { enabled: colorized, independentColorPoolPerBracketType: independent },
 	}, null, undoRedoService, languageService, configurations, instantiationService);
 	store.add(model);
-	// The port does not have the colors of brackets yet. Upstream tells here that decorations change with the brackets,
-	// and throws when a listener of the brackets disposes of the model while its options change.
-	model['_decorationProvider']['onDidChangeEmitter'].fire = () => { };
-	model['_decorationProvider'].handleDidChangeOptions = () => { };
+	followOptions(model);
 
 	const state = () => model.isDisposed() ? 'disposed' : [
 		model.getVersionId(), model.getAlternativeVersionId(), model.getValue(), model.canUndo(), model.canRedo(),
@@ -415,6 +456,7 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 				indentSize: has(2) ? (has(8) ? 'tabSize' : 1 + (flags >> 4)) : undefined,
 				insertSpaces: has(4) ? has(8) : undefined,
 				trimAutoWhitespace: has(16) ? has(8) : undefined,
+				bracketColorizationOptions: has(32) ? { enabled: has(1), independentColorPoolPerBracketType: has(2) } : undefined,
 			});
 			const { tabSize, indentSize, originalIndentSize, insertSpaces, trimAutoWhitespace, defaultEOL } = model.getOptions();
 			const formatting = model.getFormattingOptions();
@@ -602,21 +644,20 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 		}
 		default: {
 			const range = ranges[0] ?? model.getFullModelRange();
-			const valid = model.validateRange(range);
+			// The first query can have a listener that changes the text: each answer is shown at once.
+			const valid = () => model.validateRange(range);
 			return [
-				...[
-					model.getDecorationsInRange(range, owner, has(8), has(16), false, has(32)),
-					model.getLinesDecorations(range.startLineNumber, range.endLineNumber, owner, has(8), has(16)),
-					model.getLineDecorations(range.startLineNumber, owner),
-					model.getAllDecorations(owner, has(8), has(16)),
-					model.getAllMarginDecorations(owner),
-					model.getOverviewRulerDecorations(owner, has(8), has(16)),
-					model.getInjectedTextDecorations(owner),
-					model.getCustomLineHeightsDecorations(owner),
-					model.getCustomLineHeightsDecorationsInRange(range, owner),
-					model.getFontDecorationsInRange(valid, owner),
-				].map(showDecorations),
-				model.getLineInjectedText(valid.startLineNumber, owner).map(text => [text.ownerId, text.lineNumber, text.column, text.options.content, text.order]),
+				showDecorations(model.getDecorationsInRange(range, owner, has(8), has(16), has(4), has(32))),
+				showDecorations(model.getLinesDecorations(range.startLineNumber, range.endLineNumber, owner, has(8), has(16))),
+				showDecorations(model.getLineDecorations(range.startLineNumber, owner)),
+				showDecorations(model.getAllDecorations(owner, has(8), has(16))),
+				showDecorations(model.getAllMarginDecorations(owner)),
+				showDecorations(model.getOverviewRulerDecorations(owner, has(8), has(16))),
+				showDecorations(model.getInjectedTextDecorations(owner)),
+				showDecorations(model.getCustomLineHeightsDecorations(owner)),
+				showDecorations(model.getCustomLineHeightsDecorationsInRange(range, owner)),
+				showDecorations(model.getFontDecorationsInRange(valid(), owner)),
+				model.getLineInjectedText(valid().startLineNumber, owner).map(text => [text.ownerId, text.lineNumber, text.column, text.options.content, text.order]),
 			];
 		}
 	}

@@ -5,6 +5,7 @@ import { EncodedTokenizationResult, IBackgroundTokenizationStore, IState, Tokeni
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
 import { ILanguageConfigurationService, ResolvedLanguageConfiguration } from '../../upstream/src/vs/editor/common/languages/languageConfigurationRegistry.js';
 import { BracketPairsTextModelPart } from '../../upstream/src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.js';
+import { IModelDecoration } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { HorizontalGuidesState } from '../../upstream/src/vs/editor/common/textModelGuides.js';
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
@@ -138,7 +139,31 @@ for (const lines of [100, 10000, 100000]) {
 	measure(`${name}: match a bracket without a tree, for each line`, lines, () => keep(limited.matchBracket(new Position(1, 13))![1].startLineNumber));
 	measure(`${name}: the brackets around, without a tree`, 1, () => keep(limited.findEnclosingBrackets(position)![0].startColumn));
 
+	model.updateOptions({ bracketColorizationOptions: { enabled: true, independentColorPoolPerBracketType: false } });
+	const readColorsOf = (decorations: IModelDecoration[]) => {
+		let count = 0;
+		for (const decoration of decorations) {
+			count += decoration.range.startColumn + decoration.options.inlineClassName!.length;
+		}
+		return count;
+	};
+	// As a view reads what it shows.
+	const readColors = () => readColorsOf(model.getDecorationsInRange(visible));
+	// As a hover reads the line below it.
+	const readColorsByLine = () => {
+		let count = 0;
+		for (let line = first; line <= last; line++) {
+			count += readColorsOf(model.getLineDecorations(line));
+		}
+		return count;
+	};
+	keep(readColors() + readColorsByLine());
+	measure(`${name}: the colors of the brackets of 50 lines`, 1, () => keep(readColors()));
+	measure(`${name}: the colors of the brackets of 50 lines, line by line`, 1, () => keep(readColorsByLine()));
+
 	check(name, [
+		readColors(),
+		readColorsByLine(),
 		readBrackets(),
 		readGuides(),
 		brackets.getBracketPairsInRange(visible).toArray().length,

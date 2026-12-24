@@ -66,6 +66,7 @@ class TextModelBracketsScenario extends Scenario {
     'configurations': [for (var i = 0; i < 3; i++) _configuration(rng)],
     'tabSize': 1 + rng.below(5),
     'indentSize': 1 + rng.below(5),
+    'colorized': rng.below(4) > 0,
     'independent': rng.below(2) == 0,
     'maxLength': const [0, 0, 20, 60][rng.below(4)],
     'operations': [
@@ -123,7 +124,7 @@ class TextModelBracketsScenario extends Scenario {
             isForSimpleWidget: false,
             largeFileOptimizations: true,
             bracketPairColorizationOptions: (
-              enabled: false,
+              enabled: input['colorized']! as bool,
               independentColorPoolPerBracketType: input['independent']! as bool,
             ),
           ),
@@ -148,6 +149,9 @@ class TextModelBracketsScenario extends Scenario {
       store
         ..add(model.bracketPairs.onDidChange.listen((_) => log.add('changed')))
         ..add(limited.onDidChange.listen((_) => log.add('limited changed')))
+        ..add(
+          model.onDidChangeDecorations.listen((_) => log.add('decorations')),
+        )
         ..add(model.onDidChangeContent.listen(limited.handleDidChangeContent))
         ..add(model.onDidChangeTokens.listen(tokenEvents.add))
         ..add(model.onDidChangeOptions.listen(limited.handleDidChangeOptions))
@@ -214,7 +218,7 @@ class TextModelBracketsScenario extends Scenario {
               tabSize: 1 + (flags & 3),
               indentSize: .new(1 + (flags >> 2 & 3)),
               bracketColorizationOptions: (
-                enabled: false,
+                enabled: flags & 96 != 0,
                 independentColorPoolPerBracketType: flags & 16 != 0,
               ),
             );
@@ -242,6 +246,7 @@ class TextModelBracketsScenario extends Scenario {
             result = [
               readBrackets(model.bracketPairs, range, flags),
               readBrackets(limited, range, flags),
+              _readColors(model, range),
               readGuides(model, range, flags),
             ];
         }
@@ -254,6 +259,7 @@ class TextModelBracketsScenario extends Scenario {
       log.addAll([
         readBrackets(model.bracketPairs, range, 0),
         readBrackets(limited, range, 0),
+        _readColors(model, range),
         readGuides(model, range, 0),
       ]);
       return log;
@@ -263,6 +269,18 @@ class TextModelBracketsScenario extends Scenario {
     }
   }
 }
+
+/// The class names of the brackets in [range] and in the whole text.
+Object _readColors(TextModel model, Range range) => [
+  for (final decorations in [
+    model.getDecorationsInRange(range),
+    model.getAllDecorations(),
+  ])
+    [
+      for (final ModelDecoration(:id, :range, :options) in decorations)
+        [id, '$range', options.inlineClassName],
+    ],
+];
 
 /// All that [part] tells about the brackets around [range].
 Object readBrackets(IBracketPairsTextModelPart part, Range range, int flags) {

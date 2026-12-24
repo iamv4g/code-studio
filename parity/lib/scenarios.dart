@@ -74,6 +74,7 @@ const scenarios = <Scenario>[
   CharacterClassifierScenario(),
   ColorScenario(),
   ColorValuesScenario(),
+  ModelColorsScenario(),
   ColumnRangeScenario(),
   ContiguousTokensScenario(),
   ContiguousTokensStoreScenario(),
