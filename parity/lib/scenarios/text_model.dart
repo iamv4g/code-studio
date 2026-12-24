@@ -9,19 +9,24 @@ import 'package:donaco/src/editor/common/languages/language_configuration_regist
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/edit_stack.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/model/tokens/annotations.dart';
 import 'package:donaco/src/editor/common/text_model_events.dart';
+import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens_builder.dart';
+import 'package:donaco/src/editor/common/tokens/sparse_multiline_tokens.dart';
 import 'package:donaco/src/editor/common/view_model.dart';
 
 import '../scenario.dart';
+import 'text_model_tokens.dart';
 
 /// Covers `textModel.ts` with its events in their order, also when a listener
 /// throws, edits the text, or disposes of the model.
 ///
-/// It leaves out what the port does not have yet: the tokens of a language with
-/// a tokenizer, the pairs of brackets with their colors, and the guides. It
-/// also leaves out the deliberate differences of `port/notes/model.md`: the
-/// reason given to `edit`, a search in no range at all, and a view model that
-/// is registered during an event.
+/// It leaves out what the port does not have yet: the pairs of brackets with
+/// their colors, and the guides. It also leaves out what depends on the time,
+/// the tokenization in the background and that of a view which scrolls, and the
+/// deliberate differences of `port/notes/model.md`: the reason given to `edit`,
+/// a search in no range at all, a view model that is registered during an event,
+/// and an editor that leaves a model that was disposed of.
 ///
 /// Where upstream would put a decoration that moves to another tree at a wrong
 /// place, textModel.ts gives it the rule of this port. So this comparison proves
@@ -33,6 +38,8 @@ class TextModelScenario extends Scenario {
     ...['a', 'b', 'foo', 'A', ' ', '  ', '    ', '\t', '.', '1'],
     ...['\n', '\n', '\n', '\r\n', '\r\n', '\r', '\n    ', '\n\t'],
     ...['😀', '\ud83d', '\ude00', 'é', 'א', '\u2028', '\u2029', '\ufeff'],
+    // For the tokenizer
+    ...['(', '(', ')', ')', '!'],
   ];
 
   static const _patterns = [
@@ -66,6 +73,8 @@ class TextModelScenario extends Scenario {
   @override
   Object? generate(Rng rng) => {
     'text': _text(rng, rng.below(4) == 0 ? 120 : 24),
+    'language': const ['plaintext', 'other', 'words'][rng.below(3)],
+    'verifies': rng.below(3) == 0,
     // Enough of them for a tree with several levels
     'start': [
       if (rng.below(2) == 0)
@@ -97,7 +106,7 @@ class TextModelScenario extends Scenario {
     'operations': [
       for (var i = 1 + rng.below(rng.below(4) == 0 ? 30 : 9); i > 0; i--)
         {
-          'kind': rng.below(42),
+          'kind': rng.below(57),
           'offsets': [
             for (var j = 2 * rng.below(4); j > 0; j--) rng.below(1 << 20),
           ],
@@ -152,9 +161,28 @@ class TextModelScenario extends Scenario {
     final configurations = store.add<_Configurations>(_Configurations());
     final options = input['options']! as Map<String, Object?>;
     final services = _Services(log);
+    final tokens = _Tokens(log);
+    store
+      ..add(
+        tokenizationRegistry.register(
+          'other',
+          CommentTokenizer(log, outer: 2, inner: 3),
+        ),
+      )
+      ..add(
+        tokenizationRegistry.register(
+          'words',
+          _WordsTokenizer(
+            log,
+            tokens,
+            backgroundTokenizerShouldOnlyVerifyTokens:
+                input['verifies']! as bool,
+          ),
+        ),
+      );
     final model = TextModel(
       source: createTextBufferFactory(input['text']! as String),
-      languageId: 'plaintext',
+      languageId: input['language']! as String,
       creationOptions: TextModelCreationOptions(
         tabSize: options['tabSize']! as int,
         indentSize: switch (options['indentSize'] as int?) {
@@ -243,7 +271,10 @@ class TextModelScenario extends Scenario {
         name,
         event,
         state(),
-        if (input['reads']! as bool) decorations.ranges(),
+        if (input['reads']! as bool) ...[
+          decorations.ranges(),
+          _readTokens(model),
+        ],
       ]);
       final count = counts[name] = (counts[name] ?? 0) + 1;
       for (final action in input['actions']! as List<Object?>) {
@@ -347,13 +378,13 @@ class TextModelScenario extends Scenario {
       operation as Map<String, Object?>;
       Object? result;
       try {
-        result = _Operation(model, operation, decorations).perform();
+        result = _Operation(model, operation, decorations, tokens).perform();
       } on Object {
         result = 'threw';
       }
       log.add([operation['kind'], result, state()]);
     }
-    log.add(decorations.ranges());
+    log.addAll([decorations.ranges(), _readTokens(model)]);
     if (!model.isDisposed) {
       model.dispose();
     }
@@ -397,10 +428,11 @@ class _Operation(
   final TextModel model,
   final Map<String, Object?> input,
   final _Decorations decorations,
+  final _Tokens tokens,
 ) {
   this {
     int offsetOf(Object? raw) => (raw! as int) % (length + 1);
-    final offsets = (input['offsets']! as List<Object?>).map(offsetOf).toList()
+    offsets = (input['offsets']! as List<Object?>).map(offsetOf).toList()
       ..sort();
     ranges = [
       for (var i = 0; i + 1 < offsets.length; i += 2)
@@ -423,9 +455,12 @@ class _Operation(
       final Position(:lineNumber, :column) = model.getPositionAt(offsetOf(raw));
       return Selection(lineNumber, 1, lineNumber, column);
     }).toList();
+    lineNumber = 1 + offsets.length % model.lineCount;
   }
 
   late final int length = model.getValueLength();
+
+  late final List<int> offsets;
 
   /// Ranges in the text, one behind the other.
   late final List<Range> ranges;
@@ -495,7 +530,7 @@ class _Operation(
         final view = model.onBeforeAttached();
         final during = [model.isAttachedToEditor, model.attachedEditorCount];
         if (model.isDisposed) {
-          // Then upstream asks the part for the tokens, which is not there yet.
+          // Upstream throws then, and the port does nothing.
           return during;
         }
         model.onBeforeDetached(view);
@@ -560,6 +595,8 @@ class _Operation(
         model.removeAllDecorationsWithOwnerId(1 + flags % 2);
       case 38:
         return _moveDecorations();
+      case >= 42 && <= 56:
+        return _useTokens();
       default:
         return _readDecorations();
     }
@@ -617,7 +654,15 @@ class _Operation(
     List<Object?> show(List<ModelDecoration> decorations) => [
       for (final ModelDecoration(:id, :ownerId, :range, :options)
           in decorations)
-        [_number(id), ownerId, '$range', options.description],
+        [
+          _number(id),
+          ownerId,
+          '$range',
+          options.description,
+          options.lineHeight,
+          options.affectsFont,
+          options.inlineClassName,
+        ],
     ];
     final range = allRanges.firstOrNull ?? model.fullModelRange;
     final Range(:startLineNumber, :endLineNumber) = range;
@@ -676,6 +721,144 @@ class _Operation(
       ],
     ];
   }
+
+  late final int lineNumber;
+
+  /// Those of [ranges] that are in one line
+  late final semantic = [
+    for (final (i, range)
+        in ranges
+            .where(
+              (range) =>
+                  !range.isEmpty &&
+                  range.startLineNumber == range.endLineNumber,
+            )
+            .indexed)
+      SparseMultilineTokens(
+        range.startLineNumber,
+        .fromList([
+          0,
+          range.startColumn - 1,
+          range.endColumn - 1,
+          (i + 1) << 15 | 0x10,
+        ]),
+      ),
+  ];
+
+  Object? _useTokens() {
+    final tokenization = model.tokenization;
+    switch (input['kind']! as int) {
+      case 42 || 43:
+        tokenization.forceTokenization(lineNumber);
+      case 44:
+        tokenization.tokenizeIfCheap(lineNumber);
+      case 45:
+        return [
+          tokenization.hasTokens,
+          tokenization.backgroundTokenizationState.index,
+          tokenization.hasCompleteSemanticTokens,
+          tokenization.hasSomeSemanticTokens,
+          [
+            for (var line = 1; line <= model.lineCount; line++)
+              [
+                tokenization.hasAccurateTokensForLine(line),
+                tokenization.isCheapToTokenize(line),
+              ],
+          ],
+          _readTokens(model),
+        ];
+      case 46:
+        return tokenization
+            .getTokenTypeIfInsertingCharacter(
+              lineNumber,
+              1 + (flags >> 2),
+              has(1) ? '(' : 'x',
+            )
+            .index;
+      case 47:
+        return tokenization
+            .tokenizeLinesAt(lineNumber, [for (final text in texts) text ?? ''])
+            ?.map(showTokens)
+            .toList();
+      case 48:
+        tokenization.setSemanticTokens(
+          has(4) ? null : semantic,
+          isComplete: has(1),
+        );
+      case 49:
+        tokenization.setPartialSemanticTokens(
+          Range.fromPositions(
+            model.getPositionAt(offsets.firstOrNull ?? 0),
+            model.getPositionAt(offsets.lastOrNull ?? length),
+          ),
+          semantic,
+        );
+      case 50:
+        tokenization.resetTokenization();
+      case 51:
+        (tokens.view ??= model.onBeforeAttached()).setVisibleLines([
+          (
+            startLineNumber: lineNumber,
+            endLineNumber: lineNumber + (flags >> 4),
+          ),
+        ], stabilized: !has(4));
+      case 52:
+        if (tokens.view case final view?) {
+          model.onBeforeDetached(view);
+          tokens.view = null;
+        }
+      case 53:
+        final builder = ContiguousMultilineTokensBuilder();
+        for (
+          var line = lineNumber;
+          line <= math.min(model.lineCount, lineNumber + 2);
+          line++
+        ) {
+          builder.add(
+            line,
+            .fromList([
+              ...[1, 2],
+              ...[model.getLineLength(line), (flags >> 3) << 15 | 3],
+            ]),
+          );
+        }
+        tokens.background?.setTokens(builder.finalize());
+      case 54:
+        tokens.background?.setEndState(lineNumber, CommentState(has(1), 0));
+        if (has(4)) {
+          tokens.background?.backgroundTokenizationFinished();
+        }
+      default:
+        tokens.background?.setFontInfo(AnnotationsUpdate(_fonts()));
+    }
+    return null;
+  }
+
+  List<Annotation<FontTokenOption?>> _fonts() => [
+    for (final (i, range)
+        in ranges
+            .map(
+              (range) => OffsetRange(
+                model.getOffsetAt(range.startPosition),
+                model.getOffsetAt(range.endPosition),
+              ),
+            )
+            // Two positions around the middle of a line ending are one offset.
+            .where((range) => !range.isEmpty)
+            .indexed)
+      Annotation(range, switch (flags + i) {
+        final code when code % 4 == 0 => null,
+        final code => FontTokenOption(
+          fontFamily: code & 4 != 0 ? ' Fira Code, serif' : null,
+          fontSizeMultiplier: code & 8 != 0
+              ? 1.5
+              : code & 16 != 0
+              ? 2
+              : null,
+          lineHeightMultiplier: code & 1 != 0 ? 2 : null,
+        ),
+      }),
+  ];
 
   Object _push() {
     List<Object?>? inverse;
@@ -852,8 +1035,60 @@ class _Decorations(final TextModel _model) {
       : [for (final id in ids) '${_model.getDecorationRange(id)}'];
 }
 
-/// The number of a decoration in its model, without that of the model.
-int _number(String id) => int.parse(id.split(';').last);
+/// The number of a decoration in its model, without that of the model. The
+/// fonts of tokens are counted over all models.
+Object _number(String id) => id.startsWith('tokenization-font-')
+    ? 'font'
+    : int.parse(id.split(';').last);
+
+List<Object?>? _readTokens(TextModel model) => model.isDisposed
+    ? null
+    : [
+        for (var line = 1; line <= model.lineCount; line++)
+          showTokens(model.tokenization.getLineTokens(line)),
+      ];
+
+/// What the calls hold on to for the tokens, with the background tokenizer of
+/// the language `words`.
+class _Tokens(final List<Object?> _log) implements IBackgroundTokenizer {
+  /// Where the background tokenizer writes to, as long as it is there.
+  IBackgroundTokenizationStore? background;
+  IAttachedView? view;
+
+  @override
+  void requestTokens(int startLineNumber, int endLineNumberExclusive) =>
+      _log.add(['requested', startLineNumber, endLineNumberExclusive]);
+
+  @override
+  void reportMismatchingTokens(int lineNumber) =>
+      _log.add(['mismatch', lineNumber]);
+
+  @override
+  void dispose() {
+    _log.add('gone');
+    background = null;
+  }
+}
+
+/// The language `other` is tokenized by the model itself, `words` also has a
+/// tokenizer in the background.
+class _WordsTokenizer(
+  super._log,
+  final _Tokens _tokens, {
+  @override required final bool backgroundTokenizerShouldOnlyVerifyTokens,
+}) extends CommentTokenizer {
+  this : super(outer: 3, inner: 2);
+
+  @override
+  IBackgroundTokenizer createBackgroundTokenizer(
+    ITextModel textModel,
+    IBackgroundTokenizationStore store,
+  ) {
+    _tokens._log.add('create');
+    _tokens.background = store;
+    return _tokens;
+  }
+}
 
 ModelDeltaDecoration _decoration(Range range, int code) =>
     ModelDeltaDecoration(range: range, options: _options(code));

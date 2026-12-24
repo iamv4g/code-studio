@@ -4,18 +4,25 @@ import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { TextEdit, TextReplacement } from '../../upstream/src/vs/editor/common/core/edits/textEdit.js';
-import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
+import { IBackgroundTokenizationStore, ITokenizationSupport, TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
-import { EndOfLinePreference, EndOfLineSequence, FindMatch, IIdentifiedSingleEditOperation, IModelDecoration, IModelDecorationOptions, IValidEditOperation, MinimapPosition, OverviewRulerLane } from '../../upstream/src/vs/editor/common/model.js';
+import { EndOfLinePreference, EndOfLineSequence, FindMatch, IAttachedView, IIdentifiedSingleEditOperation, IModelDecoration, IModelDecorationOptions, IValidEditOperation, MinimapPosition, OverviewRulerLane } from '../../upstream/src/vs/editor/common/model.js';
 import { SingleModelEditStackElement } from '../../upstream/src/vs/editor/common/model/editStack.js';
 import { IntervalNode, SENTINEL } from '../../upstream/src/vs/editor/common/model/intervalTree.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent, ModelRawChange, RawContentChangedType } from '../../upstream/src/vs/editor/common/textModelEvents.js';
+import { AnnotationsUpdate } from '../../upstream/src/vs/editor/common/model/tokens/annotations.js';
+import { TokenizerSyntaxTokenBackend } from '../../upstream/src/vs/editor/common/model/tokens/tokenizerSyntaxTokenBackend.js';
+import { ContiguousMultilineTokensBuilder } from '../../upstream/src/vs/editor/common/tokens/contiguousMultilineTokensBuilder.js';
+import { ContiguousTokensStore } from '../../upstream/src/vs/editor/common/tokens/contiguousTokensStore.js';
+import { SparseMultilineTokens } from '../../upstream/src/vs/editor/common/tokens/sparseMultilineTokens.js';
+import { OffsetRange } from '../../upstream/src/vs/editor/common/core/ranges/offsetRange.js';
 import { IViewModel } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { TestLanguageConfigurationService } from '../../upstream/src/vs/editor/test/common/modes/testLanguageConfigurationService.js';
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { UndoRedoGroup } from '../../upstream/src/vs/platform/undoRedo/common/undoRedo.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
+import { commentTokenizer, showTokens, State } from './textModelTokens.js';
 
 /**
  * Keeps a decoration in its place when its options move it to another tree, as
@@ -52,6 +59,42 @@ const { _changeDecorationOptionsImpl: changeOptions } = TextModel.prototype as a
 	}
 };
 
+/**
+ * Ends the background tokenizer that only verifies tokens when the new language has no tokenizer, as the port does.
+ * Upstream lets it go on for the language that was left; port/notes/model.md has the reasons.
+ */
+const { todo_resetTokenization: resetTokenization } = TokenizerSyntaxTokenBackend.prototype;
+TokenizerSyntaxTokenBackend.prototype.todo_resetTokenization = function (...args) {
+	resetTokenization.apply(this, args);
+	if (!this['_tokenizer']) {
+		this['_debugBackgroundTokenizer'].clear();
+	}
+};
+
+/**
+ * Asks for the lines whose tokens are a guess before the listeners hear of them, as the port does. Upstream asks
+ * afterwards, with the numbers the lines had before a listener changed the text.
+ */
+type Changes = ReturnType<ContiguousTokensStore['setMultilineTokens']>;
+TokenizerSyntaxTokenBackend.prototype['refreshRange'] = function (startLineNumber, endLineNumber) {
+	if (!this['_tokenizer']) {
+		return;
+	}
+	const lineCount = this['_textModel'].getLineCount();
+	const builder = new ContiguousMultilineTokensBuilder();
+	const { heuristicTokens } = this['_tokenizer'].tokenizeHeuristically(builder, Math.max(1, Math.min(lineCount, startLineNumber)), Math.min(lineCount, endLineNumber));
+	const { changes }: Changes = this['_tokens'].setMultilineTokens(builder.finalize(), this['_textModel']);
+	if (heuristicTokens) {
+		for (const { fromLineNumber, toLineNumber } of changes) {
+			this['_backgroundTokenizer'].value?.requestTokens(fromLineNumber, toLineNumber + 1);
+		}
+	}
+	if (changes.length > 0) {
+		this['_onDidChangeTokens'].fire({ semanticTokensApplied: false, ranges: changes });
+	}
+	this['_defaultBackgroundTokenizer']?.checkFinished();
+};
+
 interface Operation {
 	kind: number;
 	offsets: number[];
@@ -67,6 +110,8 @@ interface Operation {
 
 interface Input {
 	text: string;
+	language: string;
+	verifies: boolean;
 	start: [number, number, number][];
 	options: { tabSize: number; indentSize: number | null; insertSpaces: boolean; detectIndentation: boolean; trimAutoWhitespace: boolean; crlf: boolean };
 	reads: boolean;
@@ -80,11 +125,43 @@ interface Decorations {
 	tracked: string | null;
 }
 
+/** What the calls hold on to for the tokens. */
+interface Tokens {
+	/** Where the background tokenizer of the language `words` writes to, as long as it is there. */
+	background: IBackgroundTokenizationStore | null;
+	view: IAttachedView | null;
+}
+
+/** The language `other` is tokenized by the model itself, `words` also has a tokenizer in the background. */
+function registerTokenizers(log: unknown[], store: DisposableStore, verifies: boolean, tokens: Tokens): void {
+	const words: ITokenizationSupport = {
+		...commentTokenizer(log, 3, 2),
+		backgroundTokenizerShouldOnlyVerifyTokens: verifies,
+		createBackgroundTokenizer: (_, background) => {
+			log.push('create');
+			tokens.background = background;
+			return {
+				requestTokens: (start, end) => log.push(['requested', start, end]),
+				reportMismatchingTokens: line => log.push(['mismatch', line]),
+				dispose: () => {
+					log.push('gone');
+					tokens.background = null;
+				},
+			};
+		},
+	};
+	store.add(TokenizationRegistry.register('other', commentTokenizer(log, 2, 3)));
+	store.add(TokenizationRegistry.register('words', words));
+}
+
+const readTokens = (model: TextModel) => model.isDisposed() ? null :
+	Array.from({ length: model.getLineCount() }, (_, i) => showTokens(model.tokenization.getLineTokens(i + 1)));
+
 const rangesOf = (model: TextModel, { ids }: Decorations) =>
 	model.isDisposed() ? null : ids.map(id => String(model.getDecorationRange(id)));
 
-/** The number of a decoration in its model, without that of the model. */
-const numberOf = (id: string) => Number(id.split(';')[1]);
+/** The number of a decoration in its model, without that of the model. The fonts of tokens are counted over all models. */
+const numberOf = (id: string) => id.startsWith('tokenization-font-') ? 'font' : Number(id.split(';')[1]);
 
 function optionsOf(code: number): IModelDecorationOptions {
 	const has = (bit: number) => (code & bit) !== 0;
@@ -106,7 +183,7 @@ function optionsOf(code: number): IModelDecorationOptions {
 }
 
 const showDecorations = (decorations: IModelDecoration[]) =>
-	decorations.map(({ id, ownerId, range, options }) => [numberOf(id), ownerId, String(range), options.description]);
+	decorations.map(({ id, ownerId, range, options }) => [numberOf(id), ownerId, String(range), options.description, options.lineHeight ?? null, options.affectsFont ?? false, options.inlineClassName ?? null]);
 
 const languages = ['null', 'plaintext', 'other', 'words'];
 
@@ -158,8 +235,10 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 			new constructor(...args, languageService, configurations, instantiationService, { supportsLanguage: () => false }),
 	} as unknown as IInstantiationService;
 
+	const tokens: Tokens = { background: null, view: null };
+	registerTokenizers(log, store, input.verifies, tokens);
 	const { crlf, indentSize, ...options } = input.options;
-	const model = new TextModel(input.text, 'plaintext', {
+	const model = new TextModel(input.text, input.language, {
 		...options,
 		indentSize: indentSize ?? 'tabSize',
 		defaultEOL: crlf ? 2 : 1,
@@ -185,7 +264,7 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 
 	const counts = new Map<string, number>();
 	const told = (name: string, event: unknown) => {
-		log.push([name, event, state(), ...(input.reads ? [readRanges()] : [])]);
+		log.push([name, event, state(), ...(input.reads ? [readRanges(), readTokens(model)] : [])]);
 		const count = (counts.get(name) ?? 0) + 1;
 		counts.set(name, count);
 		for (const [listener, at, action] of input.actions) {
@@ -243,20 +322,20 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		}
 		let result: unknown;
 		try {
-			result = perform(model, operation, decorations) ?? null;
+			result = perform(model, operation, decorations, tokens) ?? null;
 		} catch (error) {
 			result = 'threw';
 		}
 		log.push([operation.kind, result, state()]);
 	}
-	log.push(readRanges());
+	log.push(readRanges(), readTokens(model));
 	if (!model.isDisposed()) {
 		model.dispose();
 	}
 	log.push(model.isDisposed());
 }
 
-function perform(model: TextModel, operation: Operation, decorations: Decorations): unknown {
+function perform(model: TextModel, operation: Operation, decorations: Decorations, tokens: Tokens): unknown {
 	const { kind, flags, texts, words } = operation;
 	const has = (bit: number) => (flags & bit) !== 0;
 	const length = model.getValueLength();
@@ -281,6 +360,11 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 		inverse = showInverse(operations);
 		return has(8) ? cursors : operations.map(({ range }) => new Selection(range.endLineNumber, range.endColumn, range.startLineNumber, range.startColumn));
 	};
+
+	const lineNumber = 1 + offsets.length % model.getLineCount();
+	// Those of the ranges that are in one line
+	const semantic = ranges.slice(wild.length).filter(range => !range.isEmpty() && range.startLineNumber === range.endLineNumber).map((range, i) => SparseMultilineTokens.create(
+		range.startLineNumber, new Uint32Array([0, range.startColumn - 1, range.endColumn - 1, (i + 1) << 15 | 0b10000])));
 
 	const codes = operation.decorations;
 	const owner = flags % 3;
@@ -326,7 +410,7 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 			const view = model.onBeforeAttached();
 			const during = [model.isAttachedToEditor(), model.getAttachedEditorCount()];
 			if (model.isDisposed()) {
-				// Then upstream asks the part for the tokens, which the port does not have yet.
+				// Upstream throws then, and the port does nothing.
 				return during;
 			}
 			model.onBeforeDetached(view);
@@ -445,6 +529,56 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 			model.applyEdits([first]);
 			return rangesOf(model, decorations);
 		}
+		case 42:
+		case 43: return model.tokenization.forceTokenization(lineNumber);
+		case 44: return model.tokenization.tokenizeIfCheap(lineNumber);
+		case 45: return [
+			model.tokenization.hasTokens, model.tokenization.backgroundTokenizationState - 1,
+			model.tokenization.hasCompleteSemanticTokens(), model.tokenization.hasSomeSemanticTokens(),
+			Array.from({ length: model.getLineCount() }, (_, i) => [model.tokenization.hasAccurateTokensForLine(i + 1), model.tokenization.isCheapToTokenize(i + 1)]),
+			readTokens(model),
+		];
+		case 46: return model.tokenization.getTokenTypeIfInsertingCharacter(lineNumber, 1 + (flags >> 2), has(1) ? '(' : 'x');
+		case 47: return model.tokenization.tokenizeLinesAt(lineNumber, texts.map(text => text ?? ''))?.map(showTokens);
+		case 48: return model.tokenization.setSemanticTokens(has(4) ? null : semantic, has(1));
+		case 49: return model.tokenization.setPartialSemanticTokens(Range.fromPositions(model.getPositionAt(offsets[0] ?? 0), model.getPositionAt(offsets.at(-1) ?? length)), semantic);
+		case 50: return model.tokenization.resetTokenization();
+		case 51: {
+			tokens.view ??= model.onBeforeAttached();
+			return tokens.view.setVisibleLines([{ startLineNumber: lineNumber, endLineNumber: lineNumber + (flags >> 4) }], !has(4));
+		}
+		case 52: {
+			if (tokens.view) {
+				model.onBeforeDetached(tokens.view);
+				tokens.view = null;
+			}
+			return;
+		}
+		case 53: {
+			const builder = new ContiguousMultilineTokensBuilder();
+			for (let line = lineNumber; line <= Math.min(model.getLineCount(), lineNumber + 2); line++) {
+				builder.add(line, new Uint32Array([1, 2, model.getLineLength(line), (flags >> 3) << 15 | 3]));
+			}
+			return tokens.background?.setTokens(builder.finalize());
+		}
+		case 54: {
+			tokens.background?.setEndState(lineNumber, new State(has(1), 0));
+			return has(4) ? tokens.background?.backgroundTokenizationFinished() : undefined;
+		}
+		case 55:
+		case 56: return tokens.background?.setFontInfo(AnnotationsUpdate.create(ranges.slice(wild.length).map(range =>
+			new OffsetRange(model.getOffsetAt(range.getStartPosition()), model.getOffsetAt(range.getEndPosition()))
+		).filter(range => !range.isEmpty).map((range, i) => {
+			const code = flags + i;
+			return {
+				range,
+				annotation: code % 4 === 0 ? undefined : {
+					fontFamily: code & 4 ? ' Fira Code, serif' : undefined,
+					fontSizeMultiplier: code & 8 ? 1.5 : code & 16 ? 2 : undefined,
+					lineHeightMultiplier: code & 1 ? 2 : undefined,
+				},
+			};
+		})));
 		default: {
 			const range = ranges[0] ?? model.getFullModelRange();
 			const valid = model.validateRange(range);
