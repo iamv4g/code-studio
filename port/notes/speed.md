@@ -33,7 +33,6 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Stores and maps of disposables:** the port has a list with a hash table, and a map with a linked list, where upstream has the `Set` and the `Map` of V8. A store with 2 elements is as fast as upstream on the web. One with 100 takes 1.5 to 1.6 times as long on the VM, and a map with 2, which has to allocate an entry for each key, 1.8 times on the VM and 2.6 times on the web. The collections of Dart cannot change while something iterates over them.
 - **Joining a typed character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more for a key. The VM copies each part, and `+` is a call into the runtime. With 1000 changes in one element the port takes 1.3 times as long.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
-- **To break a line among the tokens of 10000 lines:** 14 µs against 5 µs upstream on the VM. The list of the lines grows by one in the middle, and a growable list of the VM copies in a loop with a check for each element. Only its lists of a fixed length copy a block.
 - **To write tokens and read them:** 1.7 times as long on the web, where each line needs a view, see above.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 
@@ -46,11 +45,12 @@ Behind by more than 5%, and not yet worked on. The tables have the numbers.
 - **The next match of a text, on the VM,** 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines, now that it does not grow with the file. What is left has no profile yet. The search uses a `RegExp` also for a plain text.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
 - **A search in one very long line** copies the rest of the line, on the VM.
+- **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
 - To undo and redo, and on the VM to get the last element of the undo stack
 - The parser of brackets in a small file: 1.3 times as long on the VM
 - To fill the interval tree of the decorations: 1.2 to 1.3 times as long
 - The chain of deriveds on the web: 1.1 times as long
-- To type in a line with tokens on the VM
+- To type in a line with tokens on the VM: 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization".
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -170,26 +170,51 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Tokens
 
-`tokens`, 5 runs in turn, load 3.04 before and 2.33 after, spread up to 7%.
+`tokens`, 3 runs in turn, load 2.75 before and 2.31 after, spread up to 7%. Breaking a line does not grow with the file any more: before the list with a gap, see [model.md](model.md), it took 13644 ns ahead of time and 6357 ns on the web in 10000 lines. To set the tokens and to type take up to 12 ns more than before it, since the lines are found through their numbers.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: set the tokens | 65.8 | 33.8 | 49.5 | 0.51 | 0.75 |
-| 100 lines: get the tokens and read them | 56.5 | 48.3 | 51.5 | 0.85 | 0.91 |
+| 100 lines: set the tokens | 65.2 | 37.5 | 57.0 | 0.58 | 0.87 |
+| 100 lines: get the tokens and read them | 56.5 | 48.2 | 51.5 | 0.85 | 0.91 |
 | 100 lines: find the token of each character | 9.1 | 6.1 | 6.6 | 0.67 | 0.73 |
-| 100 lines: type and delete a character | 37.4 | 58.0 | 22.5 | 1.55 | 0.60 |
-| 100 lines: break and join a line | 142.1 | 169.5 | 119.1 | 1.19 | 0.84 |
-| 100 lines: write the tokens and read them | 71.6 | 74.4 | 126.4 | 1.04 | 1.77 |
-| 100 lines: add the semantic tokens | 222.6 | 117.3 | 175.7 | 0.53 | 0.79 |
+| 100 lines: type and delete a character | 37.3 | 69.5 | 30.6 | 1.86 | 0.82 |
+| 100 lines: break and join a line | 141.6 | 35.5 | 39.8 | 0.25 | 0.28 |
+| 100 lines: write the tokens and read them | 72.9 | 74.4 | 127.7 | 1.02 | 1.75 |
+| 100 lines: add the semantic tokens | 221.5 | 116.7 | 176.4 | 0.53 | 0.80 |
 | 100 lines: type among semantic tokens | 4.8 | 4.7 | 5.7 | 0.98 | 1.19 |
-| 10000 lines: set the tokens | 75.9 | 34.5 | 51.6 | 0.45 | 0.68 |
-| 10000 lines: get the tokens and read them | 51.7 | 48.1 | 51.5 | 0.93 | 1.00 |
-| 10000 lines: find the token of each character | 10.4 | 6.0 | 6.6 | 0.58 | 0.63 |
-| 10000 lines: type and delete a character | 42.1 | 57.3 | 22.5 | 1.36 | 0.53 |
-| 10000 lines: break and join a line | 4797.7 | 13644.1 | 6356.7 | 2.84 | 1.32 |
-| 10000 lines: write the tokens and read them | 72.5 | 91.2 | 120.8 | 1.26 | 1.67 |
-| 10000 lines: add the semantic tokens | 275.4 | 140.7 | 191.3 | 0.51 | 0.69 |
+| 10000 lines: set the tokens | 76.3 | 37.9 | 55.0 | 0.50 | 0.72 |
+| 10000 lines: get the tokens and read them | 51.5 | 48.0 | 51.4 | 0.93 | 1.00 |
+| 10000 lines: find the token of each character | 10.4 | 6.1 | 6.6 | 0.59 | 0.63 |
+| 10000 lines: type and delete a character | 42.0 | 69.0 | 32.0 | 1.64 | 0.76 |
+| 10000 lines: break and join a line | 4802.9 | 34.5 | 41.9 | 0.01 | 0.01 |
+| 10000 lines: write the tokens and read them | 72.0 | 93.1 | 121.5 | 1.29 | 1.69 |
+| 10000 lines: add the semantic tokens | 274.9 | 142.7 | 189.2 | 0.52 | 0.69 |
 | 10000 lines: type among semantic tokens | 4.5 | 4.2 | 5.2 | 0.93 | 1.16 |
+
+### Tokenization
+
+`tokenization`, 3 runs in turn, load 4.06 before and 2.75 after, spread up to 7%. The tokenizer of the benchmark gives each line the same 8 tokens and takes next to no time, so that the rows show the work around a tokenizer: the states of the lines, the store of the tokens and what of them has to be made again. Each change is followed by the tokenization of what it made invalid. "Many places" are 50 in 100 lines and 1000 in the others, changed one after the other before the tokenization.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: tokenize from the start, for each line | 200.7 | 99.2 | 144.8 | 0.49 | 0.72 |
+| 100 lines: type and delete a character | 340.6 | 304.8 | 330.2 | 0.89 | 0.97 |
+| 100 lines: break and join a line | 984.4 | 352.0 | 695.4 | 0.36 | 0.71 |
+| 100 lines: the same near the start and the end in turn | 991.4 | 382.5 | 772.3 | 0.39 | 0.78 |
+| 100 lines: type and delete in many places | 392.4 | 255.8 | 292.0 | 0.65 | 0.74 |
+| 100 lines: break and join in many places | 1059.0 | 419.0 | 817.1 | 0.40 | 0.77 |
+| 10000 lines: tokenize from the start, for each line | 241.3 | 99.2 | 132.5 | 0.41 | 0.55 |
+| 10000 lines: type and delete a character | 362.6 | 300.5 | 318.3 | 0.83 | 0.88 |
+| 10000 lines: break and join a line | 10909.6 | 350.2 | 699.5 | 0.03 | 0.06 |
+| 10000 lines: the same near the start and the end in turn | 10755.2 | 2395.4 | 2942.9 | 0.22 | 0.27 |
+| 10000 lines: type and delete in many places | 1898.9 | 248.4 | 304.9 | 0.13 | 0.16 |
+| 10000 lines: break and join in many places | 15411.6 | 1607.3 | 1633.4 | 0.10 | 0.11 |
+| 100000 lines: tokenize from the start, for each line | 377.7 | 158.6 | 261.8 | 0.42 | 0.69 |
+| 100000 lines: type and delete a character | 359.4 | 301.4 | 321.9 | 0.84 | 0.90 |
+| 100000 lines: break and join a line | 113613 | 354.2 | 734.0 | 0.00 | 0.01 |
+| 100000 lines: the same near the start and the end in turn | 167412 | 33894 | 35062 | 0.20 | 0.21 |
+| 100000 lines: type and delete in many places | 2053.7 | 269.8 | 320.1 | 0.13 | 0.16 |
+| 100000 lines: break and join in many places | 157908 | 1827.4 | 1871.8 | 0.01 | 0.01 |
 
 ### Brackets
 

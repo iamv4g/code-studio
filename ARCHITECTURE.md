@@ -14,6 +14,8 @@ Dependencies point down only. `fonaco` and `jonaco` never depend on each other.
 
 Pure Dart knows neither the process nor the browser, so `donaco` does not find out on which operating system it runs. The view package sets `operatingSystem` of `base/common/platform.dart` once, before it uses the editor. Without that `donaco` follows the conventions of Linux, and file paths are wrong on Windows. Nothing in `donaco` may keep a value that depends on it from before it is set. Agreed with the owner on 2026-12-23.
 
+For the same reason `setTimeout0` of `platform.dart` and `runWhenGlobalIdle` of `base/common/async.dart` are variables, with a plain `Timer` behind them. On the web the view package has to set `setTimeout0`, because browsers delay nested timers; see [port/notes/view.md](port/notes/view.md). Where it knows of idle time it also sets `runWhenGlobalIdle`.
+
 **`fonaco`** replaces the DOM code of `src/vs/editor/browser` with Flutter render objects. That part is a redesign, not a line-by-line port: upstream's behavior and measurements stay the specification.
 
 **`jonaco`** draws with the DOM, as upstream does, so it can follow `src/vs/editor/browser` closely.
