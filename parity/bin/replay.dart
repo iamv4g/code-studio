@@ -17,7 +17,7 @@ import 'package:code_studio_parity/compare.dart';
 import 'package:code_studio_parity/scenarios.dart';
 
 Future<void> main(List<String> arguments) async {
-  final batches = readBatches(arguments.sublist(0, 2));
+  final batches = readLines(arguments.sublist(0, 2));
   if (arguments.length == 2) {
     await for (final batch in batches) {
       await _check(batch);
@@ -27,16 +27,18 @@ Future<void> main(List<String> arguments) async {
   final all = await batches.toList();
   for (final isFirst in [true, false]) {
     for (final batch in all) {
-      if (batch.first.containsKey(arguments[2]) == isFirst) await _check(batch);
+      // A line starts with the name of its scenario.
+      if (batch.first.startsWith('{"${arguments[2]}":') == isFirst) {
+        await _check(batch);
+      }
     }
   }
 }
 
 /// Ends the program at a difference.
-Future<void> _check(List<Map<String, Object?>> batch) async {
-  final [cases, expected] = batch;
-  final actual = jsonDecode(jsonEncode(runAll(cases))) as Map<String, Object?>;
-  final mismatches = compareResults(cases, expected, actual);
+Future<void> _check(List<String> batch) async {
+  final cases = jsonDecode(batch.first) as Map<String, Object?>;
+  final mismatches = compareTexts(cases, batch.last, jsonEncode(runAll(cases)));
   if (mismatches.isEmpty) return;
   stdout.write(mismatches.first.scenario);
   await stdout.flush();
