@@ -1857,8 +1857,8 @@ class TextModel({
   ];
 
   /// An empty range shows its injected text only if it says so.
-  static bool _isInjected(IntervalNode node) =>
-      node.options.showIfCollapsed || node.start != node.end;
+  bool _isInjected(IntervalNode node) =>
+      node.options.showIfCollapsed || !_decorationsTrees.rangeOf(node).isEmpty;
 
   @override
   List<ModelDecoration> getFontDecorationsInRange(

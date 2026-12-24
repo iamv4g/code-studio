@@ -735,6 +735,29 @@ void main() {
     ]);
   });
 
+  // As upstream. The offsets of the range are the same then, but the range is
+  // not empty until the next edit.
+  test('injected text between \\r and \\n stays when these become \\n', () {
+    final model = create('axyb\r\nc');
+    model.deltaDecorations(const [], [
+      at(
+        const Range(1, 3, 1, 4),
+        .new(
+          description: 'x',
+          after: const .new(content: 'x'),
+        ),
+      ),
+    ]);
+    model.applyEdits(const [.new(range: Range(1, 2, 1, 4), text: '\r\n')]);
+    List<Range> injected() => [
+      for (final decoration in model.getInjectedTextDecorations())
+        decoration.range,
+    ];
+    expect(injected(), const [Range(1, 3, 2, 1)]);
+    model.setEol(.lf);
+    expect(injected(), const [Range(1, 3, 2, 1)]);
+  });
+
   test('injected text at an empty range shows only if it says so', () {
     final model = create('one');
     const empty = Range(1, 2, 1, 2);
