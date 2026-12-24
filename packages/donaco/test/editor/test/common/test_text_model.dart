@@ -16,6 +16,7 @@ TextModel createTextModel(
   String languageId = kPlaintextLanguageId,
   ResourceUri? uri,
   ILanguageConfigurationService? languageConfigurationService,
+  ILanguageIdCodec? languageIdCodec,
   int? tabSize,
   IndentSize? indentSize,
   bool? insertSpaces,
@@ -48,7 +49,7 @@ TextModel createTextModel(
       bracketPairColorizationOptions: defaults.bracketPairColorizationOptions,
     ),
     undoRedoService: UndoRedoService(_NoDialogs(), _NoDialogs()),
-    languageService: TestLanguageService(),
+    languageService: TestLanguageService(languageIdCodec),
     languageConfigurationService: languageConfigurationService,
   );
   return model..registerDisposable(services);
@@ -61,11 +62,13 @@ class _NoDialogs implements IDialogService, INotificationService {
 }
 
 /// What a text model needs of the languages.
-class TestLanguageService implements ILanguageService {
+class TestLanguageService([ILanguageIdCodec? languageIdCodec])
+    implements ILanguageService {
   final List<String> requested = [];
 
   @override
-  final ILanguageIdCodec languageIdCodec = TestLanguageIdCodec();
+  final ILanguageIdCodec languageIdCodec =
+      languageIdCodec ?? TestLanguageIdCodec();
 
   @override
   void requestRichLanguageFeatures(String languageId) =>

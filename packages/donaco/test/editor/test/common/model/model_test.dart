@@ -1,4 +1,6 @@
+// Upstream: src/vs/editor/test/common/model/model.test.ts
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/text_model_events.dart';
@@ -6,8 +8,10 @@ import 'package:donaco/src/editor/common/view_model.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
+import '../core/test_language_id_codec.dart';
 import '../modes/test_language_configuration_service.dart';
 import '../test_text_model.dart';
+import '../test_tokenization_support.dart';
 
 const kLine1 = 'My First Line';
 const kLine2 = '\t\tMy Second Line';
@@ -15,9 +19,6 @@ const kLine3 = '    Third Line';
 const kLine4 = '';
 const kLine5 = '1';
 
-// The tests of src/vs/editor/test/common/model/model.test.ts, without
-// "getWordAtPosition at embedded language boundaries", which needs the tokens
-// of a language.
 void main() {
   group('Editor Model - Model', () {
     late TextModel model;
@@ -429,6 +430,53 @@ void main() {
       );
       expect(model.getWordAtPosition(const Position(1, 27)), null);
       expect(model.getWordAtPosition(const Position(1, 28)), null);
+    });
+
+    test('getWordAtPosition at embedded language boundaries', () {
+      final codec = TestLanguageIdCodec();
+      final registration = tokenizationRegistry.register(
+        'outerMode',
+        // Each x is of the inner language.
+        TestTokenizationSupport((line, state) {
+          final tokens = <int>[];
+          String? previous;
+          for (var i = 0; i < line.length; i++) {
+            final languageId = line[i] == 'x' ? 'innerMode' : 'outerMode';
+            if (languageId != previous) {
+              tokens.addAll([i, codec.encodeLanguageId(languageId).value]);
+            }
+            previous = languageId;
+          }
+          return (tokens: tokens, endState: state);
+        }),
+      );
+      final model = createTextModel(
+        'ab<xx>ab<x>',
+        languageId: 'outerMode',
+        languageIdCodec: codec,
+      );
+
+      for (final (column, word, startColumn, endColumn) in [
+        (1, 'ab', 1, 3),
+        (2, 'ab', 1, 3),
+        (3, 'ab', 1, 3),
+        (4, 'xx', 4, 6),
+        (5, 'xx', 4, 6),
+        (6, 'xx', 4, 6),
+        (7, 'ab', 7, 9),
+      ]) {
+        expect(
+          model.getWordAtPosition(Position(1, column)),
+          WordAtPosition(
+            word: word,
+            startColumn: startColumn,
+            endColumn: endColumn,
+          ),
+        );
+      }
+
+      model.dispose();
+      registration.dispose();
     });
 
     test('issue #61296: VS code freezes when editing CSS file with emoji', () {
