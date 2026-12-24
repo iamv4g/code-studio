@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_studio_parity/batches.dart';
@@ -45,6 +46,34 @@ void main() {
     expect(await readBatches([path, path]).toList(), [
       for (final batch in batches) [batch, batch],
     ]);
+  });
+
+  test('JavaScript reads what Dart wrote, also over the end of a piece', () async {
+    final batches = [
+      {
+        'a': ['\n\r\u2028', 1],
+      },
+      // Longer than the pieces of 1 MiB, which end within a character here.
+      {
+        'b': ['\u20AC' * 1000000, 'x' * 3000000],
+      },
+      {'c': <Object?>[]},
+    ];
+    final (cases, results) = ('${directory.path}/a', '${directory.path}/b');
+    writeBatches(cases, batches);
+    final result = await Process.run('node', [
+      '--input-type=module',
+      '--eval',
+      'import { runBatches } from ${jsonEncode('${File('batches.mjs').absolute.uri}')};'
+          'await runBatches(...process.argv.slice(1), (line) => line);',
+      cases,
+      results,
+    ]);
+    expect(result.stderr, isEmpty);
+    expect(
+      File(results).readAsStringSync() == File(cases).readAsStringSync(),
+      isTrue,
+    );
   });
 
   test('a file that ends early is an error', () {
