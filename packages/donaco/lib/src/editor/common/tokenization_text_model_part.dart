@@ -18,7 +18,7 @@ abstract interface class ITokenizationTextModelPart
   /// Merges the provided semantic tokens into existing semantic tokens.
   void setPartialSemanticTokens(
     Range range,
-    List<SparseMultilineTokens>? tokens,
+    List<SparseMultilineTokens> tokens,
   );
 
   bool get hasCompleteSemanticTokens;
