@@ -87,6 +87,7 @@ Differences from upstream:
 - **`onDidChangeDecorations` is asked for once for each edit**, not once for each change in it. It is deferred to the end anyway, so that the listeners hear it once in both.
 - **A line and a column are integers.** `NaN`, fractions and `undefined`, for which upstream has five tests, do not compile. Those have rows in `excused_tests.tsv`.
 
+- **A decoration whose options move it to another tree stays where it is in the text.** That happens when it gets or loses a color in the overview ruler, or injected text; other options leave it in its place of the tree, on which the order of equal ranges depends. Upstream's `delete` leaves the offsets relative to the nodes above, and `insert` takes them from the start of the text, so that after an edit the decoration can jump. Run with upstream's `FindDecorations` on 1500 matches, where the current match goes to another tree: after some edits and a new search it was missing in its own line in up to 20 of 20 jumps, and wrong by some characters or lines after the next key. With 900 matches, where it does not change the tree, never. The scenario `textModel` repairs this in upstream, so that everything else is compared.
 - **A query gives a `ModelDecoration` with the range and the options of that time.** Upstream gives the node of the tree, whose range changes with the text.
 - **A `deltaDecorations` inside of another one tells `onUnexpectedError` only.** Upstream also writes a warning to the console. Both do what was asked.
 - **`onlyMinimapDecorations` of `getDecorationsInRange` is not read,** as upstream. The minimap leaves out what it does not render itself.
@@ -95,7 +96,6 @@ Differences from upstream:
 What to know:
 
 - **The line numbers stay affected.** From the first decoration with a `lineNumberClassName` on, each `onDidChangeDecorations` says `affectsLineNumber`, as upstream, which never sets the flag back. To set it back would need more: an edit moves such a decoration without saying so, and the view would keep the old line numbers.
-- **An option that changes leaves the decoration in its place of the tree,** except when it goes to another tree. The order of equal ranges depends on it.
 - **Of the changes with one `key` the last one counts,** for the height and the font of a line. The keys keep the order in which they came first.
 - **Font, height and injected text of a decoration are told before `onDidChangeDecorations`,** in this order: the injected text to the view models, the heights, the fonts. An edit that moves such a decoration tells nothing about it.
 - **The order of an edit** is: the version, the view models with the raw event, all of them again with `emitContentChangeEvent`, and at the end of the outermost edit `onDidChangeContent` and `onDidChangeDecorations`. An undo tells the view models before it sets the line ending and the alternative version. `setValue` and `setEol` are not deferred. A listener that throws stops nobody else. The scenario compares all of this, also with listeners that throw, edit, undo or dispose of the model.
@@ -108,7 +108,7 @@ What to know:
 `textModelText.ts`, `textModelStringEdit.ts` and `core/text/getPositionOffsetTransformerFromTextModel.ts`
 
 - **The functions are members of what they take:** `changes.toStringEdit()` for `offsetEditFromContentChanges`, and `model.positionOffsetTransformer`.
-- **Three functions of `textModelStringEdit.ts` are left out,** because nothing in VS Code calls them: `offsetEditToEditOperations`, `offsetEditFromLineRangeMapping` and `linesLengthEditFromModelContentChange`. The last one is also wrong for more than one change: it takes the lines of the second change for lines after the first one, although all of them are lines of the text before. For changes in the lines 1 and 10 it gives `[8, 9)` for the second, where `[9, 10)` is right.
+- **Three functions of `textModelStringEdit.ts` are left out,** because nothing in VS Code calls them: `offsetEditToEditOperations`, `offsetEditFromLineRangeMapping` and `linesLengthEditFromModelContentChange`. The last one is also wrong for more than one change: after a change that adds or removes lines it counts the lines of the next one from the wrong place. For a change in line 1 that adds a line and one in line 10 it gives `[8, 9)` for the second, where `[9, 10)` is right.
 
 ## Types of the text model
 

@@ -26,16 +26,20 @@ const instantiationService = {
 
 for (const lines of [100, 10000]) {
 	const text = Array.from({ length: lines }, (_, i) => `  const value${i} = compute(${i * 7919 % 10007}, "text");`).join('\n');
-	const model = new TextModel(text, 'plaintext', {
-		...TextModel.DEFAULT_CREATION_OPTIONS,
-		detectIndentation: false,
-		isForSimpleWidget: false,
-		largeFileOptimizations: true,
-		bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	}, null, new UndoRedoService({} as any, {} as any), languageService, configurations, instantiationService);
 	let sum = 0;
-	model.onDidChangeContent(event => sum += event.changes.length);
+	const create = () => {
+		const model = new TextModel(text, 'plaintext', {
+			...TextModel.DEFAULT_CREATION_OPTIONS,
+			detectIndentation: false,
+			isForSimpleWidget: false,
+			largeFileOptimizations: true,
+			bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		}, null, new UndoRedoService({} as any, {} as any), languageService, configurations, instantiationService);
+		model.onDidChangeContent(event => sum += event.changes.length);
+		return model;
+	};
+	let model = create();
 	const middle = lines / 2;
 	const name = `${lines} lines`;
 
@@ -51,7 +55,10 @@ for (const lines of [100, 10000]) {
 		}
 	};
 
-	measure(`${name}: type 100 characters and undo them`, 100, () => {
+	measure(`${name}: type 100 characters and undo them`, 100, i => {
+		if (i % 100 === 0) {
+			model = create();
+		}
 		type(100);
 		model.pushStackElement();
 		model.undo();
@@ -61,10 +68,14 @@ for (const lines of [100, 10000]) {
 		everywhere.push({ range: new Range(line, 3, line, 8), text: 'final' });
 	}
 	const back = everywhere.map(({ range }) => ({ range, text: 'const' }));
-	measure(`${name}: edit in 100 places at once`, 200, () => {
+	measure(`${name}: edit in 100 places at once`, 200, i => {
+		if (i % 100 === 0) {
+			model = create();
+		}
 		model.applyEdits(everywhere);
 		model.applyEdits(back);
 	});
+	model = create();
 	measure(`${name}: word at a position`, 1000, i => {
 		for (let j = 0; j < 1000; j++) {
 			const line = (i + j * 7919) % lines + 1;
@@ -101,13 +112,23 @@ for (const lines of [100, 10000]) {
 	measure(`${name}: replace all decorations`, lines, () => {
 		ids = model.deltaDecorations(ids, decorations);
 	});
+	measure(`${name}: type and replace all decorations`, lines, i => {
+		model.applyEdits([i % 2 === 0 ? { range: new Range(1, 1, 1, 1), text: 'x' } : { range: new Range(1, 1, 1, 2), text: '' }]);
+		ids = model.deltaDecorations(ids, decorations);
+	});
 	measure(`${name}: decorations of a line`, 1000, i => {
 		for (let j = 0; j < 1000; j++) {
 			const line = (i + j * 7919) % lines + 1;
 			sum += model.getLineDecorations(line).length;
 		}
 	});
-	measure(`${name}: type and undo, and read the decorations of 50 lines`, 100, () => {
+	check(`${name}: decorations`, model.getDecorationRange(ids[ids.length - 1]));
+	const some = decorations.slice(Math.max(0, middle - 500)).slice(0, 1000);
+	measure(`${name}: type among 1000 decorations and read 50 lines`, 100, i => {
+		if (i % 100 === 0) {
+			model = create();
+			model.deltaDecorations([], some);
+		}
 		for (let i = 0; i < 100; i++) {
 			type(1);
 			sum += model.getLinesDecorations(middle - 25, middle + 24).length;
@@ -115,7 +136,6 @@ for (const lines of [100, 10000]) {
 		model.pushStackElement();
 		model.undo();
 	});
-	check(`${name}: decorations`, model.getDecorationRange(ids[ids.length - 1]));
 	check(`${name}: text`, model.getValue().length);
 	keep(sum);
 }

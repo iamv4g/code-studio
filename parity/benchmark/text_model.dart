@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
@@ -10,6 +12,9 @@ import 'measure.dart';
 
 /// The same work as in `text_model.ts`: a text of statements without a language,
 /// with one listener for its changes.
+///
+/// Upstream needs more for each character the more was typed before. So what
+/// types starts with a new model after 10000 characters, on all sides alike.
 void main() {
   for (final lines in [100, 10000]) {
     _measure(lines);
@@ -19,13 +24,15 @@ void main() {
 void _measure(int lines) {
   const services = _Services();
   final configurations = _Configurations();
-  final model = TextModel(
-    source: createTextBufferFactory(
-      [
-        for (var i = 0; i < lines; i++)
-          '  const value$i = compute(${i * 7919 % 10007}, "text");',
-      ].join('\n'),
-    ),
+  final source = createTextBufferFactory(
+    [
+      for (var i = 0; i < lines; i++)
+        '  const value$i = compute(${i * 7919 % 10007}, "text");',
+    ].join('\n'),
+  );
+  var sum = 0;
+  TextModel create() => TextModel(
+    source: source,
     languageId: 'plaintext',
     creationOptions: const TextModelCreationOptions(
       tabSize: 4,
@@ -45,9 +52,9 @@ void _measure(int lines) {
     undoRedoService: UndoRedoService(services, services),
     languageService: services,
     languageConfigurationService: configurations,
-  );
-  var sum = 0;
-  model.onDidChangeContent.listen((event) => sum += event.changes.length);
+  )..onDidChangeContent.listen((event) => sum += event.changes.length);
+
+  var model = create();
   final middle = lines ~/ 2;
   final name = '$lines lines';
 
@@ -78,7 +85,10 @@ void _measure(int lines) {
     }
   }
 
-  measure('$name: type 100 characters and undo them', 100, (_) {
+  measure('$name: type 100 characters and undo them', 100, (i) {
+    if (i % 100 == 0) {
+      model = create();
+    }
     type(100);
     model
       ..pushStackElement()
@@ -92,11 +102,15 @@ void _measure(int lines) {
     for (final edit in everywhere)
       SingleEditOperation(range: edit.range, text: 'const'),
   ];
-  measure('$name: edit in 100 places at once', 200, (_) {
+  measure('$name: edit in 100 places at once', 200, (i) {
+    if (i % 100 == 0) {
+      model = create();
+    }
     model
       ..applyEdits(everywhere)
       ..applyEdits(back);
   });
+  model = create();
   measure('$name: word at a position', 1000, (i) {
     for (var j = 0; j < 1000; j++) {
       final line = (i + j * 7919) % lines + 1;
@@ -153,15 +167,27 @@ void _measure(int lines) {
   measure('$name: replace all decorations', lines, (_) {
     ids = model.deltaDecorations(ids, decorations);
   });
+  measure('$name: type and replace all decorations', lines, (i) {
+    model.applyEdits([
+      if (i.isEven)
+        const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'x')
+      else
+        const SingleEditOperation(range: Range(1, 1, 1, 2), text: ''),
+    ]);
+    ids = model.deltaDecorations(ids, decorations);
+  });
   measure('$name: decorations of a line', 1000, (i) {
     for (var j = 0; j < 1000; j++) {
       final line = (i + j * 7919) % lines + 1;
       sum += model.getLineDecorations(line).length;
     }
   });
-  measure('$name: type and undo, and read the decorations of 50 lines', 100, (
-    _,
-  ) {
+  check('$name: decorations', '${model.getDecorationRange(ids.last)}');
+  final some = decorations.skip(max(0, middle - 500)).take(1000).toList();
+  measure('$name: type among 1000 decorations and read 50 lines', 100, (i) {
+    if (i % 100 == 0) {
+      model = create()..deltaDecorations(const [], some);
+    }
     for (var i = 0; i < 100; i++) {
       type(1);
       sum += model.getLinesDecorations(middle - 25, middle + 24).length;
@@ -170,7 +196,6 @@ void _measure(int lines) {
       ..pushStackElement()
       ..undo();
   });
-  check('$name: decorations', '${model.getDecorationRange(ids.last)}');
   check('$name: text', model.getValue().length);
   keep(sum);
 }

@@ -60,7 +60,17 @@ class TextModelScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) => {
-    'text': _text(rng, 24),
+    'text': _text(rng, rng.below(4) == 0 ? 120 : 24),
+    // Enough of them for a tree with several levels
+    'start': [
+      if (rng.below(2) == 0)
+        for (var i = rng.below(30); i > 0; i--)
+          [
+            rng.below(1 << 20),
+            rng.below(6),
+            rng.below(8192) & rng.below(8192) & rng.below(8192),
+          ],
+    ],
     'options': {
       'tabSize': 1 + rng.below(8),
       'indentSize': rng.below(2) == 0 ? null : 1 + rng.below(8),
@@ -80,7 +90,7 @@ class TextModelScenario extends Scenario {
         ],
     ],
     'operations': [
-      for (var i = 1 + rng.below(9); i > 0; i--)
+      for (var i = 1 + rng.below(rng.below(4) == 0 ? 30 : 9); i > 0; i--)
         {
           'kind': rng.below(42),
           'offsets': [
@@ -174,6 +184,24 @@ class TextModelScenario extends Scenario {
           ];
 
     final decorations = _Decorations(model);
+    final length = model.getValueLength();
+    decorations.ids.addAll(
+      model.deltaDecorations(const [], [
+        for (final it in input['start']! as List<Object?>)
+          if ((it! as List<Object?>).cast<int>() case [
+            final raw,
+            final size,
+            final code,
+          ])
+            _decoration(
+              Range.fromPositions(
+                model.getPositionAt(raw % (length + 1)),
+                model.getPositionAt(raw % (length + 1) + size),
+              ),
+              code,
+            ),
+      ]),
+    );
     late final List<IViewModel> viewModels;
     void act(String action) {
       switch (action) {
@@ -525,6 +553,8 @@ class _Operation(
         return tracked == null ? null : '${model.getTrackedRange(tracked)}';
       case 37:
         model.removeAllDecorationsWithOwnerId(1 + flags % 2);
+      case 38:
+        return _moveDecorations();
       default:
         return _readDecorations();
     }
@@ -557,6 +587,26 @@ class _Operation(
     }
     return ids.length;
   }, ownerId: owner);
+
+  /// Moves decorations to another tree between two edits before them.
+  Object? _moveDecorations() {
+    const first = SingleEditOperation(range: Range(1, 1, 1, 1), text: 'x\n');
+    final ids = decorations.ids;
+    model
+      ..applyEdits(const [first])
+      ..changeDecorations((accessor) {
+        for (var i = ids.length; i-- > 0;) {
+          if ((i + flags) % 3 == 0) {
+            accessor.changeDecorationOptions(
+              ids[i],
+              _options(codes[i % codes.length] ^ (has(8) ? 1 : 16)),
+            );
+          }
+        }
+      }, ownerId: owner)
+      ..applyEdits(const [first]);
+    return decorations.ranges();
+  }
 
   Object _readDecorations() {
     List<Object?> show(List<ModelDecoration> decorations) => [

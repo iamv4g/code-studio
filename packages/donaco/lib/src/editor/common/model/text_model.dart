@@ -1459,7 +1459,14 @@ class TextModel({
       while (nextOldId < oldIds.length) {
         final node = _decorations[oldIds[nextOldId++]];
         if (node != null) {
-          _recordAffected(ownerId, node, _decorationsTrees.rangeOf(node), null);
+          if (node.options._affectsLines) {
+            _recordAffected(
+              ownerId,
+              node,
+              _decorationsTrees.rangeOf(node),
+              null,
+            );
+          }
           _decorationsTrees.delete(node);
           if (!suppressEvents) {
             _onDidChangeDecorations.checkAffectedAndFire(node.options);
@@ -1553,7 +1560,9 @@ class TextModel({
       return;
     }
     final options = node.options;
-    _recordAffected(ownerId, node, _decorationsTrees.rangeOf(node), null);
+    if (options._affectsLines) {
+      _recordAffected(ownerId, node, _decorationsTrees.rangeOf(node), null);
+    }
     _decorationsTrees.delete(node);
     _place(node, range, options);
     _onDidChangeDecorations.checkAffectedAndFire(options);
@@ -1576,19 +1585,32 @@ class TextModel({
 
     if (oldOptions._isInOverviewRuler != options._isInOverviewRuler ||
         oldOptions._injectsText != options._injectsText) {
+      final range = _decorationsTrees.rangeOf(node);
       _decorationsTrees.delete(node);
-      node.options = options;
+      // Its offsets are still relative to the nodes that were above it, but
+      // `insert` takes them from the start of the text. Upstream forgets this,
+      // and the decoration jumps.
+      node
+        ..reset(
+          node.cachedAbsoluteStart,
+          node.cachedAbsoluteEnd,
+          versionId: _versionId,
+          range: range,
+        )
+        ..options = options;
       _decorationsTrees.insert(node);
     } else {
       node.options = options;
     }
-    _recordAffected(
-      ownerId,
-      node,
-      _decorationsTrees.rangeOf(node),
-      options.lineHeight,
-      oldOptions,
-    );
+    if (oldOptions._affectsLines || options._affectsLines) {
+      _recordAffected(
+        ownerId,
+        node,
+        _decorationsTrees.rangeOf(node),
+        options.lineHeight,
+        oldOptions,
+      );
+    }
   }
 
   /// As [validateRange], but may leave [range] in a surrogate pair.
@@ -1897,6 +1919,9 @@ extension on ModelDecorationOptions {
   bool get _injectsText => after != null || before != null;
 
   bool get _isInOverviewRuler => overviewRuler?.color != null;
+
+  /// Whether the view has to hear of the lines of the decoration.
+  bool get _affectsLines => _injectsText || lineHeight != null || affectsFont;
 
   _DecorationKind get _kind => _injectsText
       ? .injectedText

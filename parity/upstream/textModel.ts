@@ -7,6 +7,7 @@ import { TextEdit, TextReplacement } from '../../upstream/src/vs/editor/common/c
 import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
 import { EndOfLinePreference, EndOfLineSequence, FindMatch, IIdentifiedSingleEditOperation, IModelDecoration, IModelDecorationOptions, IValidEditOperation, MinimapPosition, OverviewRulerLane } from '../../upstream/src/vs/editor/common/model.js';
+import { IntervalNode, SENTINEL } from '../../upstream/src/vs/editor/common/model/intervalTree.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent, ModelRawChange, RawContentChangedType } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { IViewModel } from '../../upstream/src/vs/editor/common/viewModel.js';
@@ -30,6 +31,7 @@ interface Operation {
 
 interface Input {
 	text: string;
+	start: [number, number, number][];
 	options: { tabSize: number; indentSize: number | null; insertSpaces: boolean; detectIndentation: boolean; trimAutoWhitespace: boolean; crlf: boolean };
 	reads: boolean;
 	actions: [string, number, string][];
@@ -41,6 +43,9 @@ interface Decorations {
 	ids: string[];
 	tracked: string | null;
 }
+
+const rangesOf = (model: TextModel, { ids }: Decorations) =>
+	model.isDisposed() ? null : ids.map(id => String(model.getDecorationRange(id)));
 
 /** The number of a decoration in its model, without that of the model. */
 const numberOf = (id: string) => Number(id.split(';')[1]);
@@ -62,6 +67,32 @@ function optionsOf(code: number): IModelDecorationOptions {
 		className: has(1024) ? 'squiggly-error' : 'other',
 		stickiness: code >> 11,
 	};
+}
+
+/**
+ * Gives a deleted decoration the offsets that `insert` expects, from the start
+ * of the text. Without this it jumps when its options move it to another tree;
+ * `port/notes/model.md` has the reason and the proof.
+ */
+function repairMoves(model: TextModel): void {
+	const trees = Object.getPrototypeOf(model['_decorationsTree']);
+	const remove = trees.delete;
+	if (remove.isRepaired) {
+		return;
+	}
+	trees.delete = function (node: IntervalNode) {
+		let delta = 0;
+		for (let child = node; child.parent !== SENTINEL; child = child.parent) {
+			if (child === child.parent.right) {
+				delta += child.parent.delta;
+			}
+		}
+		remove.call(this, node);
+		node.start += delta;
+		node.end += delta;
+		node.maxEnd = node.end;
+	};
+	trees.delete.isRepaired = true;
 }
 
 const showDecorations = (decorations: IModelDecoration[]) =>
@@ -132,8 +163,16 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		model.getVersionId(), model.getAlternativeVersionId(), model.getValue(), model.canUndo(), model.canRedo(),
 	];
 
-	const decorations: Decorations = { ids: [], tracked: null };
-	const readRanges = () => model.isDisposed() ? null : decorations.ids.map(id => String(model.getDecorationRange(id)));
+	repairMoves(model);
+	const length = model.getValueLength();
+	const decorations: Decorations = {
+		ids: model.deltaDecorations([], input.start.map(([raw, size, code]) => {
+			const offset = raw % (length + 1);
+			return { range: Range.fromPositions(model.getPositionAt(offset), model.getPositionAt(offset + size)), options: optionsOf(code) };
+		})),
+		tracked: null,
+	};
+	const readRanges = () => rangesOf(model, decorations);
 
 	const counts = new Map<string, number>();
 	const told = (name: string, event: unknown) => {
@@ -383,6 +422,20 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 			return tracked === null ? null : String(model._getTrackedRange(tracked));
 		}
 		case 37: return model.removeAllDecorationsWithOwnerId(1 + flags % 2);
+		case 38: {
+			const first = { range: new Range(1, 1, 1, 1), text: 'x\n' };
+			const { ids } = decorations;
+			model.applyEdits([first]);
+			model.changeDecorations(accessor => {
+				for (let i = ids.length; i-- > 0;) {
+					if ((i + flags) % 3 === 0) {
+						accessor.changeDecorationOptions(ids[i], optionsOf(codes[i % codes.length] ^ (has(8) ? 1 : 16)));
+					}
+				}
+			}, owner);
+			model.applyEdits([first]);
+			return rangesOf(model, decorations);
+		}
 		default: {
 			const range = ranges[0] ?? model.getFullModelRange();
 			const valid = model.validateRange(range);

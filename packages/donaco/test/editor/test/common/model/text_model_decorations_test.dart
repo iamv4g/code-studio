@@ -158,6 +158,22 @@ void main() {
         names(model.getCustomLineHeightsDecorations(ownerId: 1)),
         finds(['height'], owners: owners, lines: 2),
       );
+      expect(
+        names(model.getCustomLineHeightsDecorationsInRange(word, ownerId: 1)),
+        finds(['height'], owners: owners),
+      );
+      expect(
+        names(model.getOverviewRulerDecorations(ownerId: 1)),
+        finds(['ruler', 'ruler error', 'ruler font'], owners: owners, lines: 2),
+      );
+      expect(
+        names(model.getInjectedTextDecorations(ownerId: 1)),
+        finds(['text'], owners: owners, lines: 2),
+      );
+      expect(
+        names(model.getFontDecorationsInRange(word, ownerId: 1)),
+        finds(['font'], owners: owners),
+      );
       expect([
         for (final text in model.getLineInjectedText(1, ownerId: 1))
           text.ownerId,
@@ -572,6 +588,45 @@ void main() {
       expect(model.getDecorationRange(id), const Range(1, 1, 1, 6));
     });
 
+    test('of the options leaves the decoration where it is after an edit', () {
+      // Upstream puts it at a wrong place then; see port/notes/model.md.
+      ModelDecorationOptions options(String kind) => ModelDecorationOptions(
+        description: kind,
+        lineHeight: 2,
+        after: kind == 'text' ? const .new(content: 'x') : null,
+        overviewRuler: kind == 'ruler' ? .new(color: red) : null,
+      );
+      for (final kind in ['text', 'ruler']) {
+        final model = create('ab\n' * 8);
+        final heights = <int>[];
+        subscriptions.add(
+          model.onDidChangeLineHeight.listen(
+            (event) => heights.addAll(event.changes.map((it) => it.lineNumber)),
+          ),
+        );
+        final ids = model.deltaDecorations(const [], [
+          for (var line = 2; line <= 8; line++)
+            at(Range(line, 1, line, 2), plain),
+        ]);
+        model.applyEdits([_insert(1, 1, '\n\n\n')]);
+        // From the last one on: each that leaves takes some of the offsets of
+        // the tree along, so that from the first one on upstream is right too.
+        for (final (i, id) in ids.indexed.toList().reversed) {
+          heights.clear();
+          model.changeDecorations(
+            (accessor) => accessor.changeDecorationOptions(id, options(kind)),
+          );
+          final line = i + 5;
+          expect(heights, [line]);
+          expect(names(model.getLineDecorations(line)), [kind]);
+        }
+        model.applyEdits([_insert(1, 1, 'x')]);
+        expect(ids.map(model.getDecorationRange), [
+          for (var line = 5; line <= 11; line++) Range(line, 1, line, 2),
+        ]);
+      }
+    });
+
     test('of an unknown decoration is nothing', () {
       final model = create('one');
       model
@@ -637,6 +692,29 @@ void main() {
       Range(3, 1, 3, 4),
       Range(4, 5, 4, 6),
     ]);
+  });
+
+  test('another line ending keeps the decorations of the last lines', () {
+    // They are behind the end that the text had before.
+    final model = create('\n' * 100);
+    final ids = model.deltaDecorations(const [], [
+      for (var line = 1; line <= 101; line++)
+        at(Range(line, 1, line, 1), plain),
+    ]);
+    model.setEol(.crlf);
+    for (var line = 1; line <= 101; line++) {
+      expect(model.getLineDecorations(line).single.id, ids[line - 1]);
+    }
+  });
+
+  test('a tracked range takes a new stickiness', () {
+    final model = create('one');
+    const range = Range(1, 2, 1, 3);
+    final id = model.setTrackedRange(null, range, .neverGrowsWhenTypingAtEdges);
+    model
+      ..setTrackedRange(id, range, .alwaysGrowsWhenTypingAtEdges)
+      ..applyEdits([_insert(1, 3, 'b')]);
+    expect(model.getTrackedRange(id!), const Range(1, 2, 1, 4));
   });
 
   test('a tracked range grows as it says', () {
