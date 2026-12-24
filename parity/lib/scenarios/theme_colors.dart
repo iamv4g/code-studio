@@ -1,4 +1,6 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/colorized_bracket_pairs_decoration_provider.dart';
 
 import '../scenario.dart';
 
@@ -115,6 +117,75 @@ class ThemeColorsScenario extends Scenario {
         if (imeInputBackground(theme) case final color?)
           '.monaco-editor .inputarea.ime-input { background-color: $color; }',
       ],
+    ];
+  }
+}
+
+/// Covers what the text model does with a theme: the colors of the brackets of
+/// each level, and those of the options of a decoration.
+class ModelColorsScenario extends Scenario {
+  const ModelColorsScenario();
+
+  @override
+  String get name => 'modelColors';
+
+  static final List<String> _brackets = [
+    for (final color in colorRegistry.colors)
+      if (color.id.startsWith('editorBracketHighlight.')) color.id,
+  ];
+
+  static Object? _color(Rng rng) => switch (rng.below(4)) {
+    0 => null,
+    1 => ['fixed', _hex(rng)],
+    _ => [
+      'theme',
+      const ['editor.background', 'foreground', 'a'][rng.below(3)],
+    ],
+  };
+
+  @override
+  Object? generate(Rng rng) => {
+    'theme': {
+      'kind': rng.below(4),
+      'colors': {
+        for (final id in _brackets)
+          // Without a color, or one that nobody sees
+          if (rng.below(3) case final choice when choice > 0)
+            id: choice == 1 ? '#ffffff00' : _hex(rng),
+        if (rng.below(2) == 0) 'a': _hex(rng),
+      },
+    },
+    'color': _color(rng),
+    'darkColor': _color(rng),
+  };
+
+  static DecorationColor? _create(Object? color) => switch (color) {
+    ['fixed', final String hex] => FixedDecorationColor(.fromHex(hex)),
+    ['theme', final String id] => ThemeDecorationColor(ThemeColor(id)),
+    _ => null,
+  };
+
+  @override
+  Object? run(Object? input) {
+    input as Map<String, Object?>;
+    final theme = _Theme(input['theme']);
+    final color = _create(input['color']);
+    final darkColor = _create(input['darkColor']);
+    return [
+      [
+        for (final (className, style)
+            in themingRegistry.createStyles(theme).rules)
+          [className, '${style.color}'],
+      ],
+      for (final options in [
+        ModelDecorationOverviewRulerOptions(color: color, darkColor: darkColor),
+        ModelDecorationMinimapOptions(
+          color: color,
+          darkColor: darkColor,
+          position: .inline,
+        ),
+      ])
+        options.getColor(theme)?.toString(),
     ];
   }
 }

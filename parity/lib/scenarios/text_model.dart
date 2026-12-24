@@ -22,8 +22,7 @@ import 'text_model_tokens.dart';
 /// Covers `textModel.ts` with its events in their order, also when a listener
 /// throws, edits the text, or disposes of the model.
 ///
-/// It leaves out what the port does not have yet: the colors of the pairs of
-/// brackets. It also leaves out what depends on the time, the tokenization in
+/// It leaves out what depends on the time, the tokenization in
 /// the background and that of a view which scrolls, and the deliberate
 /// differences of `port/notes/model.md`: the reason given to `edit`,
 /// a search in no range at all, a view model that is registered during an event,
@@ -95,6 +94,8 @@ class TextModelScenario extends Scenario {
       'detectIndentation': rng.below(2) == 0,
       'trimAutoWhitespace': rng.below(4) > 0,
       'crlf': rng.below(2) == 0,
+      'colorized': rng.below(2) == 0,
+      'independent': rng.below(2) == 0,
     },
     // Reading a range in an event keeps it, which could hide a mistake.
     'reads': rng.below(2) == 0,
@@ -198,9 +199,9 @@ class TextModelScenario extends Scenario {
         defaultEol: options['crlf']! as bool ? .crlf : .lf,
         isForSimpleWidget: false,
         largeFileOptimizations: true,
-        bracketPairColorizationOptions: const (
-          enabled: false,
-          independentColorPoolPerBracketType: false,
+        bracketPairColorizationOptions: (
+          enabled: options['colorized']! as bool,
+          independentColorPoolPerBracketType: options['independent']! as bool,
         ),
       ),
       undoRedoService: UndoRedoService(services, services),
@@ -688,6 +689,7 @@ class _Operation(
           ownerId: owner,
           filterOutValidation: has(8),
           filterFontDecorations: has(16),
+          onlyMinimapDecorations: has(4),
           onlyMarginDecorations: has(32),
         ),
       ),
@@ -913,6 +915,9 @@ class _Operation(
           : .new(1 + (flags >> 4)),
       insertSpaces: has(4) ? has(8) : null,
       trimAutoWhitespace: has(16) ? has(8) : null,
+      bracketColorizationOptions: has(32)
+          ? (enabled: has(1), independentColorPoolPerBracketType: has(2))
+          : null,
     );
     final options = model.options;
     final formatting = model.formattingOptions;
@@ -1050,9 +1055,11 @@ class _Decorations(final TextModel _model) {
 }
 
 /// The number of a decoration in its model, without that of the model. The
-/// fonts of tokens are counted over all models.
+/// fonts of tokens are counted over all models, and a bracket has no number.
 Object _number(String id) => id.startsWith('tokenization-font-')
     ? 'font'
+    : id.startsWith('bracket')
+    ? id
     : int.parse(id.split(';').last);
 
 List<Object?>? _readTokens(TextModel model) => model.isDisposed

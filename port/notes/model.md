@@ -98,12 +98,10 @@
 
 ## Text model: `textModel.ts`
 
-The colors of the brackets are not there yet. `colorizedBracketPairsDecorationProvider.ts` adds decorations to what the text model answers, and tells when these change. Each query of `TextModel` for decorations that asks it upstream has to ask it too when it comes. Until then `onDidChangeDecorations` is not fired when the brackets change, and the scenario `textModel` silences upstream's. The rule for the theme, at the end of the file, comes with the theme.
-
 What to watch out for in `TextModel`:
 
 - **The order in the constructor.** Upstream makes the brackets first, then the colors, the tokens and the fonts, because the tokens get the brackets and the fonts get the tokens. `TextModel` keeps this order. A part may not read in its constructor what the model sets after it.
-- **The order of the events.** With a new text: tokens, brackets, fonts, view models, listeners. With new options: brackets, colors, listeners. On `dispose` the tokens go before the model counts as disposed of, all others after it.
+- **The order of the events.** With a new text: tokens, brackets, fonts, view models, listeners. With new options: brackets, listeners. On `dispose` the tokens go before the model counts as disposed of, all others after it.
 - **Which query asks which provider.** `getLinesDecorations`, `getDecorationsInRange` and `getAllDecorations` ask both after the trees, first the colors and then the fonts. `getCustomLineHeightsDecorations` and `getCustomLineHeightsDecorationsInRange` ask only the one for fonts. The others ask none, also not `getFontDecorationsInRange`.
 - **What a provider changes** makes `onDidChangeDecorations` fire, deferred as for a change of a decoration; that for fonts also tells the heights and the fonts of lines. `hasListeners` of the model does not ask the providers.
 
@@ -114,11 +112,19 @@ Where upstream's structure is slow in Dart, so that the port needs its own. Meas
 
 Only read in the code of upstream, so measure before and after:
 
-- **The options of a decoration for each bracket.** The provider for the colors makes them anew for each bracket and each query, and the view asks for each line. In the port the constructor of `ModelDecorationOptions` also cleans the names of classes. There are only 31 different ones, 30 levels and the bracket without a partner: make them once. The id is a text made from the range, which hardly anybody reads.
 - **The language at a position** makes the tokens of the line, with its text. While no line has a token of another language, it is the language of the text.
 - **The level of each kind of bracket** is in a map with the text of the bracket as its key. The brackets have small numbers already, `DenseKeyProvider`, so that a list does.
 - **The indentation for the guides** is computed from a copy of each line, and with blank lines the search goes up and down until it finds text. The text buffer can count the spaces without making the line. That needs a new member of the buffer.
 - **The first tree of brackets reads the whole text as one string.** On the VM that is a copy of the file, except of one in a single piece. Reading it line by line or piece by piece copies less at once.
+
+The colors of brackets, `colorizedBracketPairsDecorationProvider.ts`:
+
+- **The provider has no state.** It reads the options of the model when it is asked, and the model listens to the brackets itself. Upstream keeps a copy of the options, which it renews after it has told that the decorations change. So there a listener that reads the decorations at once still gets the old colors, and one that disposes of the model makes `updateOptions` throw. The view reads later, so nobody sees this in VS Code.
+- **`getAllDecorations` includes the brackets of the last line.** Upstream asks for the text up to the first column of that line and leaves out what is behind. Only tests of upstream call it.
+- **There are 31 options of decorations, made once,** one for each class name. Upstream makes new ones for each bracket and each query, and the view asks for each line. The id is made when somebody reads it.
+- **The first query makes the tree of the brackets and tells of it,** as upstream. So `onDidChangeDecorations` fires once inside of a query, when the colors are on.
+- **A change of the options only tells of the decorations when somebody has asked for brackets before,** as upstream. A view has to draw anew on `onDidChangeOptions` or on a change of its own option, as that of upstream does.
+- **There are 30 class names for levels,** as upstream, whose comment calls it a multiple of all numbers from 1 to 6. It is none of 4: with four visible colors the 31st level has the color of the first, not the third.
 
 Differences from upstream:
 
@@ -165,7 +171,7 @@ What to know:
 - **`affectsFont` can be given,** because the provider for the fonts of tokens sets it without an option of a font. Upstream's text model ignores it in the options that it gets, and only looks at those of the font. No upstream test expects that: `inlineDecorations.test.ts` gives the flag to the computer of the decorations, and `viewModelDecorations.test.ts` compares two view models of one text model.
 - **A decoration provider always gets an `ownerId`.** `TextModel` passes one in every call. Upstream's provider for the colors of brackets returns nothing without one, but all brackets for 0.
 - **The tooltip of a line decoration is the text as it was given.** Upstream encodes it for HTML in the constructor, because `linesDecorations.ts` writes it into HTML. A view that writes HTML has to encode it itself.
-- **A color of a decoration is a `DecorationColor`,** one of the theme or a fixed one. Upstream takes a `ThemeColor` or a text in CSS, for which there is `EditorColor.parse`. An empty text is null. The classes with a color only keep it; what they do with the theme comes with the theme.
+- **A color of a decoration is a `DecorationColor`,** one of the theme or a fixed one. Upstream takes a `ThemeColor` or a text in CSS, for which there is `EditorColor.parse`. An empty text is null. `getColor` asks the theme each time and keeps nothing, so that there is no color to forget when the theme changes: `invalidateCachedColor` and its caller in `viewModelImpl.ts` fall away. The theme keeps its results, see platform.md. In the minimap a decoration without a color has none; upstream reads the empty text as red. Its only decorations of that kind are the headers of sections, whose color the minimap does not ask for.
 - **A list of messages takes the place of one message or a list,** and a flag that upstream leaves undefined or null is false.
 - **`SingleEditOperation` has the members of `IIdentifiedSingleEditOperation` too,** because upstream passes the plain edit where the other is asked for.
 - **`IndentSize.tabSize` is upstream's text `'tabSize'`.** `TextModelResolvedOptions` keeps the size as it was given, which also says whether it follows the tab.

@@ -18,6 +18,7 @@ import { BracketsUtils } from '../../upstream/src/vs/editor/common/languages/sup
 import { TestLanguageConfigurationService } from '../../upstream/src/vs/editor/test/common/modes/testLanguageConfigurationService.js';
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
+import { followOptions } from './textModel.js';
 
 /**
  * Ends the text at the end of the last line when its tokens end before, as the port does. Upstream then returns an
@@ -53,6 +54,7 @@ interface Input {
 	configurations: Configuration[];
 	tabSize: number;
 	indentSize: number;
+	colorized: boolean;
 	independent: boolean;
 	maxLength: number;
 	operations: { kind: number; offsets: number[]; texts: string[]; flags: number; configuration: Configuration }[];
@@ -109,6 +111,10 @@ function marksTokenizer(tokens: Tokens, outer: number, inner: number): ITokeniza
 		},
 	};
 }
+
+/** The class names of the brackets in `range` and in the whole text. */
+const readColors = (model: TextModel, range: Range) => [model.getDecorationsInRange(range), model.getAllDecorations()].map(decorations =>
+	decorations.map(({ id, range, options }) => [id, String(range), options.inlineClassName]));
 
 /** All that `part` tells about the brackets around `range`. */
 export function readBrackets(part: IBracketPairsTextModelPart, range: Range, flags: number): unknown {
@@ -218,11 +224,13 @@ export function textModelBrackets(input: Input): unknown {
 			defaultEOL: 1,
 			isForSimpleWidget: false,
 			largeFileOptimizations: true,
-			bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: input.independent },
+			bracketPairColorizationOptions: { enabled: input.colorized, independentColorPoolPerBracketType: input.independent },
 		}, null, new UndoRedoService({} as any, {} as any), languageService, configurations, instantiationService));
+		followOptions(model);
 		const limited = store.add(new LimitedPart(model, configurations, input.maxLength));
 		store.add(model.bracketPairs.onDidChange(() => log.push('changed')));
 		store.add(limited.onDidChange(() => log.push('limited changed')));
+		store.add(model.onDidChangeDecorations(() => log.push('decorations')));
 		store.add(model.onDidChangeContent(event => limited.handleDidChangeContent(event)));
 		// Only after the operation, because the part must know of an edit before it reads the tokens.
 		const tokenEvents: IModelTokensChangedEvent[] = [];
@@ -274,7 +282,7 @@ export function textModelBrackets(input: Input): unknown {
 				case 10:
 					model.updateOptions({
 						tabSize: 1 + (flags & 3), indentSize: 1 + (flags >> 2 & 3),
-						bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: (flags & 16) !== 0 },
+						bracketColorizationOptions: { enabled: (flags & 96) !== 0, independentColorPoolPerBracketType: (flags & 16) !== 0 },
 					});
 					break;
 				case 11: {
@@ -292,14 +300,14 @@ export function textModelBrackets(input: Input): unknown {
 					break;
 				default: {
 					const range = positions.length < 2 ? model.getFullModelRange() : rangeOf(positions[0], positions[positions.length - 1]);
-					result = [readBrackets(model.bracketPairs, range, flags), readBrackets(limited, range, flags), readGuides(model, range, flags)];
+					result = [readBrackets(model.bracketPairs, range, flags), readBrackets(limited, range, flags), readColors(model, range), readGuides(model, range, flags)];
 				}
 			}
 			tokenEvents.splice(0).forEach(event => limited.handleDidChangeTokens(event));
 			log.push([kind, result]);
 		}
 		const range = model.getFullModelRange();
-		log.push(readBrackets(model.bracketPairs, range, 0), readBrackets(limited, range, 0), readGuides(model, range, 0));
+		log.push(readBrackets(model.bracketPairs, range, 0), readBrackets(limited, range, 0), readColors(model, range), readGuides(model, range, 0));
 		return log;
 	} finally {
 		store.dispose();

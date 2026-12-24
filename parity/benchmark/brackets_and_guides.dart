@@ -283,9 +283,34 @@ void _measure(int lines, _Support support) {
     keep(limited.findEnclosingBrackets(position)!.$1.startColumn);
   });
 
+  model.updateOptions(
+    bracketColorizationOptions: (
+      enabled: true,
+      independentColorPoolPerBracketType: false,
+    ),
+  );
+  // As a view reads them: what it needs of each line.
+  int readColors() {
+    var count = 0;
+    for (var line = first; line <= last; line++) {
+      for (final decoration in model.getLineDecorations(line)) {
+        count +=
+            decoration.range.startColumn +
+            decoration.options.inlineClassName!.length;
+      }
+    }
+    return count;
+  }
+
+  keep(readColors());
+  measure('$name: the colors of the brackets of 50 lines', 1, (_) {
+    keep(readColors());
+  });
+
   check(
     name,
     [
+      readColors(),
       readBrackets(),
       readGuides(),
       brackets.getBracketPairsInRange(visible).toList().length,

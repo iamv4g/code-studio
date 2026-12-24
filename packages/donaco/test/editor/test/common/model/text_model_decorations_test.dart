@@ -524,7 +524,8 @@ void main() {
     });
 
     test('stays and is told when its callback throws', () {
-      final model = create('one');
+      // The first question makes the tree of the brackets and tells of it.
+      final model = create('one')..getAllDecorations();
       var events = 0;
       subscriptions.add(model.onDidChangeDecorations.listen((_) => events++));
       final error = StateError('test');

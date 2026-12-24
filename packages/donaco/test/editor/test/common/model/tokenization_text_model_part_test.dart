@@ -748,6 +748,8 @@ void main() {
       };
       model = createTextModel(text, languageId: 'test');
       addTearDown(model.dispose);
+      // The first question makes the tree of the brackets and tells of it.
+      model.getAllDecorations();
       hear(model.onDidChangeLineHeight, (event) {
         log.add(
           'height ${[for (final change in event.changes) '${change.lineNumber}:${change.lineHeightMultiplier?.round()}'].join(' ')}',

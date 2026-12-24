@@ -52,7 +52,7 @@ import { textModelBrackets } from './textModelBrackets.js';
 import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
 import { textModelSearch } from './textModelSearch.js';
 import { rangePriorityQueue, textModelTokens, tokenizationStates } from './textModelTokens.js';
-import { colorValues, themeColors } from './themeColors.js';
+import { colorValues, modelColors, themeColors } from './themeColors.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
@@ -72,6 +72,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	characterClassifier,
 	color,
 	colorValues,
+	modelColors,
 	columnRange,
 	contiguousTokens,
 	contiguousTokensStore,

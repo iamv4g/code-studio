@@ -1,0 +1,134 @@
+import '../../../../platform/theme/common/theme_service.dart';
+import '../../core/editor_color_registry.dart';
+import '../../core/range.dart';
+import '../../model.dart';
+import '../../text_model_bracket_pairs.dart';
+import '../decoration_provider.dart';
+import '../text_model.dart';
+
+/// Gives each bracket a class name for its level, which [themingRegistry] turns
+/// into a color.
+///
+/// The decorations change with `onDidChange` of the brackets of the model.
+class ColorizedBracketPairsDecorationProvider(final ITextModel _textModel)
+    implements IDecorationProvider {
+  @override
+  List<ModelDecoration> getDecorationsInRange(
+    Range range, {
+    int ownerId = 0,
+    bool filterOutValidation = false,
+    bool filterFontDecorations = false,
+    bool onlyMinimapDecorations = false,
+  }) {
+    // Read anew each time, so that a listener never sees the colors of options
+    // that have just been replaced.
+    final (:enabled, :independentColorPoolPerBracketType) =
+        _textModel.options.bracketPairColorizationOptions;
+    if (!enabled || onlyMinimapDecorations) {
+      // The minimap does not render the colors of brackets.
+      return const [];
+    }
+    return _textModel.bracketPairs
+        .getBracketsInRange(range, onlyColorizedBrackets: true)
+        .map<ModelDecoration>(
+          (bracket) => _BracketDecoration(
+            bracket,
+            bracket.isInvalid
+                ? _unexpectedClosingBracket
+                : _optionsOfLevels[(independentColorPoolPerBracketType
+                          ? bracket.nestingLevelOfEqualBracketType
+                          : bracket.nestingLevel) %
+                      _kLevelCount],
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  List<ModelDecoration> getAllDecorations({
+    int ownerId = 0,
+    bool filterOutValidation = false,
+    bool filterFontDecorations = false,
+    bool onlyMinimapDecorations = false,
+  }) => getDecorationsInRange(
+    _textModel.fullModelRange,
+    onlyMinimapDecorations: onlyMinimapDecorations,
+  );
+}
+
+/// A bracket as a decoration. Its [id] is only made when somebody asks for it.
+class _BracketDecoration(
+  final BracketInfo _bracket,
+  @override final ModelDecorationOptions options,
+) implements ModelDecoration {
+  @override
+  String get id => 'bracket${_bracket.range}-${_bracket.nestingLevel}';
+
+  @override
+  int get ownerId => 0;
+
+  @override
+  Range get range => _bracket.range;
+}
+
+const _kUnexpectedClosingBracketClassName = 'unexpected-closing-bracket';
+
+/// The number of class names for levels, after which they begin again. It is a
+/// multiple of each number of colors that a theme can show, except of 4.
+const _kLevelCount = 30;
+
+String _classNameOfLevel(int level) => 'bracket-highlighting-$level';
+
+ModelDecorationOptions _optionsWith(String inlineClassName) =>
+    ModelDecorationOptions(
+      description: 'BracketPairColorization',
+      inlineClassName: inlineClassName,
+    );
+
+final _unexpectedClosingBracket = _optionsWith(
+  _kUnexpectedClosingBracketClassName,
+);
+
+final List<ModelDecorationOptions> _optionsOfLevels = .generate(
+  _kLevelCount,
+  (level) => _optionsWith(_classNameOfLevel(level)),
+  growable: false,
+);
+
+const _kColorsOfLevels = [
+  kEditorBracketHighlightingForeground1,
+  kEditorBracketHighlightingForeground2,
+  kEditorBracketHighlightingForeground3,
+  kEditorBracketHighlightingForeground4,
+  kEditorBracketHighlightingForeground5,
+  kEditorBracketHighlightingForeground6,
+];
+
+/// Gives the brackets of each level the next color of [theme] that is visible.
+/// Without a visible one they look like the text around them.
+void _addBracketStyles(IColorTheme theme, AddStyle addStyle) {
+  if (theme.getColor(kEditorBracketHighlightingUnexpectedBracketForeground)
+      case final color?) {
+    addStyle(_kUnexpectedClosingBracketClassName, ClassStyle(color: color));
+  }
+
+  final colors = [
+    for (final color in _kColorsOfLevels)
+      if (theme.getColor(color) case final color? when !color.isTransparent)
+        color,
+  ];
+  if (colors.isEmpty) {
+    return;
+  }
+  for (var level = 0; level < _kLevelCount; level++) {
+    addStyle(
+      _classNameOfLevel(level),
+      ClassStyle(color: colors[level % colors.length]),
+    );
+  }
+}
+
+/// Who gives styles to the class names of the decorations of the editor.
+///
+/// A contribution registers its own participant when the application adds it.
+final themingRegistry = ThemingRegistry(const [_addBracketStyles]);

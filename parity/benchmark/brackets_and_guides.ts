@@ -138,7 +138,22 @@ for (const lines of [100, 10000, 100000]) {
 	measure(`${name}: match a bracket without a tree, for each line`, lines, () => keep(limited.matchBracket(new Position(1, 13))![1].startLineNumber));
 	measure(`${name}: the brackets around, without a tree`, 1, () => keep(limited.findEnclosingBrackets(position)![0].startColumn));
 
+	model.updateOptions({ bracketColorizationOptions: { enabled: true, independentColorPoolPerBracketType: false } });
+	// As a view reads them: what it needs of each line.
+	const readColors = () => {
+		let count = 0;
+		for (let line = first; line <= last; line++) {
+			for (const decoration of model.getLineDecorations(line)) {
+				count += decoration.range.startColumn + decoration.options.inlineClassName!.length;
+			}
+		}
+		return count;
+	};
+	keep(readColors());
+	measure(`${name}: the colors of the brackets of 50 lines`, 1, () => keep(readColors()));
+
 	check(name, [
+		readColors(),
 		readBrackets(),
 		readGuides(),
 		brackets.getBracketPairsInRange(visible).toArray().length,
