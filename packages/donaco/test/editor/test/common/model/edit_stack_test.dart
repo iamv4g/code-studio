@@ -152,6 +152,39 @@ void main() {
       expect(first, const [TextChange(0, '', 0, 'x')]);
     });
 
+    test('joins typed text with changes that it already had', () {
+      // The first one has no effect, and the compressor leaves it out.
+      const had = [TextChange(0, '', 0, ''), TextChange(3, '', 3, 'q')];
+      const typed = [TextChange(4, '', 4, 'r')];
+      final data = SingleModelEditStackData(
+        beforeVersionId: 1,
+        afterVersionId: 1,
+        beforeEol: .lf,
+        afterEol: .lf,
+        beforeCursorState: null,
+        afterCursorState: null,
+        changes: had,
+      );
+      append(data, typed);
+      expect(data.changes, const [TextChange(3, '', 3, 'qr')]);
+      expect(data.changes, compressConsecutiveTextChanges(had, typed));
+    });
+
+    test('deletes the end of a text of any length', () {
+      for (var length = 250; length < 270; length++) {
+        for (var count = 1; count < 4; count++) {
+          final text = [for (var i = 0; i < length; i++) '${i % 10}'].join();
+          final start = length - count;
+          final data = empty();
+          append(data, [TextChange(0, '', 0, text)]);
+          append(data, [TextChange(start, text.substring(start), start, '')]);
+          expect(data.changes, [
+            TextChange(0, '', 0, text.substring(0, start)),
+          ]);
+        }
+      }
+    });
+
     test('deletes a long text from its end', () {
       final text = [for (var i = 0; i < 300; i++) '$i,'].join();
       final data = empty();
