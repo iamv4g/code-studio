@@ -14,6 +14,7 @@ import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/langua
 import { ILanguageConfigurationService } from '../../upstream/src/vs/editor/common/languages/languageConfigurationRegistry.js';
 import { TextDirection } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { ModelInjectedTextChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { EditSources } from '../../upstream/src/vs/editor/common/textModelEditSource.js';
 import { ViewCursorStateChangedEvent, ViewEvent, ViewRevealRangeRequestEvent, VerticalRevealType } from '../../upstream/src/vs/editor/common/viewEvents.js';
 import { CursorStateChangedEvent, OutgoingViewModelEvent, ReadOnlyEditAttemptEvent, ViewModelEventsCollector } from '../../upstream/src/vs/editor/common/viewModelEventDispatcher.js';
@@ -24,6 +25,7 @@ import { createTwoLanguages, twoLanguageNames, twoLanguagesTokenizer } from './i
 
 interface Input {
 	lines: string[];
+	eol: string;
 	languages: [number, number];
 	tabSize: number;
 	indentSize: number;
@@ -59,6 +61,9 @@ class Editor {
 	private settings: Record<string, unknown>;
 	private config: CursorConfiguration;
 	private saved: ICursorState[];
+	private width: number;
+	/** What a listener of the text does at the next change. */
+	private nested: (() => void) | undefined;
 	private injected: string[] = [];
 	private collector: ViewModelEventsCollector | null = null;
 	private log: unknown[] = [];
@@ -66,8 +71,9 @@ class Editor {
 	constructor(private readonly input: Input) {
 		this.service = createTwoLanguages(input.languages.map(index => typingLanguages[index]));
 		const { tabSize, indentSize, insertSpaces } = input;
-		this.model = createModel(input.lines.join('\n'), this.service, { tabSize, indentSize, insertSpaces, languages: twoLanguageNames });
+		this.model = createModel(input.lines.join(input.eol), this.service, { tabSize, indentSize, insertSpaces, languages: twoLanguageNames });
 		this.view = new WrappedView(this.model, input.width, input.indent);
+		this.width = input.width;
 		this.settings = input.options;
 		this.config = this.createConfiguration();
 		this.cursors = new CursorsController(this.model, this.view, this.view, this.config);
@@ -98,17 +104,34 @@ class Editor {
 		// It changes with the options.
 		Object.defineProperty(this.viewModel, 'cursorConfig', { get: () => this.config });
 		this.model.registerViewModel({
-			onDidChangeContentOrInjectedText: () => {
-				this.view.update();
+			onDidChangeContentOrInjectedText: (event: any) => {
+				if (event instanceof ModelInjectedTextChangedEvent) {
+					// Unlike for a text, nobody tells the cursors that the lines are others.
+					this.updateView();
+					return;
+				}
+				this.updateView();
 				this.collect(events => this.cursors.onLineMappingChanged(events));
 			},
 			emitContentChangeEvent: (event: any) => this.collect(events => this.cursors.onModelContentChanged(events, event)),
 		} as any);
+		this.model.onDidChangeContent(event => {
+			this.log.push(['text', ...event.detailedReasons.map(reason => reason.toKey(3))]);
+			const nested = this.nested;
+			this.nested = undefined;
+			nested?.();
+		});
 	}
 
 	dispose(): void {
 		this.cursors.dispose();
 		this.model.dispose();
+	}
+
+	/** Injected text makes the lines of the view shorter. */
+	private updateView(): void {
+		this.view.width = this.model.getInjectedTextDecorations().length === 0 ? this.width : this.width % 12 + 1;
+		this.view.update();
 	}
 
 	private createConfiguration(): CursorConfiguration {
@@ -218,12 +241,13 @@ class Editor {
 			}
 			case 'edits': {
 				const [source, text, computes] = args;
-				const edits = cursors.getSelections().map(range => ({ range, text }));
-				this.edit(events => cursors.executeEdits(events, source, edits, undo => computes
-					? undo.map(edit => Selection.fromPositions(edit.range.getEndPosition()))
-					: null, EditSources.unknown({ name: source })));
+				this.executeEdits(source, cursors.getSelections(), text, computes);
 				break;
 			}
+			case 'ranges': this.executeEdits(args[0], this.selectionsAt(args[1]), args[2], args[3]); break;
+			case 'nested': this.nested = () => this.runNested(args[0], args[1]); break;
+			case 'start': this.edit(events => cursors.startComposition(events)); break;
+			case 'end': this.edit(events => cursors.endComposition(events, args[0])); break;
 			case 'outside': {
 				const range = Range.lift(this.selectionsAt([args[0], args[1]])[0]);
 				if (args[3]) {
@@ -243,8 +267,8 @@ class Editor {
 				cursors.updateConfiguration(this.config);
 				break;
 			case 'wrap':
-				this.view.width = args[0];
-				this.view.update();
+				this.width = args[0];
+				this.updateView();
 				this.collect(events => cursors.onLineMappingChanged(events));
 				break;
 			case 'inject': {
@@ -255,8 +279,27 @@ class Editor {
 				break;
 			}
 			case 'reveal':
-				this.collect(events => cursors.revealPrimary(events, 'api', args[0], args[1], args[2], args[3]));
+				this.collect(events => cursors[args[4] ? 'revealAll' : 'revealPrimary'](events, 'api', args[0], args[1], args[2], args[3]));
 				break;
+			default: throw new Error(kind);
+		}
+	}
+
+	private executeEdits(source: string, ranges: Range[], text: string | null, computes: boolean): void {
+		this.edit(events => this.cursors.executeEdits(events, source, ranges.map(range => ({ range, text })), undo => computes
+			? undo.map(edit => Selection.fromPositions(edit.range.getEndPosition()))
+			: null, EditSources.unknown({ name: source })));
+	}
+
+	private runNested(kind: string, text: string): void {
+		const { cursors, model } = this;
+		const start = new Range(1, 1, 1, 1);
+		switch (kind) {
+			case 'type': this.edit(events => cursors.type(events, text, 'keyboard')); break;
+			case 'edits': this.executeEdits('nested', [start], text, true); break;
+			case 'outside': model.applyEdits([{ range: start, text }]); break;
+			case 'move': this.collect(events => cursors.setSelections(events, 'api', [new Selection(1, 1, 1, 1)], CursorChangeReason.Explicit)); break;
+			case 'undo': model.undo(); break;
 			default: throw new Error(kind);
 		}
 	}

@@ -29,8 +29,8 @@ import 'indentation.dart';
 /// between.
 ///
 /// It compares the events for the view and for others, the cursors in the text
-/// and in the view, the closing characters that the editor has typed, and the
-/// text.
+/// and in the view, the closing characters that the editor has typed, the text
+/// and the reasons of its changes.
 class CursorControllerScenario extends Scenario {
   const CursorControllerScenario();
 
@@ -40,7 +40,7 @@ class CursorControllerScenario extends Scenario {
   static const _fragments = [
     ...['foo', 'x', ' ', '  ', '\t', '()', '{}', '""', '(', ')', '{', '}'],
     ...['"', "'", '/*', '*/', '//', 'if (x)', 'begin', 'end', r'\', 'return x'],
-    ...['tiếng', 'e\u0301', '漢', '😀', 'שלום', '', ''],
+    ...['tiếng', 'e\u0301', '漢', '😀', 'שלום', '\ud83d', '\ude00'],
   ];
 
   /// What the keyboard types, one text for each key.
@@ -67,6 +67,10 @@ class CursorControllerScenario extends Scenario {
       ['ab(c)'],
       ['é'],
       ['e\u0301x'],
+      ['\ud83d'],
+      ['\ude00x'],
+      ['\r'],
+      ['a\r\nb'],
       ['}'],
       [')'],
     ],
@@ -123,9 +127,18 @@ class CursorControllerScenario extends Scenario {
         'multiCursorPaste': pick(MultiCursorPaste.values).name,
       if (rng.below(4) == 0) 'useTabStops': flag(),
       if (rng.below(4) == 0) 'emptySelectionClipboard': flag(),
+      if (rng.below(4) == 0) 'stickyTabStops': flag(),
+      if (rng.below(4) == 0) 'trimWhitespaceOnDelete': flag(),
+      if (rng.below(4) == 0) 'overtypeOnPaste': flag(),
+      if (rng.below(4) == 0)
+        'autoSurround': pick(EditorAutoSurroundStrategy.values).name,
+      if (rng.below(4) == 0)
+        'autoClosingQuotes': pick(EditorAutoClosingStrategy.values).name,
+      if (rng.below(4) == 0)
+        'autoClosingComments': pick(EditorAutoClosingStrategy.values).name,
     };
     int width() => rng.below(3) > 0 ? 1000 : 1 + rng.below(12);
-    Object? step() => switch (rng.below(32)) {
+    Object? step() => switch (rng.below(37)) {
       0 => [
         'paste',
         ...pick(const [
@@ -161,9 +174,9 @@ class CursorControllerScenario extends Scenario {
       4 => [
         'replace',
         pick(const ['y', '', '((']),
-        rng.below(3),
-        rng.below(3),
-        -rng.below(2),
+        rng.below(5),
+        rng.below(5),
+        rng.below(5) - 2,
       ],
       5 || 6 || 7 => ['move', offsets()],
       8 => [
@@ -201,7 +214,37 @@ class CursorControllerScenario extends Scenario {
       18 => ['options', options()],
       19 => ['wrap', width()],
       20 => ['inject', rng.below(200)],
-      21 => ['reveal', flag(), rng.below(7), flag(), rng.below(2)],
+      21 => [
+        'reveal',
+        flag(),
+        rng.below(7),
+        flag(),
+        rng.below(2),
+        // Whether all cursors are meant
+        flag(),
+      ],
+      32 || 33 => [
+        'nested',
+        pick(const ['type', 'edits', 'outside', 'move', 'undo']),
+        pick(const ['(', 'q', '\n', '{}']),
+      ],
+      34 => [
+        'ranges',
+        pick(const ['snippet', 'suggest', 'other']),
+        [
+          for (var i = 1 + rng.below(4); i > 0; i--) ...[
+            rng.below(200),
+            rng.below(200),
+          ],
+        ],
+        pick(const ['f()', 'g("")', '', 'x', null, '[]']),
+        flag(),
+      ],
+      35 => ['start'],
+      36 => [
+        'end',
+        pick(const ['keyboard', 'api']),
+      ],
       22 || 23 || 24 || 25 => ['type', 'keyboard', pick(_keys)],
       _ => ['command', pick(_commands)],
     };
@@ -210,6 +253,7 @@ class CursorControllerScenario extends Scenario {
       'languages': [
         for (var i = 0; i < 2; i++) rng.below(8) < 7 ? rng.below(2) : 2 + i,
       ],
+      'eol': pick(const ['\n', '\n', '\r\n']),
       'tabSize': 1 + rng.below(5),
       'indentSize': 1 + rng.below(5),
       'insertSpaces': flag(),
@@ -262,7 +306,7 @@ class _Editor(final Map<String, Object?> _input)
       typingLanguages[index! as int],
   ]);
   late final TextModel model = createModel(
-    (_input['lines']! as List<Object?>).join('\n'),
+    (_input['lines']! as List<Object?>).join(_input['eol']! as String),
     _service,
     tabSize: _input['tabSize']! as int,
     indentSize: _input['indentSize']! as int,
@@ -278,6 +322,8 @@ class _Editor(final Map<String, Object?> _input)
   @override
   late final _View viewModel = _View(this, _input);
 
+  /// What a listener of the text does at the next change.
+  void Function()? _nested;
   late List<Selection> _saved = _cursors.selections;
   List<String> _injected = const [];
   ViewModelEventsCollector? _collector;
@@ -286,7 +332,17 @@ class _Editor(final Map<String, Object?> _input)
   this {
     _cursors.hasFocus = true;
     _saved = _cursors.selections;
-    model.registerViewModel(this);
+    model
+      ..registerViewModel(this)
+      ..onDidChangeContent.listen((event) {
+        _log.add([
+          'text',
+          for (final reason in event.detailedReasons) reason.toKey(3),
+        ]);
+        final nested = _nested;
+        _nested = null;
+        nested?.call();
+      });
   }
 
   void dispose() {
@@ -326,9 +382,23 @@ class _Editor(final Map<String, Object?> _input)
   void onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   ) {
-    viewModel.update();
+    if (event is ModelInjectedTextChangedEvent) {
+      // Unlike for a text, nobody tells the cursors that the lines are others.
+      _updateView();
+      return;
+    }
+    _updateView();
     _collect(_cursors.onLineMappingChanged);
   }
+
+  late int _width = _input['width']! as int;
+
+  /// Injected text makes the lines of the view shorter.
+  void _updateView() => viewModel
+    ..width = model.getInjectedTextDecorations().isEmpty
+        ? _width
+        : _width % 12 + 1
+    ..update();
 
   @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
@@ -466,23 +536,21 @@ class _Editor(final Map<String, Object?> _input)
         final String text,
         final bool computes,
       ]:
-        _edit(
-          (events) => _cursors.executeEdits(
-            events,
-            source,
-            [
-              for (final range in _cursors.selections)
-                SingleEditOperation(range: range, text: text),
-            ],
-            (undoEdits) => computes
-                ? [
-                    for (final edit in undoEdits)
-                      .fromPositions(edit.range.endPosition),
-                  ]
-                : null,
-            .unknown(name: source),
-          ),
-        );
+        _executeEdits(source, _cursors.selections, text, computes: computes);
+      case [
+        'ranges',
+        final String source,
+        final List<Object?> offsets,
+        final String? text,
+        final bool computes,
+      ]:
+        _executeEdits(source, _selectionsAt(offsets), text, computes: computes);
+      case ['nested', final String kind, final String text]:
+        _nested = () => _runNested(kind, text);
+      case ['start']:
+        _edit((_) => _cursors.startComposition());
+      case ['end', final String source]:
+        _edit((events) => _cursors.endComposition(events, source));
       case [
         'outside',
         final int start,
@@ -510,9 +578,8 @@ class _Editor(final Map<String, Object?> _input)
         _options = computeOptions(_settings);
         _cursors.updateConfiguration(_config = _createConfiguration());
       case ['wrap', final int width]:
-        viewModel
-          ..width = width
-          ..update();
+        _width = width;
+        _updateView();
         _collect(_cursors.onLineMappingChanged);
       case ['inject', final int offset]:
         final position = _selectionsAt([offset, 1]).first.position;
@@ -529,9 +596,10 @@ class _Editor(final Map<String, Object?> _input)
         final int verticalType,
         final bool revealsHorizontally,
         final int scrollType,
+        final bool all,
       ]:
         _collect(
-          (events) => _cursors.revealPrimary(
+          (events) => (all ? _cursors.revealAll : _cursors.revealPrimary)(
             events,
             kProgramSource,
             isMinimal: isMinimal,
@@ -550,6 +618,51 @@ class _Editor(final Map<String, Object?> _input)
     showIfCollapsed: true,
     after: const InjectedTextOptions(content: 'text'),
   );
+
+  void _executeEdits(
+    String source,
+    List<Range> ranges,
+    String? text, {
+    required bool computes,
+  }) => _edit(
+    (events) => _cursors.executeEdits(
+      events,
+      source,
+      [
+        for (final range in ranges)
+          SingleEditOperation(range: range, text: text),
+      ],
+      (undoEdits) => computes
+          ? [
+              for (final edit in undoEdits)
+                .fromPositions(edit.range.endPosition),
+            ]
+          : null,
+      .unknown(name: source),
+    ),
+  );
+
+  void _runNested(String kind, String text) {
+    const start = Range(1, 1, 1, 1);
+    switch (kind) {
+      case 'type':
+        _edit((events) => _cursors.type(events, text, kKeyboardSource));
+      case 'edits':
+        _executeEdits('nested', const [start], text, computes: true);
+      case 'outside':
+        model.applyEdits([SingleEditOperation(range: start, text: text)]);
+      case 'move':
+        _collect(
+          (events) => _cursors.setSelections(events, kProgramSource, const [
+            Selection(1, 1, 1, 1),
+          ], .explicit),
+        );
+      case 'undo':
+        model.undo();
+      default:
+        throw UnimplementedError(kind);
+    }
+  }
 
   void _replace(String text, int before, int after, int delta) => _edit(
     (events) => _cursors.compositionType(
