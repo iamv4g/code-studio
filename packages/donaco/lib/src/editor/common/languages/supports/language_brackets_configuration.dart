@@ -61,7 +61,7 @@ class LanguageBracketsConfiguration(
       getOpeningBracketInfo(bracketText) ?? getClosingBracketInfo(bracketText);
 
   /// A regular expression that finds any of the brackets.
-  RegExp get bracketRegExp => createBracketOrRegExp([
+  late final RegExp bracketRegExp = createBracketOrRegExp([
     ..._openingBrackets.keys,
     ..._closingBrackets.keys,
   ]);
