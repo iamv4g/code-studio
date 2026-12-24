@@ -518,16 +518,21 @@ void main() {
           ),
         ),
       );
-      final model = create('ab\n', codec: codec);
+      final model = create('ab\n\nc', codec: codec);
       final brackets = createLimited(model);
       model
-        ..tokenization.forceTokenization(2)
+        ..tokenization.forceTokenization(3)
         ..applyEdits(const [.new(range: Range(2, 1, 2, 1), text: '(')])
         ..applyEdits(const [.new(range: Range(1, 3, 2, 1), text: '')]);
-      expect(model.getValue(), 'ab(');
+      expect(model.getValue(), 'ab(\nc');
       expect(model.tokenization.getLineTokens(1).getEndOffset(0), 2);
       expect(
         brackets.findPrevBracket(const Position(1, 4))?.range,
+        const Range(1, 3, 1, 4),
+      );
+      // From a line below, the search begins with the last token of the line.
+      expect(
+        brackets.findPrevBracket(const Position(2, 1))?.range,
         const Range(1, 3, 1, 4),
       );
     });
