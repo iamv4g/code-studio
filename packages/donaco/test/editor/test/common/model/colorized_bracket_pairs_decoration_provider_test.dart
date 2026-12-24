@@ -271,6 +271,49 @@ void main() {
       expect(model.getLineDecorations(1), hasLength(2));
     });
 
+    test('are right when a listener shortens a text too long for a tree', () {
+      final model = create('()\n');
+      expect(model.getLineDecorations(1), hasLength(2));
+      model
+        ..applyEdits([
+          SingleEditOperation(
+            range: const Range(2, 1, 2, 1),
+            text: 'a' * (50000 * 100),
+          ),
+        ])
+        ..deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 1, 1, 3),
+            options: ModelDecorationOptions(
+              description: 'own',
+              stickiness: .neverGrowsWhenTypingAtEdges,
+            ),
+          ),
+        ]);
+      var changes = 0;
+      store.add(
+        model.bracketPairs.onDidChange.listen((_) {
+          if (changes++ == 0) {
+            model.applyEdits([
+              SingleEditOperation(
+                range: Range(2, 1, 2, model.getLineMaxColumn(2)),
+                text: '',
+              ),
+              const SingleEditOperation(range: Range(1, 1, 1, 1), text: '\n'),
+            ]);
+          }
+        }),
+      );
+
+      expect(model.getLineDecorations(1), isEmpty);
+      expect(changes, greaterThan(0));
+      expect(show(model, model.getLineDecorations(2)), [
+        '() null',
+        '( bracket-highlighting-0',
+        ') bracket-highlighting-0',
+      ]);
+    });
+
     test('are not prepared for the minimap or without colors', () {
       final model = create('()');
       var changes = 0;

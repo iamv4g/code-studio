@@ -12,6 +12,9 @@ import '../text_model.dart';
 /// The decorations change with `onDidChange` of the brackets of the model.
 class ColorizedBracketPairsDecorationProvider(final ITextModel _textModel)
     implements IDecorationProvider {
+  /// The version of the text for which [prepare] has made the tree.
+  int? _preparedVersion;
+
   /// Makes the tree of the brackets if there is none yet.
   ///
   /// That fires `onDidChange` of the brackets, whose listeners can edit the text
@@ -19,7 +22,12 @@ class ColorizedBracketPairsDecorationProvider(final ITextModel _textModel)
   /// anything. Afterwards the query itself fires nothing, unless a listener has
   /// just made a text short that was too long for a tree.
   void prepare() {
-    if (_textModel.options.bracketPairColorizationOptions.enabled) {
+    // A view asks for each line. Once the tree has been asked for, only a new
+    // length of the text can drop it or make it in a query.
+    final version = _textModel.versionId;
+    if (version != _preparedVersion &&
+        _textModel.options.bracketPairColorizationOptions.enabled) {
+      _preparedVersion = version;
       // The answer is lazy: without a reader nobody searches the tree.
       _textModel.bracketPairs.getBracketsInRange(const Range(1, 1, 1, 1));
     }
@@ -41,20 +49,24 @@ class ColorizedBracketPairsDecorationProvider(final ITextModel _textModel)
       // The minimap does not render the colors of brackets.
       return const [];
     }
-    return _textModel.bracketPairs
+    final decorations = <ModelDecoration>[];
+    _textModel.bracketPairs
         .getBracketsInRange(range, onlyColorizedBrackets: true)
-        .map<ModelDecoration>(
-          (bracket) => _BracketDecoration(
-            bracket,
-            bracket.isInvalid
-                ? _unexpectedClosingBracket
-                : _optionsOfLevels[(independentColorPoolPerBracketType
-                          ? bracket.nestingLevelOfEqualBracketType
-                          : bracket.nestingLevel) %
-                      _kLevelCount],
-          ),
-        )
-        .toList();
+        .iterate((bracket) {
+          final level = independentColorPoolPerBracketType
+              ? bracket.nestingLevelOfEqualBracketType
+              : bracket.nestingLevel;
+          decorations.add(
+            _BracketDecoration(
+              bracket,
+              bracket.isInvalid
+                  ? _unexpectedClosingBracket
+                  : _optionsOfLevels[level % _kLevelCount],
+            ),
+          );
+          return true;
+        });
+    return decorations;
   }
 
   @override
