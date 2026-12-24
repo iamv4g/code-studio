@@ -162,6 +162,26 @@ void main() {
       expect(levels(onlyColorizedBrackets: true), [(2, 0), (3, 0)]);
     });
 
+    test('computes the smallest indentation only for those who ask', () {
+      final model = create('  {\n  }');
+      final brackets = model.bracketPairs;
+      final range = model.fullModelRange;
+      Object indentationOf(BracketPairInfo pair) =>
+          (pair as BracketPairWithMinIndentationInfo)
+              .minVisibleColumnIndentation;
+      expect(
+        brackets
+            .getBracketPairsInRangeWithMinIndentation(range)
+            .toList()
+            .map(indentationOf),
+        [2],
+      );
+      expect(
+        brackets.getBracketPairsInRange(range).toList().map(indentationOf),
+        [-1],
+      );
+    });
+
     test('finds an unmatched bracket in any depth', () {
       final model = create('${'(' * 100}}${')' * 100}');
       final brackets = model.bracketPairs;
@@ -378,6 +398,66 @@ void main() {
         brackets.findPrevBracket(const Position(1, 7))!.range,
         const Range(1, 4, 1, 5),
       );
+    });
+
+    group('matches a bracket beside a string', () {
+      /// The characters below which [types] has an `s` are in a string.
+      BracketPairsTextModelPart createWithStrings(String text, String types) {
+        final codec = TestLanguageIdCodec();
+        final code = codec.encodeLanguageId('test').value;
+        final string =
+            code | StandardTokenType.string.index << kTokenTypeOffset;
+        store.add(
+          tokenizationRegistry.register(
+            'test',
+            TestTokenizationSupport(
+              (line, state) => (
+                tokens: [
+                  for (var i = 0; i < line.length; i++)
+                    if (i == 0 || types[i] != types[i - 1]) ...[
+                      i,
+                      types[i] == 's' ? string : code,
+                    ],
+                ],
+                endState: state,
+              ),
+            ),
+          ),
+        );
+        final model = create(text, codec: codec);
+        model.tokenization.forceTokenization(1);
+        return createLimited(model);
+      }
+
+      test('that ends before it', () {
+        final brackets = createWithStrings(
+          'a{}', //
+          's..',
+        );
+        expect(brackets.matchBracket(const Position(1, 2)), const (
+          Range(1, 2, 1, 3),
+          Range(1, 3, 1, 4),
+        ));
+      });
+
+      test('that starts behind it', () {
+        final brackets = createWithStrings(
+          '{a}', //
+          '.s.',
+        );
+        expect(brackets.matchBracket(const Position(1, 2)), const (
+          Range(1, 1, 1, 2),
+          Range(1, 3, 1, 4),
+        ));
+      });
+
+      test('but none in the string', () {
+        final brackets = createWithStrings(
+          '{a}', //
+          's..',
+        );
+        expect(brackets.matchBracket(const Position(1, 2)), isNull);
+      });
     });
 
     // A line whose tokens end before its text, until it is tokenized again. The
