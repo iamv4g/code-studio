@@ -27,6 +27,7 @@ interface Input {
 	merges: boolean;
 	width: number;
 	indent: number;
+	injected: boolean;
 	height: number;
 	operations: Operation[];
 }
@@ -48,7 +49,7 @@ const describeColumns = (result: IColumnSelectResult) => [
 export function cursors(input: Input): unknown {
 	const configurations = createConfigurations({});
 	const model = createModel(input.text, configurations, { tabSize: input.tabSize });
-	const wrapped = input.width === 0 ? null : new WrappedView(model, input.width, input.indent);
+	const wrapped = input.width === 0 ? null : new WrappedView(model, input.width, input.indent, input.injected);
 	const view: ICursorSimpleModel = wrapped ?? model;
 	const converter: ICoordinatesConverter = wrapped ?? new IdentityCoordinatesConverter(model);
 	const createConfig = (stickyTabStops: boolean) => new CursorConfiguration('plaintext', model.getOptions(), {
@@ -58,7 +59,9 @@ export function cursors(input: Input): unknown {
 	const createContext = () => new CursorContext(model, view, converter, config);
 	const collection = new CursorCollection(createContext());
 
+	const trackedCount = () => model.getAllDecorations().length;
 	const describe = () => [
+		trackedCount(),
 		collection.getAll().map(state => [describeState(state.modelState), describeState(state.viewState)]),
 		collection.getLastAddedCursorIndex(),
 		describePosition(collection.getTopMostViewPosition()),
@@ -152,10 +155,12 @@ export function cursors(input: Input): unknown {
 			case 14: case 15: case 16: collection.setSelections(selections(operation)); break;
 			case 17: result = selectColumns(wild, flags); break;
 			case 18: {
-				const ranges: Selection[] = [];
+				// Edits that overlap when the model has made them valid are refused.
+				const ranges: Range[] = [];
 				for (const selection of selections(operation)) {
-					if (ranges.every(range => range.getEndPosition().isBefore(selection.getStartPosition()) || selection.getEndPosition().isBefore(range.getStartPosition()))) {
-						ranges.push(selection);
+					const valid = model.validateRange(selection);
+					if (ranges.every(range => range.getEndPosition().isBefore(valid.getStartPosition()) || valid.getEndPosition().isBefore(range.getStartPosition()))) {
+						ranges.push(valid);
 					}
 				}
 				model.applyEdits(ranges.map(range => ({ range, text: operation.text, forceMoveMarkers: option })));
@@ -175,8 +180,10 @@ export function cursors(input: Input): unknown {
 					collection.killSecondaryCursors();
 				} else {
 					collection.stopTrackingSelections();
+					collection.ensureValidState();
+					const whileStopped = trackedCount();
 					collection.startTrackingSelections();
-					result = collection.readSelectionFromMarkers().map(describeSelection);
+					result = [whileStopped, ...collection.readSelectionFromMarkers().map(describeSelection)];
 				}
 				break;
 			case 21: {
@@ -214,9 +221,10 @@ export function cursors(input: Input): unknown {
 	};
 
 	try {
-		return input.operations.map(operation => [apply(operation), ...describe()]);
-	} finally {
+		const log: unknown[] = input.operations.map(operation => [apply(operation), ...describe()]);
 		collection.dispose();
+		return [...log, trackedCount()];
+	} finally {
 		model.dispose();
 	}
 }

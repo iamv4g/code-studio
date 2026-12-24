@@ -123,8 +123,17 @@ class Configurations(LanguageConfiguration configuration)
 
 /// Shows at most [_width] characters of the text in a line, and indents the
 /// lines that go on by [_indent] columns, which belong to no position.
-class WrappedView(final ITextModel _model, final int _width, final int _indent)
-    implements ICursorSimpleModel, ICoordinatesConverter {
+///
+/// With [_hasInjectedText] some places behave as text that is not in the model:
+/// a position in it moves to its start or its end, and one near the start of
+/// some lines to the line before. No text is there, only [normalizePosition]
+/// knows of it.
+class WrappedView(
+  final ITextModel _model,
+  final int _width,
+  final int _indent, {
+  final bool _hasInjectedText = false,
+}) implements ICursorSimpleModel, ICoordinatesConverter {
   /// The line of the text and the offsets in it of each line of the view.
   List<(int, int, int)> _lines = [];
 
@@ -194,6 +203,21 @@ class WrappedView(final ITextModel _model, final int _width, final int _indent)
   @override
   Position normalizePosition(Position position, PositionAffinity affinity) {
     final Position(lineNumber: line, :column) = position;
+    if (_hasInjectedText && line <= _lines.length) {
+      final toRight = affinity == .right || affinity == .rightOfInjectedText;
+      final end = getLineMaxColumn(line);
+      if (line % 5 == 4 && column <= 3) {
+        return toRight
+            ? Position(line, math.min(3, end))
+            : Position(line - 1, getLineMaxColumn(line - 1));
+      }
+      final from = 1 + (line * 5 + 1) % 4;
+      final to = from + 1 + line % 3;
+      if (to <= end && column >= from && column <= to) {
+        final stays = affinity == .none && column == to;
+        return Position(line, toRight || stays ? to : from);
+      }
+    }
     if (affinity == .left &&
         _indentOf(line) + 1 == column &&
         _lines[line - 1].$2 > 0) {
