@@ -10,6 +10,8 @@ import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
 import { color } from './color.js';
 import { columnRange } from './columnRange.js';
+import { cursorConfiguration } from './cursorConfiguration.js';
+import { cursors } from './cursors.js';
 import { debounce } from './debounce.js';
 import { editOperation } from './editOperation.js';
 import { editStack } from './editStack.js';
@@ -72,6 +74,8 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	columnRange,
 	contiguousTokens,
 	contiguousTokensStore,
+	cursorConfiguration,
+	cursors,
 	debounce,
 	editOperation,
 	editStack,

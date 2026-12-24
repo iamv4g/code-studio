@@ -17,6 +17,7 @@ import 'core/selection.dart';
 import 'core/text_change.dart';
 import 'core/word_character_classifier.dart';
 import 'core/word_helper.dart';
+import 'cursor_common.dart';
 import 'languages.dart';
 import 'languages/language.dart';
 import 'model/bracket_pairs_text_model_part/bracket_pairs_tree/tokenizer.dart';
@@ -534,7 +535,8 @@ const kFirstLineDetectionLengthLimit = 1000;
 ///
 /// Without a value a flag is false, an owner id 0, which stands for all owners,
 /// and the end of a line [EndOfLinePreference.textDefined].
-abstract interface class ITextModel implements IDisposable, ITokenizerSource {
+abstract interface class ITextModel
+    implements IDisposable, ITokenizerSource, ICursorSimpleModel {
   /// Gets the resource associated with this editor model.
   ResourceUri get uri;
 
@@ -629,6 +631,7 @@ abstract interface class ITextModel implements IDisposable, ITokenizerSource {
   int get lineCount;
 
   /// Get the text for a certain line.
+  @override
   String getLineContent(int lineNumber);
 
   /// Get the line injected text for a certain line.
@@ -649,19 +652,23 @@ abstract interface class ITextModel implements IDisposable, ITokenizerSource {
   EndOfLineSequence get endOfLineSequence;
 
   /// Get the minimum legal column for line at [lineNumber]
+  @override
   int getLineMinColumn(int lineNumber);
 
   /// Get the maximum legal column for line at [lineNumber]
+  @override
   int getLineMaxColumn(int lineNumber);
 
   /// Returns the column before the first non whitespace character for line at
   /// [lineNumber].
   /// Returns 0 if line is empty or contains only whitespace.
+  @override
   int getLineFirstNonWhitespaceColumn(int lineNumber);
 
   /// Returns the column after the last non whitespace character for line at
   /// [lineNumber].
   /// Returns 0 if line is empty or contains only whitespace.
+  @override
   int getLineLastNonWhitespaceColumn(int lineNumber);
 
   /// Create a valid position.
@@ -1077,9 +1084,11 @@ abstract interface class ITextModel implements IDisposable, ITokenizerSource {
   ///
   /// [PositionAffinity.right]:
   /// The normalized position must be equal or right to the requested position.
+  @override
   Position normalizePosition(Position position, PositionAffinity affinity);
 
   /// Gets the column at which indentation stops at a given line.
+  @override
   int getLineIndentColumn(int lineNumber);
 
   /// Returns an object that can be used to query brackets.

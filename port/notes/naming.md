@@ -252,3 +252,20 @@ To find the Dart form of an upstream call:
 | `resolveColorValue(value, theme)`, `executeTransform(value, theme)` | `value.resolve(theme)` |
 | `getColorRegistry().getColors()` | `colorRegistry.colors` |
 | `registerThemingParticipant((theme, collector) => collector.addRule('.a { color: ... }'))` | `registry.register((theme, addStyle) => addStyle('a', ClassStyle(color: ...)))` of a `ThemingRegistry` |
+| `EditorOption.readOnly` with its number, `EditorOptions.readOnly` with its default | `EditorOption.readOnly`, `EditorOption.readOnly.defaultValue` |
+| `IEditorOptions` | `EditorOptions(readOnly: true)`, or `EditorOptions.fromJson(settings)` |
+| `'languageDefined'` of `EditorAutoClosingStrategy` and the other texts of options | `.languageDefined`: enum values of the same name |
+| `EditorOptions.multiCursorPaste` `'spread' \| 'full'` | `MultiCursorPaste` |
+| `new ConfigurationChangedEvent(values)` after comparing in `editorConfiguration.ts` | `options.changesFrom(previous)`, null if nothing changed |
+| `InputMode.getInputMode()`, `setInputMode('overtype')`, `onDidChangeInputMode` | `globalInputMode.mode`, `globalInputMode.mode = .overtype`, `globalInputMode.onDidChange`; `InputMode` is the enum |
+| `new CursorConfiguration(languageId, modelOptions, configuration, service)` | `CursorConfiguration(languageId, modelOptions, options, service)` |
+| `CursorState.fromModelState(s)`, `fromViewState(s)` | `PartialModelCursorState(s)`, `PartialViewCursorState(s)` |
+| `CursorState.fromModelSelection(s)`, `fromModelSelections(list)` | `PartialModelCursorState.fromSelection(s)`, `fromSelections(list)` |
+| `state.hasSelection()`, `state.move(inSelectionMode, line, column, leftover)` | `state.hasSelection`, `state.move(line, column, leftover, inSelectionMode: ...)` |
+| `MoveOperations.moveLeft(config, model, cursor, inSelectionMode, n)` and the others | `MoveOperations(config, model).moveLeft(cursor, n, inSelectionMode: ...)` |
+| `MoveOperations.leftPosition(model, position)`, `rightPosition(model, line, column)` | `leftPosition(model, position)`, `rightPosition(model, position)` |
+| `ColumnSelection.columnSelectUp(config, model, data, isPaged)` and the others | `ColumnSelection(config, model).columnSelectUp(data, isPaged: ...)` |
+| `AtomicTabMoveOperations.atomicPosition`, `whitespaceVisibleColumn`, `Direction` | `atomicTabPosition`, `whitespaceVisibleColumn`, both null instead of -1, `AtomicTabMoveDirection` |
+| `cursors.getPrimaryCursor()`, `getTopMostViewPosition()`, `getLastAddedCursorIndex()` | `cursors.primaryCursor`, `topMostViewPosition`, `lastAddedCursorIndex` |
+| `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent` | `CursorPositionChangedEvent`, `CursorSelectionChangedEvent` |
+| `helper.getInverseEditOperations()`, `command.insertsAutoWhitespace?` | `helper.inverseEditOperations`, `command.insertsAutoWhitespace`, never null |
