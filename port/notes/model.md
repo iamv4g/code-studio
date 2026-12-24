@@ -66,12 +66,12 @@
 
 ## Text model: `textModel.ts`
 
-The decorations are not there yet, nor the parts for tokens, brackets and guides. Private classes in `text_model.dart` stand in for the units `tokenizationTextModelPart.ts`, `bracketPairsImpl.ts` and `guidesTextModelPart.ts`:
+The parts for tokens, brackets and guides are not there yet. Private classes in `text_model.dart` stand in for the units `tokenizationTextModelPart.ts`, `bracketPairsImpl.ts` and `guidesTextModelPart.ts`:
 
 - They implement the interfaces that are there already, so that the port of a part replaces a class and changes no caller.
 - They answer what upstream answers for a language without a tokenizer and without brackets: the default token and no brackets. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up. The guides always throw, because every text has them.
 - They fire the events of a language without a tokenizer, among them `onDidChangeTokens` when the language changes, although no token does. Open for the port of `bracketPairsImpl.ts`: the first question about brackets makes a tree upstream, and then, and with each change of the options, the language or its configuration after that, `bracketPairs.onDidChange` and `onDidChangeDecorations` are fired. The stand-in fires neither. The scenario already listens to the first.
-- `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They add decorations, and tell when these change.
+- `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They add decorations to what the text model answers, and tell when these change. Each query of `TextModel` for decorations that asks them upstream has to ask them too when they come.
 - The upstream tests that need real tokens or brackets are open at those units, not excused.
 - The scenario `textModel` leaves out what they answer, and says so. Open for the port of `tokenizationTextModelPart.ts`: it has to bring its answers into the scenario, and the call of `onBeforeDetached` on a model that a listener has disposed of, where upstream throws.
 
@@ -87,12 +87,28 @@ Differences from upstream:
 - **`onDidChangeDecorations` is asked for once for each edit**, not once for each change in it. It is deferred to the end anyway, so that the listeners hear it once in both.
 - **A line and a column are integers.** `NaN`, fractions and `undefined`, for which upstream has five tests, do not compile. Those have rows in `excused_tests.tsv`.
 
+- **A query gives a `ModelDecoration` with the range and the options of that time.** Upstream gives the node of the tree, whose range changes with the text.
+- **A `deltaDecorations` inside of another one tells `onUnexpectedError` only.** Upstream also writes a warning to the console. Both do what was asked.
+- **`onlyMinimapDecorations` of `getDecorationsInRange` is not read,** as upstream. The minimap leaves out what it does not render itself.
+- **After `dispose` a decoration still has a range,** one in the empty text. Upstream throws for some of them.
+
 What to know:
 
+- **The line numbers stay affected.** From the first decoration with a `lineNumberClassName` on, each `onDidChangeDecorations` says `affectsLineNumber`, as upstream, which never sets the flag back. To set it back would need more: an edit moves such a decoration without saying so, and the view would keep the old line numbers.
+- **An option that changes leaves the decoration in its place of the tree,** except when it goes to another tree. The order of equal ranges depends on it.
+- **Of the changes with one `key` the last one counts,** for the height and the font of a line. The keys keep the order in which they came first.
+- **Font, height and injected text of a decoration are told before `onDidChangeDecorations`,** in this order: the injected text to the view models, the heights, the fonts. An edit that moves such a decoration tells nothing about it.
 - **The order of an edit** is: the version, the view models with the raw event, all of them again with `emitContentChangeEvent`, and at the end of the outermost edit `onDidChangeContent` and `onDidChangeDecorations`. An undo tells the view models before it sets the line ending and the alternative version. `setValue` and `setEol` are not deferred. A listener that throws stops nobody else. The scenario compares all of this, also with listeners that throw, edit, undo or dispose of the model.
 - **`findMatches` finds 999 matches** if it is given no limit. `TextModelSearch.findMatches` always gets one. The constant of the same name in `textModelSearch.ts` is only for the search backward over several lines, which takes ten times as many, 9990.
 - **`TextModel` is an `ITokenizerSource` through `ITextModel`.** The tokens it gives may end before the text of a line; the tokenizer of the brackets can take that.
 - **What a line of code costs with a long line** is in [languages.md](languages.md), "What to look for". `textModelSearch.ts` goes from match to match too, but cuts the text only once before.
+
+## Text and edits of a text model
+
+`textModelText.ts`, `textModelStringEdit.ts` and `core/text/getPositionOffsetTransformerFromTextModel.ts`
+
+- **The functions are members of what they take:** `changes.toStringEdit()` for `offsetEditFromContentChanges`, and `model.positionOffsetTransformer`.
+- **Three functions of `textModelStringEdit.ts` are left out,** because nothing in VS Code calls them: `offsetEditToEditOperations`, `offsetEditFromLineRangeMapping` and `linesLengthEditFromModelContentChange`. The last one is also wrong for more than one change: it takes the lines of the second change for lines after the first one, although all of them are lines of the text before. For changes in the lines 1 and 10 it gives `[8, 9)` for the second, where `[9, 10)` is right.
 
 ## Types of the text model
 
@@ -140,11 +156,6 @@ What to know:
 ## Decided for the units that are not ported yet
 
 An entry moves to the section of its unit when that is ported.
-
-`textModel.ts`, the decorations:
-
-- **`DidChangeDecorationsEmitter` keeps the last of the changes with one `key`** for the height and the font of a line; see `LineHeightChangingDecoration.toKey` above.
-- **The places in `text_model.dart` where the decorations belong have the comment `DECORATIONS`.** Their own members throw an `UnimplementedError` until then.
 
 `model/tokens`:
 
