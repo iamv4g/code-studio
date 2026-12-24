@@ -64,7 +64,7 @@ List<Selection>? _execute(
     for (final operation in operations)
       if (!losers.contains(operation.identifier!.major)) operation,
   ];
-  if (isTracked) {
+  if (isTracked && remaining.isNotEmpty) {
     // One is enough to tell the model.
     remaining.first = _asTracked(remaining.first);
   }

@@ -91,8 +91,12 @@ class TestCodeEditor(
     model.pushStackElement();
   }
 
+  /// Who changed the text.
+  final List<String> executed = [];
+
   @override
   void executeCommands(String source, List<ICommand?> commands) {
+    executed.add(source);
     if (viewModel.cursorConfig.readOnly) return;
     viewModel.executeCommands(commands);
   }
@@ -224,7 +228,7 @@ class TestViewModel(
 
   @override
   void revealPosition(Position position, {bool smooth = false}) =>
-      revealed.add(position);
+      revealed.add((position, smooth: smooth));
 
   @override
   void revealAllCursors(

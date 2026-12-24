@@ -26,12 +26,14 @@ extension on ICursorViewModel {
 
 // What comes from outside. Everything else in the settings is ignored.
 
-Position? _parsePosition(Object? json) => switch (json) {
-  {'lineNumber': final num lineNumber, 'column': final num column}
-      when lineNumber.isFinite && column.isFinite =>
-    Position(lineNumber.toInt(), column.toInt()),
-  _ => null,
-};
+/// A number that is missing counts as 1, as for the model.
+Position? _parsePosition(Object? json) {
+  int parse(Object? number) =>
+      number is num && number.isFinite ? number.toInt() : 1;
+  return json is Map<String, Object?>
+      ? Position(parse(json['lineNumber']), parse(json['column']))
+      : null;
+}
 
 // The moves of the keys.
 

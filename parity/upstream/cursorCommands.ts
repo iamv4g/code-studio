@@ -110,10 +110,17 @@ export function cursorCommands(input: Input): unknown {
 		: id === 'removeSecondaryCursors' ? cursors.getSelections().length > 1
 			: true;
 
+	/** An edit that changes nothing, but can be undone. */
+	const touch = () => {
+		const range = new Range(1, 1, 1, model.getLineMaxColumn(1));
+		model.pushEditOperations(null, [{ range, text: model.getValueInRange(range) }], () => null);
+	};
+
 	try {
 		return input.calls.map(({ id, args }, i) => {
 			log = [];
 			visible = i;
+			touch();
 			if (others[id]) {
 				viewModel.setCursorStates('api', CursorChangeReason.NotSet, others[id](viewModel));
 			} else if (isEnabled(id)) {
@@ -132,9 +139,15 @@ export function cursorCommands(input: Input): unknown {
 					viewModel.revealAllCursors(source, true);
 				}
 			}
+			touch();
+			model.undo();
+			const isStep = model.canUndo();
+			if (isStep) {
+				model.undo();
+			}
 			const data = viewModel.getCursorColumnSelectData();
 			return [
-				log,
+				log, isStep,
 				cursors.getAll().map(state => [describeState(state.modelState), describeState(state.viewState)]),
 				cursors.getLastAddedCursorIndex(),
 				[data.isReal, data.fromViewLineNumber, data.fromViewVisualColumn, data.toViewLineNumber, data.toViewVisualColumn],

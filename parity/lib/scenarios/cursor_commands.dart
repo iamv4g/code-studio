@@ -202,6 +202,7 @@ class CursorCommandsScenario extends Scenario {
     final view = editor.viewModel
       ..log = []
       ..visibleIndex = index;
+    _touch(view.model);
     final id = call['id']! as String;
     final arguments = call['args'] as Map<String, Object?>?;
     if (_others[id] case final other?) {
@@ -214,9 +215,14 @@ class CursorCommandsScenario extends Scenario {
         arguments?['source'] as String? ?? kKeyboardSource,
       );
     }
+    _touch(view.model);
+    view.model.undo();
+    final isStep = view.model.canUndo;
+    if (isStep) view.model.undo();
     final data = view.cursorColumnSelectData;
     return [
       view.log,
+      isStep,
       [
         for (final state in view.cursorStates)
           [describeState(state.modelState), describeState(state.viewState)],
@@ -230,6 +236,14 @@ class CursorCommandsScenario extends Scenario {
         data.toViewVisualColumn,
       ],
     ];
+  }
+
+  /// An edit that changes nothing, but can be undone.
+  static void _touch(TextModel model) {
+    final range = Range(1, 1, 1, model.getLineMaxColumn(1));
+    model.pushEditOperations(null, [
+      SingleEditOperation(range: range, text: model.getValueInRange(range)),
+    ], null);
   }
 }
 

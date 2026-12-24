@@ -2,6 +2,8 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
+import 'package:donaco/src/editor/common/cursor_events.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/contrib/word_operations/browser/word_operations.dart';
 import 'package:test/test.dart';
 
@@ -162,13 +164,59 @@ void main() {
   test('only one cursor is shown after a move', () {
     withTestCodeEditor('one two', (editor) {
       WordCommands.cursorWordRight.execute(editor);
-      expect(editor.viewModel.revealed, const [Position(1, 4)]);
+      expect(editor.viewModel.revealed, [(const Position(1, 4), smooth: true)]);
+      expect(editor.viewModel.lastChange, (
+        'moveWordCommand',
+        CursorChangeReason.explicit,
+      ));
       editor
         ..viewModel.revealed.clear()
         ..selections = const [Selection(1, 1, 1, 1), Selection(1, 4, 1, 4)];
       WordCommands.cursorWordRight.execute(editor);
       expect(editor.viewModel.revealed, isEmpty);
     });
+  });
+
+  test('each command is a step of its own to undo', () {
+    void write(TestCodeEditor editor) => editor.model.pushEditOperations(null, [
+      const SingleEditOperation(range: Range(2, 1, 2, 1), text: 'x'),
+    ], null);
+    for (final command in WordCommands.all) {
+      withTestCodeEditor('one two\n', (editor) {
+        editor.position = const Position(1, 4);
+        write(editor);
+        command.executeJson(editor);
+        final deleted = editor.value;
+        write(editor);
+
+        final deletes = _kDeletes.containsKey(command.id);
+        expect(deleted, deletes ? isNot('one two\nx') : 'one two\nx');
+        expect(editor.executed, [if (deletes) command.id]);
+        for (final value in [deleted, if (deletes) 'one two\nx', 'one two\n']) {
+          editor.model.undo();
+          expect(editor.value, value, reason: command.id);
+        }
+      });
+    }
+  });
+
+  test('deleteWordLeft deletes a pair only if the editor has closed it', () {
+    for (final (closed, value) in [(false, 'a )'), (true, 'a ')]) {
+      withTestCodeEditor(
+        'a ()',
+        configuration: const LanguageConfiguration(
+          autoClosingPairs: [AutoClosingPairConditional(open: '(', close: ')')],
+        ),
+        (editor) {
+          editor.position = const Position(1, 4);
+          editor.viewModel.cursorAutoClosedCharacters = [
+            if (closed) const Range(1, 4, 1, 5),
+          ];
+          WordCommands.deleteWordLeft.execute(editor);
+          expect(editor.value, value);
+        },
+      );
+    }
   });
 
   test('deleteInsideWord reads its argument as JavaScript does', () {

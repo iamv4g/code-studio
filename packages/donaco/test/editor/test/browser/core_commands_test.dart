@@ -485,14 +485,6 @@ void main() {
       for (final json in <Object?>[
         null,
         {'position': 1},
-        {
-          'position': {'lineNumber': 1},
-        },
-        {
-          'position': {'lineNumber': 1, 'column': double.nan},
-          'viewPosition': {'lineNumber': 1, 'column': 1},
-          'mouseColumn': 1,
-        },
         {'selection': <String, Object?>{}},
       ]) {
         expect(
@@ -501,6 +493,25 @@ void main() {
           reason: '${command.id} $json',
         );
       }
+    }
+  });
+
+  test('a position without a number has 1 there, as in the model', () {
+    for (final (json, position) in <(Object?, Position)>[
+      ({'lineNumber': 2}, const Position(2, 1)),
+      ({'column': 3}, const Position(1, 3)),
+      ({'lineNumber': 2, 'column': double.nan}, const Position(2, 1)),
+      ({'lineNumber': '2', 'column': 3.7}, const Position(1, 3)),
+      (<String, Object?>{}, const Position(1, 1)),
+    ]) {
+      expect(
+        CoreNavigationCommands.moveTo
+            .parseArguments({'position': json})
+            ?.arguments
+            .position,
+        position,
+        reason: '$json',
+      );
     }
   });
 

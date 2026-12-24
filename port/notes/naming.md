@@ -273,7 +273,7 @@ To find the Dart form of an upstream call:
 | `DeleteOperations.deleteLeft(prevEditOperationType, config, model, selections, autoClosedCharacters)` | `DeleteOperations(config, model).deleteLeft(prevEditOperationType, selections, autoClosedCharacters)` |
 | `CommandExecutor.executeCommands(...)` of `cursor.ts` | `executeCommands(...)` of `command_executor.dart` |
 | `new CursorWordLeft()`, `new DeleteWordLeft()` and the others | `WordCommands.cursorWordLeft`, `WordCommands.deleteWordLeft`, by their ids |
-| `command.runEditorCommand(accessor, editor, args)` | `command.execute(editor, arguments)`, `command.executeJson(editor, json)` |
+| `command.runEditorCommand(accessor, editor, args)` | `command.execute(editor, arguments)`, `command.executeJson(editor, json)`, which also ask `isEnabled` |
 | `CoreNavigationCommands.CursorLeft.runCoreEditorCommand(viewModel, { source })` | `CoreNavigationCommands.cursorLeft.execute(editor, null, source)` |
 | `CoreNavigationCommands.MoveTo.runCoreEditorCommand(viewModel, { position, viewPosition, revealType })` | `CoreNavigationCommands.moveTo.execute(editor, MoveToArguments(position: ..., viewPosition: ..., reveals: ...))` |
 | `CoreNavigationCommands.CursorMove.runCoreEditorCommand(viewModel, { to: 'left', by: 'halfLine' })` | `CoreNavigationCommands.cursorMove.execute(editor, CursorMoveArguments(to: .left, by: .halfLine))` |

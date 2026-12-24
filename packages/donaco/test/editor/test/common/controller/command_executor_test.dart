@@ -4,6 +4,7 @@ import 'package:donaco/src/editor/common/cursor/command_executor.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/text_model_edit_source.dart';
 import 'package:test/test.dart';
 
 import '../test_text_model.dart';
@@ -47,6 +48,58 @@ void main() {
   List<Selection> cursors(List<int> columns) => [
     for (final column in columns) Selection(1, column, 1, column),
   ];
+
+  test('a command that overlaps itself leaves the others alone', () {
+    // Upstream asks for a first edit too, although there is none left.
+    expect(
+      executeCommands(model, cursors([1, 1]), [
+        null,
+        _Command(
+          (builder) => builder
+            ..addTrackedEditOperation(const Range(1, 1, 1, 4), 'x')
+            ..addTrackedEditOperation(const Range(1, 2, 1, 5), 'y'),
+        ),
+      ]),
+      cursors([1]),
+    );
+    expect(model.getValue(), 'one two three');
+  });
+
+  test('every one of many cursors moves with its edit', () {
+    // From 1000 edits on the model makes one of them if nobody tracks them.
+    const count = 1200;
+    model.setValue('\n' * (count - 1));
+    expect(
+      executeCommands(
+        model,
+        [for (var i = 1; i <= count; i++) Selection(i, 1, i, 1)],
+        [
+          for (var i = 1; i <= count; i++)
+            ReplaceCommand(Range(i, 1, i, 1), 'x'),
+        ],
+      ),
+      [for (var i = 1; i <= count; i++) Selection(i, 2, i, 2)],
+    );
+  });
+
+  test('the model learns why it is edited', () {
+    final reasons = <TextModelEditSource>[];
+    final listener = model.onDidChangeContent.listen(
+      (event) => reasons.addAll(event.detailedReasons),
+    );
+    addTearDown(listener.dispose);
+    const commands = [ReplaceCommand(Range(1, 1, 1, 1), 'x')];
+    executeCommands(model, cursors([1]), commands);
+    executeCommands(model, cursors([1]), commands, reason: .setValue);
+    expect(reasons, [
+      isA<TextModelEditSource>().having(
+        (reason) => '$reason',
+        'text',
+        '${TextModelEditSource.unknown(name: 'executeCommands')}',
+      ),
+      same(TextModelEditSource.setValue),
+    ]);
+  });
 
   test('nothing to do', () {
     expect(executeCommands(model, cursors([1]), [null]), isNull);
