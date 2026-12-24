@@ -5,6 +5,7 @@ import 'package:donaco/src/editor/common/cursor/cursor_collection.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_column_selection.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_context.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_move_operations.dart';
+import 'package:donaco/src/editor/common/cursor/cursor_word_operations.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 
@@ -80,6 +81,34 @@ void _measure(int lines, int count) {
   measure('${name}down and up', 2 * count, (_) {
     moveAll((state) => moves.moveDown(state, 1, inSelectionMode: false));
     moveAll((state) => moves.moveUp(state, 1, inSelectionMode: false));
+  });
+  void moveByWord(
+    Position Function(WordOperations words, Position position) to,
+  ) {
+    final words = WordOperations(
+      .forSeparators(config.wordSeparators, config.wordSegmenterLocales),
+      model,
+    );
+    cursors
+      ..setStates([
+        for (final state in cursors.getAll())
+          PartialModelCursorState.fromSelection(
+            Selection.fromPositions(to(words, state.modelState.position)),
+          ),
+      ])
+      ..normalize();
+  }
+
+  // Ends where the first one ends.
+  measure('${name}a word right and left', 2 * count, (_) {
+    moveByWord((words, position) => words.moveWordRight(position, .wordEnd));
+    moveByWord(
+      (words, position) => words.moveWordLeft(
+        position,
+        .wordStartFast,
+        hasMulticursor: count > 1,
+      ),
+    );
   });
   check(
     '${name}cursors',

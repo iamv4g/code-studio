@@ -227,8 +227,11 @@ List<Unit> ownUnits(List<Unit> ported, List<String> paths) {
   ];
 }
 
-/// Upstream puts `test/` before `common/`: `base/common/uri.ts` is tested in
-/// `base/test/common/uri.test.ts`.
+/// Upstream puts `test/` before `common/` and `browser/`: `base/common/uri.ts`
+/// is tested in `base/test/common/uri.test.ts`.
 String _testOf(String source) => source
-    .replaceFirst('/common/', '/test/common/')
+    .replaceFirstMapped(
+      RegExp('/(?:common|browser)/'),
+      (match) => '/test${match[0]}',
+    )
     .replaceFirst(RegExp(r'\.dart$'), '_test.dart');

@@ -8,7 +8,7 @@ import { computeOptions, createConfigurations, createModel, EditorOption } from 
 /** The options that the port has, in its order. */
 const settable = [
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
-	'autoIndent', 'autoSurround', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
+	'autoIndent', 'autoSurround', 'columnSelection', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
 	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'readOnly',
 	'trimWhitespaceOnDelete', 'useTabStops', 'wordSegmenterLocales', 'wordSeparators',
 ] as const;

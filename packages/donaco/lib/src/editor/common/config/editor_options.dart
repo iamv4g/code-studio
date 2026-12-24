@@ -97,6 +97,7 @@ enum EditorOption<T> {
   autoSurround<EditorAutoSurroundStrategy>(
     _EnumOption(.languageDefined, EditorAutoSurroundStrategy.values),
   ),
+  columnSelection<bool>(_BoolOption(false)),
   stickyTabStops<bool>(_BoolOption(false)),
   copyWithSyntaxHighlighting<bool>(_BoolOption(true)),
   emptySelectionClipboard<bool>(_EmptySelectionClipboard()),
@@ -312,6 +313,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorAutoClosingStrategy? autoClosingQuotes,
     EditorAutoIndentStrategy? autoIndent,
     EditorAutoSurroundStrategy? autoSurround,
+    bool? columnSelection,
     bool? stickyTabStops,
     bool? copyWithSyntaxHighlighting,
     bool? emptySelectionClipboard,
@@ -332,6 +334,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .autoClosingQuotes: ?autoClosingQuotes,
          .autoIndent: ?autoIndent,
          .autoSurround: ?autoSurround,
+         .columnSelection: ?columnSelection,
          .stickyTabStops: ?stickyTabStops,
          .copyWithSyntaxHighlighting: ?copyWithSyntaxHighlighting,
          .emptySelectionClipboard: ?emptySelectionClipboard,

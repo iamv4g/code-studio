@@ -5,6 +5,7 @@ import { FontInfo } from '../../upstream/src/vs/editor/common/config/fontInfo.js
 import { ICoordinatesConverter } from '../../upstream/src/vs/editor/common/coordinatesConverter.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
+import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { ICursorSimpleModel } from '../../upstream/src/vs/editor/common/cursorCommon.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
 import { LanguageConfiguration } from '../../upstream/src/vs/editor/common/languages/languageConfiguration.js';
@@ -13,6 +14,24 @@ import { ITextModel, PositionAffinity } from '../../upstream/src/vs/editor/commo
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
+
+/**
+ * The selections in the order of their starts, with one in place of those that overlap.
+ *
+ * `DeleteOperations.cut` compares a start with an end. For other lists the result depends on the version of V8.
+ */
+export function mergeOverlapping(selections: readonly Selection[]): Selection[] {
+	const merged: Selection[] = [];
+	for (const next of selections.slice().sort(Range.compareRangesUsingStarts)) {
+		const last = merged.at(-1);
+		if (last && Position.isBefore(next.getStartPosition(), last.getEndPosition())) {
+			merged[merged.length - 1] = Selection.fromPositions(last.getStartPosition(), last.plusRange(next).getEndPosition());
+		} else {
+			merged.push(next);
+		}
+	}
+	return merged;
+}
 
 /** Creates a model without a language of its own. */
 export function createModel(text: string, configurations: ILanguageConfigurationService, { tabSize = 4, indentSize = null, insertSpaces = true }: { tabSize?: number; indentSize?: number | null; insertSpaces?: boolean } = {}): TextModel {

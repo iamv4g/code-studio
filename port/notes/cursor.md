@@ -11,7 +11,7 @@
 - **`layoutInfo` has only the width and the height of the editor.** The place of its parts comes with the view, and the options that decide about it.
 - **`wordSegmenterLocales` keeps a locale if `WordCharacterClassifier.createSegmenter` has something for it**, upstream if `Intl.Segmenter` does. Without the function the option is empty.
 - The option has no text for a settings page and no JSON schema. They are upstream's for `package.json` of VS Code.
-- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`.
+- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `columnSelection`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`.
 
 ## Configuration (`cursorCommon.ts`)
 
@@ -28,3 +28,34 @@
 - **`columnSelectRight` ends at the first line that is longer**, upstream measures all lines of the selection first. The result is the same.
 - **`CursorCollection.setStates` always gets states.** Upstream also takes `null` and does nothing; whoever has none does not call it here.
 - `leftPosition` and `rightPosition` are functions of `cursor_move_operations.dart`, because `transpose.ts` calls them without a configuration.
+
+## Words, deleting and edits
+
+- **`WordOperations`, `WordPartOperations` and `DeleteOperations` are objects** with what upstream passes to each static function: the separators or the configuration, and the model.
+- **`getWordAtPosition` takes the text of the word from its line**, upstream with `getValueInRange`. That one moves a border out of the middle of a surrogate pair, which only happens next to one half of a pair. So the text of such a word can have one character more upstream; its columns are the same.
+- **`executeCommands` of `command_executor.dart` is `CommandExecutor` of `cursor.ts`.** Overlapping commands are found in one pass; upstream searches all operations again for each command that loses. After an error it lets go of the selections that it tracks, upstream leaves them in the model. The scenario `cursorDelete` compares it with up to 6 cursors.
+- **`cut` sorts the selections by their starts, then by their ends.** Upstream compares the start of one with the end of the other. For selections that overlap both can come first, so the order depends on how V8 sorts: Node 24, Node 26 and VS Code 1.151.1 give three different ones for the same selections, and it decides which cursor loses. Selections only overlap when `multiCursorMergeOverlapping` is off. For all others the order is the same. So the scenarios give `cut` one selection in place of those that overlap, and a Dart test covers the order of the others.
+
+## Commands (`browser/editorExtensions.ts`)
+
+- **A command is a constant object with the id of upstream**, not a class with a registration. `EditorCommand<T>` knows the type of its arguments. A contribution has its commands and keys as lists, such as `WordCommands.all` and `WordCommands.keyBindings`, and nothing registers itself when a file is loaded.
+- **Arguments:** code gives them typed to `execute`. What comes from the settings, from a key or from another program goes through `executeJson`. `parseArguments` returns a record around them, so that "no arguments" and "not valid" are different.
+- **`isEnabled` takes the place of `precondition`** and is a question to the editor. `execute` always asks it as well. Upstream does so for a key and for `runCommand`, but `editor.trigger` goes past it: there `cancelSelection` without a selection scrolls to the cursor, here nothing happens.
+- **What `execute` returns** tells whether the command ran, and why not. A command that takes longer returns a `Future`, which is in `completion` with its error. The others are done when `execute` returns, and throw at once.
+- **`execute` also gets who asks for it,** `'keyboard'` if nobody says so. That is `source` of `editor.trigger` upstream, which puts it into the arguments. The events of the cursor have it, and the view scrolls differently for `'mouse'`. A `source` among arguments that are JSON is not read: who runs the command says it.
+- **`EditorCommandRegistry` belongs to the application**, there is no global one. Two commands with the same id throw. Upstream lets the later one win without a word; here that needs `replace: true`, and disposing of the registration gives the earlier one back.
+- **`findKeyBinding` finds the command of a key for both views:** the greatest weight first, then the greater id, as upstream, and only commands that are enabled. So Escape can belong to several commands. The view asks it only while the text has the focus, which is `textInputFocus` upstream. A key can have a condition of its own, `when`, such as the option `columnSelection` for Shift with an arrow. The other condition so far is that of a screen reader on Windows.
+- **Undo, redo and select all** are `MultiCommand`s upstream: another part of the application takes them when it has the focus. Here the view decides that before it asks for the command.
+- **Left out:** menus, titles and descriptions, which belong to the views, and the registration for inline edits.
+
+## Moving and selecting (`cursorMoveCommands.ts`, `browser/coreCommands.ts`)
+
+- **`CursorMoveCommands` is an object for one command**, with the view model that upstream passes to each static function. Most of its methods find the new state of one cursor, and the command goes through the cursors. `move` gets all of them, because some directions leave only the primary cursor.
+- **`simpleMove` and `viewportMove` are one method, `move`,** which knows every direction. Upstream has the two return `null` for a direction of the other.
+- **The names of `CursorMoveDirection` and `CursorMoveUnit` are those of the settings**, so there is no list of texts beside them.
+- **`viewPortTop` and `viewPortBottom` stay in the text.** When only the middle of a long wrapped last line can be seen, upstream asks for a line behind the text and throws, and so it does for a negative value. Here the cursor goes to the nearest line.
+- **`cursorMove` tells when it does not understand its arguments.** Upstream does nothing for a direction that it does not know, and throws for a wrong type. A unit that it does not know counts as none in both.
+- **`viewPortIfOutside` takes the last line that can be seen for one that cannot**, as upstream.
+- **`ICursorViewModel` has what the commands ask of the view model.** `IViewModel` takes it over when it is ported.
+- **The scenario `cursorCommands` runs upstream's own commands**, which are loaded in Node with stand-ins for what they expect of a page, in `parity/upstream/browserStandIns.ts`. The keys in `core_commands_test.dart` are what upstream's registry has on each system.
+- **Left out:** the commands that scroll and `revealLine`, which come with the view, and those that type and delete, which come with `cursor.ts`.

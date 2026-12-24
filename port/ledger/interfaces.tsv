@@ -60,6 +60,25 @@ src/vs/base/common/themables.ts	ThemeColor	value	ThemeColor
 src/vs/base/common/themables.ts	ThemeIcon	value	ThemeIcon	Apart from unnamed types only IconContribution of iconRegistry.ts is used as it: registerIcon returns one that exists. Its port has to make a ThemeIcon of the id there.
 src/vs/base/common/uri.ts	UriComponents	omitted		The parts are named parameters of the constructor of ResourceUri, and the JSON of a URI is a Map. Where languages.ts and editorCommon.ts have it as the type of a field, the field is a ResourceUri, so that URI.revive has nothing to do.
 src/vs/base/common/uri.ts	UriState	omitted		The JSON of a URI with its caches, which the port does not write. See port/notes/base.md.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.BaseCommandOptions	omitted		Only the source, which is a parameter of EditorCommand.execute.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.ColumnSelectCommandOptions	value	ColumnSelectArguments	
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.CreateCursorCommandOptions	value	CreateCursorArguments	
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.CursorMoveCommandOptions	omitted		Only the size of a page, which is the argument of MoveByPageCommand.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.EndCommandOptions	omitted		One switch, which is the argument of MoveToEndCommand.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.MoveCommandOptions	value	MoveToArguments	The way to scroll is a bool: the commands only ask whether it is None.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.SetSelectionCommandOptions	omitted		Only the selection, which is the argument of SetSelectionCommand.
+src/vs/editor/browser/coreCommands.ts	EditorScroll_.ParsedArguments	omitted		Belongs to editorScroll, which needs the view.
+src/vs/editor/browser/coreCommands.ts	EditorScroll_.RawArguments	omitted		Belongs to editorScroll, which needs the view.
+src/vs/editor/browser/coreCommands.ts	RevealLine_.RawArguments	omitted		Belongs to revealLine, which needs the view.
+src/vs/editor/browser/editorExtensions.ts	EditorControllerCommand	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/editorExtensions.ts	ICommandImplementationRegistration	omitted		Belongs to MultiCommand: the view decides who gets undo, redo and select all.
+src/vs/editor/browser/editorExtensions.ts	ICommandKeybindingsOptions	value	KeyBinding	Data that names the command, in a list of its own. The view reads it with findKeyBinding.
+src/vs/editor/browser/editorExtensions.ts	ICommandMenuOptions	omitted		The menus belong to the views.
+src/vs/editor/browser/editorExtensions.ts	ICommandOptions	omitted		The parameters of the constructor of EditorCommand. The precondition is the method isEnabled.
+src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omitted		Belongs to the contributions of a diff editor, which are not ported yet.
+src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
+src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfo	value	EditorLayoutInfo	
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfoComputerEnv	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
 src/vs/editor/common/config/editorOptions.ts	EditorMinimapLayoutInfo	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
@@ -112,8 +131,16 @@ src/vs/editor/common/core/text/positionToOffsetImpl.ts	IDeps	omitted		It hands o
 src/vs/editor/common/core/wordCharacterClassifier.ts	IntlWordSegmentData	value	WordSegment	Dart has no Intl.SegmentData, so that the class also stands for the segments between words, which the classifier leaves out.
 src/vs/editor/common/core/wordHelper.ts	IGetWordAtTextConfig	value	GetWordAtTextConfig	
 src/vs/editor/common/core/wordHelper.ts	IWordAtPosition	value	WordAtPosition	
+src/vs/editor/common/cursor/cursor.ts	ICommandData	omitted		What the private builder of the operations has collected.
+src/vs/editor/common/cursor/cursor.ts	ICommandsData	omitted		Local variables of a private function.
+src/vs/editor/common/cursor/cursor.ts	IExecContext	omitted		Parameters of private functions. The tracked ranges are a private class.
 src/vs/editor/common/cursor/cursorCollection.ts	SortedCursor	omitted		Only a local type of `normalize`, which sorts the indexes of the cursors here.
 src/vs/editor/common/cursor/cursorColumnSelection.ts	IColumnSelectResult	value	ColumnSelectResult	
+src/vs/editor/common/cursor/cursorMoveCommands.ts	CursorMove.ParsedArguments	value	CursorMoveArguments	
+src/vs/editor/common/cursor/cursorMoveCommands.ts	CursorMove.RawArguments	omitted		What the settings have, which CursorMoveCommand.parseArguments reads.
+src/vs/editor/common/cursor/cursorMoveCommands.ts	CursorMove.SimpleMoveArguments	merged	CursorMoveArguments	The same without noHistory.
+src/vs/editor/common/cursor/cursorWordOperations.ts	DeleteWordContext	value	DeleteWordContext	Without the separators and the model, which WordOperations has, and the selection, which is a parameter.
+src/vs/editor/common/cursor/cursorWordOperations.ts	IFindWordResult	value	_Word	Only inside of the file, with methods for the questions about it.
 src/vs/editor/common/cursorCommon.ts	CharacterMap	omitted		Only a dictionary: `Map<String, String>`.
 src/vs/editor/common/cursorCommon.ts	IColumnSelectData	value	ColumnSelectData	
 src/vs/editor/common/cursorCommon.ts	ICursorSimpleModel	contract	ICursorSimpleModel	
@@ -237,6 +264,8 @@ src/vs/editor/common/textModelGuides.ts	IActiveIndentGuideInfo	value	ActiveInden
 src/vs/editor/common/textModelGuides.ts	IGuidesTextModelPart	contract	IGuidesTextModelPart	
 src/vs/editor/common/tokenizationTextModelPart.ts	ITokenizationTextModelPart	contract	ITokenizationTextModelPart	
 src/vs/editor/common/tokens/lineTokens.ts	IViewLineTokens	contract	IViewLineTokens	
+src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	merged	DeleteWordCommand	The constructor of the command.
+src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	merged	MoveWordCommand	The constructor of the command.
 src/vs/nls.ts	ILanguagePack	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.
 src/vs/nls.ts	ILocalizeInfo	omitted		Only the key and the comments for translators: in Dart a parameter and comments of the code.
 src/vs/nls.ts	ILocalizedString	omitted		Only the result of localize2, which is not ported yet.

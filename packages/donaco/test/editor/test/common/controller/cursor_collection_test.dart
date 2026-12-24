@@ -305,8 +305,12 @@ void main() {
   });
 
   test('which options need a new configuration', () {
-    // It is not part of the configuration.
-    const without = <EditorOption<Object?>>{.copyWithSyntaxHighlighting};
+    // They are not part of the configuration: those who need them ask the
+    // options.
+    const without = <EditorOption<Object?>>{
+      .columnSelection,
+      .copyWithSyntaxHighlighting,
+    };
     for (final option in EditorOption.values) {
       expect(
         CursorConfiguration.shouldRecreate(ConfigurationChangedEvent({option})),

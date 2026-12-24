@@ -269,5 +269,21 @@ To find the Dart form of an upstream call:
 | `ColumnSelection.columnSelectUp(config, model, data, isPaged)` and the others | `ColumnSelection(config, model).columnSelectUp(data, isPaged: ...)` |
 | `AtomicTabMoveOperations.atomicPosition`, `whitespaceVisibleColumn`, `Direction` | `atomicTabPosition`, `whitespaceVisibleColumn`, both null instead of -1, `AtomicTabMoveDirection` |
 | `cursors.getPrimaryCursor()`, `getTopMostViewPosition()`, `getLastAddedCursorIndex()` | `cursors.primaryCursor`, `topMostViewPosition`, `lastAddedCursorIndex` |
+| `WordOperations.moveWordLeft(wordSeparators, model, position, type, hasMulticursor)` and the others, `WordPartOperations` | `WordOperations(wordSeparators, model).moveWordLeft(position, type, hasMulticursor: ...)` |
+| `DeleteOperations.deleteLeft(prevEditOperationType, config, model, selections, autoClosedCharacters)` | `DeleteOperations(config, model).deleteLeft(prevEditOperationType, selections, autoClosedCharacters)` |
+| `CommandExecutor.executeCommands(...)` of `cursor.ts` | `executeCommands(...)` of `command_executor.dart` |
+| `new CursorWordLeft()`, `new DeleteWordLeft()` and the others | `WordCommands.cursorWordLeft`, `WordCommands.deleteWordLeft`, by their ids |
+| `command.runEditorCommand(accessor, editor, args)` | `command.execute(editor, arguments)`, `command.executeJson(editor, json)`, which also ask `isEnabled` |
+| `CoreNavigationCommands.CursorLeft.runCoreEditorCommand(viewModel, { source })` | `CoreNavigationCommands.cursorLeft.execute(editor, null, source)` |
+| `CoreNavigationCommands.MoveTo.runCoreEditorCommand(viewModel, { position, viewPosition, revealType })` | `CoreNavigationCommands.moveTo.execute(editor, MoveToArguments(position: ..., viewPosition: ..., reveals: ...))` |
+| `CoreNavigationCommands.CursorMove.runCoreEditorCommand(viewModel, { to: 'left', by: 'halfLine' })` | `CoreNavigationCommands.cursorMove.execute(editor, CursorMoveArguments(to: .left, by: .halfLine))` |
+| `CursorMoveCommands.moveTo(viewModel, cursor, inSelectionMode, position, viewPosition)` and the others | `CursorMoveCommands(viewModel).moveTo(cursor, position, inSelectionMode: ..., viewPosition: ...)` |
+| `CursorMoveCommands.expandLineSelection(viewModel, cursors)` and others that take a list | `expandLineSelection(cursor)` for each cursor |
+| `CursorMoveCommands.simpleMove`, `viewportMove` with a direction | `CursorMoveCommands(viewModel).move(cursors, arguments)` |
+| `viewModel.getCursorStates()`, `getPrimaryCursorState()`, `getCompletelyVisibleViewRange()`, `getHiddenAreas()` | `viewModel.cursorStates`, `primaryCursorState`, `completelyVisibleViewRange`, `hiddenAreas` |
+| `viewModel.revealAllCursors(source, true, true)` | `viewModel.revealAllCursors(source, horizontally: true, minimally: true)` |
+| `status(message)` of `aria.ts` in a command | `editor.announce(message)` |
+| `EditorContextKeys.writable` and other preconditions | `command.isEnabled(editor)` |
+| `KeyMod.CtrlCmd \| KeyCode.LeftArrow` | `KeyPress(.leftArrow, ctrlCmd: true)` |
 | `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent` | `CursorPositionChangedEvent`, `CursorSelectionChangedEvent` |
 | `helper.getInverseEditOperations()`, `command.insertsAutoWhitespace?` | `helper.inverseEditOperations`, `command.insertsAutoWhitespace`, never null |

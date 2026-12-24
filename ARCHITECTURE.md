@@ -22,6 +22,8 @@ For the same reason `setTimeout0` of `platform.dart` and `runWhenGlobalIdle` of 
 
 Upstream keeps logic and view code of a contribution together in `contrib/*/browser`. Each of those files is assigned to a package when its port is planned; until then its ledger row says `tbd`.
 
+The commands of the editor belong to `donaco` too, with the form of a command in `editorExtensions.ts` and the logic of `browser/coreCommands.ts`: what a command does is the same in both views, and it needs no screen. The views bind the keys and keep what needs the focus or the DOM. Agreed with the owner on 2026-12-24.
+
 ## File layout
 
 A ported file keeps its upstream path below `src/vs`, in snake case:
