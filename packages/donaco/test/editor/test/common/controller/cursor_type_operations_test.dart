@@ -638,6 +638,21 @@ void main() {
       _check(' |  a', '\n', ' \n |  a', options: {'autoIndent': 'keep'});
     });
 
+    test('the indentation of a line that stays empty goes away', () {
+      final editor = _Editor('  a|')..press('\n');
+      expect(editor.marked, '  a\n  |');
+      editor
+        ..selections = const [Selection(1, 4, 1, 4)]
+        ..press('x');
+      expect(editor.marked, '  ax|\n');
+
+      final other = _Editor('  a|');
+      other.run(other.enter.insertLineBreak(other.selections));
+      expect(other.marked, '  a|\n  ');
+      other.press('x');
+      expect(other.marked, '  ax|\n');
+    });
+
     test('keeps the indentation without rules', () {
       _check('  a|', '\n', '  a\n  |', language: const .new());
     });
@@ -756,6 +771,12 @@ void main() {
       check('a‹b›', 'x\n', 'ax\n|', onNewLine: true);
       // The first selection turns this off for the others.
       check('a|b\n‹c›\nd|e', 'x\n', 'x\na|b\nx\n|\ndx\n|e', onNewLine: true);
+    });
+
+    test('is of a whole text if nobody says otherwise', () {
+      final editor = _Editor('a|b\ncd');
+      editor.execute(editor.operations.paste(editor.selections, '1\n2'));
+      expect(editor.marked, 'a1\n2|b\ncd');
     });
 
     test('of a block goes to the lines below', () {

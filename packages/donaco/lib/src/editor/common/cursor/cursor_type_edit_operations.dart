@@ -827,9 +827,9 @@ class const PasteOperation(
   EditOperationResult getEdits(
     List<Selection> selections,
     String text, {
-    bool pasteOnNewLine = false,
-    List<String>? multicursorText,
-    bool isBlock = false,
+    required bool pasteOnNewLine,
+    required List<String>? multicursorText,
+    required bool isBlock,
   }) {
     final List<ICommand> commands;
     if (selections case [final selection]
