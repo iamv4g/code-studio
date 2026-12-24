@@ -774,7 +774,7 @@ class const EnterOperation(
 
     final indentation = normalizeIndentation(afterEnter);
     final Range(:endLineNumber, :endColumn) = range;
-    // The white space behind the cursor goes away.
+    // The rest of the old indentation goes away.
     final firstNonWhitespace = strings.firstNonWhitespaceIndex(
       model.getLineContent(endLineNumber),
     );

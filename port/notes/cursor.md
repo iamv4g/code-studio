@@ -46,7 +46,19 @@
 - **Each text of `SurroundSelectionCommand` can be empty.** Upstream allows that only for the one behind; without a text before, it changes the text and then throws while it looks for the selection. Nobody calls it so.
 - **`trimTrailingWhitespace` returns ranges**, upstream edits without a text.
 - **The scenario `indentation`** compares all of this with languages that contain each other, with several cursors, and with lines whose tokens are not made yet: each function is sometimes the first that is called.
-- **Left out here:** what typing does with these, which comes with `cursorTypeEditOperations.ts`, and the commands of `contrib/indentation`. Their tests, and those of `cursor.test.ts`, come with them.
+- **Left out here:** the commands of `contrib/indentation`. Their tests, and those of `cursor.test.ts`, come with them.
+
+## Typing (`cursorTypeOperations.ts`, `cursorTypeEditOperations.ts`)
+
+- **`TypeOperations` and each operation are objects** with the configuration and the model, as `DeleteOperations`. Upstream passes both to static functions, and to `typeWithInterceptors` also whether an input method is at work; here that is the parameter `isDoingComposition` of `type`.
+- **The order of the operations in `type` is a rule, not a taste:** the first one with an answer types the character, and each makes the tokens that it needs. With several languages in a text another order gives another result.
+- **`shiftIndent` and `unshiftIndent` of `TypeOperations` are left out.** `IndentConverter` does the same. The number of steps, which upstream lets a caller say, changes nothing there: the text is cut at its own length.
+- **`TypeWithAutoClosingCommand.pair` is one value**, the ranges of the closing character and of the whole pair, or null before the command has run. Upstream has two ranges that are null on their own.
+- **`PasteOperation` leaves the list of selections as it is.** Upstream sorts the list of its caller.
+- **Upstream catches an error of an electric character** and types without it. Here nothing of the language runs at this place that could throw.
+- **Kept as upstream, though it looks like an oversight:** a quote directly behind a backslash is typed over if the backslash is the first character of the line, and not anywhere else. This needs `autoClosingOvertype: always`, or an opening quote that was replaced by the backslash.
+- **Kept as upstream:** if one cursor has a selection, a line that was copied without a selection goes above the line only for the cursors before that one.
+- **The scenario `cursorTyping`** runs keys, texts that are pasted and input methods, among them Vietnamese, one after the other, with several cursors, two languages and the steps to undo and redo. Between two keys the editor sometimes has the time to make the tokens and sometimes not: a line without them gets no new indentation from a bracket.
 
 ## Commands (`browser/editorExtensions.ts`)
 
