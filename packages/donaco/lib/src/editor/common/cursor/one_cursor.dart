@@ -143,15 +143,19 @@ class Cursor(CursorContext context) {
       final selectionStart = model.validateRange(modelState.selectionStart);
       final position = model.validatePosition(modelState.position);
 
-      modelState = SingleCursorState(
+      final isStartValid = modelState.selectionStart.equalsRange(
         selectionStart,
-        modelState.selectionStartKind,
-        modelState.selectionStart.equalsRange(selectionStart)
-            ? modelState.selectionStartLeftoverVisibleColumns
-            : 0,
-        position,
-        modelState.position == position ? modelState.leftoverVisibleColumns : 0,
       );
+      final isPositionValid = modelState.position == position;
+      if (!isStartValid || !isPositionValid) {
+        modelState = SingleCursorState(
+          selectionStart,
+          modelState.selectionStartKind,
+          isStartValid ? modelState.selectionStartLeftoverVisibleColumns : 0,
+          position,
+          isPositionValid ? modelState.leftoverVisibleColumns : 0,
+        );
+      }
     } else if (viewState != null) {
       // We only have the view state => compute the model state
       modelState = SingleCursorState(

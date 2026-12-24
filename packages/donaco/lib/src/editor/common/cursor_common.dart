@@ -321,7 +321,8 @@ class SingleCursorState(
   final Position position,
   final int leftoverVisibleColumns,
 ) {
-  final Selection selection = _computeSelection(selectionStart, position);
+  /// Made when it is read. Most states are only a step on the way to another.
+  late final Selection selection = _computeSelection(selectionStart, position);
 
   @override
   bool operator ==(Object other) =>
