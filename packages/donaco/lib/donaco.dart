@@ -5,6 +5,7 @@
 library;
 
 export 'src/base/common/arrays.dart' show CallbackIterable;
+export 'src/base/common/async.dart';
 export 'src/base/common/cancellation.dart';
 export 'src/base/common/color.dart';
 export 'src/base/common/errors.dart';
