@@ -10,6 +10,8 @@ The aim: faster than upstream, compiled ahead of time and on the web, compared w
 - Measure small and large inputs. A gain at 100 can hide a cost that grows with the square.
 - **A substring of V8 is a view of the text and copies nothing;** the VM copies it. A row that only asks for the length of a line counts the copy on one side alone. The rows that read the characters are the fair ones.
 - **On the web, ask for the profile without minified names:** `dart compile js -O4 --no-minify`, then `node --cpu-prof`.
+- **A profile ahead of time, on macOS:** compile the benchmark both as `exe` and as `aot-snapshot`, with `-Donly=ROW`. `sample` on the running program gives addresses without names, and `nm -n` on the snapshot has the names. The two differ by one constant offset, a multiple of 16 KiB: try all of them and take the one with which the samples fall on functions of the benchmark. A wrong one also gives names, only senseless ones.
+- **Compare two states in one run,** each compiled to a folder of its own and started in turn with upstream. Numbers of two runs differ by more than many a gain.
 - **Do not hand over a generic method as a function,** as in `list.forEach(store.add)`. On the VM that is a call into the runtime, about 260 ns each time.
 - **Prepare numbers before the clock starts.** `%` on numbers above 2^31 took 30% of one row on the web.
 
@@ -40,17 +42,20 @@ Slower than it was in the port, but not than upstream: `getCharCode` takes 161 n
 
 ## Open
 
-Behind by more than 5%, and not yet worked on. The tables have the numbers.
+For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
 - **The next match of a text, on the VM,** 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines, now that it does not grow with the file. What is left has no profile yet. The search uses a `RegExp` also for a plain text.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
 - **A search in one very long line** copies the rest of the line, on the VM.
 - **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
-- To undo and redo, and on the VM to get the last element of the undo stack
-- The parser of brackets in a small file: 1.3 times as long on the VM
-- To fill the interval tree of the decorations: 1.2 to 1.3 times as long
-- The chain of deriveds on the web: 1.1 times as long
-- To type in a line with tokens on the VM: 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization".
+- **Opening a large file** has no row in `text_model` yet: 100000 lines, and one file with a single very long line. A user notices this first.
+- **To replace all decorations, on the VM,** and to edit in 100 places at once in a small file. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. No profile yet since the searches are without recursion.
+- **To undo and redo,** and on the VM to get the last element of the undo stack.
+- **To find the brackets of a line, on the VM:** `brackets.dart` and `tokenizer.dart` use a `RegExp`, 2.5 times as long as upstream. A search by hand for the characters with which a bracket can begin, as `containsRtl` has it, may do for most lines. The expression has to stay for brackets that are words.
+- **The parser of brackets in a small file, on the VM,** 1.3 times as long. It makes a growing list for each pair of brackets. Idea: one list for the whole parser, of which each level uses the end, and `concat23Trees` and `concat23TreesOfSameHeight` get the place where to start. This was written and passes the tests of the brackets, but was not compared with upstream at random and not measured. Before that, look at a profile with real tokens.
+- **The chain of deriveds, on the web,** 1.1 times as long. What is left are the iterators over the observers, mostly over a single one. `LiveSet.only` in their place would be wrong: an observer that is added during the loop has to hear of the change as well. First measure what could be gained at most.
+- **The indentation of a line** copies the line, see [model.md](model.md). It needs a new member of the text buffer.
+- **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization". Measure the whole path of an edit again when the tokenizer and the brackets hang in it: the rows of `text_model` have neither.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
