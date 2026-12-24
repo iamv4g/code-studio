@@ -14,7 +14,7 @@ import 'measure.dart';
 /// with one listener for its changes.
 ///
 /// Upstream needs more for each character the more was typed before. So what
-/// types starts with a new model after 10000 characters, on all sides alike.
+/// types starts with a new model after 100 rounds, on all sides alike.
 void main() {
   for (final lines in [100, 10000]) {
     _measure(lines);

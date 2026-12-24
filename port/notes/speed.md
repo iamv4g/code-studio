@@ -27,7 +27,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Edited lines, ahead of time:** a line that was edited in one place has 2 or 3 pieces. To find and join it takes 1.6 times as long as upstream in a large file and 2.8 times in one of 100 lines, and 1.4 to 1.6 times with reading its characters in the small one. This is the copy above. On the web such a line takes 1.3 times as long in the small file and less than upstream in the large one. A line that nobody edited is read faster than upstream.
 - **To fire an event, ahead of time:** 3 to 5 ns more for each listener. The call of a closure is not inlined, and the value is checked against the type of the listener, because emitters of different types may share a queue.
 - **Stores and maps of disposables:** the port has a list with a hash table, and a map with a linked list, where upstream has the `Set` and the `Map` of V8. A store with 2 elements is as fast as upstream on the web. One with 100 takes 1.5 to 1.6 times as long on the VM, and a map with 2, which has to allocate an entry for each key, 1.8 times on the VM and 2.6 times on the web. The collections of Dart cannot change while something iterates over them.
-- **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets.
+- **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 
 Slower than it was in the port, but not than upstream: `getCharCode` of a character that was just typed takes 161 ns instead of 67 ns, because it joins what was typed. Upstream takes about 1300 ns.
 
@@ -35,6 +35,7 @@ Slower than it was in the port, but not than upstream: `getCharCode` of a charac
 
 Behind by more than 5%, and not yet worked on. The tables have the numbers.
 
+- **The next match of a plain text in a large file, on the VM:** 37 µs instead of 1.3 µs in 10000 lines, and more the larger the file. `_findMatchesInNode` of the piece tree copies the rest of the piece before it searches, which is the rest of the file if nobody has edited it. V8 only makes a view. To search in the buffer itself takes 0.8 µs, tried with a piece that ends with its buffer. One that ends before needs something else, because the search must not see what follows.
 - The elements of the undo stack and the joining of text changes
 - Typing in the text buffer
 - The parser of brackets
@@ -206,3 +207,44 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 | 30000 decorations: type and delete a character | 404.1 | 444.7 | 463.6 | 1.10 | 1.15 |
 | 30000 decorations: search 1000 characters | 853.5 | 984.5 | 882.5 | 1.15 | 1.03 |
 | 30000 decorations: get all | 10.9 | 18.7 | 17.5 | 1.72 | 1.61 |
+
+### Text model
+
+`text_model`, on `8b7f76a` with the decorations, load 2.59 before and 2.57 after, spread up to 6%. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. Upstream also has its parts for tokens and brackets, which do little for a text without a language.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: type 100 characters and undo them | 1053.6 | 1530.3 | 1775.7 | 1.45 | 1.69 |
+| 100 lines: edit in 100 places at once | 1002.6 | 1136.0 | 1116.4 | 1.13 | 1.11 |
+| 100 lines: word at a position | 394.6 | 1219.8 | 404.6 | 3.09 | 1.03 |
+| 100 lines: find a text, for each line | 98.6 | 307.2 | 114.3 | 3.12 | 1.16 |
+| 100 lines: find a text, with the case, for each line | 122.0 | 306.0 | 124.7 | 2.51 | 1.02 |
+| 100 lines: find a text that is not there, for each line | 11.2 | 13.2 | 13.7 | 1.18 | 1.22 |
+| 100 lines: find a whole word, for each line | 139.9 | 240.0 | 130.4 | 1.72 | 0.93 |
+| 100 lines: find `\bvalue\d+\b`, for each line | 101.3 | 411.9 | 147.6 | 4.07 | 1.46 |
+| 100 lines: find `compute\(\d+`, for each line | 100.1 | 387.2 | 146.5 | 3.87 | 1.46 |
+| 100 lines: find `"[^"]*"`, for each line | 103.0 | 739.2 | 150.2 | 7.18 | 1.46 |
+| 100 lines: find `[a-z]+Q`, for each line | 279.4 | 3039.4 | 299.1 | 10.88 | 1.07 |
+| 100 lines: find `;\n\s+const`, for each line | 170.7 | 296.2 | 159.4 | 1.74 | 0.93 |
+| 100 lines: find the next match | 966.6 | 1597.9 | 701.6 | 1.65 | 0.73 |
+| 100 lines: replace all decorations | 208.2 | 324.6 | 314.9 | 1.56 | 1.51 |
+| 100 lines: type and replace all decorations | 227.2 | 342.6 | 313.0 | 1.51 | 1.38 |
+| 100 lines: decorations of a line | 427.3 | 231.7 | 285.8 | 0.54 | 0.67 |
+| 100 lines: type among 1000 decorations and read 50 lines | 8933.1 | 9334.2 | 8771.8 | 1.04 | 0.98 |
+| 10000 lines: type 100 characters and undo them | 1185.0 | 1508.0 | 1850.7 | 1.27 | 1.56 |
+| 10000 lines: edit in 100 places at once | 1196.3 | 1136.5 | 1192.3 | 0.95 | 1.00 |
+| 10000 lines: word at a position | 398.0 | 1240.2 | 415.5 | 3.12 | 1.04 |
+| 10000 lines: find a text, for each line | 194.0 | 373.9 | 139.3 | 1.93 | 0.72 |
+| 10000 lines: find a text, with the case, for each line | 203.4 | 375.1 | 145.8 | 1.84 | 0.72 |
+| 10000 lines: find a text that is not there, for each line | 7.9 | 8.0 | 7.6 | 1.01 | 0.96 |
+| 10000 lines: find a whole word, for each line | 212.7 | 296.8 | 155.6 | 1.40 | 0.73 |
+| 10000 lines: find `\bvalue\d+\b`, for each line | 103.6 | 437.4 | 149.8 | 4.22 | 1.45 |
+| 10000 lines: find `compute\(\d+`, for each line | 102.9 | 424.0 | 148.5 | 4.12 | 1.44 |
+| 10000 lines: find `"[^"]*"`, for each line | 104.7 | 771.9 | 150.7 | 7.37 | 1.44 |
+| 10000 lines: find `[a-z]+Q`, for each line | 277.1 | 3108.4 | 294.3 | 11.22 | 1.06 |
+| 10000 lines: find `;\n\s+const`, for each line | 336.9 | 364.4 | 222.9 | 1.08 | 0.66 |
+| 10000 lines: find the next match | 1262.2 | 37476.7 | 811.3 | 29.69 | 0.64 |
+| 10000 lines: replace all decorations | 296.5 | 409.8 | 459.6 | 1.38 | 1.55 |
+| 10000 lines: type and replace all decorations | 309.6 | 424.5 | 488.3 | 1.37 | 1.58 |
+| 10000 lines: decorations of a line | 638.3 | 344.9 | 505.9 | 0.54 | 0.79 |
+| 10000 lines: type among 1000 decorations and read 50 lines | 16046.6 | 12187.6 | 11306.1 | 0.76 | 0.70 |
