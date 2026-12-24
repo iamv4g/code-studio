@@ -76,6 +76,37 @@ The parts for tokens, brackets and guides are not there yet. Private classes in 
 - The upstream tests that need real tokens or brackets are open at those units, not excused.
 - The scenario `textModel` leaves out what they answer, and says so. Open for the port of `tokenizationTextModelPart.ts`: it has to bring its answers into the scenario, and the call of `onBeforeDetached` on a model that a listener has disposed of, where upstream throws.
 
+What replaces the stand-ins, in an order that works:
+
+1. `textModelTokens.ts`, `abstractSyntaxTokenBackend.ts`, `tokenizerSyntaxTokenBackend.ts` and then `tokenizationTextModelPart.ts`. They replace `_TokenizationTextModelPart` and `_AttachedView`. First, because the upstream tests of the brackets need a tokenizer, but the tokens need no brackets. The words and the language of the stand-in are complete and can move over. Upstream's part tells the one for brackets of three things: a new language, new tokens and a new state of the tokenization in the background. The stand-in for brackets has a method only for the first.
+2. `tokenizationFontDecorationsProvider.ts`, which needs `onDidChangeFontTokens` of 1.
+3. `bracketPairsTree.ts` and then `bracketPairsImpl.ts`, which replaces `_BracketPairsTextModelPart`; after them `colorizedBracketPairsDecorationProvider.ts`. Its rule for the theme, at the end of the file, comes with the theme.
+4. `guidesTextModelPart.ts`, which asks the part for brackets and replaces `_GuidesTextModelPart`.
+
+What to watch out for in `TextModel`:
+
+- **The order in the constructor.** Upstream makes the brackets first, then the colors, the tokens and the fonts, because the tokens get the brackets and the fonts get the tokens. `TextModel` has the stand-in for the tokens first and the one for the brackets `late`. A part may not read in its constructor what the model sets after it.
+- **The order of the events.** With a new text: tokens, brackets, fonts, view models, listeners. With new options: brackets, colors, listeners. On `dispose` the tokens go before the model counts as disposed of, all others after it.
+- **Which query asks which provider.** `getLinesDecorations`, `getDecorationsInRange` and `getAllDecorations` ask both after the trees, first the colors and then the fonts. `getCustomLineHeightsDecorations` and `getCustomLineHeightsDecorationsInRange` ask only the one for fonts. The others ask none, also not `getFontDecorationsInRange`.
+- **What a provider changes** makes `onDidChangeDecorations` fire, deferred as for a change of a decoration; that for fonts also tells the heights and the fonts of lines. `hasListeners` of the model does not ask the providers.
+- **An `UnimplementedError` in a test or a scenario** is a stand-in that was asked for more than it has. Do not catch it.
+
+Where upstream's structure is slow in Dart, so that the port needs its own. Measured, VM against Node, with the numbers in [speed.md](speed.md):
+
+- **Expressions.** To find the brackets of a line takes 2.7 times as long, because upstream makes one expression of all brackets of a language. Most brackets are one or two signs, which a loop over the code units finds. Only brackets with letters, such as `begin`, need the borders of words, and all of them are found without regard to case. `brackets.dart` and `tokenizer.dart` have the expression now. The word at a position takes 3 times as long for the same reason, but its expression comes from the language.
+- **A list with an entry for each line.** To break and join a line among the tokens of 10000 lines takes 2.9 times as long, because everything behind it moves. The end states of the tokenizer are such a list too, `FixedArray`, so that a new line pays twice. A tree or blocks of lines would serve both.
+- **The parser of brackets** takes 1.3 to 1.8 times as long, also on the web, so it is not the expression alone.
+
+Only read in the code of upstream, so measure before and after:
+
+- **The options of a decoration for each bracket.** The provider for the colors makes them anew for each bracket and each query, and the view asks for each line. In the port the constructor of `ModelDecorationOptions` also cleans the names of classes. There are only 31 different ones, 30 levels and the bracket without a partner: make them once. The id is a text made from the range, which hardly anybody reads.
+- **The fonts of tokens when there are none,** which is the case for nearly every file. The provider still turns each edit into a `StringEdit` and asks for two offsets for each query. It can return at once.
+- **An object for each line that gets tokens:** upstream has one for the next line and its state, and up to two ranges for the queue of invalid lines, although the lines mostly follow each other. The first invalid line as a number, with ranges only behind it, needs none.
+- **The language at a position** makes the tokens of the line, with its text. While no line has a token of another language, it is the language of the text.
+- **The level of each kind of bracket** is in a map with the text of the bracket as its key. The brackets have small numbers already, `DenseKeyProvider`, so that a list does.
+- **The indentation for the guides** is computed from a copy of each line, and with blank lines the search goes up and down until it finds text. The text buffer can count the spaces without making the line. That needs a new member of the buffer.
+- **The first tree of brackets reads the whole text as one string.** On the VM that is a copy of the file, except of one in a single piece. Reading it line by line or piece by piece copies less at once.
+
 Differences from upstream:
 
 - **The services are parameters of the constructor.** Of `ILanguageService` the model only calls `requestRichLanguageFeatures` and reads `languageIdCodec`. The instantiation service only makes the part for the tokens and falls away.
