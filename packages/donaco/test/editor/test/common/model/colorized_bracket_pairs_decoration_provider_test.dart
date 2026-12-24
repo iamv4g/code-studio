@@ -256,6 +256,21 @@ void main() {
       });
     }
 
+    test('of a line are none when a listener of the query removes it', () {
+      final model = create('{(\n(\n[()]}');
+      var changes = 0;
+      store.add(
+        model.onDidChangeDecorations.listen((_) {
+          if (changes++ == 0) {
+            model.setValue('()');
+          }
+        }),
+      );
+
+      expect(model.getLineDecorations(3), isEmpty);
+      expect(model.getLineDecorations(1), hasLength(2));
+    });
+
     test('are not prepared for the minimap or without colors', () {
       final model = create('()');
       var changes = 0;

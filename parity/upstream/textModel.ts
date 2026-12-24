@@ -174,7 +174,8 @@ function readAllBrackets(model: TextModel): unknown {
  *   listener.
  * - All decorations include the brackets of the last line, which upstream leaves out.
  * - A query makes the tree of the brackets before it reads anything. Upstream makes it in the middle, so that the other
- *   decorations are in the wrong places when a listener edits the text then. This only acts in the first query.
+ *   decorations are in the wrong places when a listener edits the text then. This only acts in a query that makes
+ *   the tree, which is the first one.
  */
 export function followOptions(model: TextModel): void {
 	const provider = model['_decorationProvider'];
@@ -187,7 +188,11 @@ export function followOptions(model: TextModel): void {
 			model.bracketPairs.getBracketsInRange(new Range(1, 1, 1, 1));
 		}
 	};
-	const { getLinesDecorations, getDecorationsInRange, getAllDecorations } = model;
+	const { getLineDecorations, getLinesDecorations, getDecorationsInRange, getAllDecorations } = model;
+	model.getLineDecorations = (...args) => {
+		prepare();
+		return getLineDecorations.apply(model, args);
+	};
 	model.getLinesDecorations = (...args) => {
 		prepare();
 		return getLinesDecorations.apply(model, args);

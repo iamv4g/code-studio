@@ -1751,15 +1751,19 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
-  }) => lineNumber < 1 || lineNumber > lineCount
-      ? []
-      : getLinesDecorations(
-          lineNumber,
-          lineNumber,
-          ownerId: ownerId,
-          filterOutValidation: filterOutValidation,
-          filterFontDecorations: filterFontDecorations,
-        );
+  }) {
+    // Before the number of lines, which a listener can change.
+    _bracketDecorations.prepare();
+    return lineNumber < 1 || lineNumber > lineCount
+        ? []
+        : getLinesDecorations(
+            lineNumber,
+            lineNumber,
+            ownerId: ownerId,
+            filterOutValidation: filterOutValidation,
+            filterFontDecorations: filterFontDecorations,
+          );
+  }
 
   @override
   List<ModelDecoration> getLinesDecorations(

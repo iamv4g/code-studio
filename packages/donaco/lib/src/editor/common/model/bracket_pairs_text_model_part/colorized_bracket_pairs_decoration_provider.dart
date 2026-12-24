@@ -16,9 +16,11 @@ class ColorizedBracketPairsDecorationProvider(final ITextModel _textModel)
   ///
   /// That fires `onDidChange` of the brackets, whose listeners can edit the text
   /// or change its options. So a query of the model calls this before it reads
-  /// anything. Afterwards the query itself fires nothing.
+  /// anything. Afterwards the query itself fires nothing, unless a listener has
+  /// just made a text short that was too long for a tree.
   void prepare() {
     if (_textModel.options.bracketPairColorizationOptions.enabled) {
+      // The answer is lazy: without a reader nobody searches the tree.
       _textModel.bracketPairs.getBracketsInRange(const Range(1, 1, 1, 1));
     }
   }
