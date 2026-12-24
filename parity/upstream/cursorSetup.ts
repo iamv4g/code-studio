@@ -37,14 +37,14 @@ export function createModel(text: string, configurations: ILanguageConfiguration
 	}, null, new UndoRedoService({} as any, {} as any), languageService, configurations, instantiationService);
 }
 
-const fontInfo = new FontInfo({
+const createFontInfo = (lineHeight: number) => new FontInfo({
 	pixelRatio: 1,
 	fontFamily: 'mockFont',
 	fontWeight: 'normal',
 	fontSize: 14,
 	fontFeatureSettings: '"liga" off, "calt" off',
 	fontVariationSettings: 'normal',
-	lineHeight: 19,
+	lineHeight,
 	letterSpacing: 1.5,
 	isMonospace: true,
 	typicalHalfwidthCharacterWidth: 10,
@@ -57,7 +57,7 @@ const fontInfo = new FontInfo({
 }, true);
 
 /** Validates and computes all options, as `EditorConfiguration` does, which needs a browser. */
-export function computeOptions(settings: Record<string, unknown>, { height = 100, emptySelectionClipboard = true }: { height?: number; emptySelectionClipboard?: boolean } = {}): IComputedEditorOptions {
+export function computeOptions(settings: Record<string, unknown>, { height = 100, lineHeight = 19, emptySelectionClipboard = true }: { height?: number; lineHeight?: number; emptySelectionClipboard?: boolean } = {}): IComputedEditorOptions {
 	const validated: unknown[] = [];
 	for (const option of editorOptionsRegistry) {
 		validated[option.id] = option.validate(option.name === '_never_' ? undefined : settings[option.name]);
@@ -65,7 +65,7 @@ export function computeOptions(settings: Record<string, unknown>, { height = 100
 	const values: unknown[] = [];
 	const options = { get: (id: EditorOption) => values[id] } as unknown as IComputedEditorOptions;
 	const environment = {
-		memory: null, outerWidth: 100, outerHeight: height, fontInfo, extraEditorClassName: '',
+		memory: null, outerWidth: 100, outerHeight: height, fontInfo: createFontInfo(lineHeight), extraEditorClassName: '',
 		isDominatedByLongLines: false, viewLineCount: 1, lineNumbersDigitCount: 1, emptySelectionClipboard,
 		pixelRatio: 1, tabFocusMode: false, inputMode: 'insert' as const, accessibilitySupport: 0,
 		glyphMarginDecorationLaneCount: 1, editContextSupported: true,

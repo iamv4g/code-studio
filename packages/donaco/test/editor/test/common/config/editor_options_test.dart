@@ -154,7 +154,7 @@ void main() {
       expect(_compute(options).changesFrom(_compute(_allSet)), isNull);
     });
 
-    test('has its default for a value that it does not know', () {
+    test('has its default for an object, or is on if it is a switch', () {
       for (final option in settable) {
         final value = _compute(EditorOptions.fromJson({option.name: const {}}))
             .get(option);
@@ -226,6 +226,16 @@ void main() {
     expect(options.get(.useTabStops), false);
   });
 
+  test('an option can get its default back', () {
+    final options = EditorOptions(
+      readOnly: true,
+      multiCursorLimit: 3,
+    ).without({.readOnly, .useTabStops});
+    expect(options.validate().get(.readOnly), false);
+    expect(options.validate().get(.multiCursorLimit), 3);
+    expect(options.validate().get(.useTabStops), true);
+  });
+
   group('computed options', () {
     test('come from the environment', () {
       final fontInfo = createTestFontInfo();
@@ -238,6 +248,19 @@ void main() {
         options.get(.layoutInfo),
         const EditorLayoutInfo(width: 640, height: 480),
       );
+    });
+
+    test('a size without a limit counts as none', () {
+      for (final size in [double.infinity, double.nan]) {
+        final options = _compute(
+          EditorOptions(),
+          _environment(outerWidth: size, outerHeight: size),
+        );
+        expect(
+          options.get(.layoutInfo),
+          const EditorLayoutInfo(width: 0, height: 0),
+        );
+      }
     });
 
     test('cannot be set', () {
@@ -334,5 +357,19 @@ void main() {
     ].indexed) {
       expect(other, isNot(font()), reason: '$i');
     }
+
+    // The base class compares less, and does not take them for equal either.
+    const bare = BareFontInfo(
+      pixelRatio: 1,
+      fontFamily: 'a',
+      fontWeight: 'b',
+      fontSize: 2,
+      fontFeatureSettings: 'c',
+      fontVariationSettings: 'd',
+      lineHeight: 3,
+      letterSpacing: 4,
+    );
+    expect(bare, isNot(font()));
+    expect(font(), isNot(bare));
   });
 }

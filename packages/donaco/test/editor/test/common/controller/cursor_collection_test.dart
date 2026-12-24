@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
@@ -6,10 +8,14 @@ import 'package:donaco/src/editor/common/cursor/cursor_column_selection.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_context.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_move_operations.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:test/test.dart';
 
+import '../core/test_language_id_codec.dart';
 import '../modes/test_language_configuration_service.dart';
 import '../test_font_info.dart';
 import '../test_text_model.dart';
@@ -275,6 +281,62 @@ void main() {
     expect(config.pageSize, 1);
     create('', lineHeight: 0);
     expect(config.pageSize, 98);
+  });
+
+  test('which options need a new configuration', () {
+    // As upstream, where these two are missing; see port/notes/cursor.md.
+    const without = <EditorOption<Object?>>{
+      .stickyTabStops,
+      .copyWithSyntaxHighlighting,
+    };
+    for (final option in EditorOption.values) {
+      expect(
+        CursorConfiguration.shouldRecreate(ConfigurationChangedEvent({option})),
+        !without.contains(option),
+        reason: option.name,
+      );
+    }
+  });
+
+  test('an electric character asks the language at its place', () {
+    final configurations = TestLanguageConfigurationService();
+    addTearDown(configurations.dispose);
+    const outer = 'outer';
+    const inner = 'inner';
+    for (final (language, brackets) in [
+      (outer, (open: '(', close: ')')),
+      (inner, (open: '[', close: ']')),
+    ]) {
+      final registration = configurations.register(
+        language,
+        LanguageConfiguration(brackets: [brackets]),
+      );
+      addTearDown(registration.dispose);
+    }
+    create('');
+    config = CursorConfiguration(
+      outer,
+      model.options,
+      compute(EditorOptions()),
+      configurations,
+    );
+    final codec = TestLanguageIdCodec();
+    int metadata(String language) =>
+        codec.encodeLanguageId(language).value << kLanguageIdOffset;
+    final tokens = LineTokens(
+      Uint32List.fromList([4, metadata(outer), 8, metadata(inner)]),
+      '      x ',
+      codec,
+    );
+
+    String? bracket(String character, int column) =>
+        config.onElectricCharacter(character, tokens, column)?.matchOpenBracket;
+    expect(bracket(')', 3), ')');
+    expect(bracket(']', 3), isNull);
+    expect(bracket(']', 7), ']');
+    expect(bracket(')', 7), isNull);
+    // There is other text before it.
+    expect(bracket(']', 8), isNull);
   });
 
   test('the selection of columns leaves out shorter lines', () {

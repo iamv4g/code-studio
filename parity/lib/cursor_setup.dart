@@ -49,14 +49,14 @@ TextModel createModel(
   );
 }
 
-const kTestFontInfo = FontInfo(
+FontInfo _createFontInfo(int lineHeight) => FontInfo(
   pixelRatio: 1,
   fontFamily: 'mockFont',
   fontWeight: 'normal',
   fontSize: 14,
   fontFeatureSettings: '"liga" off, "calt" off',
   fontVariationSettings: 'normal',
-  lineHeight: 19,
+  lineHeight: lineHeight,
   letterSpacing: 1.5,
   isMonospace: true,
   typicalHalfwidthCharacterWidth: 10,
@@ -72,12 +72,13 @@ const kTestFontInfo = FontInfo(
 ComputedEditorOptions computeOptions(
   Map<String, Object?> settings, {
   double height = 100,
+  int lineHeight = 19,
   bool emptySelectionClipboard = true,
 }) => EditorOptions.fromJson(settings).validate().compute(
   EnvironmentalOptions(
     outerWidth: 100,
     outerHeight: height,
-    fontInfo: kTestFontInfo,
+    fontInfo: _createFontInfo(lineHeight),
     emptySelectionClipboard: emptySelectionClipboard,
   ),
 );
