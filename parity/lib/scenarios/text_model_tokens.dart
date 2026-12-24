@@ -52,13 +52,13 @@ class RangePriorityQueueScenario extends Scenario {
 }
 
 /// The state after a line: whether a comment is open, and how many there were.
-class _State(final bool isOpen, final int count) implements IState {
+class CommentState(final bool isOpen, final int count) implements IState {
   @override
-  IState clone() => _State(isOpen, count);
+  IState clone() => CommentState(isOpen, count);
 
   @override
   bool equals(IState other) =>
-      other is _State && other.isOpen == isOpen && other.count == count;
+      other is CommentState && other.isOpen == isOpen && other.count == count;
 
   @override
   String toString() => '$isOpen $count';
@@ -99,10 +99,10 @@ class TokenizationStatesScenario extends Scenario {
         case 1:
           store.invalidateEndStateRange(LineRange(line, line + length));
         case 2:
-          result = store.setEndState(line, _State(length.isEven, 0));
+          result = store.setEndState(line, CommentState(length.isEven, 0));
         default:
           if (store.firstInvalidEndStateLineNumber case final next?) {
-            result = store.setEndState(next, _State(newLength.isEven, 0));
+            result = store.setEndState(next, CommentState(newLength.isEven, 0));
           }
       }
       results.add([
@@ -112,7 +112,7 @@ class TokenizationStatesScenario extends Scenario {
         store.allStatesValid,
         [
           for (var i = 1; i <= lineCount + 2; i++)
-            (store.getEndState(i) as _State?)?.isOpen,
+            (store.getEndState(i) as CommentState?)?.isOpen,
         ],
       ]);
     }
@@ -120,9 +120,13 @@ class TokenizationStatesScenario extends Scenario {
   }
 }
 
-/// Knows the comments between two signs, and fails for a line with `!`.
-class CommentTokenizer(final List<Object?> _log)
-    implements ITokenizationSupport {
+/// Knows the comments between two signs, and fails for a line with `!`. A
+/// comment is of the language [_inner], all else of [_outer].
+class CommentTokenizer(
+  final List<Object?> _log, {
+  final int _outer = 1,
+  final int _inner = 1,
+}) implements ITokenizationSupport {
   @override
   bool get backgroundTokenizerShouldOnlyVerifyTokens => false;
 
@@ -133,7 +137,7 @@ class CommentTokenizer(final List<Object?> _log)
   ) => null;
 
   @override
-  IState getInitialState() => _State(false, 0);
+  IState getInitialState() => CommentState(false, 0);
 
   @override
   TokenizationResult tokenize(
@@ -152,8 +156,8 @@ class CommentTokenizer(final List<Object?> _log)
     if (line.contains('!')) {
       throw StateError('!');
     }
-    var _State(:isOpen, :count) = state as _State;
-    int metadata() => (isOpen ? 1 : 0) << 8 | 1;
+    var CommentState(:isOpen, :count) = state as CommentState;
+    int metadata() => isOpen ? 1 << 8 | _inner : _outer;
     final tokens = [0, metadata()];
     for (var i = 0; i < line.length; i++) {
       if (line[i] == (isOpen ? ')' : '(')) {
@@ -167,7 +171,7 @@ class CommentTokenizer(final List<Object?> _log)
     return EncodedTokenizationResult(
       .fromList(tokens),
       const [],
-      _State(isOpen, count),
+      CommentState(isOpen, count),
     );
   }
 }

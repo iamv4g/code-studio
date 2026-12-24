@@ -1,27 +1,30 @@
+// Upstream: src/vs/editor/test/common/model/tokensStore.test.ts
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
+import 'package:donaco/src/editor/common/languages/language.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
+import 'package:donaco/src/editor/common/languages/modes_registry.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/tokens/common.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_tokens_store.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/sparse_multiline_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/sparse_tokens_store.dart';
+import 'package:donaco/src/platform/configuration/common/configuration.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
 import '../core/test_language_id_codec.dart';
+import '../test_text_model.dart';
 
 typedef _Edit = (Range, String);
 
 const _kSemanticColor = 5;
 
-// The tests of upstream's src/vs/editor/test/common/model/tokensStore.test.ts.
-// Where upstream has a text model, these have only the store of its semantic
-// tokens. Open is "issue #147944: Language id "vs.editor.nullLanguage" is not
-// configured nor known", which asks a text model for a word. With it this file
-// gets the line that declares the upstream file.
+// Where upstream has a text model, these mostly have only the store of its
+// semantic tokens.
 void main() {
   SparseMultilineTokens create(int startLineNumber, List<int> tokens) =>
       SparseMultilineTokens(startLineNumber, .fromList(tokens));
@@ -194,8 +197,7 @@ void main() {
       );
     });
 
-    test('issue #91936: Semantic token color highlighting fails on line with '
-        'selected text', () {
+    test('issue #91936: Semantic token color highlighting fails on line with selected text', () {
       const text = "                    else if (\$s = 08) then '\\b'";
       final store = SparseTokensStore(TestLanguageIdCodec())
         ..set([
@@ -233,6 +235,28 @@ void main() {
         43, 0x2008401, //
         47, 0x2058401, //
       ]);
+    });
+
+    test('issue #147944: Language id "vs.editor.nullLanguage" is not configured nor known', () {
+      // The real one, as upstream, which knows whether a language is registered.
+      final configurations = LanguageConfigurationService(
+        configurationService: _NoSettings(),
+        languageService: _PlaintextOnly(),
+      );
+      addTearDown(configurations.dispose);
+      final model = createTextModel(
+        '--[[\n\n]]',
+        languageConfigurationService: configurations,
+      );
+      addTearDown(model.dispose);
+      model.tokenization.setSemanticTokens([
+        create(1, [
+          0, 2, 4, 0x8010, //
+          1, 0, 0, 0x8010, //
+          2, 0, 2, 0x8010, //
+        ]),
+      ], isComplete: true);
+      expect(model.getWordAtPosition(const Position(2, 1)), isNull);
     });
 
     test('partial tokens 1', () {
@@ -486,42 +510,43 @@ void main() {
       expect(lineTokens.count, 7);
     });
 
-    test('issue #95949: Identifiers are colored in bold when targetting '
-        'keywords', () {
-      int createTMMetadata(int foreground, FontStyle fontStyle) =>
-          53 << kLanguageIdOffset |
-          fontStyle.value << kFontStyleOffset |
-          foreground << kForegroundOffset;
+    test(
+      'issue #95949: Identifiers are colored in bold when targetting keywords',
+      () {
+        int createTMMetadata(int foreground, FontStyle fontStyle) =>
+            53 << kLanguageIdOffset |
+            fontStyle.value << kFontStyleOffset |
+            foreground << kForegroundOffset;
 
-      final store = SparseTokensStore(TestLanguageIdCodec())
-        ..set([
-          create(1, [
-            0, 6, 11, 1 << kForegroundOffset | kSemanticUseForeground, //
-          ]),
-        ], isComplete: true);
+        final store = SparseTokensStore(TestLanguageIdCodec())
+          ..set([
+            create(1, [
+              0, 6, 11, 1 << kForegroundOffset | kSemanticUseForeground, //
+            ]),
+          ], isComplete: true);
 
-      final lineTokens = store.addSparseTokens(
-        1,
-        lineOf([
+        final lineTokens = store.addSparseTokens(
+          1,
+          lineOf([
+            5, createTMMetadata(5, .bold), //
+            14, createTMMetadata(1, .none),
+            17, createTMMetadata(6, .none),
+            18, createTMMetadata(1, .none),
+          ], 'const hello = 123;'),
+        );
+
+        expect(toArr(lineTokens), [
           5, createTMMetadata(5, .bold), //
+          6, createTMMetadata(1, .none),
+          11, createTMMetadata(1, .none),
           14, createTMMetadata(1, .none),
           17, createTMMetadata(6, .none),
           18, createTMMetadata(1, .none),
-        ], 'const hello = 123;'),
-      );
+        ]);
+      },
+    );
 
-      expect(toArr(lineTokens), [
-        5, createTMMetadata(5, .bold), //
-        6, createTMMetadata(1, .none),
-        11, createTMMetadata(1, .none),
-        14, createTMMetadata(1, .none),
-        17, createTMMetadata(6, .none),
-        18, createTMMetadata(1, .none),
-      ]);
-    });
-
-    test('BUG: setPartial with startLineNumber > 1 and token removal creates '
-        'invalid state', () {
+    test('BUG: setPartial with startLineNumber > 1 and token removal creates invalid state', () {
       // Set initial tokens on line 5
       final store = SparseTokensStore(TestLanguageIdCodec())
         ..set([
@@ -537,8 +562,7 @@ void main() {
       expect(store.isEmpty, true);
     });
 
-    test('BUG: setPartial with split that creates empty first piece with '
-        'invalid line numbers', () {
+    test('BUG: setPartial with split that creates empty first piece with invalid line numbers', () {
       // Set initial tokens - token is on line 11
       final store = SparseTokensStore(TestLanguageIdCodec())
         ..set([
@@ -559,8 +583,7 @@ void main() {
       expect(lineTokens.getEndOffset(1), 10);
     });
 
-    test('addSparseTokens skips overlapping semantic tokens that produce '
-        'backward endOffsets', () {
+    test('addSparseTokens skips overlapping semantic tokens that produce backward endOffsets', () {
       // An edit at a token boundary can expand a token and create overlapping
       // ranges. The merge must not produce backward end offsets, otherwise
       // `LineTokens.withInserted` copies characters again.
@@ -595,8 +618,7 @@ void main() {
       expect(withInjected.lineContent, '  f=1+a2');
     });
 
-    test('piece with startLineNumber 0 and endLineNumber -1 after encompassing '
-        'deletion', () {
+    test('piece with startLineNumber 0 and endLineNumber -1 after encompassing deletion', () {
       final piece = create(5, [
         0, 0, 5, 1, // line 5, chars 0-5
         5, 0, 5, 2, // line 10, chars 0-5
@@ -743,6 +765,23 @@ class _Model implements ITextModel {
 
   @override
   int getLineLength(int lineNumber) => 3;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoSettings implements IConfigurationService {
+  @override
+  Event<IConfigurationChangeEvent> get onDidChangeConfiguration => .none;
+
+  @override
+  Object? getValue(String section, [ConfigurationOverrides? overrides]) => null;
+}
+
+class _PlaintextOnly implements ILanguageService {
+  @override
+  bool isRegisteredLanguageId(String languageId) =>
+      languageId == kPlaintextLanguageId;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

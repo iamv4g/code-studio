@@ -25,7 +25,7 @@ export function rangePriorityQueue(operations: Numbers[]): unknown {
 }
 
 /** The state after a line: whether a comment is open, and how many there were. */
-class State implements IState {
+export class State implements IState {
 	constructor(readonly isOpen: boolean, readonly count: number) { }
 	clone() { return new State(this.isOpen, this.count); }
 	equals(other: IState) { return other instanceof State && other.isOpen === this.isOpen && other.count === this.count; }
@@ -58,8 +58,12 @@ export function tokenizationStates({ lineCount, operations }: { lineCount: numbe
 	});
 }
 
-/** Knows the comments between two signs, and fails for a line with `!`. */
-export function commentTokenizer(log: unknown[]): ITokenizationSupport {
+/**
+ * Knows the comments between two signs, and fails for a line with `!`. A comment is of the language
+ * `inner`, all else of `outer`.
+ */
+export function commentTokenizer(log: unknown[], outer = 1, inner = 1): ITokenizationSupport {
+	const metadata = (isOpen: boolean) => isOpen ? 1 << 8 | inner : outer;
 	return {
 		getInitialState: () => new State(false, 0),
 		tokenize: undefined!,
@@ -69,12 +73,12 @@ export function commentTokenizer(log: unknown[]): ITokenizationSupport {
 				throw new Error('!');
 			}
 			let { isOpen, count } = state as State;
-			const tokens = [0, Number(isOpen) << 8 | 1];
+			const tokens = [0, metadata(isOpen)];
 			for (let i = 0; i < line.length; i++) {
 				if (line[i] === (isOpen ? ')' : '(')) {
 					isOpen = !isOpen;
 					count = (count + 1) % 4;
-					tokens.push(i, Number(isOpen) << 8 | 1);
+					tokens.push(i, metadata(isOpen));
 				}
 			}
 			return new EncodedTokenizationResult(new Uint32Array(tokens), [], new State(isOpen, count));

@@ -108,7 +108,7 @@ Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `St
 
 | Name | Users |
 |---|---|
-| `arrayEquals`, `equalsIfDefined`, `thisEquals` of `equals.ts`, mostly in the forms that end in `C`; also as `equals.arrayC` and so on | The only ones that `editor/common` needs: `abstractSyntaxTokenBackend.ts`. Then `observableCodeEditor.ts`, `multiDiffEditorWidgetImpl.ts` |
+| `arrayEquals`, `equalsIfDefined`, `thisEquals` of `equals.ts`, mostly in the forms that end in `C`; also as `equals.arrayC` and so on | In `editor/common` only `abstractSyntaxTokenBackend.ts`, for the tokenization with tree-sitter, which comes later. Then `observableCodeEditor.ts`, `multiDiffEditorWidgetImpl.ts` |
 | `structuralEquals` | `placeholderTextContribution.ts` |
 | The option `lazy` of `observableValueOpts`, with `LazyObservableValue` | `observableCodeEditor.ts` |
 | `derivedWithSetter` | `observableCodeEditor.ts`, `diffEditorSash.ts`, `gutterFeature.ts` |

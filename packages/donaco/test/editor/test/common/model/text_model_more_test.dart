@@ -1034,26 +1034,6 @@ void main() {
       expect(events.single.ranges, [(fromLineNumber: 1, toLineNumber: 2)]);
     });
 
-    test('throw for a language with a tokenizer', () {
-      final registration = tokenizationRegistry.register(
-        'withTokens',
-        _TokenizationSupport(),
-      );
-      addTearDown(registration.dispose);
-      final model = create('ab', languageId: 'withTokens');
-      final tokens = model.tokenization;
-      for (final read in <Object? Function()>[
-        () => tokens.hasTokens,
-        () => tokens.getLineTokens(1),
-        () => tokens.isCheapToTokenize(1),
-        () => tokens.tokenizeLinesAt(1, ['a']),
-        () => tokens.setSemanticTokens(null, isComplete: true),
-        () => tokens.setPartialSemanticTokens(const Range(1, 1, 1, 1), null),
-      ]) {
-        expect(read, missing);
-      }
-    });
-
     test('find no brackets in a language that has none', () {
       final configurations = TestLanguageConfigurationService();
       addTearDown(configurations.dispose);
@@ -1190,11 +1170,6 @@ class _LanguageSelection(@override var String languageId)
   }
 
   void dispose() => _onDidChange.dispose();
-}
-
-class _TokenizationSupport implements ITokenizationSupport {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Makes a buffer that only knows how large its text is.

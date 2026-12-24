@@ -26,16 +26,13 @@ import '../encoded_token_attributes.dart';
 import '../languages.dart';
 import '../languages/language.dart';
 import '../languages/language_configuration_registry.dart';
-import '../languages/supports.dart';
 import '../model.dart';
 import '../text_model_bracket_pairs.dart';
 import '../text_model_edit_source.dart';
 import '../text_model_events.dart';
 import '../text_model_guides.dart';
 import '../tokenization_text_model_part.dart';
-import '../tokens/contiguous_tokens_store.dart';
 import '../tokens/line_tokens.dart';
-import '../tokens/sparse_multiline_tokens.dart';
 import '../view_model.dart';
 import 'decoration_provider.dart';
 import 'edit_stack.dart';
@@ -45,6 +42,9 @@ import 'mirror_text_model.dart';
 import 'piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
 import 'text_model_part.dart';
 import 'text_model_search.dart';
+import 'tokens/abstract_syntax_token_backend.dart';
+import 'tokens/tokenization_font_decorations_provider.dart';
+import 'tokens/tokenization_text_model_part.dart';
 
 ITextBufferFactory createTextBufferFactory(String text) =>
     (PieceTreeTextBufferBuilder()..acceptChunk(text)).finish();
@@ -170,8 +170,18 @@ class TextModel({
     isTooLargeForSyncing = length > _kModelSyncLimit;
 
     _options = resolveTextModelOptions(_buffer, creationOptions);
-    _tokenization = _TokenizationTextModelPart(this, languageId);
+    _tokenization = TokenizationTextModelPart(
+      this,
+      languageId,
+      _attachedViews,
+      _languageService.languageIdCodec,
+      _languageConfigurationService,
+      _bracketPairs,
+    );
+    _fontDecorations = TokenizationFontDecorationProvider(this, _tokenization);
 
+    registerDisposable(_attachedViews);
+    registerDisposable(_fontDecorations);
     registerDisposable(_onWillDispose);
     registerDisposable(_onDidChangeDecorations);
     registerDisposable(_onDidChangeOptions);
@@ -182,6 +192,20 @@ class TextModel({
     registerDisposable(_languageSelectionListener);
     registerDisposable(_bracketPairs);
     registerDisposable(_guides);
+
+    registerDisposable(
+      _fontDecorations.onDidChangeLineHeight.listen(
+        (changes) => _tellAboutFontDecorations(
+          () => _fireOnDidChangeLineHeight(changes),
+        ),
+      ),
+    );
+    registerDisposable(
+      _fontDecorations.onDidChangeFont.listen(
+        (changes) =>
+            _tellAboutFontDecorations(() => _fireOnDidChangeFont(changes)),
+      ),
+    );
 
     _languageService.requestRichLanguageFeatures(languageId);
     registerDisposable(
@@ -262,6 +286,9 @@ class TextModel({
   final _languageSelectionListener = MutableDisposable<IDisposable>();
 
   bool _isDisposed = false;
+
+  /// Whether [dispose] is running. The parts then tell nobody of a change.
+  bool get isDisposing => _isDisposing;
   bool _isDisposing = false;
   int _versionId = 1;
 
@@ -287,11 +314,14 @@ class TextModel({
   late _DecorationsTrees _decorationsTrees = _DecorationsTrees(this);
   int _deltaDecorationsCalls = 0;
 
-  late final _TokenizationTextModelPart _tokenization;
+  late final TokenizationTextModelPart _tokenization;
   @override
   ITokenizationTextModelPart get tokenization => _tokenization;
 
-  late final _bracketPairs = _BracketPairsTextModelPart(this);
+  final _attachedViews = AttachedViews();
+  late final TokenizationFontDecorationProvider _fontDecorations;
+
+  late final _bracketPairs = BracketPairsTextModelPart(this);
   @override
   IBracketPairsTextModelPart get bracketPairs => _bracketPairs;
 
@@ -359,6 +389,7 @@ class TextModel({
     }
     _tokenization.handleDidChangeContent(change);
     _bracketPairs.handleDidChangeContent(change);
+    _fontDecorations.handleDidChangeContent(change);
     final event = InternalModelContentChangeEvent(
       ModelRawContentChangedEvent(
         changes: rawChanges,
@@ -492,7 +523,7 @@ class TextModel({
       _tokenization.handleDidChangeAttached();
       _onDidChangeAttached.fire(null);
     }
-    return const _AttachedView();
+    return _attachedViews.attachView();
   }
 
   @override
@@ -502,6 +533,7 @@ class TextModel({
       _tokenization.handleDidChangeAttached();
       _onDidChangeAttached.fire(null);
     }
+    _attachedViews.detachView(view);
   }
 
   @override
@@ -1378,30 +1410,51 @@ class TextModel({
         ]),
       );
     }
-    if (lineHeights.isNotEmpty) {
-      _onDidChangeLineHeight.fire(
-        ModelLineHeightChangedEvent([
-          for (final change in lineHeights)
-            ModelLineHeightChanged(
-              ownerId: change.ownerId,
-              decorationId: change.decorationId,
-              lineNumber: change.lineNumber,
-              lineHeightMultiplier: change.lineHeight,
-            ),
-        ]),
-      );
+    _fireOnDidChangeLineHeight(lineHeights);
+    _fireOnDidChangeFont(fonts);
+  }
+
+  void _fireOnDidChangeLineHeight(
+    Iterable<LineHeightChangingDecoration> changes,
+  ) {
+    if (changes.isEmpty) {
+      return;
     }
-    if (fonts.isNotEmpty) {
-      _onDidChangeFont.fire(
-        ModelFontChangedEvent([
-          for (final change in fonts)
-            ModelFontChanged(
-              ownerId: change.ownerId,
-              lineNumber: change.lineNumber,
-            ),
-        ]),
-      );
+    _onDidChangeLineHeight.fire(
+      ModelLineHeightChangedEvent([
+        for (final change in changes)
+          ModelLineHeightChanged(
+            ownerId: change.ownerId,
+            decorationId: change.decorationId,
+            lineNumber: change.lineNumber,
+            lineHeightMultiplier: change.lineHeight,
+          ),
+      ]),
+    );
+  }
+
+  void _fireOnDidChangeFont(Iterable<LineFontChangingDecoration> changes) {
+    if (changes.isEmpty) {
+      return;
     }
+    _onDidChangeFont.fire(
+      ModelFontChangedEvent([
+        for (final change in changes)
+          ModelFontChanged(
+            ownerId: change.ownerId,
+            lineNumber: change.lineNumber,
+          ),
+      ]),
+    );
+  }
+
+  /// The fonts of tokens are decorations that no tree has.
+  void _tellAboutFontDecorations(void Function() fire) {
+    _onDidChangeDecorations
+      ..beginDeferredEmit()
+      ..fire();
+    fire();
+    _onDidChangeDecorations.endDeferredEmit();
   }
 
   @override
@@ -1705,16 +1758,23 @@ class TextModel({
     bool filterFontDecorations = false,
   }) {
     final endLine = endLineNumber.clamp(1, lineCount);
+    final range = Range(
+      startLineNumber.clamp(1, lineCount),
+      1,
+      endLine,
+      getLineMaxColumn(endLine),
+    );
     return _decorationsTrees.inRange(
-      Range(
-        startLineNumber.clamp(1, lineCount),
-        1,
-        endLine,
-        getLineMaxColumn(endLine),
-      ),
+      range,
       ownerId: ownerId,
       filterOutValidation: filterOutValidation,
       filterFontDecorations: filterFontDecorations,
+    )..addAll(
+      _fontDecorations.getDecorationsInRange(
+        range,
+        ownerId: ownerId,
+        filterFontDecorations: filterFontDecorations,
+      ),
     );
   }
 
@@ -1727,13 +1787,22 @@ class TextModel({
     // Not read, as upstream, where the minimap sorts out what it renders.
     bool onlyMinimapDecorations = false,
     bool onlyMarginDecorations = false,
-  }) => _decorationsTrees.inRange(
-    validateRange(range),
-    ownerId: ownerId,
-    filterOutValidation: filterOutValidation,
-    filterFontDecorations: filterFontDecorations,
-    onlyMarginDecorations: onlyMarginDecorations,
-  );
+  }) {
+    final validated = validateRange(range);
+    return _decorationsTrees.inRange(
+      validated,
+      ownerId: ownerId,
+      filterOutValidation: filterOutValidation,
+      filterFontDecorations: filterFontDecorations,
+      onlyMarginDecorations: onlyMarginDecorations,
+    )..addAll(
+      _fontDecorations.getDecorationsInRange(
+        validated,
+        ownerId: ownerId,
+        filterFontDecorations: filterFontDecorations,
+      ),
+    );
+  }
 
   @override
   List<ModelDecoration> getAllDecorations({
@@ -1744,7 +1813,8 @@ class TextModel({
     ownerId: ownerId,
     filterOutValidation: filterOutValidation,
     filterFontDecorations: filterFontDecorations,
-  );
+    // Those of the fonts come even then, as upstream.
+  )..addAll(_fontDecorations.getAllDecorations(ownerId: ownerId));
 
   @override
   List<ModelDecoration> getAllMarginDecorations({int ownerId = 0}) =>
@@ -1787,8 +1857,8 @@ class TextModel({
   ];
 
   /// An empty range shows its injected text only if it says so.
-  static bool _isInjected(IntervalNode node) =>
-      node.options.showIfCollapsed || node.start != node.end;
+  bool _isInjected(IntervalNode node) =>
+      node.options.showIfCollapsed || !_decorationsTrees.rangeOf(node).isEmpty;
 
   @override
   List<ModelDecoration> getFontDecorationsInRange(
@@ -1803,7 +1873,8 @@ class TextModel({
 
   @override
   List<ModelDecoration> getCustomLineHeightsDecorations({int ownerId = 0}) =>
-      _decorationsTrees.all(ownerId: ownerId, where: _hasLineHeight);
+      _decorationsTrees.all(ownerId: ownerId, where: _hasLineHeight)
+        ..addAll(_fontDecorations.getAllDecorations(ownerId: ownerId));
 
   @override
   List<ModelDecoration> getCustomLineHeightsDecorationsInRange(
@@ -1813,7 +1884,7 @@ class TextModel({
     _clampRange(range),
     ownerId: ownerId,
     where: _hasLineHeight,
-  );
+  )..addAll(_fontDecorations.getDecorationsInRange(range, ownerId: ownerId));
 
   static bool _hasLineHeight(IntervalNode node) =>
       node.options.lineHeight != null;
@@ -2219,242 +2290,10 @@ class _DidChangeContentEmitter() implements IDisposable {
   void dispose() => _emitter.dispose();
 }
 
-/// Stands in for the view of `abstractSyntaxTokenBackend.ts`, which tells the
-/// tokenizer what is visible.
-class const _AttachedView() implements IAttachedView {
-  @override
-  void setVisibleLines(
-    List<({int startLineNumber, int endLineNumber})> visibleLines, {
-    required bool stabilized,
-  }) {}
-}
-
-/// Stands in for `tokenizationTextModelPart.ts`, as long as the language has no
-/// tokenizer. The language and the words are complete.
-class _TokenizationTextModelPart(
-  final TextModel _textModel,
-  var String _languageId,
-) extends TextModelPart implements ITokenizationTextModelPart {
-  this {
-    registerDisposable(_onDidChangeLanguage);
-    registerDisposable(_onDidChangeLanguageConfiguration);
-    registerDisposable(_onDidChangeTokens);
-    registerDisposable(
-      tokenizationRegistry.onDidChange.listen((event) {
-        if (event.changedLanguages.contains(_languageId)) {
-          _tellThatAllTokensChanged();
-        }
-      }),
-    );
-  }
-
-  final _onDidChangeLanguage = Emitter<ModelLanguageChangedEvent>();
-  Event<ModelLanguageChangedEvent> get onDidChangeLanguage =>
-      _onDidChangeLanguage.event;
-
-  final _onDidChangeLanguageConfiguration =
-      Emitter<ModelLanguageConfigurationChangedEvent>();
-  Event<ModelLanguageConfigurationChangedEvent>
-  get onDidChangeLanguageConfiguration =>
-      _onDidChangeLanguageConfiguration.event;
-
-  final _onDidChangeTokens = Emitter<ModelTokensChangedEvent>();
-  Event<ModelTokensChangedEvent> get onDidChangeTokens =>
-      _onDidChangeTokens.event;
-
-  // Always empty, and then gives the default token.
-  late final _tokens = ContiguousTokensStore(
-    _textModel._languageService.languageIdCodec,
-  );
-
-  bool get hasListeners =>
-      _onDidChangeLanguage.hasListeners ||
-      _onDidChangeLanguageConfiguration.hasListeners ||
-      _onDidChangeTokens.hasListeners;
-
-  Never _missing(String what) =>
-      throw UnimplementedError('$what: tokenizationTextModelPart.ts');
-
-  void _assertNoTokenizer() {
-    if (!_textModel.isTooLargeForTokenization &&
-        tokenizationRegistry.get(_languageId) != null) {
-      _missing('The tokens of a tokenizer');
-    }
-  }
-
-  void _assertLine(int lineNumber) {
-    _textModel._assertLineNumber(lineNumber);
-    _assertNoTokenizer();
-  }
-
-  void handleLanguageConfigurationServiceChange(
-    LanguageConfigurationServiceChangeEvent event,
-  ) {
-    if (event.affects(_languageId)) {
-      _onDidChangeLanguageConfiguration.fire(const .new());
-    }
-  }
-
-  void handleDidChangeContent(ModelContentChangedEvent event) {}
-
-  void handleDidChangeAttached() {}
-
-  @override
-  bool get hasTokens {
-    _assertNoTokenizer();
-    return false;
-  }
-
-  @override
-  LineTokens getLineTokens(int lineNumber) {
-    _assertLine(lineNumber);
-    return _tokens.getTokens(
-      _languageId,
-      lineNumber - 1,
-      _textModel.getLineContent(lineNumber),
-    );
-  }
-
-  @override
-  void resetTokenization() {
-    _assertNoTokenizer();
-    _tellThatAllTokensChanged();
-  }
-
-  void _tellThatAllTokensChanged() {
-    if (_textModel._isDisposing) {
-      return;
-    }
-    _onDidChangeTokens.fire(
-      ModelTokensChangedEvent(
-        semanticTokensApplied: false,
-        ranges: [(fromLineNumber: 1, toLineNumber: _textModel.lineCount)],
-      ),
-    );
-  }
-
-  @override
-  void forceTokenization(int lineNumber) => _assertLine(lineNumber);
-
-  @override
-  void tokenizeIfCheap(int lineNumber) => _assertLine(lineNumber);
-
-  @override
-  bool hasAccurateTokensForLine(int lineNumber) {
-    _assertLine(lineNumber);
-    return true;
-  }
-
-  @override
-  bool isCheapToTokenize(int lineNumber) {
-    _assertLine(lineNumber);
-    return true;
-  }
-
-  @override
-  StandardTokenType getTokenTypeIfInsertingCharacter(
-    int lineNumber,
-    int column,
-    String character,
-  ) {
-    _assertNoTokenizer();
-    return .other;
-  }
-
-  @override
-  List<LineTokens>? tokenizeLinesAt(int lineNumber, List<String> lines) {
-    _assertNoTokenizer();
-    return null;
-  }
-
-  @override
-  BackgroundTokenizationState get backgroundTokenizationState {
-    _assertNoTokenizer();
-    return .inProgress;
-  }
-
-  @override
-  void setSemanticTokens(
-    List<SparseMultilineTokens>? tokens, {
-    required bool isComplete,
-  }) => _missing('Semantic tokens');
-
-  @override
-  void setPartialSemanticTokens(
-    Range range,
-    List<SparseMultilineTokens>? tokens,
-  ) => _missing('Semantic tokens');
-
-  @override
-  bool get hasCompleteSemanticTokens => false;
-
-  @override
-  bool get hasSomeSemanticTokens => false;
-
-  WordAtPosition? getWordAtPosition(Position position) {
-    assertNotDisposed();
-    final Position(:lineNumber, :column) = _textModel.validatePosition(
-      position,
-    );
-    final lineTokens = getLineTokens(lineNumber);
-    return getWordAtColumn(column, position.column, (offset) {
-      final scoped = ScopedLineTokens.atOffset(lineTokens, offset);
-      return scoped.getWordScope(
-        _textModel._languageConfigurationService
-            .getLanguageConfiguration(scoped.languageId)
-            .wordDefinition,
-      );
-    });
-  }
-
-  WordAtPosition getWordUntilPosition(Position position) {
-    final column = position.column;
-    final word = getWordAtPosition(position);
-    if (word == null) {
-      return WordAtPosition(word: '', startColumn: column, endColumn: column);
-    }
-    return WordAtPosition(
-      word: word.word.substring(0, column - word.startColumn),
-      startColumn: word.startColumn,
-      endColumn: column,
-    );
-  }
-
-  @override
-  String get languageId => _languageId;
-
-  @override
-  String getLanguageIdAtPosition(int lineNumber, int column) {
-    final position = _textModel.validatePosition(Position(lineNumber, column));
-    final lineTokens = getLineTokens(position.lineNumber);
-    return lineTokens.getLanguageId(
-      lineTokens.findTokenIndexAtOffset(position.column - 1),
-    );
-  }
-
-  @override
-  void setLanguageId(String languageId, [String? source]) {
-    if (_languageId == languageId) {
-      // There's nothing to do
-      return;
-    }
-    final event = ModelLanguageChangedEvent(
-      oldLanguage: _languageId,
-      newLanguage: languageId,
-      source: source ?? 'api',
-    );
-    _languageId = languageId;
-    _tellThatAllTokensChanged();
-    _textModel._bracketPairs.handleDidChangeLanguage(event);
-    _onDidChangeLanguage.fire(event);
-    _onDidChangeLanguageConfiguration.fire(const .new());
-  }
-}
-
 /// Stands in for `bracketPairsImpl.ts`, as long as the language has no brackets.
 ///
 /// It never fires [onDidChange], which upstream does when it makes its tree.
-class _BracketPairsTextModelPart(final TextModel _textModel)
+class BracketPairsTextModelPart(final TextModel _textModel)
     extends TextModelPart
     implements IBracketPairsTextModelPart {
   this {
@@ -2472,6 +2311,10 @@ class _BracketPairsTextModelPart(final TextModel _textModel)
   void handleDidChangeOptions(ModelOptionsChangedEvent event) {}
 
   void handleDidChangeLanguage(ModelLanguageChangedEvent event) {}
+
+  void handleDidChangeTokens(ModelTokensChangedEvent event) {}
+
+  void handleDidChangeBackgroundTokenizationState() {}
 
   void handleDidChangeContent(ModelContentChangedEvent event) {}
 

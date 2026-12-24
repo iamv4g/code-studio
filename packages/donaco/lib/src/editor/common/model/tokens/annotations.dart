@@ -52,6 +52,8 @@ class AnnotatedString<T extends Object>([
   /// Annotations are non intersecting and contiguous in the list.
   List<Annotation<T>> _annotations = [...annotations];
 
+  bool get isEmpty => _annotations.isEmpty;
+
   /// Set annotations for a specific range.
   /// Annotations should be sorted and non-overlapping.
   /// If the annotation value is null, the annotation is removed.

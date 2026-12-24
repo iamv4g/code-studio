@@ -1,5 +1,8 @@
+// Upstream: src/vs/editor/test/common/model/bracketPairColorizer/tokenizer.test.ts
 import 'package:donaco/src/editor/common/core/ranges/offset_range.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
+import 'package:donaco/src/editor/common/languages.dart'
+    show tokenizationRegistry;
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/brackets.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/length.dart';
@@ -11,6 +14,7 @@ import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
 import '../../modes/test_language_configuration_service.dart';
+import '../../test_text_model.dart';
 import 'tokenized_document.dart';
 
 const _kMode1 = 'testMode1';
@@ -26,10 +30,6 @@ List<Token> _readAllTokens(ITokenizer tokenizer, {int? limit}) {
   return tokens;
 }
 
-// "Basic" is the test of upstream's
-// src/vs/editor/test/common/model/bracketPairColorizer/tokenizer.test.ts, which
-// puts the document into a text model. When there is one, the test has to use
-// it, and this file gets the line that declares the upstream file.
 void main() {
   late DenseKeyProvider<String> denseKeyProvider;
   late LanguageAgnosticBracketTokens brackets;
@@ -59,8 +59,6 @@ void main() {
       );
     });
 
-    // The tokenizer reads the document directly: it only asks for the lines
-    // and their tokens.
     test('Basic', () {
       DocumentToken standard(String text) => (
         text: text,
@@ -80,16 +78,28 @@ void main() {
         standard('hello'), comment('{'), standard('}'),
       ]);
 
+      store.add(
+        tokenizationRegistry.register(_kMode1, document.tokenizationSupport),
+      );
+      final model = store.add(
+        createTextModel(
+          document.text,
+          languageId: _kMode1,
+          languageIdCodec: document.codec,
+        ),
+      );
+      model.tokenization.forceTokenization(model.lineCount);
+
       var offset = Length.zero;
       final tokens = [
         for (final token in _readAllTokens(
-          TextBufferTokenizer(document, brackets),
+          TextBufferTokenizer(model, brackets),
         ))
           () {
             final start = offset;
             offset = offset.add(token.length);
             return (
-              text: document.getTextBetween(start, offset),
+              text: model.getValueInRange(start.toRange(offset)),
               kind: token.runtimeType,
               bracketId: token is BracketToken
                   ? denseKeyProvider.reverseLookup(token.bracketId)

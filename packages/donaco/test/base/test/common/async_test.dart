@@ -1,60 +1,12 @@
-import 'dart:async';
-
 import 'package:donaco/donaco.dart';
 import 'package:test/test.dart';
 
-/// Runs [body] with timers that only [elapse] ends.
-void _withTime(void Function(void Function(int milliseconds) elapse) body) {
-  final timers = <_Timer>[];
-  var now = Duration.zero;
-  void elapse(int milliseconds) {
-    final end = now + Duration(milliseconds: milliseconds);
-    while (true) {
-      timers.removeWhere((timer) => !timer.isActive);
-      final due = timers.where((timer) => timer.at <= end).toList()
-        ..sort((a, b) => a.at.compareTo(b.at));
-      if (due.isEmpty) {
-        break;
-      }
-      now = due.first.at;
-      due.first.fire();
-    }
-    now = end;
-  }
-
-  runZoned(
-    () => body(elapse),
-    zoneSpecification: ZoneSpecification(
-      createTimer: (self, parent, zone, duration, callback) {
-        final timer = _Timer(now + duration, callback);
-        timers.add(timer);
-        return timer;
-      },
-    ),
-  );
-}
-
-class _Timer(final Duration at, final void Function() _callback)
-    implements Timer {
-  @override
-  bool isActive = true;
-
-  void fire() {
-    isActive = false;
-    _callback();
-  }
-
-  @override
-  void cancel() => isActive = false;
-
-  @override
-  int get tick => 0;
-}
+import 'timers.dart';
 
 void main() {
   group('RunOnceScheduler, not in upstream:', () {
     test('calls once, some time after the last schedule', () {
-      _withTime((elapse) {
+      withTime((elapse) {
         var calls = 0;
         final scheduler = RunOnceScheduler(
           () => calls++,
@@ -82,7 +34,7 @@ void main() {
     });
 
     test('calls nothing after cancel, until the next schedule', () {
-      _withTime((elapse) {
+      withTime((elapse) {
         var calls = 0;
         final scheduler = RunOnceScheduler(() => calls++, Duration.zero)
           ..cancel()
@@ -98,7 +50,7 @@ void main() {
     });
 
     test('calls nothing after dispose', () {
-      _withTime((elapse) {
+      withTime((elapse) {
         var calls = 0;
         final scheduler = RunOnceScheduler(() => calls++, Duration.zero)
           ..schedule()
@@ -112,7 +64,7 @@ void main() {
     });
 
     test('can be scheduled during the call, where it is not any more', () {
-      _withTime((elapse) {
+      withTime((elapse) {
         final wasScheduled = <bool>[];
         late final RunOnceScheduler scheduler;
         scheduler = RunOnceScheduler(() {
@@ -129,7 +81,7 @@ void main() {
 
   group('setTimeout0 and runWhenGlobalIdle, not in upstream:', () {
     test('call later, not at once', () {
-      _withTime((elapse) {
+      withTime((elapse) {
         final calls = <Object>[];
         setTimeout0(() => calls.add('timeout'));
         runWhenGlobalIdle(calls.add);
@@ -140,7 +92,7 @@ void main() {
     });
 
     test('call nothing after dispose', () {
-      _withTime((elapse) {
+      withTime((elapse) {
         final calls = <Object>[];
         setTimeout0(() => calls.add('timeout')).dispose();
         runWhenGlobalIdle(calls.add).dispose();

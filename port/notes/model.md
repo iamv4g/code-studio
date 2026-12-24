@@ -57,6 +57,23 @@
 - **`DefaultBackgroundTokenizer` has one step waiting at most, and `dispose` cancels it.** Upstream lets a step run and then finds out that it was disposed of; a listener that changes the text during a step can also start a second chain of steps beside the first.
 - **The scenarios** `rangePriorityQueue`, `tokenizationStates` and `textModelTokens` compare all but the background, which depends on the time. Its tests have a watch that counts lines, the parameter `createWatch` of `DefaultBackgroundTokenizer`. They add no empty range to the queue of upstream.
 
+## Tokens of a text model: `model/tokens`
+
+`abstractSyntaxTokenBackend.ts`, `tokenizerSyntaxTokenBackend.ts`, `tokenizationTextModelPart.ts` and `tokenizationFontDecorationsProvider.ts`
+
+- **No observables.** Upstream's backend is an observable of the language, which can change between tree-sitter and a tokenizer, and the lines of a view are one too, for tree-sitter only. Without tree-sitter there is one backend for the life of the model. `AttachedViews` has an event for the lines of a view, and `AttachedViewHandler` keeps them.
+- **The order of a new language** is upstream's: the tokens begin again and `onDidChangeTokens` is fired, the brackets are told, then `onDidChangeLanguage` and `onDidChangeLanguageConfiguration`. One case differs: when a listener of `onDidChangeTokens` sets another language during this, the port fires `onDidChangeTokens` for that one too. Upstream does not, because its observable is still busy with the first. No action of the scenario does this.
+- **A tokenizer in the background that was replaced is not heard any more.** Upstream takes the tokens, states and fonts it still sends for those of the language of now, unless the tokenizer itself stops with `dispose`, and throws after the model is disposed of. The scenario calls none of them after that.
+- **A tokenizer in the background may give tokens at once,** in `createBackgroundTokenizer`. If a listener then makes the tokens begin again, the port ends the first tokenizer and keeps the second. Upstream keeps the first.
+- **A tokenizer that only verifies ends with its language too.** Upstream keeps it when the next language has no tokenizer, without a `dispose`, and still takes the fonts it sends. In the scenario upstream gets the rule of the port.
+- **The lines whose tokens are a guess are requested before `onDidChangeTokens`,** and not after it. A listener that takes lines away would leave invalid lines behind the end of the text: with those upstream throws in every step of the background from then on, or in `forceTokenization` (`Start state must be defined`). In the scenario upstream gets the rule of the port.
+- **An edit in a language without a tokenizer** does not count the lines of the text, as there are no tokens that could move. The same holds for the semantic tokens when there are none, and for the fonts.
+- **`getTokenTypeIfInsertingCharacter` checks the position again after it made the tokens,** because a listener of `onDidChangeTokens` can change the text or the language. Upstream uses the old position in the new text, and throws for the line behind the last one, or when the language has no tokenizer any more. The port returns `other` for both.
+- **`setPartialSemanticTokens` takes no `null`.** The interface of upstream allows it, but the store then throws.
+- **The options of a font are made once for each token with a font,** upstream with every query. They go through `ModelDecorationOptions`, as those of any decoration.
+- **A visible range that ends at the first line without tokens gets none at once,** as upstream: the background comes to that line next. See `tokenizeHeuristically` above.
+- **The scenario `textModel`** has the tokens too, with a tokenizer in the background that the input moves by hand. It leaves out our own one in the background and the 50 ms after a view has scrolled; `tokenization_text_model_part_test.dart` tests both with a time of its own.
+
 ## Search
 
 - **`Searcher` keeps `lastIndex` itself**, because a `RegExp` of Dart has none. A search that fails sets it to 0, as in JavaScript.
@@ -81,25 +98,23 @@
 
 ## Text model: `textModel.ts`
 
-The parts for tokens, brackets and guides are not there yet. Private classes in `text_model.dart` stand in for the units `tokenizationTextModelPart.ts`, `bracketPairsImpl.ts` and `guidesTextModelPart.ts`:
+The parts for brackets and guides are not there yet. Classes in `text_model.dart` stand in for the units `bracketPairsImpl.ts` and `guidesTextModelPart.ts`:
 
 - They implement the interfaces that are there already, so that the port of a part replaces a class and changes no caller.
-- They answer what upstream answers for a language without a tokenizer and without brackets: the default token and no brackets. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up. The guides always throw, because every text has them.
-- They fire the events of a language without a tokenizer, among them `onDidChangeTokens` when the language changes, although no token does. Open for the port of `bracketPairsImpl.ts`: the first question about brackets makes a tree upstream, and then, and with each change of the options, the language or its configuration after that, `bracketPairs.onDidChange` and `onDidChangeDecorations` are fired. The stand-in fires neither. The scenario already listens to the first.
-- `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They add decorations to what the text model answers, and tell when these change. Each query of `TextModel` for decorations that asks them upstream has to ask them too when they come.
-- The upstream tests that need real tokens or brackets are open at those units, not excused.
-- The scenario `textModel` leaves out what they answer, and says so. Open for the port of `tokenizationTextModelPart.ts`: it has to bring its answers into the scenario, and the call of `onBeforeDetached` on a model that a listener has disposed of, where upstream throws.
+- They answer what upstream answers for a language without brackets: that there are none. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up. The guides always throw, because every text has them.
+- They fire no event. Open for the port of `bracketPairsImpl.ts`: the first question about brackets makes a tree upstream, and then, and with each change of the options, the language or its configuration after that, `bracketPairs.onDidChange` and `onDidChangeDecorations` are fired. The stand-in fires neither. The scenario already listens to the first.
+- `colorizedBracketPairsDecorationProvider.ts` has none. It adds decorations to what the text model answers, and tells when these change. Each query of `TextModel` for decorations that asks it upstream has to ask it too when it comes.
+- The upstream tests that need real brackets are open at those units, not excused.
+- The scenario `textModel` leaves out what they answer, and says so.
 
 What replaces the stand-ins, in an order that works:
 
-1. `textModelTokens.ts`, `abstractSyntaxTokenBackend.ts`, `tokenizerSyntaxTokenBackend.ts` and then `tokenizationTextModelPart.ts`. They replace `_TokenizationTextModelPart` and `_AttachedView`. First, because the upstream tests of the brackets need a tokenizer, but the tokens need no brackets. The words and the language of the stand-in are complete and can move over. Upstream's part tells the one for brackets of three things: a new language, new tokens and a new state of the tokenization in the background. The stand-in for brackets has a method only for the first.
-2. `tokenizationFontDecorationsProvider.ts`, which needs `onDidChangeFontTokens` of 1.
-3. `bracketPairsTree.ts` and then `bracketPairsImpl.ts`, which replaces `_BracketPairsTextModelPart`; after them `colorizedBracketPairsDecorationProvider.ts`. Its rule for the theme, at the end of the file, comes with the theme.
-4. `guidesTextModelPart.ts`, which asks the part for brackets and replaces `_GuidesTextModelPart`.
+1. `bracketPairsTree.ts` and then `bracketPairsImpl.ts`, which replaces `BracketPairsTextModelPart`. `TokenizationTextModelPart` already tells the stand-in of new tokens and of a new state of the tokenization in the background, and `TextModel` of a new language; after them `colorizedBracketPairsDecorationProvider.ts`. Its rule for the theme, at the end of the file, comes with the theme.
+2. `guidesTextModelPart.ts`, which asks the part for brackets and replaces `_GuidesTextModelPart`.
 
 What to watch out for in `TextModel`:
 
-- **The order in the constructor.** Upstream makes the brackets first, then the colors, the tokens and the fonts, because the tokens get the brackets and the fonts get the tokens. `TextModel` has the stand-in for the tokens first and the one for the brackets `late`. A part may not read in its constructor what the model sets after it.
+- **The order in the constructor.** Upstream makes the brackets first, then the colors, the tokens and the fonts, because the tokens get the brackets and the fonts get the tokens. `TextModel` keeps this order. A part may not read in its constructor what the model sets after it.
 - **The order of the events.** With a new text: tokens, brackets, fonts, view models, listeners. With new options: brackets, colors, listeners. On `dispose` the tokens go before the model counts as disposed of, all others after it.
 - **Which query asks which provider.** `getLinesDecorations`, `getDecorationsInRange` and `getAllDecorations` ask both after the trees, first the colors and then the fonts. `getCustomLineHeightsDecorations` and `getCustomLineHeightsDecorationsInRange` ask only the one for fonts. The others ask none, also not `getFontDecorationsInRange`.
 - **What a provider changes** makes `onDidChangeDecorations` fire, deferred as for a change of a decoration; that for fonts also tells the heights and the fonts of lines. `hasListeners` of the model does not ask the providers.
@@ -113,7 +128,6 @@ Where upstream's structure is slow in Dart, so that the port needs its own. Meas
 Only read in the code of upstream, so measure before and after:
 
 - **The options of a decoration for each bracket.** The provider for the colors makes them anew for each bracket and each query, and the view asks for each line. In the port the constructor of `ModelDecorationOptions` also cleans the names of classes. There are only 31 different ones, 30 levels and the bracket without a partner: make them once. The id is a text made from the range, which hardly anybody reads.
-- **The fonts of tokens when there are none,** which is the case for nearly every file. The provider still turns each edit into a `StringEdit` and asks for two offsets for each query. It can return at once.
 - **The language at a position** makes the tokens of the line, with its text. While no line has a token of another language, it is the language of the text.
 - **The level of each kind of bracket** is in a map with the text of the bracket as its key. The brackets have small numbers already, `DenseKeyProvider`, so that a list does.
 - **The indentation for the guides** is computed from a copy of each line, and with blank lines the search goes up and down until it finds text. The text buffer can count the spaces without making the line. That needs a new member of the buffer.
@@ -122,6 +136,7 @@ Only read in the code of upstream, so measure before and after:
 Differences from upstream:
 
 - **The services are parameters of the constructor.** Of `ILanguageService` the model only calls `requestRichLanguageFeatures` and reads `languageIdCodec`. The instantiation service only makes the part for the tokens and falls away.
+- **`onBeforeAttached` and `onBeforeDetached` do not throw on a model that was disposed of.** Upstream throws an `Error`, because the part for the tokens is gone. A listener that disposes of the model while an editor comes or leaves is enough for that. The view of such a model asks for nothing. Agreed with the coordinator on 2026-12-24 for `onBeforeDetached`.
 - **The source of the text is always an `ITextBufferFactory`.** For a text it is `createTextBufferFactory(text)`.
 - **The constructor takes the name of a language, not an `ILanguageSelection`.** To follow a selection from the start, create the model with its language and call `setLanguageSelection`.
 - **`edit` passes its `reason` on.** Upstream has the option and forgets it, so that the event always says `unknown`. Agreed with the coordinator on 2026-12-24; only code that reads the reason of an event can see it.
@@ -203,9 +218,8 @@ An entry moves to the section of its unit when that is ported.
 
 `model/tokens`:
 
-- **Two upstream tests wait for `tokenizationTextModelPart.ts`**, and the ledger rows of their units are partial because of them. "Basic" of `tokenizer.test.ts` needs the tokens of a tokenizer; it runs in `tokenizer_test.dart` on the document itself and there has to get the text model and the line `// Upstream:`. "issue #147944" of `tokensStore.test.ts` sets semantic tokens and asks for a word.
-- **The parts with observables wait for `base/common/observable`**, which is a unit of its own.
-- **Tree-sitter comes later.** Its units stay `todo` and `tokenizationTextModelPart.ts` becomes partial with a note, but the place where it chooses between the two ways to get tokens has to stay recognizable.
+- **Tree-sitter comes later.** Its units stay `todo`, and `tokenizationTextModelPart.ts` is partial because of them. The constructor of `TokenizationTextModelPart` has the place where upstream chooses between the two ways to get tokens. The choice needs a field `_tokens` that can change with the language, the events of the backend of now, and the observables of `AttachedViews`.
+- **`textModelWithTokens.test.ts` has a case without brackets**, "issue #63822: Wrong embedded language detected for empty lines". `tokenization_text_model_part_test.dart` has a test of our own for it, until the whole file is ported with `bracketPairsImpl.ts`; then that one goes away.
 
 `config/editorOptions.ts`:
 
