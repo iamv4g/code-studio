@@ -1,0 +1,221 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/config/editor_options.dart';
+import 'package:donaco/src/editor/common/cursor_common.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+
+import '../cursor_setup.dart';
+import '../scenario.dart';
+
+/// Covers the options of `editorOptions.ts` that are ported, also with values
+/// that are not valid, and `CursorConfiguration` of `cursorCommon.ts`.
+///
+/// It leaves out the options that the port does not have yet.
+class CursorConfigurationScenario extends Scenario {
+  const CursorConfigurationScenario();
+
+  static final _settable = [
+    for (final option in EditorOption.values)
+      if (!option.isComputed) option.name,
+  ];
+
+  static const _values = <Object?>[
+    ...[null, true, false, 0, 1, -1, 3.7, 99999, 100001, 1e12, ''],
+    ...['true', 'false', '7', ' 12px', '-4', '0x10', '1e3', 'x', '.,;'],
+    ...['always', 'languageDefined', 'beforeWhitespace', 'never', 'auto'],
+    ...['quotes', 'brackets', 'none', 'keep', 'advanced', 'full', 'spread'],
+    ...['always', 'never', 'brackets', 'keep', 'none', 'beforeWhitespace'],
+    ...[
+      'vi',
+      'ja',
+      <Object?>[],
+      <Object?>['vi', 1, 'not a locale', 'ja'],
+    ],
+    <Object?>['ja'],
+  ];
+
+  static const _pairs = [
+    ('(', ')'),
+    ('{', '}'),
+    ('"', '"'),
+    ("'", "'"),
+    ('begin', 'end'),
+    ('😀', 'é'),
+  ];
+
+  static const _characters = [' ', '\t', ')', ';', 'a', '"', '😀', '', '}'];
+
+  @override
+  String get name => 'cursorConfiguration';
+
+  @override
+  Object? generate(Rng rng) {
+    Map<String, Object?> settings(int from) => {
+      for (final name in _settable)
+        if (rng.below(from) == 0) name: _values[rng.below(_values.length)],
+    };
+    List<Object?>? pairs() => rng.below(3) == 0
+        ? null
+        : [
+            for (final (open, close) in _pairs)
+              if (rng.below(2) == 0) [open, close],
+          ];
+    return {
+      'before': settings(3),
+      'after': settings(12),
+      'height': rng.below(300) + rng.below(10) / 10,
+      'clipboard': rng.below(4) > 0,
+      'tabSize': 1 + rng.below(8),
+      'indentSize': rng.below(2) == 0 ? null : 1 + rng.below(8),
+      'insertSpaces': rng.below(2) == 0,
+      'brackets': pairs(),
+      'surrounding': pairs(),
+      'autoCloseBefore': rng.below(2) == 0 ? null : ' a;',
+      'blockComment': rng.below(2) == 0,
+      'indentation': [
+        for (var i = rng.below(6); i > 0; i--)
+          const [' ', '  ', '\t', 'a'][rng.below(4)],
+      ].join(),
+      'line': [
+        for (var i = 1 + rng.below(8); i > 0; i--)
+          const ['(', ')', '{', '}', 'end', 'begin', ' ', 'x'][rng.below(8)],
+      ].join(),
+    };
+  }
+
+  @override
+  Object? run(Object? input) {
+    input as Map<String, Object?>;
+    List<(String, String)>? pairs(String name) => [
+      for (final pair in input[name] as List<Object?>? ?? const [])
+        if (pair case [final String open, final String close]) (open, close),
+    ];
+    final previous = WordCharacterClassifier.createSegmenter;
+    // Upstream asks `Intl.Segmenter`, which knows these two.
+    WordCharacterClassifier.createSegmenter = (locales) =>
+        const ['vi', 'ja'].contains(locales.single) ? (_) => const [] : null;
+    try {
+      ComputedEditorOptions compute(Map<String, Object?> settings) =>
+          computeOptions(
+            settings,
+            height: (input['height']! as num).toDouble(),
+            emptySelectionClipboard: input['clipboard']! as bool,
+          );
+      final before = input['before']! as Map<String, Object?>;
+      final options = compute(before);
+      final changed = compute({
+        ...before,
+        ...input['after']! as Map<String, Object?>,
+      });
+      final event = changed.changesFrom(options);
+
+      final configurations = Configurations(
+        LanguageConfiguration(
+          comments: input['blockComment']! as bool
+              ? const CommentRule(blockComment: (open: '/*', close: '*/'))
+              : null,
+          brackets: input['brackets'] == null
+              ? null
+              : [
+                  for (final (open, close) in pairs('brackets')!)
+                    (open: open, close: close),
+                ],
+          surroundingPairs: input['surrounding'] == null
+              ? null
+              : [
+                  for (final (open, close) in pairs('surrounding')!)
+                    AutoClosingPair(open: open, close: close),
+                ],
+          autoCloseBefore: input['autoCloseBefore'] as String?,
+        ),
+      );
+      final model = createModel(
+        input['line']! as String,
+        configurations,
+        tabSize: input['tabSize']! as int,
+        indentSize: input['indentSize'] as int?,
+        insertSpaces: input['insertSpaces']! as bool,
+      );
+      final config = CursorConfiguration(
+        'plaintext',
+        model.options,
+        options,
+        configurations,
+      );
+      final tokens = model.tokenization.getLineTokens(1);
+      final layout = options.get(.layoutInfo);
+      final font = options.get(.fontInfo);
+      final result = [
+        [
+          for (final option in EditorOption.values)
+            if (!option.isComputed) _describe(options.get(option)),
+        ],
+        [layout.width, layout.height, font.lineHeight, font.fontFamily],
+        [
+          for (final option in EditorOption.values)
+            event != null && event.hasChanged(option),
+        ],
+        event != null && CursorConfiguration.shouldRecreate(event),
+        [
+          for (final value in [
+            config.readOnly,
+            config.tabSize,
+            config.indentSize,
+            config.insertSpaces,
+            config.stickyTabStops,
+            config.pageSize,
+            config.lineHeight,
+            config.typicalHalfwidthCharacterWidth,
+            config.useTabStops,
+            config.trimWhitespaceOnDelete,
+            config.wordSeparators,
+            config.emptySelectionClipboard,
+            config.copyWithSyntaxHighlighting,
+            config.multiCursorMergeOverlapping,
+            config.multiCursorPaste,
+            config.multiCursorLimit,
+            config.autoClosingBrackets,
+            config.autoClosingComments,
+            config.autoClosingQuotes,
+            config.autoClosingDelete,
+            config.autoClosingOvertype,
+            config.autoSurround,
+            config.autoIndent,
+            config.wordSegmenterLocales,
+            config.overtypeOnPaste,
+            config.blockCommentStartToken,
+          ])
+            _describe(value),
+        ],
+        [
+          for (final MapEntry(:key, :value) in config.surroundingPairs.entries)
+            [key, value],
+        ],
+        config.electricChars.toList(),
+        [
+          for (final character in _characters)
+            [
+              config.shouldAutoCloseBefore.quote(character),
+              config.shouldAutoCloseBefore.bracket(character),
+              config.shouldAutoCloseBefore.comment(character),
+            ],
+        ],
+        config.normalizeIndentation(input['indentation']! as String),
+        [
+          for (final character in const [')', '}', 'd', 'x'])
+            for (var column = 1; column <= model.getLineMaxColumn(1); column++)
+              config
+                  .onElectricCharacter(character, tokens, column)
+                  ?.matchOpenBracket,
+        ],
+        for (final character in const ["'", '"', '`', 'a', '', "''"])
+          isQuote(character),
+      ];
+      model.dispose();
+      return result;
+    } finally {
+      WordCharacterClassifier.createSegmenter = previous;
+    }
+  }
+
+  static Object? _describe(Object? value) => value is Enum ? value.name : value;
+}

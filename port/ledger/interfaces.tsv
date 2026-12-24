@@ -60,6 +60,46 @@ src/vs/base/common/themables.ts	ThemeColor	value	ThemeColor
 src/vs/base/common/themables.ts	ThemeIcon	value	ThemeIcon	Apart from unnamed types only IconContribution of iconRegistry.ts is used as it: registerIcon returns one that exists. Its port has to make a ThemeIcon of the id there.
 src/vs/base/common/uri.ts	UriComponents	omitted		The parts are named parameters of the constructor of ResourceUri, and the JSON of a URI is a Map. Where languages.ts and editorCommon.ts have it as the type of a field, the field is a ResourceUri, so that URI.revive has nothing to do.
 src/vs/base/common/uri.ts	UriState	omitted		The JSON of a URI with its caches, which the port does not write. See port/notes/base.md.
+src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfo	value	EditorLayoutInfo	
+src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfoComputerEnv	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
+src/vs/editor/common/config/editorOptions.ts	EditorMinimapLayoutInfo	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
+src/vs/editor/common/config/editorOptions.ts	EditorWrappingInfo	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
+src/vs/editor/common/config/editorOptions.ts	IBracketPairColorizationOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IComputedEditorOptions	merged	ComputedEditorOptions	The class in config/editorConfiguration.ts is the only one with it, and lies in this file here.
+src/vs/editor/common/config/editorOptions.ts	IDiffEditorBaseOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the diff editor.
+src/vs/editor/common/config/editorOptions.ts	IDiffEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the diff editor.
+src/vs/editor/common/config/editorOptions.ts	IDropIntoEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorCommentsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorFindOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorHoverOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorInlayHintsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorLayoutComputerInput	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
+src/vs/editor/common/config/editorOptions.ts	IEditorLightbulbOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorMarkdownImagesOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorMinimapOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorOption	omitted		The enum `EditorOption` takes its place: each value has the default and the functions of its option.
+src/vs/editor/common/config/editorOptions.ts	IEditorOptions	value	EditorOptions	
+src/vs/editor/common/config/editorOptions.ts	IEditorPaddingOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorParameterHintOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorScrollbarOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorStickyScrollOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEnvironmentalOptions	value	EnvironmentalOptions	
+src/vs/editor/common/config/editorOptions.ts	IGotoLocationOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IGuidesOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IInlineSuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IMinimapLayoutInput	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
+src/vs/editor/common/config/editorOptions.ts	IPasteAsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IQuickSuggestionsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IRulerOption	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	ISmartSelectOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	ISuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IUnicodeHighlightOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	InternalEditorRenderLineNumbersOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	InternalEditorScrollbarOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	InternalQuickSuggestionsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	OverviewRulerPosition	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
+src/vs/editor/common/config/fontInfo.ts	IValidatedEditorOptions	omitted		Belongs to a part of fontInfo.ts that is not ported yet: making a font of the settings.
+src/vs/editor/common/coordinatesConverter.ts	ICoordinatesConverter	contract	ICoordinatesConverter	
 src/vs/editor/common/core/2d/dimension.ts	IDimension	value	Dimension	Only width and height, and upstream writes object literals of it. The scan also names IDimension itself, in 2 calls of diffEditor/utils.ts that pass a parameter on. The class Dimension of base/browser/dom.ts has the same two fields and can become this class.
 src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	SingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.
 src/vs/editor/common/core/edits/stringEdit.ts	IEditData	contract	IEditData	
@@ -72,6 +112,43 @@ src/vs/editor/common/core/text/positionToOffsetImpl.ts	IDeps	omitted		It hands o
 src/vs/editor/common/core/wordCharacterClassifier.ts	IntlWordSegmentData	value	WordSegment	Dart has no Intl.SegmentData, so that the class also stands for the segments between words, which the classifier leaves out.
 src/vs/editor/common/core/wordHelper.ts	IGetWordAtTextConfig	value	GetWordAtTextConfig	
 src/vs/editor/common/core/wordHelper.ts	IWordAtPosition	value	WordAtPosition	
+src/vs/editor/common/cursor/cursorCollection.ts	SortedCursor	omitted		Only a local type of `normalize`, which sorts the indexes of the cursors here.
+src/vs/editor/common/cursor/cursorColumnSelection.ts	IColumnSelectResult	value	ColumnSelectResult	
+src/vs/editor/common/cursorCommon.ts	CharacterMap	omitted		Only a dictionary: `Map<String, String>`.
+src/vs/editor/common/cursorCommon.ts	IColumnSelectData	value	ColumnSelectData	
+src/vs/editor/common/cursorCommon.ts	ICursorSimpleModel	contract	ICursorSimpleModel	
+src/vs/editor/common/cursorEvents.ts	ICursorPositionChangedEvent	value	CursorPositionChangedEvent	
+src/vs/editor/common/cursorEvents.ts	ICursorSelectionChangedEvent	value	CursorSelectionChangedEvent	
+src/vs/editor/common/editorCommon.ts	CompositionTypePayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
+src/vs/editor/common/editorCommon.ts	ICodeEditorViewState	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	ICommand	contract	ICommand	
+src/vs/editor/common/editorCommon.ts	ICompositeCodeEditor	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IContentDecorationRenderOptions	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the decorations of a theme.
+src/vs/editor/common/editorCommon.ts	IContentSizeChangedEvent	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	ICursorState	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	ICursorStateComputerData	contract	ICursorStateComputerData	cursor.ts makes the only one, an object with functions, and every command gets it.
+src/vs/editor/common/editorCommon.ts	IDecorationInstanceRenderOptions	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the decorations of a theme.
+src/vs/editor/common/editorCommon.ts	IDecorationOptions	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the decorations of a theme.
+src/vs/editor/common/editorCommon.ts	IDecorationRenderOptions	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the decorations of a theme.
+src/vs/editor/common/editorCommon.ts	IDiffEditor	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the diff editor.
+src/vs/editor/common/editorCommon.ts	IDiffEditorContribution	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the diff editor.
+src/vs/editor/common/editorCommon.ts	IDiffEditorModel	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the diff editor.
+src/vs/editor/common/editorCommon.ts	IDiffEditorViewModel	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the diff editor.
+src/vs/editor/common/editorCommon.ts	IDiffEditorViewState	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the diff editor.
+src/vs/editor/common/editorCommon.ts	IEditOperationBuilder	contract	IEditOperationBuilder	cursor.ts makes the only one, an object with functions, and every command gets it.
+src/vs/editor/common/editorCommon.ts	IEditor	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IEditorAction	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IEditorContribution	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IEditorDecorationsCollection	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IModelChangedEvent	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	INewScrollPosition	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IScrollEvent	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IThemeDecorationInstanceRenderOptions	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the decorations of a theme.
+src/vs/editor/common/editorCommon.ts	IThemeDecorationRenderOptions	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the decorations of a theme.
+src/vs/editor/common/editorCommon.ts	ITriggerEditorOperationEvent	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IViewState	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	ReplacePreviousCharPayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
+src/vs/editor/common/editorCommon.ts	TypePayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
 src/vs/editor/common/encodedTokenAttributes.ts	ITokenPresentation	value	TokenPresentation	
 src/vs/editor/common/languages/language.ts	ILanguageExtensionPoint	value	LanguageExtensionPoint	
 src/vs/editor/common/languages/language.ts	ILanguageIcon	value	LanguageIcon	
