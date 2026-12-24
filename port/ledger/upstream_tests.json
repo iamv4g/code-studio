@@ -597,6 +597,15 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/platform/theme/test/common/colorUtils.test.ts": {
+  "active": [
+   "withOpacity replaces alpha without changing RGB",
+   "withOpacity resolves theme colours, nested transforms and missing colours",
+   "withOpacity clamps alpha to its valid range"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/platform/undoRedo/test/common/undoRedoService.test.ts": {
   "active": [
    "simple single resource elements",

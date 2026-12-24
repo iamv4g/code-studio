@@ -213,6 +213,19 @@ src/vs/platform/notification/common/notification.ts	IPromptChoiceWithMenu	omitte
 src/vs/platform/notification/common/notification.ts	IPromptOptions	omitted		Only for members of INotificationService that are not ported yet.
 src/vs/platform/notification/common/notification.ts	IStatusHandle	omitted		Only for members of INotificationService that are not ported yet.
 src/vs/platform/notification/common/notification.ts	IStatusMessageOptions	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/theme/common/colorUtils.ts	ColorContribution	value	ColorContribution	The id and the defaults. The description and the two fields for the JSON schema are left out, see port/notes/platform.md.
+src/vs/platform/theme/common/colorUtils.ts	ColorDefaults	omitted		The defaults are the four parameters dark, light, hcDark and hcLight of ColorContribution, or one value for its constructor all.
+src/vs/platform/theme/common/colorUtils.ts	IColorRegistry	omitted		Upstream has one class for it, ColorRegistry, and finds it through the registry of the platform. In Dart callers use the class.
+src/vs/platform/theme/common/themeService.ts	IColorTheme	contract	IColorTheme	It has methods, and the application implements it.
+src/vs/platform/theme/common/themeService.ts	ICssStyleCollector	omitted		A participant gets the function addStyle, which takes a class name and a ClassStyle instead of a text in CSS.
+src/vs/platform/theme/common/themeService.ts	IFileIconTheme	omitted		Icons for files. Only the workbench uses it.
+src/vs/platform/theme/common/themeService.ts	IPartsSplash	omitted		What the workbench shows while it starts.
+src/vs/platform/theme/common/themeService.ts	IPartsSplashPartBounds	omitted		What the workbench shows while it starts.
+src/vs/platform/theme/common/themeService.ts	IProductIconTheme	omitted		Only for members of IThemeService that are not ported yet.
+src/vs/platform/theme/common/themeService.ts	IThemeService	omitted		Not ported yet: the first unit that uses it decides. The ported units get the theme as a parameter.
+src/vs/platform/theme/common/themeService.ts	IThemingParticipant	omitted		A type of a function, in Dart the typedef ThemingParticipant.
+src/vs/platform/theme/common/themeService.ts	IThemingRegistry	omitted		Upstream has one class for it, ThemingRegistry, and finds it through the registry of the platform. In Dart callers use the class.
+src/vs/platform/theme/common/themeService.ts	ITokenStyle	omitted		Only the result of getTokenStyleMetadata, which is not ported yet.
 src/vs/platform/undoRedo/common/undoRedo.ts	IPastFutureElements	value	PastFutureElements	A record.
 src/vs/platform/undoRedo/common/undoRedo.ts	IResourceUndoRedoElement	contract	IResourceUndoRedoElement	
 src/vs/platform/undoRedo/common/undoRedo.ts	IUndoRedoService	contract	IUndoRedoService	

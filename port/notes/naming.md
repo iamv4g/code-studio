@@ -14,7 +14,7 @@ Names follow upstream, except:
 - `_...Brand` fields are left out: Dart types are nominal.
 - **Only an interface starts with `I`.** `ITextModel` stays, `ISingleEditOperation` is the class `SingleEditOperation`. The rule and its check are in [the port's README](../README.md#interfaces). Agreed with the owner on 2026-12-23.
 - **An abbreviation of three or more letters is written like a word:** `StringEOL` is `StringEol`, `RGBA8` is `Rgba8`. This holds for functions too: `countEol`. When the result is taken, choose another name: `Uri` belongs to `dart:core`, and `uri.ts` has both `URI` and `Uri`, so that `URI` is `ResourceUri`.
-- **A class that `donaco.dart` exports gets another name when Flutter exports the same one,** because an application imports both: `Color` is `EditorColor`, and `TextDirection` is `EditorTextDirection`. `Rect` of `core/2d` keeps its name, since `donaco.dart` does not export it (see [core.md](core.md)). A color cannot stay hidden in the same way: the theme and the tokens show it to callers.
+- **A class that `donaco.dart` exports gets another name when Flutter exports the same one,** because an application imports both: `Color` is `EditorColor`, `TextDirection` is `EditorTextDirection`, and `ColorScheme` is `EditorColorScheme`. `Rect` of `core/2d` keeps its name, since `donaco.dart` does not export it (see [core.md](core.md)). A color cannot stay hidden in the same way: the theme and the tokens show it to callers.
 - **`CharCode`** has `upperA` for `A`, `lowerA` for `a` and `nul` for `Null`, which is a reserved word in lower case. Names with underscores are joined and keep the leading `u`: `U_Combining_Grave_Accent` is `uCombiningGraveAccent`, `UTF8_BOM` is `utf8Bom`.
 
 ## Converted members
@@ -244,3 +244,11 @@ To find the Dart form of an upstream call:
 | `queue.addRangeAndResize(range, newLength)` | `queue.addRangeAndResize(start, endExclusive, newLength)` |
 | `scheduler.isScheduled()` | `scheduler.isScheduled` |
 | `runWhenGlobalIdle(deadline => deadline.timeRemaining())` | `runWhenGlobalIdle((timeRemaining) => timeRemaining)` |
+| `ColorScheme.HIGH_CONTRAST_DARK`, `isDark(type)`, `isHighContrast(type)` | `EditorColorScheme.highContrastDark`, `type.isDark`, `type.isHighContrast` |
+| `editorBackground`, `registerColor(id, defaults, description)` | `kEditorBackground`, `ColorContribution(id, dark: ..., light: ..., hcDark: ..., hcLight: ...)` in the list of its file |
+| `registerColor(id, value, description)` with one value | `ColorContribution.all(id, value)` |
+| `theme.getColor('editor.background')`, `themeColorFromId(editorBackground)` | `theme.getColor(kEditorBackground)`, `kEditorBackground` itself |
+| `transparent(value, 0.5)`, `darken(value, 0.2)` and the others, `'#ffffff'`, `'foreground'` | `ColorValue.transparent(value, 0.5)`, `.darken(value, 0.2)`, `.hex('#ffffff')`, `ColorIdentifier('foreground')` |
+| `resolveColorValue(value, theme)`, `executeTransform(value, theme)` | `value.resolve(theme)` |
+| `getColorRegistry().getColors()` | `colorRegistry.colors` |
+| `registerThemingParticipant((theme, collector) => collector.addRule('.a { color: ... }'))` | `ThemingRegistry.register((theme, addStyle) => addStyle('a', ClassStyle(color: ...)))` |

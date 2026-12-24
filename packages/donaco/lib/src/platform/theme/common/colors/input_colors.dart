@@ -1,0 +1,149 @@
+import '../color_utils.dart';
+import 'base_colors.dart';
+
+// ----- input
+
+/// Input box background.
+const kInputBackground = ColorContribution(
+  'input.background',
+  dark: .hex('#3C3C3C'),
+  light: .hex('#ffffff'),
+  hcDark: .hex('#000000'),
+  hcLight: .hex('#ffffff'),
+);
+
+/// Input box foreground.
+const kInputForeground = ColorContribution.all('input.foreground', kForeground);
+
+/// Input box border.
+const kInputBorder = ColorContribution(
+  'input.border',
+  dark: null,
+  light: null,
+  hcDark: kContrastBorder,
+  hcLight: kContrastBorder,
+);
+
+/// Border color of activated options in input fields.
+const kInputActiveOptionBorder = ColorContribution(
+  'inputOption.activeBorder',
+  dark: .hex('#007ACC'),
+  light: .hex('#007ACC'),
+  hcDark: kContrastBorder,
+  hcLight: kContrastBorder,
+);
+
+/// Background hover color of options in input fields.
+const kInputActiveOptionBackground = ColorContribution(
+  'inputOption.activeBackground',
+  dark: .transparent(kFocusBorder, 0.4),
+  light: .transparent(kFocusBorder, 0.2),
+  hcDark: .hex('#00000000'),
+  hcLight: .hex('#00000000'),
+);
+
+/// Foreground color of activated options in input fields.
+const kInputActiveOptionForeground = ColorContribution(
+  'inputOption.activeForeground',
+  dark: .hex('#ffffff'),
+  light: .hex('#000000'),
+  hcDark: kForeground,
+  hcLight: kForeground,
+);
+
+// ----- input validation
+
+/// Input validation border color for information severity.
+const kInputValidationInfoBorder = ColorContribution(
+  'inputValidation.infoBorder',
+  dark: .hex('#007acc'),
+  light: .hex('#007acc'),
+  hcDark: kContrastBorder,
+  hcLight: kContrastBorder,
+);
+
+// ------ button
+
+/// Button foreground color.
+const kButtonForeground = ColorContribution.all(
+  'button.foreground',
+  .hex('#ffffff'),
+);
+
+/// Button background color.
+const kButtonBackground = ColorContribution(
+  'button.background',
+  dark: .hex('#0E639C'),
+  light: .hex('#007ACC'),
+  hcDark: .hex('#000000'),
+  hcLight: .hex('#0F4A85'),
+);
+
+/// Button background color when hovering.
+const kButtonHoverBackground = ColorContribution(
+  'button.hoverBackground',
+  dark: .lighten(kButtonBackground, 0.2),
+  light: .darken(kButtonBackground, 0.2),
+  hcDark: kButtonBackground,
+  hcLight: kButtonBackground,
+);
+
+// ------ keybinding label
+
+/// Keybinding label background color. The keybinding label is used to represent
+/// a keyboard shortcut.
+const kKeybindingLabelBackground = ColorContribution(
+  'keybindingLabel.background',
+  dark: RgbaColor(128, 128, 128, 0.17),
+  light: RgbaColor(221, 221, 221, 0.4),
+  hcDark: .hex('#00000000'),
+  hcLight: .hex('#00000000'),
+);
+
+/// Keybinding label foreground color. The keybinding label is used to represent
+/// a keyboard shortcut.
+const kKeybindingLabelForeground = ColorContribution(
+  'keybindingLabel.foreground',
+  dark: .hex('#CCCCCC'),
+  light: .hex('#555555'),
+  hcDark: .hex('#ffffff'),
+  hcLight: kForeground,
+);
+
+/// Keybinding label border color. The keybinding label is used to represent a
+/// keyboard shortcut.
+const kKeybindingLabelBorder = ColorContribution(
+  'keybindingLabel.border',
+  dark: RgbaColor(51, 51, 51, 0.6),
+  light: RgbaColor(204, 204, 204, 0.4),
+  hcDark: RgbaColor(111, 195, 223, 1),
+  hcLight: kContrastBorder,
+);
+
+/// Keybinding label border bottom color. The keybinding label is used to
+/// represent a keyboard shortcut.
+const kKeybindingLabelBottomBorder = ColorContribution(
+  'keybindingLabel.bottomBorder',
+  dark: RgbaColor(68, 68, 68, 0.6),
+  light: RgbaColor(187, 187, 187, 0.4),
+  hcDark: RgbaColor(111, 195, 223, 1),
+  hcLight: kForeground,
+);
+
+/// The colors of this file, for the registry.
+const List<ColorContribution> kInputColors = [
+  kInputBackground,
+  kInputForeground,
+  kInputBorder,
+  kInputActiveOptionBorder,
+  kInputActiveOptionBackground,
+  kInputActiveOptionForeground,
+  kInputValidationInfoBorder,
+  kButtonForeground,
+  kButtonBackground,
+  kButtonHoverBackground,
+  kKeybindingLabelBackground,
+  kKeybindingLabelForeground,
+  kKeybindingLabelBorder,
+  kKeybindingLabelBottomBorder,
+];

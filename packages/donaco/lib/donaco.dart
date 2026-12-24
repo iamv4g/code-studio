@@ -18,6 +18,7 @@ export 'src/base/common/themables.dart';
 export 'src/base/common/uri.dart';
 export 'src/editor/common/core/character_classifier.dart';
 export 'src/editor/common/core/edit_operation.dart';
+export 'src/editor/common/core/editor_color_registry.dart';
 export 'src/editor/common/core/edits/edit.dart';
 export 'src/editor/common/core/edits/length_edit.dart';
 export 'src/editor/common/core/edits/line_edit.dart';
@@ -44,6 +45,9 @@ export 'src/editor/common/core/word_helper.dart';
 export 'src/nls.dart' show MessageLookup, messageLookup;
 export 'src/platform/dialogs/common/dialogs.dart';
 export 'src/platform/notification/common/notification.dart';
+export 'src/platform/theme/common/color_registry.dart';
+export 'src/platform/theme/common/theme.dart';
+export 'src/platform/theme/common/theme_service.dart';
 export 'src/platform/undo_redo/common/undo_redo.dart';
 export 'src/platform/undo_redo/common/undo_redo_service.dart';
 
