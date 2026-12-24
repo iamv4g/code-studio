@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 
-import '../../../base/common/errors.dart';
 import '../../../base/common/strings.dart' as strings;
 import '../commands/column_selection_paste_command.dart';
 import '../commands/replace_command.dart';
@@ -625,15 +624,9 @@ class const ElectricCharacterOperation(
     final Position(:lineNumber, :column) = position;
     model.tokenization.forceTokenization(lineNumber);
     final lineTokens = model.tokenization.getLineTokens(lineNumber);
-    final String? bracket;
-    try {
-      bracket = config
-          .onElectricCharacter(character, lineTokens, column)
-          ?.matchOpenBracket;
-    } catch (error, stackTrace) {
-      onUnexpectedError(error, stackTrace);
-      return null;
-    }
+    final bracket = config
+        .onElectricCharacter(character, lineTokens, column)
+        ?.matchOpenBracket;
     if (bracket == null) return null;
 
     final lineText = lineTokens.lineContent;

@@ -47,6 +47,8 @@ const languages: LanguageConfiguration[] = [
 			{ open: '(', close: ')' },
 			{ open: '(*', close: '*)', notIn: ['string'] },
 			{ open: 'begin', close: 'end', notIn: ['comment'] },
+			// This one also moves its line to the left.
+			{ open: 'else', close: ' fi' },
 			{ open: '"', close: '"', notIn: ['string'] },
 			{ open: 'f"', close: '"', notIn: ['string'] },
 			{ open: '{', close: '}', beforeText: /^\s*x*\{$/ },
@@ -71,6 +73,8 @@ interface Input {
 	overtypes: boolean;
 	options: Record<string, unknown>;
 	tokenized: number;
+	/** Whether the editor has the time to make all tokens between two keys. */
+	rests: boolean;
 	offsets: number[];
 	steps: [string, ...any[]][];
 }
@@ -138,11 +142,20 @@ class Run {
 		return this.closed.map(id => this.model._getTrackedRange(id)).filter((range): range is Range => range !== null && !range.isEmpty());
 	}
 
+	/** Makes the tokens, as the editor does in the background. */
+	private rest(): void {
+		if (this.input.rests) {
+			this.model.tokenization.forceTokenization(this.model.getLineCount());
+		}
+	}
+
 	private step([kind, ...args]: [string, ...any[]]): void {
 		const { config, model } = this;
+		this.rest();
 		switch (kind) {
 			case 'type':
 				for (const character of args) {
+					this.rest();
 					this.execute(TypeOperations.typeWithInterceptors(false, this.type, config, model, this.selections, this.autoClosedCharacters, character));
 				}
 				break;

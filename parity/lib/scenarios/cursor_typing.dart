@@ -66,6 +66,8 @@ final _languages = [
         close: 'end',
         notIn: ['comment'],
       ),
+      // This one also moves its line to the left.
+      const AutoClosingPairConditional(open: 'else', close: ' fi'),
       const AutoClosingPairConditional(
         open: '"',
         close: '"',
@@ -156,9 +158,13 @@ class CursorTypingScenario extends Scenario {
     ['b', 'e', 'g', 'i', 'n'],
     [' ', 'b', 'e', 'g', 'i', 'n', '\n', 'x', '\n', 'e', 'n', 'd'],
     ['{', '\n', 'x', '\n', '}'],
+    // Moves back to the indentation of the condition
+    ['if (x)', '\n', '{'],
+    ['if (x)', '\n', '{', '\n', 'x', '\n', '}'],
     ['\n', '}'],
     ['\n', ')'],
     ['x', '\n', 'e', 'n', 'd'],
+    ['begin', '\n', 'x', '\n', 'els', 'e', '\n'],
     [' ', ' ', 'x'],
     ['x', ' ', 'y', ' ', ' '],
   ];
@@ -260,6 +266,8 @@ class CursorTypingScenario extends Scenario {
         'useTabStops': rng.below(3) > 0,
       },
       'tokenized': rng.below(8),
+      // Whether the editor has the time to make all tokens between two keys
+      'rests': rng.below(4) > 0,
       'offsets': offsets(),
       'steps': [for (var i = 1 + rng.below(8); i > 0; i--) step()],
     };
@@ -369,10 +377,19 @@ class _Run(final Map<String, Object?> input) {
         range,
   ];
 
+  /// Makes the tokens, as the editor does in the background.
+  void _rest() {
+    if (input['rests']! as bool) {
+      model.tokenization.forceTokenization(model.lineCount);
+    }
+  }
+
   void _step(List<Object?> step) {
+    _rest();
     switch (step) {
       case ['type', ...final characters]:
         for (final character in characters.cast<String>()) {
+          _rest();
           _execute(
             _operations.type(
               _type,
