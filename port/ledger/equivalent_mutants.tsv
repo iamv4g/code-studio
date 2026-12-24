@@ -198,7 +198,7 @@ packages/donaco/lib/src/base/common/live_map.dart	_maxLengthWithoutIndex: 8 => 9
 packages/donaco/lib/src/base/common/live_map.dart	_last: 0 => 1 #1	Only decides where the next search looks first. Each place is compared before it is returned.
 packages/donaco/lib/src/base/common/live_map.dart	_indexed: 0 => 1 #1	_find sets it to 0 when it makes the index, and nothing reads it before.
 packages/donaco/lib/src/base/common/live_map.dart	_indexOf: 1 => 2 #1	In last + 1 < elements.length: the search does not look at the last place first, and finds it afterwards.
-packages/donaco/lib/src/base/common/live_map.dart	_indexOf: elements.length > _maxLengthWithoutIndex => elements.length >= _maxLengthWithoutIndex #1	Only decides which of two searches with the same result is used.
+packages/donaco/lib/src/base/common/live_map.dart	_indexOf: _length > _maxLengthWithoutIndex => _length >= _maxLengthWithoutIndex #1	Only decides which of two searches with the same result is used.
 packages/donaco/lib/src/base/common/live_map.dart	_find: index.length < 2 * elements.length => index.length <= 2 * elements.length #1	Only makes the table larger or replaces it earlier. The new size is still a power of two and at least twice the number of elements.
 packages/donaco/lib/src/base/common/live_map.dart	_find: 2 => 3 #1	Only makes the table larger or replaces it earlier. The new size is still a power of two and at least twice the number of elements.
 packages/donaco/lib/src/base/common/live_map.dart	_find: 1 => 2 #1	Only makes the table larger or replaces it earlier. The new size is still a power of two and at least twice the number of elements.

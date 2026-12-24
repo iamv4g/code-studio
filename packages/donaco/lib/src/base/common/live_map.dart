@@ -75,27 +75,54 @@ class LiveMap<K, V>._(final Map<K, _Entry<K, V>> _index) {
     _last = null;
   }
 
-  Iterable<K> get keys => _entries.map((entry) => entry.key);
+  Iterable<K> get keys => _Entries(this, (entry) => entry.key);
 
-  Iterable<V> get values => _entries.map((entry) => entry.value);
+  Iterable<V> get values => _Entries(this, (entry) => entry.value);
 
   Iterable<MapEntry<K, V>> get entries =>
-      _entries.map((entry) => MapEntry(entry.key, entry.value));
+      _Entries(this, (entry) => MapEntry(entry.key, entry.value));
+}
 
-  Iterable<_Entry<K, V>> get _entries sync* {
-    _Entry<K, V>? entry;
-    while (true) {
-      // Go back to what is still there. It had its turn, and everything after
-      // it did not.
-      while (entry != null && entry.isRemoved) {
-        entry = entry.previous;
-      }
-      entry = entry == null ? _first : entry.next;
-      if (entry == null) {
-        return;
-      }
-      yield entry;
+/// What [_select] takes from each entry of a [LiveMap].
+class _Entries<K, V, E>(
+  final LiveMap<K, V> _map,
+  final E Function(_Entry<K, V> entry) _select,
+) extends Iterable<E> {
+  @override
+  Iterator<E> get iterator => _EntryIterator(_map, _select);
+}
+
+class _EntryIterator<K, V, E>(
+  final LiveMap<K, V> _map,
+  final E Function(_Entry<K, V> entry) _select,
+) implements Iterator<E> {
+  _Entry<K, V>? _entry;
+  bool _isDone = false;
+  E? _current;
+
+  @override
+  E get current => _current as E;
+
+  @override
+  bool moveNext() {
+    if (_isDone) {
+      return false;
     }
+    // Go back to what is still there. It had its turn, and everything after it
+    // did not.
+    var entry = _entry;
+    while (entry != null && entry.isRemoved) {
+      entry = entry.previous;
+    }
+    final next = _entry = entry == null ? _map._first : entry.next;
+    if (next == null) {
+      _isDone = true;
+      _current = null;
+      return false;
+    }
+    // Not when it is asked for: the value may have changed by then.
+    _current = _select(next);
+    return true;
   }
 }
 
@@ -169,7 +196,7 @@ class LiveSet<T extends Object> extends Iterable<T> {
     if (identical(elements[0], element)) {
       return _last = 0;
     }
-    if (elements.length > _maxLengthWithoutIndex) {
+    if (_length > _maxLengthWithoutIndex) {
       return _find(element);
     }
     for (var i = 1; i < elements.length; i++) {

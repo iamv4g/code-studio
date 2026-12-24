@@ -1,5 +1,5 @@
 import { Emitter } from '../../upstream/src/vs/base/common/event.js';
-import { DisposableStore, IDisposable } from '../../upstream/src/vs/base/common/lifecycle.js';
+import { DisposableMap, DisposableStore, IDisposable } from '../../upstream/src/vs/base/common/lifecycle.js';
 import { keep, measure } from './measure.js';
 
 let calls = 0;
@@ -32,6 +32,16 @@ for (const count of [2, 100, 10000]) {
 		}
 	});
 	store.dispose();
+	const map = new DisposableMap<number, IDisposable>();
+	measure(`map with ${count}: set all and clear`, stores * count, () => {
+		for (let i = 0; i < stores; i++) {
+			for (let key = 0; key < count; key++) {
+				map.set(key, disposables[key]);
+			}
+			map.clearAndDisposeAll();
+		}
+	});
+	map.dispose();
 }
 
 let sum = 0;

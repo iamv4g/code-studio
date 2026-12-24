@@ -467,10 +467,32 @@ class ListenerRefusalError(
   String toString() => 'ListenerRefusalError: $message\n$details';
 }
 
-class _ListenerContainer<T>(final void Function(T event) _callback) {
+/// A listener of [_emitter], which removes it when it is disposed of.
+class _Listener<T>(
+  final Emitter<T> _emitter,
+  final void Function(T event) _callback,
+  final void Function()? _removeMonitor,
+) implements IDisposable {
   /// Takes any [value], because a delivery queue serves emitters of different
   /// types.
   void deliver(Object? value) => _callback(value as T);
+
+  bool _isDisposed = false;
+
+  /// The place in the list of the emitter, once it has one. Upstream searches
+  /// for it.
+  int _index = 0;
+
+  @override
+  void dispose() {
+    if (_isDisposed) {
+      return;
+    }
+    _isDisposed = true;
+    markAsDisposed(this);
+    _removeMonitor?.call();
+    _emitter._removeListener(this);
+  }
 }
 
 const _kCompactionThreshold = 2;
@@ -542,13 +564,13 @@ class Emitter<T>({
   ///  2. A listener with >1 listener is likely to have >1 listener again at
   ///     some point, and swapping between arrays and functions may[citation
   ///     needed] introduce unnecessary work and garbage.
-  _ListenerContainer<T>? _listener;
+  _Listener<T>? _listener;
 
   /// The array listeners can be 'sparse', to avoid reallocating the array
   /// whenever any listener is added or removed. If more than
   /// `1 / _kCompactionThreshold` of the array is empty, only then is it
   /// resized.
-  List<_ListenerContainer<T>?>? _listeners;
+  List<_Listener<T>?>? _listeners;
 
   /// Always to be defined if [_listeners] is. It's no longer a true
   /// queue, but holds the dispatching 'state'. If [fire] is called on an
@@ -616,8 +638,6 @@ class Emitter<T>({
       return Disposable.none;
     }
 
-    final contained = _ListenerContainer(callback);
-
     void Function()? removeMonitor;
     if (threshold != null && size >= (threshold * 0.2).ceil()) {
       final leakageMon = _getLeakageMonitor(threshold);
@@ -627,10 +647,13 @@ class Emitter<T>({
       }
     }
 
+    final contained = _Listener(this, callback, removeMonitor);
     if (_listeners case final listeners?) {
+      contained._index = listeners.length;
       listeners.add(contained);
     } else if (_listener case final listener?) {
       _deliveryQueue ??= EventDeliveryQueue();
+      contained._index = 1;
       _listeners = [listener, contained];
       _listener = null;
     } else {
@@ -644,13 +667,10 @@ class Emitter<T>({
 
     size++;
 
-    return toDisposable(() {
-      removeMonitor?.call();
-      _removeListener(contained);
-    });
+    return trackDisposable(contained);
   }
 
-  void _removeListener(_ListenerContainer<T> listener) {
+  void _removeListener(_Listener<T> listener) {
     _onWillRemoveListener?.call();
 
     if (_listener == null && _listeners == null) {
@@ -668,8 +688,8 @@ class Emitter<T>({
     // size > 1 which requires that listeners be a list:
     final listeners = _listeners!;
 
-    final index = listeners.indexOf(listener);
-    if (index == -1) {
+    final index = listener._index;
+    if (index >= listeners.length || !identical(listeners[index], listener)) {
       throw StateError('Attempted to dispose unknown listener');
     }
 
@@ -682,6 +702,7 @@ class Emitter<T>({
       var n = 0;
       for (var i = 0; i < listeners.length; i++) {
         if (listeners[i] case final listener?) {
+          listener._index = n;
           listeners[n++] = listener;
         } else if (adjustDeliveryQueue && n < queue._end) {
           queue._end--;
@@ -694,33 +715,31 @@ class Emitter<T>({
     }
   }
 
-  void _deliver(_ListenerContainer<Object?>? listener, Object? value) {
-    if (listener == null) {
-      return;
-    }
-
-    try {
-      listener.deliver(value);
-    } catch (e, stackTrace) {
-      _onListenerError(e, stackTrace);
-    }
-  }
-
   /// Delivers items in the queue. Assumes the queue is ready to go.
-  void _deliverQueue(EventDeliveryQueue queue) {
-    final current = queue._current!;
+  void _deliverQueue(EventDeliveryQueue queue) =>
+      queue._current!._deliverOwn(queue, _onListenerError);
+
+  /// Delivers the items of a queue whose current emitter this is.
+  void _deliverOwn(EventDeliveryQueue queue, ErrorListener onError) {
     // The listeners may have changed during a delivery that this one finishes.
     // There can be a single one, which was added after it began and gets
     // nothing, or none at all, which is an error as in upstream.
-    final List<_ListenerContainer<Object?>?>? listeners =
-        current._listener == null ? current._listeners : const [];
+    final listeners = _listener == null ? _listeners : <_Listener<T>?>[];
     while (queue._i < queue._end) {
-      // important: _i is incremented before calling _deliver because it might
-      // reenter _deliverQueue
+      // important: _i is incremented before calling the listener because it
+      // might reenter this method
       final index = queue._i++;
       // An error from [_onListenerError] can leave a queue whose end is that of
       // another emitter.
-      _deliver(listeners!.elementAtOrNull(index), queue._value);
+      if (index < listeners!.length) {
+        if (listeners[index] case final listener?) {
+          try {
+            listener.deliver(queue._value);
+          } catch (e, stackTrace) {
+            onError(e, stackTrace);
+          }
+        }
+      }
     }
     queue._reset();
   }
@@ -733,7 +752,11 @@ class Emitter<T>({
     }
 
     if (_listener case final listener?) {
-      _deliver(listener, event);
+      try {
+        listener.deliver(event);
+      } catch (e, stackTrace) {
+        _onListenerError(e, stackTrace);
+      }
     } else if (_listeners case final listeners?) {
       final queue = _deliveryQueue!;
       queue._enqueue(this, event, listeners.length);

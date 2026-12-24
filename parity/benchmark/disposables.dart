@@ -37,6 +37,16 @@ void main() {
       }
     });
     store.dispose();
+    final map = DisposableMap<int, IDisposable>();
+    measure('map with $count: set all and clear', stores * count, (_) {
+      for (var i = 0; i < stores; i++) {
+        for (var key = 0; key < count; key++) {
+          map.set(key, disposables[key]);
+        }
+        map.clearAndDisposeAll();
+      }
+    });
+    map.dispose();
   }
 
   var sum = 0;

@@ -101,6 +101,25 @@ void main() {
     );
   });
 
+  test('an iteration that has ended stays at the end', () {
+    final map = LiveMap<String, int>()..['a'] = 1;
+    final iterator = map.keys.iterator;
+    expect([iterator.moveNext(), iterator.moveNext()], [true, false]);
+    map['b'] = 2;
+    expect(iterator.moveNext(), isFalse);
+  });
+
+  test('an iteration keeps the value that it came to', () {
+    final map = LiveMap<String, int>()..['a'] = 1;
+    final values = map.values.where((_) {
+      map['a'] = 2;
+      return true;
+    });
+    expect(values.toList(), [1]);
+    final entries = map.entries.iterator..moveNext();
+    expect(entries.current, same(entries.current));
+  });
+
   test('identity tells equal keys apart', () {
     final [a, b] = [_AlwaysEqual(), _AlwaysEqual()];
     final map = LiveMap<_AlwaysEqual, int>.identity();
