@@ -182,6 +182,23 @@ void main() {
       );
     });
 
+    test('is not searched on after someone has what they want', () {
+      final model = create('a{()(())}b()c');
+      final brackets = model.bracketPairs;
+      final all = model.fullModelRange;
+      void check(CallbackIterable<Object> items, int count) {
+        expect(items.toList(), hasLength(count));
+        for (var wanted = 1; wanted <= count; wanted++) {
+          var calls = 0;
+          items.iterate((_) => ++calls < wanted);
+          expect(calls, wanted);
+        }
+      }
+
+      check(brackets.getBracketsInRange(all), 10);
+      check(brackets.getBracketPairsInRange(all), 5);
+    });
+
     test('finds an unmatched bracket in any depth', () {
       final model = create('${'(' * 100}}${')' * 100}');
       final brackets = model.bracketPairs;
@@ -242,6 +259,29 @@ void main() {
       }
       expect(counts.take(3), [(100, 200), (200, 400), (201, 400)]);
       expect(counts.skip(3).toSet(), {(201, 400)});
+    });
+
+    test('shows what is behind levels that are too deep', () {
+      final model = create('()');
+      for (var i = 0; i < 4; i++) {
+        // It has to be asked, or the parser gets all edits at once.
+        final Range(:endColumn) = model.fullModelRange;
+        expect(textsIn(model, model.fullModelRange).last, '0 ()');
+        model.applyEdits([
+          .new(range: const Range(1, 1, 1, 1), text: '(' * 100),
+          .new(
+            range: Range(1, endColumn - 2, 1, endColumn - 2),
+            text: ')' * 100,
+          ),
+        ]);
+      }
+      final all = model.fullModelRange;
+      expect(textsIn(model, all), hasLength(202));
+      expect(textsIn(model, all).last, '0 ()');
+      expect(
+        model.bracketPairs.getBracketsInRange(all).toList(),
+        hasLength(402),
+      );
     });
   });
 
