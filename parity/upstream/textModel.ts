@@ -16,6 +16,41 @@ import { IInstantiationService } from '../../upstream/src/vs/platform/instantiat
 import { UndoRedoGroup } from '../../upstream/src/vs/platform/undoRedo/common/undoRedo.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
 
+/**
+ * Keeps a decoration in its place when its options move it to another tree, as
+ * the port does. Upstream's `delete` leaves its offsets relative to the nodes
+ * that were above it, and `insert` takes them from the start of the text;
+ * port/notes/model.md has the reasons.
+ *
+ * This only acts when there is such a move with something to add. All else is
+ * upstream's own. So this comparison proves nothing about this one case: a test
+ * in text_model_decorations_test.dart does.
+ */
+const { _changeDecorationOptionsImpl: changeOptions } = TextModel.prototype as any;
+(TextModel.prototype as any)._changeDecorationOptionsImpl = function (...args: unknown[]) {
+	const trees = this._decorationsTree;
+	trees.delete = (node: IntervalNode) => {
+		let delta = 0;
+		for (let child = node; child.parent !== SENTINEL; child = child.parent) {
+			if (child === child.parent.right) {
+				delta += child.parent.delta;
+			}
+		}
+		Object.getPrototypeOf(trees).delete.call(trees, node);
+		if (delta !== 0) {
+			node.start += delta;
+			node.end += delta;
+			node.maxEnd = node.end;
+		}
+	};
+	try {
+		return changeOptions.apply(this, args);
+	} finally {
+		// The method of the class again.
+		delete trees.delete;
+	}
+};
+
 interface Operation {
 	kind: number;
 	offsets: number[];
@@ -67,32 +102,6 @@ function optionsOf(code: number): IModelDecorationOptions {
 		className: has(1024) ? 'squiggly-error' : 'other',
 		stickiness: code >> 11,
 	};
-}
-
-/**
- * Gives a deleted decoration the offsets that `insert` expects, from the start
- * of the text. Without this it jumps when its options move it to another tree;
- * `port/notes/model.md` has the reason and the proof.
- */
-function repairMoves(model: TextModel): void {
-	const trees = Object.getPrototypeOf(model['_decorationsTree']);
-	const remove = trees.delete;
-	if (remove.isRepaired) {
-		return;
-	}
-	trees.delete = function (node: IntervalNode) {
-		let delta = 0;
-		for (let child = node; child.parent !== SENTINEL; child = child.parent) {
-			if (child === child.parent.right) {
-				delta += child.parent.delta;
-			}
-		}
-		remove.call(this, node);
-		node.start += delta;
-		node.end += delta;
-		node.maxEnd = node.end;
-	};
-	trees.delete.isRepaired = true;
 }
 
 const showDecorations = (decorations: IModelDecoration[]) =>
@@ -163,7 +172,6 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		model.getVersionId(), model.getAlternativeVersionId(), model.getValue(), model.canUndo(), model.canRedo(),
 	];
 
-	repairMoves(model);
 	const length = model.getValueLength();
 	const decorations: Decorations = {
 		ids: model.deltaDecorations([], input.start.map(([raw, size, code]) => {

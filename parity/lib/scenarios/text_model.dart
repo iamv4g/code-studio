@@ -21,6 +21,10 @@ import '../scenario.dart';
 /// also leaves out the deliberate differences of `port/notes/model.md`: the
 /// reason given to `edit`, a search in no range at all, and a view model that
 /// is registered during an event.
+///
+/// Where upstream would put a decoration that moves to another tree at a wrong
+/// place, textModel.ts gives it the rule of this port. So this comparison proves
+/// nothing about that case: text_model_decorations_test.dart does.
 class TextModelScenario extends Scenario {
   const TextModelScenario();
 
