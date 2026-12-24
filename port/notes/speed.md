@@ -65,6 +65,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **The automatic indentation, on the VM:** a bracket that is typed takes 1.1 times as long as upstream and the good indentation of a line 1.6, that is 2 to 7 µs more for a key; Enter takes 0.8 in short lines. To look for white space at the end of a line takes 1.5 times as long (47 and 31 ns). On the web the port needs 0.14 to 0.21 of the time for the first three, and as long as upstream for the last. To indent and outdent a line takes 1.1 times as long on both. The regular expressions of the language are the likely reason, see above, but there is no profile yet. `indentation`, 3 runs, load 4.7. Typing as a whole is faster than upstream in short lines, see "Typing", and for Enter in long ones the next entry.
 - **Enter in a long line, on the VM,** with rules as those of TypeScript: 2.5 times as long as upstream with 2000 characters, 216 instead of 88 µs for each key of the row. To type a letter or a bracket there is not slower. The reason is the expressions of the language, which the port cannot change: on such a line `increaseIndentPattern` takes 168 µs (V8: 11), `indentNextLinePattern` 280 (23) and `decreaseIndentPattern` 44 (7). They run on the line of the cursor, and the second one again for the line above. That is about 0.77 of the 0.86 ms that one round of the row takes. It took 3.2 times as long before the line above was asked only for what counts. On the web Enter takes 0.42 times as long.
 - **To type a bracket in a large file, on the web:** as fast as upstream, 0.98 times as long with the other rows and 1.03 to 1.06 times alone. In a profile 43% of the time go into bringing the tree of the brackets up to date, upstream 30%. To join its parts without casts gained only 1% and was taken back.
+- **To delete a character with one cursor, on the web:** 1.2 to 1.3 times as long as upstream, 2 to 3 µs more for a key. It does not grow with the file, and with 1000 cursors the port is faster. There is no profile yet.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -456,3 +457,22 @@ Before, each key sorted the cursors to merge them, 75 ns for each of 1000. When 
 With a language that has no rules for the indentation, the part of Enter that looks for an open bracket took 296 µs in a line of 18000 characters, and now takes 8: it looks from the end of the line and not with an expression from its start.
 
 Before, each key made the expression that finds the brackets of the language again, as upstream does. Now each language makes it once. In the run before that, a letter with 1 cursor took 0.60 times as long as upstream ahead of time and 0.76 times on the web.
+
+### Keys through the controller of the cursors
+
+`cursor_controller`, load 5.4 before and 4.7 after. Spread up to 7% in upstream, 10% ahead of time, and 10% on the web, but 42% there for Enter in 100000 lines with 1 cursor. A row is as in `typing`, with the events, the closing characters that the editor follows and the cursors after undo. A pair is `(` and `)`, of which the second is typed over.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1 cursor: type a letter | 17260.3 | 7409.7 | 12265.8 | 0.43 | 0.71 |
+| 100 lines, 1 cursor: type a pair | 28851.3 | 14005.1 | 27719.0 | 0.49 | 0.96 |
+| 100 lines, 1 cursor: Enter and a letter | 65083.0 | 20833.3 | 24196.4 | 0.32 | 0.37 |
+| 100 lines, 1 cursor: delete a character | 9246.2 | 5060.7 | 11452.3 | 0.55 | 1.24 |
+| 100000 lines, 1 cursor: type a letter | 17271.2 | 7491.5 | 12042.5 | 0.43 | 0.70 |
+| 100000 lines, 1 cursor: type a pair | 31409.6 | 15609.0 | 30575.0 | 0.50 | 0.97 |
+| 100000 lines, 1 cursor: Enter and a letter | 288911.7 | 21203.4 | 23113.4 | 0.07 | 0.08 |
+| 100000 lines, 1 cursor: delete a character | 8910.3 | 5091.0 | 11522.3 | 0.57 | 1.29 |
+| 100000 lines, 1000 cursors: type a letter | 13790.2 | 8346.0 | 10686.3 | 0.61 | 0.77 |
+| 100000 lines, 1000 cursors: type a pair | 14424.0 | 9204.0 | 12633.3 | 0.64 | 0.88 |
+| 100000 lines, 1000 cursors: Enter and a letter | 218928.5 | 18290.0 | 19116.8 | 0.08 | 0.09 |
+| 100000 lines, 1000 cursors: delete a character | 8927.0 | 6012.0 | 7945.2 | 0.67 | 0.89 |
