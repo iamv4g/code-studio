@@ -1134,5 +1134,7 @@ void main() {
     final uri = ResourceUri.file('/C:/a');
     expect(uri.fsPath, 'c:/a');
     expect(uri.toFsPath(keepDriveLetterCasing: true), 'C:/a');
+    // Nothing but the drive
+    expect(ResourceUri.file('/C:').fsPath, 'c:');
   });
 }

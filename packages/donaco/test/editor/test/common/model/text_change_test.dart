@@ -163,6 +163,43 @@ void main() {
     });
   });
 
+  group('compressConsecutiveTextChanges, not in upstream:', () {
+    test('joins many changes that touch', () {
+      expect(
+        compressConsecutiveTextChanges(
+          const [
+            TextChange(0, 'a', 0, 'A'),
+            TextChange(1, 'b', 1, 'B'),
+            TextChange(2, 'c', 2, 'C'),
+            TextChange(3, 'd', 3, 'D'),
+          ],
+          const [TextChange(10, 'x', 10, 'y')],
+        ),
+        const [TextChange(0, 'abcd', 0, 'ABCD'), TextChange(10, 'x', 10, 'y')],
+      );
+    });
+
+    test('a change after one with another length keeps its place', () {
+      expect(
+        compressConsecutiveTextChanges(
+          const [TextChange(0, 'ab', 0, 'ABC')],
+          const [TextChange(5, 'x', 5, 'yz')],
+        ),
+        const [TextChange(0, 'ab', 0, 'ABC'), TextChange(4, 'x', 5, 'yz')],
+      );
+    });
+
+    test('a change within a new text keeps the text around it', () {
+      expect(
+        compressConsecutiveTextChanges(
+          const [TextChange(0, '', 0, 'abcd')],
+          const [TextChange(1, 'bc', 1, 'X'), TextChange(6, 'q', 5, 'r')],
+        ),
+        const [TextChange(0, '', 0, 'aXd'), TextChange(2, 'q', 5, 'r')],
+      );
+    });
+  });
+
   group('TextChange, not in upstream:', () {
     test('several changes are written one after the other', () {
       const changes = [

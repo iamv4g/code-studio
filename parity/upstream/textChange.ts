@@ -9,6 +9,7 @@ interface Input {
 	units: number[];
 	position: number;
 	offset: number;
+	more: RawEdit[];
 }
 
 function toChanges(raw: RawEdit, text: string): [TextChange[], string] {
@@ -38,9 +39,16 @@ const describe = (change: TextChange) => [
 	change.writeSize(),
 ];
 
-export function textChange({ text, e1, e2, units, position, offset }: Input): unknown {
+export function textChange({ text, e1, e2, units, position, offset, more }: Input): unknown {
 	const [c1, after] = toChanges(e1, text);
-	const [c2] = toChanges(e2, after);
+	const [c2, afterSecond] = toChanges(e2, after);
+	let chain = compressConsecutiveTextChanges(c1, c2);
+	let current = afterSecond;
+	for (const raw of more) {
+		const [changes, next] = toChanges(raw, current);
+		chain = compressConsecutiveTextChanges(chain, changes);
+		current = next;
+	}
 	const change = new TextChange(position, String.fromCharCode(...units), offset, text);
 	const buffer = new Uint8Array(offset + change.writeSize());
 	const end = change.write(buffer, offset);
@@ -49,6 +57,7 @@ export function textChange({ text, e1, e2, units, position, offset }: Input): un
 	return [
 		compressConsecutiveTextChanges(c1, c2).map(describe),
 		compressConsecutiveTextChanges(c2, c1).map(describe),
+		chain.map(describe),
 		compressConsecutiveTextChanges(null, c2) === c2,
 		compressConsecutiveTextChanges(c1, c2) === c2,
 		end,

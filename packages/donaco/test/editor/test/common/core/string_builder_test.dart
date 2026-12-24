@@ -5,12 +5,12 @@ import 'dart:typed_data';
 import 'package:donaco/src/editor/common/core/string_builder.dart';
 import 'package:test/test.dart';
 
-Uint8List _encode(String text) {
+ByteData _encode(String text) {
   final data = ByteData(2 * text.length);
   for (var i = 0; i < text.length; i++) {
     data.setUint16(2 * i, text.codeUnitAt(i), Endian.little);
   }
-  return Uint8List.sublistView(data);
+  return data;
 }
 
 void main() {

@@ -225,9 +225,12 @@ class PieceTreeTextBuffer implements ITextBuffer {
     }
 
     var operations = [
-      for (final (i, operation) in rawOperations.indexed)
-        _validate(operation, i),
-    ]..sort(_compareAscending);
+      for (var i = 0; i < rawOperations.length; i++)
+        _validate(rawOperations[i], i),
+    ];
+    if (operations.length > 1) {
+      operations.sort(_compareAscending);
+    }
     final hasTouchingRanges = _checkRanges(operations);
     if (!rawOperations.any((operation) => operation.isTracked)) {
       operations = _reduceOperations(operations);
@@ -356,11 +359,11 @@ class PieceTreeTextBuffer implements ITextBuffer {
     required bool inGivenOrder,
   }) {
     var deltaOffset = 0;
-    final edits = <(int, ValidEditOperation)>[];
-    for (final (i, operation) in operations.indexed) {
+    final edits = <ValidEditOperation>[];
+    for (var i = 0; i < operations.length; i++) {
+      final operation = operations[i];
       final oldText = getValueInRange(operation.range);
-      edits.add((
-        operation.sortIndex,
+      edits.add(
         ValidEditOperation(
           identifier: operation.identifier,
           range: reverseRanges[i],
@@ -372,13 +375,18 @@ class PieceTreeTextBuffer implements ITextBuffer {
             operation.text,
           ),
         ),
-      ));
+      );
       deltaOffset += operation.text.length - oldText.length;
     }
-    if (inGivenOrder) {
-      edits.sort((a, b) => a.$1 - b.$1);
+    if (!inGivenOrder || operations.length == 1) {
+      return edits;
     }
-    return [for (final (_, edit) in edits) edit];
+    // The sort indexes are the places in the given order.
+    final result = [...edits];
+    for (var i = 0; i < operations.length; i++) {
+      result[operations[i].sortIndex] = edits[i];
+    }
+    return result;
   }
 
   /// Transform operations such that they represent the same logic edit,

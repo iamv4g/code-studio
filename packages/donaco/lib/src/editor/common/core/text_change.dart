@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -59,8 +60,8 @@ class const TextChange(
     return offset;
   }
 
-  static String _readString(Uint8List b, int offset) =>
-      decodeUtf16Le(b, offset + 4, ByteData.sublistView(b).getUint32(offset));
+  static String _readString(ByteData b, int offset) =>
+      decodeUtf16Le(b, offset + 4, b.getUint32(offset));
 
   /// The number of bytes that [write] needs.
   int get writeSize =>
@@ -86,9 +87,9 @@ class const TextChange(
     final oldPosition = data.getUint32(offset);
     final newPosition = data.getUint32(offset + 4);
     offset += 8;
-    final oldText = _readString(b, offset);
+    final oldText = _readString(data, offset);
     offset += _writeStringSize(oldText);
-    final newText = _readString(b, offset);
+    final newText = _readString(data, offset);
     offset += _writeStringSize(newText);
     return (
       change: TextChange(oldPosition, oldText, newPosition, newText),
@@ -107,232 +108,223 @@ List<TextChange> compressConsecutiveTextChanges(
     return currEdits;
   }
   return _TextChangeCompressor(
-    [for (final edit in prevEdits) _Change.of(edit)],
-    [for (final edit in currEdits) _Change.of(edit)],
+    _Cursor(prevEdits),
+    _Cursor(currEdits),
   ).compress();
 }
 
-/// A part of a text. To split it copies nothing: a change that is split many
-/// times would otherwise be copied each time.
-class const _Slice(final String source, final int start, final int end) {
-  new of(String source) : this(source, 0, source.length);
+/// The changes that are still to be joined with others.
+///
+/// A change is only split from its start. So it stays as it is, and the cursor
+/// knows how much of its two texts was taken. Upstream copies the rest each
+/// time, which V8 does without copying the text.
+class _Cursor(final List<TextChange> _edits) {
+  final int _length = _edits.length;
+  int _index = 0;
 
-  static const empty = _Slice('', 0, 0);
+  /// The change at [_index]. To ask the list for it each time takes longer.
+  late TextChange _edit = _edits.first;
 
-  int get length => end - start;
+  /// What was taken of the texts of [_edit].
+  int _oldStart = 0;
+  int _newStart = 0;
 
-  (_Slice, _Slice) split(int offset) => (
-    _Slice(source, start, start + offset),
-    _Slice(source, start + offset, end),
-  );
+  bool get isDone => _index == _length;
 
-  @override
-  String toString() => source.substring(start, end);
-}
+  int get oldPosition => _edit.oldPosition + _oldStart;
 
-/// A [TextChange] whose texts are parts of others.
-class const _Change(
-  final int oldPosition,
-  final _Slice oldText,
-  final int newPosition,
-  final _Slice newText,
-) {
-  new of(TextChange change)
-    : this(
-        change.oldPosition,
-        _Slice.of(change.oldText),
-        change.newPosition,
-        _Slice.of(change.newText),
-      );
+  int get newPosition => _edit.newPosition + _newStart;
 
-  int get oldEnd => oldPosition + oldText.length;
+  int get oldLength => _edit.oldLength - _oldStart;
 
-  int get newEnd => newPosition + newText.length;
+  int get newLength => _edit.newLength - _newStart;
 
-  int get lengthDelta => newText.length - oldText.length;
+  int get oldEnd => _edit.oldEnd;
 
-  /// Splits the new text at [offset].
-  (_Change, _Change) splitNew(int offset) {
-    final (preText, postText) = newText.split(offset);
-    return (
-      _Change(oldPosition, oldText, newPosition, preText),
-      _Change(oldEnd, _Slice.empty, newPosition + offset, postText),
-    );
-  }
+  int get newEnd => _edit.newEnd;
 
-  /// Splits the old text at [offset].
-  (_Change, _Change) splitOld(int offset) {
-    final (preText, postText) = oldText.split(offset);
-    return (
-      _Change(oldPosition, preText, newPosition, newText),
-      _Change(oldPosition + offset, postText, newEnd, _Slice.empty),
-    );
+  /// Takes [length] characters of the old text.
+  String takeOld(int length) =>
+      _part(_edit.oldText, _oldStart, _oldStart += length);
+
+  /// Takes [length] characters of the new text.
+  String takeNew(int length) =>
+      _part(_edit.newText, _newStart, _newStart += length);
+
+  /// As `substring`, which is slow to see that all of the text is asked for.
+  static String _part(String text, int start, int end) =>
+      start == 0 && end == text.length ? text : text.substring(start, end);
+
+  /// Goes to the next change if nothing is left of this one.
+  void advance() {
+    if (_oldStart == _edit.oldLength && _newStart == _edit.newLength) {
+      _index++;
+      _oldStart = 0;
+      _newStart = 0;
+      if (!isDone) {
+        _edit = _edits[_index];
+      }
+    }
   }
 }
 
-class _TextChangeCompressor(
-  final List<_Change> _prevEdits,
-  final List<_Change> _currEdits,
-) {
-  final List<_Change> _result = [];
+/// A text that is made of parts.
+///
+/// Most have one or two. Then a [StringBuffer] would cost more than the rest of
+/// the work. With more of them each `+` of two strings would copy all that came
+/// before on the VM.
+class _JoinedText {
+  String _first = '';
+  String _second = '';
+  StringBuffer? _all;
+
+  void add(String part) {
+    if (part.isEmpty) {
+      return;
+    }
+    if (_all case final all?) {
+      all.write(part);
+    } else if (_first.isEmpty) {
+      _first = part;
+    } else if (_second.isEmpty) {
+      _second = part;
+    } else {
+      _all = StringBuffer(_first)
+        ..write(_second)
+        ..write(part);
+    }
+  }
+
+  /// Returns the text and starts a new one.
+  String take() {
+    final text =
+        _all?.toString() ?? (_second.isEmpty ? _first : _first + _second);
+    _first = _second = '';
+    _all = null;
+    return text;
+  }
+}
+
+/// Joins two sets of changes that follow each other, in one pass.
+///
+/// To compare it with `TextChangeCompressor` of upstream:
+///
+/// - [_prev] and [_curr] are `prevEdit` with `prevIndex` and `currEdit` with
+///   `currIndex`. Where upstream splits a change into `e1`, which it accepts,
+///   and `e2`, which stays, a cursor takes the length of `e1` and moves on. So
+///   its positions and lengths are always those of `e2`.
+/// - [compress] has the cases of upstream in their order: no `prevEdit`, no
+///   `currEdit`, `currEdit` before `prevEdit`, `prevEdit` before `currEdit`,
+///   `_splitCurr`, `_splitPrev`, and both at one place. The last has three
+///   branches upstream, for equal ends and for each end that comes first. Here
+///   [_acceptBoth] takes the shorter length, and [_Cursor.advance] goes on
+///   where nothing is left.
+/// - [_acceptCurr] and [_acceptPrev] have `_rebaseCurr` and `_rebasePrev` in
+///   them.
+/// - [_startChange] is `_merge` and [_finishChange] is `_removeNoOps`, done with
+///   each part and not with a list of all parts at the end.
+class _TextChangeCompressor(final _Cursor _prev, final _Cursor _curr) {
+  final List<TextChange> _result = [];
 
   int _prevDeltaOffset = 0;
   int _currDeltaOffset = 0;
 
+  /// The change to which the next one is added if they touch in the old text.
+  final _oldText = _JoinedText();
+  final _newText = _JoinedText();
+  int _oldPosition = 0;
+  int _newPosition = 0;
+
+  /// Its end in the old text, or -1 if there is none.
+  int _oldEnd = -1;
+
   List<TextChange> compress() {
-    var prevIndex = 0;
-    var currIndex = 0;
-
-    var prevEdit = _prevEdits.elementAtOrNull(prevIndex);
-    var currEdit = _currEdits.elementAtOrNull(currIndex);
-
+    final prev = _prev;
+    final curr = _curr;
     while (true) {
-      if (prevEdit == null) {
-        if (currEdit == null) {
+      if (prev.isDone) {
+        if (curr.isDone) {
           break;
         }
-        _acceptCurr(currEdit);
-        currEdit = _currEdits.elementAtOrNull(++currIndex);
-        continue;
-      }
-
-      if (currEdit == null) {
-        _acceptPrev(prevEdit);
-        prevEdit = _prevEdits.elementAtOrNull(++prevIndex);
-        continue;
-      }
-
-      if (currEdit.oldEnd <= prevEdit.newPosition) {
-        _acceptCurr(currEdit);
-        currEdit = _currEdits.elementAtOrNull(++currIndex);
-        continue;
-      }
-
-      if (prevEdit.newEnd <= currEdit.oldPosition) {
-        _acceptPrev(prevEdit);
-        prevEdit = _prevEdits.elementAtOrNull(++prevIndex);
-        continue;
-      }
-
-      if (currEdit.oldPosition < prevEdit.newPosition) {
-        final (e1, e2) = currEdit.splitOld(
-          prevEdit.newPosition - currEdit.oldPosition,
-        );
-        _acceptCurr(e1);
-        currEdit = e2;
-        continue;
-      }
-
-      if (prevEdit.newPosition < currEdit.oldPosition) {
-        final (e1, e2) = prevEdit.splitNew(
-          currEdit.oldPosition - prevEdit.newPosition,
-        );
-        _acceptPrev(e1);
-        prevEdit = e2;
-        continue;
-      }
-
-      // At this point, currEdit.oldPosition == prevEdit.newPosition
-
-      final _Change mergePrev;
-      final _Change mergeCurr;
-
-      if (currEdit.oldEnd == prevEdit.newEnd) {
-        mergePrev = prevEdit;
-        mergeCurr = currEdit;
-        prevEdit = _prevEdits.elementAtOrNull(++prevIndex);
-        currEdit = _currEdits.elementAtOrNull(++currIndex);
-      } else if (currEdit.oldEnd < prevEdit.newEnd) {
-        final (e1, e2) = prevEdit.splitNew(currEdit.oldText.length);
-        mergePrev = e1;
-        mergeCurr = currEdit;
-        prevEdit = e2;
-        currEdit = _currEdits.elementAtOrNull(++currIndex);
+        _acceptCurr(curr.oldLength);
+      } else if (curr.isDone) {
+        _acceptPrev(prev.newLength);
+      } else if (curr.oldEnd <= prev.newPosition) {
+        _acceptCurr(curr.oldLength);
+      } else if (prev.newEnd <= curr.oldPosition) {
+        _acceptPrev(prev.newLength);
+      } else if (curr.oldPosition < prev.newPosition) {
+        _acceptCurr(prev.newPosition - curr.oldPosition);
+      } else if (prev.newPosition < curr.oldPosition) {
+        _acceptPrev(curr.oldPosition - prev.newPosition);
       } else {
-        final (e1, e2) = currEdit.splitOld(prevEdit.newText.length);
-        mergePrev = prevEdit;
-        mergeCurr = e1;
-        prevEdit = _prevEdits.elementAtOrNull(++prevIndex);
-        currEdit = e2;
+        _acceptBoth(math.min(curr.oldLength, prev.newLength));
       }
-
-      _result.add(
-        _Change(
-          mergePrev.oldPosition,
-          mergePrev.oldText,
-          mergeCurr.newPosition,
-          mergeCurr.newText,
-        ),
-      );
-      _prevDeltaOffset += mergePrev.lengthDelta;
-      _currDeltaOffset += mergeCurr.lengthDelta;
     }
-
-    return [
-      for (final edit in _merge(_result))
-        // Leave out what changes nothing.
-        if (edit.oldText != edit.newText) edit,
-    ];
+    _finishChange();
+    return _result;
   }
 
-  void _acceptCurr(_Change currEdit) {
-    _result.add(
-      _Change(
-        currEdit.oldPosition - _prevDeltaOffset,
-        currEdit.oldText,
-        currEdit.newPosition,
-        currEdit.newText,
-      ),
+  /// Takes a change of the second set with [length] characters of its old text.
+  void _acceptCurr(int length) {
+    final curr = _curr;
+    final newLength = curr.newLength;
+    _startChange(curr.oldPosition - _prevDeltaOffset, length, curr.newPosition);
+    _oldText.add(curr.takeOld(length));
+    _newText.add(curr.takeNew(newLength));
+    _currDeltaOffset += newLength - length;
+    curr.advance();
+  }
+
+  /// Takes a change of the first set with [length] characters of its new text.
+  void _acceptPrev(int length) {
+    final prev = _prev;
+    final oldLength = prev.oldLength;
+    _startChange(
+      prev.oldPosition,
+      oldLength,
+      prev.newPosition + _currDeltaOffset,
     );
-    _currDeltaOffset += currEdit.lengthDelta;
+    _oldText.add(prev.takeOld(oldLength));
+    _newText.add(prev.takeNew(length));
+    _prevDeltaOffset += length - oldLength;
+    prev.advance();
   }
 
-  void _acceptPrev(_Change prevEdit) {
-    _result.add(
-      _Change(
-        prevEdit.oldPosition,
-        prevEdit.oldText,
-        prevEdit.newPosition + _currDeltaOffset,
-        prevEdit.newText,
-      ),
-    );
-    _prevDeltaOffset += prevEdit.lengthDelta;
+  /// Takes [length] characters that the first set put in and the second one
+  /// replaces.
+  void _acceptBoth(int length) {
+    final prev = _prev;
+    final curr = _curr;
+    final oldLength = prev.oldLength;
+    final newLength = curr.newLength;
+    _startChange(prev.oldPosition, oldLength, curr.newPosition);
+    _oldText.add(prev.takeOld(oldLength));
+    _newText.add(curr.takeNew(newLength));
+    prev._newStart += length;
+    curr._oldStart += length;
+    _prevDeltaOffset += length - oldLength;
+    _currDeltaOffset += newLength - length;
+    prev.advance();
+    curr.advance();
   }
 
-  /// Joins changes that touch in the old text.
-  static List<TextChange> _merge(List<_Change> edits) {
-    final result = <TextChange>[];
-    _Change? first;
-    late int oldEnd;
-    // Each `+` of two strings would copy them on the VM.
-    var oldText = StringBuffer();
-    var newText = StringBuffer();
-    void add() {
-      if (first case final first?) {
-        result.add(
-          TextChange(
-            first.oldPosition,
-            oldText.toString(),
-            first.newPosition,
-            newText.toString(),
-          ),
-        );
-      }
+  /// Starts a new change, unless this one touches the last one in the old text.
+  void _startChange(int oldPosition, int oldLength, int newPosition) {
+    if (_oldEnd != oldPosition) {
+      _finishChange();
+      _oldPosition = oldPosition;
+      _newPosition = newPosition;
     }
+    _oldEnd = oldPosition + oldLength;
+  }
 
-    for (final curr in edits) {
-      if (first == null || oldEnd != curr.oldPosition) {
-        add();
-        first = curr;
-        oldText = StringBuffer();
-        newText = StringBuffer();
-      }
-      oldText.write(curr.oldText);
-      newText.write(curr.newText);
-      oldEnd = curr.oldEnd;
+  void _finishChange() {
+    final oldText = _oldText.take();
+    final newText = _newText.take();
+    // Leave out what changes nothing.
+    if (oldText != newText) {
+      _result.add(TextChange(_oldPosition, oldText, _newPosition, newText));
     }
-    add();
-
-    return result;
   }
 }

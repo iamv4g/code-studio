@@ -397,13 +397,22 @@ class UndoRedoService(
   }) {
     group ??= .none;
     source ??= .none;
-    // The labels of the resources by their keys, in the order of the element.
-    final labels = <String, String>{};
+    final _StackElement stackElement;
     switch (element) {
       case IResourceUndoRedoElement(:final resource):
-        final resourceLabel = _getResourceLabel(resource);
-        labels[getUriComparisonKey(resource)] = resourceLabel;
+        stackElement = _ResourceStackElement(
+          element,
+          resourceLabel: _getResourceLabel(resource),
+          strResource: getUriComparisonKey(resource),
+          groupId: group.id,
+          groupOrder: group.nextOrder(),
+          sourceId: source.id,
+          sourceOrder: source.nextOrder(),
+        );
       case IWorkspaceUndoRedoElement(:final resources):
+        // The labels of the resources by their keys, in the order of the
+        // element.
+        final labels = <String, String>{};
         for (final resource in resources) {
           final resourceLabel = _getResourceLabel(resource);
           labels.putIfAbsent(
@@ -411,38 +420,37 @@ class UndoRedoService(
             () => resourceLabel,
           );
         }
+        stackElement = labels.length == 1
+            ? _ResourceStackElement(
+                element,
+                resourceLabel: labels.values.single,
+                strResource: labels.keys.single,
+                groupId: group.id,
+                groupOrder: group.nextOrder(),
+                sourceId: source.id,
+                sourceOrder: source.nextOrder(),
+              )
+            : _WorkspaceStackElement(
+                element,
+                resourceLabels: [...labels.values],
+                strResources: [...labels.keys],
+                groupId: group.id,
+                groupOrder: group.nextOrder(),
+                sourceId: source.id,
+                sourceOrder: source.nextOrder(),
+              );
     }
-    _pushElement(
-      element is IWorkspaceUndoRedoElement && labels.length != 1
-          ? _WorkspaceStackElement(
-              element,
-              resourceLabels: [...labels.values],
-              strResources: [...labels.keys],
-              groupId: group.id,
-              groupOrder: group.nextOrder(),
-              sourceId: source.id,
-              sourceOrder: source.nextOrder(),
-            )
-          : _ResourceStackElement(
-              element,
-              resourceLabel: labels.values.single,
-              strResource: labels.keys.single,
-              groupId: group.id,
-              groupOrder: group.nextOrder(),
-              sourceId: source.id,
-              sourceOrder: source.nextOrder(),
-            ),
-    );
+    _pushElement(stackElement);
   }
 
   void _pushElement(_StackElement element) {
-    for (final (i, strResource) in element.strResources.indexed) {
-      _editStacks
-          .putIfAbsent(
-            strResource,
-            () => _ResourceEditStack(element.resourceLabels[i], strResource),
-          )
-          .pushElement(element);
+    final strResources = element.strResources;
+    for (var i = 0; i < strResources.length; i++) {
+      final strResource = strResources[i];
+      (_editStacks[strResource] ??= _ResourceEditStack(
+        element.resourceLabels[i],
+        strResource,
+      )).pushElement(element);
     }
   }
 

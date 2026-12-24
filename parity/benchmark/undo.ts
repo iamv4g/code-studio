@@ -72,6 +72,20 @@ for (const count of [10, 1000]) {
 		}
 	});
 }
+for (const count of [10, 1000]) {
+	let random = 1;
+	const edits = Array.from({ length: count }, () => {
+		random = random * 48271 % 2147483647;
+		return new TextChange(random % 1000000, '', random % 1000000, 'x');
+	});
+	measure(`edit ${count} scattered places in one element`, count, () => {
+		let changes: TextChange[] | null = null;
+		for (const edit of edits) {
+			changes = compressConsecutiveTextChanges(changes, [edit]);
+		}
+		sum += changes!.length;
+	});
+}
 const indices = Array.from({ length: 1000 }, (_, i) => i);
 const format = indices.map(i => new TextChange(40 * i, '\t', 41 * i, '  '));
 const next = indices.map(i => new TextChange(41 * i + 20, 'a', 41 * i + 20, 'b'));

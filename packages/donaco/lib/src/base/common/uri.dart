@@ -247,7 +247,10 @@ class ResourceUri._(
     if (authority.isNotEmpty && path.length > 1 && scheme == 'file') {
       // unc path: file://shares/c$/far/boo
       value = '//$authority$path';
-    } else if (path.startsWith(_driveLetterPath)) {
+    } else if (path.length > 2 &&
+        // Most paths have none, and the pattern takes long on the VM.
+        path.codeUnitAt(2) == CharCode.colon &&
+        path.startsWith(_driveLetterPath)) {
       value = keepDriveLetterCasing
           ? path.substring(1)
           // windows drive letter: file:///c:/far/boo
