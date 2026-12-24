@@ -23,6 +23,7 @@ description: Differences between TypeScript and Dart that compile but change beh
 | `undefined` and `null` differ | Only `null`. Check whether upstream tells them apart |
 | `===` on objects is identity | `identical(a, b)`. Values such as `Position` and `Range` override `==`; so `Set` and `Map` keyed by them need `.identity()` |
 | `1.0.toString()` | `1.0` on the VM, `1` on the web |
+| Code at the top of a module runs when it is imported: `export const x = register(...)` | Nothing runs on import, and a top-level variable is created when it is first read. What registers itself upstream is left out without an error. Put constants into a list that the registry starts with |
 
 ## Same in both
 
