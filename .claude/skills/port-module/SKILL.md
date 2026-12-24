@@ -13,7 +13,7 @@ description: Translate one upstream VS Code editor module to Dart together with 
 6. **Run it on both platforms:** `dart run tools/check.dart vm web`.
 7. **When a test fails, the port is wrong** until upstream's source shows otherwise. Do not adjust the expectation.
 8. **Compare with upstream.** Add a parity scenario that calls every public member, and use `coordinate` for lines and columns, so that large values occur. Compare identity where upstream makes a new object or returns the same one; JSON hides it. Then run `dart run parity/bin/parity.dart`. For a stateful class, generate a sequence of operations and return the state after each one.
-9. **Test the tests:** `dart run tools/mutate.dart <dart file>`. For each survivor add a test or better inputs. Explain it in `equivalent_mutants.tsv` only if it cannot change the behavior.
+9. **Test the tests:** CI tries the faults of the whole change when the draft pull request opens, see `port/loop.md`. On the machine, `dart run tools/mutate.dart <dart file>` is for a small file or a survivor that you fix. For each survivor add a test or better inputs. Explain it in `equivalent_mutants.tsv` only if it cannot change the behavior.
 10. **Update the ledger row:** Dart path, tests, status. `partial` needs a note that names every open gap. A row that stays `todo` although it has a Dart file names its tests too: `tools/mutate.dart` runs only the tests of the row. Write decisions and traps into `port/notes/`. Then run `dart run tools/status.dart`.
 11. Have `verify-module` done by the agent `port-reviewer`, or by another agent that did not write the port, before setting `verified`, then `ship-change`.
 
