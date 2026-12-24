@@ -228,6 +228,7 @@ packages/donaco/lib/src/editor/common/model/edit_stack.dart	_appendTyped: next.o
 packages/donaco/lib/src/editor/common/model/edit_stack.dart	_appendTyped: last.newPosition + length => last.newPosition - length #1	Never equal then, because the edit does not end before last.newPosition, unless the length is 0, which changes nothing. All goes through the compressor, with the same result.
 packages/donaco/lib/src/editor/common/model/edit_stack.dart	_appendTyped: cut > 0 => cut >= 0 #1	Adds an empty part, which changes no text.
 packages/donaco/lib/src/editor/common/model/edit_stack.dart	_appendTyped: kept > 0 => kept >= 0 #1	Adds an empty part, which changes no text.
+packages/donaco/lib/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/brackets.dart	_createTokensBySign: 128 => 129 #1	The length of the list. getTokenAt only reads the places below 128, so that one more is never read.
 packages/donaco/lib/src/base/common/live_map.dart	_maxLengthWithoutIndex: 8 => 9 #1	Only decides which of two searches with the same result is used, and when the gaps are taken out.
 packages/donaco/lib/src/base/common/live_map.dart	_last: 0 => 1 #1	Only decides where the next search looks first. Each place is compared before it is returned.
 packages/donaco/lib/src/base/common/live_map.dart	_indexed: 0 => 1 #1	_find sets it to 0 when it makes the index, and nothing reads it before.

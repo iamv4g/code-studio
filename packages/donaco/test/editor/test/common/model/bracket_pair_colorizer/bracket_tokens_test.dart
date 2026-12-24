@@ -68,6 +68,18 @@ void main() {
       }
     });
 
+    test('and none at the characters behind ASCII', () {
+      final tokens = _create(const [(open: '~', close: '}')]);
+      const text = '~\x7f\x80\x81\uffff';
+      expect(
+        [
+          for (var i = 0; i < text.length; i++)
+            tokens.getTokenAt(text, i, text.length) != null,
+        ],
+        [true, false, false, false, false],
+      );
+    });
+
     test('up to the end that it is given', () {
       final tokens = _create(const [
         (open: '{', close: '}'),
