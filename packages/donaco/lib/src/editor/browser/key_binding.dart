@@ -16,13 +16,19 @@ enum KeyCode {
   pageDown,
   backspace,
   delete,
+  tab,
   escape,
   keyA,
   keyB,
+  keyD,
   keyE,
   keyF,
+  keyH,
   keyN,
+  keyO,
   keyP,
+  keyY,
+  keyZ,
 }
 
 /// A key with the modifiers that are held down.

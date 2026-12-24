@@ -22,12 +22,6 @@ abstract interface class ICommandEditor {
   void announce(String message);
 }
 
-/// Who asks for something when nobody says otherwise. The mouse is `'mouse'`.
-const kKeyboardSource = 'keyboard';
-
-/// The application or another program asks for it.
-const kProgramSource = 'api';
-
 /// Whether JavaScript takes a value from outside for true.
 bool isTruthy(Object? json) =>
     !const [null, false, 0, ''].contains(json) &&

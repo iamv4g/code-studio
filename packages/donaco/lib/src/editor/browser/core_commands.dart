@@ -1,9 +1,16 @@
+import 'dart:async';
+
 import '../../nls.dart';
 import '../common/core/position.dart';
 import '../common/core/selection.dart';
 import '../common/cursor/cursor_column_selection.dart';
+import '../common/cursor/cursor_delete_operations.dart';
 import '../common/cursor/cursor_move_commands.dart';
+import '../common/cursor/cursor_type_edit_operations.dart';
+import '../common/cursor/cursor_type_operations.dart';
 import '../common/cursor_common.dart';
+import '../common/editor_common.dart';
+import '../common/model.dart';
 import '../common/view_model.dart';
 import 'editor_extensions.dart';
 import 'key_binding.dart';
@@ -1054,5 +1061,175 @@ abstract final class CoreNavigationCommands {
     KeyBinding(selectAll, [
       .new(.keyA, ctrlCmd: true),
     ], weight: KeyBindingWeight.editorCore),
+  ];
+}
+
+// Edits.
+
+/// Runs one command for each cursor, which types something.
+class const TypeCommand._(
+  super.id,
+  final List<ICommand> Function(
+    CursorConfiguration config,
+    ITextModel model,
+    List<Selection> selections,
+  )
+  _getCommands, {
+
+  /// Whether what is typed afterwards is a step of its own to undo.
+  final bool _endsUndoStep = false,
+}) extends SimpleEditorCommand {
+  @override
+  bool isEnabled(ICommandEditor editor) =>
+      !editor.viewModel.cursorConfig.readOnly;
+
+  @override
+  void run(ICommandEditor editor, void arguments, String source) {
+    final viewModel = editor.viewModel;
+    editor
+      ..pushUndoStop()
+      ..executeCommands(
+        id,
+        _getCommands(
+          viewModel.cursorConfig,
+          viewModel.model,
+          viewModel.selections,
+        ),
+      );
+    if (_endsUndoStep) editor.pushUndoStop();
+  }
+}
+
+/// Deletes what is before or after each cursor, or what it selects.
+class const DeleteCommand._(super.id, {required final bool _isLeft})
+    extends SimpleEditorCommand {
+  @override
+  void run(ICommandEditor editor, void arguments, String source) {
+    final viewModel = editor.viewModel;
+    final operations = DeleteOperations(
+      viewModel.cursorConfig,
+      viewModel.model,
+    );
+    final (:shouldPushStackElementBefore, :commands) = _isLeft
+        ? operations.deleteLeft(
+            viewModel.prevEditOperationType,
+            viewModel.selections,
+            viewModel.cursorAutoClosedCharacters,
+          )
+        : operations.deleteRight(
+            viewModel.prevEditOperationType,
+            viewModel.selections,
+          );
+    if (shouldPushStackElementBefore) editor.pushUndoStop();
+    editor.executeCommands(id, commands);
+    viewModel.prevEditOperationType = _isLeft ? .deletingLeft : .deletingRight;
+  }
+}
+
+/// Takes back the last step, or makes it again. It does nothing if the editor
+/// is read-only.
+class const UndoCommand._(super.id, {required final bool _isRedo})
+    extends SimpleEditorCommand {
+  @override
+  FutureOr<void> run(ICommandEditor editor, void arguments, String source) {
+    final ICursorViewModel(:cursorConfig, :model) = editor.viewModel;
+    if (cursorConfig.readOnly) return null;
+    return _isRedo ? model.redo() : model.undo();
+  }
+}
+
+/// The commands that change the text and are part of every editor.
+abstract final class CoreEditingCommands {
+  static const lineBreakInsert = TypeCommand._(
+    'lineBreakInsert',
+    _insertLineBreak,
+  );
+  static const outdent = TypeCommand._('outdent', _outdent, endsUndoStep: true);
+  static const tab = TypeCommand._('tab', _tab, endsUndoStep: true);
+  static const deleteLeft = DeleteCommand._('deleteLeft', isLeft: true);
+  static const deleteRight = DeleteCommand._('deleteRight', isLeft: false);
+  static const undo = UndoCommand._('undo', isRedo: false);
+  static const redo = UndoCommand._('redo', isRedo: true);
+
+  static const List<EditorCommand<Object?>> all = [
+    lineBreakInsert,
+    outdent,
+    tab,
+    deleteLeft,
+    deleteRight,
+    undo,
+    redo,
+  ];
+
+  static List<ICommand> _insertLineBreak(
+    CursorConfiguration config,
+    ITextModel model,
+    List<Selection> selections,
+  ) => EnterOperation(config, model).insertLineBreak(selections);
+
+  static List<ICommand> _outdent(
+    CursorConfiguration config,
+    ITextModel model,
+    List<Selection> selections,
+  ) => TypeOperations(config, model).outdent(selections);
+
+  static List<ICommand> _tab(
+    CursorConfiguration config,
+    ITextModel model,
+    List<Selection> selections,
+  ) => TypeOperations(config, model).tab(selections);
+
+  static bool _typesTab(ICommandEditor editor) =>
+      !editor.viewModel.getEditorOption(.tabFocusMode);
+
+  static const keyBindings = [
+    KeyBinding(
+      lineBreakInsert,
+      [],
+      mac: [.new(.keyO, winCtrl: true)],
+      weight: KeyBindingWeight.editorCore,
+    ),
+    KeyBinding(
+      outdent,
+      [.new(.tab, shift: true)],
+      weight: KeyBindingWeight.editorCore,
+      when: _typesTab,
+    ),
+    KeyBinding(
+      tab,
+      [.new(.tab)],
+      weight: KeyBindingWeight.editorCore,
+      when: _typesTab,
+    ),
+    KeyBinding(
+      deleteLeft,
+      [.new(.backspace), .new(.backspace, shift: true)],
+      mac: [
+        .new(.backspace),
+        .new(.backspace, shift: true),
+        .new(.keyH, winCtrl: true),
+        .new(.backspace, winCtrl: true),
+      ],
+      weight: KeyBindingWeight.editorCore,
+    ),
+    KeyBinding(
+      deleteRight,
+      [.new(.delete)],
+      mac: [
+        .new(.delete),
+        .new(.keyD, winCtrl: true),
+        .new(.delete, winCtrl: true),
+      ],
+      weight: KeyBindingWeight.editorCore,
+    ),
+    KeyBinding(undo, [
+      .new(.keyZ, ctrlCmd: true),
+    ], weight: KeyBindingWeight.editorCore),
+    KeyBinding(
+      redo,
+      [.new(.keyY, ctrlCmd: true), .new(.keyZ, ctrlCmd: true, shift: true)],
+      mac: [.new(.keyZ, ctrlCmd: true, shift: true)],
+      weight: KeyBindingWeight.editorCore,
+    ),
   ];
 }

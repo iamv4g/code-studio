@@ -2,6 +2,15 @@ import 'core/range.dart';
 import 'core/selection.dart';
 import 'model.dart';
 
+/// Who asks for something when nobody says otherwise. The mouse is `'mouse'`.
+const kKeyboardSource = 'keyboard';
+
+/// The application or another program asks for it.
+const kProgramSource = 'api';
+
+/// How the view gets to another place.
+enum ScrollType { smooth, immediate }
+
 /// A builder and helper for edit operations for a command.
 abstract interface class IEditOperationBuilder {
   /// Add a new edit operation (a replace operation).

@@ -3,6 +3,7 @@ import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/cursor_events.dart';
+import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/contrib/word_operations/browser/word_operations.dart';
 import 'package:test/test.dart';
@@ -203,15 +204,15 @@ void main() {
   test('deleteWordLeft deletes a pair only if the editor has closed it', () {
     for (final (closed, value) in [(false, 'a )'), (true, 'a ')]) {
       withTestCodeEditor(
-        'a ()',
+        closed ? 'a ' : 'a ()',
         configuration: const LanguageConfiguration(
           autoClosingPairs: [AutoClosingPairConditional(open: '(', close: ')')],
         ),
         (editor) {
-          editor.position = const Position(1, 4);
-          editor.viewModel.cursorAutoClosedCharacters = [
-            if (closed) const Range(1, 4, 1, 5),
-          ];
+          editor.position = Position(1, closed ? 3 : 4);
+          if (closed) editor.viewModel.type('(', kKeyboardSource);
+          expect(editor.value, 'a ()');
+          expect(editor.position, const Position(1, 4));
           WordCommands.deleteWordLeft.execute(editor);
           expect(editor.value, value);
         },

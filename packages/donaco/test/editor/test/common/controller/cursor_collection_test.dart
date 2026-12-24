@@ -310,6 +310,7 @@ void main() {
     const without = <EditorOption<Object?>>{
       .columnSelection,
       .copyWithSyntaxHighlighting,
+      .tabFocusMode,
     };
     for (final option in EditorOption.values) {
       expect(
