@@ -1,3 +1,5 @@
+import 'config/editor_options.dart';
+import 'coordinates_converter.dart';
 import 'core/position.dart';
 import 'core/range.dart';
 import 'core/selection.dart';
@@ -25,8 +27,22 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   ITextModel get model;
   CursorConfiguration get cursorConfig;
 
+  ICoordinatesConverter get coordinatesConverter;
+  T getEditorOption<T>(EditorOption<T> option);
+
   /// The selections in the text, that of the primary cursor first.
   List<Selection> get selections;
+
+  /// The states of the cursors, that of the primary cursor first.
+  List<CursorState> get cursorStates;
+  CursorState get primaryCursorState;
+
+  /// The index in [cursorStates] of the cursor that was added or moved last.
+  int get lastAddedCursorIndex;
+
+  /// Where the last selection of columns goes from and to. After every other
+  /// change of the cursors it stands for the primary cursor.
+  abstract ColumnSelectData cursorColumnSelectData;
 
   /// [source] says who asks for it. Returns whether something changed.
   bool setCursorStates(
@@ -35,9 +51,29 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
     List<PartialCursorState> states,
   );
 
+  /// The lines of the view that can be seen as a whole.
+  Range get completelyVisibleViewRange;
+
+  /// The lines of the text that are folded away, in their order and without
+  /// overlaps.
+  List<Range> get hiddenAreas;
+
+  /// The direction of a line of the view.
+  EditorTextDirection getTextDirection(int lineNumber);
+
   /// The closing characters that the editor has typed.
   List<Range> get cursorAutoClosedCharacters;
 
   /// Scrolls to a position of the text.
   void revealPosition(Position position, {bool smooth});
+
+  /// Scrolls so that the cursors can be seen. With [minimally] it leaves out
+  /// the lines around them that the user wants to see as well.
+  void revealAllCursors(
+    String source, {
+    required bool horizontally,
+    bool minimally,
+  });
+  void revealTopMostCursor(String source);
+  void revealBottomMostCursor(String source);
 }

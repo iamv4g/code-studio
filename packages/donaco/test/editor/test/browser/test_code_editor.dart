@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
@@ -56,19 +57,15 @@ class TestCodeEditor(
   @override
   final TestViewModel viewModel = TestViewModel(
     model,
-    CursorConfiguration(
-      model.languageId,
-      model.options,
-      (options ?? EditorOptions()).validate().compute(
-        EnvironmentalOptions(
-          outerWidth: 100,
-          outerHeight: 100,
-          fontInfo: createTestFontInfo(),
-          emptySelectionClipboard: true,
-        ),
+    (options ?? EditorOptions()).validate().compute(
+      EnvironmentalOptions(
+        outerWidth: 100,
+        outerHeight: 100,
+        fontInfo: createTestFontInfo(),
+        emptySelectionClipboard: true,
       ),
-      configurations,
     ),
+    configurations,
   );
 
   void dispose() => viewModel.dispose();
@@ -99,30 +96,96 @@ class TestCodeEditor(
     if (viewModel.cursorConfig.readOnly) return;
     viewModel.executeCommands(commands);
   }
+
+  final List<String> announced = [];
+
+  @override
+  void announce(String message) => announced.add(message);
 }
 
 /// Stands for the view model and the controller of the cursors until they are
 /// ported.
 class TestViewModel(
   @override final TextModel model,
-  @override final CursorConfiguration cursorConfig,
+  final ComputedEditorOptions _options,
+  ILanguageConfigurationService configurations,
 ) implements ICursorViewModel {
-  final CursorCollection _cursors = CursorCollection(
-    CursorContext(
-      model,
-      model,
-      IdentityCoordinatesConverter(model),
-      cursorConfig,
-    ),
+  @override
+  final CursorConfiguration cursorConfig = CursorConfiguration(
+    model.languageId,
+    model.options,
+    _options,
+    configurations,
   );
 
-  /// The positions that commands wanted to show.
-  final List<Position> revealed = [];
+  @override
+  final ICoordinatesConverter coordinatesConverter =
+      IdentityCoordinatesConverter(model);
+
+  late final CursorCollection _cursors = CursorCollection(
+    CursorContext(model, model, coordinatesConverter, cursorConfig),
+  );
+
+  /// What commands wanted to show.
+  final List<Object> revealed = [];
+
+  /// Who moved the cursors last, and why.
+  (String, CursorChangeReason)? lastChange;
+
+  @override
+  T getEditorOption<T>(EditorOption<T> option) => _options.get(option);
 
   void dispose() => _cursors.dispose();
 
   @override
   List<Selection> get selections => _cursors.getSelections();
+
+  @override
+  List<CursorState> get cursorStates => _cursors.getAll();
+
+  @override
+  CursorState get primaryCursorState => _cursors.primaryCursor;
+
+  @override
+  int get lastAddedCursorIndex => _cursors.lastAddedCursorIndex;
+
+  ColumnSelectData? _columnSelectData;
+
+  @override
+  ColumnSelectData get cursorColumnSelectData {
+    final viewState = primaryCursorState.viewState;
+    final start = viewState.selectionStart.startPosition;
+    return _columnSelectData ??
+        ColumnSelectData(
+          isReal: false,
+          fromViewLineNumber: start.lineNumber,
+          fromViewVisualColumn: cursorConfig.visibleColumnFromColumn(
+            this,
+            start,
+          ),
+          toViewLineNumber: viewState.position.lineNumber,
+          toViewVisualColumn: cursorConfig.visibleColumnFromColumn(
+            this,
+            viewState.position,
+          ),
+        );
+  }
+
+  @override
+  set cursorColumnSelectData(ColumnSelectData data) => _columnSelectData = data;
+
+  @override
+  Range completelyVisibleViewRange = const Range(1, 1, 1, 1);
+
+  @override
+  List<Range> hiddenAreas = [];
+
+  /// The lines that go from right to left.
+  Set<int> rtlLines = {};
+
+  @override
+  EditorTextDirection getTextDirection(int lineNumber) =>
+      rtlLines.contains(lineNumber) ? .rtl : .ltr;
 
   @override
   List<Range> cursorAutoClosedCharacters = [];
@@ -133,10 +196,13 @@ class TestViewModel(
     CursorChangeReason reason,
     List<PartialCursorState> states,
   ) {
+    lastChange = (source, reason);
+    final before = cursorStates;
     _cursors
       ..setStates(states)
       ..normalize();
-    return true;
+    _columnSelectData = null;
+    return !const ListEquality<CursorState>().equals(before, cursorStates);
   }
 
   void executeCommands(List<ICommand?> commands) {
@@ -159,6 +225,25 @@ class TestViewModel(
   @override
   void revealPosition(Position position, {bool smooth = false}) =>
       revealed.add(position);
+
+  @override
+  void revealAllCursors(
+    String source, {
+    required bool horizontally,
+    bool minimally = false,
+  }) => revealed.add((
+    'all',
+    source,
+    horizontally: horizontally,
+    minimally: minimally,
+  ));
+
+  @override
+  void revealTopMostCursor(String source) => revealed.add(('top', source));
+
+  @override
+  void revealBottomMostCursor(String source) =>
+      revealed.add(('bottom', source));
 
   @override
   int get lineCount => model.lineCount;

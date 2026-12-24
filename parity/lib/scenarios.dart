@@ -12,6 +12,7 @@ import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
 import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
+import 'scenarios/cursor_commands.dart';
 import 'scenarios/cursor_configuration.dart';
 import 'scenarios/cursor_words.dart';
 import 'scenarios/cursors.dart';
@@ -79,6 +80,7 @@ const scenarios = <Scenario>[
   ColumnRangeScenario(),
   ContiguousTokensScenario(),
   ContiguousTokensStoreScenario(),
+  CursorCommandsScenario(),
   CursorConfigurationScenario(),
   CursorDeleteScenario(),
   CursorWordsScenario(),

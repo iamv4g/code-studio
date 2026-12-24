@@ -274,6 +274,15 @@ To find the Dart form of an upstream call:
 | `CommandExecutor.executeCommands(...)` of `cursor.ts` | `executeCommands(...)` of `command_executor.dart` |
 | `new CursorWordLeft()`, `new DeleteWordLeft()` and the others | `WordCommands.cursorWordLeft`, `WordCommands.deleteWordLeft`, by their ids |
 | `command.runEditorCommand(accessor, editor, args)` | `command.execute(editor, arguments)`, `command.executeJson(editor, json)` |
+| `CoreNavigationCommands.CursorLeft.runCoreEditorCommand(viewModel, { source })` | `CoreNavigationCommands.cursorLeft.execute(editor, null, source)` |
+| `CoreNavigationCommands.MoveTo.runCoreEditorCommand(viewModel, { position, viewPosition, revealType })` | `CoreNavigationCommands.moveTo.execute(editor, MoveToArguments(position: ..., viewPosition: ..., reveals: ...))` |
+| `CoreNavigationCommands.CursorMove.runCoreEditorCommand(viewModel, { to: 'left', by: 'halfLine' })` | `CoreNavigationCommands.cursorMove.execute(editor, CursorMoveArguments(to: .left, by: .halfLine))` |
+| `CursorMoveCommands.moveTo(viewModel, cursor, inSelectionMode, position, viewPosition)` and the others | `CursorMoveCommands(viewModel).moveTo(cursor, position, inSelectionMode: ..., viewPosition: ...)` |
+| `CursorMoveCommands.expandLineSelection(viewModel, cursors)` and others that take a list | `expandLineSelection(cursor)` for each cursor |
+| `CursorMoveCommands.simpleMove`, `viewportMove` with a direction | `CursorMoveCommands(viewModel).move(cursors, arguments)` |
+| `viewModel.getCursorStates()`, `getPrimaryCursorState()`, `getCompletelyVisibleViewRange()`, `getHiddenAreas()` | `viewModel.cursorStates`, `primaryCursorState`, `completelyVisibleViewRange`, `hiddenAreas` |
+| `viewModel.revealAllCursors(source, true, true)` | `viewModel.revealAllCursors(source, horizontally: true, minimally: true)` |
+| `status(message)` of `aria.ts` in a command | `editor.announce(message)` |
 | `EditorContextKeys.writable` and other preconditions | `command.isEnabled(editor)` |
 | `KeyMod.CtrlCmd \| KeyCode.LeftArrow` | `KeyPress(.leftArrow, ctrlCmd: true)` |
 | `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent` | `CursorPositionChangedEvent`, `CursorSelectionChangedEvent` |

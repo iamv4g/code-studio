@@ -60,6 +60,16 @@ src/vs/base/common/themables.ts	ThemeColor	value	ThemeColor
 src/vs/base/common/themables.ts	ThemeIcon	value	ThemeIcon	Apart from unnamed types only IconContribution of iconRegistry.ts is used as it: registerIcon returns one that exists. Its port has to make a ThemeIcon of the id there.
 src/vs/base/common/uri.ts	UriComponents	omitted		The parts are named parameters of the constructor of ResourceUri, and the JSON of a URI is a Map. Where languages.ts and editorCommon.ts have it as the type of a field, the field is a ResourceUri, so that URI.revive has nothing to do.
 src/vs/base/common/uri.ts	UriState	omitted		The JSON of a URI with its caches, which the port does not write. See port/notes/base.md.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.BaseCommandOptions	omitted		Only the source, which is a parameter of EditorCommand.execute.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.ColumnSelectCommandOptions	value	ColumnSelectArguments	
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.CreateCursorCommandOptions	value	CreateCursorArguments	
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.CursorMoveCommandOptions	omitted		Only the size of a page, which is the argument of MoveByPageCommand.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.EndCommandOptions	omitted		One switch, which is the argument of MoveToEndCommand.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.MoveCommandOptions	value	MoveToArguments	The way to scroll is a bool: the commands only ask whether it is None.
+src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.SetSelectionCommandOptions	omitted		Only the selection, which is the argument of SetSelectionCommand.
+src/vs/editor/browser/coreCommands.ts	EditorScroll_.ParsedArguments	omitted		Belongs to editorScroll, which needs the view.
+src/vs/editor/browser/coreCommands.ts	EditorScroll_.RawArguments	omitted		Belongs to editorScroll, which needs the view.
+src/vs/editor/browser/coreCommands.ts	RevealLine_.RawArguments	omitted		Belongs to revealLine, which needs the view.
 src/vs/editor/browser/editorExtensions.ts	EditorControllerCommand	omitted		Belongs to the contributions of an editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	ICommandImplementationRegistration	omitted		Belongs to MultiCommand: the view decides who gets undo, redo and select all.
 src/vs/editor/browser/editorExtensions.ts	ICommandKeybindingsOptions	value	KeyBinding	Data that names the command, in a list of its own. The view reads it with findKeyBinding.
@@ -126,6 +136,9 @@ src/vs/editor/common/cursor/cursor.ts	ICommandsData	omitted		Local variables of 
 src/vs/editor/common/cursor/cursor.ts	IExecContext	omitted		Parameters of private functions. The tracked ranges are a private class.
 src/vs/editor/common/cursor/cursorCollection.ts	SortedCursor	omitted		Only a local type of `normalize`, which sorts the indexes of the cursors here.
 src/vs/editor/common/cursor/cursorColumnSelection.ts	IColumnSelectResult	value	ColumnSelectResult	
+src/vs/editor/common/cursor/cursorMoveCommands.ts	CursorMove.ParsedArguments	value	CursorMoveArguments	
+src/vs/editor/common/cursor/cursorMoveCommands.ts	CursorMove.RawArguments	omitted		What the settings have, which CursorMoveCommand.parseArguments reads.
+src/vs/editor/common/cursor/cursorMoveCommands.ts	CursorMove.SimpleMoveArguments	merged	CursorMoveArguments	The same without noHistory.
 src/vs/editor/common/cursor/cursorWordOperations.ts	DeleteWordContext	value	DeleteWordContext	Without the separators and the model, which WordOperations has, and the selection, which is a parameter.
 src/vs/editor/common/cursor/cursorWordOperations.ts	IFindWordResult	value	_Word	Only inside of the file, with methods for the questions about it.
 src/vs/editor/common/cursorCommon.ts	CharacterMap	omitted		Only a dictionary: `Map<String, String>`.

@@ -5,7 +5,25 @@ import 'editor_extensions.dart';
 
 /// The keys that the commands of the editor use. The view knows which event
 /// each one is.
-enum KeyCode { leftArrow, rightArrow, backspace, delete }
+enum KeyCode {
+  leftArrow,
+  rightArrow,
+  upArrow,
+  downArrow,
+  home,
+  end,
+  pageUp,
+  pageDown,
+  backspace,
+  delete,
+  escape,
+  keyA,
+  keyB,
+  keyE,
+  keyF,
+  keyN,
+  keyP,
+}
 
 /// A key with the modifiers that are held down.
 @immutable
@@ -50,6 +68,13 @@ class const KeyBinding(
   /// The keys on macOS, if they are others.
   final List<KeyPress>? mac,
 
+  /// The keys on Linux, if they are others.
+  final List<KeyPress>? linux,
+
+  /// Whether the key has this command in the present state of the editor, which
+  /// the command itself does not depend on.
+  final bool Function(ICommandEditor editor)? when,
+
   /// As the settings have them; see [EditorCommand.executeJson].
   final Object? arguments,
 
@@ -59,7 +84,8 @@ class const KeyBinding(
 }) {
   List<KeyPress> keysOn(OperatingSystem system) => switch (system) {
     .macintosh => mac ?? keys,
-    .windows || .linux => keys,
+    .linux => linux ?? keys,
+    .windows => keys,
   };
 }
 
@@ -81,6 +107,7 @@ KeyBinding? findKeyBinding(
     if (binding.keysOn(operatingSystem).contains(key) &&
         !(leavesOut && binding.isOffForScreenReaderOnWindows) &&
         (result == null || _comesBefore(binding, result)) &&
+        (binding.when?.call(editor) ?? true) &&
         binding.command.isEnabled(editor)) {
       result = binding;
     }

@@ -22,7 +22,7 @@ class _Command(
       json is int? ? (arguments: json) : null;
 
   @override
-  FutureOr<void> run(ICommandEditor editor, int? arguments) {
+  FutureOr<void> run(ICommandEditor editor, int? arguments, String source) {
     log.add((id, arguments));
     return body?.call();
   }

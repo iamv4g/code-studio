@@ -17,7 +17,21 @@ abstract interface class ICommandEditor {
   /// Runs one command for each cursor; null does nothing. [source] says who
   /// asks for it. Does nothing if the editor is read-only.
   void executeCommands(String source, List<ICommand?> commands);
+
+  /// Has a screen reader say [message] when it is free.
+  void announce(String message);
 }
+
+/// Who asks for something when nobody says otherwise. The mouse is `'mouse'`.
+const kKeyboardSource = 'keyboard';
+
+/// The application or another program asks for it.
+const kProgramSource = 'api';
+
+/// Whether JavaScript takes a value from outside for true.
+bool isTruthy(Object? json) =>
+    !const [null, false, 0, ''].contains(json) &&
+    !(json is double && json.isNaN);
 
 /// What came of the request to run a command.
 enum CommandStatus {
@@ -59,25 +73,33 @@ abstract class const EditorCommand<T>(
   /// Does the work, without asking [isEnabled]. A command that is done when it
   /// returns has the return type `void`.
   @protected
-  FutureOr<void> run(ICommandEditor editor, T arguments);
+  FutureOr<void> run(ICommandEditor editor, T arguments, String source);
 
-  CommandExecution execute(ICommandEditor editor, T arguments) {
+  /// [source] says who asks for it. The events of the cursor have it.
+  CommandExecution execute(
+    ICommandEditor editor,
+    T arguments, [
+    String source = kKeyboardSource,
+  ]) {
     if (!isEnabled(editor)) {
       return (status: .disabled, completion: null);
     }
-    final result = run(editor, arguments) as Object?;
+    final result = run(editor, arguments, source) as Object?;
     return (status: .ran, completion: result is Future<void> ? result : null);
   }
 
-  CommandExecution executeJson(ICommandEditor editor, [Object? json]) =>
-      switch (parseArguments(json)) {
-        (:final arguments) => execute(editor, arguments),
-        null when isEnabled(editor) => (
-          status: .invalidArguments,
-          completion: null,
-        ),
-        null => (status: .disabled, completion: null),
-      };
+  CommandExecution executeJson(
+    ICommandEditor editor, [
+    Object? json,
+    String source = kKeyboardSource,
+  ]) => switch (parseArguments(json)) {
+    (:final arguments) => execute(editor, arguments, source),
+    null when isEnabled(editor) => (
+      status: .invalidArguments,
+      completion: null,
+    ),
+    null => (status: .disabled, completion: null),
+  };
 }
 
 /// A command that needs to know nothing. It ignores arguments.
@@ -86,8 +108,11 @@ abstract class const SimpleEditorCommand(super.id) extends EditorCommand<void> {
   ({void arguments}) parseArguments(Object? json) => (arguments: null);
 
   @override
-  CommandExecution execute(ICommandEditor editor, [void arguments]) =>
-      super.execute(editor, null);
+  CommandExecution execute(
+    ICommandEditor editor, [
+    void arguments,
+    String source = kKeyboardSource,
+  ]) => super.execute(editor, null, source);
 }
 
 /// One call of [EditorCommandRegistry.register]. The same command can be there
@@ -127,7 +152,12 @@ class EditorCommandRegistry([
       _registrations[id]?.lastOrNull?.command;
 
   /// Runs the command [id] with arguments that come from outside.
-  CommandExecution execute(String id, ICommandEditor editor, [Object? json]) =>
-      this[id]?.executeJson(editor, json) ??
+  CommandExecution execute(
+    String id,
+    ICommandEditor editor, [
+    Object? json,
+    String source = kKeyboardSource,
+  ]) =>
+      this[id]?.executeJson(editor, json, source) ??
       (status: .unknown, completion: null);
 }

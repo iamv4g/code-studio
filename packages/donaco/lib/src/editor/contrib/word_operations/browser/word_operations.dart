@@ -36,7 +36,7 @@ class const MoveWordCommand._(
   final bool _usesDefaultSeparators = false,
 }) extends SimpleEditorCommand {
   @override
-  void run(ICommandEditor editor, void arguments) {
+  void run(ICommandEditor editor, void arguments, String source) {
     final viewModel = editor.viewModel;
     final words = _wordsOf(
       editor,
@@ -106,7 +106,7 @@ class const DeleteWordCommand._(
   bool isEnabled(ICommandEditor editor) => _isWritable(editor);
 
   @override
-  void run(ICommandEditor editor, void arguments) {
+  void run(ICommandEditor editor, void arguments, String source) {
     final viewModel = editor.viewModel;
     final config = viewModel.cursorConfig;
     final model = viewModel.model;
@@ -148,18 +148,13 @@ class const DeleteInsideWordCommand._(super.id) extends EditorCommand<bool> {
   @override
   ({bool arguments}) parseArguments(Object? json) => (
     arguments: switch (json) {
-      {'onlyWord': final value} => _isOn(value),
+      {'onlyWord': final value} => isTruthy(value),
       _ => false,
     },
   );
 
-  /// As JavaScript takes a value for true.
-  static bool _isOn(Object? value) =>
-      !const [null, false, 0, ''].contains(value) &&
-      !(value is double && value.isNaN);
-
   @override
-  void run(ICommandEditor editor, bool arguments) {
+  void run(ICommandEditor editor, bool arguments, String source) {
     final words = _wordsOf(editor);
     _delete(
       id,

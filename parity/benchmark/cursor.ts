@@ -1,9 +1,12 @@
 import { IdentityCoordinatesConverter } from '../../upstream/src/vs/editor/common/coordinatesConverter.js';
+import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
+import { getMapForWordSeparators, WordCharacterClassifier } from '../../upstream/src/vs/editor/common/core/wordCharacterClassifier.js';
 import { CursorCollection } from '../../upstream/src/vs/editor/common/cursor/cursorCollection.js';
 import { ColumnSelection } from '../../upstream/src/vs/editor/common/cursor/cursorColumnSelection.js';
 import { CursorContext } from '../../upstream/src/vs/editor/common/cursor/cursorContext.js';
 import { MoveOperations } from '../../upstream/src/vs/editor/common/cursor/cursorMoveOperations.js';
+import { WordNavigationType, WordOperations } from '../../upstream/src/vs/editor/common/cursor/cursorWordOperations.js';
 import { CursorConfiguration, CursorState, SingleCursorState } from '../../upstream/src/vs/editor/common/cursorCommon.js';
 import { computeOptions, createConfigurations, createModel, EditorOption } from '../upstream/cursorSetup.js';
 import { check, keep, measure } from './measure.js';
@@ -52,6 +55,16 @@ function measureCursors(lines: number, count: number): void {
 	measure(`${name}down and up`, 2 * count, () => {
 		moveAll(state => MoveOperations.moveDown(config, model, state, false, 1));
 		moveAll(state => MoveOperations.moveUp(config, model, state, false, 1));
+	});
+	const moveByWord = (to: (separators: WordCharacterClassifier, position: Position) => Position) => {
+		const separators = getMapForWordSeparators(config.wordSeparators, config.wordSegmenterLocales);
+		cursors.setStates(cursors.getAll().map(state => CursorState.fromModelSelection(Selection.fromPositions(to(separators, state.modelState.position)))));
+		cursors.normalize();
+	};
+	// Ends where the first one ends.
+	measure(`${name}a word right and left`, 2 * count, () => {
+		moveByWord((separators, position) => WordOperations.moveWordRight(separators, model, position, WordNavigationType.WordEnd));
+		moveByWord((separators, position) => WordOperations.moveWordLeft(separators, model, position, WordNavigationType.WordStartFast, count > 1));
 	});
 	check(`${name}cursors`, cursors.getSelections().reduce((sum, s) => (sum * 31) % 1000003 + s.startColumn, 0));
 	if (count > 1) {
