@@ -6,17 +6,25 @@
 /// The number of inputs per scenario defaults to `port/gates.json`. Needs
 /// `upstream/` and `npm ci --prefix parity`.
 ///
+/// More than 20000 inputs are compared in rounds, each with files in place of
+/// those of the one before: for 200000 they would take about 30 GB together,
+/// more than the machines of the CI have.
+///
 /// With `--upstream-only` it stores the inputs and the upstream results for
 /// `tools/mutate.dart` and compares nothing.
 library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:code_studio_parity/batches.dart';
 import 'package:code_studio_parity/compare.dart';
 import 'package:code_studio_parity/scenario.dart';
 import 'package:code_studio_parity/scenarios.dart';
+
+/// The most inputs per scenario that are in the files at once.
+const _roundSize = 20000;
 
 Future<void> main(List<String> arguments) async {
   final gates = jsonDecode(
@@ -41,9 +49,6 @@ Future<void> main(List<String> arguments) async {
   }
 
   final build = Directory('parity/build')..createSync(recursive: true);
-  final casesPath = '${build.path}/cases.jsonl';
-  writeBatches(casesPath, generateBatches(scenarios, Rng(seed), count));
-
   await Future.wait([
     _run('parity/node_modules/.bin/esbuild', [
       'parity/upstream/main.ts',
@@ -65,19 +70,28 @@ Future<void> main(List<String> arguments) async {
         'parity/web/main.dart',
       ]),
   ]);
+  final casesPath = '${build.path}/cases.jsonl';
   final expectedPath = '${build.path}/upstream.jsonl';
   final webPath = '${build.path}/web.jsonl';
-  await Future.wait([
-    _run('node', ['${build.path}/upstream.mjs', casesPath, expectedPath]),
-    if (!upstreamOnly)
-      _run('node', [
-        'parity/web/run.mjs',
-        '${build.path}/port.js',
-        casesPath,
-        webPath,
-      ]),
-  ]);
+  final rng = Rng(seed);
+
+  Future<void> runUpstream(int count, {bool withWeb = false}) async {
+    writeBatches(casesPath, generateBatches(scenarios, rng, count));
+    await Future.wait([
+      _run('node', ['${build.path}/upstream.mjs', casesPath, expectedPath]),
+      if (withWeb)
+        _run('node', [
+          'parity/web/run.mjs',
+          '${build.path}/port.js',
+          casesPath,
+          webPath,
+        ]),
+    ]);
+  }
+
   if (upstreamOnly) {
+    // All in one round, because `tools/mutate.dart` reads the files.
+    await runUpstream(count);
     stdout.writeln(
       '${scenarios.length} scenarios, $count inputs each, seed $seed: stored '
       'the upstream results, compared nothing.',
@@ -87,15 +101,18 @@ Future<void> main(List<String> arguments) async {
 
   final onVm = <Mismatch>[];
   final onWeb = <Mismatch>[];
-  await for (final [cases, expected, web] in readBatches([
-    casesPath,
-    expectedPath,
-    webPath,
-  ])) {
-    // The JSON round trip gives the VM's results the shape of the others.
-    final vm = jsonDecode(jsonEncode(runAll(cases))) as Map<String, Object?>;
-    onVm.addAll(compareResults(cases, expected, vm));
-    onWeb.addAll(compareResults(cases, expected, web));
+  for (var done = 0; done < count; done += _roundSize) {
+    await runUpstream(math.min(_roundSize, count - done), withWeb: true);
+    await for (final [cases, expected, web] in readBatches([
+      casesPath,
+      expectedPath,
+      webPath,
+    ])) {
+      // The JSON round trip gives the VM's results the shape of the others.
+      final vm = jsonDecode(jsonEncode(runAll(cases))) as Map<String, Object?>;
+      onVm.addAll(compareResults(cases, expected, vm));
+      onWeb.addAll(compareResults(cases, expected, web));
+    }
   }
   var failed = false;
   for (final (platform, mismatches) in [('VM', onVm), ('web', onWeb)]) {
