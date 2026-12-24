@@ -271,7 +271,7 @@ void main() {
       }
     });
 
-    test('containsUnusualLineTerminators', () {
+    test('containsUnusualLineTerminators, not in upstream', () {
       for (final text in ['\u2028', 'a\u2029b']) {
         expect(strings.containsUnusualLineTerminators(text), true);
       }
