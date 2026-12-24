@@ -106,6 +106,28 @@ List<int> f(int a, int b) {
       }
     });
 
+    test('is planned by the number of faults', () {
+      List<String> plan(int faults) => [
+        for (final part in Part.forFaults(faults)) '$part',
+      ];
+      expect(plan(0), isEmpty);
+      expect(plan(1), ['1/1']);
+      expect(plan(20), ['1/1']);
+      expect(plan(21), ['1/2', '2/2']);
+      expect(plan(400), hasLength(20));
+      expect(plan(100000), hasLength(20));
+    });
+
+    test('is planned so that each fault is in one part', () {
+      for (final length in [0, 1, 19, 20, 21, 59, 399, 400, 401, 1055]) {
+        final all = [for (var i = 0; i < length; i++) i];
+        expect([
+          for (final part in Part.forFaults(length))
+            ...Part.parse('$part').of(all),
+        ], all);
+      }
+    });
+
     test('takes no part that does not exist', () {
       expect(() => Part.parse('0/4'), throwsArgumentError);
       expect(() => Part.parse('5/4'), throwsArgumentError);

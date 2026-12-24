@@ -7,12 +7,20 @@
 /// test, or explain in `port/ledger/equivalent_mutants.tsv` why it cannot change
 /// the behavior.
 ///
-/// Usage: dart run tools/mutate.dart [--part=I/N] [--changed=GIT_REF | FILE...]
+/// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
+///     [--changed=GIT_REF | FILE...]
 ///
 /// Without a file it tries every file of `donaco`. With `--part` it tries only
 /// one of N equal pieces of the list of faults, for CI, which tries the parts
 /// side by side. Run `dart run parity/bin/parity.dart` first; it stores the
 /// upstream results.
+///
+/// With `--plan` it tries nothing and prints the parts that the faults need, as
+/// a JSON list for the matrix of a workflow: `["1/2","2/2"]`.
+///
+/// With `--record` it writes a line into FILE for each fault that it tried, or
+/// planned. `tools/faults_gate.sh` compares the lines of the parts with those of
+/// the plan.
 ///
 /// With `--changed` it leaves out the faults that have a row in
 /// `equivalent_mutants.tsv`. The other runs try them too, and print each that
@@ -48,10 +56,15 @@ const _heapLimit = 1024;
 typedef _Stored = ({String cases, String results});
 
 Future<void> main(List<String> allArguments) async {
+  const planOption = '--plan';
   const partOption = '--part=';
+  const recordOption = '--record=';
   final arguments = [
     for (final argument in allArguments)
-      if (!argument.startsWith(partOption)) argument,
+      if (argument != planOption &&
+          !argument.startsWith(partOption) &&
+          !argument.startsWith(recordOption))
+        argument,
   ];
   final part = Part.parse(
     allArguments
@@ -60,6 +73,17 @@ Future<void> main(List<String> allArguments) async {
           orElse: () => '${partOption}1/1',
         )
         .substring(partOption.length),
+  );
+  final record = switch (allArguments
+      .where((argument) => argument.startsWith(recordOption))
+      .firstOrNull) {
+    final option? => File(option.substring(recordOption.length)),
+    null => null,
+  };
+  record?.writeAsStringSync('');
+  void write(Unit unit, Iterable<Mutant> mutants) => record?.writeAsStringSync(
+    [for (final mutant in mutants) '${unit.dart}\t${mutant.id}\n'].join(),
+    mode: .append,
   );
   final ported = oncePerFile([
     for (final unit in parseUnits(
@@ -92,6 +116,26 @@ Future<void> main(List<String> allArguments) async {
         ),
     ],
   };
+  final explained = parseExplainedMutants(
+    File('port/ledger/equivalent_mutants.tsv').readAsStringSync(),
+  ).toSet();
+  final faults = [
+    for (final unit in selected)
+      for (final mutant in _faultsOf(
+        unit,
+        explained,
+        leaveOutExplained: onlyChanged,
+      ))
+        (unit, mutant),
+  ];
+  if (allArguments.contains(planOption)) {
+    for (final (unit, mutant) in faults) {
+      write(unit, [mutant]);
+    }
+    final parts = Part.forFaults(faults.length);
+    stdout.writeln(jsonEncode([for (final part in parts) '$part']));
+    return;
+  }
   if (selected.isEmpty) {
     stdout.writeln('No ported file to mutate.');
     return;
@@ -111,21 +155,10 @@ Future<void> main(List<String> allArguments) async {
       (gates['mutation']!
               as Map<String, Object?>)['maximumUnexplainedSurvivors']!
           as int;
-  final explained = parseExplainedMutants(
-    File('port/ledger/equivalent_mutants.tsv').readAsStringSync(),
-  ).toSet();
 
   // A part gets neighbors, not each Nth fault: the first run of a file, with no
   // fault, takes as long as dozens of faults, and each part repeats it.
-  final chosen = part.of([
-    for (final unit in selected)
-      for (final mutant in _faultsOf(
-        unit,
-        explained,
-        leaveOutExplained: onlyChanged,
-      ))
-        (unit, mutant),
-  ]);
+  final chosen = part.of(faults);
 
   final lock = await _waitForTurn();
   final temp = Directory.systemTemp.createTempSync('mutate');
@@ -147,7 +180,9 @@ Future<void> main(List<String> allArguments) async {
         for (final (owner, mutant) in chosen)
           if (owner == unit) mutant,
       ];
-      unexplained += await _mutate(unit, mutants, workers, explained);
+      final (:open, :tried) = await _mutate(unit, mutants, workers, explained);
+      unexplained += open;
+      write(unit, tried);
     }
   } finally {
     temp.deleteSync(recursive: true);
@@ -214,7 +249,8 @@ List<Mutant> _faultsOf(
   if (!leaveOutExplained) return all;
   final open = withoutExplained(unit.dart, all, explained);
   if (open.length < all.length) {
-    stdout.writeln(
+    // Not to stdout, where `--plan` prints its list.
+    stderr.writeln(
       '${unit.dart}: left out ${all.length - open.length} of ${all.length} '
       'faults, which have a row in equivalent_mutants.tsv.',
     );
@@ -222,14 +258,16 @@ List<Mutant> _faultsOf(
   return open;
 }
 
-Future<int> _mutate(
+/// Tries [mutants] and returns those it has a result for, and how many of them
+/// nothing noticed or explains.
+Future<({int open, Iterable<Mutant> tried})> _mutate(
   Unit unit,
   List<Mutant> mutants,
   List<_Worker> workers,
   Set<(String, String)> explained,
 ) async {
   final source = File(unit.dart).readAsStringSync();
-  if (mutants.isEmpty) return 0;
+  if (mutants.isEmpty) return (open: 0, tried: const <Mutant>[]);
   // Without this, a broken setup would look like perfect tests. All workers do
   // it at the same time, because the limits below need the time that a step
   // takes while the others are busy.
@@ -300,7 +338,7 @@ Future<int> _mutate(
     '${count(_Outcome.timeout)} timed out, ${count(_Outcome.invalid)} did not '
     'compile, ${survivors.length} survived (${open.length} unexplained).',
   );
-  return open.length;
+  return (open: open.length, tried: outcomes.keys);
 }
 
 /// A copy of the packages in which one fault at a time is tried.

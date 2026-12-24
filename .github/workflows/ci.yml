@@ -57,18 +57,18 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart run tools/check.dart ${{ matrix.platform }}
 
-  faults:
-    name: faults (${{ matrix.part }})
+  # How many jobs the faults of this change need, none if it has none, and the
+  # upstream results that all of them read. The results are made for each run and
+  # not kept for the next one: the inputs come from scenarios that use `donaco`,
+  # so that a change of the port may change them. Their name has the commit, which
+  # also sets the seed and the number of inputs, so that no job reads others.
+  fault-plan:
+    name: fault plan
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # A part gets neighbors, so that the faults of a file stay together. Many
-        # of a tree end in a loop and take until their limit: 63 of 101 in the part
-        # with rb_tree_base.dart, which took 38 minutes when there were 16 parts.
-        part: [1/20, 2/20, 3/20, 4/20, 5/20, 6/20, 7/20, 8/20, 9/20, 10/20, 11/20, 12/20, 13/20, 14/20, 15/20, 16/20, 17/20, 18/20, 19/20, 20/20]
+    timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,20 +78,86 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Plan
+        id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          parts=$(dart run tools/mutate.dart --plan --record=planned.txt "--changed=$BASE")
+          echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: faults-planned-${{ github.sha }}
+          path: planned.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.plan.outputs.parts != '[]'
         with:
           node-version: 24
-      - run: flutter pub get --enforce-lockfile
-      - run: npm ci --prefix parity --no-audit --no-fund
-      - run: dart run tools/fetch_upstream.dart
       # The job `parity` compares them with the port.
       - name: Upstream results
-        run: dart run parity/bin/parity.dart --upstream-only
+        if: steps.plan.outputs.parts != '[]'
+        run: |
+          npm ci --prefix parity --no-audit --no-fund
+          dart run tools/fetch_upstream.dart
+          dart run parity/bin/parity.dart --upstream-only
+          zstd -1 -T0 --rm parity/build/cases.jsonl parity/build/upstream.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.plan.outputs.parts != '[]'
+        with:
+          name: upstream-results-${{ github.sha }}
+          path: parity/build/*.jsonl.zst
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 1
+
+  faults:
+    name: faults (${{ matrix.part }})
+    needs: fault-plan
+    if: needs.fault-plan.outputs.parts != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # A part gets neighbors, so that the faults of a file stay together. Many
+        # of a tree end in a loop and take until their limit: 63 of 101 in the part
+        # with rb_tree_base.dart, which took 38 minutes when there were 16 parts.
+        part: ${{ fromJSON(needs.fault-plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: upstream-results-${{ github.sha }}
+          path: parity/build
+      - run: zstd -d --rm parity/build/*.zst
       - name: Faults are noticed
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           PART: ${{ matrix.part }}
-        run: dart run tools/mutate.dart "--part=$PART" "--changed=$BASE"
+        run: dart run tools/mutate.dart "--part=$PART" --record=tried.txt "--changed=$BASE"
+      - run: mv tried.txt "tried-$INDEX.txt"
+        env:
+          INDEX: ${{ strategy.job-index }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: faults-tried-${{ strategy.job-index }}-${{ github.sha }}
+          path: tried-*.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
 
   parity:
     runs-on: ubuntu-24.04
@@ -115,8 +181,9 @@ jobs:
 
   # `main` requires this check. It must fail, not be skipped, when the comparison
   # or a part of the faults fails: GitHub takes a skipped check for a passed one.
+  # `tools/faults_gate.sh` tells the two apart.
   gates:
-    needs: [parity, faults]
+    needs: [parity, fault-plan, faults]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -125,8 +192,20 @@ jobs:
         env:
           PARITY: ${{ needs.parity.result }}
         run: test "$PARITY" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+      # What is missing makes the next step fail.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          pattern: faults-*-${{ github.sha }}
+          path: faults
+          merge-multiple: true
       - name: Faults are noticed
         if: github.event_name == 'pull_request'
         env:
+          PLAN: ${{ needs.fault-plan.result }}
           FAULTS: ${{ needs.faults.result }}
-        run: test "$FAULTS" = success
+        run: tools/faults_gate.sh faults

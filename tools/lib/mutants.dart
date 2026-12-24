@@ -1,6 +1,8 @@
 /// Creates small faults in Dart source, to test whether the tests notice.
 library;
 
+import 'dart:math';
+
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
@@ -241,8 +243,26 @@ class Part {
     return Part(int.parse(number), int.parse(count));
   }
 
+  /// The parts for a list of [faults] faults: none for an empty list, and as
+  /// many as give each about [_faultsPerPart], up to [_maximumParts].
+  static List<Part> forFaults(int faults) {
+    final count = min((faults / _faultsPerPart).ceil(), _maximumParts);
+    return [
+      for (var number = 1; number <= count; number++) Part(number, count),
+    ];
+  }
+
+  /// A fault takes 10 to 19 seconds in CI, so that these take about 5 minutes.
+  static const _faultsPerPart = 20;
+
+  /// As many jobs as GitHub runs at the same time for this repository.
+  static const _maximumParts = 20;
+
   final int number;
   final int count;
+
+  @override
+  String toString() => '$number/$count';
 
   List<T> of<T>(List<T> all) => all.sublist(
     all.length * (number - 1) ~/ count,
