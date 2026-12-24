@@ -147,14 +147,6 @@ Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `St
 - **`StopWatch` is the `Stopwatch` of the SDK.**
 - **Tests with timers** need no real time: the scenario `debounce` shows how the port and upstream run on a time of their own.
 
-## The color theme: what is known
-
-Not started. Counted in upstream; what is said of the port is a proposal.
-
-- **`IColorTheme`** has 8 members. Most of the editor reads only `type` and `getColor`. `defines` is for the highlight of the current line, `getTokenStyleMetadata` and `semanticHighlighting` for semantic tokens, `tokenColorMap` for the view on the GPU; nothing in the editor reads `label` and `tokenFontMap`. `editor/common` needs it in `textModel.ts` (`getColor` of the decorations for the minimap and the overview ruler), `editorTheme.ts`, `viewEvents.ts`, `viewContext.ts` and `editorColorRegistry.ts`.
-- **`themeService.ts` and `colorRegistry.ts` each hold two things:** the types, and a registry with services, JSON schemas and CSS of the workbench. `textModel.ts` needs only the types with `isDark` of `theme.ts`. `editorColorRegistry.ts` needs `registerColor`, `registerThemingParticipant`, and some of the color ids in `theme/common/colors`; one of those, `editorFindMatchHighlight`, uses a transform of `colorUtils.ts`, `transparent`.
-- **`ColorValue` is a color, a text or a transform.** A text is a hexadecimal color if it starts with `#`, and otherwise the id of another color. That is a sealed class in Dart.
-
 ## URI, path and color
 
 - **`URI` is `ResourceUri`,** because `Uri` belongs to `dart:core`. `Uri` cannot take its place: it changes what it parses, and the editor compares the exact components and texts.

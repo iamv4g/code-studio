@@ -49,6 +49,7 @@ import { textModel, typing } from './textModel.js';
 import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
 import { textModelSearch } from './textModelSearch.js';
 import { rangePriorityQueue, textModelTokens, tokenizationStates } from './textModelTokens.js';
+import { colorValues, themeColors } from './themeColors.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
@@ -67,6 +68,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	charCode,
 	characterClassifier,
 	color,
+	colorValues,
 	columnRange,
 	contiguousTokens,
 	contiguousTokensStore,
@@ -115,6 +117,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textModelEvents,
 	textModelSearch,
 	textModelTokens,
+	themeColors,
 	tokenizationRegistry,
 	tokenizationStates,
 	uint,

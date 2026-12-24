@@ -51,6 +51,7 @@ import 'scenarios/text_model.dart';
 import 'scenarios/text_model_events.dart';
 import 'scenarios/text_model_search.dart';
 import 'scenarios/text_model_tokens.dart';
+import 'scenarios/theme_colors.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
 import 'scenarios/unicode.dart';
@@ -69,6 +70,7 @@ const scenarios = <Scenario>[
   CharCodeScenario(),
   CharacterClassifierScenario(),
   ColorScenario(),
+  ColorValuesScenario(),
   ColumnRangeScenario(),
   ContiguousTokensScenario(),
   ContiguousTokensStoreScenario(),
@@ -117,6 +119,7 @@ const scenarios = <Scenario>[
   TextModelEventsScenario(),
   TextModelSearchScenario(),
   TextModelTokensScenario(),
+  ThemeColorsScenario(),
   TokenizationRegistryScenario(),
   TokenizationStatesScenario(),
   UintScenario(),

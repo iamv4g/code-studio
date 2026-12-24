@@ -1726,6 +1726,33 @@
   "INotificationSourceFilter": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "INotificationService": {"members":12,"methods":10,"anonymous":0,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/platform/theme/common/colorRegistry.ts": {},
+ "src/vs/platform/theme/common/colorUtils.ts": {
+  "ColorContribution": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "ColorDefaults": {"members":4,"methods":0,"anonymous":231,"implementers":[],"pair":{},"others":{}},
+  "IColorRegistry": {"members":9,"methods":8,"anonymous":0,"implementers":["ColorRegistry"],"pair":{},"others":{}}
+ },
+ "src/vs/platform/theme/common/colors/baseColors.ts": {},
+ "src/vs/platform/theme/common/colors/editorColors.ts": {},
+ "src/vs/platform/theme/common/colors/inputColors.ts": {},
+ "src/vs/platform/theme/common/colors/listColors.ts": {},
+ "src/vs/platform/theme/common/colors/menuColors.ts": {},
+ "src/vs/platform/theme/common/colors/minimapColors.ts": {},
+ "src/vs/platform/theme/common/colors/miscColors.ts": {},
+ "src/vs/platform/theme/common/colors/quickpickColors.ts": {},
+ "src/vs/platform/theme/common/theme.ts": {},
+ "src/vs/platform/theme/common/themeService.ts": {
+  "ITokenStyle": {"members":5,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IColorTheme": {"members":8,"methods":3,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IFileIconTheme": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IProductIconTheme": {"members":1,"methods":1,"anonymous":0,"implementers":["UnthemedProductIconTheme"],"pair":{},"others":{}},
+  "ICssStyleCollector": {"members":1,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IThemingParticipant": {"members":0,"methods":1,"anonymous":14,"implementers":[],"pair":{},"others":{}},
+  "IThemeService": {"members":7,"methods":3,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IThemingRegistry": {"members":3,"methods":2,"anonymous":0,"implementers":["ThemingRegistry"],"pair":{},"others":{}},
+  "IPartsSplash": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IPartsSplashPartBounds": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/platform/undoRedo/common/undoRedo.ts": {
   "IResourceUndoRedoElement": {"members":7,"methods":2,"anonymous":0,"implementers":["SingleModelEditStackElement"],"pair":{},"others":{}},
   "IWorkspaceUndoRedoElement": {"members":9,"methods":4,"anonymous":0,"implementers":["MultiModelEditStackElement"],"pair":{},"others":{}},

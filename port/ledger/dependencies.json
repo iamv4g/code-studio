@@ -9124,6 +9124,99 @@
   "src/vs/platform/notification/common/notificationMessage.ts",
   "src/vs/platform/notification/common/notificationTelemetry.ts"
  ],
+ "src/vs/platform/theme/common/colorRegistry.ts": [
+  "src/vs/platform/theme/common/colorUtils.ts",
+  "src/vs/platform/theme/common/colors/baseColors.ts",
+  "src/vs/platform/theme/common/colors/chartsColors.ts",
+  "src/vs/platform/theme/common/colors/confettiColors.ts",
+  "src/vs/platform/theme/common/colors/editorColors.ts",
+  "src/vs/platform/theme/common/colors/inputColors.ts",
+  "src/vs/platform/theme/common/colors/listColors.ts",
+  "src/vs/platform/theme/common/colors/menuColors.ts",
+  "src/vs/platform/theme/common/colors/minimapColors.ts",
+  "src/vs/platform/theme/common/colors/miscColors.ts",
+  "src/vs/platform/theme/common/colors/quickpickColors.ts",
+  "src/vs/platform/theme/common/colors/searchColors.ts"
+ ],
+ "src/vs/platform/theme/common/colorUtils.ts": [
+  "src/vs/base/common/assert.ts",
+  "src/vs/base/common/async.ts",
+  "src/vs/base/common/color.ts",
+  "src/vs/base/common/event.ts",
+  "src/vs/base/common/jsonSchema.ts",
+  "src/vs/base/common/lifecycle.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/jsonschemas/common/jsonContributionRegistry.ts",
+  "src/vs/platform/registry/common/platform.ts",
+  "src/vs/platform/theme/common/themeService.ts"
+ ],
+ "src/vs/platform/theme/common/colors/baseColors.ts": [
+  "src/vs/base/common/color.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/theme/common/colorUtils.ts"
+ ],
+ "src/vs/platform/theme/common/colors/editorColors.ts": [
+  "src/vs/base/common/color.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/theme/common/colorUtils.ts",
+  "src/vs/platform/theme/common/colors/baseColors.ts",
+  "src/vs/platform/theme/common/colors/miscColors.ts"
+ ],
+ "src/vs/platform/theme/common/colors/inputColors.ts": [
+  "src/vs/base/common/color.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/theme/common/colorUtils.ts",
+  "src/vs/platform/theme/common/colors/baseColors.ts",
+  "src/vs/platform/theme/common/colors/editorColors.ts",
+  "src/vs/platform/theme/common/colors/listColors.ts"
+ ],
+ "src/vs/platform/theme/common/colors/listColors.ts": [
+  "src/vs/base/common/color.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/theme/common/colorUtils.ts",
+  "src/vs/platform/theme/common/colors/baseColors.ts",
+  "src/vs/platform/theme/common/colors/editorColors.ts"
+ ],
+ "src/vs/platform/theme/common/colors/menuColors.ts": [
+  "src/vs/nls.ts",
+  "src/vs/platform/theme/common/colorUtils.ts",
+  "src/vs/platform/theme/common/colors/baseColors.ts",
+  "src/vs/platform/theme/common/colors/inputColors.ts",
+  "src/vs/platform/theme/common/colors/listColors.ts"
+ ],
+ "src/vs/platform/theme/common/colors/minimapColors.ts": [
+  "src/vs/base/common/color.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/theme/common/colorUtils.ts",
+  "src/vs/platform/theme/common/colors/editorColors.ts",
+  "src/vs/platform/theme/common/colors/miscColors.ts"
+ ],
+ "src/vs/platform/theme/common/colors/miscColors.ts": [
+  "src/vs/base/common/color.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/theme/common/colorUtils.ts",
+  "src/vs/platform/theme/common/colors/baseColors.ts"
+ ],
+ "src/vs/platform/theme/common/colors/quickpickColors.ts": [
+  "src/vs/base/common/color.ts",
+  "src/vs/nls.ts",
+  "src/vs/platform/theme/common/colorUtils.ts",
+  "src/vs/platform/theme/common/colors/editorColors.ts",
+  "src/vs/platform/theme/common/colors/listColors.ts"
+ ],
+ "src/vs/platform/theme/common/theme.ts": [],
+ "src/vs/platform/theme/common/themeService.ts": [
+  "src/vs/base/common/codicons.ts",
+  "src/vs/base/common/color.ts",
+  "src/vs/base/common/event.ts",
+  "src/vs/base/common/lifecycle.ts",
+  "src/vs/platform/environment/common/environment.ts",
+  "src/vs/platform/instantiation/common/instantiation.ts",
+  "src/vs/platform/registry/common/platform.ts",
+  "src/vs/platform/theme/common/colorRegistry.ts",
+  "src/vs/platform/theme/common/iconRegistry.ts",
+  "src/vs/platform/theme/common/theme.ts"
+ ],
  "src/vs/platform/undoRedo/common/undoRedo.ts": [
   "src/vs/base/common/lifecycle.ts",
   "src/vs/base/common/uri.ts",
