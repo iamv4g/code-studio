@@ -38,14 +38,14 @@
 
 ## Indentation (`languages/autoIndent.ts`, `enterAction.ts`, `commands/`)
 
-- **`AutoIndent` is an object** with what upstream passes to each function: the strategy and the service with the rules of the languages. `IndentConverter` is a value with the options of the text, upstream each caller builds an object of two functions.
+- **`AutoIndent` is an object** with what upstream passes to each function: the strategy and the service with the rules of the languages. `IndentConverter` is a value with the options of the text, upstream each caller builds an object of functions. One of them, `normalizeIndentation`, is only for the caller itself, `cursorTypeEditOperations.ts`; nothing in `autoIndent.ts` calls it.
 - **`ProcessedIndentRulesSupport` keeps the line it was asked for last.** The search upwards asks each line about up to four rules, and upstream takes the brackets out of its strings and comments again for each.
-- **`IndentationContext` makes each text when it is read.** Upstream makes all three, also when the rule needs one. Making them also makes the tokens of the lines, and with several languages in a text the result depends on that; so `getIndentForEnter` reads the text behind the range first.
-- **The rules for Enter count only for the line directly below** in `getGoodIndentForLine`, as upstream. Its comment says that blank lines between do not matter, but its loop begins with the inherited line, which has text. Changing that needs the owner.
-- **`ColumnSelectionPasteCommand` can paste an empty line in overtype mode.** Upstream throws "Unexpected negative delta" there. A line without text replaces nothing but the selection.
-- **`SurroundSelectionCommand` can have one empty text**, as upstream, and also two: then nothing changes.
+- **`IndentationContext` makes each text when it is read.** Upstream makes all three, also when the rule needs one. Making them also makes the tokens of the lines, and with several languages in a text the result depends on that; so `getIndentForEnter` reads the text behind the range first, and `getIndentActionForType` makes the tokens of the line before it asks for the language.
+- **Open question: the rules for Enter count only for the line directly below** in `getGoodIndentForLine`, as upstream. Its comment says that blank lines between do not matter, but its loop begins with the inherited line, which nearly always has text. Try it in the installed VS Code when the commands that move and paste lines are ported; a change needs the owner.
+- **`ColumnSelectionPasteCommand` can paste an empty line in overtype mode.** Upstream throws "Unexpected negative delta" there if something is selected. A line without text replaces nothing but the selection.
+- **Each text of `SurroundSelectionCommand` can be empty.** Upstream allows that only for the one behind; without a text before, it changes the text and then throws while it looks for the selection. Nobody calls it so.
 - **`trimTrailingWhitespace` returns ranges**, upstream edits without a text.
-- **The scenario `indentation`** compares all of this with languages that contain each other, with lines whose tokens are not made yet, and with several cursors.
+- **The scenario `indentation`** compares all of this with languages that contain each other, with several cursors, and with lines whose tokens are not made yet: each function is sometimes the first that is called.
 - **Left out here:** what typing does with these, which comes with `cursorTypeEditOperations.ts`, and the commands of `contrib/indentation`. Their tests, and those of `cursor.test.ts`, come with them.
 
 ## Commands (`browser/editorExtensions.ts`)

@@ -121,8 +121,9 @@ class const InheritedIndent(
       );
 }
 
-/// Finds the indentation of lines with the rules of their language. Does
-/// nothing if [_autoIndent] is not [EditorAutoIndentStrategy.full].
+/// Finds the indentation of lines with the rules of their language. If
+/// [_autoIndent] is not [EditorAutoIndentStrategy.full], only
+/// [getIndentMetadata] has an answer.
 class const AutoIndent(
   final EditorAutoIndentStrategy _autoIndent,
   final ILanguageConfigurationService _languageConfigurationService,
@@ -379,15 +380,18 @@ class const AutoIndent(
     IndentConverter indentConverter,
     AutoClosingPairs autoClosingPairs,
   ) {
+    if (!(_autoIndent >= .full)) return null;
     final Range(startPosition: start, startLineNumber: lineNumber) = range;
-    final rules = _getRules(
-      model.getLanguageIdAtPosition(lineNumber, start.column),
-    );
-    if (rules == null) return null;
+    // This comes before the language at the range, because it makes the tokens
+    // of the line.
     if (isLanguageDifferentFromLineStart(model, start)) {
       // This line has mixed languages and indentation rules will not work
       return null;
     }
+    final rules = _getRules(
+      model.getLanguageIdAtPosition(lineNumber, start.column),
+    );
+    if (rules == null) return null;
 
     final context = IndentationContext(
       model,

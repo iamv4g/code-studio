@@ -643,4 +643,70 @@ void main() {
       configurations.dispose();
     }
   });
+
+  group('own tests', () {
+    void check(
+      List<String> lines, {
+      required int indentSize,
+      required String expected,
+    }) {
+      final line = lines.length;
+      testCommand(
+        lines,
+        Selection(line, 1, line, lines.last.length + 1),
+        (configurations, selection) => ShiftCommand(
+          selection,
+          configurations,
+          isUnshift: false,
+          indentConverter: IndentConverter(
+            tabSize: 4,
+            indentSize: indentSize,
+            insertSpaces: true,
+          ),
+          useTabStops: true,
+          autoIndent: .full,
+        ),
+        [...lines.take(line - 1), expected],
+        Selection(line, 1, line, expected.length + 1),
+        configuration: _docBlockComment,
+      );
+    }
+
+    test('the space before the star of a comment is not a part of a step', () {
+      check(['/**', ' * a'], indentSize: 4, expected: '     * a');
+      check(['x', ' * a'], indentSize: 4, expected: '    * a');
+    });
+
+    test('such spaces add up over the lines, from 0 to one step', () {
+      for (final (indentSize, lines, expected) in [
+        (
+          2,
+          ['/**', ' /**', ' /**', '     /**'],
+          ['  /**', '   /**', '   /**', '      /**'],
+        ),
+        // The end of a comment takes a space away.
+        (4, [' */', ' /**', ' * x'], ['    */', '    /**', '     * x']),
+      ]) {
+        testCommand(
+          lines,
+          Selection(1, 1, lines.length, lines.last.length + 1),
+          (configurations, selection) => ShiftCommand(
+            selection,
+            configurations,
+            isUnshift: false,
+            indentConverter: IndentConverter(
+              tabSize: 4,
+              indentSize: indentSize,
+              insertSpaces: true,
+            ),
+            useTabStops: true,
+            autoIndent: .full,
+          ),
+          expected,
+          Selection(1, 1, lines.length, expected.last.length + 1),
+          configuration: _docBlockComment,
+        );
+      }
+    });
+  });
 }

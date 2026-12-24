@@ -247,6 +247,8 @@ void main() {
       // The user has chosen another indentation.
       (['if (a)', '    '], '{', null),
       (['if (a)', '  b'], '{', null),
+      // Not a bracket that the editor closes.
+      (['if (a)', '  '], '(', null),
       (['a', '  '], '{', null),
       (['  '], '{', null),
     ]) {
@@ -263,6 +265,19 @@ void main() {
         reason: '$lines $character',
       );
     }
+  });
+
+  test('typing over a selection keeps the indentation', () {
+    expect(
+      autoIndent.getIndentActionForType(
+        createModel(['if (a)', '  ']),
+        const Range(2, 1, 2, 3),
+        '{',
+        _kConverter,
+        configurations.getLanguageConfiguration(_kLanguageId).autoClosingPairs,
+      ),
+      isNull,
+    );
   });
 
   test('what the rules say about a line', () {

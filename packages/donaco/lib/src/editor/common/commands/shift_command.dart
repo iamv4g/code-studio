@@ -46,7 +46,7 @@ class ShiftCommand(
         _selection.isEmpty &&
         switch (model.getLineContent(startLine)) {
           final line when _useTabStops => _whitespace.hasMatch(line),
-          final line => !_isUnshift && line.isEmpty,
+          final line => line.isEmpty,
         };
 
     // keep track of previous line's "miss-alignment"
@@ -131,9 +131,7 @@ class ShiftCommand(
     } else {
       builder.addEditOperation(range, text);
     }
-    if (lineNumber == _selection.startLineNumber &&
-        !_selection.isEmpty &&
-        (_useTabStops || !_isUnshift)) {
+    if (lineNumber == _selection.startLineNumber && !_selection.isEmpty) {
       // Force the startColumn to stay put because we're inserting after it
       _selectionStartColumnStaysPut = _selection.startColumn <= length + 1;
     }

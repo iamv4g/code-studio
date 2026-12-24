@@ -1,4 +1,5 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/base/common/strings.dart' as strings;
 import 'package:donaco/src/editor/common/commands/column_selection_paste_command.dart';
 import 'package:donaco/src/editor/common/commands/shift_command.dart';
 import 'package:donaco/src/editor/common/commands/surround_selection_command.dart';
@@ -111,8 +112,8 @@ final indentationLanguages = [
 /// shift, surround and trim lines or paste a block, in a text with two
 /// languages.
 ///
-/// It leaves out a block without a character that is pasted in the mode that
-/// overwrites, for which upstream throws.
+/// Upstream throws for a block without a character that is pasted in the mode
+/// that overwrites. Its mode that inserts takes the place there.
 class IndentationScenario extends Scenario {
   const IndentationScenario();
 
@@ -123,6 +124,7 @@ class IndentationScenario extends Scenario {
     ...['begin', 'end', 'else', 'return x', 'if x', 'if', 'x', 'y end'],
     ...['"{" + x', '`(` {', '<if (x)', '<begin', '>', '<', 'a < b {', ''],
     ...['', '', 'const a = {', 'bebegingin', '"bebegingin', 'Việt {', '😀 =>'],
+    ...['a <b> c', '} =>', '`x', '"x', '\u00a0', '/**'],
   ];
   static const _ends = [
     '',
@@ -152,19 +154,36 @@ class IndentationScenario extends Scenario {
             pick(_starts) +
             pick(_ends),
     ];
+    final converter = IndentConverter(
+      tabSize: 1 + rng.below(8),
+      indentSize: 1 + rng.below(8),
+      insertSpaces: rng.below(2) == 0,
+    );
+    if (rng.below(4) == 0) {
+      // A line below a condition, for the bracket that opens its block.
+      final line = '$indent${pick(const ['if (x)', 'x =>'])}';
+      lines
+        ..add(line)
+        ..add(converter.shiftIndent(strings.getLeadingWhitespace(line)));
+    }
+    var length = 0;
+    final ends = [for (final line in lines) (length += line.length + 1) - 1];
     return {
       'lines': lines,
       'languages': [
         for (var i = 0; i < 2; i++) rng.below(8) < 6 ? rng.below(2) : 2 + i,
       ],
-      'tabSize': 1 + rng.below(8),
-      'indentSize': 1 + rng.below(8),
-      'insertSpaces': rng.below(2) == 0,
+      'tabSize': converter.tabSize,
+      'indentSize': converter.indentSize,
+      'insertSpaces': converter.insertSpaces,
       'autoIndent': rng.below(4) > 0 ? 4 : rng.below(5),
       'useTabStops': rng.below(3) > 0,
       'character': pick(const ['}', '{', '(', ')', 'd', 'e', 'x', ' ', '*']),
       'indentation': pick(_indents),
       'tokenized': rng.below(12),
+      'first': rng.below(8),
+      // Otherwise the commands see lines without tokens.
+      'describes': rng.below(3) > 0,
       'kind': rng.below(8),
       'flag': rng.below(2) == 0,
       'texts': [
@@ -172,7 +191,14 @@ class IndentationScenario extends Scenario {
           pick(const ['', 'a', '(', 'one', '\t', '😀', 'việt', '日本']),
       ],
       'offsets': [
-        for (var i = 2 * (1 + rng.below(3)); i > 0; i--) rng.below(200),
+        for (var i = 1 + rng.below(3); i > 0; i--)
+          ...switch (rng.below(4)) {
+            // A cursor at the end of the text or of any line. The second number
+            // makes the selection empty.
+            0 => [length - 1, 0],
+            1 => [pick(ends), 0],
+            _ => [rng.below(200), rng.below(200)],
+          },
       ],
     };
   }
@@ -236,60 +262,63 @@ class IndentationScenario extends Scenario {
       final outer = service.getLanguageConfiguration('outer');
       List<Object?> describe(Selection selection) {
         final line = selection.startLineNumber;
-        // In the order of upstream: some of these make the tokens of lines.
-        final inherited = [
-          for (final honors in [true, false])
-            switch (indents.getInheritIndentForLine(
-              view,
-              line,
-              honorIntentionalIndent: honors,
-            )) {
-              final result? => [
-                result.indentation,
-                result.indents,
-                result.lineNumber,
-              ],
-              null => null,
-            },
-        ];
-        final language = model.getLanguageIdAtPosition(line, 1);
-        final enter = indents.getIndentForEnter(model, selection, converter);
-        final action = getEnterAction(autoIndent, model, selection, service);
-        final context = IndentationContext(model, selection, service);
-        final processed = switch (outer.indentRulesSupport) {
-          final rules? => ProcessedIndentRulesSupport(view, rules, service),
-          null => null,
-        };
-        return [
-          inherited,
-          indents.getGoodIndentForLine(view, language, line, converter),
-          if (enter == null) null else [enter.beforeEnter, enter.afterEnter],
-          indents.getIndentActionForType(
+        final parts = <Object? Function()>[
+          () => [
+            for (final honors in [true, false])
+              switch (indents.getInheritIndentForLine(
+                view,
+                line,
+                honorIntentionalIndent: honors,
+              )) {
+                final result? => [
+                  result.indentation,
+                  result.indents,
+                  result.lineNumber,
+                ],
+                null => null,
+              },
+          ],
+          () => indents.getGoodIndentForLine(
+            view,
+            model.getLanguageIdAtPosition(line, 1),
+            line,
+            converter,
+          ),
+          () =>
+              switch (indents.getIndentForEnter(model, selection, converter)) {
+                final enter? => [enter.beforeEnter, enter.afterEnter],
+                null => null,
+              },
+          () => indents.getIndentActionForType(
             model,
             selection,
             input['character']! as String,
             converter,
             outer.autoClosingPairs,
           ),
-          if (action == null)
-            null
-          else
-            [
+          () => switch (getEnterAction(autoIndent, model, selection, service)) {
+            final action? => [
               action.indentAction.index,
               action.appendText,
               action.removeText,
               action.indentation,
             ],
-          indents.getIndentMetadata(model, line)?.value,
-          [
-            context.beforeRangeText,
-            context.afterRangeText,
-            context.previousLineText,
-          ],
-          if (processed == null)
-            null
-          else
-            [
+            null => null,
+          },
+          () => indents.getIndentMetadata(model, line)?.value,
+          () {
+            final context = IndentationContext(model, selection, service);
+            return [
+              context.beforeRangeText,
+              context.afterRangeText,
+              context.previousLineText,
+            ];
+          },
+          () {
+            final rules = outer.indentRulesSupport;
+            if (rules == null) return null;
+            final processed = ProcessedIndentRulesSupport(view, rules, service);
+            return [
               for (final indentation in [null, input['indentation']! as String])
                 [
                   processed.shouldIncrease(line, indentation),
@@ -297,21 +326,28 @@ class IndentationScenario extends Scenario {
                   processed.shouldIgnore(line, indentation),
                   processed.shouldIndentNextLine(line, indentation),
                 ],
-            ],
+            ];
+          },
+        ];
+        // Each of them is sometimes the first one and makes the tokens.
+        final first = input['first']! as int;
+        return [
+          for (var i = 0; i < parts.length; i++)
+            parts[(first + i) % parts.length](),
         ];
       }
 
-      final rules = selections.map(describe).toList();
+      final rules = input['describes']! as bool
+          ? selections.map(describe).toList()
+          : null;
       // Upstream fails with nothing before the selection, which nobody asks for.
       final surrounding = texts.first.isEmpty ? '(' : texts.first;
       final after = executeCommands(model, selections, [
         for (final selection in selections)
           switch (input['kind']! as int) {
-            0 => TrimTrailingWhitespaceCommand(
-              selection,
-              const [],
-              trimInRegexesAndStrings: flag,
-            ),
+            0 => TrimTrailingWhitespaceCommand(selection, [
+              for (final selection in selections) selection.position,
+            ], trimInRegexesAndStrings: flag),
             1 => SurroundSelectionCommand(
               selection,
               surrounding,

@@ -149,4 +149,68 @@ void main() {
       (range: const Range(3, 3, 3, 5), text: null, forceMoveMarkers: false),
     ]);
   });
+
+  group('own tests', () {
+    test('the command keeps the white space before a cursor', () {
+      final model = createTextModel('a   ');
+      addTearDown(model.dispose);
+      expect(
+        getEditOperations(
+          model,
+          TrimTrailingWhitespaceCommand(const Selection(1, 1, 1, 1), const [
+            Position(1, 3),
+          ], trimInRegexesAndStrings: true),
+        ),
+        [(range: const Range(1, 3, 1, 5), text: null, forceMoveMarkers: false)],
+      );
+    });
+
+    test('asks for the token at the second blank, as upstream', () {
+      const languageId = 'testLanguageId';
+      final codec = TestLanguageIdCodec();
+      int metadata(StandardTokenType type) =>
+          codec.encodeLanguageId(languageId).value |
+          type.index << kTokenTypeOffset;
+      for (final (first, second, expected) in [
+        (
+          StandardTokenType.string,
+          StandardTokenType.other,
+          [const Range(1, 2, 1, 5)],
+        ),
+        (StandardTokenType.other, StandardTokenType.string, <Range>[]),
+        (StandardTokenType.other, StandardTokenType.regEx, <Range>[]),
+        (
+          StandardTokenType.other,
+          StandardTokenType.comment,
+          [const Range(1, 2, 1, 5)],
+        ),
+      ]) {
+        final registration = tokenizationRegistry.register(
+          languageId,
+          TestTokenizationSupport(
+            (_, state) => (
+              tokens: [0, metadata(first), 2, metadata(second)],
+              endState: state,
+            ),
+          ),
+        );
+        final model = createTextModel(
+          'a   ',
+          languageId: languageId,
+          languageIdCodec: codec,
+        );
+        model.tokenization.forceTokenization(1);
+        expect(
+          trimTrailingWhitespace(
+            model,
+            const [],
+            trimInRegexesAndStrings: false,
+          ),
+          expected,
+        );
+        model.dispose();
+        registration.dispose();
+      }
+    });
+  });
 }

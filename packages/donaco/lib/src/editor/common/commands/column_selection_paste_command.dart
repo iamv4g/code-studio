@@ -48,6 +48,8 @@ class const ColumnSelectionPasteCommand(
         visibleColumn,
         _tabSize,
       );
+      // Not a positive number if the line reaches the column, for which there is
+      // no space either.
       final missing = column == content.length + 1
           ? visibleColumn -
                 cursor_columns.visibleColumnFromColumn(
@@ -60,7 +62,7 @@ class const ColumnSelectionPasteCommand(
         model,
         builder,
         Range(lineNumber, column, lineNumber, column),
-        '${' ' * math.max(0, missing)}$line',
+        '${' ' * missing}$line',
       );
     }
   }

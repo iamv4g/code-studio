@@ -99,6 +99,10 @@ interface Input {
 	character: string;
 	indentation: string;
 	tokenized: number;
+	/** Which of the functions is called first. */
+	first: number;
+	/** Whether they are called at all. */
+	describes: boolean;
 	kind: number;
 	flag: boolean;
 	texts: string[];
@@ -137,38 +141,45 @@ export function indentation(input: Input): unknown {
 			trackSelection: () => '',
 		} as any);
 
-		const rules = selections.map(selection => {
+		const rules = !input.describes ? null : selections.map(selection => {
 			const line = selection.startLineNumber;
 			const range = Range.lift(selection);
-			const inherited = [true, false].map(honor => {
-				const result = getInheritIndentForLine(autoIndent, model, line, honor, service);
-				return result && [result.indentation, result.action !== null, result.line ?? null];
-			});
-			const language = model.getLanguageIdAtPosition(line, 1);
-			const enter = getIndentForEnter(autoIndent, model, range, converter, service);
-			const action = getEnterAction(autoIndent, model, range, service);
-			const context = new IndentationContextProcessor(model, service).getProcessedTokenContextAroundRange(range);
-			const good = getGoodIndentForLine(autoIndent, model, language, line, converter, service);
-			const support = resolved[0].indentRulesSupport;
-			const processed = support && new ProcessedIndentRulesSupport(model, support, service);
-			return [
-				inherited,
-				good,
-				enter && [enter.beforeEnter, enter.afterEnter],
-				getIndentActionForType({ autoIndent, autoClosingPairs: resolved[0].getAutoClosingPairs() } as any, model, range, input.character, converter, service),
-				action && [action.indentAction, action.appendText, action.removeText, action.indentation],
-				getIndentMetadata(model, line, service),
-				[context.beforeRangeProcessedTokens, context.afterRangeProcessedTokens, context.previousLineProcessedTokens].map(tokens => tokens.getLineContent()),
-				processed ? [undefined, input.indentation].map(indentation => [
-					processed.shouldIncrease(line, indentation), processed.shouldDecrease(line, indentation),
-					processed.shouldIgnore(line, indentation), processed.shouldIndentNextLine(line, indentation),
-				]) : null,
+			const parts: (() => unknown)[] = [
+				() => [true, false].map(honor => {
+					const result = getInheritIndentForLine(autoIndent, model, line, honor, service);
+					return result && [result.indentation, result.action !== null, result.line ?? null];
+				}),
+				() => getGoodIndentForLine(autoIndent, model, model.getLanguageIdAtPosition(line, 1), line, converter, service),
+				() => {
+					const enter = getIndentForEnter(autoIndent, model, range, converter, service);
+					return enter && [enter.beforeEnter, enter.afterEnter];
+				},
+				() => getIndentActionForType({ autoIndent, autoClosingPairs: resolved[0].getAutoClosingPairs() } as any, model, range, input.character, converter, service),
+				() => {
+					const action = getEnterAction(autoIndent, model, range, service);
+					return action && [action.indentAction, action.appendText, action.removeText, action.indentation];
+				},
+				() => getIndentMetadata(model, line, service),
+				() => {
+					const context = new IndentationContextProcessor(model, service).getProcessedTokenContextAroundRange(range);
+					return [context.beforeRangeProcessedTokens, context.afterRangeProcessedTokens, context.previousLineProcessedTokens].map(tokens => tokens.getLineContent());
+				},
+				() => {
+					const support = resolved[0].indentRulesSupport;
+					const processed = support && new ProcessedIndentRulesSupport(model, support, service);
+					return processed ? [undefined, input.indentation].map(indentation => [
+						processed.shouldIncrease(line, indentation), processed.shouldDecrease(line, indentation),
+						processed.shouldIgnore(line, indentation), processed.shouldIndentNextLine(line, indentation),
+					]) : null;
+				},
 			];
+			// Each of them is sometimes the first one and makes the tokens.
+			return parts.map((_, i) => parts[(input.first + i) % parts.length]());
 		});
 
 		const commands = selections.map((selection): ICommand => {
 			switch (input.kind) {
-				case 0: return new TrimTrailingWhitespaceCommand(selection, [], input.flag);
+				case 0: return new TrimTrailingWhitespaceCommand(selection, selections.map(selection => selection.getPosition()), input.flag);
 				case 1: return new SurroundSelectionCommand(selection, input.texts[0] || '(', input.texts[1] ?? '');
 				case 2: return new CompositionSurroundSelectionCommand(selection.getPosition(), input.texts[0] || '(', input.texts[1] ?? '');
 				// Upstream throws for an empty block in this mode, see port/notes/cursor.md.
