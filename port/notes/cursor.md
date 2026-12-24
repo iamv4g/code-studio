@@ -11,7 +11,7 @@
 - **`layoutInfo` has only the width and the height of the editor.** The place of its parts comes with the view, and the options that decide about it.
 - **`wordSegmenterLocales` keeps a locale if `WordCharacterClassifier.createSegmenter` has something for it**, upstream if `Intl.Segmenter` does. Without the function the option is empty.
 - The option has no text for a settings page and no JSON schema. They are upstream's for `package.json` of VS Code.
-- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `columnSelection`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`.
+- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `columnSelection`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `tabFocusMode`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`.
 
 ## Configuration (`cursorCommon.ts`)
 
@@ -46,7 +46,7 @@
 - **Each text of `SurroundSelectionCommand` can be empty.** Upstream allows that only for the one behind; without a text before, it changes the text and then throws while it looks for the selection. Nobody calls it so.
 - **`trimTrailingWhitespace` returns ranges**, upstream edits without a text.
 - **The scenario `indentation`** compares all of this with languages that contain each other, with several cursors, and with lines whose tokens are not made yet: each function is sometimes the first that is called.
-- **Left out here:** the commands of `contrib/indentation`. Their tests, and those of `cursor.test.ts`, come with them.
+- **Left out here:** the commands of `contrib/indentation`, with their tests.
 
 ## Typing (`cursorTypeOperations.ts`, `cursorTypeEditOperations.ts`)
 
@@ -82,4 +82,18 @@
 - **`viewPortIfOutside` takes the last line that can be seen for one that cannot**, as upstream.
 - **`ICursorViewModel` has what the commands ask of the view model.** `IViewModel` takes it over when it is ported.
 - **The scenario `cursorCommands` runs upstream's own commands**, which are loaded in Node with stand-ins for what they expect of a page, in `parity/upstream/browserStandIns.ts`. The keys in `core_commands_test.dart` are what upstream's registry has on each system.
-- **Left out:** the commands that scroll and `revealLine`, which come with the view, and those that type and delete, which come with `cursor.ts`.
+- **The commands that type and delete are `CoreEditingCommands`.** What a key types is no command; the view gives it to the controller.
+- **`tabFocusMode` is an option of the editor only.** Upstream also has a command that switches it for all editors at once, which here is left to the application.
+- **Left out:** the commands that scroll and `revealLine`, which come with the view.
+
+## The controller (`cursor.ts`)
+
+- **`CursorsController` gets a collector for the events with each call that can change something,** as upstream. Who calls it sends them when the change is complete. The view model does that in stage 5; in the tests it is `TestViewModel`.
+- **Only the events that the cursors send are there,** in `view_events.dart` and `view_model_event_dispatcher.dart`, as sealed classes. The rest comes with the view model. An event to scroll is one of two classes, for a place or for selections; upstream has one with two fields, of which one is null.
+- **A call always says who asks for it.** Upstream lets the source be missing and takes `'keyboard'` then in some places only.
+- **`restoreSelections` takes selections.** There is no `saveState`: the selections of the editor are the state. Upstream stores each with a flag that it does not read.
+- **`cursorColumnSelectData` is a property.** After every other change of the cursors it stands for the primary cursor, as upstream.
+- **The closing characters that the editor has typed** are decorations, and are compared with the sorted selections in one pass.
+- **`executeEdits` finds the pair in a suggestion or a snippet** by the last closing character in its text, as upstream, also if that belongs to another pair in the text.
+- **The scenario `cursorController` runs whole steps of a user** next to upstream: keys, input methods, pasting, commands, undo, changes from outside, options, another wrapping and injected text. It compares every event. It leaves out a block without any text, see "Indentation".
+- **What waits for the view model:** 11 tests of `cursor.test.ts` and one of `columnSelectionPaste.test.ts` with lines that wrap. The scenario has such lines, with a view of its own.

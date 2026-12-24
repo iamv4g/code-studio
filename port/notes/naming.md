@@ -294,4 +294,10 @@ To find the Dart form of an upstream call:
 | `EditorContextKeys.writable` and other preconditions | `command.isEnabled(editor)` |
 | `KeyMod.CtrlCmd \| KeyCode.LeftArrow` | `KeyPress(.leftArrow, ctrlCmd: true)` |
 | `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent` | `CursorPositionChangedEvent`, `CursorSelectionChangedEvent` |
+| `cursors.getSelections()`, `getCursorStates()`, `getPrimaryCursorState()`, `getAutoClosedCharacters()` | `cursors.selections`, `cursorStates`, `primaryCursorState`, `autoClosedCharacters` |
+| `cursors.setHasFocus(true)`, `setPrevEditOperationType(type)`, `setCursorColumnSelectData(data)` | `cursors.hasFocus = true`, `prevEditOperationType = type`, `cursorColumnSelectData = data` |
+| `cursors.saveState()`, `restoreState(events, states)` | `cursors.selections`, `restoreSelections(events, selections)` |
+| `cursors.type(events, text, source?)` and the others whose source can be missing | the source is always given: `kKeyboardSource`, `kProgramSource` or a text |
+| `CoreEditingCommands.DeleteLeft.runCoreEditingCommand(editor, viewModel, args)` | `CoreEditingCommands.deleteLeft.execute(editor, null)` |
+| `new ViewRevealRangeRequestEvent(source, minimal, range, selections, ...)` | `ViewRevealRangeRequestEvent`, or `ViewRevealSelectionsRequestEvent` for selections |
 | `helper.getInverseEditOperations()`, `command.insertsAutoWhitespace?` | `helper.inverseEditOperations`, `command.insertsAutoWhitespace`, never null |
