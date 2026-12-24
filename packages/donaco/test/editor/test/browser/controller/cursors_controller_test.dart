@@ -5,12 +5,15 @@ import 'package:donaco/src/editor/common/cursor/cursor.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/languages/modes_registry.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model_event_dispatcher.dart';
 import 'package:test/test.dart';
 
+import '../../common/modes/test_language_configuration_service.dart';
+import '../../common/test_text_model.dart';
 import '../test_code_editor.dart';
 
 /// What `cursor.test.ts` does not cover of the controller. The scenario
@@ -610,6 +613,46 @@ void main() {
       });
     });
 
+    test('knows the pairs of very many cursors', () {
+      // From 1000 edits on the model makes one of them if nobody tracks them.
+      const count = 1100;
+      final closed = <Range>[];
+      withTestCodeEditor('\n' * (count - 1), configuration: _kPairs, (editor) {
+        editor
+          ..viewModel.options = EditorOptions(multiCursorLimit: count)
+          ..selections = [for (var i = 1; i <= count; i++) _at(i, 1)]
+          ..executeEdits(
+            'suggest',
+            [
+              for (var i = 1; i <= count; i++)
+                SingleEditOperation(range: Range(i, 1, i, 1), text: 'f()'),
+            ],
+            [for (var i = 1; i <= count; i++) _at(i, 3)],
+          );
+        closed.addAll(editor.viewModel.cursorAutoClosedCharacters);
+      });
+      expect(closed, [for (var i = 1; i <= count; i++) Range(i, 3, i, 4)]);
+    });
+
+    test('works inside of another edit', () {
+      final errors = _collectErrors();
+      withTestCodeEditor('', (editor) {
+        IDisposable? listener;
+        listener = editor.model.onDidChangeContent.listen((_) {
+          listener?.dispose();
+          editor.executeEdits(
+            'test',
+            [const SingleEditOperation(range: Range(1, 1, 1, 1), text: '-')],
+            [_at(1, 2)],
+          );
+        });
+        editor.viewModel.type('ab', 'keyboard');
+        expect(editor.value, '-ba');
+        // Upstream follows the text again too early and reports an error.
+        expect(errors, isEmpty);
+      });
+    });
+
     test('leaves the list of the caller as it is', () {
       withTestCodeEditor('', configuration: _kPairs, (editor) {
         final edits = [
@@ -768,7 +811,11 @@ void main() {
                 'version 1 to 1, keyboard, notSet',
           ],
         );
-        editor.viewModel.compositionType('', replaceNextCharCount: 1);
+        editor.viewModel.compositionType('', positionDelta: 2);
+        expect(editor.selection, _at(1, 4));
+        editor
+          ..selection = _at(1, 2)
+          ..viewModel.compositionType('', replaceNextCharCount: 1);
         expect(editor.value, 'ac');
         editor.viewModel.compositionType('', replacePrevCharCount: 1);
         expect(editor.value, 'c');
@@ -777,6 +824,18 @@ void main() {
   });
 
   group('typing', () {
+    test('after a change that the cursors do not know they are moved', () {
+      withTestCodeEditor(_kText, (editor) {
+        editor
+          ..selection = _at(3, 4)
+          ..model.unregisterViewModel(editor.viewModel)
+          ..model.setValue('one')
+          ..viewModel.type('x', 'keyboard');
+        expect(editor.value, 'onex');
+        expect(editor.selection, _at(1, 5));
+      });
+    });
+
     test('the keyboard types one character after the other', () {
       withTestCodeEditor('', configuration: _kPairs, (editor) {
         editor.viewModel.type('(😀)', 'keyboard');
@@ -791,6 +850,88 @@ void main() {
         expect(editor.value, '(');
       });
     });
+  });
+
+  test('each edit says what it is', () {
+    withTestCodeEditor('ab', (editor) {
+      final viewModel = editor.viewModel;
+      String reasonOf(void Function() edit) {
+        final reasons = <String>[];
+        final listener = editor.model.onDidChangeContent.listen(
+          (event) => reasons.addAll([
+            for (final reason in event.detailedReasons) reason.toKey(0),
+          ]),
+        );
+        edit();
+        listener.dispose();
+        return reasons.single;
+      }
+
+      String cursor(String kind, String source) =>
+          'source:cursor-kind:$kind-detailedSource:$source';
+      const command = ReplaceCommand(Range(1, 1, 1, 1), 'x');
+      expect(
+        [
+          reasonOf(() => viewModel.type('x', 'keyboard')),
+          reasonOf(() => viewModel.type('x', 'api')),
+          reasonOf(() => viewModel.paste('x')),
+          reasonOf(viewModel.cut),
+          reasonOf(() => viewModel.compositionType('x')),
+          reasonOf(() => viewModel.executeCommand(command, 'one')),
+          reasonOf(() => viewModel.executeCommands([command], 'all')),
+          reasonOf(
+            () => viewModel.executeEdits(
+              'test',
+              const [SingleEditOperation(range: Range(1, 1, 1, 1), text: 'x')],
+              (_) => null,
+              .snippet,
+            ),
+          ),
+        ],
+        [
+          cursor('type', 'keyboard'),
+          cursor('type', 'api'),
+          cursor('paste', 'keyboard'),
+          cursor('cut', 'keyboard'),
+          cursor('compositionType', 'keyboard'),
+          cursor('executeCommand', 'one'),
+          cursor('executeCommands', 'all'),
+          'source:snippet',
+        ],
+      );
+    });
+    withTestCodeEditor('', configuration: _kPairs, (editor) {
+      editor.viewModel
+        ..startComposition()
+        ..type('x', 'keyboard')
+        ..compositionType('(', replacePrevCharCount: 1);
+      final reasons = <String>[];
+      editor.model.onDidChangeContent.listen(
+        (event) => reasons.add(event.detailedReasons.single.toKey(0)),
+      );
+      editor.viewModel.endComposition();
+      expect(reasons, [
+        'source:cursor-kind:compositionEnd-detailedSource:keyboard',
+      ]);
+    });
+  });
+
+  test('nothing stays in the text when the editor goes away', () {
+    final configurations = TestLanguageConfigurationService();
+    addTearDown(configurations.dispose);
+    addTearDown(configurations.register(kPlaintextLanguageId, _kPairs).dispose);
+    final model = createTextModel(
+      'ab',
+      languageConfigurationService: configurations,
+    );
+    addTearDown(model.dispose);
+    final editor = TestCodeEditor(model, configurations)
+      ..selection = _at(1, 3)
+      ..viewModel.type('(', 'keyboard');
+    expect(editor.viewModel.cursorAutoClosedCharacters, isNotEmpty);
+    expect(model.getAllDecorations(), isNotEmpty);
+    editor.dispose();
+    expect(model.getAllDecorations(), isEmpty);
   });
 
   test('where a selection of columns goes from and to', () {

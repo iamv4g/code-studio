@@ -432,7 +432,7 @@ src/vs/editor/common/viewModel/viewModelDecoration.ts	donaco	todo	79
 src/vs/editor/common/viewModel/viewModelDecorations.ts	donaco	todo	193			
 src/vs/editor/common/viewModel/viewModelImpl.ts	donaco	todo	1479			
 src/vs/editor/common/viewModel/viewModelLines.ts	donaco	todo	1306			
-src/vs/editor/common/viewModelEventDispatcher.ts	donaco	partial	591	packages/donaco/lib/src/editor/common/view_model_event_dispatcher.dart	packages/donaco/test/editor/test/browser/controller/cursors_controller_test.dart	Only the collector and the events that the cursors send. Open: the dispatcher and the rest of the events, with the view model in stage 5
+src/vs/editor/common/viewModelEventDispatcher.ts	donaco	partial	591	packages/donaco/lib/src/editor/common/view_model_event_dispatcher.dart	packages/donaco/test/editor/test/browser/controller/cursors_controller_test.dart	Only the collector and the events of the cursors and their edits. Open: the dispatcher and the rest of the events, with the view model in stage 5
 src/vs/editor/contrib/anchorSelect/browser/anchorSelect.ts	tbd	todo	179			
 src/vs/editor/contrib/bracketMatching/browser/bracketMatching.ts	tbd	todo	429			
 src/vs/editor/contrib/caretOperations/browser/caretOperations.ts	tbd	todo	62			

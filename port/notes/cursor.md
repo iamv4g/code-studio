@@ -89,11 +89,12 @@
 ## The controller (`cursor.ts`)
 
 - **`CursorsController` gets a collector for the events with each call that can change something,** as upstream. Who calls it sends them when the change is complete. The view model does that in stage 5; in the tests it is `TestViewModel`.
-- **Only the events that the cursors send are there,** in `view_events.dart` and `view_model_event_dispatcher.dart`, as sealed classes. The rest comes with the view model. An event to scroll is one of two classes, for a place or for selections; upstream has one with two fields, of which one is null.
+- **Only the events that the cursors send are there,** in `view_events.dart` and `view_model_event_dispatcher.dart`, as sealed classes, and `ReadOnlyEditAttemptEvent`, which the view model sends in place of an edit. The rest comes with the view model. An event to scroll is one of two classes, for a place or for selections; upstream has one with two fields, of which one is null.
 - **A call always says who asks for it.** Upstream lets the source be missing and takes `'keyboard'` then in some places only.
 - **`restoreSelections` takes selections.** There is no `saveState`: the selections of the editor are the state. Upstream stores each with a flag that it does not read.
 - **`cursorColumnSelectData` is a property.** After every other change of the cursors it stands for the primary cursor, as upstream.
 - **The closing characters that the editor has typed** are decorations, and are compared with the sorted selections in one pass.
+- **`executeEdits` inside of another edit leaves that one as it is.** A listener of the text can call it while the keyboard types. Upstream then takes the outer edit for finished: the cursors follow the text during the rest of it, which goes wrong with one error that is reported. The text, the cursors, the events and the reasons are the same.
 - **`executeEdits` finds the pair in a suggestion or a snippet** by the last closing character in its text, as upstream, also if that belongs to another pair in the text.
 - **The scenario `cursorController` runs whole steps of a user** next to upstream: keys, input methods, pasting, commands, undo, changes from outside, options, another wrapping and injected text. It compares every event. It leaves out a block without any text, see "Indentation".
 - **What waits for the view model:** 11 tests of `cursor.test.ts` and one of `columnSelectionPaste.test.ts` with lines that wrap. The scenario has such lines, with a view of its own.

@@ -15,7 +15,8 @@ class ViewModelEventsCollector() {
 
 /// Something that the editor tells others.
 ///
-/// Only what the cursors send. The rest comes with the view model.
+/// Only what the edits and moves of the cursors lead to. The rest comes with the
+/// view model.
 sealed class const OutgoingViewModelEvent();
 
 class const CursorStateChangedEvent({
