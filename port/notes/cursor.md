@@ -16,7 +16,7 @@
 ## Configuration (`cursorCommon.ts`)
 
 - **`CursorConfiguration` takes the computed options**, not the whole configuration of an editor, of which it reads nothing else.
-- **`shouldRecreate` does not know `stickyTabStops`**, as upstream. So a change of it has no effect in an open editor before something else makes a new configuration, which was seen in VS Code 1.151.1.
+- **A change of `stickyTabStops` applies at once.** This is a deliberate difference that a user can see, and the owner agreed to it. Upstream's `shouldRecreate` does not know the option, so in VS Code 1.151.1 a change has no effect in an open editor before something else makes a new configuration. Seen there with 8 spaces and a tab size of 4: after the option was switched on, `cursorRight` from column 1 went to 2, and to 5 only after `wordSeparators` changed as well or the text was opened again. The control was `useTabStops`, which `shouldRecreate` knows: it applied at once.
 - **`copyWithSyntaxHighlighting` is not part of the configuration.** Upstream has it there, but nothing reads it: `clipboardUtils.ts` asks the view model for the option.
 - **The height of a page counts a line of 0 pixels as one of 1.** Only the default of the option `fontInfo` has such a font; one that was measured has at least 8 pixels before the zoom. Upstream divides by 0 there, and Dart has no whole number for the result.
 - **`PartialCursorState` is a sealed class.** A state has the side of the text, that of the view or both, as each member of upstream's union. Only `Cursor.setState` takes the two apart, and does nothing without both.

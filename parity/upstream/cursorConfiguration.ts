@@ -71,7 +71,8 @@ export function cursorConfiguration(input: Input): unknown {
 		ported.map(name => name === 'layoutInfo'
 			? (['width', 'height'] as const).some(side => layout[side] !== changed.get(EditorOption.layoutInfo)[side])
 			: event !== null && event.hasChanged(EditorOption[name])),
-		event !== null && CursorConfiguration.shouldRecreate(event),
+		// Upstream leaves stickyTabStops out, which the port does not; see port/notes/cursor.md.
+		event !== null && (CursorConfiguration.shouldRecreate(event) || event.hasChanged(EditorOption.stickyTabStops)),
 		[
 			config.readOnly, config.tabSize, config.indentSize, config.insertSpaces, config.stickyTabStops,
 			config.pageSize, config.lineHeight, config.typicalHalfwidthCharacterWidth, config.useTabStops,

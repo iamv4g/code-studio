@@ -273,6 +273,26 @@ void main() {
     expect(cursors.getViewPositions(), const [Position(1, 1)]);
   });
 
+  test('sticky tab stops that are switched on while the editor is open', () {
+    create('        x');
+    final options = compute(EditorOptions(stickyTabStops: true));
+    final event = options.changesFrom(compute(EditorOptions()))!;
+    expect(CursorConfiguration.shouldRecreate(event), true);
+    config = CursorConfiguration(
+      model.languageId,
+      model.options,
+      options,
+      config.languageConfigurationService,
+    );
+    cursors.updateContext(
+      CursorContext(model, model, IdentityCoordinatesConverter(model), config),
+    );
+    moveAll(
+      (moves, state) => moves.moveRight(state, 1, inSelectionMode: false),
+    );
+    expect(cursors.getViewPositions(), const [Position(1, 5)]);
+  });
+
   test('a page has at least one line', () {
     create('');
     // 100 pixels have 5 lines of 19.
@@ -284,12 +304,8 @@ void main() {
   });
 
   test('which options need a new configuration', () {
-    // The first is missing upstream; see port/notes/cursor.md. The second is
-    // not part of the configuration.
-    const without = <EditorOption<Object?>>{
-      .stickyTabStops,
-      .copyWithSyntaxHighlighting,
-    };
+    // It is not part of the configuration.
+    const without = <EditorOption<Object?>>{.copyWithSyntaxHighlighting};
     for (final option in EditorOption.values) {
       expect(
         CursorConfiguration.shouldRecreate(ConfigurationChangedEvent({option})),
