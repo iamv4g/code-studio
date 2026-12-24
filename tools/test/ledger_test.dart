@@ -92,6 +92,8 @@ void main() {
       'packages/donaco/lib/src/base/common/reg_exp.dart',
       'packages/donaco/lib/src/base/common/data.dart',
       'packages/donaco/test/base/test/common/reg_exp_test.dart',
+      'packages/donaco/lib/src/editor/browser/keys.dart',
+      'packages/donaco/test/editor/test/browser/keys_test.dart',
     ]);
     expect(
       [for (final unit in units) (unit.dart, unit.testPaths.join())],
@@ -100,6 +102,10 @@ void main() {
         (
           'packages/donaco/lib/src/base/common/reg_exp.dart',
           'packages/donaco/test/base/test/common/reg_exp_test.dart',
+        ),
+        (
+          'packages/donaco/lib/src/editor/browser/keys.dart',
+          'packages/donaco/test/editor/test/browser/keys_test.dart',
         ),
       ],
     );
