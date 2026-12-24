@@ -23,7 +23,7 @@
 
 ## Cursors
 
-- **`CursorCollection.normalize` takes all merged cursors out at once at the end.** Upstream takes each out of two lists and changes the index of all others, so its time grows with the square of the number of cursors. Which cursor stays, its direction, and which one counts as the last added are the same; the scenario `cursors` has up to 14 selections near each other for it.
+- **`CursorCollection.normalize` takes all merged cursors out at once at the end.** Upstream takes each out of two lists and changes the index of all others, so its time grows with the square of the number of cursors. Which cursor stays, its direction, and which one counts as the last added are the same; the scenario `cursors` has up to 14 selections near each other for it. Cursors that are in order and apart, as after most keys, are not sorted at all.
 - **`MoveOperations` and `ColumnSelection` are objects with the configuration and the model**, which upstream passes to each of its static functions. The model is the text or the view.
 - **`columnSelectRight` ends at the first line that is longer**, upstream measures all lines of the selection first. The result is the same.
 - **`CursorCollection.setStates` always gets states.** Upstream also takes `null` and does nothing; whoever has none does not call it here.
