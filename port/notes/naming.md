@@ -237,6 +237,8 @@ To find the Dart form of an upstream call:
 | `model.setLanguage(selection)` | `model.setLanguageSelection(selection)` |
 | `model._setValueFromTextBuffer`, `model._overwriteVersionId(1)`, `model._hasListeners()` | private, `model.overwriteVersionId(1)`, `model.hasListeners` |
 | `new TokenizerWithStateStoreAndTextModel(lineCount, support, model, codec)` | `TokenizerWithStateStore(model, support, initialState, codec)` |
+| `tokenization.todo_resetTokenization()`, `hasCompleteSemanticTokens()`, `hasSomeSemanticTokens()` | `tokenization.resetTokenization()`, `hasCompleteSemanticTokens`, `hasSomeSemanticTokens` |
+| `view.setVisibleLines(lines, stabilized)` | `view.setVisibleLines(lines, stabilized: ...)` |
 | `store.getFirstInvalidEndStateLineNumber()`, `getFirstInvalidEndStateLineNumberOrMax()`, `allStatesValid()` | `store.firstInvalidEndStateLineNumber`, `firstInvalidEndStateLineNumberOrMax`, `allStatesValid` |
 | `store.acceptChange(new LineRange(start, end), newLength)` | `store.acceptChange(start, end - start, newLength)` |
 | `queue.addRangeAndResize(range, newLength)` | `queue.addRangeAndResize(start, endExclusive, newLength)` |

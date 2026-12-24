@@ -48,6 +48,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
 - **A search in one very long line** copies the rest of the line, on the VM.
 - **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
+- **To type, on the web,** takes 8 to 14% longer since the tokens and the fonts follow each edit, though the text of `text_model` has no tokenizer. It is still faster than upstream, and does not grow with the file. 3 runs in turn, before and after, in 10000 lines: type 100 characters and undo them 902 and 1020 ns (upstream 1195), with an input method 1777 and 1911 (2404). In 100 lines: 876 and 996 (1049), 1724 and 1866 (2134). On the VM it is at most 2%. No profile yet.
 - **Opening a large file** has no row in `text_model` yet: 100000 lines, and one file with a single very long line. A user notices this first.
 - **To replace all decorations,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. No profile yet since the searches are without recursion.
 - **To undo and redo,** and on the VM to get the last element of the undo stack.
@@ -251,7 +252,7 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Text model
 
-`text_model`, 5 runs in turn, load 5.1 before, just after a build, and 2.6 after, spread up to 7%. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. Upstream also has its parts for tokens and brackets, which do little for a text without a language. "Among Vietnamese" types ASCII in a file with Vietnamese comments. The input method puts every second character in the place of the one before, `ê` in that of `e`.
+From before the tokens followed each edit; what they add is under "Open". `text_model`, 5 runs in turn, load 5.1 before, just after a build, and 2.6 after, spread up to 7%. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. Upstream also has its parts for tokens and brackets, which do little for a text without a language. "Among Vietnamese" types ASCII in a file with Vietnamese comments. The input method puts every second character in the place of the one before, `ê` in that of `e`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|

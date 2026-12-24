@@ -97,6 +97,7 @@ src/vs/editor/common/languages/supports/electricCharacter.ts	IElectricAction	val
 src/vs/editor/common/languages/supports/onEnter.ts	IOnEnterSupportOptions	omitted		Only the options of the constructor of OnEnterSupport, which are named parameters in Dart. languageConfigurationRegistry.ts passes a whole LanguageConfiguration, into which the constructor writes the default brackets: see port/notes/languages.md.
 src/vs/editor/common/languages/supports/onEnter.ts	IProcessedBracketPair	omitted		Not exported: an unnamed record in OnEnterSupport with the two regular expressions. Upstream never reads the texts beside them.
 src/vs/editor/common/languages/supports/richEditBrackets.ts	InternalBracket	omitted		Not exported: the private record type _InternalBracket.
+src/vs/editor/common/languages/supports/tokenization.ts	ITokenThemeRule	omitted		Belongs to a part of tokenization.ts that is not ported yet: the theme of the tokens.
 src/vs/editor/common/model.ts	BracketPairColorizationOptions	value	BracketPairColorizationOptions	
 src/vs/editor/common/model.ts	IAttachedView	contract	IAttachedView	
 src/vs/editor/common/model.ts	ICursorStateComputer	omitted		Only a call signature: the function type `CursorStateComputer`.
@@ -140,6 +141,7 @@ src/vs/editor/common/model/textModelTokens.ts	RangePriorityQueue	merged	RangePri
 src/vs/editor/common/model/tokens/annotations.ts	IAnnotatedString	contract	IAnnotatedString	
 src/vs/editor/common/model/tokens/annotations.ts	IAnnotation	value	Annotation	Only data. The one other type that is used as it is IAnnotationUpdate, which is the same class here.
 src/vs/editor/common/model/tokens/annotations.ts	IAnnotationUpdate	merged	Annotation	Only data, and the same as IAnnotation, except that the annotation may be undefined: `Annotation<T?>`.
+src/vs/editor/common/model/tokens/tokenizationFontDecorationsProvider.ts	IFontTokenAnnotation	value	_FontTokenAnnotation	Only data. It also keeps the options that are made from the font.
 src/vs/editor/common/textModelBracketPairs.ts	IBracketPairsTextModelPart	contract	IBracketPairsTextModelPart	
 src/vs/editor/common/textModelBracketPairs.ts	IFoundBracket	value	FoundBracket	
 src/vs/editor/common/textModelEditSource.ts	EditSuggestionId	omitted		A string with a brand: the extension type `EditSuggestionId`.
