@@ -34,10 +34,7 @@ void main() {
     final transformer = model.positionOffsetTransformer;
     expect(transformer.getOffset(const Position(2, 2)), 5);
     expect(transformer.getPosition(8), const Position(3, 1));
-    expect(
-      transformer.getRange(OffsetRange(2, 5)),
-      const Range(1, 3, 2, 2),
-    );
+    expect(transformer.getRange(OffsetRange(2, 5)), const Range(1, 3, 2, 2));
     model.setValue('\n\n\n');
     expect(transformer.getPosition(3), const Position(4, 1));
   });

@@ -1697,6 +1697,7 @@ class TextModel({
     int ownerId = 0,
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
+    // Not read, as upstream, where the minimap sorts out what it renders.
     bool onlyMinimapDecorations = false,
     bool onlyMarginDecorations = false,
   }) => _decorationsTrees.inRange(

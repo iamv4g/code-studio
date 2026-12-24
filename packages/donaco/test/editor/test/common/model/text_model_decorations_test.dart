@@ -1,0 +1,650 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
+import 'package:donaco/src/editor/common/view_model.dart';
+import 'package:test/test.dart';
+
+import '../../../../base/test/common/utils.dart';
+import '../test_text_model.dart';
+
+// These are our own tests of the decorations of a TextModel, for what the tests
+// of upstream do not look at.
+void main() {
+  ensureNoDisposablesAreLeakedInTestSuite();
+
+  late List<Object> unexpected;
+  late DisposableStore subscriptions;
+  setUp(() {
+    subscriptions = DisposableStore();
+    addTearDown(subscriptions.dispose);
+    unexpected = [];
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (error, _) => unexpected.add(error);
+    addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+  });
+
+  TextModel create(String text) {
+    final model = createTextModel(text);
+    addTearDown(model.dispose);
+    return model;
+  }
+
+  final red = FixedDecorationColor(EditorColor.red);
+
+  ModelDeltaDecoration at(Range range, ModelDecorationOptions options) =>
+      ModelDeltaDecoration(range: range, options: options);
+
+  List<String> names(List<ModelDecoration> decorations) => [
+    for (final decoration in decorations) decoration.options.description,
+  ];
+
+  final plain = ModelDecorationOptions(description: 'plain');
+  const word = Range(1, 1, 1, 4);
+
+  group('a query', () {
+    late TextModel model;
+
+    // Each decoration that a filter or an owner can leave out.
+    setUp(() {
+      model = create('one\ntwo\nthree');
+      List<ModelDeltaDecoration> decorations(String owner) => [
+        for (final range in const [word, Range(2, 1, 2, 4)])
+          for (final options in [
+            ModelDecorationOptions(description: '$owner plain'),
+            ModelDecorationOptions(
+              description: '$owner error',
+              className: 'squiggly-error',
+            ),
+            ModelDecorationOptions(
+              description: '$owner font',
+              fontFamily: 'serif',
+            ),
+            ModelDecorationOptions(
+              description: '$owner margin',
+              glyphMarginClassName: 'glyph',
+            ),
+            ModelDecorationOptions(description: '$owner height', lineHeight: 2),
+            ModelDecorationOptions(
+              description: '$owner ruler',
+              overviewRuler: .new(color: red),
+            ),
+            ModelDecorationOptions(
+              description: '$owner ruler error',
+              className: 'squiggly-error',
+              overviewRuler: .new(color: red),
+            ),
+            ModelDecorationOptions(
+              description: '$owner ruler font',
+              fontFamily: 'serif',
+              overviewRuler: .new(color: red),
+            ),
+            ModelDecorationOptions(
+              description: '$owner text',
+              after: const .new(content: 'x'),
+            ),
+          ])
+            at(range, options),
+      ];
+      model
+        ..deltaDecorations(const [], decorations('nobody'))
+        ..deltaDecorations(const [], decorations('a'), ownerId: 1)
+        ..deltaDecorations(const [], decorations('b'), ownerId: 2);
+    });
+
+    const kinds = [
+      ...['plain', 'error', 'font', 'margin', 'height'],
+      ...['ruler', 'ruler error', 'ruler font', 'text'],
+    ];
+
+    Matcher finds(
+      Iterable<String> kinds, {
+      Iterable<String> owners = const ['nobody', 'a', 'b'],
+      int lines = 1,
+    }) => unorderedEquals([
+      for (var i = 0; i < lines; i++)
+        for (final owner in owners)
+          for (final kind in kinds) '$owner $kind',
+    ]);
+
+    test('without options leaves nothing out', () {
+      expect(names(model.getDecorationsInRange(word)), finds(kinds));
+      expect(names(model.getLineDecorations(1)), finds(kinds));
+      expect(names(model.getLinesDecorations(1, 1)), finds(kinds));
+      expect(names(model.getAllDecorations()), finds(kinds, lines: 2));
+      expect(
+        names(model.getOverviewRulerDecorations()),
+        finds(['ruler', 'ruler error', 'ruler font'], lines: 2),
+      );
+      expect(
+        names(model.getAllMarginDecorations()),
+        finds(['margin'], lines: 2),
+      );
+      expect(
+        names(model.getInjectedTextDecorations()),
+        finds(['text'], lines: 2),
+      );
+      expect(names(model.getFontDecorationsInRange(word)), finds(['font']));
+      expect(
+        names(model.getCustomLineHeightsDecorations()),
+        finds(['height'], lines: 2),
+      );
+      expect(
+        names(model.getCustomLineHeightsDecorationsInRange(word)),
+        finds(['height']),
+      );
+      expect(model.getLineInjectedText(1), hasLength(3));
+    });
+
+    test('for an owner has its decorations and those of nobody', () {
+      const owners = ['nobody', 'a'];
+      expect(
+        names(model.getDecorationsInRange(word, ownerId: 1)),
+        finds(kinds, owners: owners),
+      );
+      expect(
+        names(model.getLineDecorations(1, ownerId: 1)),
+        finds(kinds, owners: owners),
+      );
+      expect(
+        names(model.getAllDecorations(ownerId: 1)),
+        finds(kinds, owners: owners, lines: 2),
+      );
+      expect(
+        names(model.getAllMarginDecorations(ownerId: 1)),
+        finds(['margin'], owners: owners, lines: 2),
+      );
+      expect(
+        names(model.getCustomLineHeightsDecorations(ownerId: 1)),
+        finds(['height'], owners: owners, lines: 2),
+      );
+      expect([
+        for (final text in model.getLineInjectedText(1, ownerId: 1))
+          text.ownerId,
+      ], unorderedEquals([0, 1]));
+    });
+
+    test('leaves out the problems or the fonts if asked', () {
+      final noErrors = kinds.where((kind) => !kind.endsWith('error'));
+      final noFonts = kinds.where((kind) => !kind.endsWith('font'));
+      for (final query in <List<ModelDecoration> Function(bool, bool)>[
+        (errors, fonts) => model.getDecorationsInRange(
+          word,
+          filterOutValidation: errors,
+          filterFontDecorations: fonts,
+        ),
+        (errors, fonts) => model.getLineDecorations(
+          1,
+          filterOutValidation: errors,
+          filterFontDecorations: fonts,
+        ),
+      ]) {
+        expect(names(query(true, false)), finds(noErrors));
+        expect(names(query(false, true)), finds(noFonts));
+      }
+      expect(
+        names(model.getAllDecorations(filterOutValidation: true)),
+        finds(noErrors, lines: 2),
+      );
+      expect(
+        names(model.getOverviewRulerDecorations(filterFontDecorations: true)),
+        finds(['ruler', 'ruler error'], lines: 2),
+      );
+      expect(
+        names(model.getDecorationsInRange(word, onlyMarginDecorations: true)),
+        finds(['margin']),
+      );
+    });
+
+    test('takes lines that are not there', () {
+      expect(model.getLineDecorations(0), isEmpty);
+      expect(model.getLineDecorations(4), isEmpty);
+      expect(names(model.getLinesDecorations(-1, 9)), finds(kinds, lines: 2));
+    });
+  });
+
+  group('the events', () {
+    late TextModel model;
+    late List<Object> log;
+
+    void listen(String text) {
+      model = create(text);
+      log = [];
+      final viewModel = _ViewModel(log);
+      model.registerViewModel(viewModel);
+      subscriptions
+        ..add(toDisposable(() => model.unregisterViewModel(viewModel)))
+        ..add(
+          model.onDidChangeLineHeight.listen(
+            (event) => log.add([
+              for (final change in event.changes)
+                (change.lineNumber, change.lineHeightMultiplier),
+            ]),
+          ),
+        )
+        ..add(
+          model.onDidChangeFont.listen(
+            (event) => log.add([
+              for (final change in event.changes) 'font ${change.lineNumber}',
+            ]),
+          ),
+        )
+        ..add(
+          model.onDidChangeDecorations.listen(
+            (event) => log.add(
+              [
+                'decorations',
+                if (event.affectsMinimap) 'minimap',
+                if (event.affectsOverviewRuler) 'ruler',
+                if (event.affectsGlyphMargin) 'glyph',
+                if (event.affectsLineNumber) 'number',
+              ].join(' '),
+            ),
+          ),
+        );
+    }
+
+    List<Object> take() {
+      final taken = log.toList();
+      log.clear();
+      return taken;
+    }
+
+    test('say what the options affect', () {
+      listen('one');
+      for (final (options, expected) in [
+        (plain, 'decorations'),
+        (
+          ModelDecorationOptions(
+            description: 'minimap',
+            minimap: .new(color: red, position: .inline),
+          ),
+          'decorations minimap',
+        ),
+        (
+          ModelDecorationOptions(
+            description: 'ruler',
+            overviewRuler: .new(color: red),
+          ),
+          'decorations ruler',
+        ),
+        (
+          ModelDecorationOptions(
+            description: 'ruler without a color',
+            overviewRuler: const .new(color: null),
+          ),
+          'decorations',
+        ),
+        (
+          ModelDecorationOptions(
+            description: 'glyph',
+            glyphMarginClassName: 'glyph',
+          ),
+          'decorations glyph',
+        ),
+      ]) {
+        final ids = model.deltaDecorations(const [], [at(word, options)]);
+        expect(take(), [expected]);
+        model.deltaDecorations(ids, const []);
+        expect(take(), [expected], reason: 'It is gone');
+      }
+    });
+
+    test('affect the line numbers from the first decoration of one on', () {
+      listen('one\ntwo');
+      model.applyEdits([_insert(1, 1, 'x')]);
+      expect(take().last, 'decorations minimap ruler glyph');
+      final number = ModelDecorationOptions(
+        description: 'number',
+        lineNumberClassName: 'number',
+      );
+      final ids = model.deltaDecorations(const [], [
+        at(const Range(2, 1, 2, 1), number),
+      ]);
+      expect(take(), ['decorations number']);
+      // This moves the line number, which only the view can know.
+      model.applyEdits([_insert(1, 1, '\n')]);
+      expect(take().last, 'decorations minimap ruler glyph number');
+      model
+        ..deltaDecorations(ids, const [])
+        ..deltaDecorations(const [], [at(word, plain)]);
+      expect(take(), ['decorations number', 'decorations number']);
+    });
+
+    test('come once for all calls in changeDecorations', () {
+      listen('one');
+      final result = model.changeDecorations((accessor) {
+        final id = accessor.addDecoration(word, plain);
+        accessor
+          ..changeDecoration(id, const Range(1, 1, 1, 2))
+          ..removeDecoration(id);
+        expect(log, isEmpty);
+        return 5;
+      });
+      expect(result, 5);
+      expect(take(), ['decorations']);
+      model.changeDecorations((_) {});
+      model.deltaDecorations(const [], const []);
+      expect(log, isEmpty);
+    });
+
+    test('tell the last height of each decoration and line', () {
+      listen('one\ntwo\nthree');
+      ModelDecorationOptions height(double height) =>
+          ModelDecorationOptions(description: 'height', lineHeight: height);
+      final [id] = model.deltaDecorations(const [], [at(word, height(2))]);
+      expect(take(), [
+        [(1, 2.0)],
+        'decorations',
+      ]);
+      model.changeDecorations((accessor) {
+        accessor
+          ..changeDecoration(id, const Range(2, 1, 2, 2))
+          ..changeDecoration(id, const Range(3, 1, 3, 2))
+          ..changeDecorationOptions(id, height(3));
+      });
+      expect(take(), [
+        [(1, null), (2, null), (3, 3.0)],
+        'decorations',
+      ]);
+      model.changeDecorations(
+        (accessor) => accessor.changeDecorationOptions(id, plain),
+      );
+      expect(take(), [
+        [(3, null)],
+        'decorations',
+      ]);
+      model.changeDecorations(
+        (accessor) => accessor.changeDecorationOptions(id, height(4)),
+      );
+      expect(take().first, [(3, 4.0)]);
+      model.deltaDecorations([id], const []);
+      expect(take().first, [(3, null)]);
+    });
+
+    test('tell the lines of a font once', () {
+      listen('one\ntwo');
+      final font = ModelDecorationOptions(description: 'font', fontSize: '9');
+      final [id] = model.deltaDecorations(const [], [at(word, font)]);
+      expect(take(), [
+        ['font 1'],
+        'decorations',
+      ]);
+      model.changeDecorations((accessor) {
+        accessor
+          ..changeDecoration(id, const Range(2, 1, 2, 2))
+          ..changeDecorationOptions(id, plain);
+      });
+      expect(take(), [
+        ['font 1', 'font 2'],
+        'decorations',
+      ]);
+      model.changeDecorations(
+        (accessor) => accessor.changeDecorationOptions(id, font),
+      );
+      expect(take().first, ['font 2']);
+    });
+
+    test('tell the lines of injected text, before at the start', () {
+      listen('one\ntwo');
+      const both = Range(1, 2, 2, 2);
+      final before = ModelDecorationOptions(
+        description: 'before',
+        before: const .new(content: 'x'),
+      );
+      final after = ModelDecorationOptions(
+        description: 'after',
+        after: const .new(content: 'x'),
+      );
+      final [id] = model.deltaDecorations(const [], [at(both, before)]);
+      expect(take(), ['text 1', 'told', 'decorations']);
+      model.changeDecorations(
+        (accessor) => accessor.changeDecorationOptions(id, after),
+      );
+      expect(take().first, 'text 2, 1');
+      model.changeDecorations(
+        (accessor) => accessor.changeDecorationOptions(id, plain),
+      );
+      expect(take().first, 'text 2');
+      model.deltaDecorations([id], const []);
+      expect(take(), ['decorations']);
+    });
+
+    test('do not repeat what the event before has told', () {
+      listen('one\ntwo');
+      model.deltaDecorations(const [], [
+        at(
+          word,
+          ModelDecorationOptions(
+            description: 'all',
+            after: const .new(content: 'x'),
+            lineHeight: 2,
+            fontFamily: 'serif',
+            glyphMarginClassName: 'glyph',
+          ),
+        ),
+      ]);
+      expect(take(), hasLength(5));
+      model.deltaDecorations(const [], [at(word, plain)]);
+      expect(take(), ['decorations']);
+    });
+
+    test('of a tracked range are none', () {
+      listen('one');
+      final id = model.setTrackedRange(null, word, .growsOnlyWhenTypingBefore)!;
+      expect(
+        model.setTrackedRange(id, const Range(1, 1, 1, 2), .values[1]),
+        id,
+      );
+      model.setTrackedRange(id, null, .values[0]);
+      expect(log, isEmpty);
+      expect(model.getTrackedRange(id), isNull);
+    });
+  });
+
+  group('a change', () {
+    test('may come from a listener', () {
+      final model = create('one');
+      var id = '';
+      subscriptions.add(
+        model.onDidChangeDecorations.listen((_) {
+          if (id.isEmpty) {
+            id = 'busy';
+            [id] = model.deltaDecorations(const [], [at(word, plain)]);
+          }
+        }),
+      );
+      model.deltaDecorations(const [], [at(const Range(1, 2, 1, 3), plain)]);
+      expect(model.getDecorationRange(id), word);
+      // The first call is not over while its listeners run.
+      expect(unexpected.single, isA<BugIndicatingError>());
+      model.deltaDecorations([id], const []);
+      expect(unexpected, hasLength(1));
+    });
+
+    test('ends with its callback', () {
+      final model = create('one');
+      late IModelDecorationsChangeAccessor accessor;
+      model.changeDecorations((it) => accessor = it);
+      for (final call in <void Function()>[
+        () => accessor.addDecoration(word, plain),
+        () => accessor.changeDecoration('', word),
+        () => accessor.changeDecorationOptions('', plain),
+        () => accessor.removeDecoration(''),
+        () => accessor.deltaDecorations(const [], const []),
+      ]) {
+        expect(call, throwsA(isA<BugIndicatingError>()));
+      }
+    });
+
+    test('stays and is told when its callback throws', () {
+      final model = create('one');
+      var events = 0;
+      subscriptions.add(model.onDidChangeDecorations.listen((_) => events++));
+      final error = StateError('test');
+      final result = model.changeDecorations<int>((accessor) {
+        accessor.addDecoration(word, plain);
+        throw error;
+      });
+      expect(result, isNull);
+      expect(unexpected, [error]);
+      expect(events, 1);
+      expect(names(model.getAllDecorations()), ['plain']);
+      model.deltaDecorations(const [], [at(word, plain)]);
+      expect(events, 2);
+    });
+
+    test('belongs to nobody without an owner', () {
+      final model = create('one')
+        ..deltaDecorations(const [], [at(word, plain)])
+        ..changeDecorations((accessor) => accessor.addDecoration(word, plain))
+        ..setTrackedRange(null, word, .alwaysGrowsWhenTypingAtEdges);
+      expect(
+        [for (final it in model.getAllDecorations()) it.ownerId],
+        [0, 0, 0],
+      );
+      model.changeDecorations(
+        (accessor) => accessor.addDecoration(word, plain),
+        ownerId: 3,
+      );
+      expect(model.getAllDecorations().last.ownerId, 3);
+      model.removeAllDecorationsWithOwnerId(3);
+      expect(model.getAllDecorations(), hasLength(3));
+    });
+
+    test('of the options finds the decoration in its new tree', () {
+      final model = create('one');
+      final [id] = model.deltaDecorations(const [], [at(word, plain)]);
+      void change(ModelDecorationOptions options) => model.changeDecorations(
+        (accessor) => accessor.changeDecorationOptions(id, options),
+      );
+      change(
+        ModelDecorationOptions(
+          description: 'ruler',
+          overviewRuler: .new(color: red),
+        ),
+      );
+      expect(names(model.getOverviewRulerDecorations()), ['ruler']);
+      change(
+        ModelDecorationOptions(
+          description: 'text',
+          before: const .new(content: 'x'),
+        ),
+      );
+      expect(model.getOverviewRulerDecorations(), isEmpty);
+      expect(names(model.getInjectedTextDecorations()), ['text']);
+      change(plain);
+      expect(model.getInjectedTextDecorations(), isEmpty);
+      expect(names(model.getAllDecorations()), ['plain']);
+      expect(model.getDecorationOptions(id), plain);
+      model.applyEdits([_insert(1, 1, 'xx')]);
+      // By default it grows with text at its start.
+      expect(model.getDecorationRange(id), const Range(1, 1, 1, 6));
+    });
+
+    test('of an unknown decoration is nothing', () {
+      final model = create('one');
+      model
+        ..changeDecorations((accessor) {
+          accessor
+            ..changeDecoration('none', word)
+            ..changeDecorationOptions('none', plain)
+            ..removeDecoration('none');
+        })
+        ..deltaDecorations(const ['none'], const []);
+      expect(model.getAllDecorations(), isEmpty);
+      expect(model.getDecorationRange('none'), isNull);
+      expect(model.getDecorationOptions('none'), isNull);
+      expect(unexpected, isEmpty);
+    });
+  });
+
+  test('another text has no decorations', () {
+    final model = create('one');
+    final [id] = model.deltaDecorations(const [], [at(word, plain)]);
+    model.setValue('one');
+    expect(model.getDecorationRange(id), isNull);
+    expect(model.getAllDecorations(), isEmpty);
+  });
+
+  test('another line ending leaves each range where it was', () {
+    final model = create('one\ntwo\nthree');
+    const ranges = [Range(1, 2, 3, 2), Range(2, 1, 2, 4), Range(3, 5, 3, 6)];
+    final ids = model.deltaDecorations(const [], [
+      for (final range in ranges) at(range, plain),
+    ]);
+    List<Range?> now() => ids.map(model.getDecorationRange).toList();
+    model.setEol(.crlf);
+    expect(now(), ranges);
+    expect(model.getLineDecorations(2), hasLength(2));
+    model.applyEdits([_insert(1, 1, '\n')]);
+    expect(now(), const [
+      Range(2, 2, 4, 2),
+      Range(3, 1, 3, 4),
+      Range(4, 5, 4, 6),
+    ]);
+  });
+
+  test('a tracked range grows as it says', () {
+    final model = create('one');
+    final ids = [
+      for (final stickiness in TrackedRangeStickiness.values)
+        model.setTrackedRange(null, const Range(1, 2, 1, 3), stickiness)!,
+    ];
+    model
+      ..applyEdits([_insert(1, 3, 'b')])
+      ..applyEdits([_insert(1, 2, 'a')]);
+    // Always, never, only before, only after.
+    expect(ids.map(model.getTrackedRange), const [
+      Range(1, 2, 1, 5),
+      Range(1, 3, 1, 4),
+      Range(1, 2, 1, 4),
+      Range(1, 3, 1, 5),
+    ]);
+  });
+
+  test('injected text at an empty range shows only if it says so', () {
+    final model = create('one');
+    const empty = Range(1, 2, 1, 2);
+    for (final show in [false, true]) {
+      model.deltaDecorations(const [], [
+        at(
+          empty,
+          ModelDecorationOptions(
+            description: '$show',
+            showIfCollapsed: show,
+            after: const .new(content: 'x'),
+          ),
+        ),
+      ]);
+    }
+    expect(names(model.getInjectedTextDecorations()), ['true']);
+    expect(model.getLineInjectedText(1), hasLength(1));
+    // The others give every decoration.
+    expect(names(model.getAllDecorations()), ['false', 'true']);
+  });
+}
+
+SingleEditOperation _insert(int lineNumber, int column, String text) =>
+    .new(range: Range(lineNumber, column, lineNumber, column), text: text);
+
+/// Writes down the lines whose injected text has changed.
+class _ViewModel(final List<Object> _log) implements IViewModel {
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) {
+    if (event is ModelInjectedTextChangedEvent) {
+      _log.add(
+        'text ${event.changes.map((change) => change.lineNumber).join(', ')}',
+      );
+    }
+  }
+
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {
+    if (event is ModelInjectedTextChangedEvent) {
+      _log.add('told');
+    }
+  }
+}
