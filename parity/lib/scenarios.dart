@@ -50,6 +50,7 @@ import 'scenarios/text_length.dart';
 import 'scenarios/text_model.dart';
 import 'scenarios/text_model_events.dart';
 import 'scenarios/text_model_search.dart';
+import 'scenarios/text_model_tokens.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
 import 'scenarios/unicode.dart';
@@ -97,6 +98,7 @@ const scenarios = <Scenario>[
   PieceTreeSearchScenario(),
   PositionScenario(),
   RangeMappingScenario(),
+  RangePriorityQueueScenario(),
   RangeScenario(),
   RectScenario(),
   RgbaScenario(),
@@ -113,7 +115,9 @@ const scenarios = <Scenario>[
   TextModelEditSourceScenario(),
   TextModelEventsScenario(),
   TextModelSearchScenario(),
+  TextModelTokensScenario(),
   TokenizationRegistryScenario(),
+  TokenizationStatesScenario(),
   UintScenario(),
   UndoRedoScenario(),
   UnicodeScenario(),

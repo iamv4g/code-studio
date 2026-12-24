@@ -48,6 +48,7 @@ import { textLength } from './textLength.js';
 import { textModel } from './textModel.js';
 import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
 import { textModelSearch } from './textModelSearch.js';
+import { rangePriorityQueue, textModelTokens, tokenizationStates } from './textModelTokens.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
@@ -96,6 +97,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	position,
 	range,
 	rangeMapping,
+	rangePriorityQueue,
 	rect,
 	rgba,
 	selection,
@@ -111,7 +113,9 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textModelEditSource,
 	textModelEvents,
 	textModelSearch,
+	textModelTokens,
 	tokenizationRegistry,
+	tokenizationStates,
 	uint,
 	undoRedo,
 	unicode,
