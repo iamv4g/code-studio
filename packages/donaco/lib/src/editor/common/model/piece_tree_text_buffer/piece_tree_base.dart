@@ -11,6 +11,9 @@ import 'rb_tree_base.dart';
 
 const int _kAverageBufferSize = 65535;
 
+/// How many lines of a piece a search for a text looks at first.
+const int _kFirstLinesToSearch = 16;
+
 final RegExp _lineEnding = RegExp(r'\r\n|\r|\n');
 
 /// The starts of the lines of a text, and what [createLineStarts] saw there.
@@ -695,45 +698,76 @@ class PieceTreeBase {
   }) {
     final buffer = _bufferOf(node);
     final startOffsetInBuffer = buffer.offsetAt(node.piece.start);
-    final start = buffer.offsetAt(startCursor);
     final end = buffer.offsetAt(endCursor);
 
-    // Without word separators upstream searches in the buffer from its start,
-    // so that the pattern sees what is before the piece. To copy all of it for
-    // each piece is slow here, and only a lookbehind sees more than the
-    // character before.
-    final textStart = searcher.wordSeparators != null
-        ? start
-        : searcher.looksBehind
-        ? 0
-        : math.max(0, start - 2);
-    final searchText = buffer.substring(textStart, end);
+    /// Returns whether there are as many matches as wanted.
+    bool findBetween(int start, int end) {
+      // Without word separators upstream searches in the buffer from its start,
+      // so that the pattern sees what is before the piece. To copy all of it
+      // for each piece is slow here, and only a lookbehind sees more than the
+      // character before.
+      final textStart = searcher.wordSeparators != null
+          ? start
+          : searcher.looksBehind
+          ? 0
+          : math.max(0, start - 2);
+      final searchText = buffer.substring(textStart, end);
 
-    for (final match in searcher.matchesIn(searchText, start - textStart)) {
-      final matchStart = textStart + match.start;
-      if (matchStart >= end) {
-        return;
+      for (final match in searcher.matchesIn(searchText, start - textStart)) {
+        final matchStart = textStart + match.start;
+        if (matchStart >= end) {
+          break;
+        }
+        final cursor = _positionInBuffer(
+          node,
+          matchStart - startOffsetInBuffer,
+        );
+        final lineNumber =
+            startLineNumber + _lineFeedCount(buffer, startCursor, cursor);
+        final column = cursor.line == startCursor.line
+            ? cursor.column - startCursor.column + startColumn
+            : cursor.column + 1;
+        final matchLength = match.end - match.start;
+        result.add(
+          createFindMatch(
+            Range(lineNumber, column, lineNumber, column + matchLength),
+            match,
+            captureMatches: captureMatches,
+          ),
+        );
+        if (result.length >= limitResultCount) {
+          return true;
+        }
       }
-      final cursor = _positionInBuffer(node, matchStart - startOffsetInBuffer);
-      final lineNumber =
-          startLineNumber + _lineFeedCount(buffer, startCursor, cursor);
-      final column = cursor.line == startCursor.line
-          ? cursor.column - startCursor.column + startColumn
-          : cursor.column + 1;
-      final matchLength = match.end - match.start;
-      result.add(
-        createFindMatch(
-          Range(lineNumber, column, lineNumber, column + matchLength),
-          match,
-          captureMatches: captureMatches,
-        ),
-      );
+      return false;
+    }
 
-      if (matchStart + matchLength >= end ||
-          result.length >= limitResultCount) {
-        return;
+    var start = buffer.offsetAt(startCursor);
+    // The whole text of a chunk is not copied.
+    final isWholeChunk =
+        buffer is TextChunk && start == 0 && end == buffer.length;
+    if (!isWholeChunk && searcher.isPlainText) {
+      // To copy the whole piece is slow if the first match is near, and a
+      // search in the buffer itself would go on behind the piece, once for each
+      // piece without a match. So search in parts of whole lines, each twice as
+      // long as the one before. The text has no line ending, so that no match
+      // is in two of them, and a line ending separates words as the end of a
+      // part does.
+      var line = startCursor.line;
+      for (
+        var count = _kFirstLinesToSearch;
+        endCursor.line - line > count;
+        count *= 2
+      ) {
+        line += count;
+        final partEnd = buffer.lineStarts[line];
+        if (findBetween(start, partEnd)) {
+          return;
+        }
+        start = partEnd;
       }
     }
+    findBetween(start, end);
   }
 
   /// Finds matches that do not go over the end of a line.

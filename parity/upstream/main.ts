@@ -32,6 +32,7 @@ import { observables } from './observables.js';
 import { offsetRange } from './offsetRange.js';
 import { path } from './path.js';
 import { pieceTree } from './pieceTree.js';
+import { pieceTreeSearch } from './pieceTreeSearch.js';
 import { position } from './position.js';
 import { range } from './range.js';
 import { rangeMapping } from './rangeMapping.js';
@@ -91,6 +92,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	offsetRange,
 	path,
 	pieceTree,
+	pieceTreeSearch,
 	position,
 	range,
 	rangeMapping,

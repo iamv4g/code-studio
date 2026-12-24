@@ -1551,6 +1551,21 @@ void main() {
       expect(looksBehind('(?<!a)b'), isTrue);
       expect(looksBehind('(?<name>a)(?=b)(?!c)'), isFalse);
     });
+
+    test('knows whether the pattern is a plain text', () {
+      bool isPlainText(String pattern) =>
+          Searcher(null, RegExp(pattern)).isPlainText;
+      const text = r'a/b\^$.*+?()[]{}|-"é😀 ';
+      expect(isPlainText(RegExp.escape(text)), isTrue);
+      expect(isPlainText('a'), isTrue);
+      for (final pattern in [
+        ...['', '^a', r'a$', 'a.', 'a*', 'a+', 'a?', '(a)', '[a]', 'a|b'],
+        ...['a{1}', 'a}', 'a]', r'\ba', r'a\b', r'\d', r'\n', 'a\nb', '\r'],
+        'a\n',
+      ]) {
+        expect(isPlainText(pattern), isFalse, reason: pattern);
+      }
+    });
   });
 
   group('isValidMatch', () {

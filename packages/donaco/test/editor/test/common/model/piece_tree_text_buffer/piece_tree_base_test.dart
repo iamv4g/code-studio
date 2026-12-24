@@ -397,6 +397,55 @@ void main() {
       }
     });
 
+    test('finds a text in many lines as an expression does', () {
+      const count = 100;
+      for (final eol in ['\n', '\r\n', '\r']) {
+        for (final distance in [1, 15, 16, 17, 47, 48, 49, 200]) {
+          final text = [
+            for (var i = 0; i < count; i++)
+              (i + 1) % distance == 0 ? 'foo food foo$eol' : 'x$eol',
+          ].join();
+          final tree = _tree([text], eol: eol)..insert(text.length ~/ 2, 'foo');
+          for (final wholeWords in [false, true]) {
+            for (final limit in [1, 3, 1000]) {
+              for (final start in [0, 1, 40]) {
+                List<(int, int, int)> matches(String pattern) => find(
+                  tree,
+                  RegExp(pattern),
+                  range: Range.fromPositions(
+                    tree.getPositionAt(start),
+                    tree.getPositionAt(tree.length - start),
+                  ),
+                  wholeWords: wholeWords,
+                  limit: limit,
+                );
+                // A group is the same for the search, but not a plain text.
+                expect(matches('foo'), matches('(?:foo)'));
+                if (!wholeWords) {
+                  expect(matches('foo'), isNotEmpty);
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('finds a text with a line ending in it', () {
+      // After each line, so that one is wherever the search takes the text
+      // apart. The first line keeps it from being a whole chunk.
+      final tree = _tree(['${'ba\r' * 100}b'], eol: '\r');
+      final matches = tree.findMatchesLineByLine(
+        const Range(1, 2, 101, 2),
+        SearchData(RegExp('a\rb'), null, null),
+        captureMatches: false,
+        limitResultCount: 1000,
+      );
+      expect(matches.map((match) => match.range), [
+        for (var line = 1; line <= 100; line++) Range(line, 2, line, 5),
+      ]);
+    });
+
     test('finds only whole words', () {
       final tree = _tree(['foo food\nfo', 'o\nfoo', 'd foo']);
       for (final simple in [null, 'foo']) {
