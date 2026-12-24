@@ -282,6 +282,23 @@ void main() {
       expect(action(support, 'b', 'a', previous: '-'), isNull);
     });
 
+    test('an open bracket at the end is a word of its own', () {
+      final support = OnEnterSupport(
+        brackets: const [(open: 'do', close: 'end'), (open: '{', close: '}')],
+      );
+      for (final before in ['do', 'a do', '(do \t', 'do\u00a0\ufeff', 'a{ ']) {
+        expect(action(support, before, ''), 'indent', reason: before);
+      }
+      // NEL is no white space for an expression.
+      for (final before in [
+        ...['undo', '_do', '1do', 'doo', 'do a', 'o', ' ', 'do\u0085'],
+      ]) {
+        expect(action(support, before, ''), isNull, reason: before);
+      }
+      expect(action(support, 'do', ' end;'), 'indentOutdent');
+      expect(action(support, 'do', 'ends'), 'indent');
+    });
+
     test('brackets without a text', () {
       final support = OnEnterSupport(brackets: const [(open: '', close: '')]);
       expect(action(support, 'a', 'b'), 'indentOutdent');

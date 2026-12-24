@@ -358,6 +358,41 @@ void main() {
       _check('(|)\n(|', '*', '(*|*))\n(*|*)');
     });
 
+    test('is not taken for another one that ends in the same way', () {
+      // Neither opening contains the other one, or the closing texts differ.
+      const language = LanguageConfiguration(
+        autoClosingPairs: [
+          AutoClosingPairConditional(open: 'do', close: 'end'),
+          AutoClosingPairConditional(open: 'begin', close: 'end'),
+          AutoClosingPairConditional(open: 'gi', close: 'od'),
+        ],
+      );
+      const options = {'autoClosingBrackets': 'always'};
+      for (final close in ['end', 'od']) {
+        _check(
+          'begi|$close',
+          'n',
+          'begin|end$close',
+          options: options,
+          language: language,
+        );
+      }
+    });
+
+    test('is the first of two with the same opening', () {
+      _check(
+        '|',
+        '(',
+        '(|)',
+        language: const .new(
+          autoClosingPairs: [
+            AutoClosingPairConditional(open: '(', close: ')'),
+            AutoClosingPairConditional(open: '(', close: ')X'),
+          ],
+        ),
+      );
+    });
+
     test('can depend on the text before', () {
       _check('a|', '<', 'a<|>');
       _check('ab|', '<', 'ab<|');
@@ -540,6 +575,26 @@ void main() {
       final editor = _Editor('a|')..press('\n');
       expect(editor.last!.shouldPushStackElementBefore, isTrue);
       expect(editor.last!.shouldPushStackElementAfter, isFalse);
+    });
+
+    test('makes one indentation of what a rule appends', () {
+      _check(
+        '\t\treturn x|',
+        '\n',
+        '\t\treturn x\n\t\t|',
+        insertSpaces: false,
+        language: .new(
+          onEnterRules: [
+            OnEnterRule(
+              beforeText: RegExp(r'^\s*return\b'),
+              action: const EnterAction(
+                indentAction: .outdent,
+                appendText: '    ',
+              ),
+            ),
+          ],
+        ),
+      );
     });
 
     test('leaves the white space behind the cursor', () {
@@ -944,7 +999,7 @@ void main() {
       checkEnd('(|a', '(', '(|a');
       checkEnd('a"|', '"', 'a"|');
       // The balance of the brackets does not count here.
-      checkEnd('(| )', '(', '(|) )');
+      checkEnd('(| ))', '(', '(|) ))');
       checkEnd('begin|', 'n', 'begin|end');
       checkEnd('é|', 'é', 'é|');
       checkEnd('((|', '((', '((|');
