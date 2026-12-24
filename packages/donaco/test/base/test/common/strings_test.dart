@@ -256,6 +256,30 @@ void main() {
       expect(strings.lastNonWhitespaceIndex('  \t \t '), -1);
     });
 
+    test('containsRtl, not in upstream: next to characters that count', () {
+      for (final text in [
+        ...['\u05be', 'a\u05be', '\u08c9', '\u200f', '\ufb1d', '\ufefc'],
+        ...['\u{10800}', '\u{10c00}', '\u{1e800}', 'a\u{1ee00}b'],
+      ]) {
+        expect(strings.containsRtl(text), true, reason: text);
+      }
+      for (final text in [
+        ...['\u05bd', '\u05bf', '\u08ca', '\u200e', '\ufb1c', '\ufefd'],
+        ...['Tiếng Việt', '漢字', '\ud802', '\ud83b', '\udc00', '\uffff'],
+      ]) {
+        expect(strings.containsRtl(text), false, reason: text);
+      }
+    });
+
+    test('containsUnusualLineTerminators', () {
+      for (final text in ['\u2028', 'a\u2029b']) {
+        expect(strings.containsUnusualLineTerminators(text), true);
+      }
+      for (final text in ['', 'a\r\n', '\u0085', '\u2027', '\u202a', 'ộ']) {
+        expect(strings.containsUnusualLineTerminators(text), false);
+      }
+    });
+
     test('containsRTL', () {
       expect(strings.containsRtl('a'), false);
       expect(strings.containsRtl(''), false);

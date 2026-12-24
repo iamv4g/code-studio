@@ -213,8 +213,8 @@ class PieceTreeTextBuffer implements ITextBuffer {
         _mightContainUnusualLineTerminators;
     var mightContainNonBasicAscii = _mightContainNonBasicAscii;
     for (final ValidAnnotatedEditOperation(:text) in rawOperations) {
-      if (text == null ||
-          (!mightContainNonBasicAscii && strings.isBasicAscii(text))) {
+      // Text of basic ASCII has nothing of what the others look for.
+      if (text == null || strings.isBasicAscii(text)) {
         continue;
       }
       mightContainNonBasicAscii = true;

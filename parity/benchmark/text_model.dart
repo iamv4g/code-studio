@@ -24,15 +24,21 @@ void main() {
 void _measure(int lines) {
   const services = _Services();
   final configurations = _Configurations();
-  final source = createTextBufferFactory(
-    [
-      for (var i = 0; i < lines; i++)
-        '  const value$i = compute(${i * 7919 % 10007}, "text");',
-    ].join('\n'),
+  ITextBufferFactory createSource(String Function(int i) line) =>
+      createTextBufferFactory(
+        [for (var i = 0; i < lines; i++) line(i)].join('\n'),
+      );
+  final source = createSource(
+    (i) => '  const value$i = compute(${i * 7919 % 10007}, "text");',
+  );
+  final vietnamese = createSource(
+    (i) => i % 10 == 0
+        ? '  // Tính tổng các giá trị ở đây, dòng $i'
+        : '  const value$i = compute(${i * 7919 % 10007}, "text");',
   );
   var sum = 0;
-  TextModel create() => TextModel(
-    source: source,
+  TextModel create([ITextBufferFactory? other]) => TextModel(
+    source: other ?? source,
     languageId: 'plaintext',
     creationOptions: const TextModelCreationOptions(
       tabSize: 4,
@@ -58,16 +64,23 @@ void _measure(int lines) {
   final middle = lines ~/ 2;
   final name = '$lines lines';
 
-  void type(int count) {
+  /// Types one of [texts] after the other. With an input method each second one
+  /// takes the place of the one before.
+  void type(
+    int count, {
+    List<String> texts = const ['x'],
+    bool withInputMethod = false,
+  }) {
     var column = 10;
     for (var i = 0; i < count; i++) {
       final before = Selection(middle, column, middle, column);
+      final replaced = withInputMethod && i.isOdd ? 1 : 0;
       model.pushEditOperations(
         [before],
         [
           SingleEditOperation(
-            range: Range(middle, column, middle, column),
-            text: 'x',
+            range: Range(middle, column - replaced, middle, column),
+            text: texts[i % texts.length],
             forceMoveMarkers: true,
           ),
         ],
@@ -81,7 +94,7 @@ void _measure(int lines) {
             ),
         ],
       );
-      column++;
+      column += 1 - replaced;
     }
   }
 
@@ -94,6 +107,37 @@ void _measure(int lines) {
       ..pushStackElement()
       ..undo();
   });
+  final letters = 'Tiếng Việt đẹp và dễ đọc. '.split('');
+  measure('$name: type 100 characters among Vietnamese and undo', 100, (i) {
+    if (i % 100 == 0) {
+      model = create(vietnamese);
+    }
+    type(100);
+    model
+      ..pushStackElement()
+      ..undo();
+  });
+  measure('$name: type 100 Vietnamese characters and undo', 100, (i) {
+    if (i % 100 == 0) {
+      model = create(vietnamese);
+    }
+    type(100, texts: letters);
+    model
+      ..pushStackElement()
+      ..undo();
+  });
+  measure('$name: type with an input method 100 times and undo', 100, (i) {
+    if (i % 100 == 0) {
+      model = create(vietnamese);
+    }
+    type(100, texts: const ['e', 'ê', 'o', 'ộ'], withInputMethod: true);
+    model
+      ..pushStackElement()
+      ..undo();
+  });
+  model = create();
+  type(7, texts: const ['e', 'ê', 'o', 'ộ'], withInputMethod: true);
+  check('$name: typed line', model.getLineContent(middle));
   final everywhere = [
     for (var line = 1; line <= lines; line += lines ~/ 100)
       SingleEditOperation(range: Range(line, 3, line, 8), text: 'final'),

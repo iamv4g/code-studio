@@ -254,12 +254,32 @@ class _ChangeBuffer extends _Buffer {
   }
 
   @override
-  int codeUnitAt(int offset) => offset >= 0 && offset < length
-      ? _joined()[offset >> _blockBits].codeUnitAt(offset & _blockLength - 1)
-      : -1;
+  int codeUnitAt(int offset) {
+    if (offset < 0 || offset >= length) {
+      return -1;
+    }
+    // Who types asks for the character before the cursor with each key.
+    if (_added.isNotEmpty) {
+      final last = _added.last;
+      final index = offset - (length - last.length);
+      if (index >= 0) {
+        return last.codeUnitAt(index);
+      }
+    }
+    return _joined()[offset >> _blockBits].codeUnitAt(
+      offset & _blockLength - 1,
+    );
+  }
 
   @override
   String _read(int start, int end) {
+    if (_added.isNotEmpty) {
+      final last = _added.last;
+      final lastStart = length - last.length;
+      if (start >= lastStart) {
+        return last.substring(start - lastStart, end - lastStart);
+      }
+    }
     final blocks = _joined();
     final first = start >> _blockBits;
     final last = end >> _blockBits;

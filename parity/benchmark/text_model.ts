@@ -27,8 +27,11 @@ const instantiationService = {
 for (const lines of [100, 10000]) {
 	const text = Array.from({ length: lines }, (_, i) => `  const value${i} = compute(${i * 7919 % 10007}, "text");`).join('\n');
 	let sum = 0;
-	const create = () => {
-		const model = new TextModel(text, 'plaintext', {
+	const vietnamese = Array.from({ length: lines }, (_, i) => i % 10 === 0
+		? `  // Tính tổng các giá trị ở đây, dòng ${i}`
+		: `  const value${i} = compute(${i * 7919 % 10007}, "text");`).join('\n');
+	const create = (source = text) => {
+		const model = new TextModel(source, 'plaintext', {
 			...TextModel.DEFAULT_CREATION_OPTIONS,
 			detectIndentation: false,
 			isForSimpleWidget: false,
@@ -43,15 +46,16 @@ for (const lines of [100, 10000]) {
 	const middle = lines / 2;
 	const name = `${lines} lines`;
 
-	const type = (count: number) => {
+	const type = (count: number, texts = ['x'], withInputMethod = false) => {
 		let column = 10;
 		for (let i = 0; i < count; i++) {
+			const replaced = withInputMethod && i % 2 === 1 ? 1 : 0;
 			model.pushEditOperations(
 				[new Selection(middle, column, middle, column)],
-				[{ range: new Range(middle, column, middle, column), text: 'x', forceMoveMarkers: true }],
+				[{ range: new Range(middle, column - replaced, middle, column), text: texts[i % texts.length], forceMoveMarkers: true }],
 				inverse => inverse.map(({ range }) => new Selection(range.endLineNumber, range.endColumn, range.endLineNumber, range.endColumn)),
 			);
-			column++;
+			column += 1 - replaced;
 		}
 	};
 
@@ -63,6 +67,21 @@ for (const lines of [100, 10000]) {
 		model.pushStackElement();
 		model.undo();
 	});
+	const letters = 'Tiếng Việt đẹp và dễ đọc. '.split('');
+	const typeAndUndo = (label: string, ...options: [string[]?, boolean?]) => measure(`${name}: ${label}`, 100, i => {
+		if (i % 100 === 0) {
+			model = create(vietnamese);
+		}
+		type(100, ...options);
+		model.pushStackElement();
+		model.undo();
+	});
+	typeAndUndo('type 100 characters among Vietnamese and undo');
+	typeAndUndo('type 100 Vietnamese characters and undo', letters);
+	typeAndUndo('type with an input method 100 times and undo', ['e', 'ê', 'o', 'ộ'], true);
+	model = create();
+	type(7, ['e', 'ê', 'o', 'ộ'], true);
+	check(`${name}: typed line`, model.getLineContent(middle));
 	const everywhere: { range: Range; text: string }[] = [];
 	for (let line = 1; line <= lines; line += lines / 100) {
 		everywhere.push({ range: new Range(line, 3, line, 8), text: 'final' });

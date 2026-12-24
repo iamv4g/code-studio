@@ -444,20 +444,44 @@ final RegExp _containsRtl = RegExp(
 
 /// Returns true if [str] contains any Unicode character that is classified as
 /// "R" or "AL".
-bool containsRtl(String str) => _containsRtl.hasMatch(str);
-
-final RegExp _isBasicAscii = RegExp(r'^[\t\n\r\x20-\x7E]*$');
+bool containsRtl(String str) {
+  for (var i = 0; i < str.length; i++) {
+    // Most texts have none of the code units with which a match can begin, and
+    // need no expression.
+    final unit = str.codeUnitAt(i);
+    if (unit >= 0x5be &&
+        (unit <= 0x8c9 ||
+            unit == 0x200f ||
+            unit >= 0xfb1d ||
+            unit == 0xd802 ||
+            unit == 0xd803 ||
+            unit == 0xd83a ||
+            unit == 0xd83b)) {
+      return _containsRtl.hasMatch(str);
+    }
+  }
+  return false;
+}
 
 /// Returns true if [str] contains only basic ASCII characters in the range
 /// 32 - 126 (including 32 and 126) or \n, \r, \t
-bool isBasicAscii(String str) => _isBasicAscii.hasMatch(str);
+bool isBasicAscii(String str) {
+  for (var i = 0; i < str.length; i++) {
+    final unit = str.codeUnitAt(i);
+    if (unit < 0x20 && unit != 0x0a && unit != 0x09 && unit != 0x0d ||
+        unit > 0x7e) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /// LINE SEPARATOR (LS) or PARAGRAPH SEPARATOR (PS)
 final RegExp unusualLineTerminators = RegExp(r'[\u2028\u2029]');
 
 /// Returns true if [str] contains unusual line terminators, like LS or PS
 bool containsUnusualLineTerminators(String str) =>
-    unusualLineTerminators.hasMatch(str);
+    str.contains('\u2028') || str.contains('\u2029');
 
 bool isFullWidthCharacter(int charCode) =>
     // Do a cheap trick to better support wrapping of wide characters, treat them as 2 columns

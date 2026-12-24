@@ -505,6 +505,9 @@ class IntervalTree {
     int textLength, {
     required bool forceMoveMarkers,
   }) {
+    if (root == kSentinel) {
+      return;
+    }
     // Our strategy is to remove all directly impacted nodes, and then add them
     // back to the tree.
     final end = offset + length;

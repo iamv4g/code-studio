@@ -375,6 +375,9 @@ class TextModel({
   void _onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   ) {
+    if (_viewModels.isEmpty) {
+      return;
+    }
     // One that is registered meanwhile already knows the new text.
     final viewModels = _viewModels.toList();
     for (final notify in [
@@ -1100,7 +1103,9 @@ class TextModel({
     UndoRedoGroup? group,
     TextModelEditSource? reason,
   }) => _deferEvents(() {
-    final operations = editOperations.map(_validateEditOperation).toList();
+    final operations = [
+      for (final operation in editOperations) _validateEditOperation(operation),
+    ];
     if (_trimAutoWhitespaceLines case final lines?
         when _options.trimAutoWhitespace) {
       operations.addAll(_trimEdits(lines, beforeCursorState, [...operations]));
@@ -1224,7 +1229,7 @@ class TextModel({
     _isRedoing = !isUndoing;
     try {
       _doApplyEdits(
-        edits.map(_validateEditOperation).toList(),
+        [for (final edit in edits) _validateEditOperation(edit)],
         .applyEdits,
         computeUndoEdits: false,
         resultingSelection: resultingSelection,
@@ -1244,7 +1249,7 @@ class TextModel({
     TextModelEditSource? reason,
   }) => _deferEvents(
     () => _doApplyEdits(
-      operations.map(_validateEditOperation).toList(),
+      [for (final operation in operations) _validateEditOperation(operation)],
       reason ?? .applyEdits,
       computeUndoEdits: computeUndoEdits,
     ),

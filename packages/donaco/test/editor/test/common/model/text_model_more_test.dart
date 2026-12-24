@@ -545,6 +545,28 @@ void main() {
       }
     });
 
+    test('types behind half a pair', () {
+      // As upstream, a place behind it becomes the one in front of it, also at
+      // the end of the file, where the buffer does not know that it has it.
+      for (final (text, column, knows, typed) in [
+        ('abc\ud83d', 5, false, 'abcxy\ud83d'),
+        ('ab\ud83dcd', 4, true, 'abxy\ud83dcd'),
+        ('ab\ud83d\ncd', 4, true, 'abxy\ud83d\ncd'),
+      ]) {
+        final model = create(text);
+        expect(model.mightContainNonBasicAscii, knows);
+        for (final (index, key) in ['x', 'y'].indexed) {
+          final cursor = Position(1, column + index);
+          model.pushEditOperations(null, [
+            SingleEditOperation(range: Range.fromPositions(cursor), text: key),
+          ], null);
+        }
+        expect(model.getValue(), typed);
+        model.undo();
+        expect(model.getValue(), text);
+      }
+    });
+
     test('behind half a pair at the end of a line', () {
       final model = create('a\ud83d\nb');
       expect(

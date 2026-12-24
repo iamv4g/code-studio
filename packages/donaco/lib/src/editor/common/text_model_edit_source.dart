@@ -32,6 +32,11 @@ class const TextModelEditSource._(
   /// or the more values it can have. [toKey] uses them.
   final Map<String, Object?> metadata,
 ) {
+  static const pushEditOperation = TextModelEditSource._({
+    'source': 'unknown',
+    'name': 'pushEditOperation',
+  });
+
   new unknown({String? name}) : this._({'source': 'unknown', 'name': name});
 
   new rename(String? oldName, String newName)
