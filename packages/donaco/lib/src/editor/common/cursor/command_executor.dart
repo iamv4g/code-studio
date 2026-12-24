@@ -69,8 +69,9 @@ List<Selection>? _execute(
     remaining.first = _asTracked(remaining.first);
   }
 
-  final selectionsAfter =
-      model.pushEditOperations(selectionsBefore, remaining, (inverseEdits) {
+  // The history gets them without those of the losing cursors too, so that redo
+  // does not bring these back.
+  return model.pushEditOperations(selectionsBefore, remaining, (inverseEdits) {
         final editsOf = <int, List<ValidEditOperation>>{};
         for (final edit in inverseEdits) {
           // Without an identifier it is perhaps an auto whitespace trim edit.
@@ -80,25 +81,25 @@ List<Selection>? _execute(
         }
         return [
           for (final (i, selection) in selectionsBefore.indexed)
-            if (editsOf[i] case final edits?)
-              commands[i]!.computeCursorState(
-                model,
-                _CursorStateComputerData(
-                  edits
-                    ..sort((a, b) => a.identifier!.minor - b.identifier!.minor),
-                  tracked,
+            if (!losers.contains(i))
+              switch (editsOf[i]) {
+                null => selection,
+                final edits => commands[i]!.computeCursorState(
+                  model,
+                  _CursorStateComputerData(
+                    edits..sort(
+                      (a, b) => a.identifier!.minor - b.identifier!.minor,
+                    ),
+                    tracked,
+                  ),
                 ),
-              )
-            else
-              selection,
+              },
         ];
       }, reason: reason ?? .unknown(name: 'executeCommands')) ??
-      selectionsBefore;
-
-  return [
-    for (final (i, selection) in selectionsAfter.indexed)
-      if (!losers.contains(i)) selection,
-  ];
+      [
+        for (final (i, selection) in selectionsBefore.indexed)
+          if (!losers.contains(i)) selection,
+      ];
 }
 
 SingleEditOperation _asTracked(SingleEditOperation operation) => .new(

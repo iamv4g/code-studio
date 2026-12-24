@@ -5,6 +5,8 @@ import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/text_model_edit_source.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
+import 'package:donaco/src/editor/common/view_model.dart';
 import 'package:test/test.dart';
 
 import '../test_text_model.dart';
@@ -29,6 +31,26 @@ class const _Command(
     ITextModel model,
     ICursorStateComputerData helper,
   ) => select!(helper);
+}
+
+/// Keeps the selections that undo and redo give the cursors.
+class _SelectionsOfHistory implements IViewModel {
+  final selections = <List<Selection>?>[];
+
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) {}
+
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {
+    if (event
+        case InternalModelContentChangeEvent(:final rawContentChangedEvent)
+        when rawContentChangedEvent.isUndoing ||
+            rawContentChangedEvent.isRedoing) {
+      selections.add(rawContentChangedEvent.resultingSelection);
+    }
+  }
 }
 
 /// Upstream tests the executor through the editor. These are the cases that
@@ -131,6 +153,23 @@ void main() {
     // But the third met the second before and lost.
     expect(model.getValue(), 'Atwo three');
     expect(result, cursors([2]));
+  });
+
+  test('redo does not bring back the cursor of a command that lost', () {
+    final history = _SelectionsOfHistory();
+    model.registerViewModel(history);
+    addTearDown(() => model.unregisterViewModel(history));
+    final before = cursors([1, 3, 14]);
+    final after = executeCommands(model, before, const [
+      ReplaceCommand(Range(1, 1, 1, 5), 'A'),
+      ReplaceCommand(Range(1, 3, 1, 6), 'B'),
+      null,
+    ]);
+    expect(after, cursors([2, 14]));
+    model
+      ..undo()
+      ..redo();
+    expect(history.selections, [before, after]);
   });
 
   test('all edits of a command go away with one that overlaps', () {
