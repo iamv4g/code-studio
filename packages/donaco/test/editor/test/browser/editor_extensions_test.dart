@@ -45,6 +45,17 @@ void main() {
         await done.future;
       });
 
+  test('isTruthy takes for true what JavaScript does', () {
+    for (final json in [null, false, 0, 0.0, -0.0, double.nan, '']) {
+      expect(isTruthy(json), false, reason: '$json');
+    }
+    for (final json in <Object>[
+      ...[true, 1, -1, 0.5, '0', 'false', <Object>[], <String, Object>{}],
+    ]) {
+      expect(isTruthy(json), true, reason: '$json');
+    }
+  });
+
   group('a command', () {
     testWithEditor('runs with its arguments', () {
       final command = _Command('a', log);

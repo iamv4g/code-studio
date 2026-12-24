@@ -104,6 +104,30 @@ void main() {
     );
   });
 
+  test('the model joins many edits only if no command follows its own', () {
+    const count = 1200;
+    for (final isTracked in [false, true]) {
+      model.setValue('\n' * (count - 1));
+      late int changes;
+      final listener = model.onDidChangeContent.listen(
+        (event) => changes = event.changes.length,
+      );
+      executeCommands(model, cursors([1]), [
+        _Command((builder) {
+          final add = isTracked
+              ? builder.addTrackedEditOperation
+              : builder.addEditOperation;
+          for (var i = 1; i <= count; i++) {
+            add(Range(i, 1, i, 1), 'x');
+          }
+        }, select: (_) => const Selection(1, 1, 1, 1)),
+      ]);
+      listener.dispose();
+      expect(model.getValue(), List.filled(count, 'x').join('\n'));
+      expect(changes, isTracked ? count : 1);
+    }
+  });
+
   test('the model learns why it is edited', () {
     final reasons = <TextModelEditSource>[];
     final listener = model.onDidChangeContent.listen(
@@ -219,6 +243,49 @@ void main() {
     expect(model.getValue(), 'one two three!');
     expect(result, cursors([1, 15]));
   });
+
+  test('the cursors stay if a command does not know where its own goes', () {
+    final errors = <Object>[];
+    final previous = errorHandler.unexpectedErrorHandler;
+    addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+    errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+
+    final result = executeCommands(model, cursors([1, 3, 14]), [
+      _Command(
+        (builder) => builder.addEditOperation(const Range(1, 1, 1, 5), 'A'),
+        select: (_) => throw StateError('test'),
+      ),
+      const ReplaceCommand(Range(1, 3, 1, 6), 'B'),
+      null,
+    ]);
+    expect(errors, [isStateError]);
+    expect(model.getValue(), 'Atwo three');
+    expect(result, cursors([1, 14]));
+  });
+
+  test(
+    'a selection that is kept stays before text at the end unless forced',
+    () {
+      for (final (forceMoveMarkers, expected) in [(null, 4), (true, 5)]) {
+        model.setValue('one');
+        const range = Range(1, 4, 1, 4);
+        const selection = Selection(1, 4, 1, 4);
+        expect(
+          executeCommands(model, cursors([4]), [
+            forceMoveMarkers == null
+                ? ReplaceCommandThatPreservesSelection(range, 'x', selection)
+                : ReplaceCommandThatPreservesSelection(
+                    range,
+                    'x',
+                    selection,
+                    forceMoveMarkers: forceMoveMarkers,
+                  ),
+          ]),
+          cursors([expected]),
+        );
+      }
+    },
+  );
 
   test('a tracked selection moves with the edits', () {
     // At the end of the line an empty selection stays behind its character,
