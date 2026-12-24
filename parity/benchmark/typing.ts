@@ -10,14 +10,18 @@ import { createTwoLanguages, indentationLanguages, twoLanguageNames, twoLanguage
 import { check, measure } from './measure.js';
 
 TokenizationRegistry.register(twoLanguageNames[0], twoLanguagesTokenizer);
-for (const lines of [100, 100000]) {
+for (const [name, lines, tail] of [
+	['100 lines', 100, ''],
+	['100000 lines', 100000, ''],
+	['lines of 2000 characters', 100, ' + f(a)'.repeat(280)],
+] as const) {
 	const configurations = createTwoLanguages(indentationLanguages);
 	const text: string[] = [];
 	for (let i = 0; i < lines; i += 5) {
 		text.push(
 			`function f${i}(a, b) {`,
 			`    if (a > ${i}) {`,
-			`        const value${i} = compute(${i * 7919 % 10007}, "text");`,
+			`        const value${i} = compute(${i * 7919 % 10007}, "text")${tail};`,
 			'    }',
 			'}',
 		);
@@ -54,8 +58,8 @@ for (const lines of [100, 100000]) {
 			model.undo();
 		}
 	};
-	const row = (name: string, keys: string, count: number) =>
-		measure(`${lines} lines, ${count} cursors: ${name}`, keys.length * count, () => type(keys, count));
+	const row = (key: string, keys: string, count: number) =>
+		measure(`${name}, ${count} cursors: ${key}`, keys.length * count, () => type(keys, count));
 
 	const letters = 'abcdefghijklmnopqrst';
 	row('type a letter', letters, 1);
@@ -66,6 +70,6 @@ for (const lines of [100, 100000]) {
 		row('type a bracket', '(((', 1000);
 		row('Enter and a letter', '\na\na', 1000);
 	}
-	check(`${lines} lines`, model.getValueLength());
+	check(name, model.getValueLength());
 	model.dispose();
 }

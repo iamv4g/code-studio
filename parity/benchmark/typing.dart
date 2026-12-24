@@ -15,7 +15,11 @@ void main() {
     TwoLanguages.names.first,
     const TwoLanguagesTokenizer(),
   );
-  for (final lines in [100, 100000]) {
+  for (final (name, lines, tail) in [
+    ('100 lines', 100, ''),
+    ('100000 lines', 100000, ''),
+    ('lines of 2000 characters', 100, ' + f(a)' * 280),
+  ]) {
     final configurations = TwoLanguages([
       indentationLanguages[0],
       indentationLanguages[1],
@@ -25,7 +29,7 @@ void main() {
         for (var i = 0; i < lines; i += 5) ...[
           'function f$i(a, b) {',
           '    if (a > $i) {',
-          '        const value$i = compute(${i * 7919 % 10007}, "text");',
+          '        const value$i = compute(${i * 7919 % 10007}, "text")$tail;',
           '    }',
           '}',
         ],
@@ -70,8 +74,8 @@ void main() {
       }
     }
 
-    void row(String name, String keys, int count) => measure(
-      '$lines lines, $count cursors: $name',
+    void row(String key, String keys, int count) => measure(
+      '$name, $count cursors: $key',
       keys.length * count,
       (_) => type(keys, count),
     );
@@ -85,7 +89,7 @@ void main() {
       row('type a bracket', '(((', 1000);
       row('Enter and a letter', '\na\na', 1000);
     }
-    check('$lines lines', model.getValueLength());
+    check(name, model.getValueLength());
     model.dispose();
   }
 }
