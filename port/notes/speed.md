@@ -57,6 +57,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **The chain of deriveds, on the web,** 1.1 times as long. What is left are the iterators over the observers, mostly over a single one. `LiveSet.only` in their place would be wrong: an observer that is added during the loop has to hear of the change as well. First measure what could be gained at most.
 - **The indentation of a line** copies the line, see [model.md](model.md). It needs a new member of the text buffer.
 - **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization". Measure the whole path of an edit again when the tokenizer and the brackets hang in it: the rows of `text_model` have neither.
+- **To move the cursors:** 1.35 to 1.5 times as long on the VM and 1.1 to 1.2 times on the web, for each cursor and key 0.35 to 0.5 µs more on the VM. It does not grow with the file. Where the time goes on the VM, with 1000 cursors in 2000 lines, as the best of 60 rounds, port and upstream: to set the states 995 and 682 ns, and in it the tracked range 236 and 148, a valid range 133 and 88, a valid position 80 and 34; to find the place on the right 189 and 94, of which the copy of the line is 95 and 26. Ideas for the text model: a valid position without a new object for the clamped one, and the character beside a cursor without the text of its line.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -333,3 +334,29 @@ From before the tokens followed each edit; what they add is under "Open". `text_
 | 100000 lines, many pieces: next match of an expression | 496.5 | 2668.9 | 2729.2 | 455.1 | 492.2 | 5.50 | 0.99 |
 
 The price is up to 5% for all matches, and more in one case: a text that is not there, searched for from the second line of a piece on the VM, takes 1.29 times as long as before in 10000 lines, 1.16 in 100 and 1.03 in 100000. On the web the next match takes up to 17% longer than before, and in the large files 0.65 to 1.16 times as long as upstream.
+
+### Cursors
+
+`cursor`, load 4.7 at the start. The nanoseconds are for one cursor. The spread is up to 13% in one row and at most 5% in the others.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| read 4 options | 1.4 | 2.5 | 2.0 | 1.79 | 1.43 |
+| 2000 lines and 1 cursor: right and left | 712.0 | 1056.8 | 814.3 | 1.48 | 1.14 |
+| 2000 lines and 1 cursor: select right and left | 709.2 | 1057.0 | 793.7 | 1.49 | 1.12 |
+| 2000 lines and 1 cursor: down and up | 1202.9 | 1700.2 | 1449.0 | 1.41 | 1.20 |
+| 2000 lines and 1000 cursors: right and left | 914.6 | 1289.2 | 998.4 | 1.41 | 1.09 |
+| 2000 lines and 1000 cursors: select right and left | 918.4 | 1278.8 | 1001.9 | 1.39 | 1.09 |
+| 2000 lines and 1000 cursors: down and up | 1330.4 | 1795.4 | 1468.7 | 1.35 | 1.10 |
+| 2000 lines and 1000 cursors: set and merge as many equal ones | 5727.2 | 2516.3 | 2765.4 | 0.44 | 0.48 |
+| 2000 lines and 1000 cursors: select columns in as many lines | 890.9 | 1027.7 | 988.7 | 1.15 | 1.11 |
+| 100000 lines and 1 cursor: right and left | 733.0 | 1055.2 | 861.0 | 1.44 | 1.17 |
+| 100000 lines and 1 cursor: select right and left | 719.7 | 1051.5 | 860.0 | 1.46 | 1.19 |
+| 100000 lines and 1 cursor: down and up | 1229.0 | 1697.0 | 1435.5 | 1.38 | 1.17 |
+| 100000 lines and 1000 cursors: right and left | 919.4 | 1282.5 | 1022.1 | 1.39 | 1.11 |
+| 100000 lines and 1000 cursors: select right and left | 918.4 | 1280.9 | 1020.7 | 1.39 | 1.11 |
+| 100000 lines and 1000 cursors: down and up | 1365.7 | 1864.7 | 1529.2 | 1.37 | 1.12 |
+| 100000 lines and 1000 cursors: set and merge as many equal ones | 5680.9 | 2518.9 | 2866.5 | 0.44 | 0.50 |
+| 100000 lines and 1000 cursors: select columns in as many lines | 891.4 | 1024.3 | 989.0 | 1.15 | 1.11 |
+
+Before, each key sorted the cursors to merge them, 75 ns for each of 1000. When they are in order and apart that is now seen in one pass, 4 ns. Upstream always sorts.
