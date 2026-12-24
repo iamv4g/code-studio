@@ -61,7 +61,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **The colors of brackets, on the web:** 1.1 times as long for the 50 lines that a view shows, 2 µs, and 1.1 to 1.25 times line by line. It does not grow with the file. The profile, line by line in 100 lines, puts it into the walk through the tree of brackets, `_BracketCollector`: about 46 µs against 33 in upstream, and all else takes as long as there. Seen in the walk: a hash table for each question with the texts of the open brackets (10% of the whole time), the division that takes a `Length` apart (6%), and the check of a cast to `ClosingBracketKind` (3%).
 - **Brackets in a text of more than 5 million characters,** which has no tree: 3 to 5 times as long on the VM. For the brackets around a position it is 5 times on the web too, 4 µs for each question. The search uses the regular expressions of `RichEditBrackets`.
 - **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization". Measure the whole path of an edit again when the tokenizer and the brackets hang in it: the rows of `text_model` have neither.
-- **To move the cursors:** 1.35 to 1.5 times as long on the VM and 1.1 to 1.2 times on the web, for each cursor and key 0.35 to 0.5 µs more on the VM. It does not grow with the file. Where the time goes on the VM, with 1000 cursors in 2000 lines, as the best of 60 rounds, port and upstream: to set the states 995 and 682 ns, and in it the tracked range 236 and 148, a valid range 133 and 88, a valid position 80 and 34; to find the place on the right 189 and 94, of which the copy of the line is 95 and 26. Ideas for the text model: a valid position without a new object for the clamped one, and the character beside a cursor without the text of its line.
+- **To move the cursors:** 1.35 to 1.5 times as long on the VM and 1.1 to 1.2 times on the web, for each cursor and key 0.35 to 0.5 µs more on the VM. By words it is 1.35 to 1.6 times on the VM, 0.3 to 0.4 µs more, and 1.15 to 1.6 times on the web. It does not grow with the file. Where the time goes on the VM, with 1000 cursors in 2000 lines, as the best of 60 rounds, port and upstream: to set the states 995 and 682 ns, and in it the tracked range 236 and 148, a valid range 133 and 88, a valid position 80 and 34; to find the place on the right 189 and 94, of which the copy of the line is 95 and 26. Ideas for the text model: a valid position without a new object for the clamped one, and the character beside a cursor without the text of its line.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -403,7 +403,7 @@ The price is up to 5% for all matches, and more in one case: a text that is not 
 
 ### Cursors
 
-`cursor`, load 4.7 at the start. The nanoseconds are for one cursor. The spread is up to 13% in one row and at most 5% in the others.
+`cursor`, load 4.7 at the start. The nanoseconds are for one cursor. The spread is up to 13% in one row and at most 5% in the others. The rows for words come from a later run of the whole table, with a spread of up to 9%; its other rows are within 0.08 of the factors here.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
@@ -411,17 +411,21 @@ The price is up to 5% for all matches, and more in one case: a text that is not 
 | 2000 lines and 1 cursor: right and left | 712.0 | 1056.8 | 814.3 | 1.48 | 1.14 |
 | 2000 lines and 1 cursor: select right and left | 709.2 | 1057.0 | 793.7 | 1.49 | 1.12 |
 | 2000 lines and 1 cursor: down and up | 1202.9 | 1700.2 | 1449.0 | 1.41 | 1.20 |
+| 2000 lines and 1 cursor: a word right and left | 618.7 | 998.6 | 981.2 | 1.61 | 1.59 |
 | 2000 lines and 1000 cursors: right and left | 914.6 | 1289.2 | 998.4 | 1.41 | 1.09 |
 | 2000 lines and 1000 cursors: select right and left | 918.4 | 1278.8 | 1001.9 | 1.39 | 1.09 |
 | 2000 lines and 1000 cursors: down and up | 1330.4 | 1795.4 | 1468.7 | 1.35 | 1.10 |
+| 2000 lines and 1000 cursors: a word right and left | 755.6 | 1036.0 | 861.4 | 1.37 | 1.14 |
 | 2000 lines and 1000 cursors: set and merge as many equal ones | 5727.2 | 2516.3 | 2765.4 | 0.44 | 0.48 |
 | 2000 lines and 1000 cursors: select columns in as many lines | 890.9 | 1027.7 | 988.7 | 1.15 | 1.11 |
 | 100000 lines and 1 cursor: right and left | 733.0 | 1055.2 | 861.0 | 1.44 | 1.17 |
 | 100000 lines and 1 cursor: select right and left | 719.7 | 1051.5 | 860.0 | 1.46 | 1.19 |
 | 100000 lines and 1 cursor: down and up | 1229.0 | 1697.0 | 1435.5 | 1.38 | 1.17 |
+| 100000 lines and 1 cursor: a word right and left | 630.4 | 993.9 | 825.8 | 1.58 | 1.31 |
 | 100000 lines and 1000 cursors: right and left | 919.4 | 1282.5 | 1022.1 | 1.39 | 1.11 |
 | 100000 lines and 1000 cursors: select right and left | 918.4 | 1280.9 | 1020.7 | 1.39 | 1.11 |
 | 100000 lines and 1000 cursors: down and up | 1365.7 | 1864.7 | 1529.2 | 1.37 | 1.12 |
+| 100000 lines and 1000 cursors: a word right and left | 770.6 | 1051.4 | 950.0 | 1.36 | 1.23 |
 | 100000 lines and 1000 cursors: set and merge as many equal ones | 5680.9 | 2518.9 | 2866.5 | 0.44 | 0.50 |
 | 100000 lines and 1000 cursors: select columns in as many lines | 891.4 | 1024.3 | 989.0 | 1.15 | 1.11 |
 
