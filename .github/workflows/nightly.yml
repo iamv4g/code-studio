@@ -3,7 +3,9 @@ name: Nightly gates
 # More inputs than a pull request, with a new seed each night, and every file.
 on:
   schedule:
-    - cron: '17 19 * * *'
+    # 21:47 in Vietnam. GitHub started the first two runs 4.5 hours late, and
+    # with such a delay it is still night there.
+    - cron: '47 14 * * *'
   workflow_dispatch:
 
 permissions:
@@ -41,6 +43,9 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
+      # GitHub runs about 20 jobs at once for this repository. The others are for
+      # pull requests, which wait for them; nobody waits for this run.
+      max-parallel: 8
       matrix:
         part: [
           1/16, 2/16, 3/16, 4/16, 5/16, 6/16, 7/16, 8/16,
