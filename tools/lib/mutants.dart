@@ -88,6 +88,16 @@ List<(String, String)> parseExplainedMutants(String content) => [
       },
 ];
 
+/// The faults of [file] in [mutants] that have no row in [explained].
+List<Mutant> withoutExplained(
+  String file,
+  List<Mutant> mutants,
+  Set<(String, String)> explained,
+) => [
+  for (final mutant in mutants)
+    if (!explained.contains((file, mutant.id))) mutant,
+];
+
 /// Finds the rows of [explained] that match no fault of their file, for example
 /// because the code has changed or its member has another name.
 ///
