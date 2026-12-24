@@ -295,6 +295,50 @@ void main() {
       expect(strings.isEmojiImprecise(codePoint), true);
     });
 
+    /// The first and the last code point of each range that has [property].
+    List<(int, int)> rangesOf(bool Function(int codePoint) property) {
+      final ranges = <(int, int)>[];
+      int? start;
+      for (var codePoint = 0; codePoint <= 0x110000; codePoint++) {
+        final isInside = codePoint < 0x110000 && property(codePoint);
+        if (isInside) {
+          start ??= codePoint;
+        } else if (start != null) {
+          ranges.add((start, codePoint - 1));
+          start = null;
+        }
+      }
+      return ranges;
+    }
+
+    // An edge that is off by one is wrong for a single character, which the
+    // comparison with upstream finds late.
+    test('isEmojiImprecise, not in upstream: every code point', () {
+      expect(rangesOf(strings.isEmojiImprecise), [
+        (8986, 8987),
+        (9200, 9200),
+        (9203, 9203),
+        (9728, 10175),
+        (11088, 11088),
+        (11093, 11093),
+        (0x1f1e6, 0x1f1ff),
+        (127744, 128591),
+        (128640, 128764),
+        (128992, 129008),
+        (129280, 129535),
+        (129648, 129782),
+      ]);
+    });
+
+    test('isFullWidthCharacter, not in upstream: every code point', () {
+      expect(rangesOf(strings.isFullWidthCharacter), [
+        (0x2e80, 0xd7af),
+        (0xf900, 0xfaff),
+        (0xff01, 0xff5e),
+        (0xffe0, 0xffe6),
+      ]);
+    });
+
     test('isFullWidthCharacter', () {
       // Fullwidth ASCII (FF01-FF5E)
       expect(
