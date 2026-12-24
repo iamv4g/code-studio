@@ -36,7 +36,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **To write tokens and read them:** 1.7 times as long on the web, where each line needs a view, see above.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 
-Slower than it was in the port, but not than upstream: `getCharCode` of a character that was just typed takes 161 ns instead of 67 ns, because it joins what was typed. Upstream takes about 1300 ns.
+Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 
 ## Open
 
