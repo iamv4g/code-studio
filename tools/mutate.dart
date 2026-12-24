@@ -40,7 +40,12 @@ import 'package:code_studio_tools/mutants.dart';
 enum _Outcome { tests, parity, timeout, invalid, survived }
 
 /// The limit for each step with the unchanged file.
-const _baselineLimit = Duration(minutes: 5);
+///
+/// It only ends a run that hangs, so it is far from what a step takes. In CI all
+/// stored inputs took 195 seconds with 69 scenarios, and with 71 more than 300 on
+/// a slow machine. Each new scenario adds to it. A longer limit would leave a job
+/// of 45 minutes no time for faults.
+const _baselineLimit = Duration(minutes: 20);
 
 /// The shortest limit for one step with a fault.
 const _minimumLimit = Duration(seconds: 20);
@@ -275,9 +280,15 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
     for (final worker in workers)
       worker.attempt(unit, source, limits: const {}),
   ]);
-  for (final baseline in baselines) {
+  for (final (index, baseline) in baselines.indexed) {
     if (baseline != _Outcome.survived) {
-      stderr.writeln('${unit.dart}: the unchanged file fails ($baseline).');
+      // The step that failed is the last one.
+      final MapEntry(key: step, value: time) =
+          workers[index].durations.entries.last;
+      stderr.writeln(
+        '${unit.dart}: the unchanged file fails (${baseline.name}) in the step '
+        '"$step" after ${time.inSeconds} s.',
+      );
       exit(2);
     }
   }
@@ -293,6 +304,13 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
       limits.putIfAbsent(key, () => _minimumLimit);
     }
   }
+
+  // Shows in the logs how near the steps come to their limit.
+  final slowest = [for (final worker in workers) worker.durations[_allInputs]!];
+  stdout.writeln(
+    '${unit.dart}: the step "$_allInputs" takes '
+    '${slowest.reduce((a, b) => a > b ? a : b).inSeconds} s.',
+  );
 
   final outcomes = <Mutant, _Outcome>{};
   final queue = mutants.reversed.toList();
@@ -341,6 +359,10 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
   return (open: open.length, tried: outcomes.keys);
 }
 
+/// The names of the steps that are no test file.
+const _firstInputs = 'first inputs of each scenario';
+const _allInputs = 'all stored inputs';
+
 /// A copy of the packages in which one fault at a time is tried.
 class _Worker {
   _Worker(this.root, this.quick, this.all) {
@@ -381,25 +403,34 @@ class _Worker {
     _limits = limits;
     durations.clear();
     restore(unit, source);
-    final early = await _replay(quick, first: _lastScenario ?? '');
+    final early = await _replay(
+      _firstInputs,
+      quick,
+      first: _lastScenario ?? '',
+    );
     if (early != null) return early;
     for (final test in unit.testPaths) {
-      final failure = await _run([test], _Outcome.tests);
+      final failure = await _run(test, [test], _Outcome.tests);
       if (failure != null) return failure;
     }
-    return await _replay(all) ?? _Outcome.survived;
+    return await _replay(_allInputs, all) ?? _Outcome.survived;
   }
 
   /// Tries [stored] inputs, with those of the scenario [first] at the start if
   /// it is not null.
-  Future<_Outcome?> _replay(_Stored stored, {String? first}) => _run([
-    'parity/bin/replay.dart',
-    stored.cases,
-    stored.results,
-    ?first,
-  ], _Outcome.parity);
+  Future<_Outcome?> _replay(String step, _Stored stored, {String? first}) =>
+      _run(step, [
+        'parity/bin/replay.dart',
+        stored.cases,
+        stored.results,
+        ?first,
+      ], _Outcome.parity);
 
-  Future<_Outcome?> _run(List<String> arguments, _Outcome onFailure) async {
+  Future<_Outcome?> _run(
+    String step,
+    List<String> arguments,
+    _Outcome onFailure,
+  ) async {
     final watch = Stopwatch()..start();
     final process = await Process.start('dart', [
       // As `dart test` does. Without it no test could notice a fault in an
@@ -411,8 +442,6 @@ class _Worker {
     ], workingDirectory: root);
     final output = process.stdout.transform(utf8.decoder).join();
     final errors = process.stderr.drain<void>();
-    // The file with the inputs or the test.
-    final step = arguments[arguments.length > 1 ? 1 : 0];
     var timedOut = false;
     final code = await process.exitCode.timeout(
       _limits[step] ?? _baselineLimit,
