@@ -266,4 +266,15 @@ void main() {
       }
     });
   });
+
+  test('several cursors all stop at a separator', () {
+    withTestCodeEditor('a.b a.b', (editor) {
+      editor.selections = const [Selection(1, 3, 1, 3), Selection(1, 7, 1, 7)];
+      WordCommands.cursorWordLeft.execute(editor);
+      expect(editor.selections, const [
+        Selection(1, 2, 1, 2),
+        Selection(1, 6, 1, 6),
+      ]);
+    });
+  });
 }

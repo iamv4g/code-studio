@@ -400,6 +400,13 @@ void main() {
           );
         });
       }
+      _withEditor((editor) {
+        CoreNavigationCommands.cursorMove.execute(
+          editor,
+          const CursorMoveArguments(to: .left),
+        );
+        expect(editor.viewModel.lastChange?.$1, 'keyboard');
+      });
     });
 
     test('goes to the left in text from right to left with left', () {
@@ -532,6 +539,30 @@ void main() {
       expect(_describe(editor.selections), '(3,2)');
       click(1, 5, wholeLine: true);
       expect(_describe(editor.selections), '(3,2) (1,1)(2,1)');
+    });
+  });
+
+  test('a cursor selects its line, and columns go on, only if asked', () {
+    _withEditor((editor) {
+      for (final (position, selections) in const [
+        (Position(1, 2), '(1,2)'),
+        (Position(2, 4), '(2,4)'),
+      ]) {
+        CoreNavigationCommands.columnSelect.execute(
+          editor,
+          ColumnSelectArguments(
+            position: position,
+            viewPosition: position,
+            mouseColumn: position.column,
+          ),
+        );
+        expect(_describe(editor.selections), selections);
+      }
+      CoreNavigationCommands.createCursor.execute(
+        editor,
+        const CreateCursorArguments(position: Position(1, 2)),
+      );
+      expect(_describe(editor.selections), '(2,4) (1,2)');
     });
   });
 
