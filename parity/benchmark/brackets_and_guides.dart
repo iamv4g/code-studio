@@ -289,28 +289,42 @@ void _measure(int lines, _Support support) {
       independentColorPoolPerBracketType: false,
     ),
   );
-  // As a view reads them: what it needs of each line.
-  int readColors() {
+  int readColorsOf(List<ModelDecoration> decorations) {
     var count = 0;
-    for (var line = first; line <= last; line++) {
-      for (final decoration in model.getLineDecorations(line)) {
-        count +=
-            decoration.range.startColumn +
-            decoration.options.inlineClassName!.length;
-      }
+    for (final decoration in decorations) {
+      count +=
+          decoration.range.startColumn +
+          decoration.options.inlineClassName!.length;
     }
     return count;
   }
 
-  keep(readColors());
+  // As a view reads what it shows.
+  int readColors() => readColorsOf(model.getDecorationsInRange(visible));
+  // As a hover reads the line below it.
+  int readColorsByLine() {
+    var count = 0;
+    for (var line = first; line <= last; line++) {
+      count += readColorsOf(model.getLineDecorations(line));
+    }
+    return count;
+  }
+
+  keep(readColors() + readColorsByLine());
   measure('$name: the colors of the brackets of 50 lines', 1, (_) {
     keep(readColors());
+  });
+  measure('$name: the colors of the brackets of 50 lines, line by line', 1, (
+    _,
+  ) {
+    keep(readColorsByLine());
   });
 
   check(
     name,
     [
       readColors(),
+      readColorsByLine(),
       readBrackets(),
       readGuides(),
       brackets.getBracketPairsInRange(visible).toList().length,

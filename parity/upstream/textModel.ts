@@ -190,7 +190,9 @@ export function followOptions(model: TextModel): void {
 	};
 	const { getLineDecorations, getLinesDecorations, getDecorationsInRange, getAllDecorations } = model;
 	model.getLineDecorations = (...args) => {
-		prepare();
+		if (args[0] >= 1 && args[0] <= model.getLineCount()) {
+			prepare();
+		}
 		return getLineDecorations.apply(model, args);
 	};
 	model.getLinesDecorations = (...args) => {

@@ -1752,17 +1752,21 @@ class TextModel({
     bool filterOutValidation = false,
     bool filterFontDecorations = false,
   }) {
-    // Before the number of lines, which a listener can change.
+    bool isInText() => lineNumber >= 1 && lineNumber <= lineCount;
+    if (!isInText()) {
+      return [];
+    }
     _bracketDecorations.prepare();
-    return lineNumber < 1 || lineNumber > lineCount
-        ? []
-        : getLinesDecorations(
+    // A listener can have removed the line.
+    return isInText()
+        ? getLinesDecorations(
             lineNumber,
             lineNumber,
             ownerId: ownerId,
             filterOutValidation: filterOutValidation,
             filterFontDecorations: filterFontDecorations,
-          );
+          )
+        : [];
   }
 
   @override

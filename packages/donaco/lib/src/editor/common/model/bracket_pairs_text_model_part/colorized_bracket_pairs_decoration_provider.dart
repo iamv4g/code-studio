@@ -20,10 +20,12 @@ class ColorizedBracketPairsDecorationProvider(final ITextModel _textModel)
   /// That fires `onDidChange` of the brackets, whose listeners can edit the text
   /// or change its options. So a query of the model calls this before it reads
   /// anything. Afterwards the query itself fires nothing, unless a listener has
-  /// just made a text short that was too long for a tree.
+  /// just made the text too long for a tree, or short enough for one.
   void prepare() {
-    // A view asks for each line. Once the tree has been asked for, only a new
-    // length of the text can drop it or make it in a query.
+    // To read the length of the text would cost more than a small answer. Once
+    // the tree has been asked for, only a new length can drop it or make it in
+    // a query. An edit always gives a new version; only overwriteVersionId, on
+    // a new model, can bring an old one back.
     final version = _textModel.versionId;
     if (version != _preparedVersion &&
         _textModel.options.bracketPairColorizationOptions.enabled) {

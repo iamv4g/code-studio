@@ -314,6 +314,18 @@ void main() {
       ]);
     });
 
+    test('are not prepared for a line that does not exist', () {
+      final model = create('()');
+      var changes = 0;
+      store.add(model.bracketPairs.onDidChange.listen((_) => changes++));
+
+      expect(model.getLineDecorations(0), isEmpty);
+      expect(model.getLineDecorations(2), isEmpty);
+      expect(changes, 0);
+      model.dispose();
+      expect(model.getLineDecorations(0), isEmpty);
+    });
+
     test('are not prepared for the minimap or without colors', () {
       final model = create('()');
       var changes = 0;
