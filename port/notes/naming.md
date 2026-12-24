@@ -230,3 +230,7 @@ To find the Dart form of an upstream call:
 | `isEditStackElement(element)` | `element is EditStackElement` |
 | `element.setModel(uri)`, `getMissingModels()`, `setDelegate(delegate)` | `element.releaseModel(uri)`, `missingModels`, `delegate = delegate` |
 | `createTextBuffer(text, defaultEOL)` | `createTextBufferFactory(text).create(defaultEol)` |
+| `TextModel.DEFAULT_CREATION_OPTIONS`, `TextModel.resolveOptions(buffer, options)` | `kDefaultTextModelCreationOptions`, `resolveTextModelOptions(buffer, options)` |
+| `new TextModel(source, languageId, options, uri, ...)` | `TextModel(source: ..., languageId: ..., creationOptions: ..., uri: ..., ...)` |
+| `model.setLanguage(selection)` | `model.setLanguageSelection(selection)` |
+| `model._setValueFromTextBuffer`, `model._overwriteVersionId(1)`, `model._hasListeners()` | private, `model.overwriteVersionId(1)`, `model.hasListeners` |

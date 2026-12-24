@@ -52,6 +52,21 @@ List<int> f(int a, int b) {
       }
     });
 
+    test('can be left out', () {
+      final mutants = createMutants('int f() => 1 + 1;');
+      const id = 'f: 1 => 2 #1';
+      List<String> open(Set<(String, String)> explained) => [
+        for (final mutant in withoutExplained('a.dart', mutants, explained))
+          mutant.id,
+      ];
+      final all = [for (final mutant in mutants) mutant.id];
+      expect(all, contains(id));
+      // A row counts for its own file and its own fault only.
+      expect(open({}), all);
+      expect(open({('b.dart', id), ('a.dart', 'f: 1 => 2 #3')}), all);
+      expect(open({('a.dart', id)}), [...all]..remove(id));
+    });
+
     test('must be faults of their file', () {
       const sources = {'a.dart': 'int f() => 1 + 1;'};
       List<String> check(String file, String id) =>

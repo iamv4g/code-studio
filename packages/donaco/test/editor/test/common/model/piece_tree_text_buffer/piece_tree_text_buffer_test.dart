@@ -7,7 +7,11 @@ import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_base.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/rb_tree_base.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:test/test.dart';
+
+import '../../../../../base/test/common/utils.dart';
+import '../../test_text_model.dart';
 
 const _kAlphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\r\n';
 
@@ -1286,17 +1290,11 @@ void main() {
     );
   });
 
-  // Upstream edits a text model, which passes each edit on as a deletion and an
-  // insertion, and reads the snapshot of the tree through its own.
   group('snapshot', () {
-    void edit(PieceTreeBase tree, Range range, String text) {
-      final start = tree.getOffsetAt(range.startLineNumber, range.startColumn);
-      final end = tree.getOffsetAt(range.endLineNumber, range.endColumn);
-      tree.delete(start, end - start);
-      if (text.isNotEmpty) {
-        tree.insert(start, text);
-      }
-    }
+    ensureNoDisposablesAreLeakedInTestSuite();
+
+    void edit(TextModel model, Range range, String text) =>
+        model.applyEdits([SingleEditOperation(range: range, text: text)]);
 
     String valueOf(ITextSnapshot snapshot) {
       final result = StringBuffer();
@@ -1307,43 +1305,47 @@ void main() {
     }
 
     test('bug #45564, piece tree pieces should be immutable', () {
-      final tree = _createPieceTree(['\n']);
-      edit(tree, const Range(2, 1, 2, 1), '!');
-      final snapshot = tree.createSnapshot('');
-      final snapshot1 = tree.createSnapshot('');
-      expect(tree.getLinesContent().join('\n'), valueOf(snapshot));
+      final model = createTextModel('\n');
+      edit(model, const Range(2, 1, 2, 1), '!');
+      final snapshot = model.createSnapshot();
+      final snapshot1 = model.createSnapshot();
+      expect(model.getLinesContent().join('\n'), valueOf(snapshot));
 
-      edit(tree, const Range(2, 1, 2, 2), '');
-      edit(tree, const Range(2, 1, 2, 1), '!');
+      edit(model, const Range(2, 1, 2, 2), '');
+      edit(model, const Range(2, 1, 2, 1), '!');
 
-      expect(tree.getLinesContent().join('\n'), valueOf(snapshot1));
+      expect(model.getLinesContent().join('\n'), valueOf(snapshot1));
+      model.dispose();
     });
 
     test('immutable snapshot 1', () {
-      final tree = _createPieceTree(['abc\ndef']);
-      final snapshot = tree.createSnapshot('');
-      edit(tree, const Range(2, 1, 2, 4), '');
-      edit(tree, const Range(1, 1, 2, 1), 'abc\ndef');
+      final model = createTextModel('abc\ndef');
+      final snapshot = model.createSnapshot();
+      edit(model, const Range(2, 1, 2, 4), '');
+      edit(model, const Range(1, 1, 2, 1), 'abc\ndef');
 
-      expect(tree.getLinesContent().join('\n'), valueOf(snapshot));
+      expect(model.getLinesContent().join('\n'), valueOf(snapshot));
+      model.dispose();
     });
 
     test('immutable snapshot 2', () {
-      final tree = _createPieceTree(['abc\ndef']);
-      final snapshot = tree.createSnapshot('');
-      edit(tree, const Range(2, 1, 2, 1), '!');
-      edit(tree, const Range(2, 1, 2, 2), '');
+      final model = createTextModel('abc\ndef');
+      final snapshot = model.createSnapshot();
+      edit(model, const Range(2, 1, 2, 1), '!');
+      edit(model, const Range(2, 1, 2, 2), '');
 
-      expect(tree.getLinesContent().join('\n'), valueOf(snapshot));
+      expect(model.getLinesContent().join('\n'), valueOf(snapshot));
+      model.dispose();
     });
 
     test('immutable snapshot 3', () {
-      final tree = _createPieceTree(['abc\ndef']);
-      edit(tree, const Range(2, 4, 2, 4), '!');
-      final snapshot = tree.createSnapshot('');
-      edit(tree, const Range(2, 5, 2, 5), '!');
+      final model = createTextModel('abc\ndef');
+      edit(model, const Range(2, 4, 2, 4), '!');
+      final snapshot = model.createSnapshot();
+      edit(model, const Range(2, 5, 2, 5), '!');
 
-      expect(tree.getLinesContent().join('\n'), isNot(valueOf(snapshot)));
+      expect(model.getLinesContent().join('\n'), isNot(valueOf(snapshot)));
+      model.dispose();
     });
   });
 

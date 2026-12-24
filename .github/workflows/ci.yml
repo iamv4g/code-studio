@@ -66,9 +66,9 @@ jobs:
       fail-fast: false
       matrix:
         # A part gets neighbors, so that the faults of a file stay together. Many
-        # of a tree end in a loop and take until their limit: 106 of them did not
-        # end within the time of this job.
-        part: [1/16, 2/16, 3/16, 4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16, 11/16, 12/16, 13/16, 14/16, 15/16, 16/16]
+        # of a tree end in a loop and take until their limit: 63 of 101 in the part
+        # with rb_tree_base.dart, which took 38 minutes when there were 16 parts.
+        part: [1/20, 2/20, 3/20, 4/20, 5/20, 6/20, 7/20, 8/20, 9/20, 10/20, 11/20, 12/20, 13/20, 14/20, 15/20, 16/20, 17/20, 18/20, 19/20, 20/20]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

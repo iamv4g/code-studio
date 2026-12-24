@@ -14,6 +14,10 @@
 /// side by side. Run `dart run parity/bin/parity.dart` first; it stores the
 /// upstream results.
 ///
+/// With `--changed` it leaves out the faults that have a row in
+/// `equivalent_mutants.tsv`. The other runs try them too, and print each that
+/// does not survive: its row is wrong.
+///
 /// Only one run at a time works in all worktrees of the repository, others wait
 /// for it: together they would only make each other slow.
 library;
@@ -72,9 +76,11 @@ Future<void> main(List<String> allArguments) async {
         if (entity is File) entity.path,
     ]),
   ];
+  final onlyChanged =
+      arguments.length == 1 && arguments.single.startsWith('--changed=');
   final selected = switch (arguments) {
     [] => units,
-    [final argument] when argument.startsWith('--changed=') => _changed(
+    [final argument] when onlyChanged => _changed(
       units,
       argument.substring('--changed='.length),
     ),
@@ -113,7 +119,11 @@ Future<void> main(List<String> allArguments) async {
   // fault, takes as long as dozens of faults, and each part repeats it.
   final chosen = part.of([
     for (final unit in selected)
-      for (final mutant in createMutants(File(unit.dart).readAsStringSync()))
+      for (final mutant in _faultsOf(
+        unit,
+        explained,
+        leaveOutExplained: onlyChanged,
+      ))
         (unit, mutant),
   ]);
 
@@ -189,6 +199,29 @@ Future<String> _writeFirst(String source, String target) async {
   return target;
 }
 
+/// The faults to try in the file of [unit].
+///
+/// To leave out those with a row loosens nothing: whether one of them is found
+/// or survives, it never counts as unexplained, so the verdict is the same. It
+/// only comes sooner, because a survivor costs the most: it runs every test file
+/// and all stored inputs.
+List<Mutant> _faultsOf(
+  Unit unit,
+  Set<(String, String)> explained, {
+  required bool leaveOutExplained,
+}) {
+  final all = createMutants(File(unit.dart).readAsStringSync());
+  if (!leaveOutExplained) return all;
+  final open = withoutExplained(unit.dart, all, explained);
+  if (open.length < all.length) {
+    stdout.writeln(
+      '${unit.dart}: left out ${all.length - open.length} of ${all.length} '
+      'faults, which have a row in equivalent_mutants.tsv.',
+    );
+  }
+  return open;
+}
+
 Future<int> _mutate(
   Unit unit,
   List<Mutant> mutants,
@@ -230,11 +263,25 @@ Future<int> _mutate(
       () async {
         while (queue.isNotEmpty) {
           final mutant = queue.removeLast();
-          outcomes[mutant] = await worker.attempt(
+          final outcome = outcomes[mutant] = await worker.attempt(
             unit,
             mutant.apply(source),
             limits: limits,
           );
+          // At once, so that a run that is stopped says how far it came.
+          final hasRow = explained.contains((unit.dart, mutant.id));
+          final note = switch (outcome) {
+            .survived when !hasRow => 'survived',
+            .survived => null,
+            _ when hasRow =>
+              'did not survive (${outcome.name}) in spite of its row in '
+                  'equivalent_mutants.tsv',
+            .timeout => 'timed out',
+            _ => null,
+          };
+          if (note != null) {
+            stdout.writeln('  $note: ${unit.dart}:${mutant.line} ${mutant.id}');
+          }
         }
         worker.restore(unit, source);
       }(),
@@ -246,24 +293,13 @@ Future<int> _mutate(
     for (final mutant in mutants)
       if (outcomes[mutant] == _Outcome.survived) mutant,
   ];
-  final open = [
-    for (final mutant in survivors)
-      if (!explained.contains((unit.dart, mutant.id))) mutant,
-  ];
+  final open = withoutExplained(unit.dart, survivors, explained);
   stdout.writeln(
     '${unit.dart}: ${mutants.length} faults, ${count(_Outcome.parity)} found '
     'by parity, ${count(_Outcome.tests)} only by tests, '
     '${count(_Outcome.timeout)} timed out, ${count(_Outcome.invalid)} did not '
     'compile, ${survivors.length} survived (${open.length} unexplained).',
   );
-  for (final mutant in mutants) {
-    if (outcomes[mutant] == _Outcome.timeout) {
-      stdout.writeln('  timed out: ${unit.dart}:${mutant.line} ${mutant.id}');
-    }
-  }
-  for (final mutant in open) {
-    stdout.writeln('  survived: ${unit.dart}:${mutant.line} ${mutant.id}');
-  }
   return open.length;
 }
 
