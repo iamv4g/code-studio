@@ -609,6 +609,44 @@ bool isValidMatch(
     _leftIsWordBoundary(wordSeparators, text, matchStartIndex, matchLength) &&
     _rightIsWordBoundary(wordSeparators, text, matchStartIndex, matchLength);
 
+/// Whether a match of [pattern] is always the same text without a line ending,
+/// except for its case.
+///
+/// Not a regular expression, which takes a fifth of the time of a search.
+bool _isPlainText(String pattern) {
+  for (var i = 0; i < pattern.length; i++) {
+    var char = pattern.codeUnitAt(i);
+    final isEscaped = char == CharCode.backslash;
+    if (isEscaped) {
+      char = pattern.codeUnitAt(++i);
+    }
+    // What RegExp.escape escapes
+    final isSyntax = switch (char) {
+      CharCode.backslash ||
+      CharCode.caret ||
+      CharCode.dollarSign ||
+      CharCode.period ||
+      CharCode.asterisk ||
+      CharCode.plus ||
+      CharCode.questionMark ||
+      CharCode.openParen ||
+      CharCode.closeParen ||
+      CharCode.openSquareBracket ||
+      CharCode.closeSquareBracket ||
+      CharCode.openCurlyBrace ||
+      CharCode.closeCurlyBrace ||
+      CharCode.pipe => true,
+      _ => false,
+    };
+    if (isSyntax != isEscaped ||
+        char == CharCode.carriageReturn ||
+        char == CharCode.lineFeed) {
+      return false;
+    }
+  }
+  return pattern.isNotEmpty;
+}
+
 /// Finds one match after the other, only whole words if there are
 /// [wordSeparators].
 class Searcher(
@@ -624,6 +662,10 @@ class Searcher(
   late final bool looksBehind =
       _searchRegex.pattern.contains('(?<=') ||
       _searchRegex.pattern.contains('(?<!');
+
+  /// Whether the pattern is only a text without a line ending, so that a match
+  /// does not depend on any other line.
+  late final bool isPlainText = _isPlainText(_searchRegex.pattern);
 
   void reset(int lastIndex) {
     _lastIndex = lastIndex;

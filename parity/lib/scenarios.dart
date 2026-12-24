@@ -34,6 +34,7 @@ import 'scenarios/observables.dart';
 import 'scenarios/offset_range.dart';
 import 'scenarios/path.dart';
 import 'scenarios/piece_tree.dart';
+import 'scenarios/piece_tree_search.dart';
 import 'scenarios/position.dart';
 import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
@@ -93,6 +94,7 @@ const scenarios = <Scenario>[
   OffsetRangeScenario(),
   PathScenario(),
   PieceTreeScenario(),
+  PieceTreeSearchScenario(),
   PositionScenario(),
   RangeMappingScenario(),
   RangeScenario(),

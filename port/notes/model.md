@@ -4,7 +4,8 @@
 
 - **The change buffer is a list of blocks of 256 characters**, upstream one string to which every insertion adds. V8 joins strings without copying them, Dart's VM does not: each typed character would copy everything that was typed before. What was added since the last read is joined when it is read, so that several edits in a row pay for that once. A list of code units, which the port had first, is as fast to add to, but slow to make a text of, above all on the web; see [speed.md](speed.md).
 - **The starts of lines in the change buffer are changed in place.** Upstream copies the list with every insertion, which costs more the more was typed. Only `_appendToNode` takes an entry away, when a `\n` follows a `\r`, and puts another one there.
-- **A search copies the piece and two characters before it**, and the buffer from its start only for a pattern with a lookbehind. Upstream passes the buffer from its start to the end of the piece to the regular expression and sets `lastIndex`. Two characters are enough for `^`, `\b` and `\B`, also after a surrogate pair. With word separators upstream copies only the piece, and then a lookbehind does not see what is before it; the port keeps that. A lookbehind costs more here than in V8, which copies nothing: 155 ms instead of 10 ms for a buffer with 4000 pieces.
+- **A search for an expression copies the piece and two characters before it**, and the buffer from its start only for a pattern with a lookbehind. Upstream passes the buffer from its start to the end of the piece to the regular expression and sets `lastIndex`. Two characters are enough for `^`, `\b` and `\B`, also after a surrogate pair. With word separators upstream copies only the piece, and then a lookbehind does not see what is before it; the port keeps that. A lookbehind costs more here than in V8, which copies nothing: 155 ms instead of 10 ms for a buffer with 4000 pieces.
+- **A search for a text copies the piece in parts,** which end at the start of a line: 16 lines first, then twice as many each time. To copy the whole piece made the next match in a large file slow on the VM, where a copy is not free as in V8. Only `substring` of a whole text gives the same text there, so a piece that is a whole chunk is searched at once. A text without a line ending cannot have a match in two parts, and a line ending separates words as the end of a part does. **Do not search in the buffer itself instead:** without a match in the piece the search goes on behind it, once for each piece, which is quadratic in a file with many edits. An expression can see where its text ends, so for one the piece is still copied as a whole. In a file of one long line the rest of the line is copied.
 - **The search cache has one entry.** Upstream has a list with a limit, but only ever passes the limit 1.
 - **A snapshot keeps the buffers it was made with.** Upstream asks the tree for the text of a piece, and after `setEOL`, which replaces the buffers, reads the new ones: after `setEOL('\r\n')`, a snapshot of `xy\nb` reads `xy\r\nb` when the file was one chunk, `""` when the text was typed, and throws when it was two chunks. `TextModel` lets a caller make a snapshot, change the line endings and read on.
 - **A `\n` that is typed after a `\r` can become part of a snapshot**, as upstream, when a piece of it ends with that `\r`, which is the last text that was typed. The text model normalizes line endings, so that it does not type one half.
@@ -74,6 +75,37 @@ The parts for tokens, brackets and guides are not there yet. Private classes in 
 - `tokenizationFontDecorationsProvider.ts` and `colorizedBracketPairsDecorationProvider.ts` have none. They add decorations to what the text model answers, and tell when these change. Each query of `TextModel` for decorations that asks them upstream has to ask them too when they come.
 - The upstream tests that need real tokens or brackets are open at those units, not excused.
 - The scenario `textModel` leaves out what they answer, and says so. Open for the port of `tokenizationTextModelPart.ts`: it has to bring its answers into the scenario, and the call of `onBeforeDetached` on a model that a listener has disposed of, where upstream throws.
+
+What replaces the stand-ins, in an order that works:
+
+1. `textModelTokens.ts`, `abstractSyntaxTokenBackend.ts`, `tokenizerSyntaxTokenBackend.ts` and then `tokenizationTextModelPart.ts`. They replace `_TokenizationTextModelPart` and `_AttachedView`. First, because the upstream tests of the brackets need a tokenizer, but the tokens need no brackets. The words and the language of the stand-in are complete and can move over. Upstream's part tells the one for brackets of three things: a new language, new tokens and a new state of the tokenization in the background. The stand-in for brackets has a method only for the first.
+2. `tokenizationFontDecorationsProvider.ts`, which needs `onDidChangeFontTokens` of 1.
+3. `bracketPairsTree.ts` and then `bracketPairsImpl.ts`, which replaces `_BracketPairsTextModelPart`; after them `colorizedBracketPairsDecorationProvider.ts`. Its rule for the theme, at the end of the file, comes with the theme.
+4. `guidesTextModelPart.ts`, which asks the part for brackets and replaces `_GuidesTextModelPart`.
+
+What to watch out for in `TextModel`:
+
+- **The order in the constructor.** Upstream makes the brackets first, then the colors, the tokens and the fonts, because the tokens get the brackets and the fonts get the tokens. `TextModel` has the stand-in for the tokens first and the one for the brackets `late`. A part may not read in its constructor what the model sets after it.
+- **The order of the events.** With a new text: tokens, brackets, fonts, view models, listeners. With new options: brackets, colors, listeners. On `dispose` the tokens go before the model counts as disposed of, all others after it.
+- **Which query asks which provider.** `getLinesDecorations`, `getDecorationsInRange` and `getAllDecorations` ask both after the trees, first the colors and then the fonts. `getCustomLineHeightsDecorations` and `getCustomLineHeightsDecorationsInRange` ask only the one for fonts. The others ask none, also not `getFontDecorationsInRange`.
+- **What a provider changes** makes `onDidChangeDecorations` fire, deferred as for a change of a decoration; that for fonts also tells the heights and the fonts of lines. `hasListeners` of the model does not ask the providers.
+- **An `UnimplementedError` in a test or a scenario** is a stand-in that was asked for more than it has. Do not catch it.
+
+Where upstream's structure is slow in Dart, so that the port needs its own. Measured, VM against Node, with the numbers in [speed.md](speed.md):
+
+- **Expressions.** To find the brackets of a line takes 2.7 times as long, because upstream makes one expression of all brackets of a language. Most brackets are one or two signs, which a loop over the code units finds. Only brackets with letters, such as `begin`, need the borders of words, and all of them are found without regard to case. `brackets.dart` and `tokenizer.dart` have the expression now. The word at a position takes 3 times as long for the same reason, but its expression comes from the language.
+- **A list with an entry for each line.** To break and join a line among the tokens of 10000 lines takes 2.9 times as long, because everything behind it moves. The end states of the tokenizer are such a list too, `FixedArray`, so that a new line pays twice. A tree or blocks of lines would serve both.
+- **The parser of brackets** takes 1.3 to 1.8 times as long, also on the web, so it is not the expression alone.
+
+Only read in the code of upstream, so measure before and after:
+
+- **The options of a decoration for each bracket.** The provider for the colors makes them anew for each bracket and each query, and the view asks for each line. In the port the constructor of `ModelDecorationOptions` also cleans the names of classes. There are only 31 different ones, 30 levels and the bracket without a partner: make them once. The id is a text made from the range, which hardly anybody reads.
+- **The fonts of tokens when there are none,** which is the case for nearly every file. The provider still turns each edit into a `StringEdit` and asks for two offsets for each query. It can return at once.
+- **An object for each line that gets tokens:** upstream has one for the next line and its state, and up to two ranges for the queue of invalid lines, although the lines mostly follow each other. The first invalid line as a number, with ranges only behind it, needs none.
+- **The language at a position** makes the tokens of the line, with its text. While no line has a token of another language, it is the language of the text.
+- **The level of each kind of bracket** is in a map with the text of the bracket as its key. The brackets have small numbers already, `DenseKeyProvider`, so that a list does.
+- **The indentation for the guides** is computed from a copy of each line, and with blank lines the search goes up and down until it finds text. The text buffer can count the spaces without making the line. That needs a new member of the buffer.
+- **The first tree of brackets reads the whole text as one string.** On the VM that is a copy of the file, except of one in a single piece. Reading it line by line or piece by piece copies less at once.
 
 Differences from upstream:
 

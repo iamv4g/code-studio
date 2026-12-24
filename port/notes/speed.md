@@ -38,7 +38,9 @@ Slower than it was in the port, but not than upstream: `getCharCode` of a charac
 
 Behind by more than 5%, and not yet worked on. The tables have the numbers.
 
-- **The next match of a plain text in a large file, on the VM:** 37 µs instead of 1.3 µs in 10000 lines, and more the larger the file. `_findMatchesInNode` of the piece tree copies the rest of the piece before it searches, which is the rest of the file if nobody has edited it. V8 only makes a view. To search in the buffer itself takes 0.8 µs, tried with a piece that ends with its buffer. One that ends before needs something else, because the search must not see what follows.
+- **The next match of a text, on the VM,** 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines, now that it does not grow with the file. What is left has no profile yet. The search uses a `RegExp` also for a plain text.
+- **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
+- **A search in one very long line** copies the rest of the line, on the VM.
 - To undo and redo, and on the VM to get the last element of the undo stack
 - The parser of brackets
 - The interval tree of the decorations
@@ -252,3 +254,40 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 | 10000 lines: type and replace all decorations | 309.6 | 424.5 | 488.3 | 1.37 | 1.58 |
 | 10000 lines: decorations of a line | 638.3 | 344.9 | 505.9 | 0.54 | 0.79 |
 | 10000 lines: type among 1000 decorations and read 50 lines | 16046.6 | 12187.6 | 11306.1 | 0.76 | 0.70 |
+
+### Search in the piece tree
+
+`piece_tree_search`, new code first and then that of `0b2bef0`, load 2.30 before, 3.40 between and 2.66 after, spread up to 11%. "Many pieces" are 1000 edits. A search without regard to case takes as long as one for a text, and for all matches 100 and 100000 lines give the same picture as 10000.
+
+| | Upstream | AOT before | AOT | Web before | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 100 lines, one piece: next match of a text | 274.1 | 1404.6 | 890.9 | 329.1 | 334.9 | 3.25 | 1.22 |
+| 100 lines, one piece: next match of a whole word | 293.1 | 1314.6 | 809.1 | 265.6 | 311.9 | 2.76 | 1.06 |
+| 100 lines, one piece: next match of an expression | 254.8 | 1412.9 | 1486.9 | 309.1 | 314.4 | 5.84 | 1.23 |
+| 100 lines, many pieces: next match of a text | 802.6 | 1175.1 | 1175.2 | 897.7 | 902.1 | 1.46 | 1.12 |
+| 100 lines, many pieces: next match of a whole word | 820.0 | 1183.2 | 1185.5 | 907.3 | 908.4 | 1.45 | 1.11 |
+| 100 lines, many pieces: next match of an expression | 751.2 | 1357.6 | 1359.6 | 879.5 | 886.6 | 1.81 | 1.18 |
+| 10000 lines, one piece: next match of a text | 503.4 | 36456.7 | 1002.1 | 338.6 | 378.4 | 1.99 | 0.75 |
+| 10000 lines, one piece: next match of a whole word | 520.6 | 37081.1 | 948.8 | 331.6 | 369.9 | 1.82 | 0.71 |
+| 10000 lines, one piece: next match of an expression | 486.0 | 37998.8 | 36958.9 | 327.1 | 370.8 | 76.05 | 0.76 |
+| 10000 lines, one piece: all matches of a text, for each line | 224.8 | 392.3 | 392.4 | 151.3 | 151.1 | 1.75 | 0.67 |
+| 10000 lines, one piece: all matches of a rare text, for each line | 24.2 | 91.1 | 91.8 | 24.2 | 24.2 | 3.79 | 1.00 |
+| 10000 lines, one piece: all matches of a text that is not there, for each line | 26.8 | 28.8 | 28.8 | 26.8 | 26.9 | 1.07 | 1.00 |
+| 10000 lines, one piece: all matches of a text from line 2, for each line | 224.6 | 405.4 | 404.4 | 154.3 | 153.2 | 1.80 | 0.68 |
+| 10000 lines, one piece: all matches of a text that is not there from line 2, for each line | 26.9 | 34.3 | 44.3 | 26.8 | 26.7 | 1.65 | 0.99 |
+| 10000 lines, many pieces: next match of a text | 423.7 | 844.2 | 859.7 | 443.6 | 478.4 | 2.03 | 1.13 |
+| 10000 lines, many pieces: next match of a whole word | 432.7 | 803.5 | 815.3 | 435.9 | 469.1 | 1.88 | 1.08 |
+| 10000 lines, many pieces: next match of an expression | 416.1 | 883.4 | 942.6 | 453.1 | 483.7 | 2.27 | 1.16 |
+| 10000 lines, many pieces: all matches of a text, for each line | 188.8 | 411.3 | 415.2 | 172.8 | 176.4 | 2.20 | 0.93 |
+| 10000 lines, many pieces: all matches of a rare text, for each line | 62.1 | 171.6 | 178.5 | 66.4 | 67.5 | 2.87 | 1.09 |
+| 10000 lines, many pieces: all matches of a text that is not there, for each line | 57.0 | 114.1 | 119.6 | 61.0 | 61.3 | 2.10 | 1.08 |
+| 10000 lines, many pieces: all matches of a text from line 2, for each line | 190.2 | 411.1 | 415.0 | 173.2 | 176.6 | 2.18 | 0.93 |
+| 10000 lines, many pieces: all matches of a text that is not there from line 2, for each line | 56.8 | 113.7 | 119.6 | 61.0 | 61.4 | 2.11 | 1.08 |
+| 100000 lines, one piece: next match of a text | 579.5 | 250225.0 | 1058.1 | 357.2 | 394.5 | 1.83 | 0.68 |
+| 100000 lines, one piece: next match of a whole word | 593.7 | 249230.0 | 963.7 | 354.2 | 385.5 | 1.62 | 0.65 |
+| 100000 lines, one piece: next match of an expression | 558.9 | 245095.0 | 250540.0 | 349.2 | 387.8 | 448.27 | 0.69 |
+| 100000 lines, many pieces: next match of a text | 507.9 | 2656.8 | 1052.5 | 464.7 | 497.5 | 2.07 | 0.98 |
+| 100000 lines, many pieces: next match of a whole word | 517.1 | 2558.1 | 957.9 | 454.6 | 482.8 | 1.85 | 0.93 |
+| 100000 lines, many pieces: next match of an expression | 496.5 | 2668.9 | 2729.2 | 455.1 | 492.2 | 5.50 | 0.99 |
+
+The price is up to 5% for all matches, and more in one case: a text that is not there, searched for from the second line of a piece on the VM, takes 1.29 times as long as before in 10000 lines, 1.16 in 100 and 1.03 in 100000. On the web the next match takes up to 17% longer than before, and in the large files 0.65 to 1.16 times as long as upstream.
