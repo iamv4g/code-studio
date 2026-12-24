@@ -21,7 +21,11 @@ void main() {
         languages.register(
           offSide ? 'offSide' : 'test',
           LanguageConfiguration(
-            brackets: const [(open: '{', close: '}'), (open: '(', close: ')')],
+            brackets: const [
+              (open: '{', close: '}'),
+              (open: '(', close: ')'),
+              (open: 'begin', close: 'end'),
+            ],
             folding: .new(offSide: offSide),
           ),
         ),
@@ -29,13 +33,17 @@ void main() {
     }
   });
 
-  TextModel create(String text, {String languageId = 'test'}) => store.add(
+  TextModel create(
+    String text, {
+    String languageId = 'test',
+    int tabSize = 2,
+  }) => store.add(
     createTextModel(
       text,
       languageId: languageId,
       languageConfigurationService: languages,
     ),
-  )..updateOptions(tabSize: 2, indentSize: const .new(2));
+  )..updateOptions(tabSize: tabSize, indentSize: const .new(2));
 
   group('The guides of the indentation', () {
     test('of blank lines depend on the language', () {
@@ -60,6 +68,29 @@ void main() {
 
     test('count a part of an indentation', () {
       expect(create('   a\n\t b').guides.getLinesIndentGuides(1, 2), [2, 2]);
+    });
+
+    test('of a blank line count only whole indentations around it', () {
+      expect(create('   a\n\n      b').guides.getLinesIndentGuides(2, 2), [2]);
+      expect(create('      b\n\n   a').guides.getLinesIndentGuides(2, 2), [2]);
+    });
+
+    test('do not depend on the size of a tab', () {
+      for (final text in ['    a\n\n      b', '      b\n\n    a']) {
+        final model = create(text, tabSize: 8);
+        expect(model.guides.getLinesIndentGuides(2, 2), [3], reason: text);
+      }
+    });
+
+    test('have an active one of a block only one level deeper', () {
+      expect(
+        create('a\n      b').guides.getActiveIndentGuide(1, 1, 2),
+        _active(1, 1, 0),
+      );
+      expect(
+        create('      b\na').guides.getActiveIndentGuide(2, 1, 2),
+        _active(2, 2, 0),
+      );
     });
 
     test('throw for a line outside of the text', () {
@@ -188,6 +219,41 @@ void main() {
         ),
         ['@4 0 indent-active bottom 5'],
       );
+    });
+
+    test('start after a bracket of several characters', () {
+      expect(show(create('begin x end')), ['@6 0 bottom 9']);
+    });
+
+    test('leave out a pair that nothing closes', () {
+      expect(show(create('(\n{\n}')), ['', '1 1 after 1', '']);
+    });
+
+    test('are sorted, those within one line first', () {
+      expect(show(create('{\n(a)\n}'))[1], '@2 1 bottom 3, 1 0');
+    });
+
+    test('are at the column where a tab ends', () {
+      expect(show(create('\t{\n\tx\n\t}', tabSize: 4)), [
+        '5 0 after 2',
+        '5 0',
+        '',
+      ]);
+    });
+
+    test('have none that is active when the cursor is at the end', () {
+      for (final (position, isActive) in const [
+        (Position(1, 1), false),
+        (Position(1, 2), true),
+        (Position(2, 1), true),
+        (Position(2, 2), false),
+      ]) {
+        expect(
+          show(create('{\n}'), active: position).first,
+          isActive ? '1 0 indent-active after 1' : '1 0 after 1',
+          reason: '$position',
+        );
+      }
     });
 
     test('have one that is active, also outside of the lines', () {
