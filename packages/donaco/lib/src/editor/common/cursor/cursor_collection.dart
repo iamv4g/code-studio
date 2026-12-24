@@ -118,6 +118,19 @@ class CursorCollection(var CursorContext _context) {
 
   int get lastAddedCursorIndex => _lastAddedCursorIndex;
 
+  /// Whether each cursor is behind the one before it in the list and does not
+  /// touch it. That is so after most keys, and then there is nothing to merge.
+  bool get _areInOrderAndApart {
+    for (var i = 1; i < _cursors.length; i++) {
+      if (!_cursors[i - 1].modelState.selection.endPosition.isBefore(
+        _cursors[i].modelState.selection.startPosition,
+      )) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// Merges the cursors that overlap, or that touch when one of them selects
   /// nothing. Of two the one that is first in the list stays.
   ///
@@ -126,7 +139,8 @@ class CursorCollection(var CursorContext _context) {
   /// square of their number.
   void normalize() {
     if (_cursors.length == 1 ||
-        !_context.cursorConfig.multiCursorMergeOverlapping) {
+        !_context.cursorConfig.multiCursorMergeOverlapping ||
+        _areInOrderAndApart) {
       return;
     }
 
