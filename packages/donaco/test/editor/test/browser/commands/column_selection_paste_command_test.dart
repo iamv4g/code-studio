@@ -89,4 +89,16 @@ void main() {
       overtype: true,
     );
   });
+
+  test('white space that is pasted stays', () {
+    testKeepsWhitespace(
+      (_, selection) => ColumnSelectionPasteCommand(
+        selection,
+        const ['  '],
+        tabSize: 4,
+        overtype: false,
+      ),
+      '  ',
+    );
+  });
 }

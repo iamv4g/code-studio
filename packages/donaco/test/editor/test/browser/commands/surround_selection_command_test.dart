@@ -58,4 +58,16 @@ void main() {
       const Selection(1, 2, 1, 4),
     );
   });
+
+  test('white space around the selection stays', () {
+    testKeepsWhitespace(
+      (_, selection) => SurroundSelectionCommand(selection, ' ', '\t'),
+      ' \t',
+    );
+    testKeepsWhitespace(
+      (_, selection) =>
+          CompositionSurroundSelectionCommand(selection.position, ' ', '\t'),
+      ' \t',
+    );
+  });
 }

@@ -4,11 +4,13 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/shift_command.dart';
 import 'package:donaco/src/editor/common/languages/auto_indent.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
 import 'package:test/test.dart';
 
 import '../../common/modes/supports/on_enter_rules.dart';
 import '../../common/modes/test_language_configuration_service.dart';
 import '../../common/test_text_model.dart';
+import '../test_code_editor.dart';
 import '../test_command.dart';
 
 final _docBlockComment = LanguageConfiguration(
@@ -707,6 +709,44 @@ void main() {
           configuration: _docBlockComment,
         );
       }
+    });
+
+    ShiftCommand shift(
+      ILanguageConfigurationService configurations,
+      Selection selection,
+    ) => ShiftCommand(
+      selection,
+      configurations,
+      isUnshift: false,
+      indentConverter: const IndentConverter(
+        tabSize: 4,
+        indentSize: 4,
+        insertSpaces: true,
+      ),
+      useTabStops: true,
+      autoIndent: .full,
+    );
+
+    test('the indentation of an empty line stays', () {
+      testKeepsWhitespace(shift, '    ');
+    });
+
+    test('the model joins the edits of very many lines', () {
+      const count = 1100;
+      withTestCodeEditor(List.filled(count, 'a').join('\n'), (editor) {
+        late int changes;
+        final listener = editor.model.onDidChangeContent.listen(
+          (event) => changes = event.changes.length,
+        );
+        const selection = Selection(1, 1, count, 2);
+        editor
+          ..selections = [selection]
+          ..executeCommands('tests', [shift(editor.configurations, selection)]);
+        listener.dispose();
+        expect(editor.value, List.filled(count, '    a').join('\n'));
+        expect(editor.selection, const Selection(1, 1, count, 6));
+        expect(changes, 1);
+      });
     });
   });
 }

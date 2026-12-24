@@ -171,17 +171,29 @@ void main() {
       int metadata(StandardTokenType type) =>
           codec.encodeLanguageId(languageId).value |
           type.index << kTokenTypeOffset;
-      for (final (first, second, expected) in [
+      for (final (first, second, third, expected) in [
         (
           StandardTokenType.string,
           StandardTokenType.other,
+          StandardTokenType.other,
           [const Range(1, 2, 1, 5)],
         ),
-        (StandardTokenType.other, StandardTokenType.string, <Range>[]),
-        (StandardTokenType.other, StandardTokenType.regEx, <Range>[]),
+        (
+          StandardTokenType.other,
+          StandardTokenType.string,
+          StandardTokenType.other,
+          <Range>[],
+        ),
+        (
+          StandardTokenType.other,
+          StandardTokenType.regEx,
+          StandardTokenType.regEx,
+          <Range>[],
+        ),
         (
           StandardTokenType.other,
           StandardTokenType.comment,
+          StandardTokenType.string,
           [const Range(1, 2, 1, 5)],
         ),
       ]) {
@@ -189,7 +201,10 @@ void main() {
           languageId,
           TestTokenizationSupport(
             (_, state) => (
-              tokens: [0, metadata(first), 2, metadata(second)],
+              tokens: [
+                ...[0, metadata(first), 2, metadata(second)],
+                ...[3, metadata(third)],
+              ],
               endState: state,
             ),
           ),

@@ -26,7 +26,7 @@ class ShiftCommand(
   required final EditorAutoIndentStrategy _autoIndent,
 }) implements ICommand {
   String? _selectionId;
-  bool _useLastEditRangeForCursorEndPosition = false;
+  late bool _useLastEditRangeForCursorEndPosition;
   bool _selectionStartColumnStaysPut = false;
 
   @override
