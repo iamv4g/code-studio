@@ -19,7 +19,7 @@ import { computeOptions, createModel } from './cursorSetup.js';
 import { createTwoLanguages, indentationLanguages, twoLanguageNames, twoLanguagesTokenizer } from './indentation.js';
 
 /** The languages. `parity/lib/scenarios/cursor_typing.dart` has the same. */
-const languages: LanguageConfiguration[] = [
+export const typingLanguages: LanguageConfiguration[] = [
 	{
 		...indentationLanguages[0],
 		comments: { lineComment: '//', blockComment: ['/*', '*/'] },
@@ -93,7 +93,7 @@ class Run {
 	private readonly results: unknown[] = [];
 
 	constructor(private readonly input: Input) {
-		this.service = createTwoLanguages(input.languages.map(index => languages[index]));
+		this.service = createTwoLanguages(input.languages.map(index => typingLanguages[index]));
 		const { tabSize, indentSize, insertSpaces } = input;
 		this.model = createModel(input.lines.join('\n'), this.service, { tabSize, indentSize, insertSpaces, languages: twoLanguageNames });
 		this.config = new CursorConfiguration(twoLanguageNames[0], this.model.getOptions(), { options: computeOptions(input.options) } as any, this.service);

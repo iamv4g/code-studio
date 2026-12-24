@@ -14,6 +14,7 @@ import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
 import 'scenarios/cursor_commands.dart';
 import 'scenarios/cursor_configuration.dart';
+import 'scenarios/cursor_controller.dart';
 import 'scenarios/cursor_typing.dart';
 import 'scenarios/cursor_words.dart';
 import 'scenarios/cursors.dart';
@@ -84,6 +85,7 @@ const scenarios = <Scenario>[
   ContiguousTokensStoreScenario(),
   CursorCommandsScenario(),
   CursorConfigurationScenario(),
+  CursorControllerScenario(),
   CursorDeleteScenario(),
   CursorTypingScenario(),
   CursorWordsScenario(),

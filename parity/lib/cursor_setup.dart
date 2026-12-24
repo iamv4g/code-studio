@@ -147,7 +147,7 @@ class Configurations(LanguageConfiguration configuration)
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Shows at most [_width] characters of the text in a line, and indents the
+/// Shows at most [width] characters of the text in a line, and indents the
 /// lines that go on by [_indent] columns, which belong to no position.
 ///
 /// With [_hasInjectedText] some places behave as text that is not in the model:
@@ -156,7 +156,7 @@ class Configurations(LanguageConfiguration configuration)
 /// knows of it.
 class WrappedView(
   final ITextModel _model,
-  final int _width,
+  var int width,
   final int _indent, {
   final bool _hasInjectedText = false,
 }) implements ICursorSimpleModel, ICoordinatesConverter {
@@ -174,7 +174,7 @@ class WrappedView(
       final text = _model.getLineContent(line);
       var start = 0;
       do {
-        var end = math.min(text.length, start + _width);
+        var end = math.min(text.length, start + width);
         // Keeps the two halves of a character together.
         if (end < text.length && (text.codeUnitAt(end) & 0xfc00) == 0xdc00) {
           end++;
