@@ -976,10 +976,9 @@
  },
  "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts": {
   "Tokenizer": {"members":6,"methods":4,"anonymous":0,"implementers":["FastTokenizer","TextBufferTokenizer"],"pair":{},"others":{}},
-  "ITokenizerSource": {"members":4,"methods":3,"anonymous":0,"implementers":["StaticTokenizerSource"],"pair":{},"others":{"TextModel":1}}
+  "ITokenizerSource": {"members":4,"methods":3,"anonymous":0,"implementers":[],"pair":{},"others":{"TextModel":1}}
  },
  "src/vs/editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.ts": {},
- "src/vs/editor/common/model/bracketPairsTextModelPart/fixBrackets.ts": {},
  "src/vs/editor/common/model/decorationProvider.ts": {
   "DecorationProvider": {"members":2,"methods":2,"anonymous":0,"implementers":["ColorizedBracketPairsDecorationProvider","TokenizationFontDecorationProvider"],"pair":{},"others":{}}
  },
