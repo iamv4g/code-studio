@@ -171,7 +171,7 @@ What to know:
 
 `model/bracketPairsTextModelPart/bracketPairsTree`
 
-- **`Length` is an extension type** with the number of upstream in it, and its functions are the methods, with the names of `TextLength`. The upper half of the number is the line and the lower half the column, 26 bits each. The operators for bits would lose the upper half on the web, so that it uses `~/` and `%`.
+- **`Length` is an extension type** with the number of upstream in it, and its functions are the methods, with the names of `TextLength`. The upper half of the number is the line and the lower half the column, 26 bits each. The operators for bits would lose the upper half on the web, so that it uses `~/` and `*`; `%` is slow on the web for such large numbers.
 - **`lengthOfRange` and `lengthOfStringObj` are left out.** They give a `TextLength`: `TextLength.ofRange(range)` does the first, and `Length.ofString(text).toTextLength()` the second, which nothing calls. `TextLength.ofText` differs from it for a single `\r`. Nothing calls `lengthHash` either; a `Length` has a `hashCode`. `lengthGetColumnCountIfZeroLineCount` is `columnCount`, which is the same for a length without lines. All callers have one.
 - **`SmallImmutableSet` is a set of numbers**, not of any type with a provider of keys. All sets of upstream have the ids of brackets, which are numbers already. `DenseKeyProvider` still gives numbers to other values.
 - **`SmallImmutableSet` has no cache** of the sets with up to 7 elements. `merge` returns one of the two sets when it has all elements and all are below 32, so that a merge seldom makes a new set, which is a small object. Only a long text with closing brackets of different kinds that nothing opens gets one for each list.
