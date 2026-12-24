@@ -197,7 +197,6 @@ class BracketPairsTree(
     return token is OpeningBracketToken &&
         _hasUnmatchedClosingBracketAfter(
           _astWithTokens,
-          .zero,
           .fromPosition(position),
           token.bracketIds,
         );
@@ -219,35 +218,35 @@ const _kMaxLevel = 200;
 // In the functions below, `offset` is the start of the node in the text.
 
 bool _hasUnmatchedClosingBracketAfter(
-  AstNode node,
-  Length offset,
+  AstNode root,
   Length position,
   SmallImmutableSet openingBracketIds,
 ) {
-  if (!node.missingOpeningBracketIds.intersects(openingBracketIds)) {
-    return false;
-  }
-  if (node is InvalidBracketAstNode) {
-    // Ignore unmatched closers before the cursor because the new opener cannot
-    // pair with them.
-    return offset.isGreaterThanOrEqualTo(position);
-  }
-  for (var i = 0; i < node.childrenLength; i++) {
-    final child = node.getChild(i);
-    if (child == null) {
+  bool canContain(AstNode node) =>
+      node.missingOpeningBracketIds.intersects(openingBracketIds);
+
+  final stack = [if (canContain(root)) (node: root, offset: Length.zero)];
+  while (stack.isNotEmpty) {
+    var (:node, :offset) = stack.removeLast();
+    if (node is InvalidBracketAstNode) {
+      // Ignore unmatched closers before the cursor because the new opener
+      // cannot pair with them.
+      if (offset.isGreaterThanOrEqualTo(position)) {
+        return true;
+      }
       continue;
     }
-    final end = offset.add(child.length);
-    if (end.isGreaterThanOrEqualTo(position) &&
-        _hasUnmatchedClosingBracketAfter(
-          child,
-          offset,
-          position,
-          openingBracketIds,
-        )) {
-      return true;
+    for (var i = 0; i < node.childrenLength; i++) {
+      final child = node.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      final end = offset.add(child.length);
+      if (end.isGreaterThanOrEqualTo(position) && canContain(child)) {
+        stack.add((node: child, offset: offset));
+      }
+      offset = end;
     }
-    offset = end;
   }
   return false;
 }

@@ -162,6 +162,23 @@ void main() {
       expect(levels(onlyColorizedBrackets: true), [(2, 0), (3, 0)]);
     });
 
+    test('finds an unmatched bracket in any depth', () {
+      final model = create('${'(' * 100}}${')' * 100}');
+      final brackets = model.bracketPairs;
+      for (var i = 0; i < 200; i++) {
+        expect(
+          brackets.hasUnmatchedClosingBracketAfter(const Position(1, 1), '{'),
+          isTrue,
+          reason: '${100 * (i + 1)} levels',
+        );
+        final end = model.fullModelRange.endPosition;
+        model.applyEdits([
+          .new(range: const Range(1, 1, 1, 1), text: '(' * 100),
+          .new(range: .fromPositions(end), text: ')' * 100),
+        ]);
+      }
+    });
+
     test('goes with its part, and nobody can ask a model that is gone', () {
       final model = create('{}');
       final part = BracketPairsTextModelPart(model, languages);
