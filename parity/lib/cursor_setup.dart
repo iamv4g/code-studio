@@ -17,6 +17,28 @@ import 'package:donaco/src/editor/common/languages/language_configuration_regist
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 
+/// The [selections] in the order of their starts, with one in place of those
+/// that overlap.
+///
+/// `cut` of upstream compares a start with an end. For other lists the result
+/// depends on the version of V8.
+List<Selection> mergeOverlapping(List<Selection> selections) {
+  final sorted = [...selections]..sort(Range.compareRangesUsingStarts);
+  final merged = <Selection>[];
+  for (final next in sorted) {
+    if (merged.lastOrNull case final last?
+        when next.startPosition.isBefore(last.endPosition)) {
+      merged.last = .fromPositions(
+        last.startPosition,
+        last.plusRange(next).endPosition,
+      );
+    } else {
+      merged.add(next);
+    }
+  }
+  return merged;
+}
+
 /// Creates a model without a language of its own.
 TextModel createModel(
   String text,

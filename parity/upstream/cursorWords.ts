@@ -13,7 +13,7 @@ import { AutoClosingPairs } from '../../upstream/src/vs/editor/common/languages/
 import { CharacterPairSupport } from '../../upstream/src/vs/editor/common/languages/supports/characterPair.js';
 import { ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
-import { computeOptions, createConfigurations, createModel, WrappedView } from './cursorSetup.js';
+import { computeOptions, createConfigurations, createModel, mergeOverlapping, WrappedView } from './cursorSetup.js';
 import { describePosition, describeRange, describeSelection, describeState } from './cursors.js';
 
 /** Splits also inside of words, as `Intl.Segmenter` does for languages that are written without spaces. */
@@ -198,8 +198,7 @@ export function cursorDelete(input: DeleteInput): unknown {
 		const right = DeleteOperations.deleteRight(type, config, model, selections);
 		const left = DeleteOperations.deleteLeft(type, config, model, selections,
 			selections.filter((_, i) => (input.closed & (1 << i % 3)) === 0).map(selection => Range.fromPositions(selection.getPosition())));
-		// It sorts the list that it gets.
-		const cut = DeleteOperations.cut(config, model, selections.slice());
+		const cut = DeleteOperations.cut(config, model, mergeOverlapping(selections));
 
 		const executed: unknown[] = [];
 		let before = selections;

@@ -215,13 +215,10 @@ class const DeleteOperations(
   EditOperationResult cut(List<Selection> selections) {
     final commands = <ICommand?>[];
     Range? lastCutRange;
-    // Compares a start with an end, as upstream. This decides the order of
-    // selections that overlap, which only stay if the option to merge is off.
+    // Upstream compares a start with an end. That is no order for selections
+    // that overlap, which only stay if the option to merge is off.
     final sorted = [...selections];
-    mergeSort(
-      sorted,
-      compare: (a, b) => a.startPosition.compareTo(b.endPosition),
-    );
+    mergeSort(sorted, compare: Range.compareRangesUsingStarts);
     for (final selection in sorted) {
       if (!selection.isEmpty) {
         commands.add(ReplaceCommand(selection, ''));

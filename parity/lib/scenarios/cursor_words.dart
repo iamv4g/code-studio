@@ -347,7 +347,7 @@ class CursorDeleteScenario extends Scenario {
           if (closed & (1 << i % 3) == 0)
             Range.fromPositions(selection.position),
       ]);
-      final cut = operations.cut(selections);
+      final cut = operations.cut(mergeOverlapping(selections));
 
       final executed = <Object?>[];
       var before = selections;

@@ -34,6 +34,7 @@
 - **`WordOperations`, `WordPartOperations` and `DeleteOperations` are objects** with what upstream passes to each static function: the separators or the configuration, and the model.
 - **`getWordAtPosition` takes the text of the word from its line**, upstream with `getValueInRange`. That one moves a border out of the middle of a surrogate pair, which only happens next to one half of a pair. So the text of such a word can have one character more upstream; its columns are the same.
 - **`executeCommands` of `command_executor.dart` is `CommandExecutor` of `cursor.ts`.** Overlapping commands are found in one pass; upstream searches all operations again for each command that loses. After an error it lets go of the selections that it tracks, upstream leaves them in the model. The scenario `cursorDelete` compares it with up to 6 cursors.
+- **`cut` sorts the selections by their starts, then by their ends.** Upstream compares the start of one with the end of the other. For selections that overlap both can come first, so the order depends on how V8 sorts: Node 24, Node 26 and VS Code 1.151.1 give three different ones for the same selections, and it decides which cursor loses. Selections only overlap when `multiCursorMergeOverlapping` is off. For all others the order is the same. So the scenarios give `cut` one selection in place of those that overlap, and a Dart test covers the order of the others.
 
 ## Commands (`browser/editorExtensions.ts`)
 
