@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../../../base/common/char_code.dart';
 import '../../../core/clamped_substring.dart';
 import '../../../languages/supports/rich_edit_brackets.dart';
 import '../../../tokens/line_tokens.dart';
@@ -250,13 +251,23 @@ class _NonPeekableTextBufferTokenizer(
     final brackets = _bracketTokens.getSingleLanguageBracketTokens(
       lineTokens.getLanguageId(_lineTokenOffset),
     );
-    final regExp = brackets.regExp;
-    if (regExp == null) {
+    if (brackets.isEmpty) {
+      return null;
+    }
+    if (brackets.hasOnlySigns) {
+      final end = math.min(endOffset, _line.length);
+      for (var i = _lineCharOffset; i < end; i++) {
+        if (brackets.getTokenAt(_line, i, end) case final token?) {
+          // Consume leading text of the token
+          _lineCharOffset = i;
+          return token;
+        }
+      }
       return null;
     }
     final start = _lineCharOffset;
     final match = findFirstBracket(
-      regExp,
+      brackets.regExp!,
       endOffset - start,
       (length) => _line.clampedSubstring(start, start + length),
     );
@@ -328,20 +339,40 @@ class FastTokenizer(String text, BracketTokens brackets) implements ITokenizer {
       );
     }
 
+    void addLine(int start) {
+      lineCount++;
+      lineStart = start;
+    }
+
+    void addBracket(int start, BracketToken token) {
+      addText(start);
+      tokens.add(token);
+      lastTokenEnd = start + token.length.columnCount;
+      lastTokenEndLine = lineCount;
+    }
+
+    // If a token contains indentation, it also contains
+    // \n{INDENTATION+}(?!{INDENTATION})
     if (brackets.regExpPattern case final pattern?) {
-      // If a token contains indentation, it also contains
-      // \n{INDENTATION+}(?!{INDENTATION})
-      final regExp = RegExp('$pattern|\n', caseSensitive: false);
-      for (final match in regExp.allMatches(text)) {
-        final value = match[0]!;
-        if (value == '\n') {
-          lineCount++;
-          lineStart = match.end;
-        } else if (brackets.getToken(value) case final token?) {
-          addText(match.start);
-          tokens.add(token);
-          lastTokenEnd = match.end;
-          lastTokenEndLine = lineCount;
+      if (brackets.hasOnlySigns) {
+        for (var i = 0; i < text.length; i++) {
+          if (text.codeUnitAt(i) == CharCode.lineFeed) {
+            addLine(i + 1);
+          } else if (brackets.getTokenAt(text, i, text.length)
+              case final token?) {
+            addBracket(i, token);
+            i = lastTokenEnd - 1;
+          }
+        }
+      } else {
+        final regExp = RegExp('$pattern|\n', caseSensitive: false);
+        for (final match in regExp.allMatches(text)) {
+          final value = match[0]!;
+          if (value == '\n') {
+            addLine(match.end);
+          } else if (brackets.getToken(value) case final token?) {
+            addBracket(match.start, token);
+          }
         }
       }
     }

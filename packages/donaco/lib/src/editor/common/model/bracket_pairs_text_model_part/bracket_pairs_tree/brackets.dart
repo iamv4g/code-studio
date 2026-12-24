@@ -66,6 +66,47 @@ class BracketTokens._(final Map<String, BracketToken> _tokens) {
   /// has upper case letters.
   BracketToken? getToken(String value) => _tokens[value.toLowerCase()];
 
+  /// The brackets that start with each sign of ASCII, in the order of
+  /// [regExpPattern].
+  ///
+  /// Null if a bracket has something else than such signs. Then only [regExp]
+  /// knows the borders of words and the letters in upper case.
+  late final List<List<BracketToken>?>? _tokensBySign = _createTokensBySign();
+
+  List<List<BracketToken>?>? _createTokensBySign() {
+    final signs = RegExp(r'^(?:(?!\w)[!-~])+$');
+    if (!_tokens.keys.every(signs.hasMatch)) {
+      return null;
+    }
+    final result = List<List<BracketToken>?>.filled(128, null);
+    for (final text in (_tokens.keys.toList()..sort()).reversed) {
+      (result[text.codeUnitAt(0)] ??= []).add(_tokens[text]!);
+    }
+    return result;
+  }
+
+  /// Whether [getTokenAt] finds all that [regExp] finds, which is much faster.
+  bool get hasOnlySigns => _tokensBySign != null;
+
+  /// The token of the bracket in [text] that starts at [offset] and is not
+  /// longer than up to [end]. Only for brackets that [hasOnlySigns].
+  BracketToken? getTokenAt(String text, int offset, int end) {
+    final sign = text.codeUnitAt(offset);
+    final tokens = sign < 128 ? _tokensBySign![sign] : null;
+    if (tokens == null) {
+      return null;
+    }
+    for (final token in tokens) {
+      final length = token.length.columnCount;
+      if (length == 1 ||
+          offset + length <= end &&
+              text.startsWith(token.astNode.text, offset)) {
+        return token;
+      }
+    }
+    return null;
+  }
+
   /// The text of the first closing bracket that closes one of the opening
   /// brackets with [openingBracketIds].
   String? findClosingTokenText(SmallImmutableSet openingBracketIds) {

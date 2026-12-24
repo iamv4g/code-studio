@@ -36,7 +36,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **To compress a character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more. The VM copies each part, and `+` is a call into the runtime. Typing, an input method and deleting backwards do not take this way any more, see [model.md](model.md); what is left are edits in other places of one undo element.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
 - **To write tokens and read them:** 1.7 times as long on the web, where each line needs a view, see above.
-- **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in "read the tokens" of the brackets, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
+- **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in the brackets that have letters, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 
@@ -52,10 +52,12 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **Opening a large file** has no row in `text_model` yet: 100000 lines, and one file with a single very long line. A user notices this first.
 - **To replace all decorations,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. No profile yet since the searches are without recursion.
 - **To undo and redo,** and on the VM to get the last element of the undo stack.
-- **To find the brackets of a line, on the VM:** `brackets.dart` and `tokenizer.dart` use a `RegExp`, 2.5 times as long as upstream. A search by hand for the characters with which a bracket can begin, as `containsRtl` has it, may do for most lines. The expression has to stay for brackets that are words.
+- **The first tree of brackets of a file without tokens:** 1.4 to 1.5 times as long on the VM, 58 ms for 100000 lines, and 1.1 to 1.2 times on the web. The entry below is a part of it.
 - **The parser of brackets in a small file, on the VM,** 1.3 times as long. It makes a growing list for each pair of brackets. Idea: one list for the whole parser, of which each level uses the end, and `concat23Trees` and `concat23TreesOfSameHeight` get the place where to start. This was written and passes the tests of the brackets, but was not compared with upstream at random and not measured. Before that, look at a profile with real tokens.
 - **The chain of deriveds, on the web,** 1.1 times as long. What is left are the iterators over the observers, mostly over a single one. `LiveSet.only` in their place would be wrong: an observer that is added during the loop has to hear of the change as well. First measure what could be gained at most.
-- **The indentation of a line** copies the line, see [model.md](model.md). It needs a new member of the text buffer.
+- **The guides of the indentation:** 1.2 to 1.5 times as long. On the VM each line is copied to read its first characters, see [model.md](model.md). It needs a new member of the text buffer. Not looked at on the web.
+- **To ask for brackets on the web:** up to 1.9 times as long, 1 to 7 µs more for each question. Typing with brackets is faster than upstream in total. No profile yet.
+- **Brackets in a text of more than 5 million characters,** which has no tree: 3 to 5 times as long on the VM. For the brackets around a position it is 5 times on the web too, 4 µs for each question. The search uses the regular expressions of `RichEditBrackets`.
 - **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization". Measure the whole path of an edit again when the tokenizer and the brackets hang in it: the rows of `text_model` have neither.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
@@ -224,16 +226,65 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Brackets
 
-`bracket_pairs`, 5 runs in turn, load 2.28 before and 2.06 after, spread up to 22%.
+`bracket_pairs`, 5 runs in turn, load 2.45 before and 3.35 after, spread up to 16%, except for the row "parse after typing" of 100 lines on the web, which went from 3859 to 4807 ns. Measured without the other rows, 9 runs, it takes 3556 ns, 1.01 times as long as upstream.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: read the tokens | 81.0 | 203.7 | 89.7 | 2.51 | 1.11 |
-| 100 lines: parse tokens | 22.4 | 28.6 | 29.0 | 1.28 | 1.29 |
-| 100 lines: parse after typing | 3593.9 | 4642.5 | 3743.4 | 1.29 | 1.04 |
-| 10000 lines: read the tokens | 81.4 | 203.4 | 88.6 | 2.50 | 1.09 |
-| 10000 lines: parse tokens | 30.9 | 30.2 | 34.8 | 0.98 | 1.13 |
-| 10000 lines: parse after typing | 6380.9 | 6814.8 | 6333.0 | 1.07 | 0.99 |
+| 100 lines: read the tokens | 77.8 | 92.2 | 57.4 | 1.19 | 0.74 |
+| 100 lines: parse tokens | 22.1 | 29.0 | 29.7 | 1.31 | 1.34 |
+| 100 lines: parse after typing | 3523.7 | 3728.4 | 4758.9 | 1.06 | 1.35 |
+| 10000 lines: read the tokens | 78.2 | 91.8 | 57.5 | 1.17 | 0.74 |
+| 10000 lines: parse tokens | 32.4 | 30.2 | 34.5 | 0.93 | 1.06 |
+| 10000 lines: parse after typing | 6229.0 | 5909.1 | 6668.8 | 0.95 | 1.07 |
+
+### Brackets and guides of a text model
+
+`brackets_and_guides`, 3 runs in turn, load 5.98 before and 2.45 after, spread up to 15%. The window has 50 lines.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: make the tree without tokens, for each line | 310.2 | 477.6 | 359.2 | 1.54 | 1.16 |
+| 100 lines: make the tree with tokens, for each line | 682.6 | 814.6 | 607.3 | 1.19 | 0.89 |
+| 100 lines: type and delete a character | 13156.1 | 1501.3 | 1771.1 | 0.11 | 0.13 |
+| 100 lines: type, delete and read the brackets | 35825.2 | 16400.5 | 23569.5 | 0.46 | 0.66 |
+| 100 lines: the brackets of 50 lines | 10575.4 | 8497.0 | 14427.5 | 0.80 | 1.36 |
+| 100 lines: the pairs of 50 lines | 8206.2 | 8655.0 | 14509.7 | 1.05 | 1.77 |
+| 100 lines: match a bracket | 1007.4 | 1239.8 | 1909.2 | 1.23 | 1.90 |
+| 100 lines: the brackets around a position | 1075.4 | 1017.7 | 1721.0 | 0.95 | 1.60 |
+| 100 lines: the next and the last bracket | 1127.4 | 1258.7 | 1451.4 | 1.12 | 1.29 |
+| 100 lines: the guides of the indentation of 50 lines | 2410.5 | 3138.5 | 3194.1 | 1.30 | 1.33 |
+| 100 lines: the active guide of the indentation | 427.0 | 659.3 | 634.5 | 1.54 | 1.49 |
+| 100 lines: the guides of the brackets of 50 lines | 25429.5 | 27138.8 | 30218.3 | 1.07 | 1.19 |
+| 100 lines: match a bracket without a tree, for each line | 185.8 | 668.4 | 236.8 | 3.60 | 1.27 |
+| 100 lines: the brackets around, without a tree | 721.4 | 3925.2 | 3824.3 | 5.44 | 5.30 |
+| 10000 lines: make the tree without tokens, for each line | 314.6 | 478.1 | 352.2 | 1.52 | 1.12 |
+| 10000 lines: make the tree with tokens, for each line | 747.7 | 812.5 | 636.6 | 1.09 | 0.85 |
+| 10000 lines: type and delete a character | 9301.0 | 1488.5 | 1995.3 | 0.16 | 0.21 |
+| 10000 lines: type, delete and read the brackets | 39423.2 | 18755.0 | 28315.4 | 0.48 | 0.72 |
+| 10000 lines: the brackets of 50 lines | 12395.2 | 8387.0 | 15095.5 | 0.68 | 1.22 |
+| 10000 lines: the pairs of 50 lines | 10564.7 | 8690.2 | 16060.5 | 0.82 | 1.52 |
+| 10000 lines: match a bracket | 1458.9 | 1337.6 | 2336.9 | 0.92 | 1.60 |
+| 10000 lines: the brackets around a position | 1533.1 | 1131.2 | 2059.6 | 0.74 | 1.34 |
+| 10000 lines: the next and the last bracket | 1668.7 | 1635.1 | 1889.0 | 0.98 | 1.13 |
+| 10000 lines: the guides of the indentation of 50 lines | 2670.4 | 3109.7 | 3205.9 | 1.16 | 1.20 |
+| 10000 lines: the active guide of the indentation | 455.4 | 658.7 | 644.1 | 1.45 | 1.41 |
+| 10000 lines: the guides of the brackets of 50 lines | 27814.9 | 27108.8 | 31337.6 | 0.97 | 1.13 |
+| 10000 lines: match a bracket without a tree, for each line | 212.3 | 684.4 | 241.6 | 3.22 | 1.14 |
+| 10000 lines: the brackets around, without a tree | 792.8 | 3911.3 | 3858.0 | 4.93 | 4.87 |
+| 100000 lines: make the tree without tokens, for each line | 407.0 | 583.2 | 451.7 | 1.43 | 1.11 |
+| 100000 lines: make the tree with tokens, for each line | 863.9 | 1027.2 | 758.5 | 1.19 | 0.88 |
+| 100000 lines: type and delete a character | 8271.0 | 1478.8 | 2023.8 | 0.18 | 0.24 |
+| 100000 lines: type, delete and read the brackets | 39795.2 | 18938.1 | 28588.5 | 0.48 | 0.72 |
+| 100000 lines: the brackets of 50 lines | 12439.0 | 8415.1 | 15103.0 | 0.68 | 1.21 |
+| 100000 lines: the pairs of 50 lines | 10908.8 | 8704.5 | 16288.0 | 0.80 | 1.49 |
+| 100000 lines: match a bracket | 1574.1 | 1436.2 | 2408.0 | 0.91 | 1.53 |
+| 100000 lines: the brackets around a position | 1643.9 | 1128.4 | 2135.5 | 0.69 | 1.30 |
+| 100000 lines: the next and the last bracket | 1823.8 | 1706.2 | 1997.0 | 0.94 | 1.09 |
+| 100000 lines: the guides of the indentation of 50 lines | 2668.5 | 3082.4 | 3218.8 | 1.16 | 1.21 |
+| 100000 lines: the active guide of the indentation | 454.4 | 651.7 | 635.9 | 1.43 | 1.40 |
+| 100000 lines: the guides of the brackets of 50 lines | 28148.3 | 27146.4 | 31550.3 | 0.96 | 1.12 |
+| 100000 lines: match a bracket without a tree, for each line | 207.1 | 684.5 | 248.9 | 3.31 | 1.20 |
+| 100000 lines: the brackets around, without a tree | 792.5 | 3897.9 | 3819.4 | 4.92 | 4.82 |
 
 ### Decorations
 

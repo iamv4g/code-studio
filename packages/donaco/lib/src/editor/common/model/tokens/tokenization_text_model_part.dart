@@ -13,6 +13,7 @@ import '../../tokenization_text_model_part.dart';
 import '../../tokens/line_tokens.dart';
 import '../../tokens/sparse_multiline_tokens.dart';
 import '../../tokens/sparse_tokens_store.dart';
+import '../bracket_pairs_text_model_part/bracket_pairs_impl.dart';
 import '../mirror_text_model.dart';
 import '../text_model.dart';
 import '../text_model_part.dart';

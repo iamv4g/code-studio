@@ -16,15 +16,16 @@ import 'package:donaco/src/editor/common/tokens/sparse_multiline_tokens.dart';
 import 'package:donaco/src/editor/common/view_model.dart';
 
 import '../scenario.dart';
+import 'text_model_brackets.dart';
 import 'text_model_tokens.dart';
 
 /// Covers `textModel.ts` with its events in their order, also when a listener
 /// throws, edits the text, or disposes of the model.
 ///
-/// It leaves out what the port does not have yet: the pairs of brackets with
-/// their colors, and the guides. It also leaves out what depends on the time,
-/// the tokenization in the background and that of a view which scrolls, and the
-/// deliberate differences of `port/notes/model.md`: the reason given to `edit`,
+/// It leaves out what the port does not have yet: the colors of the pairs of
+/// brackets. It also leaves out what depends on the time, the tokenization in
+/// the background and that of a view which scrolls, and the deliberate
+/// differences of `port/notes/model.md`: the reason given to `edit`,
 /// a search in no range at all, a view model that is registered during an event,
 /// and an editor that leaves a model that was disposed of.
 ///
@@ -40,6 +41,8 @@ class TextModelScenario extends Scenario {
     ...['😀', '\ud83d', '\ude00', 'é', 'א', '\u2028', '\u2029', '\ufeff'],
     // For the tokenizer
     ...['(', '(', ')', ')', '!'],
+    // For the brackets
+    ...['{', '{', '}', '}', '[', ']'],
   ];
 
   static const _patterns = [
@@ -50,7 +53,7 @@ class TextModelScenario extends Scenario {
   static const _listeners = [
     ...['a', 'a', 'b', 'a emit', 'b emit', 'content', 'content', 'second'],
     ...['decorations', 'options', 'language', 'attached', 'dispose', 'tokens'],
-    ...['decorations', 'height', 'font'],
+    ...['decorations', 'height', 'font', 'brackets'],
   ];
 
   static const _actions = [
@@ -106,7 +109,7 @@ class TextModelScenario extends Scenario {
     'operations': [
       for (var i = 1 + rng.below(rng.below(4) == 0 ? 30 : 9); i > 0; i--)
         {
-          'kind': rng.below(57),
+          'kind': rng.below(60),
           'offsets': [
             for (var j = 2 * rng.below(4); j > 0; j--) rng.below(1 << 20),
           ],
@@ -274,6 +277,7 @@ class TextModelScenario extends Scenario {
         if (input['reads']! as bool) ...[
           decorations.ranges(),
           _readTokens(model),
+          _readBrackets(model),
         ],
       ]);
       final count = counts[name] = (counts[name] ?? 0) + 1;
@@ -384,7 +388,11 @@ class TextModelScenario extends Scenario {
       }
       log.add([operation['kind'], result, state()]);
     }
-    log.addAll([decorations.ranges(), _readTokens(model)]);
+    log.addAll([
+      decorations.ranges(),
+      _readTokens(model),
+      _readBrackets(model),
+    ]);
     if (!model.isDisposed) {
       model.dispose();
     }
@@ -597,6 +605,12 @@ class _Operation(
         return _moveDecorations();
       case >= 42 && <= 56:
         return _useTokens();
+      case >= 57:
+        final range = ranges.firstOrNull ?? model.fullModelRange;
+        return [
+          readBrackets(model.bracketPairs, range, flags),
+          readGuides(model, range, flags),
+        ];
       default:
         return _readDecorations();
     }
@@ -1048,6 +1062,18 @@ List<Object?>? _readTokens(TextModel model) => model.isDisposed
           showTokens(model.tokenization.getLineTokens(line)),
       ];
 
+Object? _readBrackets(TextModel model) {
+  if (model.isDisposed) {
+    return null;
+  }
+  try {
+    return readBrackets(model.bracketPairs, model.fullModelRange, 0);
+  } on Object {
+    // A listener of the brackets can dispose of the model meanwhile.
+    return 'threw';
+  }
+}
+
 /// What the calls hold on to for the tokens, with the background tokenizer of
 /// the language `words`.
 class _Tokens(final List<Object?> _log) implements IBackgroundTokenizer {
@@ -1420,7 +1446,8 @@ class _Services(final List<Object?> _log)
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Has a pattern of its own for the words of the language `words`.
+/// Has brackets for two languages, and a pattern of its own for the words of the
+/// language `words`.
 class _Configurations()
     extends Disposable
     implements ILanguageConfigurationService {
@@ -1429,7 +1456,20 @@ class _Configurations()
     registerDisposable(
       _registry.register(
         'words',
-        LanguageConfiguration(wordPattern: RegExp('[a-z.]+')),
+        LanguageConfiguration(
+          wordPattern: RegExp('[a-z.]+'),
+          brackets: const [
+            (open: '{', close: '}'),
+            (open: '[', close: ']'),
+            (open: '(', close: ')'),
+          ],
+        ),
+      ),
+    );
+    registerDisposable(
+      _registry.register(
+        'other',
+        const LanguageConfiguration(brackets: [(open: '{', close: '}')]),
       ),
     );
   }

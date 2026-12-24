@@ -5,8 +5,9 @@ import '../../../base/common/char_code.dart';
 ///  - otherwise => the indent level is returned value
 int computeIndentLevel(String line, int tabSize) {
   var indent = 0;
-  for (final charCode in line.codeUnits) {
-    switch (charCode) {
+  // A loop over `codeUnits` takes much longer on the web.
+  for (var i = 0; i < line.length; i++) {
+    switch (line.codeUnitAt(i)) {
       case CharCode.space:
         indent++;
       case CharCode.tab:

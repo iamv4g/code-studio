@@ -22,12 +22,14 @@ class BracketParserScenario extends Scenario {
     ['begin', 'end'], ['if', 'end if'], ['case', 'endcase'],
     ['casez', 'endcase'], [r'\left(', r'\right)'], [r'\left(', r'\right.'],
     [r'${', '}'], ['do', 'END'], ['é', 'è'], ['.x', 'x.'],
+    ['{{', '}}'], ['{{', '}'], ['/*', '*/'], ['</', '/>'],
   ];
 
   static const _texts = [
     '{', '}', '[', ']', '(', ')', '<', '>', ' ', 'a', '_', '  ', 'x', '.', //
     'begin', 'end', 'End', 'END', 'if', 'case', 'casez', 'endcase', 'do',
     r'\left(', r'\right)', r'\right.', r'$', 'é', 'è', '😀', 'begi', 'n',
+    '{{', '}}', '/', '*', '/>',
   ];
 
   @override

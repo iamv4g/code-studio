@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart' show mergeSort;
 
-import '../../../base/common/arrays.dart';
 import '../../../base/common/char_code.dart';
 import '../../../base/common/errors.dart';
 import '../../../base/common/event.dart';
@@ -34,13 +33,14 @@ import '../text_model_guides.dart';
 import '../tokenization_text_model_part.dart';
 import '../tokens/line_tokens.dart';
 import '../view_model.dart';
+import 'bracket_pairs_text_model_part/bracket_pairs_impl.dart';
 import 'decoration_provider.dart';
 import 'edit_stack.dart';
+import 'guides_text_model_part.dart';
 import 'indentation_guesser.dart';
 import 'interval_tree.dart';
 import 'mirror_text_model.dart';
 import 'piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
-import 'text_model_part.dart';
 import 'text_model_search.dart';
 import 'tokens/abstract_syntax_token_backend.dart';
 import 'tokens/tokenization_font_decorations_provider.dart';
@@ -321,11 +321,14 @@ class TextModel({
   final _attachedViews = AttachedViews();
   late final TokenizationFontDecorationProvider _fontDecorations;
 
-  late final _bracketPairs = BracketPairsTextModelPart(this);
+  late final _bracketPairs = BracketPairsTextModelPart(
+    this,
+    _languageConfigurationService,
+  );
   @override
   IBracketPairsTextModelPart get bracketPairs => _bracketPairs;
 
-  final _guides = _GuidesTextModelPart();
+  late final _guides = GuidesTextModelPart(this, _languageConfigurationService);
   @override
   IGuidesTextModelPart get guides => _guides;
 
@@ -2288,120 +2291,6 @@ class _DidChangeContentEmitter() implements IDisposable {
 
   @override
   void dispose() => _emitter.dispose();
-}
-
-/// Stands in for `bracketPairsImpl.ts`, as long as the language has no brackets.
-///
-/// It never fires [onDidChange], which upstream does when it makes its tree.
-class BracketPairsTextModelPart(final TextModel _textModel)
-    extends TextModelPart
-    implements IBracketPairsTextModelPart {
-  this {
-    registerDisposable(_onDidChange);
-  }
-
-  final _onDidChange = Emitter<void>();
-  @override
-  Event<void> get onDidChange => _onDidChange.event;
-
-  void handleLanguageConfigurationServiceChange(
-    LanguageConfigurationServiceChangeEvent event,
-  ) {}
-
-  void handleDidChangeOptions(ModelOptionsChangedEvent event) {}
-
-  void handleDidChangeLanguage(ModelLanguageChangedEvent event) {}
-
-  void handleDidChangeTokens(ModelTokensChangedEvent event) {}
-
-  void handleDidChangeBackgroundTokenizationState() {}
-
-  void handleDidChangeContent(ModelContentChangedEvent event) {}
-
-  /// Returns [answer], which is right without brackets.
-  T _withoutBrackets<T>(T answer) {
-    assertNotDisposed();
-    final configuration = _textModel._languageConfigurationService
-        .getLanguageConfiguration(_textModel.languageId)
-        .underlyingConfig;
-    if ((configuration.brackets ?? const []).isNotEmpty ||
-        (configuration.colorizedBracketPairs ?? const []).isNotEmpty) {
-      throw UnimplementedError('The pairs of brackets: bracketPairsImpl.ts');
-    }
-    return answer;
-  }
-
-  @override
-  CallbackIterable<BracketPairInfo> getBracketPairsInRange(Range range) =>
-      _withoutBrackets(const .empty());
-
-  @override
-  CallbackIterable<BracketPairWithMinIndentationInfo>
-  getBracketPairsInRangeWithMinIndentation(Range range) =>
-      _withoutBrackets(const .empty());
-
-  @override
-  CallbackIterable<BracketInfo> getBracketsInRange(
-    Range range, {
-    bool onlyColorizedBrackets = false,
-  }) => _withoutBrackets(const .empty());
-
-  @override
-  bool hasUnmatchedClosingBracketAfter(
-    Position position,
-    String openingBracket,
-  ) => _withoutBrackets(false);
-
-  @override
-  Range? findMatchingBracketUp(
-    String bracket,
-    Position position, [
-    Duration? maxDuration,
-  ]) => _withoutBrackets(null);
-
-  @override
-  FoundBracket? findPrevBracket(Position position) => _withoutBrackets(null);
-
-  @override
-  FoundBracket? findNextBracket(Position position) => _withoutBrackets(null);
-
-  @override
-  (Range, Range)? findEnclosingBrackets(
-    Position position, [
-    Duration? maxDuration,
-  ]) => _withoutBrackets(null);
-
-  @override
-  (Range, Range)? matchBracket(Position position, [Duration? maxDuration]) =>
-      _withoutBrackets(null);
-}
-
-/// Stands in for `guidesTextModelPart.ts`. Every text has guides, so that there
-/// is no answer to give.
-class _GuidesTextModelPart()
-    extends TextModelPart
-    implements IGuidesTextModelPart {
-  Never _missing() =>
-      throw UnimplementedError('The guides: guidesTextModelPart.ts');
-
-  @override
-  ActiveIndentGuideInfo getActiveIndentGuide(
-    int lineNumber,
-    int minLineNumber,
-    int maxLineNumber,
-  ) => _missing();
-
-  @override
-  List<int> getLinesIndentGuides(int startLineNumber, int endLineNumber) =>
-      _missing();
-
-  @override
-  List<List<IndentGuide>> getLinesBracketGuides(
-    int startLineNumber,
-    int endLineNumber,
-    Position? activePosition,
-    BracketGuideOptions options,
-  ) => _missing();
 }
 
 const _kLineHeightCeiling = 300.0;

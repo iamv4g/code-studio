@@ -22,6 +22,7 @@ import { TestLanguageConfigurationService } from '../../upstream/src/vs/editor/t
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { UndoRedoGroup } from '../../upstream/src/vs/platform/undoRedo/common/undoRedo.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
+import { readBrackets, readGuides } from './textModelBrackets.js';
 import { commentTokenizer, showTokens, State } from './textModelTokens.js';
 
 /**
@@ -157,6 +158,15 @@ function registerTokenizers(log: unknown[], store: DisposableStore, verifies: bo
 const readTokens = (model: TextModel) => model.isDisposed() ? null :
 	Array.from({ length: model.getLineCount() }, (_, i) => showTokens(model.tokenization.getLineTokens(i + 1)));
 
+function readAllBrackets(model: TextModel): unknown {
+	try {
+		return model.isDisposed() ? null : readBrackets(model.bracketPairs, model.getFullModelRange(), 0);
+	} catch {
+		// A listener of the brackets can dispose of the model meanwhile.
+		return 'threw';
+	}
+}
+
 const rangesOf = (model: TextModel, { ids }: Decorations) =>
 	model.isDisposed() ? null : ids.map(id => String(model.getDecorationRange(id)));
 
@@ -229,7 +239,8 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		requestRichLanguageFeatures: (id: string) => log.push(['request', id]),
 	} as unknown as ILanguageService;
 	const configurations = store.add(new TestLanguageConfigurationService());
-	store.add(configurations.register('words', { wordPattern: /[a-z.]+/g }));
+	store.add(configurations.register('words', { wordPattern: /[a-z.]+/g, brackets: [['{', '}'], ['[', ']'], ['(', ')']] }));
+	store.add(configurations.register('other', { brackets: [['{', '}']] }));
 	const instantiationService = {
 		createInstance: (constructor: any, ...args: unknown[]) =>
 			new constructor(...args, languageService, configurations, instantiationService, { supportsLanguage: () => false }),
@@ -247,6 +258,10 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
 	}, null, undoRedoService, languageService, configurations, instantiationService);
 	store.add(model);
+	// The port does not have the colors of brackets yet. Upstream tells here that decorations change with the brackets,
+	// and throws when a listener of the brackets disposes of the model while its options change.
+	model['_decorationProvider']['onDidChangeEmitter'].fire = () => { };
+	model['_decorationProvider'].handleDidChangeOptions = () => { };
 
 	const state = () => model.isDisposed() ? 'disposed' : [
 		model.getVersionId(), model.getAlternativeVersionId(), model.getValue(), model.canUndo(), model.canRedo(),
@@ -264,7 +279,7 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 
 	const counts = new Map<string, number>();
 	const told = (name: string, event: unknown) => {
-		log.push([name, event, state(), ...(input.reads ? [readRanges(), readTokens(model)] : [])]);
+		log.push([name, event, state(), ...(input.reads ? [readRanges(), readTokens(model), readAllBrackets(model)] : [])]);
 		const count = (counts.get(name) ?? 0) + 1;
 		counts.set(name, count);
 		for (const [listener, at, action] of input.actions) {
@@ -328,7 +343,7 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 		}
 		log.push([operation.kind, result, state()]);
 	}
-	log.push(readRanges(), readTokens(model));
+	log.push(readRanges(), readTokens(model), readAllBrackets(model));
 	if (!model.isDisposed()) {
 		model.dispose();
 	}
@@ -579,6 +594,12 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 				},
 			};
 		})));
+		case 57:
+		case 58:
+		case 59: {
+			const range = ranges[wild.length] ?? model.getFullModelRange();
+			return [readBrackets(model.bracketPairs, range, flags), readGuides(model, range, flags)];
+		}
 		default: {
 			const range = ranges[0] ?? model.getFullModelRange();
 			const valid = model.validateRange(range);

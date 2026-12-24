@@ -16,6 +16,7 @@ const texts = [
 	'{', '}', '[', ']', '(', ')', '<', '>', ' ', 'a', '_', '  ', 'x', '.',
 	'begin', 'end', 'End', 'END', 'if', 'case', 'casez', 'endcase', 'do',
 	'\\left(', '\\right)', '\\right.', '$', 'é', 'è', '😀', 'begi', 'n',
+	'{{', '}}', '/', '*', '/>',
 ];
 
 const codec: ILanguageIdCodec = {

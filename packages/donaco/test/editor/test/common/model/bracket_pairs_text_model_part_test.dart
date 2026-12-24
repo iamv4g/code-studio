@@ -1,0 +1,403 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
+import 'package:donaco/src/editor/common/languages.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_impl.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/text_model_bracket_pairs.dart';
+import 'package:test/test.dart';
+
+import '../../../../base/test/common/utils.dart';
+import '../core/test_language_id_codec.dart';
+import '../modes/test_language_configuration_service.dart';
+import '../test_text_model.dart';
+import '../test_tokenization_support.dart';
+
+// These are our own tests, for what the tests of upstream do not look at.
+void main() {
+  final store = ensureNoDisposablesAreLeakedInTestSuite();
+  late TestLanguageConfigurationService languages;
+
+  setUp(() {
+    languages = store.add(TestLanguageConfigurationService());
+    store.add(
+      languages.register(
+        'test',
+        const LanguageConfiguration(
+          brackets: [
+            (open: '{', close: '}'),
+            (open: '(', close: ')'),
+            (open: 'begin', close: 'end'),
+          ],
+        ),
+      ),
+    );
+  });
+
+  TextModel create(
+    String text, {
+    String languageId = 'test',
+    ILanguageIdCodec? codec,
+  }) => store.add(
+    createTextModel(
+      text,
+      languageId: languageId,
+      languageConfigurationService: languages,
+      languageIdCodec: codec,
+    ),
+  );
+
+  List<String> textsIn(TextModel model, Range range) => [
+    for (final pair
+        in model.bracketPairs.getBracketPairsInRange(range).toList())
+      '${pair.nestingLevel} ${model.getValueInRange(pair.range)}',
+  ];
+
+  group('The tree', () {
+    test('is made with the first question, and tells of it once', () {
+      final model = create('{()}');
+      var changes = 0;
+      store.add(model.bracketPairs.onDidChange.listen((_) => changes++));
+      model
+        ..applyEdits(const [
+          SingleEditOperation(range: Range(1, 1, 1, 1), text: ' '),
+        ])
+        ..updateOptions(tabSize: 7);
+      expect(changes, 0);
+      expect(textsIn(model, model.fullModelRange), ['0 {()}', '1 ()']);
+      expect(textsIn(model, model.fullModelRange), ['0 {()}', '1 ()']);
+      expect(changes, 1);
+
+      // An edit changes the content, which the listeners know already.
+      model.applyEdits(const [
+        SingleEditOperation(range: Range(1, 1, 1, 1), text: '{'),
+      ]);
+      expect(changes, 1);
+      expect(textsIn(model, model.fullModelRange).last, '2 ()');
+
+      model.updateOptions(tabSize: 3);
+      expect(changes, 2);
+      model.setLanguage('none');
+      expect(changes, 3);
+      expect(textsIn(model, model.fullModelRange), isEmpty);
+    });
+
+    test('is made again for a new configuration of its languages only', () {
+      final model = create('{<>}');
+      expect(textsIn(model, model.fullModelRange), ['0 {<>}']);
+      var changes = 0;
+      store
+        ..add(model.bracketPairs.onDidChange.listen((_) => changes++))
+        ..add(languages.register('other', const LanguageConfiguration()));
+      expect(changes, 0);
+      store.add(
+        languages.register(
+          'test',
+          const LanguageConfiguration(brackets: [(open: '<', close: '>')]),
+          priority: 1,
+        ),
+      );
+      expect(changes, 1);
+      expect(textsIn(model, model.fullModelRange), ['0 <>']);
+    });
+
+    test('ignores strings as soon as all tokens are there', () {
+      final codec = TestLanguageIdCodec();
+      final other =
+          codec.encodeLanguageId('test').value | kBalancedBracketsMask;
+      final string = other | StandardTokenType.string.index << kTokenTypeOffset;
+      final support = _BackgroundTokenizationSupport(
+        TestTokenizationSupport(
+          (line, state) => (
+            tokens: [0, other, 1, string, line.length - 1, other],
+            endState: state,
+          ),
+        ),
+      );
+      store.add(tokenizationRegistry.register('test', support));
+      final model = create('({}{)', codec: codec);
+      expect(textsIn(model, model.fullModelRange), hasLength(3));
+
+      final brackets = model.bracketPairs;
+      model.tokenization.forceTokenization(1);
+      var changes = 0;
+      store.add(brackets.onDidChange.listen((_) => changes++));
+      support.store!.backgroundTokenizationFinished();
+      expect(changes, 1);
+      expect(textsIn(model, model.fullModelRange), ['0 ({}{)']);
+      expect(brackets.getBracketsInRange(model.fullModelRange).toList(), [
+        isA<BracketInfo>().having((it) => it.range.startColumn, 'start', 1),
+        isA<BracketInfo>().having((it) => it.range.startColumn, 'start', 5),
+      ]);
+
+      // From now on new tokens are told too.
+      model.tokenization.resetTokenization();
+      expect(changes, 2);
+    });
+
+    test('has all brackets if it is not said that only colors matter', () {
+      store.add(
+        languages.register(
+          'test',
+          const LanguageConfiguration(
+            colorizedBracketPairs: [(open: '(', close: ')')],
+          ),
+          priority: 1,
+        ),
+      );
+      final model = create('{()}');
+      Iterable<(int, int)> levels({bool? onlyColorizedBrackets}) =>
+          (onlyColorizedBrackets == null
+                  ? model.bracketPairs.getBracketsInRange(model.fullModelRange)
+                  : model.bracketPairs.getBracketsInRange(
+                      model.fullModelRange,
+                      onlyColorizedBrackets: onlyColorizedBrackets,
+                    ))
+              .toList()
+              .map((it) => (it.range.startColumn, it.nestingLevel));
+      const all = [(1, 0), (2, 1), (3, 1), (4, 0)];
+      expect(levels(), all);
+      expect(levels(onlyColorizedBrackets: false), all);
+      expect(levels(onlyColorizedBrackets: true), [(2, 0), (3, 0)]);
+    });
+
+    test('has no pairs any more after the model is gone', () {
+      final model = create('{}');
+      expect(textsIn(model, model.fullModelRange), hasLength(1));
+      final part = BracketPairsTextModelPart(model, languages);
+      expect(part.findNextBracket(const Position(1, 1)), isNotNull);
+      part.dispose();
+    });
+  });
+
+  group('A text that is too long for a tree', () {
+    BracketPairsTextModelPart createLimited(TextModel model, [int max = 0]) =>
+        store.add(
+          BracketPairsTextModelPart(model, languages, maxLengthForTree: max),
+        );
+
+    test('has no pairs, but all searches', () {
+      final model = create('{ a (\n) begin end } )');
+      final brackets = createLimited(model);
+      var changes = 0;
+      store.add(brackets.onDidChange.listen((_) => changes++));
+      final all = model.fullModelRange;
+      expect(brackets.getBracketPairsInRange(all).toList(), isEmpty);
+      expect(
+        brackets.getBracketPairsInRangeWithMinIndentation(all).toList(),
+        isEmpty,
+      );
+      expect(brackets.getBracketsInRange(all).toList(), isEmpty);
+      expect(
+        brackets.hasUnmatchedClosingBracketAfter(const Position(1, 1), '('),
+        isFalse,
+      );
+      expect(changes, 0);
+
+      const curly = (Range(1, 1, 1, 2), Range(2, 13, 2, 14));
+      const round = (Range(1, 5, 1, 6), Range(2, 1, 2, 2));
+      expect(brackets.matchBracket(const Position(1, 1)), curly);
+      expect(brackets.matchBracket(const Position(1, 2)), curly);
+      expect(brackets.matchBracket(const Position(1, 3)), isNull);
+      expect(brackets.matchBracket(const Position(1, 6)), round);
+      // The one at the position comes first.
+      expect(brackets.matchBracket(const Position(2, 1)), (round.$2, round.$1));
+      expect(brackets.matchBracket(const Position(2, 16)), isNull);
+      expect(brackets.matchBracket(const Position(2, 9)), (
+        const Range(2, 9, 2, 12),
+        const Range(2, 3, 2, 8),
+      ));
+
+      expect(brackets.findEnclosingBrackets(const Position(1, 3)), (
+        curly.$2,
+        curly.$1,
+      ));
+      expect(brackets.findEnclosingBrackets(const Position(2, 14)), isNull);
+      expect(
+        brackets.findMatchingBracketUp('END', const Position(2, 9)),
+        const Range(2, 3, 2, 8),
+      );
+      expect(brackets.findMatchingBracketUp('x', const Position(2, 9)), isNull);
+      expect(brackets.findPrevBracket(const Position(1, 5))!.range, curly.$1);
+      expect(brackets.findPrevBracket(const Position(1, 1)), isNull);
+      final next = brackets.findNextBracket(const Position(1, 2))!;
+      expect(next.range, round.$1);
+      expect(next.bracketInfo.bracketText, '(');
+      expect(brackets.findNextBracket(const Position(2, 16)), isNull);
+    });
+
+    test('loses its tree when it grows, and gets it back', () {
+      final model = create('{}');
+      final brackets = createLimited(model, 3);
+      final changes = <int>[];
+      store
+        ..add(model.onDidChangeContent.listen(brackets.handleDidChangeContent))
+        ..add(
+          brackets.onDidChange.listen(
+            (_) => changes.add(model.getValueLength()),
+          ),
+        );
+      List<Object?> pairs() =>
+          brackets.getBracketPairsInRange(model.fullModelRange).toList();
+      expect(pairs(), hasLength(1));
+      for (final (text, count) in [(' ', 1), (' ', 0), (' ', 0)]) {
+        model.applyEdits([
+          SingleEditOperation(range: const Range(1, 1, 1, 1), text: text),
+        ]);
+        expect(pairs(), hasLength(count));
+      }
+      model.applyEdits(const [
+        SingleEditOperation(range: Range(1, 1, 1, 4), text: null),
+      ]);
+      expect(pairs(), hasLength(1));
+      expect(changes, [2, 4, 2]);
+    });
+
+    test('has a tree up to five million characters', () {
+      final model = create('{}${' ' * 4999998}');
+      final range = model.fullModelRange;
+      expect(textsIn(model, const Range(1, 1, 1, 2)), hasLength(1));
+      model.applyEdits(const [
+        SingleEditOperation(range: Range(1, 3, 1, 3), text: ' '),
+      ]);
+      expect(
+        model.bracketPairs.getBracketPairsInRange(range).toList(),
+        isEmpty,
+      );
+      expect(model.bracketPairs.matchBracket(const Position(1, 1)), isNotNull);
+    });
+
+    test('only counts the brackets of the same language, and no strings', () {
+      store.add(
+        languages.register(
+          'inner',
+          const LanguageConfiguration(brackets: [(open: '{', close: '}')]),
+        ),
+      );
+      final codec = TestLanguageIdCodec();
+      final outer = codec.encodeLanguageId('test').value;
+      final inner = codec.encodeLanguageId('inner').value;
+      final string = outer | StandardTokenType.string.index << kTokenTypeOffset;
+      store.add(
+        tokenizationRegistry.register(
+          'test',
+          TestTokenizationSupport(
+            (line, state) => (
+              tokens: [
+                for (var i = 0; i < line.length; i++) ...[
+                  i,
+                  switch (i ~/ 2) {
+                    0 || 3 => outer,
+                    1 => inner,
+                    _ => string,
+                  },
+                ],
+              ],
+              endState: state,
+            ),
+          ),
+        ),
+      );
+      //                    outer, inner, string, outer
+      final model = create(
+        ' {'
+        '}{'
+        '}}'
+        ' }',
+        codec: codec,
+      );
+      model.tokenization.forceTokenization(1);
+      final brackets = createLimited(model);
+      const pair = (Range(1, 2, 1, 3), Range(1, 8, 1, 9));
+      expect(brackets.matchBracket(const Position(1, 2)), pair);
+      expect(brackets.matchBracket(const Position(1, 9)), (pair.$2, pair.$1));
+      expect(brackets.matchBracket(const Position(1, 6)), isNull);
+      // Between two languages it also looks at the token before.
+      expect(brackets.matchBracket(const Position(1, 3)), pair);
+      expect(brackets.findEnclosingBrackets(const Position(1, 5)), (
+        pair.$2,
+        pair.$1,
+      ));
+      expect(brackets.findNextBracket(const Position(1, 5))!.range, pair.$2);
+      expect(
+        brackets.findPrevBracket(const Position(1, 7))!.range,
+        const Range(1, 4, 1, 5),
+      );
+    });
+
+    test('is not searched for longer than allowed', () {
+      final model = create('{\n${'()\n' * 1000}}');
+      final brackets = createLimited(model);
+      const start = Position(1, 1);
+      final end = model.fullModelRange.endPosition;
+      for (final duration in [null, const Duration(minutes: 1)]) {
+        expect(brackets.matchBracket(start, duration), isNotNull);
+        expect(brackets.matchBracket(end, duration), isNotNull);
+        expect(
+          brackets.findEnclosingBrackets(const Position(2, 1), duration),
+          isNotNull,
+        );
+        expect(
+          brackets.findMatchingBracketUp('}', end, duration),
+          isNull,
+          reason: 'the position is behind the bracket',
+        );
+      }
+      expect(brackets.matchBracket(start, .zero), isNull);
+      expect(brackets.matchBracket(end, .zero), isNull);
+      expect(
+        brackets.findEnclosingBrackets(const Position(2, 1), .zero),
+        isNull,
+      );
+      // It looks at the clock only once in a while.
+      expect(brackets.matchBracket(const Position(2, 1), .zero), isNotNull);
+    });
+  });
+}
+
+/// Lets the test end the work in the background.
+class _BackgroundTokenizationSupport(final ITokenizationSupport _support)
+    implements ITokenizationSupport {
+  IBackgroundTokenizationStore? store;
+
+  @override
+  IBackgroundTokenizer createBackgroundTokenizer(
+    ITextModel textModel,
+    IBackgroundTokenizationStore store,
+  ) {
+    this.store = store;
+    return _IdleBackgroundTokenizer();
+  }
+
+  @override
+  bool get backgroundTokenizerShouldOnlyVerifyTokens => false;
+
+  @override
+  IState getInitialState() => _support.getInitialState();
+
+  @override
+  TokenizationResult tokenize(
+    String line,
+    IState state, {
+    required bool hasEol,
+  }) => _support.tokenize(line, state, hasEol: hasEol);
+
+  @override
+  EncodedTokenizationResult tokenizeEncoded(
+    String line,
+    IState state, {
+    required bool hasEol,
+  }) => _support.tokenizeEncoded(line, state, hasEol: hasEol);
+}
+
+class _IdleBackgroundTokenizer() implements IBackgroundTokenizer {
+  @override
+  void requestTokens(int startLineNumber, int endLineNumberExclusive) {}
+
+  @override
+  void reportMismatchingTokens(int lineNumber) {}
+
+  @override
+  void dispose() {}
+}

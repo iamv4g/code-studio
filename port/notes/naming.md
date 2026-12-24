@@ -213,6 +213,8 @@ To find the Dart form of an upstream call:
 | `tokens.getRegExpStr()`, `regExpGlobal` | `tokens.regExpPattern`, `regExp` |
 | `new Token(length, TokenKind.Text, -1, ids, node)` | `TextToken(length)`; `OpeningBracketToken(node, bracketId: ...)` and `ClosingBracketToken(...)` for the others |
 | `parseDocument(tokenizer, edits, oldNode, createImmutableLists)` | `parseDocument(tokenizer, edits, oldNode: ..., createImmutableLists: ...)` |
+| `new BracketPairsTree(model, getLanguageConfiguration)`, `tree.onDidChange` | `BracketPairsTree(model, getLanguageConfiguration, onDidChange: ...)` |
+| `new BracketGuidesClassNames().getInlineClassNameOfLevel(level)`, `activeClassName` | `getBracketGuideClassName(level)`, `kActiveBracketGuideClassName` |
 | `service.register(languageId, configuration, priority)` | `service.register(languageId, configuration, priority: ...)` |
 | `config.getAutoClosingPairs()`, `getSurroundingPairs()`, `getWordDefinition()` | `config.autoClosingPairs`, `surroundingPairs`, `wordDefinition` |
 | `PLAINTEXT_LANGUAGE_ID`, `PLAINTEXT_EXTENSION`, `NullState` | `kPlaintextLanguageId`, `kPlaintextExtension`, `kNullState` |
