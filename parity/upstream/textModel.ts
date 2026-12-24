@@ -7,6 +7,7 @@ import { TextEdit, TextReplacement } from '../../upstream/src/vs/editor/common/c
 import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
 import { EndOfLinePreference, EndOfLineSequence, FindMatch, IIdentifiedSingleEditOperation, IModelDecoration, IModelDecorationOptions, IValidEditOperation, MinimapPosition, OverviewRulerLane } from '../../upstream/src/vs/editor/common/model.js';
+import { SingleModelEditStackElement } from '../../upstream/src/vs/editor/common/model/editStack.js';
 import { IntervalNode, SENTINEL } from '../../upstream/src/vs/editor/common/model/intervalTree.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent, ModelRawChange, RawContentChangedType } from '../../upstream/src/vs/editor/common/textModelEvents.js';
@@ -464,4 +465,121 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 			];
 		}
 	}
+}
+
+/** Somebody who types; see `TypingScenario`. */
+interface TypingInput {
+	text: string;
+	crlf: boolean;
+	operations: [number, number, number, string, boolean][];
+}
+
+export function typing(input: TypingInput): unknown {
+	const log: unknown[] = [];
+	const previous = errorHandler.getUnexpectedErrorHandler();
+	errorHandler.setUnexpectedErrorHandler(() => log.push('unexpected'));
+	try {
+		type(input, log);
+		return log;
+	} finally {
+		errorHandler.setUnexpectedErrorHandler(previous);
+	}
+}
+
+function type({ text, crlf, operations }: TypingInput, log: unknown[]): void {
+	const undoRedoService = new UndoRedoService({} as any, { warn: () => log.push('warn'), error: () => log.push('error') } as any);
+	const languageService = {
+		languageIdCodec: { encodeLanguageId: (id: string) => Math.max(0, languages.indexOf(id)), decodeLanguageId: (id: number) => languages[id] },
+		requestRichLanguageFeatures: (id: string) => log.push(['request', id]),
+	} as unknown as ILanguageService;
+	const configurations = new TestLanguageConfigurationService();
+	const instantiationService = {
+		createInstance: (constructor: any, ...args: unknown[]) =>
+			new constructor(...args, languageService, configurations, instantiationService, { supportsLanguage: () => false }),
+	} as unknown as IInstantiationService;
+	const model = new TextModel(text, 'plaintext', {
+		...TextModel.DEFAULT_CREATION_OPTIONS,
+		tabSize: 4,
+		indentSize: 'tabSize',
+		insertSpaces: true,
+		detectIndentation: false,
+		trimAutoWhitespace: true,
+		defaultEOL: crlf ? 2 : 1,
+		isForSimpleWidget: false,
+		largeFileOptimizations: true,
+		bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
+	}, null, undoRedoService, languageService, configurations, instantiationService);
+	const elements = () => undoRedoService.getElements(model.uri).past as SingleModelEditStackElement[];
+	let cursor = model.getValueLength();
+
+	const edit = (edits: [number, number, string][]) => {
+		let shown: string | null = null;
+		const after = model.pushEditOperations(
+			[Selection.fromPositions(model.getPositionAt(cursor))],
+			edits.map(([start, end, text]) => ({
+				range: Range.fromPositions(model.getPositionAt(start), model.getPositionAt(end)), text, forceMoveMarkers: true,
+			})),
+			inverse => {
+				shown = inverse.map(({ range, text }) => `${range} ${text}`).join('');
+				return [Selection.fromPositions(inverse[inverse.length - 1].range.getEndPosition())];
+			},
+		);
+		cursor = model.getOffsetAt(after![0].getPosition());
+		return shown;
+	};
+	const perform = (kind: number, place: number, count: number, text: string): unknown => {
+		const length = model.getValueLength();
+		cursor = Math.min(cursor, length);
+		const before = Math.max(0, cursor - count);
+		if (kind < 12) {
+			return edit([[cursor, cursor, text]]);
+		} else if (kind < 17) {
+			return edit([[before, cursor, text]]);
+		} else if (kind < 19) {
+			return edit([[before, cursor, '']]);
+		}
+		switch (kind) {
+			case 19: return edit([[cursor, Math.min(cursor + count, length), text]]);
+			case 20: {
+				const start = place % (length + 1);
+				return edit([[start, Math.min(start + count, length), text]]);
+			}
+			case 21: {
+				const half = Math.floor(cursor / 2);
+				return edit([[half, half, count === 0 ? '' : text], [cursor, cursor, text]]);
+			}
+			case 22: cursor = place % (length + 1); break;
+			case 23: model.pushStackElement(); break;
+			case 24: model.popStackElement(); break;
+			case 25: case 26: model.undo(); break;
+			case 27: model.redo(); break;
+			case 28: return elements().join('; ');
+			case 29: return elements().at(-1)?.heapSize(model.uri) ?? null;
+			case 30: return [
+				String(model.validatePosition(model.getPositionAt(cursor))),
+				model.getLineContent(model.getPositionAt(cursor).lineNumber),
+			];
+			default: model.pushEOL(count % 2 === 0 ? EndOfLineSequence.LF : EndOfLineSequence.CRLF);
+		}
+		return null;
+	};
+	const state = () => [
+		model.getVersionId(), model.getAlternativeVersionId(), model.getValueLength(), model.mightContainRTL(),
+		model.mightContainUnusualLineTerminators(), model.mightContainNonBasicASCII(), model.canUndo(), model.canRedo(),
+	];
+	log.push(state());
+	for (const [kind, place, count, text, reads] of operations) {
+		log.push([kind, perform(kind, place, count, text), state(), ...(reads ? [model.getValue()] : [])]);
+	}
+	log.push([model.getValue(), elements().join('; ')]);
+	while (model.canUndo()) {
+		model.undo();
+		log.push(model.getValue());
+	}
+	while (model.canRedo()) {
+		model.redo();
+		log.push(model.getValue());
+	}
+	model.dispose();
+	configurations.dispose();
 }
