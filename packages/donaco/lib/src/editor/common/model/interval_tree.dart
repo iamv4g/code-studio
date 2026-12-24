@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../base/common/js_number.dart';
 import '../core/range.dart';
 import '../model.dart';
 import 'piece_tree_text_buffer/rb_tree_base.dart' show NodeColor;
@@ -32,6 +33,10 @@ const _kMaxSafeDelta = 1 << 30;
 
 /// An interval of an [IntervalTree], such as the range of a decoration.
 class IntervalNode(final String id, var int start, var int end) {
+  this {
+    parent = left = right = this;
+  }
+
   /// The place of the interval in the text is [start] and [end] with the
   /// [delta] of each node above that has this one in its right subtree.
   int delta = 0;
@@ -40,9 +45,12 @@ class IntervalNode(final String id, var int start, var int end) {
   int maxEnd = end;
 
   NodeColor color = .red;
-  late IntervalNode parent = this;
-  late IntervalNode left = this;
-  late IntervalNode right = this;
+
+  // The constructor sets these three. With an initializer here the web needs a
+  // getter for them, and filling a tree takes longer.
+  late IntervalNode parent;
+  late IntervalNode left;
+  late IntervalNode right;
 
   /// The editor that the interval belongs to, or 0.
   int ownerId = 0;
@@ -224,11 +232,12 @@ class IntervalNode(final String id, var int start, var int end) {
   void recomputeMaxEnd() => maxEnd = _computeMaxEnd();
 
   int _computeMaxEnd() {
+    final sentinel = kSentinel;
     var maxEnd = end;
-    if (left != kSentinel) {
+    if (left != sentinel) {
       maxEnd = math.max(maxEnd, left.maxEnd);
     }
-    if (right != kSentinel) {
+    if (right != sentinel) {
       maxEnd = math.max(maxEnd, right.maxEnd + delta);
     }
     return maxEnd;
@@ -260,9 +269,6 @@ class IntervalNode(final String id, var int start, var int end) {
     }
     return node;
   }
-
-  /// Not for the root of a tree, nor for a node that is in none.
-  bool get _hasParent => parent != kSentinel && parent != this;
 
   void _detach() => parent = left = right = kSentinel;
 }
@@ -326,37 +332,59 @@ class IntervalTree {
     required bool onlyMarginDecorations,
   }) {
     final result = <IntervalNode>[];
-    void visit(IntervalNode node, int delta) {
-      if (node == kSentinel || delta + node.maxEnd < start) {
-        // cover case b) from above
-        return;
-      }
-      visit(node.left, delta);
-
-      final nodeStart = delta + node.start;
-      if (nodeStart > end) {
-        // cover case a) from above
-        return;
-      }
-      final nodeEnd = delta + node.end;
-      if (nodeEnd >= start) {
-        // There is overlap
-        node.setCachedOffsets(nodeStart, nodeEnd, cachedVersionId);
-        if (_passes(
-          node,
-          filterOwnerId: filterOwnerId,
-          filterOutValidation: filterOutValidation,
-          filterFontDecorations: filterFontDecorations,
-          onlyMarginDecorations: onlyMarginDecorations,
-        )) {
-          result.add(node);
-        }
-      }
-      visit(node.right, delta + node.delta);
+    final sentinel = kSentinel;
+    var node = root;
+    if (node == sentinel || node.maxEnd < start) {
+      return result;
     }
+    // A recursion would take almost twice as long.
+    var delta = 0;
+    while (true) {
+      // Go to the first node of this subtree that is not in case b) of the
+      // class.
+      while (node.left != sentinel && delta + node.left.maxEnd >= start) {
+        node = node.left;
+      }
+      while (true) {
+        final nodeStart = delta + node.start;
+        if (nodeStart > end) {
+          // Case a) of the class. All nodes that are left come after this one.
+          return result;
+        }
+        final nodeEnd = delta + node.end;
+        if (nodeEnd >= start) {
+          // There is overlap
+          node.setCachedOffsets(nodeStart, nodeEnd, cachedVersionId);
+          if (_passes(
+            node,
+            filterOwnerId: filterOwnerId,
+            filterOutValidation: filterOutValidation,
+            filterFontDecorations: filterFontDecorations,
+            onlyMarginDecorations: onlyMarginDecorations,
+          )) {
+            result.add(node);
+          }
+        }
 
-    visit(root, 0);
-    return result;
+        final right = node.right;
+        if (right != sentinel && delta + node.delta + right.maxEnd >= start) {
+          delta += node.delta;
+          node = right;
+          break;
+        }
+        // Go up to the first node that has this one on its left.
+        var parent = node.parent;
+        while (parent != sentinel && node == parent.right) {
+          delta -= parent.delta;
+          node = parent;
+          parent = node.parent;
+        }
+        if (parent == sentinel) {
+          return result;
+        }
+        node = parent;
+      }
+    }
   }
 
   /// Returns all nodes that pass the filters, see [intervalSearch], and sets the
@@ -367,33 +395,15 @@ class IntervalTree {
     required bool filterFontDecorations,
     required int cachedVersionId,
     required bool onlyMarginDecorations,
-  }) {
-    final result = <IntervalNode>[];
-    void visit(IntervalNode node, int delta) {
-      if (node == kSentinel) {
-        return;
-      }
-      visit(node.left, delta);
-      node.setCachedOffsets(
-        delta + node.start,
-        delta + node.end,
-        cachedVersionId,
-      );
-      if (_passes(
-        node,
-        filterOwnerId: filterOwnerId,
-        filterOutValidation: filterOutValidation,
-        filterFontDecorations: filterFontDecorations,
-        onlyMarginDecorations: onlyMarginDecorations,
-      )) {
-        result.add(node);
-      }
-      visit(node.right, delta + node.delta);
-    }
-
-    visit(root, 0);
-    return result;
-  }
+  }) => intervalSearch(
+    -kMaxSafeInteger,
+    kMaxSafeInteger,
+    filterOwnerId: filterOwnerId,
+    filterOutValidation: filterOutValidation,
+    filterFontDecorations: filterFontDecorations,
+    cachedVersionId: cachedVersionId,
+    onlyMarginDecorations: onlyMarginDecorations,
+  );
 
   static bool _passes(
     IntervalNode node, {
@@ -469,12 +479,17 @@ class IntervalTree {
 
   /// Returns what the nodes above add to the offsets of [node].
   int _deltaAbove(IntervalNode node) {
+    final sentinel = kSentinel;
     var delta = 0;
     var child = node;
-    for (; child._hasParent; child = child.parent) {
-      if (child == child.parent.right) {
-        delta += child.parent.delta;
+    var parent = node.parent;
+    // A node that is in no tree may be its own parent.
+    while (parent != sentinel && parent != child) {
+      if (child == parent.right) {
+        delta += parent.delta;
       }
+      child = parent;
+      parent = child.parent;
     }
     if (child != root) {
       throw StateError('The node is not in the tree');
@@ -657,6 +672,7 @@ class IntervalTree {
   }
 
   void _insertLeaf(IntervalNode z) {
+    final sentinel = kSentinel;
     var delta = 0;
     var x = root;
     final IntervalNode(start: absoluteStart, end: absoluteEnd) = z;
@@ -670,7 +686,7 @@ class IntervalTree {
       if (order < 0) {
         // this node should be inserted to the left
         // => it is not affected by the node's delta
-        if (x.left == kSentinel) {
+        if (x.left == sentinel) {
           x.left = z;
           break;
         }
@@ -679,7 +695,7 @@ class IntervalTree {
         // this node should be inserted to the right
         // => it is affected by the node's delta
         delta += x.delta;
-        if (x.right == kSentinel) {
+        if (x.right == sentinel) {
           x.right = z;
           break;
         }
@@ -886,7 +902,10 @@ class IntervalTree {
   void _rightRotate(IntervalNode y) {
     final x = y.left;
 
-    y._shift(-x.delta);
+    // Not -x.delta: on the web that is -0 for 0, with which V8 keeps the offsets
+    // of all nodes as floating-point numbers. To fill a large tree then takes
+    // almost twice as long.
+    y._shift(0 - x.delta);
     _checkDelta(y);
 
     y.left = x.right;

@@ -31,7 +31,7 @@
 
 ## Interval tree
 
-- **The searches are recursive.** Upstream goes down and up again without recursion and marks the nodes it has visited, which it has to clear afterwards. The order of the nodes and what a search passes over are the same. A tree of a million nodes is at most 40 deep.
+- **No walk marks the nodes it has visited.** Upstream goes down and up again without recursion, sets a mark on each node and has to clear it afterwards. Here the two searches go to the next node in order over the links, and all other walks are recursive; a tree of a million nodes is at most 40 deep. The order of the nodes and what a search passes over are the same. A search ends at the first node that starts after its range, because the nodes are sorted by their starts.
 - **A node keeps its flags in fields**, upstream in the bits of one number to save memory. `NodeColor` is that of the piece tree.
 - **`setOptions` is the setter `options`**, `setNodeStickiness` the field `stickiness`, `nodeAcceptEdit(node, ...)` the method `acceptEdit`, and `recomputeMaxEnd(node)` a method too. The editor needs `recomputeMaxEnd` after it has changed the offsets of a node itself, when it changes the line endings.
 - **The deltas are corrected past 2^30 as upstream.** Many random edits of a small text make them overflow 64 bits otherwise, not only the 53 of JavaScript.
