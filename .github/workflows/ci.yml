@@ -62,12 +62,18 @@ jobs:
   # not kept for the next one: the inputs come from scenarios that use `donaco`,
   # so that a change of the port may change them. Their name has the commit, which
   # also sets the seed and the number of inputs, so that no job reads others.
+  #
+  # The change is the difference between the merge commit of the pull request,
+  # which every job checks out, and its first parent, the `main` it is merged
+  # into. `github.event.pull_request.base.sha` can be an older `main`: then the
+  # faults of what was merged since are tried once more.
   fault-plan:
     name: fault plan
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
+      base: ${{ steps.plan.outputs.base }}
       parts: ${{ steps.plan.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,10 +87,13 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Plan
         id: plan
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          parts=$(dart run tools/mutate.dart --plan --record=planned.txt "--changed=$BASE")
+          # Only a merge commit has a second parent. In another one the first
+          # parent would hide all but the last commit of the change.
+          git rev-parse --verify 'HEAD^2'
+          base=$(git rev-parse --verify 'HEAD^1')
+          echo "base=$base" | tee -a "$GITHUB_OUTPUT"
+          parts=$(dart run tools/mutate.dart --plan --record=planned.txt "--changed=$base")
           echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -145,7 +154,7 @@ jobs:
       - run: zstd -d --rm parity/build/*.zst
       - name: Faults are noticed
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ needs.fault-plan.outputs.base }}
           PART: ${{ matrix.part }}
         run: dart run tools/mutate.dart "--part=$PART" --record=tried.txt "--changed=$BASE"
       - run: mv tried.txt "tried-$INDEX.txt"
