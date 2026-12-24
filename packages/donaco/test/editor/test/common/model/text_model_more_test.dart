@@ -999,9 +999,7 @@ void main() {
     expect(model.equalsTextBuffer(create('a\nc').textBuffer), isFalse);
   });
 
-  group('the parts that stand in for others', () {
-    final missing = throwsA(isA<UnimplementedError>());
-
+  group('the parts of the text', () {
     test('answer for a language without a tokenizer', () {
       final model = create('ab');
       final tokens = model.tokenization;
@@ -1072,16 +1070,11 @@ void main() {
       expect(brackets.findNextBracket(position), isNull);
       expect(brackets.findEnclosingBrackets(position), isNull);
       expect(brackets.matchBracket(position), isNull);
-      for (final language in ['brackets', 'colors', 'plaintext']) {
-        model.setLanguage(language);
-        expect(() => brackets.matchBracket(position), missing);
-      }
-    });
-
-    test('have no guides yet', () {
-      final model = create('a');
-      expect(() => model.guides.getLinesIndentGuides(1, 1), missing);
-      expect(() => model.guides.getActiveIndentGuide(1, 1, 1), missing);
+      model.setLanguage('brackets');
+      expect(brackets.matchBracket(position), (
+        const Range(1, 1, 1, 2),
+        const Range(1, 2, 1, 3),
+      ));
     });
   });
 }

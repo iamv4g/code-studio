@@ -46,6 +46,7 @@ import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
 import { textLength } from './textLength.js';
 import { textModel, typing } from './textModel.js';
+import { textModelBrackets } from './textModelBrackets.js';
 import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
 import { textModelSearch } from './textModelSearch.js';
 import { rangePriorityQueue, textModelTokens, tokenizationStates } from './textModelTokens.js';
@@ -113,6 +114,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textLength,
 	textModel,
 	typing,
+	textModelBrackets,
 	textModelEditSource,
 	textModelEvents,
 	textModelSearch,

@@ -48,6 +48,7 @@ import 'scenarios/text_change.dart';
 import 'scenarios/text_edit.dart';
 import 'scenarios/text_length.dart';
 import 'scenarios/text_model.dart';
+import 'scenarios/text_model_brackets.dart';
 import 'scenarios/text_model_events.dart';
 import 'scenarios/text_model_search.dart';
 import 'scenarios/text_model_tokens.dart';
@@ -115,6 +116,7 @@ const scenarios = <Scenario>[
   TextLengthScenario(),
   TextModelScenario(),
   TypingScenario(),
+  TextModelBracketsScenario(),
   TextModelEditSourceScenario(),
   TextModelEventsScenario(),
   TextModelSearchScenario(),

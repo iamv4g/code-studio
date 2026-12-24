@@ -98,19 +98,7 @@
 
 ## Text model: `textModel.ts`
 
-The parts for brackets and guides are not there yet. Classes in `text_model.dart` stand in for the units `bracketPairsImpl.ts` and `guidesTextModelPart.ts`:
-
-- They implement the interfaces that are there already, so that the port of a part replaces a class and changes no caller.
-- They answer what upstream answers for a language without brackets: that there are none. What has no such answer throws an `UnimplementedError` with the name of the unit, and never returns something made up. The guides always throw, because every text has them.
-- They fire no event. Open for the port of `bracketPairsImpl.ts`: the first question about brackets makes a tree upstream, and then, and with each change of the options, the language or its configuration after that, `bracketPairs.onDidChange` and `onDidChangeDecorations` are fired. The stand-in fires neither. The scenario already listens to the first.
-- `colorizedBracketPairsDecorationProvider.ts` has none. It adds decorations to what the text model answers, and tells when these change. Each query of `TextModel` for decorations that asks it upstream has to ask it too when it comes.
-- The upstream tests that need real brackets are open at those units, not excused.
-- The scenario `textModel` leaves out what they answer, and says so.
-
-What replaces the stand-ins, in an order that works:
-
-1. `bracketPairsTree.ts` and then `bracketPairsImpl.ts`, which replaces `BracketPairsTextModelPart`. `TokenizationTextModelPart` already tells the stand-in of new tokens and of a new state of the tokenization in the background, and `TextModel` of a new language; after them `colorizedBracketPairsDecorationProvider.ts`. Its rule for the theme, at the end of the file, comes with the theme.
-2. `guidesTextModelPart.ts`, which asks the part for brackets and replaces `_GuidesTextModelPart`.
+The colors of the brackets are not there yet. `colorizedBracketPairsDecorationProvider.ts` adds decorations to what the text model answers, and tells when these change. Each query of `TextModel` for decorations that asks it upstream has to ask it too when it comes. Until then `onDidChangeDecorations` is not fired when the brackets change, and the scenario `textModel` silences upstream's. The rule for the theme, at the end of the file, comes with the theme.
 
 What to watch out for in `TextModel`:
 
@@ -118,12 +106,11 @@ What to watch out for in `TextModel`:
 - **The order of the events.** With a new text: tokens, brackets, fonts, view models, listeners. With new options: brackets, colors, listeners. On `dispose` the tokens go before the model counts as disposed of, all others after it.
 - **Which query asks which provider.** `getLinesDecorations`, `getDecorationsInRange` and `getAllDecorations` ask both after the trees, first the colors and then the fonts. `getCustomLineHeightsDecorations` and `getCustomLineHeightsDecorationsInRange` ask only the one for fonts. The others ask none, also not `getFontDecorationsInRange`.
 - **What a provider changes** makes `onDidChangeDecorations` fire, deferred as for a change of a decoration; that for fonts also tells the heights and the fonts of lines. `hasListeners` of the model does not ask the providers.
-- **An `UnimplementedError` in a test or a scenario** is a stand-in that was asked for more than it has. Do not catch it.
 
 Where upstream's structure is slow in Dart, so that the port needs its own. Measured, VM against Node, with the numbers in [speed.md](speed.md):
 
-- **Expressions.** To find the brackets of a line takes 2.7 times as long, because upstream makes one expression of all brackets of a language. Most brackets are one or two signs, which a loop over the code units finds. Only brackets with letters, such as `begin`, need the borders of words, and all of them are found without regard to case. `brackets.dart` and `tokenizer.dart` have the expression now. The word at a position takes 3 times as long for the same reason, but its expression comes from the language.
-- **The parser of brackets** takes 1.3 to 1.8 times as long, also on the web, so it is not the expression alone.
+- **Expressions.** To find the brackets of a line takes 2.7 times as long, because upstream makes one expression of all brackets of a language. Most brackets are one or two signs, which a loop over the code units finds. Only brackets with letters, such as `begin`, need the borders of words, and all of them are found without regard to case. The tree of brackets has this loop; `RichEditBrackets`, for a text without a tree, still has the expression. The word at a position takes 3 times as long for the same reason, but its expression comes from the language.
+- **The parser of brackets** takes 1.3 times as long in a text of 100 lines, also on the web, and about as long as upstream in 10000 lines.
 
 Only read in the code of upstream, so measure before and after:
 
@@ -206,10 +193,11 @@ What to know:
 - **`computeMinIndentation` returns `kMaxSafeInteger`** when no line counts, as upstream.
 - **A `Token` of `tokenizer.ts` is a sealed class** with one subclass for each kind. Its node has the length and the ids of the brackets.
 - **`read` of `TextBufferTokenizer` goes on after `peek`.** Upstream keeps the token that was peeked, and without another `peek` it returns the same one again and again. The parser peeks before each token that it reads.
-- **Text behind the last token of the last line is a text for the tokenizer**, as on any other line. Upstream returns a text of length 0 there and does not move, so that the parser collects such texts for ever: VS Code 1.151.1 froze with a last line that had lost its tokens. [tokens.md](tokens.md) says how that happens there and why it does not here; `ITokenizerSource` does not promise it.
+- **Text behind the last token of the last line is a text for the tokenizer**, as on any other line. Upstream returns a text of length 0 there and does not move, so that the parser collects such texts for ever: VS Code 1.151.1 froze with a last line that had lost its tokens. [tokens.md](tokens.md) says how that happens there and why the line keeps a token here. But a line of the port can still have tokens that end before its text, until the tokenizer comes to it. The scenarios of the text model give upstream this rule, which fewer than 1 of 1000 inputs need; for them they prove nothing, and `tokenizer_test.dart` has the test.
 - **`getText`, `getValue` and `length` of the tokenizers are left out**, because nothing asks for them, and so are the counters `nodesConstructed` and `nodesReused` of the parser.
 - **A bracket with upper case letters in the configuration has no token**, as upstream, which looks for the text in lower case. `TextBufferTokenizer` takes the rest of the token of the line as text then. For `FastTokenizer` the bracket is a text too; upstream puts `undefined` in the place of the token, and its parser ends the tree there.
-- **The tokenizer looks for a bracket in a part of the line first**, with `findFirstBracket` of `rich_edit_brackets.dart`; [languages.md](languages.md) says why.
+- **Brackets of signs only are found without a regular expression**, in `BracketTokens.getTokenAt`, because those of the VM are slow. A bracket with a letter, a digit, a space or something outside of ASCII still needs the expression, for the borders of words and for upper case.
+- **With an expression the tokenizer looks in a part of the line first**, with `findFirstBracket` of `rich_edit_brackets.dart`; [languages.md](languages.md) says why.
 - **`ITextModel` implements `ITokenizerSource`**, and its part for the tokens `ILineTokensSource`, the unnamed type of upstream's `tokenization`.
 
 ## Decided for the units that are not ported yet
@@ -219,8 +207,26 @@ An entry moves to the section of its unit when that is ported.
 `model/tokens`:
 
 - **Tree-sitter comes later.** Its units stay `todo`, and `tokenizationTextModelPart.ts` is partial because of them. The constructor of `TokenizationTextModelPart` has the place where upstream chooses between the two ways to get tokens. The choice needs a field `_tokens` that can change with the language, the events of the backend of now, and the observables of `AttachedViews`.
-- **`textModelWithTokens.test.ts` has a case without brackets**, "issue #63822: Wrong embedded language detected for empty lines". `tokenization_text_model_part_test.dart` has a test of our own for it, until the whole file is ported with `bracketPairsImpl.ts`; then that one goes away.
 
 `config/editorOptions.ts`:
 
 - **`allowedCharacters` and `allowedLocales` are compared with `MapEquality`**, because a map of Dart has no `==` for its content.
+
+## Brackets and guides of a text model: `bracketPairsTree.ts`, `bracketPairsImpl.ts`, `guidesTextModelPart.ts`
+
+- **`BracketPairsTree` calls a function when the brackets change**, and has nothing to dispose of. Upstream has an emitter with one listener, and a store for both.
+- **The pairs and brackets are shown down to 200 levels,** as upstream. The parser nests at most 150, but it takes whole parts of the tree of before an edit, so that edits nest more. The walks to the bracket before and after a position and to the indentation of a pair have no limit and are recursive, as in upstream. In a test with edits of 100 levels each they overflowed the stack of the VM at about 8000, 10000 and 16000 levels, and those of upstream in Node at about 5000, 7000 and 12000.
+- **The search without a tree goes over parts of a line in one language**, which `_visitSectionsAfter` and `_visitSectionsBefore` find for all five searches. Upstream has that loop in each of them. It is for a text with more than 5 million characters. `maxLengthForTree` sets another limit, only for the tests and the scenario.
+- **A search that takes too long ends with an exception** of the file, which never leaves it. Upstream hands a special object through all functions. The clock is a `Stopwatch`, so that a change of the time of the system does not matter. As upstream it is only read with each hundredth bracket. The port counts all brackets of a question together. Upstream starts again at 0 with each search inside of it, for the partner of a bracket, so that the port can stop sooner once the time is over.
+- **Without a tree, the text behind the last token of a line** belongs to that token when the search goes back, as upstream. When it goes on from a position there, the port finds nothing in that line until it is tokenized again, and continues with the next line. Upstream asks for a range that ends before it starts, finds brackets before the position, and can go on for ever. The scenario `textModelBrackets` gives upstream this rule, which about 1 of 3000 inputs need.
+- **A bracket behind half of a surrogate pair is found without a tree,** such as the `{` of `\ud83d{a}`. Upstream asks the model for its text, which makes the range larger there, and does not know the bracket.
+- **`findEnclosingBrackets` without a tree** also looks at the count after an opening bracket, as upstream: after the unmatched `)` of `) ) (` it is still -1 for the `(`, when the first one had no partner.
+- **A wrong line number for a guide throws a `BugIndicatingError`**, as in the text model. In `getLinesIndentGuides` upstream throws an `Error`. For a last line before the first one it throws a `RangeError`, and the port gives an empty list.
+- **`_IndentLevels` finds the lines with text around a blank line** for all three searches of the guides. Upstream has that code three times.
+- **The active guide goes in one direction and then in the other.** Upstream goes in both at once, with flags for what is done. The line before and the line behind count even when they are outside of the range that was asked for, as upstream.
+- **A column that is not there is null**, not -1.
+- **The last line that is asked for has the guide of a pair that ends below it.** Upstream leaves it out, unless there is text before the closing bracket. When one more line is asked for, the same line has the guide, so this is an oversight. A user sees it, and the owner agreed to the difference on 2026-12-24. Nothing else about the guides changes: a pair that ends in the last line keeps the rule of upstream, and so do horizontal guides.
+  - Seen in VS Code 1.151.1 with `editor.guides.bracketPairs`: the first line of a folded region has no guide of the pairs around it, and neither has any visible part of a wrapped line that goes on below the window. The guides of the indentation take their place, in another color. As controls, the same text unfolded and the same line without wrapping have all their guides. With `editor.guides.indentation: false` it was not run; from the code, nothing would be drawn there.
+  - Both cases come from `viewModelLines.ts`, which asks for each group of visible lines on its own. **Whoever ports it in stage 5 adds a test for each of them.**
+  - The scenarios `textModelBrackets` and `textModel` give upstream this rule. It concerns about 1 of 50 and 1 of 120 inputs, and there it only added vertical guides.
+- **`fixBrackets.ts` is not ported.** Its only caller is `provideInlineCompletions.ts`, and AI features are out of scope.

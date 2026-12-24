@@ -15,10 +15,8 @@ import 'package:test/test.dart';
 import '../../../../base/test/common/timers.dart';
 import '../../../../base/test/common/utils.dart';
 import '../comment_tokenizer.dart';
-import '../core/test_language_id_codec.dart';
 import '../modes/test_language_configuration_service.dart';
 import '../test_text_model.dart';
-import '../test_tokenization_support.dart';
 
 // These are our own tests of the units in upstream's folder model/tokens, which
 // has a test only for annotations.ts.
@@ -232,31 +230,6 @@ void main() {
           expect(() => ask(line), throwsA(isA<BugIndicatingError>()));
         }
       }
-    });
-
-    // Upstream has this case in textModelWithTokens.test.ts, whose other tests
-    // need the pairs of brackets.
-    test('know the language inside of another on an empty line', () {
-      final codec = TestLanguageIdCodec();
-      final inner = codec.encodeLanguageId('inner').value;
-      addTearDown(
-        tokenizationRegistry
-            .register(
-              'outer',
-              TestTokenizationSupport(
-                (_, state) => (tokens: [0, inner], endState: state),
-              ),
-            )
-            .dispose,
-      );
-      final model = createTextModel(
-        '',
-        languageId: 'outer',
-        languageIdCodec: codec,
-      );
-      addTearDown(model.dispose);
-      model.tokenization.forceTokenization(1);
-      expect(model.getLanguageIdAtPosition(1, 1), 'inner');
     });
   });
 
