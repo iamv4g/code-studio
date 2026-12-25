@@ -1214,6 +1214,10 @@ class const CompletionItem({
 
   /// Changes elsewhere, such as an import. They touch neither each other nor
   /// [range].
+  ///
+  /// Null means that [ICompletionItemProvider.resolveCompletionItem] may still
+  /// find some: the editor then applies them after the text. An empty list
+  /// means that there are none, and it does not wait.
   final List<TextReplacement>? additionalTextEdits,
 
   /// Runs after the item was accepted.
