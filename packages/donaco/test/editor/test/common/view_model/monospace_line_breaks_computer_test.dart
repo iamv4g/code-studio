@@ -1191,6 +1191,21 @@ void main() {
       },
     );
 
+    test('injected text with a width one behind the end of the line', () {
+      ModelLineProjectionData? wrapOne(int breakAfter) => wrap(
+        defaultFactory(),
+        'x',
+        breakAfter,
+        // Between the two characters of a line ending
+        injectedTexts: [injected(3, 'one', 1)],
+      );
+      final whole = wrapOne(10)!;
+      expect(whole.breakOffsets, [4]);
+      // As in upstream, where the character that is not there takes a column.
+      expect(whole.breakOffsetsVisibleColumn, [5]);
+      expect(wrapOne(3)!.breakOffsets, [2, 4]);
+    });
+
     test('a line that is not wrapped keeps its injected text', () {
       for (final (text, width) in [('abc', -1), ('', 5), ('abc', 80)]) {
         final data = wrap(

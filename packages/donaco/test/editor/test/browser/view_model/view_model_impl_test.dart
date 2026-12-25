@@ -320,6 +320,55 @@ void main() {
       );
     });
 
+    test('injected text between the two characters of a line ending, '
+        'not in upstream', () {
+      testLines(['abc', 'def'], (viewModel, model) {
+        model
+          ..setEol(.crlf)
+          ..deltaDecorations([], [
+            for (final content in ['one', 'two'])
+              ModelDeltaDecoration(
+                range: const Range(1, 1, 1, 3),
+                options: ModelDecorationOptions(
+                  description: 'test',
+                  after: InjectedTextOptions(content: content),
+                ),
+              ),
+          ])
+          // The end of both stays 2 characters behind the start, behind `\r`.
+          ..applyEdits([_edit(const Range(1, 1, 1, 4), 'x\n')]);
+        expect([
+          for (final it in model.getInjectedTextDecorations()) it.range,
+        ], everyElement(const Range(1, 1, 1, 3)));
+        expect(model.getLineContent(1), 'x');
+
+        const all = Range(1, 1, 3, 4);
+        void expectLines(List<String> expected) {
+          expect(viewModel.lineCount, expected.length);
+          for (final (index, content) in expected.indexed) {
+            final line = index + 1;
+            expect(viewModel.getLineContent(line), content);
+            expect(viewModel.getLineLength(line), content.length);
+            expect(
+              viewModel
+                  .getViewportViewLineRenderingData(all, line)
+                  .line
+                  .content,
+              content,
+            );
+          }
+        }
+
+        expectLines(['xonetwo', '', 'def']);
+        // An edit of the line moves the end into the text again.
+        model.applyEdits([_edit(const Range(1, 2, 2, 1), '')]);
+        expect([
+          for (final it in model.getInjectedTextDecorations()) it.range,
+        ], everyElement(const Range(1, 1, 1, 2)));
+        expectLines(['xonetwo', 'def']);
+      });
+    });
+
     test('normalizePosition with multiple touching injected text', () {
       testLines(['just some text'], (viewModel, model) {
         model.deltaDecorations([], [
