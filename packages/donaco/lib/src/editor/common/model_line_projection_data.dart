@@ -69,6 +69,9 @@ class const ModelLineProjectionData({
 
   int translateToInputOffset(int outputLineIndex, int outputOffset) {
     var offset = _toOffsetWithInjections(outputLineIndex, outputOffset);
+    if (injections.isEmpty) {
+      return offset;
+    }
     for (final injection in injections) {
       if (offset <= injection.offset) {
         break;
@@ -86,6 +89,9 @@ class const ModelLineProjectionData({
     int inputOffset, [
     PositionAffinity affinity = .none,
   ]) {
+    if (injections.isEmpty) {
+      return _toOutputPosition(inputOffset, affinity);
+    }
     var offset = inputOffset;
     for (final injection in injections) {
       if (inputOffset < injection.offset ||

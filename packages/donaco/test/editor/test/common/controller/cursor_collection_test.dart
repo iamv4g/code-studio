@@ -404,6 +404,13 @@ void main() {
       .wordWrapBreakAfterCharacters,
       .wordWrapBreakBeforeCharacters,
       .wrapOnEscapedLineFeeds,
+      .wrappingIndent,
+      .wrappingStrategy,
+      .allowVariableLineHeights,
+      .allowVariableFontsInAccessibilityMode,
+      .allowVariableFonts,
+      .fullwidthCharacterWidth,
+      .renderValidationDecorations,
     };
     for (final option in EditorOption.values) {
       expect(

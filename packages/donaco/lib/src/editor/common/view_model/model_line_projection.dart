@@ -3,6 +3,7 @@ import '../core/range.dart';
 import '../model.dart';
 import '../model/text_model.dart';
 import '../model_line_projection_data.dart';
+import '../tokens/line_tokens.dart';
 import '../view_model.dart';
 import 'inline_decorations.dart';
 
@@ -16,7 +17,7 @@ sealed class const ModelLineProjection(
     ModelLineProjectionData? projectionData, {
     bool isVisible = true,
   }) => switch (projectionData) {
-    null when isVisible => const _IdentityLineProjection(),
+    null when isVisible => VisibleLineProjection.identity,
     null => const HiddenLineProjection._(null),
     final data when isVisible => _WrappedLineProjection(data),
     final data => HiddenLineProjection._(data),
@@ -48,6 +49,9 @@ class const HiddenLineProjection._(super.projectionData)
 /// An `outputLineIndex` counts its lines in the view from 0.
 sealed class const VisibleLineProjection(super.projectionData)
     extends ModelLineProjection {
+  /// A line that is shown as it is.
+  static const VisibleLineProjection identity = _IdentityLineProjection();
+
   @override
   bool get isVisible => true;
 
@@ -88,6 +92,29 @@ sealed class const VisibleLineProjection(super.projectionData)
     required int outputLineIndex,
     required int count,
     required int baseViewLineNumber,
+  }) {
+    final result = List<ViewLineData?>.filled(count, null);
+    getViewLinesDataInto(
+      result,
+      0,
+      model,
+      modelLineNumber,
+      outputLineIndex: outputLineIndex,
+      count: count,
+      baseViewLineNumber: baseViewLineNumber,
+    );
+    return result.cast();
+  }
+
+  /// Like [getViewLinesData], but puts the lines into [result] from [index] on.
+  void getViewLinesDataInto(
+    List<ViewLineData?> result,
+    int index,
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+    required int count,
+    required int baseViewLineNumber,
   });
 
   int getModelColumnOfViewPosition(int outputLineIndex, int outputColumn);
@@ -123,9 +150,18 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
   int _getStartOffset(int outputLineIndex) =>
       outputLineIndex > 0 ? _data.breakOffsets[outputLineIndex - 1] : 0;
 
-  /// What stands before the text of a line that goes on.
-  String _getIndent(int outputLineIndex) =>
-      ' ' * _data.getMinOutputOffset(outputLineIndex);
+  /// The usual indentations by their lengths.
+  static final _indents = [for (var i = 0; i <= 64; i++) ' ' * i];
+
+  /// [text] behind the indentation of a line that goes on.
+  String _indent(int outputLineIndex, String text) {
+    final length = _data.getMinOutputOffset(outputLineIndex);
+    if (length == 0) {
+      return text;
+    }
+    // On the VM a sum takes less than half of the time of an interpolation.
+    return (length < _indents.length ? _indents[length] : ' ' * length) + text;
+  }
 
   String _withInjectedText(String text) {
     final result = StringBuffer();
@@ -154,7 +190,7 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
           )
         : _withInjectedText(model.getLineContent(modelLineNumber))
               .substring(start, end);
-    return '${_getIndent(outputLineIndex)}$content';
+    return _indent(outputLineIndex, content);
   }
 
   @override
@@ -169,7 +205,9 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
       _data.getMinOutputOffset(outputLineIndex) + 1;
 
   @override
-  List<ViewLineData> getViewLinesData(
+  void getViewLinesDataInto(
+    List<ViewLineData?> result,
+    int index,
     ITextModel model,
     int modelLineNumber, {
     required int outputLineIndex,
@@ -186,29 +224,39 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
       );
     }
     final inlineDecorations = _data.getInlineDecorations(baseViewLineNumber);
-    return [
-      for (var i = outputLineIndex; i < outputLineIndex + count; i++)
-        () {
-          final indentLength = _data.getMinOutputOffset(i);
-          final tokens = lineTokens.sliceAndInflate(
-            _getStartOffset(i),
-            _data.breakOffsets[i],
-            indentLength,
-          );
-          return ViewLineData(
-            content: '${_getIndent(i)}${tokens.lineContent}',
-            continuesWithWrappedLine: getViewLineContinuesWithWrappedLine(i),
-            minColumn: indentLength + 1,
-            startVisibleColumn: i == 0
-                ? 0
-                : _data.breakOffsetsVisibleColumn[i - 1],
-            tokens: tokens,
-            inlineDecorations: inlineDecorations.isEmpty
-                ? const []
-                : inlineDecorations[i],
-          );
-        }(),
-    ];
+    for (var i = 0; i < count; i++) {
+      final line = outputLineIndex + i;
+      result[index + i] = _getViewLineData(
+        lineTokens,
+        inlineDecorations.isEmpty ? const [] : inlineDecorations[line],
+        outputLineIndex: line,
+      );
+    }
+  }
+
+  ViewLineData _getViewLineData(
+    LineTokens lineTokens,
+    List<InlineDecoration> inlineDecorations, {
+    required int outputLineIndex,
+  }) {
+    final indentLength = _data.getMinOutputOffset(outputLineIndex);
+    final tokens = lineTokens.sliceAndInflate(
+      _getStartOffset(outputLineIndex),
+      _data.breakOffsets[outputLineIndex],
+      indentLength,
+    );
+    return ViewLineData(
+      content: _indent(outputLineIndex, tokens.lineContent),
+      continuesWithWrappedLine: getViewLineContinuesWithWrappedLine(
+        outputLineIndex,
+      ),
+      minColumn: indentLength + 1,
+      startVisibleColumn: outputLineIndex == 0
+          ? 0
+          : _data.breakOffsetsVisibleColumn[outputLineIndex - 1],
+      tokens: tokens,
+      inlineDecorations: inlineDecorations,
+    );
   }
 
   @override
@@ -277,7 +325,9 @@ class const _IdentityLineProjection() extends VisibleLineProjection {
   int getViewLineMinColumn(int outputLineIndex) => 1;
 
   @override
-  List<ViewLineData> getViewLinesData(
+  void getViewLinesDataInto(
+    List<ViewLineData?> result,
+    int index,
     ITextModel model,
     int modelLineNumber, {
     required int outputLineIndex,
@@ -285,16 +335,14 @@ class const _IdentityLineProjection() extends VisibleLineProjection {
     required int baseViewLineNumber,
   }) {
     final tokens = model.tokenization.getLineTokens(modelLineNumber);
-    return [
-      ViewLineData(
-        content: tokens.lineContent,
-        continuesWithWrappedLine: false,
-        minColumn: 1,
-        startVisibleColumn: 0,
-        tokens: tokens.inflate(),
-        inlineDecorations: const [],
-      ),
-    ];
+    result[index] = ViewLineData(
+      content: tokens.lineContent,
+      continuesWithWrappedLine: false,
+      minColumn: 1,
+      startVisibleColumn: 0,
+      tokens: tokens.inflate(),
+      inlineDecorations: const [],
+    );
   }
 
   @override

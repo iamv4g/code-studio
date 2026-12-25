@@ -38,6 +38,7 @@ class CursorConfigurationScenario extends Scenario {
       {'top': 'x', 'bottom': -1, 'verticalHasArrows': 'true', 'arrowSize': 4},
     ],
     ...['wordWrapColumn', 'bounded', 'inherit', 'off', 'on', 'relative', '2ch'],
+    ...['editable', 'twoCells', 'same', 'indent', 'deepIndent'],
   ];
 
   static const _pairs = [

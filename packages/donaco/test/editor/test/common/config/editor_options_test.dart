@@ -16,6 +16,9 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     AccessibilitySupport.enabled,
     'on',
   ),
+  .allowVariableLineHeights: (true, false, false),
+  .allowVariableFontsInAccessibilityMode: (false, true, true),
+  .allowVariableFonts: (true, false, false),
   .autoClosingBrackets: (
     EditorAutoClosingStrategy.languageDefined,
     EditorAutoClosingStrategy.beforeWhitespace,
@@ -53,6 +56,11 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   ),
   .columnSelection: (false, true, true),
   .folding: (true, false, false),
+  .fullwidthCharacterWidth: (
+    FullwidthCharacterWidth.font,
+    FullwidthCharacterWidth.twoCells,
+    'twoCells',
+  ),
   .glyphMargin: (true, false, false),
   .lineDecorationsWidth: (
     LineDecorationsWidth.pixels(10),
@@ -95,6 +103,11 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     {'top': 7, 'bottom': 8},
   ),
   .readOnly: (false, true, true),
+  .renderValidationDecorations: (
+    RenderValidationDecorations.editable,
+    RenderValidationDecorations.off,
+    'off',
+  ),
   .scrollbar: (
     EditorScrollbarOptions(),
     EditorScrollbarOptions(
@@ -149,6 +162,13 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     'on',
   ),
   .wrapOnEscapedLineFeeds: (false, true, true),
+  // With a screen reader these have no other value, and [_allSet] has one.
+  .wrappingIndent: (WrappingIndent.same, WrappingIndent.none, 'none'),
+  .wrappingStrategy: (
+    WrappingStrategy.simple,
+    WrappingStrategy.advanced,
+    'advanced',
+  ),
 };
 
 /// The options of which the second value of [_kSettable] alone changes the
@@ -171,6 +191,9 @@ const _kInLayout = <EditorOption<Object>>{
 /// [_kSettable].
 final _allSet = EditorOptions(
   accessibilitySupport: .enabled,
+  allowVariableLineHeights: false,
+  allowVariableFontsInAccessibilityMode: true,
+  allowVariableFonts: false,
   autoClosingBrackets: .beforeWhitespace,
   autoClosingComments: .never,
   autoClosingDelete: .always,
@@ -180,6 +203,7 @@ final _allSet = EditorOptions(
   autoSurround: .quotes,
   columnSelection: true,
   folding: false,
+  fullwidthCharacterWidth: .twoCells,
   glyphMargin: false,
   lineDecorationsWidth: const .characters(1.5),
   lineNumbers: .off,
@@ -202,6 +226,7 @@ final _allSet = EditorOptions(
   overtypeOnPaste: false,
   padding: const EditorPadding(top: 7, bottom: 8),
   readOnly: true,
+  renderValidationDecorations: .off,
   scrollbar: const EditorScrollbarOptions(
     horizontal: .hidden,
     arrowSize: 5,
@@ -228,6 +253,8 @@ final _allSet = EditorOptions(
   wordWrapOverride1: .on,
   wordWrapOverride2: .on,
   wrapOnEscapedLineFeeds: true,
+  wrappingIndent: .none,
+  wrappingStrategy: .advanced,
 );
 
 EnvironmentalOptions _environment({
@@ -290,6 +317,10 @@ void main() {
         final event = options.changesFrom(defaults);
         expect(EditorOption.values.where(event!.hasChanged), [
           option,
+          if (option == .accessibilitySupport) ...[
+            EditorOption.wrappingIndent,
+            EditorOption.wrappingStrategy,
+          ],
           if (_kInLayout.contains(option)) EditorOption.layoutInfo,
         ], reason: option.name);
       }
@@ -540,6 +571,47 @@ void main() {
       expect(compute('off', environment), AccessibilitySupport.disabled);
       expect(compute('auto', environment), environment);
       expect(compute(true, environment), environment);
+    }
+  });
+
+  test('a screen reader decides about the fonts and how lines are wrapped', () {
+    final settings = EditorOptions(
+      wrappingIndent: .indent,
+      allowVariableFonts: true,
+    );
+    final other = settings.updatedWith(
+      EditorOptions(
+        allowVariableFontsInAccessibilityMode: true,
+        allowVariableFonts: false,
+      ),
+    );
+    for (final support in AccessibilitySupport.values) {
+      final environment = _environment(accessibilitySupport: support);
+      final options = _compute(settings, environment);
+      final isEnabled = support == .enabled;
+      expect(options.get(.allowVariableFonts), !isEnabled);
+      expect(_compute(other, environment).get(.allowVariableFonts), isEnabled);
+      expect(
+        options.get(.wrappingIndent),
+        isEnabled ? WrappingIndent.none : WrappingIndent.indent,
+      );
+      expect(
+        options.get(.wrappingStrategy),
+        isEnabled ? WrappingStrategy.advanced : WrappingStrategy.simple,
+      );
+    }
+  });
+
+  test('only a monospace font can have characters of two cells', () {
+    for (final (fontInfo, expected) in [
+      (createTestFontInfo(), FullwidthCharacterWidth.twoCells),
+      (const FontInfo.unknown(), FullwidthCharacterWidth.font),
+    ]) {
+      final options = _compute(
+        EditorOptions(fullwidthCharacterWidth: .twoCells),
+        _environment(fontInfo: fontInfo),
+      );
+      expect(options.get(.fullwidthCharacterWidth), expected);
     }
   });
 

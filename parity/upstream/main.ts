@@ -71,6 +71,7 @@ import { unicode } from './unicode.js';
 import { uri } from './uri.js';
 import { viewDecorations } from './viewDecorations.js';
 import { viewLayout } from './viewLayout.js';
+import { viewModelLines } from './viewModelLines.js';
 import { viewLineRenderer } from './viewLineRenderer.js';
 import { glyphLanes, overviewZones } from './viewMargins.js';
 import { words } from './words.js';
@@ -163,6 +164,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	uri,
 	viewDecorations,
 	viewLayout,
+	viewModelLines,
 	viewLineRenderer,
 	words,
 };
