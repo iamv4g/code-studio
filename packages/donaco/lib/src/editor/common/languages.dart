@@ -311,11 +311,22 @@ class const SignatureHelp({
 
   /// The index of the active parameter in the active signature.
   required final int activeParameter,
-});
+}) {
+  /// The same help after the user went to another signature. A provider gets it
+  /// back in the [SignatureHelpContext], so that a subclass with data of its own
+  /// overrides this.
+  SignatureHelp copyWith({required int activeSignature}) => SignatureHelp(
+    signatures: signatures,
+    activeSignature: activeSignature,
+    activeParameter: activeParameter,
+  );
+}
 
-/// A [SignatureHelp] that the editor disposes of when it shows it no longer.
+/// A [SignatureHelp] that the editor disposes of when it gets another answer,
+/// or when it is itself disposed of. That can be long after the user closed the
+/// help.
 ///
-/// A provider that has to know when that is extends this class.
+/// A provider that has something to free then extends this class.
 class SignatureHelpResult(final SignatureHelp value) implements IDisposable {
   @override
   void dispose() {}
@@ -546,7 +557,8 @@ class const DocumentSymbol({
   required final SymbolKind kind,
   final bool isDeprecated = false,
 
-  /// In what the symbol lies, if [children] do not say it.
+  /// In what the symbol lies. Null means the symbol that has it as one of its
+  /// [children].
   final String? containerName,
 
   /// All of the symbol, with its comments and its body.

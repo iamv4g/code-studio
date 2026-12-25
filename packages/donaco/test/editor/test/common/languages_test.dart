@@ -94,6 +94,20 @@ void main() {
       ..dispose();
   });
 
+  test('the help after the user went to another signature', () {
+    const help = SignatureHelp(
+      signatures: [
+        SignatureInformation(label: 'f(a)'),
+        SignatureInformation(label: 'f(a, b)'),
+      ],
+      activeSignature: 0,
+      activeParameter: 2,
+    );
+    final next = help.copyWith(activeSignature: 1);
+    expect(next.signatures, same(help.signatures));
+    expect((next.activeSignature, next.activeParameter), (1, 2));
+  });
+
   group('a kind of symbol', () {
     // The labels and the icons are compared with upstream in the scenario
     // symbolKinds.
@@ -107,6 +121,17 @@ void main() {
       expect(SymbolKind.enumMember.label, 'enumeration member');
       expect(SymbolKind.enumMember.icon, const ThemeIcon('symbol-enum-member'));
       expect(SymbolKind.classType.ariaLabel('A'), 'A (class)');
+    });
+
+    test('asks for its translation with the key of upstream', () {
+      addTearDown(() => nls.messageLookup = null);
+      nls.messageLookup = (file, key) => key;
+      expect(
+        [for (final kind in SymbolKind.values) kind.label].join(' '),
+        'File Module Namespace Package Class Method Property Field Constructor '
+        'Enum Interface Function Variable Constant String Number Boolean Array '
+        'Object Key Null EnumMember Struct Event Operator TypeParameter',
+      );
     });
 
     test('is translated', () {

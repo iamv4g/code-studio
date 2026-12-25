@@ -50,16 +50,18 @@
 
   A member that comes later goes into the mixin, so that nothing changes for who uses it. A provider without optional members has no mixin.
 - **What is missing is null only where a reader does something else without it.** Otherwise it has a default: the trigger characters of `ISignatureHelpProvider` are empty lists, and `onDidChangeInlineValues` is an event that never fires.
-- **A method that is optional upstream is a getter with a function or null**, not a method with an empty body: `suggestController.ts`, `codelensController.ts`, `rename.ts` and `format.ts` ask whether it is there before they do anything. This is not so for a tokenizer, where nobody asks.
+- **A method that is optional upstream is a getter with a function or null**, not a method with an empty body: `suggestController.ts`, `codelensController.ts`, `rename.ts` and `format.ts` ask whether it is there before they do anything. This is not so for `createBackgroundTokenizer` of a tokenizer: there a missing method means the same as the answer null.
 - **A context with one member is a parameter.** `HoverContext` is `verbosityRequest` of `provideHover`, and `ReferenceContext` is `includeDeclaration` of `provideReferences`, which comes after the token here.
-- **A hover has no type parameter.** Upstream has it for the extension host, which gives its hovers a number. `HoverVerbosityRequest.previousHover` is the object that the provider gave, so that a provider can extend `Hover` for that.
+- **A hover has no type parameter**, because no file in scope uses another type than `Hover`. `HoverVerbosityRequest.previousHover` is the object that the provider gave, so that a provider can extend `Hover` with data of its own.
 
 ## What is found at a position
 
+- **A hover without a range is about the word at the position, and who asks for hovers has to work that out.** Upstream's `getHover.ts` drops such a hover, and only `standaloneLanguages.ts`, which is out of scope, writes the word or the position into the object before. The port of `getHover.ts` must do it, and keep the range beside the hover: a copy would not be the object that the provider gave.
+- **`SignatureHelp.copyWith` is for `parameterHintsModel.ts`**, which copies the help when the user goes to another signature. Its `{ ...hints, activeSignature }` keeps what a provider has added; here a subclass overrides the method for that.
 - **The providers of places give a list of `Location`**, also for one place. Upstream has `Location`, `Location[]` and `LocationLink[]`, and `goToSymbol.ts` makes one list of them. `LocationLink` extends `Location`, and `isLocationLink` is `is LocationLink`. Upstream does not count a link without both optional ranges as one, but then `goToCommands.ts` takes `range` in both cases.
 - **A highlight without a kind is one that is read.** The comment of upstream says that it is `Text`, but `getHighlightDecorationOptions`, the only reader, paints it like `Read`.
 - **A text for the user is a `MarkupContent`:** a `PlainText` or a `MarkdownString`. Both have a `value`.
-- **The label of a parameter is a `ParameterName` or `ParameterOffsets`**, upstream a string or two numbers. The offsets are an `OffsetRange`, which refuses an end before its start. Upstream swaps the two, because `substring` does.
+- **The label of a parameter is a `ParameterName` or `ParameterOffsets`**, upstream a string or two numbers. The offsets are an `OffsetRange`, which refuses an end before its start. Upstream then shows a part of the label twice.
 - **`SignatureHelpResult.dispose` does nothing.** A provider that has something to free extends the class.
 - **`DocumentSymbol.isDeprecated` stands for `tags`**, whose only value is `Deprecated`.
-- **`SymbolKind` has `label`, `icon` and `ariaLabel(name)`** for `symbolKindNames`, `SymbolKinds.toIcon` and `getAriaLabelForSymbol`. The icons are named by their id, because `codicons.ts` is not ported.
+- **`SymbolKind` has `label`, `icon` and `ariaLabel(name)`** for `symbolKindNames`, `SymbolKinds.toIcon` and `getAriaLabelForSymbol`. The icons are named by their id, because `codicons.ts` is not ported. Its `index` is the number of upstream. That of the other enums is not: `SignatureHelpTriggerKind` starts with 1 there.
