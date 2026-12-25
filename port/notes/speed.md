@@ -84,6 +84,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 - **The diff of one very long line, on the web:** 1.5 times as long as the wasm, 0.8 ms instead of 0.5 for 13000 characters with 40 changed words. Upstream's own `advanced` takes 7 ms. No profile yet.
 - **A diff in which much has changed, on the web:** 1.08 times as long as the wasm with 300 lines that are all different, and as long with 20% of 1000 or 10000 lines changed. Ahead of time it takes 0.88 to 0.95 times as long.
+- **A file in which only the indentation changed, on the web:** the default diff takes 1.5 times as long as the wasm, 84 ms instead of 56 for 5000 lines, and ahead of time 1.2 times. Upstream's own `advanced` takes 183 ms. `legacy` takes 1.14 times as long as upstream there, 2 ms, and 1.21 times for one line of 13000 characters.
 - **`LcsDiff` with sequences that have little in common, on the web:** 1.2 times as long as upstream, 92 ms instead of 75 for 4000 characters of which each one was a candidate for a change. `legacy` gets there with some thousand lines that are all different. In a second measurement on another Mac it took 0.95 times as long. In all other rows it is faster.
 
 ## Measurements
@@ -639,6 +640,23 @@ The diff `advanced` in µs, against upstream's `DefaultLinesDiffComputer`. It is
 | a line of 13000 characters, 40 words changed | 7116 | 527 | 787 | 0.07 | 0.11 |
 | 300 lines, all different | 1487853 | 449810 | 509652 | 0.30 | 0.34 |
 | 5000 lines, 400 moved | 8296 | 3417 | 4601 | 0.41 | 0.55 |
+
+The diff `legacy` in µs, against upstream's `LegacyLinesDiffComputer`. In the last row whitespace is not ignored:
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1% changed | 44 | 24 | 32 | 0.55 | 0.72 |
+| 100 lines, 20% changed | 183 | 111 | 149 | 0.60 | 0.81 |
+| 1000 lines, 1% changed | 312 | 163 | 205 | 0.52 | 0.66 |
+| 1000 lines, 20% changed | 2333 | 1432 | 2272 | 0.61 | 0.97 |
+| 10000 lines, 1% changed | 3379 | 2176 | 2495 | 0.64 | 0.74 |
+| 10000 lines, 20% changed | 55704 | 34173 | 46674 | 0.61 | 0.84 |
+| 50000 lines, 1% changed | 18220 | 12905 | 15204 | 0.71 | 0.83 |
+| 1000 Vietnamese lines, 5% changed | 476 | 341 | 430 | 0.72 | 0.90 |
+| a line of 13000 characters, 40 words changed | 756 | 494 | 914 | 0.65 | 1.21 |
+| 300 lines, all different | 989 | 621 | 816 | 0.63 | 0.82 |
+| 5000 lines, 400 moved | 3148 | 1819 | 2355 | 0.58 | 0.75 |
+| 5000 lines, all indented | 1949 | 1851 | 2219 | 0.95 | 1.14 |
 
 The algorithms alone, ns:
 

@@ -53,6 +53,7 @@ It is another algorithm of Myers: it searches from both ends until the ways meet
 
 - **It gives `DetailedLineRangeMapping` at once.** Upstream makes objects with eight numbers, in which the end 0 stands for an empty part, and then turns them into mappings. The class `DiffComputer` is the method `computeLineChanges`, which the worker needs for the changes since the last commit. Its option `shouldMakePrettyDiff` is always true upstream, and so left out.
 - **It keeps a fault of upstream with the whitespace after a line.** To see how much of it is the same in both lines, upstream takes both characters from the original line. When a tab becomes a space at the end of a line, it finds no change at all. The owner decided that `legacy` has the results of upstream. The default diff does not have the fault.
+- **It looks at a line once when both texts have it.** Upstream trims each line of both texts and looks for its number. The port first compares a line with the one in the original that is as far from the last known line as here. Before that it fell behind on the web as the file grew, to 1.22 times upstream's time for 50000 lines; now it takes 0.83 times as long.
 - **The place of a character is computed** from the lines of the change, at most 19, where upstream keeps the line and the column of each character.
 - **The changes of a file whose indentation changed** go into one list that grows. No list is copied for each line.
 
