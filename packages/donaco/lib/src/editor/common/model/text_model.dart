@@ -882,20 +882,27 @@ class TextModel({
   @override
   Position validatePosition(Position position) {
     _assertNotDisposed();
-    final result = _clampPosition(position);
+    final Position(:lineNumber, :column) = position;
+    if (lineNumber < 1 || lineNumber > _buffer.lineCount) {
+      return _clampPosition(position);
+    }
     // If the position would end up in the middle of a high-low surrogate pair,
     // we move it to before the pair
-    return _isInSurrogatePair(result.lineNumber, result.column)
-        ? Position(result.lineNumber, result.column - 1)
-        : result;
+    final validColumn = _buffer.validateColumn(lineNumber, column);
+    return validColumn == column ? position : Position(lineNumber, validColumn);
   }
 
   @override
   bool isValidRange(Range range) =>
-      _isInText(range.startLineNumber, range.startColumn) &&
-      _isInText(range.endLineNumber, range.endColumn) &&
-      !_isAfterHighSurrogate(range.startLineNumber, range.startColumn) &&
-      !_isInSurrogatePair(range.endLineNumber, range.endColumn);
+      range.endLineNumber >= 1 &&
+      range.endLineNumber <= _buffer.lineCount &&
+      _buffer.validateColumn(range.endLineNumber, range.endColumn) ==
+          range.endColumn &&
+      // The start of a range is not behind its end.
+      (range.startLineNumber == range.endLineNumber
+          ? range.startColumn >= 1
+          : _isInText(range.startLineNumber, range.startColumn)) &&
+      !_isAfterHighSurrogate(range.startLineNumber, range.startColumn);
 
   @override
   Range validateRange(Range range) {

@@ -800,6 +800,43 @@ class PieceTreeBase {
     return 0;
   }
 
+  /// Returns the column of a line that is nearest to [column], or the one before
+  /// if that is behind the first half of a surrogate pair.
+  int validateColumn(int lineNumber, int column) {
+    if (column <= 1) {
+      return 1;
+    }
+    var line = lineNumber;
+    var x = _tree.root;
+    while (x != kSentinel) {
+      final TreeNode(:piece, :lineFeedsLeft) = x;
+      if (x.left != kSentinel && lineFeedsLeft + 1 >= line) {
+        x = x.left;
+      } else if (lineFeedsLeft + piece.lineFeedCount >= line) {
+        // The line starts and ends here, as most lines do.
+        final index = line - lineFeedsLeft - 1;
+        final buffer = _bufferOf(x);
+        final start = _lineEndIn(buffer, piece, index - 1);
+        final length = _lineEndIn(buffer, piece, index) - start - _eol.length;
+        return column > length
+            ? length + 1
+            : _beforePair(column, buffer.codeUnitAt(start + column - 2));
+      } else if (lineFeedsLeft + piece.lineFeedCount + 1 == line) {
+        break;
+      } else {
+        line -= lineFeedsLeft + piece.lineFeedCount;
+        x = x.right;
+      }
+    }
+    final length = getLineLength(lineNumber);
+    return column > length
+        ? length + 1
+        : _beforePair(column, getLineCharCode(lineNumber, column - 2));
+  }
+
+  static int _beforePair(int column, int codeUnitBefore) =>
+      isHighSurrogate(codeUnitBefore) ? column - 1 : column;
+
   /// Returns the code unit at [offset].
   int getCharCode(int offset) => _codeUnitAt(_nodeAt(offset));
 
