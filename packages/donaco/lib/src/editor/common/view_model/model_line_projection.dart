@@ -1,3 +1,4 @@
+import '../core/clamped_substring.dart';
 import '../core/position.dart';
 import '../core/range.dart';
 import '../model.dart';
@@ -176,12 +177,14 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
     final result = StringBuffer();
     var end = 0;
     for (final LineInjection(:offset, :options) in _data.injections) {
+      // An edit can leave the end of a decoration between `\r` and `\n`, which
+      // is behind the end of the line.
       result
-        ..write(text.substring(end, offset))
+        ..write(text.clampedSubstring(end, offset))
         ..write(options.content);
       end = offset;
     }
-    result.write(text.substring(end));
+    result.write(text.clampedSubstring(end, text.length));
     return result.toString();
   }
 
