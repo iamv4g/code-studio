@@ -185,11 +185,11 @@ class const AutoIndent(
     }
 
     final previousLine = preceding - 1;
-    final previousMetadata = rules.getIndentMetadata(
-      model.getLineContent(previousLine),
-    );
-    if (previousMetadata.contains(.indentNextLine) &&
-        !previousMetadata.contains(IndentMetadata.increase | .decrease)) {
+    final previousText = model.getLineContent(previousLine);
+    // Each rule goes through the whole line, and most lines fail the first.
+    if (rules.shouldIndentNextLine(previousText) &&
+        !rules.shouldIncrease(previousText) &&
+        !rules.shouldDecrease(previousText)) {
       return .ofLine(model, _findStartOfTemporary(processed, previousLine));
     }
 

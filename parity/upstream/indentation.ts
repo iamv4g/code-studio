@@ -8,6 +8,7 @@ import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { CommandExecutor } from '../../upstream/src/vs/editor/common/cursor/cursor.js';
 import { ICommand } from '../../upstream/src/vs/editor/common/editorCommon.js';
+import { MetadataConsts } from '../../upstream/src/vs/editor/common/encodedTokenAttributes.js';
 import { EncodedTokenizationResult, IState, ITokenizationSupport, TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { getGoodIndentForLine, getIndentActionForType, getIndentForEnter, getIndentMetadata, getInheritIndentForLine, IIndentConverter } from '../../upstream/src/vs/editor/common/languages/autoIndent.js';
 import { getEnterAction } from '../../upstream/src/vs/editor/common/languages/enterAction.js';
@@ -63,8 +64,8 @@ class State implements IState {
 	equals(other: IState) { return other instanceof State && other.inner === this.inner && other.comment === this.comment; }
 }
 
-/** `<` and `>` enclose the other language. The kinds of the tokens are 1 for a comment, 2 a string, 3 a regular expression. */
-const tokenizer: ITokenizationSupport = {
+/** `<` and `>` enclose the other language. The kinds of the tokens are 1 for a comment, 2 a string, 3 a regular expression. All count for the tree of the brackets, as with a grammar. */
+export const twoLanguagesTokenizer: ITokenizationSupport = {
 	getInitialState: () => new State(false, false),
 	tokenize: undefined!,
 	tokenizeEncoded: (line, _hasEOL, state) => {
@@ -72,7 +73,7 @@ const tokenizer: ITokenizationSupport = {
 		let kind = comment ? 1 : 0;
 		const tokens: number[] = [];
 		for (let i = 0; i <= line.length; i++) {
-			const metadata = (inner ? 2 : 1) | kind << 8;
+			const metadata = (inner ? 2 : 1) | kind << 8 | MetadataConsts.BALANCED_BRACKETS_MASK;
 			if (tokens.length === 0 || i < line.length && tokens.at(-1) !== metadata) {
 				tokens.push(i, metadata);
 			}
@@ -87,6 +88,15 @@ const tokenizer: ITokenizationSupport = {
 		return new EncodedTokenizationResult(new Uint32Array(tokens), [], new State(inner, kind === 1));
 	},
 };
+
+export const twoLanguageNames = ['outer', 'inner'];
+
+/** Gives each of the two languages its configuration. The first is that of the text. */
+export function createTwoLanguages(configurations: LanguageConfiguration[]): ILanguageConfigurationService {
+	const resolved = twoLanguageNames.map((name, i) => new ResolvedLanguageConfiguration(name, configurations[i]));
+	const unknown = new ResolvedLanguageConfiguration('unknown', {});
+	return { onDidChange: Event.None, getLanguageConfiguration: (id: string) => resolved[twoLanguageNames.indexOf(id)] ?? unknown } as unknown as ILanguageConfigurationService;
+}
 
 interface Input {
 	lines: string[];
@@ -110,13 +120,11 @@ interface Input {
 }
 
 export function indentation(input: Input): unknown {
-	const names = ['outer', 'inner'];
-	const resolved = names.map((name, i) => new ResolvedLanguageConfiguration(name, indentationLanguages[input.languages[i]]));
-	const unknown = new ResolvedLanguageConfiguration('unknown', {});
-	const service = { onDidChange: Event.None, getLanguageConfiguration: (id: string) => resolved[names.indexOf(id)] ?? unknown } as unknown as ILanguageConfigurationService;
-	const registration = TokenizationRegistry.register('outer', tokenizer) ?? Disposable.None;
+	const service = createTwoLanguages(input.languages.map(index => indentationLanguages[index]));
+	const outer = service.getLanguageConfiguration('outer');
+	const registration = TokenizationRegistry.register('outer', twoLanguagesTokenizer) ?? Disposable.None;
 	const { tabSize, indentSize, insertSpaces, autoIndent } = input;
-	const model = createModel(input.lines.join('\n'), service, { tabSize, indentSize, insertSpaces, languages: names });
+	const model = createModel(input.lines.join('\n'), service, { tabSize, indentSize, insertSpaces, languages: twoLanguageNames });
 	try {
 		const converter: IIndentConverter = {
 			shiftIndent: s => ShiftCommand.shiftIndent(s, s.length + 1, tabSize, indentSize, insertSpaces),
@@ -154,7 +162,7 @@ export function indentation(input: Input): unknown {
 					const enter = getIndentForEnter(autoIndent, model, range, converter, service);
 					return enter && [enter.beforeEnter, enter.afterEnter];
 				},
-				() => getIndentActionForType({ autoIndent, autoClosingPairs: resolved[0].getAutoClosingPairs() } as any, model, range, input.character, converter, service),
+				() => getIndentActionForType({ autoIndent, autoClosingPairs: outer.getAutoClosingPairs() } as any, model, range, input.character, converter, service),
 				() => {
 					const action = getEnterAction(autoIndent, model, range, service);
 					return action && [action.indentAction, action.appendText, action.removeText, action.indentation];
@@ -165,7 +173,7 @@ export function indentation(input: Input): unknown {
 					return [context.beforeRangeProcessedTokens, context.afterRangeProcessedTokens, context.previousLineProcessedTokens].map(tokens => tokens.getLineContent());
 				},
 				() => {
-					const support = resolved[0].indentRulesSupport;
+					const support = outer.indentRulesSupport;
 					const processed = support && new ProcessedIndentRulesSupport(model, support, service);
 					return processed ? [undefined, input.indentation].map(indentation => [
 						processed.shouldIncrease(line, indentation), processed.shouldDecrease(line, indentation),

@@ -62,7 +62,9 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **Brackets in a text of more than 5 million characters,** which has no tree: 3 to 5 times as long on the VM. For the brackets around a position it is 5 times on the web too, 4 µs for each question. The search uses the regular expressions of `RichEditBrackets`.
 - **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. With the tokenizer, which each such character needs, the port takes less time than upstream; see "Tokenization". Measure the whole path of an edit again when the tokenizer and the brackets hang in it: the rows of `text_model` have neither.
 - **To move the cursors:** 1.35 to 1.5 times as long on the VM and 1.1 to 1.2 times on the web, for each cursor and key 0.35 to 0.5 µs more on the VM. By words it is 1.35 to 1.6 times on the VM, 0.3 to 0.4 µs more, and 1.15 to 1.6 times on the web. It does not grow with the file. Where the time goes on the VM, with 1000 cursors in 2000 lines, as the best of 60 rounds, port and upstream: to set the states 995 and 682 ns, and in it the tracked range 236 and 148, a valid range 133 and 88, a valid position 80 and 34; to find the place on the right 189 and 94, of which the copy of the line is 95 and 26. Ideas for the text model: a valid position without a new object for the clamped one, and the character beside a cursor without the text of its line.
-- **The automatic indentation, on the VM:** Enter takes 1.1 times as long as upstream, a bracket that is typed 1.3, the good indentation of a line 1.6, that is 1 to 7 µs more for a key. To look for white space at the end of a line takes 1.55 times as long (45 and 29 ns). On the web the port needs 0.2 to 0.4 of the time for the first three, and as long as upstream for the last. The regular expressions of the language are the likely reason, see above, but there is no profile yet. `indentation`, 3 runs, load 5.
+- **The automatic indentation, on the VM:** a bracket that is typed takes 1.1 times as long as upstream and the good indentation of a line 1.6, that is 2 to 7 µs more for a key; Enter takes 0.8 in short lines. To look for white space at the end of a line takes 1.5 times as long (47 and 31 ns). On the web the port needs 0.14 to 0.21 of the time for the first three, and as long as upstream for the last. To indent and outdent a line takes 1.1 times as long on both. The regular expressions of the language are the likely reason, see above, but there is no profile yet. `indentation`, 3 runs, load 4.7. Typing as a whole is faster than upstream in short lines, see "Typing", and for Enter in long ones the next entry.
+- **Enter in a long line, on the VM,** with rules as those of TypeScript: 2.5 times as long as upstream with 2000 characters, 216 instead of 88 µs for each key of the row. To type a letter or a bracket there is not slower. The reason is the expressions of the language, which the port cannot change: on such a line `increaseIndentPattern` takes 168 µs (V8: 11), `indentNextLinePattern` 280 (23) and `decreaseIndentPattern` 44 (7). They run on the line of the cursor, and the second one again for the line above. That is about 0.77 of the 0.86 ms that one round of the row takes. It took 3.2 times as long before the line above was asked only for what counts. On the web Enter takes 0.42 times as long.
+- **To type a bracket in a large file, on the web:** as fast as upstream, 0.98 times as long with the other rows and 1.03 to 1.06 times alone. In a profile 43% of the time go into bringing the tree of the brackets up to date, upstream 30%. To join its parts without casts gained only 1% and was taken back.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -431,3 +433,26 @@ The price is up to 5% for all matches, and more in one case: a text that is not 
 | 100000 lines and 1000 cursors: select columns in as many lines | 891.4 | 1024.3 | 989.0 | 1.15 | 1.11 |
 
 Before, each key sorted the cursors to merge them, 75 ns for each of 1000. When they are in order and apart that is now seen in one pass, 4 ns. Upstream always sorts.
+
+### Typing
+
+`typing`, load 5.5 before and 5.4 after, the rows of the long lines in a run of their own with 4.5 and 4.4, after the last change. Spread up to 18% in one row of upstream, 26% in one row ahead of time and 8% on the web. The nanoseconds are for one key and one cursor, with its new text, the new cursor, the tokens of its line, and its part of taking everything back.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1 cursor: type a letter | 13456.1 | 5507.2 | 7024.7 | 0.41 | 0.52 |
+| 100 lines, 1 cursor: type a bracket | 27753.9 | 14323.3 | 24629.9 | 0.52 | 0.89 |
+| 100 lines, 1 cursor: Enter and a letter | 61370.2 | 18074.9 | 16316.0 | 0.29 | 0.27 |
+| 100000 lines, 1 cursor: type a letter | 14429.1 | 5570.8 | 7163.4 | 0.39 | 0.50 |
+| 100000 lines, 1 cursor: type a bracket | 32065.9 | 17361.7 | 31938.3 | 0.54 | 1.00 |
+| 100000 lines, 1 cursor: Enter and a letter | 285009.1 | 18541.8 | 15968.0 | 0.07 | 0.06 |
+| 100000 lines, 1000 cursors: type a letter | 8866.0 | 4615.7 | 5338.6 | 0.52 | 0.60 |
+| 100000 lines, 1000 cursors: type a bracket | 16547.5 | 11493.7 | 14454.7 | 0.69 | 0.87 |
+| 100000 lines, 1000 cursors: Enter and a letter | 219195.7 | 14276.5 | 14349.0 | 0.07 | 0.07 |
+| lines of 2000 characters, 1 cursor: type a letter | 74615.7 | 71895.2 | 24519.8 | 0.96 | 0.33 |
+| lines of 2000 characters, 1 cursor: type a bracket | 147439.5 | 113883.7 | 63250.6 | 0.77 | 0.43 |
+| lines of 2000 characters, 1 cursor: Enter and a letter | 87967.6 | 216171.4 | 37130.8 | 2.46 | 0.42 |
+
+With a language that has no rules for the indentation, the part of Enter that looks for an open bracket took 296 µs in a line of 18000 characters, and now takes 8: it looks from the end of the line and not with an expression from its start.
+
+Before, each key made the expression that finds the brackets of the language again, as upstream does. Now each language makes it once. In the run before that, a letter with 1 cursor took 0.60 times as long as upstream ahead of time and 0.76 times on the web.

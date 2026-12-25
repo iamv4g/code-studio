@@ -6,6 +6,7 @@ import 'package:donaco/src/editor/common/commands/surround_selection_command.dar
 import 'package:donaco/src/editor/common/commands/trim_trailing_whitespace_command.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/cursor/command_executor.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/languages/auto_indent.dart';
 import 'package:donaco/src/editor/common/languages/enter_action.dart';
@@ -206,7 +207,7 @@ class IndentationScenario extends Scenario {
   @override
   Object? run(Object? input) {
     input as Map<String, Object?>;
-    final service = _Configurations([
+    final service = TwoLanguages([
       for (final index in input['languages']! as List<Object?>)
         indentationLanguages[index! as int],
     ]);
@@ -222,7 +223,7 @@ class IndentationScenario extends Scenario {
     final offsets = (input['offsets']! as List<Object?>).cast<int>();
     final registration = tokenizationRegistry.register(
       'outer',
-      const _Tokenizer(),
+      const TwoLanguagesTokenizer(),
     );
     final model = createModel(
       (input['lines']! as List<Object?>).join('\n'),
@@ -230,7 +231,7 @@ class IndentationScenario extends Scenario {
       tabSize: converter.tabSize,
       indentSize: converter.indentSize,
       insertSpaces: converter.insertSpaces,
-      languages: _Configurations._names,
+      languages: TwoLanguages.names,
     );
     try {
       model.tokenization.forceTokenization(
@@ -387,10 +388,11 @@ class IndentationScenario extends Scenario {
   }
 }
 
-/// Gives each of the two languages its configuration.
-class _Configurations(List<LanguageConfiguration> configurations)
+/// Gives each of the two languages its configuration. The first is that of the
+/// text.
+class TwoLanguages(List<LanguageConfiguration> configurations)
     implements ILanguageConfigurationService {
-  static const _names = ['outer', 'inner'];
+  static const names = ['outer', 'inner'];
 
   static final _unknown = ResolvedLanguageConfiguration(
     'unknown',
@@ -398,7 +400,7 @@ class _Configurations(List<LanguageConfiguration> configurations)
   );
 
   final _resolved = {
-    for (final (i, name) in _names.indexed)
+    for (final (i, name) in names.indexed)
       name: ResolvedLanguageConfiguration(name, configurations[i]),
   };
 
@@ -423,9 +425,10 @@ class const _State({required final bool inner, required final bool comment})
       other is _State && other.inner == inner && other.comment == comment;
 }
 
-/// `<` and `>` enclose the other language. The kinds of the tokens are 1 for a
-/// comment, 2 a string, 3 a regular expression.
-class const _Tokenizer() implements ITokenizationSupport {
+/// The tokens of [TwoLanguages]. `<` and `>` enclose the other language. The
+/// kinds of the tokens are 1 for a comment, 2 a string, 3 a regular expression.
+/// All count for the tree of the brackets, as with a grammar.
+class const TwoLanguagesTokenizer() implements ITokenizationSupport {
   @override
   bool get backgroundTokenizerShouldOnlyVerifyTokens => false;
 
@@ -455,7 +458,7 @@ class const _Tokenizer() implements ITokenizationSupport {
     var kind = comment ? 1 : 0;
     final tokens = <int>[];
     for (var i = 0; i <= line.length; i++) {
-      final metadata = (inner ? 2 : 1) | kind << 8;
+      final metadata = (inner ? 2 : 1) | kind << 8 | kBalancedBracketsMask;
       if (tokens.isEmpty || i < line.length && tokens.last != metadata) {
         tokens.addAll([i, metadata]);
       }

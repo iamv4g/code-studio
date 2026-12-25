@@ -6,12 +6,9 @@ class OnEnterSupport({
   List<CharacterPair>? brackets,
   final List<OnEnterRule> _onEnterRules = const [],
 }) {
-  final List<({RegExp openRegExp, RegExp closeRegExp})> _brackets = [
+  final List<({String open, RegExp closeRegExp})> _brackets = [
     for (final (:open, :close) in brackets ?? defaultBrackets)
-      (
-        openRegExp: _createOpenBracketRegExp(open),
-        closeRegExp: _createCloseBracketRegExp(close),
-      ),
+      (open: open, closeRegExp: _createCloseBracketRegExp(close)),
   ];
 
   /// The brackets of a language that has none in its configuration.
@@ -44,8 +41,8 @@ class OnEnterSupport({
     if (autoIndent >= .brackets && beforeEnterText.isNotEmpty) {
       // (2): Special indent-outdent
       if (afterEnterText.isNotEmpty) {
-        for (final (:openRegExp, :closeRegExp) in _brackets) {
-          if (openRegExp.hasMatch(beforeEnterText) &&
+        for (final (:open, :closeRegExp) in _brackets) {
+          if (_endsWithBracket(beforeEnterText, open) &&
               closeRegExp.hasMatch(afterEnterText)) {
             return const EnterAction(indentAction: .indentOutdent);
           }
@@ -53,8 +50,8 @@ class OnEnterSupport({
       }
 
       // (4): Open bracket based logic
-      for (final (:openRegExp, closeRegExp: _) in _brackets) {
-        if (openRegExp.hasMatch(beforeEnterText)) {
+      for (final (:open, closeRegExp: _) in _brackets) {
+        if (_endsWithBracket(beforeEnterText, open)) {
           return const EnterAction(indentAction: .indent);
         }
       }
@@ -63,18 +60,33 @@ class OnEnterSupport({
     return null;
   }
 
-  static final _notAtBoundary = RegExp(r'\B');
+  static final _wordCharacter = RegExp(r'\w');
+  static final _whitespace = RegExp(r'\s');
 
-  static RegExp _createOpenBracketRegExp(String bracket) {
-    final str = RegExp.escape(bracket);
-    final startsWithWord = str.isNotEmpty && !_notAtBoundary.hasMatch(str[0]);
-    return RegExp('${startsWithWord ? r'\b' : ''}$str\\s*\$');
+  /// Whether [text] ends with [bracket] as a word of its own, perhaps with
+  /// white space behind it.
+  ///
+  /// It looks from the end, as an expression would go through the whole line.
+  static bool _endsWithBracket(String text, String bracket) {
+    for (var end = text.length; end >= bracket.length; end--) {
+      final start = end - bracket.length;
+      if (text.startsWith(bracket, start)) {
+        final isInWord =
+            start > 0 &&
+            bracket.startsWith(_wordCharacter) &&
+            text.startsWith(_wordCharacter, start - 1);
+        if (!isInWord) return true;
+      }
+      if (!text.startsWith(_whitespace, end - 1)) return false;
+    }
+    return false;
   }
 
   static RegExp _createCloseBracketRegExp(String bracket) {
     final str = RegExp.escape(bracket);
     final endsWithWord =
-        str.isNotEmpty && !_notAtBoundary.hasMatch(str[str.length - 1]);
+        bracket.isNotEmpty &&
+        bracket.startsWith(_wordCharacter, bracket.length - 1);
     return RegExp('^\\s*$str${endsWithWord ? r'\b' : ''}');
   }
 }

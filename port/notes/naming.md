@@ -274,6 +274,11 @@ To find the Dart form of an upstream call:
 | `ShiftCommand.shiftIndent(line, column, tabSize, indentSize, insertSpaces)`, `IIndentConverter` | `IndentConverter(...).shiftIndentBefore(line, column)`, `.shiftIndent(indentation)` |
 | `new IndentationContextProcessor(model, service).getProcessedTokenContextAroundRange(range)` | `IndentationContext(model, range, service)` |
 | `DeleteOperations.deleteLeft(prevEditOperationType, config, model, selections, autoClosedCharacters)` | `DeleteOperations(config, model).deleteLeft(prevEditOperationType, selections, autoClosedCharacters)` |
+| `TypeOperations.typeWithInterceptors(isDoingComposition, prevEditOperationType, config, model, selections, autoClosedCharacters, ch)` | `TypeOperations(config, model).type(prevEditOperationType, selections, autoClosedCharacters, character, isDoingComposition: ...)` |
+| `TypeOperations.compositionEndWithInterceptors(...)`, `paste(...)` and the others | `TypeOperations(config, model).compositionEnd(...)`, `paste(...)` |
+| `EnterOperation.lineInsertBefore`, `lineInsertAfter`, `lineBreakInsert` | `EnterOperation(config, model).insertLineBefore`, `insertLineAfter`, `insertLineBreak` |
+| `BaseTypeWithAutoClosingCommand.closeCharacterRange`, `enclosingRange` | `TypeWithAutoClosingCommand.pair?.closeCharacter`, `enclosing` |
+| `SimpleCharacterTypeOperation`, `CompositionOperation`, `shouldSurroundChar` | `typeText`, `typeComposition`, `SurroundSelectionOperation.getClosingCharacter` |
 | `CommandExecutor.executeCommands(...)` of `cursor.ts` | `executeCommands(...)` of `command_executor.dart` |
 | `new CursorWordLeft()`, `new DeleteWordLeft()` and the others | `WordCommands.cursorWordLeft`, `WordCommands.deleteWordLeft`, by their ids |
 | `command.runEditorCommand(accessor, editor, args)` | `command.execute(editor, arguments)`, `command.executeJson(editor, json)`, which also ask `isEnabled` |
