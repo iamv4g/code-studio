@@ -1566,6 +1566,107 @@ void main() {
         expect(isPlainText(pattern), isFalse, reason: pattern);
       }
     });
+
+    group('finds a single character as the expression does,', () {
+      // Every code unit but the halves of pairs, then some of those
+      final text =
+          '${String.fromCharCodes([for (var unit = 0; unit < 0xd800; unit++) unit, for (var unit = 0xe000; unit < 0x10000; unit++) unit])}\u{1f600}k\ud83d s\ude00 \ud83d\u{1f600}\ude00';
+
+      void check(String character, {required bool caseSensitive}) {
+        final regex = RegExp(
+          RegExp.escape(character),
+          caseSensitive: caseSensitive,
+          unicode: true,
+        );
+        expect(
+          [
+            for (final match in Searcher(null, regex).matchesIn(text))
+              (match.start, match.end, match.groupCount, match[0]),
+          ],
+          [
+            for (final match in regex.allMatches(text))
+              (match.start, match.end, match.groupCount, match[0]),
+          ],
+          reason: '$character of ${character.codeUnits}, $caseSensitive',
+        );
+      }
+
+      test('each of ASCII', () {
+        for (var unit = 0; unit < 0x80; unit++) {
+          for (final caseSensitive in [true, false]) {
+            check(String.fromCharCode(unit), caseSensitive: caseSensitive);
+          }
+        }
+      });
+
+      test('each letter of the blocks of Latin with Vietnamese', () {
+        for (final (first, end) in [(0xa0, 0x250), (0x1e90, 0x1f10)]) {
+          for (var unit = first; unit < end; unit++) {
+            check(String.fromCharCode(unit), caseSensitive: false);
+          }
+        }
+      });
+
+      test('others with and without case, and halves of a pair', () {
+        const characters =
+            'éĐđạỚß\u212a\u017fσςΣµμåÅİıǅ中ั\u00a0\ufeff\u{1f600}';
+        for (final caseSensitive in [true, false]) {
+          for (final rune in characters.runes) {
+            check(String.fromCharCode(rune), caseSensitive: caseSensitive);
+          }
+          check('\ud83d', caseSensitive: caseSensitive);
+          check('\ude00', caseSensitive: caseSensitive);
+        }
+      });
+
+      test('and two characters, or a letter without the flag u, too', () {
+        for (final (pattern, unicode) in [
+          ('ab', true),
+          (r'\.a', true),
+          ('k', false),
+          ('s', false),
+        ]) {
+          final regex = RegExp(pattern, caseSensitive: false, unicode: unicode);
+          expect(matches(regex, 'b ab . .a K \u212a S \u017f'), [
+            for (final match in regex.allMatches('b ab . .a K \u212a S \u017f'))
+              (match.start, match.end),
+          ], reason: pattern);
+        }
+      });
+
+      test('also after the last match without a reset', () {
+        List<int?> starts(String pattern, String text) {
+          final searcher = Searcher(null, RegExp(pattern, unicode: true));
+          return [for (var i = 0; i < 6; i++) searcher.next(text)?.start];
+        }
+
+        // Upstream starts again, but not after a match at the end of the text.
+        expect(starts('a', 'a-a-'), [0, 2, null, 0, 2, null]);
+        expect(starts('a', 'a-a'), [0, 2, null, null, null, null]);
+        for (final text in ['a-a-', 'a-a', 'a-', 'a', '-', '']) {
+          // A group is the same for the search, but not a single character.
+          expect(starts('a', text), starts('(?:a)', text), reason: text);
+        }
+      });
+
+      test('also from a place on, and only as a whole word', () {
+        final regex = RegExp('a', caseSensitive: false, unicode: true);
+        expect(matches(regex, 'a-A-a', start: 1), [(2, 3), (4, 5)]);
+        expect(matches(regex, 'a', start: 2), isEmpty);
+        expect(matches(regex, 'aaA'), [(0, 1), (1, 2), (2, 3)]);
+        expect(matches(regex, 'a aa A-ba a', wholeWords: true), [
+          (0, 1),
+          (5, 6),
+          (10, 11),
+        ]);
+        final vietnamese = RegExp('đ', caseSensitive: false, unicode: true);
+        expect(matches(vietnamese, 'đi đ Đ-đo Đ', wholeWords: true), [
+          (3, 4),
+          (5, 6),
+          (10, 11),
+        ]);
+      });
+    });
   });
 
   group('isValidMatch', () {
