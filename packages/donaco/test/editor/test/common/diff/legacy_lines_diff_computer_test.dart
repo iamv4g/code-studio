@@ -31,6 +31,19 @@ void main() {
     expect(diff(['a '], ['a\t\t']), [
       '{[1,2)->[1,2)} {[1,3 -> 1,3]->[1,3 -> 1,4]}',
     ]);
+    // The original line has no character where the modified one ends.
+    expect(diff(['a '], ['   a ']), [
+      '{[1,2)->[1,2)} {[1,1 -> 1,1]->[1,1 -> 1,4]} {[1,2 -> 1,3]->[1,5 -> 1,6]}',
+    ]);
+  });
+
+  test('a change of whitespace does not become a part of a deletion', () {
+    final (:changes, quitEarly: _) = const LegacyLinesDiffComputer()
+        .computeLineChanges(['x', 'a'], [' a'], ignoreTrimWhitespace: false);
+    expect(
+      [for (final change in changes) '$change ${change.innerChanges}'],
+      ['{[1,2)->[1,1)} null', '{[2,3)->[1,2)} [{[2,1 -> 2,1]->[1,1 -> 1,2]}]'],
+    );
   });
 
   test('changes that are close to each other become one', () {
@@ -99,6 +112,36 @@ void main() {
       expect(diff.hitTimeout, false);
     });
 
+    test('is one for the lines and one for the characters', () {
+      String diff(ITimeout lines, ITimeout characters) {
+        final timeouts = [lines, characters].iterator;
+        final LinesDiff(:changes, :hitTimeout) =
+            LegacyLinesDiffComputer(
+              createTimeout: (_) => (timeouts..moveNext()).current,
+            ).computeDiff(
+              ['a1bcde2fgh'],
+              ['a3bcde4fgh'],
+              const LinesDiffComputerOptions(
+                ignoreTrimWhitespace: false,
+                maxComputationTime: Duration(seconds: 1),
+                computeMoves: false,
+              ),
+            );
+        return '$hitTimeout ${changes.single.innerChanges}';
+      }
+
+      expect(diff(const InfiniteTimeout(), _Expired()), 'false null');
+      expect(
+        diff(_Expired(), const InfiniteTimeout()),
+        'true [{[1,2 -> 1,3]->[1,2 -> 1,3]}, {[1,7 -> 1,8]->[1,7 -> 1,8]}]',
+      );
+      // It ends while the characters are compared.
+      expect(
+        diff(const InfiniteTimeout(), _Expired(after: 1)),
+        'false [{[1,2 -> 1,8]->[1,2 -> 1,8]}]',
+      );
+    });
+
     test('that is over gives one change without changes of characters', () {
       final diff = LegacyLinesDiffComputer(createTimeout: (_) => _Expired())
           .computeDiff(
@@ -117,7 +160,10 @@ void main() {
   });
 }
 
-class _Expired implements ITimeout {
+/// Is over [after] some questions.
+class _Expired({final int after = 0}) implements ITimeout {
+  var _count = 0;
+
   @override
-  bool get isValid => false;
+  bool get isValid => _count++ < after;
 }

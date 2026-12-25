@@ -1,6 +1,7 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/diff/lines_diff_computers.dart';
 import 'package:donaco/src/editor/common/diff/lines_diff_with_fallback.dart';
+import 'package:donaco/src/editor/common/diff/verify_lines_diff.dart';
 import 'package:test/test.dart';
 
 /// The cases of the group `diff fallback to the built-in algorithm` in
@@ -15,6 +16,7 @@ void main() {
   );
   final invalid = _Fake(() => const LinesDiff([], [], hitTimeout: false));
   final failing = _Fake(() => throw StateError('failed'));
+  final previousHandler = errorHandler.unexpectedErrorHandler;
 
   (int changes, String? validity, String? fallback) run(
     DiffAlgorithmName algorithm, {
@@ -34,7 +36,6 @@ void main() {
 
   test('falls back when the default diff throws', () {
     final errors = <Object>[];
-    final previousHandler = errorHandler.unexpectedErrorHandler;
     errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
     addTearDown(() => errorHandler.unexpectedErrorHandler = previousHandler);
 
@@ -48,6 +49,7 @@ void main() {
       'valid',
       'compute',
     ));
+    expect(errors, everyElement(isA<StateError>()));
     expect(errors, hasLength(2));
   });
 
@@ -63,6 +65,62 @@ void main() {
       null,
       null,
     ));
+  });
+
+  test('falls back to the diff `advanced`, and keeps the options', () {
+    LinesDiffWithFallback compute(
+      List<String> original,
+      List<String> modified,
+      ILinesDiffComputer computer, {
+      required bool ignoreTrimWhitespace,
+    }) => computeLinesDiffWithFallback(
+      .advancedWasm,
+      original,
+      modified,
+      LinesDiffComputerOptions(
+        ignoreTrimWhitespace: ignoreTrimWhitespace,
+        computeMoves: false,
+      ),
+      verify: true,
+      computer: computer,
+    );
+
+    // Each algorithm has another diff for these, see the last test.
+    errorHandler.unexpectedErrorHandler = (_, _) {};
+    addTearDown(() => errorHandler.unexpectedErrorHandler = previousHandler);
+    for (final (computer, reason) in [
+      (failing, DiffFallbackReason.compute),
+      (invalid, DiffFallbackReason.invalid),
+    ]) {
+      final (:result, :validity, :fallback) = compute(
+        [' a'],
+        ['aa'],
+        computer,
+        ignoreTrimWhitespace: true,
+      );
+      expect(fallback, reason);
+      expect(validity, LinesDiffValidity.invalid);
+      expect(
+        '${result.changes.single.innerChanges}',
+        '[{[1,1 -> 1,1]->[1,1 -> 1,2]}]',
+      );
+    }
+
+    // Without a change only the whitespace differs.
+    for (final (ignoreTrimWhitespace, reason) in [
+      (true, null),
+      (false, DiffFallbackReason.invalid),
+    ]) {
+      expect(
+        compute(
+          [' a'],
+          ['a'],
+          invalid,
+          ignoreTrimWhitespace: ignoreTrimWhitespace,
+        ).fallback,
+        reason,
+      );
+    }
   });
 
   test('never falls back for the other algorithms', () {

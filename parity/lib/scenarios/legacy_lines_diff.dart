@@ -31,6 +31,9 @@ class LegacyLinesDiffScenario extends DefaultLinesDiffScenario {
       'postProcessCharChanges': rng.below(2) == 0,
       // How often the clock can be asked before the time is over.
       'limit': rng.below(3) == 0 ? 1 + rng.below(60) : null,
+      // How many milliseconds it moves on then. The characters get at most 5
+      // seconds.
+      'step': rng.below(2) == 0 ? 1 : 300,
     };
   }
 
@@ -41,12 +44,13 @@ class LegacyLinesDiffScenario extends DefaultLinesDiffScenario {
     final original = lines('original');
     final modified = lines('modified');
     final ignoreTrimWhitespace = input['ignoreTrimWhitespace']! as bool;
+    final step = input['step']! as int;
     final maxComputationTime = switch (input['limit'] as int?) {
       null => null,
-      final limit => Duration(milliseconds: limit),
+      final limit => Duration(milliseconds: limit * step),
     };
     LegacyLinesDiffComputer computer() {
-      final clock = _Clock();
+      final clock = _Clock(step);
       return LegacyLinesDiffComputer(
         createTimeout: (time) => _Timeout(clock, time.inMilliseconds),
       );
@@ -81,11 +85,11 @@ class LegacyLinesDiffScenario extends DefaultLinesDiffScenario {
   }
 }
 
-/// Moves on by a millisecond each time it is asked.
-class _Clock {
+/// Moves on by some milliseconds each time it is asked.
+class _Clock(final int _step) {
   int _time = 0;
 
-  int get now => _time++;
+  int get now => _time += _step;
 }
 
 class _Timeout(final _Clock _clock, final int _milliseconds)

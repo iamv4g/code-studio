@@ -364,7 +364,7 @@ void main() {
 
     test('pretty diff 1', () {
       final original = [
-        'group(function () {',
+        'suite(function () {',
         '\ttest1() {',
         '\t\tassert.ok(true);',
         '\t}',
@@ -377,7 +377,7 @@ void main() {
       ];
       final modified = [
         '// An insertion',
-        'group(function () {',
+        'suite(function () {',
         '\ttest1() {',
         '\t\tassert.ok(true);',
         '\t}',

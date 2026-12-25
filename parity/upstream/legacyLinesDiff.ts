@@ -13,15 +13,16 @@ interface Input {
 	computeCharChanges: boolean;
 	postProcessCharChanges: boolean;
 	limit: number | null;
+	step: number;
 }
 
-export function legacyLinesDiff({ original, modified, ignoreTrimWhitespace, computeCharChanges, postProcessCharChanges, limit }: Input): unknown {
-	const maxComputationTime = limit ?? 0;
+export function legacyLinesDiff({ original, modified, ignoreTrimWhitespace, computeCharChanges, postProcessCharChanges, limit, step }: Input): unknown {
+	const maxComputationTime = (limit ?? 0) * step;
 	return countErrors(() => {
-		const diff = withClock(() => new LegacyLinesDiffComputer().computeDiff(original, modified, {
+		const diff = withClock(step, () => new LegacyLinesDiffComputer().computeDiff(original, modified, {
 			ignoreTrimWhitespace, maxComputationTimeMs: maxComputationTime, computeMoves: true,
 		}));
-		const { changes, quitEarly } = withClock(() => new DiffComputer(original, modified, {
+		const { changes, quitEarly } = withClock(step, () => new DiffComputer(original, modified, {
 			shouldComputeCharChanges: computeCharChanges,
 			shouldPostProcessCharChanges: postProcessCharChanges,
 			shouldIgnoreTrimWhitespace: ignoreTrimWhitespace,
@@ -45,11 +46,11 @@ export function legacyLinesDiff({ original, modified, ignoreTrimWhitespace, comp
 	});
 }
 
-/** With a clock that moves on by a millisecond each time it is asked. */
-function withClock<T>(body: () => T): T {
+/** With a clock that moves on by `step` milliseconds each time it is asked. */
+function withClock<T>(step: number, body: () => T): T {
 	const now = Date.now;
 	let time = 0;
-	Date.now = () => time++;
+	Date.now = () => time += step;
 	try {
 		return body();
 	} finally {
