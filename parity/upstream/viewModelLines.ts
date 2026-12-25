@@ -24,6 +24,7 @@ interface Step {
 	texts: string[];
 	flags: number[];
 	probes: number[];
+	fold: number | null;
 }
 
 interface Input {
@@ -68,6 +69,7 @@ class View {
 	private indent: number;
 	private events: unknown[] = [];
 	private decorationIds: string[] = [];
+	private foldIds: string[] = [];
 	private readonly lines: IViewModelLines;
 	private readonly converter: ICoordinatesConverter;
 	private readonly decorations: ViewModelDecorations;
@@ -145,7 +147,7 @@ class View {
 		);
 	}
 
-	perform({ kind, numbers, texts, flags, probes }: Step): unknown {
+	perform({ kind, numbers, texts, flags, probes, fold }: Step): unknown {
 		const { model, lines } = this;
 		this.events = [];
 		const pairs = Array.from({ length: numbers.length / 2 }, (_, i) => [numbers[2 * i], numbers[2 * i + 1]]);
@@ -186,7 +188,26 @@ class View {
 		} else {
 			model.setValue(texts.join('\n'));
 		}
+		if (fold !== null && model.getLineCount() > 1) {
+			this.foldBelowInjectedText(fold);
+		}
 		return [changed, this.events, this.describe(probes)];
+	}
+
+	/** Hides a line below one that ends with injected text. The view has the decorations of the hidden line before that text. */
+	private foldBelowInjectedText(number: number): void {
+		const { model } = this;
+		const line = 1 + number % (model.getLineCount() - 1);
+		const column = 1 + Math.floor(number / 1000) % model.getLineMaxColumn(line + 1);
+		this.foldIds = model.deltaDecorations(this.foldIds, [{
+			range: new Range(line, 1, line, model.getLineMaxColumn(line)),
+			options: { description: 'above', after: { content: 'injected'.repeat(1 + number % 4) } },
+		}, {
+			range: new Range(line + 1, column, line + 1, model.getLineMaxColumn(line + 1)),
+			options: { description: 'hidden', inlineClassName: 'hidden' },
+		}]);
+		this.setHiddenAreas([new Range(line + 1, 1, line + 1, 1)]);
+		this.decorations.onLineMappingChanged();
 	}
 
 	private normalizeHiddenAreas(): void {
