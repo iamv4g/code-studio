@@ -150,7 +150,7 @@ export function readBrackets(part: IBracketPairsTextModelPart, range: Range, fla
  * This only acts when there is such a pair, in about 1 of 50 inputs, and of 120 of `textModel`. All other lines are upstream's own. A test in
  * guides_text_model_part_test.dart has the rule itself.
  */
-function getLinesBracketGuides(model: TextModel, start: number, end: number, position: Position | null, options: BracketGuideOptions): IndentGuide[][] {
+export function getLinesBracketGuides(model: TextModel, start: number, end: number, position: Position | null, options: BracketGuideOptions): IndentGuide[][] {
 	const result = model.guides.getLinesBracketGuides(start, end, position, options);
 	if (end < model.getLineCount()) {
 		result[end - start] = model.guides.getLinesBracketGuides(start, end + 1, position, options)[end - start];

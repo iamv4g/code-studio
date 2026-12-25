@@ -84,7 +84,14 @@ class _WrappingCharacterClassifier(String breakBefore, String breakAfter)
 ///
 /// The widths that VS Code measures stay as they are: the width of 256
 /// characters is a whole number of pixels there.
-double _roundWidth(double width) => Float32List.fromList([width]).single;
+double _roundWidth(double width) {
+  _rounded[0] = width;
+  return _rounded[0];
+}
+
+/// Always the same list: a computer is made for each edit, and to make a list
+/// for each width took a third of the time of a letter on the web.
+final _rounded = Float32List(1);
 
 /// Stands for a line that is not of the kind that can be wrapped faster.
 const _kNotNarrow = ModelLineProjectionData(
