@@ -3,8 +3,7 @@ import '../../../base/common/js_number.dart';
 import '../../../nls.dart';
 import 'view_line_renderer.dart';
 
-/// Writes a drawn line as HTML, for the views that need it: the one of the web
-/// and what is copied with its colors.
+/// Writes a drawn line as HTML, for a view that shows it in a web page.
 extension RenderedLineHtml on RenderedLine {
   String toHtml() {
     final result = StringBuffer();

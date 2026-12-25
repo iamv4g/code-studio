@@ -24,8 +24,9 @@
 
 - **`RenderLineInput.render()` gives a `RenderedLine` without HTML**: its parts, each with the text as it is shown, its class names and its width where it has one, and the `CharacterMapping`. A view that draws by itself takes these. `toHtml()` in `view_line_html.dart` writes them as HTML for the views that need it. Upstream has one function that does both. The scenario `viewLineRenderer` compares the HTML and the mapping, and so all of it.
 - **Half of a surrogate pair is replaced by U+FFFD in the text of its part**, also when two tokens divide the pair. Upstream leaves that to the decoder of its `StringBuilder`; Flutter would replace the whole part.
-- **With `stopRenderingLineAfter` 0 nothing is drawn.** Upstream throws for some lines with control characters. A limit also cuts the indentation of a wrapped line, which upstream draws in full.
+- **With `stopRenderingLineAfter` 0 nothing is drawn.** Upstream throws for some lines with control characters, and for others says that the end of the line is in part 65535. A limit also cuts the indentation of a wrapped line, which upstream draws in full.
 - **`CharacterMapping` has three numbers of 32 bits for each character**, upstream 16 bits for the part and for the offset in it. A line without a limit can have more than 65535 characters in one part from right to left.
+- **A decoration that stands before a full-width character takes no cells itself.** With `fullwidthCharacterWidth` set to `twoCells` upstream gives the empty part of a `before` or `after` decoration the width and the class of the character behind it, so that two empty cells are shown: `a漢` with such a decoration at column 2. The scenario takes both off from its empty parts.
 - **`DomPosition` is `PartPosition`**, and `getDomPosition` is `getPartPosition`: a part need not be an element of a page.
 - **`ForeignElementType` is two flags**, `hasForeignElementsBefore` and `hasForeignElementsAfter`.
 - **The lists of the caller stay as they are.** Upstream sorts the selections in place.

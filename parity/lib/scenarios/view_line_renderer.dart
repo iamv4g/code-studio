@@ -88,8 +88,8 @@ class ViewLineRendererScenario extends Scenario {
           ? rng.below(40) / (hasQuarters ? 4 : 1)
           : 0,
       'space': rng.below(2) == 0 ? 7 : 7.21875,
-      'middot': rng.below(2) == 0 ? 7 : 7.5,
-      'wsmiddot': rng.below(2) == 0 ? 7 : 7.25,
+      'middot': const [7, 7.21875, 7.5, 6][rng.below(4)],
+      'wsmiddot': const [7, 7.21875, 7.25, 6.5][rng.below(4)],
       'stopAfter': switch (rng.below(8)) {
         // With 0 upstream may throw, or say that a character is in part -1.
         0 => 1 + rng.below(text.length + 1),

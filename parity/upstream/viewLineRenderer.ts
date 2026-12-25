@@ -61,7 +61,8 @@ export function viewLineRenderer(input: Input): unknown {
 	);
 	const { html, characterMapping: mapping, containsForeignElements } = renderViewLine2(line);
 	return [
-		html,
+		// Upstream gives an empty part two cells when a full-width character is behind it.
+		html.replace(/<span style="width:[\d.]+px" class="([^"]*) mtkfullwidth"><\/span>/g, '<span class="$1"></span>'),
 		mapping.inflate(),
 		containsForeignElements,
 		line.isLTR,

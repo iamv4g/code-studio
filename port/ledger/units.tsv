@@ -211,7 +211,7 @@ src/vs/editor/common/commands/trimTrailingWhitespaceCommand.ts	donaco	verified	1
 src/vs/editor/common/config/diffEditor.ts	donaco	todo	41			
 src/vs/editor/common/config/editorConfiguration.ts	donaco	todo	83			
 src/vs/editor/common/config/editorConfigurationSchema.ts	donaco	todo	438			
-src/vs/editor/common/config/editorOptions.ts	donaco	partial	7158	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only what the cursor reads, which port/notes/cursor.md lists, the options with which monospaceLineBreaksComputer.ts wraps a line, and the enum of wrappingIndent. Open: the other options, for the units that read them, and the layout of the parts of the editor in layoutInfo, for the view
+src/vs/editor/common/config/editorOptions.ts	donaco	partial	7158	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only what the cursor reads, which port/notes/cursor.md lists, the options with which monospaceLineBreaksComputer.ts wraps a line, and the enums of wrappingIndent and renderWhitespace. Open: the other options, for the units that read them, and the layout of the parts of the editor in layoutInfo, for the view
 src/vs/editor/common/config/editorZoom.ts	donaco	todo	34			
 src/vs/editor/common/config/fontInfo.ts	donaco	partial	251	packages/donaco/lib/src/editor/common/config/font_info.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only the data. Open: what makes a font of the settings, and FontInfo.equals, for the unit that measures the fonts
 src/vs/editor/common/config/fontInfoFromSettings.ts	donaco	todo	37			

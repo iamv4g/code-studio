@@ -1656,6 +1656,8 @@ void main() {
         (1536, '1.5 KB'),
         (1024 * 1024 - 1, '1024.0 KB'),
         (1024 * 1024, '1.0 MB'),
+        // 2.86 MB, with 1000 KB in one it would be 2.93
+        (3000000, '2.9 MB'),
       ]) {
         expect(
           createInput(
@@ -1690,6 +1692,73 @@ void main() {
         expect(line.overflowingCharCount, 5);
         expect(line.characterMapping.inflate(), [(0, 0, 0)]);
       }
+    });
+
+    test('nothing of a line with a decoration behind the limit is drawn', () {
+      expect(
+        createInput(
+          lineContent: 'ab',
+          lineTokens: TestLineTokens([createPart(2, 1)]),
+          lineDecorations: const [LineDecoration(2, 3, 'a', .regular)],
+          stopRenderingLineAfter: 0,
+        ).render().characterMapping.inflate(),
+        [(0, 0, 0)],
+      );
+    });
+
+    test('a decoration before a full-width character has no width', () {
+      for (final type in [
+        InlineDecorationType.before,
+        InlineDecorationType.after,
+      ]) {
+        final line = createInput(
+          lineContent: 'a漢',
+          isBasicAscii: false,
+          lineTokens: TestLineTokens([createPart(2, 1)]),
+          lineDecorations: [LineDecoration(2, 2, 'x', type)],
+          useTwoCellFullwidthCharacters: true,
+        ).render();
+        expect(
+          [
+            for (final part in line.parts)
+              (part.text, part.width, part.isCentered),
+          ],
+          [('a', null, false), ('', null, false), ('漢', 20.0, true)],
+        );
+      }
+    });
+
+    test('a long word is not divided in front of the space at its end', () {
+      List<int> lengths(String text) => [
+        for (final part in createInput(
+          lineContent: text,
+          lineTokens: TestLineTokens([createPart(text.length, 1)]),
+          fontLigatures: true,
+        ).render().parts)
+          part.text.length,
+      ];
+      expect(lengths('${'a' * 50} '), [51]);
+      expect(lengths('${'a' * 50} b'), [51, 1]);
+    });
+
+    test('a very long part has places behind 65535', () {
+      const length = 70000;
+      final mapping = createInput(
+        lineContent: '\u05d0' * length,
+        isBasicAscii: false,
+        containsRtl: true,
+        lineTokens: TestLineTokens([createPart(length, 1)]),
+      ).render().characterMapping;
+      expect(mapping.getPartPosition(65537), const PartPosition(0, 65536));
+      expect(mapping.getHorizontalOffset(65537), 65536);
+      expect(mapping.getColumn(const PartPosition(0, 65536), length), 65537);
+    });
+
+    test('an empty line has no places', () {
+      final mapping = createInput().render().characterMapping;
+      expect(mapping.getHorizontalOffset(1), 0);
+      expect(mapping.getPartPosition(1), const PartPosition(0, 0));
+      expect(mapping.getColumn(const PartPosition(0, 0), 0), 1);
     });
 
     test('a limit cuts the indentation of a wrapped line too', () {
@@ -1832,6 +1901,25 @@ void main() {
       expect(input.selectionsOnLine, [selections[1], selections[0]]);
       expect(decorations.first.className, 'a');
       expect(selections.first.start, 9);
+    });
+
+    test('the sign for a space is the one that is nearer to its width', () {
+      for (final (middot, wsmiddot, sign, width) in [
+        (9.0, 10.0, 0x2E31, 10.0),
+        (10.0, 9.0, 0xB7, 10.0),
+        (11.0, 9.5, 0x2E31, 9.5),
+        (10.5, 9.0, 0xB7, 10.5),
+        // The same distance
+        (9.0, 11.0, 0xB7, 9.0),
+      ]) {
+        final input = createInput(
+          spaceWidth: 10,
+          middotWidth: middot,
+          wsmiddotWidth: wsmiddot,
+        );
+        expect(input.renderSpaceCharCode, sign, reason: '$middot, $wsmiddot');
+        expect(input.renderSpaceWidth, width, reason: '$middot, $wsmiddot');
+      }
     });
 
     test('reads from left to right', () {

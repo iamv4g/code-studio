@@ -163,7 +163,7 @@ class CharacterMapping(final int length) {
 
   /// The number of cells before a character.
   int getHorizontalOffset(int column) =>
-      // Without any no characters are on this line
+      // An empty line has not even a place for its end.
       length == 0 ? 0 : _data[3 * (column - 1) + 2];
 
   PartPosition getPartPosition(int column) => length == 0
@@ -200,7 +200,7 @@ class CharacterMapping(final int length) {
     }
     final minPosition = _getPosition(min);
     final maxPosition = _getPosition(max);
-    if (min == max || minPosition == position) {
+    if (minPosition == position) {
       return min;
     }
     if (maxPosition == position) {
@@ -469,9 +469,7 @@ class _LineRenderer(final RenderLineInput _input) {
     final result = <LinePart>[];
     void addWhitespace(int end) {
       for (
-        var i = hasPartForEach
-            ? (result.lastOrNull?.endIndex ?? _fauxIndentLength) + 1
-            : end;
+        var i = hasPartForEach ? (result.lastOrNull?.endIndex ?? 0) + 1 : end;
         i <= end;
         i++
       ) {
@@ -720,7 +718,7 @@ class _LineRenderer(final RenderLineInput _input) {
       final isCentered =
           _input.useTwoCellFullwidthCharacters &&
           !part.containsRtl &&
-          i < _text.length &&
+          i < endIndex &&
           isFullWidthCharacter(_text.codeUnitAt(i));
       final startOffset = horizontalOffset;
       charIndex = 0;
