@@ -1566,6 +1566,76 @@ void main() {
         expect(isPlainText(pattern), isFalse, reason: pattern);
       }
     });
+
+    group('finds a single character as the expression does,', () {
+      // Every code unit but the halves of pairs, then some of those
+      final text =
+          '${String.fromCharCodes([for (var unit = 0; unit < 0xd800; unit++) unit, for (var unit = 0xe000; unit < 0x10000; unit++) unit])}\u{1f600}k\ud83d s\ude00';
+
+      void check(String character, {required bool caseSensitive}) {
+        final regex = RegExp(
+          RegExp.escape(character),
+          caseSensitive: caseSensitive,
+          unicode: true,
+        );
+        expect(
+          [
+            for (final match in Searcher(null, regex).matchesIn(text))
+              (match.start, match.end, match.groupCount, match[0]),
+          ],
+          [
+            for (final match in regex.allMatches(text))
+              (match.start, match.end, match.groupCount, match[0]),
+          ],
+          reason: '$character of ${character.codeUnits}, $caseSensitive',
+        );
+      }
+
+      test('each of ASCII', () {
+        for (var unit = 0; unit < 0x80; unit++) {
+          for (final caseSensitive in [true, false]) {
+            check(String.fromCharCode(unit), caseSensitive: caseSensitive);
+          }
+        }
+      });
+
+      test('others with and without case, and halves of a pair', () {
+        const characters =
+            'éĐđạỚß\u212a\u017fσςΣµμåÅİıǅ中ั\u00a0\ufeff\u{1f600}';
+        for (final caseSensitive in [true, false]) {
+          for (final rune in characters.runes) {
+            check(String.fromCharCode(rune), caseSensitive: caseSensitive);
+          }
+          check('\ud83d', caseSensitive: caseSensitive);
+          check('\ude00', caseSensitive: caseSensitive);
+        }
+      });
+
+      test('and two characters, or a letter without the flag u, too', () {
+        for (final (pattern, unicode) in [
+          ('ab', true),
+          ('k', false),
+          ('s', false),
+        ]) {
+          final regex = RegExp(pattern, caseSensitive: false, unicode: unicode);
+          expect(matches(regex, 'b ab K \u212a S \u017f'), [
+            for (final match in regex.allMatches('b ab K \u212a S \u017f'))
+              (match.start, match.end),
+          ], reason: pattern);
+        }
+      });
+
+      test('also from a place on, and only as a whole word', () {
+        final regex = RegExp('a', caseSensitive: false, unicode: true);
+        expect(matches(regex, 'a-A-a', start: 1), [(2, 3), (4, 5)]);
+        expect(matches(regex, 'a', start: 2), isEmpty);
+        expect(matches(regex, 'a aa A-ba a', wholeWords: true), [
+          (0, 1),
+          (5, 6),
+          (10, 11),
+        ]);
+      });
+    });
   });
 
   group('isValidMatch', () {
