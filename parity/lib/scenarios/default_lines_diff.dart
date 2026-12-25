@@ -41,13 +41,17 @@ class DefaultLinesDiffScenario extends Scenario {
     }
 
     // From 1700 lines on the other algorithm compares the lines.
-    final length = rng.below(150) == 0 ? 900 : const [2, 8, 30][rng.below(3)];
-    final original = [for (var i = rng.below(length); i >= 0; i--) next()];
+    final length = rng.below(60) == 0
+        ? 1800
+        : const [2, 8, 30, 30][rng.below(4)];
+    final original = [
+      for (var i = length ~/ 2 + rng.below(length); i > 0; i--) next(),
+    ];
     final modified = [...original];
-    for (var i = rng.below(1 + length ~/ 4 + 1); i > 0; i--) {
+    for (var i = rng.below(3 + length.clamp(0, 60) ~/ 5); i >= 0; i--) {
       if (modified.isEmpty) break;
       final at = rng.below(modified.length);
-      final end = at + rng.below(modified.length - at + 1).clamp(0, 9);
+      final end = at + (rng.below(12) + 1).clamp(0, modified.length - at);
       switch (rng.below(6)) {
         case 0:
           modified.insertAll(at, [
