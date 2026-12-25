@@ -366,7 +366,10 @@ class PieceTreeBase {
 
   /// Upstream has a list, but never more than one entry.
   _CacheEntry? _searchCache;
-  ({int lineNumber, String value})? _lastVisitedLine;
+
+  /// The line that was read last, or null after a change of the text.
+  int? _lastVisitedLineNumber;
+  String _lastVisitedLine = '';
 
   void _create(
     List<TextChunk> chunks,
@@ -388,7 +391,7 @@ class PieceTreeBase {
     }
 
     _searchCache = null;
-    _lastVisitedLine = null;
+    _lastVisitedLineNumber = null;
     _computeBufferMetadata();
   }
 
@@ -633,9 +636,8 @@ class PieceTreeBase {
 
   /// Returns the line without its ending.
   String getLineContent(int lineNumber) {
-    if (_lastVisitedLine case (lineNumber: final visited, :final value)
-        when visited == lineNumber) {
-      return value;
+    if (lineNumber == _lastVisitedLineNumber) {
+      return _lastVisitedLine;
     }
 
     final String value;
@@ -646,8 +648,8 @@ class PieceTreeBase {
     } else {
       value = _withoutLineEnding(getLineRawContent(lineNumber));
     }
-    _lastVisitedLine = (lineNumber: lineNumber, value: value);
-    return value;
+    _lastVisitedLineNumber = lineNumber;
+    return _lastVisitedLine = value;
   }
 
   static String _withoutLineEnding(String line) {
@@ -961,7 +963,7 @@ class PieceTreeBase {
   /// [value] is [eol].
   void insert(int offset, String value, {bool eolNormalized = false}) {
     _eolNormalized = _eolNormalized && eolNormalized;
-    _lastVisitedLine = null;
+    _lastVisitedLineNumber = null;
 
     if (_tree.isEmpty) {
       // insert new node
@@ -998,7 +1000,7 @@ class PieceTreeBase {
 
   /// Deletes [count] code units from [offset] on.
   void delete(int offset, int count) {
-    _lastVisitedLine = null;
+    _lastVisitedLineNumber = null;
 
     if (count <= 0 || _tree.isEmpty) {
       return;
