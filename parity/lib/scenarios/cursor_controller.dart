@@ -717,6 +717,7 @@ class _Editor(final Map<String, Object?> _input)
       event.revealsHorizontally,
       event.scrollType.index,
     ],
+    _ => throw StateError('The cursors do not send $event'),
   };
 
   static Object? _describeOutgoingEvent(OutgoingViewModelEvent event) =>
@@ -732,6 +733,7 @@ class _Editor(final Map<String, Object?> _input)
           event.reachedMaxCursorCount,
         ],
         ReadOnlyEditAttemptEvent() => ['readOnly'],
+        _ => throw StateError('The cursors do not send $event'),
       };
 }
 

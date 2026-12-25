@@ -88,10 +88,12 @@ src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omi
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
 src/vs/editor/common/commands/shiftCommand.ts	IShiftCommandOpts	merged	ShiftCommand	Named parameters of the constructor.
+src/vs/editor/common/config/editorConfiguration.ts	IEditorConfiguration	contract	IEditorConfiguration	The view gives the one that measures its fonts and its size, and tests give another.
+src/vs/editor/common/config/editorConfiguration.ts	IEditorViewBackgrounds	omitted		Only for the experimental renderer editorView of the browser.
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfo	value	EditorLayoutInfo	
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfoComputerEnv	merged	EnvironmentalOptions	EditorLayoutInfo.compute takes the whole environment, of which upstream copies these members.
 src/vs/editor/common/config/editorOptions.ts	EditorMinimapLayoutInfo	value	EditorMinimapLayoutInfo	
-src/vs/editor/common/config/editorOptions.ts	EditorWrappingInfo	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
+src/vs/editor/common/config/editorOptions.ts	EditorWrappingInfo	merged	EditorLayoutInfo	Upstream copies three of its members from layoutInfo, which readers ask here. The fourth, isDominatedByLongLines, is that of the environment.
 src/vs/editor/common/config/editorOptions.ts	IBracketPairColorizationOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IComputedEditorOptions	merged	ComputedEditorOptions	The class in config/editorConfiguration.ts is the only one with it, and lies in this file here.
 src/vs/editor/common/config/editorOptions.ts	IDiffEditorBaseOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the diff editor.
@@ -285,7 +287,7 @@ src/vs/editor/common/viewLayout/viewLineRenderer.ts	IRenderLineInputOptions	merg
 src/vs/editor/common/viewModel.ts	IEditorWhitespace	merged	EditorWhitespace	EditorWhitespace is the only class that implements it.
 src/vs/editor/common/viewModel.ts	ILineHeightChangeAccessor	contract	ILineHeightChangeAccessor	The view zones and the view model get it for the time of one change. Only linesLayout.ts makes one, whose class stays private.
 src/vs/editor/common/viewModel.ts	IPartialViewLinesViewportData	value	PartialViewLinesViewportData	
-src/vs/editor/common/viewModel.ts	IViewLayout	omitted		Belongs to a part of viewModel.ts that is not ported yet: the layout of the view.
+src/vs/editor/common/viewModel.ts	IViewLayout	merged	ViewLayout	ViewLayout is the only class that implements it.
 src/vs/editor/common/viewModel.ts	IViewModel	contract	IViewModel	The view model implements it; the text model calls it.
 src/vs/editor/common/viewModel.ts	IViewWhitespaceViewportData	value	ViewWhitespaceViewportData	
 src/vs/editor/common/viewModel.ts	IWhitespaceChangeAccessor	contract	IWhitespaceChangeAccessor	The view zones get it for the time of one change. Only linesLayout.ts makes one, whose class stays private.

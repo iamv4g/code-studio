@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
+import '../../../base/common/scrollable.dart';
 import '../../../base/common/uint.dart';
 import '../../../platform/accessibility/common/accessibility.dart';
 import '../core/word_character_classifier.dart';
@@ -290,6 +291,8 @@ class const EditorMinimapOptions({
 ///
 /// Only what the layout needs. The rest comes with their drawing.
 class const EditorScrollbarOptions({
+  final ScrollbarVisibility horizontal = .auto,
+
   /// The size of the arrows, if there are any.
   final int arrowSize = 11,
 
@@ -297,10 +300,18 @@ class const EditorScrollbarOptions({
   final bool verticalHasArrows = false,
   final int horizontalScrollbarSize = 12,
   final int verticalScrollbarSize = 14,
+
+  /// Whether the horizontal scrollbar takes no room behind the last line.
+  final bool ignoreHorizontalScrollbarInContentHeight = false,
 }) extends _Parts {
   static const _defaults = EditorScrollbarOptions();
 
   factory _fromSettings(_Settings settings) => EditorScrollbarOptions(
+    horizontal: settings.getEnum(
+      'horizontal',
+      ScrollbarVisibility.values,
+      _defaults.horizontal,
+    ),
     arrowSize: settings.getInt('arrowSize', _defaults.arrowSize),
     verticalHasArrows: settings.getBool(
       'verticalHasArrows',
@@ -314,21 +325,31 @@ class const EditorScrollbarOptions({
       'verticalScrollbarSize',
       _defaults.verticalScrollbarSize,
     ),
+    ignoreHorizontalScrollbarInContentHeight: settings.getBool(
+      'ignoreHorizontalScrollbarInContentHeight',
+      _defaults.ignoreHorizontalScrollbarInContentHeight,
+    ),
   );
 
   EditorScrollbarOptions _limited() => EditorScrollbarOptions(
+    horizontal: horizontal,
     arrowSize: arrowSize.clamp(0, 1000),
     verticalHasArrows: verticalHasArrows,
     horizontalScrollbarSize: horizontalScrollbarSize.clamp(0, 1000),
     verticalScrollbarSize: verticalScrollbarSize.clamp(0, 1000),
+    ignoreHorizontalScrollbarInContentHeight:
+        ignoreHorizontalScrollbarInContentHeight,
   );
 
   @override
   Map<String, Object> get _parts => {
+    'horizontal': horizontal,
     'arrowSize': arrowSize,
     'verticalHasArrows': verticalHasArrows,
     'horizontalScrollbarSize': horizontalScrollbarSize,
     'verticalScrollbarSize': verticalScrollbarSize,
+    'ignoreHorizontalScrollbarInContentHeight':
+        ignoreHorizontalScrollbarInContentHeight,
   };
 }
 
@@ -426,9 +447,15 @@ enum EditorOption<T> {
 
   /// Whether the last line can be scrolled up to the top.
   scrollBeyondLastLine<bool>(_BoolOption(true)),
+
+  /// How many columns the longest line can be scrolled further.
+  scrollBeyondLastColumn<int>(
+    _IntOption(4, minimum: 0, maximum: kMaxSafeSmallInteger),
+  ),
   showFoldingControls<ShowFoldingControls>(
     _EnumOption(.mouseover, ShowFoldingControls.values),
   ),
+  smoothScrolling<bool>(_BoolOption(false)),
 
   /// Whether Tab goes to the next part of the application instead of being
   /// typed. Upstream also has a command for it, for all editors at once, which
@@ -796,7 +823,9 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? readOnly,
     EditorScrollbarOptions? scrollbar,
     bool? scrollBeyondLastLine,
+    int? scrollBeyondLastColumn,
     ShowFoldingControls? showFoldingControls,
+    bool? smoothScrolling,
     bool? tabFocusMode,
     bool? trimWhitespaceOnDelete,
     bool? useTabStops,
@@ -838,7 +867,9 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .readOnly: ?readOnly,
          .scrollbar: ?scrollbar,
          .scrollBeyondLastLine: ?scrollBeyondLastLine,
+         .scrollBeyondLastColumn: ?scrollBeyondLastColumn,
          .showFoldingControls: ?showFoldingControls,
+         .smoothScrolling: ?smoothScrolling,
          .tabFocusMode: ?tabFocusMode,
          .trimWhitespaceOnDelete: ?trimWhitespaceOnDelete,
          .useTabStops: ?useTabStops,
@@ -917,6 +948,9 @@ class ComputedEditorOptions(
     }
   }
 
+  // The option itself has computed the value. On the web the check would be a
+  // third of the time of some things that are done for each line.
+  @pragma('dart2js:as:trust')
   T get<T>(EditorOption<T> option) => _values[option.index] as T;
 
   /// What is different from [previous], or null if nothing is.

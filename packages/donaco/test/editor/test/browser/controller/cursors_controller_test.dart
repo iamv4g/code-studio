@@ -50,6 +50,7 @@ String _describeViewEvent(ViewEvent event) => switch (event) {
     if (event.revealsHorizontally) 'horizontally',
     event.scrollType.name,
   ].join(', '),
+  _ => fail('The cursors do not send $event'),
 };
 
 String _describeOutgoingEvent(OutgoingViewModelEvent event) => switch (event) {
@@ -61,6 +62,7 @@ String _describeOutgoingEvent(OutgoingViewModelEvent event) => switch (event) {
     if (event.reachedMaxCursorCount) 'too many',
   ].join(', '),
   ReadOnlyEditAttemptEvent() => 'read-only',
+  _ => fail('The cursors do not send $event'),
 };
 
 /// What the view and others are told during [callback], the view first.

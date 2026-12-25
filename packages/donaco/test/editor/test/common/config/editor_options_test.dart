@@ -98,12 +98,16 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .scrollbar: (
     EditorScrollbarOptions(),
     EditorScrollbarOptions(
+      horizontal: .hidden,
       arrowSize: 5,
       verticalHasArrows: true,
       horizontalScrollbarSize: 6,
       verticalScrollbarSize: 7,
+      ignoreHorizontalScrollbarInContentHeight: true,
     ),
     {
+      'horizontal': 'hidden',
+      'ignoreHorizontalScrollbarInContentHeight': true,
       'arrowSize': 5,
       'verticalHasArrows': true,
       'horizontalScrollbarSize': 6,
@@ -111,11 +115,13 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     },
   ),
   .scrollBeyondLastLine: (true, false, false),
+  .scrollBeyondLastColumn: (4, 7, 7),
   .showFoldingControls: (
     ShowFoldingControls.mouseover,
     ShowFoldingControls.never,
     'never',
   ),
+  .smoothScrolling: (false, true, true),
   .tabFocusMode: (false, true, true),
   .trimWhitespaceOnDelete: (false, true, true),
   .useTabStops: (true, false, false),
@@ -197,13 +203,17 @@ final _allSet = EditorOptions(
   padding: const EditorPadding(top: 7, bottom: 8),
   readOnly: true,
   scrollbar: const EditorScrollbarOptions(
+    horizontal: .hidden,
     arrowSize: 5,
     verticalHasArrows: true,
     horizontalScrollbarSize: 6,
     verticalScrollbarSize: 7,
+    ignoreHorizontalScrollbarInContentHeight: true,
   ),
   scrollBeyondLastLine: false,
+  scrollBeyondLastColumn: 7,
   showFoldingControls: .never,
+  smoothScrolling: true,
   tabFocusMode: true,
   trimWhitespaceOnDelete: true,
   useTabStops: false,
@@ -366,6 +376,7 @@ void main() {
     for (final (option, minimum, maximum) in <(EditorOption<int>, int, int)>[
       (.lineNumbersMinChars, 1, 300),
       (.wordWrapColumn, 1, 1 << 30),
+      (.scrollBeyondLastColumn, 0, 1 << 30),
     ]) {
       expect(option.validate(minimum - 1), minimum, reason: option.name);
       expect(option.validate(minimum), minimum, reason: option.name);
@@ -646,6 +657,16 @@ void main() {
       (
         const EditorScrollbarOptions(verticalScrollbarSize: 7),
         (it) => it.verticalScrollbarSize,
+      ),
+      (
+        const EditorScrollbarOptions(horizontal: .hidden),
+        (it) => it.horizontal,
+      ),
+      (
+        const EditorScrollbarOptions(
+          ignoreHorizontalScrollbarInContentHeight: true,
+        ),
+        (it) => it.ignoreHorizontalScrollbarInContentHeight,
       ),
     ], (value) => EditorOptions(scrollbar: value));
   });
