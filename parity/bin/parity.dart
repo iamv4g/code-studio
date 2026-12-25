@@ -1,6 +1,6 @@
 /// Compares the Dart port with the original TypeScript on generated inputs.
 ///
-/// Usage: dart run parity/bin/parity.dart [--seed=N] [--cases=N]
+/// Usage: dart run parity/bin/parity.dart [--seed=N] [--cases=N] [--part=I/N]
 ///     [--upstream-only]
 ///
 /// The number of inputs per scenario defaults to `port/gates.json`. Needs
@@ -9,6 +9,9 @@
 /// More than 20000 inputs are compared in rounds, each with files in place of
 /// those of the one before: for 200000 they would take about 30 GB together,
 /// more than the machines of the CI have.
+///
+/// With `--part` it compares only one of N parts of the inputs, for CI, which
+/// compares the parts side by side.
 ///
 /// With `--upstream-only` it stores the inputs and the upstream results for
 /// `tools/mutate.dart` and compares nothing.
@@ -33,6 +36,7 @@ Future<void> main(List<String> arguments) async {
   final gate = gates['parity']! as Map<String, Object?>;
   var seed = 1;
   var count = gate['casesPerScenario']! as int;
+  var part = const Part.whole();
   var upstreamOnly = false;
   for (final argument in arguments) {
     switch (argument.split('=')) {
@@ -40,12 +44,20 @@ Future<void> main(List<String> arguments) async {
         seed = int.parse(value);
       case ['--cases', final value]:
         count = int.parse(value);
+      case ['--part', final value]:
+        part = Part.parse(value);
       case ['--upstream-only']:
         upstreamOnly = true;
       default:
         stderr.writeln('Unknown argument $argument');
         exit(64);
     }
+  }
+
+  if ((part.count - 1) * batchSize >= count) {
+    // It would have no inputs and still be called identical.
+    stderr.writeln('$count inputs are too few for ${part.count} parts.');
+    exit(64);
   }
 
   final build = Directory('parity/build')..createSync(recursive: true);
@@ -80,7 +92,7 @@ Future<void> main(List<String> arguments) async {
   ];
 
   Future<void> runUpstream(int count, {bool withWeb = false}) async {
-    writeBatches(casesPath, generateBatches(sequences, count));
+    writeBatches(casesPath, generateBatches(sequences, count, part: part));
     await Future.wait([
       _run('node', ['${build.path}/upstream.mjs', casesPath, expectedPath]),
       if (withWeb)
@@ -130,7 +142,8 @@ Future<void> main(List<String> arguments) async {
     }
   }
   stdout.writeln(
-    '${scenarios.length} scenarios, $count inputs each, seed $seed: '
+    '${scenarios.length} scenarios, $count inputs each, seed $seed, '
+    'part $part: '
     '${failed ? 'DIFFERENT' : 'identical to upstream on the VM and the web'}.',
   );
   if (failed) exit(1);

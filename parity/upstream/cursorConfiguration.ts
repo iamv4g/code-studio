@@ -10,7 +10,8 @@ const settable = [
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
 	'autoIndent', 'autoSurround', 'columnSelection', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
 	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'readOnly', 'tabFocusMode',
-	'trimWhitespaceOnDelete', 'useTabStops', 'wordSegmenterLocales', 'wordSeparators',
+	'trimWhitespaceOnDelete', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
+	'wordWrapBreakAfterCharacters', 'wordWrapBreakBeforeCharacters', 'wrapOnEscapedLineFeeds',
 ] as const;
 const ported = [...settable, 'fontInfo', 'layoutInfo'] as const;
 

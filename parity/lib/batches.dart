@@ -15,21 +15,50 @@ import 'scenario.dart';
 /// before the tests.
 const batchSize = 1000;
 
-/// Generates [count] inputs for each scenario, from its own sequence.
+/// Generates [count] inputs for each scenario, from its own sequence, and returns
+/// those of [part].
+///
+/// It also generates the others, because an input takes as many numbers of the
+/// sequence as it needs. So all parts together have the inputs of the whole run.
 Iterable<Map<String, Object?>> generateBatches(
   List<(Scenario, Rng)> scenarios,
-  int count,
-) sync* {
+  int count, {
+  Part part = const Part.whole(),
+}) sync* {
   for (final (scenario, rng) in scenarios) {
     for (var start = 0; start < count; start += batchSize) {
-      yield {
-        scenario.name: [
-          for (var i = start; i < count && i < start + batchSize; i++)
-            scenario.generate(rng),
-        ],
-      };
+      final inputs = [
+        for (var i = start; i < count && i < start + batchSize; i++)
+          scenario.generate(rng),
+      ];
+      if (part.has(start ~/ batchSize)) yield {scenario.name: inputs};
     }
   }
+}
+
+/// One of several parts of a run, which CI compares side by side.
+///
+/// Each part has every scenario and takes every so many-th batch of it, so that
+/// all parts take the same time, whichever scenarios are the slow ones.
+class const Part._(final int number, final int count) {
+  const Part.whole() : this._(1, 1);
+
+  /// Reads `2/4`, the second of four parts.
+  factory Part.parse(String text) {
+    final [number, count] = [
+      for (final part in text.split('/')) int.parse(part),
+    ];
+    if (number < 1 || number > count) {
+      throw FormatException('There is no such part', text);
+    }
+    return Part._(number, count);
+  }
+
+  /// Whether the batch at [index] of a scenario is in this part.
+  bool has(int index) => index % count == number - 1;
+
+  @override
+  String toString() => '$number/$count';
 }
 
 /// Writes one line for each of [batches].

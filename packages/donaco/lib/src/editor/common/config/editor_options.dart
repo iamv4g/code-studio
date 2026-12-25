@@ -140,8 +140,26 @@ enum EditorOption<T> {
   tabFocusMode<bool>(_BoolOption(false)),
   trimWhitespaceOnDelete<bool>(_BoolOption(false)),
   useTabStops<bool>(_BoolOption(true)),
+  wordBreak<WordBreak>(_EnumOption(.normal, WordBreak.values)),
   wordSegmenterLocales<List<String>>(_WordSegmenterLocales()),
   wordSeparators<String>(_StringOption(kUsualWordSeparators)),
+
+  /// A line may be wrapped behind these characters.
+  wordWrapBreakAfterCharacters<String>(
+    _StringOption(
+      ' \t})]?|/&.,;¢°′″‰℃、。｡､￠，．：；？！％・･ゝゞヽヾーァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎゕゖ'
+      'ㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ々〻ｧｨｩｪｫｬｭｮｯｰ”〉》」』】〕）］｝｣',
+    ),
+  ),
+
+  /// A line may be wrapped before these characters.
+  wordWrapBreakBeforeCharacters<String>(
+    _StringOption('([{‘“〈《「『【〔（［｛｢£¥＄￡￥+＋'),
+  ),
+
+  /// Whether a line is wrapped behind the characters `\n` inside of it, as they
+  /// stand in a text between quotes.
+  wrapOnEscapedLineFeeds<bool>(_BoolOption(false)),
 
   // They come from the environment. One that also reads other options has to be
   // declared after them.
@@ -355,8 +373,12 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? tabFocusMode,
     bool? trimWhitespaceOnDelete,
     bool? useTabStops,
+    WordBreak? wordBreak,
     List<String>? wordSegmenterLocales,
     String? wordSeparators,
+    String? wordWrapBreakAfterCharacters,
+    String? wordWrapBreakBeforeCharacters,
+    bool? wrapOnEscapedLineFeeds,
   }) : this._({
          .autoClosingBrackets: ?autoClosingBrackets,
          .autoClosingComments: ?autoClosingComments,
@@ -377,8 +399,12 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .tabFocusMode: ?tabFocusMode,
          .trimWhitespaceOnDelete: ?trimWhitespaceOnDelete,
          .useTabStops: ?useTabStops,
+         .wordBreak: ?wordBreak,
          .wordSegmenterLocales: ?wordSegmenterLocales,
          .wordSeparators: ?wordSeparators,
+         .wordWrapBreakAfterCharacters: ?wordWrapBreakAfterCharacters,
+         .wordWrapBreakBeforeCharacters: ?wordWrapBreakBeforeCharacters,
+         .wrapOnEscapedLineFeeds: ?wrapOnEscapedLineFeeds,
        });
 
   /// Reads the options from settings, where they have the names of

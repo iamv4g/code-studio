@@ -28,7 +28,9 @@ import { intervalTree } from './intervalTree.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
 import { lifecycle } from './lifecycle.js';
+import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
+import { lineProjection } from './lineProjection.js';
 import { lineRange } from './lineRange.js';
 import { lineTokens } from './lineTokens.js';
 import { linkedList } from './linkedList.js';
@@ -105,7 +107,9 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	languageSupports,
 	lifecycle,
 	glyphLanes,
+	lineBreaks,
 	lineEdit,
+	lineProjection,
 	lineRange,
 	lineTokens,
 	linkedList,
