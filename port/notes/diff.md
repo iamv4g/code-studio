@@ -40,10 +40,11 @@ The comparison of two texts: `src/vs/editor/common/diff` and `src/vs/base/common
 
 ## The diff of the base library (`base/common/diff/diff.ts`)
 
-It is another algorithm of Myers: it searches from both ends until the ways meet. `legacy` compares lines and characters with it, and the worker of the editor uses `stringDiff` for small edits.
+It is another algorithm of Myers: it searches from both ends until the ways meet. `legacy` compares lines and characters with it, and the worker of the editor uses `stringDiff` for edits of at most 100000 characters.
 
 - **`LcsDiff` gets numbers.** `DiffSequence` replaces the interface and its four classes. For lines the caller gives equal numbers to equal texts, and the texts themselves for the rules that need them; upstream compares a hash and then the text.
 - **It keeps the points of a way and its last step in one number,** where upstream copies all points of each round. No element is compared again on the way back.
-- **After 1448 rounds it divides the sequences** where the ways meet, as upstream does to save memory. That decides which of several ways it takes, so the number has to stay.
+- **After 1448 rounds it divides the sequences** where the ways meet, as upstream does to save memory. That decides which of several ways it takes, so the number has to stay: a test has two diffs that end in the rounds 1448 and 1449. It also divides them in an earlier round when the ways have passed each other, as upstream does.
 - **When the caller ends the search in the first round of a part,** upstream can go back from the point (0, 0), which no way has reached. It says then that an element did not change that has no equal one: for `ab` and `cd` only `b` against `cd`. The port gives the whole part as changed. The scenario `lcsDiff` gives upstream the same rule from outside. This can only show when the limit of time ends just there.
-- **Left out:** `computeLevenshteinDistance`, which nothing in VS Code uses, and two loops and assertions for cases that cannot occur.
+- **How far the search came means nothing without an equal element.** Upstream then tells the caller 0 or the last place, and the port the place before the start of the part. No caller reads it, and the scenario compares it only with an equal element.
+- **Left out:** `computeLevenshteinDistance`, which only the notebooks of the workbench use; assertions; and the way back that upstream has after its main loop, which always returns before.

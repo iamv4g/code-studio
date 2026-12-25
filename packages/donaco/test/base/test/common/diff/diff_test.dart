@@ -159,21 +159,56 @@ void main() {
       expect(result.changes, const [DiffChange(0, 2, 0, 2)]);
     });
 
-    test('divides the sequences after 1448 rounds', () {
-      // All elements differ but the one in the middle.
-      Int32List numbers(int first) => Int32List.fromList([
-        for (var i = 0; i < 1500; i++) first + i,
-        -1,
-        for (var i = 1500; i < 3000; i++) first + i,
-      ]);
-      final result = diff(
-        DiffSequence(numbers(0)),
-        DiffSequence(numbers(10000)),
+    group('after 1448 rounds', () {
+      /// [middle] between [before] and [after] elements that no other sequence
+      /// has.
+      DiffSequence between(
+        int before,
+        List<int> middle,
+        int after, {
+        required int first,
+      }) => DiffSequence(
+        Int32List.fromList([
+          for (var i = 0; i < before; i++) first + i,
+          ...middle,
+          for (var i = before; i < before + after; i++) first + i,
+        ]),
       );
-      expect(result.changes, const [
-        DiffChange(0, 1500, 0, 1500),
-        DiffChange(1501, 1500, 1501, 1500),
-      ]);
+
+      test('divides the sequences, and takes another way', () {
+        String diffOf(int after) => diff(
+          between(361, [1, 0, 0, 1, 1, 1], after, first: 1000),
+          between(361, [1, 1, 1, 1, 1, 1], after, first: 5000),
+          pretty: false,
+        ).changes.join(' ');
+        // The ways meet in the round 1448, and in 1449. Both as upstream.
+        expect(
+          diffOf(1085),
+          '[0, 361) -> [0, 361) [362, 364) -> [362, 362) '
+          '[367, 1452) -> [365, 1452)',
+        );
+        expect(
+          diffOf(1086),
+          '[0, 361) -> [0, 361) [362, 364) -> [362, 364) '
+          '[367, 1453) -> [367, 1453)',
+        );
+      });
+
+      test('knows no equal elements when the caller ends the search', () {
+        String diffOf(int rounds) {
+          final result = diff(
+            between(1, [0], 3000, first: 1000),
+            between(1, [0], 3000, first: 5000),
+            rounds: rounds,
+            pretty: false,
+          );
+          expect(result.quitEarly, true);
+          return result.changes.join(' ');
+        }
+
+        expect(diffOf(1448), '[0, 1) -> [0, 1) [2, 3002) -> [2, 3002)');
+        expect(diffOf(1449), '[0, 3002) -> [0, 3002)');
+      });
     });
 
     test('ends a pretty change at an empty line', () {
@@ -181,6 +216,8 @@ void main() {
       expect(ofLines('a|{|}||c', 'a|{|}||{|}||c'), const [
         DiffChange(4, 0, 4, 3),
       ]);
+      // It moves up only to an empty line.
+      expect(ofLines('}||}|', '}|||}|'), const [DiffChange(2, 0, 2, 1)]);
     });
 
     test('prefers the longer of two lines that both could stay', () {
@@ -207,9 +244,12 @@ void main() {
   });
 
   test('changes are equal by their values', () {
-    const change = DiffChange.between(1, 3, 4, 4);
+    // Not a constant, which would be the same object.
+    DiffChange between(int start) => .between(start, 3, 4, 4);
+    final change = between(1);
+    expect(change, between(1));
+    expect(change.hashCode, between(1).hashCode);
     expect(change, const DiffChange(1, 2, 4, 0));
-    expect(change.hashCode, const DiffChange(1, 2, 4, 0).hashCode);
     for (final other in const [
       DiffChange(0, 2, 4, 0),
       DiffChange(1, 1, 4, 0),

@@ -91,8 +91,9 @@ class const DiffSequence(
   static final _whitespace = RegExp(r'^\s*$');
 }
 
-/// How many rounds [LcsDiff] keeps its steps for. When the ways have not met until
-/// then, it divides the sequences at the point where they meet.
+/// How many rounds [LcsDiff] keeps its steps for. When the ways meet later, it
+/// divides the sequences at the point where they meet. So it does in every round
+/// when the ways have passed each other.
 const _kKeptRounds = 1448;
 
 /// For how many rounds [LcsDiff] has room at first. The room doubles.
@@ -116,7 +117,7 @@ class LcsDiff(
 
   /// Is asked after each round whether the search shall go on. Gets how far the
   /// round came in the original sequence, and how many equal elements lie on the
-  /// way there.
+  /// way there. How far it came means nothing when that number is 0.
   final bool Function(int furthestOriginalIndex, int matchLengthOfLongest)?
   _continueProcessing,
 }) {
@@ -383,7 +384,9 @@ class LcsDiff(
     // Shift changes back up until we hit empty or whitespace-only lines
     for (var i = _changes.length - 1; i >= 0; i--) {
       if (i == _changes.length) {
-        continue; // The last two were joined.
+        // The last two were joined. Upstream would throw, but no input is known
+        // that comes here.
+        continue;
       }
       final previous = i == 0 ? null : _changes[i - 1];
       _changes[i] = _shiftUp(

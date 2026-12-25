@@ -17,8 +17,8 @@ class LcsDiffScenario extends Scenario {
   Object? generate(Rng rng) {
     T some<T>(List<T> of) => of[rng.below(of.length)];
     final isLines = rng.below(2) == 0;
-    // Few different elements, so that there are many ways. Two surrogate pairs
-    // have their first or their second half in common.
+    // Few different elements, so that there are many ways. Of the surrogate pairs
+    // some have their first half in common, and some their second.
     final pool = [
       for (var i = 2 + rng.below(6); i > 0; i--)
         isLines
@@ -33,16 +33,18 @@ class LcsDiffScenario extends Scenario {
                 'd',
                 '😀',
                 '😃',
+                '\u{1fa00}',
                 '𫔍',
                 '\ud83d',
                 '\n',
               ]),
     ];
     // From about 3000 differences on the search is divided.
-    final isLong = !isLines && rng.below(500) == 0;
+    final isLong = rng.below(300) == 0;
     final size = isLong ? 3000 : some(const [4, 10, 25, 60]);
     List<String> sequence() => [
-      for (var i = size ~/ 2 + rng.below(size); i >= 0; i--) some(pool),
+      if (isLines || rng.below(20) != 0)
+        for (var i = size ~/ 2 + rng.below(size); i >= 0; i--) some(pool),
     ];
     final original = sequence();
     final modified = [
@@ -59,9 +61,12 @@ class LcsDiffScenario extends Scenario {
           },
     ];
     return {
-      'original': original,
+      'original': original.isEmpty ? [''] : original,
       'modified': modified.isEmpty ? [''] : modified,
       'isLines': isLines,
+      // Whether a change must not end with lines that are only equal when they
+      // are trimmed.
+      'isStrict': rng.below(4) != 0,
       // After how many rounds the search ends.
       'rounds': rng.below(3) == 0 ? rng.below(isLong ? 2000 : 12) : null,
     };
@@ -74,6 +79,7 @@ class LcsDiffScenario extends Scenario {
     final original = elements('original');
     final modified = elements('modified');
     final isLines = input['isLines']! as bool;
+    final isStrict = input['isStrict']! as bool;
     final rounds = input['rounds'] as int?;
 
     final numbers = <String, int>{};
@@ -88,7 +94,7 @@ class LcsDiffScenario extends Scenario {
             numbers.putIfAbsent(text, () => numbers.length),
         ]),
         texts,
-        elements,
+        isStrict ? elements : null,
       );
     }
 
@@ -102,6 +108,8 @@ class LcsDiffScenario extends Scenario {
             continueProcessing: rounds == null
                 ? null
                 : (furthest, matchLength) {
+                    // Without an equal element the first number means
+                    // nothing, see port/notes/diff.md.
                     matches.add(matchLength == 0 ? 0 : [furthest, matchLength]);
                     return matches.length <= rounds;
                   },

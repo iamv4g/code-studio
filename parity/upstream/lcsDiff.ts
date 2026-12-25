@@ -5,12 +5,13 @@ interface Input {
 	original: string[];
 	modified: string[];
 	isLines: boolean;
+	isStrict: boolean;
 	rounds: number | null;
 }
 
-export function lcsDiff({ original, modified, isLines, rounds }: Input): unknown {
+export function lcsDiff({ original, modified, isLines, isStrict, rounds }: Input): unknown {
 	const sequence = (elements: string[]): ISequence => isLines
-		? { getElements: () => elements.map(line => line.replace(/^[ \t]+|[ \t]+$/g, '')), getStrictElement: index => elements[index] }
+		? { getElements: () => elements.map(line => line.replace(/^[ \t]+|[ \t]+$/g, '')), ...isStrict && { getStrictElement: (index: number) => elements[index] } }
 		: new StringDiffSequence(elements.join(''));
 	return [
 		...[false, true].map(pretty => {
