@@ -20,6 +20,7 @@ import { cursors } from './cursors.js';
 import { debounce } from './debounce.js';
 import { editOperation } from './editOperation.js';
 import { editStack } from './editStack.js';
+import { editorLayout } from './editorLayout.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
@@ -101,6 +102,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	debounce,
 	editOperation,
 	editStack,
+	editorLayout,
 	eolCounter,
 	errors,
 	event,
