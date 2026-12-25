@@ -305,6 +305,8 @@ class LineProjections(
       final bool changed;
       if (range == null || range.from > end) {
         changed = !block.isVisible && block.setHidden((_) => false);
+      } else if (range.from <= start && range.to >= end) {
+        changed = !block.isHidden && block.setHidden((_) => true);
       } else {
         var current = next;
         changed = block.setHidden((i) {
