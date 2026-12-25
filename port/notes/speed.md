@@ -79,6 +79,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **What the whole view model does,** see its table. *A scroll by one line* takes 1.9 to 2.5 times as long on the VM and 1.7 to 1.9 on the web, up to 3 µs more for each picture. On the VM 2.5 to 2.9 µs are one timer: after a pause the tokens of the lines that can be seen are looked at again, and each scroll starts this pause anew. Idea, not tried: a pause that begins again only moves its end, and the timer that runs looks at the end when it fires and waits for the rest. For that it needs a clock, and tests with a clock of their own, as those of Flutter, do not move a `Stopwatch`. *To set the same regions again* takes 15 to 30 times as long, up to 0.23 ms more on the VM and 0.35 on the web with 2000 regions: upstream looks only whether the regions are the same and not whether the lines agree. It happens after a pause that follows an edit of whole lines, and not for each key. *On the web* a letter takes 1.2 to 1.3 times as long, up to 5 µs more, and to move a cursor 1.7 to 1.8 times, 0.7 µs more. A scroll far away takes 1.2 to 1.4 times as long there, up to 8 µs more, and up to 1.2 on the VM. To fold in 100 lines takes 1.7 times, 4 µs more, and to fold many 1.4 times, 5 µs more. No profile yet of the web.
 - **To draw a line without HTML, on the VM,** 1.1 times as long as upstream with its HTML, in Vietnamese and Chinese 1.3 to 1.4 times: up to 54 µs more for a whole view, and 1.7 ms more for one with lines of 10000 characters, which takes 14 in upstream. On the web it is faster in all rows. See "What a line draws".
 - **To draw very long lines as HTML, on the web,** 2.6 times as long: 37 ms for 50 lines of 10000 characters, where a third is for the parts. Shorter lines take 0.8 to 1.2 times as long. It has no profile yet. It concerns the view for the web, which comes later. On the VM the HTML takes up to 2.2 times as long, but no view draws HTML there.
+- **To match a path with a pattern such as `**/src/*/l*.dart`, on the web:** 1.5 to 1.6 times as long as the regular expression of upstream, 0.1 µs more. Two forms of the table of states took the same time. A registry asks once for a text and keeps the answer, so that nobody waits for it.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -733,3 +734,38 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 1000 cursors: type a pair | 14262.4 | 7916.3 | 11272.5 | 0.56 | 0.79 |
 | 100000 lines, 1000 cursors: Enter and a letter | 208992.9 | 14704.8 | 17428.0 | 0.07 | 0.08 |
 | 100000 lines, 1000 cursors: delete a character | 8748.8 | 4904.6 | 6747.6 | 0.56 | 0.77 |
+
+### Providers for a text
+
+`language_features`, median of 3 runs. A row of patterns matches one path of 63 characters, or of 290 in 40 folders. "In turn" asks for two texts one after the other, as with two editors beside each other.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| `**/*.dart` | 143.9 | 8.6 | 9.8 | 0.06 | 0.07 |
+| `**/lines.dart` | 162.9 | 14.8 | 17.4 | 0.09 | 0.11 |
+| `**/view/lines.dart` | 168.1 | 21.4 | 32.7 | 0.13 | 0.19 |
+| `**/*.{ts,js,dart}` | 245.4 | 27.2 | 33.8 | 0.11 | 0.14 |
+| `**/lib/**/*.dart` | 211.0 | 179.1 | 316.0 | 0.85 | 1.50 |
+| `**/src/*/l*.dart` | 198.6 | 178.6 | 315.4 | 0.90 | 1.59 |
+| `**/l[a-z]nes.*` | 206.4 | 179.7 | 316.3 | 0.87 | 1.53 |
+| no match, `**/test/**/*_test.dart` | 295.4 | 179.2 | 313.1 | 0.61 | 1.06 |
+| no match, 3 times `**` in 40 folders | 19565.4 | 765.3 | 1490.6 | 0.04 | 0.08 |
+| first match of a new pattern | 25804.6 | 10614.0 | 12039.0 | 0.41 | 0.47 |
+| 1 provider, ordered for 1 text | 27.4 | 8.2 | 4.9 | 0.30 | 0.18 |
+| 1 provider, has and all for 1 text | 42.1 | 18.0 | 6.7 | 0.43 | 0.16 |
+| 1 provider, ordered for 2 texts in turn | 50.6 | 22.9 | 23.5 | 0.45 | 0.46 |
+| 1 provider, has and all for 2 texts in turn | 77.0 | 33.1 | 36.1 | 0.43 | 0.47 |
+| 1 provider, one more and away again | 36.3 | 23.8 | 36.2 | 0.66 | 1.00 |
+| 10 providers, ordered for 1 text | 45.9 | 8.1 | 7.8 | 0.18 | 0.17 |
+| 10 providers, has and all for 1 text | 77.0 | 18.2 | 20.1 | 0.24 | 0.26 |
+| 10 providers, ordered for 2 texts in turn | 769.5 | 23.1 | 26.8 | 0.03 | 0.03 |
+| 10 providers, has and all for 2 texts in turn | 804.4 | 33.3 | 36.2 | 0.04 | 0.05 |
+| 10 providers, one more and away again | 41.2 | 23.6 | 36.7 | 0.57 | 0.89 |
+| 100 providers, ordered for 1 text | 292.8 | 8.2 | 10.2 | 0.03 | 0.03 |
+| 100 providers, has and all for 1 text | 425.6 | 17.8 | 20.0 | 0.04 | 0.05 |
+| 100 providers, ordered for 2 texts in turn | 8810.5 | 23.3 | 27.6 | 0.00 | 0.00 |
+| 100 providers, has and all for 2 texts in turn | 8819.1 | 33.3 | 37.3 | 0.00 | 0.00 |
+| 100 providers, one more and away again | 57.1 | 23.6 | 36.6 | 0.41 | 0.64 |
+
+- A pattern with `*` between other parts was 4 to 9 times as slow on the VM and 8 to 15 times on the web while the port followed all ways again for each path. Now it remembers where each character led.
+- Upstream keeps the answer for one text only. The port keeps those for 8.

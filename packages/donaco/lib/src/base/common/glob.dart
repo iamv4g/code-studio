@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'char_code.dart';
 import 'extpath.dart';
@@ -292,9 +293,8 @@ enum _Op {
 ///
 /// [matches] follows all ways through them at the same time, one character of
 /// the path after the other. A regular expression that goes back and tries the
-/// next way can take a time that nobody waits for. The places that it reaches
-/// together are a [_State], which remembers the state after each character, so
-/// that the next path only looks it up.
+/// next way can take a time that nobody waits for. It remembers where each
+/// character led, so that the next path only looks it up.
 class _Program._({required final bool _ignoreCase}) {
   /// Upstream makes a regular expression of the pattern and gives up when it is
   /// longer than this.
@@ -508,11 +508,25 @@ class _Program._({required final bool _ignoreCase}) {
   static int _lengthOf(int code) =>
       RegExp.escape(String.fromCharCode(code)).length;
 
-  /// The states that were needed so far, by their places.
-  final Map<String, _State> _states = {};
-  _State? _start;
+  // A state is a number. It stands for all places that the program reaches
+  // together with some text.
+  static const _unknown = 0;
 
-  /// How many steps the states know.
+  /// The state of a text with which nothing begins that matches.
+  static const _dead = 1;
+
+  /// The state that follows each state with each of the first 128 characters, in
+  /// one table for all states.
+  Uint16List _next = Uint16List(16 * 128);
+
+  /// The same for the other characters.
+  final Map<(int, int), int> _nextOfOthers = {};
+
+  /// The instructions of each state that wait for the next character, in their
+  /// order.
+  final List<List<int>> _places = [const [], const []];
+  final Map<String, int> _states = {'': _dead};
+  int _start = _unknown;
   int _knownSteps = 0;
 
   /// With more the program forgets all states and starts again, because some
@@ -520,56 +534,72 @@ class _Program._({required final bool _ignoreCase}) {
   static const _maxKnownSteps = 4096;
 
   bool matches(String path) {
-    var state = _start ??= _createStart();
-    for (var i = 0; i < path.length; i++) {
+    if (_start == _unknown) {
+      final places = <int>{};
+      _reach(0, places);
+      _start = _stateOf(places);
+    }
+    var state = _start;
+    var table = _next;
+    final length = path.length;
+    for (var i = 0; i < length; i++) {
       final code = path.codeUnitAt(i);
-      state =
-          (code < 128 ? state.ascii[code] : state.others[code]) ??
-          _addStep(state, code);
-      if (state.places.isEmpty) {
+      var next = code < 128
+          ? table[state * 128 + code]
+          : _nextOfOthers[(state, code)] ?? _unknown;
+      if (next == _unknown) {
+        next = _addStep(state, code);
+        table = _next;
+      }
+      if (next == _dead) {
         return false;
       }
+      state = next;
     }
-    return state.isEnd;
+    return _ops[_places[state].last] == .end;
   }
 
-  _State _createStart() {
+  /// Finds the state after [state] with the character [code].
+  int _addStep(int state, int code) {
     final places = <int>{};
-    _reach(0, places);
-    return _stateOf(places);
-  }
-
-  _State _addStep(_State state, int code) {
-    if (_knownSteps == _maxKnownSteps) {
-      _states.clear();
-      _start = null;
-      _knownSteps = 0;
-    }
-    _knownSteps++;
-    final places = <int>{};
-    for (final place in state.places) {
+    for (final place in _places[state]) {
       if (_fits(place, code)) {
         _reach(place + 1, places);
       }
     }
+    if (_knownSteps == _maxKnownSteps) {
+      _knownSteps = 0;
+      _start = _unknown;
+      _states
+        ..clear()
+        ..[''] = _dead;
+      _places.length = 2;
+      _next = Uint16List(16 * 128);
+      _nextOfOthers.clear();
+      return _stateOf(places);
+    }
+    _knownSteps++;
     final next = _stateOf(places);
     if (code < 128) {
-      state.ascii[code] = next;
+      _next[state * 128 + code] = next;
     } else {
-      state.others[code] = next;
+      _nextOfOthers[(state, code)] = next;
     }
     return next;
   }
 
-  _State _stateOf(Set<int> reached) {
+  int _stateOf(Set<int> reached) {
     final places = [
       for (final place in reached)
         if (_ops[place] != .split && _ops[place] != .jump) place,
     ]..sort();
-    return _states[String.fromCharCodes(places)] ??= _State(
-      places,
-      isEnd: places.isNotEmpty && _ops[places.last] == .end,
-    );
+    return _states.putIfAbsent(String.fromCharCodes(places), () {
+      _places.add(places);
+      if (_places.length * 128 > _next.length) {
+        _next = Uint16List(_next.length * 2)..setAll(0, _next);
+      }
+      return _places.length - 1;
+    });
   }
 
   /// Whether the instruction at [place] takes the character [code].
@@ -604,21 +634,6 @@ class _Program._({required final bool _ignoreCase}) {
       }
     }
   }
-}
-
-/// All places in a [_Program] that some way through it reaches with the same
-/// text.
-class _State(
-  /// The instructions that wait for the next character, in their order. Without
-  /// any no longer text matches.
-  final List<int> places, {
-
-  /// Whether the text matches.
-  required final bool isEnd,
-}) {
-  /// Where a character leads, as far as it was asked.
-  final List<_State?> ascii = List.filled(128, null);
-  late final Map<int, _State> others = {};
 }
 
 /// The characters between `[` and `]`.
