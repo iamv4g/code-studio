@@ -33,6 +33,7 @@ import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
 import 'scenarios/language_registry.dart';
 import 'scenarios/language_supports.dart';
+import 'scenarios/lcs_diff.dart';
 import 'scenarios/lifecycle.dart';
 import 'scenarios/line_breaks.dart';
 import 'scenarios/line_edit.dart';
@@ -125,6 +126,7 @@ const scenarios = <Scenario>[
   LanguageFeaturesScenario(),
   LanguageRegistryScenario(),
   LanguageSupportsScenario(),
+  LcsDiffScenario(),
   LifecycleScenario(),
   GlyphLanesScenario(),
   LineBreaksScenario(),
