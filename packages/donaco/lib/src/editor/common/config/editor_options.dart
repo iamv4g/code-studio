@@ -3,8 +3,12 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
+import '../../../base/common/scrollable.dart';
+import '../../../base/common/uint.dart';
+import '../../../platform/accessibility/common/accessibility.dart';
 import '../core/word_character_classifier.dart';
 import '../core/word_helper.dart';
+import 'editor_layout_info.dart';
 import 'font_info.dart';
 
 /// Configuration options for auto closing quotes and brackets
@@ -82,23 +86,271 @@ enum RenderWhitespace {
   all,
 }
 
-/// The place and the size of the parts of an editor.
-@immutable
-class const EditorLayoutInfo({
-  /// Full editor width.
-  required final int width,
+/// Whether and where lines are wrapped.
+enum EditorWordWrap {
+  /// The lines will never wrap.
+  off,
 
-  /// Full editor height.
-  required final int height,
-}) {
+  /// The lines will wrap at the viewport width.
+  on,
+
+  /// The lines will wrap at the option `wordWrapColumn`.
+  wordWrapColumn,
+
+  /// The lines will wrap at the minimum of the viewport width and the option
+  /// `wordWrapColumn`.
+  bounded,
+}
+
+/// Takes the place of [EditorWordWrap] for a while, unless it is [inherit].
+enum EditorWordWrapOverride { off, on, inherit }
+
+/// When the controls that fold lines are shown.
+enum ShowFoldingControls { always, never, mouseover }
+
+/// The numbers in front of the lines.
+@immutable
+class const EditorLineNumbers._(
+  final String _name, [
+
+  /// Gives the text for a line, if the application does.
+  final String Function(int lineNumber)? render,
+]) {
+  static const off = EditorLineNumbers._('off');
+  static const on = EditorLineNumbers._('on');
+
+  /// The distance in lines to the cursor.
+  static const relative = EditorLineNumbers._('relative');
+
+  /// Every 10 lines.
+  static const interval = EditorLineNumbers._('interval');
+
+  const new custom(String Function(int lineNumber) render)
+    : this._('custom', render);
+
   @override
   bool operator ==(Object other) =>
-      other is EditorLayoutInfo &&
-      width == other.width &&
-      height == other.height;
+      other is EditorLineNumbers &&
+      _name == other._name &&
+      render == other.render;
 
   @override
-  int get hashCode => Object.hash(width, height);
+  int get hashCode => Object.hash(_name, render);
+
+  @override
+  String toString() => 'EditorLineNumbers.$_name';
+}
+
+/// The width of the space between the numbers of the lines and the text.
+@immutable
+class const LineDecorationsWidth._(
+  final double _value, {
+  required final bool _isInCharacters,
+}) {
+  const new pixels(int value) : this._(value + .0, isInCharacters: false);
+
+  /// In the width of a typical character, as `1.5ch` in the settings.
+  const new characters(double value) : this._(value, isInCharacters: true);
+
+  static const _defaultPixels = 10;
+
+  int toPixels(FontInfo fontInfo) => clampedInt(
+    _isInCharacters ? _value * fontInfo.typicalHalfwidthCharacterWidth : _value,
+    _defaultPixels,
+    minimum: 0,
+    maximum: 1000,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is LineDecorationsWidth &&
+      _value == other._value &&
+      _isInCharacters == other._isInCharacters;
+
+  @override
+  int get hashCode => Object.hash(_value, _isInCharacters);
+
+  @override
+  String toString() => _isInCharacters ? '${_value}ch' : '$_value';
+}
+
+/// The value of an option with several parts.
+///
+/// As a value it sets all of them. To change only some, read an
+/// [EditorOptions.fromJson] with these.
+@immutable
+abstract class const _Parts() {
+  /// The parts by their names in the settings.
+  Map<String, Object> get _parts;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Parts &&
+      runtimeType == other.runtimeType &&
+      const MapEquality<String, Object>().equals(_parts, other._parts);
+
+  @override
+  int get hashCode => const MapEquality<String, Object>().hash(_parts);
+
+  @override
+  String toString() => '$runtimeType$_parts';
+}
+
+/// The space above the first line and below the last one, in pixels.
+class const EditorPadding({final int top = 0, final int bottom = 0})
+    extends _Parts {
+  factory _fromSettings(_Settings settings) => EditorPadding(
+    top: settings.getInt('top', 0),
+    bottom: settings.getInt('bottom', 0),
+  );
+
+  EditorPadding _limited() =>
+      EditorPadding(top: top.clamp(0, 1000), bottom: bottom.clamp(0, 1000));
+
+  @override
+  Map<String, Object> get _parts => {'top': top, 'bottom': bottom};
+}
+
+enum MinimapSide { left, right }
+
+/// How high the minimap is.
+enum MinimapSize {
+  /// As high as its lines need, so that it may scroll.
+  proportional,
+
+  /// As high as the editor.
+  fill,
+
+  /// As high as its lines need, but never higher than the editor.
+  fit,
+}
+
+/// When the slider of the minimap is shown.
+enum MinimapShowSlider { always, mouseover }
+
+/// The minimap, a small picture of the text beside it.
+///
+/// Only what its layout needs. The rest comes with its drawing.
+class const EditorMinimapOptions({
+  final bool enabled = true,
+  final MinimapSide side = .right,
+  final MinimapSize size = .proportional,
+  final MinimapShowSlider showSlider = .mouseover,
+
+  /// Whether it has the actual text, or blocks of color.
+  final bool renderCharacters = true,
+
+  /// How many columns of a line it shows at most.
+  final int maxColumn = 120,
+
+  /// The size of its font, from 1 to 3.
+  final int scale = 1,
+}) extends _Parts {
+  static const _defaults = EditorMinimapOptions();
+
+  factory _fromSettings(_Settings settings) => EditorMinimapOptions(
+    enabled: settings.getBool('enabled', _defaults.enabled),
+    side: settings.getEnum('side', MinimapSide.values, _defaults.side),
+    size: settings.getEnum('size', MinimapSize.values, _defaults.size),
+    showSlider: settings.getEnum(
+      'showSlider',
+      MinimapShowSlider.values,
+      _defaults.showSlider,
+    ),
+    renderCharacters: settings.getBool(
+      'renderCharacters',
+      _defaults.renderCharacters,
+    ),
+    maxColumn: settings.getInt('maxColumn', _defaults.maxColumn),
+    scale: settings.getInt('scale', _defaults.scale),
+  );
+
+  EditorMinimapOptions _limited() => EditorMinimapOptions(
+    enabled: enabled,
+    side: side,
+    size: size,
+    showSlider: showSlider,
+    renderCharacters: renderCharacters,
+    maxColumn: maxColumn.clamp(1, 10000),
+    scale: scale.clamp(1, 3),
+  );
+
+  @override
+  Map<String, Object> get _parts => {
+    'enabled': enabled,
+    'side': side,
+    'size': size,
+    'showSlider': showSlider,
+    'renderCharacters': renderCharacters,
+    'maxColumn': maxColumn,
+    'scale': scale,
+  };
+}
+
+/// The scrollbars of the editor, with their sizes in pixels.
+///
+/// Only what the layout needs. The rest comes with their drawing.
+class const EditorScrollbarOptions({
+  final ScrollbarVisibility horizontal = .auto,
+
+  /// The size of the arrows, if there are any.
+  final int arrowSize = 11,
+
+  /// Whether the vertical scrollbar has arrows at its ends.
+  final bool verticalHasArrows = false,
+  final int horizontalScrollbarSize = 12,
+  final int verticalScrollbarSize = 14,
+
+  /// Whether the horizontal scrollbar takes no room behind the last line.
+  final bool ignoreHorizontalScrollbarInContentHeight = false,
+}) extends _Parts {
+  static const _defaults = EditorScrollbarOptions();
+
+  factory _fromSettings(_Settings settings) => EditorScrollbarOptions(
+    horizontal: settings.getEnum(
+      'horizontal',
+      ScrollbarVisibility.values,
+      _defaults.horizontal,
+    ),
+    arrowSize: settings.getInt('arrowSize', _defaults.arrowSize),
+    verticalHasArrows: settings.getBool(
+      'verticalHasArrows',
+      _defaults.verticalHasArrows,
+    ),
+    horizontalScrollbarSize: settings.getInt(
+      'horizontalScrollbarSize',
+      _defaults.horizontalScrollbarSize,
+    ),
+    verticalScrollbarSize: settings.getInt(
+      'verticalScrollbarSize',
+      _defaults.verticalScrollbarSize,
+    ),
+    ignoreHorizontalScrollbarInContentHeight: settings.getBool(
+      'ignoreHorizontalScrollbarInContentHeight',
+      _defaults.ignoreHorizontalScrollbarInContentHeight,
+    ),
+  );
+
+  EditorScrollbarOptions _limited() => EditorScrollbarOptions(
+    horizontal: horizontal,
+    arrowSize: arrowSize.clamp(0, 1000),
+    verticalHasArrows: verticalHasArrows,
+    horizontalScrollbarSize: horizontalScrollbarSize.clamp(0, 1000),
+    verticalScrollbarSize: verticalScrollbarSize.clamp(0, 1000),
+    ignoreHorizontalScrollbarInContentHeight:
+        ignoreHorizontalScrollbarInContentHeight,
+  );
+
+  @override
+  Map<String, Object> get _parts => {
+    'horizontal': horizontal,
+    'arrowSize': arrowSize,
+    'verticalHasArrows': verticalHasArrows,
+    'horizontalScrollbarSize': horizontalScrollbarSize,
+    'verticalScrollbarSize': verticalScrollbarSize,
+    'ignoreHorizontalScrollbarInContentHeight':
+        ignoreHorizontalScrollbarInContentHeight,
+  };
 }
 
 /// What the view knows of its surroundings, from which options are computed.
@@ -109,6 +361,21 @@ class const EnvironmentalOptions({
 
   /// Whether the platform can tell that a text was copied without a selection.
   required final bool emptySelectionClipboard,
+
+  /// How many pixels of the screen a logical pixel has.
+  final double pixelRatio = 1,
+  final AccessibilitySupport accessibilitySupport = .unknown,
+
+  /// Whether most of the text is in very long lines.
+  final bool isDominatedByLongLines = false,
+  final int viewLineCount = 1,
+
+  /// How many digits the number of the last line has.
+  final int lineNumbersDigitCount = 1,
+  final int glyphMarginDecorationLaneCount = 1,
+
+  /// Kept from one computation to the next, or null to compute anew.
+  final ComputeOptionsMemory? memory,
 });
 
 /// An option of the editor whose value is a [T].
@@ -116,6 +383,7 @@ class const EnvironmentalOptions({
 /// To add one, declare it here, and unless it is computed, give the constructor
 /// of [EditorOptions] a parameter for it. Its name is the one in the settings.
 enum EditorOption<T> {
+  accessibilitySupport<AccessibilitySupport>(_AccessibilitySupportOption()),
   autoClosingBrackets<EditorAutoClosingStrategy>(
     _EnumOption(.languageDefined, EditorAutoClosingStrategy.values),
   ),
@@ -138,6 +406,20 @@ enum EditorOption<T> {
     _EnumOption(.languageDefined, EditorAutoSurroundStrategy.values),
   ),
   columnSelection<bool>(_BoolOption(false)),
+  folding<bool>(_BoolOption(true)),
+  glyphMargin<bool>(_BoolOption(true)),
+  lineDecorationsWidth<LineDecorationsWidth>(_LineDecorationsWidthOption()),
+  lineNumbers<EditorLineNumbers>(_LineNumbersOption()),
+
+  /// The width of the numbers of the lines, in digits at the least.
+  lineNumbersMinChars<int>(_IntOption(5, minimum: 1, maximum: 300)),
+  minimap<EditorMinimapOptions>(
+    _ObjectOption(
+      EditorMinimapOptions(),
+      fromSettings: EditorMinimapOptions._fromSettings,
+      limit: _limitMinimap,
+    ),
+  ),
   stickyTabStops<bool>(_BoolOption(false)),
   copyWithSyntaxHighlighting<bool>(_BoolOption(true)),
   emptySelectionClipboard<bool>(_EmptySelectionClipboard()),
@@ -147,7 +429,33 @@ enum EditorOption<T> {
   ),
   multiCursorLimit<int>(_IntOption(10000, minimum: 1, maximum: 100000)),
   overtypeOnPaste<bool>(_BoolOption(true)),
+  padding<EditorPadding>(
+    _ObjectOption(
+      EditorPadding(),
+      fromSettings: EditorPadding._fromSettings,
+      limit: _limitPadding,
+    ),
+  ),
   readOnly<bool>(_BoolOption(false)),
+  scrollbar<EditorScrollbarOptions>(
+    _ObjectOption(
+      EditorScrollbarOptions(),
+      fromSettings: EditorScrollbarOptions._fromSettings,
+      limit: _limitScrollbar,
+    ),
+  ),
+
+  /// Whether the last line can be scrolled up to the top.
+  scrollBeyondLastLine<bool>(_BoolOption(true)),
+
+  /// How many columns the longest line can be scrolled further.
+  scrollBeyondLastColumn<int>(
+    _IntOption(4, minimum: 0, maximum: kMaxSafeSmallInteger),
+  ),
+  showFoldingControls<ShowFoldingControls>(
+    _EnumOption(.mouseover, ShowFoldingControls.values),
+  ),
+  smoothScrolling<bool>(_BoolOption(false)),
 
   /// Whether Tab goes to the next part of the application instead of being
   /// typed. Upstream also has a command for it, for all editors at once, which
@@ -158,6 +466,7 @@ enum EditorOption<T> {
   wordBreak<WordBreak>(_EnumOption(.normal, WordBreak.values)),
   wordSegmenterLocales<List<String>>(_WordSegmenterLocales()),
   wordSeparators<String>(_StringOption(kUsualWordSeparators)),
+  wordWrap<EditorWordWrap>(_EnumOption(.off, EditorWordWrap.values)),
 
   /// A line may be wrapped behind these characters.
   wordWrapBreakAfterCharacters<String>(
@@ -170,6 +479,23 @@ enum EditorOption<T> {
   /// A line may be wrapped before these characters.
   wordWrapBreakBeforeCharacters<String>(
     _StringOption('([{‘“〈《「『【〔（［｛｢£¥＄￡￥+＋'),
+  ),
+
+  wordWrapColumn<int>(
+    _IntOption(80, minimum: 1, maximum: kMaxSafeSmallInteger),
+  ),
+
+  /// Whether a sign is shown where a line is wrapped. It takes the last column.
+  wordWrapIndicator<bool>(_BoolOption(false)),
+
+  /// Takes the place of [wordWrap].
+  wordWrapOverride1<EditorWordWrapOverride>(
+    _EnumOption(.inherit, EditorWordWrapOverride.values),
+  ),
+
+  /// Takes the place of [wordWrap] and [wordWrapOverride1].
+  wordWrapOverride2<EditorWordWrapOverride>(
+    _EnumOption(.inherit, EditorWordWrapOverride.values),
   ),
 
   /// Whether a line is wrapped behind the characters `\n` inside of it, as they
@@ -234,15 +560,58 @@ abstract class const _ComputedOption<T>(super.defaultValue)
 
 class const _BoolOption(super.defaultValue) extends _OptionDefinition<bool> {
   @override
-  bool validate(Object? input) => switch (input) {
-    final bool value => value,
-    null || '' => false,
-    // treat the string 'false' as false
-    'false' => false,
-    final num value => value != 0 && !value.isNaN,
-    _ => true,
+  bool validate(Object? input) => _toBool(input);
+}
+
+bool _toBool(Object? input) => switch (input) {
+  final bool value => value,
+  null || '' => false,
+  // treat the string 'false' as false
+  'false' => false,
+  final num value => value != 0 && !value.isNaN,
+  _ => true,
+};
+
+/// An option that is an object in the settings.
+extension type const _Settings(Map<Object?, Object?> _values) {
+  bool getBool(String name, bool defaultValue) =>
+      _values.containsKey(name) ? _toBool(_values[name]) : defaultValue;
+
+  /// A whole number, which still has to be brought into its limits.
+  int getInt(String name, int defaultValue) => clampedInt(
+    _values[name],
+    defaultValue,
+    minimum: -kMaxSafeSmallInteger,
+    maximum: kMaxSafeSmallInteger,
+  );
+
+  T getEnum<T extends Enum>(String name, List<T> values, T defaultValue) =>
+      _EnumOption(defaultValue, values).validate(_values[name]);
+}
+
+/// An option with several parts.
+class const _ObjectOption<T>(
+  super.defaultValue, {
+  required final T Function(_Settings settings) _fromSettings,
+
+  /// Brings the parts into their limits.
+  required final T Function(T value) _limit,
+}) extends _OptionDefinition<T> {
+  @override
+  T validate(Object? input) => switch (input) {
+    final T value => _limit(value),
+    final Map<Object?, Object?> settings => _limit(
+      _fromSettings(_Settings(settings)),
+    ),
+    _ => defaultValue,
   };
 }
+
+EditorMinimapOptions _limitMinimap(EditorMinimapOptions value) =>
+    value._limited();
+EditorPadding _limitPadding(EditorPadding value) => value._limited();
+EditorScrollbarOptions _limitScrollbar(EditorScrollbarOptions value) =>
+    value._limited();
 
 final _integerPrefix = RegExp(r'^\s*([+-]?\d+)');
 
@@ -291,6 +660,71 @@ class const _EnumOption<T extends Enum>(
     final String name =>
       values.firstWhereOrNull((value) => value.name == name) ?? defaultValue,
     _ => defaultValue,
+  };
+}
+
+class const _AccessibilitySupportOption()
+    extends _OptionDefinition<AccessibilitySupport> {
+  this : super(.unknown);
+
+  @override
+  AccessibilitySupport validate(Object? input) => switch (input) {
+    final AccessibilitySupport value => value,
+    'off' => .disabled,
+    'on' => .enabled,
+    _ => .unknown,
+  };
+
+  @override
+  AccessibilitySupport compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    AccessibilitySupport value,
+  ) => value == .unknown ? env.accessibilitySupport : value;
+}
+
+final _characters = RegExp(r'^(\d+(?:\.\d+)?)ch$');
+
+class const _LineDecorationsWidthOption()
+    extends _OptionDefinition<LineDecorationsWidth> {
+  this : super(const .pixels(LineDecorationsWidth._defaultPixels));
+
+  @override
+  LineDecorationsWidth validate(Object? input) {
+    if (input is LineDecorationsWidth) {
+      return input;
+    }
+    final characters = input is String ? _characters.firstMatch(input) : null;
+    return characters != null
+        ? .characters(double.parse(characters[1]!))
+        : .pixels(
+            clampedInt(
+              input,
+              LineDecorationsWidth._defaultPixels,
+              minimum: 0,
+              maximum: 1000,
+            ),
+          );
+  }
+
+  @override
+  LineDecorationsWidth compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    LineDecorationsWidth value,
+  ) => .pixels(value.toPixels(env.fontInfo));
+}
+
+class const _LineNumbersOption() extends _OptionDefinition<EditorLineNumbers> {
+  this : super(.on);
+
+  @override
+  EditorLineNumbers validate(Object? input) => switch (input) {
+    final EditorLineNumbers value => value,
+    'on' => .on,
+    'relative' => .relative,
+    'interval' => .interval,
+    _ => .off,
   };
 }
 
@@ -354,13 +788,7 @@ class const _LayoutInfoOption() extends _ComputedOption<EditorLayoutInfo> {
     EnvironmentalOptions env,
     ComputedEditorOptions options,
     EditorLayoutInfo value,
-  ) => EditorLayoutInfo(
-    width: _wholePixels(env.outerWidth),
-    height: _wholePixels(env.outerHeight),
-  );
-
-  /// A size without a limit, as a parent in Flutter can give it, counts as 0.
-  static int _wholePixels(double size) => size.isFinite ? size.toInt() : 0;
+  ) => .compute(env, options);
 }
 
 /// Configuration options for the editor, as the application sets them.
@@ -369,6 +797,7 @@ class const _LayoutInfoOption() extends _ComputedOption<EditorLayoutInfo> {
 /// corrected by [validate].
 class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
   new({
+    AccessibilitySupport? accessibilitySupport,
     EditorAutoClosingStrategy? autoClosingBrackets,
     EditorAutoClosingStrategy? autoClosingComments,
     EditorAutoClosingEditStrategy? autoClosingDelete,
@@ -377,6 +806,12 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorAutoIndentStrategy? autoIndent,
     EditorAutoSurroundStrategy? autoSurround,
     bool? columnSelection,
+    bool? folding,
+    bool? glyphMargin,
+    LineDecorationsWidth? lineDecorationsWidth,
+    EditorLineNumbers? lineNumbers,
+    int? lineNumbersMinChars,
+    EditorMinimapOptions? minimap,
     bool? stickyTabStops,
     bool? copyWithSyntaxHighlighting,
     bool? emptySelectionClipboard,
@@ -384,17 +819,29 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     MultiCursorPaste? multiCursorPaste,
     int? multiCursorLimit,
     bool? overtypeOnPaste,
+    EditorPadding? padding,
     bool? readOnly,
+    EditorScrollbarOptions? scrollbar,
+    bool? scrollBeyondLastLine,
+    int? scrollBeyondLastColumn,
+    ShowFoldingControls? showFoldingControls,
+    bool? smoothScrolling,
     bool? tabFocusMode,
     bool? trimWhitespaceOnDelete,
     bool? useTabStops,
     WordBreak? wordBreak,
     List<String>? wordSegmenterLocales,
     String? wordSeparators,
+    EditorWordWrap? wordWrap,
     String? wordWrapBreakAfterCharacters,
     String? wordWrapBreakBeforeCharacters,
+    int? wordWrapColumn,
+    bool? wordWrapIndicator,
+    EditorWordWrapOverride? wordWrapOverride1,
+    EditorWordWrapOverride? wordWrapOverride2,
     bool? wrapOnEscapedLineFeeds,
   }) : this._({
+         .accessibilitySupport: ?accessibilitySupport,
          .autoClosingBrackets: ?autoClosingBrackets,
          .autoClosingComments: ?autoClosingComments,
          .autoClosingDelete: ?autoClosingDelete,
@@ -403,6 +850,12 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .autoIndent: ?autoIndent,
          .autoSurround: ?autoSurround,
          .columnSelection: ?columnSelection,
+         .folding: ?folding,
+         .glyphMargin: ?glyphMargin,
+         .lineDecorationsWidth: ?lineDecorationsWidth,
+         .lineNumbers: ?lineNumbers,
+         .lineNumbersMinChars: ?lineNumbersMinChars,
+         .minimap: ?minimap,
          .stickyTabStops: ?stickyTabStops,
          .copyWithSyntaxHighlighting: ?copyWithSyntaxHighlighting,
          .emptySelectionClipboard: ?emptySelectionClipboard,
@@ -410,15 +863,26 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .multiCursorPaste: ?multiCursorPaste,
          .multiCursorLimit: ?multiCursorLimit,
          .overtypeOnPaste: ?overtypeOnPaste,
+         .padding: ?padding,
          .readOnly: ?readOnly,
+         .scrollbar: ?scrollbar,
+         .scrollBeyondLastLine: ?scrollBeyondLastLine,
+         .scrollBeyondLastColumn: ?scrollBeyondLastColumn,
+         .showFoldingControls: ?showFoldingControls,
+         .smoothScrolling: ?smoothScrolling,
          .tabFocusMode: ?tabFocusMode,
          .trimWhitespaceOnDelete: ?trimWhitespaceOnDelete,
          .useTabStops: ?useTabStops,
          .wordBreak: ?wordBreak,
          .wordSegmenterLocales: ?wordSegmenterLocales,
          .wordSeparators: ?wordSeparators,
+         .wordWrap: ?wordWrap,
          .wordWrapBreakAfterCharacters: ?wordWrapBreakAfterCharacters,
          .wordWrapBreakBeforeCharacters: ?wordWrapBreakBeforeCharacters,
+         .wordWrapColumn: ?wordWrapColumn,
+         .wordWrapIndicator: ?wordWrapIndicator,
+         .wordWrapOverride1: ?wordWrapOverride1,
+         .wordWrapOverride2: ?wordWrapOverride2,
          .wrapOnEscapedLineFeeds: ?wrapOnEscapedLineFeeds,
        });
 
@@ -431,9 +895,24 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
             option: json[option.name],
       });
 
-  /// These options with those that [update] sets in their place.
-  EditorOptions updatedWith(EditorOptions update) =>
-      ._({..._values, ...update._values});
+  /// These options with those that [update] sets in their place. Of an option
+  /// with several parts the settings change only those that they name.
+  EditorOptions updatedWith(EditorOptions update) => ._({
+    ..._values,
+    for (final MapEntry(:key, :value) in update._values.entries)
+      key: _merge(_values[key], value),
+  });
+
+  static Object? _merge(Object? value, Object? update) {
+    final parts = value is _Parts ? value._parts : value;
+    return parts is Map<Object?, Object?> && update is Map<Object?, Object?>
+        ? {
+            ...parts,
+            for (final MapEntry(:key, :value) in update.entries)
+              key: _merge(parts[key], value),
+          }
+        : update;
+  }
 
   /// These options with the default for each of [options].
   EditorOptions without(Set<EditorOption<Object?>> options) => ._({
@@ -469,6 +948,9 @@ class ComputedEditorOptions(
     }
   }
 
+  // The option itself has computed the value. On the web the check would be a
+  // third of the time of some things that are done for each line.
+  @pragma('dart2js:as:trust')
   T get<T>(EditorOption<T> option) => _values[option.index] as T;
 
   /// What is different from [previous], or null if nothing is.

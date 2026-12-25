@@ -408,12 +408,12 @@ class LinesLayout(
       _lineHeights.getCustomLineHeights();
 
   /// Whether [verticalOffset] is below all lines.
-  bool isAfterLines(int verticalOffset) => verticalOffset > linesTotalHeight;
+  bool isAfterLines(num verticalOffset) => verticalOffset > linesTotalHeight;
 
-  bool isInTopPadding(int verticalOffset) =>
+  bool isInTopPadding(num verticalOffset) =>
       _paddingTop != 0 && verticalOffset < _paddingTop;
 
-  bool isInBottomPadding(int verticalOffset) =>
+  bool isInBottomPadding(num verticalOffset) =>
       _paddingBottom != 0 &&
       verticalOffset >= linesTotalHeight - _paddingBottom;
 

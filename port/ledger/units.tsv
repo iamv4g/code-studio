@@ -210,9 +210,9 @@ src/vs/editor/common/commands/shiftCommand.ts	donaco	verified	278	packages/donac
 src/vs/editor/common/commands/surroundSelectionCommand.ts	donaco	verified	84	packages/donaco/lib/src/editor/common/commands/surround_selection_command.dart	packages/donaco/test/editor/test/browser/commands/surround_selection_command_test.dart;packages/donaco/test/editor/test/browser/controller/cursor_test.dart	No upstream test covers it alone; own tests and the scenario indentation compare it. cursor.test.ts tests it through the controller
 src/vs/editor/common/commands/trimTrailingWhitespaceCommand.ts	donaco	verified	126	packages/donaco/lib/src/editor/common/commands/trim_trailing_whitespace_command.dart	packages/donaco/test/editor/test/browser/commands/trim_trailing_whitespace_command_test.dart	Also the scenario indentation
 src/vs/editor/common/config/diffEditor.ts	donaco	todo	41			
-src/vs/editor/common/config/editorConfiguration.ts	donaco	todo	83			
+src/vs/editor/common/config/editorConfiguration.ts	donaco	partial	83	packages/donaco/lib/src/editor/common/config/editor_configuration.dart	packages/donaco/test/editor/test/common/view_layout/view_layout_test.dart	Only options, the two events and the numbers of lines, which the files in common use. Open: the rest, with browser/config/editorConfiguration.ts, which implements it
 src/vs/editor/common/config/editorConfigurationSchema.ts	donaco	todo	438			
-src/vs/editor/common/config/editorOptions.ts	donaco	partial	7158	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only what the cursor reads, which port/notes/cursor.md lists, the options with which monospaceLineBreaksComputer.ts wraps a line, and the enums of wrappingIndent and renderWhitespace. Open: the other options, for the units that read them, and the layout of the parts of the editor in layoutInfo, for the view
+src/vs/editor/common/config/editorOptions.ts	donaco	partial	7158	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only what the cursor reads, which port/notes/cursor.md lists, the options with which monospaceLineBreaksComputer.ts wraps a line, and layoutInfo with the options that it reads; the options that viewLayout.ts reads; of minimap and scrollbar only some parts. port/notes/view_model.md lists them. Open: the other options and parts, for the units that read them
 src/vs/editor/common/config/editorZoom.ts	donaco	todo	34			
 src/vs/editor/common/config/fontInfo.ts	donaco	partial	251	packages/donaco/lib/src/editor/common/config/font_info.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only the data. Open: what makes a font of the settings, and FontInfo.equals, for the unit that measures the fonts
 src/vs/editor/common/config/fontInfoFromSettings.ts	donaco	todo	37			
@@ -287,7 +287,7 @@ src/vs/editor/common/editorAction.ts	donaco	todo	33
 src/vs/editor/common/editorCommon.ts	donaco	partial	783	packages/donaco/lib/src/editor/common/editor_common.dart	packages/donaco/test/editor/test/common/cursor/command_executor_test.dart;packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	Only ICommand with what it uses, ScrollType and the sources of a change. Open: the rest, for the units that need it
 src/vs/editor/common/editorContextKeys.ts	donaco	todo	101			
 src/vs/editor/common/editorFeatures.ts	donaco	todo	29			
-src/vs/editor/common/editorTheme.ts	donaco	todo	34			
+src/vs/editor/common/editorTheme.ts	donaco	verified	34	packages/donaco/lib/src/editor/common/editor_theme.dart	packages/donaco/test/editor/test/common/editor_theme_test.dart	
 src/vs/editor/common/encodedTokenAttributes.ts	donaco	verified	193	packages/donaco/lib/src/editor/common/encoded_token_attributes.dart	packages/donaco/test/editor/test/common/encoded_token_attributes_test.dart;packages/donaco/test/editor/test/common/core/line_tokens_test.dart	
 src/vs/editor/common/inputMode.ts	donaco	verified	27	packages/donaco/lib/src/editor/common/input_mode.dart	packages/donaco/test/editor/test/browser/controller/column_selection_paste_test.dart;packages/donaco/test/editor/test/browser/controller/cursor_test.dart;packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursor.test.ts and columnSelectionPaste.test.ts set the mode
 src/vs/editor/common/languageFeatureRegistry.ts	donaco	todo	244			
@@ -411,13 +411,13 @@ src/vs/editor/common/tokens/lineTokens.ts	donaco	verified	527	packages/donaco/li
 src/vs/editor/common/tokens/sparseMultilineTokens.ts	donaco	verified	617	packages/donaco/lib/src/editor/common/tokens/sparse_multiline_tokens.dart	packages/donaco/test/editor/test/common/tokens/sparse_multiline_tokens_test.dart;packages/donaco/test/editor/test/common/model/tokens_store_test.dart	
 src/vs/editor/common/tokens/sparseTokensStore.ts	donaco	verified	260	packages/donaco/lib/src/editor/common/tokens/sparse_tokens_store.dart	packages/donaco/test/editor/test/common/model/tokens_store_test.dart	
 src/vs/editor/common/tokens/tokenWithTextArray.ts	donaco	verified	109	packages/donaco/lib/src/editor/common/tokens/token_with_text_array.dart	packages/donaco/test/editor/test/common/tokens/token_with_text_array_test.dart	
-src/vs/editor/common/viewEventHandler.ts	donaco	todo	220			
-src/vs/editor/common/viewEvents.ts	donaco	partial	325	packages/donaco/lib/src/editor/common/view_events.dart	packages/donaco/test/editor/test/browser/controller/cursors_controller_test.dart	Only the events that the cursors send. Open: the rest, with the view model in stage 5
+src/vs/editor/common/viewEventHandler.ts	donaco	verified	220	packages/donaco/lib/src/editor/common/view_event_handler.dart	packages/donaco/test/editor/test/common/view_event_handler_test.dart	
+src/vs/editor/common/viewEvents.ts	donaco	verified	325	packages/donaco/lib/src/editor/common/view_events.dart	packages/donaco/test/editor/test/common/view_event_handler_test.dart	
 src/vs/editor/common/viewLayout/lineDecorations.ts	donaco	verified	267	packages/donaco/lib/src/editor/common/view_layout/line_decorations.dart	packages/donaco/test/editor/test/common/view_layout/line_decorations_test.dart	
 src/vs/editor/common/viewLayout/lineHeights.ts	donaco	verified	521	packages/donaco/lib/src/editor/common/view_layout/line_heights.dart	packages/donaco/test/editor/test/common/view_layout/line_heights_test.dart	
 src/vs/editor/common/viewLayout/linePart.ts	donaco	verified	36	packages/donaco/lib/src/editor/common/view_layout/line_part.dart	packages/donaco/test/editor/test/common/view_layout/line_part_test.dart	
 src/vs/editor/common/viewLayout/linesLayout.ts	donaco	verified	920	packages/donaco/lib/src/editor/common/view_layout/lines_layout.dart	packages/donaco/test/editor/test/common/view_layout/lines_layout_test.dart	
-src/vs/editor/common/viewLayout/viewLayout.ts	donaco	todo	493			
+src/vs/editor/common/viewLayout/viewLayout.ts	donaco	verified	493	packages/donaco/lib/src/editor/common/view_layout/view_layout.dart	packages/donaco/test/editor/test/common/view_layout/view_layout_test.dart	
 src/vs/editor/common/viewLayout/viewLineRenderer.ts	donaco	verified	1267	packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	packages/donaco/test/editor/test/common/view_layout/view_line_renderer_test.dart	The HTML is written in view_line_html.dart
 src/vs/editor/common/viewLayout/viewLinesViewportData.ts	donaco	todo	87			
 src/vs/editor/common/viewModel.ts	donaco	partial	453	packages/donaco/lib/src/editor/common/view_model.dart	packages/donaco/test/editor/test/browser/view_model/model_line_projection_test.dart	Only ViewLineData, and of IViewModel what the text model and the commands of the cursors use. Open: the rest of IViewModel and the other classes, each with the unit that makes them, up to viewModelImpl.ts
@@ -433,7 +433,7 @@ src/vs/editor/common/viewModel/viewModelDecoration.ts	donaco	verified	79	package
 src/vs/editor/common/viewModel/viewModelDecorations.ts	donaco	todo	193			
 src/vs/editor/common/viewModel/viewModelImpl.ts	donaco	todo	1479			
 src/vs/editor/common/viewModel/viewModelLines.ts	donaco	todo	1306			
-src/vs/editor/common/viewModelEventDispatcher.ts	donaco	partial	591	packages/donaco/lib/src/editor/common/view_model_event_dispatcher.dart	packages/donaco/test/editor/test/browser/controller/cursors_controller_test.dart	Only the collector and the events of the cursors and their edits. Open: the dispatcher and the rest of the events, with the view model in stage 5
+src/vs/editor/common/viewModelEventDispatcher.ts	donaco	partial	591	packages/donaco/lib/src/editor/common/view_model_event_dispatcher.dart	packages/donaco/test/editor/test/browser/controller/cursors_controller_test.dart	Only the collector, the events of the cursors and their edits, and ContentSizeChangedEvent. Open: the dispatcher, merging events and the rest of them, with viewModelImpl.ts
 src/vs/editor/contrib/anchorSelect/browser/anchorSelect.ts	tbd	todo	179			
 src/vs/editor/contrib/bracketMatching/browser/bracketMatching.ts	tbd	todo	429			
 src/vs/editor/contrib/caretOperations/browser/caretOperations.ts	tbd	todo	62			
@@ -726,6 +726,7 @@ src/vs/editor/standalone/common/monarch/monarchTypes.ts	-	skip	148			Embedding A
 src/vs/editor/standalone/common/standaloneTheme.ts	-	skip	42			Embedding API of the web build
 src/vs/editor/standalone/common/themes.ts	-	skip	271			Embedding API of the web build
 src/vs/nls.ts	donaco	partial	250	packages/donaco/lib/src/nls.dart	packages/donaco/test/base/test/common/nls_test.dart	Open: localize2 and getNLSLanguage, for the first unit that uses them. The files of a language pack are left to the application; see port/notes/platform.md
+src/vs/platform/accessibility/common/accessibility.ts	donaco	partial	57	packages/donaco/lib/src/platform/accessibility/common/accessibility.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only the enum AccessibilitySupport. Open: IAccessibilityService, for the first unit that uses it
 src/vs/platform/dialogs/common/dialogs.ts	donaco	partial	647	packages/donaco/lib/src/platform/dialogs/common/dialogs.dart		Only confirm and prompt of IDialogService. Open: the rest, for the units that need it
 src/vs/platform/notification/common/notification.ts	donaco	partial	508	packages/donaco/lib/src/platform/notification/common/notification.dart		Only warn and error of INotificationService. Open: the rest, for the units that need it
 src/vs/platform/theme/common/colorRegistry.ts	donaco	partial	19	packages/donaco/lib/src/platform/theme/common/color_registry.dart	packages/donaco/test/platform/theme/test/common/colors_test.dart	Open: the rest of the exported files, see their rows. No file in scope uses the colors of chartsColors.ts, confettiColors.ts and searchColors.ts

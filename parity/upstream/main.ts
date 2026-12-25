@@ -20,6 +20,7 @@ import { cursors } from './cursors.js';
 import { debounce } from './debounce.js';
 import { editOperation } from './editOperation.js';
 import { editStack } from './editStack.js';
+import { editorLayout } from './editorLayout.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
@@ -69,6 +70,7 @@ import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
 import { uri } from './uri.js';
 import { viewDecorations } from './viewDecorations.js';
+import { viewLayout } from './viewLayout.js';
 import { viewLineRenderer } from './viewLineRenderer.js';
 import { glyphLanes, overviewZones } from './viewMargins.js';
 import { words } from './words.js';
@@ -101,6 +103,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	debounce,
 	editOperation,
 	editStack,
+	editorLayout,
 	eolCounter,
 	errors,
 	event,
@@ -159,6 +162,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	unicode,
 	uri,
 	viewDecorations,
+	viewLayout,
 	viewLineRenderer,
 	words,
 };

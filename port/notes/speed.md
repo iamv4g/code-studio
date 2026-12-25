@@ -213,6 +213,21 @@ Three rows are behind upstream. To scroll in plain lines takes 0.1 µs more on t
 
 Before the heights moved with the lines, but were computed anew after each edit, a line took 60920 ns on the VM with a height on every 100th line and 658674 with one on every 10th.
 
+### The layout of the view
+
+`view_layout`, three runs on 2026-12-25, medians in ns. "Scroll" goes to another place and asks for its lines, "a line" is Enter or its undo with the size of the content, "a longer line" is a line that is measured and is the longest one.
+
+| | Upstream | VM | Web |
+|---|---:|---:|---:|
+| 100 lines: scroll | 307 | 400 | 284 |
+| 100 lines: a line | 579 | 507 | 362 |
+| 100 lines: a longer line | 97 | 113 | 150 |
+| 100000 lines: scroll | 554 | 530 | 363 |
+| 100000 lines: a line | 733 | 551 | 368 |
+| 100000 lines: a longer line | 106 | 111 | 145 |
+
+Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longer line, by 0.02 µs on the VM and 0.05 µs on the web. Why was not looked into further: they are asked for once in a picture of 16 ms or once for a line that is measured. The longer line took 0.21 µs on the web before the option was read without a check of its type; a list of three numbers that went away before gained little.
+
 ### Text buffer, before the change of the change buffer
 
 2026-12-24, `text_buffer`, load 3.24 before and 3.15 after, spread up to 10%.

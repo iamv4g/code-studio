@@ -7,16 +7,38 @@ import { computeOptions, createConfigurations, createModel, EditorOption } from 
 
 /** The options that the port has, in its order. */
 const settable = [
-	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
-	'autoIndent', 'autoSurround', 'columnSelection', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
-	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'readOnly', 'tabFocusMode',
+	'accessibilitySupport', 'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
+	'autoIndent', 'autoSurround', 'columnSelection', 'folding', 'glyphMargin', 'lineDecorationsWidth', 'lineNumbers',
+	'lineNumbersMinChars', 'minimap', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
+	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'readOnly', 'scrollbar',
+	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling', 'tabFocusMode',
 	'trimWhitespaceOnDelete', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
-	'wordWrapBreakAfterCharacters', 'wordWrapBreakBeforeCharacters', 'wrapOnEscapedLineFeeds',
+	'wordWrap', 'wordWrapBreakAfterCharacters', 'wordWrapBreakBeforeCharacters', 'wordWrapColumn', 'wordWrapIndicator',
+	'wordWrapOverride1', 'wordWrapOverride2', 'wrapOnEscapedLineFeeds',
 ] as const;
 const ported = [...settable, 'fontInfo', 'layoutInfo'] as const;
 
 /** The names of `EditorAutoIndentStrategy`, which upstream computes from the names. */
 const autoIndents = ['none', 'keep', 'brackets', 'advanced', 'full'];
+
+/** The value of an option as the port gives it. Of an object it has these parts. */
+function describe(options: IComputedEditorOptions, name: typeof settable[number]): unknown {
+	const value = options.get(EditorOption[name]);
+	const pick = (...parts: string[]) => parts.map(part => (value as unknown as Record<string, unknown>)[part]);
+	switch (name) {
+		case 'accessibilitySupport': return ['unknown', 'disabled', 'enabled'][value as number];
+		case 'autoIndent': return autoIndents[value as number];
+		case 'lineNumbers': return ['off', 'on', 'relative', 'interval'][options.get(EditorOption.lineNumbers).renderType];
+		case 'minimap': return pick('enabled', 'side', 'size', 'showSlider', 'renderCharacters', 'maxColumn', 'scale');
+		case 'padding': return pick('top', 'bottom');
+		case 'scrollbar': return [
+			// The values of the enum ScrollbarVisibility
+			['auto', 'hidden', 'visible'][options.get(EditorOption.scrollbar).horizontal - 1],
+			...pick('ignoreHorizontalScrollbarInContentHeight', 'arrowSize', 'verticalHasArrows', 'horizontalScrollbarSize', 'verticalScrollbarSize'),
+		];
+		default: return value;
+	}
+}
 
 interface Input {
 	before: Record<string, unknown>;
@@ -66,12 +88,9 @@ export function cursorConfiguration(input: Input): unknown {
 	const font = options.get(EditorOption.fontInfo);
 	const columns = Array.from({ length: model.getLineMaxColumn(1) }, (_, i) => i + 1);
 	const result = [
-		settable.map(name => name === 'autoIndent' ? autoIndents[options.get(EditorOption[name])] : options.get(EditorOption[name])),
+		settable.map(name => describe(options, name)),
 		[layout.width, layout.height, font.lineHeight, font.fontFamily],
-		// The port has only these two of the layout. The others also follow the font.
-		ported.map(name => name === 'layoutInfo'
-			? (['width', 'height'] as const).some(side => layout[side] !== changed.get(EditorOption.layoutInfo)[side])
-			: event !== null && event.hasChanged(EditorOption[name])),
+		ported.map(name => event !== null && event.hasChanged(EditorOption[name])),
 		// Upstream leaves stickyTabStops out, which the port does not; see port/notes/cursor.md.
 		event !== null && (CursorConfiguration.shouldRecreate(event) || event.hasChanged(EditorOption.stickyTabStops)),
 		[

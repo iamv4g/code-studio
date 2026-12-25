@@ -31,6 +31,13 @@ class CursorConfigurationScenario extends Scenario {
       <Object?>['vi', 1, 'not a locale', 'ja'],
     ],
     <Object?>['ja'],
+    ...[
+      {'enabled': false, 'size': 'fit', 'maxColumn': 60},
+      {'top': 7, 'horizontal': 'hidden', 'scale': 2},
+      {'ignoreHorizontalScrollbarInContentHeight': true},
+      {'top': 'x', 'bottom': -1, 'verticalHasArrows': 'true', 'arrowSize': 4},
+    ],
+    ...['wordWrapColumn', 'bounded', 'inherit', 'off', 'on', 'relative', '2ch'],
   ];
 
   static const _pairs = [
@@ -155,7 +162,7 @@ class CursorConfigurationScenario extends Scenario {
       final result = [
         [
           for (final option in EditorOption.values)
-            if (!option.isComputed) _describe(options.get(option)),
+            if (!option.isComputed) _describeOption(options, option),
         ],
         [layout.width, layout.height, font.lineHeight, font.fontFamily],
         [
@@ -223,6 +230,33 @@ class CursorConfigurationScenario extends Scenario {
       WordCharacterClassifier.createSegmenter = previous;
     }
   }
+
+  static Object? _describeOption(
+    ComputedEditorOptions options,
+    EditorOption<Object?> option,
+  ) => switch (options.get(option)) {
+    final LineDecorationsWidth width => width.toPixels(options.get(.fontInfo)),
+    final EditorMinimapOptions minimap => [
+      minimap.enabled,
+      minimap.side.name,
+      minimap.size.name,
+      minimap.showSlider.name,
+      minimap.renderCharacters,
+      minimap.maxColumn,
+      minimap.scale,
+    ],
+    EditorPadding(:final top, :final bottom) => [top, bottom],
+    final EditorScrollbarOptions scrollbar => [
+      scrollbar.horizontal.name,
+      scrollbar.ignoreHorizontalScrollbarInContentHeight,
+      scrollbar.arrowSize,
+      scrollbar.verticalHasArrows,
+      scrollbar.horizontalScrollbarSize,
+      scrollbar.verticalScrollbarSize,
+    ],
+    final EditorLineNumbers numbers => '$numbers'.split('.').last,
+    final value => _describe(value),
+  };
 
   static Object? _describe(Object? value) => value is Enum ? value.name : value;
 }

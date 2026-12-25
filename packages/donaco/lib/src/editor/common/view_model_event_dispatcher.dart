@@ -15,9 +15,20 @@ class ViewModelEventsCollector() {
 
 /// Something that the editor tells others.
 ///
-/// Only what the edits and moves of the cursors lead to. The rest comes with the
-/// view model.
+/// Only what the edits and moves of the cursors lead to, and the size of the
+/// content. The rest comes with the view model.
 sealed class const OutgoingViewModelEvent();
+
+/// The text is wider, narrower, higher or lower than before.
+class const ContentSizeChangedEvent({
+  required final int _oldContentWidth,
+  required final int _oldContentHeight,
+  required final int contentWidth,
+  required final int contentHeight,
+}) extends OutgoingViewModelEvent {
+  bool get contentWidthChanged => contentWidth != _oldContentWidth;
+  bool get contentHeightChanged => contentHeight != _oldContentHeight;
+}
 
 class const CursorStateChangedEvent({
   /// Null if the text was replaced as a whole.

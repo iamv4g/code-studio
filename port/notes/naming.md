@@ -258,6 +258,9 @@ To find the Dart form of an upstream call:
 | `IEditorOptions` | `EditorOptions(readOnly: true)`, or `EditorOptions.fromJson(settings)` |
 | `'languageDefined'` of `EditorAutoClosingStrategy` and the other texts of options | `.languageDefined`: enum values of the same name |
 | `EditorOptions.multiCursorPaste` `'spread' \| 'full'` | `MultiCursorPaste` |
+| `lineNumbers: 'on'` or a function, `{ renderType, renderFn }` | `EditorLineNumbers.on`, `.custom(render)` |
+| `lineDecorationsWidth: 10` or `'1.5ch'` | `LineDecorationsWidth.pixels(10)`, `.characters(1.5)` |
+| `EditorLayoutInfoComputer.computeLayout(options, env)` | `EditorLayoutInfo.compute(env, options)` |
 | `new ConfigurationChangedEvent(values)` after comparing in `editorConfiguration.ts` | `options.changesFrom(previous)`, null if nothing changed |
 | `InputMode.getInputMode()`, `setInputMode('overtype')`, `onDidChangeInputMode` | `globalInputMode.mode`, `globalInputMode.mode = .overtype`, `globalInputMode.onDidChange`; `InputMode` is the enum |
 | `new CursorConfiguration(languageId, modelOptions, configuration, service)` | `CursorConfiguration(languageId, modelOptions, options, service)` |
@@ -300,6 +303,16 @@ To find the Dart form of an upstream call:
 | `cursors.type(events, text, source?)` and the others whose source can be missing | the source is always given: `kKeyboardSource`, `kProgramSource` or a text |
 | `CoreEditingCommands.DeleteLeft.runCoreEditingCommand(editor, viewModel, args)` | `CoreEditingCommands.deleteLeft.execute(editor, null)` |
 | `new ViewRevealRangeRequestEvent(source, minimal, range, selections, ...)` | `ViewRevealRangeRequestEvent`, or `ViewRevealSelectionsRequestEvent` for selections |
+| `onLinesChanged(e)` and the other 17 methods of `ViewEventHandler` | `handleEvent(event)` with a switch |
+| `handler.shouldRender()`, `setShouldRender()` | `handler.shouldRender`, `forceShouldRender()` |
+| `new ViewDecorationsChangedEvent(null)`, `new ViewDecorationsChangedEvent(e)` | `ViewDecorationsChangedEvent.all()`, `ViewDecorationsChangedEvent.ofModel(event)` |
+| `new ViewLinesDeletedEvent(from, to)` and the others about lines | `ViewLinesDeletedEvent(fromLineNumber: from, toLineNumber: to)` |
+| `new Viewport(top, left, width, height)` | `(top: ..., left: ..., width: ..., height: ...)`, a record |
+| `viewLayout.setMaxLineWidth(width)`, `setOverlayWidgetsMinWidth(width)` | `viewLayout.maxLineWidth = width`, `overlayWidgetsMinWidth = width` |
+| `viewLayout.changeSpecialLineHeights(callback)` | `viewLayout.changeLineHeights(callback)` |
+| `viewLayout.setScrollPosition({ scrollTop }, ScrollType.Smooth)` | `viewLayout.setScrollPosition(.smooth, scrollTop: scrollTop)` |
+| `configuration.setModelLineCount(count)`, `setViewLineCount(count)` | `configuration.modelLineCount = count`, `viewLineCount = count` |
+| `theme.update(value)` of `EditorTheme` | `theme.value = value` |
 | `helper.getInverseEditOperations()`, `command.insertsAutoWhitespace?` | `helper.inverseEditOperations`, `command.insertsAutoWhitespace`, never null |
 | `new LinePart(end, type, metadata, containsRTL)`, `LinePartMetadata.PSEUDO_AFTER` | `LinePart(end, type, metadata, containsRtl: ...)`, `LinePartMetadata.pseudoAfter` |
 | `isModelDecorationVisible(model, decoration)`, `isModelDecorationInComment`, `isModelDecorationInString` | `decoration.isVisibleIn(model)`, `isInComment`, `isInString` |
