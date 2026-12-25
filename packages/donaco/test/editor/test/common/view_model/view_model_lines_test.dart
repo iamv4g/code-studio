@@ -464,7 +464,8 @@ void main() {
         ))
           if (ids.contains(decoration.id)) ids.indexOf(decoration.id),
       ],
-      [1, 3, 0],
+      // Of two with the same start the one that ends first
+      [3, 1, 0],
     );
   });
 

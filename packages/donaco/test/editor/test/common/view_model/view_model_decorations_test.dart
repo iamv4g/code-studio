@@ -17,6 +17,9 @@ import '../test_text_model.dart';
 class _Lines(super._model) extends ViewModelLinesFromModelAsIs {
   final List<Range> reads = [];
 
+  /// Whether the last of them was for the minimap.
+  bool? isForMinimap;
+
   @override
   List<ModelDecoration> getDecorationsInRange(
     Range range, {
@@ -27,6 +30,7 @@ class _Lines(super._model) extends ViewModelLinesFromModelAsIs {
     bool onlyMarginDecorations = false,
   }) {
     reads.add(range);
+    isForMinimap = onlyMinimapDecorations;
     return super.getDecorationsInRange(
       range,
       ownerId: ownerId,
@@ -260,16 +264,17 @@ void main() {
     expect(names(line.decorations), ['plain', 'minimap']);
     expect(line.inlineDecorations.single.single.inlineClassName, 'inline');
     expect(names(decorations.getDecorationsOnLine(5).decorations), ['plain']);
-    expect(
-      names(
-        decorations
-            .getDecorationsOnLine(6, onlyMinimapDecorations: true)
-            .decorations,
-      ),
-      ['minimap'],
-    );
+    expect(lines.isForMinimap, isFalse);
+
+    // The model then leaves out the colors of the brackets, and nothing else.
+    decorations.getDecorationsOnLine(6, onlyMinimapDecorations: true);
+    expect(lines.isForMinimap, isTrue);
+    decorations.getDecorationsViewportData(viewport(1, 9));
+    expect(lines.isForMinimap, isFalse);
     expect(names(decorations.getMinimapDecorationsInRange(viewport(1, 9))), [
+      'plain',
       'minimap',
     ]);
+    expect(lines.isForMinimap, isTrue);
   });
 }
