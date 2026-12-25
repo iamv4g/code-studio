@@ -54,41 +54,47 @@ class LineBreaksScenario extends Scenario {
   }
 
   @override
-  Object? generate(Rng rng) => {
-    'before': rng.below(3) == 0 ? '(' : null,
-    // With only one of the two an indentation can be broken inside.
-    'after': const [null, null, null, ' .\t', ' ', '\t'][rng.below(6)],
-    // Widths of which each sum is exact, as browsers measure them
-    'half': const [7.0, 7.224609375, 8.4375][rng.below(3)],
-    'full': const [14.0, 14.44921875, 16.875, 12.0, 8.25][rng.below(5)],
-    'tabSize': 1 + rng.below(8),
-    'indent': rng.below(4),
-    'keepAll': rng.below(3) == 0,
-    'lineFeeds': rng.below(3) == 0,
-    'twoCells': rng.below(3) == 0,
-    'columns': [
-      for (var i = 0; i < 2; i++)
-        rng.below(20) == 0 ? -1 : 1 + rng.below(rng.below(2) == 0 ? 12 : 40),
-    ],
-    'lines': [
-      for (var i = 0; i < 3; i++)
-        if (_text(rng) case final text)
-          {
-            'text': text,
-            'injected': [
-              if (rng.below(3) == 0)
-                for (var i = rng.below(4); i > 0; i--)
-                  [
-                    _offset(rng, text),
-                    const [
-                      ...['', 'x', 'ab c', ' ', '\u00a0', '漢', '\t', 'a\tb'],
-                    ][rng.below(8)],
-                    const [null, 0, 0.5, 0.75, 1, 3][rng.below(6)],
-                  ],
-            ],
-          },
-    ],
-  };
+  Object? generate(Rng rng) {
+    // Widths of which each sum is exact, as browsers measure them, and of which
+    // the number of columns is exact too: a tab ends at a column, and else the
+    // last digit would decide whether it fits.
+    final half = const [7.0, 7.224609375, 8.4375][rng.below(3)];
+    final full = half * const [2, 2, 1.5, 1.25, 2.0625][rng.below(5)];
+    return {
+      'before': rng.below(3) == 0 ? '(' : null,
+      // With only one of the two an indentation can be broken inside.
+      'after': const [null, null, null, ' .\t', ' ', '\t'][rng.below(6)],
+      'half': half,
+      'full': full,
+      'tabSize': 1 + rng.below(8),
+      'indent': rng.below(4),
+      'keepAll': rng.below(3) == 0,
+      'lineFeeds': rng.below(3) == 0,
+      'twoCells': rng.below(3) == 0,
+      'columns': [
+        for (var i = 0; i < 2; i++)
+          rng.below(20) == 0 ? -1 : 1 + rng.below(rng.below(2) == 0 ? 12 : 40),
+      ],
+      'lines': [
+        for (var i = 0; i < 3; i++)
+          if (_text(rng) case final text)
+            {
+              'text': text,
+              'injected': [
+                if (rng.below(3) == 0)
+                  for (var i = rng.below(4); i > 0; i--)
+                    [
+                      _offset(rng, text),
+                      const [
+                        ...['', 'x', 'ab c', ' ', '\u00a0', '漢', '\t', 'a\tb'],
+                      ][rng.below(8)],
+                      const [null, 0, 0.5, 0.75, 1, 3][rng.below(6)],
+                    ],
+              ],
+            },
+      ],
+    };
+  }
 
   @override
   Object? run(Object? input) {
