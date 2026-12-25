@@ -415,13 +415,8 @@ class ViewModelLinesFromProjectedModel({
   @override
   int get viewLineCount => _lines.viewLineCount;
 
-  int _toValidViewLineNumber(int viewLineNumber) {
-    if (viewLineNumber < 1) {
-      return 1;
-    }
-    final count = viewLineCount;
-    return viewLineNumber > count ? count : viewLineNumber;
-  }
+  int _toValidViewLineNumber(int viewLineNumber) =>
+      math.max(1, math.min(viewLineNumber, viewLineCount));
 
   ViewLineInfo _getViewLineInfo(int viewLineNumber) =>
       _lines.getViewLineInfo(_toValidViewLineNumber(viewLineNumber));
