@@ -22,9 +22,12 @@
 /// planned. `tools/faults_gate.sh` compares the lines of the parts with those of
 /// the plan.
 ///
-/// With `--changed` it leaves out the faults that have a row in
-/// `equivalent_mutants.tsv`. The other runs try them too, and print each that
-/// does not survive: its row is wrong.
+/// With `--changed` it tries only what a pull request may have changed: the
+/// faults in members with a changed line, all faults of a file from whose tests
+/// something was removed, and those that lost their row in
+/// `equivalent_mutants.tsv`. It leaves out the faults that have a row there. The
+/// nightly run tries all faults, also those with a row, and prints each of these
+/// that does not survive: its row is wrong.
 ///
 /// Only one run at a time works in all worktrees of the repository, others wait
 /// for it: together they would only make each other slow.
@@ -115,12 +118,12 @@ Future<void> main(List<String> allArguments) async {
   ];
   final onlyChanged =
       arguments.length == 1 && arguments.single.startsWith('--changed=');
+  final change = onlyChanged
+      ? _Change(arguments.single.substring('--changed='.length))
+      : null;
   final selected = switch (arguments) {
+    _ when change != null => units.where(change.concerns).toList(),
     [] => units,
-    [final argument] when onlyChanged => _changed(
-      units,
-      argument.substring('--changed='.length),
-    ),
     _ => [
       for (final path in arguments)
         units.firstWhere(
@@ -134,11 +137,7 @@ Future<void> main(List<String> allArguments) async {
   ).toSet();
   final faults = [
     for (final unit in selected)
-      for (final mutant in _faultsOf(
-        unit,
-        explained,
-        leaveOutExplained: onlyChanged,
-      ))
+      for (final mutant in _faultsOf(unit, explained, change: change))
         (unit, mutant),
   ];
   if (allArguments.contains(planOption)) {
@@ -261,7 +260,8 @@ Future<String> _writeFirst(String source, String target) async {
   return target;
 }
 
-/// The faults to try in the file of [unit].
+/// The faults to try in the file of [unit], for a [change] only those that it
+/// may have an effect on.
 ///
 /// To leave out those with a row loosens nothing: whether one of them is found
 /// or survives, it never counts as unexplained, so the verdict is the same. It
@@ -270,10 +270,11 @@ Future<String> _writeFirst(String source, String target) async {
 List<Mutant> _faultsOf(
   Unit unit,
   Set<(String, String)> explained, {
-  required bool leaveOutExplained,
+  required _Change? change,
 }) {
-  final all = createMutants(File(unit.dart).readAsStringSync());
-  if (!leaveOutExplained) return all;
+  final source = createMutants(File(unit.dart).readAsStringSync());
+  if (change == null) return source;
+  final all = change.faultsOf(unit, source);
   final open = withoutExplained(unit.dart, all, explained);
   if (open.length < all.length) {
     // Not to stdout, where `--plan` prints its list.
@@ -528,15 +529,57 @@ class _Worker {
   }
 }
 
-List<Unit> _changed(List<Unit> units, String reference) {
-  final diff = Process.runSync('git', ['diff', '--name-only', reference]);
-  if (diff.exitCode != 0) {
-    stderr.write(diff.stderr);
-    exit(2);
+/// The difference between the working directory and a commit.
+class _Change(final String reference) {
+  static const _explained = 'port/ledger/equivalent_mutants.tsv';
+
+  late final Set<String> _paths = _git(['--name-only']).split('\n').toSet();
+
+  /// The faults that had a row in `equivalent_mutants.tsv` and have none now.
+  late final Set<(String, String)> _withoutRow = {
+    for (final line in _diff(_explained).split('\n'))
+      if (line.startsWith('-') && !line.startsWith('---'))
+        if (line.substring(1).split('\t') case [final file, final id, _])
+          (file, id),
+  };
+
+  bool concerns(Unit unit) =>
+      _paths.contains(unit.dart) ||
+      unit.testPaths.any(_paths.contains) ||
+      _withoutRow.any((row) => row.$1 == unit.dart);
+
+  /// The faults of [all], which are those of [unit], that this may change.
+  List<Mutant> faultsOf(Unit unit, List<Mutant> all) {
+    if (unit.testPaths.any(
+      (path) => _paths.contains(path) && removesFromTests(_diff(path)),
+    )) {
+      return all;
+    }
+    final inMembers = inChangedMembers(
+      all,
+      _paths.contains(unit.dart)
+          ? parseChangedLines(_diff(unit.dart))
+          : const {},
+    ).toSet();
+    return [
+      for (final mutant in all)
+        if (inMembers.contains(mutant) ||
+            _withoutRow.contains((unit.dart, mutant.id)))
+          mutant,
+    ];
   }
-  final paths = (diff.stdout as String).split('\n').toSet();
-  return [
-    for (final unit in units)
-      if (paths.contains(unit.dart) || unit.testPaths.any(paths.contains)) unit,
-  ];
+
+  final Map<String, String> _diffs = {};
+
+  String _diff(String path) =>
+      _diffs[path] ??= _git(['--unified=0', '--', path]);
+
+  String _git(List<String> arguments) {
+    final diff = Process.runSync('git', ['diff', reference, ...arguments]);
+    if (diff.exitCode != 0) {
+      stderr.write(diff.stderr);
+      exit(2);
+    }
+    return diff.stdout as String;
+  }
 }
