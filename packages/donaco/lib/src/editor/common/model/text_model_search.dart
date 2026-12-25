@@ -1,4 +1,5 @@
 import '../../../base/common/char_code.dart';
+import '../../../base/common/platform.dart';
 import '../../../base/common/strings.dart';
 import '../core/position.dart';
 import '../core/range.dart';
@@ -647,10 +648,6 @@ bool _isPlainText(String pattern) {
   return pattern.isNotEmpty;
 }
 
-/// Whether this was compiled by dart2js. A [RegExp] is the faster way to find a
-/// character too there.
-const _kIsJavaScript = bool.fromEnvironment('dart.tool.dart2js');
-
 /// The two characters that match a letter of ASCII without regard to case.
 const _kKelvinSign = 0x212a;
 const _kLongS = 0x017f;
@@ -681,7 +678,8 @@ class _CharacterSearch(
   /// Returns null if [regex], which has this [pattern], is not a single
   /// character whose forms are known.
   static _CharacterSearch? of(RegExp regex, String pattern) {
-    if (_kIsJavaScript) {
+    // The expression is the faster way with dart2js.
+    if (kIsDart2js) {
       return null;
     }
     // Most patterns are longer, and this is asked for each search.
