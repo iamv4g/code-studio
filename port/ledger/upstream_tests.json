@@ -282,6 +282,16 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/base/test/common/diff/diff.test.ts": {
+  "active": [
+   "LcsDiff - different strings tests",
+   "stringDiff does not split surrogate pairs",
+   "stringDiff maps insertions and deletions at surrogate pair boundaries",
+   "using continue processing predicate to quit early"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/errors.test.ts": {
   "active": [
    "Get Error Message",

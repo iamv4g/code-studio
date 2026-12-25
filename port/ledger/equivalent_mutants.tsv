@@ -23,6 +23,15 @@ packages/donaco/lib/src/base/common/color.dart	green: 255 => 256 #1	The construc
 packages/donaco/lib/src/base/common/color.dart	cyan: 255 => 256 #1	The constructor limits red, green and blue to 255.
 packages/donaco/lib/src/base/common/color.dart	cyan: 255 => 256 #2	The constructor limits red, green and blue to 255.
 packages/donaco/lib/src/base/common/color.dart	constructor._parseFunction: 1 => 2 #2	The constructor of Rgba limits alpha to 1.
+packages/donaco/lib/src/base/common/diff/diff.dart	_containsSurrogatePair: isHighSurrogate(value.codeUnitAt(i)) && isLowSurrogate(value.codeUnitAt(i + 1)) => isHighSurrogate(value.codeUnitAt(i)) || isLowSurrogate(value.codeUnitAt(i + 1)) #1	A text with half a pair goes the way for code points. Half a pair is a code point of its own, so that the result is the same.
+packages/donaco/lib/src/base/common/diff/diff.dart	_containsSurrogatePair: false => true #1	Every text goes the way for code points, which only takes longer.
+packages/donaco/lib/src/base/common/diff/diff.dart	_search: 1 => 2 #4	The lists grow one round earlier.
+packages/donaco/lib/src/base/common/diff/diff.dart	_search: 0 => 1 #4	The first point of the first round is (0, 1), or further on its diagonal. In each later round the first point is further away from the start than (0, 1).
+packages/donaco/lib/src/base/common/diff/diff.dart	_search: (k - delta).abs() < round => (k - delta).abs() <= round #1	k is odd in the odd rounds and even in the even ones, and delta is odd here. So the difference is never equal to the round.
+packages/donaco/lib/src/base/common/diff/diff.dart	_bound: round - length => round + length #1	The sum is odd when the difference is odd.
+packages/donaco/lib/src/base/common/diff/diff.dart	_points: 64 => 65 #1	How much room there is at first. The list grows when a round needs more.
+packages/donaco/lib/src/base/common/diff/diff.dart	_count: 0 => 1 #1	The first round begins one place later. All places are counted from the starts of the rounds, so that one stays unused.
+packages/donaco/lib/src/base/common/diff/diff.dart	addRound: 2 => 3 #1	How much the list grows. Twice the room is enough for each round.
 packages/donaco/lib/src/base/common/event.dart	_globalLeakWarningThreshold: 1 => 2 #1	Below 0 the value only means that there is none: it is compared with 0 and used above it.
 packages/donaco/lib/src/base/common/event.dart	_warnCountdown: 0 => 1 #1	The first check takes off 1 and warns at 0 or below, so that it warns with both.
 packages/donaco/lib/src/base/common/event.dart	check: 0 => 1 #4	Both are at most 1, so that the missing entry is removed.

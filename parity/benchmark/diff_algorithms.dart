@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/base/common/diff/diff.dart';
+import 'package:donaco/src/base/common/diff/diff_change.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/diff_algorithm.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/dynamic_programming_diffing.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart';
@@ -48,6 +50,27 @@ void main() {
     }
     keep(similar);
   });
+
+  _measureLcs('100 of 100000 changed', _numbers(100000, 50000), 1);
+  _measureLcs('1000 of 5000 changed', _numbers(5000, 2500), 200);
+  _measureLcs('3000 characters, 600 changed', _numbers(3000, 40), 200);
+  _measureLcs('100 characters, 10 changed', _numbers(100, 40), 100);
+  _measureLcs('4000 characters, 4000 changed', _numbers(4000, 40), 1000);
+  final text = lines.take(20).join('\n');
+  final changed = text.replaceAll('số', 'các số').replaceAll('compute', 'sum');
+  List<DiffChange> compute() => stringDiff(text, changed, pretty: true);
+  check('lcs: 20 lines of text', '${compute().length} ${compute().last}');
+  measure('lcs: 20 lines of text', 100, (_) => keep(compute().length));
+}
+
+void _measureLcs(String name, List<int> numbers, int changesPerThousand) {
+  final a = DiffSequence(Int32List.fromList(numbers));
+  final b = DiffSequence(
+    Int32List.fromList(_change(numbers, changesPerThousand)),
+  );
+  List<DiffChange> compute() => LcsDiff(a, b).computeDiff(pretty: true).changes;
+  check('lcs: $name', '${compute().length} ${compute().last}');
+  measure('lcs: $name', 1, (_) => keep(compute().length));
 }
 
 void _measure(String name, List<int> numbers, int changesPerThousand) =>
