@@ -1,7 +1,8 @@
-import { errorHandler, setUnexpectedErrorHandler } from '../../upstream/src/vs/base/common/errors.js';
+import { errorHandler, onBugIndicatingError, setUnexpectedErrorHandler } from '../../upstream/src/vs/base/common/errors.js';
 import { Emitter, Event } from '../../upstream/src/vs/base/common/event.js';
 import { IDisposable, toDisposable } from '../../upstream/src/vs/base/common/lifecycle.js';
 import { Derived } from '../../upstream/src/vs/base/common/observableInternal/observables/derivedImpl.js';
+import { KeepAliveObserver } from '../../upstream/src/vs/base/common/observableInternal/utils/utils.js';
 import { autorun, autorunHandleChanges, derived, derivedHandleChanges, derivedOpts, IObservable, IObserver, IReader, ITransaction, keepObserved, observableFromEvent, observableSignal, observableSignalFromEvent, observableValue, recomputeInitiallyAndOnChange, recordChanges, runOnChange, transaction } from '../../upstream/src/vs/base/common/observable.js';
 
 /**
@@ -28,6 +29,38 @@ Derived.prototype.get = function (this: any) {
 (Derived.prototype as any).onLastObserverRemoved = function (this: any) {
 	if (this._observers.size === 0) {
 		onLastObserverRemoved.call(this);
+	}
+};
+
+/**
+ * When `recomputeInitiallyAndOnChange` asks for the value and the computation
+ * throws, the port reports the error. Upstream lets it out of the transaction,
+ * and leaves the other observers without the end of their update; see
+ * port/notes/base.md. An error of the function that gets the value, and one of
+ * `reportChanges`, go on as upstream has them.
+ *
+ * So this comparison proves nothing about who gets the error here: the Dart
+ * tests do.
+ */
+const { endUpdate } = KeepAliveObserver.prototype;
+KeepAliveObserver.prototype.endUpdate = function (this: any, observable: IObservable<unknown>) {
+	let isWithoutValue = false;
+	const get = () => {
+		try {
+			return observable.get();
+		} catch (error) {
+			isWithoutValue = true;
+			onBugIndicatingError(error);
+			throw error;
+		}
+	};
+	try {
+		endUpdate.call(this, { get, reportChanges: () => observable.reportChanges() } as IObservable<unknown>);
+	} catch (error) {
+		if (!isWithoutValue) {
+			throw error;
+		}
+		this._counter--;
 	}
 };
 
@@ -273,14 +306,8 @@ class Run {
 					return runOnChange(target, (value, previous, deltas) => {
 						this.log.push([who, numberOf(value), numberOf(previous), deltas]);
 					});
-				case 8: {
-					// See the comment of the scenario
-					const derived = this.input.deriveds[tracked[0] - sourceCount];
-					if (derived?.throws && !derived.isKept) {
-						return keepObserved(target);
-					}
+				case 8:
 					return recomputeInitiallyAndOnChange(target, log);
-				}
 				case 9:
 					return recomputeInitiallyAndOnChange(target);
 				case 10:
