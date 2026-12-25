@@ -32,6 +32,7 @@ import { intervalTree } from './intervalTree.js';
 import { languageFeatures } from './languageFeatures.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
+import { lcsDiff } from './lcsDiff.js';
 import { lifecycle } from './lifecycle.js';
 import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
@@ -124,6 +125,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	languageFeatures,
 	languageRegistry,
 	languageSupports,
+	lcsDiff,
 	lifecycle,
 	glyphLanes,
 	lineBreaks,

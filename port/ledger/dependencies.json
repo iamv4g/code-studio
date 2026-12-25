@@ -31,6 +31,13 @@
  "src/vs/base/common/color.ts": [
   "src/vs/base/common/charCode.ts"
  ],
+ "src/vs/base/common/diff/diff.ts": [
+  "src/vs/base/common/diff/diffChange.ts",
+  "src/vs/base/common/hash.ts",
+  "src/vs/base/common/strings.ts",
+  "src/vs/base/common/uint.ts"
+ ],
+ "src/vs/base/common/diff/diffChange.ts": [],
  "src/vs/base/common/equals.ts": [
   "src/vs/base/common/arrays.ts"
  ],

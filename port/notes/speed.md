@@ -84,6 +84,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 - **The diff of one very long line, on the web:** 1.5 times as long as the wasm, 0.8 ms instead of 0.5 for 13000 characters with 40 changed words. Upstream's own `advanced` takes 7 ms. No profile yet.
 - **A diff in which much has changed, on the web:** 1.08 times as long as the wasm with 300 lines that are all different, and as long with 20% of 1000 or 10000 lines changed. Ahead of time it takes 0.88 to 0.95 times as long.
+- **`LcsDiff` with sequences that have little in common, on the web:** 1.2 times as long as upstream, 92 ms instead of 75 for 4000 characters of which each one was a candidate for a change. `legacy` gets there with some thousand lines that are all different. In a second measurement on another Mac it took 0.95 times as long. In all other rows it is faster.
 
 ## Measurements
 
@@ -605,7 +606,7 @@ Where the gain begins, with one pass for all of these. The condition leaves out 
 
 ### The comparison of two texts
 
-`diff` on 2026-12-26 with a load of 2 to 4, and `diff_algorithms` on 2026-12-25 with 1 to 2, three runs on an Apple M1, medians. A diff ignores the whitespace, as the setting does.
+`diff` on 2026-12-26 with a load of 2 to 4, and `diff_algorithms` on 2026-12-25 with 1 to 2, its rows `lcs` on 2026-12-26, three runs on an Apple M1, medians. A diff ignores the whitespace, as the setting does.
 
 The default diff in µs, against the wasm of `@vscode/diff` in Node. A web worker of VS Code runs the same wasm.
 
@@ -653,6 +654,12 @@ The algorithms alone, ns:
 | dynamic: 200 characters, 20 changed | 584695 | 126953 | 92981 | 0.22 | 0.16 |
 | dynamic: 20 characters, 2 changed | 3984 | 1360 | 1401 | 0.34 | 0.35 |
 | fragments: compare 100 with 100 | 125 | 96 | 111 | 0.77 | 0.89 |
+| lcs: 100 of 100000 changed | 276543 | 172741 | 227406 | 0.62 | 0.82 |
+| lcs: 1000 of 5000 changed | 3927026 | 2683333 | 3071600 | 0.68 | 0.78 |
+| lcs: 3000 characters, 600 changed | 1428744 | 1090107 | 1197115 | 0.76 | 0.84 |
+| lcs: 100 characters, 10 changed | 2410 | 1223 | 2021 | 0.51 | 0.84 |
+| lcs: 4000 characters, 4000 changed | 74719792 | 72074000 | 91967000 | 0.96 | 1.23 |
+| lcs: 20 lines of text | 1613 | 1088 | 1324 | 0.67 | 0.82 |
 
 ### Text model
 
