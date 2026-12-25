@@ -15,6 +15,10 @@ src/vs/base/common/async.ts	ITaskSequentializerWithRunningTask	omitted		Belongs 
 src/vs/base/common/async.ts	IThrottledWorkerOptions	omitted		Belongs to a part of async.ts that is not ported yet: ThrottledWorker.
 src/vs/base/common/async.ts	IdleDeadline	omitted		The callback of runWhenGlobalIdle gets the remaining time as a Duration: its only user in the editor without tree-sitter reads it once and never reads didTimeout.
 src/vs/base/common/cancellation.ts	CancellationToken	value	CancellationToken	A class with the constants none and cancelled; in the sources only cancellation.ts implements it, with MutableToken. A test of the observables builds one from an event and can implement the class.
+src/vs/base/common/diff/diff.ts	IContinueProcessingPredicate	omitted		A function type in Dart.
+src/vs/base/common/diff/diff.ts	IDiffChange	omitted		DiffChange of diffChange.ts takes its place, the only class with these members.
+src/vs/base/common/diff/diff.ts	IDiffResult	value	DiffResult	A record.
+src/vs/base/common/diff/diff.ts	ISequence	value	DiffSequence	Its four classes only give their elements, so that one class holds them.
 src/vs/base/common/equals.ts	IEquatable	omitted		Only a method equals; in Dart that is `==`. Only thisEqualsC takes it, which is not ported.
 src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signature: the function type `ErrorListener`, which also gets the stack trace.
 src/vs/base/common/errors.ts	ErrorListenerUnbind	omitted		Only a call signature: `void Function()`.
