@@ -9,7 +9,7 @@ import 'lines_diff_computer.dart';
 import 'range_mapping.dart';
 
 /// The diff that the editor shows, with the results of the package
-/// `@vscode/diff`.
+/// `@vscode/diff`. The setting calls it `advanced-wasm`.
 ///
 /// It is the diff of [DefaultLinesDiffComputer], but it always compares the
 /// whitespace. To ignore it only hides the changes at the ends of a line.
@@ -25,8 +25,11 @@ class const PackageLinesDiffComputer({
     List<String> modifiedLines,
     LinesDiffComputerOptions options,
   ) {
-    final diff = DefaultLinesDiffComputer(createTimeout: createTimeout)
-        .computeDiff(
+    final diff =
+        DefaultLinesDiffComputer(
+          createTimeout: createTimeout,
+          dontAssertLines: true,
+        ).computeDiff(
           originalLines,
           modifiedLines,
           LinesDiffComputerOptions(

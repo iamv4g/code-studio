@@ -131,6 +131,7 @@ const scenarios = <Scenario>[
   LinesSliceCharSequenceScenario(),
   SequenceOptimizationsScenario(),
   DefaultLinesDiffScenario(),
+  PackageLinesDiffScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
   LinkedListScenario(),

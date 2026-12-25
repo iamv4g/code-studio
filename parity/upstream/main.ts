@@ -18,7 +18,7 @@ import { cursorTyping } from './cursorTyping.js';
 import { cursorDelete, cursorWords } from './cursorWords.js';
 import { cursors } from './cursors.js';
 import { debounce } from './debounce.js';
-import { defaultLinesDiff } from './defaultLinesDiff.js';
+import { defaultLinesDiff, packageLinesDiff } from './defaultLinesDiff.js';
 import { diffAlgorithms } from './diffAlgorithms.js';
 import { editOperation } from './editOperation.js';
 import { editStack } from './editStack.js';
@@ -131,6 +131,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	linesSliceCharSequence,
 	sequenceOptimizations,
 	defaultLinesDiff,
+	packageLinesDiff,
 	lineTokens,
 	linkedList,
 	liveMap,

@@ -1,7 +1,14 @@
+import { createDiffComputer } from '@vscode/diff';
+import { errorHandler, setUnexpectedErrorHandler } from '../../upstream/src/vs/base/common/errors.js';
 import { DefaultLinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js';
+import { ExternalLinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/externalLinesDiffComputer.js';
 import { LinesDiff } from '../../upstream/src/vs/editor/common/diff/linesDiffComputer.js';
 import { DetailedLineRangeMapping } from '../../upstream/src/vs/editor/common/diff/rangeMapping.js';
 import { withLargeArrays } from './diffAlgorithms.js';
+
+const typeScript = new ExternalLinesDiffComputer(await createDiffComputer());
+// The one that VS Code uses, unless it cannot load it.
+const wasm = new ExternalLinesDiffComputer(await createDiffComputer({ useWasm: true }));
 
 interface Input {
 	original: string[];
@@ -14,14 +21,38 @@ interface Input {
 export function defaultLinesDiff({ original, modified, ...others }: Input): unknown {
 	const options = { ...others, maxComputationTimeMs: 0 };
 	const computer = new DefaultLinesDiffComputer();
-	return withLargeArrays(() => {
+	return countErrors(() => withLargeArrays(() => {
 		const { diff, rawChanges } = computer.computeDiffWithRawChanges(original, modified, options);
 		return [
 			result(diff),
 			rawChanges.join(' '),
 			result(computer.computeDiff(original, modified, options)),
 		];
-	});
+	}));
+}
+
+/**
+ * Compares with the wasm of the package. It misses equal elements as upstream does, but its arrays
+ * cannot be made large. Where that shows, this compares with the TypeScript of the package.
+ */
+export function packageLinesDiff({ original, modified, ...others }: Input): unknown {
+	const options = { ...others, maxComputationTimeMs: 0 };
+	const compute = (computer: ExternalLinesDiffComputer) => () => result(computer.computeDiff(original, modified, options));
+	const small = countErrors(compute(typeScript));
+	const large = countErrors(() => withLargeArrays(compute(typeScript)));
+	return JSON.stringify(small) === JSON.stringify(large) ? countErrors(compute(wasm)) : large;
+}
+
+/** The result of `body`, and how often it reports an error. */
+function countErrors(body: () => unknown): unknown {
+	let errors = 0;
+	const previousHandler = errorHandler.getUnexpectedErrorHandler();
+	setUnexpectedErrorHandler(() => { errors++; });
+	try {
+		return [body(), errors];
+	} finally {
+		setUnexpectedErrorHandler(previousHandler);
+	}
 }
 
 const result = (diff: LinesDiff) => [

@@ -1,5 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/default_lines_diff_computer.dart';
+import 'package:donaco/src/editor/common/diff/package_lines_diff_computer.dart';
 
 import '../scenario.dart';
 
@@ -70,8 +71,10 @@ class DefaultLinesDiffScenario extends Scenario {
           modified[at] = change(modified[at]);
       }
     }
+    if (rng.below(3) == 0) original.add('');
+    if (rng.below(3) == 0) modified.add('');
     return {
-      'original': original,
+      'original': rng.below(40) == 0 ? [''] : original,
       'modified': modified.isEmpty ? [''] : modified,
       'ignoreTrimWhitespace': rng.below(2) == 0,
       'computeMoves': rng.below(3) != 0,
@@ -80,15 +83,8 @@ class DefaultLinesDiffScenario extends Scenario {
   }
 
   @override
-  Object? run(Object? input) {
-    input as Map<String, Object?>;
-    final original = (input['original']! as List<Object?>).cast<String>();
-    final modified = (input['modified']! as List<Object?>).cast<String>();
-    final options = LinesDiffComputerOptions(
-      ignoreTrimWhitespace: input['ignoreTrimWhitespace']! as bool,
-      computeMoves: input['computeMoves']! as bool,
-      extendToSubwords: input['extendToSubwords']! as bool,
-    );
+  Object? run(Object? input) => _withErrors(() {
+    final (original, modified, options) = _parse(input);
     const computer = DefaultLinesDiffComputer();
     final (:diff, :rawChanges) = computer.computeDiffWithRawChanges(
       original,
@@ -100,16 +96,59 @@ class DefaultLinesDiffScenario extends Scenario {
       rawChanges.join(' '),
       _result(computer.computeDiff(original, modified, options)),
     ];
-  }
-
-  static Object _result(LinesDiff diff) => [
-    diff.hitTimeout,
-    _changes(diff.changes),
-    for (final move in diff.moves)
-      ['${move.lineRangeMapping}', _changes(move.changes)],
-  ];
-
-  static Object _changes(List<DetailedLineRangeMapping> changes) => [
-    for (final change in changes) ['$change', change.innerChanges!.join(' ')],
-  ];
+  });
 }
+
+/// Compares the default diff with the wasm of the package `@vscode/diff`, which
+/// VS Code uses for it, as `externalLinesDiffComputer.ts` adapts it.
+class PackageLinesDiffScenario extends DefaultLinesDiffScenario {
+  const PackageLinesDiffScenario();
+
+  @override
+  String get name => 'packageLinesDiff';
+
+  @override
+  Object? run(Object? input) => _withErrors(() {
+    final (original, modified, options) = _parse(input);
+    return _result(
+      const PackageLinesDiffComputer().computeDiff(original, modified, options),
+    );
+  });
+}
+
+/// The result of [body], and how often it reports an error. Both sides do that for
+/// some whitespace that is deleted at the end of a text.
+Object _withErrors(Object Function() body) {
+  var errors = 0;
+  final previousHandler = errorHandler.unexpectedErrorHandler;
+  errorHandler.unexpectedErrorHandler = (_, _) => errors++;
+  try {
+    return [body(), errors];
+  } finally {
+    errorHandler.unexpectedErrorHandler = previousHandler;
+  }
+}
+
+(List<String>, List<String>, LinesDiffComputerOptions) _parse(Object? input) {
+  input as Map<String, Object?>;
+  return (
+    (input['original']! as List<Object?>).cast(),
+    (input['modified']! as List<Object?>).cast(),
+    LinesDiffComputerOptions(
+      ignoreTrimWhitespace: input['ignoreTrimWhitespace']! as bool,
+      computeMoves: input['computeMoves']! as bool,
+      extendToSubwords: input['extendToSubwords']! as bool,
+    ),
+  );
+}
+
+Object _result(LinesDiff diff) => [
+  diff.hitTimeout,
+  _changes(diff.changes),
+  for (final move in diff.moves)
+    ['${move.lineRangeMapping}', _changes(move.changes)],
+];
+
+Object _changes(List<DetailedLineRangeMapping> changes) => [
+  for (final change in changes) ['$change', change.innerChanges!.join(' ')],
+];

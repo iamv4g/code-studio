@@ -67,6 +67,8 @@ Future<void> main(List<String> arguments) async {
       '--bundle',
       '--platform=node',
       '--format=esm',
+      // It finds its wasm beside itself.
+      '--external:@vscode/diff',
       '--log-level=warning',
       '--tsconfig-raw={"compilerOptions":{"experimentalDecorators":true,'
           '"useDefineForClassFields":false}}',

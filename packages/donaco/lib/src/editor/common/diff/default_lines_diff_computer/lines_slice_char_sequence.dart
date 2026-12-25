@@ -137,7 +137,8 @@ class LinesSliceCharSequence._(
 
   /// fooBar has the two sub-words foo and bar
   ///
-  /// Upstream gives an empty range for the `B`, and `Bar` for the `a`.
+  /// Upstream gives an empty range for the `B`, so that a diff can lose it; see
+  /// port/notes/diff.md.
   OffsetRange? findSubWordContaining(int offset) => _lastSubWord = _find(
     _lastSubWord,
     offset,
@@ -166,8 +167,8 @@ class LinesSliceCharSequence._(
   int _lineIndexAt(int offset) =>
       findLastIdxMonotonous(_lineOffsets, (start) => start <= offset);
 
-  /// The characters around [offset] for which [isInside], and the one before
-  /// them if it belongs to a word.
+  /// The character at [offset] of a word, those after it for which [isInside],
+  /// and those before it up to the first that is not.
   ///
   /// [last] is the result before, which is the same for all offsets inside of
   /// it. Without it the cost would grow with the square of a long word.
@@ -190,7 +191,7 @@ class LinesSliceCharSequence._(
         isInside(elements[start])) {
       start--;
     }
-    var end = offset;
+    var end = offset + 1;
     while (end < elements.length && isInside(elements[end])) {
       end++;
     }

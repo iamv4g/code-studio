@@ -2,6 +2,18 @@ import { OffsetRange } from '../../upstream/src/vs/editor/common/core/ranges/off
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { LinesSliceCharSequence } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/linesSliceCharSequence.js';
 
+// Upstream gives an empty range for a capital letter, and then a diff can lose the letter,
+// see port/notes/diff.md. All scenarios compare with this sub-word that has it.
+const { findWordContaining, findSubWordContaining } = LinesSliceCharSequence.prototype;
+LinesSliceCharSequence.prototype.findSubWordContaining = function (offset) {
+	const range = findSubWordContaining.call(this, offset);
+	if (!range?.isEmpty) {
+		return range;
+	}
+	const next = findSubWordContaining.call(this, offset + 1);
+	return new OffsetRange(offset, next && !next.isEmpty && findWordContaining.call(this, offset)!.contains(offset + 1) ? next.endExclusive : offset + 1);
+};
+
 interface Input {
 	lines: string[];
 	range: [number, number, number, number];

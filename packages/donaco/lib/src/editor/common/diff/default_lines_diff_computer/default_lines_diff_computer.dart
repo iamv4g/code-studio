@@ -23,10 +23,12 @@ import 'utils.dart';
 /// When it ignores whitespace, it can also hide a change of whitespace inside of
 /// a line. [PackageLinesDiffComputer] does not.
 ///
-/// [createTimeout] is for tests.
+/// [createTimeout] is for tests. [dontAssertLines] is for
+/// [PackageLinesDiffComputer], which makes the lines of the changes anew.
 class const DefaultLinesDiffComputer({
   final ITimeout Function(Duration maxComputationTime) createTimeout =
       DateTimeout.new,
+  final bool dontAssertLines = false,
 }) implements ILinesDiffComputer {
   @override
   LinesDiff computeDiff(
@@ -76,7 +78,7 @@ class const DefaultLinesDiffComputer({
         final time => createTimeout(time),
       },
       rawChanges,
-    ).compute();
+    ).compute(dontAssertLines: dontAssertLines);
   }
 }
 
@@ -115,7 +117,7 @@ class _Computation(
 ) {
   bool _hitTimeout = false;
 
-  LinesDiff compute() {
+  LinesDiff compute({required bool dontAssertLines}) {
     final perfectHashes = <String, int>{};
     Int32List hash(List<String> lines) {
       final result = Int32List(lines.length);
@@ -180,6 +182,7 @@ class _Computation(
       mappings,
       ArrayText(_originalLines),
       ArrayText(_modifiedLines),
+      dontAssertStartLine: dontAssertLines,
     );
     final moves = _options.computeMoves
         ? _computeMoves(changes, originalHashes, modifiedHashes)
