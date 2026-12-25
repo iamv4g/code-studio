@@ -2,7 +2,7 @@
 declare const only: string;
 
 /** Whether some operation of `part` can be wanted, whose names start with it and a colon. A program asks before it prepares a large file. */
-export const isWanted = (part: string) => !only.includes(':') || only.startsWith(`${part}:`);
+export const isWanted = (part: string) => !only.includes(':') || part.endsWith(only.split(':')[0]);
 
 /** Does the same as `measure.dart`. */
 export function measure(name: string, operations: number, body: (i: number) => void): void {

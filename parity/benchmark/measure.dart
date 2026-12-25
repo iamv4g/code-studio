@@ -4,7 +4,7 @@ const _only = String.fromEnvironment('only');
 /// Whether some operation of [part] can be wanted, whose names start with it and
 /// a colon. A program asks before it prepares a large file.
 bool isWanted(String part) =>
-    !_only.contains(':') || _only.startsWith('$part:');
+    !_only.contains(':') || part.endsWith(_only.split(':').first);
 
 /// Prints the nanoseconds that [body] needs for one of its [operations], as the
 /// median of 15 rounds of about 30 ms after a warm-up. Work that takes so long

@@ -371,6 +371,11 @@ class PieceTreeBase {
   int? _lastVisitedLineNumber;
   String _lastVisitedLine = '';
 
+  void _forgetLastVisitedLine() {
+    _lastVisitedLineNumber = null;
+    _lastVisitedLine = '';
+  }
+
   void _create(
     List<TextChunk> chunks,
     String eol, {
@@ -391,7 +396,7 @@ class PieceTreeBase {
     }
 
     _searchCache = null;
-    _lastVisitedLineNumber = null;
+    _forgetLastVisitedLine();
     _computeBufferMetadata();
   }
 
@@ -963,7 +968,7 @@ class PieceTreeBase {
   /// [value] is [eol].
   void insert(int offset, String value, {bool eolNormalized = false}) {
     _eolNormalized = _eolNormalized && eolNormalized;
-    _lastVisitedLineNumber = null;
+    _forgetLastVisitedLine();
 
     if (_tree.isEmpty) {
       // insert new node
@@ -1000,7 +1005,7 @@ class PieceTreeBase {
 
   /// Deletes [count] code units from [offset] on.
   void delete(int offset, int count) {
-    _lastVisitedLineNumber = null;
+    _forgetLastVisitedLine();
 
     if (count <= 0 || _tree.isEmpty) {
       return;

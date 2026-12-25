@@ -222,6 +222,51 @@ void main() {
       }
     });
 
+    group('brackets of signs only', () {
+      late LanguageAgnosticBracketTokens signs;
+      setUp(() {
+        signs = LanguageAgnosticBracketTokens(
+          DenseKeyProvider(),
+          (languageId) => ResolvedLanguageConfiguration(
+            languageId,
+            const LanguageConfiguration(
+              brackets: [(open: '{', close: '}'), (open: '</', close: '/>')],
+            ),
+          ),
+        );
+      });
+      List<String> read(ITokenizer tokenizer) => [
+        for (final token in _readAllTokens(tokenizer, limit: 20))
+          switch (token) {
+            BracketToken(:final astNode) => astNode.text,
+            TextToken(:final length) => '${length.columnCount}',
+          },
+      ];
+
+      test('are found next to each other, and only in their token', () {
+        DocumentToken token(String text, StandardTokenType type) => (
+          text: text,
+          languageId: _kMode1,
+          tokenType: type,
+          hasBalancedBrackets: true,
+        );
+        final document = TokenizedDocument([
+          token('a{{b', .other), token('{}', .comment), //
+          token('é<<//>}', .other), token('</', .string),
+        ]);
+        expect(read(TextBufferTokenizer(document, signs)), [
+          '1', '{', '{', '5', '</', '/>', '}', '2', //
+        ]);
+      });
+
+      test('in a token that is longer than its line', () {
+        final tokens = _LineTokens('{a', ends: [6]);
+        expect(read(TextBufferTokenizer(_OneLine(tokens), signs)), [
+          '{', '5', //
+        ]);
+      });
+    });
+
     test('nothing is behind the last line', () {
       for (final lineCount in [1, 2, 3]) {
         final tokenizer = TextBufferTokenizer(document('{ab}'), brackets)

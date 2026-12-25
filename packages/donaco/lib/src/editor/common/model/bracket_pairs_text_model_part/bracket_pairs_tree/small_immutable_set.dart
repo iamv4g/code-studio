@@ -45,7 +45,8 @@ class const SmallImmutableSet._(
       index < _additionalItems.length ? _additionalItems[index] : 0;
 
   /// Returns the set of the numbers in this or in [other], and one of the two
-  /// if it has them all and all of both are below 32.
+  /// if it has them all and all of both are below 32. With an empty [other] it
+  /// is always this one.
   SmallImmutableSet merge(SmallImmutableSet other) {
     // Nearly all nodes of a tree of brackets have the empty set.
     if (identical(other, empty)) {

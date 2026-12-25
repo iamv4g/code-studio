@@ -71,21 +71,26 @@ AstNode? concat23TreesOfSameHeight(
         items,
         start + (i << 1),
         // Only the last one can have 3 children.
-        i == newLength - 1 && length.isOdd,
-        createImmutableLists,
+        hasThree: i == newLength - 1 && length.isOdd,
+        immutable: createImmutableLists,
       );
     }
     length = newLength;
   }
-  return _createParent(items, start, length == 3, createImmutableLists);
+  return _createParent(
+    items,
+    start,
+    hasThree: length == 3,
+    immutable: createImmutableLists,
+  );
 }
 
 ListAstNode _createParent(
   List<AstNode> items,
-  int index,
-  bool hasThree,
-  bool immutable,
-) => ListAstNode.create23(
+  int index, {
+  required bool hasThree,
+  required bool immutable,
+}) => ListAstNode.create23(
   items[index],
   items[index + 1],
   hasThree ? items[index + 2] : null,
