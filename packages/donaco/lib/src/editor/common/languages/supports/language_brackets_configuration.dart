@@ -106,6 +106,6 @@ class ClosingBracketKind._(super._config, super.bracketText)
   /// return false.
   bool closes(OpeningBracketKind other) => _openingBrackets.contains(other);
 
-  bool closesColorized(OpeningBracketKind other) =>
+  bool closesColorized(BracketKind other) =>
       _openingColorizedBrackets.contains(other);
 }
