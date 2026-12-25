@@ -14,6 +14,7 @@ import '../../nls.dart';
 import 'core/position.dart';
 import 'core/range.dart';
 import 'core/ranges/offset_range.dart';
+import 'diff/range_mapping.dart';
 import 'encoded_token_attributes.dart';
 import 'language_selector.dart';
 import 'model.dart';
@@ -584,6 +585,498 @@ abstract interface class IDocumentSymbolProvider {
 mixin DocumentSymbolProviderDefaults implements IDocumentSymbolProvider {
   @override
   String? get displayName => null;
+}
+
+/// A symbol in one of the two texts of a structural diff.
+@immutable
+class const StructuralDiffItem({
+  required final String name,
+  final String? detail,
+  required final SymbolKind kind,
+  required final Range range,
+
+  /// Lies within [range].
+  final Range? selectionRange,
+});
+
+/// What part of a symbol has changed.
+enum StructuralDiffClassification {
+  declaration,
+  header,
+  implementation,
+  dependency,
+  other,
+}
+
+/// A part of a change of the text, and what it means.
+@immutable
+class const StructuralDiffCoverage({
+  /// The index of the change that the provider was given.
+  required final int textChangeIndex,
+  required final Range range,
+  required final StructuralDiffClassification classification,
+  final bool isTest = false,
+});
+
+/// A symbol that was added, removed or changed, with those in it.
+@immutable
+class const StructuralDiffNode({
+  required final String id,
+  final StructuralDiffItem? originalItem,
+  final StructuralDiffItem? modifiedItem,
+  final List<StructuralDiffCoverage> originalChanges = const [],
+  final List<StructuralDiffCoverage> modifiedChanges = const [],
+  final List<StructuralDiffNode> children = const [],
+});
+
+@immutable
+class const StructuralDiff({
+  required final StructuralDiffNode root,
+  required final bool isIncomplete,
+});
+
+/// A [StructuralDiff] with the changes of the text that it explains.
+class const StructuralDiffResult({
+  required super.root,
+  required super.isIncomplete,
+  required final List<RangeMapping> changes,
+}) extends StructuralDiff;
+
+abstract interface class IStructuralDiffProvider {
+  /// Explains [changes], which are all changes between the two texts.
+  ProviderResult<StructuralDiff> provideStructuralDiff(
+    ITextModel originalModel,
+    ITextModel modifiedModel,
+    List<RangeMapping> changes,
+    CancellationToken token,
+  );
+}
+
+/// What a provider wants to change in a text.
+@immutable
+class const LanguageTextEdit(
+  final Range range,
+  final String text, {
+
+  /// The end of line for the whole text, if it has to change.
+  final EndOfLineSequence? eol,
+});
+
+/// A part of the text that opens something.
+@immutable
+class const DocumentLink._(
+  final Range range,
+
+  /// A [String], a [ResourceUri] or null.
+  final Object? _target,
+  final String? tooltip,
+) {
+  /// Without a [url], or with an empty one, the editor asks
+  /// [ILinkProvider.resolveLink] when the user opens the link.
+  const new(Range range, {String? url, String? tooltip})
+    : this._(range, url, tooltip);
+
+  const new uri(Range range, ResourceUri uri, {String? tooltip})
+    : this._(range, uri, tooltip);
+
+  /// The target as it stands in the text, if it is not a [uri].
+  String? get url => switch (_target) {
+    final String url => url,
+    _ => null,
+  };
+
+  ResourceUri? get uri => switch (_target) {
+    final ResourceUri uri => uri,
+    _ => null,
+  };
+}
+
+/// Links that the editor disposes of when it needs them no longer.
+///
+/// A provider that has something to free then extends this class.
+class DocumentLinkList(final List<DocumentLink> links) implements IDisposable {
+  @override
+  void dispose() {}
+}
+
+/// See [LinkProviderDefaults] for what a provider can leave out.
+abstract interface class ILinkProvider {
+  ProviderResult<DocumentLinkList> provideLinks(
+    ITextModel model,
+    CancellationToken token,
+  );
+
+  /// Finds the target of a link that has none. Null if the provider gives all
+  /// of them at once.
+  ProviderResult<DocumentLink> Function(
+    DocumentLink link,
+    CancellationToken token,
+  )?
+  get resolveLink;
+}
+
+mixin LinkProviderDefaults implements ILinkProvider {
+  @override
+  ProviderResult<DocumentLink> Function(
+    DocumentLink link,
+    CancellationToken token,
+  )?
+  get resolveLink => null;
+}
+
+/// A color in a text. All four numbers are from 0 to 1.
+@immutable
+class const DocumentColor({
+  required final double red,
+  required final double green,
+  required final double blue,
+  required final double alpha,
+});
+
+/// A way to write a color.
+@immutable
+class const ColorPresentation(
+  final String label, {
+
+  /// What to change if the user chooses this one. Null means that the [label]
+  /// replaces the color.
+  final LanguageTextEdit? textEdit,
+  final List<LanguageTextEdit> additionalTextEdits = const [],
+});
+
+@immutable
+class const ColorInformation(final Range range, final DocumentColor color);
+
+abstract interface class IDocumentColorProvider {
+  ProviderResult<List<ColorInformation>> provideDocumentColors(
+    ITextModel model,
+    CancellationToken token,
+  );
+
+  /// The ways to write the color of [colorInfo].
+  ProviderResult<List<ColorPresentation>> provideColorPresentations(
+    ITextModel model,
+    ColorInformation colorInfo,
+    CancellationToken token,
+  );
+}
+
+abstract interface class ISelectionRangeProvider {
+  /// For each of [positions], the ranges around it to which the selection can
+  /// grow.
+  ProviderResult<List<List<Range>>> provideSelectionRanges(
+    ITextModel model,
+    List<Position> positions,
+    CancellationToken token,
+  );
+}
+
+/// See [FoldingRangeProviderDefaults] for what a provider can leave out.
+abstract interface class IFoldingRangeProvider {
+  /// Tells an application which provider this is, when it chooses one.
+  String? get id;
+
+  /// Tells that the ranges have changed.
+  Event<void> get onDidChange;
+
+  ProviderResult<List<FoldingRange>> provideFoldingRanges(
+    ITextModel model,
+    CancellationToken token,
+  );
+}
+
+mixin FoldingRangeProviderDefaults implements IFoldingRangeProvider {
+  @override
+  String? get id => null;
+
+  @override
+  Event<void> get onDidChange => Event.none;
+}
+
+/// Lines that can be folded: from the end of the line [start] to the end of the
+/// line [end].
+@immutable
+class const FoldingRange(
+  final int start,
+  final int end, {
+
+  /// Commands such as "Fold All Block Comments" go by it.
+  final FoldingRangeKind? kind,
+});
+
+/// The kind of a [FoldingRange]. A provider can have others than those here.
+extension type const FoldingRangeKind(String value) {
+  static const comment = FoldingRangeKind('comment');
+  static const imports = FoldingRangeKind('imports');
+
+  /// Such as from `#region` to `#endregion`.
+  static const region = FoldingRangeKind('region');
+}
+
+/// Something that the user can start by its name.
+@immutable
+class const Command({
+  required final String id,
+  required final String title,
+  final String? tooltip,
+  final List<Object?> arguments = const [],
+});
+
+/// A [command] that the editor shows above a line.
+class CodeLens(
+  /// The editor moves it with the text.
+  var Range range, {
+
+  /// Without it, the editor asks [ICodeLensProvider.resolveCodeLens] when the
+  /// lens becomes visible, and sets it.
+  var Command? command,
+});
+
+/// Code lenses that the editor disposes of when it needs them no longer.
+///
+/// A provider that has something to free then extends this class.
+class CodeLensList(final List<CodeLens> lenses) implements IDisposable {
+  @override
+  void dispose() {}
+}
+
+/// See [CodeLensProviderDefaults] for what a provider can leave out.
+abstract interface class ICodeLensProvider {
+  /// Tells that the lenses have changed.
+  Event<void> get onDidChange;
+
+  ProviderResult<CodeLensList> provideCodeLenses(
+    ITextModel model,
+    CancellationToken token,
+  );
+
+  /// Finds the command of a lens that has none. Null if the provider gives all
+  /// of them at once.
+  ProviderResult<CodeLens> Function(
+    ITextModel model,
+    CodeLens codeLens,
+    CancellationToken token,
+  )?
+  get resolveCodeLens;
+}
+
+mixin CodeLensProviderDefaults implements ICodeLensProvider {
+  @override
+  Event<void> get onDidChange => Event.none;
+
+  @override
+  ProviderResult<CodeLens> Function(
+    ITextModel model,
+    CodeLens codeLens,
+    CancellationToken token,
+  )?
+  get resolveCodeLens => null;
+}
+
+enum InlayHintKind { type, parameter }
+
+@immutable
+class const InlayHintLabelPart(
+  final String label, {
+  final MarkupContent? tooltip,
+  final Command? command,
+
+  /// Where the user goes with this part.
+  final Location? location,
+});
+
+/// A text that the editor shows between those of the file.
+class InlayHint._(
+  final Position position,
+
+  /// A [String], or a list of [InlayHintLabelPart].
+  var Object _label, {
+  var MarkupContent? tooltip,
+
+  /// What to change when the user takes the hint into the text.
+  var List<LanguageTextEdit>? textEdits,
+  final InlayHintKind? kind,
+  final bool paddingLeft = false,
+  final bool paddingRight = false,
+}) {
+  new(
+    Position position,
+    String label, {
+    MarkupContent? tooltip,
+    List<LanguageTextEdit>? textEdits,
+    InlayHintKind? kind,
+    bool paddingLeft = false,
+    bool paddingRight = false,
+  }) : this._(
+         position,
+         label,
+         tooltip: tooltip,
+         textEdits: textEdits,
+         kind: kind,
+         paddingLeft: paddingLeft,
+         paddingRight: paddingRight,
+       );
+
+  new parts(
+    Position position,
+    List<InlayHintLabelPart> parts, {
+    MarkupContent? tooltip,
+    List<LanguageTextEdit>? textEdits,
+    InlayHintKind? kind,
+    bool paddingLeft = false,
+    bool paddingRight = false,
+  }) : this._(
+         position,
+         parts,
+         tooltip: tooltip,
+         textEdits: textEdits,
+         kind: kind,
+         paddingLeft: paddingLeft,
+         paddingRight: paddingRight,
+       );
+
+  /// The label. One that is a single text is a list of one part, which is made
+  /// anew with every call.
+  List<InlayHintLabelPart> get parts => switch (_label) {
+    final List<InlayHintLabelPart> parts => parts,
+    final label => [InlayHintLabelPart(label as String)],
+  };
+
+  /// Takes over what [resolved] adds, which
+  /// [IInlayHintsProvider.resolveInlayHint] gave for this hint.
+  void update(InlayHint resolved) {
+    tooltip = resolved.tooltip ?? tooltip;
+    _label = resolved._label;
+    textEdits = resolved.textEdits ?? textEdits;
+  }
+}
+
+/// Hints that the editor disposes of when it needs them no longer.
+///
+/// A provider that has something to free then extends this class.
+class InlayHintList(final List<InlayHint> hints) implements IDisposable {
+  @override
+  void dispose() {}
+}
+
+/// See [InlayHintsProviderDefaults] for what a provider can leave out.
+abstract interface class IInlayHintsProvider {
+  /// The name of the provider for the user, if it has one.
+  String? get displayName;
+
+  /// Tells that the hints have changed. Null means that they never do: the
+  /// editor then takes no notice of a provider that has no hints for a text.
+  Event<void>? get onDidChangeInlayHints;
+
+  ProviderResult<InlayHintList> provideInlayHints(
+    ITextModel model,
+    Range range,
+    CancellationToken token,
+  );
+
+  /// Finds the tooltip, the edits and the commands of a hint. Null if the
+  /// provider gives all of them at once.
+  ProviderResult<InlayHint> Function(InlayHint hint, CancellationToken token)?
+  get resolveInlayHint;
+}
+
+mixin InlayHintsProviderDefaults implements IInlayHintsProvider {
+  @override
+  String? get displayName => null;
+
+  @override
+  Event<void>? get onDidChangeInlayHints => null;
+
+  @override
+  ProviderResult<InlayHint> Function(InlayHint hint, CancellationToken token)?
+  get resolveInlayHint => null;
+}
+
+/// What the numbers in [SemanticTokens.data] stand for.
+@immutable
+class const SemanticTokensLegend({
+  required final List<String> tokenTypes,
+  required final List<String> tokenModifiers,
+});
+
+/// The tokens of a text, or how they differ from the last ones.
+@immutable
+sealed class const SemanticTokensResult(
+  /// By this the provider knows the tokens again.
+  final String? resultId,
+);
+
+final class const SemanticTokens(
+  /// Five numbers for each token: the lines since the last one, the characters
+  /// since the last one in the same line, the length, the type and the
+  /// modifiers.
+  final Uint32List data, {
+  String? resultId,
+}) extends SemanticTokensResult {
+  this : super(resultId);
+}
+
+/// A change of [SemanticTokens.data].
+@immutable
+class const SemanticTokensEdit({
+  required final int start,
+  required final int deleteCount,
+
+  /// What to insert.
+  final Uint32List? data,
+});
+
+final class const SemanticTokensEdits(
+  final List<SemanticTokensEdit> edits, {
+  String? resultId,
+}) extends SemanticTokensResult {
+  this : super(resultId);
+}
+
+/// See [DocumentSemanticTokensProviderDefaults] for what a provider can leave
+/// out.
+abstract interface class IDocumentSemanticTokensProvider {
+  /// Tells that the tokens have changed.
+  Event<void> get onDidChange;
+
+  SemanticTokensLegend get legend;
+
+  /// With the [lastResultId] the provider can give [SemanticTokensEdits].
+  ProviderResult<SemanticTokensResult> provideDocumentSemanticTokens(
+    ITextModel model,
+    String? lastResultId,
+    CancellationToken token,
+  );
+
+  /// Tells that the editor will not ask for edits of these tokens.
+  void releaseDocumentSemanticTokens(String? resultId);
+}
+
+mixin DocumentSemanticTokensProviderDefaults
+    implements IDocumentSemanticTokensProvider {
+  @override
+  Event<void> get onDidChange => Event.none;
+}
+
+/// See [DocumentRangeSemanticTokensProviderDefaults] for what a provider can
+/// leave out.
+abstract interface class IDocumentRangeSemanticTokensProvider {
+  /// Tells that the tokens have changed.
+  Event<void> get onDidChange;
+
+  SemanticTokensLegend get legend;
+
+  ProviderResult<SemanticTokens> provideDocumentRangeSemanticTokens(
+    ITextModel model,
+    Range range,
+    CancellationToken token,
+  );
+}
+
+mixin DocumentRangeSemanticTokensProviderDefaults
+    implements IDocumentRangeSemanticTokensProvider {
+  @override
+  Event<void> get onDidChange => Event.none;
 }
 
 /// How to indent the text that a formatter writes.

@@ -65,3 +65,17 @@
 - **`SignatureHelpResult.dispose` does nothing.** A provider that has something to free extends the class.
 - **`DocumentSymbol.isDeprecated` stands for `tags`**, whose only value is `Deprecated`.
 - **`SymbolKind` has `label`, `icon` and `ariaLabel(name)`** for `symbolKindNames`, `SymbolKinds.toIcon` and `getAriaLabelForSymbol`. The icons are named by their id, because `codicons.ts` is not ported. Its `index` is the number of upstream. That of the other enums is not: `SignatureHelpTriggerKind` starts with 1 there.
+
+## What a text shows
+
+- **What comes in long lists is small and flat:** links, colors, folding ranges, code lenses, inlay hints and semantic tokens. No element has a closure, and no constructor copies a list.
+- **`CodeLens` and `InlayHint` can change where upstream writes them.** The editor moves the range of a lens with the text and sets its command, and it takes over what `resolveInlayHint` adds with `InlayHint.update`. So the provider sees its own object in the next call, as upstream, and no list is made again.
+- **An inlay hint has its text or its parts in one field.** Most have a text. `parts` makes a list for it, which upstream also does when it renders the hint.
+- **A `DocumentLink` has its target in one field, a string or a `ResourceUri`.** `links.ts` treats the two in different ways, so `url` and `uri` tell which it is.
+- **`FoldingRangeKind` is an extension type over its text.** `fromValue` has no place then: two kinds with the same text are the same.
+- **`onDidChangeInlayHints` is null without an event**, unlike the events of the other providers: `inlayHints.ts` leaves out a provider that has neither hints for a text nor an event.
+- **The events have no value.** Upstream's `Event<this>` of folding and code lenses gives the provider, which no reader takes.
+- **`SelectionRange` is a `Range`**, its only member, and `FoldingContext`, which is empty, is left out.
+- **`LanguageTextEdit` is the `TextEdit` of `languages.ts`.** `donaco.dart` exports the other `TextEdit`, that of `textEdit.ts`.
+- **`DocumentColor` has the four numbers of upstream's `IColor`**, because `EditorColor` has whole numbers and would round what a provider gives and gets back.
+- **The changes of a structural diff are `RangeMapping`s**, from which `structuralDiff.ts` makes its `DiffTextChange`s. `StructuralDiffContext`, whose only member they are, is a parameter. `isTest` stands for the tags, whose only value is `Test`.

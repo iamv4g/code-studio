@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:donaco/src/base/common/cancellation.dart';
 import 'package:donaco/src/base/common/event.dart';
 import 'package:donaco/src/base/common/html_content.dart';
 import 'package:donaco/src/base/common/themables.dart';
+import 'package:donaco/src/base/common/uri.dart';
 import 'package:donaco/src/editor/common/core/position.dart';
 import 'package:donaco/src/editor/common/core/range.dart';
 import 'package:donaco/src/editor/common/languages.dart';
@@ -50,6 +53,86 @@ class _InlineValues
   ) => null;
 }
 
+class _Links with LinkProviderDefaults implements ILinkProvider {
+  @override
+  ProviderResult<DocumentLinkList> provideLinks(
+    ITextModel model,
+    CancellationToken token,
+  ) => null;
+}
+
+class _ResolvingLinks extends _Links {
+  @override
+  ProviderResult<DocumentLink> Function(
+    DocumentLink link,
+    CancellationToken token,
+  )
+  get resolveLink => _resolve;
+
+  DocumentLink _resolve(DocumentLink link, CancellationToken token) =>
+      DocumentLink(link.range, url: 'a:b');
+}
+
+class _Folding
+    with FoldingRangeProviderDefaults
+    implements IFoldingRangeProvider {
+  @override
+  ProviderResult<List<FoldingRange>> provideFoldingRanges(
+    ITextModel model,
+    CancellationToken token,
+  ) => null;
+}
+
+class _Lenses with CodeLensProviderDefaults implements ICodeLensProvider {
+  @override
+  ProviderResult<CodeLensList> provideCodeLenses(
+    ITextModel model,
+    CancellationToken token,
+  ) => null;
+}
+
+class _Hints with InlayHintsProviderDefaults implements IInlayHintsProvider {
+  @override
+  ProviderResult<InlayHintList> provideInlayHints(
+    ITextModel model,
+    Range range,
+    CancellationToken token,
+  ) => null;
+}
+
+const _kLegend = SemanticTokensLegend(tokenTypes: [], tokenModifiers: []);
+
+class _Tokens
+    with DocumentSemanticTokensProviderDefaults
+    implements IDocumentSemanticTokensProvider {
+  @override
+  SemanticTokensLegend get legend => _kLegend;
+
+  @override
+  ProviderResult<SemanticTokensResult> provideDocumentSemanticTokens(
+    ITextModel model,
+    String? lastResultId,
+    CancellationToken token,
+  ) => null;
+
+  @override
+  void releaseDocumentSemanticTokens(String? resultId) {}
+}
+
+class _RangeTokens
+    with DocumentRangeSemanticTokensProviderDefaults
+    implements IDocumentRangeSemanticTokensProvider {
+  @override
+  SemanticTokensLegend get legend => _kLegend;
+
+  @override
+  ProviderResult<SemanticTokens> provideDocumentRangeSemanticTokens(
+    ITextModel model,
+    Range range,
+    CancellationToken token,
+  ) => null;
+}
+
 void main() {
   const range = Range(1, 2, 3, 4);
 
@@ -60,6 +143,17 @@ void main() {
     expect(_Symbols().displayName, isNull);
     expect(_NamedSymbols().displayName, 'Outline');
     expect(_InlineValues().onDidChangeInlineValues, same(Event.none));
+    expect(_Links().resolveLink, isNull);
+    expect(_Folding().id, isNull);
+    expect(_Folding().onDidChange, same(Event.none));
+    expect(_Lenses().onDidChange, same(Event.none));
+    expect(_Lenses().resolveCodeLens, isNull);
+    expect(_Hints().displayName, isNull);
+    // The editor forgets a provider that has no hints and no event.
+    expect(_Hints().onDidChangeInlayHints, isNull);
+    expect(_Hints().resolveInlayHint, isNull);
+    expect(_Tokens().onDidChange, same(Event.none));
+    expect(_RangeTokens().onDidChange, same(Event.none));
   });
 
   test('what a value has by default', () {
@@ -81,6 +175,131 @@ void main() {
     expect(symbol.children, isEmpty);
 
     expect(const SignatureInformation(label: 'f()').parameters, isEmpty);
+
+    expect(const Command(id: 'a', title: 'A').arguments, isEmpty);
+    expect(const ColorPresentation('red').additionalTextEdits, isEmpty);
+
+    const node = StructuralDiffNode(id: 'a');
+    expect(node.originalChanges, isEmpty);
+    expect(node.modifiedChanges, isEmpty);
+    expect(node.children, isEmpty);
+    expect(
+      const StructuralDiffCoverage(
+        textChangeIndex: 0,
+        range: range,
+        classification: .other,
+      ).isTest,
+      isFalse,
+    );
+  });
+
+  test('a link has a text, an address or no target yet', () async {
+    final uri = ResourceUri.parse('file:///a');
+    const link = DocumentLink(range, tooltip: 'tip');
+    expect((link.url, link.uri, link.tooltip), (null, null, 'tip'));
+    final withUri = DocumentLink.uri(range, uri, tooltip: 'tip');
+    expect((withUri.url, withUri.uri), (null, uri));
+    expect((withUri.range, withUri.tooltip), (range, 'tip'));
+
+    final resolved = await _ResolvingLinks().resolveLink(link, .none);
+    expect((resolved?.url, resolved?.uri), ('a:b', null));
+    expect(resolved?.range, range);
+  });
+
+  test('a kind of folding is its name', () {
+    expect(
+      <FoldingRangeKind>[.comment, .imports, .region].map((k) => k.value),
+      ['comment', 'imports', 'region'],
+    );
+    expect(const FoldingRangeKind('region') == .region, isTrue);
+  });
+
+  group('an inlay hint', () {
+    const position = Position(1, 2);
+
+    test('has a text or parts', () {
+      expect(InlayHint(position, 'a').parts.single.label, 'a');
+      const parts = [InlayHintLabelPart('a'), InlayHintLabelPart('b')];
+      expect(InlayHint.parts(position, parts).parts, same(parts));
+    });
+
+    test('keeps what it is given', () {
+      for (final hint in [
+        InlayHint(
+          position,
+          'a',
+          tooltip: const PlainText('tip'),
+          textEdits: const [LanguageTextEdit(range, 'x')],
+          kind: .parameter,
+          paddingLeft: true,
+        ),
+        InlayHint.parts(
+          position,
+          const [InlayHintLabelPart('a')],
+          tooltip: const PlainText('tip'),
+          textEdits: const [LanguageTextEdit(range, 'x')],
+          kind: .parameter,
+          paddingLeft: true,
+        ),
+      ]) {
+        expect(hint.position, position);
+        expect(hint.tooltip?.value, 'tip');
+        expect(hint.textEdits?.single.text, 'x');
+        expect(hint.kind, InlayHintKind.parameter);
+        expect((hint.paddingLeft, hint.paddingRight), (true, false));
+      }
+      for (final hint in [
+        InlayHint(position, 'a', paddingRight: true),
+        InlayHint.parts(position, const [], paddingRight: true),
+      ]) {
+        expect((hint.paddingLeft, hint.paddingRight), (false, true));
+      }
+    });
+
+    test('takes over what was resolved, and keeps the rest', () {
+      final hint = InlayHint(
+        position,
+        'a',
+        tooltip: const PlainText('old'),
+        textEdits: const [LanguageTextEdit(range, 'x')],
+      );
+      hint.update(InlayHint(position, 'b'));
+      expect(hint.parts.single.label, 'b');
+      expect(hint.tooltip?.value, 'old');
+      expect(hint.textEdits, hasLength(1));
+
+      hint.update(
+        InlayHint(
+          position,
+          'b',
+          tooltip: const MarkdownString('new'),
+          textEdits: const [],
+        ),
+      );
+      expect(hint.tooltip?.value, 'new');
+      expect(hint.textEdits, isEmpty);
+    });
+  });
+
+  test('semantic tokens and their edits have the id of the result', () {
+    final results = <SemanticTokensResult>[
+      SemanticTokens(Uint32List(5), resultId: '1'),
+      const SemanticTokensEdits([], resultId: '2'),
+      SemanticTokens(Uint32List(0)),
+    ];
+    expect([for (final result in results) result.resultId], ['1', '2', null]);
+  });
+
+  test('the lists of a provider can be disposed of', () {
+    for (final list in [
+      DocumentLinkList(const []),
+      CodeLensList(const []),
+      InlayHintList(const []),
+    ]) {
+      list
+        ..dispose()
+        ..dispose();
+    }
   });
 
   test('the help for a signature can be disposed of', () {

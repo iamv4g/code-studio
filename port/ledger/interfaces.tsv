@@ -428,3 +428,38 @@ src/vs/editor/common/languages.ts	ImplementationProvider	contract	IImplementatio
 src/vs/editor/common/languages.ts	TypeDefinitionProvider	contract	ITypeDefinitionProvider	All providers are contracts, as upstream has them for extensions.
 src/vs/editor/common/languages.ts	DocumentSymbol	value	DocumentSymbol	
 src/vs/editor/common/languages.ts	DocumentSymbolProvider	contract	IDocumentSymbolProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentSymbolProviderDefaults.
+src/vs/editor/common/languages.ts	DiffTextChange	merged	RangeMapping	The same two ranges, and the only caller makes it from a RangeMapping.
+src/vs/editor/common/languages.ts	StructuralDiffContext	omitted		Its only member is the parameter changes of provideStructuralDiff.
+src/vs/editor/common/languages.ts	StructuralDiffItem	value	StructuralDiffItem	
+src/vs/editor/common/languages.ts	StructuralDiffCoverage	value	StructuralDiffCoverage	
+src/vs/editor/common/languages.ts	StructuralDiffNode	value	StructuralDiffNode	
+src/vs/editor/common/languages.ts	StructuralDiff	value	StructuralDiff	
+src/vs/editor/common/languages.ts	StructuralDiffResult	value	StructuralDiffResult	
+src/vs/editor/common/languages.ts	StructuralDiffProvider	contract	IStructuralDiffProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	TextEdit	value	LanguageTextEdit	Only data. TextEdit is the class of textEdit.ts, which stands for several replacements.
+src/vs/editor/common/languages.ts	ILink	value	DocumentLink	Only data. The class Link of getLinks.ts has the link and its provider.
+src/vs/editor/common/languages.ts	ILinksList	value	DocumentLinkList	A value with a dispose that does nothing. A provider that has something to free extends it. LinksList is the class of getLinks.ts.
+src/vs/editor/common/languages.ts	LinkProvider	contract	ILinkProvider	All providers are contracts, as upstream has them for extensions. What is optional is in LinkProviderDefaults.
+src/vs/editor/common/languages.ts	IColor	value	DocumentColor	Only data. EditorColor would round the numbers that a provider gives.
+src/vs/editor/common/languages.ts	IColorPresentation	value	ColorPresentation	
+src/vs/editor/common/languages.ts	IColorInformation	value	ColorInformation	
+src/vs/editor/common/languages.ts	DocumentColorProvider	contract	IDocumentColorProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	SelectionRange	merged	Range	It has only a range.
+src/vs/editor/common/languages.ts	SelectionRangeProvider	contract	ISelectionRangeProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	FoldingContext	omitted		It has no members.
+src/vs/editor/common/languages.ts	FoldingRangeProvider	contract	IFoldingRangeProvider	All providers are contracts, as upstream has them for extensions. What is optional is in FoldingRangeProviderDefaults.
+src/vs/editor/common/languages.ts	FoldingRange	value	FoldingRange	
+src/vs/editor/common/languages.ts	Command	value	Command	
+src/vs/editor/common/languages.ts	CodeLens	value	CodeLens	Only data. The editor writes its two members, as upstream.
+src/vs/editor/common/languages.ts	CodeLensList	value	CodeLensList	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	CodeLensProvider	contract	ICodeLensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in CodeLensProviderDefaults.
+src/vs/editor/common/languages.ts	InlayHintLabelPart	value	InlayHintLabelPart	
+src/vs/editor/common/languages.ts	InlayHint	value	InlayHint	Only data. The editor writes what resolveInlayHint adds, as upstream.
+src/vs/editor/common/languages.ts	InlayHintList	value	InlayHintList	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	InlayHintsProvider	contract	IInlayHintsProvider	All providers are contracts, as upstream has them for extensions. What is optional is in InlayHintsProviderDefaults.
+src/vs/editor/common/languages.ts	SemanticTokensLegend	value	SemanticTokensLegend	
+src/vs/editor/common/languages.ts	SemanticTokens	value	SemanticTokens	
+src/vs/editor/common/languages.ts	SemanticTokensEdit	value	SemanticTokensEdit	
+src/vs/editor/common/languages.ts	SemanticTokensEdits	value	SemanticTokensEdits	
+src/vs/editor/common/languages.ts	DocumentSemanticTokensProvider	contract	IDocumentSemanticTokensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentSemanticTokensProviderDefaults.
+src/vs/editor/common/languages.ts	DocumentRangeSemanticTokensProvider	contract	IDocumentRangeSemanticTokensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentRangeSemanticTokensProviderDefaults.
