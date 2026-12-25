@@ -237,6 +237,52 @@ class const EditorPadding({final int top = 0, final int bottom = 0})
   Map<String, Object> get _parts => {'top': top, 'bottom': bottom};
 }
 
+/// Where the lines come from that stay at the top while their block is scrolled.
+/// If one finds none, the next one is asked.
+enum StickyScrollDefaultModel {
+  outlineModel,
+  foldingProviderModel,
+  indentationModel,
+}
+
+/// The lines that stay at the top while their block is scrolled.
+class const EditorStickyScrollOptions({
+  final bool enabled = true,
+
+  /// The largest number of these lines.
+  final int maxLineCount = 5,
+  final StickyScrollDefaultModel defaultModel = .outlineModel,
+
+  /// Whether they scroll to the side with the editor.
+  final bool scrollWithEditor = true,
+}) extends _Parts {
+  factory _fromSettings(_Settings settings) => EditorStickyScrollOptions(
+    enabled: settings.getBool('enabled', true),
+    maxLineCount: settings.getInt('maxLineCount', 5),
+    defaultModel: settings.getEnum(
+      'defaultModel',
+      StickyScrollDefaultModel.values,
+      .outlineModel,
+    ),
+    scrollWithEditor: settings.getBool('scrollWithEditor', true),
+  );
+
+  EditorStickyScrollOptions _limited() => EditorStickyScrollOptions(
+    enabled: enabled,
+    maxLineCount: maxLineCount.clamp(1, 20),
+    defaultModel: defaultModel,
+    scrollWithEditor: scrollWithEditor,
+  );
+
+  @override
+  Map<String, Object> get _parts => {
+    'enabled': enabled,
+    'maxLineCount': maxLineCount,
+    'defaultModel': defaultModel,
+    'scrollWithEditor': scrollWithEditor,
+  };
+}
+
 enum MinimapSide { left, right }
 
 /// How high the minimap is.
@@ -456,8 +502,20 @@ enum EditorOption<T> {
       limit: _limitMinimap,
     ),
   ),
+  stickyScroll<EditorStickyScrollOptions>(
+    _ObjectOption(
+      EditorStickyScrollOptions(),
+      fromSettings: EditorStickyScrollOptions._fromSettings,
+      limit: _limitStickyScroll,
+    ),
+  ),
   stickyTabStops<bool>(_BoolOption(false)),
   copyWithSyntaxHighlighting<bool>(_BoolOption(true)),
+
+  /// How many lines stay visible above and below the cursor, below at least one.
+  cursorSurroundingLines<int>(
+    _IntOption(0, minimum: 0, maximum: kMaxSafeSmallInteger),
+  ),
   emptySelectionClipboard<bool>(_EmptySelectionClipboard()),
   multiCursorMergeOverlapping<bool>(_BoolOption(true)),
   multiCursorPaste<MultiCursorPaste>(
@@ -652,6 +710,8 @@ EditorMinimapOptions _limitMinimap(EditorMinimapOptions value) =>
     value._limited();
 EditorPadding _limitPadding(EditorPadding value) => value._limited();
 EditorScrollbarOptions _limitScrollbar(EditorScrollbarOptions value) =>
+    value._limited();
+EditorStickyScrollOptions _limitStickyScroll(EditorStickyScrollOptions value) =>
     value._limited();
 
 final _integerPrefix = RegExp(r'^\s*([+-]?\d+)');
@@ -907,8 +967,10 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorLineNumbers? lineNumbers,
     int? lineNumbersMinChars,
     EditorMinimapOptions? minimap,
+    EditorStickyScrollOptions? stickyScroll,
     bool? stickyTabStops,
     bool? copyWithSyntaxHighlighting,
+    int? cursorSurroundingLines,
     bool? emptySelectionClipboard,
     bool? multiCursorMergeOverlapping,
     MultiCursorPaste? multiCursorPaste,
@@ -959,8 +1021,10 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .lineNumbers: ?lineNumbers,
          .lineNumbersMinChars: ?lineNumbersMinChars,
          .minimap: ?minimap,
+         .stickyScroll: ?stickyScroll,
          .stickyTabStops: ?stickyTabStops,
          .copyWithSyntaxHighlighting: ?copyWithSyntaxHighlighting,
+         .cursorSurroundingLines: ?cursorSurroundingLines,
          .emptySelectionClipboard: ?emptySelectionClipboard,
          .multiCursorMergeOverlapping: ?multiCursorMergeOverlapping,
          .multiCursorPaste: ?multiCursorPaste,

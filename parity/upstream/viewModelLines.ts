@@ -4,7 +4,7 @@ import { ICoordinatesConverter } from '../../upstream/src/vs/editor/common/coord
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
-import { IModelDecoration, IModelDecorationOptions, MinimapPosition, PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
+import { IModelDecoration, IModelDecorationOptions, ITextModel, MinimapPosition, PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent, RawContentChangedType } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { ViewLinesChangedEvent, ViewLinesDeletedEvent, ViewLinesInsertedEvent } from '../../upstream/src/vs/editor/common/viewEvents.js';
@@ -53,7 +53,7 @@ export function viewModelLines(input: Input): unknown {
 }
 
 /** The guide of a pair that ends below the last line that is asked for; `getLinesBracketGuides` explains it. */
-function useRuleOfLastLine(model: TextModel): void {
+export function useRuleOfLastLine(model: TextModel): void {
 	const { guides } = model;
 	const original = guides.getLinesBracketGuides.bind(guides);
 	const plain = { guides: { getLinesBracketGuides: original }, getLineCount: () => model.getLineCount() } as unknown as TextModel;
@@ -194,7 +194,8 @@ class View {
 	}
 
 	/** Also when only the areas are the same, but not the lines that are hidden. */
-	private setHiddenAreas(areas: Range[]): boolean {
+	private setHiddenAreas(ranges: Range[]): boolean {
+		const areas = withoutHidingAll(this.model, ranges);
 		if (this.lines.setHiddenAreas(areas)) {
 			return true;
 		}
@@ -345,11 +346,18 @@ function createOptions(flags: number): IModelDecorationOptions {
 	};
 }
 
+/** Upstream shows all lines when all would be hidden, but says that they have changed also when all were visible before. */
+export function withoutHidingAll(model: ITextModel, areas: Range[]): Range[] {
+	const lines = Array.from({ length: model.getLineCount() }, (_, i) => i + 1);
+	const ranges = areas.map(area => model.validateRange(area));
+	return lines.every(line => ranges.some(range => range.startLineNumber <= line && line <= range.endLineNumber)) ? [] : areas;
+}
+
 /** Without the ids: `setHiddenAreas` above can make more decorations than the port, which moves the numbers. */
 const describeModelDecorations = (decorations: IModelDecoration[]) =>
 	decorations.map(({ ownerId, range, options }) => [ownerId, String(range), options.description]);
 
-function describeDecorations({ decorations, inlineDecorations, hasVariableFonts }: IViewDecorationsCollection): unknown {
+export function describeDecorations({ decorations, inlineDecorations, hasVariableFonts }: IViewDecorationsCollection): unknown {
 	return [
 		...decorations.map(({ range, options }) => [String(range), options.description]),
 		...inlineDecorations.map(line => line.map(({ range, inlineClassName, type }) => [String(range), inlineClassName, type])),

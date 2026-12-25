@@ -1570,6 +1570,12 @@ void main() {
       }
     });
 
+    test('lines without a height are all at the top', () {
+      final view = createLayout(3, 0).getLinesViewportData(0, 40);
+      expect(view.bigNumbersDelta, 0);
+      expect(view.relativeVerticalOffset, everyElement(0));
+    });
+
     test('without padding nothing is in it', () {
       final layout = createLayout(10, 20);
       expect(layout.isInTopPadding(-1), isFalse);

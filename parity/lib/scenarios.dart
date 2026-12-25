@@ -74,6 +74,7 @@ import 'scenarios/view_decorations.dart';
 import 'scenarios/view_layout.dart';
 import 'scenarios/view_line_renderer.dart';
 import 'scenarios/view_margins.dart';
+import 'scenarios/view_model.dart';
 import 'scenarios/view_model_events.dart';
 import 'scenarios/view_model_lines.dart';
 import 'scenarios/words.dart';
@@ -167,6 +168,7 @@ const scenarios = <Scenario>[
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewModelEventsScenario(),
+  ViewModelScenario(),
   ViewModelLinesScenario(),
   ViewLineRendererScenario(),
   WordsScenario(),
