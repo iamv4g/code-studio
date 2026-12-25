@@ -1,0 +1,111 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/default_lines_diff_computer.dart';
+
+import '../scenario.dart';
+
+/// Covers `defaultLinesDiffComputer.ts` and `computeMovedLines.ts`: the diff of
+/// two texts, with all options.
+class DefaultLinesDiffScenario extends Scenario {
+  const DefaultLinesDiffScenario();
+
+  @override
+  String get name => 'defaultLinesDiff';
+
+  @override
+  Object? generate(Rng rng) {
+    const words = [
+      ...['value', 'index', 'fooBar', 'BarBaz', 'x', 'ab', 'aa', 'đồng', '42'],
+      ...['const', 'return', '= ', ', ', '(', ')', '; ', '.', ' + ', '// '],
+    ];
+    T some<T>(List<T> of) => of[rng.below(of.length)];
+    String line() => rng.below(6) == 0
+        ? some(const ['', '', '  ', '}', '});'])
+        : [
+            '\t' * rng.below(3),
+            for (var i = 1 + rng.below(9); i > 0; i--)
+              some(words) + some(const ['', ' ']),
+          ].join();
+
+    // Some lines occur again and again.
+    final common = [for (var i = 0; i < 4; i++) line()];
+    String next() => rng.below(4) == 0 ? some(common) : line();
+    String change(String line) {
+      final at = rng.below(line.length + 1);
+      return switch (rng.below(6)) {
+        0 => '  $line',
+        1 => line.trim(),
+        2 => '$line ',
+        3 => line.substring(0, at),
+        _ => line.substring(0, at) + some(words) + line.substring(at),
+      };
+    }
+
+    // From 1700 lines on the other algorithm compares the lines.
+    final length = rng.below(150) == 0 ? 900 : const [2, 8, 30][rng.below(3)];
+    final original = [for (var i = rng.below(length); i >= 0; i--) next()];
+    final modified = [...original];
+    for (var i = rng.below(1 + length ~/ 4 + 1); i > 0; i--) {
+      if (modified.isEmpty) break;
+      final at = rng.below(modified.length);
+      final end = at + rng.below(modified.length - at + 1).clamp(0, 9);
+      switch (rng.below(6)) {
+        case 0:
+          modified.insertAll(at, [
+            for (var i = 1 + rng.below(6); i > 0; i--) next(),
+          ]);
+        case 1:
+          modified.removeRange(at, end);
+        case 2 || 3:
+          // Moved, and sometimes changed.
+          final lines = modified.sublist(at, end);
+          modified.removeRange(at, end);
+          modified.insertAll(rng.below(modified.length + 1), [
+            for (final line in lines) rng.below(8) == 0 ? change(line) : line,
+          ]);
+        default:
+          modified[at] = change(modified[at]);
+      }
+    }
+    return {
+      'original': original,
+      'modified': modified.isEmpty ? [''] : modified,
+      'ignoreTrimWhitespace': rng.below(2) == 0,
+      'computeMoves': rng.below(3) != 0,
+      'extendToSubwords': rng.below(2) == 0,
+    };
+  }
+
+  @override
+  Object? run(Object? input) {
+    input as Map<String, Object?>;
+    final original = (input['original']! as List<Object?>).cast<String>();
+    final modified = (input['modified']! as List<Object?>).cast<String>();
+    final options = LinesDiffComputerOptions(
+      ignoreTrimWhitespace: input['ignoreTrimWhitespace']! as bool,
+      computeMoves: input['computeMoves']! as bool,
+      extendToSubwords: input['extendToSubwords']! as bool,
+    );
+    const computer = DefaultLinesDiffComputer();
+    final (:diff, :rawChanges) = computer.computeDiffWithRawChanges(
+      original,
+      modified,
+      options,
+    );
+    return [
+      _result(diff),
+      rawChanges.join(' '),
+      _result(computer.computeDiff(original, modified, options)),
+    ];
+  }
+
+  static Object _result(LinesDiff diff) => [
+    diff.hitTimeout,
+    _changes(diff.changes),
+    for (final move in diff.moves)
+      ['${move.lineRangeMapping}', _changes(move.changes)],
+  ];
+
+  static Object _changes(List<DetailedLineRangeMapping> changes) => [
+    for (final change in changes) ['$change', change.innerChanges!.join(' ')],
+  ];
+}

@@ -17,6 +17,19 @@ bool isTrimmed(int charCode) => switch (charCode) {
   _ => charCode >= 0x2000 && charCode <= 0x200A,
 };
 
+/// [line] without the whitespace at its ends, as `trim` of JavaScript gives it.
+String trimLine(String line) {
+  var start = 0;
+  var end = line.length;
+  while (start < end && isTrimmed(line.codeUnitAt(start))) {
+    start++;
+  }
+  while (end > start && isTrimmed(line.codeUnitAt(end - 1))) {
+    end--;
+  }
+  return line.substring(start, end);
+}
+
 /// Some lines of a text, to be compared by how often each character occurs.
 class LineRangeFragment._(
   final LineRange range,

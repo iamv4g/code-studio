@@ -1,0 +1,338 @@
+import 'dart:typed_data';
+
+import '../../../../base/common/assert.dart';
+import '../../core/position.dart';
+import '../../core/range.dart';
+import '../../core/ranges/line_range.dart';
+import '../../core/text/abstract_text.dart';
+import '../lines_diff_computer.dart';
+import '../range_mapping.dart';
+import 'algorithms/diff_algorithm.dart';
+import 'algorithms/dynamic_programming_diffing.dart';
+import 'algorithms/myers_diff_algorithm.dart';
+import 'compute_moved_lines.dart';
+import 'heuristic_sequence_optimizations.dart';
+import 'line_score.dart';
+import 'line_sequence.dart';
+import 'lines_slice_char_sequence.dart';
+import 'utils.dart';
+
+/// The diff that the editor shows. The setting calls it `advanced`.
+///
+/// [createTimeout] is for tests.
+class const DefaultLinesDiffComputer({
+  final ITimeout Function(Duration maxComputationTime) createTimeout =
+      DateTimeout.new,
+}) implements ILinesDiffComputer {
+  @override
+  LinesDiff computeDiff(
+    List<String> originalLines,
+    List<String> modifiedLines,
+    LinesDiffComputerOptions options,
+  ) => _computeDiff(originalLines, modifiedLines, options, null);
+
+  /// Also returns unweighted character changes, reusing the character diff for
+  /// large slices.
+  ({LinesDiff diff, List<RangeMapping> rawChanges}) computeDiffWithRawChanges(
+    List<String> originalLines,
+    List<String> modifiedLines,
+    LinesDiffComputerOptions options,
+  ) {
+    final rawChanges = <RangeMapping>[];
+    final diff = _computeDiff(
+      originalLines,
+      modifiedLines,
+      options,
+      rawChanges,
+    );
+    return (diff: diff, rawChanges: rawChanges);
+  }
+
+  LinesDiff _computeDiff(
+    List<String> originalLines,
+    List<String> modifiedLines,
+    LinesDiffComputerOptions options,
+    List<RangeMapping>? rawChanges,
+  ) {
+    if ((originalLines, modifiedLines) case ([final original], [final modified])
+        when original == modified) {
+      return const LinesDiff([], [], hitTimeout: false);
+    }
+
+    if ((originalLines, modifiedLines) case ([''], _) || (_, [''])) {
+      return _everything(originalLines, modifiedLines, rawChanges);
+    }
+
+    return _Computation(
+      originalLines,
+      modifiedLines,
+      options,
+      switch (options.maxComputationTime) {
+        null => const InfiniteTimeout(),
+        final time => createTimeout(time),
+      },
+      rawChanges,
+    ).compute();
+  }
+}
+
+/// The diff when one of the texts is empty.
+LinesDiff _everything(
+  List<String> originalLines,
+  List<String> modifiedLines,
+  List<RangeMapping>? rawChanges,
+) {
+  Range all(List<String> lines) =>
+      Range(1, 1, lines.length, lines.last.length + 1);
+  final mapping = RangeMapping(all(originalLines), all(modifiedLines));
+  rawChanges?.add(mapping);
+  return LinesDiff(
+    [
+      DetailedLineRangeMapping(
+        LineRange(1, originalLines.length + 1),
+        LineRange(1, modifiedLines.length + 1),
+        [mapping],
+      ),
+    ],
+    const [],
+    hitTimeout: false,
+  );
+}
+
+/// One call of [DefaultLinesDiffComputer].
+class _Computation(
+  final List<String> _originalLines,
+  final List<String> _modifiedLines,
+  final LinesDiffComputerOptions _options,
+  final ITimeout _timeout,
+
+  /// Gets the changes of characters before they are made readable.
+  final List<RangeMapping>? _rawChanges,
+) {
+  bool _hitTimeout = false;
+
+  LinesDiff compute() {
+    final perfectHashes = <String, int>{};
+    Int32List hash(List<String> lines) {
+      final result = Int32List(lines.length);
+      for (var i = 0; i < result.length; i++) {
+        result[i] = perfectHashes.putIfAbsent(
+          trimLine(lines[i]),
+          () => perfectHashes.length,
+        );
+      }
+      return result;
+    }
+
+    final originalHashes = hash(_originalLines);
+    final modifiedHashes = hash(_modifiedLines);
+    final alignments = _alignLines(
+      LineSequence(originalHashes, _originalLines),
+      LineSequence(modifiedHashes, _modifiedLines),
+    );
+
+    final mappings = <RangeMapping>[];
+    var originalEnd = 0;
+    var modifiedEnd = 0;
+
+    void scanForWhitespaceChanges(int equalLinesCount) {
+      if (_options.ignoreTrimWhitespace) {
+        return;
+      }
+      for (var i = 0; i < equalLinesCount; i++) {
+        final original = originalEnd + i;
+        final modified = modifiedEnd + i;
+        if (_originalLines[original] != _modifiedLines[modified]) {
+          // This is because of whitespace changes, diff these lines
+          mappings.addAll(
+            _refineDiff(
+              LineRange.ofLength(original + 1, 1),
+              LineRange.ofLength(modified + 1, 1),
+              _rawChanges,
+            ),
+          );
+        }
+      }
+    }
+
+    for (final SequenceDiff(:seq1Range, :seq2Range) in alignments) {
+      assertFn(
+        () => seq1Range.start - originalEnd == seq2Range.start - modifiedEnd,
+      );
+      scanForWhitespaceChanges(seq1Range.start - originalEnd);
+      originalEnd = seq1Range.endExclusive;
+      modifiedEnd = seq2Range.endExclusive;
+      mappings.addAll(
+        _refineDiff(
+          LineRange(seq1Range.start + 1, originalEnd + 1),
+          LineRange(seq2Range.start + 1, modifiedEnd + 1),
+          _rawChanges,
+        ),
+      );
+    }
+    scanForWhitespaceChanges(_originalLines.length - originalEnd);
+
+    final changes = lineRangeMappingsFromRangeMappings(
+      mappings,
+      ArrayText(_originalLines),
+      ArrayText(_modifiedLines),
+    );
+    final moves = _options.computeMoves
+        ? _computeMoves(changes, originalHashes, modifiedHashes)
+        : const <MovedText>[];
+
+    assertFn(() => changes.every(_isValid));
+    return LinesDiff(changes, moves, hitTimeout: _hitTimeout);
+  }
+
+  List<SequenceDiff> _alignLines(
+    LineSequence sequence1,
+    LineSequence sequence2,
+  ) {
+    final DiffAlgorithmResult result;
+    if (_originalLines.length + _modifiedLines.length < 1700) {
+      // Use the improved algorithm for small files
+      final scores = Float64List(_modifiedLines.length);
+      result = computeDynamicProgrammingDiff(
+        sequence1,
+        sequence2,
+        timeout: _timeout,
+        equalityScore: (offset1, offset2) {
+          final line = _modifiedLines[offset2];
+          if (_originalLines[offset1] != line) {
+            return 0.99;
+          }
+          if (scores[offset2] == 0) {
+            scores[offset2] = line.isEmpty
+                ? 0.1
+                : 1 + naturalLogarithm(1 + line.length);
+          }
+          return scores[offset2];
+        },
+      );
+    } else {
+      result = computeMyersDiff(sequence1, sequence2, timeout: _timeout);
+    }
+    _hitTimeout = result.hitTimeout;
+    return removeVeryShortMatchingLinesBetweenDiffs(
+      sequence1,
+      optimizeSequenceDiffs(sequence1, sequence2, result.diffs),
+    );
+  }
+
+  List<MovedText> _computeMoves(
+    List<DetailedLineRangeMapping> changes,
+    Int32List originalHashes,
+    Int32List modifiedHashes,
+  ) {
+    // As upstream, a move that took too long does not count.
+    final hitTimeout = _hitTimeout;
+    final moves = [
+      for (final move in computeMovedLines(
+        changes,
+        _originalLines,
+        _modifiedLines,
+        originalHashes,
+        modifiedHashes,
+        _timeout,
+      ))
+        MovedText(
+          move,
+          lineRangeMappingsFromRangeMappings(
+            _refineDiff(move.original, move.modified, null),
+            ArrayText(_originalLines),
+            ArrayText(_modifiedLines),
+            dontAssertStartLine: true,
+          ),
+        ),
+    ];
+    _hitTimeout = hitTimeout;
+    return moves;
+  }
+
+  /// The changes of characters in the lines of [original] and [modified].
+  List<RangeMapping> _refineDiff(
+    LineRange original,
+    LineRange modified,
+    List<RangeMapping>? rawChanges,
+  ) {
+    final range = LineRangeMapping(
+      original,
+      modified,
+    ).toValidRangeMapping(_originalLines, _modifiedLines);
+    final slice1 = LinesSliceCharSequence(
+      _originalLines,
+      range.originalRange,
+      considerWhitespaceChanges: !_options.ignoreTrimWhitespace,
+    );
+    final slice2 = LinesSliceCharSequence(
+      _modifiedLines,
+      range.modifiedRange,
+      considerWhitespaceChanges: !_options.ignoreTrimWhitespace,
+    );
+    RangeMapping toRanges(SequenceDiff diff) => RangeMapping(
+      slice1.translateRange(diff.seq1Range),
+      slice2.translateRange(diff.seq2Range),
+    );
+
+    final useDynamicProgramming =
+        slice1.elements.length + slice2.elements.length < 500;
+    final result = useDynamicProgramming
+        ? computeDynamicProgrammingDiff(slice1, slice2, timeout: _timeout)
+        : computeMyersDiff(slice1, slice2, timeout: _timeout);
+    _hitTimeout |= result.hitTimeout;
+
+    if (rawChanges != null) {
+      // The small-slice display algorithm favors consecutive matches over the
+      // longest common subsequence.
+      final rawResult = useDynamicProgramming && !result.hitTimeout
+          ? computeMyersDiff(slice1, slice2, timeout: _timeout)
+          : result;
+      _hitTimeout |= rawResult.hitTimeout;
+      rawChanges.addAll(rawResult.diffs.map(toRanges));
+    }
+
+    var diffs = optimizeSequenceDiffs(slice1, slice2, result.diffs);
+    diffs = extendDiffsToEntireWordIfAppropriate(
+      slice1,
+      slice2,
+      diffs,
+      (sequence, offset) => sequence.findWordContaining(offset),
+    );
+    if (_options.extendToSubwords) {
+      diffs = extendDiffsToEntireWordIfAppropriate(
+        slice1,
+        slice2,
+        diffs,
+        (sequence, offset) => sequence.findSubWordContaining(offset),
+        force: true,
+      );
+    }
+    diffs = removeShortMatches(diffs);
+    diffs = removeVeryShortMatchingTextBetweenLongDiffs(slice1, slice2, diffs);
+    return [for (final diff in diffs) toRanges(diff)];
+  }
+
+  bool _isValid(DetailedLineRangeMapping change) {
+    bool isPosition(Position position, List<String> lines) =>
+        position.lineNumber >= 1 &&
+        position.lineNumber <= lines.length &&
+        position.column >= 1 &&
+        position.column <= lines[position.lineNumber - 1].length + 1;
+    bool isRange(Range range, List<String> lines) =>
+        isPosition(range.startPosition, lines) &&
+        isPosition(range.endPosition, lines);
+    // A LineRange never ends before its start.
+    bool areLines(LineRange range, List<String> lines) =>
+        range.startLineNumber >= 1 &&
+        range.endLineNumberExclusive <= lines.length + 1;
+
+    return change.innerChanges!.every(
+          (c) =>
+              isRange(c.originalRange, _originalLines) &&
+              isRange(c.modifiedRange, _modifiedLines),
+        ) &&
+        areLines(change.original, _originalLines) &&
+        areLines(change.modified, _modifiedLines);
+  }
+}

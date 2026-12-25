@@ -90,7 +90,7 @@ function result({ diffs, hitTimeout }: DiffAlgorithmResult): unknown {
 export function withLargeArrays<T>(body: () => T): T {
 	const original = globalThis.Int32Array;
 	globalThis.Int32Array = class extends original {
-		constructor(length: number) { super(Math.max(length, 1000)); }
+		constructor(length: number) { super(Math.max(length, 20000)); }
 	} as unknown as Int32ArrayConstructor;
 	try {
 		return body();

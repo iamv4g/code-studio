@@ -19,6 +19,7 @@ import 'scenarios/cursor_typing.dart';
 import 'scenarios/cursor_words.dart';
 import 'scenarios/cursors.dart';
 import 'scenarios/debounce.dart';
+import 'scenarios/default_lines_diff.dart';
 import 'scenarios/diff_algorithms.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/edit_stack.dart';
@@ -129,6 +130,7 @@ const scenarios = <Scenario>[
   LineRangeMappingScenario(),
   LinesSliceCharSequenceScenario(),
   SequenceOptimizationsScenario(),
+  DefaultLinesDiffScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
   LinkedListScenario(),
