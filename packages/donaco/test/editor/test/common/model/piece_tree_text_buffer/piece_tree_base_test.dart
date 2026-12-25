@@ -459,6 +459,137 @@ void main() {
       }
     });
 
+    test('finds a text in a long line as an expression does', () {
+      // The parts end after 512, 1536 and 3584 characters from the start.
+      for (final (pattern, unit) in [
+        ('foo', 'foo food foo.xx-'),
+        ('foo', '${'x' * 507} foo '),
+        ('foo', '${'x' * 508} foo '),
+        ('foo', '${'x' * 509} foo '),
+        ('foo', '${'x' * 510} foo '),
+        ('foo', '${'x' * 511} foo '),
+        ('foo', '${'x' * 512} foo '),
+        ('foo', '${'x' * 513} foo '),
+        ('aa', 'a'),
+        // One that is no whole word hides the next one.
+        ('a-a', 'xa-a-a  '),
+        ('a-a', 'xa-a-a '),
+        ('f', ' f ff'),
+        ('\u{1f600}', '\u{1f600}'),
+        ('\u{1f600}', '\u{1f600}\u{1f600}x'),
+        ('\ud83d', '\u{1f600}\ud83dx'),
+        ('\ude00', '\u{1f600}\ude00x'),
+      ]) {
+        final text = (unit * 5000).substring(0, 5000);
+        final trees = [
+          _tree(['x', text, 'y']),
+          _tree(['x'])..insert(1, text),
+          _tree([text, text])..insert(2500, 'foo'),
+        ];
+        for (final (i, tree) in trees.indexed) {
+          for (final wholeWords in [false, true]) {
+            for (final start in [2, 3, 4, 1500]) {
+              for (final end in [tree.length, tree.length - 100]) {
+                for (final limit in [1, 100000]) {
+                  List<(int, int, int)> matches(String pattern) => find(
+                    tree,
+                    RegExp(pattern, unicode: true),
+                    range: Range(1, start, 1, end),
+                    wholeWords: wholeWords,
+                    limit: limit,
+                  );
+                  // A group is the same for the search, but not a plain text.
+                  expect(
+                    matches(pattern),
+                    matches('(?:$pattern)'),
+                    reason: '$pattern in $unit, $i, $wholeWords, $start, $end',
+                  );
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('sees no half of a pair at the border of two parts', () {
+      // The search starts behind the first character of its piece, so that it
+      // stays in the piece, and its parts end after 512 and 1536 characters.
+      for (final shift in [-1, 0, 1]) {
+        final text =
+            '${'x' * (512 + shift)}\u{1f600}${'x' * 1022}\u{1f600}${'x' * 1000}';
+        final trees = [
+          _tree(['x', text, 'y']),
+          _tree(['x'])..insert(1, text),
+        ];
+        for (final tree in trees) {
+          for (final (pattern, columns) in [
+            ('\ud83d', <int>[]),
+            ('\ude00', <int>[]),
+            ('\u{1f600}', [514 + shift, 1538 + shift]),
+          ]) {
+            final matches = find(
+              tree,
+              RegExp(pattern, unicode: true),
+              range: Range(1, 3, 1, tree.length),
+            );
+            expect(matches, [
+              for (final column in columns) (1, column, column + 2),
+            ], reason: '${pattern.codeUnits}, $shift');
+          }
+        }
+      }
+    });
+
+    test('finds the other forms of a letter in a long line', () {
+      for (final (pattern, form) in [
+        ('\u{10400}\u{10428}', '\u{10428}\u{10400}'),
+        ('stra\u00dfe', 'STRA\u1e9eE'),
+        ('sk', '\u017f\u212a'),
+        ('\u03c3\u03c2', '\u03a3\u03c3'),
+      ]) {
+        for (var length = 503; length < 518; length++) {
+          final tree = _tree(['x', '${'-' * length}$form--', 'y']);
+          expect(
+            find(
+              tree,
+              RegExp(pattern, unicode: true, caseSensitive: false),
+              range: Range(1, 3, 1, tree.length),
+            ),
+            [(1, length + 2, length + 2 + pattern.length)],
+            reason: '$pattern, $length',
+          );
+        }
+      }
+    });
+
+    test('has only forms of a letter that are as long as the letter', () {
+      // The parts of a search overlap by the length of the pattern.
+      final letters = [
+        for (final match
+            in RegExp(r'\p{Changes_When_Casemapped}', unicode: true).allMatches(
+              String.fromCharCodes([
+                for (var char = 0; char < 0x110000; char++)
+                  if (char < 0xd800 || char > 0xdfff) char,
+              ]),
+            ))
+          match[0]!,
+      ];
+      expect(letters, hasLength(greaterThan(2500)));
+      final text = letters.join();
+      for (final letter in letters) {
+        for (final match in RegExp(
+          letter,
+          unicode: true,
+          caseSensitive: false,
+        ).allMatches(text)) {
+          if (match.end - match.start != letter.length) {
+            fail('$letter also finds ${match[0]}');
+          }
+        }
+      }
+    });
+
     test('finds a text with a line ending in it', () {
       // After each line, so that one is wherever the search takes the text
       // apart. The first line keeps it from being a whole chunk.
@@ -556,6 +687,65 @@ void main() {
         (2, 2, 3),
         (2, 3, 4),
         (3, 1, 2),
+      ]);
+    });
+
+    test('takes the start of the range as the start of the text', () {
+      // In two pieces, so that the line is searched as a whole
+      final tree = _tree(['xfo', 'o foo']);
+      List<(int, int, int)> matches(
+        String pattern, {
+        String? simple,
+        bool wholeWords = false,
+      }) => find(
+        tree,
+        RegExp(pattern),
+        range: const Range(1, 2, 1, 9),
+        simple: simple,
+        wholeWords: wholeWords,
+      );
+      for (final simple in [null, 'foo']) {
+        for (final wholeWords in [false, true]) {
+          expect(matches('foo', simple: simple, wholeWords: wholeWords), [
+            (1, 2, 5),
+            (1, 6, 9),
+          ]);
+        }
+      }
+      expect(matches('^foo'), [(1, 2, 5)]);
+
+      // Half a character
+      final pairs = _tree(['a\u{1f600}b', 'c\u{1f600}']);
+      List<(int, int, int)> inPairs(String pattern) => find(
+        pairs,
+        RegExp(pattern, unicode: true),
+        range: const Range(1, 3, 1, 8),
+      );
+      expect(inPairs('\u{1f600}'), [(1, 6, 8)]);
+      expect(inPairs('\ude00'), [(1, 3, 4)]);
+    });
+
+    test('finds no empty match at the end of the range', () {
+      final whole = _tree(['abo']);
+      final lines = _tree(['abo\nb', 'ob\nab']);
+      for (final wholeWords in [false, true]) {
+        expect(find(whole, RegExp('o*'), wholeWords: wholeWords), [
+          if (!wholeWords) (1, 1, 1),
+          if (!wholeWords) (1, 2, 2),
+          if (!wholeWords) (1, 3, 4),
+        ]);
+      }
+      expect(find(whole, RegExp('o*'), range: const Range(1, 1, 1, 3)), [
+        (1, 1, 1),
+        (1, 2, 2),
+      ]);
+      expect(find(lines, RegExp('x*'), range: const Range(1, 1, 1, 3)), [
+        (1, 1, 1),
+        (1, 2, 2),
+      ]);
+      expect(find(lines, RegExp('x*'), range: const Range(3, 1, 3, 3)), [
+        (3, 1, 1),
+        (3, 2, 2),
       ]);
     });
 
