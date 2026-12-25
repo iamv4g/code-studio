@@ -1,4 +1,4 @@
-import { CustomLineHeightData, LineHeightsManager } from '../../upstream/src/vs/editor/common/viewLayout/lineHeights.js';
+import { CustomLineHeightData } from '../../upstream/src/vs/editor/common/viewLayout/lineHeights.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { IViewWhitespaceViewportData } from '../../upstream/src/vs/editor/common/viewModel.js';
 
@@ -23,22 +23,32 @@ interface Input {
 	lines: number[];
 }
 
-/** Makes upstream compute all sums and maxima again. */
+/**
+ * Makes upstream compute all sums and maxima again from the heights that it has. Where they were right this changes
+ * nothing, so that the comparison is still with what upstream computed. port/notes/view_model.md says
+ * where they are wrong.
+ */
 function recompute(layout: LinesLayout): void {
-	const manager = layout['_lineHeightsManager'] as LineHeightsManager;
+	const manager = layout['_lineHeightsManager'];
 	manager.getCustomLineHeights();
 	manager['_invalidIndex'] = 0;
 	manager['_hasPending'] = true;
 }
 
 /**
- * Upstream takes the first line with a height of its own behind the deleted lines for a deleted one, unless the last
- * deleted line has such a height too. The port does not, so the last deleted line gets one here for this moment.
+ * When a line with a height of its own is deleted, but the last deleted line has none, upstream takes the next line
+ * with one for a deleted one too. Only then the last deleted line gets a height here, for this moment.
  */
 function deleteLines(layout: LinesLayout, from: number, to: number): void {
-	layout.changeLineHeights(accessor => accessor.insertOrChangeCustomLineHeight('deleted', to, to, 0));
+	const lines = layout.getCustomLineHeights().map(({ lineNumber }) => lineNumber);
+	const isWrong = lines.some(line => line >= from && line < to) && !lines.includes(to) && lines.some(line => line > to);
+	if (isWrong) {
+		layout.changeLineHeights(accessor => accessor.insertOrChangeCustomLineHeight('deleted', to, to, 0));
+	}
 	layout.onLinesDeleted(from, to);
-	layout.changeLineHeights(accessor => accessor.removeCustomLineHeight('deleted'));
+	if (isWrong) {
+		layout.changeLineHeights(accessor => accessor.removeCustomLineHeight('deleted'));
+	}
 	recompute(layout);
 }
 

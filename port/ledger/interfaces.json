@@ -104,6 +104,16 @@
   "INavigator": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "IQueueElement": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/base/common/scrollable.ts": {
+  "ScrollEvent": {"members":19,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IScrollDimensions": {"members":4,"methods":0,"anonymous":0,"implementers":["ScrollState"],"pair":{},"others":{}},
+  "INewScrollDimensions": {"members":4,"methods":0,"anonymous":18,"implementers":[],"pair":{},"others":{}},
+  "IScrollPosition": {"members":2,"methods":0,"anonymous":1,"implementers":["ScrollState"],"pair":{},"others":{"ISmoothScrollPosition":1}},
+  "ISmoothScrollPosition": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"ScrollState":4}},
+  "INewScrollPosition": {"members":2,"methods":0,"anonymous":27,"implementers":[],"pair":{},"others":{"INewScrollPosition":1,"IScrollPosition":1,"ISmoothScrollPosition":1,"SmoothScrollingUpdate":1}},
+  "IScrollableOptions": {"members":3,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
+  "IAnimation": {"members":0,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/base/common/strings.ts": {
   "RegExpOptions": {"members":5,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
  },

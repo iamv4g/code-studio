@@ -47,3 +47,14 @@
 - **A line behind the last one has only the lanes that every line has.** Upstream can put the bits of a range that goes on behind `maxLine` there, up to the end of its last byte. The view never asks for such a range.
 - **Kept as upstream: `reset` keeps the lanes that every line has.** After one decoration has asked for it, the lane stays in the editor.
 - **`OverviewZoneManager.setZones` leaves the list of the caller as it is**, upstream sorts it. A manager that starts computes the places of all its zones; upstream takes those that another manager has given to the same zones.
+
+## Where the lines are (`lineHeights.ts`, `linesLayout.ts`)
+
+- **`LineHeightsManager` keeps one range for each decoration that gives lines a height.** From the ranges it computes the parts of the text with one height when somebody asks, and finds a line among them by a binary search. Upstream has an object for each such line, and moves all behind an edit. A decoration over 100000 lines is one range here.
+- **Each line has the right height. VS Code gives some lines a wrong one** until their heights are set again. This is a deliberate difference that a user can see, decided on 2026-12-25. Run in Node with a default height of 10:
+  - *Lines are deleted, one of them with a height of its own, but the last one without:* upstream takes the next line with a height for a deleted one too (`_doLinesDeleted`). Line 5 with 20 and line 20 with 30, lines 4 to 8 deleted: it has 30 for line 4 and the default for line 15. Right are 20 and 30, and up to line 25 it is 10 pixels short. The view model sets only the heights of the last line before the edit again, which does not repair line 15.
+  - *Decorations come together on one line by a deletion:* lines 3 to 5 with 50 and line 5 with 20, line 5 deleted: upstream has 50 for line 5, right is 20. Line 5 with 20 and line 6 with 30, line 5 deleted: it has 20, right is 30.
+  - *The higher of two decorations on a line is removed:* if it was added first, the line keeps its height, 40 in place of 20 (`_doRemoveCustomLineHeight`). In the other order upstream is right.
+  - *The default height changes:* the places behind a line with a height of its own stay as they were. In the editor nobody should see it, since a new height of the lines also is a new font, for which the view model makes all heights anew. That was read and not tried.
+- **The scenario `linesLayout` lets upstream compute its sums and maxima again** after a deletion, a change of the heights and a new default. That changes nothing where they were right. The last deleted line gets a height for the moment only in the first case above.
+- **A `WhitespaceId` is a number**, counted over all editors, upstream a text from a letter for the editor and a number.

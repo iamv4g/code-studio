@@ -55,6 +55,14 @@ src/vs/base/common/platform.ts	INavigator	omitted		Describes the browser, from w
 src/vs/base/common/platform.ts	INodeProcess	omitted		Describes the process of Node.js, from which upstream finds out the system. In Dart the application sets it.
 src/vs/base/common/platform.ts	IProcessEnvironment	omitted		Describes the process of Node.js, from which upstream finds out the system. In Dart the application sets it.
 src/vs/base/common/platform.ts	IQueueElement	omitted		Only for setTimeout0, which stands for the timer of a browser. In Dart that is Timer.run.
+src/vs/base/common/scrollable.ts	IAnimation	omitted		Only a function that gives a position for a time. SmoothScrollingOperation._move is that function.
+src/vs/base/common/scrollable.ts	INewScrollDimensions	omitted		Its members are the named parameters of setScrollDimensions.
+src/vs/base/common/scrollable.ts	INewScrollPosition	omitted		Its members are the named parameters of the methods that take it.
+src/vs/base/common/scrollable.ts	IScrollDimensions	merged	ScrollState	ScrollState has all of its members, and upstream returns that object for it.
+src/vs/base/common/scrollable.ts	IScrollPosition	merged	ScrollState	ScrollState has all of its members, and upstream returns that object for it.
+src/vs/base/common/scrollable.ts	IScrollableOptions	omitted		Its members are the named parameters of the constructor of Scrollable.
+src/vs/base/common/scrollable.ts	ISmoothScrollPosition	omitted		Upstream uses it for the start and the end of an operation, which are a ScrollState.
+src/vs/base/common/scrollable.ts	ScrollEvent	value	ScrollEvent	
 src/vs/base/common/strings.ts	RegExpOptions	omitted		Only the options of createRegExp, which are named parameters in Dart. The two others that take it, createBracketOrRegExp of richEditBrackets.ts and getBracketRegExp of languageBracketsConfiguration.ts, only pass it on. Their callers set nothing but global, which a RegExp of Dart does not need.
 src/vs/base/common/themables.ts	ThemeColor	value	ThemeColor	
 src/vs/base/common/themables.ts	ThemeIcon	value	ThemeIcon	Apart from unnamed types only IconContribution of iconRegistry.ts is used as it: registerIcon returns one that exists. Its port has to make a ThemeIcon of the id there.
@@ -270,14 +278,17 @@ src/vs/editor/common/textModelGuides.ts	IActiveIndentGuideInfo	value	ActiveInden
 src/vs/editor/common/textModelGuides.ts	IGuidesTextModelPart	contract	IGuidesTextModelPart	
 src/vs/editor/common/tokenizationTextModelPart.ts	ITokenizationTextModelPart	contract	ITokenizationTextModelPart	
 src/vs/editor/common/tokens/lineTokens.ts	IViewLineTokens	contract	IViewLineTokens	
+src/vs/editor/common/viewLayout/lineHeights.ts	ICustomLineHeight	value	CustomLineHeight	
+src/vs/editor/common/viewLayout/linesLayout.ts	IPendingChange	merged	_WhitespaceChange	Only the data of one change that waits; the id is the key of the map.
+src/vs/editor/common/viewLayout/linesLayout.ts	IPendingRemove	omitted		Only an id, which the set of the removed whitespaces has.
 src/vs/editor/common/viewLayout/viewLineRenderer.ts	IRenderLineInputOptions	merged	RenderLineInput	Only the tests of upstream use it, to name the arguments of the constructor.
-src/vs/editor/common/viewModel.ts	IEditorWhitespace	omitted		Belongs to a part of viewModel.ts that is not ported yet: the layout of the view.
-src/vs/editor/common/viewModel.ts	ILineHeightChangeAccessor	omitted		Belongs to a part of viewModel.ts that is not ported yet: the layout of the view.
-src/vs/editor/common/viewModel.ts	IPartialViewLinesViewportData	omitted		Belongs to a part of viewModel.ts that is not ported yet: the layout of the view.
+src/vs/editor/common/viewModel.ts	IEditorWhitespace	merged	EditorWhitespace	EditorWhitespace is the only class that implements it.
+src/vs/editor/common/viewModel.ts	ILineHeightChangeAccessor	contract	ILineHeightChangeAccessor	The view zones and the view model get it for the time of one change. Only linesLayout.ts makes one, whose class stays private.
+src/vs/editor/common/viewModel.ts	IPartialViewLinesViewportData	value	PartialViewLinesViewportData	
 src/vs/editor/common/viewModel.ts	IViewLayout	omitted		Belongs to a part of viewModel.ts that is not ported yet: the layout of the view.
 src/vs/editor/common/viewModel.ts	IViewModel	contract	IViewModel	The view model implements it; the text model calls it.
-src/vs/editor/common/viewModel.ts	IViewWhitespaceViewportData	omitted		Belongs to a part of viewModel.ts that is not ported yet: the layout of the view.
-src/vs/editor/common/viewModel.ts	IWhitespaceChangeAccessor	omitted		Belongs to a part of viewModel.ts that is not ported yet: the layout of the view.
+src/vs/editor/common/viewModel.ts	IViewWhitespaceViewportData	value	ViewWhitespaceViewportData	
+src/vs/editor/common/viewModel.ts	IWhitespaceChangeAccessor	contract	IWhitespaceChangeAccessor	The view zones get it for the time of one change. Only linesLayout.ts makes one, whose class stays private.
 src/vs/editor/common/viewModel/inlineDecorations.ts	IInjectedTextInlineDecorationsComputerContext	merged	ModelLineProjectionData	Its members are the fields of the projection data and the number of the first line in the view, which is a parameter.
 src/vs/editor/common/viewModel/inlineDecorations.ts	IInlineDecorationsComputer	omitted		Nobody uses the two computers through it.
 src/vs/editor/common/viewModel/inlineDecorations.ts	IInlineModelDecorationsComputerContext	merged	InlineModelDecorationsComputer	It has one method, which the constructor takes as a function.

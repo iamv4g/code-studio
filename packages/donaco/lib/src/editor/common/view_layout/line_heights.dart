@@ -1,5 +1,9 @@
 import 'package:collection/collection.dart';
 
+import '../coordinates_converter.dart';
+import '../core/range.dart';
+import '../model.dart';
+
 /// The height that a decoration gives to the lines of the view from
 /// [startLineNumber] to [endLineNumber], in pixels.
 class const CustomLineHeightData(
@@ -7,7 +11,24 @@ class const CustomLineHeightData(
   required final int startLineNumber,
   required final int endLineNumber,
   required final double lineHeight,
-});
+}) {
+  /// The lines of the view that [decoration] covers. Its height is a multiple of
+  /// [defaultLineHeight].
+  factory ofDecoration(
+    ModelDecoration decoration,
+    ICoordinatesConverter converter, {
+    required int defaultLineHeight,
+  }) {
+    final Range(:startLineNumber, :endLineNumber) = converter
+        .convertModelRangeToViewRange(decoration.range);
+    return CustomLineHeightData(
+      decoration.id,
+      startLineNumber: startLineNumber,
+      endLineNumber: endLineNumber,
+      lineHeight: (decoration.options.lineHeight ?? 0) * defaultLineHeight,
+    );
+  }
+}
 
 /// A line with a height of its own, see
 /// [LineHeightsManager.getCustomLineHeights].

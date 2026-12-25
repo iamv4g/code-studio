@@ -1,4 +1,8 @@
 // Upstream: src/vs/editor/test/common/viewLayout/lineHeights.test.ts
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/coordinates_converter.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_layout/line_heights.dart';
 import 'package:test/test.dart';
 
@@ -862,4 +866,155 @@ void main() {
       expect(manager.heightForLineNumber(1), 20);
     });
   });
+
+  // VS Code gives some of these lines another height, see
+  // port/notes/view_model.md. The numbers are worked out by hand.
+  group('not in upstream', () {
+    /// 30 lines or more, of 10 pixels where nothing else is said.
+    LineHeightsManager create(List<(String, int, int, double)> heights) =>
+        LineHeightsManager(10, [
+          for (final (id, start, end, height) in heights)
+            CustomLineHeightData(
+              id,
+              startLineNumber: start,
+              endLineNumber: end,
+              lineHeight: height,
+            ),
+        ]);
+    void expectHeights(LineHeightsManager manager, Map<int, int> heights) {
+      expect({
+        for (final (:lineNumber, :height) in manager.getCustomLineHeights())
+          lineNumber: height,
+      }, heights);
+      var sum = 0;
+      for (var line = 1; line <= 30; line++) {
+        final height = heights[line] ?? manager.defaultLineHeight;
+        expect(manager.heightForLineNumber(line), height, reason: '$line');
+        expect(
+          manager.getAccumulatedLineHeightsIncludingLineNumber(line),
+          sum += height,
+          reason: 'up to $line',
+        );
+      }
+    }
+
+    test('a line behind the deleted ones keeps its height', () {
+      for (final (from, to, heights) in [
+        // Line 8 has no height of its own.
+        (4, 8, {4: 20, 15: 30}),
+        // Line 5 has one.
+        (4, 5, {4: 20, 18: 30}),
+        (5, 5, {5: 20, 19: 30}),
+        // No line with a height of its own is deleted.
+        (10, 12, {5: 20, 17: 30}),
+        // Both are.
+        (5, 20, {5: 30}),
+      ]) {
+        final manager = create([('a', 5, 5, 20), ('b', 20, 20, 30)])
+          ..onLinesDeleted(from, to);
+        expectHeights(manager, heights);
+      }
+      final manager = create([('a', 5, 5, 20), ('b', 20, 20, 30)])
+        ..onLinesDeleted(4, 8);
+      expect(manager.getAccumulatedLineHeightsIncludingLineNumber(25), 280);
+    });
+
+    test('a decoration that comes to a line gives it its own height', () {
+      // The first one ends at line 4 then.
+      expectHeights(
+        create([('a', 3, 5, 50), ('b', 5, 5, 20)])..onLinesDeleted(5, 5),
+        {3: 50, 4: 50, 5: 20},
+      );
+      // Line 6 becomes line 5, on which the first one stays.
+      for (final (first, second) in [(20.0, 30.0), (30.0, 20.0)]) {
+        expectHeights(
+          create([('a', 5, 5, first), ('b', 6, 6, second)])
+            ..onLinesDeleted(5, 5),
+          {5: 30},
+        );
+      }
+    });
+
+    test('without the highest decoration a line gets the next height', () {
+      for (final heights in [
+        [('tall', 5, 5, 40.0), ('low', 5, 5, 20.0)],
+        [('low', 5, 5, 20.0), ('tall', 5, 5, 40.0)],
+      ]) {
+        final manager = create(heights);
+        expectHeights(manager, {5: 40});
+        manager.removeCustomLineHeight('tall');
+        expectHeights(manager, {5: 20});
+        manager.removeCustomLineHeight('low');
+        expectHeights(manager, {});
+      }
+    });
+
+    test('all lines follow another default height', () {
+      final manager = create([('a', 20, 20, 30)]);
+      expectHeights(manager, {20: 30});
+      manager.defaultLineHeight = 20;
+      expect(manager.getAccumulatedLineHeightsIncludingLineNumber(19), 380);
+      expect(manager.getAccumulatedLineHeightsIncludingLineNumber(24), 490);
+      expectHeights(manager, {20: 30});
+    });
+
+    test('a range without lines gives no height', () {
+      final manager = create([('a', 5, 4, 30)]);
+      expectHeights(manager, {});
+      manager
+        ..insertOrChangeCustomLineHeight(
+          'a',
+          startLineNumber: 5,
+          endLineNumber: 6,
+          lineHeight: 30,
+        )
+        ..insertOrChangeCustomLineHeight(
+          'a',
+          startLineNumber: 5,
+          endLineNumber: 4,
+          lineHeight: 30,
+        );
+      expectHeights(manager, {});
+    });
+
+    test('a decoration gives its height to its lines in the view', () {
+      final decoration = ModelDecoration(
+        id: 'id',
+        ownerId: 1,
+        range: const Range(2, 3, 4, 1),
+        options: ModelDecorationOptions(description: '', lineHeight: 1.25),
+      );
+      final CustomLineHeightData(
+        :decorationId,
+        :startLineNumber,
+        :endLineNumber,
+        :lineHeight,
+      ) = .ofDecoration(
+        decoration,
+        const _TwoLinesForEachConverter(),
+        defaultLineHeight: 20,
+      );
+      expect(
+        (decorationId, startLineNumber, endLineNumber, lineHeight),
+        ('id', 3, 8, 25.0),
+      );
+    });
+  });
+}
+
+/// Each line of the text has two in the view.
+class const _TwoLinesForEachConverter() implements ICoordinatesConverter {
+  @override
+  Range convertModelRangeToViewRange(
+    Range modelRange, {
+    PositionAffinity? affinity,
+  }) => Range(
+    2 * modelRange.startLineNumber - 1,
+    modelRange.startColumn,
+    2 * modelRange.endLineNumber,
+    modelRange.endColumn,
+  );
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
