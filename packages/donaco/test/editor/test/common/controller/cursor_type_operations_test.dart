@@ -1029,8 +1029,6 @@ void main() {
                 deletedSelectionStart: start,
                 deletedSelectionEnd: end ?? deleted[i % deleted.length].length,
                 insertedText: others == null ? text : others[i],
-                insertedSelectionStart: text.length,
-                insertedSelectionEnd: text.length,
                 insertedTextRange: Range.fromPositions(
                   editor.selections[i].position.delta(0, -text.length),
                   editor.selections[i].position,

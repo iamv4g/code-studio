@@ -497,8 +497,6 @@ class _Run(final Map<String, Object?> input) {
                     deletedSelectionEnd:
                         deleted[i].length - (outcome == 3 ? 1 : 0),
                     insertedText: outcome == 4 && i > 0 ? '$text ' : text,
-                    insertedSelectionStart: text.length,
-                    insertedSelectionEnd: text.length,
                     insertedTextRange: Range.fromPositions(
                       selection.position.delta(0, -text.length),
                       selection.position,

@@ -807,6 +807,19 @@ void main() {
       });
     });
 
+    test('not if the cursor has gone on in the text behind it', () {
+      withTestCodeEditor('a ', configuration: _kPairs, (editor) {
+        editor
+          ..selection = _at(1, 1)
+          ..viewModel.startComposition()
+          ..viewModel.type('(', 'keyboard')
+          ..viewModel.compositionType('', positionDelta: 1)
+          ..viewModel.endComposition('keyboard');
+        expect(editor.value, '(a ');
+        expect(editor.selection, _at(1, 3));
+      });
+    });
+
     test('not if a program ends it', () {
       withTestCodeEditor('', configuration: _kPairs, (editor) {
         compose(editor, ['x', '('], 'api');

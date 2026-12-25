@@ -853,8 +853,6 @@ class _CompositionState(ITextModel model, List<Selection> selections) {
       deletedSelectionStart: original.start - prefix,
       deletedSelectionEnd: original.end - prefix,
       insertedText: current.text.substring(prefix, insertedEnd),
-      insertedSelectionStart: current.start - prefix,
-      insertedSelectionEnd: current.end - prefix,
       insertedTextRange: Range(
         current.lineNumber,
         prefix + 1,
