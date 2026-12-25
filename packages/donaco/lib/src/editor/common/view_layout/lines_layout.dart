@@ -123,7 +123,10 @@ class LinesLayout(
 
   /// What [getLinesViewportData] gave last, or null if something has changed
   /// since.
-  ({int top, int bottom, PartialViewLinesViewportData data})? _lastViewport;
+  PartialViewLinesViewportData? _lastViewport;
+
+  int _lastTop = 0;
+  int _lastBottom = 0;
 
   /// Find the insertion index for a new value inside a sorted array of values.
   /// If the value is already present in the sorted array, the insertion index
@@ -447,14 +450,13 @@ class LinesLayout(
   /// The lines that are visible between two vertical offsets.
   PartialViewLinesViewportData getLinesViewportData(int top, int bottom) {
     // Who scrolls and draws asks for the same several times.
-    if (_lastViewport
-        case (top: final lastTop, bottom: final lastBottom, :final data)
-        when lastTop == top && lastBottom == bottom) {
-      return data;
+    if (_lastViewport case final last?
+        when top == _lastTop && bottom == _lastBottom) {
+      return last;
     }
-    final data = _computeLinesViewportData(top, bottom);
-    _lastViewport = (top: top, bottom: bottom, data: data);
-    return data;
+    _lastTop = top;
+    _lastBottom = bottom;
+    return _lastViewport = _computeLinesViewportData(top, bottom);
   }
 
   PartialViewLinesViewportData _computeLinesViewportData(int top, int bottom) {
