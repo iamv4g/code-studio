@@ -45,6 +45,21 @@
   "IDynamicListEventMultiplexer": {"members":2,"methods":1,"anonymous":0,"implementers":["DynamicListEventMultiplexer"],"pair":{},"others":{}},
   "IValueWithChangeEvent": {"members":2,"methods":0,"anonymous":2,"implementers":["ConstValueWithChangeEvent","ValueWithChangeEvent","ValueWithChangeEventFromObservable"],"pair":{},"others":{}}
  },
+ "src/vs/base/common/extpath.ts": {
+  "IPathWithLineAndColumn": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
+ },
+ "src/vs/base/common/glob.ts": {
+  "IRelativePattern": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IExpression": {"members":0,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "SiblingClause": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IGlobOptions": {"members":2,"methods":0,"anonymous":15,"implementers":[],"pair":{},"others":{}},
+  "IGlobOptionsInternal": {"members":5,"methods":0,"anonymous":7,"implementers":[],"pair":{},"others":{}},
+  "ParsedStringPattern": {"members":4,"methods":1,"anonymous":25,"implementers":[],"pair":{},"others":{"ParsedExpressionPattern":8}},
+  "ParsedExpressionPattern": {"members":3,"methods":1,"anonymous":3,"implementers":[],"pair":{},"others":{"ParsedStringPattern":7}},
+  "IParsedExcludeExpression": {"members":5,"methods":2,"anonymous":3,"implementers":[],"pair":{},"others":{}},
+  "IExcludeTreeEvaluator": {"members":3,"methods":3,"anonymous":0,"implementers":[],"pair":{},"others":{}},
+  "IExcludeTreeEntry": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/base/common/htmlContent.ts": {
   "MarkdownStringTrustedOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "IMarkdownString": {"members":7,"methods":0,"anonymous":13,"implementers":["MarkdownString"],"pair":{},"others":{}}

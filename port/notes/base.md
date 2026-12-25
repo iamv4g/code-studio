@@ -171,3 +171,16 @@ Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `St
 - **`Color.Format.CSS` is split up:** the formats are methods, `parse` and `parseHex` constructors or static methods of `EditorColor`. `parse` gives null for an unknown color and throws a `FormatException` for a wrong `rgb(...)`, where upstream throws an `Error`.
 - **A black color that is made lighter than black is not a number** in `hsla.l`, as in upstream, and `formatHsl` writes `NaN%`. `num.clamp` takes such a value for the largest one and `round` throws, so that the port looks for it first.
 - **Not ported of `color.ts`:** `ensureConstrast`, `getContrastRatio`, `reduceRelativeLuminace`, `increaseRelativeLuminace` and `isDarker`, which neither the editor, nor `base/common`, nor the themes use.
+
+## Patterns for paths (`glob.ts`, `extpath.ts`)
+
+- **`GlobPattern` stands for a pattern, `IRelativePattern`, `match` and `parse`.** `GlobPattern(pattern, base: base).matches(path)` is `match({ base, pattern }, path)`. The object keeps what it made of its pattern, where upstream has a cache for all patterns: whoever uses a pattern again keeps the object.
+- **Not ported, because no file in scope uses it:** expressions with their siblings and basenames, the exclude exceptions, `patternsEquals` and `isEmptyPattern`. Of `extpath.ts` there is only `isEqualOrParent`, without `forcePosixSemantics`.
+- **No pattern can hang.** Upstream makes a regular expression, which can try very many ways for a pattern with several `**`. The port follows all ways at once, so that the time grows only with the length of the path and of the pattern. What matches is the same, also where upstream surprises:
+  - A pattern whose expression would be longer than 8192 characters never matches. `_Program` counts that length.
+  - A pattern with a range in the wrong order, such as `[z-a]`, never matches.
+  - A brace or a bracket that is not closed is left out, and nested braces end at the first `}`.
+  - In a path of only letters, digits, `_`, `.` and `-`, also with `**/` before it, `/` stands for the separator of the system. In all other patterns it also stands for `\`.
+- **The system is asked when a path is matched,** because the application can set it later.
+- **Case:** two letters are the same if their upper case is, as in a regular expression with the flag `i`. The VM has older tables than JavaScript for `toUpperCase` too: 234 letters after 127 differ (Dart 3.14.3 compared with Node 26.5.0), such as the Georgian ones and `\u019b`. For these the case counts on the VM. The scenario `glob` leaves them out.
+- **White space around a pattern** does not count. For Dart that includes U+0085, for JavaScript it does not.

@@ -36,6 +36,26 @@ class GlobPattern(
   late final _Matcher _matcher = _parse(pattern, ignoreCase: false);
   late final _Matcher _matcherIgnoringCase = _parse(pattern, ignoreCase: true);
 
+  GlobPattern? _normalized;
+
+  /// The same with [base] as the paths of the user's system are written.
+  GlobPattern get normalized {
+    final base = this.base;
+    if (base == null) {
+      return this;
+    }
+    final normalizedBase = PathStyle.platform.normalize(base);
+    if (normalizedBase == base) {
+      return this;
+    }
+    // Another system can be set later.
+    if (_normalized case final normalized?
+        when normalized.base == normalizedBase) {
+      return normalized;
+    }
+    return _normalized = GlobPattern(pattern, base: normalizedBase);
+  }
+
   /// Whether the pattern matches the whole [path].
   ///
   /// Without [ignoreCase] the case matters in the pattern, and in [base] only

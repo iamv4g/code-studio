@@ -380,3 +380,18 @@ src/vs/platform/undoRedo/common/undoRedo.ts	IResourceUndoRedoElement	contract	IR
 src/vs/platform/undoRedo/common/undoRedo.ts	IUndoRedoService	contract	IUndoRedoService	
 src/vs/platform/undoRedo/common/undoRedo.ts	IWorkspaceUndoRedoElement	contract	IWorkspaceUndoRedoElement	
 src/vs/platform/undoRedo/common/undoRedo.ts	UriComparisonKeyComputer	contract	IUriComparisonKeyComputer	Only a method. registerUriComparisonKeyComputer finds it again by its identity.
+src/vs/base/common/glob.ts	IRelativePattern	value	GlobPattern	
+src/vs/base/common/glob.ts	IGlobOptions	omitted		Its only field that a file in scope sets is ignoreCase, a parameter of GlobPattern.matches.
+src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfo	value	NotebookInfo	
+src/vs/base/common/glob.ts	IExpression	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
+src/vs/base/common/glob.ts	SiblingClause	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
+src/vs/base/common/glob.ts	IGlobOptionsInternal	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
+src/vs/base/common/glob.ts	ParsedStringPattern	omitted		Belongs to a part of glob.ts that is not ported: the collection of basenames in an expression.
+src/vs/base/common/glob.ts	ParsedExpressionPattern	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
+src/vs/base/common/glob.ts	IParsedExcludeExpression	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
+src/vs/base/common/glob.ts	IExcludeTreeEvaluator	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
+src/vs/base/common/glob.ts	IExcludeTreeEntry	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
+src/vs/base/common/extpath.ts	IPathWithLineAndColumn	omitted		Belongs to a part of extpath.ts that is not ported yet: parseLineAndColumnAware.
+src/vs/editor/common/languageSelector.ts	LanguageFilter	value	LanguageFilter	
+src/vs/editor/common/languageFeatureRegistry.ts	Entry	omitted		Internal: a private class.
+src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfoResolver	omitted		A function: the typedef NotebookInfoResolver.

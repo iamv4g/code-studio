@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import '../../base/common/glob.dart';
-import '../../base/common/path.dart';
 import '../../base/common/uri.dart';
 
 /// Says for which texts a provider is there: a [LanguageFilter], or several of
@@ -104,19 +103,11 @@ class const LanguageFilter({
     };
   }
 
-  static bool _matches(GlobPattern pattern, String path) {
-    final base = pattern.base;
-    if (base == null) {
-      return pattern.pattern == path || pattern.matches(path);
-    }
-    // The base is compared with a path that has the separators of the system.
-    // Refs: https://github.com/microsoft/vscode/issues/99938
-    final normalized = PathStyle.platform.normalize(base);
-    return (normalized == base
-            ? pattern
-            : GlobPattern(pattern.pattern, base: normalized))
-        .matches(path);
-  }
+  /// Upstream normalizes the base too, see
+  /// https://github.com/microsoft/vscode/issues/99938
+  static bool _matches(GlobPattern pattern, String path) =>
+      pattern.base == null && pattern.pattern == path ||
+      pattern.normalized.matches(path);
 
   @override
   Iterable<String> get languageIds => [
