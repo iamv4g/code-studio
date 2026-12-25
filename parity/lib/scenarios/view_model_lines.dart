@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/config/editor_configuration.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
@@ -256,13 +258,15 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
         ]..sort();
         _model.pushEditOperations(null, [
           for (var i = 0; i + 1 < offsets.length; i += 2)
-            SingleEditOperation(
-              range: .fromPositions(
-                _model.getPositionAt(offsets[i]),
-                _model.getPositionAt(offsets[i + 1]),
+            // Two that touch can count as one over the other.
+            if (i == 0 || offsets[i] > offsets[i - 1])
+              SingleEditOperation(
+                range: .fromPositions(
+                  _model.getPositionAt(offsets[i]),
+                  _model.getPositionAt(offsets[i + 1]),
+                ),
+                text: texts[i ~/ 2 % texts.length],
               ),
-              text: texts[i ~/ 2 % texts.length],
-            ),
         ], (_) => null);
       case 5:
         _model.undo();
@@ -407,8 +411,8 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
             [
               for (final guide in line)
                 [
-                  guide.visibleColumn,
-                  guide.column,
+                  guide.visibleColumn ?? -1,
+                  guide.column ?? -1,
                   guide.className,
                   if (guide.horizontalLine case final horizontalLine?)
                     [horizontalLine.top, horizontalLine.endColumn]
@@ -434,10 +438,11 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
       ],
       // The view scrolls by some lines and back.
       for (final first in [from, from + 1, from - 1, from + 3, from])
-        if ((first < 1 ? 1 : first, first + 2) case (final start, final end)
-            when end <= count)
+        if (math.max(1, first) case final start when start + 2 <= count)
           _describeDecorations(
-            _decorations.getDecorationsViewportData(linesRange(start, end)),
+            _decorations.getDecorationsViewportData(
+              linesRange(start, start + 2),
+            ),
           ),
       _describeDecorations(_decorations.getDecorationsOnLine(active)),
       _decorations.getMinimapDecorationsInRange(range).map((decoration) {

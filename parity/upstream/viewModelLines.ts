@@ -156,7 +156,8 @@ class View {
 			model.pushEditOperations(null, pairs.map((_, i) => ({
 				range: Range.fromPositions(model.getPositionAt(offsets[2 * i]), model.getPositionAt(offsets[2 * i + 1])),
 				text: texts[i % texts.length],
-			})), () => null);
+				// Two that touch can count as one over the other.
+			})).filter((_, i) => i === 0 || offsets[2 * i] > offsets[2 * i - 1]), () => null);
 		} else if (kind === 5) {
 			model.undo();
 		} else if (kind < 10) {
@@ -214,7 +215,7 @@ class View {
 			...contents,
 			lines.getViewLinesData(from, to, needed).map(data => data && describeViewLine(data)),
 			describeViewLine(lines.getViewLineData(active)),
-			lines.getViewLinesIndentGuides(from, to),
+			this.getIndentGuides(from, to),
 			[guide.startLineNumber, guide.endLineNumber, guide.indent],
 			[null, new Position(active, 1 + probes[4] % lines.getViewLineMaxColumn(active))].flatMap(position => lines.getViewLinesBracketGuides(from, to, position, {
 				includeInactive: (probes[5] & 1) === 0, horizontalGuides: (probes[5] >> 1) % 3, highlightActive: (probes[5] & 8) === 0,
@@ -231,6 +232,38 @@ class View {
 			decorations.getMinimapDecorationsInRange(range).map(({ range }) => String(range)),
 			this.describeConverter(probes),
 		];
+	}
+
+	/**
+	 * The guides of the indentation, without two mistakes of upstream that port/notes/view_model.md explains. It gives
+	 * guides to the last part of a wrapped line without an indentation when that is the first line that is asked for;
+	 * with one more line before it the answer is right. And it does not count the lines in which only injected text
+	 * stands, so that all lines below have the guides of another one; then each line is asked for alone.
+	 */
+	private getIndentGuides(from: number, to: number): number[] {
+		const { model, lines, converter, input: { asIs } } = this;
+		const isCounted = (line: number) => {
+			const { lineNumber } = converter.convertViewPositionToModelPosition(new Position(line, lines.getViewLineMinColumn(line)));
+			const [start, end] = [1, model.getLineMaxColumn(lineNumber)].map(column => converter.getViewLineNumberOfModelPosition(lineNumber, column));
+			return end - start + 1 === converter.getModelLineViewLineCount(lineNumber);
+		};
+		// The first line is found again from the text behind it, which can be in another part of the wrapped line.
+		const isFound = (line: number) => {
+			const { lineNumber, column } = converter.convertViewPositionToModelPosition(new Position(line, lines.getViewLineMinColumn(line)));
+			return converter.getViewLineNumberOfModelPosition(lineNumber, column) === line;
+		};
+		const start = from > 1 && lines.getViewLineContinuesWithWrappedLine(from - 1) ? from - 1 : from;
+		const numbers = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+		if (!asIs && !(isFound(start) && numbers.every(isCounted))) {
+			return numbers.map(line => {
+				let first = line;
+				while (first > 1 && lines.getViewLineContinuesWithWrappedLine(first - 1)) {
+					first--;
+				}
+				return line > first && lines.getViewLineMinColumn(line) === 1 ? 0 : lines.getViewLinesIndentGuides(first, first)[0];
+			});
+		}
+		return lines.getViewLinesIndentGuides(start, to).slice(from - start);
 	}
 
 	private describeConverter(probes: number[]): unknown {
