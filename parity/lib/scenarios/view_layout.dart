@@ -56,7 +56,7 @@ Map<String, Object?> _generateSettings(Rng rng) => {
 Map<String, Object?> _generate(Rng rng) {
   var lineCount = 1 + rng.below(rng.below(2) == 0 ? 8 : 300);
   final initialLineCount = lineCount;
-  final width = 100 + rng.below(700);
+  final width = rng.below(10) == 0 ? rng.below(100) : 100 + rng.below(700);
   final height = rng.below(10) == 0 ? 0 : 40 + rng.below(600);
   final lineHeight = 8 + rng.below(24);
   // Upstream gets some changes of the heights wrong: when lines are deleted, when
@@ -80,7 +80,7 @@ Map<String, Object?> _generate(Rng rng) {
         return [
           'options',
           _generateSettings(rng),
-          rng.below(3) == 0 ? 100 + rng.below(700) : width,
+          rng.below(3) == 0 ? rng.below(800) : width,
           rng.below(3) == 0 ? rng.below(600) : height,
           !hasHeights && rng.below(4) == 0 ? 8 + rng.below(24) : lineHeight,
         ];

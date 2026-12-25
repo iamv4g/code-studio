@@ -63,9 +63,24 @@
 ## The parts of the editor (`layoutInfo` of `editorOptions.ts`)
 
 - **`EditorLayoutInfo.compute` is `EditorLayoutInfoComputer.computeLayout`,** in a file of its own, `editor_layout_info.dart`. The minimap is computed for all sizes as in upstream; its drawing comes in stage 7.
-- **The options that it reads** are `accessibilitySupport`, `folding`, `glyphMargin`, `lineDecorationsWidth`, `lineNumbers`, `lineNumbersMinChars`, `minimap`, `padding`, `scrollbar`, `scrollBeyondLastLine`, `showFoldingControls`, `wordWrap`, `wordWrapColumn`, `wordWrapIndicator`, `wordWrapOverride1` and `wordWrapOverride2`. Of `minimap` the parts `autohide`, the headers of sections and their font are open, of `scrollbar` all but the sizes and `verticalHasArrows`.
+- **The options that it reads** are `accessibilitySupport`, `folding`, `glyphMargin`, `lineDecorationsWidth`, `lineNumbers`, `lineNumbersMinChars`, `minimap`, `padding`, `scrollbar`, `scrollBeyondLastLine`, `showFoldingControls`, `wordWrap`, `wordWrapColumn`, `wordWrapIndicator`, `wordWrapOverride1` and `wordWrapOverride2`. Of `minimap` the parts `autohide`, the headers of sections and their font are open, of `scrollbar` `vertical`, `useShadows`, `horizontalHasArrows`, the sizes of the sliders, `handleMouseWheel`, `alwaysConsumeMouseWheel` and `scrollByPage`.
 - **An option with several parts is a class** such as `EditorPadding`, whose constructor has the defaults. `EditorOptions.fromJson` reads it from a map: a missing part gets its default, and so does a number or a name of the wrong kind. A switch is off for `null`, 0, an empty text and `'false'`, and on for all else, as in upstream. The limits hold for an object of the class too.
 - **`EditorLineNumbers` is a value with the function for the text inside,** upstream a kind and a function beside it. `EditorLineNumbers.custom` is the only one that has a function. As in upstream, a setting that is not known switches the numbers off.
 - **`LineDecorationsWidth` knows whether it is in pixels or in characters.** Upstream has a negative number for a width in characters.
 - **`EnvironmentalOptions.memory` is a `ComputeOptionsMemory`** that the configuration of an editor keeps. Without one each layout is computed anew, as in upstream.
-- **A size without a limit, and a font that was not measured, count as 0.** A font without a width puts no limit on the number of columns, as in upstream. A height or a width below 0 counts as 0; upstream gets one when a banner is higher than the editor, and computes with it. A minimap of the size `fill` or `fit` needs the height of a line and is as with `proportional` without one.
+- **A size without a limit counts as 0,** as in upstream. A font that was not measured has no width, so that all columns fit, as in upstream. A height or a width below 0 counts as 0; upstream gets one when a banner is higher than the editor, and computes with it. A minimap of the size `fill` or `fit` needs the height of a line and is as with `proportional` without one.
+
+## The layout of the view (`viewLayout.ts`)
+
+- **`ViewLayout` holds the `Scrollable` itself.** Upstream has a class `EditorScrollable` between them, which only `ViewLayout` uses. The events and their order are the same, also the two in a row when another width needs a scrollbar, and so another height. The scenario `viewLayout` compares them.
+- **What is measured has a fraction, places are whole.** The width of a line is given as a `double`, `Viewport` and the size of the content are whole pixels, as upstream computes them. `Viewport` is a record.
+- **It also reads `scrollBeyondLastColumn` and `smoothScrolling`.** The height of the lines comes from `fontInfo`, which the option `lineHeight` of upstream returns after its computation, and whether lines wrap at the view from `layoutInfo`, of which `wrappingInfo` is a copy.
+- **The columns behind the longest line can be as many as the setting allows.** Upstream cuts their width to 32 bits, so that with 1073741823 it is some other number.
+- **Kept as upstream: the width of a whitespace counts from the next line that is measured on.** `changeWhitespace` only computes the height anew.
+- **The time comes from a parameter,** so that a test can scroll in steps without waiting. Upstream asks `Date.now()`, the port a `Stopwatch`, which does not jump when somebody sets the clock.
+
+## The events of the view (`viewEvents.ts`, `viewEventHandler.ts`)
+
+- **A part of the view overrides one method, `handleEvent(event)`,** and switches over the sealed class `ViewEvent`. Upstream has a method for each of the 18 kinds. A part names the events that concern it and returns false for all others; `_` is fine there, but not in code that has to know every event.
+- **All else is as upstream:** a part has to be drawn when any event of a batch says so, all events of a batch are given in their order also after one said yes, and an error in one part ends the events for this part and goes on to who sent them.
+- **`ViewScrollChangedEvent` has the `ScrollEvent`,** upstream copies eight of its members.

@@ -38,15 +38,6 @@ class const _ScrollDimensions({
     contentHeight: contentHeight ?? this.contentHeight,
   );
 
-  /// Without sizes below 0, such as the width of a text in an editor that is
-  /// narrower than its margin.
-  _ScrollDimensions get _limited => _ScrollDimensions(
-    width: math.max(0, width),
-    contentWidth: math.max(0, contentWidth),
-    height: math.max(0, height),
-    contentHeight: math.max(0, contentHeight),
-  );
-
   @override
   bool operator ==(Object other) =>
       other is _ScrollDimensions &&
@@ -125,7 +116,10 @@ class ViewLayout(
   Scrollable get scrollable => _scrollable;
 
   void _setDimensions(_ScrollDimensions newDimensions) {
-    final dimensions = newDimensions._limited;
+    // An editor can be narrower than its margin.
+    final dimensions = newDimensions._with(
+      width: math.max(0, newDimensions.width),
+    );
     if (dimensions == _dimensions) {
       return;
     }
@@ -190,7 +184,6 @@ class ViewLayout(
 
   int _computeContentHeight(_ScrollDimensions dimensions) {
     final height = _lines.linesTotalHeight;
-    final scrollbar = _options.get(.scrollbar);
     if (_options.get(.scrollBeyondLastLine)) {
       return height +
           math.max(
@@ -200,6 +193,7 @@ class ViewLayout(
                 _options.get(.padding).bottom,
           );
     }
+    final scrollbar = _options.get(.scrollbar);
     final hasHorizontalScrollbar =
         scrollbar.horizontal != .hidden &&
         dimensions.width < dimensions.contentWidth;
