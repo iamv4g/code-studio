@@ -492,6 +492,23 @@ void main() {
   });
 
   group('commands', () {
+    test('a cursor inside a selection does not stop it from being cut', () {
+      withTestCodeEditor(
+        'one\ntwo\nthree\nfour',
+        options: EditorOptions(multiCursorMergeOverlapping: false),
+        (editor) {
+          editor
+            ..selections = const [Selection(3, 2, 1, 2), Selection(2, 2, 2, 2)]
+            // This merges them only with their next change.
+            ..viewModel.options = EditorOptions();
+          expect(editor.selections, hasLength(2));
+          editor.viewModel.cut();
+          expect(editor.value, 'ohree\nfour');
+          expect(editor.selections, [_at(1, 2)]);
+        },
+      );
+    });
+
     test('executeCommand leaves only the primary cursor', () {
       withTestCodeEditor(_kText, (editor) {
         editor

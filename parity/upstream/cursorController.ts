@@ -208,7 +208,8 @@ class Editor {
 				break;
 			case 'paste': this.edit(events => cursors.paste(events, args[0], args[1], args[2], 'keyboard', args[3])); break;
 			case 'cut':
-				if (this.settings.multiCursorMergeOverlapping === false) {
+				// Also when the option is on again: only the next change of the cursors merges them.
+				if (this.settings.multiCursorMergeOverlapping === false || mergeOverlapping(cursors.getSelections()).length < cursors.getSelections().length) {
 					this.collect(events => cursors.setSelections(events, 'api', mergeOverlapping(cursors.getSelections()), CursorChangeReason.Explicit));
 				}
 				this.edit(events => cursors.cut(events, 'keyboard'));
