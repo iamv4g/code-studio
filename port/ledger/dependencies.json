@@ -48,6 +48,23 @@
   "src/vs/base/common/stopwatch.ts",
   "src/vs/base/common/symbols.ts"
  ],
+ "src/vs/base/common/extpath.ts": [
+  "src/vs/base/common/charCode.ts",
+  "src/vs/base/common/path.ts",
+  "src/vs/base/common/platform.ts",
+  "src/vs/base/common/strings.ts",
+  "src/vs/base/common/types.ts"
+ ],
+ "src/vs/base/common/glob.ts": [
+  "src/vs/base/common/arrays.ts",
+  "src/vs/base/common/async.ts",
+  "src/vs/base/common/charCode.ts",
+  "src/vs/base/common/extpath.ts",
+  "src/vs/base/common/map.ts",
+  "src/vs/base/common/path.ts",
+  "src/vs/base/common/platform.ts",
+  "src/vs/base/common/strings.ts"
+ ],
  "src/vs/base/common/htmlContent.ts": [
   "src/vs/base/common/errors.ts",
   "src/vs/base/common/iconLabels.ts",

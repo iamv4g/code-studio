@@ -27,8 +27,10 @@ import 'scenarios/editor_layout.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
+import 'scenarios/glob.dart';
 import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
+import 'scenarios/language_features.dart';
 import 'scenarios/language_registry.dart';
 import 'scenarios/language_supports.dart';
 import 'scenarios/lifecycle.dart';
@@ -117,8 +119,10 @@ const scenarios = <Scenario>[
   EolCounterScenario(),
   ErrorsScenario(),
   EventScenario(),
+  GlobScenario(),
   IntervalTreeScenario(),
   LanguageBracketsScenario(),
+  LanguageFeaturesScenario(),
   LanguageRegistryScenario(),
   LanguageSupportsScenario(),
   LifecycleScenario(),
