@@ -104,8 +104,8 @@ class ClosingBracketKind._(super._config, super.bracketText)
   /// Checks if this bracket closes the given other bracket.
   /// If the bracket infos come from different configurations, this method will
   /// return false.
-  bool closes(OpeningBracketKind other) => _openingBrackets.contains(other);
+  bool closes(BracketKind other) => _openingBrackets.contains(other);
 
-  bool closesColorized(OpeningBracketKind other) =>
+  bool closesColorized(BracketKind other) =>
       _openingColorizedBrackets.contains(other);
 }
