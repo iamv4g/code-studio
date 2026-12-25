@@ -418,8 +418,13 @@ class ViewModelLinesFromProjectedModel({
       _lines.getViewLineInfo(_toValidViewLineNumber(viewLineNumber));
 
   /// A line that has a line in the view.
-  VisibleLineProjection _getVisible(int lineNumber) =>
-      _lines[lineNumber] as VisibleLineProjection;
+  VisibleLineProjection _getVisible(int lineNumber) {
+    final line = _lines[lineNumber];
+    // `as` takes longer on the web, and this is asked for each place.
+    return line is VisibleLineProjection
+        ? line
+        : throw StateError('Line $lineNumber is hidden.');
+  }
 
   @override
   ActiveIndentGuideInfo getActiveIndentGuide(
