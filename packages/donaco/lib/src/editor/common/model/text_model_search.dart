@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'package:collection/collection.dart';
 
 import '../../../base/common/char_code.dart';
 import '../../../base/common/platform.dart';
@@ -666,64 +666,38 @@ const _kLettersWithTwoForms =
 /// Finds the first of some [characters], each of one code unit.
 ///
 /// It keeps the next place of each, so that one that is rare is not searched
-/// for again after each place of a frequent one. It goes through the text part
-/// by part, so that one that is missing is not searched for in all of a long
-/// text when another one is near.
+/// for again after each place of a frequent one.
 class FirstOfCharacters(final List<String> characters) {
   // No text is so long. A larger number is slower with dart2js.
   static const _none = 0x3fffffff;
 
-  static const _firstLength = 1024;
+  /// How far the first search in a text looks at first.
+  static const _nearLength = 1024;
 
   String _text = '';
   int _start = 0;
 
-  /// The part of [_text] that is searched, from [_partStart] to [_partEnd].
-  String _part = '';
-  int _partStart = 0;
-  int _partEnd = 0;
-
-  /// How long the next part is. Each is longer than the one before.
-  int _nextLength = _firstLength;
-
-  /// The next place of each of the [characters] in [_part], or [_none]. It is
+  /// The next place of each of the [characters] in [_text], or [_none]. It is
   /// not known if it is before the last start.
   final List<int> _places = .filled(characters.length, _none);
 
   /// The first place from [start] on, or null.
   int? firstIndexIn(String text, int start) {
+    if (start > text.length) {
+      return null;
+    }
     if (start < _start || text != _text) {
-      _text = text;
-      _partEnd = 0;
-      _nextLength = _firstLength;
+      if (_beginWith(text, start) case final near?) {
+        return near;
+      }
     }
     _start = start;
-    while (true) {
-      if (start < _partEnd) {
-        final first = _firstInPart(start - _partStart);
-        if (first != _none) {
-          return _partStart + first;
-        }
-        start = _partEnd;
-      }
-      if (start >= text.length) {
-        return null;
-      }
-      _partStart = start;
-      _partEnd = math.min(start + _nextLength, text.length);
-      _part = text.substring(_partStart, _partEnd);
-      _nextLength *= 4;
-      _places.fillRange(0, _places.length, -1);
-    }
-  }
-
-  int _firstInPart(int start) {
     var first = _none;
     // With `indexed` and `min` a match takes 1.4 times as long with dart2js.
     for (var i = 0; i < _places.length; i++) {
       var place = _places[i];
       if (place < start) {
-        place = _part.indexOf(characters[i], start);
+        place = text.indexOf(characters[i], start);
         if (place < 0) {
           place = _none;
         }
@@ -733,7 +707,27 @@ class FirstOfCharacters(final List<String> characters) {
         first = place;
       }
     }
-    return first;
+    return first == _none ? null : first;
+  }
+
+  /// Forgets the places, and looks for the first one near [start].
+  ///
+  /// Who only wants the next match does not wait until a character that is
+  /// missing was searched for in all of a long text.
+  int? _beginWith(String text, int start) {
+    _text = text;
+    _start = start;
+    _places.fillRange(0, _places.length, -1);
+    final end = start + _nearLength;
+    if (end >= text.length) {
+      return null;
+    }
+    final part = text.substring(start, end);
+    final near = [
+      for (final character in characters)
+        if (part.indexOf(character) case final place when place >= 0) place,
+    ].minOrNull;
+    return near == null ? null : start + near;
   }
 }
 
@@ -979,8 +973,12 @@ class _MatchIterator(final Searcher _searcher, final String _text)
     if (_isAtEnd) {
       return false;
     }
-    _current = _searcher.next(_text);
-    _isAtEnd = _current == null;
-    return !_isAtEnd;
+    final next = _searcher.next(_text);
+    _current = next;
+    if (next == null) {
+      _isAtEnd = true;
+      return false;
+    }
+    return true;
   }
 }
