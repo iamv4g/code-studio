@@ -24,9 +24,7 @@ AstNode? concat23Trees(List<AstNode> items) {
     while (i < items.length && items[i].listHeight == height) {
       i++;
     }
-    return concat23TreesOfSameHeight(
-      start == 0 && i == items.length ? items : items.sublist(start, i),
-    );
+    return concat23TreesOfSameHeight(items, start: start, end: i);
   }
 
   // The items might not have the same height.
@@ -50,35 +48,49 @@ AstNode? concat23Trees(List<AstNode> items) {
   return _concat(first, second!);
 }
 
-/// Concatenates (2,3) trees with one [AstNode.listHeight] into a single one.
+/// Concatenates the (2,3) trees from [start] to [end] of [items], which have
+/// one [AstNode.listHeight], into a single one.
 ///
-/// This mutates [items]!
+/// This mutates that part of [items]!
 AstNode? concat23TreesOfSameHeight(
   List<AstNode> items, {
+  int start = 0,
+  int? end,
   bool createImmutableLists = false,
 }) {
-  if (items.length < 2) {
-    return items.firstOrNull;
+  var length = (end ?? items.length) - start;
+  if (length < 2) {
+    return length == 0 ? null : items[start];
   }
 
-  ListAstNode create(int index, int length) => ListAstNode.create23(
-    items[index],
-    items[index + 1],
-    index + 3 == length ? items[index + 2] : null,
-    immutable: createImmutableLists,
-  );
-
-  var length = items.length;
   // All trees have the same height, just create parent nodes.
   while (length > 3) {
     final newLength = length >> 1;
     for (var i = 0; i < newLength; i++) {
-      items[i] = create(i << 1, length);
+      items[start + i] = _createParent(
+        items,
+        start + (i << 1),
+        // Only the last one can have 3 children.
+        i == newLength - 1 && length.isOdd,
+        createImmutableLists,
+      );
     }
     length = newLength;
   }
-  return create(0, length);
+  return _createParent(items, start, length == 3, createImmutableLists);
 }
+
+ListAstNode _createParent(
+  List<AstNode> items,
+  int index,
+  bool hasThree,
+  bool immutable,
+) => ListAstNode.create23(
+  items[index],
+  items[index + 1],
+  hasThree ? items[index + 2] : null,
+  immutable: immutable,
+);
 
 int _heightDiff(AstNode node1, AstNode node2) =>
     (node1.listHeight - node2.listHeight).abs();
