@@ -1,4 +1,6 @@
 // Upstream: src/vs/editor/test/common/model/textModelSearch.test.ts
+import 'dart:math';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
@@ -1646,6 +1648,46 @@ void main() {
         for (final text in ['a-a-', 'a-a', 'a-', 'a', '-', '']) {
           // A group is the same for the search, but not a single character.
           expect(starts('a', text), starts('(?:a)', text), reason: text);
+        }
+      });
+
+      test('also with FirstOfCharacters, which the web uses', () {
+        final random = Random(1);
+        String randomText() => [
+          for (var i = random.nextInt(12); i > 0; i--)
+            'aAbB-đ'[random.nextInt(6)],
+        ].join();
+        for (final characters in [
+          ['a'],
+          ['a', 'A'],
+          ['b', 'x', 'A'],
+          ['đ', 'Đ'],
+          ['x'],
+        ]) {
+          final search = FirstOfCharacters(characters);
+          var text = randomText();
+          var start = 0;
+          for (var i = 0; i < 3000; i++) {
+            final expected = [
+              for (var at = start; at < text.length; at++)
+                if (characters.contains(text[at])) at,
+            ].firstOrNull;
+            final reason = '$characters in $text from $start';
+            expect(search.firstIndexIn(text, start), expected, reason: reason);
+            switch (random.nextInt(8)) {
+              case 0:
+                text = randomText();
+                start = 0;
+              case 1:
+                // Another text, while the place stays
+                text = randomText();
+              case 2:
+                // Back, or behind the end
+                start = random.nextInt(14);
+              default:
+                start = expected == null ? 0 : expected + 1;
+            }
+          }
         }
       });
 

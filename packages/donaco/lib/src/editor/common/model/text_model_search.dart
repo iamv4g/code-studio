@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import '../../../base/common/char_code.dart';
+import '../../../base/common/js_number.dart';
 import '../../../base/common/platform.dart';
 import '../../../base/common/strings.dart';
 import '../core/position.dart';
@@ -661,10 +664,49 @@ const _kLettersWithTwoForms =
     'ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọ'
     'ỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ';
 
+/// Finds the first of some [characters], each of one code unit.
+///
+/// It keeps the next place of each, so that one that is rare is not searched
+/// for again after each place of a frequent one.
+class FirstOfCharacters(final List<String> characters) {
+  static const _none = kMaxSafeInteger;
+
+  String _text = '';
+
+  /// From where on the [_places] are the first ones in [_text].
+  int _start = 0;
+
+  /// The next place of each of the [characters], or [_none].
+  late final List<int> _places = .filled(characters.length, _none);
+
+  /// The first place from [start] on, or null.
+  int? firstIndexIn(String text, int start) {
+    if (start > text.length) {
+      return null;
+    }
+    final isKnown = text == _text && start >= _start;
+    _text = text;
+    _start = start;
+    var first = _none;
+    for (final (i, character) in characters.indexed) {
+      var place = _places[i];
+      if (!isKnown || place < start) {
+        place = text.indexOf(character, start);
+        if (place < 0) {
+          place = _none;
+        }
+        _places[i] = place;
+      }
+      first = min(first, place);
+    }
+    return first == _none ? null : first;
+  }
+}
+
 /// Finds a single character, or one of its other forms.
 ///
-/// On the VM a [RegExp] takes about ten times as long for it, and a find box
-/// searches for a single character after the first key.
+/// A [RegExp] takes about ten times as long for it on the VM, and longer on the
+/// web too. A find box searches for a single character after the first key.
 class _CharacterSearch(
   final int _form,
   final int _secondForm,
@@ -678,10 +720,6 @@ class _CharacterSearch(
   /// Returns null if [regex], which has this [pattern], is not a single
   /// character whose forms are known.
   static _CharacterSearch? of(RegExp regex, String pattern) {
-    // The expression is the faster way with dart2js.
-    if (kIsDart2js) {
-      return null;
-    }
     // Most patterns are longer, and this is asked for each search.
     final char = switch (pattern.length) {
       1 => pattern.codeUnitAt(0),
@@ -718,8 +756,17 @@ class _CharacterSearch(
     });
   }
 
+  late final _forms = FirstOfCharacters([
+    for (final form in {_form, _secondForm, _thirdForm}) .fromCharCode(form),
+  ]);
+
   /// The first place from [start] on, or null.
   int? firstIndexIn(String text, int start) {
+    // With dart2js the loop takes up to 80 times as long. On the VM `indexOf` is
+    // such a loop too, and goes through the text once for each form.
+    if (kIsDart2js) {
+      return _forms.firstIndexIn(text, start);
+    }
     for (var i = start; i < text.length; i++) {
       final char = text.codeUnitAt(i);
       if (char == _form || char == _secondForm || char == _thirdForm) {
