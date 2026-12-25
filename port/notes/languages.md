@@ -31,3 +31,35 @@
 - **All exclusive providers that fit stay, the last registered first.** Upstream keeps one of them, and which one depends on what it was asked before: with two for the same file it answers with the older one when asked at once, and with the newer one after a question for another file (run in Node with upstream's own class). An application registers two of them when two editors show choices of a snippet for the same text; the port asks both. With one exclusive provider the answer is upstream's. If both cursors stand at the same place, the same choices come twice, because `suggest.ts` does not compare the items of two providers (upstream's own `provideSuggestionItems` lists `one`, `one`, `two`, `two` for two providers with the choices `one` and `two`). The place to avoid that is the snippet controller, when it is ported, and not the registry.
 - **A text that is opened again with another size gets a new answer.** Whether a model is synchronized never changes, but a file that is closed and opened again has the same address and language and can be too large now, or small enough. Upstream does not compare `shouldSynchronizeModel` with that of its last question, and so answers as for the model before: a provider without `hasAccessToAllModels` gets the text that is too large, or none gets the one that is small enough. Run in Node with upstream's own class, with a control that asked first.
 - **The lists cannot be changed, and a later registration does not change them.** So `all`, `ordered` and `orderedGroups` give the same list again until something changes, and for the texts that were asked for last. `getLinks.ts` and `inlayHints.ts` reverse the list that they get; their ports take `reversed`.
+
+## Providers
+
+- **A provider is a contract with all of its members, and a mixin has those that are optional upstream.** A provider takes the mixin, or writes every member itself:
+
+  ```dart
+  class Signatures
+      with SignatureHelpProviderDefaults
+      implements ISignatureHelpProvider {
+    @override
+    List<String> get signatureHelpTriggerCharacters => const ['('];
+
+    @override
+    ProviderResult<SignatureHelpResult> provideSignatureHelp(...) => ...;
+  }
+  ```
+
+  A member that comes later goes into the mixin, so that nothing changes for who uses it. A provider without optional members has no mixin.
+- **What is missing is null only where a reader does something else without it.** Otherwise it has a default: the trigger characters of `ISignatureHelpProvider` are empty lists, and `onDidChangeInlineValues` is an event that never fires.
+- **A method that is optional upstream is a getter with a function or null**, not a method with an empty body: `suggestController.ts`, `codelensController.ts`, `rename.ts` and `format.ts` ask whether it is there before they do anything. This is not so for a tokenizer, where nobody asks.
+- **A context with one member is a parameter.** `HoverContext` is `verbosityRequest` of `provideHover`, and `ReferenceContext` is `includeDeclaration` of `provideReferences`, which comes after the token here.
+- **A hover has no type parameter.** Upstream has it for the extension host, which gives its hovers a number. `HoverVerbosityRequest.previousHover` is the object that the provider gave, so that a provider can extend `Hover` for that.
+
+## What is found at a position
+
+- **The providers of places give a list of `Location`**, also for one place. Upstream has `Location`, `Location[]` and `LocationLink[]`, and `goToSymbol.ts` makes one list of them. `LocationLink` extends `Location`, and `isLocationLink` is `is LocationLink`. Upstream does not count a link without both optional ranges as one, but then `goToCommands.ts` takes `range` in both cases.
+- **A highlight without a kind is one that is read.** The comment of upstream says that it is `Text`, but `getHighlightDecorationOptions`, the only reader, paints it like `Read`.
+- **A text for the user is a `MarkupContent`:** a `PlainText` or a `MarkdownString`. Both have a `value`.
+- **The label of a parameter is a `ParameterName` or `ParameterOffsets`**, upstream a string or two numbers. The offsets are an `OffsetRange`, which refuses an end before its start. Upstream swaps the two, because `substring` does.
+- **`SignatureHelpResult.dispose` does nothing.** A provider that has something to free extends the class.
+- **`DocumentSymbol.isDeprecated` stands for `tags`**, whose only value is `Deprecated`.
+- **`SymbolKind` has `label`, `icon` and `ariaLabel(name)`** for `symbolKindNames`, `SymbolKinds.toIcon` and `getAriaLabelForSymbol`. The icons are named by their id, because `codicons.ts` is not ported.
