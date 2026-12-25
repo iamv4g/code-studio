@@ -51,7 +51,7 @@ It is another algorithm of Myers: it searches from both ends until the ways meet
 
 ## The diff `legacy` (`legacyLinesDiffComputer.ts`)
 
-- **It gives `DetailedLineRangeMapping` at once.** Upstream makes objects with eight numbers, in which the end 0 stands for an empty part, and then turns them into mappings. The class `DiffComputer` is the method `computeLineChanges`, which the worker needs for the changes since the last commit. Its option `shouldMakePrettyDiff` is always true upstream, and so left out.
+- **It gives `DetailedLineRangeMapping` at once.** Upstream makes objects with eight numbers, in which the end 0 stands for an empty part, and then turns them into mappings. The class `DiffComputer` is the method `computeLineChanges`, which the worker needs for the command Format Modified Lines. Its option `shouldMakePrettyDiff` is always true upstream, and so left out.
 - **It keeps a fault of upstream with the whitespace after a line.** To see how much of it is the same in both lines, upstream takes both characters from the original line. When a tab becomes a space at the end of a line, it finds no change at all. The owner decided that `legacy` has the results of upstream. The default diff does not have the fault.
 - **When the time ends in the first round of a part,** it says that the whole part changed, see `LcsDiff` above. Upstream can say there that a line or a character did not change that has no equal one: for the lines `ab`, `ef` and `cd`, `gh` only `ef` against both.
 - **A text has at least one line.** For an empty list of lines the lines after a change can be others than upstream's.
@@ -62,4 +62,14 @@ It is another algorithm of Myers: it searches from both ends until the ways meet
 ## The choice of the algorithm
 
 - **`DiffAlgorithmName` has the diff of each value of the setting.** `advanced-external` is the TypeScript of the package upstream, and `advanced-wasm`, the default, its wasm. Here both are `PackageLinesDiffComputer`, with the results of the wasm.
-- **`computeLinesDiffWithFallback` waits for nothing.** Upstream has a third reason for the fallback, that the package did not load. As upstream, it takes the result of `advanced` when the default diff throws, or when the caller wants the diff verified and it is wrong.
+- **`computeLinesDiffWithFallback` waits for nothing.** Upstream has a third reason for the fallback, that the package did not load. As upstream, it takes the result of `advanced` when the default diff throws, or when the caller wants the diff verified and it is wrong. An error in the check itself also leads to `advanced` here; upstream lets it out.
+
+## For later units
+
+- **The worker (`editorWebWorker.ts`)** gets the diff of the diff editor from `computeLinesDiffWithFallback`, with the lines of both texts. `identical` is not part of it: upstream compares the texts when there is no change. In an isolate or a web worker `onUnexpectedError` reaches the error handler of that isolate, so the application has to pass such errors on.
+- **Format Modified Lines** finds its lines with `LegacyLinesDiffComputer.computeLineChanges`, without changes of characters and with a limit of a second. Upstream gives them as `IChange`, which is `ChangedLines` here.
+- **Two settings of experiments, both off,** `editor.dirtyDiff.useDiffPackage` and `editor.minimalEdits.useDiffPackage`, take the package for that and for `computeMoreMinimalEdits`. The second one needs the changes of the package as offsets, `computePackageStringDiff` in `diffTiming.ts`, which is not ported.
+- **`stringDiff` is for small edits,** see above. `computeMoreMinimalEdits` calls it and gives an edit back as it is when it is longer than the limit; `computeHumanReadableDiff` calls `advanced`.
+- **The diff editor (`diffProviderFactoryService.ts`)** does not ask for a diff when the original is empty, and keeps the last results. Its option `maxComputationTime` has 0 for no limit, which is null here.
+- **It asks for `verify` only in a sample of its diffs,** which a setting of an experiment chooses. Without it an error still leads to the fallback.
+- **The inline completions** call `LcsDiff`, and `advanced` with `extendToSubwords`. They are out of scope, and with them some functions of `range_mapping.dart` that are listed at the top.
