@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../../../../base/common/char_code.dart';
 import '../../../core/clamped_substring.dart';
+import '../../../encoded_token_attributes.dart';
 import '../../../languages/supports/rich_edit_brackets.dart';
 import '../../../tokens/line_tokens.dart';
 import 'ast.dart';
@@ -32,6 +33,22 @@ sealed class const Token() {
 /// A text without brackets.
 class const TextToken._(@override final TextAstNode astNode) extends Token {
   new(Length length) : this._(TextAstNode(length));
+
+  /// Most texts between brackets are short, so that they share their tokens.
+  ///
+  /// They are in one list, those without a line ending first.
+  static final List<TextToken> _short = [
+    for (var lineCount = 0; lineCount < 2; lineCount++)
+      for (var columnCount = 0; columnCount < _kShort; columnCount++)
+        TextToken(Length(lineCount, columnCount)),
+  ];
+  static const _kShort = 60;
+
+  /// The token of a text of this length, which can be one that others have too.
+  factory shared(int lineCount, int columnCount) =>
+      lineCount < 2 && columnCount < _kShort
+      ? _short[lineCount * _kShort + columnCount]
+      : TextToken(Length(lineCount, columnCount));
 }
 
 sealed class const BracketToken(
@@ -77,12 +94,13 @@ class TextBufferTokenizer(
   Length get offset => _offset;
   Length _offset = .zero;
 
-  /// The next token with whether there is one, or null if it was not read yet.
-  ({Token? token})? _peeked;
+  /// The next token, or null if there is none or if it was not read yet.
+  Token? _peeked;
+  bool _hasPeeked = false;
 
   @override
   void skip(Length length) {
-    _peeked = null;
+    _hasPeeked = false;
     _offset = _offset.add(length);
     _reader.setPosition(_offset.lineCount, _offset.columnCount);
   }
@@ -90,7 +108,7 @@ class TextBufferTokenizer(
   @override
   Token? read() {
     final token = peek();
-    _peeked = null;
+    _hasPeeked = false;
     if (token != null) {
       _offset = _offset.add(token.length);
     }
@@ -98,7 +116,13 @@ class TextBufferTokenizer(
   }
 
   @override
-  Token? peek() => (_peeked ??= (token: _reader.read())).token;
+  Token? peek() {
+    if (!_hasPeeked) {
+      _peeked = _reader.read();
+      _hasPeeked = true;
+    }
+    return _peeked;
+  }
 }
 
 /// Does not support peek.
@@ -118,6 +142,13 @@ class _NonPeekableTextBufferTokenizer(
   /// The text of [_lineTokens], which a part of a line makes with each call.
   String _line = '';
   int _lineTokenOffset = 0;
+
+  /// The brackets of the last language that was asked for, and its number.
+  ///
+  /// They cannot be out of date: a tokenizer reads the text once, and the
+  /// configuration of a language does not change meanwhile.
+  BracketTokens? _brackets;
+  LanguageId _bracketsLanguageId = .nullLanguage;
 
   /// The bracket at the current place, if a text before it ended there.
   BracketToken? _peekedToken;
@@ -188,7 +219,10 @@ class _NonPeekableTextBufferTokenizer(
         if (metadata.containsBalancedBrackets &&
             metadata.tokenType == .other &&
             _lineCharOffset < endOffset) {
-          bracketToken = _findBracket(lineTokens, endOffset);
+          bracketToken = _findBracket(
+            _getBrackets(lineTokens, metadata.languageId),
+            endOffset,
+          );
         }
 
         lengthHeuristic += endOffset - _lineCharOffset;
@@ -236,27 +270,38 @@ class _NonPeekableTextBufferTokenizer(
     // \n{INDENTATION+}(?!{INDENTATION}), unless the line is too long.
     // Thus, the min indentation of the document is the minimum min indentation
     // of every text node.
-    return TextToken(
-      .between(
-        startLineCount: startLineIdx,
-        startColumnCount: startLineCharOffset,
-        endLineCount: _lineIdx,
-        endColumnCount: _lineCharOffset,
-      ),
+    return startLineIdx == _lineIdx
+        ? TextToken.shared(0, _lineCharOffset - startLineCharOffset)
+        : TextToken.shared(_lineIdx - startLineIdx, _lineCharOffset);
+  }
+
+  /// The brackets of the language of the current token, which has the number
+  /// [languageId].
+  BracketTokens _getBrackets(
+    IViewLineTokens lineTokens,
+    LanguageId languageId,
+  ) {
+    if (_brackets case final brackets? when languageId == _bracketsLanguageId) {
+      return brackets;
+    }
+    _bracketsLanguageId = languageId;
+    return _brackets = _bracketTokens.getSingleLanguageBracketTokens(
+      lineTokens.getLanguageId(_lineTokenOffset),
     );
   }
 
-  /// Finds the first bracket up to [endOffset], and moves to it.
-  BracketToken? _findBracket(IViewLineTokens lineTokens, int endOffset) {
-    final brackets = _bracketTokens.getSingleLanguageBracketTokens(
-      lineTokens.getLanguageId(_lineTokenOffset),
-    );
+  /// Finds the first of [brackets] up to [endOffset], and moves to it.
+  BracketToken? _findBracket(BracketTokens brackets, int endOffset) {
     if (brackets.isEmpty) {
       return null;
     }
     if (brackets.hasOnlySigns) {
       final end = math.min(endOffset, _line.length);
-      for (var i = _lineCharOffset; i < end; i++) {
+      for (
+        var i = brackets.findStop(_line, _lineCharOffset, end);
+        i < end;
+        i = brackets.findStop(_line, i + 1, end)
+      ) {
         if (brackets.getTokenAt(_line, i, end) case final token?) {
           // Consume leading text of the token
           _lineCharOffset = i;
@@ -307,15 +352,6 @@ class FastTokenizer(String text, BracketTokens brackets) implements ITokenizer {
 
   static List<Token> _tokenize(String text, BracketTokens brackets) {
     final tokens = <Token>[];
-    // Most texts between brackets are short, so that they share their tokens.
-    final smallTextTokens = [
-      for (var lineCount = 0; lineCount < 2; lineCount++)
-        [
-          for (var columnCount = 0; columnCount < 60; columnCount++)
-            TextToken(Length(lineCount, columnCount)),
-        ],
-    ];
-
     var lineCount = 0;
     var lineStart = 0;
     var lastTokenEnd = 0;
@@ -325,17 +361,10 @@ class FastTokenizer(String text, BracketTokens brackets) implements ITokenizer {
       if (lastTokenEnd == end) {
         return;
       }
-      final length = Length.between(
-        startLineCount: lastTokenEndLine,
-        startColumnCount: lastTokenEnd - lineStart,
-        endLineCount: lineCount,
-        endColumnCount: end - lineStart,
-      );
       tokens.add(
-        smallTextTokens
-                .elementAtOrNull(length.lineCount)
-                ?.elementAtOrNull(length.columnCount) ??
-            TextToken(length),
+        lastTokenEndLine == lineCount
+            ? TextToken.shared(0, end - lastTokenEnd)
+            : TextToken.shared(lineCount - lastTokenEndLine, end - lineStart),
       );
     }
 
@@ -355,7 +384,12 @@ class FastTokenizer(String text, BracketTokens brackets) implements ITokenizer {
     // \n{INDENTATION+}(?!{INDENTATION})
     if (brackets.regExpPattern case final pattern?) {
       if (brackets.hasOnlySigns) {
-        for (var i = 0; i < text.length; i++) {
+        final end = text.length;
+        for (
+          var i = brackets.findStop(text, 0, end);
+          i < end;
+          i = brackets.findStop(text, i + 1, end)
+        ) {
           if (text.codeUnitAt(i) == CharCode.lineFeed) {
             addLine(i + 1);
           } else if (brackets.getTokenAt(text, i, text.length)
