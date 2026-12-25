@@ -55,6 +55,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get --enforce-lockfile
+      # Tests of the diff read its fixtures from the sources.
+      - run: dart run tools/fetch_upstream.dart
       - run: dart run tools/check.dart ${{ matrix.platform }}
 
   # How many jobs the faults of this change need, none if it has none, and the
@@ -140,12 +142,15 @@ jobs:
           overwrite: true
           retention-days: 1
       - if: steps.open.outputs.parts != '' && steps.open.outputs.parts != '[]'
-        run: zstd -1 -T0 --rm parity/build/cases.jsonl parity/build/upstream.jsonl
+        run: |
+          zstd -1 -T0 --rm parity/build/cases.jsonl parity/build/upstream.jsonl
+          # For the tests that read them, so that no part has to fetch the sources.
+          tar --zstd -cf parity/build/fixtures.tar.zst upstream/src/vs/editor/test/node/diffing/fixtures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.open.outputs.parts != '' && steps.open.outputs.parts != '[]'
         with:
           name: upstream-results-${{ github.sha }}
-          path: parity/build/*.jsonl.zst
+          path: parity/build/*.zst
           if-no-files-found: error
           overwrite: true
           compression-level: 0
@@ -177,7 +182,9 @@ jobs:
         with:
           name: upstream-results-${{ github.sha }}
           path: parity/build
-      - run: zstd -d --rm parity/build/*.zst
+      - run: |
+          zstd -d --rm parity/build/*.jsonl.zst
+          tar --zstd -xf parity/build/fixtures.tar.zst
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: faults-planned-${{ github.sha }}
