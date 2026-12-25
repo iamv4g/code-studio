@@ -23,7 +23,7 @@ import { changedOptions } from './cursorConfiguration.js';
 import { computeOptions, createConfigurations, createModel } from './cursorSetup.js';
 import { describeViewLine } from './lineProjection.js';
 import { deleteLines, recompute } from './linesLayout.js';
-import { useRuleOfLastLine, withoutHidingAll } from './viewModelLines.js';
+import { asIfOthersWereHidden, useRuleOfLastLine, withoutHidingAll } from './viewModelLines.js';
 import { tokenizer } from './viewDecorations.js';
 
 type Settings = Record<string, unknown>;
@@ -371,13 +371,7 @@ function correct(viewModel: ViewModel): void {
 		const hiddenAreas = lines.getHiddenAreas();
 		for (let line = 1; line <= viewModel.model.getLineCount(); line++) {
 			if (visible.has(line) === hiddenAreas.some(area => area.startLineNumber <= line && line <= area.endLineNumber)) {
-				// The first of the two changes is not told.
-				const decorationsChanged = viewModel.model['_onDidChangeDecorations'];
-				decorationsChanged.beginDeferredEmit();
-				setHiddenAreas.call(lines, []);
-				decorationsChanged['_shouldFireDeferred'] = false;
-				decorationsChanged.endDeferredEmit();
-				setHiddenAreas.call(lines, areas);
+				asIfOthersWereHidden(viewModel.model as TextModel, () => setHiddenAreas.call(lines, areas));
 				return true;
 			}
 		}

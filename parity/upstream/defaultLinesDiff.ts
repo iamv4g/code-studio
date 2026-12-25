@@ -1,4 +1,4 @@
-import { createDiffComputer } from '@vscode/diff';
+import { registerHooks } from 'node:module';
 import { errorHandler, setUnexpectedErrorHandler } from '../../upstream/src/vs/base/common/errors.js';
 import { DefaultLinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js';
 import { ExternalLinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/externalLinesDiffComputer.js';
@@ -7,6 +7,23 @@ import { DetailedLineRangeMapping } from '../../upstream/src/vs/editor/common/di
 import { verifyLinesDiff } from '../../upstream/src/vs/editor/common/diff/verifyLinesDiff.js';
 import { withLargeArrays } from './diffAlgorithms.js';
 
+// The TypeScript of the package gives an empty sub-word for a capital letter, as upstream does, and its wasm does
+// not, see port/notes/diff.md. It gets the correction that linesSliceCharSequence.ts gives upstream.
+registerHooks({
+	load(url, context, nextLoad) {
+		const loaded = nextLoad(url, context);
+		if (!url.endsWith('/@vscode/diff/dist/api.js')) {
+			return loaded;
+		}
+		const source = String(loaded.source);
+		const parts = source.split(/(?<=\n    findSubWordContaining\(offset\) \{[^]*?let end = offset);/);
+		if (parts.length !== 2) {
+			throw new Error('The function findSubWordContaining of the package looks different');
+		}
+		return { ...loaded, source: parts.join(' + 1;') };
+	},
+});
+const { createDiffComputer } = await import('@vscode/diff');
 const typeScript = new ExternalLinesDiffComputer(await createDiffComputer());
 // The one that VS Code uses, unless it cannot load it.
 const wasm = new ExternalLinesDiffComputer(await createDiffComputer({ useWasm: true }));
