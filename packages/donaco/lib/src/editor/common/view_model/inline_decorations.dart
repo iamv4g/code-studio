@@ -6,6 +6,7 @@ import '../coordinates_converter.dart';
 import '../core/position.dart';
 import '../core/range.dart';
 import '../model.dart';
+import '../model/text_model.dart';
 import '../model_line_projection_data.dart';
 import 'view_model_decoration.dart';
 
@@ -59,6 +60,149 @@ class const ViewDecorationsCollection({
   required final List<bool> hasVariableFonts,
 });
 
+/// The inline decorations of single lines of the view, which stay the same
+/// while the view scrolls.
+class KeptInlineDecorations(final int _firstLineNumber, int lineCount) {
+  final _lines = List<List<InlineDecoration>?>.filled(lineCount, null);
+  final _hasVariableFonts = List.filled(lineCount, false);
+}
+
+/// Takes the decorations of a range of the view one by one, in their order.
+class ViewDecorationsCollector(
+  Range viewRange, [
+
+  /// The lines that are known already. Those that are inside of the range are
+  /// read from it, and it gets the others by [keepLines].
+  final KeptInlineDecorations? _kept,
+]) {
+  final int _startLineNumber = viewRange.startLineNumber;
+  final int _endLineNumber = viewRange.endLineNumber;
+  final _decorations = <ViewModelDecoration>[];
+
+  // A line shares the empty list until it has a decoration.
+  final _inlineDecorations = List<List<InlineDecoration>>.filled(
+    viewRange.endLineNumber - viewRange.startLineNumber + 1,
+    const [],
+  );
+  final _hasVariableFonts = List.filled(
+    viewRange.endLineNumber - viewRange.startLineNumber + 1,
+    false,
+  );
+
+  /// Whether a line comes from [_kept], so that nothing may be added to it.
+  late final _isKept = List.filled(_inlineDecorations.length, false);
+
+  this {
+    if (_kept case final kept?) {
+      final (:first, :end, :delta) = _innerLines(kept);
+      for (var i = first; i < end; i++) {
+        if (kept._lines[i + delta] case final line?) {
+          _isKept[i] = true;
+          _inlineDecorations[i] = line;
+          _hasVariableFonts[i] = kept._hasVariableFonts[i + delta];
+        }
+      }
+    }
+  }
+
+  ViewDecorationsCollection get collection => ViewDecorationsCollection(
+    decorations: _decorations,
+    inlineDecorations: _inlineDecorations,
+    hasVariableFonts: _hasVariableFonts,
+  );
+
+  /// The lines that can be kept, and how far they are from those of [kept].
+  ///
+  /// Not the first and the last line: which decorations a range has there
+  /// depends on its columns and on the hidden lines beside it. And the range can
+  /// begin above [kept], in the same wrapped line.
+  ({int first, int end, int delta}) _innerLines(KeptInlineDecorations kept) {
+    final delta = _startLineNumber - kept._firstLineNumber;
+    return (
+      first: math.max(1, -delta),
+      end: math.min(_inlineDecorations.length - 1, kept._lines.length - delta),
+      delta: delta,
+    );
+  }
+
+  /// Has to be called after the last decoration.
+  void keepLines() {
+    final kept = _kept!;
+    final (:first, :end, :delta) = _innerLines(kept);
+    for (var i = first; i < end; i++) {
+      if (!_isKept[i]) {
+        kept._lines[i + delta] = _inlineDecorations[i];
+        kept._hasVariableFonts[i + delta] = _hasVariableFonts[i];
+      }
+    }
+  }
+
+  void add(ViewModelDecoration decoration) {
+    _decorations.add(decoration);
+    final ViewModelDecoration(:range, :options) = decoration;
+    if (options.inlineClassName case final className?) {
+      InlineDecoration? inlineDecoration;
+      final last = math.min(_endLineNumber, range.endLineNumber);
+      for (
+        var line = math.max(_startLineNumber, range.startLineNumber);
+        line <= last;
+        line++
+      ) {
+        if (_isOpen(line)) {
+          _addToLine(
+            line,
+            inlineDecoration ??= InlineDecoration(
+              range,
+              className,
+              options.inlineClassNameAffectsLetterSpacing
+                  ? .regularAffectingLetterSpacing
+                  : .regular,
+            ),
+            affectsFont: options.affectsFont,
+          );
+        }
+      }
+    }
+    if (options.beforeContentClassName case final className?) {
+      _addAt(range.startPosition, className, .before, options);
+    }
+    if (options.afterContentClassName case final className?) {
+      _addAt(range.endPosition, className, .after, options);
+    }
+  }
+
+  void _addAt(
+    Position position,
+    String className,
+    InlineDecorationType type,
+    ModelDecorationOptions options,
+  ) {
+    final line = position.lineNumber;
+    if (_startLineNumber <= line && line <= _endLineNumber && _isOpen(line)) {
+      _addToLine(
+        line,
+        InlineDecoration(Range.fromPositions(position), className, type),
+        affectsFont: options.affectsFont,
+      );
+    }
+  }
+
+  bool _isOpen(int lineNumber) =>
+      _kept == null || !_isKept[lineNumber - _startLineNumber];
+
+  void _addToLine(
+    int lineNumber,
+    InlineDecoration decoration, {
+    required bool affectsFont,
+  }) {
+    final index = lineNumber - _startLineNumber;
+    _inlineDecorations.addAt(index, decoration);
+    if (affectsFont) {
+      _hasVariableFonts[index] = true;
+    }
+  }
+}
+
 /// Finds the decorations of the text in a range of the view.
 ///
 /// It keeps the place of each decoration in the view until [reset], which has
@@ -107,89 +251,19 @@ class InlineModelDecorationsComputer(
     Range viewRange,
     List<ModelDecoration> modelDecorations,
   ) {
-    final Range(:startLineNumber, :endLineNumber) = viewRange;
-    final lineCount = endLineNumber - startLineNumber + 1;
-    final decorations = <ViewModelDecoration>[];
-    // A line shares the empty list until it has a decoration.
-    final inlineDecorations = List<List<InlineDecoration>>.filled(
-      lineCount,
-      const [],
-    );
-    final hasVariableFonts = List.filled(lineCount, false);
-
+    final collector = ViewDecorationsCollector(viewRange);
     for (final modelDecoration in modelDecorations) {
-      if (!modelDecoration.isVisibleIn(_model)) {
-        continue;
-      }
-      final decoration = _getViewModelDecoration(modelDecoration);
-      decorations.add(decoration);
-
-      final range = decoration.range;
-      final options = modelDecoration.options;
-      if (options.inlineClassName case final className?) {
-        final inlineDecoration = InlineDecoration(
-          range,
-          className,
-          options.inlineClassNameAffectsLetterSpacing
-              ? .regularAffectingLetterSpacing
-              : .regular,
-        );
-        final last = math.min(endLineNumber, range.endLineNumber);
-        for (
-          var i = math.max(startLineNumber, range.startLineNumber);
-          i <= last;
-          i++
-        ) {
-          inlineDecorations.addAt(i - startLineNumber, inlineDecoration);
-          if (options.affectsFont) {
-            hasVariableFonts[i - startLineNumber] = true;
-          }
-        }
-      }
-      if (options.beforeContentClassName case final className?
-          when startLineNumber <= range.startLineNumber &&
-              range.startLineNumber <= endLineNumber) {
-        final index = range.startLineNumber - startLineNumber;
-        inlineDecorations.addAt(
-          index,
-          InlineDecoration(
-            Range.fromPositions(range.startPosition),
-            className,
-            .before,
-          ),
-        );
-        if (options.affectsFont) {
-          hasVariableFonts[index] = true;
-        }
-      }
-      if (options.afterContentClassName case final className?
-          when startLineNumber <= range.endLineNumber &&
-              range.endLineNumber <= endLineNumber) {
-        final index = range.endLineNumber - startLineNumber;
-        inlineDecorations.addAt(
-          index,
-          InlineDecoration(
-            Range.fromPositions(range.endPosition),
-            className,
-            .after,
-          ),
-        );
-        if (options.affectsFont) {
-          hasVariableFonts[index] = true;
-        }
+      if (modelDecoration.isVisibleIn(_model)) {
+        collector.add(getViewModelDecoration(modelDecoration));
       }
     }
-
-    return ViewDecorationsCollection(
-      decorations: decorations,
-      inlineDecorations: inlineDecorations,
-      hasVariableFonts: hasVariableFonts,
-    );
+    return collector.collection;
   }
 
   void reset() => _decorationsCache.clear();
 
-  ViewModelDecoration _getViewModelDecoration(ModelDecoration decoration) =>
+  /// [decoration] with its place in the view.
+  ViewModelDecoration getViewModelDecoration(ModelDecoration decoration) =>
       _decorationsCache[decoration.id] ??= ViewModelDecoration(
         _getViewRange(decoration),
         decoration.options,
