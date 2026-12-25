@@ -46,19 +46,20 @@ The scan covers the files in `units.tsv` and what they import, without tests and
 
 ## Test matching
 
-The row of a unit in `units.tsv` names each test file that covers it: `tools/mutate.dart` runs only these for its faults, so that a fault can survive although a test in another file would find it. A ported test file starts with `// Upstream: src/vs/.../name.test.ts`. `tools/check_port.dart` then requires every literal test name of that upstream file. Two kinds of test are invisible to this check and need a review by hand: tests with a computed name (counted as `dynamic`), and tests declared through a helper that is not called `test`.
+The row of a unit in `units.tsv` names each test file that covers it: `tools/mutate.dart` runs only these for its faults, so that a fault can survive although a test in another file would find it. A ported test file starts with `// Upstream: src/vs/.../name.test.ts`. `tools/check_port.dart` then requires every literal test name of that upstream file. It does not see tests with a computed name (counted as `dynamic`), and tests declared through a helper that is not called `test`. `tools/check_tests.dart` does: it registers the upstream tests in Node, runs the ported files and requires that each name passed as often as upstream has it. Neither reads what a test does, that needs a review by hand.
 
 ## Gates
 
 | Gate | Command | Passes when |
 |---|---|---|
 | Upstream tests | `dart run tools/check.dart` | All are ported or excused with a reason, and pass on the VM and Chrome |
+| All upstream tests | `dart run tools/check_tests.dart` | Each test that an upstream file registers, also in a loop, has passed in the port under the same name, or is excused |
 | Parity | `dart run parity/bin/parity.dart` | The Dart port, on the VM and as JavaScript, gives the results of the original TypeScript on generated inputs |
 | Mutation | `dart run tools/mutate.dart FILE` | Every small fault put into the port is noticed, or explained |
 | Independent review | The `verify-module` skill, by the agent `port-reviewer` or another one that did not write the port | No open finding |
 | View comparison | Not built yet, starts with `fonaco` | The view places carets, lines and selections where Monaco does in Chrome |
 | Performance | Not built yet, starts with `fonaco` | Frame time and typing latency stay within `gates.json` |
 
-Parity needs `dart run tools/fetch_upstream.dart` and `npm ci --prefix parity`. Mutation uses the results the last parity run stored.
+Parity and `check_tests.dart` need `dart run tools/fetch_upstream.dart` and `npm ci --prefix parity`. Mutation uses the results the last parity run stored.
 
 A parity scenario is a pair: `parity/lib/scenarios/NAME.dart` and `parity/upstream/NAME.ts`. Both must call every public member in the same order. It is only as good as its inputs: check with the mutation gate that they reach the branches.

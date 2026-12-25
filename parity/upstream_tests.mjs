@@ -1,0 +1,99 @@
+// Lists the tests that upstream test files register, without running them.
+//
+// Usage: node parity/upstream_tests.mjs FILE...
+//
+// Prints one JSON object with the names of the tests by file, in their order.
+// The files are paths from the root of the VS Code repository. A test that a loop
+// or a helper registers has its final name. A test file that another one imports
+// registers its tests too: they do not count for the importing file.
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeSync } from 'node:fs';
+import { builtinModules } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const files = process.argv.slice(2);
+const outdir = mkdtempSync(join(tmpdir(), 'upstream_tests'));
+process.on('exit', () => rmSync(outdir, { recursive: true, force: true }));
+
+// The bundler gives real paths, and `upstream` can be a link.
+const upstream = realpathSync('upstream');
+const testFiles = {
+	name: 'test files',
+	setup(build) {
+		// Nothing of a package runs while the tests are only registered.
+		build.onResolve({ filter: /^[^./]/ }, ({ path, kind }) => {
+			if (kind === 'entry-point' || path.startsWith('node:') || builtinModules.includes(path)) { return undefined; }
+			return { path, namespace: 'package' };
+		});
+		build.onLoad({ filter: /.*/, namespace: 'package' }, () => ({ contents: 'module.exports = __anything;' }));
+		// What a file imports is loaded before its first line.
+		build.onLoad({ filter: /\.test\.ts$/ }, ({ path }) => ({
+			contents: `__testFile(${JSON.stringify(relative(upstream, path))});${readFileSync(path, 'utf8')}`,
+			loader: 'ts',
+		}));
+	},
+};
+await build({
+	entryPoints: files.map((file, index) => ({ in: join(upstream, file), out: `${index}` })),
+	outdir,
+	outExtension: { '.js': '.mjs' },
+	bundle: true,
+	platform: 'node',
+	format: 'esm',
+	logLevel: 'warning',
+	loader: { '.css': 'empty', '.ttf': 'empty' },
+	tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
+	plugins: [testFiles],
+});
+
+/** Has every member, can be called and constructed, and gives itself. */
+const anything = new Proxy(class { }, {
+	get: (target, name) => name === 'prototype' ? target.prototype : typeof name === 'symbol' || name === '__esModule' ? undefined : anything,
+	getPrototypeOf: () => anything,
+	apply: () => anything,
+	construct: () => anything,
+});
+let names = [];
+let current;
+let loaded;
+const nothing = () => { };
+const suite = (_, body) => body.call({ timeout: nothing, slow: nothing, retries: nothing });
+const test = name => {
+	if (loaded === current) { names.push(name); }
+};
+// Mocha runs neither the body of a skipped suite nor a skipped test.
+suite.skip = test.skip = nothing;
+suite.only = suite;
+test.only = test;
+Object.assign(globalThis, {
+	__anything: anything,
+	__testFile: file => { loaded = file; },
+	suite, test, describe: suite, it: test,
+	setup: nothing, teardown: nothing, suiteSetup: nothing, suiteTeardown: nothing,
+	beforeEach: nothing, afterEach: nothing, before: nothing, after: nothing,
+});
+
+// What the files of the browser look for when they are loaded.
+const matchMedia = () => ({ matches: false, addEventListener: nothing });
+const page = { document: anything, location: { search: '' }, addEventListener: nothing, matchMedia };
+Object.assign(globalThis, page, {
+	window: { ...page, navigator: { userAgent: 'node' } },
+	self: globalThis,
+	HTMLElement: class { },
+	customElements: { define: nothing, get: nothing },
+});
+
+const result = {};
+for (const [index, file] of files.entries()) {
+	names = [];
+	current = file;
+	loaded = undefined;
+	await import(pathToFileURL(join(outdir, `${index}.mjs`)).href);
+	if (loaded !== file) { throw new Error(`${file} was not loaded`); }
+	result[file] = names;
+}
+writeSync(1, JSON.stringify(result));
+// Some files leave timers behind.
+process.exit(0);

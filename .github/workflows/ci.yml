@@ -187,9 +187,13 @@ jobs:
       - run: dart run tools/fetch_upstream.dart
       - name: Same results as upstream
         run: dart run parity/bin/parity.dart
+      # Here because it needs the upstream sources too.
+      - name: All upstream tests are ported
+        if: ${{ !cancelled() }}
+        run: dart run tools/check_tests.dart
 
-  # `main` requires this check. It must fail, not be skipped, when the comparison
-  # or a part of the faults fails: GitHub takes a skipped check for a passed one.
+  # `main` requires this check. It must fail, not be skipped, when the job
+  # `parity` or a part of the faults fails: GitHub takes a skipped check for a passed one.
   # `tools/faults_gate.sh` tells the two apart.
   gates:
     needs: [parity, fault-plan, faults]
@@ -197,7 +201,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Same results as upstream
+      - name: Same results and tests as upstream
         env:
           PARITY: ${{ needs.parity.result }}
         run: test "$PARITY" = success
