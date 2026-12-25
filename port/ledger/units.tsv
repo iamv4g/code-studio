@@ -433,7 +433,7 @@ src/vs/editor/common/viewModel/viewModelDecoration.ts	donaco	verified	79	package
 src/vs/editor/common/viewModel/viewModelDecorations.ts	donaco	partial	193	packages/donaco/lib/src/editor/common/view_model/view_model_decorations.dart	packages/donaco/test/editor/test/common/view_model/view_model_decorations_test.dart	All is ported; the scenario viewModelLines compares it. Open: viewModelDecorations.test.ts, which needs viewModelImpl.ts
 src/vs/editor/common/viewModel/viewModelImpl.ts	donaco	todo	1479			
 src/vs/editor/common/viewModel/viewModelLines.ts	donaco	verified	1306	packages/donaco/lib/src/editor/common/view_model/view_model_lines.dart	packages/donaco/test/editor/test/common/view_model/view_model_lines_test.dart	The lines in blocks are in line_projections.dart
-src/vs/editor/common/viewModelEventDispatcher.ts	donaco	partial	591	packages/donaco/lib/src/editor/common/view_model_event_dispatcher.dart	packages/donaco/test/editor/test/browser/controller/cursors_controller_test.dart	Only the collector, the events of the cursors and their edits, and ContentSizeChangedEvent. Open: the dispatcher, merging events and the rest of them, with viewModelImpl.ts
+src/vs/editor/common/viewModelEventDispatcher.ts	donaco	verified	591	packages/donaco/lib/src/editor/common/view_model_event_dispatcher.dart	packages/donaco/test/editor/test/common/view_model_event_dispatcher_test.dart	Upstream has no tests for it; the scenario viewModelEvents compares it
 src/vs/editor/contrib/anchorSelect/browser/anchorSelect.ts	tbd	todo	179			
 src/vs/editor/contrib/bracketMatching/browser/bracketMatching.ts	tbd	todo	429			
 src/vs/editor/contrib/caretOperations/browser/caretOperations.ts	tbd	todo	62			

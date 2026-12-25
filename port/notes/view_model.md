@@ -36,6 +36,14 @@
   - The regions alone cannot tell which line was visible: also the formatter moves the start of a region behind column 1, and there no line above has joined it. `view_model_lines_test.dart` has six such edits, each run in upstream too, and random ones. The scenario sets the regions again before it changes the size of a tab or the width.
   - **`setHiddenAreas` with the regions that are there already hides and shows lines, if they do not agree with them.** Upstream does nothing then. Text `a`, `f {`, `  y`, `}`, `e` with line 3 folded: paste `  w` and a new line from the end of line 2 to the start of line 4, and undo it before folding has looked at the text. The region is back at line 3, but line 4 is hidden too, and folding gives the same region. Seen in VS Code 1.151.1 with an undo at once and one after 50 ms: the `}` was still gone after 6 seconds, when the test ended the wait with another size of a tab, which showed it again. With an undo after 1500 ms all lines were there 300 ms later, unfolded. The scenario gives upstream the same rule. `viewModelImpl.ts` returns early for the same regions too, and needs the rule when it is ported.
 
+## Who hears of a change (`viewModelEventDispatcher.ts`)
+
+- **`collectViewEvents(change)` stands for `beginEmitViewEvents` and `endEmitViewEvents`,** which upstream calls in a `try` and its `finally`. The end cannot be forgotten, also when the change throws. The scenario `viewModelEvents` compares what is told, in which order and with which errors.
+- **The class of an event is its kind.** Those that hand on an event of the text model are `OutgoingModel...ChangedEvent`, because the event inside has the name without `Outgoing`. So is `OutgoingViewZonesChangedEvent`, beside the event for the parts of the view.
+- **Two events of the focus of the widgets in one stay an event of the widgets.** Upstream makes a `FocusChangedEvent` of them, that is of the focus of the text. The editor cannot show it: `FocusTracker` tells that the focus is gone only from a timer, so that two changes never come in one. There is no fault in VS Code, only a class that can be told wrong here.
+- **To add a part of the view twice is an assertion that fails.** Upstream writes a warning and tells it everything twice after that, as the port does without assertions.
+- **As upstream:** an error in a part of the view ends the events of this change for the parts behind it. What has come in meanwhile, and the events for the others, wait until something is sent again.
+
 ## The decorations of the view (`viewModelDecorations.ts`)
 
 - **All is as upstream,** also that a scroll reads one viewport more on both sides. `reset` stands for the three methods and `dispose` of upstream, which do the same.
