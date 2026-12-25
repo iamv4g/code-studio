@@ -39,6 +39,8 @@ packages/donaco/lib/src/base/common/glob.dart	matches: state * 128 => state ~/ 1
 packages/donaco/lib/src/base/common/glob.dart	_add: 0 => 1 #1	Nothing reads this number. A split or a jump without an argument gets it as soon as the place is known, and the other instructions without one do not have any.
 packages/donaco/lib/src/base/common/glob.dart	_foldCase: code < 128 => code <= 128 #1	U+0080 is no small ASCII letter and is its own upper case, so that both branches give it back.
 packages/donaco/lib/src/base/common/glob.dart	_foldCase: 128 => 129 #1	U+0080 is no small ASCII letter and is its own upper case, so that both branches give it back.
+packages/donaco/lib/src/base/common/glob.dart	_parse: pattern.length < _Program._maxLength ~/ 4 => pattern.length <= _Program._maxLength ~/ 4 #1	Only which of two ways takes a pattern of about this length. A character has at most 2 in the expression, so that _Program does not give up below 4000 and answers the same.
+packages/donaco/lib/src/base/common/glob.dart	_parse: 4 => 5 #1	Only which of two ways takes a pattern of about this length. A character has at most 2 in the expression, so that _Program does not give up below 4000 and answers the same.
 packages/donaco/lib/src/base/common/path.dart	_normalizeString: 0 => 1 #1	The value is only compared with 2, and the first segment sets it.
 packages/donaco/lib/src/base/common/path.dart	_normalizeString: 0 => 1 #3	It is only read before the first character when the path is empty, and neither value is a separator.
 packages/donaco/lib/src/base/common/path.dart	_normalizeString: res.length > 2 => res.length >= 2 #1	A result of two characters has no separator in it, because no segment is empty. Then both branches make it empty.
