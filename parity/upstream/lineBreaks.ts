@@ -24,7 +24,7 @@ export function lineBreaks(input: Input): unknown {
 		input.after ?? EditorOptions.wordWrapBreakAfterCharacters.defaultValue,
 	);
 	const fontInfo = {
-		fontSize: 14,
+		fontSize: input.half > 0 ? 14 : 0,
 		typicalHalfwidthCharacterWidth: input.half,
 		typicalFullwidthCharacterWidth: input.full,
 	} as FontInfo;

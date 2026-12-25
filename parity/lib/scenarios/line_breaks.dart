@@ -56,16 +56,24 @@ class LineBreaksScenario extends Scenario {
   @override
   Object? generate(Rng rng) {
     // Widths of which each sum is exact, as browsers measure them.
-    final half = const [7.0, 7.224609375, 8.4375][rng.below(3)];
+    // One is 0, as in a font that was not measured. Then upstream has a number
+    // for the columns only with two cells and without control characters.
+    final half = const [
+      ...[7.0, 7.0, 7.224609375, 7.224609375, 8.4375, 8.4375, 0.0],
+    ][rng.below(7)];
+    final isMeasured = half > 0;
     // Upstream computes a tab behind a character that is no exact number of
     // columns wide so that the last digit decides whether it fits. With such
     // widths there are no tabs; see port/notes/view_model.md.
-    final hasTabs = rng.below(3) > 0;
+    final hasTabs = !isMeasured || rng.below(3) > 0;
     final full = hasTabs
         ? half * const [2, 2, 1.5, 1.25, 2.0625][rng.below(5)]
         : const [12.0, 8.25, 13.10546875][rng.below(3)];
-    String withoutTabs(String text) =>
-        hasTabs ? text : text.replaceAll('\t', ' ');
+    String fit(String text) => !isMeasured
+        ? text.replaceAll(RegExp('[\u0001\u001f]'), 'a')
+        : hasTabs
+        ? text
+        : text.replaceAll('\t', ' ');
     return {
       'before': rng.below(3) == 0 ? '(' : null,
       // With only one of the two an indentation can be broken inside.
@@ -76,14 +84,14 @@ class LineBreaksScenario extends Scenario {
       'indent': rng.below(4),
       'keepAll': rng.below(3) == 0,
       'lineFeeds': rng.below(3) == 0,
-      'twoCells': rng.below(3) == 0,
+      'twoCells': !isMeasured || rng.below(3) == 0,
       'columns': [
         for (var i = 0; i < 2; i++)
           rng.below(20) == 0 ? -1 : 1 + rng.below(rng.below(2) == 0 ? 12 : 40),
       ],
       'lines': [
         for (var i = 0; i < 3; i++)
-          if (withoutTabs(_text(rng)) case final text)
+          if (fit(_text(rng)) case final text)
             {
               'text': text,
               'injected': [
@@ -91,7 +99,7 @@ class LineBreaksScenario extends Scenario {
                   for (var i = rng.below(4); i > 0; i--)
                     [
                       _offset(rng, text),
-                      withoutTabs(
+                      fit(
                         const [
                           ...['', 'x', 'ab c', ' ', '\u00a0', '漢', '\t'],
                           'a\tb',
@@ -187,7 +195,7 @@ class LineBreaksScenario extends Scenario {
     pixelRatio: 1,
     fontFamily: 'font',
     fontWeight: 'normal',
-    fontSize: 14,
+    fontSize: half > 0 ? 14 : 0,
     fontFeatureSettings: '',
     fontVariationSettings: '',
     lineHeight: 19,
