@@ -337,17 +337,19 @@ class ViewModel({
     );
 
     // Update the configuration and reset the centered view line
-    final viewportStart = _viewportStart.line;
+    final oldViewportStart = _viewportStart.line;
     _viewportStart.invalidate();
     _configuration.modelLineCount = model.lineCount;
     _updateConfigurationLineCount();
 
     // Another editor has changed the text: this one goes on to show the same.
-    if (!_hasFocus && model.attachedEditorCount >= 2) {
-      if ((viewportStart, _viewportStart.position) case (
-        (lineNumber: _, :final lineDelta),
-        final position?,
-      )) {
+    if (oldViewportStart != null &&
+        !_hasFocus &&
+        model.attachedEditorCount >= 2) {
+      // A listener of the configuration can have drawn the view again.
+      final (lineNumber: _, :lineDelta) =
+          _viewportStart.line ?? oldViewportStart;
+      if (_viewportStart.position case final position?) {
         _recoverViewportStart((position: position, lineDelta: lineDelta));
       }
     }

@@ -1258,6 +1258,8 @@ void main() {
             ..setScrollPosition(.immediate, scrollTop: 190);
           viewModel.setViewport(11);
           layout.setScrollPosition(.immediate, scrollTop: 380);
+          viewModel.setHiddenAreas(const [Range(40, 1, 41, 1)]);
+          expect(layout.currentScrollTop, 380);
           viewModel.setHiddenAreas(const [Range(3, 1, 12, 1)]);
           expect(layout.currentScrollTop, 380);
         });
@@ -1331,6 +1333,44 @@ void main() {
           views.forEach(model.onBeforeDetached);
         });
       }
+    });
+
+    test('such an edit does not move a view that has been scrolled since', () {
+      testLines(manyLines, (viewModel, model) {
+        final views = [for (var i = 0; i < 2; i++) model.onBeforeAttached()];
+        final layout = viewModel.viewLayout
+          ..setScrollPosition(.immediate, scrollTop: 190);
+        viewModel.setViewport(11);
+        layout.setScrollPosition(.immediate, scrollTop: 380);
+        model.applyEdits([_edit(const Range(1, 1, 1, 1), 'new\n')]);
+        expect(layout.currentScrollTop, 380);
+        views.forEach(model.onBeforeDetached);
+      });
+    });
+
+    test('a view that is drawn again during such an edit stays there', () {
+      testViewModel(
+        List.filled(99, 'x'),
+        EditorOptions(lineNumbersMinChars: 1),
+        (viewModel, model, configuration) {
+          final views = [for (var i = 0; i < 2; i++) model.onBeforeAttached()];
+          final layout = viewModel.viewLayout
+            ..setScrollPosition(.immediate, scrollTop: 19 * 10 + 5);
+          viewModel.setViewport(11);
+          // The line numbers need one more digit.
+          var count = 0;
+          final listener = configuration.onDidChange.listen((_) {
+            count++;
+            layout.setScrollPosition(.immediate, scrollTop: 19 * 21 + 1);
+            viewModel.setViewport(22);
+          });
+          model.applyEdits([_edit(const Range(1, 1, 1, 1), 'new\n')]);
+          expect(count, 1);
+          expect(layout.currentScrollTop, 19 * 21 + 1);
+          listener.dispose();
+          views.forEach(model.onBeforeDetached);
+        },
+      );
     });
 
     test('what the view shows is told to the text', () {
