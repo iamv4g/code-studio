@@ -1634,6 +1634,21 @@ void main() {
         }
       });
 
+      test('also after the last match without a reset', () {
+        List<int?> starts(String pattern, String text) {
+          final searcher = Searcher(null, RegExp(pattern, unicode: true));
+          return [for (var i = 0; i < 6; i++) searcher.next(text)?.start];
+        }
+
+        // Upstream starts again, but not after a match at the end of the text.
+        expect(starts('a', 'a-a-'), [0, 2, null, 0, 2, null]);
+        expect(starts('a', 'a-a'), [0, 2, null, null, null, null]);
+        for (final text in ['a-a-', 'a-a', 'a-', 'a', '-', '']) {
+          // A group is the same for the search, but not a single character.
+          expect(starts('a', text), starts('(?:a)', text), reason: text);
+        }
+      });
+
       test('also from a place on, and only as a whole word', () {
         final regex = RegExp('a', caseSensitive: false, unicode: true);
         expect(matches(regex, 'a-A-a', start: 1), [(2, 3), (4, 5)]);
