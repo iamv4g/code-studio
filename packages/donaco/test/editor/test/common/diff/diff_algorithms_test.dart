@@ -5,6 +5,7 @@ import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algori
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/dynamic_programming_diffing.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/line_sequence.dart';
+import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/utils.dart';
 import 'package:test/test.dart';
 
 // All of it is our own. The scenario diffAlgorithms compares with upstream.
@@ -44,6 +45,56 @@ void main() {
       });
     });
   }
+
+  test('trims the characters that trim of JavaScript removes', () {
+    expect(
+      [
+        for (var charCode = 0; charCode < 0x10000; charCode++)
+          if (isTrimmed(charCode)) charCode,
+      ],
+      [
+        ...[0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680],
+        for (var charCode = 0x2000; charCode <= 0x200A; charCode++) charCode,
+        ...[0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF],
+      ],
+    );
+  });
+
+  test('exact scores decide by one unit, also when their sum is large', () {
+    // The run of equal letters gives 4950 * 2^45, which is more than 2^53.
+    const unit = 0x200000000000;
+    final same = 'x' * 100;
+    String diff(Map<String, double> more) => computeExactDynamicProgrammingDiff(
+      letters('${same}1ab'),
+      letters('${same}2ba'),
+      unit: unit,
+      equalityScore: (offset1, _) =>
+          unit / 64 + (more['${same}1ab'[offset1]] ?? 0),
+    ).diffs.join(' ');
+    const first = '[100, 101) <-> [100, 102) [102, 103) <-> [103, 103)';
+    const second = '[100, 102) <-> [100, 101) [103, 103) <-> [102, 103)';
+    expect(diff({'a': 1}), first);
+    expect(diff({'b': 1}), second);
+    expect(diff({}), first);
+  });
+
+  test('exact scores need no time for an empty sequence, and give up', () {
+    double score(int _, int _) => 1;
+    DiffAlgorithmResult compute(String first, String second, _Rounds timeout) =>
+        computeExactDynamicProgrammingDiff(
+          letters(first),
+          letters(second),
+          unit: 1,
+          equalityScore: score,
+          timeout: timeout,
+        );
+    for (final (first, second) in [('ab', ''), ('', 'ab')]) {
+      expect(compute(first, second, _Rounds(0)).hitTimeout, false);
+    }
+    final result = compute('abcdefgh', 'stuvwxyz', _Rounds(2));
+    expect(result.diffs.single.toString(), '[0, 8) <-> [0, 8)');
+    expect(result.hitTimeout, true);
+  });
 
   test('myers finds what is equal after many edits', () {
     // Upstream finds nothing here: it reads after the end of an array that did
