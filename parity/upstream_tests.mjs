@@ -70,6 +70,8 @@ test.only = test;
 Object.assign(globalThis, {
 	__anything: anything,
 	__testFile: file => { loaded = file; },
+	// Where FileAccess finds the files of upstream, such as the folders of fixtures.
+	_VSCODE_FILE_ROOT: join(upstream, 'src'),
 	suite, test, describe: suite, it: test,
 	setup: nothing, teardown: nothing, suiteSetup: nothing, suiteTeardown: nothing,
 	beforeEach: nothing, afterEach: nothing, before: nothing, after: nothing,

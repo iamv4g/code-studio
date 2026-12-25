@@ -1,5 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/default_lines_diff_computer.dart';
+import 'package:donaco/src/editor/common/diff/legacy_lines_diff_computer.dart';
 import 'package:donaco/src/editor/common/diff/package_lines_diff_computer.dart';
 
 import 'measure.dart';
@@ -36,6 +37,9 @@ void main() {
     ...text.sublist(0, 500),
     ...text.sublist(900),
   ], computeMoves: true);
+  _measure('5000 lines, all indented', text, [
+    for (final line in text) '  $line',
+  ], ignoreTrimWhitespace: false);
 }
 
 void _measure(
@@ -43,14 +47,16 @@ void _measure(
   List<String> original,
   List<String> modified, {
   bool computeMoves = false,
+  bool ignoreTrimWhitespace = true,
 }) {
   final options = LinesDiffComputerOptions(
-    ignoreTrimWhitespace: true,
+    ignoreTrimWhitespace: ignoreTrimWhitespace,
     computeMoves: computeMoves,
   );
   const computers = <(String, ILinesDiffComputer)>[
     ('advanced', DefaultLinesDiffComputer()),
     ('default', PackageLinesDiffComputer()),
+    ('legacy', LegacyLinesDiffComputer()),
   ];
   for (final (algorithm, computer) in computers) {
     LinesDiff compute() => computer.computeDiff(original, modified, options);

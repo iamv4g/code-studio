@@ -36,6 +36,7 @@ import 'scenarios/language_features.dart';
 import 'scenarios/language_registry.dart';
 import 'scenarios/language_supports.dart';
 import 'scenarios/lcs_diff.dart';
+import 'scenarios/legacy_lines_diff.dart';
 import 'scenarios/lifecycle.dart';
 import 'scenarios/line_breaks.dart';
 import 'scenarios/line_edit.dart';
@@ -132,6 +133,7 @@ const scenarios = <Scenario>[
   LanguageRegistryScenario(),
   LanguageSupportsScenario(),
   LcsDiffScenario(),
+  LegacyLinesDiffScenario(),
   LifecycleScenario(),
   GlyphLanesScenario(),
   LineBreaksScenario(),

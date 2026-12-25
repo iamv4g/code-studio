@@ -35,6 +35,7 @@ import { languageFeatures } from './languageFeatures.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
 import { lcsDiff } from './lcsDiff.js';
+import { legacyLinesDiff } from './legacyLinesDiff.js';
 import { lifecycle } from './lifecycle.js';
 import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
@@ -131,6 +132,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	languageRegistry,
 	languageSupports,
 	lcsDiff,
+	legacyLinesDiff,
 	lifecycle,
 	glyphLanes,
 	lineBreaks,

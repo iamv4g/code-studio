@@ -98,7 +98,7 @@ function withExpiredTime<T>(body: () => T): T {
 }
 
 /** The result of `body`, and how often it reports an error. */
-function countErrors(body: () => unknown): unknown {
+export function countErrors(body: () => unknown): unknown {
 	let errors = 0;
 	const previousHandler = errorHandler.getUnexpectedErrorHandler();
 	setUnexpectedErrorHandler(() => { errors++; });
