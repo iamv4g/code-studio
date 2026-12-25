@@ -424,6 +424,31 @@ Map<String, List<String>> _readExcused(''';
     }
   });
 
+  test('an insertion between lines that are far inside stays where it is', () {
+    String line(int indentation, String text) => ' ' * indentation + text;
+    for (final (before, inserted, change) in [
+      // The place before the first `a` has the score -1, then 0 and 1. That of
+      // the other one is always lower.
+      (500, 501, '{[3,3)->[3,5)}'),
+      (500, 500, '{[2,2)->[2,4)}'),
+      (499, 501, '{[2,2)->[2,4)}'),
+    ]) {
+      final first = [line(before, 'before'), line(500, 'a')];
+      final last = line(600, 'after');
+      for (final computer in const <ILinesDiffComputer>[
+        DefaultLinesDiffComputer(),
+        PackageLinesDiffComputer(),
+      ]) {
+        final diff = computer.computeDiff(
+          [...first, last],
+          [...first, line(inserted, 'b'), line(500, 'a'), last],
+          _kUnlimited,
+        );
+        expect('${diff.changes.single}', change);
+      }
+    }
+  });
+
   test('two texts without any line are equal', () {
     final diff = const DefaultLinesDiffComputer().computeDiff(
       [],

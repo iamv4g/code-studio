@@ -204,16 +204,17 @@ SequenceDiff _shiftDiffToBetterPosition(
   }
 
   // find best scored delta
-  int score(int delta) =>
-      sequence1.getBoundaryScore(offset1 + delta) +
-      sequence2.getBoundaryScore(start2 + delta) +
-      sequence2.getBoundaryScore(end2 + delta);
-  var bestDelta = -before;
-  var bestScore = score(bestDelta);
-  for (var delta = bestDelta + 1; delta <= after; delta++) {
-    final deltaScore = score(delta);
-    if (deltaScore > bestScore) {
-      bestScore = deltaScore;
+  // A place between two lines that are far inside has a score below zero. When
+  // all have one, the diff stays where it is.
+  var bestDelta = 0;
+  var bestScore = -1;
+  for (var delta = -before; delta <= after; delta++) {
+    final score =
+        sequence1.getBoundaryScore(offset1 + delta) +
+        sequence2.getBoundaryScore(start2 + delta) +
+        sequence2.getBoundaryScore(end2 + delta);
+    if (score > bestScore) {
+      bestScore = score;
       bestDelta = delta;
     }
   }
