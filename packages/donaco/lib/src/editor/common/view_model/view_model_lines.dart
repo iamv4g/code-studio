@@ -173,27 +173,28 @@ class ViewModelLinesFromProjectedModel({
   @override
   ICoordinatesConverter get coordinatesConverter => this;
 
-  void _constructLines() {
+  /// Makes all lines anew, with those hidden that [hidden] has.
+  void _constructLines([List<({int from, int to})> hidden = const []]) {
     final lineBreaks = _computeLineBreaks();
     _lines = LineProjections(
       _model.lineCount,
       (lineNumber) => .create(lineBreaks?[lineNumber - 1]),
     );
-    if (_hiddenAreasDecorationIds.isNotEmpty) {
-      _lines.setHidden(
-        _toLines([
-          // Text that an edit deleted has joined the start of a region that is
-          // not in column 1 to the line above, which can be seen.
-          for (final range in _sortedHiddenAreas)
-            if (range.startColumn == 1)
-              range
-            else if (range.startLineNumber < range.endLineNumber)
-              Range(range.startLineNumber + 1, 1, range.endLineNumber, 1),
-        ]),
-      );
+    if (hidden.isNotEmpty) {
+      _lines.setHidden(hidden);
     }
     acceptVersionId(_model.versionId);
   }
+
+  /// The lines that stay hidden when all are made anew.
+  ///
+  /// The lines know it best: an edit can move a region to a line that it does
+  /// not hide. Only when they have not seen the last change of the text yet, the
+  /// regions have to tell.
+  List<({int from, int to})> get _hiddenLines =>
+      _validModelVersionId == _model.versionId
+      ? _lines.hiddenLines
+      : _toLines(_sortedHiddenAreas);
 
   /// The breaks of all lines, or null if each is shown as it is.
   List<ModelLineProjectionData?>? _computeLineBreaks() {
@@ -265,7 +266,7 @@ class ViewModelLinesFromProjectedModel({
       return false;
     }
     _tabSize = tabSize;
-    _constructLines();
+    _constructLines(_hiddenLines);
     return true;
   }
 
@@ -275,7 +276,7 @@ class ViewModelLinesFromProjectedModel({
       return false;
     }
     _wrapping = settings;
-    _constructLines();
+    _constructLines(_hiddenLines);
     return true;
   }
 

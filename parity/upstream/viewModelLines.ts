@@ -156,6 +156,7 @@ class View {
 			model.pushEditOperations(null, pairs.map((_, i) => ({
 				range: Range.fromPositions(model.getPositionAt(offsets[2 * i]), model.getPositionAt(offsets[2 * i + 1])),
 				text: texts[i % texts.length],
+				forceMoveMarkers: flags[i] % 2 === 1,
 				// Two that touch can count as one over the other.
 			})).filter((_, i) => i === 0 || offsets[2 * i] > offsets[2 * i - 1]), () => null);
 		} else if (kind === 5) {

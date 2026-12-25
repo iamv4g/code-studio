@@ -35,6 +35,18 @@ void _check(
     }
   }
   expect(lines.viewLineCount, places.length);
+  expect(
+    [
+      for (final (:from, :to) in lines.hiddenLines) ...[from, to],
+    ],
+    [
+      for (final (i, line) in expected.indexed)
+        if (!line.isVisible) ...[
+          if (i == 0 || expected[i - 1].isVisible) i + 1,
+          if (i + 1 == expected.length || expected[i + 1].isVisible) i + 1,
+        ],
+    ],
+  );
 
   final all = Iterable.generate(expected.length, (i) => i + 1);
   for (final line in probes ?? all) {
@@ -88,6 +100,10 @@ void main() {
     expect(() => lines.insertAll(0, [_line(1)]), throwsRangeError);
     expect(() => lines.insertAll(5, [_line(1)]), throwsRangeError);
     expect(() => lines.removeRange(1, 4), throwsRangeError);
+    // Nothing
+    for (final line in [1, 2, 4]) {
+      lines.removeRange(line, line - 1);
+    }
     _check(lines, [for (var i = 1; i <= 3; i++) lines[i]]);
   });
 
@@ -160,7 +176,7 @@ void main() {
         (line) => expected[line - 1],
       );
       for (var step = 0; step < 60; step++) {
-        switch (random.nextInt(3)) {
+        switch (random.nextInt(4)) {
           case 0:
             // Some are longer than a block may be.
             final added = [
@@ -182,6 +198,18 @@ void main() {
             );
             lines.removeRange(from, to);
             expected.removeRange(from - 1, math.max(from - 1, to));
+          case 2:
+            // Some hide whole blocks.
+            final from = 1 + random.nextInt(expected.length + 1);
+            final to = math.min(
+              expected.length,
+              from + random.nextInt([3, 40, 900][random.nextInt(3)]),
+            );
+            lines.setHidden([if (from <= to) (from: from, to: to)]);
+            for (var i = 0; i < expected.length; i++) {
+              expected[i] = lines[i + 1];
+              expect(expected[i].isVisible, i + 1 < from || i + 1 > to);
+            }
           case _ when expected.isNotEmpty:
             final line = 1 + random.nextInt(expected.length);
             lines[line] = expected[line - 1] = create();

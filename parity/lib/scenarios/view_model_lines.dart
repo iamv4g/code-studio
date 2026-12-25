@@ -266,6 +266,8 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
                   _model.getPositionAt(offsets[i + 1]),
                 ),
                 text: texts[i ~/ 2 % texts.length],
+                // As when a text is formatted
+                forceMoveMarkers: flags[i ~/ 2].isOdd,
               ),
         ], (_) => null);
       case 5:
@@ -316,8 +318,8 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
     ];
   }
 
-  /// Upstream can lose hidden lines when it makes its lines anew while the
-  /// hidden areas overlap, as they can after an edit.
+  /// When upstream makes its lines anew, it hides others if an edit has moved
+  /// the hidden areas over each other or to lines that they do not hide.
   void _normalizeHiddenAreas() =>
       _lines.setHiddenAreas(_lines.getHiddenAreas());
 

@@ -1,5 +1,7 @@
 // Not in upstream, whose tests of these lines are in
 // model_line_projection_test.dart.
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/config/font_info.dart';
@@ -7,8 +9,10 @@ import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model_line_projection_data.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
 import 'package:donaco/src/editor/common/text_model_guides.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
+import 'package:donaco/src/editor/common/view_model.dart';
 import 'package:donaco/src/editor/common/view_model/monospace_line_breaks_computer.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_lines.dart';
 import 'package:test/test.dart';
@@ -116,6 +120,61 @@ List<String> _contents(IViewModelLines lines) => [
   for (var line = 1; line <= lines.viewLineCount; line++)
     lines.getViewLineContent(line),
 ];
+
+/// The number of the line in the text for each line of the view.
+List<int> _visibleLines(ViewModelLinesFromProjectedModel lines) => [
+  for (var line = 1; line <= lines.viewLineCount; line++)
+    lines.convertViewPositionToModelPosition(Position(line, 1)).lineNumber,
+];
+
+/// Tells [lines] of all edits of [model], as the view model does.
+void _tellOfEdits(TextModel model, IViewModelLines lines) {
+  final viewModel = _ViewModel(lines);
+  model.registerViewModel(viewModel);
+  addTearDown(() => model.unregisterViewModel(viewModel));
+}
+
+class _ViewModel(final IViewModelLines _lines) implements IViewModel {
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
+
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) {
+    event as InternalModelContentChangeEvent;
+    final ModelRawContentChangedEvent(:changes, :versionId) =
+        event.rawContentChangedEvent;
+    for (final change in changes) {
+      switch (change) {
+        case ModelRawFlush():
+          _lines.onModelFlushed();
+        case ModelRawLinesDeleted(:final fromLineNumber, :final toLineNumber):
+          _lines.onModelLinesDeleted(versionId, fromLineNumber, toLineNumber);
+        case ModelRawLinesInserted(
+          :final fromLineNumber,
+          :final toLineNumber,
+          :final fromLineNumberPostEdit,
+          :final toLineNumberPostEdit,
+        ):
+          _lines.onModelLinesInserted(
+            versionId,
+            fromLineNumber,
+            toLineNumber,
+            _breaks(_lines, fromLineNumberPostEdit, toLineNumberPostEdit),
+          );
+        case ModelRawLineChanged(:final lineNumber, :final lineNumberPostEdit):
+          _lines.onModelLineChanged(
+            versionId,
+            lineNumber,
+            _breaks(_lines, lineNumberPostEdit, lineNumberPostEdit).single,
+          );
+        case ModelRawEolChanged():
+      }
+    }
+    _lines.acceptVersionId(versionId);
+  }
+}
 
 /// The breaks of the lines from [from] to [to] of the text as it is now.
 List<ModelLineProjectionData?> _breaks(
@@ -344,41 +403,128 @@ void main() {
     expect(lines.getHiddenAreas(), isEmpty);
   });
 
-  test('after an edit new settings keep the same lines hidden', () {
-    for (final (deleted, hiddenAreas, contents) in const [
-      // Two regions are over each other. Upstream shows 11 and 12.
+  group('after an edit new settings keep the same lines hidden', () {
+    const text =
+        'a\nf {\n  x\n  y\nb\ng {\n  p\n  q\nc'
+        '\nh {\n  r\n  s\nd';
+    const regions = [Range(3, 1, 4, 1), Range(7, 1, 8, 1), Range(11, 1, 12, 1)];
+    SingleEditOperation delete(Range range) =>
+        SingleEditOperation(range: range, text: '');
+
+    for (final (name, edits, visible) in [
+      // As the formatter does. The regions begin behind the new text.
       (
-        Range(3, 1, 8, 2),
-        [Range(2, 1, 3, 1), Range(3, 1, 3, 1), Range(6, 1, 7, 1)],
-        ['1', '9', '10', '13', '14'],
+        'when the start of a region moves behind column 1',
+        [
+          for (final line in [3, 4, 7, 8])
+            SingleEditOperation(
+              range: Range(line, 1, line, 3),
+              text: '\t',
+              forceMoveMarkers: true,
+            ),
+        ],
+        [1, 2, 5, 6, 9, 10, 13],
       ),
-      // They are at the end of the line above. Upstream hides 1, too.
+      // Upstream shows the lines of the third one.
       (
-        Range(1, 2, 8, 2),
-        [Range(1, 2, 1, 2), Range(1, 2, 1, 2), Range(4, 1, 5, 1)],
-        ['1', '9', '10', '13', '14'],
+        'when two regions are over each other',
+        [delete(const Range(4, 1, 8, 2))],
+        [1, 2, 5, 6, 9],
       ),
-      // Upstream hides 1.
+      // Upstream hides the line above.
       (
-        Range(1, 2, 3, 2),
-        [Range(1, 2, 3, 1), Range(5, 1, 6, 1), Range(9, 1, 10, 1)],
-        ['1', '6', '9', '10', '13', '14'],
+        'when a region is joined to the line above',
+        [delete(const Range(2, 4, 4, 2))],
+        [1, 2, 3, 4, 7, 8, 11],
+      ),
+      // Upstream hides 2 in the next two.
+      (
+        'when the line above goes with its region',
+        [delete(const Range(2, 1, 5, 1))],
+        [1, 2, 3, 6, 7, 10],
+      ),
+      (
+        'when only the line above goes',
+        [delete(const Range(2, 1, 3, 1))],
+        [1, 2, 4, 5, 8, 9, 12],
+      ),
+      (
+        'when the first line of the text goes',
+        [delete(const Range(1, 1, 5, 1))],
+        [1, 2, 5, 6, 9],
       ),
     ]) {
-      final model = _createModel(
-        [for (var i = 1; i <= 14; i++) '$i'].join('\n'),
-      );
-      final lines = _createLines(model)
-        ..setHiddenAreas(const [
-          Range(2, 1, 5, 1),
-          Range(7, 1, 8, 1),
-          Range(11, 1, 12, 1),
-        ]);
-      model.applyEdits([SingleEditOperation(range: deleted, text: '')]);
-      expect(lines.getHiddenAreas(), hiddenAreas);
-      expect(lines.setTabSize(1), isTrue);
-      expect(_contents(lines), contents);
+      test(name, () {
+        final model = _createModel(text);
+        final lines = _createLines(model)..setHiddenAreas(regions);
+        _tellOfEdits(model, lines);
+        expect(_visibleLines(lines), [1, 2, 5, 6, 9, 10, 13]);
+        model.pushEditOperations(null, edits, (_) => null);
+        expect(_visibleLines(lines), visible);
+        expect(lines.setTabSize(1), isTrue);
+        expect(_visibleLines(lines), visible);
+        expect(lines.setWrappingSettings(_wrapAt(2)), isTrue);
+        expect(_visibleLines(lines).toSet(), visible.toSet());
+
+        model.undo();
+        final undone = _visibleLines(lines).toSet();
+        expect(lines.setTabSize(7), isTrue);
+        expect(_visibleLines(lines).toSet(), undone);
+      });
     }
+
+    test('whatever is edited', () {
+      final random = math.Random(1);
+      for (var run = 0; run < 300; run++) {
+        final model = _createModel(
+          [for (var i = 0; i < 12; i++) 'ab'].join('\n'),
+        );
+        final lines = _createLines(model);
+        _tellOfEdits(model, lines);
+        for (var step = 0; step < 6; step++) {
+          final from = 1 + random.nextInt(model.lineCount);
+          if (random.nextInt(3) == 0) {
+            lines.setHiddenAreas([
+              for (var line = from; line <= model.lineCount; line += 3)
+                Range(line, 1, line + random.nextInt(2), 1),
+            ]);
+          } else if (random.nextInt(4) == 0) {
+            model.undo();
+          } else {
+            model.pushEditOperations(null, [
+              SingleEditOperation(
+                range: Range(
+                  from,
+                  1 + random.nextInt(3),
+                  from + random.nextInt(4),
+                  1 + random.nextInt(3),
+                ),
+                text: const ['', 'x', '\n', 'x\ny\n'][random.nextInt(4)],
+                forceMoveMarkers: random.nextBool(),
+              ),
+            ], (_) => null);
+          }
+          final before = _visibleLines(lines).toSet();
+          expect(
+            step.isEven
+                ? lines.setTabSize(10 + step)
+                : lines.setWrappingSettings(_wrapAt(step)),
+            isTrue,
+          );
+          expect(_visibleLines(lines).toSet(), before);
+        }
+      }
+    });
+
+    test('also when the lines were not told of the edit yet', () {
+      final model = _createModel(text);
+      final lines = _createLines(model)..setHiddenAreas(regions);
+      model.applyEdits([
+        const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'new\n'),
+      ]);
+      expect(lines.setTabSize(1), isTrue);
+      expect(_visibleLines(lines), [1, 2, 3, 6, 7, 10, 11, 14]);
+    });
   });
 
   test('the strategy chooses who finds the breaks', () {

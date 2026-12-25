@@ -194,6 +194,18 @@ class LineProjections(
     return null;
   }
 
+  /// The lines that are hidden, in their order.
+  List<({int from, int to})> get hiddenLines {
+    final result = <({int from, int to})>[];
+    var from = findDownwards(1, isVisible: false);
+    while (from != null) {
+      final end = findDownwards(from, isVisible: true) ?? _length + 1;
+      result.add((from: from, to: end - 1));
+      from = findDownwards(end, isVisible: false);
+    }
+    return result;
+  }
+
   /// Puts [lines] before the line [lineNumber], or behind the last one.
   void insertAll(int lineNumber, List<ModelLineProjection> lines) {
     RangeError.checkValueInInterval(lineNumber, 1, _length + 1);
@@ -219,10 +231,10 @@ class LineProjections(
 
   /// Removes the lines from [from] to [to].
   void removeRange(int from, int to) {
-    RangeError.checkValueInInterval(to, 1, _length);
     if (to < from) {
       return;
     }
+    RangeError.checkValueInInterval(to, 1, _length);
     final first = _findBlockOfLine(from);
     final last = _findBlockOfLine(to);
     for (var index = first; index <= last; index++) {
