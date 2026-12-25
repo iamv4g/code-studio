@@ -539,7 +539,7 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 		case 32: {
 			const all = decorations.ids.length;
 			const old = decorations.ids.splice(0, all >= 100 ? all - flags : flags % (all + 1));
-			const fresh = [...ranges, ...(all >= 100 && has(4) ? old.toReversed().map(id => model.getDecorationRange(id)!) : [])];
+			const fresh = [...ranges, ...(all >= 100 && has(4) ? old.toReversed().map(id => model.getDecorationRange(id)).filter(range => range !== null) : [])];
 			// An id can be there twice, and one can be gone.
 			const ids = [...old, ...(has(1) ? old.slice(0, 1) : []), ...(has(2) ? ['none'] : [])];
 			decorations.ids.push(...model.deltaDecorations(ids, fresh.map((range, i) => ({ range, options: optionsOf(codes[i % codes.length]) })), owner));

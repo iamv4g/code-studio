@@ -586,7 +586,7 @@ class _Operation(
         final fresh = [
           ...allRanges,
           if (all >= 100 && has(4))
-            for (final id in old.reversed) model.getDecorationRange(id)!,
+            for (final id in old.reversed) ?model.getDecorationRange(id),
         ];
         // An id can be there twice, and one can be gone.
         decorations.ids.addAll(
