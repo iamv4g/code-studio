@@ -23,12 +23,15 @@ import 'utils.dart';
 /// When it ignores whitespace, it can also hide a change of whitespace inside of
 /// a line. [PackageLinesDiffComputer] does not.
 ///
-/// [createTimeout] is for tests. [dontAssertLines] is for
-/// [PackageLinesDiffComputer], which makes the lines of the changes anew.
+/// [createTimeout] is for tests. The others are for [PackageLinesDiffComputer]:
+/// it makes the lines of the changes anew, so that they need not be right
+/// ([dontAssertLines]), and adds the scores of lines without rounding
+/// ([exactScores]).
 class const DefaultLinesDiffComputer({
   final ITimeout Function(Duration maxComputationTime) createTimeout =
       DateTimeout.new,
   final bool dontAssertLines = false,
+  final bool exactScores = false,
 }) implements ILinesDiffComputer {
   @override
   LinesDiff computeDiff(
@@ -60,9 +63,10 @@ class const DefaultLinesDiffComputer({
     LinesDiffComputerOptions options,
     List<RangeMapping>? rawChanges,
   ) {
-    if ((originalLines, modifiedLines) case ([final original], [final modified])
-        when original == modified) {
-      return const LinesDiff([], [], hitTimeout: false);
+    switch ((originalLines, modifiedLines)) {
+      case ([], []):
+      case ([final original], [final modified]) when original == modified:
+        return const LinesDiff([], [], hitTimeout: false);
     }
 
     if ((originalLines, modifiedLines) case ([''], _) || (_, [''])) {
@@ -78,7 +82,7 @@ class const DefaultLinesDiffComputer({
         final time => createTimeout(time),
       },
       rawChanges,
-    ).compute(dontAssertLines: dontAssertLines);
+    ).compute(dontAssertLines: dontAssertLines, exactScores: exactScores);
   }
 }
 
@@ -117,7 +121,10 @@ class _Computation(
 ) {
   bool _hitTimeout = false;
 
-  LinesDiff compute({required bool dontAssertLines}) {
+  LinesDiff compute({
+    required bool dontAssertLines,
+    required bool exactScores,
+  }) {
     final perfectHashes = <String, int>{};
     Int32List hash(List<String> lines) {
       final result = Int32List(lines.length);
@@ -135,6 +142,7 @@ class _Computation(
     final alignments = _alignLines(
       LineSequence(originalHashes, _originalLines),
       LineSequence(modifiedHashes, _modifiedLines),
+      exactScores: exactScores,
     );
 
     final mappings = <RangeMapping>[];
@@ -194,29 +202,29 @@ class _Computation(
 
   List<SequenceDiff> _alignLines(
     LineSequence sequence1,
-    LineSequence sequence2,
-  ) {
+    LineSequence sequence2, {
+    required bool exactScores,
+  }) {
     final DiffAlgorithmResult result;
     if (_originalLines.length + _modifiedLines.length < 1700) {
       // Use the improved algorithm for small files
-      final scores = Float64List(_modifiedLines.length);
-      result = computeDynamicProgrammingDiff(
-        sequence1,
-        sequence2,
-        timeout: _timeout,
-        equalityScore: (offset1, offset2) {
-          final line = _modifiedLines[offset2];
-          if (_originalLines[offset1] != line) {
-            return 0.99;
-          }
-          if (scores[offset2] == 0) {
-            scores[offset2] = line.isEmpty
-                ? 0.1
-                : 1 + naturalLogarithm(1 + line.length);
-          }
-          return scores[offset2];
-        },
-      );
+      result = exactScores
+          ? computeExactDynamicProgrammingDiff(
+              sequence1,
+              sequence2,
+              unit: kExactScoreUnit,
+              equalityScore: _scoring(
+                exactLineScore,
+                kExactScoreUnit ~/ 100 * 99,
+              ),
+              timeout: _timeout,
+            )
+          : computeDynamicProgrammingDiff(
+              sequence1,
+              sequence2,
+              equalityScore: _scoring(lineScore, 0.99),
+              timeout: _timeout,
+            );
     } else {
       result = computeMyersDiff(sequence1, sequence2, timeout: _timeout);
     }
@@ -225,6 +233,23 @@ class _Computation(
       sequence1,
       optimizeSequenceDiffs(sequence1, sequence2, result.diffs),
     );
+  }
+
+  /// The score of two lines that are the same without whitespace: [ofLength] when
+  /// they are equal, and [ofOthers] when they are not.
+  double Function(int offset1, int offset2) _scoring(
+    num Function(int length) ofLength,
+    num ofOthers,
+  ) {
+    final others = ofOthers.toDouble();
+    final scores = Float64List(_modifiedLines.length);
+    for (final (i, line) in _modifiedLines.indexed) {
+      scores[i] = ofLength(line.length).toDouble();
+    }
+    return (offset1, offset2) =>
+        _originalLines[offset1] == _modifiedLines[offset2]
+        ? scores[offset2]
+        : others;
   }
 
   List<MovedText> _computeMoves(

@@ -29,6 +29,7 @@ class const PackageLinesDiffComputer({
         DefaultLinesDiffComputer(
           createTimeout: createTimeout,
           dontAssertLines: true,
+          exactScores: true,
         ).computeDiff(
           originalLines,
           modifiedLines,

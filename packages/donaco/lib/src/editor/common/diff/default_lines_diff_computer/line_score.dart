@@ -43,3 +43,42 @@ const _kL4 = 2.222219843214978396e-01;
 const _kL5 = 1.818357216161805012e-01;
 const _kL6 = 1.531383769920937332e-01;
 const _kL7 = 1.479819860511658591e-01;
+
+/// The score of a line with [length] characters that is the same in both texts.
+double lineScore(int length) =>
+    length == 0 ? 0.1 : 1 + naturalLogarithm(1 + length);
+
+/// What the score 1 is in the scores of [exactLineScore].
+const kExactScoreUnit = 100 * 0x100000000;
+
+/// [lineScore] as the package `@vscode/diff` has it, in units of
+/// 1 / [kExactScoreUnit].
+///
+/// It is an integer, so that sums do not depend on their order. Two ways through
+/// the same lines have the same score then.
+int exactLineScore(int length) =>
+    _exactScores[length] ??= _computeExactScore(length);
+
+// The numbers of 128 bits take 10 microseconds on the web.
+final _exactScores = <int, int>{0: kExactScoreUnit ~/ 10};
+
+int _computeExactScore(int length) {
+  // The logarithm to the base 2, bit by bit: the square of a number has twice
+  // its logarithm. The number has 62 bits after the point, the result 40.
+  final value = length + 1;
+  var log2 = BigInt.from(value.bitLength - 1);
+  var m = BigInt.from(value) << (63 - value.bitLength);
+  for (var i = 0; i < 40; i++) {
+    m = (m * m) >> 62;
+    log2 <<= 1;
+    if (m.bitLength > 63) {
+      m >>= 1;
+      log2 += BigInt.one;
+    }
+  }
+  final ln = (log2 * _ln2) >> 64;
+  return kExactScoreUnit + ((ln * BigInt.from(kExactScoreUnit)) >> 40).toInt();
+}
+
+/// ln(2), with 64 bits after the point.
+final _ln2 = BigInt.parse('12786308645202655659');

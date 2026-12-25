@@ -29,16 +29,30 @@ class DefaultLinesDiffScenario extends Scenario {
               some(words) + some(const ['', ' ']),
           ].join();
 
-    // Some lines occur again and again.
+    // Some lines occur again and again, and some texts have no others: there are
+    // many ways through them that are equally good.
     final common = [for (var i = 0; i < 4; i++) line()];
-    String next() => rng.below(4) == 0 ? some(common) : line();
+    final onlyCommon = rng.below(5) == 0;
+    String next() => onlyCommon || rng.below(4) == 0
+        ? some(common)
+        : rng.below(60) == 0
+        ? line() * 12
+        : line();
+    String whitespace() =>
+        some(const ['  ', '\t', ' ', '\u00a0', '\ufeff', '\u3000']);
     String change(String line) {
       final at = rng.below(line.length + 1);
-      return switch (rng.below(6)) {
-        0 => '  $line',
+      return switch (rng.below(7)) {
+        0 => whitespace() + line,
         1 => line.trim(),
-        2 => '$line ',
+        2 => line + whitespace(),
         3 => line.substring(0, at),
+        // Long texts with a short one between them.
+        4 =>
+          line.substring(0, at) +
+              '=' * (60 + rng.below(80)) +
+              line.substring(at) +
+              '-' * (60 + rng.below(80)),
         _ => line.substring(0, at) + some(words) + line.substring(at),
       };
     }

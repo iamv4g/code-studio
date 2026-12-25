@@ -320,6 +320,190 @@ Map<String, List<String>> _readExcused(''';
     }
   });
 
+  test('two long insertions around a short text are one change', () {
+    // `advanced` of upstream gives two changes that overlap.
+    final original = ['\t(;)'];
+    final modified = ['\t${'.' * 101}(;)${'-' * 101}'];
+    for (final computer in const <ILinesDiffComputer>[
+      DefaultLinesDiffComputer(),
+      PackageLinesDiffComputer(),
+    ]) {
+      final diff = computer.computeDiff(original, modified, _kUnlimited);
+      expect(_format(diff), ['{[1,2)->[1,2)} {[1,1 -> 1,5]->[1,1 -> 1,207]}']);
+      expect(
+        verifyLinesDiff(diff, original, modified, ignoreTrimWhitespace: false),
+        LinesDiffValidity.valid,
+      );
+    }
+  });
+
+  test('the default diff adds the scores of lines without rounding', () {
+    // Two ways are equally good. Rounded, one of them gets the higher score.
+    const original = [' x ', 'a', 'b', 'a'];
+    const modified = ['a', 'fooBarb', 'b', ' x ', 'a'];
+    List<String> changes(ILinesDiffComputer computer) => [
+      for (final change
+          in computer.computeDiff(original, modified, _kUnlimited).changes)
+        '${change.original}->${change.modified}',
+    ];
+    expect(changes(const DefaultLinesDiffComputer()), [
+      '[1,2)->[1,1)',
+      '[3,3)->[2,3)',
+      '[4,4)->[4,5)',
+    ]);
+    expect(changes(const PackageLinesDiffComputer()), [
+      '[1,1)->[1,4)',
+      '[3,5)->[6,6)',
+    ]);
+  });
+
+  test('two texts without any line are equal', () {
+    final diff = const DefaultLinesDiffComputer().computeDiff(
+      [],
+      [],
+      _kUnlimited,
+    );
+    expect(diff.changes, isEmpty);
+  });
+
+  test('the other algorithm compares the lines from 1700 lines on', () {
+    // The scores prefer the long line, and the shortest way the two short ones.
+    List<String> changes(int count) {
+      final same = [for (var i = 0; i < (count - 6) ~/ 2; i++) 'same $i'];
+      final long = 'a long line ${'x' * 300}';
+      final original = [...same, long, 'a', 'b'];
+      final modified = [...same, 'a', 'b', long, if (count.isOdd) 'odd'];
+      return [
+        for (final change
+            in const DefaultLinesDiffComputer()
+                .computeDiff(original, modified, _kUnlimited)
+                .changes)
+          '${change.original.length}->${change.modified.length}',
+      ];
+    }
+
+    expect(changes(1699), ['0->2', '2->1']);
+    expect(changes(1700), ['1->0', '0->1']);
+  });
+
+  group('limits for the characters of a change', () {
+    String changes(String original, String modified) =>
+        const DefaultLinesDiffComputer()
+            .computeDiff([original], [modified], _kUnlimited)
+            .changes
+            .single
+            .innerChanges!
+            .join(' ');
+
+    test('the other algorithm compares 500 characters', () {
+      String diff(int equal) =>
+          changes('${'=' * equal}a )foo ', '${'=' * equal}; (b a ');
+      expect(diff(242), '{[1,243 -> 1,250]->[1,243 -> 1,250]}');
+      expect(diff(243), '{[1,244 -> 1,250]->[1,244 -> 1,250]}');
+    });
+
+    test('an insertion moves 99 characters back at most', () {
+      String diff(int equal) =>
+          changes(').${'=' * equal}\u3000.', ').${'=' * (equal + 2)}\u3000.');
+      expect(diff(99), '{[1,3 -> 1,3]->[1,3 -> 1,5]}');
+      expect(diff(100), '{[1,4 -> 1,4]->[1,4 -> 1,6]}');
+    });
+
+    test('at most 500 unchanged characters are a short text', () {
+      String diff(int length) {
+        final text = 'abcd'.padRight(length);
+        return changes(text, '${'=' * 130}$text${'-' * 130}');
+      }
+
+      expect(diff(500), '{[1,1 -> 1,501]->[1,1 -> 1,761]}');
+      expect(
+        diff(501),
+        '{[1,1 -> 1,1]->[1,1 -> 1,131]} {[1,502 -> 1,502]->[1,632 -> 1,762]}',
+      );
+    });
+  });
+
+  group('moved lines', () {
+    // Lines with an inserted and a deleted block, for the search of moves.
+    List<String> moves(List<String> original, List<String> modified) => [
+      for (final move
+          in const DefaultLinesDiffComputer()
+              .computeDiff(
+                original,
+                modified,
+                const LinesDiffComputerOptions(
+                  ignoreTrimWhitespace: false,
+                  computeMoves: true,
+                ),
+              )
+              .moves)
+        '${move.lineRangeMapping}',
+    ];
+    final between = [for (var i = 0; i < 30; i++) 'unique line $i'];
+    const block = [
+      'the first line of a block',
+      'the second line of a block',
+      'the third line of a block',
+    ];
+
+    test('are those of the first of two equal insertions', () {
+      final result = moves(
+        [...block, ...between],
+        [...between.take(15), ...block, ...between.skip(15), ...block],
+      );
+      expect(result, ['{[1,4)->[16,19)}']);
+    });
+
+    test('are those that were found when the time is over', () {
+      const other = ['another first line', 'another second line', 'the third'];
+      const last = 'the last line of the block';
+      final original = [...block, last, ...between, ...other, last, 'end'];
+      final modified = [
+        ...['new', ...other, '$last!', 'new', ...between, 'new'],
+        ...[...block, '$last!', 'end'],
+      ];
+      final results = <String>{};
+      for (var calls = 0; ; calls++) {
+        final diff =
+            DefaultLinesDiffComputer(
+              createTimeout: (_) => _Expired(after: calls),
+            ).computeDiff(
+              original,
+              modified,
+              const LinesDiffComputerOptions(
+                ignoreTrimWhitespace: false,
+                computeMoves: true,
+                maxComputationTime: Duration(seconds: 5),
+              ),
+            );
+        results.add(
+          [for (final move in diff.moves) '${move.lineRangeMapping}'].join(' '),
+        );
+        if (!diff.hitTimeout) break;
+      }
+      expect(results.toList(), [
+        '',
+        '{[35,38)->[2,5)}',
+        '{[1,4)->[38,41)} {[35,38)->[2,5)}',
+        '{[1,5)->[38,42)} {[35,38)->[2,5)}',
+        '{[1,5)->[38,42)} {[35,39)->[2,6)}',
+      ]);
+    });
+
+    test('go on over a similar line only up to 300 characters', () {
+      for (final (length, isSimilar) in [(300, true), (301, false)]) {
+        final long = 'x' * (length - 5);
+        final result = moves(
+          [...block, '$long.....', ...between, 'end'],
+          ['new', ...between, 'other', ...block, '$long,,,,,', 'end'],
+        );
+        expect(result, [
+          isSimilar ? '{[1,5)->[33,37)}' : '{[1,4)->[33,36)}',
+        ], reason: '$length');
+      }
+    });
+  });
+
   group('a diff whose time is over', () {
     const original = ['a', 'b c', 'd', 'e'];
     const modified = ['a', 'b x', 'd', 'e'];
@@ -379,6 +563,11 @@ Map<String, List<String>> _readExcused(''';
 }
 
 final _expired = DefaultLinesDiffComputer(createTimeout: (_) => _Expired());
+
+const _kUnlimited = LinesDiffComputerOptions(
+  ignoreTrimWhitespace: false,
+  computeMoves: false,
+);
 
 const _kLimited = LinesDiffComputerOptions(
   ignoreTrimWhitespace: false,
