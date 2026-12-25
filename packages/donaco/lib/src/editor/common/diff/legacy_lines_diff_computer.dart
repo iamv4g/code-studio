@@ -112,9 +112,10 @@ class const LegacyLinesDiffComputer({
         createTimeout(time < _kMaxCharacterTime ? time : _kMaxCharacterTime),
       ),
     };
+    final original = _Lines(originalLines);
     return _Computation(
-      _Lines(originalLines),
-      _Lines(modifiedLines),
+      original,
+      _Lines(modifiedLines, original),
       charTimeout,
       ignoreTrimWhitespace: ignoreTrimWhitespace,
       computeCharChanges: computeCharChanges,
@@ -139,10 +140,9 @@ class _Computation(
   ) {
     // The diff is always computed with ignoring trim whitespace
     // This ensures we get the prettiest diff
-    final numbers = <String, int>{};
     final (:changes, :quitEarly) = LcsDiff(
-      _original.toSequence(numbers),
-      _modified.toSequence(numbers),
+      _original.sequence,
+      _modified.sequence,
       continueProcessing: (_, _) => timeout.isValid,
     ).computeDiff(pretty: true);
 
@@ -317,27 +317,55 @@ class _Computation(
 
 /// The lines of a text, and where each one begins and ends without the
 /// whitespace. An empty one ends where it begins.
-class _Lines(final List<String> lines) {
+class _Lines(final List<String> lines, [_Lines? original]) {
   final Int32List starts = Int32List(lines.length);
   final Int32List ends = Int32List(lines.length);
 
+  /// The lines without the whitespace. Equal ones have the same number, also in
+  /// [original].
+  late final DiffSequence sequence;
+
+  /// The numbers of the texts, in both.
+  final Map<String, int> _numbers = original?._numbers ?? {};
+
+  /// The line that has a number, or -1 when there are several.
+  final List<int> _lineOf = [];
+
   this {
+    final elements = Int32List(lines.length);
+    final texts = <String>[];
+    // Most lines are in the original too, as far from the line before as here.
+    // Then nothing has to be found out again.
+    var distance = 0;
     for (final (i, line) in lines.indexed) {
+      final same = i + distance;
+      if (original != null &&
+          same >= 0 &&
+          same < original.lines.length &&
+          original.lines[same] == line) {
+        starts[i] = original.starts[same];
+        ends[i] = original.ends[same];
+        elements[i] = original.sequence.elements[same];
+        texts.add(original.sequence.texts![same]);
+        continue;
+      }
       starts[i] = math.max(firstNonWhitespaceIndex(line), 0);
       ends[i] = lastNonWhitespaceIndex(line) + 1;
+      final text = line.substring(starts[i], ends[i]);
+      texts.add(text);
+      final number = elements[i] = _numbers[text] ??= _numbers.length;
+      if (original == null) {
+        if (number == _lineOf.length) {
+          _lineOf.add(i);
+        } else {
+          _lineOf[number] = -1;
+        }
+      } else if (number < original._lineOf.length &&
+          original._lineOf[number] >= 0) {
+        distance = original._lineOf[number] - i;
+      }
     }
-  }
-
-  /// [numbers] gives equal lines of both texts the same number.
-  DiffSequence toSequence(Map<String, int> numbers) {
-    final texts = [
-      for (final (i, line) in lines.indexed) line.substring(starts[i], ends[i]),
-    ];
-    final elements = Int32List(lines.length);
-    for (final (i, text) in texts.indexed) {
-      elements[i] = numbers[text] ??= numbers.length;
-    }
-    return DiffSequence(elements, texts, lines);
+    sequence = DiffSequence(elements, texts, lines);
   }
 }
 
