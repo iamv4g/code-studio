@@ -33,7 +33,8 @@ class CursorConfigurationScenario extends Scenario {
     <Object?>['ja'],
     ...[
       {'enabled': false, 'size': 'fit', 'maxColumn': 60},
-      {'top': 7, 'horizontalScrollbarSize': 3, 'scale': 2},
+      {'top': 7, 'horizontal': 'hidden', 'scale': 2},
+      {'ignoreHorizontalScrollbarInContentHeight': true},
       {'top': 'x', 'bottom': -1, 'verticalHasArrows': 'true', 'arrowSize': 4},
     ],
     ...['wordWrapColumn', 'bounded', 'inherit', 'off', 'on', 'relative', '2ch'],
@@ -246,6 +247,8 @@ class CursorConfigurationScenario extends Scenario {
     ],
     EditorPadding(:final top, :final bottom) => [top, bottom],
     final EditorScrollbarOptions scrollbar => [
+      scrollbar.horizontal.name,
+      scrollbar.ignoreHorizontalScrollbarInContentHeight,
       scrollbar.arrowSize,
       scrollbar.verticalHasArrows,
       scrollbar.horizontalScrollbarSize,

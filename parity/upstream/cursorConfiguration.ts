@@ -11,7 +11,7 @@ const settable = [
 	'autoIndent', 'autoSurround', 'columnSelection', 'folding', 'glyphMargin', 'lineDecorationsWidth', 'lineNumbers',
 	'lineNumbersMinChars', 'minimap', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
 	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'readOnly', 'scrollbar',
-	'scrollBeyondLastLine', 'showFoldingControls', 'tabFocusMode',
+	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling', 'tabFocusMode',
 	'trimWhitespaceOnDelete', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
 	'wordWrap', 'wordWrapBreakAfterCharacters', 'wordWrapBreakBeforeCharacters', 'wordWrapColumn', 'wordWrapIndicator',
 	'wordWrapOverride1', 'wordWrapOverride2', 'wrapOnEscapedLineFeeds',
@@ -31,7 +31,11 @@ function describe(options: IComputedEditorOptions, name: typeof settable[number]
 		case 'lineNumbers': return ['off', 'on', 'relative', 'interval'][options.get(EditorOption.lineNumbers).renderType];
 		case 'minimap': return pick('enabled', 'side', 'size', 'showSlider', 'renderCharacters', 'maxColumn', 'scale');
 		case 'padding': return pick('top', 'bottom');
-		case 'scrollbar': return pick('arrowSize', 'verticalHasArrows', 'horizontalScrollbarSize', 'verticalScrollbarSize');
+		case 'scrollbar': return [
+			// The values of the enum ScrollbarVisibility
+			['auto', 'hidden', 'visible'][options.get(EditorOption.scrollbar).horizontal - 1],
+			...pick('ignoreHorizontalScrollbarInContentHeight', 'arrowSize', 'verticalHasArrows', 'horizontalScrollbarSize', 'verticalScrollbarSize'),
+		];
 		default: return value;
 	}
 }
