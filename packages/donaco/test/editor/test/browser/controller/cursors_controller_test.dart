@@ -440,7 +440,14 @@ void main() {
         final events = ViewModelEventsCollector();
         editor.viewModel.cursors
           ..type(events, 'x', 'keyboard')
-          ..paste(events, 'x', 'keyboard')
+          ..paste(
+            events,
+            'x',
+            'keyboard',
+            pasteOnNewLine: false,
+            multicursorText: null,
+            isBlock: false,
+          )
           ..cut(events, 'keyboard');
         expect(editor.value, _kText);
         expect(events.viewEvents, isEmpty);
@@ -579,6 +586,43 @@ void main() {
           Range(2, 2, 2, 3),
         ]);
       }
+    });
+
+    test('goes where it is told, also if a listener edits the text', () {
+      withTestCodeEditor(_kText, (editor) {
+        final model = editor.model;
+        var isFirst = true;
+        final listener = model.onDidChangeContent.listen((_) {
+          if (!isFirst) return;
+          isFirst = false;
+          model.applyEdits(const [
+            SingleEditOperation(range: Range(1, 1, 1, 1), text: '\n'),
+          ]);
+        });
+        addTearDown(listener.dispose);
+        // The cursors follow the first edit, but not that of the listener.
+        expect(
+          _eventsOf(
+            editor,
+            () => editor.executeEdits(
+              'api',
+              const [
+                SingleEditOperation(range: Range(1, 1, 1, 1), text: 'xyz'),
+              ],
+              [_at(1, 1)],
+            ),
+          ),
+          [
+            'cursors [1,4 -> 1,4], recoverFromMarkers',
+            'cursors [1,1 -> 1,1], notSet',
+            'changed [1,1 -> 1,1] to [1,4 -> 1,4], version 2 to 2, '
+                'modelChange, recoverFromMarkers',
+            'changed [1,4 -> 1,4] to [1,1 -> 1,1], version 3 to 3, '
+                'api, notSet',
+          ],
+        );
+        expect(editor.value, '\nxyz$_kText');
+      });
     });
 
     test('knows no pair otherwise', () {

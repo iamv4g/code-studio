@@ -675,9 +675,9 @@ class CursorsController._(
     ViewModelEventsCollector events,
     String text,
     String source, {
-    bool pasteOnNewLine = false,
-    List<String>? multicursorText,
-    bool isBlock = false,
+    required bool pasteOnNewLine,
+    required List<String>? multicursorText,
+    required bool isBlock,
   }) => _executeEdit(
     events,
     source,

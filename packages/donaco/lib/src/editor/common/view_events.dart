@@ -36,33 +36,33 @@ sealed class const ViewRevealEvent({
 
   /// Reduce the revealing to a minimum (e.g. avoid scrolling if the bounding box
   /// is visible and near the viewport edge).
-  final bool isMinimal = false,
+  required final bool isMinimal,
 
   /// The vertical reveal strategy.
-  final VerticalRevealType verticalType = .simple,
+  required final VerticalRevealType verticalType,
 
   /// If true: there should be a horizontal & vertical revealing.
   /// If false: there should be just a vertical revealing.
-  final bool revealsHorizontally = true,
-  final ScrollType scrollType = .smooth,
+  required final bool revealsHorizontally,
+  required final ScrollType scrollType,
 }) extends ViewEvent;
 
 class const ViewRevealRangeRequestEvent(
   /// In the lines of the view.
   final Range range, {
   required super.source,
-  super.isMinimal,
-  super.verticalType,
-  super.revealsHorizontally,
-  super.scrollType,
+  required super.isMinimal,
+  required super.verticalType,
+  required super.revealsHorizontally,
+  required super.scrollType,
 }) extends ViewRevealEvent;
 
 class const ViewRevealSelectionsRequestEvent(
   /// In the lines of the view, that of the primary cursor first.
   final List<Selection> selections, {
   required super.source,
-  super.isMinimal,
-  super.verticalType,
-  super.revealsHorizontally,
-  super.scrollType,
+  required super.isMinimal,
+  required super.verticalType,
+  required super.revealsHorizontally,
+  required super.scrollType,
 }) extends ViewRevealEvent;
