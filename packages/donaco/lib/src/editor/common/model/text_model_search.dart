@@ -1,7 +1,4 @@
-import 'dart:math';
-
 import '../../../base/common/char_code.dart';
-import '../../../base/common/js_number.dart';
 import '../../../base/common/platform.dart';
 import '../../../base/common/strings.dart';
 import '../core/position.dart';
@@ -669,7 +666,8 @@ const _kLettersWithTwoForms =
 /// It keeps the next place of each, so that one that is rare is not searched
 /// for again after each place of a frequent one.
 class FirstOfCharacters(final List<String> characters) {
-  static const _none = kMaxSafeInteger;
+  // No text is so long. A larger number is slower with dart2js.
+  static const _none = 0x3fffffff;
 
   String _text = '';
 
@@ -688,16 +686,19 @@ class FirstOfCharacters(final List<String> characters) {
     _text = text;
     _start = start;
     var first = _none;
-    for (final (i, character) in characters.indexed) {
+    // With `indexed` and `min` a match takes 1.4 times as long with dart2js.
+    for (var i = 0; i < _places.length; i++) {
       var place = _places[i];
       if (!isKnown || place < start) {
-        place = text.indexOf(character, start);
+        place = text.indexOf(characters[i], start);
         if (place < 0) {
           place = _none;
         }
         _places[i] = place;
       }
-      first = min(first, place);
+      if (place < first) {
+        first = place;
+      }
     }
     return first == _none ? null : first;
   }
