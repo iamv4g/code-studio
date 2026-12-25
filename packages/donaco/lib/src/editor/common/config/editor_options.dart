@@ -42,6 +42,31 @@ enum MultiCursorPaste {
   full,
 }
 
+/// Describes how to indent wrapped lines.
+enum WrappingIndent {
+  /// No indentation => wrapped lines begin at column 1.
+  none,
+
+  /// Same => wrapped lines get the same indentation as the parent.
+  same,
+
+  /// Indent => wrapped lines get +1 indentation toward the parent.
+  indent,
+
+  /// DeepIndent => wrapped lines get +2 indentation toward the parent.
+  deepIndent,
+}
+
+/// Where a line may be wrapped in a text in Chinese, Japanese or Korean.
+enum WordBreak {
+  /// The default line break rule.
+  normal,
+
+  /// Not inside of words in these languages. For any other text it is the same
+  /// as [normal].
+  keepAll,
+}
+
 /// The place and the size of the parts of an editor.
 @immutable
 class const EditorLayoutInfo({

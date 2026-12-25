@@ -249,6 +249,9 @@ src/vs/editor/common/model/tokens/annotations.ts	IAnnotatedString	contract	IAnno
 src/vs/editor/common/model/tokens/annotations.ts	IAnnotation	value	Annotation	Only data. The one other type that is used as it is IAnnotationUpdate, which is the same class here.
 src/vs/editor/common/model/tokens/annotations.ts	IAnnotationUpdate	merged	Annotation	Only data, and the same as IAnnotation, except that the annotation may be undefined: `Annotation<T?>`.
 src/vs/editor/common/model/tokens/tokenizationFontDecorationsProvider.ts	IFontTokenAnnotation	value	_FontTokenAnnotation	Only data. It also keeps the options that are made from the font.
+src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputer	contract	ILineBreaksComputer	The monospace computer, the one of the web view and the lines of a view without wrapping return their own object each.
+src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputerContext	contract	ILineBreaksComputerContext	The lines of the view and the views of a diff give it.
+src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputerFactory	contract	ILineBreaksComputerFactory	
 src/vs/editor/common/textModelBracketPairs.ts	IBracketPairsTextModelPart	contract	IBracketPairsTextModelPart	
 src/vs/editor/common/textModelBracketPairs.ts	IFoundBracket	value	FoundBracket	
 src/vs/editor/common/textModelEditSource.ts	EditSuggestionId	omitted		A string with a brand: the extension type `EditSuggestionId`.
@@ -267,6 +270,11 @@ src/vs/editor/common/textModelGuides.ts	IActiveIndentGuideInfo	value	ActiveInden
 src/vs/editor/common/textModelGuides.ts	IGuidesTextModelPart	contract	IGuidesTextModelPart	
 src/vs/editor/common/tokenizationTextModelPart.ts	ITokenizationTextModelPart	contract	ITokenizationTextModelPart	
 src/vs/editor/common/tokens/lineTokens.ts	IViewLineTokens	contract	IViewLineTokens	
+src/vs/editor/common/viewModel/inlineDecorations.ts	IInjectedTextInlineDecorationsComputerContext	merged	ModelLineProjectionData	Its members are the fields of the projection data and the number of the first line in the view, which is a parameter.
+src/vs/editor/common/viewModel/inlineDecorations.ts	IInlineDecorationsComputer	omitted		Nobody uses the two computers through it.
+src/vs/editor/common/viewModel/inlineDecorations.ts	IInlineModelDecorationsComputerContext	merged	InlineModelDecorationsComputer	It has one method, which the constructor takes as a function.
+src/vs/editor/common/viewModel/inlineDecorations.ts	IViewDecorationsCollection	value	ViewDecorationsCollection	
+src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	ISimpleModel	contract	ISimpleModel	
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	merged	DeleteWordCommand	The constructor of the command.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	merged	MoveWordCommand	The constructor of the command.
 src/vs/nls.ts	ILanguagePack	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.
