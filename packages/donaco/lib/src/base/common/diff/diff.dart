@@ -204,8 +204,8 @@ class LcsDiff(
     var forward = Int32List(2 * middle + 1);
     var reverse = Int32List(2 * middle + 1);
     reverse[middle] = length1;
-    final forwardSteps = _Steps(length2);
-    final reverseSteps = _Steps(length1);
+    final forwardSteps = _Steps(length2, 0, 0, 1);
+    final reverseSteps = _Steps(length1, length1, delta, -1);
 
     for (var round = 1; ; round++) {
       if (round >= middle) {
@@ -241,7 +241,7 @@ class LcsDiff(
         }
         forward[middle + k] = x;
         if (isKept) {
-          forwardSteps.add(isDeletion: isDeletion);
+          forwardSteps.add(x, isDeletion: isDeletion);
         }
         if (x + y > furthestX + furthestY) {
           furthestX = x;
@@ -254,8 +254,8 @@ class LcsDiff(
             if (firstX > other || !isKept) {
               return _divide(part, x, y);
             }
-            _addForward(part, forwardSteps, round, k);
-            _addReverse(part, reverseSteps, round - 1, k - delta);
+            _addWay(part, forwardSteps.changesTo(round, k).reversed);
+            _addWay(part, reverseSteps.changesTo(round - 1, k - delta));
             return true;
           }
         }
@@ -267,7 +267,10 @@ class LcsDiff(
       if (_continueProcessing case final continueProcessing?
           when !continueProcessing(start1 + furthestX - 1, matchLength)) {
         if (matchLength > 0 && isKept) {
-          _addForward(part, forwardSteps, round, furthestX - furthestY);
+          _addWay(
+            part,
+            forwardSteps.changesTo(round, furthestX - furthestY).reversed,
+          );
           _add(
             .between(
               start1 + furthestX,
@@ -301,7 +304,7 @@ class LcsDiff(
         }
         reverse[middle + k] = x;
         if (isKept) {
-          reverseSteps.add(isDeletion: isDeletion);
+          reverseSteps.add(x, isDeletion: isDeletion);
         }
 
         if (delta.isEven && (k + delta).abs() <= round) {
@@ -310,8 +313,8 @@ class LcsDiff(
             if (firstX < other || !isKept) {
               return _divide(part, x, y);
             }
-            _addForward(part, forwardSteps, round, k + delta);
-            _addReverse(part, reverseSteps, round, k);
+            _addWay(part, forwardSteps.changesTo(round, k + delta).reversed);
+            _addWay(part, reverseSteps.changesTo(round, k));
             return true;
           }
         }
@@ -336,62 +339,18 @@ class LcsDiff(
     return false;
   }
 
-  /// Adds the changes on the way from the start of [part] to the diagonal [k],
-  /// on which it is after [rounds].
-  void _addForward(DiffChange part, _Steps steps, int rounds, int k) {
-    final original = _original.elements;
-    final modified = _modified.elements;
-    final DiffChange(:originalEnd, :modifiedEnd) = part;
-    var x = part.originalStart;
-    var y = part.modifiedStart;
-    var x0 = x;
-    var y0 = y;
-    for (final isDeletion in steps.wayTo(rounds, k, direction: 1)) {
-      if (x < originalEnd && y < modifiedEnd && original[x] == modified[y]) {
-        _add(.between(x0, x, y0, y));
-        do {
-          x++;
-          y++;
-        } while (x < originalEnd &&
-            y < modifiedEnd &&
-            original[x] == modified[y]);
-        x0 = x;
-        y0 = y;
-      }
-      isDeletion == 1 ? x++ : y++;
+  /// Adds [changes], which are counted from the start of [part].
+  void _addWay(DiffChange part, Iterable<DiffChange> changes) {
+    for (final change in changes) {
+      _add(
+        DiffChange(
+          part.originalStart + change.originalStart,
+          change.originalLength,
+          part.modifiedStart + change.modifiedStart,
+          change.modifiedLength,
+        ),
+      );
     }
-    _add(.between(x0, x, y0, y));
-  }
-
-  /// The same for the way from the end of [part]. The changes come in the order
-  /// of the sequences.
-  void _addReverse(DiffChange part, _Steps steps, int rounds, int k) {
-    final original = _original.elements;
-    final modified = _modified.elements;
-    final DiffChange(:originalStart, :modifiedStart) = part;
-    var x = part.originalEnd;
-    var y = part.modifiedEnd;
-    var x0 = x;
-    var y0 = y;
-    final changes = <DiffChange>[];
-    for (final isDeletion in steps.wayTo(rounds, k, direction: -1)) {
-      if (x > originalStart &&
-          y > modifiedStart &&
-          original[x - 1] == modified[y - 1]) {
-        changes.add(.between(x, x0, y, y0));
-        do {
-          x--;
-          y--;
-        } while (x > originalStart &&
-            y > modifiedStart &&
-            original[x - 1] == modified[y - 1]);
-        x0 = x;
-        y0 = y;
-      }
-      isDeletion == 1 ? x-- : y--;
-    }
-    changes.add(.between(x, x0, y, y0));
-    changes.reversed.forEach(_add);
   }
 
   /// Adds [change], or joins it with the one before it when no element lies
@@ -594,34 +553,78 @@ class LcsDiff(
   }
 }
 
-/// The steps of all rounds of a search in one direction. The last diagonal on the
-/// side of [_length] is the first of a round.
-class _Steps(final int _length) {
-  Uint8List _steps = Uint8List(64);
-  final List<int> _starts = [];
+/// The points and steps of all rounds of a search in one direction.
+class _Steps(
+  /// The length of the sequence on the side of the first diagonal of a round.
+  final int _length,
+
+  /// Where the search starts.
+  final int _startX,
+
+  /// The diagonal on which it starts. The others are counted from it.
+  final int _startDiagonal,
+
+  /// 1 from the start to the end, and -1 from the end to the start.
+  final int _direction,
+) {
+  /// For each diagonal of each round twice the x of its point, and one more when
+  /// the last step was a deletion.
+  Int32List _points = Int32List(64);
   int _count = 0;
 
-  /// Makes room for a round with at most [round] + 1 steps.
+  /// Where each round starts in [_points].
+  final List<int> _starts = [];
+
+  /// Makes room for a round with at most [round] + 1 points.
   void addRound(int round) {
-    if (_count + round >= _steps.length) {
-      _steps = Uint8List(2 * (_count + round))..setAll(0, _steps);
+    if (_count + round >= _points.length) {
+      _points = Int32List(2 * (_count + round))..setAll(0, _points);
     }
     _starts.add(_count);
   }
 
-  void add({required bool isDeletion}) => _steps[_count++] = isDeletion ? 1 : 0;
+  void add(int x, {required bool isDeletion}) =>
+      _points[_count++] = 2 * x + (isDeletion ? 1 : 0);
 
-  /// The steps, 1 for a deletion and 0 for an insertion, of the way that is on
-  /// the diagonal [k] after [rounds]. A deletion came from the diagonal
-  /// k - [direction].
-  Uint8List wayTo(int rounds, int k, {required int direction}) {
-    final way = Uint8List(rounds);
-    for (var round = rounds; round > 0; round--) {
-      final first = -LcsDiff._bound(round, _length);
-      final step = _steps[_starts[round - 1] + ((k - first) >> 1)];
-      way[round - 1] = step;
-      k += step == 1 ? -direction : direction;
+  /// The changes on the way to the diagonal [k], on which it is after [rounds].
+  /// The last one comes first. A way that leaves the sequences is never asked for,
+  /// so that no x on it is negative.
+  List<DiffChange> changesTo(int rounds, int k) {
+    final changes = <DiffChange>[];
+    if (rounds == 0) {
+      return changes;
     }
-    return way;
+
+    // The end of the change to which the step of the round belongs.
+    int? endX;
+    var endY = 0;
+    void addFrom(int x, int y) => changes.add(
+      _direction == 1
+          ? .between(x, endX!, y, endY)
+          : .between(endX!, x, endY, y),
+    );
+
+    var point = _pointAt(rounds, k);
+    for (var round = rounds; round > 0; round--) {
+      final x = point >> 1;
+      final isDeletion = point.isOdd;
+      final diagonal = _startDiagonal + k;
+      k += isDeletion ? -_direction : _direction;
+      point = round == 1 ? 2 * _startX : _pointAt(round - 1, k);
+      final stepX = (point >> 1) + (isDeletion ? _direction : 0);
+      // Equal elements lie between the step and the point.
+      if (endX == null || stepX != x) {
+        if (endX != null) {
+          addFrom(x, x - diagonal);
+        }
+        endX = stepX;
+        endY = stepX - diagonal;
+      }
+    }
+    addFrom(_startX, _startX - _startDiagonal);
+    return changes;
   }
+
+  int _pointAt(int round, int k) =>
+      _points[_starts[round - 1] + ((k + LcsDiff._bound(round, _length)) >> 1)];
 }

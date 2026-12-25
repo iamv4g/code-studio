@@ -37,3 +37,13 @@ The comparison of two texts: `src/vs/editor/common/diff` and `src/vs/base/common
 - **In the default diff the score of a line is an integer,** as in the wasm: `exactLineScore`. The sum does not depend on the order then, and two ways that are equally good have the same score. With doubles, 14 of 60000 pairs of small texts with many equal lines got another diff than from the wasm, such as ` x `, `a`, `b`, `a` against `a`, `fooBarb`, `b`, ` x `, `a`. The rule was read from the code of the wasm, and the 120000 texts above prove it: no diff differs through the scores. 1 is 100 * 2^32, a line that differs in whitespace has 99 * 2^32, and an empty one 10 * 2^32. The logarithm to the base 2 is found with 40 bits by squaring, and multiplied by ln(2) with 64 bits; each step cuts off the rest. A sum can need more than the 53 bits that an integer has on the web, so that `computeExactDynamicProgrammingDiff` keeps it in two parts.
 - **The assertion about the first lines** is reported by `advanced` for some whitespace that is deleted at the end of a text. The package reports it only for what is left after hiding, and so does the port. The scenarios compare the number of reports.
 - **The fixtures are read from `upstream/`,** 1.5 MB that are not copied. `fixtures_test.dart` has all of them for `advanced`. Those for `legacy` come with that algorithm.
+
+## The diff of the base library (`base/common/diff/diff.ts`)
+
+It is another algorithm of Myers: it searches from both ends until the ways meet. `legacy` compares lines and characters with it, and the worker of the editor uses `stringDiff` for small edits.
+
+- **`LcsDiff` gets numbers.** `DiffSequence` replaces the interface and its four classes. For lines the caller gives equal numbers to equal texts, and the texts themselves for the rules that need them; upstream compares a hash and then the text.
+- **It keeps the points of a way and its last step in one number,** where upstream copies all points of each round. No element is compared again on the way back.
+- **After 1448 rounds it divides the sequences** where the ways meet, as upstream does to save memory. That decides which of several ways it takes, so the number has to stay.
+- **When the caller ends the search in the first round of a part,** upstream can go back from the point (0, 0), which no way has reached. It says then that an element did not change that has no equal one: for `ab` and `cd` only `b` against `cd`. The port gives the whole part as changed. The scenario `lcsDiff` gives upstream the same rule from outside. This can only show when the limit of time ends just there.
+- **Left out:** `computeLevenshteinDistance`, which nothing in VS Code uses, and two loops and assertions for cases that cannot occur.
