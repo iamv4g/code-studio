@@ -90,34 +90,42 @@ class TextBufferTokenizer(
 ) implements ITokenizer {
   final _reader = _NonPeekableTextBufferTokenizer(textModel, bracketTokens);
 
+  /// The place of the reader, unless it is behind the token that was peeked.
+  ///
+  /// Only a parser with an old tree asks for it, so that it is not added up
+  /// token by token.
   @override
-  Length get offset => _offset;
-  Length _offset = .zero;
+  Length get offset => _hasPeeked
+      ? Length(_peekedLineIdx, _peekedColumn)
+      : Length(_reader._lineIdx, _reader._lineCharOffset);
 
   /// The next token, or null if there is none or if it was not read yet.
   Token? _peeked;
   bool _hasPeeked = false;
 
+  /// Where [_peeked] starts.
+  int _peekedLineIdx = 0;
+  int _peekedColumn = 0;
+
   @override
   void skip(Length length) {
+    final end = offset.add(length);
     _hasPeeked = false;
-    _offset = _offset.add(length);
-    _reader.setPosition(_offset.lineCount, _offset.columnCount);
+    _reader.setPosition(end.lineCount, end.columnCount);
   }
 
   @override
   Token? read() {
     final token = peek();
     _hasPeeked = false;
-    if (token != null) {
-      _offset = _offset.add(token.length);
-    }
     return token;
   }
 
   @override
   Token? peek() {
     if (!_hasPeeked) {
+      _peekedLineIdx = _reader._lineIdx;
+      _peekedColumn = _reader._lineCharOffset;
       _peeked = _reader.read();
       _hasPeeked = true;
     }
