@@ -28,6 +28,7 @@ import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
 import 'scenarios/glob.dart';
+import 'scenarios/hierarchical_kind.dart';
 import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
@@ -120,6 +121,7 @@ const scenarios = <Scenario>[
   ErrorsScenario(),
   EventScenario(),
   GlobScenario(),
+  HierarchicalKindScenario(),
   IntervalTreeScenario(),
   LanguageBracketsScenario(),
   LanguageFeaturesScenario(),

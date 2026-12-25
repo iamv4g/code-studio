@@ -60,6 +60,7 @@
   "IExcludeTreeEvaluator": {"members":3,"methods":3,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "IExcludeTreeEntry": {"members":6,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/base/common/hierarchicalKind.ts": {},
  "src/vs/base/common/htmlContent.ts": {
   "MarkdownStringTrustedOptions": {"members":1,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "IMarkdownString": {"members":7,"methods":0,"anonymous":13,"implementers":["MarkdownString"],"pair":{},"others":{}}

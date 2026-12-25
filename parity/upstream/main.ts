@@ -27,6 +27,7 @@ import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
 import { glob } from './glob.js';
+import { hierarchicalKind } from './hierarchicalKind.js';
 import { indentation } from './indentation.js';
 import { intervalTree } from './intervalTree.js';
 import { languageFeatures } from './languageFeatures.js';
@@ -119,6 +120,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	errors,
 	event,
 	glob,
+	hierarchicalKind,
 	intervalTree,
 	languageBrackets,
 	languageFeatures,

@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import '../../base/common/cancellation.dart';
 import '../../base/common/color.dart';
 import '../../base/common/event.dart';
+import '../../base/common/hierarchical_kind.dart';
 import '../../base/common/html_content.dart';
 import '../../base/common/lifecycle.dart';
 import '../../base/common/themables.dart';
@@ -1663,6 +1664,390 @@ class const FormattingOptions({
   /// Prefer spaces over tabs.
   required final bool insertSpaces,
 });
+
+/// What the user reads about a [ResourceEdit] before it is done.
+@immutable
+class const WorkspaceEditMetadata({
+  /// Whether the user has to agree.
+  required final bool needsConfirmation,
+  required final String label,
+  final String? description,
+  final ThemeIcon? icon,
+});
+
+/// How a [ResourceFileEdit] is done.
+@immutable
+class const WorkspaceFileEditOptions({
+  final bool overwrite = false,
+  final bool ignoreIfNotExists = false,
+  final bool ignoreIfExists = false,
+  final bool recursive = false,
+
+  /// Copies instead of moving.
+  final bool copy = false,
+
+  /// Whether it is about a folder.
+  final bool folder = false,
+
+  /// Deletes at once instead of moving to the trash.
+  final bool skipTrashBin = false,
+
+  /// In bytes.
+  final int? maxSize,
+
+  /// What a new file contains.
+  final Future<Uint8List>? contents,
+});
+
+/// One change of a [WorkspaceEdit].
+@immutable
+sealed class const ResourceEdit({final WorkspaceEditMetadata? metadata});
+
+/// Changes a text.
+final class const ResourceTextEdit(
+  final ResourceUri resource,
+  final TextReplacement textEdit, {
+
+  /// Whether the text is a snippet.
+  final bool insertAsSnippet = false,
+
+  /// Whether the further lines of a snippet keep their own indentation instead
+  /// of that of the line with the cursor.
+  final bool keepWhitespace = false,
+
+  /// The version of the text for which the change was made. With another one
+  /// nothing is changed.
+  final int? versionId,
+  super.metadata,
+}) extends ResourceEdit;
+
+/// Creates, deletes, moves or copies a file.
+final class const ResourceFileEdit({
+  /// Null if the file is new.
+  final ResourceUri? oldResource,
+
+  /// Null if the file is deleted.
+  final ResourceUri? newResource,
+  final WorkspaceFileEditOptions options = const WorkspaceFileEditOptions(),
+  super.metadata,
+}) extends ResourceEdit {
+  this : assert(oldResource != null || newResource != null);
+}
+
+/// Changes of several texts and files.
+@immutable
+class const WorkspaceEdit(final List<ResourceEdit> edits)
+    implements RenameEdits;
+
+/// What an [IRenameProvider] answers: a [WorkspaceEdit] or a [Rejection].
+sealed class RenameEdits;
+
+/// What an [IRenameProvider] says about a position: a [RenameLocation] or a
+/// [Rejection].
+sealed class RenamePreparation;
+
+/// Why something cannot be renamed.
+@immutable
+class const Rejection(
+  /// For the user.
+  final String reason,
+) implements RenameEdits, RenamePreparation;
+
+/// What is renamed.
+@immutable
+class const RenameLocation({
+  required final Range range,
+
+  /// The old name, with which the user starts.
+  required final String text,
+}) implements RenamePreparation;
+
+/// See [RenameProviderDefaults] for what a provider can leave out.
+abstract interface class IRenameProvider {
+  /// If the answer is null or a [Rejection], the next provider is asked.
+  ProviderResult<RenameEdits> provideRenameEdits(
+    ITextModel model,
+    Position position,
+    String newName,
+    CancellationToken token,
+  );
+
+  /// Finds out what is renamed at a position. If it is null, or no provider
+  /// has a location, it is the word there.
+  ProviderResult<RenamePreparation> Function(
+    ITextModel model,
+    Position position,
+    CancellationToken token,
+  )?
+  get resolveRenameLocation;
+}
+
+mixin RenameProviderDefaults implements IRenameProvider {
+  @override
+  ProviderResult<RenamePreparation> Function(
+    ITextModel model,
+    Position position,
+    CancellationToken token,
+  )?
+  get resolveRenameLocation => null;
+}
+
+/// Whether the user asked for new names.
+enum NewSymbolNameTriggerKind { invoke, automatic }
+
+/// A name that the user can choose for something that is renamed.
+@immutable
+class const NewSymbolName(
+  final String newSymbolName, {
+  final bool isAiGenerated = false,
+});
+
+/// See [NewSymbolNamesProviderDefaults] for what a provider can leave out.
+abstract interface class INewSymbolNamesProvider {
+  /// Whether the provider is also asked with
+  /// [NewSymbolNameTriggerKind.automatic].
+  FutureOr<bool> get supportsAutomaticTrigger;
+
+  ProviderResult<List<NewSymbolName>> provideNewSymbolNames(
+    ITextModel model,
+    Range range,
+    NewSymbolNameTriggerKind triggerKind,
+    CancellationToken token,
+  );
+}
+
+mixin NewSymbolNamesProviderDefaults implements INewSymbolNamesProvider {
+  @override
+  FutureOr<bool> get supportsAutomaticTrigger => false;
+}
+
+/// A change that the light bulb offers.
+@immutable
+class const CodeAction({
+  required final String title,
+
+  /// Such as `quickfix` or `refactor.extract`.
+  final HierarchicalKind? kind,
+
+  /// What it changes. Null if the provider finds it later, or if there is only
+  /// a [command].
+  final WorkspaceEdit? edit,
+
+  /// Runs after the [edit].
+  final Command? command,
+
+  /// Where the problems are that it solves.
+  final List<Range> diagnostics = const [],
+
+  /// What it is about. The editor marks it while the user looks at the action.
+  final List<Range> ranges = const [],
+
+  /// Whether it is the best one for the problem, so that a key can start it.
+  final bool isPreferred = false,
+  final bool isAi = false,
+
+  /// Why the user cannot take the action, if that is so.
+  final String? disabledReason,
+}) {
+  /// A subclass with data of its own overrides this.
+  CodeAction copyWith({WorkspaceEdit? edit, List<Range>? diagnostics}) =>
+      CodeAction(
+        title: title,
+        kind: kind,
+        edit: edit ?? this.edit,
+        command: command,
+        diagnostics: diagnostics ?? this.diagnostics,
+        ranges: ranges,
+        isPreferred: isPreferred,
+        isAi: isAi,
+        disabledReason: disabledReason,
+      );
+}
+
+/// Actions that the editor disposes of when it needs them no longer.
+///
+/// A provider that has something to free then extends this class.
+class CodeActionList(final List<CodeAction> actions) implements IDisposable {
+  @override
+  void dispose() {}
+}
+
+/// Whether the user asked for actions.
+enum CodeActionTriggerType { invoke, auto }
+
+/// Which actions are asked for.
+@immutable
+class const CodeActionContext({
+  required final CodeActionTriggerType trigger,
+
+  /// The kind that contains all actions that are wanted. Null means any.
+  final HierarchicalKind? only,
+});
+
+/// A command that tells the user more about the actions of a kind.
+@immutable
+class const CodeActionDocumentation({
+  required final HierarchicalKind kind,
+  required final Command command,
+});
+
+/// See [CodeActionProviderDefaults] for what a provider can leave out.
+abstract interface class ICodeActionProvider {
+  /// The extension from which the provider comes.
+  String? get extensionId;
+
+  /// The kinds of the actions. The provider is not asked for others. Null
+  /// means that it is asked for all.
+  List<HierarchicalKind>? get providedCodeActionKinds;
+  List<CodeActionDocumentation> get documentation;
+
+  /// The [range] is a [Selection] if the user asked.
+  ProviderResult<CodeActionList> provideCodeActions(
+    ITextModel model,
+    Range range,
+    CodeActionContext context,
+    CancellationToken token,
+  );
+
+  /// Finds [CodeAction.edit]. It is asked only if that is missing, and only
+  /// this member of the answer counts. Null if the provider gives all of it at
+  /// once.
+  ProviderResult<CodeAction> Function(
+    CodeAction action,
+    CancellationToken token,
+  )?
+  get resolveCodeAction;
+
+  /// Commands that come behind [actions] in the menu.
+  Iterable<Command> getAdditionalMenuItems(
+    CodeActionContext context,
+    List<CodeAction> actions,
+  );
+}
+
+mixin CodeActionProviderDefaults implements ICodeActionProvider {
+  @override
+  String? get extensionId => null;
+
+  @override
+  List<HierarchicalKind>? get providedCodeActionKinds => null;
+
+  @override
+  List<CodeActionDocumentation> get documentation => const [];
+
+  @override
+  ProviderResult<CodeAction> Function(
+    CodeAction action,
+    CancellationToken token,
+  )?
+  get resolveCodeAction => null;
+
+  @override
+  Iterable<Command> getAdditionalMenuItems(
+    CodeActionContext context,
+    List<CodeAction> actions,
+  ) => const [];
+}
+
+/// What a formatter changes.
+@immutable
+class const FormattingEdits(
+  final List<TextReplacement> edits, {
+
+  /// The end of line for the whole text, if it changes.
+  final EndOfLineSequence? eol,
+});
+
+/// See [DocumentFormattingEditProviderDefaults] for what a provider can leave
+/// out.
+abstract interface class IDocumentFormattingEditProvider {
+  /// The extension from which the formatter comes.
+  String? get extensionId;
+
+  /// The name of the formatter for the user.
+  String? get displayName;
+
+  /// Formats the whole text.
+  ProviderResult<FormattingEdits> provideDocumentFormattingEdits(
+    ITextModel model,
+    FormattingOptions options,
+    CancellationToken token,
+  );
+}
+
+mixin DocumentFormattingEditProviderDefaults
+    implements IDocumentFormattingEditProvider {
+  @override
+  String? get extensionId => null;
+
+  @override
+  String? get displayName => null;
+}
+
+/// See [DocumentRangeFormattingEditProviderDefaults] for what a provider can
+/// leave out.
+abstract interface class IDocumentRangeFormattingEditProvider {
+  /// The extension from which the formatter comes.
+  String? get extensionId;
+
+  /// The name of the formatter for the user.
+  String? get displayName;
+
+  /// Formats [range], or some more or less, such as all of a statement.
+  ProviderResult<FormattingEdits> provideDocumentRangeFormattingEdits(
+    ITextModel model,
+    Range range,
+    FormattingOptions options,
+    CancellationToken token,
+  );
+
+  /// Formats several ranges at once. If it is null, the editor asks for each
+  /// range, and again where the changes for two of them overlap.
+  ProviderResult<FormattingEdits> Function(
+    ITextModel model,
+    List<Range> ranges,
+    FormattingOptions options,
+    CancellationToken token,
+  )?
+  get provideDocumentRangesFormattingEdits;
+}
+
+mixin DocumentRangeFormattingEditProviderDefaults
+    implements IDocumentRangeFormattingEditProvider {
+  @override
+  String? get extensionId => null;
+
+  @override
+  String? get displayName => null;
+
+  @override
+  ProviderResult<FormattingEdits> Function(
+    ITextModel model,
+    List<Range> ranges,
+    FormattingOptions options,
+    CancellationToken token,
+  )?
+  get provideDocumentRangesFormattingEdits => null;
+}
+
+abstract interface class IOnTypeFormattingEditProvider {
+  /// The characters after which the provider is asked.
+  List<String> get autoFormatTriggerCharacters;
+
+  /// Formats what belongs to [character], which was just typed at [position],
+  /// such as the block before a `}`.
+  ProviderResult<FormattingEdits> provideOnTypeFormattingEdits(
+    ITextModel model,
+    Position position,
+    String character,
+    FormattingOptions options,
+    CancellationToken token,
+  );
+}
+
+/// The next or the last value for a text, such as `false` for `true`.
+@immutable
+class const InplaceReplaceSupportResult(final Range range, final String value);
 
 class const TokenizationSupportChangedEvent({
   required final List<String> changedLanguages,

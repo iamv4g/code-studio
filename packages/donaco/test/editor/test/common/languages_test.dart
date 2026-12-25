@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:donaco/src/base/common/cancellation.dart';
 import 'package:donaco/src/base/common/event.dart';
+import 'package:donaco/src/base/common/hierarchical_kind.dart';
 import 'package:donaco/src/base/common/html_content.dart';
 import 'package:donaco/src/base/common/themables.dart';
 import 'package:donaco/src/base/common/uri.dart';
@@ -112,6 +113,65 @@ const _kDelta = EditDeltaInfo(
   charsAdded: 1,
   charsRemoved: 0,
 );
+
+class _Rename(final RenameEdits? answer)
+    with RenameProviderDefaults
+    implements IRenameProvider {
+  @override
+  ProviderResult<RenameEdits> provideRenameEdits(
+    ITextModel model,
+    Position position,
+    String newName,
+    CancellationToken token,
+  ) => answer;
+}
+
+class _NewNames
+    with NewSymbolNamesProviderDefaults
+    implements INewSymbolNamesProvider {
+  @override
+  ProviderResult<List<NewSymbolName>> provideNewSymbolNames(
+    ITextModel model,
+    Range range,
+    NewSymbolNameTriggerKind triggerKind,
+    CancellationToken token,
+  ) => const [NewSymbolName('a')];
+}
+
+class _CodeActions
+    with CodeActionProviderDefaults
+    implements ICodeActionProvider {
+  @override
+  ProviderResult<CodeActionList> provideCodeActions(
+    ITextModel model,
+    Range range,
+    CodeActionContext context,
+    CancellationToken token,
+  ) => CodeActionList(const []);
+}
+
+class _Formatter
+    with DocumentFormattingEditProviderDefaults
+    implements IDocumentFormattingEditProvider {
+  @override
+  ProviderResult<FormattingEdits> provideDocumentFormattingEdits(
+    ITextModel model,
+    FormattingOptions options,
+    CancellationToken token,
+  ) => null;
+}
+
+class _RangeFormatter
+    with DocumentRangeFormattingEditProviderDefaults
+    implements IDocumentRangeFormattingEditProvider {
+  @override
+  ProviderResult<FormattingEdits> provideDocumentRangeFormattingEdits(
+    ITextModel model,
+    Range range,
+    FormattingOptions options,
+    CancellationToken token,
+  ) => null;
+}
 
 class _Links with LinkProviderDefaults implements ILinkProvider {
   @override
@@ -623,6 +683,150 @@ void main() {
       );
       expect(provider.shown, ['b']);
     });
+  });
+
+  group('WorkspaceEdit', () {
+    final uri = ResourceUri.file('/a');
+    const change = TextReplacement(range, 'a');
+
+    test('has changes of texts and of files', () {
+      final text = ResourceTextEdit(uri, change);
+      expect(
+        (text.insertAsSnippet, text.keepWhitespace, text.versionId),
+        (false, false, null),
+      );
+      const metadata = WorkspaceEditMetadata(
+        needsConfirmation: true,
+        label: 'a',
+      );
+      final file = ResourceFileEdit(oldResource: uri, metadata: metadata);
+      final edit = WorkspaceEdit([text, file]);
+      expect(
+        [for (final change in edit.edits) change.metadata],
+        [null, metadata],
+      );
+      final options = file.options;
+      expect([
+        options.overwrite,
+        options.ignoreIfNotExists,
+        options.ignoreIfExists,
+        options.recursive,
+        options.copy,
+        options.folder,
+        options.skipTrashBin,
+      ], everyElement(isFalse));
+      expect((options.maxSize, options.contents), (null, null));
+    });
+
+    test('a change of a file is about one', () {
+      expect(ResourceFileEdit(newResource: uri).oldResource, isNull);
+      expect(ResourceFileEdit.new, throwsA(isA<AssertionError>()));
+    });
+
+    test('a provider can refuse to rename', () {
+      String read(RenameEdits? answer) => switch (answer) {
+        WorkspaceEdit(:final edits) => '${edits.length}',
+        Rejection(:final reason) => reason,
+        null => 'nothing',
+      };
+      String prepare(RenamePreparation preparation) => switch (preparation) {
+        RenameLocation(:final text) => text,
+        Rejection(:final reason) => reason,
+      };
+      expect(read(_Rename(const WorkspaceEdit([])).answer), '0');
+      expect(read(_Rename(const Rejection('no')).answer), 'no');
+      expect(read(_Rename(null).answer), 'nothing');
+      expect(prepare(const Rejection('no')), 'no');
+      expect(prepare(const RenameLocation(range: range, text: 'a')), 'a');
+      final IRenameProvider provider = _Rename(null);
+      expect(provider.resolveRenameLocation, isNull);
+    });
+  });
+
+  test('new names are only asked for by the user without a word', () {
+    expect(_NewNames().supportsAutomaticTrigger, isFalse);
+    expect(const NewSymbolName('a').isAiGenerated, isFalse);
+  });
+
+  group('CodeAction', () {
+    const edit = WorkspaceEdit([]);
+    const action = CodeAction(
+      title: 'title',
+      kind: HierarchicalKind('quickfix'),
+      edit: edit,
+      command: Command(id: 'a', title: 'A'),
+      diagnostics: [range],
+      ranges: [range, range],
+      isPreferred: true,
+      isAi: true,
+      disabledReason: 'no',
+    );
+
+    List<Object?> fields(CodeAction action) => [
+      action.title,
+      action.kind,
+      action.edit,
+      action.command,
+      action.diagnostics,
+      action.ranges,
+      action.isPreferred,
+      action.isAi,
+      action.disabledReason,
+    ];
+
+    test('keeps in a copy what is not new', () {
+      expect(fields(action.copyWith()), fields(action));
+      final other = WorkspaceEdit([
+        ResourceTextEdit(
+          ResourceUri.file('/a'),
+          const TextReplacement(range, ''),
+        ),
+      ]);
+      expect(
+        fields(action.copyWith(edit: other, diagnostics: const [])),
+        fields(action)
+          ..[2] = other
+          ..[4] = isEmpty,
+      );
+    });
+
+    test('has no flag without it', () {
+      expect(fields(const CodeAction(title: 'a')), [
+        'a',
+        null,
+        null,
+        null,
+        isEmpty,
+        isEmpty,
+        false,
+        false,
+        null,
+      ]);
+    });
+
+    test('a provider can leave out what is optional', () {
+      final ICodeActionProvider provider = _CodeActions();
+      expect(provider.extensionId, isNull);
+      expect(provider.providedCodeActionKinds, isNull);
+      expect(provider.documentation, isEmpty);
+      expect(provider.resolveCodeAction, isNull);
+      expect(
+        provider.getAdditionalMenuItems(
+          const CodeActionContext(trigger: .invoke),
+          const [action],
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  test('a formatter can leave out what is optional', () {
+    final IDocumentFormattingEditProvider formatter = _Formatter();
+    expect((formatter.extensionId, formatter.displayName), (null, null));
+    final IDocumentRangeFormattingEditProvider ranges = _RangeFormatter();
+    expect((ranges.extensionId, ranges.displayName), (null, null));
+    expect(ranges.provideDocumentRangesFormattingEdits, isNull);
+    expect(const FormattingEdits([]).eol, isNull);
   });
 
   test('a structural diff has the changes that it explains', () {

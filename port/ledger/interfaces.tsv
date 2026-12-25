@@ -424,6 +424,10 @@ src/vs/editor/common/languages.ts	InlineCompletionWarning	value	InlineCompletion
 src/vs/editor/common/languages.ts	IInlineCompletionHint	value	InlineCompletionHint	
 src/vs/editor/common/languages.ts	InlineCompletions	value	InlineCompletions	Only data. InlineCompletionResults can implement it, and then work out its items when they are read.
 src/vs/editor/common/languages.ts	InlineCompletionsProvider	contract	IInlineCompletionsProvider	All providers are contracts, as upstream has them for extensions. What is optional is in InlineCompletionsProviderDefaults.
+src/vs/editor/common/languages.ts	CodeAction	value	CodeAction	Only data, and does not change: the item of codeAction/common/types.ts takes a copy with the edit that comes later.
+src/vs/editor/common/languages.ts	CodeActionContext	value	CodeActionContext	
+src/vs/editor/common/languages.ts	CodeActionList	value	CodeActionList	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	CodeActionProvider	contract	ICodeActionProvider	All providers are contracts, as upstream has them for extensions. What is optional is in CodeActionProviderDefaults. No file in scope reads displayName.
 src/vs/editor/common/languages.ts	ParameterInformation	value	ParameterInformation	
 src/vs/editor/common/languages.ts	SignatureInformation	value	SignatureInformation	
 src/vs/editor/common/languages.ts	SignatureHelp	value	SignatureHelp	
@@ -455,6 +459,11 @@ src/vs/editor/common/languages.ts	StructuralDiff	value	StructuralDiff
 src/vs/editor/common/languages.ts	StructuralDiffResult	value	StructuralDiffResult	
 src/vs/editor/common/languages.ts	StructuralDiffProvider	contract	IStructuralDiffProvider	All providers are contracts, as upstream has them for extensions.
 src/vs/editor/common/languages.ts	TextEdit	merged	TextReplacement	The same range and text. eol comes with the providers that format a text, the only ones that give it.
+src/vs/editor/common/languages.ts	FormattingOptions	value	FormattingOptions	Only data. ITextModel.formattingOptions makes one from the options of the text.
+src/vs/editor/common/languages.ts	DocumentFormattingEditProvider	contract	IDocumentFormattingEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentFormattingEditProviderDefaults.
+src/vs/editor/common/languages.ts	DocumentRangeFormattingEditProvider	contract	IDocumentRangeFormattingEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentRangeFormattingEditProviderDefaults.
+src/vs/editor/common/languages.ts	OnTypeFormattingEditProvider	contract	IOnTypeFormattingEditProvider	All providers are contracts, as upstream has them for extensions. No file in scope reads extensionId.
+src/vs/editor/common/languages.ts	IInplaceReplaceSupportResult	value	InplaceReplaceSupportResult	
 src/vs/editor/common/languages.ts	ILink	value	DocumentLink	Only data. The class Link of getLinks.ts has the link and its provider.
 src/vs/editor/common/languages.ts	ILinksList	value	DocumentLinkList	A value with a dispose that does nothing. A provider that has something to free extends it. LinksList is the class of getLinks.ts.
 src/vs/editor/common/languages.ts	LinkProvider	contract	ILinkProvider	All providers are contracts, as upstream has them for extensions. What is optional is in LinkProviderDefaults.
@@ -467,6 +476,17 @@ src/vs/editor/common/languages.ts	SelectionRangeProvider	contract	ISelectionRang
 src/vs/editor/common/languages.ts	FoldingContext	omitted		It has no members.
 src/vs/editor/common/languages.ts	FoldingRangeProvider	contract	IFoldingRangeProvider	All providers are contracts, as upstream has them for extensions. What is optional is in FoldingRangeProviderDefaults.
 src/vs/editor/common/languages.ts	FoldingRange	value	FoldingRange	
+src/vs/editor/common/languages.ts	WorkspaceEditMetadata	value	WorkspaceEditMetadata	Only data. The icon is a ThemeIcon: no file in scope reads an address for it.
+src/vs/editor/common/languages.ts	WorkspaceFileEditOptions	value	WorkspaceFileEditOptions	
+src/vs/editor/common/languages.ts	IWorkspaceFileEdit	merged	ResourceFileEdit	The class of bulkEditService.ts has the same members, and stands beside WorkspaceEdit here.
+src/vs/editor/common/languages.ts	IWorkspaceTextEdit	merged	ResourceTextEdit	The class of bulkEditService.ts has the same members, and stands beside WorkspaceEdit here.
+src/vs/editor/common/languages.ts	WorkspaceEdit	value	WorkspaceEdit	Only data, and one of the answers of a rename provider.
+src/vs/editor/common/languages.ts	ICustomEdit	omitted		bulkEditService.ts throws for one, and no other file in scope makes or reads it.
+src/vs/editor/common/languages.ts	Rejection	value	Rejection	One of the answers of a rename provider, instead of a member that each answer can have.
+src/vs/editor/common/languages.ts	RenameLocation	value	RenameLocation	Only data, and one of the answers of a rename provider.
+src/vs/editor/common/languages.ts	RenameProvider	contract	IRenameProvider	All providers are contracts, as upstream has them for extensions. What is optional is in RenameProviderDefaults.
+src/vs/editor/common/languages.ts	NewSymbolName	value	NewSymbolName	
+src/vs/editor/common/languages.ts	NewSymbolNamesProvider	contract	INewSymbolNamesProvider	All providers are contracts, as upstream has them for extensions. What is optional is in NewSymbolNamesProviderDefaults.
 src/vs/editor/common/languages.ts	Command	value	Command	
 src/vs/editor/common/languages.ts	CodeLens	value	CodeLens	Only data. The editor writes range and command, as upstream. The third member, id, has no reader in the editor and is left out.
 src/vs/editor/common/languages.ts	CodeLensList	value	CodeLensList	A value with a dispose that does nothing. A provider that has something to free extends it.

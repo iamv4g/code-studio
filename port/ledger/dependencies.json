@@ -65,6 +65,7 @@
   "src/vs/base/common/platform.ts",
   "src/vs/base/common/strings.ts"
  ],
+ "src/vs/base/common/hierarchicalKind.ts": [],
  "src/vs/base/common/htmlContent.ts": [
   "src/vs/base/common/errors.ts",
   "src/vs/base/common/iconLabels.ts",
