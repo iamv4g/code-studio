@@ -29,7 +29,7 @@ interface Input {
  * wrong. Without any correction 1018 of 20000 inputs differ: 226 of those that keep the default height, nearly all of
  * which delete lines or remove a height, and 792 of the 2648 that change it.
  */
-function recompute(layout: LinesLayout): void {
+export function recompute(layout: LinesLayout): void {
 	const manager = layout['_lineHeightsManager'];
 	manager.getCustomLineHeights();
 	manager['_invalidIndex'] = 0;
@@ -41,7 +41,7 @@ function recompute(layout: LinesLayout): void {
  * with one for a deleted one too. Only then, in 216 of 20000 inputs, the last deleted line gets a height here, for this
  * moment.
  */
-function deleteLines(layout: LinesLayout, from: number, to: number): void {
+export function deleteLines(layout: LinesLayout, from: number, to: number): void {
 	const lines = layout.getCustomLineHeights().map(({ lineNumber }) => lineNumber);
 	const isWrong = lines.some(line => line >= from && line < to) && !lines.includes(to) && lines.some(line => line > to);
 	if (isWrong) {
