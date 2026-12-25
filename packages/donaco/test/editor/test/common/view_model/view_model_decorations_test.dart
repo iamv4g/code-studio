@@ -197,6 +197,18 @@ void main() {
     expect(lines.reads, [const Range(9, 1, 23, 11), const Range(14, 1, 18, 5)]);
   });
 
+  test('at no other border the text is asked again', () {
+    addPlain(const Range(18, 11, 18, 11), 'at the end of the line');
+    addPlain(const Range(16, 2, 16, 4), 'inside');
+    read(viewport(10, 16));
+    lines.reads.clear();
+    expect(read(viewport(13, 18)), ['inside', 'at the end of the line']);
+    expect(lines.reads, [viewport(7, 24)]);
+    // To the middle of a line, as when it is wrapped
+    expect(read(const Range(13, 1, 18, 5)), ['inside']);
+    expect(lines.reads, [viewport(7, 24)]);
+  });
+
   test('after an edit the lines read before are not used', () {
     addPlain(const Range(20, 1, 20, 2), 'a');
     read(viewport(10, 19));
