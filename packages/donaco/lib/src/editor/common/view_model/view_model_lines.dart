@@ -468,8 +468,8 @@ class ViewModelLinesFromProjectedModel({
 
   @override
   List<({int from, int to})> getVisibleLines(int from, int to) {
-    // Without `sync*`, which costs more than all else here: each time that the
-    // view scrolls, this is asked for, and nearly always for one group.
+    // A list and not `sync*`: this is asked for each time that the view scrolls,
+    // and nearly always gives one group.
     final result = <({int from, int to})>[];
     var start = _lines.findDownwards(from, isVisible: true, to: to);
     while (start != null) {
