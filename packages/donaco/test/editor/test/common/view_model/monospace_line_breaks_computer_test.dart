@@ -73,29 +73,32 @@ ModelLineProjectionData? wrap(
   WordBreak wordBreak = .normal,
   bool wrapOnEscapedLineFeeds = false,
   bool useTwoCells = false,
+  FontInfo? fontInfo,
   List<LineInjectedText>? injectedTexts,
   ModelLineProjectionData? previous,
 }) => (factory.createLineBreaksComputer(
   _Line(text, injectedTexts),
-  fontInfo: FontInfo(
-    pixelRatio: 1,
-    fontFamily: 'testFontFamily',
-    fontWeight: 'normal',
-    fontSize: 14,
-    fontFeatureSettings: '',
-    fontVariationSettings: '',
-    lineHeight: 19,
-    letterSpacing: 0,
-    isMonospace: true,
-    typicalHalfwidthCharacterWidth: halfwidth,
-    typicalFullwidthCharacterWidth: halfwidth * columnsForFullWidthChar,
-    canUseHalfwidthRightwardsArrow: true,
-    spaceWidth: halfwidth,
-    middotWidth: halfwidth,
-    wsmiddotWidth: halfwidth,
-    maxDigitWidth: halfwidth,
-    isTrusted: false,
-  ),
+  fontInfo:
+      fontInfo ??
+      FontInfo(
+        pixelRatio: 1,
+        fontFamily: 'testFontFamily',
+        fontWeight: 'normal',
+        fontSize: 14,
+        fontFeatureSettings: '',
+        fontVariationSettings: '',
+        lineHeight: 19,
+        letterSpacing: 0,
+        isMonospace: true,
+        typicalHalfwidthCharacterWidth: halfwidth,
+        typicalFullwidthCharacterWidth: halfwidth * columnsForFullWidthChar,
+        canUseHalfwidthRightwardsArrow: true,
+        spaceWidth: halfwidth,
+        middotWidth: halfwidth,
+        wsmiddotWidth: halfwidth,
+        maxDigitWidth: halfwidth,
+        isTrusted: false,
+      ),
   tabSize: 4,
   wrappingColumn: breakAfter,
   wrappingIndent: wrappingIndent,
@@ -1004,6 +1007,47 @@ void main() {
       );
     });
 
+    test('the columns of a font that was not measured yet', () {
+      const font = FontInfo.unknown();
+      final byLineFeed = wrap(
+        defaultFactory(),
+        r'"ab\ncd"',
+        20,
+        fontInfo: font,
+        wrapOnEscapedLineFeeds: true,
+      )!;
+      expect(byLineFeed.breakOffsets, [5, 8]);
+      expect(byLineFeed.breakOffsetsVisibleColumn, [5, 8]);
+      final withInjectedText = wrap(
+        defaultFactory(),
+        '\tfoo bar',
+        4,
+        fontInfo: font,
+        injectedTexts: const [
+          LineInjectedText(
+            ownerId: 0,
+            lineNumber: 1,
+            column: 3,
+            options: InjectedTextOptions(content: 'x'),
+            order: 0,
+          ),
+        ],
+      )!;
+      expect(withInjectedText.breakOffsets, [9]);
+      expect(withInjectedText.breakOffsetsVisibleColumn, [12]);
+      expect(
+        wrap(
+          defaultFactory(),
+          r'"漢\n漢"',
+          20,
+          fontInfo: font,
+          wrapOnEscapedLineFeeds: true,
+          useTwoCells: true,
+        )!.breakOffsetsVisibleColumn,
+        [5, 8],
+      );
+    });
+
     test('as many characters fit as there are columns', () {
       // 100 times 7.2 is less than the sum of 100 widths of 7.2.
       for (final text in ['a' * 100, 'aaa\t${'a' * 96}', '漢${'a' * 98}']) {
@@ -1024,23 +1068,41 @@ void main() {
         (8640, 12288),
         (8640, 8448),
         (1024, 1700),
+        (512, 768),
       ]) {
-        for (var count = 1; count < 40; count++) {
+        // 45 characters of 12288 are 64 columns of 8640, where a tab stops.
+        for (var count = 1; count < 100; count++) {
           for (final start in ['', 'a', '\u0001']) {
             // Of a tab size of 4
             final before =
                 (start == 'a' ? half : start.length * full) + count * full;
             final end = (before ~/ (4 * half) + 1) * 4 + 3;
-            ModelLineProjectionData? wrapAt(int column) => wrap(
-              defaultFactory(),
-              '$start${'漢' * count}\tabc',
-              column,
-              halfwidth: half / 1024,
-              columnsForFullWidthChar: full / half,
-              wordBreak: .keepAll,
-            );
-            expect(wrapAt(end), isNull, reason: '$half $full $count $start');
+            ModelLineProjectionData? wrapAt(int column, {String before = ''}) =>
+                wrap(
+                  defaultFactory(),
+                  '$before$start${'漢' * count}\tabc',
+                  column,
+                  halfwidth: half / 1024,
+                  columnsForFullWidthChar: full / half,
+                  wordBreak: .keepAll,
+                );
+            final reason = '$half $full $count $start';
+            expect(wrapAt(end), isNull, reason: reason);
             expect(wrapAt(end - 1)!.breakOffsetsVisibleColumn.last, end);
+
+            // The same in a line that goes on.
+            if (end > 8) {
+              const word = 'aaaaaaa ';
+              final length = word.length + start.length + count + 4;
+              final data = wrapAt(end, before: word)!;
+              expect(data.breakOffsets, [8, length], reason: reason);
+              expect(data.breakOffsetsVisibleColumn, [8, end + 8]);
+              expect(
+                wrapAt(end - 1, before: word)!.breakOffsets,
+                hasLength(3),
+                reason: reason,
+              );
+            }
           }
         }
       }

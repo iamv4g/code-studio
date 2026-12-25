@@ -82,7 +82,8 @@ class _WrappingCharacterClassifier(String breakBefore, String breakAfter)
 /// Rounds [width] to 24 bits, so that the width of any number of characters is
 /// exact. Else a line that is as wide as the window may be a bit too wide.
 ///
-/// Browsers and Flutter measure no finer.
+/// The widths that VS Code measures stay as they are: the width of 256
+/// characters is a whole number of pixels there.
 double _roundWidth(double width) => Float32List.fromList([width]).single;
 
 /// Stands for a line that is not of the kind that can be wrapped faster.
@@ -120,7 +121,7 @@ class _MonospaceLineBreaksComputer(
   /// The width of a full-width character: exactly two cells when these are
   /// forced into two monospace cells, otherwise the one measured from the font.
   final double _fullwidthPixels = useTwoCells
-      ? 2 * _roundWidth(fontInfo.typicalHalfwidthCharacterWidth)
+      ? 2 * _widthOfColumn(fontInfo)
       : _roundWidth(fontInfo.typicalFullwidthCharacterWidth);
   final double _fullwidthColumns = useTwoCells
       ? 2
@@ -129,12 +130,12 @@ class _MonospaceLineBreaksComputer(
 
   final List<int> _lineNumbers = [];
 
-  /// Without a measured font any width will do, because no line is wrapped for
-  /// its width then.
+  /// Without a measured font any width but 0 will do: no line is wrapped for its
+  /// width then, but its columns are counted in this one.
   static double _widthOfColumn(FontInfo fontInfo) =>
       fontInfo.typicalHalfwidthCharacterWidth > 0
       ? _roundWidth(fontInfo.typicalHalfwidthCharacterWidth)
-      : fontInfo.fontSize;
+      : 1;
 
   @override
   void addRequest(
