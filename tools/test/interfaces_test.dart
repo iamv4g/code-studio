@@ -96,6 +96,7 @@ typedef Callback = void Function();
       Map<String, InterfaceUse>? uses,
       List<InterfaceRow> rows = const [],
       Map<String, Map<String, DartKind>> declarations = const {},
+      Namesakes namesakes = const {},
     }) => checkInterfaces(
       units: [
         Unit(upstream: 'a.ts', package: 'p', status: status, dart: 'a.dart'),
@@ -112,6 +113,7 @@ typedef Callback = void Function();
       },
       rows: rows,
       declarations: declarations,
+      namesakes: namesakes,
     );
 
     InterfaceRow row(
@@ -206,6 +208,32 @@ typedef Callback = void Function();
       expect(
         renamed({'A': DartKind.value, 'IA': DartKind.value}).single,
         contains('a.dart declares IA'),
+      );
+    });
+
+    test('accepts the old name only for a class of its own upstream file', () {
+      List<String> renamed(String path, Namesakes namesakes) => check(
+        uses: {'Edit': data},
+        rows: [row(.value, name: 'Edit', dart: 'Change', reason: 'why')],
+        declarations: {
+          'a.dart': {'Change': .value},
+          path: {'Edit': .value, if (path == 'a.dart') 'Change': .value},
+        },
+        namesakes: namesakes,
+      );
+      const inB = {
+        'b.ts': {'Edit'},
+      };
+      expect(renamed('b.dart', inB), isEmpty);
+      // Nobody owns the name, or not this file, or it is another name.
+      expect(renamed('b.dart', {}).single, contains('b.dart declares Edit'));
+      expect(renamed('c.dart', inB).single, contains('c.dart declares Edit'));
+      expect(renamed('a.dart', inB).single, contains('a.dart declares Edit'));
+      expect(
+        renamed('b.dart', {
+          'b.ts': {'Other'},
+        }).single,
+        contains('b.dart declares Edit'),
       );
     });
 

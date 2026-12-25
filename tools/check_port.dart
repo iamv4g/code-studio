@@ -70,6 +70,7 @@ void main() {
       uses: readInterfaceUses(),
       rows: interfaces,
       declarations: declarations,
+      namesakes: readNamesakes(),
     ),
   );
   final open = interfaces.where((r) => r.decision == InterfaceDecision.open);

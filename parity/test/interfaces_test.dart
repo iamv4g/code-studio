@@ -48,7 +48,8 @@ export class Ignored implements IRun { run() {} name = ''; callback = () => {} }
 ''');
       write(
         'main.ts',
-        "export * from './use.js'; export * from './skipped.js';",
+        "export * from './use.js'; export * from './skipped.js'; "
+            'export class IRun {} export class Other {}',
       );
 
       final process = await Process.start('node', ['interfaces.mjs']);
@@ -63,7 +64,12 @@ export class Ignored implements IRun { run() {} name = ''; callback = () => {} }
       );
       await process.stdin.close();
       expect(await process.exitCode, 0, reason: await errors);
-      final result = jsonDecode(await output) as Map<String, Object?>;
+      final written = jsonDecode(await output) as Map<String, Object?>;
+      final result = written['interfaces']! as Map<String, Object?>;
+      // Range and Other have the name of no interface.
+      expect(written['namesakes'], {
+        'main.ts': ['IRun'],
+      });
       expect(result['main.ts'], isEmpty);
       expect(result['range.ts'], {
         'IRange': {

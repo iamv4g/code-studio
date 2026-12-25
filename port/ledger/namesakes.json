@@ -1,0 +1,20 @@
+{
+ "src/vs/editor/browser/editorExtensions.ts": [
+  "Command"
+ ],
+ "src/vs/editor/common/core/edits/textEdit.ts": [
+  "TextEdit"
+ ],
+ "src/vs/editor/common/languages.ts": [
+  "Token"
+ ],
+ "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/tokenizer.ts": [
+  "Token"
+ ],
+ "src/vs/editor/contrib/suggest/browser/suggest.ts": [
+  "CompletionItem"
+ ],
+ "src/vs/editor/contrib/suggest/browser/suggestController.ts": [
+  "SuggestController"
+ ]
+}

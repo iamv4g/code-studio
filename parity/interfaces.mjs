@@ -41,6 +41,9 @@ for (const file of inScope) {
 /** symbol -> what is known about the interface */
 const interfaces = new Map();
 
+/** path -> the names of the classes that the file declares at its top */
+const classes = new Map();
+
 function visit(file, callback) {
   const walk = (node) => {
     callback(node, file);
@@ -55,6 +58,12 @@ const resolve = (symbol) =>
     : symbol;
 
 for (const path of units) {
+  classes.set(
+    path,
+    program.getSourceFile(absolute(path)).statements
+      .filter((node) => ts.isClassDeclaration(node) && node.name)
+      .map((node) => node.name.text),
+  );
   visit(program.getSourceFile(absolute(path)), (node) => {
     if (!ts.isInterfaceDeclaration(node)) return;
     const symbol = checker.getSymbolAtLocation(node.name);
@@ -195,4 +204,14 @@ for (const { path, name, implementers, pair, others, ...counts } of interfaces.v
     others: places(others),
   };
 }
-process.stdout.write(JSON.stringify(result));
+// A class that merges with an interface of its own file is that interface.
+const names = new Set([...interfaces.values()].map(({ name }) => name.split('.').at(-1)));
+const namesakes = Object.fromEntries(
+  [...classes]
+    .map(([path, own]) => [
+      path,
+      sorted(own.filter((name) => names.has(name) && !(name in result[path]))),
+    ])
+    .filter(([, own]) => own.length > 0),
+);
+process.stdout.write(JSON.stringify({ interfaces: result, namesakes }));
