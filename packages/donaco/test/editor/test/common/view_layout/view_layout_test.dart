@@ -320,19 +320,29 @@ void main() {
   });
 
   test('an editor that is narrower than its margin shows nothing', () {
-    create(
-      EditorOptions(lineDecorationsWidth: const .pixels(50)).validate().compute(
-        EnvironmentalOptions(
-          outerWidth: 20,
-          outerHeight: 100,
-          fontInfo: createTestFontInfo(lineHeight: 10),
-          emptySelectionClipboard: true,
-        ),
-      ),
-    );
-    expect(configuration.options.get(.layoutInfo).contentWidth, isNegative);
-    expect(layout.currentViewport.width, 0);
-    expect(layout.scrollWidth, 0);
+    final narrow = EditorOptions(lineDecorationsWidth: const .pixels(50))
+        .validate()
+        .compute(
+          EnvironmentalOptions(
+            outerWidth: 20,
+            outerHeight: 100,
+            fontInfo: createTestFontInfo(lineHeight: 10),
+            emptySelectionClipboard: true,
+          ),
+        );
+    expect(narrow.get(.layoutInfo).contentWidth, isNegative);
+    void expectNothing() {
+      expect(layout.currentViewport.width, 0);
+      expect(layout.scrollWidth, 0);
+    }
+
+    create(narrow);
+    expectNothing();
+    // One that becomes narrow
+    create(compute(options()));
+    expect(layout.currentViewport.width, isPositive);
+    change(narrow);
+    expectNothing();
   });
 
   test('inserted and deleted lines count after onHeightMaybeChanged', () {

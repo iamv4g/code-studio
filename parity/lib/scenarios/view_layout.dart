@@ -75,7 +75,7 @@ Map<String, Object?> _generate(Rng rng) {
   int line() => 1 + rng.below(lineCount);
 
   List<Object?> operation() {
-    switch (rng.below(16)) {
+    switch (rng.below(17)) {
       case 0:
         return [
           'options',
@@ -126,13 +126,13 @@ Map<String, Object?> _generate(Rng rng) {
           rng.below(lineCount + 1),
           rng.below(3) == 0 ? null : rng.below(100),
         ];
-      case 7:
+      case 7 || 8:
         return ['maxLineWidth', rng.below(4000) / 4];
-      case 8:
-        return ['overlayWidth', rng.below(4000) / 4];
       case 9:
+        return ['overlayWidth', rng.below(4000) / 4];
+      case 10:
         return ['delta', position() / 10, position() / 10];
-      case 10 || 11 || 12:
+      case 11 || 12 || 13:
         return [
           'scroll',
           rng.below(3) == 0 ? 1 : 0,
@@ -155,7 +155,7 @@ Map<String, Object?> _generate(Rng rng) {
     'height': height,
     'lineHeight': lineHeight,
     'typicalWidth': (20 + rng.below(40)) / 4,
-    'operations': [for (var i = 1 + rng.below(14); i > 0; i--) operation()],
+    'operations': [for (var i = 1 + rng.below(15); i > 0; i--) operation()],
     'offsets': [for (var i = 0; i < 3; i++) (rng.below(12000) - 400) / 2],
     'line': line(),
   };
