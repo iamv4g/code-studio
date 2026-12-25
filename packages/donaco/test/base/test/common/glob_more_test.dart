@@ -120,6 +120,15 @@ void main() {
       check(ignoreCase: true, {
         ('**/*.{ts,js}', 'b.TS'): true,
         ('**/*.{ts,js}', 'b.T'): false,
+        ('**/*.{ts,js}', 'b.ta'): false,
+        ('**/*.{ts,js}', 's'): false,
+        // The Kelvin sign is a k for a comparison of texts in lower case, but
+        // not for a regular expression.
+        ('**/*.{k,mk}', 'x.K'): true,
+        ('**/*.{k,mk}', 'x.\u212a'): false,
+        ('**/k*', '\u212a'): false,
+        ('**/k', '\u212a'): true,
+        ('**/*.k', 'x.\u212a'): true,
       });
     });
 

@@ -20,8 +20,8 @@ import 'strings.dart';
 ///   `example.0`)
 ///
 /// A `/` in the pattern also stands for a `\` of the path. Only on Linux and
-/// macOS it does not in a plain path such as `folder/file.txt`, also with `**/`
-/// before it.
+/// macOS it does not in a plain path such as `folder/file.txt` or
+/// `**/folder/file.txt`.
 ///
 /// Keep an object that is used again: it keeps what it made of the pattern.
 class GlobPattern(
@@ -157,7 +157,9 @@ _Matcher _parse(String pattern, {required bool ignoreCase}) {
   if (_anyFileWithOneEnd.firstMatch(pattern) case final match?
       when pattern.length < _Program._maxLength ~/ 4) {
     final ends = [for (final end in match[1]!.split(',')) '.$end'];
-    return (path) => ends.any((end) => endsWith(path, end));
+    return (path) => ends.any(
+      (end) => ignoreCase ? _endsWithFolded(path, end) : path.endsWith(end),
+    );
   }
   if (_anyWithName.firstMatch(pattern) case final match?) {
     final name = match[1]!;
@@ -258,6 +260,21 @@ int _foldCase(int code) {
   return upper.length == 1 && upper.codeUnitAt(0) >= 128
       ? upper.codeUnitAt(0)
       : code;
+}
+
+/// Whether [path] ends with [end] without regard to case. `endsWithIgnoreCase`
+/// also takes the Kelvin sign for a `k`.
+bool _endsWithFolded(String path, String end) {
+  final start = path.length - end.length;
+  if (start < 0) {
+    return false;
+  }
+  for (var i = 0; i < end.length; i++) {
+    if (_foldCase(path.codeUnitAt(start + i)) != _foldCase(end.codeUnitAt(i))) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /// What an instruction of a [_Program] does. Those that take a character go on

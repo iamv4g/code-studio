@@ -102,7 +102,7 @@ class GlobScenario extends Scenario {
         final word = _pick(rng, words);
         final other = _pick(rng, words);
         final folders = _folders(rng);
-        return switch (rng.below(9)) {
+        final (pattern, path) = switch (rng.below(9)) {
           0 => ('**/*.$word', '$folders$other.$word'),
           1 => ('**/$word/', '$folders$word'),
           2 => ('{**/$other,**/*.$word,**/x/}', '$folders$other.$word'),
@@ -113,6 +113,11 @@ class GlobScenario extends Scenario {
           7 => ('$other/$word/ x', '$other${_separator(rng)}$word\\ x'),
           _ => ('{$other/$word,( \\$word/}', '( \\$word'),
         };
+        // The Kelvin sign is a k for some of the forms.
+        return (
+          pattern,
+          rng.below(4) == 0 ? path.replaceAll('K', '\u212a') : path,
+        );
       case 3:
         return _parts(rng, depth: 1);
       default:

@@ -385,7 +385,7 @@ src/vs/base/common/glob.ts	IGlobOptions	omitted		Its only field that a file in s
 src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfo	value	NotebookInfo	
 src/vs/base/common/glob.ts	IExpression	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
 src/vs/base/common/glob.ts	SiblingClause	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
-src/vs/base/common/glob.ts	IGlobOptionsInternal	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
+src/vs/base/common/glob.ts	IGlobOptionsInternal	omitted		Internal: the functions that compare with or without case. In Dart they are local functions of _parse.
 src/vs/base/common/glob.ts	ParsedStringPattern	omitted		Belongs to a part of glob.ts that is not ported: the collection of basenames in an expression.
 src/vs/base/common/glob.ts	ParsedExpressionPattern	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
 src/vs/base/common/glob.ts	IParsedExcludeExpression	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
