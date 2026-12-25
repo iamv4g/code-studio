@@ -173,6 +173,9 @@ List<LineRangeMapping> _computeUnchangedMoves(
   final modifiedSet = LineRangeSet();
   final originalSet = LineRangeSet();
   for (final mapping in possibleMappings) {
+    if (!timeout.isValid) {
+      break;
+    }
     final delta = mapping.modifiedStart - mapping.originalStart;
     final modifiedSections = modifiedSet.subtractFrom(
       LineRange.ofLength(mapping.modifiedStart, mapping.length),
@@ -224,6 +227,9 @@ List<LineRangeMapping> _computeUnchangedMoves(
   }
 
   for (final (i, LineRangeMapping(:original, :modified)) in moves.indexed) {
+    if (!timeout.isValid) {
+      break;
+    }
     final firstOriginal = findLastMonotonous(
       changes,
       (c) => c.original.startLineNumber <= original.startLineNumber,
@@ -260,7 +266,7 @@ List<LineRangeMapping> _computeUnchangedMoves(
     );
     LineRange linesBefore(LineRange range) =>
         LineRange(range.startLineNumber - above, range.startLineNumber);
-    originalSet.addRange(linesBefore(original));
+    // In the original text no later move comes here: this one is between them.
     modifiedSet.addRange(linesBefore(modified));
 
     final below = extend(
