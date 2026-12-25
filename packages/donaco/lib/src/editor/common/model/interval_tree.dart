@@ -61,6 +61,10 @@ class IntervalNode(final String id, var int start, var int end) {
   bool _affectsFont = false;
   bool _collapseOnReplaceEdit = false;
 
+  /// Whether the node goes or comes with changes that its tree does not have
+  /// yet.
+  bool isInChanges = false;
+
   int cachedVersionId = 0;
   int cachedAbsoluteStart = start;
   int cachedAbsoluteEnd = end;
@@ -465,6 +469,31 @@ class IntervalTree {
     _deltaAbove(node);
     _delete(node);
     _normalizeDeltaIfNecessary();
+  }
+
+  /// Whether no node comes before the one on its left.
+  bool get isInOrder {
+    final sentinel = kSentinel;
+    var lastStart = -kMaxSafeInteger;
+    var lastEnd = -kMaxSafeInteger;
+    bool visit(IntervalNode node, int delta) {
+      if (node == sentinel) {
+        return true;
+      }
+      if (!visit(node.left, delta)) {
+        return false;
+      }
+      final start = node.start + delta;
+      final end = node.end + delta;
+      if (intervalCompare(lastStart, lastEnd, start, end) > 0) {
+        return false;
+      }
+      lastStart = start;
+      lastEnd = end;
+      return visit(node.right, delta + node.delta);
+    }
+
+    return visit(root, 0);
   }
 
   /// Takes the nodes out for which [leaves] is true, and returns the others in

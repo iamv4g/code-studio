@@ -1538,35 +1538,20 @@ class TextModel({
     List<ModelDeltaDecoration> newDecorations, {
     bool suppressEvents = false,
   }) {
-    var batch = _decorationsTrees.batchFor(
-      oldIds.length,
-      newDecorations.length,
-      of: _decorations.length,
-    );
     var nextOldId = 0;
     IntervalNode? takeOldNode() {
       while (nextOldId < oldIds.length) {
         final node = _decorations[oldIds[nextOldId++]];
         if (node != null) {
-          if (batch case final started? when started.hasTaken(node)) {
-            // An id is there twice, and the node has to be at its new place now.
-            started.apply();
-            batch = null;
-          }
           if (node.options._affectsLines) {
             _recordAffected(
               ownerId,
-              node.id,
-              node.options,
+              node,
               _decorationsTrees.rangeOf(node),
               null,
             );
           }
-          if (batch case final batch?) {
-            batch.take(node);
-          } else {
-            _decorationsTrees.delete(node);
-          }
+          _decorationsTrees.delete(node);
           if (!suppressEvents) {
             _onDidChangeDecorations.checkAffectedAndFire(node.options);
           }
@@ -1582,21 +1567,20 @@ class TextModel({
     }
 
     _onDidChangeDecorations.beginDeferredEmit();
+    _decorationsTrees.beginChanges(
+      leaving: oldIds.length,
+      coming: newDecorations.length,
+      of: _decorations.length,
+    );
     try {
       final result = <String>[];
       for (final ModelDeltaDecoration(:range, :options) in newDecorations) {
         final node = (takeOldNode() ?? createNode())..ownerId = ownerId;
-        final validRange = _place(node, range, options, batch);
+        _place(node, range, options);
         if (!suppressEvents) {
           _onDidChangeDecorations.checkAffectedAndFire(options);
         }
-        _recordAffected(
-          ownerId,
-          node.id,
-          options,
-          validRange,
-          options.lineHeight,
-        );
+        _recordAffected(ownerId, node, node.range!, options.lineHeight);
         result.add(node.id);
       }
       for (var node = takeOldNode(); node != null; node = takeOldNode()) {
@@ -1604,47 +1588,40 @@ class TextModel({
       }
       return result;
     } finally {
-      batch?.apply();
+      _decorationsTrees.endChanges();
       _onDidChangeDecorations.endDeferredEmit();
     }
   }
 
-  /// Inserts [node], which is in no tree, at [range], or leaves that to [batch].
-  /// Returns the range in the text.
-  Range _place(
-    IntervalNode node,
-    Range range,
-    ModelDecorationOptions options, [
-    _DecorationsBatch? batch,
-  ]) {
+  /// Inserts [node], which is in no tree, at [range].
+  void _place(IntervalNode node, Range range, ModelDecorationOptions options) {
     final validRange = _clampRange(range);
     final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
         validRange;
     final start = _buffer.getOffsetAt(startLineNumber, startColumn);
-    final end = startLineNumber == endLineNumber
-        ? start + endColumn - startColumn
-        : _buffer.getOffsetAt(endLineNumber, endColumn);
-    if (batch != null) {
-      batch.put(node, start, end, validRange, options);
-    } else {
-      node
-        ..reset(start, end, versionId: _versionId, range: validRange)
-        ..options = options;
-      _decorationsTrees.insert(node);
-    }
-    return validRange;
+    node
+      ..reset(
+        start,
+        startLineNumber == endLineNumber
+            ? start + endColumn - startColumn
+            : _buffer.getOffsetAt(endLineNumber, endColumn),
+        versionId: _versionId,
+        range: validRange,
+      )
+      ..options = options;
+    _decorationsTrees.insert(node);
   }
 
-  /// Notes the lines on which the view changes when a decoration comes to or goes
+  /// Notes the lines on which the view changes when [node] comes to or goes
   /// from [range]. For its options before a change, give [oldOptions] too.
   void _recordAffected(
     int ownerId,
-    String id,
-    ModelDecorationOptions options,
+    IntervalNode node,
     Range range,
     double? newLineHeight, [
     ModelDecorationOptions? oldOptions,
   ]) {
+    final options = node.options;
     if (options.after != null || oldOptions?.after != null) {
       _onDidChangeDecorations.injectedTextLines.add(range.endLineNumber);
     }
@@ -1655,7 +1632,7 @@ class TextModel({
       _onDidChangeDecorations.recordLineHeight(
         LineHeightChangingDecoration(
           ownerId: ownerId,
-          decorationId: id,
+          decorationId: node.id,
           lineNumber: range.startLineNumber,
           lineHeight: newLineHeight,
         ),
@@ -1665,7 +1642,7 @@ class TextModel({
       _onDidChangeDecorations.recordFont(
         LineFontChangingDecoration(
           ownerId: ownerId,
-          decorationId: id,
+          decorationId: node.id,
           lineNumber: range.startLineNumber,
         ),
       );
@@ -1679,18 +1656,12 @@ class TextModel({
     }
     final options = node.options;
     if (options._affectsLines) {
-      _recordAffected(
-        ownerId,
-        id,
-        options,
-        _decorationsTrees.rangeOf(node),
-        null,
-      );
+      _recordAffected(ownerId, node, _decorationsTrees.rangeOf(node), null);
     }
     _decorationsTrees.delete(node);
     _place(node, range, options);
     _onDidChangeDecorations.checkAffectedAndFire(options);
-    _recordAffected(ownerId, id, options, node.range!, options.lineHeight);
+    _recordAffected(ownerId, node, node.range!, options.lineHeight);
   }
 
   void _changeDecorationOptions(
@@ -1729,8 +1700,7 @@ class TextModel({
     if (oldOptions._affectsLines || options._affectsLines) {
       _recordAffected(
         ownerId,
-        id,
-        options,
+        node,
         _decorationsTrees.rangeOf(node),
         options.lineHeight,
         oldOptions,
@@ -2102,68 +2072,50 @@ extension on ModelDecorationOptions {
       : .other;
 }
 
-/// How many decorations have to come and go for a [_DecorationsBatch], in all
-/// and for each one that stays. With fewer it is slower, see
+/// How many decorations have to go and come, together and for each one that
+/// stays, so that one pass through the trees is faster than to change them for
+/// each. A decoration that is replaced counts twice. The numbers are in
 /// port/notes/speed.md.
-const _kMinBatch = 100;
-const _kMinBatchForEachOther = 3;
+const _kMinChanges = 100;
+const _kMinChangesForEachOther = 3;
 
-/// Many decorations that go and come. The trees stay as they are up to [apply],
-/// which changes each of them in one pass.
-class _DecorationsBatch(final _DecorationsTrees _trees) {
-  /// The version of a node that was taken. A text never has it.
-  static const _taken = -1;
-
-  final _nodes = <IntervalNode>[];
-  final _starts = <int>[];
-  final _ends = <int>[];
-  final _ranges = <Range>[];
-  final _options = <ModelDecorationOptions>[];
+/// Many decorations that go and come. The [_trees] stay as they are up to
+/// [apply], which changes each of them in one pass.
+class _ManyChanges(final List<IntervalTree> _trees) {
+  final _coming = [for (final _ in _DecorationKind.values) <IntervalNode>[]];
   final _isChanged = [for (final _ in _DecorationKind.values) false];
 
-  /// Takes [node] out of its tree.
-  void take(IntervalNode node) {
-    node.cachedVersionId = _taken;
+  /// Takes [node] out of its tree. From now on it can have another place and
+  /// other options: the trees only need its links and its delta.
+  void delete(IntervalNode node) {
+    node.isInChanges = true;
     _isChanged[node.options._kind.index] = true;
   }
 
-  bool hasTaken(IntervalNode node) => node.cachedVersionId == _taken;
-
-  /// Puts [node], which is new or was taken, at its new place.
-  void put(
-    IntervalNode node,
-    int start,
-    int end,
-    Range range,
-    ModelDecorationOptions options,
-  ) {
-    _nodes.add(node);
-    _starts.add(start);
-    _ends.add(end);
-    _ranges.add(range);
-    _options.add(options);
-    _isChanged[options._kind.index] = true;
+  /// Puts [node] into the tree for its options.
+  void insert(IntervalNode node) {
+    node.isInChanges = true;
+    final kind = node.options._kind.index;
+    _coming[kind].add(node);
+    _isChanged[kind] = true;
   }
 
   void apply() {
-    final trees = _trees._trees;
+    // A node can leave one tree and come to another.
     final staying = [
-      for (final (i, isChanged) in _isChanged.indexed)
-        if (isChanged) trees[i].takeApart(hasTaken) else const <IntervalNode>[],
+      for (final (kind, isChanged) in _isChanged.indexed)
+        isChanged
+            ? _trees[kind].takeApart((node) => node.isInChanges)
+            : const <IntervalNode>[],
     ];
-    final coming = [for (final _ in trees) <IntervalNode>[]];
-    final versionId = _trees._model._versionId;
-    for (var i = 0; i < _nodes.length; i++) {
-      final options = _options[i];
-      coming[options._kind.index].add(
-        _nodes[i]
-          ..reset(_starts[i], _ends[i], versionId: versionId, range: _ranges[i])
-          ..options = options,
-      );
-    }
-    for (final (i, isChanged) in _isChanged.indexed) {
+    for (final (kind, isChanged) in _isChanged.indexed) {
       if (isChanged) {
-        trees[i].build(_merge(staying[i], coming[i]));
+        for (final node in _coming[kind]) {
+          node
+            ..isInChanges = false
+            ..maxEnd = node.end;
+        }
+        _trees[kind].build(_merge(staying[kind], _coming[kind]));
       }
     }
   }
@@ -2200,27 +2152,70 @@ class _DecorationsBatch(final _DecorationsTrees _trees) {
 
 /// The decorations of [_model] by the place of their ranges in the text.
 class _DecorationsTrees(final TextModel _model) {
-  final _trees = [for (final _ in _DecorationKind.values) IntervalTree()];
+  final _allTrees = [for (final _ in _DecorationKind.values) IntervalTree()];
+
+  /// The changes since [beginChanges] that the trees do not have yet.
+  _ManyChanges? _changes;
+
+  /// Whether the nodes of all trees are in their order. Another line ending can
+  /// change that, as in upstream. Then the place of a new node depends on the
+  /// form of its tree.
+  bool _isInOrder = true;
+
+  /// The trees with all changes.
+  List<IntervalTree> get _trees {
+    endChanges();
+    return _allTrees;
+  }
+
+  /// Has to be called before [leaving] of the [of] decorations are deleted and
+  /// [coming] are inserted. If they are many, the trees change only with
+  /// [endChanges], or when somebody asks for them.
+  void beginChanges({
+    required int leaving,
+    required int coming,
+    required int of,
+  }) {
+    endChanges();
+    final count = leaving + coming;
+    if (_isInOrder &&
+        count >= _kMinChanges &&
+        count >= _kMinChangesForEachOther * (of - leaving)) {
+      _changes = _ManyChanges(_allTrees);
+    }
+  }
+
+  void endChanges() {
+    if (_changes case final changes?) {
+      _changes = null;
+      changes.apply();
+    }
+  }
 
   IntervalTree _treeOf(IntervalNode node) => _trees[node.options._kind.index];
 
-  void insert(IntervalNode node) => _treeOf(node).insert(node);
+  void insert(IntervalNode node) {
+    if (_changes case final changes?) {
+      changes.insert(node);
+    } else {
+      _treeOf(node).insert(node);
+    }
+  }
 
-  void delete(IntervalNode node) => _treeOf(node).delete(node);
-
-  /// Returns a batch when [leaving] of the [of] decorations go and [coming]
-  /// come, or null if it is faster to change the trees for each of them.
-  _DecorationsBatch? batchFor(int leaving, int coming, {required int of}) {
-    final changes = leaving + coming;
-    return changes >= _kMinBatch &&
-            changes >= _kMinBatchForEachOther * (of - leaving)
-        ? _DecorationsBatch(this)
-        : null;
+  void delete(IntervalNode node) {
+    if (_changes case final changes? when !node.isInChanges) {
+      changes.delete(node);
+    } else {
+      // Also for a node that has been inserted since [beginChanges], as when an
+      // id is there twice: that one must be in its tree first.
+      _treeOf(node).delete(node);
+    }
   }
 
   Range rangeOf(IntervalNode node) {
     if (node.cachedVersionId != _model._versionId) {
-      _treeOf(node).resolveNode(node, _model._versionId);
+      // The deltas do not change before [endChanges].
+      _allTrees[node.options._kind.index].resolveNode(node, _model._versionId);
     }
     return _cachedRangeOf(node);
   }
@@ -2337,6 +2332,7 @@ class _DecorationsTrees(final TextModel _model) {
           ..recomputeMaxEnd();
       }
     }
+    _isInOrder = _trees.every((tree) => tree.isInOrder);
   }
 }
 

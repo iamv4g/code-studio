@@ -2161,26 +2161,161 @@ void main() {
         expect(
           () => many.deltaDecorations(
             manyIds,
-            _FailingList([...moved(50)], length: 120),
+            _LazyList(
+              120,
+              (i) => i < 50 ? moved(50).elementAt(i) : throw StateError('$i'),
+            ),
           ),
           throwsStateError,
         );
         oneByOne(single, singleIds, [...moved(50)], deletesTheRest: false);
         expect(read(many), read(single));
       });
+
+      test('when the model is read, edited and changed in the middle', () {
+        for (final what in <Object? Function(TextModel, String)>[
+          (model, id) => model.getDecorationRange(id),
+          (model, id) => model.getDecorationOptions(id),
+          (model, _) => model.getAllDecorations().length,
+          (model, _) => model.getLineDecorations(3).length,
+          (model, id) => model.changeDecorations((accessor) {
+            accessor.changeDecoration(id, const Range(5, 1, 6, 2));
+            return 'moved';
+          }),
+          (model, id) => model.changeDecorations((accessor) {
+            accessor.changeDecorationOptions(id, kinds[1]);
+            return 'changed';
+          }),
+          (model, _) {
+            model.applyEdits([
+              const SingleEditOperation(range: Range(2, 3, 3, 1), text: 'x'),
+            ]);
+            return null;
+          },
+          (model, _) {
+            model.setEol(.crlf);
+            return null;
+          },
+        ]) {
+          final (many, _) = createAndListen();
+          final (single, _) = createAndListen();
+          final seen = <(int, Object?)>[];
+          List<ModelDeltaDecoration> decorations(
+            TextModel model,
+            List<String> ids,
+          ) => _LazyList(150, (i) {
+            // before and behind the place of the change
+            if (ids.isNotEmpty && i % 40 == 20) {
+              seen.add((i, what(model, ids[i - 5])));
+              seen.add((i, what(model, ids[i + 5])));
+            }
+            return ModelDeltaDecoration(
+              range: Range(i ~/ 4 + 1, 1 + i % 3, i ~/ 4 + 1, 3 + ids.length),
+              options: kinds[(i + ids.length) % 4],
+            );
+          });
+          final manyIds = many.deltaDecorations([], decorations(many, []));
+          many.deltaDecorations(manyIds, decorations(many, manyIds));
+          final manySeen = [...seen];
+          seen.clear();
+          final singleIds = single.deltaDecorations(
+            [],
+            decorations(single, []),
+          );
+          oneByOne(single, singleIds, decorations(single, singleIds));
+          expect(manySeen, seen);
+          expect(seen, hasLength(8));
+          expect(read(many), read(single));
+          expect(many.getValue(), single.getValue());
+        }
+      });
+
+      test('when a listener reads them', () {
+        final decorations = [
+          for (var i = 0; i < 120; i++)
+            ModelDeltaDecoration(
+              range: Range(i ~/ 4 + 1, 1, i ~/ 4 + 1, 3),
+              options: kinds[i % 4],
+            ),
+        ];
+        final [many, single] = [
+          for (final change in [
+            (
+              TextModel model,
+              List<String> ids,
+              List<ModelDeltaDecoration> it,
+            ) => model.deltaDecorations(ids, it),
+            oneByOne,
+          ])
+            () {
+              final (model, _) = createAndListen();
+              final seen = <Object?>[];
+              final listener = model.onDidChangeDecorations.listen(
+                (_) => seen.add(read(model)),
+              );
+              addTearDown(listener.dispose);
+              change(model, change(model, [], decorations), []);
+              return seen;
+            }(),
+        ];
+        expect(many, single);
+        expect(many.first, hasLength(120));
+        expect(many.last, isEmpty);
+      });
+
+      test('when another line ending has changed their order', () {
+        TextModel make() {
+          final model = create('abcdefgh\r\n${'line\r\n' * 5}');
+          ModelDeltaDecoration decoration(Range range) => ModelDeltaDecoration(
+            range: range,
+            options: ModelDecorationOptions(
+              description: 'test',
+              className: '$range',
+              stickiness: .neverGrowsWhenTypingAtEdges,
+            ),
+          );
+          model
+            ..deltaDecorations([], [
+              decoration(const Range(1, 4, 6, 1)),
+              decoration(const Range(1, 5, 1, 6)),
+              decoration(const Range(3, 1, 3, 2)),
+            ])
+            // The first one starts between the two characters of a line ending
+            // after that.
+            ..applyEdits([
+              const SingleEditOperation(
+                range: Range(1, 1, 1, 9),
+                text: 'xy\r\nz1234',
+              ),
+            ])
+            ..setEol(.lf);
+          return model;
+        }
+
+        final many = make();
+        final single = make();
+        final decorations = [
+          for (var i = 0; i < 120; i++)
+            ModelDeltaDecoration(
+              range: i == 0 ? const Range(2, 1, 2, 4) : const Range(5, 1, 5, 2),
+              options: kinds[0],
+            ),
+        ];
+        many.deltaDecorations([], decorations);
+        oneByOne(single, [], decorations);
+        expect(read(many), read(single));
+      });
     });
   });
 }
 
-/// Says that it has more elements than it can give.
-class _FailingList(
-  final List<ModelDeltaDecoration> _elements, {
-  @override required final int length,
-}) extends ListBase<ModelDeltaDecoration> {
+/// Makes each element when it is asked for it.
+class _LazyList(
+  @override final int length,
+  final ModelDeltaDecoration Function(int index) _elementAt,
+) extends ListBase<ModelDeltaDecoration> {
   @override
-  ModelDeltaDecoration operator [](int index) => index < _elements.length
-      ? _elements[index]
-      : throw StateError('No element $index');
+  ModelDeltaDecoration operator [](int index) => _elementAt(index);
 
   @override
   void operator []=(int index, ModelDeltaDecoration value) =>
