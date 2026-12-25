@@ -291,7 +291,8 @@ class LineHeightsManager(
     // Those that have begun, the highest first
     final active = HeapPriorityQueue<_Range>((a, b) => b.height - a.height);
     var next = 0;
-    var line = 0;
+    // The first one is that of the first range.
+    late int line;
     while (true) {
       while (active.isNotEmpty && active.first.end < line) {
         active.removeFirst();

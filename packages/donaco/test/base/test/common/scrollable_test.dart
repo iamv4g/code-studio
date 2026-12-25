@@ -219,6 +219,16 @@ void main() {
       expect(frames.length, 0);
     });
 
+    test('a long way ends its first part after 33 of 100', () {
+      scrollable
+        ..smoothScrollDuration = 90
+        ..setScrollPositionSmooth(scrollTop: 900);
+      frames.pass(22);
+      expect(scrollable.state.scrollTop, lessThan(100));
+      frames.pass(1);
+      expect(scrollable.state.scrollTop, 825);
+    });
+
     test('the last step ends steps that its listener begins', () {
       var isFirst = true;
       store.add(
@@ -318,17 +328,22 @@ void main() {
       for (final (reuseAnimation, expected) in [
         (true, 400.0),
         (false, 250.0),
+        (null, 250.0),
       ]) {
         scrollable
           ..setScrollPositionNow(scrollTop: 0)
           ..setScrollPositionSmooth(scrollTop: 200);
         frames.pass(45);
-        scrollable.setScrollPositionSmooth(
-          scrollTop: 400,
-          reuseAnimation: reuseAnimation,
-        );
+        if (reuseAnimation == null) {
+          scrollable.setScrollPositionSmooth(scrollTop: 400);
+        } else {
+          scrollable.setScrollPositionSmooth(
+            scrollTop: 400,
+            reuseAnimation: reuseAnimation,
+          );
+        }
         expect(frames.length, 1);
-        if (reuseAnimation) {
+        if (reuseAnimation ?? false) {
           frames.pass(55);
         } else {
           frames.pass(4);
