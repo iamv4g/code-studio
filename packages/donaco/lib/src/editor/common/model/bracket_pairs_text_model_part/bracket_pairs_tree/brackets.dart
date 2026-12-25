@@ -124,7 +124,9 @@ class BracketTokens._(final Map<String, BracketToken> _tokens) {
     if (tokens == null) {
       return null;
     }
-    for (final token in tokens) {
+    // An index, because this runs for each bracket of a text.
+    for (var i = 0; i < tokens.length; i++) {
+      final token = tokens[i];
       final length = token.length.columnCount;
       if (length == 1 ||
           offset + length <= end &&

@@ -295,21 +295,27 @@ class _NonPeekableTextBufferTokenizer(
     if (brackets.isEmpty) {
       return null;
     }
-    if (brackets.hasOnlySigns) {
-      final end = math.min(endOffset, _line.length);
-      for (
-        var i = brackets.findStop(_line, _lineCharOffset, end);
-        i < end;
-        i = brackets.findStop(_line, i + 1, end)
-      ) {
-        if (brackets.getTokenAt(_line, i, end) case final token?) {
-          // Consume leading text of the token
-          _lineCharOffset = i;
-          return token;
-        }
-      }
-      return null;
+    if (!brackets.hasOnlySigns) {
+      return _findBracketWithRegExp(brackets, endOffset);
     }
+    final end = math.min(endOffset, _line.length);
+    for (
+      var i = brackets.findStop(_line, _lineCharOffset, end);
+      i < end;
+      i = brackets.findStop(_line, i + 1, end)
+    ) {
+      if (brackets.getTokenAt(_line, i, end) case final token?) {
+        // Consume leading text of the token
+        _lineCharOffset = i;
+        return token;
+      }
+    }
+    return null;
+  }
+
+  /// A function of its own, because its closure costs time also where it is not
+  /// reached.
+  BracketToken? _findBracketWithRegExp(BracketTokens brackets, int endOffset) {
     final start = _lineCharOffset;
     final match = findFirstBracket(
       brackets.regExp!,
