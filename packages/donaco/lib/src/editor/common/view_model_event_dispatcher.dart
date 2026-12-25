@@ -1,6 +1,117 @@
+import 'package:collection/collection.dart';
+
+import '../../base/common/event.dart';
+import '../../base/common/lifecycle.dart';
+import '../../base/common/scrollable.dart';
 import 'core/selection.dart';
 import 'cursor_events.dart';
+import 'text_model_events.dart';
+import 'view_event_handler.dart';
 import 'view_events.dart';
+
+/// Sends the events of the view model, those for the parts of the view and
+/// those for everybody else.
+///
+/// What a change leads to is collected first, so that nobody hears of it before
+/// it is complete. The parts of the view hear of it before the others.
+class ViewModelEventDispatcher() extends Disposable {
+  late final Emitter<OutgoingViewModelEvent> _onEvent = registerDisposable(
+    Emitter(),
+  );
+  Event<OutgoingViewModelEvent> get onEvent => _onEvent.event;
+
+  final List<ViewEventHandler> _eventHandlers = [];
+  List<ViewEvent> _viewEventQueue = [];
+  bool _isConsumingViewEventQueue = false;
+  ViewModelEventsCollector? _collector;
+  int _collectorCount = 0;
+  final List<OutgoingViewModelEvent> _outgoingEvents = [];
+
+  void emitOutgoingEvent(OutgoingViewModelEvent event) {
+    _addOutgoingEvent(event);
+    _emitOutgoingEvents();
+  }
+
+  void _addOutgoingEvent(OutgoingViewModelEvent event) {
+    for (final (index, earlier) in _outgoingEvents.indexed) {
+      if (earlier.mergeWith(event) case final merged?) {
+        _outgoingEvents[index] = merged;
+        return;
+      }
+    }
+    _outgoingEvents.add(event);
+  }
+
+  void _emitOutgoingEvents() {
+    // While view events are collected or sent, these wait. A listener can begin
+    // with that too.
+    while (_outgoingEvents.isNotEmpty &&
+        _collector == null &&
+        !_isConsumingViewEventQueue) {
+      final event = _outgoingEvents.removeAt(0);
+      if (!event.isNoOp) {
+        _onEvent.fire(event);
+      }
+    }
+  }
+
+  void addViewEventHandler(ViewEventHandler eventHandler) {
+    assert(
+      !_eventHandlers.contains(eventHandler),
+      'A part of the view would hear of each event twice.',
+    );
+    _eventHandlers.add(eventHandler);
+  }
+
+  void removeViewEventHandler(ViewEventHandler eventHandler) =>
+      _eventHandlers.remove(eventHandler);
+
+  /// Collects the events of [change] and sends them after it, also if it
+  /// throws. A change inside of another one is a part of that.
+  T collectViewEvents<T>(
+    T Function(ViewModelEventsCollector collector) change,
+  ) {
+    final collector = _collector ??= ViewModelEventsCollector();
+    _collectorCount++;
+    try {
+      return change(collector);
+    } finally {
+      _collectorCount--;
+      if (_collectorCount == 0) {
+        _collector = null;
+        collector.outgoingEvents.forEach(_addOutgoingEvent);
+        if (collector.viewEvents.isNotEmpty) {
+          _emitViewEvents(collector.viewEvents);
+        }
+      }
+      _emitOutgoingEvents();
+    }
+  }
+
+  void emitSingleViewEvent(ViewEvent event) =>
+      collectViewEvents((collector) => collector.emitViewEvent(event));
+
+  void _emitViewEvents(List<ViewEvent> events) {
+    _viewEventQueue.addAll(events);
+    if (_isConsumingViewEventQueue) {
+      return;
+    }
+    _isConsumingViewEventQueue = true;
+    try {
+      while (_viewEventQueue.isNotEmpty) {
+        // Events might come in while sending these off.
+        final events = _viewEventQueue;
+        _viewEventQueue = [];
+        // The handlers might remove themselves.
+        for (final eventHandler in _eventHandlers.toList()) {
+          eventHandler.handleEvents(events);
+        }
+      }
+    } finally {
+      _isConsumingViewEventQueue = false;
+    }
+  }
+}
 
 /// Takes the events of one change, to send them when it is complete.
 class ViewModelEventsCollector() {
@@ -14,10 +125,14 @@ class ViewModelEventsCollector() {
 }
 
 /// Something that the editor tells others.
-///
-/// Only what the edits and moves of the cursors lead to, and the size of the
-/// content. The rest comes with the view model.
-sealed class const OutgoingViewModelEvent();
+sealed class const OutgoingViewModelEvent() {
+  /// Whether nothing has changed in the end.
+  bool get isNoOp => false;
+
+  /// This event and [later] in one, if both have waited to be sent. Null if they
+  /// are sent one after the other.
+  OutgoingViewModelEvent? mergeWith(OutgoingViewModelEvent later) => null;
+}
 
 /// The text is wider, narrower, higher or lower than before.
 class const ContentSizeChangedEvent({
@@ -28,6 +143,91 @@ class const ContentSizeChangedEvent({
 }) extends OutgoingViewModelEvent {
   bool get contentWidthChanged => contentWidth != _oldContentWidth;
   bool get contentHeightChanged => contentHeight != _oldContentHeight;
+
+  @override
+  bool get isNoOp => !contentWidthChanged && !contentHeightChanged;
+
+  @override
+  ContentSizeChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is! ContentSizeChangedEvent
+      ? null
+      : ContentSizeChangedEvent(
+          oldContentWidth: _oldContentWidth,
+          oldContentHeight: _oldContentHeight,
+          contentWidth: later.contentWidth,
+          contentHeight: later.contentHeight,
+        );
+}
+
+/// The text got or lost the focus.
+class const FocusChangedEvent({
+  required final bool oldHasFocus,
+  required final bool hasFocus,
+}) extends OutgoingViewModelEvent {
+  @override
+  bool get isNoOp => oldHasFocus == hasFocus;
+
+  @override
+  FocusChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is! FocusChangedEvent
+      ? null
+      : FocusChangedEvent(oldHasFocus: oldHasFocus, hasFocus: later.hasFocus);
+}
+
+/// The editor with its widgets got or lost the focus.
+class const WidgetFocusChangedEvent({
+  required final bool oldHasFocus,
+  required final bool hasFocus,
+}) extends OutgoingViewModelEvent {
+  @override
+  bool get isNoOp => oldHasFocus == hasFocus;
+
+  @override
+  WidgetFocusChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is! WidgetFocusChangedEvent
+      ? null
+      : WidgetFocusChangedEvent(
+          oldHasFocus: oldHasFocus,
+          hasFocus: later.hasFocus,
+        );
+}
+
+/// The place that is shown, or the size of what can be scrolled, has changed.
+class const ScrollChangedEvent({
+  required final ScrollState oldState,
+  required final ScrollState state,
+}) extends OutgoingViewModelEvent {
+  bool get scrollWidthChanged => state.scrollWidth != oldState.scrollWidth;
+  bool get scrollLeftChanged => state.scrollLeft != oldState.scrollLeft;
+  bool get scrollHeightChanged => state.scrollHeight != oldState.scrollHeight;
+  bool get scrollTopChanged => state.scrollTop != oldState.scrollTop;
+
+  @override
+  bool get isNoOp =>
+      !scrollWidthChanged &&
+      !scrollLeftChanged &&
+      !scrollHeightChanged &&
+      !scrollTopChanged;
+
+  @override
+  ScrollChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is! ScrollChangedEvent
+      ? null
+      : ScrollChangedEvent(oldState: oldState, state: later.state);
+}
+
+/// Something is shown between two lines, or no longer.
+class const ViewZonesChangedEvent() extends OutgoingViewModelEvent {
+  @override
+  ViewZonesChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is ViewZonesChangedEvent ? this : null;
+}
+
+/// Lines were folded or unfolded.
+class const HiddenAreasChangedEvent() extends OutgoingViewModelEvent {
+  @override
+  HiddenAreasChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is HiddenAreasChangedEvent ? this : null;
 }
 
 class const CursorStateChangedEvent({
@@ -48,7 +248,63 @@ class const CursorStateChangedEvent({
   /// Whether there would be more cursors than the option `multiCursorLimit`
   /// allows.
   required final bool reachedMaxCursorCount,
-}) extends OutgoingViewModelEvent;
+}) extends OutgoingViewModelEvent {
+  @override
+  bool get isNoOp =>
+      oldModelVersionId == modelVersionId &&
+      const ListEquality<Selection>().equals(oldSelections, selections);
+
+  @override
+  CursorStateChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is! CursorStateChangedEvent
+      ? null
+      : CursorStateChangedEvent(
+          oldSelections: oldSelections,
+          selections: later.selections,
+          oldModelVersionId: oldModelVersionId,
+          modelVersionId: later.modelVersionId,
+          source: later.source,
+          reason: later.reason,
+          reachedMaxCursorCount:
+              reachedMaxCursorCount || later.reachedMaxCursorCount,
+        );
+}
 
 /// Somebody wanted to change the text of an editor that is read-only.
-class const ReadOnlyEditAttemptEvent() extends OutgoingViewModelEvent;
+class const ReadOnlyEditAttemptEvent() extends OutgoingViewModelEvent {
+  @override
+  ReadOnlyEditAttemptEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is ReadOnlyEditAttemptEvent ? this : null;
+}
+
+// What the text model tells. None of these is merged.
+
+class const OutgoingModelDecorationsChangedEvent(
+  final ModelDecorationsChangedEvent event,
+) extends OutgoingViewModelEvent;
+
+class const OutgoingModelLanguageChangedEvent(
+  final ModelLanguageChangedEvent event,
+) extends OutgoingViewModelEvent;
+
+class const OutgoingModelLanguageConfigurationChangedEvent(
+  final ModelLanguageConfigurationChangedEvent event,
+) extends OutgoingViewModelEvent;
+
+class const OutgoingModelContentChangedEvent(
+  final ModelContentChangedEvent event,
+) extends OutgoingViewModelEvent;
+
+class const OutgoingModelOptionsChangedEvent(
+  final ModelOptionsChangedEvent event,
+) extends OutgoingViewModelEvent;
+
+class const OutgoingModelTokensChangedEvent(final ModelTokensChangedEvent event)
+    extends OutgoingViewModelEvent;
+
+class const OutgoingModelLineHeightChangedEvent(
+  final ModelLineHeightChangedEvent event,
+) extends OutgoingViewModelEvent;
+
+class const OutgoingModelFontChangedEvent(final ModelFontChangedEvent event)
+    extends OutgoingViewModelEvent;
