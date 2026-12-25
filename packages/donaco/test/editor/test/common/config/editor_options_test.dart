@@ -422,7 +422,8 @@ void main() {
       }
     }
     // What is missing has its default, and so has a number or a name of the
-    // wrong kind. A switch is off for nothing and `false`, and on for the rest.
+    // wrong kind. A switch is off for nothing, `false`, 0 and an empty text,
+    // and on for the rest.
     expect(
       EditorOption.minimap.validate({
         'enabled': null,
@@ -576,6 +577,65 @@ void main() {
       EditorOptions().updatedWith(update).validate().get(.padding),
       const EditorPadding(top: 1),
     );
+  });
+
+  // Not compared with ==, which reads the same parts as the update.
+  group('no part of an option is lost', () {
+    void check<T>(
+      EditorOption<T> option,
+      List<(T, Object? Function(T))> parts,
+      EditorOptions Function(T) optionsWith,
+    ) {
+      test('in $option', () {
+        final values = [
+          option.defaultValue,
+          for (final (value, _) in parts) value,
+        ];
+        expect({...values}, hasLength(values.length), reason: 'all differ');
+        for (final (value, read) in parts) {
+          expect(read(value), isNot(read(option.defaultValue)));
+          final updated = optionsWith(value)
+              .updatedWith(
+                EditorOptions.fromJson({option.name: <String, Object>{}}),
+              )
+              .validate()
+              .get(option);
+          expect(read(updated), read(value), reason: '$value');
+        }
+      });
+    }
+
+    check<EditorPadding>(.padding, [
+      (const EditorPadding(top: 1), (it) => it.top),
+      (const EditorPadding(bottom: 1), (it) => it.bottom),
+    ], (value) => EditorOptions(padding: value));
+    check<EditorMinimapOptions>(.minimap, [
+      (const EditorMinimapOptions(enabled: false), (it) => it.enabled),
+      (const EditorMinimapOptions(side: .left), (it) => it.side),
+      (const EditorMinimapOptions(size: .fill), (it) => it.size),
+      (const EditorMinimapOptions(showSlider: .always), (it) => it.showSlider),
+      (
+        const EditorMinimapOptions(renderCharacters: false),
+        (it) => it.renderCharacters,
+      ),
+      (const EditorMinimapOptions(maxColumn: 7), (it) => it.maxColumn),
+      (const EditorMinimapOptions(scale: 2), (it) => it.scale),
+    ], (value) => EditorOptions(minimap: value));
+    check<EditorScrollbarOptions>(.scrollbar, [
+      (const EditorScrollbarOptions(arrowSize: 7), (it) => it.arrowSize),
+      (
+        const EditorScrollbarOptions(verticalHasArrows: true),
+        (it) => it.verticalHasArrows,
+      ),
+      (
+        const EditorScrollbarOptions(horizontalScrollbarSize: 7),
+        (it) => it.horizontalScrollbarSize,
+      ),
+      (
+        const EditorScrollbarOptions(verticalScrollbarSize: 7),
+        (it) => it.verticalScrollbarSize,
+      ),
+    ], (value) => EditorOptions(scrollbar: value));
   });
 
   test('an option can get its default back', () {
