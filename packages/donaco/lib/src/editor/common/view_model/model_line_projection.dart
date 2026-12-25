@@ -1,0 +1,329 @@
+import '../core/position.dart';
+import '../core/range.dart';
+import '../model.dart';
+import '../model/text_model.dart';
+import '../model_line_projection_data.dart';
+import '../view_model.dart';
+import 'inline_decorations.dart';
+
+/// The lines of the view that a line of the text becomes.
+sealed class const ModelLineProjection(
+  /// How the line is wrapped and what is injected into it. Null for a line that
+  /// is shown as it is, or would be if it is hidden.
+  final ModelLineProjectionData? projectionData,
+) {
+  factory create(
+    ModelLineProjectionData? projectionData, {
+    bool isVisible = true,
+  }) => switch (projectionData) {
+    null when isVisible => const _IdentityLineProjection(),
+    null => const HiddenLineProjection._(null),
+    final data when isVisible => _WrappedLineProjection(data),
+    final data => HiddenLineProjection._(data),
+  };
+
+  bool get isVisible;
+  int get viewLineCount;
+
+  /// The same line, shown or hidden.
+  ModelLineProjection copyWith({required bool isVisible}) =>
+      isVisible == this.isVisible
+      ? this
+      : .create(projectionData, isVisible: isVisible);
+}
+
+/// A line that is folded away. It has no line in the view, so that there is
+/// nothing to ask for.
+class const HiddenLineProjection._(super.projectionData)
+    extends ModelLineProjection {
+  @override
+  bool get isVisible => false;
+
+  @override
+  int get viewLineCount => 0;
+}
+
+/// A line that can be seen.
+///
+/// An `outputLineIndex` counts its lines in the view from 0.
+sealed class const VisibleLineProjection(super.projectionData)
+    extends ModelLineProjection {
+  @override
+  bool get isVisible => true;
+
+  String getViewLineContent(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+  });
+
+  int getViewLineLength(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+  });
+
+  int getViewLineMinColumn(int outputLineIndex);
+
+  int getViewLineMaxColumn(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+  }) =>
+      getViewLineLength(
+        model,
+        modelLineNumber,
+        outputLineIndex: outputLineIndex,
+      ) +
+      1;
+
+  bool getViewLineContinuesWithWrappedLine(int outputLineIndex) =>
+      outputLineIndex + 1 < viewLineCount;
+
+  /// What the view draws of [count] lines from [outputLineIndex] on.
+  /// [baseViewLineNumber] is the number of the first line in the view.
+  List<ViewLineData> getViewLinesData(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+    required int count,
+    required int baseViewLineNumber,
+  });
+
+  int getModelColumnOfViewPosition(int outputLineIndex, int outputColumn);
+
+  /// Where a column of the text is, in a view in which this line begins at
+  /// [baseViewLineNumber].
+  Position getViewPositionOfModelPosition(
+    int baseViewLineNumber,
+    int inputColumn, [
+    PositionAffinity affinity = .none,
+  ]);
+
+  int getViewLineNumberOfModelPosition(int baseViewLineNumber, int inputColumn);
+
+  Position normalizePosition(
+    int outputLineIndex,
+    Position outputPosition,
+    PositionAffinity affinity,
+  );
+
+  /// The options of the injected text at a place, or null if there is none.
+  InjectedTextOptions? getInjectedTextAt(int outputLineIndex, int outputColumn);
+}
+
+/// A line that is wrapped or has injected text.
+class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
+    extends VisibleLineProjection {
+  ModelLineProjectionData get _data => projectionData!;
+
+  @override
+  int get viewLineCount => _data.outputLineCount;
+
+  int _getStartOffset(int outputLineIndex) =>
+      outputLineIndex > 0 ? _data.breakOffsets[outputLineIndex - 1] : 0;
+
+  /// What stands before the text of a line that goes on.
+  String _getIndent(int outputLineIndex) =>
+      ' ' * _data.getMinOutputOffset(outputLineIndex);
+
+  String _withInjectedText(String text) {
+    final result = StringBuffer();
+    var end = 0;
+    for (final LineInjection(:offset, :options) in _data.injections) {
+      result
+        ..write(text.substring(end, offset))
+        ..write(options.content);
+      end = offset;
+    }
+    result.write(text.substring(end));
+    return result.toString();
+  }
+
+  @override
+  String getViewLineContent(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+  }) {
+    final start = _getStartOffset(outputLineIndex);
+    final end = _data.breakOffsets[outputLineIndex];
+    final content = _data.injections.isEmpty
+        ? model.getValueInRange(
+            Range(modelLineNumber, start + 1, modelLineNumber, end + 1),
+          )
+        : _withInjectedText(model.getLineContent(modelLineNumber))
+              .substring(start, end);
+    return '${_getIndent(outputLineIndex)}$content';
+  }
+
+  @override
+  int getViewLineLength(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+  }) => _data.getLineLength(outputLineIndex);
+
+  @override
+  int getViewLineMinColumn(int outputLineIndex) =>
+      _data.getMinOutputOffset(outputLineIndex) + 1;
+
+  @override
+  List<ViewLineData> getViewLinesData(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+    required int count,
+    required int baseViewLineNumber,
+  }) {
+    final injections = _data.injections;
+    var lineTokens = model.tokenization.getLineTokens(modelLineNumber);
+    if (injections.isNotEmpty) {
+      lineTokens = getLineTokensWithInjections(
+        lineTokens,
+        [for (final injection in injections) injection.options],
+        [for (final injection in injections) injection.offset],
+      );
+    }
+    final inlineDecorations = _data.getInlineDecorations(baseViewLineNumber);
+    return [
+      for (var i = outputLineIndex; i < outputLineIndex + count; i++)
+        () {
+          final indentLength = _data.getMinOutputOffset(i);
+          final tokens = lineTokens.sliceAndInflate(
+            _getStartOffset(i),
+            _data.breakOffsets[i],
+            indentLength,
+          );
+          return ViewLineData(
+            content: '${_getIndent(i)}${tokens.lineContent}',
+            continuesWithWrappedLine: getViewLineContinuesWithWrappedLine(i),
+            minColumn: indentLength + 1,
+            startVisibleColumn: i == 0
+                ? 0
+                : _data.breakOffsetsVisibleColumn[i - 1],
+            tokens: tokens,
+            inlineDecorations: inlineDecorations.isEmpty
+                ? const []
+                : inlineDecorations[i],
+          );
+        }(),
+    ];
+  }
+
+  @override
+  int getModelColumnOfViewPosition(int outputLineIndex, int outputColumn) =>
+      _data.translateToInputOffset(outputLineIndex, outputColumn - 1) + 1;
+
+  @override
+  Position getViewPositionOfModelPosition(
+    int baseViewLineNumber,
+    int inputColumn, [
+    PositionAffinity affinity = .none,
+  ]) => _data
+      .translateToOutputPosition(inputColumn - 1, affinity)
+      .toPosition(baseViewLineNumber);
+
+  @override
+  int getViewLineNumberOfModelPosition(
+    int baseViewLineNumber,
+    int inputColumn,
+  ) =>
+      baseViewLineNumber +
+      _data.translateToOutputPosition(inputColumn - 1).outputLineIndex;
+
+  @override
+  Position normalizePosition(
+    int outputLineIndex,
+    Position outputPosition,
+    PositionAffinity affinity,
+  ) => _data
+      .normalizeOutputPosition(
+        outputLineIndex,
+        outputPosition.column - 1,
+        affinity,
+      )
+      .toPosition(outputPosition.lineNumber - outputLineIndex);
+
+  @override
+  InjectedTextOptions? getInjectedTextAt(
+    int outputLineIndex,
+    int outputColumn,
+  ) => _data.getInjectedText(outputLineIndex, outputColumn - 1);
+}
+
+/// A line that is shown as it is.
+class const _IdentityLineProjection() extends VisibleLineProjection {
+  this : super(null);
+
+  @override
+  int get viewLineCount => 1;
+
+  @override
+  String getViewLineContent(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+  }) => model.getLineContent(modelLineNumber);
+
+  @override
+  int getViewLineLength(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+  }) => model.getLineLength(modelLineNumber);
+
+  @override
+  int getViewLineMinColumn(int outputLineIndex) => 1;
+
+  @override
+  List<ViewLineData> getViewLinesData(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+    required int count,
+    required int baseViewLineNumber,
+  }) {
+    final tokens = model.tokenization.getLineTokens(modelLineNumber);
+    return [
+      ViewLineData(
+        content: tokens.lineContent,
+        continuesWithWrappedLine: false,
+        minColumn: 1,
+        startVisibleColumn: 0,
+        tokens: tokens.inflate(),
+        inlineDecorations: const [],
+      ),
+    ];
+  }
+
+  @override
+  int getModelColumnOfViewPosition(int outputLineIndex, int outputColumn) =>
+      outputColumn;
+
+  @override
+  Position getViewPositionOfModelPosition(
+    int baseViewLineNumber,
+    int inputColumn, [
+    PositionAffinity affinity = .none,
+  ]) => Position(baseViewLineNumber, inputColumn);
+
+  @override
+  int getViewLineNumberOfModelPosition(
+    int baseViewLineNumber,
+    int inputColumn,
+  ) => baseViewLineNumber;
+
+  @override
+  Position normalizePosition(
+    int outputLineIndex,
+    Position outputPosition,
+    PositionAffinity affinity,
+  ) => outputPosition;
+
+  @override
+  InjectedTextOptions? getInjectedTextAt(
+    int outputLineIndex,
+    int outputColumn,
+  ) => null;
+}

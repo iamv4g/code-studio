@@ -81,7 +81,7 @@ class ViewDecorationsScenario extends Scenario {
     final text = input['text']! as String;
     final registration = tokenizationRegistry.register(
       'plaintext',
-      const _Tokenizer(),
+      const CommentTokenizer(),
     );
     final model = createModel(
       text,
@@ -299,7 +299,7 @@ class _View extends WrappedView {
 }
 
 /// Knows comments between number signs and strings between quotes.
-class const _Tokenizer() implements ITokenizationSupport {
+class const CommentTokenizer() implements ITokenizationSupport {
   @override
   bool get backgroundTokenizerShouldOnlyVerifyTokens => false;
 

@@ -29,7 +29,9 @@ import 'scenarios/interval_tree.dart';
 import 'scenarios/language_registry.dart';
 import 'scenarios/language_supports.dart';
 import 'scenarios/lifecycle.dart';
+import 'scenarios/line_breaks.dart';
 import 'scenarios/line_edit.dart';
+import 'scenarios/line_projection.dart';
 import 'scenarios/line_range.dart';
 import 'scenarios/line_tokens.dart';
 import 'scenarios/linked_list.dart';
@@ -106,7 +108,9 @@ const scenarios = <Scenario>[
   LanguageSupportsScenario(),
   LifecycleScenario(),
   GlyphLanesScenario(),
+  LineBreaksScenario(),
   LineEditScenario(),
+  LineProjectionScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
   LinkedListScenario(),
