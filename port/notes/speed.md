@@ -21,7 +21,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 
 - **`String.fromCharCodes` of a part of a `Uint16List` is slow on the web:** 1145 ns for 25 characters, against 5 ns for a substring. The SDK goes through `skip` and `take` and checks each character. Only `Uint8List` and plain lists have a short way. On the VM it takes 123 ns, a substring 14 ns. To read a text of 1000 characters from the bytes of a change took 15.7 µs on the web and 5.8 on the VM. Through a `Uint8List`, if all characters have one byte, it takes 6.1 and 1.0. With other characters a plain list takes 6.4 µs on the web, but 5.8 on the VM, where a `Uint16List` takes 4.2. That is with such a character near the start: up to the first one the text is read twice. The text of a part of a drawn line is put together from such a list on the VM and from joined texts on the web; joined texts took 1.1 to 1.8 times as long on the VM, the list 3 times on the web.
 - **`+` of two strings is a call into the runtime on the VM,** 50 to 70 ns. `StringBuffer.write` takes 14 ns, but `toString` copies.
-- **A line in several pieces is joined by copying on the VM.** V8 only links the parts. The cost is linear: each part is copied out of its buffer, `StringBuffer` keeps the parts, and `toString` copies them once more into the line. A list of code units of the known length would save one copy, but making a string of it costs more than that: 123 ns for 25 characters. For 3 parts `StringBuffer` takes 125 ns, `List.join` 72 ns and `+` 105 ns on the VM; on the web 10, 105 and 9 ns. `+` is faster for 2 or 3 parts but quadratic in their number, so that the port keeps `StringBuffer`.
+- **A line in several pieces is joined by copying on the VM.** V8 only links the parts. The cost is linear: each part is copied out of its buffer (a long one from blocks, see "A long line in several pieces" in model.md), `StringBuffer` keeps the parts, and `toString` copies them once more into the line. A list of code units of the known length would save one copy, but making a string of it costs more than that: 123 ns for 25 characters. For 3 parts `StringBuffer` takes 125 ns, `List.join` 72 ns and `+` 105 ns on the VM; on the web 10, 105 and 9 ns. `+` is faster for 2 or 3 parts but quadratic in their number, so that the port keeps `StringBuffer`.
 - **An iteration with `sync*` is slow on both.** An iterator class of its own for `LiveMap` took the row "map with 2" from 132 to 69 ns on the VM and from 139 to 99 ns on the web.
 - **A view of a typed list is slow to make on the web.** To write and read a text change made six of them, and took 571 ns; with fewer it takes 339 ns.
 - **A number from 2^31 on is an object on the web,** also in a field. A `Length` from line 32 on is one. The tokenizer of the brackets added up the offset of each token; now it is only made where someone asks for it. Together with a record for each line that was read, which went away too, this took 20% of the time to open 100000 lines.
@@ -49,8 +49,8 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text of more than one character.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
-- **A letter, a pair and Enter in one very long line, on the VM,** take 2.4 to 3.1 times as long in 100000 characters: 2.3 ms for a letter and 179 for Enter. 93% of a letter is one expression of the language, `decreaseIndentPattern`. Enter has no profile there; see its entry for 2000 characters. This waits for the regular expressions of the syntax coloring.
-- **To undo and redo a step in one very long line, on the VM,** takes 3.6 times as long in 100000 characters (72 µs), and to delete a character 2.6 to 3.0 times. 94 and 88% of it is reading the line again after each edit: the VM cuts the parts out of their buffers character by character.
+- **A letter, a pair and Enter in one very long line, on the VM,** take 2.3 to 3.2 times as long in 100000 characters: 2.3 ms for a letter and 179 for Enter. 93% of a letter is one expression of the language, `decreaseIndentPattern`. Enter has no profile there; see its entry for 2000 characters. This waits for the regular expressions of the syntax coloring.
+- **To edit one line of 10 million characters, on the VM,** takes as long as before: 2.3 ms for an edit and 2.3 for undo in ASCII, 4.6 and 4.6 with characters of two bytes. The line is read again after each edit, and blocks as for shorter lines would make the first edit take three times as long. Upstream was not measured there. In a line of 100000 characters, undo takes 1.09 times as long as upstream and to delete a character as long. To find a text there and mark the matches takes 1.9 times as long, 1.1 ms, as before the blocks.
 - **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
 - **Opening a small file, on the web,** takes 1.1 times as long, see "Whole actions". A large file opens as fast as in upstream or faster. What a user would gain most from is a tree that is only built as far as the view needs it: all of the first tree of 100000 lines is built for the first 50. It was not tried. A bracket is red if its partner is missing, so that such a tree has to go on until the pairs of the view are closed, and edits have to meet a tree without an end.
 - **To replace all decorations,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. To find a text and mark its 10000 matches takes 1.3 times as long on the VM; 41% of it goes into the decorations, a third of that into their nodes. In 100 lines it takes 2.5 times as long on the VM and 2.0 on the web, 4 to 7 µs more. There the search takes 47 to 64% of the whole time and is the larger part of what it takes longer, see the next entry.
@@ -140,17 +140,17 @@ The times are divided by those of upstream. "Before" is the state in which each 
 | 100000 lines with Vietnamese: find a text and mark the matches | 8967864.5 | 1.14 | 1.12 | 1.18 | 1.17 |
 | 100000 lines with Vietnamese: type a letter beside marked matches | 65938.0 | 0.58 | 0.53 | 1.19 | 0.94 |
 | 100000 lines with Vietnamese: replace all matches and undo | 307595125.0 | 0.93 | 0.91 | 1.19 | 1.16 |
-| a line of 100000 characters: open and show the start | 253045.6 | 0.76 | 0.75 | 1.06 | 1.07 |
-| a line of 100000 characters: get all tokens and the brackets | 1907.2 | 0.85 | 0.86 | 2.00 | 1.96 |
-| a line of 100000 characters: type a letter | 752619.8 | 3.07 | 3.05 | 0.51 | 0.51 |
-| a line of 100000 characters: type a pair | 759506.3 | 3.10 | 3.08 | 0.52 | 0.52 |
-| a line of 100000 characters: Enter and a letter | 74927989.5 | 2.34 | 2.32 | 0.50 | 0.50 |
-| a line of 100000 characters: delete a character | 16172.3 | 2.59 | 2.56 | 1.15 | 1.17 |
-| a line of 100000 characters: undo and redo a step | 20062.6 | 3.56 | 3.56 | 0.78 | 0.78 |
-| a line of 100000 characters: find the next match | 728.6 | 26.91 | 27.00 | 1.24 | 1.25 |
-| a line of 100000 characters: find a text and mark the matches | 869200.0 | 1.29 | 1.27 | 1.33 | 1.31 |
-| a line of 100000 characters: type a letter beside marked matches | 1026151.0 | 2.48 | 2.45 | 0.85 | 0.86 |
-| a line of 100000 characters: replace all matches and undo | 3512486.1 | 0.55 | 0.54 | 1.04 | 1.03 |
+| a line of 100000 characters: open and show the start | 261580.2 | 0.73 | 0.74 | 1.18 | 1.20 |
+| a line of 100000 characters: get all tokens and the brackets | 1411.7 | 1.13 | 1.14 | 2.17 | 2.28 |
+| a line of 100000 characters: type a letter | 849614.6 | 2.75 | 2.74 | 0.49 | 0.50 |
+| a line of 100000 characters: type a pair | 801925.4 | 2.96 | 3.20 | 0.51 | 0.53 |
+| a line of 100000 characters: Enter and a letter | 75992708.2 | 2.38 | 2.35 | 0.50 | 0.51 |
+| a line of 100000 characters: delete a character | 13787.0 | 3.11 | 1.00 | 1.23 | 1.22 |
+| a line of 100000 characters: undo and redo a step | 18612.0 | 3.87 | 1.09 | 0.78 | 0.78 |
+| a line of 100000 characters: find the next match | 658.5 | 30.71 | 1.14 | 1.23 | 1.25 |
+| a line of 100000 characters: find a text and mark the matches | 571117.0 | 1.91 | 1.92 | 1.46 | 1.48 |
+| a line of 100000 characters: type a letter beside marked matches | 1006559.9 | 2.56 | 2.53 | 0.75 | 0.79 |
+| a line of 100000 characters: replace all matches and undo | 3503699.0 | 0.55 | 0.56 | 1.07 | 1.08 |
 
 A find box searches for a single letter after the first key. Measured on 2026-12-25 on another machine, Apple M1, 8 cores, 16 GB, 5 runs in turn, load 2.0 to 2.3. "Before" is `e1aaeef`, where the regular expression searched on the VM too. All places of "e" without regard to case, at most 19999:
 
@@ -165,7 +165,45 @@ In the same run, "find a text and mark the matches" took 0 to 2% longer on the V
 
 In a small program on the same machine, a letter of Vietnamese that is in each line of 10000 takes 0.12 times as long as with the expression, and one that is not in the text as long as with it.
 
-The rows of the next match in the tables above are from before 2026-12-25, when a search for a text copied the rest of the line. Now it copies parts of 512 characters and more. Measured on that day, 3 runs in turn, load 2.7 to 4: the next match in a line of 100000 characters took 27.35 times as long as upstream before and 1.04 times now. In usual files it takes as long as before, 0.65 to 0.81 times. With 1024 characters for the first part it took 0.65 to 0.96 times there.
+The rows of the line of 100000 characters in the first table were measured again on 2026-12-25, 3 runs in turn, load 6 to 7, against upstream in the same run. "Before" is `cfec813` there. Since then a search for a text copies parts of 512 characters and more, not the rest of the line, and a line that was edited is joined from blocks. In usual files the next match takes as long as before, 0.65 to 0.81 times as long as upstream; with 1024 characters for the first part it took 0.65 to 0.96 times.
+
+An edit in a file of 10 MB, in a small program without a view: the time until the new line was read, and the most memory of the process. Median of 3 runs, before and after the blocks:
+
+| | First edit, µs | Later edits | Undo | Memory, MB |
+|---|---:|---:|---:|---:|
+| 100 lines of 100000 characters, ASCII | 91 → 97 | 48 → 8 | 49 → 14 | 39 → 40 |
+| the same with characters of two bytes | 62 → 75 | 29 → 23 | 17 → 11 | 57 → 57 |
+| one line, ASCII | 3169 → 2957 | 2348 → 2336 | 2275 → 2275 | 70 → 71 |
+| the same with characters of two bytes | 4912 → 4728 | 4634 → 4627 | 4605 → 4689 | 122 → 124 |
+
+The first edit in a long line takes 6 to 13 µs longer, because the blocks are cut then; the edits after it earn that back. One line of 10 million characters, edited in the middle, has no blocks, so that its differences are those from run to run. Only parts of at most 524288 characters get some, such as the start of the line before an edit near it.
+
+To read a short line of several pieces takes 3 to 4% longer with the blocks, about 12 ns, in 100 lines with many edits; in 100000 lines the difference is at most 3%. To look at the length before the call to the blocks gained at most 1% and was taken back.
+
+The limit of the blocks holds for all lines together. Several cursors, each in its own line of 100000 characters, that type 30 letters and undo them, in the same kind of program, µs for each line and step, two runs:
+
+| | Before: type | Now: type | Before: undo | Now: undo |
+|---|---:|---:|---:|---:|
+| 10 cursors, ASCII | 48 to 51 | 10 to 11 | 46 to 51 | 10 |
+| 20 cursors, ASCII | 47 to 50 | 53 to 54 | 47 to 50 | 53 to 54 |
+| 50 cursors, ASCII | 46 to 49 | 55 to 57 | 47 to 51 | 54 to 56 |
+| 10 cursors, characters of two bytes | 22 to 26 | 15 to 16 | 24 to 27 | 15 to 17 |
+| 20 cursors, characters of two bytes | 22 to 24 | 31 to 32 | 22 | 31 |
+| 50 cursors, characters of two bytes | 27 | 33 to 34 | 24 to 26 | 32 to 33 |
+
+From 11 such lines on, each round throws out the blocks that the next one needs, and a line takes 3 to 10 µs longer than without blocks. That is left as it is: a higher limit only moves the border and keeps more text, and to make no new blocks at the limit would leave a line that is edited later without any. The highest memory of the process rose from 66 to 82 MB in ASCII and from 86 to 112 with characters of two bytes, more than the blocks themselves, which hold at most one million characters. 50 cursors in lines of 20000 characters stay below the limit: 13 µs before, 7 now, and 36 MB before, 69 now.
+
+Only the blocks are held longer; the rest is garbage, for which the VM lets its heap grow. The heap after a full collection, in MB, before and after the blocks, when 30 letters were typed and undone again and again:
+
+| | Opened | 60 steps | 600 steps | 3000 steps | A new text |
+|---|---:|---:|---:|---:|---:|
+| VM, 50 cursors in lines of 20000 characters, ASCII | 20.8 → 20.9 | 22.8 → 23.8 | 23.2 → 24.2 | 23.3 → 24.3 | 21.2 → 21.3 |
+| VM, 20 cursors in lines of 100000 characters, ASCII | 31.4 → 31.7 | 31.5 → 32.0 | 31.6 → 32.4 | 31.7 → 32.4 | 21.5 → 21.6 |
+| VM, one line of 1000000 characters, ASCII | 23.4 → 23.5 | 24.4 → 25.6 | 24.4 → 25.6 | 24.5 → 25.6 | 22.5 → 22.6 |
+| the same with characters of two bytes | 25.5 → 25.6 | 27.5 → 29.6 | 27.5 → 29.6 | 27.5 → 29.7 | 23.5 → 23.7 |
+| Node, one line of 1000000 characters, ASCII | 7.8 → 7.8 | 8.8 → 8.8 | 8.8 → 8.8 | 8.9 → 8.8 | 6.8 → 6.8 |
+
+With dart2js there are no blocks. Where a part of a string is a view of the whole, a block could only hold the text of its own chunk, which the tree holds as well, never the line from before an edit.
 
 ### Lines that wrap
 

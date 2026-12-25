@@ -2,6 +2,11 @@ import 'dart:async';
 
 import 'lifecycle.dart';
 
+/// Whether this was compiled by dart2js, whose strings and regular expressions
+/// are those of JavaScript. The engine then needs other ways to be fast than
+/// the VM. The result must be the same.
+const kIsDart2js = bool.fromEnvironment('dart.tool.dart2js');
+
 /// The systems whose conventions the editor follows.
 enum OperatingSystem { windows, macintosh, linux }
 

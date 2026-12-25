@@ -1,10 +1,8 @@
 import 'dart:typed_data';
 
 import '../../../base/common/char_code.dart';
+import '../../../base/common/platform.dart';
 import '../../../base/common/strings.dart';
-
-/// Whether this was compiled to JavaScript, where another list is fast.
-const _kIsJavaScript = bool.fromEnvironment('dart.tool.dart2js');
 
 /// Reads [len] code units from [source], which start at the byte [offset].
 ///
@@ -31,7 +29,7 @@ String decodeUtf16Le(ByteData source, int offset, int len) {
 String _decodeWideUtf16Le(ByteData source, int offset, int len) {
   // String.fromCharCodes is slow for a Uint16List in JavaScript, and for a plain
   // list elsewhere.
-  final units = _kIsJavaScript ? List.filled(len, 0) : Uint16List(len);
+  final units = kIsDart2js ? List.filled(len, 0) : Uint16List(len);
   for (var i = 0; i < len; i++) {
     units[i] = source.getUint16(offset + 2 * i, Endian.little);
   }
