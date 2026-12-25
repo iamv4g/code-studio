@@ -1580,10 +1580,15 @@ class TextModel({
   /// Inserts [node], which is in no tree, at [range].
   void _place(IntervalNode node, Range range, ModelDecorationOptions options) {
     final validRange = _clampRange(range);
+    final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
+        validRange;
+    final start = _buffer.getOffsetAt(startLineNumber, startColumn);
     node
       ..reset(
-        _buffer.getOffsetAt(validRange.startLineNumber, validRange.startColumn),
-        _buffer.getOffsetAt(validRange.endLineNumber, validRange.endColumn),
+        start,
+        startLineNumber == endLineNumber
+            ? start + endColumn - startColumn
+            : _buffer.getOffsetAt(endLineNumber, endColumn),
         versionId: _versionId,
         range: validRange,
       )
@@ -1690,8 +1695,11 @@ class TextModel({
   /// As [validateRange], but may leave [range] in a surrogate pair.
   Range _clampRange(Range range) {
     if (range is! Selection &&
-        _isInText(range.startLineNumber, range.startColumn) &&
-        _isInText(range.endLineNumber, range.endColumn)) {
+        _isInText(range.endLineNumber, range.endColumn) &&
+        // The start of a range is not behind its end.
+        (range.startLineNumber == range.endLineNumber
+            ? range.startColumn >= 1
+            : _isInText(range.startLineNumber, range.startColumn))) {
       return range;
     }
     return Range.fromPositions(
