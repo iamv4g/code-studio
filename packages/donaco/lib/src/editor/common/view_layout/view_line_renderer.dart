@@ -459,12 +459,10 @@ class _LineRenderer(final RenderLineInput _input) {
     // A sign that is not as wide as a space needs a part for itself.
     final hasPartForEach = _input.renderSpaceWidth != _input.spaceWidth;
 
-    var firstNonWhitespace = firstNonWhitespaceIndex(_text);
-    var lastNonWhitespace = lastNonWhitespaceIndex(_text);
-    final isBlank = firstNonWhitespace == -1;
-    if (isBlank) {
-      firstNonWhitespace = lastNonWhitespace = _length;
-    }
+    // Both are -1 in a line that has only white space, so that all of it is
+    // behind them.
+    final firstNonWhitespace = firstNonWhitespaceIndex(_text);
+    final lastNonWhitespace = lastNonWhitespaceIndex(_text);
 
     final result = <LinePart>[];
     void addWhitespace(int end) {
@@ -504,7 +502,7 @@ class _LineRenderer(final RenderLineInput _input) {
             selections[selectionIndex].start <= i;
       }
       if (onlyTrailing) {
-        isInWhitespace = isInWhitespace && (isBlank || i > lastNonWhitespace);
+        isInWhitespace = isInWhitespace && i > lastNonWhitespace;
       }
       // To divide a text from right to left might change its order. White space
       // at the start or the end of the line does not.
