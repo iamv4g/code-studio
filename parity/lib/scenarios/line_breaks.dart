@@ -56,8 +56,9 @@ class LineBreaksScenario extends Scenario {
   @override
   Object? generate(Rng rng) {
     // Widths of which each sum is exact, as browsers measure them.
-    // One is 0, as in a font that was not measured. Then upstream has a number
-    // for the columns only with two cells and without control characters.
+    // One is 0, as in a font that was not measured. There upstream has no number
+    // for the columns of a control character, nor for those of a wide one without
+    // two cells.
     final half = const [
       ...[7.0, 7.0, 7.224609375, 7.224609375, 8.4375, 8.4375, 0.0],
     ][rng.below(7)];
