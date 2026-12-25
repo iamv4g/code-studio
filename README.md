@@ -13,7 +13,7 @@ A port of the VS Code editor (Monaco) from TypeScript to Dart, and a native code
 
 ## Proof, not claims
 
-Upstream is the specification. The [ledger](port/README.md) has one row per upstream source file, and a row is `verified` only when the upstream tests that cover it are ported and pass. CI compares the test names with upstream's, runs `donaco` on the Dart VM and on Chrome, compares its results with the original TypeScript on generated inputs, and puts small faults into changed files to see that the checks notice. See the [gates](port/README.md#gates).
+Upstream is the specification. The [ledger](port/README.md) has one row per upstream source file, and a row is `verified` only when the upstream tests that cover it are ported and pass. CI compares the test names with upstream's, runs `donaco` on the Dart VM and on Chrome, compares its results with the original TypeScript on generated inputs, and puts small faults into changed functions to see that the checks notice. See the [gates](port/README.md#gates).
 
 ## Development
 

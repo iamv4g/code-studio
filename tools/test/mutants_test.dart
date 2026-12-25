@@ -87,6 +87,77 @@ List<int> f(int a, int b) {
     });
   });
 
+  group('a change', () {
+    const source = '''
+const limit = 1;
+
+class A {
+  int first(int a) {
+    return a + 1;
+  }
+
+  int second(int a) => a - 1;
+}
+
+enum E {
+  one(1);
+
+  const E(int value);
+}
+''';
+    Set<String> members(Set<int> changed) => {
+      for (final mutant in inChangedMembers(createMutants(source), changed))
+        mutant.id.split(':').first,
+    };
+
+    test('concerns the faults of the members with a changed line', () {
+      expect(members({1}), {'limit', '?'});
+      // The first and the last line of a member count too.
+      for (final line in [4, 5, 6]) {
+        expect(members({line}), {'first', '?'}, reason: '$line');
+      }
+      expect(members({8}), {'second', '?'});
+      expect(members({5, 8}), {'first', 'second', '?'});
+    });
+
+    test('concerns a fault in no member wherever the file changes', () {
+      expect(members({7}), {'?'});
+      expect(members({}), isEmpty);
+    });
+
+    test('has the lines of the new version', () {
+      const diff = '''
+diff --git a/a.dart b/a.dart
+--- a/a.dart
++++ b/a.dart
+@@ -1 +1 @@ class A {
+-old
++@@ -9 +9 @@
+@@ -5,0 +6,3 @@
++a
++b
++c
+@@ -20,2 +23,0 @@
+-d
+-e
+''';
+      expect(parseChangedLines(diff), {1, 6, 7, 8, 23, 24});
+      expect(parseChangedLines(''), isEmpty);
+    });
+
+    test('removes something from tests, or only adds to them', () {
+      bool removes(String lines) =>
+          removesFromTests('--- a/a_test.dart\n+++ b/a_test.dart\n$lines');
+      expect(removes('@@ -1,0 +2 @@\n+  expect(1, 1);'), isFalse);
+      expect(
+        removes("@@ -1,3 +1 @@\n-import 'a.dart';\n-\n-  // Text\n+x"),
+        isFalse,
+      );
+      expect(removes('@@ -1 +1 @@\n-  expect(1, 1);\n+  f();'), isTrue);
+      expect(removes('@@ -3 +2,0 @@\n-  });'), isTrue);
+    });
+  });
+
   group('Part', () {
     test('has each fault in one part', () {
       final all = [for (var i = 0; i < 10; i++) i];

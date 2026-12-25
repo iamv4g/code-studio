@@ -53,18 +53,19 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **The next match in one very long line, on the VM,** copies the rest of the line: 20 µs in a line of 100000 characters and 124 µs in one of 1000000, where upstream stays below 1 µs. 96% of the time is that copy. To undo and redo a step there takes 3.6 times as long (72 µs), and 94% of it are copies of the line. To delete a character takes 2.6 to 3.0 times as long, without a profile.
 - **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
 - **Opening a small file, on the web,** takes 1.1 times as long, see "Whole actions". A large file opens as fast as in upstream or faster. What a user would gain most from is a tree that is only built as far as the view needs it: all of the first tree of 100000 lines is built for the first 50. It was not tried. A bracket is red if its partner is missing, so that such a tree has to go on until the pairs of the view are closed, and edits have to meet a tree without an end.
-- **To replace all decorations,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. To find a text and mark its 10000 matches takes 1.3 times as long on the VM; 41% of it goes into the decorations, a third of that into their nodes. In 100 lines it takes 2.5 times as long on the VM and 2.0 on the web, 4 to 7 µs more, without a profile.
+- **To replace all decorations,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. To find a text and mark its 10000 matches takes 1.3 times as long on the VM; 41% of it goes into the decorations, a third of that into their nodes. In 100 lines it takes 2.5 times as long on the VM and 2.0 on the web, 4 to 7 µs more. There the search takes 47 to 64% of the whole time and is the larger part of what it takes longer, see the next entry.
+- **To build the tree in one go when many decorations go out and in at once** was tried in a small program only, on 2026-12-25 on another machine, Apple M1, 8 cores, 16 GB. For the tree alone, 10000 decorations with 10 to 1000 others in it take 0.26 to 0.32 times as long on the VM and 0.17 to 0.21 on the web, that is about 1.3 ms less. For "find a text and mark the matches" with 10000 matches this would be 12 to 14% (estimated). With 10 decorations it takes 1.6 to 10 times as long, up to 5 µs more, and with 10000 among 100000 others 2.8 to 4 times. So it needs a condition, such as that more decorations go out and in than stay, and at least 100.
+- **A search with many matches, on the VM:** each match costs a call of the regular expression, 0.35 to 0.5 µs, however plain the text is, while the text between the matches costs 0.15 ns for each character. In the profile of "find a text and mark the matches" these calls are 36 to 40% of the whole time. Two searches in Dart were tried in a small program on 2026-12-25, with 100 and 10000 lines, and left. One that skips ahead by the length of the word took 0.53 to 0.62 times as long for "compute", which is in each tenth line, but 4 to 8 times for a word that is not there, and 1.8 to 7 times on the web. `String.indexOf` took 1.8 to 4.6 times as long for "compute" and up to 63 times for a word that is not there. For a single letter it took 0.04 to 0.06 times as long: 0.5 instead of 11.3 ms for 31000 matches. A find box searches for one after the first key, so this could be a step of its own; without regard to case it needs one search for each form of the letter.
 - **To replace many matches and undo it, on the web:** 1.04 to 1.08 times as long as upstream with 10000 matches in 100000 lines and 1.16 with Vietnamese. It was 1.92 and 1.94 before the texts of an undo step were read with less work, and 1.16 and 1.48 before a change counted its line endings once. In the profile from before that last step, 36% go into bringing the tree of the brackets up to date, as in upstream, 14% into garbage, and up to 12% into writing and reading the texts of the undo step.
 - **The last element of the undo stack, on the VM,** takes 2 times as long, 11 ns, see "Undo".
 - **The chain of deriveds, on the web,** 1.1 times as long. What is left are the iterators over the observers, mostly over a single one. `LiveSet.only` in their place would be wrong: an observer that is added during the loop has to hear of the change as well. First measure what could be gained at most.
 - **What a view of 50 lines asks for, on the VM** (`view_lines`, one run on 2026-12-25). Its decorations take 1.4 times as long as upstream after a scroll with 50 of them, 2.3 µs in total, and 1.8 times with 1000, 47 µs. After an edit it is 1.3 times on both platforms. Most of it is one look into the map of the places in the view for each decoration. The segments of a line with 200 decorations take 1.9 times as long, 87 µs, and with 8 less than upstream. 1000 zones of the overview ruler in another height take 1.8 times as long, 58 µs for each step of a resize. The decorations of 3 injected texts take 1.7 times as long on the web, 40 ns more for each such line. No profile yet of the last three: the segments, the zones and the injected texts.
 - **To wrap lines whose characters are not all of one width,** such as Chinese, or with tabs inside. Chinese takes 0.91 times as long as what VS Code runs on the VM and 1.18 times on the web, lines with tabs inside 1.06 and 1.19 times. The second algorithm of upstream, which VS Code never runs (see [view_model.md](view_model.md)), needs only a quarter to a seventh of the time there. Idea for a change of the width: take the old breaks as a guess and check it, so that the result stays that of a fresh computation.
-- **To match a bracket:** 1.2 times as long on the VM in 100 lines, and 1.5 to 1.9 times on the web, about 1 µs more. This is from before the walk through the tree needed less work, and has to be measured again.
+- **To match a bracket, on the web:** 1.2 to 1.4 times as long, 0.3 to 0.4 µs. On the VM it takes 0.7 to 1.0 times as long. No profile yet.
 - **The guides of the indentation:** 1.2 to 1.5 times as long. On the VM each line is copied to read its first characters, see [model.md](model.md). It needs a new member of the text buffer. Not looked at on the web.
 - **Brackets in a text of more than 5 million characters,** which has no tree: 3 to 5 times as long on the VM. For the brackets around a position it is 5 times on the web too, 4 µs for each question. The search uses the regular expressions of `RichEditBrackets`.
 - **To type in a line with tokens, on the VM:** 1.6 to 1.9 times as long for the store alone, 27 to 32 ns. A user does not wait for it: a whole key, with the tokenizer, the brackets and all that the view reads, takes 0.4 to 0.6 times as long as in upstream, but for a very long line, see there.
-- **To select with the cursors, and to move them down and up, on the VM:** 1.2 and 1.1 times as long, 0.1 to 0.2 µs more for each cursor and key. It does not grow with the file. On the web both take 0.92 to 1.01 times as long, and the moves to the side and by words take 0.77 to 1.04 times as long on both. In the profile of selecting on the web most of the time goes into the length of a line in the piece tree and into the tracked range. Ideas for the text model: a valid position without a new object for the clamped one, and the character beside a cursor without the text of its line.
-- **To select columns:** 1.15 times as long on the VM and 1.11 on the web, 0.1 µs for a line. No profile yet.
+- **To select columns:** 1.11 times as long on the VM and 1.09 on the web, 0.1 µs for a line. No profile yet.
 - **The automatic indentation, on the VM:** a bracket that is typed takes 1.1 times as long as upstream and the good indentation of a line 1.4, that is 2 to 7 µs more for a key; Enter takes 0.8 in short lines. To look for white space at the end of a line takes 1.5 times as long (47 and 31 ns). On the web the port needs 0.14 to 0.21 of the time for the first three, and as long as upstream for the last. To indent and outdent a line takes 1.1 times as long on both. The regular expressions of the language are the likely reason, see above, but there is no profile yet. `indentation`, 3 runs, load 4.7. Typing as a whole is faster than upstream in short lines, see "Typing", and for Enter in long ones the next entry.
 - **Enter in a long line, on the VM,** with rules as those of TypeScript: 2.5 times as long as upstream with 2000 characters, 216 instead of 88 µs for each key of the row. To type a letter or a bracket there is not slower. The reason is the expressions of the language, which the port cannot change: on such a line `increaseIndentPattern` takes 168 µs (V8: 11), `indentNextLinePattern` 280 (23) and `decreaseIndentPattern` 44 (7). They run on the line of the cursor, and the second one again for the line above. That is about 0.77 of the 0.86 ms that one round of the row takes. It took 3.2 times as long before the line above was asked only for what counts. On the web Enter takes 0.42 times as long. To keep the results for a line does not help: no rule is asked twice about the same text for one Enter, and the next Enter has a line with another text. Only the benchmark, which presses Enter in the same line again, would look better.
 - **To type a bracket in a large file, on the web:** as fast as upstream, 0.98 times as long with the other rows and 1.03 to 1.06 times alone. In a profile 43% of the time go into bringing the tree of the brackets up to date, upstream 30%. To join its parts without casts gained only 1% and was taken back.
@@ -76,7 +77,7 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ## Measurements
 
-2026-12-25, `506afdf`, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn, load 2.2 to 3.2, unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. All tables are from one session, one benchmark after the other, but for "Whole actions", "Brackets" and "Brackets and guides of a text model": they were measured again on the same day after the work on the tree of brackets, load 2.4 to 5.2. Before it, to open 100000 lines took 1.33 times as long as upstream ahead of time and 1.53 times on the web, and to get all its tokens and brackets 1.20 and 1.23. "Whole actions" was measured once more on that day, with `1c8368d` for "before" and with the walk through the tree of brackets that needs less work, load 2.5 to 7.0.
+2026-12-25, `506afdf`, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn, load 2.2 to 3.2, unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. All tables are from one session, one benchmark after the other, but for "Whole actions", "Brackets", "Brackets and guides of a text model" and "Cursors": they were measured again on the same day; the last two say when. "Brackets" is from after the work on the first tree of brackets, load 2.4 to 5.2. Before it, to open 100000 lines took 1.33 times as long as upstream ahead of time and 1.53 times on the web, and to get all its tokens and brackets 1.20 and 1.23. "Whole actions" was measured once more on that day, with `1c8368d` for "before" and with the walk through the tree of brackets that needs less work, load 2.5 to 7.0.
 
 The runs of a row differ mostly by less than 5%, in single rows by up to 17% for upstream, 13% ahead of time and 20% on the web. More than that: in upstream up to 34% in the rows of `user_actions` with 100000 lines that type or show a page, and in 100000 lines of `brackets_and_guides` 83% for "type and delete a character" and 43% for "type, delete and read the brackets". On the web 34% in "down and up" with one cursor.
 
@@ -349,90 +350,65 @@ The times are divided by those of upstream. "Before" is the state in which each 
 
 `brackets_and_guides`. The window has 50 lines.
 
-The questions that walk through the tree of brackets, before and after that walk needed less work, compared in turn on 2026-12-25, load 2.5 to 4.0. The times are divided by those of upstream. The next and the last bracket were compared in a run of their own, without 10000 lines. All was measured before the last small changes to the walk; the whole table is to be measured again with the next change.
+Measured on 2026-12-25, load 2.4 to 3.2, after the walk through the tree of brackets needs less work and a range is put into its place with fewer ways down the piece tree. In the same run, with `1c8368d` from before both, the brackets of 50 lines took 1.45 to 1.69 times as long as upstream on the web and 0.71 to 0.87 on the VM, their colors at once 1.09 to 1.15 and 0.46 to 0.49, the pairs 1.48 to 1.78 and 0.81 to 1.06, and to match a bracket 1.53 to 1.89 and 0.93 to 1.24. What made the difference on the web: no hash table for each question, no casts, a bracket whose range comes from one place instead of two, and texts that are not visited.
 
-| | Upstream, ns | AOT before | AOT | Web before | Web |
-|---|---:|---:|---:|---:|---:|
-| 100 lines: the brackets of 50 lines | 11290.4 | 0.83 | 0.44 | 1.63 | 0.64 |
-| 100 lines: the pairs of 50 lines | 8591.2 | 1.03 | 0.57 | 1.29 | 0.83 |
-| 100 lines: the brackets around a position | 983.9 | 1.04 | 0.79 | 1.37 | 1.05 |
-| 100 lines: the next and the last bracket | 905.5 | 1.40 | 0.63 | 1.37 | 0.67 |
-| 100 lines: the guides of the brackets of 50 lines | 24413.0 | 1.13 | 0.95 | 1.10 | 0.89 |
-| 100 lines: the colors of 50 lines, at once | 21702.7 | 0.49 | 0.29 | 1.17 | 0.51 |
-| 100 lines: the colors of 50 lines, line by line | 57471.6 | 0.60 | 0.48 | 1.30 | 0.86 |
-| 10000 lines: the brackets of 50 lines | 13181.9 | 0.72 | 0.37 | 1.48 | 0.60 |
-| 10000 lines: the pairs of 50 lines | 10580.0 | 0.84 | 0.46 | 1.16 | 0.72 |
-| 10000 lines: the brackets around a position | 1353.4 | 0.82 | 0.63 | 1.18 | 0.91 |
-| 10000 lines: the guides of the brackets of 50 lines | 26656.2 | 1.05 | 0.89 | 1.00 | 0.81 |
-| 10000 lines: the colors of 50 lines, at once | 23077.0 | 0.46 | 0.28 | 1.10 | 0.49 |
-| 10000 lines: the colors of 50 lines, line by line | 74229.9 | 0.51 | 0.41 | 1.09 | 0.71 |
-| 100000 lines: the brackets of 50 lines | 13309.1 | 0.71 | 0.37 | 1.46 | 0.60 |
-| 100000 lines: the pairs of 50 lines | 11002.7 | 0.82 | 0.45 | 1.16 | 0.71 |
-| 100000 lines: the brackets around a position | 1557.3 | 0.74 | 0.58 | 1.11 | 0.88 |
-| 100000 lines: the next and the last bracket | 1505.7 | 1.16 | 0.50 | 1.23 | 0.54 |
-| 100000 lines: the guides of the brackets of 50 lines | 27455.9 | 1.04 | 0.86 | 0.98 | 0.79 |
-| 100000 lines: the colors of 50 lines, at once | 22635.8 | 0.47 | 0.28 | 1.11 | 0.51 |
-| 100000 lines: the colors of 50 lines, line by line | 79034.1 | 0.48 | 0.39 | 1.04 | 0.69 |
-
-What made the difference on the web: no hash table for each question, no casts, a bracket whose range comes from one place instead of two, and texts that are not visited.
-
-The other rows, and the state before for those above:
+The guides of the indentation on the web took 1.02 to 1.11 times as long in the state between the two changes, and 1.18 to 1.28 before and after. That is 0.4 µs for 50 lines. The cause is not known; neither change is in the code of these guides.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: make the tree without tokens, for each line | 304.6 | 328.5 | 249.8 | 1.08 | 0.82 |
-| 100 lines: make the tree with tokens, for each line | 681.7 | 371.9 | 358.3 | 0.55 | 0.53 |
-| 100 lines: type and delete a character | 13267.6 | 1099.6 | 1224.6 | 0.08 | 0.09 |
-| 100 lines: type, delete and read the brackets | 35492.7 | 15483.9 | 24958.8 | 0.44 | 0.70 |
-| 100 lines: the brackets of 50 lines | 10564.2 | 9180.1 | 17793.4 | 0.87 | 1.68 |
-| 100 lines: the pairs of 50 lines | 8158.6 | 8650.1 | 14503.2 | 1.06 | 1.78 |
-| 100 lines: match a bracket | 1003.2 | 1230.9 | 1887.8 | 1.23 | 1.88 |
-| 100 lines: the brackets around a position | 1067.8 | 1012.5 | 1713.3 | 0.95 | 1.60 |
-| 100 lines: the next and the last bracket | 1115.2 | 1257.5 | 1425.8 | 1.13 | 1.28 |
-| 100 lines: the guides of the indentation of 50 lines | 2384.9 | 3017.7 | 3047.3 | 1.27 | 1.28 |
-| 100 lines: the active guide of the indentation | 421.9 | 650.7 | 562.5 | 1.54 | 1.33 |
-| 100 lines: the guides of the brackets of 50 lines | 25444.1 | 27114.1 | 29633.1 | 1.07 | 1.16 |
-| 100 lines: match a bracket without a tree, for each line | 187.2 | 662.5 | 232.5 | 3.54 | 1.24 |
-| 100 lines: the brackets around, without a tree | 721.4 | 3884.9 | 3552.6 | 5.39 | 4.92 |
-| 10000 lines: make the tree without tokens, for each line | 309.6 | 297.0 | 195.6 | 0.96 | 0.63 |
-| 10000 lines: make the tree with tokens, for each line | 745.7 | 326.1 | 329.9 | 0.44 | 0.44 |
-| 10000 lines: type and delete a character | 9322.5 | 1086.3 | 1422.3 | 0.12 | 0.15 |
-| 10000 lines: type, delete and read the brackets | 40329.2 | 17812.5 | 29382.0 | 0.44 | 0.73 |
-| 10000 lines: the brackets of 50 lines | 13130.8 | 9148.4 | 18400.0 | 0.70 | 1.40 |
-| 10000 lines: the pairs of 50 lines | 10540.1 | 8713.2 | 15885.7 | 0.83 | 1.51 |
-| 10000 lines: match a bracket | 1443.6 | 1343.3 | 2319.6 | 0.93 | 1.61 |
-| 10000 lines: the brackets around a position | 1508.7 | 1129.5 | 2039.0 | 0.75 | 1.35 |
-| 10000 lines: the next and the last bracket | 1638.7 | 1627.6 | 1871.3 | 0.99 | 1.14 |
-| 10000 lines: the guides of the indentation of 50 lines | 2623.8 | 2989.2 | 3057.9 | 1.14 | 1.17 |
-| 10000 lines: the active guide of the indentation | 448.1 | 645.1 | 580.5 | 1.44 | 1.30 |
-| 10000 lines: the guides of the brackets of 50 lines | 27612.4 | 27040.3 | 30692.6 | 0.98 | 1.11 |
-| 10000 lines: match a bracket without a tree, for each line | 204.8 | 679.1 | 260.9 | 3.32 | 1.27 |
-| 10000 lines: the brackets around, without a tree | 777.3 | 3872.4 | 3610.5 | 4.98 | 4.64 |
-| 100000 lines: make the tree without tokens, for each line | 397.6 | 322.7 | 282.5 | 0.81 | 0.71 |
-| 100000 lines: make the tree with tokens, for each line | 872.3 | 416.9 | 400.6 | 0.48 | 0.46 |
-| 100000 lines: type and delete a character | 5777.6 | 1087.2 | 1455.0 | 0.19 | 0.25 |
-| 100000 lines: type, delete and read the brackets | 39343.5 | 17895.2 | 29314.7 | 0.45 | 0.75 |
-| 100000 lines: the brackets of 50 lines | 13122.3 | 9116.3 | 18418.1 | 0.69 | 1.40 |
-| 100000 lines: the pairs of 50 lines | 10892.9 | 8717.9 | 16065.8 | 0.80 | 1.47 |
-| 100000 lines: match a bracket | 1556.8 | 1444.4 | 2400.7 | 0.93 | 1.54 |
-| 100000 lines: the brackets around a position | 1634.2 | 1134.4 | 2139.1 | 0.69 | 1.31 |
-| 100000 lines: the next and the last bracket | 1796.7 | 1706.5 | 1993.0 | 0.95 | 1.11 |
-| 100000 lines: the guides of the indentation of 50 lines | 2658.0 | 2984.7 | 3074.7 | 1.12 | 1.16 |
-| 100000 lines: the active guide of the indentation | 454.9 | 643.7 | 581.9 | 1.42 | 1.28 |
-| 100000 lines: the guides of the brackets of 50 lines | 28142.9 | 27155.4 | 30924.7 | 0.96 | 1.10 |
-| 100000 lines: match a bracket without a tree, for each line | 206.4 | 683.2 | 253.2 | 3.31 | 1.23 |
-| 100000 lines: the brackets around, without a tree | 773.3 | 3878.9 | 3625.5 | 5.02 | 4.69 |
+| 100 lines: make the tree without tokens, for each line | 303.9 | 331.2 | 257.6 | 1.09 | 0.85 |
+| 100 lines: make the tree with tokens, for each line | 676.7 | 377.2 | 365.5 | 0.56 | 0.54 |
+| 100 lines: type and delete a character | 12913.5 | 970.9 | 1173.2 | 0.08 | 0.09 |
+| 100 lines: type, delete and read the brackets | 35061.6 | 11035.8 | 13966.3 | 0.31 | 0.40 |
+| 100 lines: the brackets of 50 lines | 10693.7 | 4957.2 | 7287.9 | 0.46 | 0.68 |
+| 100 lines: the pairs of 50 lines | 8246.3 | 4852.0 | 8231.3 | 0.59 | 1.00 |
+| 100 lines: match a bracket | 1008.7 | 1017.6 | 1396.6 | 1.01 | 1.38 |
+| 100 lines: the brackets around a position | 1076.7 | 772.4 | 1203.0 | 0.72 | 1.12 |
+| 100 lines: the next and the last bracket | 1165.9 | 617.5 | 707.5 | 0.53 | 0.61 |
+| 100 lines: the guides of the indentation of 50 lines | 2456.6 | 3071.5 | 3144.2 | 1.25 | 1.28 |
+| 100 lines: the active guide of the indentation | 433.1 | 660.8 | 605.5 | 1.53 | 1.40 |
+| 100 lines: the guides of the brackets of 50 lines | 25437.9 | 23414.8 | 22511.9 | 0.92 | 0.88 |
+| 100 lines: match a bracket without a tree, for each line | 193.8 | 676.0 | 235.1 | 3.49 | 1.21 |
+| 100 lines: the brackets around, without a tree | 724.7 | 3948.3 | 3645.8 | 5.45 | 5.03 |
+| 10000 lines: make the tree without tokens, for each line | 314.0 | 297.2 | 205.0 | 0.95 | 0.65 |
+| 10000 lines: make the tree with tokens, for each line | 743.8 | 328.3 | 338.0 | 0.44 | 0.45 |
+| 10000 lines: type and delete a character | 9787.0 | 955.7 | 1300.5 | 0.10 | 0.13 |
+| 10000 lines: type, delete and read the brackets | 39585.6 | 13387.4 | 18712.2 | 0.34 | 0.47 |
+| 10000 lines: the brackets of 50 lines | 12916.4 | 4982.0 | 8070.1 | 0.39 | 0.62 |
+| 10000 lines: the pairs of 50 lines | 10520.2 | 4943.1 | 8420.6 | 0.47 | 0.80 |
+| 10000 lines: match a bracket | 1447.3 | 1141.8 | 1755.1 | 0.79 | 1.21 |
+| 10000 lines: the brackets around a position | 1523.5 | 898.2 | 1497.8 | 0.59 | 0.98 |
+| 10000 lines: the next and the last bracket | 1664.4 | 788.2 | 922.4 | 0.47 | 0.55 |
+| 10000 lines: the guides of the indentation of 50 lines | 2675.7 | 3071.0 | 3164.3 | 1.15 | 1.18 |
+| 10000 lines: the active guide of the indentation | 455.1 | 656.4 | 612.3 | 1.44 | 1.35 |
+| 10000 lines: the guides of the brackets of 50 lines | 27728.0 | 23555.1 | 23241.7 | 0.85 | 0.84 |
+| 10000 lines: match a bracket without a tree, for each line | 202.3 | 690.8 | 251.2 | 3.41 | 1.24 |
+| 10000 lines: the brackets around, without a tree | 781.9 | 3923.2 | 3687.3 | 5.02 | 4.72 |
+| 100000 lines: make the tree without tokens, for each line | 403.0 | 350.1 | 296.4 | 0.87 | 0.74 |
+| 100000 lines: make the tree with tokens, for each line | 865.0 | 435.0 | 403.4 | 0.50 | 0.47 |
+| 100000 lines: type and delete a character | 8841.3 | 959.7 | 1330.8 | 0.11 | 0.15 |
+| 100000 lines: type, delete and read the brackets | 28832.2 | 13398.2 | 18663.1 | 0.46 | 0.65 |
+| 100000 lines: the brackets of 50 lines | 12971.8 | 4977.6 | 8175.4 | 0.38 | 0.63 |
+| 100000 lines: the pairs of 50 lines | 10994.8 | 4959.4 | 8675.7 | 0.45 | 0.79 |
+| 100000 lines: match a bracket | 1571.5 | 1150.7 | 1898.6 | 0.73 | 1.21 |
+| 100000 lines: the brackets around a position | 1663.3 | 908.7 | 1627.8 | 0.55 | 0.98 |
+| 100000 lines: the next and the last bracket | 1830.6 | 748.1 | 897.9 | 0.41 | 0.49 |
+| 100000 lines: the guides of the indentation of 50 lines | 2688.9 | 3057.4 | 3173.9 | 1.14 | 1.18 |
+| 100000 lines: the active guide of the indentation | 464.0 | 655.5 | 613.2 | 1.41 | 1.32 |
+| 100000 lines: the guides of the brackets of 50 lines | 28379.0 | 23600.2 | 23646.2 | 0.83 | 0.83 |
+| 100000 lines: match a bracket without a tree, for each line | 205.9 | 694.5 | 249.6 | 3.37 | 1.21 |
+| 100000 lines: the brackets around, without a tree | 798.5 | 3918.5 | 3681.5 | 4.91 | 4.61 |
 
 The colors of the brackets of 50 lines. A view asks for all that it shows at once; a hover, the light bulb and the inlay hints ask for a single line.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: at once | 21419.5 | 10417.8 | 24405.2 | 0.49 | 1.14 |
-| 100 lines: line by line | 60055.2 | 34006.8 | 78414.2 | 0.57 | 1.31 |
-| 10000 lines: at once | 23202.7 | 10390.3 | 24451.0 | 0.45 | 1.05 |
-| 10000 lines: line by line | 77445.1 | 36709.2 | 86069.1 | 0.47 | 1.11 |
-| 100000 lines: at once | 22779.1 | 10405.3 | 24848.3 | 0.46 | 1.09 |
-| 100000 lines: line by line | 83453.4 | 37049.4 | 90981.3 | 0.44 | 1.09 |
+| 100 lines: at once | 21526.0 | 6428.0 | 11689.9 | 0.30 | 0.54 |
+| 100 lines: line by line | 61275.2 | 27637.3 | 52816.7 | 0.45 | 0.86 |
+| 10000 lines: at once | 22688.1 | 6422.1 | 12024.7 | 0.28 | 0.53 |
+| 10000 lines: line by line | 78279.9 | 30381.5 | 60951.1 | 0.39 | 0.78 |
+| 100000 lines: at once | 23129.8 | 6436.3 | 12181.4 | 0.28 | 0.53 |
+| 100000 lines: line by line | 84897.1 | 30913.4 | 65420.1 | 0.36 | 0.77 |
 
 Before, each line asked three times whether the text is short enough for a tree, which reads the length of the whole text. Line by line that took 1.27 to 1.50 times as long as upstream on the web, and 0.60 to 0.78 on the VM. Now it asks once, and a second time only after the text has changed.
 
@@ -542,26 +518,28 @@ The price is up to 5% for all matches, and more in one case: a text that is not 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
 | read 4 options | 1.4 | 2.4 | 1.9 | 1.71 | 1.36 |
-| 2000 lines and 1 cursor: right and left | 696.7 | 656.4 | 564.1 | 0.94 | 0.81 |
-| 2000 lines and 1 cursor: select right and left | 694.9 | 860.5 | 667.9 | 1.24 | 0.96 |
-| 2000 lines and 1 cursor: down and up | 1163.5 | 1315.9 | 1091.0 | 1.13 | 0.94 |
-| 2000 lines and 1 cursor: a word right and left | 617.0 | 543.5 | 511.3 | 0.88 | 0.83 |
-| 2000 lines and 1000 cursors: right and left | 922.8 | 886.6 | 732.5 | 0.96 | 0.79 |
-| 2000 lines and 1000 cursors: select right and left | 914.5 | 1067.8 | 862.9 | 1.17 | 0.94 |
-| 2000 lines and 1000 cursors: down and up | 1301.2 | 1375.2 | 1194.0 | 1.06 | 0.92 |
-| 2000 lines and 1000 cursors: a word right and left | 756.7 | 769.9 | 661.5 | 1.02 | 0.87 |
-| 2000 lines and 1000 cursors: set and merge as many equal ones | 5459.4 | 1896.8 | 2270.1 | 0.35 | 0.42 |
-| 2000 lines and 1000 cursors: select columns in as many lines | 869.8 | 997.7 | 965.9 | 1.15 | 1.11 |
-| 100000 lines and 1 cursor: right and left | 727.0 | 650.9 | 593.0 | 0.90 | 0.82 |
-| 100000 lines and 1 cursor: select right and left | 711.5 | 853.2 | 717.4 | 1.20 | 1.01 |
-| 100000 lines and 1 cursor: down and up | 1200.6 | 1310.5 | 1129.8 | 1.09 | 0.94 |
-| 100000 lines and 1 cursor: a word right and left | 628.1 | 540.5 | 506.1 | 0.86 | 0.81 |
-| 100000 lines and 1000 cursors: right and left | 906.7 | 891.2 | 750.7 | 0.98 | 0.83 |
-| 100000 lines and 1000 cursors: select right and left | 905.7 | 1075.1 | 885.1 | 1.19 | 0.98 |
-| 100000 lines and 1000 cursors: down and up | 1344.2 | 1453.7 | 1260.7 | 1.08 | 0.94 |
-| 100000 lines and 1000 cursors: a word right and left | 767.8 | 787.7 | 701.6 | 1.03 | 0.91 |
-| 100000 lines and 1000 cursors: set and merge as many equal ones | 5544.7 | 1894.3 | 2408.0 | 0.34 | 0.43 |
-| 100000 lines and 1000 cursors: select columns in as many lines | 869.2 | 999.7 | 973.2 | 1.15 | 1.12 |
+| 2000 lines and 1 cursor: right and left | 705.1 | 556.3 | 467.8 | 0.79 | 0.66 |
+| 2000 lines and 1 cursor: select right and left | 702.3 | 704.6 | 545.1 | 1.00 | 0.78 |
+| 2000 lines and 1 cursor: down and up | 1181.7 | 1217.9 | 1018.4 | 1.03 | 0.86 |
+| 2000 lines and 1 cursor: a word right and left | 618.8 | 461.1 | 416.9 | 0.75 | 0.67 |
+| 2000 lines and 1000 cursors: right and left | 922.9 | 782.1 | 644.7 | 0.85 | 0.70 |
+| 2000 lines and 1000 cursors: select right and left | 915.5 | 915.6 | 742.4 | 1.00 | 0.81 |
+| 2000 lines and 1000 cursors: down and up | 1313.0 | 1274.8 | 1129.1 | 0.97 | 0.86 |
+| 2000 lines and 1000 cursors: a word right and left | 757.3 | 688.0 | 601.4 | 0.91 | 0.79 |
+| 2000 lines and 1000 cursors: set and merge as many equal ones | 5517.2 | 1723.0 | 2079.8 | 0.31 | 0.38 |
+| 2000 lines and 1000 cursors: select columns in as many lines | 883.0 | 981.5 | 962.1 | 1.11 | 1.09 |
+| 100000 lines and 1 cursor: right and left | 736.0 | 553.2 | 507.7 | 0.75 | 0.69 |
+| 100000 lines and 1 cursor: select right and left | 722.4 | 695.9 | 608.2 | 0.96 | 0.84 |
+| 100000 lines and 1 cursor: down and up | 1201.5 | 1199.1 | 1068.8 | 1.00 | 0.89 |
+| 100000 lines and 1 cursor: a word right and left | 636.2 | 459.2 | 447.3 | 0.72 | 0.70 |
+| 100000 lines and 1000 cursors: right and left | 905.7 | 777.6 | 662.6 | 0.86 | 0.73 |
+| 100000 lines and 1000 cursors: select right and left | 900.1 | 912.8 | 763.9 | 1.01 | 0.85 |
+| 100000 lines and 1000 cursors: down and up | 1355.1 | 1349.0 | 1176.0 | 1.00 | 0.87 |
+| 100000 lines and 1000 cursors: a word right and left | 760.9 | 703.9 | 635.1 | 0.93 | 0.83 |
+| 100000 lines and 1000 cursors: set and merge as many equal ones | 5507.1 | 1705.4 | 2140.1 | 0.31 | 0.39 |
+| 100000 lines and 1000 cursors: select columns in as many lines | 883.5 | 985.5 | 959.4 | 1.12 | 1.09 |
+
+Measured again on 2026-12-25 with load 2.5 to 5.2, after a range is put into its place with two ways down the piece tree instead of six. In the same run, with the state before, to select took 1.19 to 1.24 times as long as upstream on the VM and 0.95 to 1.00 on the web, and down and up 1.06 to 1.13 and 0.92 to 0.96. To type and delete with 1000 cursors takes as long as before.
 
 Before, each key sorted the cursors to merge them, 75 ns for each of 1000. When they are in order and apart that is now seen in one pass, 4 ns. Upstream always sorts.
 

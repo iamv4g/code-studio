@@ -16,6 +16,7 @@ class Mutant {
     required this.replacement,
     required this.id,
     required this.line,
+    required this.memberLines,
   });
 
   final int offset;
@@ -26,6 +27,11 @@ class Mutant {
   /// elsewhere in the file.
   final String id;
   final int line;
+
+  /// The first and the last line of the method, constructor, function or
+  /// variable with the fault. Null if it is in none of them, for example in the
+  /// value of an enum.
+  final (int, int)? memberLines;
 
   String apply(String source) =>
       source.replaceRange(offset, offset + length, replacement);
@@ -64,7 +70,7 @@ List<Mutant> createMutants(String source) {
   result.unit.accept(visitor);
   final seen = <String, int>{};
   return [
-    for (final (offset, length, replacement, id, line)
+    for (final (offset, length, replacement, id, line, memberLines)
         in visitor.found..sort((a, b) => a.$1.compareTo(b.$1)))
       Mutant(
         offset: offset,
@@ -72,8 +78,52 @@ List<Mutant> createMutants(String source) {
         replacement: replacement,
         id: '$id #${seen.update(id, (n) => n + 1, ifAbsent: () => 1)}',
         line: line,
+        memberLines: memberLines,
       ),
   ];
+}
+
+/// The faults of [mutants] in a member with one of the [changed] lines.
+///
+/// One that is in no member counts as changed with each change of its file.
+List<Mutant> inChangedMembers(List<Mutant> mutants, Set<int> changed) => [
+  for (final mutant in mutants)
+    if (changed.isNotEmpty)
+      if (mutant.memberLines case (final first, final last)?) ...[
+        if (changed.any((line) => first <= line && line <= last)) mutant,
+      ] else
+        mutant,
+];
+
+/// The lines that a diff of one file, made with `--unified=0`, changes in its
+/// new version.
+///
+/// Where it only removes lines, those are the lines before and after the gap.
+Set<int> parseChangedLines(String diff) {
+  final hunk = RegExp(r'^@@ -\S+ \+(\d+)(?:,(\d+))? @@', multiLine: true);
+  return {
+    for (final match in hunk.allMatches(diff))
+      if ((int.parse(match[1]!), int.parse(match[2] ?? '1')) case (
+        final start,
+        final count,
+      ))
+        if (count == 0) ...[
+          start,
+          start + 1,
+        ] else
+          for (var line = start; line < start + count; line++) line,
+  };
+}
+
+/// Whether a diff of a test file, made with `--unified=0`, takes away something
+/// that a test may have checked: any line but an import, a comment or an empty
+/// one.
+bool removesFromTests(String diff) {
+  final ignored = RegExp(r"^-\s*($|//|import ')");
+  return diff
+      .split('\n')
+      .skipWhile((line) => !line.startsWith('@@'))
+      .any((line) => line.startsWith('-') && !ignored.hasMatch(line));
 }
 
 /// Reads `port/ledger/equivalent_mutants.tsv`: the file and the [Mutant.id] of
@@ -130,7 +180,7 @@ class _MutantVisitor extends RecursiveAstVisitor<void> {
 
   final String _source;
   final LineInfo _lineInfo;
-  final found = <(int, int, String, String, int)>[];
+  final found = <(int, int, String, String, int, (int, int)?)>[];
 
   @override
   void visitBinaryExpression(BinaryExpression node) {
@@ -196,34 +246,41 @@ class _MutantVisitor extends RecursiveAstVisitor<void> {
     final start = offset - node.offset;
     final after = before.replaceRange(start, start + length, replacement);
     String oneLine(String text) => text.replaceAll(RegExp(r'\s+'), ' ');
+    int lineOf(int offset) => _lineInfo.getLocation(offset).lineNumber;
+    final member = _memberOf(node);
     found.add((
       offset,
       length,
       replacement,
-      '${_memberOf(node)}: ${oneLine(before)} => ${oneLine(after)}',
-      _lineInfo.getLocation(offset).lineNumber,
+      '${member?.$1 ?? '?'}: ${oneLine(before)} => ${oneLine(after)}',
+      lineOf(offset),
+      member == null ? null : (lineOf(member.$2.offset), lineOf(member.$2.end)),
     ));
   }
 
-  String _memberOf(AstNode node) {
+  /// The name and the node of the member with [node].
+  (String, AstNode)? _memberOf(AstNode node) {
     for (AstNode? at = node; at != null; at = at.parent) {
       switch (at) {
         case MethodDeclaration(:final name):
-          return name.lexeme;
+          return (name.lexeme, at);
         case ConstructorDeclaration(:final name):
-          return name == null ? 'constructor' : 'constructor.${name.lexeme}';
+          return (
+            name == null ? 'constructor' : 'constructor.${name.lexeme}',
+            at,
+          );
         case FunctionDeclaration(:final name, parent: CompilationUnit()):
-          return name.lexeme;
+          return (name.lexeme, at);
         case VariableDeclaration(
           :final name,
           parent: VariableDeclarationList(
             parent: FieldDeclaration() || TopLevelVariableDeclaration(),
           ),
         ):
-          return name.lexeme;
+          return (name.lexeme, at);
       }
     }
-    return '?';
+    return null;
   }
 }
 

@@ -690,10 +690,33 @@ class PieceTreeBase {
 
   /// Returns the length of a line without its ending.
   int getLineLength(int lineNumber) {
-    final startOffset = getOffsetAt(lineNumber, 1);
-    return lineNumber == lineCount
-        ? length - startOffset
-        : getOffsetAt(lineNumber + 1, 1) - startOffset - _eol.length;
+    var leftLength = 0;
+    var line = lineNumber;
+    var x = _tree.root;
+    while (x != kSentinel) {
+      final TreeNode(:piece, :lineFeedsLeft) = x;
+      if (x.left != kSentinel && lineFeedsLeft + 1 >= line) {
+        x = x.left;
+      } else if (lineFeedsLeft + piece.lineFeedCount + 1 >= line) {
+        // The line starts here, and most lines end in the same piece.
+        final index = line - lineFeedsLeft - 1;
+        final buffer = _bufferOf(x);
+        final start = _lineEndIn(buffer, piece, index - 1);
+        if (index < piece.lineFeedCount) {
+          return _lineEndIn(buffer, piece, index) - start - _eol.length;
+        }
+        final startOffset =
+            leftLength + x.sizeLeft + start - buffer.offsetAt(piece.start);
+        return lineNumber == lineCount
+            ? length - startOffset
+            : getOffsetAt(lineNumber + 1, 1) - startOffset - _eol.length;
+      } else {
+        line -= lineFeedsLeft + piece.lineFeedCount;
+        leftLength += x.sizeLeft + piece.length;
+        x = x.right;
+      }
+    }
+    return 0;
   }
 
   /// Returns the code unit at [offset].
