@@ -234,6 +234,10 @@
  "src/vs/base/common/platform.ts": [
   "src/vs/nls.ts"
  ],
+ "src/vs/base/common/scrollable.ts": [
+  "src/vs/base/common/event.ts",
+  "src/vs/base/common/lifecycle.ts"
+ ],
  "src/vs/base/common/strings.ts": [
   "src/vs/base/common/cache.ts",
   "src/vs/base/common/charCode.ts",

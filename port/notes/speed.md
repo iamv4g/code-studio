@@ -175,6 +175,28 @@ The times are divided by those of upstream. "Before" is the state in which each 
 | Tabs inside | 135 | 150 | 122 | 264 | 157 |
 | Lines of 10000 characters | 14161 | 15870 | 12443 | 25867 | 37447 |
 
+### Where the lines are
+
+`lines_layout`, one run on 2026-12-25, ns, a file of 100000 lines. "Scroll" asks for a view of 50 lines, "a line" is Enter in the middle of the file or its undo, with the view and the height of the text asked after it.
+
+| | Upstream | VM | Web |
+|---|---:|---:|---:|
+| Scroll, plain lines | 463 | 566 | 429 |
+| Scroll, a height on every 100th line | 2906 | 1816 | 1691 |
+| Scroll, a space after every 100th line | 1378 | 1010 | 976 |
+| Scroll, a height on every 10th line | 4249 | 2415 | 2276 |
+| A line, plain lines | 561 | 509 | 325 |
+| A line, a height on every 100th line | 3988 | 3831 | 2944 |
+| A line, a space after every 100th line | 1963 | 980 | 974 |
+| A line, both | 5563 | 4805 | 6708 |
+| A line, a height on every 10th line | 29284 | 32102 | 27388 |
+| Open, a height on every 100th line | 155282 | 96093 | 103633 |
+| Open, one height on all lines | 10840194 | 152 | 238 |
+
+Three rows are behind upstream. To scroll in plain lines takes 0.1 µs more on the VM for a view of 50 lines, where each line is asked for its height as if some had one of their own. A line in a file with a height on every 10th line, on the VM, and with heights and spaces, on the web, moves one object for each part behind it, as upstream does with its lists. No profile yet; they are 0.1 to 3 µs, and to draw the view takes about 100.
+
+Before the heights moved with the lines, but were computed anew after each edit, a line took 60920 ns on the VM with a height on every 100th line and 658674 with one on every 10th.
+
 ### Text buffer, before the change of the change buffer
 
 2026-12-24, `text_buffer`, load 3.24 before and 3.15 after, spread up to 10%.

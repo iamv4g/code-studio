@@ -477,6 +477,17 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/base/test/common/scrollable.test.ts": {
+  "active": [
+   "scroll 25 lines (40 fit)",
+   "scroll 75 lines (40 fit)",
+   "scroll 100 lines (40 fit)",
+   "scroll 125 lines (40 fit)",
+   "scroll 500 lines (40 fit)"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/strings.test.ts": {
   "active": [
    "equalsIgnoreCase",
