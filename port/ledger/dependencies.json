@@ -31,6 +31,13 @@
  "src/vs/base/common/color.ts": [
   "src/vs/base/common/charCode.ts"
  ],
+ "src/vs/base/common/diff/diff.ts": [
+  "src/vs/base/common/diff/diffChange.ts",
+  "src/vs/base/common/hash.ts",
+  "src/vs/base/common/strings.ts",
+  "src/vs/base/common/uint.ts"
+ ],
+ "src/vs/base/common/diff/diffChange.ts": [],
  "src/vs/base/common/equals.ts": [
   "src/vs/base/common/arrays.ts"
  ],
@@ -48,6 +55,24 @@
   "src/vs/base/common/stopwatch.ts",
   "src/vs/base/common/symbols.ts"
  ],
+ "src/vs/base/common/extpath.ts": [
+  "src/vs/base/common/charCode.ts",
+  "src/vs/base/common/path.ts",
+  "src/vs/base/common/platform.ts",
+  "src/vs/base/common/strings.ts",
+  "src/vs/base/common/types.ts"
+ ],
+ "src/vs/base/common/glob.ts": [
+  "src/vs/base/common/arrays.ts",
+  "src/vs/base/common/async.ts",
+  "src/vs/base/common/charCode.ts",
+  "src/vs/base/common/extpath.ts",
+  "src/vs/base/common/map.ts",
+  "src/vs/base/common/path.ts",
+  "src/vs/base/common/platform.ts",
+  "src/vs/base/common/strings.ts"
+ ],
+ "src/vs/base/common/hierarchicalKind.ts": [],
  "src/vs/base/common/htmlContent.ts": [
   "src/vs/base/common/errors.ts",
   "src/vs/base/common/iconLabels.ts",
@@ -9242,5 +9267,11 @@
   "src/vs/platform/instantiation/common/extensions.ts",
   "src/vs/platform/notification/common/notification.ts",
   "src/vs/platform/undoRedo/common/undoRedo.ts"
+ ],
+ "src/vs/base/common/dataTransfer.ts": [
+  "src/vs/base/common/arrays.ts",
+  "src/vs/base/common/iterator.ts",
+  "src/vs/base/common/uri.ts",
+  "src/vs/base/common/uuid.ts"
  ]
 }
