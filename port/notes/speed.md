@@ -172,7 +172,20 @@ An edit in a file of 10 MB, in a small program without a view: the time until th
 | one line, ASCII | 3169 → 2957 | 2348 → 2336 | 2275 → 2275 | 70 → 71 |
 | the same with characters of two bytes | 4912 → 4728 | 4634 → 4627 | 4605 → 4689 | 122 → 124 |
 
-One line of 10 million characters has no blocks, so that its differences are those from run to run.
+The first edit in a long line takes 6 to 13 µs longer, because the blocks are cut then; the edits after it earn that back. One line of 10 million characters has no blocks, so that its differences are those from run to run.
+
+The limit of the blocks holds for all lines together. Several cursors, each in its own line of 100000 characters, that type 30 letters and undo them, in the same kind of program, µs for each line and step, two runs:
+
+| | Before: type | Now: type | Before: undo | Now: undo |
+|---|---:|---:|---:|---:|
+| 10 cursors, ASCII | 48 to 51 | 10 to 11 | 46 to 51 | 10 |
+| 20 cursors, ASCII | 47 to 50 | 53 to 54 | 47 to 50 | 53 to 54 |
+| 50 cursors, ASCII | 46 to 49 | 55 to 57 | 47 to 51 | 54 to 56 |
+| 10 cursors, characters of two bytes | 22 to 26 | 15 to 16 | 24 to 27 | 15 to 17 |
+| 20 cursors, characters of two bytes | 22 to 24 | 31 to 32 | 22 | 31 |
+| 50 cursors, characters of two bytes | 27 | 33 to 34 | 24 to 26 | 32 to 33 |
+
+From 11 such lines on, each round throws out the blocks that the next one needs, and a line takes 3 to 10 µs longer than without blocks. That is left as it is: a higher limit only moves the border and keeps more text, and to make no new blocks at the limit would leave a line that is edited later without any. The highest memory of the process rose from 66 to 82 MB in ASCII and from 86 to 112 with characters of two bytes, more than the blocks themselves, which hold at most one million characters. 50 cursors in lines of 20000 characters stay below the limit: 13 µs before, 7 now, and 36 MB before, 69 now.
 
 ### Lines that wrap
 
