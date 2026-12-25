@@ -38,10 +38,9 @@ class const DiffChange(
   /// The end point (exclusive) of the change in the modified sequence.
   int get modifiedEnd => modifiedStart + modifiedLength;
 
-  /// Whether [next], which comes after this change, begins where it ends in one of
-  /// the sequences.
-  bool touches(DiffChange next) =>
-      originalEnd >= next.originalStart || modifiedEnd >= next.modifiedStart;
+  /// Whether [next], which comes after this change, begins where it ends. Between
+  /// two changes lie as many elements in one sequence as in the other.
+  bool touches(DiffChange next) => originalEnd == next.originalStart;
 
   /// The change from the start of this one to the end of [next].
   DiffChange join(DiffChange next) => .between(

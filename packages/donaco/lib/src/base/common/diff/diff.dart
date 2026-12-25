@@ -83,9 +83,7 @@ class const DiffSequence(
         index <= 0 ||
         index >= elements.length - 1 ||
         (texts != null && _whitespace.hasMatch(texts![index]));
-    return isAt(start) ||
-        isAt(start - 1) ||
-        (end > start && (isAt(end - 1) || isAt(end)));
+    return isAt(start) || isAt(start - 1) || isAt(end - 1) || isAt(end);
   }
 
   static final _whitespace = RegExp(r'^\s*$');
@@ -96,8 +94,8 @@ class const DiffSequence(
 /// when the ways have passed each other.
 const _kKeptRounds = 1448;
 
-/// For how many rounds [LcsDiff] has room at first. The room doubles.
-const _kFirstRoom = 16;
+/// For how many diagonals [LcsDiff] has room at first. The room doubles.
+const _kFirstRoom = 32;
 
 typedef DiffResult = ({
   List<DiffChange> changes,
@@ -201,19 +199,18 @@ class LcsDiff(
     // The x of the furthest point on each diagonal, for the ways from the start
     // and for those from the end. The latter begin on the diagonal [delta], and
     // have it in the middle.
-    var middle = math.min(_kFirstRoom, length1 + length2 + 1);
-    var forward = Int32List(2 * middle + 1);
-    var reverse = Int32List(2 * middle + 1);
+    var forward = Int32List(_kFirstRoom);
+    var reverse = Int32List(_kFirstRoom);
+    var middle = _kFirstRoom ~/ 2;
     reverse[middle] = length1;
     final forwardSteps = _Steps(length2, 0, 0, 1);
     final reverseSteps = _Steps(length1, length1, delta, -1);
 
     for (var round = 1; ; round++) {
-      if (round >= middle) {
-        final next = 2 * middle;
-        forward = Int32List(2 * next + 1)..setAll(next - middle, forward);
-        reverse = Int32List(2 * next + 1)..setAll(next - middle, reverse);
-        middle = next;
+      if (round + 1 >= middle) {
+        forward = _withMoreRoom(forward);
+        reverse = _withMoreRoom(reverse);
+        middle *= 2;
       }
       final isKept = round <= _kKeptRounds;
       if (isKept) {
@@ -267,7 +264,7 @@ class LcsDiff(
       final matchLength = (furthestX + furthestY - round) ~/ 2;
       if (_continueProcessing case final continueProcessing?
           when !continueProcessing(start1 + furthestX - 1, matchLength)) {
-        if (matchLength > 0 && isKept) {
+        if (isKept) {
           _addWay(
             part,
             forwardSteps.changesTo(round, furthestX - furthestY).reversed,
@@ -323,6 +320,10 @@ class LcsDiff(
     }
   }
 
+  /// [points] with twice the room, and with the middle still in the middle.
+  static Int32List _withMoreRoom(Int32List points) =>
+      Int32List(2 * points.length)..setAll(points.length ~/ 2, points);
+
   /// The last diagonal of a round on the side of a sequence with [length]. Those
   /// after its end cannot influence the result.
   static int _bound(int round, int length) =>
@@ -368,13 +369,13 @@ class LcsDiff(
   /// While the first element in a diff matches the first element after the diff,
   /// we shift the diff down.
   void _prettify() {
-    // Shift all the changes down first
-    for (var i = 0; i < _changes.length; i++) {
-      final next = _changes.elementAtOrNull(i + 1);
+    // Shift all the changes down first. The first one begins at the first
+    // elements that differ, and so cannot move.
+    for (var i = 1; i < _changes.length; i++) {
       _changes[i] = _shiftDown(
         _changes[i],
-        next?.originalStart ?? _original.elements.length,
-        next?.modifiedStart ?? _modified.elements.length,
+        _changes.elementAtOrNull(i + 1)?.originalStart ??
+            _original.elements.length,
       );
       if (_joinWithNext(i)) {
         i--;
@@ -388,11 +389,9 @@ class LcsDiff(
         // that comes here.
         continue;
       }
-      final previous = i == 0 ? null : _changes[i - 1];
       _changes[i] = _shiftUp(
         _changes[i],
-        previous?.originalEnd ?? 0,
-        previous?.modifiedEnd ?? 0,
+        i == 0 ? 0 : _changes[i - 1].originalEnd,
       );
       if (i > 0 && _joinWithNext(i - 1)) {
         i++; // The change after it has more room now.
@@ -418,13 +417,14 @@ class LcsDiff(
     return true;
   }
 
-  DiffChange _shiftDown(DiffChange change, int originalStop, int modifiedStop) {
+  /// Shifts [change] down as far as it can go, and not beyond [originalStop].
+  /// The modified sequence has as many elements up to there.
+  DiffChange _shiftDown(DiffChange change, int originalStop) {
     final original = _original.elements;
     final modified = _modified.elements;
     var DiffChange(:originalStart, :originalEnd, :modifiedStart, :modifiedEnd) =
         change;
     while (originalEnd < originalStop &&
-        modifiedEnd < modifiedStop &&
         (originalStart == originalEnd ||
             original[originalStart] == original[originalEnd]) &&
         (modifiedStart == modifiedEnd ||
@@ -448,7 +448,10 @@ class LcsDiff(
       _original.originals?[originalIndex] ==
           _modified.originals?[modifiedIndex];
 
-  DiffChange _shiftUp(DiffChange change, int originalStop, int modifiedStop) {
+  /// Shifts [change] up to the best place, and not beyond [originalStop], where
+  /// the change before it ends. The modified sequence has as many elements up to
+  /// there.
+  DiffChange _shiftUp(DiffChange change, int originalStop) {
     final original = _original.elements;
     final modified = _modified.elements;
     final DiffChange(
@@ -466,10 +469,7 @@ class LcsDiff(
 
     var bestDelta = 0;
     var bestScore = _boundaryScore(change);
-    final max = math.min(
-      originalStart - originalStop,
-      modifiedStart - modifiedStop,
-    );
+    final max = originalStart - originalStop;
     for (var delta = 1; delta <= max; delta++) {
       if (originalStart != originalEnd &&
           original[originalStart - delta] != original[originalEnd - delta]) {
@@ -479,10 +479,11 @@ class LcsDiff(
           modified[modifiedStart - delta] != modified[modifiedEnd - delta]) {
         break;
       }
-      final touchesPrevious =
-          originalStart - delta == originalStop &&
-          modifiedStart - delta == modifiedStop;
-      final score = (touchesPrevious ? 5 : 0) + _boundaryScore(shifted(delta));
+      if (delta == max) {
+        // Nothing is better than to meet the change before it, or the start.
+        return shifted(delta);
+      }
+      final score = _boundaryScore(shifted(delta));
       if (score > bestScore) {
         bestScore = score;
         bestDelta = delta;
@@ -581,7 +582,7 @@ class _Steps(
   /// Makes room for a round with at most [round] + 1 points.
   void addRound(int round) {
     if (_count + round >= _points.length) {
-      _points = Int32List(2 * (_count + round))..setAll(0, _points);
+      _points = Int32List(2 * _points.length)..setAll(0, _points);
     }
     _starts.add(_count);
   }
@@ -600,7 +601,7 @@ class _Steps(
 
     // The end of the change to which the step of the round belongs.
     int? endX;
-    var endY = 0;
+    late int endY;
     void addFrom(int x, int y) => changes.add(
       _direction == 1
           ? .between(x, endX!, y, endY)

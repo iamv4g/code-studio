@@ -230,6 +230,15 @@ void main() {
       expect(ofLines('}||}|', '}|||}|'), const [DiffChange(2, 0, 2, 1)]);
     });
 
+    test('counts a good place in each sequence as one', () {
+      // Here the original sequence has one, its last line. One line up the
+      // modified one has the empty line, which is no better.
+      expect(ofLines('s|u|t|e', 's|u|t|q||t|e|z'), const [
+        DiffChange(3, 0, 3, 3),
+        DiffChange(4, 0, 7, 1),
+      ]);
+    });
+
     test('prefers the longer of two lines that both could stay', () {
       expect(ofLines('x|a|long line|y', 'z|long line|a|w'), const [
         DiffChange(0, 2, 0, 1),
