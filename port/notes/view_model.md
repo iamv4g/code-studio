@@ -131,6 +131,11 @@ Where it differs:
 - **Kept as upstream: the width of a whitespace counts from the next line that is measured on.** `changeWhitespace` only computes the height anew.
 - **The time comes from a parameter,** so that a test can scroll in steps without waiting. Upstream asks `Date.now()`, the port a `Stopwatch`, which does not jump when somebody sets the clock.
 
+## What a part of the view gets (`viewLinesViewportData.ts`, `viewContext.ts`)
+
+- **`ViewportData` has the `PartialViewLinesViewportData` as `lines`,** upstream copies most of its members. `whitespaceViewportData` is `whitespaces`.
+- **Both take the class `ViewModel`.** Upstream has the interface `IViewModel`, which only this class implements. The `IViewModel` of the port is smaller: it has what the text model and the commands of the cursors use.
+
 ## The events of the view (`viewEvents.ts`, `viewEventHandler.ts`)
 
 - **A part of the view overrides one method, `handleEvent(event)`,** and switches over the sealed class `ViewEvent`. Upstream has a method for each of the 18 kinds. A part names the events that concern it and returns false for all others; `_` is fine there, but not in code that has to know every event.
