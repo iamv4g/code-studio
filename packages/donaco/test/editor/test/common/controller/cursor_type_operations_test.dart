@@ -358,6 +358,21 @@ void main() {
       _check('(|)\n(|', '*', '(*|*))\n(*|*)');
     });
 
+    test('of one character contains no other', () {
+      _check(
+        '|)',
+        '(',
+        '(|))',
+        options: {'autoClosingBrackets': 'always'},
+        language: const LanguageConfiguration(
+          autoClosingPairs: [
+            AutoClosingPairConditional(open: '(', close: ')'),
+            AutoClosingPairConditional(open: '', close: ')'),
+          ],
+        ),
+      );
+    });
+
     test('is not taken for another one that ends in the same way', () {
       // Neither opening contains the other one, or the closing texts differ.
       const language = LanguageConfiguration(
@@ -402,6 +417,35 @@ void main() {
     test('depends on the balance only for brackets', () {
       _check('| "', '"', '"|" "');
       _check('| */', '/*', '/*| */ */');
+      // Also if the language has brackets that are quotes or comments
+      const language = LanguageConfiguration(
+        comments: CommentRule(blockComment: (open: '/*', close: '*/')),
+        brackets: [(open: '`', close: "'"), (open: '/*', close: '*/')],
+        autoClosingPairs: [
+          AutoClosingPairConditional(open: '`', close: "'"),
+          AutoClosingPairConditional(open: '/*', close: '*/'),
+        ],
+      );
+      _check("| '", '`', "`|' '", language: language);
+      _check('| */', '/*', '/*|*/ */', language: language);
+    });
+
+    test('can use every letter and digit', () {
+      const digits = '0123456789';
+      const letters = 'abcdefghijklmnopqrstuvwxyz';
+      _check(
+        '$digits$letters|',
+        '(',
+        '$digits$letters(|)${letters.toUpperCase()}',
+        language: LanguageConfiguration(
+          autoClosingPairs: [
+            AutoClosingPairConditional(
+              open: '$digits$letters(',
+              close: ')${letters.toUpperCase()}',
+            ),
+          ],
+        ),
+      );
     });
   });
 
@@ -866,6 +910,7 @@ void main() {
       check('  a\n|', '  a\n    |', language: language);
       check(' \n|', ' \n    |', language: language);
       check('x:\n|', 'x:\n     |', language: language);
+      check(':\n|', ':\n     |', language: language);
     });
 
     test('has commands that indent and outdent', () {

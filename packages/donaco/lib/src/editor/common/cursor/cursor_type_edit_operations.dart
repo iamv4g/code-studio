@@ -272,9 +272,10 @@ class const AutoClosingOpenCharacterOperation(
     bool isBehindCharacter(Selection selection) {
       final Selection(:isEmpty, position: Position(:lineNumber, :column)) =
           selection;
+      // If the line has less text before the cursor, the text of the range is
+      // shorter than the character.
       final start = column - character.length;
       return isEmpty &&
-          start > 0 &&
           model.getValueInRange(Range(lineNumber, start, lineNumber, column)) ==
               character;
     }
