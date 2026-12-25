@@ -63,6 +63,7 @@ import { scrollable } from './scrollable.js';
 import { selection } from './selection.js';
 import { stringEdit } from './stringEdit.js';
 import { stringsScenario } from './strings.js';
+import { symbolKinds } from './symbolKinds.js';
 import { textBuffer } from './textBuffer.js';
 import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
@@ -163,6 +164,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	sparseTokensStore,
 	stringEdit,
 	strings: stringsScenario,
+	symbolKinds,
 	textBuffer,
 	textChange,
 	textEdit,

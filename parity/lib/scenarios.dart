@@ -64,6 +64,7 @@ import 'scenarios/selection.dart';
 import 'scenarios/sequence_optimizations.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
+import 'scenarios/symbol_kinds.dart';
 import 'scenarios/text_buffer.dart';
 import 'scenarios/text_change.dart';
 import 'scenarios/text_edit.dart';
@@ -164,6 +165,7 @@ const scenarios = <Scenario>[
   SparseTokensStoreScenario(),
   StringEditScenario(),
   StringsScenario(),
+  SymbolKindsScenario(),
   TextBufferScenario(),
   TextChangeScenario(),
   TextEditScenario(),

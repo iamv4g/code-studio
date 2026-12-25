@@ -401,3 +401,36 @@ src/vs/base/common/extpath.ts	IPathWithLineAndColumn	omitted		Belongs to a part 
 src/vs/editor/common/languageSelector.ts	LanguageFilter	value	LanguageFilter	
 src/vs/editor/common/languageFeatureRegistry.ts	Entry	omitted		Internal: a private class.
 src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfoResolver	omitted		Only a function: the parameter of the constructor of LanguageFeatureRegistry.
+src/vs/editor/common/languages.ts	Hover	value	Hover	
+src/vs/editor/common/languages.ts	HoverProvider	contract	IHoverProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	HoverContext	merged	HoverVerbosityRequest	Its only member is the request, which is a parameter of provideHover.
+src/vs/editor/common/languages.ts	HoverVerbosityRequest	value	HoverVerbosityRequest	
+src/vs/editor/common/languages.ts	EvaluatableExpression	value	EvaluatableExpression	
+src/vs/editor/common/languages.ts	EvaluatableExpressionProvider	contract	IEvaluatableExpressionProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	InlineValueContext	value	InlineValueContext	
+src/vs/editor/common/languages.ts	InlineValueText	value	InlineValueText	
+src/vs/editor/common/languages.ts	InlineValueVariableLookup	value	InlineValueVariableLookup	
+src/vs/editor/common/languages.ts	InlineValueExpression	value	InlineValueExpression	
+src/vs/editor/common/languages.ts	InlineValuesProvider	contract	IInlineValuesProvider	All providers are contracts, as upstream has them for extensions. What is optional is in InlineValuesProviderDefaults.
+src/vs/editor/common/languages.ts	ParameterInformation	value	ParameterInformation	
+src/vs/editor/common/languages.ts	SignatureInformation	value	SignatureInformation	
+src/vs/editor/common/languages.ts	SignatureHelp	value	SignatureHelp	
+src/vs/editor/common/languages.ts	SignatureHelpResult	value	SignatureHelpResult	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	SignatureHelpContext	value	SignatureHelpContext	
+src/vs/editor/common/languages.ts	SignatureHelpProvider	contract	ISignatureHelpProvider	All providers are contracts, as upstream has them for extensions. What is optional is in SignatureHelpProviderDefaults.
+src/vs/editor/common/languages.ts	DocumentHighlight	value	DocumentHighlight	
+src/vs/editor/common/languages.ts	MultiDocumentHighlight	omitted		No file in scope reads it. IMultiDocumentHighlightProvider returns a map.
+src/vs/editor/common/languages.ts	DocumentHighlightProvider	contract	IDocumentHighlightProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	MultiDocumentHighlightProvider	contract	IMultiDocumentHighlightProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	LinkedEditingRangeProvider	contract	ILinkedEditingRangeProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	LinkedEditingRanges	value	LinkedEditingRanges	
+src/vs/editor/common/languages.ts	ReferenceContext	omitted		Its only member is the parameter includeDeclaration of provideReferences.
+src/vs/editor/common/languages.ts	ReferenceProvider	contract	IReferenceProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	Location	value	Location	Only data. LocationLink extends it, because upstream also hands on a place where it takes a link.
+src/vs/editor/common/languages.ts	LocationLink	value	LocationLink	Only data. A Location with two more ranges, both optional.
+src/vs/editor/common/languages.ts	DefinitionProvider	contract	IDefinitionProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	DeclarationProvider	contract	IDeclarationProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	ImplementationProvider	contract	IImplementationProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	TypeDefinitionProvider	contract	ITypeDefinitionProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	DocumentSymbol	value	DocumentSymbol	
+src/vs/editor/common/languages.ts	DocumentSymbolProvider	contract	IDocumentSymbolProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentSymbolProviderDefaults.
