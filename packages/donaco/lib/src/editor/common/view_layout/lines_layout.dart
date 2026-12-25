@@ -121,6 +121,10 @@ class LinesLayout(
 
   int? _whitespaceMinWidth;
 
+  /// What [getLinesViewportData] gave last, or null if something has changed
+  /// since.
+  ({int top, int bottom, PartialViewLinesViewportData data})? _lastViewport;
+
   /// Find the insertion index for a new value inside a sorted array of values.
   /// If the value is already present in the sorted array, the insertion index
   /// will be after the already existing value.
@@ -145,9 +149,13 @@ class LinesLayout(
     return low;
   }
 
-  set defaultLineHeight(int value) => _lineHeights.defaultLineHeight = value;
+  set defaultLineHeight(int value) {
+    _lastViewport = null;
+    _lineHeights.defaultLineHeight = value;
+  }
 
   void setPadding({required int top, required int bottom}) {
+    _lastViewport = null;
     _paddingTop = top;
     _paddingBottom = bottom;
   }
@@ -155,6 +163,7 @@ class LinesLayout(
   /// Takes a new number of lines, whose heights are [customLineHeights]. The
   /// whitespaces stay.
   void onFlushed(int lineCount, List<CustomLineHeightData> customLineHeights) {
+    _lastViewport = null;
     _lineCount = lineCount;
     _lineHeights = LineHeightsManager(
       _lineHeights.defaultLineHeight,
@@ -166,7 +175,7 @@ class LinesLayout(
   bool changeLineHeights(
     void Function(ILineHeightChangeAccessor accessor) callback,
   ) {
-    final accessor = _LineHeightChanges(_lineHeights);
+    final accessor = _LineHeightChanges(this);
     callback(accessor);
     return accessor.hasChanges;
   }
@@ -191,6 +200,7 @@ class LinesLayout(
     if (count == 0) {
       return;
     }
+    _lastViewport = null;
     if (inserts.isNotEmpty || removes.isNotEmpty) {
       _whitespaceMinWidth = null;
     }
@@ -268,6 +278,7 @@ class LinesLayout(
   /// lines).
   void onLinesDeleted(int fromLineNumber, int toLineNumber) {
     final count = toLineNumber - fromLineNumber + 1;
+    _lastViewport = null;
     _lineCount -= count;
     for (
       var i = _findFirstWhitespaceFrom(fromLineNumber);
@@ -289,6 +300,7 @@ class LinesLayout(
   /// lines).
   void onLinesInserted(int fromLineNumber, int toLineNumber) {
     final count = toLineNumber - fromLineNumber + 1;
+    _lastViewport = null;
     _lineCount += count;
     for (
       var i = _findFirstWhitespaceFrom(fromLineNumber);
@@ -434,6 +446,18 @@ class LinesLayout(
 
   /// The lines that are visible between two vertical offsets.
   PartialViewLinesViewportData getLinesViewportData(int top, int bottom) {
+    // Who scrolls and draws asks for the same several times.
+    if (_lastViewport
+        case (top: final lastTop, bottom: final lastBottom, :final data)
+        when lastTop == top && lastBottom == bottom) {
+      return data;
+    }
+    final data = _computeLinesViewportData(top, bottom);
+    _lastViewport = (top: top, bottom: bottom, data: data);
+    return data;
+  }
+
+  PartialViewLinesViewportData _computeLinesViewportData(int top, int bottom) {
     final defaultLineHeight = _lineHeights.defaultLineHeight;
     final startLineNumber = getLineNumberAtOrAfterVerticalOffset(top);
     final startOffset = getVerticalOffsetForLineNumber(startLineNumber);
@@ -452,10 +476,17 @@ class LinesLayout(
     var lastOffset = startOffset;
     var offset = startOffset;
     final offsets = <int>[];
+    var height = 0;
+    // The last line that is known to have this height
+    var heightEnd = 0;
     for (var line = startLineNumber; line <= _lineCount; line++) {
       lastOffset = offset;
       offsets.add(offset - bigNumbersDelta);
-      offset += getLineHeightForLineNumber(line);
+      if (line > heightEnd) {
+        height = getLineHeightForLineNumber(line);
+        heightEnd = _lineHeights.endOfHeightFrom(line) ?? _lineCount;
+      }
+      offset += height;
       // The middle, or the first line behind it if that is in a whitespace
       if (centeredLineNumber == -1 && top + bottom < 2 * offset) {
         centeredLineNumber = line;
@@ -483,7 +514,7 @@ class LinesLayout(
       completelyVisibleStart++;
     }
     if (completelyVisibleStart < completelyVisibleEnd &&
-        lastOffset + getLineHeightForLineNumber(endLineNumber) > bottom) {
+        lastOffset + height > bottom) {
       completelyVisibleEnd--;
     }
     return PartialViewLinesViewportData(
@@ -610,7 +641,7 @@ class _WhitespaceChanges() implements IWhitespaceChangeAccessor {
   }
 }
 
-class _LineHeightChanges(final LineHeightsManager _lineHeights)
+class _LineHeightChanges(final LinesLayout _layout)
     implements ILineHeightChangeAccessor {
   bool hasChanges = false;
 
@@ -622,17 +653,21 @@ class _LineHeightChanges(final LineHeightsManager _lineHeights)
     required double lineHeight,
   }) {
     hasChanges = true;
-    _lineHeights.insertOrChangeCustomLineHeight(
-      decorationId,
-      startLineNumber: startLineNumber,
-      endLineNumber: endLineNumber,
-      lineHeight: lineHeight,
-    );
+    _layout
+      .._lastViewport = null
+      .._lineHeights.insertOrChangeCustomLineHeight(
+        decorationId,
+        startLineNumber: startLineNumber,
+        endLineNumber: endLineNumber,
+        lineHeight: lineHeight,
+      );
   }
 
   @override
   void removeCustomLineHeight(String decorationId) {
     hasChanges = true;
-    _lineHeights.removeCustomLineHeight(decorationId);
+    _layout
+      .._lastViewport = null
+      .._lineHeights.removeCustomLineHeight(decorationId);
   }
 }

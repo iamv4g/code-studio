@@ -221,6 +221,17 @@ class LineHeightsManager(
         : _defaultLineHeight;
   }
 
+  /// A line from [lineNumber] on up to which all have the height of that one, or
+  /// null if all lines behind it have.
+  int? endOfHeightFrom(int lineNumber) {
+    final segments = _segments ??= _computeSegments();
+    final index = _findSegment(segments, lineNumber);
+    if (index >= 0 && lineNumber <= segments[index].end) {
+      return segments[index].end;
+    }
+    return index + 1 < segments.length ? segments[index + 1].start - 1 : null;
+  }
+
   /// The height of all lines up to [lineNumber] and with it.
   int getAccumulatedLineHeightsIncludingLineNumber(int lineNumber) {
     final segments = _segments ??= _computeSegments();
