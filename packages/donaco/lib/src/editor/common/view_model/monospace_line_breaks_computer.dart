@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../base/common/char_code.dart';
@@ -220,7 +219,7 @@ class _MonospaceLineBreaksComputer(
     }
     // The first offset that does not fit
     var end = _wrappingColumn - tabColumns;
-    if (indentLength == length || end < indentLength) {
+    if (end < indentLength) {
       return _kNotNarrow;
     }
 
@@ -233,10 +232,9 @@ class _MonospaceLineBreaksComputer(
     }
     final breakOffsets = <int>[];
     final visibleColumns = <double>[];
-    var start = 0;
     while (end < length) {
       // What is moved to the next line has to fit there.
-      final first = math.max(start + 1, end + 1 - wrappedColumns);
+      final first = end + 1 - wrappedColumns;
       var breakOffset = end;
       var charClass = _classifier.get(text.codeUnitAt(end));
       while (true) {
@@ -256,7 +254,6 @@ class _MonospaceLineBreaksComputer(
       }
       breakOffsets.add(breakOffset);
       visibleColumns.add((breakOffset + tabColumns).toDouble());
-      start = breakOffset;
       end = breakOffset + wrappedColumns;
     }
     breakOffsets.add(length);
@@ -458,13 +455,15 @@ class _MonospaceLineBreaksComputer(
 /// Whether the text before [offset] ends with `\n`, where the backslash is not
 /// itself behind another one.
 bool _isAfterEscapedLineFeed(String text, int offset) {
-  if (offset < 2 || text.codeUnitAt(offset - 1) != CharCode.lowerN) {
+  if (offset == 0 || text.codeUnitAt(offset - 1) != CharCode.lowerN) {
     return false;
   }
   var start = offset - 1;
+  var isEscape = false;
   while (start > 0 && text.codeUnitAt(start - 1) == CharCode.backslash) {
     start--;
+    isEscape = !isEscape;
   }
   // Upstream finds none if there are only backslashes before.
-  return start > 0 && (offset - 1 - start).isOdd;
+  return start > 0 && isEscape;
 }

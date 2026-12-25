@@ -971,6 +971,7 @@ void main() {
         ),
         isNull,
       );
+      expect(wrap(defaultFactory(), 'foo bar', 4, halfwidth: 0), isNull);
       expect(
         wrap(
           defaultFactory(),
@@ -1004,6 +1005,29 @@ void main() {
         )?.breakOffsets,
         [3, 11, 12],
       );
+    });
+
+    test('a line can be broken at Han and Kana, and only there', () {
+      for (final (first, last) in [
+        (0x3040, 0x30FF),
+        (0x3400, 0x4DBF),
+        (0x4E00, 0x9FFF),
+      ]) {
+        for (final (charCode, isGoodPlace) in [
+          (first - 1, false),
+          (first, true),
+          (last, true),
+          (last + 1, false),
+        ]) {
+          // Without a good place the line has at least four characters.
+          final text = 'ab${String.fromCharCode(charCode)}cdef';
+          expect(
+            wrap(factory('', ''), text, 5)?.breakOffsets.first == 3,
+            isGoodPlace,
+            reason: charCode.toRadixString(16),
+          );
+        }
+      }
     });
 
     test('there is no good place for a break before the first character', () {

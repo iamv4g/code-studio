@@ -22,7 +22,10 @@ class LineBreaksScenario extends Scenario {
     ..._narrow,
     ...['\t', '\t', '\u0001', '\u001f', '漢', '漢字', 'あ', 'ァ', '、', '「'],
     ...['😀', '😀', '\ud83d', '\ude00', '\uff21', '\ua500', '\u0301', '가'],
-    ...[r'\n', r'\n', r'\\n', r'\', 'n', '⺀', '⹿', '\u303f', '\u3100'],
+    ...[r'\n', r'\n', r'\\n', r'\', 'n', '⺀', '⹿'],
+    // At the borders of Han and Kana
+    ...['\u303f', '\u3040', '\u30ff', '\u3100', '\u33ff', '\u3400', '\u4dbf'],
+    ...['\u4dc0', '\u4e00', '\u9fff', '\ua000'],
   ];
 
   static const _indents = ['', '', '\t', '\t\t', '  ', '    ', ' \t', '\t '];
