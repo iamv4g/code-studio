@@ -475,6 +475,23 @@ void main() {
       expect(take(), ['decorations']);
     });
 
+    test('of others are not told again when a listener tracks a range', () {
+      final model = create('one');
+      final heights = <int>[];
+      subscriptions.add(
+        model.onDidChangeLineHeight.listen((_) {
+          heights.add(heights.length);
+          if (heights.length < 4) {
+            model.setTrackedRange(null, word, .values[1]);
+          }
+        }),
+      );
+      model.deltaDecorations(const [], [
+        at(word, ModelDecorationOptions(description: 'd', lineHeight: 2)),
+      ]);
+      expect(heights, hasLength(1));
+    });
+
     test('a selection is tracked as a plain range', () {
       listen('one\ntwo');
       String? id;
@@ -486,6 +503,7 @@ void main() {
         (Selection(1, 0, 1, 9), Range(1, 1, 1, 4)),
         (Selection(0, 5, 1, 2), Range(1, 1, 1, 2)),
         (Selection(3, 1, 1, 7), Range(1, 4, 2, 4)),
+        (Selection(1, 9, 2, 2), Range(1, 4, 2, 2)),
       ]) {
         id = model.setTrackedRange(id, selection, .values[0]);
         final tracked = model.getTrackedRange(id!);

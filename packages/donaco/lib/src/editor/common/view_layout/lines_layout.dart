@@ -478,17 +478,16 @@ class LinesLayout(
     var lastOffset = startOffset;
     var offset = startOffset;
     final offsets = <int>[];
-    var height = 0;
-    // The last line that is known to have this height
-    var heightEnd = 0;
+    final heights = _lineHeights.heightsFrom(startLineNumber);
+    var heightEnd = heights.end ?? _lineCount;
     for (var line = startLineNumber; line <= _lineCount; line++) {
       lastOffset = offset;
       offsets.add(offset - bigNumbersDelta);
       if (line > heightEnd) {
-        height = getLineHeightForLineNumber(line);
-        heightEnd = _lineHeights.endOfHeightFrom(line) ?? _lineCount;
+        heights.moveTo(line);
+        heightEnd = heights.end ?? _lineCount;
       }
-      offset += height;
+      offset += heights.height;
       // The middle, or the first line behind it if that is in a whitespace
       if (centeredLineNumber == -1 && top + bottom < 2 * offset) {
         centeredLineNumber = line;
@@ -516,7 +515,7 @@ class LinesLayout(
       completelyVisibleStart++;
     }
     if (completelyVisibleStart < completelyVisibleEnd &&
-        lastOffset + height > bottom) {
+        lastOffset + heights.height > bottom) {
       completelyVisibleEnd--;
     }
     return PartialViewLinesViewportData(

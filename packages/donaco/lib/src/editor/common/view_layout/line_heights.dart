@@ -221,15 +221,15 @@ class LineHeightsManager(
         : _defaultLineHeight;
   }
 
-  /// A line from [lineNumber] on up to which all have the height of that one, or
-  /// null if all lines behind it have.
-  int? endOfHeightFrom(int lineNumber) {
+  /// The heights of [lineNumber] and of the lines behind it.
+  LineHeightRuns heightsFrom(int lineNumber) {
     final segments = _segments ??= _computeSegments();
     final index = _findSegment(segments, lineNumber);
-    if (index >= 0 && lineNumber <= segments[index].end) {
-      return segments[index].end;
-    }
-    return index + 1 < segments.length ? segments[index + 1].start - 1 : null;
+    return LineHeightRuns._(
+      segments,
+      _defaultLineHeight,
+      index >= 0 && lineNumber <= segments[index].end ? index : index + 1,
+    )..moveTo(lineNumber);
   }
 
   /// The height of all lines up to [lineNumber] and with it.
@@ -341,6 +341,37 @@ class LineHeightsManager(
 /// The lines to which a decoration gives a height.
 class _Range(var int start, var int end, final int height) {
   bool isRemoved = false;
+}
+
+/// The heights of lines that follow each other, in runs of the same height.
+///
+/// It looks for the first line only, and must not be used after a change of the
+/// heights.
+final class LineHeightRuns._(
+  final List<_Segment> _segments,
+  final int _defaultLineHeight,
+
+  /// The first segment that does not end before the current run
+  var int _next,
+) {
+  /// The height of the lines up to [end].
+  int height = 0;
+
+  /// The last line of the run, or null if nothing ends it.
+  int? end;
+
+  /// Goes to the run that begins with [lineNumber], the line after [end].
+  void moveTo(int lineNumber) {
+    final segment = _next < _segments.length ? _segments[_next] : null;
+    if (segment != null && segment.start <= lineNumber) {
+      height = segment.height;
+      end = segment.end;
+      _next++;
+    } else {
+      height = _defaultLineHeight;
+      end = segment == null ? null : segment.start - 1;
+    }
+  }
 }
 
 /// Lines after one another with the same height.

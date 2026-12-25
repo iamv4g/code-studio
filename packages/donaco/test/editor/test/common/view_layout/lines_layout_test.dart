@@ -1684,6 +1684,13 @@ void main() {
       expect(layout.getLinesViewportData(0, 1000).relativeVerticalOffset, [
         ...[0, 10, 25, 40, 65, 75, 85, 95, 100, 110, 120, 130],
       ]);
+      for (var first = 1; first <= 12; first++) {
+        final top = layout.getVerticalOffsetForLineNumber(first);
+        expect(layout.getLinesViewportData(top, 1000).relativeVerticalOffset, [
+          for (var line = first; line <= 12; line++)
+            layout.getVerticalOffsetForLineNumber(line),
+        ]);
+      }
       // The last line is only visible as a whole if its own height fits.
       PartialViewLinesViewportData upTo(int bottom) =>
           layout.getLinesViewportData(0, bottom);
