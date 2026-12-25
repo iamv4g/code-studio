@@ -61,6 +61,10 @@ class IntervalNode(final String id, var int start, var int end) {
   bool _affectsFont = false;
   bool _collapseOnReplaceEdit = false;
 
+  /// Whether the node goes or comes with changes that its tree does not have
+  /// yet.
+  bool isInChanges = false;
+
   int cachedVersionId = 0;
   int cachedAbsoluteStart = start;
   int cachedAbsoluteEnd = end;
@@ -465,6 +469,85 @@ class IntervalTree {
     _deltaAbove(node);
     _delete(node);
     _normalizeDeltaIfNecessary();
+  }
+
+  /// Whether no node comes before the one on its left.
+  bool get isInOrder {
+    final sentinel = kSentinel;
+    var lastStart = -kMaxSafeInteger;
+    var lastEnd = -kMaxSafeInteger;
+    bool visit(IntervalNode node, int delta) {
+      if (node == sentinel) {
+        return true;
+      }
+      if (!visit(node.left, delta)) {
+        return false;
+      }
+      final start = node.start + delta;
+      final end = node.end + delta;
+      if (intervalCompare(lastStart, lastEnd, start, end) > 0) {
+        return false;
+      }
+      lastStart = start;
+      lastEnd = end;
+      return visit(node.right, delta + node.delta);
+    }
+
+    return visit(root, 0);
+  }
+
+  /// Takes the nodes out for which [leaves] is true, and returns the others in
+  /// their order, with their offsets from the start of the text. The tree must
+  /// be made again from them with [build] before anything else.
+  List<IntervalNode> takeApart(bool Function(IntervalNode node) leaves) {
+    final sentinel = kSentinel;
+    final result = <IntervalNode>[];
+    void visit(IntervalNode node, int delta) {
+      if (node.left != sentinel) {
+        visit(node.left, delta);
+      }
+      if (!leaves(node)) {
+        node
+          ..start += delta
+          ..end += delta;
+        result.add(node);
+      }
+      if (node.right != sentinel) {
+        visit(node.right, delta + node.delta);
+      }
+    }
+
+    if (root != sentinel) {
+      visit(root, 0);
+    }
+    root = sentinel;
+    return result;
+  }
+
+  /// Makes the tree from [nodes], which are in order and have their offsets from
+  /// the start of the text.
+  void build(List<IntervalNode> nodes) {
+    final sentinel = kSentinel;
+    // All levels but the last one are full, and black.
+    final lastLevel = nodes.length.bitLength - 1;
+    IntervalNode buildPart(int from, int to, IntervalNode parent, int level) {
+      if (from == to) {
+        return sentinel;
+      }
+      final middle = (from + to) >> 1;
+      final node = nodes[middle];
+      final left = buildPart(from, middle, node, level + 1);
+      final right = buildPart(middle + 1, to, node, level + 1);
+      return node
+        ..parent = parent
+        ..left = left
+        ..right = right
+        ..delta = 0
+        ..color = level == lastLevel && level > 0 ? .red : .black
+        ..recomputeMaxEnd();
+    }
+
+    root = buildPart(0, nodes.length, sentinel, 0);
   }
 
   /// Sets the cached offsets of [node].

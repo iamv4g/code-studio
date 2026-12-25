@@ -115,7 +115,11 @@ class DiffAlgorithmsScenario extends Scenario {
       for (var i = 0; i <= first.length; i++) sequence1.getBoundaryScore(i),
       for (var i = 0; i < math.min(first.length, second.length); i++)
         sequence1.isStronglyEqual(i, first.length - 1 - i),
-      sequence1.getText(OffsetRange(start, end)),
+      for (var count = 0; count < 8; count++)
+        sequence1.hasMoreThan(
+          count,
+          OffsetRange(start, math.max(start, math.min(end, first.length))),
+        ),
       '$diff1',
       '${diff1.swap()}',
       '${diff1.join(diff2)}',

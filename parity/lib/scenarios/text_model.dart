@@ -77,10 +77,15 @@ class TextModelScenario extends Scenario {
     'text': _text(rng, rng.below(4) == 0 ? 120 : 24),
     'language': const ['plaintext', 'other', 'words'][rng.below(3)],
     'verifies': rng.below(3) == 0,
-    // Enough of them for a tree with several levels
+    // Enough of them for a tree with several levels, and at times so many that
+    // the trees change in one pass
     'start': [
       if (rng.below(2) == 0)
-        for (var i = rng.below(30); i > 0; i--)
+        for (
+          var i = rng.below(8) == 0 ? 100 + rng.below(60) : rng.below(30);
+          i > 0;
+          i--
+        )
           [
             rng.below(1 << 20),
             rng.below(6),
@@ -574,17 +579,22 @@ class _Operation(
       case 28 || 29:
         return _find();
       case 30 || 31 || 32:
-        final count = decorations.ids.isEmpty
-            ? 0
-            : flags % (decorations.ids.length + 1);
+        final all = decorations.ids.length;
+        // With many of them all but a few, or a few
+        final count = all >= 100 && has(8) ? all - flags : flags % (all + 1);
         final old = decorations.ids.take(count).toList();
         decorations.ids.removeRange(0, count);
+        final fresh = [
+          ...allRanges,
+          if (all >= 100 && has(4))
+            for (final id in old.reversed) ?model.getDecorationRange(id),
+        ];
         // An id can be there twice, and one can be gone.
         decorations.ids.addAll(
           model.deltaDecorations(
             [...old, if (has(1)) ...old.take(1), if (has(2)) 'none'],
             [
-              for (final (i, range) in allRanges.indexed)
+              for (final (i, range) in fresh.indexed)
                 _decoration(range, codes[i % codes.length]),
             ],
             ownerId: owner,
