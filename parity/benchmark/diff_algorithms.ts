@@ -1,3 +1,4 @@
+import { IDiffChange, LcsDiff, stringDiff } from '../../upstream/src/vs/base/common/diff/diff.js';
 import { LineRange } from '../../upstream/src/vs/editor/common/core/ranges/lineRange.js';
 import { DiffAlgorithmResult } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.js';
 import { DynamicProgrammingDiffing } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/dynamicProgrammingDiffing.js';
@@ -57,3 +58,24 @@ measure('fragments: compare 100 with 100', 10000, () => {
 	}
 	keep(similar);
 });
+
+const describeChanges = (changes: IDiffChange[]) => {
+	const { originalStart, originalLength, modifiedStart, modifiedLength } = changes[changes.length - 1];
+	return `${changes.length} [${originalStart}, ${originalStart + originalLength}) -> [${modifiedStart}, ${modifiedStart + modifiedLength})`;
+};
+function measureLcs(name: string, list: number[], perThousand: number): void {
+	const a = new Int32Array(list), b = new Int32Array(change(list, perThousand));
+	const compute = () => new LcsDiff({ getElements: () => a }, { getElements: () => b }).ComputeDiff(true).changes;
+	check(`lcs: ${name}`, describeChanges(compute()));
+	measure(`lcs: ${name}`, 1, () => keep(compute().length));
+}
+measureLcs('100 of 100000 changed', numbers(100000, 50000), 1);
+measureLcs('1000 of 5000 changed', numbers(5000, 2500), 200);
+measureLcs('3000 characters, 600 changed', numbers(3000, 40), 200);
+measureLcs('100 characters, 10 changed', numbers(100, 40), 100);
+measureLcs('4000 characters, 4000 changed', numbers(4000, 40), 1000);
+const text = lines.slice(0, 20).join('\n');
+const changed = text.replaceAll('số', 'các số').replaceAll('compute', 'sum');
+const computeText = () => stringDiff(text, changed, true);
+check('lcs: 20 lines of text', describeChanges(computeText()));
+measure('lcs: 20 lines of text', 100, () => keep(computeText().length));

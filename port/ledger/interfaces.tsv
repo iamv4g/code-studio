@@ -15,6 +15,13 @@ src/vs/base/common/async.ts	ITaskSequentializerWithRunningTask	omitted		Belongs 
 src/vs/base/common/async.ts	IThrottledWorkerOptions	omitted		Belongs to a part of async.ts that is not ported yet: ThrottledWorker.
 src/vs/base/common/async.ts	IdleDeadline	omitted		The callback of runWhenGlobalIdle gets the remaining time as a Duration: its only user in the editor without tree-sitter reads it once and never reads didTimeout.
 src/vs/base/common/cancellation.ts	CancellationToken	value	CancellationToken	A class with the constants none and cancelled; in the sources only cancellation.ts implements it, with MutableToken. A test of the observables builds one from an event and can implement the class.
+src/vs/base/common/dataTransfer.ts	IDataTransferFile	contract	IDataTransferFile	The items of the browser and those of a test implement it. No file in scope reads id.
+src/vs/base/common/dataTransfer.ts	IDataTransferItem	contract	IDataTransferItem	The items of the browser and those of a test implement it. No file in scope reads id or value.
+src/vs/base/common/dataTransfer.ts	IReadonlyVSDataTransfer	contract	IReadonlyVSDataTransfer	What a provider sees of a VSDataTransfer, which comes later.
+src/vs/base/common/diff/diff.ts	IContinueProcessingPredicate	omitted		A function type in Dart.
+src/vs/base/common/diff/diff.ts	IDiffChange	omitted		DiffChange of diffChange.ts takes its place, the only class with these members.
+src/vs/base/common/diff/diff.ts	IDiffResult	value	DiffResult	A record.
+src/vs/base/common/diff/diff.ts	ISequence	value	DiffSequence	LcsDiff reads only the elements and what lines were before they were trimmed, so that one class holds them. Places in a text belong to the callers.
 src/vs/base/common/equals.ts	IEquatable	omitted		Only a method equals; in Dart that is `==`. Only thisEqualsC takes it, which is not ported.
 src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signature: the function type `ErrorListener`, which also gets the stack trace.
 src/vs/base/common/errors.ts	ErrorListenerUnbind	omitted		Only a call signature: `void Function()`.
@@ -161,9 +168,19 @@ src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	I
 src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	ISequence	contract	ISequence	
 src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	ITimeout	contract	ITimeout	
 src/vs/editor/common/diff/defaultLinesDiffComputer/computeMovedLines.ts	PossibleMapping	value	_PossibleMapping	Only data inside of one function, whose length grows; no class implements it.
+src/vs/editor/common/diff/documentDiffProvider.ts	IDocumentDiff	omitted		Belongs to a part of documentDiffProvider.ts that is not ported yet.
+src/vs/editor/common/diff/documentDiffProvider.ts	IDocumentDiffProvider	omitted		Belongs to a part of documentDiffProvider.ts that is not ported yet.
+src/vs/editor/common/diff/documentDiffProvider.ts	IDocumentDiffProviderOptions	omitted		It has the members of ILinesDiffComputerOptions, which is LinesDiffComputerOptions.
 src/vs/editor/common/diff/externalLinesDiffComputer.ts	IPackageDiffComputer	omitted		It says which engine of the package was loaded. The port has one, in Dart.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	IChange	omitted		ChangedLines in range_mapping.dart takes its place.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	ICharChange	omitted		RangeMapping takes its place, with the positions in order.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	IDiffComputationResult	omitted		Nothing uses it.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	IDiffComputerOpts	omitted		The parameters of LegacyLinesDiffComputer.computeLineChanges.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	IDiffComputerResult	omitted		A record.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	ILineChange	omitted		DetailedLineRangeMapping takes its place, where an empty part is an empty LineRange.
 src/vs/editor/common/diff/linesDiffComputer.ts	ILinesDiffComputer	contract	ILinesDiffComputer	
 src/vs/editor/common/diff/linesDiffComputer.ts	ILinesDiffComputerOptions	value	LinesDiffComputerOptions	Only data that the callers make as object literals; no class implements it.
+src/vs/editor/common/diff/linesDiffWithFallback.ts	ILinesDiffWithFallback	value	LinesDiffWithFallback	A record.
 src/vs/editor/common/editorCommon.ts	CompositionTypePayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
 src/vs/editor/common/editorCommon.ts	ICodeEditorViewState	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
 src/vs/editor/common/editorCommon.ts	ICommand	contract	ICommand	
@@ -382,3 +399,158 @@ src/vs/platform/undoRedo/common/undoRedo.ts	IResourceUndoRedoElement	contract	IR
 src/vs/platform/undoRedo/common/undoRedo.ts	IUndoRedoService	contract	IUndoRedoService	
 src/vs/platform/undoRedo/common/undoRedo.ts	IWorkspaceUndoRedoElement	contract	IWorkspaceUndoRedoElement	
 src/vs/platform/undoRedo/common/undoRedo.ts	UriComparisonKeyComputer	contract	IUriComparisonKeyComputer	Only a method. registerUriComparisonKeyComputer finds it again by its identity.
+src/vs/base/common/glob.ts	IRelativePattern	value	GlobPattern	
+src/vs/base/common/glob.ts	IGlobOptions	omitted		Its only field that a file in scope sets is ignoreCase, a parameter of GlobPattern.matches.
+src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfo	merged	NotebookInfo	The class lies in language_selector.dart, whose scores need it, and which the registry imports.
+src/vs/base/common/glob.ts	IExpression	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
+src/vs/base/common/glob.ts	SiblingClause	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
+src/vs/base/common/glob.ts	IGlobOptionsInternal	omitted		Internal: the functions that compare with or without case. In Dart they are local functions of _parse.
+src/vs/base/common/glob.ts	ParsedStringPattern	omitted		Belongs to a part of glob.ts that is not ported: the collection of basenames in an expression.
+src/vs/base/common/glob.ts	ParsedExpressionPattern	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.
+src/vs/base/common/glob.ts	IParsedExcludeExpression	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
+src/vs/base/common/glob.ts	IExcludeTreeEvaluator	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
+src/vs/base/common/glob.ts	IExcludeTreeEntry	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
+src/vs/base/common/extpath.ts	IPathWithLineAndColumn	omitted		Belongs to a part of extpath.ts that is not ported yet: parseLineAndColumnAware.
+src/vs/editor/common/languageSelector.ts	LanguageFilter	value	LanguageFilter	
+src/vs/editor/common/languageFeatureRegistry.ts	Entry	omitted		Internal: a private class.
+src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfoResolver	omitted		Only a function: the parameter of the constructor of LanguageFeatureRegistry.
+src/vs/editor/common/languages.ts	ILanguageIdCodec	contract	ILanguageIdCodec	
+src/vs/editor/common/languages.ts	IFontToken	value	FontToken	
+src/vs/editor/common/languages.ts	SyntaxNode	value	SyntaxNode	
+src/vs/editor/common/languages.ts	QueryCapture	value	QueryCapture	
+src/vs/editor/common/languages.ts	ITokenizationSupport	contract	ITokenizationSupport	Each tokenizer of a language implements it. Upstream makes them as object literals.
+src/vs/editor/common/languages.ts	IBackgroundTokenizer	contract	IBackgroundTokenizer	
+src/vs/editor/common/languages.ts	IBackgroundTokenizationStore	contract	IBackgroundTokenizationStore	The text model gives a tokenizer an object of its own for it.
+src/vs/editor/common/languages.ts	IState	contract	IState	
+src/vs/editor/common/languages.ts	Hover	value	Hover	
+src/vs/editor/common/languages.ts	HoverProvider	contract	IHoverProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	HoverContext	merged	HoverVerbosityRequest	Its only member is the request, which is a parameter of provideHover.
+src/vs/editor/common/languages.ts	HoverVerbosityRequest	value	HoverVerbosityRequest	
+src/vs/editor/common/languages.ts	EvaluatableExpression	value	EvaluatableExpression	
+src/vs/editor/common/languages.ts	EvaluatableExpressionProvider	contract	IEvaluatableExpressionProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	InlineValueContext	value	InlineValueContext	
+src/vs/editor/common/languages.ts	InlineValueText	value	InlineValueText	
+src/vs/editor/common/languages.ts	InlineValueVariableLookup	value	InlineValueVariableLookup	
+src/vs/editor/common/languages.ts	InlineValueExpression	value	InlineValueExpression	
+src/vs/editor/common/languages.ts	InlineValuesProvider	contract	IInlineValuesProvider	All providers are contracts, as upstream has them for extensions. What is optional is in InlineValuesProviderDefaults.
+src/vs/editor/common/languages.ts	CompletionItemLabel	omitted		Its members are labelDetail and labelDescription of CompletionItem, so that an item is one object.
+src/vs/editor/common/languages.ts	CompletionItemRanges	omitted		Its members are range and insertRange of CompletionItem.
+src/vs/editor/common/languages.ts	CompletionItem	value	CompletionItem	Only data, and does not change: suggest.ts, which writes into it upstream, can keep what it adds. _id is only for the host of the extensions.
+src/vs/editor/common/languages.ts	CompletionList	value	CompletionList	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	PartialAcceptInfo	value	PartialAcceptInfo	
+src/vs/editor/common/languages.ts	CompletionContext	value	CompletionContext	
+src/vs/editor/common/languages.ts	CompletionItemProvider	contract	ICompletionItemProvider	All providers are contracts, as upstream has them for extensions. What is optional is in CompletionItemProviderDefaults.
+src/vs/editor/common/languages.ts	IInlineCompletionChangeHint	value	InlineCompletionChangeHint	
+src/vs/editor/common/languages.ts	InlineCompletionContext	value	InlineCompletionContext	Only data. No file in scope reads userPrompt.
+src/vs/editor/common/languages.ts	IInlineCompletionModelInfo	value	InlineCompletionModelInfo	
+src/vs/editor/common/languages.ts	IInlineCompletionModel	value	InlineCompletionModel	
+src/vs/editor/common/languages.ts	IInlineCompletionProviderOption	omitted		No file in scope reads the options of a provider.
+src/vs/editor/common/languages.ts	IInlineCompletionProviderOptionValue	omitted		No file in scope reads the options of a provider.
+src/vs/editor/common/languages.ts	InlineCompletion	value	InlineCompletion	Only data. SuggestInlineCompletion can extend it.
+src/vs/editor/common/languages.ts	InlineCompletionWarning	value	InlineCompletionWarning	
+src/vs/editor/common/languages.ts	IInlineCompletionHint	value	InlineCompletionHint	
+src/vs/editor/common/languages.ts	InlineCompletions	value	InlineCompletions	Only data. InlineCompletionResults can implement it, and then work out its items when they are read.
+src/vs/editor/common/languages.ts	InlineCompletionsProvider	contract	IInlineCompletionsProvider	All providers are contracts, as upstream has them for extensions. What is optional is in InlineCompletionsProviderDefaults.
+src/vs/editor/common/languages.ts	CodeAction	value	CodeAction	Only data, and does not change: the item of codeAction/common/types.ts takes a copy with the edit that comes later.
+src/vs/editor/common/languages.ts	CodeActionContext	value	CodeActionContext	
+src/vs/editor/common/languages.ts	CodeActionList	value	CodeActionList	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	CodeActionProvider	contract	ICodeActionProvider	All providers are contracts, as upstream has them for extensions. What is optional is in CodeActionProviderDefaults. No file in scope reads displayName.
+src/vs/editor/common/languages.ts	DocumentPasteEdit	value	DocumentPasteEdit	Only data. Its members are in DropOrPasteEdit, which it shares with DocumentDropEdit.
+src/vs/editor/common/languages.ts	DocumentPasteContext	value	DocumentPasteContext	
+src/vs/editor/common/languages.ts	DocumentPasteEditsSession	value	DocumentPasteEditsSession	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	DocumentPasteEditProvider	contract	IDocumentPasteEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentPasteEditProviderDefaults.
+src/vs/editor/common/languages.ts	ParameterInformation	value	ParameterInformation	
+src/vs/editor/common/languages.ts	SignatureInformation	value	SignatureInformation	
+src/vs/editor/common/languages.ts	SignatureHelp	value	SignatureHelp	
+src/vs/editor/common/languages.ts	SignatureHelpResult	value	SignatureHelpResult	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	SignatureHelpContext	value	SignatureHelpContext	
+src/vs/editor/common/languages.ts	SignatureHelpProvider	contract	ISignatureHelpProvider	All providers are contracts, as upstream has them for extensions. What is optional is in SignatureHelpProviderDefaults.
+src/vs/editor/common/languages.ts	DocumentHighlight	value	DocumentHighlight	
+src/vs/editor/common/languages.ts	MultiDocumentHighlight	omitted		No file in scope reads it. IMultiDocumentHighlightProvider returns a map.
+src/vs/editor/common/languages.ts	DocumentHighlightProvider	contract	IDocumentHighlightProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	MultiDocumentHighlightProvider	contract	IMultiDocumentHighlightProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	LinkedEditingRangeProvider	contract	ILinkedEditingRangeProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	LinkedEditingRanges	value	LinkedEditingRanges	
+src/vs/editor/common/languages.ts	ReferenceContext	omitted		Its only member is the parameter includeDeclaration of provideReferences.
+src/vs/editor/common/languages.ts	ReferenceProvider	contract	IReferenceProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	Location	value	Location	Only data. LocationLink extends it, because upstream also hands on a place where it takes a link.
+src/vs/editor/common/languages.ts	LocationLink	value	LocationLink	Only data. A Location with two more ranges, both optional.
+src/vs/editor/common/languages.ts	DefinitionProvider	contract	IDefinitionProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	DeclarationProvider	contract	IDeclarationProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	ImplementationProvider	contract	IImplementationProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	TypeDefinitionProvider	contract	ITypeDefinitionProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	DocumentSymbol	value	DocumentSymbol	
+src/vs/editor/common/languages.ts	DocumentSymbolProvider	contract	IDocumentSymbolProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentSymbolProviderDefaults.
+src/vs/editor/common/languages.ts	DiffTextChange	merged	RangeMapping	The same two ranges, and the only caller makes it from a RangeMapping.
+src/vs/editor/common/languages.ts	StructuralDiffContext	omitted		Its only member is the parameter changes of provideStructuralDiff.
+src/vs/editor/common/languages.ts	StructuralDiffItem	value	StructuralDiffItem	
+src/vs/editor/common/languages.ts	StructuralDiffCoverage	value	StructuralDiffCoverage	
+src/vs/editor/common/languages.ts	StructuralDiffNode	value	StructuralDiffNode	
+src/vs/editor/common/languages.ts	StructuralDiff	value	StructuralDiff	
+src/vs/editor/common/languages.ts	StructuralDiffResult	value	StructuralDiffResult	
+src/vs/editor/common/languages.ts	StructuralDiffProvider	contract	IStructuralDiffProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	TextEdit	merged	TextReplacement	The same range and text. eol comes with the providers that format a text, the only ones that give it.
+src/vs/editor/common/languages.ts	FormattingOptions	value	FormattingOptions	Only data. ITextModel.formattingOptions makes one from the options of the text.
+src/vs/editor/common/languages.ts	DocumentFormattingEditProvider	contract	IDocumentFormattingEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentFormattingEditProviderDefaults.
+src/vs/editor/common/languages.ts	DocumentRangeFormattingEditProvider	contract	IDocumentRangeFormattingEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentRangeFormattingEditProviderDefaults.
+src/vs/editor/common/languages.ts	OnTypeFormattingEditProvider	contract	IOnTypeFormattingEditProvider	All providers are contracts, as upstream has them for extensions. No file in scope reads extensionId.
+src/vs/editor/common/languages.ts	IInplaceReplaceSupportResult	value	InplaceReplaceSupportResult	
+src/vs/editor/common/languages.ts	ILink	value	DocumentLink	Only data. The class Link of getLinks.ts has the link and its provider.
+src/vs/editor/common/languages.ts	ILinksList	value	DocumentLinkList	A value with a dispose that does nothing. A provider that has something to free extends it. LinksList is the class of getLinks.ts.
+src/vs/editor/common/languages.ts	LinkProvider	contract	ILinkProvider	All providers are contracts, as upstream has them for extensions. What is optional is in LinkProviderDefaults.
+src/vs/editor/common/languages.ts	IColor	value	DocumentColor	Only data. EditorColor would round the numbers that a provider gives.
+src/vs/editor/common/languages.ts	IColorPresentation	value	ColorPresentation	
+src/vs/editor/common/languages.ts	IColorInformation	value	ColorInformation	
+src/vs/editor/common/languages.ts	DocumentColorProvider	contract	IDocumentColorProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	SelectionRange	merged	Range	It has only a range.
+src/vs/editor/common/languages.ts	SelectionRangeProvider	contract	ISelectionRangeProvider	All providers are contracts, as upstream has them for extensions.
+src/vs/editor/common/languages.ts	FoldingContext	omitted		It has no members.
+src/vs/editor/common/languages.ts	FoldingRangeProvider	contract	IFoldingRangeProvider	All providers are contracts, as upstream has them for extensions. What is optional is in FoldingRangeProviderDefaults.
+src/vs/editor/common/languages.ts	FoldingRange	value	FoldingRange	
+src/vs/editor/common/languages.ts	WorkspaceEditMetadata	value	WorkspaceEditMetadata	Only data. The icon is a ThemeIcon: no file in scope reads an address for it.
+src/vs/editor/common/languages.ts	WorkspaceFileEditOptions	value	WorkspaceFileEditOptions	
+src/vs/editor/common/languages.ts	IWorkspaceFileEdit	merged	ResourceFileEdit	The class of bulkEditService.ts has the same members, and stands beside WorkspaceEdit here.
+src/vs/editor/common/languages.ts	IWorkspaceTextEdit	merged	ResourceTextEdit	The class of bulkEditService.ts has the same members, and stands beside WorkspaceEdit here.
+src/vs/editor/common/languages.ts	WorkspaceEdit	value	WorkspaceEdit	Only data, and one of the answers of a rename provider.
+src/vs/editor/common/languages.ts	ICustomEdit	omitted		bulkEditService.ts throws for one, and no other file in scope makes or reads it.
+src/vs/editor/common/languages.ts	Rejection	value	Rejection	One of the answers of a rename provider, instead of a member that each answer can have.
+src/vs/editor/common/languages.ts	RenameLocation	value	RenameLocation	Only data, and one of the answers of a rename provider.
+src/vs/editor/common/languages.ts	RenameProvider	contract	IRenameProvider	All providers are contracts, as upstream has them for extensions. What is optional is in RenameProviderDefaults.
+src/vs/editor/common/languages.ts	NewSymbolName	value	NewSymbolName	
+src/vs/editor/common/languages.ts	NewSymbolNamesProvider	contract	INewSymbolNamesProvider	All providers are contracts, as upstream has them for extensions. What is optional is in NewSymbolNamesProviderDefaults.
+src/vs/editor/common/languages.ts	Command	value	Command	
+src/vs/editor/common/languages.ts	CommentThreadTemplate	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentInfo	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentingRangeResourceHint	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentWidget	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentInput	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentThreadRevealOptions	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentThread	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	AddedCommentThread	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentingRanges	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentAuthorInformation	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentReaction	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentOptions	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	Comment	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	PendingCommentThread	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	PendingComment	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CommentThreadChangedEvent	omitted		No file in scope reads the types of the comments.
+src/vs/editor/common/languages.ts	CodeLens	value	CodeLens	Only data. The editor writes range and command, as upstream. The third member, id, has no reader in the editor and is left out.
+src/vs/editor/common/languages.ts	CodeLensList	value	CodeLensList	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	CodeLensProvider	contract	ICodeLensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in CodeLensProviderDefaults.
+src/vs/editor/common/languages.ts	InlayHintLabelPart	value	InlayHintLabelPart	
+src/vs/editor/common/languages.ts	InlayHint	value	InlayHint	Only data. The editor writes what resolveInlayHint adds, as upstream.
+src/vs/editor/common/languages.ts	InlayHintList	value	InlayHintList	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	InlayHintsProvider	contract	IInlayHintsProvider	All providers are contracts, as upstream has them for extensions. What is optional is in InlayHintsProviderDefaults.
+src/vs/editor/common/languages.ts	SemanticTokensLegend	value	SemanticTokensLegend	
+src/vs/editor/common/languages.ts	SemanticTokens	value	SemanticTokens	
+src/vs/editor/common/languages.ts	SemanticTokensEdit	value	SemanticTokensEdit	
+src/vs/editor/common/languages.ts	SemanticTokensEdits	value	SemanticTokensEdits	
+src/vs/editor/common/languages.ts	DocumentSemanticTokensProvider	contract	IDocumentSemanticTokensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentSemanticTokensProviderDefaults.
+src/vs/editor/common/languages.ts	DocumentRangeSemanticTokensProvider	contract	IDocumentRangeSemanticTokensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentRangeSemanticTokensProviderDefaults.
+src/vs/editor/common/languages.ts	ITokenizationSupportChangedEvent	value	TokenizationSupportChangedEvent	
+src/vs/editor/common/languages.ts	ILazyTokenizationSupport	contract	ILazyTokenizationSupport	An application implements it to load a tokenizer when it is needed first. The class LazyTokenizationSupport is only used by standaloneLanguages.ts, which is out of scope.
+src/vs/editor/common/languages.ts	ITokenizationRegistry	contract	ITokenizationRegistry	
+src/vs/editor/common/languages.ts	DocumentDropEdit	value	DocumentDropEdit	Only data. Its members are in DropOrPasteEdit, which it shares with DocumentPasteEdit.
+src/vs/editor/common/languages.ts	DocumentDropEditsSession	value	DocumentDropEditsSession	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	DocumentDropEditProvider	contract	IDocumentDropEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentDropEditProviderDefaults. No file in scope reads providedDropEditKinds or resolveDocumentDropEdit. dropIntoEditorController.ts writes id into its edits, and nobody reads it there.

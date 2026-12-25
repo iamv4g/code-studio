@@ -22,3 +22,85 @@
 - **The global `TokenizationRegistry` of `languages.ts` is `tokenizationRegistry`**, because the class has the other name.
 - **A line comment that is an empty text is no line comment.** Upstream takes a text or an object, and leaves an empty text out, but not an object with an empty `comment`. Dart only has the object, `LineCommentConfig`, so that the code which reads a configuration from a file has to turn an empty text into null.
 - **`modesRegistry.registerLanguage` ends each registration once.** Upstream removes the definition again with each `dispose`, so that a second call ends another registration of the same definition. Two `const` definitions with the same members are one object in Dart: of these, the first in the list goes, which only changes the order.
+
+## Selectors and the registry of the providers
+
+- **A `LanguageSelector` is a `LanguageFilter` or several of them as `LanguageFilters`.** A plain language id of upstream is `LanguageFilter(language: id)`. An empty text counts as not given, as in a filter of upstream. For texts whose language is itself empty or `*` a plain string of upstream gives something else: `''` fits an empty language, and `'*'` has the score 5 for the language `*`, where the filter has 10. No language has such an id. `score`, `isExclusive`, `isBuiltin` and `languageIds`, which stands for `selectLanguageIds`, are members of the selector. The address and the type of a notebook come together as a `NotebookInfo`, because one without the other has no meaning.
+- **Not ported:** `targetsNotebooks` and `hasForResource`, which no file in scope calls.
+- **`allNoModel` and `registeredLanguageIds` keep the order of the registration.** Upstream gives the order of the last question. No file in scope depends on it.
+- **All exclusive providers that fit stay, the last registered first.** Upstream keeps one of them, and which one depends on what it was asked before: with two for the same file it answers with the older one when asked at once, and with the newer one after a question for another file (run in Node with upstream's own class). An application registers two of them when two editors show choices of a snippet for the same text; the port asks both. With one exclusive provider the answer is upstream's. If both cursors stand at the same place, the same choices come twice, because `suggest.ts` does not compare the items of two providers (upstream's own `provideSuggestionItems` lists `one`, `one`, `two`, `two` for two providers with the choices `one` and `two`). The place to avoid that is the snippet controller, when it is ported, and not the registry.
+- **A text that is opened again with another size gets a new answer.** Whether a model is synchronized never changes, but a file that is closed and opened again has the same address and language and can be too large now, or small enough. Upstream does not compare `shouldSynchronizeModel` with that of its last question, and so answers as for the model before: a provider without `hasAccessToAllModels` gets the text that is too large, or none gets the one that is small enough. Run in Node with upstream's own class, with a control that asked first.
+- **The lists cannot be changed, and a later registration does not change them.** So `all`, `ordered` and `orderedGroups` give the same list again until something changes, and for the texts that were asked for last. `getLinks.ts` and `inlayHints.ts` reverse the list that they get; their ports take `reversed`.
+
+## Providers
+
+- **A provider is a contract with all of its members, and a mixin has those that are optional upstream.** A provider takes the mixin, or writes every member itself:
+
+  ```dart
+  class Signatures
+      with SignatureHelpProviderDefaults
+      implements ISignatureHelpProvider {
+    @override
+    List<String> get signatureHelpTriggerCharacters => const ['('];
+
+    @override
+    ProviderResult<SignatureHelpResult> provideSignatureHelp(...) => ...;
+  }
+  ```
+
+  A member that comes later goes into the mixin, so that nothing changes for who uses it. A provider without optional members has no mixin.
+- **What is missing is null only where a reader does something else without it.** Otherwise it has a default: the trigger characters of `ISignatureHelpProvider` are empty lists, and `onDidChangeInlineValues` is an event that never fires.
+- **A method that is optional upstream is a getter with a function or null**, not a method with an empty body: `suggestController.ts`, `codelensController.ts`, `rename.ts` and `format.ts` ask whether it is there before they do anything. This is not so for `createBackgroundTokenizer` of a tokenizer: there a missing method means the same as the answer null. Nor is it so for what the editor only tells a provider, for `getAdditionalMenuItems` and for `provideDocumentPasteEdits`: nothing happens without them, so they have a body that does nothing.
+- **A context with one member is a parameter.** `HoverContext` is `verbosityRequest` of `provideHover`, and `ReferenceContext` is `includeDeclaration` of `provideReferences`, which comes after the token here.
+- **A hover has no type parameter**, because no file in scope uses another type than `Hover`. `HoverVerbosityRequest.previousHover` is the object that the provider gave, so that a provider can extend `Hover` with data of its own.
+
+## What is found at a position
+
+- **A hover without a range is about the word at the position, and who asks for hovers has to work that out.** Upstream's `getHover.ts` drops such a hover, and only `standaloneLanguages.ts`, which is out of scope, writes the word or the position into the object before. The port of `getHover.ts` must do it, and keep the range beside the hover: a copy would not be the object that the provider gave.
+- **`SignatureHelp.copyWith` is for `parameterHintsModel.ts`**, which copies the help when the user goes to another signature. Its `{ ...hints, activeSignature }` keeps what a provider has added; here a subclass overrides the method for that.
+- **The providers of places give a list of `Location`**, also for one place. Upstream has `Location`, `Location[]` and `LocationLink[]`, and `goToSymbol.ts` makes one list of them. `LocationLink` extends `Location`, and `isLocationLink` is `is LocationLink`. Upstream does not count a link without both optional ranges as one, but then `goToCommands.ts` takes `range` in both cases.
+- **A highlight without a kind is one that is read.** The comment of upstream says that it is `Text`, but `getHighlightDecorationOptions`, the only reader, paints it like `Read`.
+- **A text for the user is a `MarkupContent`:** a `PlainText` or a `MarkdownString`. Both have a `value`.
+- **The label of a parameter is a `ParameterName` or `ParameterOffsets`**, upstream a string or two numbers. The offsets are an `OffsetRange`, which refuses an end before its start. Upstream then shows a part of the label twice.
+- **`SignatureHelpResult.dispose` does nothing.** A provider that has something to free extends the class.
+- **`DocumentSymbol.isDeprecated` stands for `tags`**, whose only value is `Deprecated`.
+- **`SymbolKind` has `label`, `icon` and `ariaLabel(name)`** for `symbolKindNames`, `SymbolKinds.toIcon` and `getAriaLabelForSymbol`. The icons are named by their id, because `codicons.ts` is not ported. Its `index` is the number of upstream. That of the other enums is not: `SignatureHelpTriggerKind` starts with 1 there.
+
+## What a text shows
+
+- **What comes in long lists is small and flat:** links, colors, folding ranges, code lenses, inlay hints and semantic tokens. No element has a closure, and no constructor copies a list.
+- **`CodeLens` and `InlayHint` can change where upstream writes them.** The editor moves the range of a lens with the text and sets its command, and it takes over what `resolveInlayHint` adds with `InlayHint.update`. So the provider sees its own object in the next call, as upstream, and no list is made again.
+- **An inlay hint has its text or its parts in one field.** `parts` makes a list for a text, which upstream also does when it renders the hint. `inlayHintsController.ts` keeps the index of a part while the hint is resolved, and takes the whole text for any index if the label is one then: `partAt` does so.
+- **A `DocumentLink` has its target in one field, a string or a `ResourceUri`.** `links.ts` treats the two in different ways, so `url` and `uri` tell which it is.
+- **`FoldingRangeKind` is an extension type over its text.** `fromValue` has no place then: two kinds with the same text are the same.
+- **`onDidChangeInlayHints` is null without an event**, unlike the events of the other providers: `inlayHints.ts` leaves out a provider that has neither hints for a text nor an event.
+- **`CodeLensModel.isDisposed` of `codelens.ts` depends on a missing `dispose` upstream:** it stays false if no list of a provider has one. Here each list has one, so that a disposed model says so. This is what upstream does for a list with `dispose`.
+- **A `Command` does not change.** `codeActionController.ts` writes into the arguments of one, that of `inlineChat.start`. Its port must make a new command, because the list can be `const`.
+- **`Command.is` is a type test.** `inlayHintsController.ts` asks it about a member that is a `Command` or null, and `inlineCompletionsSource.ts` to tell a command from one with an icon, which will have a type of its own.
+- **The events have no value.** Upstream's `Event<this>` of folding and code lenses gives the provider, which no reader takes.
+- **`SelectionRange` is a `Range`**, its only member, and `FoldingContext`, which is empty, is left out.
+- **What a provider changes is a `TextReplacement`** of `textEdit.ts`, the same range and text as the `TextEdit` of `languages.ts`. That one also has `eol`, which only the formatting of a text reads, and there the last one counts for the whole text.
+- **`DocumentColor` has the four numbers of upstream's `IColor`**, because `EditorColor` has whole numbers and would round what a provider gives and gets back.
+- **The changes of a structural diff are `RangeMapping`s**, from which `structuralDiff.ts` makes its `DiffTextChange`s. `StructuralDiffContext`, whose only member they are, is a parameter. `isTest` stands for the tags, whose only value is `Test`.
+
+## What changes a text
+
+- **A `CompletionItem` is one flat object that does not change.** Upstream has a label with three texts, a range of two ranges, and flags in a number; the lists are long. `suggest.ts` writes a missing range and `sortText` into the item: its port keeps them in its own item beside it. So a provider can give the same `const` items each time.
+- **`resolveCompletionItem` gives the whole item**, made with `copyWith`, and the port of `suggest.ts` then takes it in place of the old one. Upstream copies the members of the answer into the item, so that an answer can be a part of one there. Such an answer needs a label, a kind and a text here anyway.
+- **The label counts as a plain text if `labelDetail` and `labelDescription` are both null.** Then the list shows `detail` at the end of the line, as upstream for a label that is a string. Who has a label with neither, but does not want that, gives an empty text for one of them.
+- **`CompletionItemKind` has `label`, `icon` and `fromName`** for `CompletionItemKinds`. Its `index` is the number of upstream, because `suggestMemory.ts` stores it. `fromName` has no strict form, which no file in scope uses.
+- **A snippet is a text with `insertAsSnippet`**, in all types that insert something. Upstream has a flag in one of them and an object with the member `snippet` in the others. `provideInlineCompletions.ts` writes the closed brackets into that object, which is the one of the provider; the text here cannot change.
+- **What a provider of inline completions is told are methods that do nothing by default**, not functions that can be null: nothing happens without them. A provider with items of its own declares the parameter `covariant`, so that the contract needs no type parameter.
+- **`handleRejection`, which upstream calls outdated, is left out:** `handleEndOfLifetime` tells the same with `InlineCompletionRejected`. So is the number beside `PartialAcceptInfo`. `LifetimeSummary` is left out too: these are figures about the use of the editor, and no file in scope reads them.
+- **An `InlineCompletion` has a text, a hint or another place**, which an assertion checks. Upstream finds out when the answer arrives, writes an error into the log, leaves this one out and shows the others. The port of `provideInlineCompletions.ts` must do so too, because a release has no assertions.
+- **`suppressSuggestions` and `showInlineEditMenu` can be null**, because the settings of the editor or the way the completion is shown decide then.
+- **`ResourceTextEdit` and `ResourceFileEdit` stand beside `WorkspaceEdit`** and are sealed. Upstream has interfaces of the same members in `languages.ts` and these classes in `bulkEditService.ts`, which makes one of the other. `ICustomEdit` is left out: that file throws for one.
+- **A rename provider answers with a `WorkspaceEdit` or a `Rejection`**, and with a `RenameLocation` or a `Rejection` for a position. Upstream has a `rejectReason` in each of them, and then nobody reads the rest.
+- **What a formatter gives is a `FormattingEdits`**: the changes, and once beside them the end of line. Upstream has `eol` in each `TextEdit`, and `formattingEdit.ts` takes the last one for the whole text. The port of `format.ts`, which puts the answers for several ranges together, must keep the last one too. An answer can have an end of line and no changes, so `edits.isEmpty` alone does not mean that there is nothing to do.
+- **`CodeAction.kind`, `CodeActionContext.only` and the kinds of a provider are `HierarchicalKind`s.** Upstream has strings there and makes the kinds from them at each use. An empty string means there that an action has no kind: here that is null.
+- **`CodeAction.diagnostics` are the ranges of the markers**, because the light bulb reads nothing else of them. When `markers.ts` is ported, its marker can be a `Range`, as it is in upstream.
+- **`CodeAction` does not change.** The item that has the action takes a copy, with the edit that `resolveCodeAction` finds, or with the markers for "fix all".
+- **The `extensionId` of a provider is a string.** Upstream has an `ExtensionIdentifier`, and `format.ts` compares two without regard to case, so that a formatter is not listed twice. Its port must compare them in lower case.
+- **`HierarchicalKind` is an extension type over its text**, so that `==` compares the text, for which upstream has `equals`. `append` takes one part, which can have dots.
+- **What is pasted and what is dropped have one base, `DropOrPasteEdit`**, because `edit.ts` treats them alike. Only a pasted edit must have a kind. `yieldTo` has `DropYieldToKind`s and `DropYieldToMimeType`s, which upstream tells apart by the member they have.
+- **`copyPasteController.ts` writes the text that `resolveDocumentPasteEdit` finds into the edit.** It made that edit itself as a copy, together with the provider. Its port keeps what was found beside the edit, which does not change here.

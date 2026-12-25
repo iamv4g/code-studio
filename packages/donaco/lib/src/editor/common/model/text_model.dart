@@ -984,10 +984,11 @@ class TextModel({
         limitResultCount: limit,
       );
     }
-    return [
-      for (final range in _joinRanges(searchScope ?? [fullModelRange]))
-        ...find(range),
-    ];
+    return switch (_joinRanges(searchScope ?? [fullModelRange])) {
+      // The usual case, without a copy of all matches
+      [final range] => find(range),
+      final ranges => [for (final range in ranges) ...find(range)],
+    };
   }
 
   /// Returns [ranges] in the order of the text, those that intersect as one.

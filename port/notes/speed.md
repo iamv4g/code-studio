@@ -56,8 +56,8 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
 - **Opening a small file, on the web,** takes 1.1 times as long, see "Whole actions". A large file opens as fast as in upstream or faster. What a user would gain most from is a tree that is only built as far as the view needs it: all of the first tree of 100000 lines is built for the first 50. It was not tried. A bracket is red if its partner is missing, so that such a tree has to go on until the pairs of the view are closed, and edits have to meet a tree without an end.
 - **To replace a few decorations among many others,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree one by one takes 1.2 to 1.3 times as long on both sides, and this is a part of it. Many at once go through the tree in one pass, see "Decorations". To find a text and mark its 10 matches in 100 lines takes 1.8 to 2.5 times as long on the VM and 1.4 to 2.0 on the web, 2 to 7 µs more. There the search takes 47 to 64% of the whole time and is the larger part of what it takes longer, see the next entry.
-- **A search with many matches, on the VM:** each match costs a call of the regular expression, 0.35 to 0.5 µs, however plain the text is, while the text between the matches costs 0.15 ns for each character. In the profile of "find a text and mark the matches" these calls are 36 to 40% of the whole time. Two searches in Dart were tried in a small program on 2026-12-25, with 100 and 10000 lines, and left. One that skips ahead by the length of the word took 0.53 to 0.62 times as long for "compute", which is in each tenth line, but 4 to 8 times for a word that is not there, and 1.8 to 7 times on the web. `String.indexOf` took 1.8 to 4.6 times as long for "compute" and up to 63 times for a word that is not there. A single character is found without the expression, see [model.md](model.md), "Search"; the places of a letter still take 1.2 to 1.4 times as long as upstream, and 2.0 times in a line of 100000 characters. No profile of the rest yet.
-- **To find the places of a letter, on the web:** 1.5 times as long in 100000 lines, 2.3 in 100 lines and 3.1 in a line of 100000 characters. The regular expression searches there as before. No profile yet.
+- **A search with many matches, on the VM:** each match costs a call of the regular expression, 0.35 to 0.5 µs, however plain the text is, while the text between the matches costs 0.15 ns for each character. In the profile of "find a text and mark the matches" these calls are 36 to 40% of the whole time. Two searches in Dart were tried in a small program on 2026-12-25, with 100 and 10000 lines, and left. One that skips ahead by the length of the word took 0.53 to 0.62 times as long for "compute", which is in each tenth line, but 4 to 8 times for a word that is not there, and 1.8 to 7 times on the web. `String.indexOf` took 1.8 to 4.6 times as long for "compute" and up to 63 times for a word that is not there. A single character is found without the expression, see [model.md](model.md), "Search"; its places take 0.6 to 0.9 times as long as upstream. No profile of the rest yet.
+- **To find the places of a letter, on the web:** 0.6 times as long as upstream in 100000 lines, but 1.1 times in 100 lines, 2 µs more, and 1.7 times in a line of 100000 characters, 0.16 ms more. In the profile of the long line no single part stands out: `indexOf` takes 17% of the time, the loop over the forms with the calls around it 25%, garbage 12%, and the rest goes into the ranges and the matches.
 - **To replace many matches and undo it, on the web:** 1.04 to 1.08 times as long as upstream with 10000 matches in 100000 lines and 1.16 with Vietnamese. It was 1.92 and 1.94 before the texts of an undo step were read with less work, and 1.16 and 1.48 before a change counted its line endings once. In the profile from before that last step, 36% go into bringing the tree of the brackets up to date, as in upstream, 14% into garbage, and up to 12% into writing and reading the texts of the undo step.
 - **The last element of the undo stack, on the VM,** takes 2 times as long, 11 ns, see "Undo".
 - **The chain of deriveds, on the web,** 1.1 times as long. What is left are the iterators over the observers, mostly over a single one. `LiveSet.only` in their place would be wrong: an observer that is added during the loop has to hear of the change as well. First measure what could be gained at most.
@@ -79,10 +79,13 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **What the whole view model does,** see its table. *A scroll by one line* takes 1.5 to 2.2 times as long on the VM and 1.2 to 1.4 on the web, up to 2.2 µs more for each picture. On the VM 2.5 to 2.9 µs are one timer: after a pause the tokens of the lines that can be seen are looked at again, and each scroll starts this pause anew. A pause that only notes the time when it begins again, and waits for the rest when its timer ends, was tried on 2026-12-26 and taken back. In the row no timer ever ends, so that it cannot show the price: with an event loop the timer really ends every 50 ms and wakes the program, which costs more than the timers that are saved. For one pause that begins again every 8, 16 and 33 ms, the whole process took 0.47, 1.2 and 3.1 times as many cycles as with a new timer each time, and 0.43, 0.9 and 1.8 times as many instructions (medians of 5 runs of 10 s, less what the same program takes without a pause). Within a step it saved 9 to 16 µs, 0.1% of a picture. So this stays behind upstream. *To set the same regions again* takes 15 to 30 times as long, up to 0.23 ms more on the VM and 0.35 on the web with 2000 regions: upstream looks only whether the regions are the same and not whether the lines agree. It happens after a pause that follows an edit of whole lines, and not for each key. *On the web* a letter and its undo take 1.1 to 1.3 times as long, up to 4.3 µs more, and to move a cursor 1.4 to 1.6 times, 0.5 µs more. Their profiles from 2026-12-26 show no single cause any more: by itself no method takes more than 4% of a letter, 7% of a move and 9% of a scroll. A scroll far away takes 1.2 to 1.4 times as long there, up to 8 µs more, and up to 1.2 on the VM. To fold in 100 lines takes 1.7 times, 4 µs more, and to fold many 1.4 times, 5 µs more. No profile yet of the folds on the web.
 - **To draw a line without HTML, on the VM,** 1.1 times as long as upstream with its HTML, in Vietnamese and Chinese 1.3 to 1.4 times: up to 54 µs more for a whole view, and 1.7 ms more for one with lines of 10000 characters, which takes 14 in upstream. On the web it is faster in all rows. See "What a line draws".
 - **To draw very long lines as HTML, on the web,** 2.6 times as long: 37 ms for 50 lines of 10000 characters, where a third is for the parts. Shorter lines take 0.8 to 1.2 times as long. It has no profile yet. It concerns the view for the web, which comes later. On the VM the HTML takes up to 2.2 times as long, but no view draws HTML there.
+- **To match a path with a pattern such as `**/src/*/l*.dart`, on the web:** 1.5 to 1.6 times as long as the regular expression of upstream, 0.1 µs more. Two forms of the table of states took the same time. A registry asks once for a text and keeps the answer, so that nobody waits for it.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 - **The diff of one very long line, on the web:** 1.5 times as long as the wasm, 0.8 ms instead of 0.5 for 13000 characters with 40 changed words. Upstream's own `advanced` takes 7 ms. No profile yet.
 - **A diff in which much has changed, on the web:** 1.08 times as long as the wasm with 300 lines that are all different, and as long with 20% of 1000 or 10000 lines changed. Ahead of time it takes 0.88 to 0.95 times as long.
+- **A file in which only the indentation changed, on the web:** the default diff takes 1.5 times as long as the wasm, 84 ms instead of 56 for 5000 lines, and ahead of time 1.2 times. Upstream's own `advanced` takes 183 ms. `legacy` takes 1.14 times as long as upstream there, 2 ms, and 1.21 times for one line of 13000 characters.
+- **`LcsDiff` with sequences that have little in common, on the web:** 1.2 times as long as upstream, 92 ms instead of 75 for 4000 characters of which each one was a candidate for a change. `legacy` gets there with some thousand lines that are all different. In a second measurement on another Mac it took 0.95 times as long. In all other rows it is faster.
 
 ## Measurements
 
@@ -167,7 +170,22 @@ A find box searches for a single letter after the first key. Measured on 2026-12
 
 In the same run, "find a text and mark the matches" took 0 to 2% longer on the VM than before. A first version, in which one method gave the matches of both ways, took 2 to 4% longer. The next match takes as long as before.
 
-In a small program on the same machine, a letter of Vietnamese that is in each line of 10000 takes 0.12 times as long as with the expression, and one that is not in the text as long as with it.
+Since 2026-12-26 the web searches with `indexOf` for each form of the letter, and both give the matches without a generator, without a copy of the list, and with a small class for the match of a letter. The line of a match is searched for from that of the match before. 3 runs in turn on that day, load 3 to 7:
+
+| | Upstream, ns | AOT before | AOT | Web before | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: find the places of a letter | 15867.1 | 1.30 | 0.62 | 2.10 | 1.13 |
+| 100000 lines: find the places of a letter | 3795723.9 | 1.14 | 0.58 | 1.40 | 0.57 |
+| 100000 lines with Vietnamese: find the places of a letter | 4075536.5 | 1.24 | 0.71 | 1.42 | 0.58 |
+| a line of 100000 characters: find the places of a letter | 230388.9 | 1.97 | 0.86 | 3.17 | 1.68 |
+
+In the same run the next match took 0 to 12% less than before, and "find a text and mark the matches" 5 to 28% less.
+
+The first search in a text looks at the next 1024 characters before it looks for each form in the rest. Without that, the next match of a letter whose capital is missing took 17 µs in a chunk of 64 KB, and with it 0.8, where the expression takes 0.6. This look is a method of its own: as part of `firstIndexIn` it made the places of a letter take 1.2 to 1.3 times as long.
+
+In a small program on the web, a letter that is not in 10000 lines takes 0.09 to 0.25 times as long as with the expression if it is searched for without regard to case, and as long with regard to it. A letter of Vietnamese takes 1.8 to 2.5 times as long in a text without characters of two bytes, 1.1 to 1.5 µs instead of 0.6 for the whole search. The loop of the VM took up to 86 times as long there. The first form of `FirstOfCharacters` went through a list with `indexed` and `min` and marked a missing character with the largest whole number: with that, the letters of the first table took 1.1 to 1.3 times as long as with the expression.
+
+In a small program on the machine of 2026-12-25, a letter of Vietnamese that is in each line of 10000 takes 0.12 times as long as with the expression, and one that is not in the text as long as with it.
 
 The rows of the line of 100000 characters in the first table were measured again on 2026-12-25, 3 runs in turn, load 6 to 7, against upstream in the same run. "Before" is `cfec813` there. Since then a search for a text copies parts of 512 characters and more, not the rest of the line, and a line that was edited is joined from blocks. In usual files the next match takes as long as before, 0.65 to 0.81 times as long as upstream; with 1024 characters for the first part it took 0.65 to 0.96 times.
 
@@ -619,7 +637,7 @@ Where the gain begins, with one pass for all of these. The condition leaves out 
 
 ### The comparison of two texts
 
-`diff` on 2026-12-26 with a load of 2 to 4, and `diff_algorithms` on 2026-12-25 with 1 to 2, three runs on an Apple M1, medians. A diff ignores the whitespace, as the setting does.
+`diff` on 2026-12-26 with a load of 2 to 4, and `diff_algorithms` on 2026-12-25 with 1 to 2, its rows `lcs` on 2026-12-26, three runs on an Apple M1, medians. A diff ignores the whitespace, as the setting does.
 
 The default diff in µs, against the wasm of `@vscode/diff` in Node. A web worker of VS Code runs the same wasm.
 
@@ -653,6 +671,23 @@ The diff `advanced` in µs, against upstream's `DefaultLinesDiffComputer`. It is
 | 300 lines, all different | 1487853 | 449810 | 509652 | 0.30 | 0.34 |
 | 5000 lines, 400 moved | 8296 | 3417 | 4601 | 0.41 | 0.55 |
 
+The diff `legacy` in µs, against upstream's `LegacyLinesDiffComputer`. In the last row whitespace is not ignored:
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1% changed | 44 | 24 | 32 | 0.55 | 0.72 |
+| 100 lines, 20% changed | 183 | 111 | 149 | 0.60 | 0.81 |
+| 1000 lines, 1% changed | 312 | 163 | 205 | 0.52 | 0.66 |
+| 1000 lines, 20% changed | 2333 | 1432 | 2272 | 0.61 | 0.97 |
+| 10000 lines, 1% changed | 3379 | 2176 | 2495 | 0.64 | 0.74 |
+| 10000 lines, 20% changed | 55704 | 34173 | 46674 | 0.61 | 0.84 |
+| 50000 lines, 1% changed | 18220 | 12905 | 15204 | 0.71 | 0.83 |
+| 1000 Vietnamese lines, 5% changed | 476 | 341 | 430 | 0.72 | 0.90 |
+| a line of 13000 characters, 40 words changed | 756 | 494 | 914 | 0.65 | 1.21 |
+| 300 lines, all different | 989 | 621 | 816 | 0.63 | 0.82 |
+| 5000 lines, 400 moved | 3148 | 1819 | 2355 | 0.58 | 0.75 |
+| 5000 lines, all indented | 1949 | 1851 | 2219 | 0.95 | 1.14 |
+
 The algorithms alone, ns:
 
 | | Upstream | AOT | Web | AOT | Web |
@@ -667,6 +702,12 @@ The algorithms alone, ns:
 | dynamic: 200 characters, 20 changed | 584695 | 126953 | 92981 | 0.22 | 0.16 |
 | dynamic: 20 characters, 2 changed | 3984 | 1360 | 1401 | 0.34 | 0.35 |
 | fragments: compare 100 with 100 | 125 | 96 | 111 | 0.77 | 0.89 |
+| lcs: 100 of 100000 changed | 276543 | 172741 | 227406 | 0.62 | 0.82 |
+| lcs: 1000 of 5000 changed | 3927026 | 2683333 | 3071600 | 0.68 | 0.78 |
+| lcs: 3000 characters, 600 changed | 1428744 | 1090107 | 1197115 | 0.76 | 0.84 |
+| lcs: 100 characters, 10 changed | 2410 | 1223 | 2021 | 0.51 | 0.84 |
+| lcs: 4000 characters, 4000 changed | 74719792 | 72074000 | 91967000 | 0.96 | 1.23 |
+| lcs: 20 lines of text | 1613 | 1088 | 1324 | 0.67 | 0.82 |
 
 ### Text model
 
@@ -829,3 +870,38 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 1000 cursors: type a pair | 14262.4 | 7916.3 | 11272.5 | 0.56 | 0.79 |
 | 100000 lines, 1000 cursors: Enter and a letter | 208992.9 | 14704.8 | 17428.0 | 0.07 | 0.08 |
 | 100000 lines, 1000 cursors: delete a character | 8748.8 | 4904.6 | 6747.6 | 0.56 | 0.77 |
+
+### Providers for a text
+
+`language_features`, median of 3 runs. A row of patterns matches one path of 63 characters, or of 290 in 40 folders. "In turn" asks for two texts one after the other, as with two editors beside each other.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| `**/*.dart` | 143.9 | 8.6 | 9.8 | 0.06 | 0.07 |
+| `**/lines.dart` | 162.9 | 14.8 | 17.4 | 0.09 | 0.11 |
+| `**/view/lines.dart` | 168.1 | 21.4 | 32.7 | 0.13 | 0.19 |
+| `**/*.{ts,js,dart}` | 245.4 | 27.2 | 33.8 | 0.11 | 0.14 |
+| `**/lib/**/*.dart` | 211.0 | 179.1 | 316.0 | 0.85 | 1.50 |
+| `**/src/*/l*.dart` | 198.6 | 178.6 | 315.4 | 0.90 | 1.59 |
+| `**/l[a-z]nes.*` | 206.4 | 179.7 | 316.3 | 0.87 | 1.53 |
+| no match, `**/test/**/*_test.dart` | 295.4 | 179.2 | 313.1 | 0.61 | 1.06 |
+| no match, 3 times `**` in 40 folders | 19565.4 | 765.3 | 1490.6 | 0.04 | 0.08 |
+| first match of a new pattern | 25804.6 | 10614.0 | 12039.0 | 0.41 | 0.47 |
+| 1 provider, ordered for 1 text | 27.4 | 8.2 | 4.9 | 0.30 | 0.18 |
+| 1 provider, has and all for 1 text | 42.1 | 18.0 | 6.7 | 0.43 | 0.16 |
+| 1 provider, ordered for 2 texts in turn | 50.6 | 22.9 | 23.5 | 0.45 | 0.46 |
+| 1 provider, has and all for 2 texts in turn | 77.0 | 33.1 | 36.1 | 0.43 | 0.47 |
+| 1 provider, one more and away again | 36.3 | 23.8 | 36.2 | 0.66 | 1.00 |
+| 10 providers, ordered for 1 text | 45.9 | 8.1 | 7.8 | 0.18 | 0.17 |
+| 10 providers, has and all for 1 text | 77.0 | 18.2 | 20.1 | 0.24 | 0.26 |
+| 10 providers, ordered for 2 texts in turn | 769.5 | 23.1 | 26.8 | 0.03 | 0.03 |
+| 10 providers, has and all for 2 texts in turn | 804.4 | 33.3 | 36.2 | 0.04 | 0.05 |
+| 10 providers, one more and away again | 41.2 | 23.6 | 36.7 | 0.57 | 0.89 |
+| 100 providers, ordered for 1 text | 292.8 | 8.2 | 10.2 | 0.03 | 0.03 |
+| 100 providers, has and all for 1 text | 425.6 | 17.8 | 20.0 | 0.04 | 0.05 |
+| 100 providers, ordered for 2 texts in turn | 8810.5 | 23.3 | 27.6 | 0.00 | 0.00 |
+| 100 providers, has and all for 2 texts in turn | 8819.1 | 33.3 | 37.3 | 0.00 | 0.00 |
+| 100 providers, one more and away again | 57.1 | 23.6 | 36.6 | 0.41 | 0.64 |
+
+- A pattern with `*` between other parts was 4 to 9 times as slow on the VM and 8 to 15 times on the web while the port followed all ways again for each path. Now it remembers where each character led.
+- Upstream keeps the answer for one text only. The port keeps those for 8.
