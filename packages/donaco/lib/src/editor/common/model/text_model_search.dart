@@ -664,12 +664,12 @@ class _CharacterSearch(
   final int _secondForm,
   final int _thirdForm,
 ) {
-  /// Returns null if [regex] is not a single character whose forms are known.
-  static _CharacterSearch? of(RegExp regex) {
+  /// Returns null if [regex], which has this [pattern], is not a single
+  /// character whose forms are known.
+  static _CharacterSearch? of(RegExp regex, String pattern) {
     if (_kIsJavaScript) {
       return null;
     }
-    final pattern = regex.pattern;
     // Most patterns are longer, and this is asked for each search.
     final char = switch (pattern.length) {
       1 => pattern.codeUnitAt(0),
@@ -717,7 +717,10 @@ class Searcher(
   final WordCharacterClassifier? wordSeparators,
   final RegExp _searchRegex,
 ) {
-  final _CharacterSearch? _character = .of(_searchRegex);
+  /// Kept because the VM leaves Dart each time to ask for it.
+  final String _pattern = _searchRegex.pattern;
+
+  late final _CharacterSearch? _character = .of(_searchRegex, _pattern);
 
   /// Where the next search starts. A [RegExp] of Dart does not keep this.
   int _lastIndex = 0;
@@ -726,12 +729,11 @@ class Searcher(
 
   /// Whether a match may depend on any text before it.
   late final bool looksBehind =
-      _searchRegex.pattern.contains('(?<=') ||
-      _searchRegex.pattern.contains('(?<!');
+      _pattern.contains('(?<=') || _pattern.contains('(?<!');
 
   /// Whether the pattern is only a text without a line ending, so that a match
   /// does not depend on any other line.
-  late final bool isPlainText = _isPlainText(_searchRegex.pattern);
+  late final bool isPlainText = _isPlainText(_pattern);
 
   void reset(int lastIndex) {
     _lastIndex = lastIndex;
