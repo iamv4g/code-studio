@@ -10,9 +10,16 @@ extension type const StringEol(int value) {
   StringEol operator |(StringEol other) => StringEol(value | other.value);
 }
 
+/// The line endings of a text and the length of its first and last line.
+typedef EolCount = ({
+  int eolCount,
+  int firstLineLength,
+  int lastLineLength,
+  StringEol eol,
+});
+
 /// Counts the line endings of [text] and says which kinds it has.
-({int eolCount, int firstLineLength, int lastLineLength, StringEol eol})
-countEol(String text) {
+EolCount countEol(String text) {
   var eolCount = 0;
   var firstLineLength = 0;
   var lastLineStart = 0;

@@ -1,6 +1,5 @@
 import '../../../../base/common/errors.dart';
 import '../../../../base/common/event.dart';
-import '../../core/misc/eol_counter.dart';
 import '../../core/position.dart';
 import '../../core/range.dart';
 import '../../core/word_helper.dart';
@@ -108,10 +107,8 @@ class TokenizationTextModelPart(
     if (event.isFlush) {
       _semanticTokens.flush();
     } else if (!event.isEolChange && !_semanticTokens.isEmpty) {
-      for (final ModelContentChange(:range, :text) in event.changes) {
-        final (:eolCount, :firstLineLength, :lastLineLength, eol: _) = countEol(
-          text,
-        );
+      for (final ModelContentChange(:range, :text, :lines) in event.changes) {
+        final (:eolCount, :firstLineLength, :lastLineLength, eol: _) = lines;
         _semanticTokens.acceptEdit(
           range,
           eolCount: eolCount,

@@ -1,5 +1,6 @@
 import 'package:code_studio_parity/compare.dart';
 import 'package:code_studio_parity/scenario.dart';
+import 'package:code_studio_parity/scenarios.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -139,5 +140,19 @@ void main() {
     final values = [for (var i = 0; i < 50; i++) a.below(10)];
     expect(values, [for (var i = 0; i < 50; i++) b.below(10)]);
     expect(values.toSet().length, greaterThan(5));
+  });
+
+  test('each scenario has its own sequence for each seed', () {
+    String start(int seed, String name) {
+      final rng = Rng.forScenario(seed, name);
+      return [for (var i = 0; i < 4; i++) rng.below(1000000)].join(',');
+    }
+
+    // Written down, so that another version of Dart gives the same inputs.
+    expect(start(1, 'range'), '169422,119774,262325,602586');
+    expect({
+      for (final seed in [1, 2, 51660273434])
+        for (final scenario in scenarios) start(seed, scenario.name),
+    }, hasLength(3 * scenarios.length));
   });
 }
