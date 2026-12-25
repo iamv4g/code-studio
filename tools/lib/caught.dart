@@ -207,6 +207,8 @@ final _scenarioName = RegExp(r"String get name =>\s*'([^']+)'");
 const _environment = [
   'pubspec.lock',
   'packages/donaco/pubspec.yaml',
+  // The version of the fixtures that tests read from `upstream/`.
+  'port/upstream.json',
   'tools/mutate.dart',
   'tools/lib/caught.dart',
   'tools/lib/mutants.dart',

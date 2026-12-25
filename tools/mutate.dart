@@ -514,10 +514,19 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
 const _firstInputs = 'first inputs of each scenario';
 const _allInputs = 'all stored inputs';
 
+/// What tests read from `upstream/`. Without it the tests that need it fail, also
+/// before the first fault, which stops the run.
+const _fixtures = 'upstream/src/vs/editor/test/node/diffing/fixtures';
+
 /// A copy of the packages in which one fault at a time is tried.
 class _Worker {
   _Worker(this.root, this.quick, this.all) {
-    for (final directory in ['packages/donaco', 'parity/lib', 'parity/bin']) {
+    for (final directory in [
+      'packages/donaco',
+      'parity/lib',
+      'parity/bin',
+      if (Directory(_fixtures).existsSync()) _fixtures,
+    ]) {
       for (final entity in Directory(directory).listSync(recursive: true)) {
         if (entity is File) {
           final target = File('$root/${entity.path}');
