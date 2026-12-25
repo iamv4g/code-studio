@@ -326,6 +326,10 @@ packages/donaco/lib/src/base/common/observable_internal/observables/derived_impl
 packages/donaco/lib/src/base/common/observable_internal/reactions/autorun_impl.dart	_isRunning: false => true #1	The constructor runs the function, which sets it to true and then to false. Before that nobody has the reader.
 packages/donaco/lib/src/base/common/observable_internal/reactions/autorun_impl.dart	_iteration: 0 => 1 #1	endUpdate sets it to 1 before it counts. Before that it is only compared with 100.
 packages/donaco/lib/src/base/common/scrollable.dart	_move: from < to => from <= to #1	With from == to the way is 0, which is never longer than 2.5 times the size, so that the function has returned.
+packages/donaco/lib/src/base/common/scrollable.dart	constructor: width < 0 => width <= 0 #1	With 0 the fault sets it to 0.
+packages/donaco/lib/src/base/common/scrollable.dart	constructor: height < 0 => height <= 0 #1	With 0 the fault sets it to 0.
+packages/donaco/lib/src/base/common/scrollable.dart	_limit: position > max => position >= max #1	With both equal the fault sets one to the other.
+packages/donaco/lib/src/base/common/scrollable.dart	_limit: position < 0 => position <= 0 #1	With 0 the fault returns 0.
 packages/donaco/lib/src/editor/common/model/text_model.dart	_lastNumber: 0 => 1 #1	The number only has to differ from model to model.
 packages/donaco/lib/src/editor/common/model/text_model.dart	dispose: false => true #1	Only an edit and the reset of the tokens read it. After dispose an edit throws and the emitters have no listeners.
 packages/donaco/lib/src/editor/common/model/text_model.dart	removeUnusualLineTerminators: false => true #1	matchCase: the pattern has no letters.
@@ -362,4 +366,9 @@ packages/donaco/lib/src/editor/common/view_layout/line_decorations.dart	_addSegm
 packages/donaco/lib/src/editor/common/view_layout/line_decorations.dart	_order: 4 => 5 #1	Only the order of the values counts, and this is the largest.
 packages/donaco/lib/src/editor/common/view_layout/line_heights.dart	_orderRanges: _newRanges[next].start < end => _newRanges[next].start <= end #1	Only the order of ranges with the same start changes, and _computeSegments puts all of them into its queue before it looks at one.
 packages/donaco/lib/src/editor/common/view_layout/line_heights.dart	onLinesInserted: math.max(height ?? range.height, range.height) => math.min(height ?? range.height, range.height) #1	The segment before the new lines is at least as high as the highest of these ranges, so that it can have the lowest height only if they all have it. In other cases the fault computes the segments anew, with the same result.
+packages/donaco/lib/src/editor/common/view_layout/line_heights.dart	getAccumulatedLineHeightsIncludingLineNumber: lineNumber <= segment.end => lineNumber < segment.end #1	For the last line of a segment both formulas give the bottom of the segment.
 packages/donaco/lib/src/editor/common/view_layout/lines_layout.dart	getVerticalOffsetForLineNumber: lineNumber > 1 => lineNumber >= 1 #1	For line 1 the fault asks for the height of the lines up to line 0, which is 0.
+packages/donaco/lib/src/editor/common/view_layout/lines_layout.dart	_accumulatedHeight: 0 => 1 #1	_getHeightOfFirst computes it before it is read.
+packages/donaco/lib/src/editor/common/view_layout/lines_layout.dart	_lastWhitespaceId: 0 => 1 #1	The numbers of the whitespaces only have to differ from each other.
+packages/donaco/lib/src/editor/common/view_layout/lines_layout.dart	_accumulatedCount: 0 => 1 #1	Without a whitespace nothing reads it, and the first one that is inserted sets it to its index, 0.
+packages/donaco/lib/src/editor/common/view_layout/lines_layout.dart	_getHeightOfFirst: _accumulatedCount < count => _accumulatedCount <= count #1	With both equal the loop has nothing to do, and the fault sets the number to itself.

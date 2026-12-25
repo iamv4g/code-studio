@@ -116,6 +116,20 @@ void main() {
   });
 
   // Not from upstream
+  test('ScrollState begins with nothing at the start', () {
+    final state = ScrollState(forceIntegerValues: true);
+    expect([
+      state.width,
+      state.scrollWidth,
+      state.scrollLeft,
+      state.rawScrollLeft,
+      state.height,
+      state.scrollHeight,
+      state.scrollTop,
+      state.rawScrollTop,
+    ], List.filled(8, 0));
+  });
+
   group('Scrollable', () {
     final store = ensureNoDisposablesAreLeakedInTestSuite();
 
