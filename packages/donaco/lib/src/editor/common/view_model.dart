@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
 
 import '../../base/common/color.dart';
@@ -145,9 +147,7 @@ class OverviewRulerDecorationsGroup(
   void add(OverviewRulerLane lane, int from, int to) {
     if (_lines.lastOrNull case final last?
         when last.lane == lane && last.to + 1 >= from) {
-      if (to > last.to) {
-        _lines.last = (lane: lane, from: last.from, to: to);
-      }
+      _lines.last = (lane: lane, from: last.from, to: math.max(last.to, to));
     } else {
       _lines.add((lane: lane, from: from, to: to));
     }
