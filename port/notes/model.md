@@ -112,6 +112,7 @@ What to watch out for in `TextModel`:
 - **The order of the events.** With a new text: tokens, brackets, fonts, view models, listeners. With new options: brackets, listeners. On `dispose` the tokens go before the model counts as disposed of, all others after it.
 - **Which query asks which provider.** `getLinesDecorations`, `getDecorationsInRange` and `getAllDecorations` ask both after the trees, first the colors and then the fonts. `getCustomLineHeightsDecorations` and `getCustomLineHeightsDecorationsInRange` ask only the one for fonts. The others ask none, also not `getFontDecorationsInRange`.
 - **What a provider changes** makes `onDidChangeDecorations` fire, deferred as for a change of a decoration; that for fonts also tells the heights and the fonts of lines. `hasListeners` of the model does not ask the providers.
+- **A listener that makes a tracked range does not hear the same event again.** `setTrackedRange` makes the range itself, without the deferral of the events of `deltaDecorations`. In upstream the end of that deferral fires what is being told once more: with a listener of `onDidChangeLineHeight` that tracks 3 ranges, one decoration with a height gives both events 4 times there, and once here.
 
 Where upstream's structure is slow in Dart, so that the port needs its own. Measured, VM against Node, with the numbers in [speed.md](speed.md):
 

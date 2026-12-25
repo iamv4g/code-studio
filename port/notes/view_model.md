@@ -126,6 +126,7 @@ Where it differs:
 
 ## The layout of the view (`viewLayout.ts`)
 
+- **`LinesLayout` keeps the last `PartialViewLinesViewportData`** until a height, a space, the padding or the number of lines changes, and gives the same object to all who ask for that place. Upstream computes it for each of them. Nobody may change its list.
 - **`ViewLayout` holds the `Scrollable` itself.** Upstream has a class `EditorScrollable` between them, which only `ViewLayout` uses. The events and their order are the same, also the two in a row when another width needs a scrollbar, and so another height. The scenario `viewLayout` compares them.
 - **What is measured has a fraction, places are whole.** The width of a line is given as a `double`, `Viewport` and the size of the content are whole pixels, as upstream computes them. Who asks what is at a place can give a fraction, as that of a mouse. `Viewport` is a record.
 - **It also reads `scrollBeyondLastColumn` and `smoothScrolling`.** The height of the lines comes from `fontInfo`, which the option `lineHeight` of upstream returns after its computation, and whether lines wrap at the view from `layoutInfo`, of which `wrappingInfo` is a copy.

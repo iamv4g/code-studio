@@ -1536,9 +1536,8 @@ class TextModel({
   List<String> _deltaDecorations(
     int ownerId,
     List<String> oldIds,
-    List<ModelDeltaDecoration> newDecorations, {
-    bool suppressEvents = false,
-  }) {
+    List<ModelDeltaDecoration> newDecorations,
+  ) {
     var nextOldId = 0;
     IntervalNode? takeOldNode() {
       while (nextOldId < oldIds.length) {
@@ -1553,18 +1552,11 @@ class TextModel({
             );
           }
           _decorationsTrees.delete(node);
-          if (!suppressEvents) {
-            _onDidChangeDecorations.checkAffectedAndFire(node.options);
-          }
+          _onDidChangeDecorations.checkAffectedAndFire(node.options);
           return node;
         }
       }
       return null;
-    }
-
-    IntervalNode createNode() {
-      final id = '${singleLetterHash(_number)};${++_lastDecorationId}';
-      return _decorations[id] = IntervalNode(id, 0, 0);
     }
 
     _onDidChangeDecorations.beginDeferredEmit();
@@ -1576,11 +1568,9 @@ class TextModel({
     try {
       final result = <String>[];
       for (final ModelDeltaDecoration(:range, :options) in newDecorations) {
-        final node = (takeOldNode() ?? createNode())..ownerId = ownerId;
+        final node = (takeOldNode() ?? _createNode())..ownerId = ownerId;
         _place(node, range, options);
-        if (!suppressEvents) {
-          _onDidChangeDecorations.checkAffectedAndFire(options);
-        }
+        _onDidChangeDecorations.checkAffectedAndFire(options);
         _recordAffected(ownerId, node, node.range!, options.lineHeight);
         result.add(node.id);
       }
@@ -1592,6 +1582,12 @@ class TextModel({
       _decorationsTrees.endChanges();
       _onDidChangeDecorations.endDeferredEmit();
     }
+  }
+
+  /// A decoration with a new id, which is in no tree yet.
+  IntervalNode _createNode() {
+    final id = '${singleLetterHash(_number)};${++_lastDecorationId}';
+    return _decorations[id] = IntervalNode(id, 0, 0);
   }
 
   /// Inserts [node], which is in no tree, at [range].
@@ -1711,13 +1707,16 @@ class TextModel({
 
   /// As [validateRange], but may leave [range] in a surrogate pair.
   Range _clampRange(Range range) {
-    if (range is! Selection &&
-        _isInText(range.endLineNumber, range.endColumn) &&
+    final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
+        range;
+    if (_isInText(endLineNumber, endColumn) &&
         // The start of a range is not behind its end.
-        (range.startLineNumber == range.endLineNumber
-            ? range.startColumn >= 1
-            : _isInText(range.startLineNumber, range.startColumn))) {
-      return range;
+        (startLineNumber == endLineNumber
+            ? startColumn >= 1
+            : _isInText(startLineNumber, startColumn))) {
+      return range is Selection
+          ? Range(startLineNumber, startColumn, endLineNumber, endColumn)
+          : range;
     }
     return Range.fromPositions(
       _clampPosition(range.startPosition),
@@ -1734,23 +1733,21 @@ class TextModel({
     Range? newRange,
     TrackedRangeStickiness newStickiness,
   ) {
-    final node = _decorations[id];
-    if (newRange == null) {
-      if (node != null) {
-        _decorationsTrees.delete(node);
+    var node = _decorations[id];
+    if (node != null) {
+      _decorationsTrees.delete(node);
+      if (newRange == null) {
         _decorations.remove(id);
       }
+    }
+    if (newRange == null) {
       return null;
     }
-    final options = _kTrackedRangeOptions[newStickiness]!;
-    if (node == null) {
-      return _deltaDecorations(0, const [], [
-        ModelDeltaDecoration(range: newRange, options: options),
-      ], suppressEvents: true).single;
-    }
-    _decorationsTrees.delete(node);
-    _place(node, newRange, options);
-    return id;
+    // Nobody hears of a tracked range, so that it does not need the way of
+    // [deltaDecorations]. Each key makes one.
+    node ??= _createNode();
+    _place(node, newRange, _kTrackedRangeOptions[newStickiness.index]);
+    return node.id;
   }
 
   @override
@@ -2432,30 +2429,23 @@ class _DidChangeDecorationsEmitter(final _TellWhatDecorationsAffect _beforeFire)
   void dispose() => _actual.dispose();
 }
 
-final _kTrackedRangeOptions = {
-  for (final (stickiness, description) in const [
-    (
-      TrackedRangeStickiness.alwaysGrowsWhenTypingAtEdges,
-      'tracked-range-always-grows-when-typing-at-edges',
-    ),
-    (
-      TrackedRangeStickiness.neverGrowsWhenTypingAtEdges,
-      'tracked-range-never-grows-when-typing-at-edges',
-    ),
-    (
-      TrackedRangeStickiness.growsOnlyWhenTypingBefore,
-      'tracked-range-grows-only-when-typing-before',
-    ),
-    (
-      TrackedRangeStickiness.growsOnlyWhenTypingAfter,
-      'tracked-range-grows-only-when-typing-after',
-    ),
-  ])
-    stickiness: ModelDecorationOptions(
-      description: description,
+/// The options of a tracked range by the index of its stickiness.
+final _kTrackedRangeOptions = [
+  for (final stickiness in TrackedRangeStickiness.values)
+    ModelDecorationOptions(
+      description: switch (stickiness) {
+        .alwaysGrowsWhenTypingAtEdges =>
+          'tracked-range-always-grows-when-typing-at-edges',
+        .neverGrowsWhenTypingAtEdges =>
+          'tracked-range-never-grows-when-typing-at-edges',
+        .growsOnlyWhenTypingBefore =>
+          'tracked-range-grows-only-when-typing-before',
+        .growsOnlyWhenTypingAfter =>
+          'tracked-range-grows-only-when-typing-after',
+      },
       stickiness: stickiness,
     ),
-};
+];
 
 /// Fires one event at the end for all between [beginDeferredEmit] and
 /// [endDeferredEmit].
