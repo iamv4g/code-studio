@@ -4,6 +4,8 @@ import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
 import 'package:test/test.dart';
 
+final _anyEol = RegExp(r'\r\n|\r|\n');
+
 PieceTreeTextBuffer _buffer(String text) =>
     (PieceTreeTextBufferBuilder()..acceptChunk(text)).finish().create(.lf);
 
@@ -110,6 +112,61 @@ void main() {
       ]);
       expect(result.changes.single.text, '1\r\n2\r\n3\r\n4');
       expect(buffer.getLinesContent(), ['a1', '2', '3', '4', 'b']);
+    });
+
+    test('counts the line endings of the text that it stores', () {
+      for (final eol in ['\n', '\r\n']) {
+        for (final text in [
+          '',
+          'a',
+          '\n',
+          'a\rbc',
+          'a\nbc\r',
+          '\r\nab\r\nc',
+          'a\r\n\rb\nc',
+          '\r\r\nTiếng Việt',
+        ]) {
+          // At the border of a line ending, and in place of one
+          for (final range in const [Range(1, 3, 1, 3), Range(1, 3, 2, 1)]) {
+            final buffer = _buffer('ab${eol}cd')..setEol(eol);
+            final result = _apply(buffer, [_edit(range, text)]);
+            for (final change in result.changes) {
+              expect(change.text, text.split(_anyEol).join(eol));
+              expect(change.lines, countEol(change.text));
+            }
+            final undo = _apply(buffer, [
+              for (final edit in result.reverseEdits!)
+                _edit(edit.range, edit.text),
+            ]);
+            for (final change in undo.changes) {
+              expect(change.lines, countEol(change.text));
+            }
+            expect(_text(buffer), 'ab${eol}cd');
+          }
+        }
+      }
+    });
+
+    test('counts the line endings also after an edit inside one', () {
+      final buffer = _buffer('a\r\nb\r\nc');
+      final result = _apply(buffer, [_edit(const Range(1, 3, 2, 1), 'x\r')]);
+      final undo = _apply(buffer, [
+        for (final edit in result.reverseEdits!) _edit(edit.range, edit.text),
+      ]);
+      for (final change in [...result.changes, ...undo.changes]) {
+        expect(change.text, contains('\r\n'));
+        expect(change.lines, countEol(change.text));
+      }
+    });
+
+    test('counts the line endings of the text of many edits', () {
+      final buffer = _buffer('${'ab\n' * 1000}c');
+      final change = _apply(buffer, [
+        for (var line = 1; line <= 1000; line++)
+          _edit(Range(line, 1, line, 2), 'x\ry'),
+      ]).changes.single;
+      expect(change.lines, countEol(change.text));
+      expect(change.lines.eolCount, 1999);
     });
 
     test('gives only what was asked for', () {

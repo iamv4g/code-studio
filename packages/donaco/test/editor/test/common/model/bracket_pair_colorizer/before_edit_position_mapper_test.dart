@@ -276,15 +276,15 @@ void main() {
 
   group('TextEditInfo', () {
     test('fromModelContentChanges', () {
-      final edits = TextEditInfo.fromModelContentChanges(const [
+      final edits = TextEditInfo.fromModelContentChanges([
         ModelContentChange(
-          range: Range(3, 2, 4, 5),
+          range: const Range(3, 2, 4, 5),
           rangeOffset: 20,
           rangeLength: 10,
           text: 'a\r\nbc',
         ),
         ModelContentChange(
-          range: Range(1, 4, 1, 6),
+          range: const Range(1, 4, 1, 6),
           rangeOffset: 3,
           rangeLength: 2,
           text: '',

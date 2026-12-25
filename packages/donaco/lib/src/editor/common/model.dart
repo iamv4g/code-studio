@@ -437,11 +437,12 @@ class const ValidAnnotatedEditOperation({
 }) implements SingleEditOperation;
 
 /// A change that a text buffer made.
-class const InternalModelContentChange({
+class InternalModelContentChange({
   required super.range,
   required super.rangeOffset,
   required super.rangeLength,
   required super.text,
+  super.lines,
   required final bool forceMoveMarkers,
 }) extends ModelContentChange;
 
