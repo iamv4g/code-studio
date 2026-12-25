@@ -60,6 +60,7 @@ export function lineRangeMapping(input: Input): unknown {
 			...mappings.map(mapping => [
 				`${mapping}`,
 				`${mapping.flip()}`,
+				`${mapping.join(mappings[0])}`,
 				attempt(() => `${mapping.toRangeMapping()}`),
 				attempt(() => `${mapping.toRangeMapping2(original, modified)}`),
 				attempt(() => detailed(new DetailedLineRangeMapping(mapping.original, mapping.modified, undefined).withInnerChangesFromLineRanges())),

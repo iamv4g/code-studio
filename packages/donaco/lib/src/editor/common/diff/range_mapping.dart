@@ -99,6 +99,11 @@ class const LineRangeMapping(
 
   LineRangeMapping flip() => LineRangeMapping(modified, original);
 
+  LineRangeMapping join(LineRangeMapping other) => LineRangeMapping(
+    original.join(other.original),
+    modified.join(other.modified),
+  );
+
   /// This method assumes that the mapping describes a valid diff!
   /// I.e. if one range is empty, the other range cannot be the entire document.
   /// It avoids various problems when the line range points to non-existing

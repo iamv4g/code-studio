@@ -49,7 +49,7 @@ void main() {
     // Upstream finds nothing here: it reads after the end of an array that did
     // not grow yet, see port/notes/diff.md.
     expect(
-      computeMyersDiff(letters('eeeeeeeeea'), letters('a')).diffs.join(' '),
+      computeMyersDiff(letters('4314541120'), letters('0')).diffs.join(' '),
       '[0, 9) <-> [0, 0)',
     );
   });

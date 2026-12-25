@@ -167,6 +167,7 @@ class LineRangeMappingScenario extends Scenario {
           [
             '$mapping',
             '${mapping.flip()}',
+            '${mapping.join(mappings.first)}',
             attempt(() => '${mapping.toRangeMapping()}'),
             attempt(() => '${mapping.toValidRangeMapping(original, modified)}'),
             attempt(
