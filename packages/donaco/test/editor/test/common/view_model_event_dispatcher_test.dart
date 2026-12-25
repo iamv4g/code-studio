@@ -2,6 +2,7 @@
 import 'package:donaco/src/base/common/scrollable.dart';
 import 'package:donaco/src/editor/common/core/selection.dart';
 import 'package:donaco/src/editor/common/cursor_events.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model_event_dispatcher.dart';
@@ -19,6 +20,7 @@ class _Handler([final void Function()? _then]) extends ViewEventHandler {
 
 const _kStart = ViewCompositionStartEvent();
 const _kEnd = ViewCompositionEndEvent();
+const _kZonesOfView = ViewZonesChangedEvent();
 const _kZones = OutgoingViewZonesChangedEvent();
 const _kHidden = HiddenAreasChangedEvent();
 
@@ -96,12 +98,15 @@ void main() {
       dispatcher.addViewEventHandler(handler);
       expect(
         () => dispatcher.collectViewEvents((collector) {
-          collector.emitViewEvent(_kStart);
+          collector
+            ..emitViewEvent(_kStart)
+            ..emitOutgoingEvent(_kZones);
           throw StateError('of the test');
         }),
         throwsStateError,
       );
       expect(handler.heard, hasLength(1));
+      expect(sent, [_kZones]);
       dispatcher.emitSingleViewEvent(_kEnd);
       expect(handler.heard.last, [_kEnd]);
       handler.dispose();
@@ -153,20 +158,40 @@ void main() {
       handler.dispose();
     });
 
-    test('an error of one does not stop later changes', () {
+    test('an error of one lets the rest of the change wait for the next', () {
       var throws = true;
       final handler = _Handler(() {
         if (throws) {
+          throws = false;
+          dispatcher.emitSingleViewEvent(_kZonesOfView);
           throw StateError('of the test');
         }
       });
       dispatcher.addViewEventHandler(handler);
-      expect(() => dispatcher.emitSingleViewEvent(_kStart), throwsStateError);
-      throws = false;
+      expect(
+        () => dispatcher.collectViewEvents(
+          (collector) => collector
+            ..emitViewEvent(_kStart)
+            ..emitOutgoingEvent(_kZones),
+        ),
+        throwsStateError,
+      );
+      expect(sent, isEmpty);
       dispatcher.emitSingleViewEvent(_kEnd);
-      expect(handler.heard, hasLength(2));
+      expect(handler.heard, [
+        [_kStart],
+        [_kZonesOfView, _kEnd],
+      ]);
+      expect(sent, [_kZones]);
       handler.dispose();
     });
+  });
+
+  test('nobody hears of anything after dispose', () {
+    final unused = ViewModelEventDispatcher()..dispose();
+    unused.onEvent.listen(sent.add);
+    unused.emitOutgoingEvent(_kZones);
+    expect(sent, isEmpty);
   });
 
   group('the others', () {
@@ -232,14 +257,14 @@ void main() {
                 ContentSizeChangedEvent(
                   oldContentWidth: 3,
                   oldContentHeight: 4,
-                  contentWidth: 5,
+                  contentWidth: 3,
                   contentHeight: 2,
                 ),
               ]).first
               as ContentSizeChangedEvent;
       expect(sent.last, _kHidden);
       expect(sent, hasLength(2));
-      expect((event.contentWidth, event.contentHeight), (5, 2));
+      expect((event.contentWidth, event.contentHeight), (3, 2));
       expect(event.contentWidthChanged, isTrue);
       expect(event.contentHeightChanged, isFalse);
     });
@@ -257,12 +282,15 @@ void main() {
       expect(size(1, 2).isNoOp, isFalse);
     });
 
-    // Upstream makes an event of the focus of the text of them.
+    // Upstream makes an event of the focus of the text of two.
     test('the focus of the widgets stays that', () {
+      WidgetFocusChangedEvent widgetFocus(bool from, bool to) =>
+          WidgetFocusChangedEvent(oldHasFocus: from, hasFocus: to);
       final event =
-          merge(const [
-                WidgetFocusChangedEvent(oldHasFocus: false, hasFocus: true),
-                WidgetFocusChangedEvent(oldHasFocus: true, hasFocus: true),
+          merge([
+                widgetFocus(false, true),
+                widgetFocus(true, false),
+                widgetFocus(false, true),
               ]).single
               as WidgetFocusChangedEvent;
       expect((event.oldHasFocus, event.hasFocus), (false, true));
@@ -325,12 +353,13 @@ void main() {
     test('the cursors', () {
       const a = [Selection(1, 1, 1, 1)];
       const b = [Selection(1, 2, 1, 2)];
+      const c = [Selection(1, 3, 1, 3)];
       final event =
           merge([
-                _cursor(a, b, modelVersionId: 2, reachedMaxCursorCount: true),
+                _cursor(a, b, modelVersionId: 2),
                 _cursor(
                   b,
-                  a,
+                  c,
                   oldModelVersionId: 2,
                   modelVersionId: 3,
                   source: 'mouse',
@@ -338,13 +367,84 @@ void main() {
                 ),
               ]).single
               as CursorStateChangedEvent;
-      expect((event.oldSelections, event.selections), (a, a));
+      expect((event.oldSelections, event.selections), (a, c));
       expect((event.oldModelVersionId, event.modelVersionId), (1, 3));
       expect(
         (event.source, event.reason),
         ('mouse', CursorChangeReason.explicit),
       );
-      expect(event.reachedMaxCursorCount, isTrue);
+      expect(event.reachedMaxCursorCount, isFalse);
+    });
+
+    test('one of the changes had too many cursors', () {
+      const a = [Selection(1, 1, 1, 1)];
+      const b = [Selection(1, 2, 1, 2)];
+      for (final (first, second) in [(true, false), (false, true)]) {
+        sent.clear();
+        final event = merge([
+          _cursor(a, b, reachedMaxCursorCount: first),
+          _cursor(b, const [
+            Selection(1, 3, 1, 3),
+          ], reachedMaxCursorCount: second),
+        ]).single;
+        expect(
+          (event as CursorStateChangedEvent).reachedMaxCursorCount,
+          isTrue,
+        );
+      }
+    });
+
+    test('what the text model tells stays as it is', () {
+      final events = <OutgoingViewModelEvent>[
+        const OutgoingModelDecorationsChangedEvent(
+          ModelDecorationsChangedEvent(
+            affectsMinimap: false,
+            affectsOverviewRuler: false,
+            affectsGlyphMargin: false,
+            affectsLineNumber: false,
+          ),
+        ),
+        const OutgoingModelLanguageChangedEvent(
+          ModelLanguageChangedEvent(
+            oldLanguage: 'a',
+            newLanguage: 'b',
+            source: 'c',
+          ),
+        ),
+        const OutgoingModelLanguageConfigurationChangedEvent(
+          ModelLanguageConfigurationChangedEvent(),
+        ),
+        const OutgoingModelContentChangedEvent(
+          ModelContentChangedEvent(
+            changes: [],
+            eol: '\n',
+            versionId: 1,
+            isUndoing: false,
+            isRedoing: false,
+            isFlush: false,
+            isEolChange: false,
+            detailedReasons: [],
+            detailedReasonsChangeLengths: [],
+          ),
+        ),
+        const OutgoingModelOptionsChangedEvent(
+          ModelOptionsChangedEvent(
+            tabSize: false,
+            indentSize: false,
+            insertSpaces: false,
+            trimAutoWhitespace: false,
+          ),
+        ),
+        const OutgoingModelTokensChangedEvent(
+          ModelTokensChangedEvent(semanticTokensApplied: false, ranges: []),
+        ),
+        const OutgoingModelLineHeightChangedEvent(
+          ModelLineHeightChangedEvent([]),
+        ),
+        const OutgoingModelFontChangedEvent(ModelFontChangedEvent([])),
+      ];
+      merge([...events, ...events]);
+      expect(sent, [...events, ...events]);
     });
 
     test('cursors at the same places in the same text have not changed', () {

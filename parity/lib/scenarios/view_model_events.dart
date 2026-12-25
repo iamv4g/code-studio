@@ -26,7 +26,7 @@ class ViewModelEventsScenario extends Scenario {
     'hidden',
     'cursor',
     'readOnly',
-    'tokens',
+    'model',
   ];
 
   @override
@@ -207,12 +207,57 @@ class _Run(final Map<String, Object?> _input) {
         reachedMaxCursorCount: d == 1,
       ),
       'readOnly' => const ReadOnlyEditAttemptEvent(),
-      _ => OutgoingModelTokensChangedEvent(
-        ModelTokensChangedEvent(
-          semanticTokensApplied: false,
-          ranges: [(fromLineNumber: a, toLineNumber: b)],
+      _ => switch (c % 4 * 2 + d % 2) {
+        0 => const OutgoingModelDecorationsChangedEvent(
+          ModelDecorationsChangedEvent(
+            affectsMinimap: false,
+            affectsOverviewRuler: false,
+            affectsGlyphMargin: false,
+            affectsLineNumber: false,
+          ),
         ),
-      ),
+        1 => const OutgoingModelLanguageChangedEvent(
+          ModelLanguageChangedEvent(
+            oldLanguage: 'a',
+            newLanguage: 'b',
+            source: 'c',
+          ),
+        ),
+        2 => const OutgoingModelLanguageConfigurationChangedEvent(
+          ModelLanguageConfigurationChangedEvent(),
+        ),
+        3 => const OutgoingModelContentChangedEvent(
+          ModelContentChangedEvent(
+            changes: [],
+            eol: '\n',
+            versionId: 1,
+            isUndoing: false,
+            isRedoing: false,
+            isFlush: false,
+            isEolChange: false,
+            detailedReasons: [],
+            detailedReasonsChangeLengths: [],
+          ),
+        ),
+        4 => const OutgoingModelOptionsChangedEvent(
+          ModelOptionsChangedEvent(
+            tabSize: false,
+            indentSize: false,
+            insertSpaces: false,
+            trimAutoWhitespace: false,
+          ),
+        ),
+        5 => const OutgoingModelLineHeightChangedEvent(
+          ModelLineHeightChangedEvent([]),
+        ),
+        6 => const OutgoingModelFontChangedEvent(ModelFontChangedEvent([])),
+        _ => OutgoingModelTokensChangedEvent(
+          ModelTokensChangedEvent(
+            semanticTokensApplied: false,
+            ranges: [(fromLineNumber: a, toLineNumber: b)],
+          ),
+        ),
+      },
     };
   }
 
@@ -258,7 +303,13 @@ class _Run(final Map<String, Object?> _input) {
       event: ModelTokensChangedEvent(:final ranges),
     ) =>
       ['tokens', ranges.single.fromLineNumber, ranges.single.toLineNumber],
-    _ => ['other'],
+    OutgoingModelDecorationsChangedEvent() => ['model', 0],
+    OutgoingModelLanguageChangedEvent() => ['model', 1],
+    OutgoingModelLanguageConfigurationChangedEvent() => ['model', 2],
+    OutgoingModelContentChangedEvent() => ['model', 3],
+    OutgoingModelOptionsChangedEvent() => ['model', 4],
+    OutgoingModelLineHeightChangedEvent() => ['model', 5],
+    OutgoingModelFontChangedEvent() => ['model', 6],
   };
 }
 

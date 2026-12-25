@@ -15,9 +15,7 @@ import 'view_events.dart';
 /// What a change leads to is collected first, so that nobody hears of it before
 /// it is complete. The parts of the view hear of it before the others.
 class ViewModelEventDispatcher() extends Disposable {
-  late final Emitter<OutgoingViewModelEvent> _onEvent = registerDisposable(
-    Emitter(),
-  );
+  final _onEvent = Emitter<OutgoingViewModelEvent>();
   Event<OutgoingViewModelEvent> get onEvent => _onEvent.event;
 
   final List<ViewEventHandler> _eventHandlers = [];
@@ -26,6 +24,10 @@ class ViewModelEventDispatcher() extends Disposable {
   ViewModelEventsCollector? _collector;
   int _collectorCount = 0;
   final List<OutgoingViewModelEvent> _outgoingEvents = [];
+
+  this {
+    registerDisposable(_onEvent);
+  }
 
   void emitOutgoingEvent(OutgoingViewModelEvent event) {
     _addOutgoingEvent(event);
@@ -43,11 +45,10 @@ class ViewModelEventDispatcher() extends Disposable {
   }
 
   void _emitOutgoingEvents() {
-    // While view events are collected or sent, these wait. A listener can begin
-    // with that too.
-    while (_outgoingEvents.isNotEmpty &&
-        _collector == null &&
-        !_isConsumingViewEventQueue) {
+    if (_collector != null || _isConsumingViewEventQueue) {
+      return; // They wait for the view events.
+    }
+    while (_outgoingEvents.isNotEmpty) {
       final event = _outgoingEvents.removeAt(0);
       if (!event.isNoOp) {
         _onEvent.fire(event);

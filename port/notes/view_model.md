@@ -38,10 +38,10 @@
 ## Who hears of a change (`viewModelEventDispatcher.ts`)
 
 - **`collectViewEvents(change)` stands for `beginEmitViewEvents` and `endEmitViewEvents`,** which upstream calls in a `try` and its `finally`. The end cannot be forgotten, also when the change throws. The scenario `viewModelEvents` compares what is told, in which order and with which errors.
-- **The class of an event is its kind.** Those that hand on an event of the text model are `OutgoingModel...ChangedEvent`, as the event inside has the name that upstream uses for both. So is `OutgoingViewZonesChangedEvent`, beside the event for the parts of the view.
-- **Two events of the focus of the widgets in one stay an event of the widgets.** Upstream makes a `FocusChangedEvent` of them, that is of the focus of the text: run in Node, two changes while a change is collected. `codeEditorWidget.ts:1797` then does not hear that a widget such as the find box has the focus, and takes it for that of the text. A command that moves the focus twice before it ends could show it; no such command is known.
-- **To add a part of the view twice is an error,** upstream writes a warning and tells it everything twice.
-- **As upstream:** an error in a part of the view ends the events of this change for the parts behind it, and later changes are told as usual.
+- **The class of an event is its kind.** Those that hand on an event of the text model are `OutgoingModel...ChangedEvent`, because the event inside has the name without `Outgoing`. So is `OutgoingViewZonesChangedEvent`, beside the event for the parts of the view.
+- **Two events of the focus of the widgets in one stay an event of the widgets.** Upstream makes a `FocusChangedEvent` of them, that is of the focus of the text. The editor cannot show it: the focus is told only when it has changed (`CodeEditorWidgetFocusTracker`), and then two in one cancel each other. So there is no fault in VS Code, only a class that can be told wrong here.
+- **To add a part of the view twice is an assertion that fails.** Upstream writes a warning. Both tell it everything twice after that.
+- **As upstream:** an error in a part of the view ends the events of this change for the parts behind it. What has come in meanwhile, and the events for the others, wait for the next change.
 
 ## The decorations of the view (`viewModelDecorations.ts`)
 

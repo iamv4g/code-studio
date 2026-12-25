@@ -4,7 +4,7 @@ import { ViewEventHandler } from '../../upstream/src/vs/editor/common/viewEventH
 import { ViewEvent, ViewTokensChangedEvent } from '../../upstream/src/vs/editor/common/viewEvents.js';
 
 interface Operation {
-	do: 'view' | 'collect' | 'throw' | 'handler' | 'size' | 'focus' | 'widgetFocus' | 'scroll' | 'zones' | 'hidden' | 'cursor' | 'readOnly' | 'tokens';
+	do: 'view' | 'collect' | 'throw' | 'handler' | 'size' | 'focus' | 'widgetFocus' | 'scroll' | 'zones' | 'hidden' | 'cursor' | 'readOnly' | 'model';
 	numbers: number[];
 	operations?: Operation[];
 }
@@ -22,6 +22,17 @@ outgoing.WidgetFocusChangedEvent.prototype.attemptToMerge = function (this: outg
 
 const selections = (count: number) => Array.from({ length: count % 3 + 1 }, (_, i) => new Selection(1, 1, 1 + count, 1 + i));
 
+const createModelEvents = (a: number, b: number): outgoing.OutgoingViewModelEvent[] => [
+	new outgoing.ModelDecorationsChangedEvent(null!),
+	new outgoing.ModelLanguageChangedEvent(null!),
+	new outgoing.ModelLanguageConfigurationChangedEvent(null!),
+	new outgoing.ModelContentChangedEvent(null!),
+	new outgoing.ModelOptionsChangedEvent(null!),
+	new outgoing.ModelLineHeightChangedEvent(null!),
+	new outgoing.ModelFontChangedEvent(null!),
+	new outgoing.ModelTokensChangedEvent({ semanticTokensApplied: false, ranges: [{ fromLineNumber: a, toLineNumber: b }] }),
+];
+
 function createEvent({ do: kind, numbers: [a, b, c, d] }: Operation): outgoing.OutgoingViewModelEvent {
 	switch (kind) {
 		case 'size': return new outgoing.ContentSizeChangedEvent(a, b, c, d);
@@ -32,7 +43,7 @@ function createEvent({ do: kind, numbers: [a, b, c, d] }: Operation): outgoing.O
 		case 'hidden': return new outgoing.HiddenAreasChangedEvent();
 		case 'cursor': return new outgoing.CursorStateChangedEvent(a === 0 ? null : selections(a), selections(b), 1 + c % 2, 2, `source ${d}`, d, d === 1);
 		case 'readOnly': return new outgoing.ReadOnlyEditAttemptEvent();
-		default: return new outgoing.ModelTokensChangedEvent({ semanticTokensApplied: false, ranges: [{ fromLineNumber: a, toLineNumber: b }] });
+		default: return createModelEvents(a, b)[c % 4 * 2 + d % 2];
 	}
 }
 
@@ -54,7 +65,13 @@ function describeEvent(event: outgoing.OutgoingViewModelEvent): unknown {
 		];
 		case Kind.ReadOnlyEditAttempt: return ['readOnly'];
 		case Kind.ModelTokensChanged: return ['tokens', event.event.ranges[0].fromLineNumber, event.event.ranges[0].toLineNumber];
-		default: return ['other'];
+		case Kind.ModelDecorationsChanged: return ['model', 0];
+		case Kind.ModelLanguageChanged: return ['model', 1];
+		case Kind.ModelLanguageConfigurationChanged: return ['model', 2];
+		case Kind.ModelContentChanged: return ['model', 3];
+		case Kind.ModelOptionsChanged: return ['model', 4];
+		case Kind.ModelLineHeightChanged: return ['model', 5];
+		case Kind.ModelFontChanged: return ['model', 6];
 	}
 }
 
