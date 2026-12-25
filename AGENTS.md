@@ -32,6 +32,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 | All checks | `dart run tools/check.dart` |
 | One group | `dart run tools/check.dart static` (or `vm`, `web`) |
 | Compare with upstream | `dart run parity/bin/parity.dart` |
+| Find upstream tests that are not ported | `dart run tools/check_tests.dart` |
 | Test the tests | `dart run tools/mutate.dart FILE` |
 | Fetch upstream | `dart run tools/fetch_upstream.dart` |
 | Show how upstream uses an interface | `dart run tools/scan_interfaces.dart NAME` |

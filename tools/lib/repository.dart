@@ -32,7 +32,7 @@ PortedTests readPortedTests() {
   final upstreamTests = jsonDecode(
     File('port/ledger/upstream_tests.json').readAsStringSync(),
   ) as Map<String, Object?>;
-  final excused = _readExcused(problems, upstreamTests);
+  final excused = readExcusedTests(problems, upstreamTests.keys.toSet());
   final complete = <String>{};
   var matched = 0;
   for (final file in dartFiles('packages')) {
@@ -115,9 +115,11 @@ Map<String, Map<String, DartKind>> readPackageDeclarations() => {
       file.path: readDeclarations(file.readAsStringSync()),
 };
 
-Map<String, List<String>> _readExcused(
+/// The names in `excused_tests.tsv` by upstream test file. What is wrong with
+/// the rows goes to [problems], also a file that is not one of [upstreamTests].
+Map<String, List<String>> readExcusedTests(
   List<String> problems,
-  Map<String, Object?> upstreamTests,
+  Set<String> upstreamTests,
 ) {
   final result = <String, List<String>>{};
   final lines = File('port/ledger/excused_tests.tsv').readAsLinesSync();
@@ -128,7 +130,7 @@ Map<String, List<String>> _readExcused(
       problems.add('excused_tests.tsv: expected file, name and reason: $line');
       continue;
     }
-    if (!upstreamTests.containsKey(cells[0])) {
+    if (!upstreamTests.contains(cells[0])) {
       problems.add('excused_tests.tsv: unknown upstream test ${cells[0]}');
     }
     result.putIfAbsent(cells[0], () => []).add(cells[1]);
