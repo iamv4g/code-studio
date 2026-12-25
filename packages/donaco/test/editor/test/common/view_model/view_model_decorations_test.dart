@@ -169,6 +169,10 @@ void main() {
             : same(before[line - 12]),
       );
     }
+    // Also at the end of the lines that were read, which is line 31.
+    final atEnd = read(viewport(22, 31));
+    expect(lines.reads.last, viewport(2, 31));
+    expect(read(const Range(22, 1, 31, 5))[8], same(atEnd[8]));
     // What the last line has depends on where the range ends.
     expect(names(read(const Range(13, 1, 20, 1))).last, isEmpty);
     expect(names(read(viewport(13, 20))).last, '20');
