@@ -26,6 +26,45 @@ ComputedEditorOptions _compute(
 ) => options.validate().compute(environment);
 
 void main() {
+  test('nothing has a size before the editor has one', () {
+    const layout = EditorLayoutInfo(width: 0, height: 0);
+    expect([
+      layout.glyphMarginLeft,
+      layout.glyphMarginWidth,
+      layout.glyphMarginDecorationLaneCount,
+      layout.lineNumbersLeft,
+      layout.lineNumbersWidth,
+      layout.decorationsLeft,
+      layout.decorationsWidth,
+      layout.contentLeft,
+      layout.contentWidth,
+      layout.viewportColumn,
+      layout.verticalScrollbarWidth,
+      layout.horizontalScrollbarHeight,
+      layout.overviewRuler.width,
+      layout.overviewRuler.height,
+      layout.overviewRuler.top,
+      layout.overviewRuler.right,
+    ], everyElement(0));
+    expect(layout.isWordWrapMinified, isFalse);
+    expect(layout.isViewportWrapping, isFalse);
+    expect(layout.wrappingColumn, -1);
+
+    final minimap = layout.minimap;
+    expect(minimap.renderMinimap, RenderMinimap.none);
+    expect(minimap.minimapHeightIsEditorHeight, isFalse);
+    expect(minimap.minimapIsSampling, isFalse);
+    expect((minimap.minimapScale, minimap.minimapLineHeight), (1, 1));
+    expect([
+      minimap.minimapLeft,
+      minimap.minimapWidth,
+      minimap.minimapCanvasInnerWidth,
+      minimap.minimapCanvasInnerHeight,
+      minimap.minimapCanvasOuterWidth,
+      minimap.minimapCanvasOuterHeight,
+    ], everyElement(0));
+  });
+
   test('with a font without a width all columns fit', () {
     int wrappingColumn(EditorWordWrap wordWrap, double outerWidth) => _compute(
       EditorOptions(wordWrap: wordWrap),
