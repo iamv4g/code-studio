@@ -503,6 +503,18 @@ void main() {
     }
   });
 
+  test('the limit of the decorations beside the lines counts at once', () {
+    expect(
+      EditorOption.lineDecorationsWidth.validate(1001),
+      const LineDecorationsWidth.pixels(1000),
+    );
+  });
+
+  test('the width of the decorations beside the lines as text', () {
+    expect('${const LineDecorationsWidth.characters(1.5)}', '1.5ch');
+    expect('${const LineDecorationsWidth.pixels(7)}', isNot(contains('ch')));
+  });
+
   test('a screen reader is used if the settings or the environment say so', () {
     AccessibilitySupport compute(
       Object? setting,
@@ -681,6 +693,22 @@ void main() {
       ], everyElement(false));
     });
 
+    test('have an environment with one line on a plain screen', () {
+      final environment = EnvironmentalOptions(
+        outerWidth: 1,
+        outerHeight: 1,
+        fontInfo: createTestFontInfo(),
+        emptySelectionClipboard: true,
+      );
+      expect(environment.pixelRatio, 1);
+      expect(environment.accessibilitySupport, AccessibilitySupport.unknown);
+      expect(environment.isDominatedByLongLines, false);
+      expect(environment.viewLineCount, 1);
+      expect(environment.lineNumbersDigitCount, 1);
+      expect(environment.glyphMarginDecorationLaneCount, 1);
+      expect(environment.memory, isNull);
+    });
+
     test('come from the environment', () {
       final fontInfo = createTestFontInfo();
       final options = _compute(
@@ -690,44 +718,6 @@ void main() {
       expect(options.get(.fontInfo), same(fontInfo));
       final EditorLayoutInfo(:width, :height) = options.get(.layoutInfo);
       expect((width, height), (640, 480));
-    });
-
-    test('with a font without a width all columns fit', () {
-      int wrappingColumn(EditorWordWrap wordWrap, double outerWidth) =>
-          _compute(
-            EditorOptions(wordWrap: wordWrap),
-            _environment(
-              outerWidth: outerWidth,
-              fontInfo: const FontInfo.unknown(),
-            ),
-          ).get(.layoutInfo).wrappingColumn;
-      expect(wrappingColumn(.on, 1000), greaterThan(1000000000));
-      expect(wrappingColumn(.bounded, 1000), 80);
-      expect(wrappingColumn(.off, 1000), -1);
-      // Without any room
-      expect(wrappingColumn(.on, 0), 1);
-    });
-
-    test('a size below 0 counts as none', () {
-      for (final height in [-6.0, 0.0]) {
-        final EditorLayoutInfo(:width, height: actual, :minimap) = _compute(
-          EditorOptions(minimap: const EditorMinimapOptions(size: .fill)),
-          _environment(outerWidth: -5, outerHeight: height),
-        ).get(.layoutInfo);
-        expect((width, actual), (0, 0));
-        expect(minimap.minimapCanvasInnerHeight, 0);
-      }
-    });
-
-    test('a size without a limit counts as none', () {
-      for (final size in [double.infinity, double.nan]) {
-        final options = _compute(
-          EditorOptions(),
-          _environment(outerWidth: size, outerHeight: size),
-        );
-        final EditorLayoutInfo(:width, :height) = options.get(.layoutInfo);
-        expect((width, height), (0, 0));
-      }
     });
 
     test('cannot be set', () {

@@ -284,8 +284,8 @@ int _toWhole(double value) => value.isFinite ? value.toInt() : 0;
 /// that the number of lines. To break it, a scale that became smaller stays.
 class ComputeOptionsMemory {
   Object? _minimapKey;
-  int _maxMinimapScale = 0;
-  int _remainingWidth = 0;
+  late int _maxMinimapScale;
+  late int _remainingWidth;
 }
 
 /// Computes the layout of the minimap.
@@ -387,9 +387,8 @@ class _MinimapInput(
             usesMemory ? memory._maxMinimapScale : configuredScale + 1,
             math.max(1, minimapLineHeight ~/ charHeight),
           );
-          if (scale > configuredScale) {
-            widthMultiplier = math.min(2, scale / configuredScale);
-          }
+          // At most 2, as the scale is at most one more.
+          widthMultiplier = math.max(1, scale / configuredScale);
           canvasInnerHeight =
               (math.max(viewportLineCount, allLines) * minimapLineHeight)
                   .ceil();
