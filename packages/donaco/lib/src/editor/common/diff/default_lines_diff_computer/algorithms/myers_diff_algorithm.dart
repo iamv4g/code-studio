@@ -30,13 +30,13 @@ DiffAlgorithmResult computeMyersDiff(
 
   // A d-line is a path from (0,0) to (x,y) that uses exactly d non-diagonals.
   // The diagonal k is the set of points (x,y) with x-y = k, for example (1,0)
-  // and (2,1) for 1. The diagonals from -(lengthY + 1) to lengthX + 1 occur, and
-  // k has the index k + zero.
-  final zero = lengthY + 1;
+  // and (2,1) for 1. A d-line ends in one from -d to d. The diagonal k has the
+  // index k + zero, and there is room for those from -zero to zero.
+  var zero = _kFirstRoom;
   // The X value of the longest d-line that ends in each diagonal.
-  final maxX = Int32List(lengthX + lengthY + 3);
+  var maxX = Int32List(2 * zero + 1);
   // The last snake of that line.
-  final paths = List<_SnakePath?>.filled(maxX.length, null);
+  var paths = List<_SnakePath?>.filled(maxX.length, null);
 
   final start = getXAfterSnake(0, 0);
   maxX[zero] = start;
@@ -45,11 +45,21 @@ DiffAlgorithmResult computeMyersDiff(
   }
 
   // The diagonal that ends at the end of both texts.
-  final end = zero + lengthX - lengthY;
+  final end = lengthX - lengthY;
   search:
   for (var d = 1; ; d++) {
     if (!timeout.isValid) {
       return .trivial(seq1, seq2, hitTimeout: true);
+    }
+    if (d > zero) {
+      // Before anything is read, and not only when something is written: a
+      // diagonal can be read that has no d-line yet, whose X value is 0.
+      final room = 2 * zero;
+      final length = maxX.length;
+      maxX = Int32List(2 * room + 1)..setRange(zero, zero + length, maxX);
+      paths = List<_SnakePath?>.filled(maxX.length, null)
+        ..setRange(zero, zero + length, paths);
+      zero = room;
     }
     // The paper has `for (k = -d; k <= d; k += 2)`, but we can ignore diagonals
     // that cannot influence the result.
@@ -75,7 +85,7 @@ DiffAlgorithmResult computeMyersDiff(
           ? lastPath
           : _SnakePath(lastPath, x, y, newMaxX - x);
 
-      if (k == end && newMaxX == lengthX) {
+      if (k - zero == end && newMaxX == lengthX) {
         break search;
       }
     }
@@ -92,7 +102,7 @@ DiffAlgorithmResult computeMyersDiff(
     }
   }
 
-  for (var path = paths[end]; path != null; path = path.previous) {
+  for (var path = paths[end + zero]; path != null; path = path.previous) {
     reportUntil(path.x + path.length, path.y + path.length);
     nextX = path.x;
     nextY = path.y;
@@ -100,6 +110,9 @@ DiffAlgorithmResult computeMyersDiff(
   reportUntil(0, 0);
   return DiffAlgorithmResult(result.reversed.toList(), hitTimeout: false);
 }
+
+/// For so many edits there is room from the start.
+const _kFirstRoom = 16;
 
 /// Equal elements, and those before them on the way to the start.
 class const _SnakePath(
