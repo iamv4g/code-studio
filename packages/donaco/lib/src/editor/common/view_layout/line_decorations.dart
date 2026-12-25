@@ -178,7 +178,7 @@ class _Segments {
   final List<_OpenDecoration> _open = [];
 
   /// Where the next segment starts while something is open.
-  int _nextStart = 0;
+  late int _nextStart;
 
   /// Makes the segments of the open decorations up to [offset], and moves on to
   /// there.

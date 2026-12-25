@@ -95,6 +95,13 @@ void main() {
         [.right], // 10
         [.center], // 11
       ]);
+      model
+        ..reset(12)
+        ..push(.right, lineRange(12, 20));
+      assertLines(12, [
+        [.right], // 12
+        [.center], // 13
+      ]);
     });
 
     test('a range behind the last line only adds the persistent lane', () {

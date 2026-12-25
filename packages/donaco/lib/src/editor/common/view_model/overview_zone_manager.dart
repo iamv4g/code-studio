@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
@@ -42,31 +44,21 @@ class OverviewRulerZone(
   /// [endLineNumber].
   final int heightInLines,
   final String color,
-) implements Comparable<OverviewRulerZone> {
+) {
   /// Where the [OverviewZoneManager] has drawn it last.
   ColorZone? _colorZone;
-
-  @override
-  int compareTo(OverviewRulerZone other) {
-    if (color != other.color) {
-      return color.compareTo(other.color);
-    }
-    if (startLineNumber != other.startLineNumber) {
-      return startLineNumber - other.startLineNumber;
-    }
-    if (heightInLines != other.heightInLines) {
-      return heightInLines - other.heightInLines;
-    }
-    return endLineNumber - other.endLineNumber;
-  }
 }
 
 /// Finds where the zones of the overview ruler are drawn.
 class OverviewZoneManager(
   final double Function(int lineNumber) _getVerticalOffsetForLine,
 ) {
+  /// Sorted by their color, which gives the colors their numbers.
   List<OverviewRulerZone> _zones = const [];
-  bool _colorZonesInvalid = false;
+
+  /// Whether the places have to be computed again. At first they may be those
+  /// of another manager.
+  bool _colorZonesInvalid = true;
 
   double get domWidth => _domWidth;
   double _domWidth = 0;
@@ -98,7 +90,9 @@ class OverviewZoneManager(
   String getColor(int colorId) => _colors[colorId - 1];
 
   void setZones(List<OverviewRulerZone> zones) {
-    _zones = zones.sorted((a, b) => a.compareTo(b));
+    _zones = zones.toList();
+    // Keeps the order within a color, which mostly is that of the lines.
+    mergeSort(_zones, compare: (a, b) => a.color.compareTo(b.color));
   }
 
   /// Returns whether it was another height. So do the methods below.
@@ -158,17 +152,13 @@ class OverviewZoneManager(
       final y1 = (heightRatio * top).floorToDouble();
       final y2 = (heightRatio * bottom).floorToDouble();
 
-      var center = ((y1 + y2) / 2).floorToDouble();
-      var halfHeight = y2 - center;
-      if (halfHeight < halfMinimumHeight) {
-        halfHeight = halfMinimumHeight;
-      }
-      if (center - halfHeight < 0) {
-        center = halfHeight;
-      }
-      if (center + halfHeight > totalHeight) {
-        center = totalHeight - halfHeight;
-      }
+      final middle = ((y1 + y2) / 2).floorToDouble();
+      final halfHeight = math.max(y2 - middle, halfMinimumHeight);
+      // Within the ruler. If it is too small, the end counts.
+      final center = math.min(
+        math.max(middle, halfHeight),
+        totalHeight - halfHeight,
+      );
 
       result.add(
         zone._colorZone = ColorZone(
@@ -179,7 +169,7 @@ class OverviewZoneManager(
       );
     }
     _colorZonesInvalid = false;
-    // Mostly they are in order already, as the zones are.
+    // Mostly they are in order already.
     return result.isSorted((a, b) => a.compareTo(b))
         ? result
         : (result..sort());

@@ -20,4 +20,4 @@
 - **`GlyphMarginLanesModel` has a byte for each line**, upstream three bits. Finding the lanes of a line is one look at a table of eight sets. `reset`, which runs when decorations or widgets of the margin have changed, only clears the lines that were filled; clearing all took 60 µs for 100000 lines. Upstream clears all and takes 2 µs in total, as the port does now.
 - **A line behind the last one has only the lanes that every line has.** Upstream can put the bits of a range that goes on behind `maxLine` there, up to the end of its last byte. The view never asks for such a range.
 - **Kept as upstream: `reset` keeps the lanes that every line has.** After one decoration has asked for it, the lane stays in the editor.
-- **`OverviewZoneManager.setZones` leaves the list of the caller as it is**, upstream sorts it.
+- **`OverviewZoneManager.setZones` leaves the list of the caller as it is**, upstream sorts it. A manager that starts computes the places of all its zones; upstream takes those that another manager has given to the same zones.

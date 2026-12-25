@@ -107,6 +107,16 @@ void main() {
       ]);
     });
 
+    test('a zone that another manager has drawn gets a place of its own', () {
+      final zones = [OverviewRulerZone(1, 1, 0, 'a')];
+      final first = _createManager(pixelRatio: 1, domHeight: 1000)
+        ..setZones(zones);
+      expect(first.resolveColorZones(), const [ColorZone(20, 40, 1)]);
+      // Without a size all places are 0.
+      final second = OverviewZoneManager((_) => 0)..setZones(zones);
+      expect(second.resolveColorZones(), const [ColorZone(0, 0, 1)]);
+    });
+
     test('setZones leaves the list of the caller as it is', () {
       final zones = [
         OverviewRulerZone(20, 20, 0, 'a'),
