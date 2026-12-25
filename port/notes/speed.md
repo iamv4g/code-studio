@@ -29,7 +29,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **A closure costs where it is not reached,** if it holds a variable of the function around it: the VM makes room for it at the start. In a function that runs for each token, the part with the closure goes into a function of its own.
 - **`%` on numbers from 2^31 on is slow on the web,** more than twice as long as a division, a product and a difference.
 - **A typed list is slow to allocate on the web.** With two of them for each line, to add the semantic tokens took 515 ns in one run, with one 190 ns. On the VM a list that grows and closures are the slow part: 344 ns, and 141 ns without them.
-- **To start and stop a timer takes 2.5 to 2.9 µs on the VM,** measured alone on 2026-12-25. Whatever waits for a pause, as `RunOnceScheduler` does, pays that each time. V8 takes less than 0.5 µs, with all else that a scroll does.
+- **To start a timer again and again takes 2.5 to 2.9 µs on the VM in a loop,** measured alone on 2026-12-25, and V8 takes less than 0.5 µs with all else that a scroll does. In a program that sleeps between two steps, as an editor does, it was 9 to 17 µs for the first timer of a step, and only 0.1 to 0.4 µs for each further one (2026-12-26, 10 pauses at once). The VM has to wake the thread that waits for the next timer, and only when that one changes. An estimate for several pauses with each key must not multiply the first number.
 - **`-x` is `-0` for 0 on the web,** a floating-point number. V8 then keeps the field that it is added to as one, for all objects of the class. In the interval tree one such place made filling a tree of 30000 nodes take almost twice as long. Write `0 - x`.
 
 ## Behind upstream for a reason
@@ -41,6 +41,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
 - **To write tokens and read them:** 1.7 times as long on the web, where each line needs a view, see above.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in the brackets that have letters, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
+- **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 
@@ -54,8 +55,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **To edit one line of 10 million characters, on the VM,** takes as long as before: 2.3 ms for an edit and 2.3 for undo in ASCII, 4.6 and 4.6 with characters of two bytes. The line is read again after each edit, and blocks as for shorter lines would make the first edit take three times as long. Upstream was not measured there. In a line of 100000 characters, undo takes 1.09 times as long as upstream and to delete a character as long. To find a text there and mark the matches takes 1.9 times as long, 1.1 ms, as before the blocks.
 - **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
 - **Opening a small file, on the web,** takes 1.1 times as long, see "Whole actions". A large file opens as fast as in upstream or faster. What a user would gain most from is a tree that is only built as far as the view needs it: all of the first tree of 100000 lines is built for the first 50. It was not tried. A bracket is red if its partner is missing, so that such a tree has to go on until the pairs of the view are closed, and edits have to meet a tree without an end.
-- **To replace all decorations,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. To find a text and mark its 10000 matches takes 1.3 times as long on the VM; 41% of it goes into the decorations, a third of that into their nodes. In 100 lines it takes 2.5 times as long on the VM and 2.0 on the web, 4 to 7 µs more. There the search takes 47 to 64% of the whole time and is the larger part of what it takes longer, see the next entry.
-- **To build the tree in one go when many decorations go out and in at once** was tried in a small program only, on 2026-12-25 on another machine, Apple M1, 8 cores, 16 GB. For the tree alone, 10000 decorations with 10 to 1000 others in it take 0.26 to 0.32 times as long on the VM and 0.17 to 0.21 on the web, that is about 1.3 ms less. For "find a text and mark the matches" with 10000 matches this would be 12 to 14% (estimated). With 10 decorations it takes 1.6 to 10 times as long, up to 5 µs more, and with 10000 among 100000 others 2.8 to 4 times. So it needs a condition, such as that more decorations go out and in than stay, and at least 100.
+- **To replace a few decorations among many others,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree one by one takes 1.2 to 1.3 times as long on both sides, and this is a part of it. Many at once go through the tree in one pass, see "Decorations". To find a text and mark its 10 matches in 100 lines takes 1.8 to 2.5 times as long on the VM and 1.4 to 2.0 on the web, 2 to 7 µs more. There the search takes 47 to 64% of the whole time and is the larger part of what it takes longer, see the next entry.
 - **A search with many matches, on the VM:** each match costs a call of the regular expression, 0.35 to 0.5 µs, however plain the text is, while the text between the matches costs 0.15 ns for each character. In the profile of "find a text and mark the matches" these calls are 36 to 40% of the whole time. Two searches in Dart were tried in a small program on 2026-12-25, with 100 and 10000 lines, and left. One that skips ahead by the length of the word took 0.53 to 0.62 times as long for "compute", which is in each tenth line, but 4 to 8 times for a word that is not there, and 1.8 to 7 times on the web. `String.indexOf` took 1.8 to 4.6 times as long for "compute" and up to 63 times for a word that is not there. A single character is found without the expression, see [model.md](model.md), "Search"; the places of a letter still take 1.2 to 1.4 times as long as upstream, and 2.0 times in a line of 100000 characters. No profile of the rest yet.
 - **To find the places of a letter, on the web:** 1.5 times as long in 100000 lines, 2.3 in 100 lines and 3.1 in a line of 100000 characters. The regular expression searches there as before. No profile yet.
 - **To replace many matches and undo it, on the web:** 1.04 to 1.08 times as long as upstream with 10000 matches in 100000 lines and 1.16 with Vietnamese. It was 1.92 and 1.94 before the texts of an undo step were read with less work, and 1.16 and 1.48 before a change counted its line endings once. In the profile from before that last step, 36% go into bringing the tree of the brackets up to date, as in upstream, 14% into garbage, and up to 12% into writing and reading the texts of the undo step.
@@ -75,13 +75,15 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **From the text to the view and back:** 0.8 to 1.4 times as long as upstream on the VM and 1.3 to 1.7 times on the web, up to 105 ns more for a place there and back. `validatePosition` was about half of the time on the web; since it goes through the tree of the text once for each line, not twice, a place takes 28 to 45% less on the VM and 23 to 33% less on the web. What is left has no new profile. `validatePosition` alone, in ns on the VM and on the web, before and after, in a small program: 49 → 15 and 45 → 18 for a line in one piece, 43 → 23 and 44 → 29 for the last line, 72 → 37 and 72 → 40 for a line with one edit, 135 → 98 and 147 → 85 with 10 edits, 718 → 741 and 679 → 536 with 200.
 - **The data of a line in the view, on the VM:** 1.6 to 1.9 times as long, 50 to 75 ns more for a line, and 2.2 times with Vietnamese, 110 ns more. The VM copies each text that is cut out of another, V8 only refers to the old one until it is read. To cut out 50 characters takes 32 ns, and 66 ns where a character has two bytes, because that is a call into the runtime. On the web the port takes 0.9 to 1.0 times as long.
 - **The decorations of 50 lines in the view:** after a scroll 1.1 to 1.6 times as long on the VM and 1.0 to 1.8 on the web, after an edit 1.0 to 1.4 and 1.1 to 1.4. With two in each line that are after a scroll up to 1.3 µs more on the VM and 3.3 µs on the web for the whole view. Without a profile since the places in the view are found faster.
-- **To fold and unfold many regions at once** in 100000 lines: 1.3 to 1.6 times as long on the VM and 1.1 to 1.3 on the web, up to 2 ms more for 2000 regions, there and back. One region in 100 wrapped lines takes twice as long on the VM, 1.9 µs more. **To set the same regions again:** 1.3 to 1.5 times on the VM and up to 1.2 on the web, up to 63 µs more with 2000 regions, after a pause that follows an edit of whole lines. Without a profile on the VM yet.
-- **What the whole view model does,** see its table. *A scroll by one line* takes 1.9 to 2.5 times as long on the VM and 1.7 to 1.9 on the web, up to 3 µs more for each picture. On the VM 2.5 to 2.9 µs are one timer: after a pause the tokens of the lines that can be seen are looked at again, and each scroll starts this pause anew. Idea, not tried: a pause that begins again only moves its end, and the timer that runs looks at the end when it fires and waits for the rest. For that it needs a clock, and tests with a clock of their own, as those of Flutter, do not move a `Stopwatch`. *To set the same regions again* takes 15 to 30 times as long, up to 0.23 ms more on the VM and 0.35 on the web with 2000 regions: upstream looks only whether the regions are the same and not whether the lines agree. It happens after a pause that follows an edit of whole lines, and not for each key. *On the web* a letter takes 1.2 to 1.3 times as long, up to 5 µs more, and to move a cursor 1.7 to 1.8 times, 0.7 µs more. A scroll far away takes 1.2 to 1.4 times as long there, up to 8 µs more, and up to 1.2 on the VM. To fold in 100 lines takes 1.7 times, 4 µs more, and to fold many 1.4 times, 5 µs more. No profile yet of the web.
+- **To fold and unfold many regions at once** in 100000 lines: 1.3 to 1.6 times as long on the VM and 1.1 to 1.3 on the web, up to 2 ms more for 2000 regions, there and back. One region in 100 wrapped lines takes twice as long on the VM, 1.9 µs more. **To set the same regions again:** 1.3 to 1.5 times on the VM and up to 1.2 on the web, up to 63 µs more with 2000 regions, after a pause that follows an edit of whole lines. Without a profile on the VM yet. To fold and unfold many stays as it is: it is rare, and in the whole view model, where the user meets it, it takes 0.9 to 1.05 times as long as in upstream with 100000 lines.
+- **What the whole view model does,** see its table. *A scroll by one line* takes 1.9 to 2.5 times as long on the VM and 1.7 to 1.9 on the web, up to 3 µs more for each picture. On the VM 2.5 to 2.9 µs are one timer: after a pause the tokens of the lines that can be seen are looked at again, and each scroll starts this pause anew. A pause that only notes the time when it begins again, and waits for the rest when its timer ends, was tried on 2026-12-26 and taken back. In the row no timer ever ends, so that it cannot show the price: with an event loop the timer really ends every 50 ms and wakes the program, which costs more than the timers that are saved. For one pause that begins again every 8, 16 and 33 ms, the whole process took 0.47, 1.2 and 3.1 times as many cycles as with a new timer each time, and 0.43, 0.9 and 1.8 times as many instructions (medians of 5 runs of 10 s, less what the same program takes without a pause). Within a step it saved 9 to 16 µs, 0.1% of a picture. So this stays behind upstream. *To set the same regions again* takes 15 to 30 times as long, up to 0.23 ms more on the VM and 0.35 on the web with 2000 regions: upstream looks only whether the regions are the same and not whether the lines agree. It happens after a pause that follows an edit of whole lines, and not for each key. *On the web* a letter takes 1.2 to 1.3 times as long, up to 5 µs more, and to move a cursor 1.7 to 1.8 times, 0.7 µs more. A scroll far away takes 1.2 to 1.4 times as long there, up to 8 µs more, and up to 1.2 on the VM. To fold in 100 lines takes 1.7 times, 4 µs more, and to fold many 1.4 times, 5 µs more. No profile yet of the web.
 - **To draw a line without HTML, on the VM,** 1.1 times as long as upstream with its HTML, in Vietnamese and Chinese 1.3 to 1.4 times: up to 54 µs more for a whole view, and 1.7 ms more for one with lines of 10000 characters, which takes 14 in upstream. On the web it is faster in all rows. See "What a line draws".
 - **To draw very long lines as HTML, on the web,** 2.6 times as long: 37 ms for 50 lines of 10000 characters, where a third is for the parts. Shorter lines take 0.8 to 1.2 times as long. It has no profile yet. It concerns the view for the web, which comes later. On the VM the HTML takes up to 2.2 times as long, but no view draws HTML there.
 - **To match a path with a pattern such as `**/src/*/l*.dart`, on the web:** 1.5 to 1.6 times as long as the regular expression of upstream, 0.1 µs more. Two forms of the table of states took the same time. A registry asks once for a text and keeps the answer, so that nobody waits for it.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
+- **The diff of one very long line, on the web:** 1.5 times as long as the wasm, 0.8 ms instead of 0.5 for 13000 characters with 40 changed words. Upstream's own `advanced` takes 7 ms. No profile yet.
+- **A diff in which much has changed, on the web:** 1.08 times as long as the wasm with 300 lines that are all different, and as long with 20% of 1000 or 10000 lines changed. Ahead of time it takes 0.88 to 0.95 times as long.
 
 ## Measurements
 
@@ -572,6 +574,85 @@ Before, each line asked three times whether the text is short enough for a tree,
 | 30000 decorations: type and delete a character | 405.4 | 286.1 | 264.0 | 0.71 | 0.65 |
 | 30000 decorations: search 1000 characters | 844.3 | 506.4 | 426.5 | 0.60 | 0.51 |
 | 30000 decorations: get all | 10.9 | 11.9 | 8.0 | 1.09 | 0.73 |
+
+**Many decorations in one pass.** Since 2026-12-26 `deltaDecorations` changes the trees at the end and in one pass, when at least 100 decorations go and come and at least 3 for each one that stays, see [model.md](model.md). One that is replaced counts twice. "Find a text and mark the matches" of `user_actions`, 3 runs on 2026-12-26, load 5 to 9, before and after in turn, as times of upstream:
+
+| | Upstream, ns | AOT before | AOT | Web before | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 10 matches, one by one as before | 4215.1 | 1.87 | 1.86 | 1.44 | 1.45 |
+| 100000 lines, 10000 matches | 8772645.8 | 1.30 | 1.15 | 1.03 | 0.74 |
+| 100000 lines with Vietnamese | 8897927.0 | 1.11 | 0.95 | 1.11 | 0.77 |
+| a line of 100000 characters | 809087.8 | 1.35 | 1.07 | 1.35 | 0.79 |
+
+A letter beside marked matches takes as long as before, 0.39 times as long as upstream on the VM and 0.76 on the web.
+
+Where the gain begins, with one pass for all of these. The condition leaves out all that are slower on the VM but one: 100 others with 150 marks. Fewer than 100 changes go one by one because there is little to gain, 3 µs at most. "Others" stay, "marks" are replaced by as many, or come and go again. How many times as long as one by one, medians of 3 runs with the first form of the change, which did not yet let anybody read the trees in between:
+
+| Others | Marks | AOT, replace | AOT, come and go | Web, replace | Web, come and go |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 10 | 0.95 | 1.04 | 0.92 | 1.09 |
+| 0 | 50 | 0.73 | 0.84 | 0.64 | 0.88 |
+| 0 | 10000 | 0.52 | 0.74 | 0.41 | 0.76 |
+| 100 | 100 | 1.25 | 1.17 | 1.15 | 1.05 |
+| 100 | 150 | 1.08 | 1.04 | 0.90 | 0.92 |
+| 100 | 400 | 0.88 | 0.85 | 0.72 | 0.89 |
+| 1000 | 1000 | 1.01 | 1.08 | 0.81 | 0.91 |
+| 1000 | 1500 | 0.87 | 0.95 | 0.63 | 0.89 |
+| 1000 | 4000 | 0.78 | 0.82 | 0.57 | 0.80 |
+| 10000 | 1000 | 2.63 | 2.75 | 1.89 | 1.70 |
+| 10000 | 10000 | 1.08 | 1.11 | 0.80 | 1.00 |
+| 100000 | 10000 | 3.25 | 4.02 | 2.38 | 3.01 |
+
+### The comparison of two texts
+
+`diff` on 2026-12-26 with a load of 2 to 4, and `diff_algorithms` on 2026-12-25 with 1 to 2, three runs on an Apple M1, medians. A diff ignores the whitespace, as the setting does.
+
+The default diff in µs, against the wasm of `@vscode/diff` in Node. A web worker of VS Code runs the same wasm.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1% changed | 156 | 83.9 | 97.0 | 0.54 | 0.62 |
+| 100 lines, 20% changed | 305 | 233 | 261 | 0.77 | 0.86 |
+| 1000 lines, 1% changed | 842 | 310 | 325 | 0.37 | 0.39 |
+| 1000 lines, 20% changed | 2947 | 2628 | 2955 | 0.89 | 1.00 |
+| 10000 lines, 1% changed | 8975 | 3745 | 3855 | 0.42 | 0.43 |
+| 10000 lines, 20% changed | 48945 | 42837 | 48287 | 0.88 | 0.99 |
+| 50000 lines, 1% changed | 45722 | 19856 | 22161 | 0.43 | 0.48 |
+| 1000 Vietnamese lines, 5% changed | 1163 | 606 | 729 | 0.52 | 0.63 |
+| a line of 13000 characters, 40 words changed | 525 | 529 | 793 | 1.01 | 1.51 |
+| 300 lines, all different | 531677 | 504789 | 573427 | 0.95 | 1.08 |
+| 5000 lines, 400 moved | 5333 | 3458 | 4608 | 0.65 | 0.86 |
+
+The diff `advanced` in µs, against upstream's `DefaultLinesDiffComputer`. It is faster than the wasm where little has changed in a large file, so that both are the measure. The default diff of the port is faster than the faster one of the two in each row where 1 or 5% changed.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1% changed | 179 | 74.9 | 85.2 | 0.42 | 0.48 |
+| 100 lines, 20% changed | 546 | 209 | 235 | 0.38 | 0.43 |
+| 1000 lines, 1% changed | 522 | 302 | 324 | 0.58 | 0.62 |
+| 1000 lines, 20% changed | 6281 | 2389 | 2698 | 0.38 | 0.43 |
+| 10000 lines, 1% changed | 7047 | 3684 | 3778 | 0.52 | 0.54 |
+| 10000 lines, 20% changed | 117838 | 40496 | 45702 | 0.34 | 0.39 |
+| 50000 lines, 1% changed | 38323 | 19755 | 21194 | 0.52 | 0.55 |
+| 1000 Vietnamese lines, 5% changed | 1134 | 563 | 689 | 0.50 | 0.61 |
+| a line of 13000 characters, 40 words changed | 7116 | 527 | 787 | 0.07 | 0.11 |
+| 300 lines, all different | 1487853 | 449810 | 509652 | 0.30 | 0.34 |
+| 5000 lines, 400 moved | 8296 | 3417 | 4601 | 0.41 | 0.55 |
+
+The algorithms alone, ns:
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| myers: 100 of 100000 changed | 200459 | 263772 | 296909 | 1.32 | 1.48 |
+| myers: 100 of 5000 changed | 127789 | 53794 | 61476 | 0.42 | 0.48 |
+| myers: 1000 of 5000 changed | 11108347 | 3374889 | 4064250 | 0.30 | 0.37 |
+| myers: 3000 characters, 600 changed | 4465298 | 1423046 | 1679889 | 0.32 | 0.38 |
+| myers: 100 characters, 10 changed | 2786 | 1470 | 1974 | 0.53 | 0.71 |
+| myers: 4000 characters, all different | 282051833 | 58257000 | 67389000 | 0.21 | 0.24 |
+| dynamic: 800 lines, 40 changed | 9031281 | 1773588 | 1284956 | 0.20 | 0.14 |
+| dynamic: 200 characters, 20 changed | 584695 | 126953 | 92981 | 0.22 | 0.16 |
+| dynamic: 20 characters, 2 changed | 3984 | 1360 | 1401 | 0.34 | 0.35 |
+| fragments: compare 100 with 100 | 125 | 96 | 111 | 0.77 | 0.89 |
 
 ### Text model
 

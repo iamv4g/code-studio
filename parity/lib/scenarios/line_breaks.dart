@@ -48,8 +48,10 @@ class LineBreaksScenario extends Scenario {
   }
 
   /// An offset for injected text, but none that divides a pair at the start.
+  ///
+  /// It can be one behind the end, as between `\r` and `\n`.
   static int _offset(Rng rng, String text) {
-    final offset = rng.below(text.length + 1);
+    final offset = rng.below(text.length + 2);
     return offset == 1 && text.startsWith('😀') ? 0 : offset;
   }
 

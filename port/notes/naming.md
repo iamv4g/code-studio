@@ -334,3 +334,5 @@ To find the Dart form of an upstream call:
 | `new MyersDiffAlgorithm().compute(a, b, timeout)`, `new DynamicProgrammingDiffing().compute(a, b, timeout, score)` | `computeMyersDiff(a, b, timeout: timeout)`, `computeDynamicProgrammingDiff(a, b, timeout: timeout, equalityScore: score)` |
 | `DiffAlgorithmResult.trivialTimedOut(a, b)` | `DiffAlgorithmResult.trivial(a, b, hitTimeout: true)` |
 | `diff.getStarts()`, `diff.getEndExclusives()` of `SequenceDiff` | `diff.starts`, `diff.endExclusives` |
+| `getExternalLinesDiffComputer(true)`, `advanced-wasm` | `PackageLinesDiffComputer()` |
+| `computer.computeDiffWithRawChanges(a, b, options)` | `computer.computeDiffWithRawChanges(a, b, options)`, a record with `diff` and `rawChanges` |

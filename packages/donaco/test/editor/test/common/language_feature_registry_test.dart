@@ -164,6 +164,18 @@ void main() {
       expect(registry.ordered(one), isNot(same(first)));
     });
 
+    test('forgets the oldest answer first', () {
+      final registry = createRegistry(const {
+        'any': LanguageFilter(language: '*'),
+      });
+      final models = [for (var i = 0; i < 9; i++) _Model('file:///x/$i', 'a')];
+      final answers = [for (final model in models) registry.ordered(model)];
+      for (var i = 1; i < 9; i++) {
+        expect(registry.ordered(models[i]), same(answers[i]), reason: '$i');
+      }
+      expect(registry.ordered(models[0]), isNot(same(answers[0])));
+    });
+
     test('sees another language of the same text', () {
       final registry = createRegistry(const {
         'a': LanguageFilter(language: 'a'),
