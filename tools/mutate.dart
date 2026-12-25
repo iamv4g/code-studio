@@ -8,7 +8,8 @@
 /// the behavior.
 ///
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
-///     [--changed=GIT_REF | FILE...]
+///     [--caught=DIRECTORY [--round=NAME]] [--earlier=DIRECTORY]
+///     [--changed=GIT_REF | --only=FILE | FILE...]
 ///
 /// Without a file it tries every file of `donaco`. With `--part` it tries only
 /// one of N pieces of the list of faults, which take about the same time, for
@@ -29,6 +30,15 @@
 /// nightly run tries all faults, also those with a row, and prints each of these
 /// that does not survive: its row is wrong.
 ///
+/// With `--only` it tries the faults in FILE, which `--record` of a plan wrote.
+///
+/// With `--caught` it writes what caught each fault into a file in DIRECTORY, and
+/// with `--plan` the state of all that can catch one. A later plan reads them
+/// with `--earlier` and leaves out the faults that were caught before and need no
+/// other try; `tools/lib/caught.dart` says when. It writes those into the
+/// directory of `--caught` again, for the round after it and for
+/// `tools/faults_gate.sh`. The NAME of the round stands beside each fault.
+///
 /// Only one run at a time works in all worktrees of the repository, others wait
 /// for it: together they would only make each other slow.
 library;
@@ -37,6 +47,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:code_studio_tools/caught.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/mutants.dart';
 
@@ -73,32 +84,47 @@ typedef _Stored = ({String cases, String results});
 
 Future<void> main(List<String> allArguments) async {
   const planOption = '--plan';
-  const partOption = '--part=';
-  const recordOption = '--record=';
-  final arguments = [
-    for (final argument in allArguments)
-      if (argument != planOption &&
-          !argument.startsWith(partOption) &&
-          !argument.startsWith(recordOption))
-        argument,
-  ];
-  final part = Part.parse(
-    allArguments
-        .firstWhere(
-          (argument) => argument.startsWith(partOption),
-          orElse: () => '${partOption}1/1',
-        )
-        .substring(partOption.length),
-  );
-  final record = switch (allArguments
-      .where((argument) => argument.startsWith(recordOption))
-      .firstOrNull) {
-    final option? => File(option.substring(recordOption.length)),
+  final arguments = [...allArguments];
+  final planOnly = arguments.remove(planOption);
+  String? take(String option) {
+    final start = '--$option=';
+    final value = arguments
+        .where((argument) => argument.startsWith(start))
+        .firstOrNull
+        ?.substring(start.length);
+    arguments.removeWhere((argument) => argument.startsWith(start));
+    return value;
+  }
+
+  final part = Part.parse(take('part') ?? '1/1');
+  final record = switch (take('record')) {
+    final path? => File(path),
     null => null,
   };
+  final caught = switch (take('caught')) {
+    final path? => Directory(path)..createSync(recursive: true),
+    null => null,
+  };
+  final earlier = take('earlier');
+  final round = take('round') ?? '';
+  final only = switch (take('only')) {
+    final path? => File(path).readAsLinesSync().toSet(),
+    null => null,
+  };
+  final change = switch (take('changed')) {
+    final reference? => _Change(reference),
+    null => null,
+  };
+  for (final argument in arguments) {
+    if (argument.startsWith('--')) {
+      stderr.writeln('Unknown argument $argument');
+      exit(64);
+    }
+  }
   record?.writeAsStringSync('');
+  String lineOf(Unit unit, Mutant mutant) => '${unit.dart}\t${mutant.id}';
   void write(Unit unit, Iterable<Mutant> mutants) => record?.writeAsStringSync(
-    [for (final mutant in mutants) '${unit.dart}\t${mutant.id}\n'].join(),
+    [for (final mutant in mutants) '${lineOf(unit, mutant)}\n'].join(),
     mode: .append,
   );
   final ported = oncePerFile([
@@ -116,11 +142,6 @@ Future<void> main(List<String> allArguments) async {
         if (entity is File) entity.path,
     ]),
   ];
-  final onlyChanged =
-      arguments.length == 1 && arguments.single.startsWith('--changed=');
-  final change = onlyChanged
-      ? _Change(arguments.single.substring('--changed='.length))
-      : null;
   final selected = switch (arguments) {
     _ when change != null => units.where(change.concerns).toList(),
     [] => units,
@@ -135,12 +156,19 @@ Future<void> main(List<String> allArguments) async {
   final explained = parseExplainedMutants(
     File('port/ledger/equivalent_mutants.tsv').readAsStringSync(),
   ).toSet();
-  final faults = [
+  var faults = [
     for (final unit in selected)
       for (final mutant in _faultsOf(unit, explained, change: change))
-        (unit, mutant),
+        if (only == null || only.contains(lineOf(unit, mutant))) (unit, mutant),
   ];
-  if (allArguments.contains(planOption)) {
+  if (only != null && faults.length != only.length) {
+    stderr.writeln('Found ${faults.length} of ${only.length} faults.');
+    exit(2);
+  }
+  if (planOnly) {
+    if (caught != null) {
+      faults = await _withoutCaught(faults, units, caught, earlier: earlier);
+    }
     for (final (unit, mutant) in faults) {
       write(unit, [mutant]);
     }
@@ -152,14 +180,7 @@ Future<void> main(List<String> allArguments) async {
     stdout.writeln('No ported file to mutate.');
     return;
   }
-  final all = (
-    cases: File('parity/build/cases.jsonl').absolute.path,
-    results: File('parity/build/upstream.jsonl').absolute.path,
-  );
-  if (!File(all.cases).existsSync() || !File(all.results).existsSync()) {
-    stderr.writeln('Run `dart run parity/bin/parity.dart` first.');
-    exit(2);
-  }
+  final all = _findStored();
   final gates = jsonDecode(
     File('port/gates.json').readAsStringSync(),
   ) as Map<String, Object?>;
@@ -178,6 +199,10 @@ Future<void> main(List<String> allArguments) async {
 
   final lock = await _waitForTurn();
   final temp = Directory.systemTemp.createTempSync('mutate');
+  final caughtHere = caught == null
+      ? null
+      : File('${caught.path}/caught-${part.number}.tsv');
+  caughtHere?.writeAsStringSync('');
   var unexplained = 0;
   try {
     // Reading everything takes longer than most faults survive.
@@ -206,6 +231,9 @@ Future<void> main(List<String> allArguments) async {
         workers,
         explained,
         allInputsTime,
+        onCaught: (fault) =>
+            caughtHere?.writeAsStringSync('$fault\n', mode: .append),
+        round: round,
       );
       unexplained += open;
       write(unit, tried);
@@ -218,6 +246,66 @@ Future<void> main(List<String> allArguments) async {
     stderr.writeln('$unexplained unexplained survivors, $allowed allowed.');
     exit(1);
   }
+}
+
+/// The stored inputs and their upstream results.
+_Stored _findStored() {
+  final all = (
+    cases: File('parity/build/cases.jsonl').absolute.path,
+    results: File('parity/build/upstream.jsonl').absolute.path,
+  );
+  if (!File(all.cases).existsSync() || !File(all.results).existsSync()) {
+    stderr.writeln('Run `dart run parity/bin/parity.dart` first.');
+    exit(2);
+  }
+  return all;
+}
+
+/// Those of [faults] that no round before this one caught, or whose code or
+/// catcher has changed since.
+///
+/// The files of the rounds before are in [earlier], if there were any. It writes
+/// the others and the state of all catchers into [caught].
+Future<List<(Unit, Mutant)>> _withoutCaught(
+  List<(Unit, Mutant)> faults,
+  List<Unit> units,
+  Directory caught, {
+  required String? earlier,
+}) async {
+  final all = _findStored();
+  final now = await readCatchers(
+    tests: units.expand((unit) => unit.testPaths),
+    cases: all.cases,
+    results: all.results,
+  );
+  File('${caught.path}/$statesFile').writeAsStringSync('$now');
+
+  final (faults: known, catchers: then) = readCaughtBefore(
+    Directory(earlier ?? ''),
+  );
+  final sources = <String, String>{};
+  final open = <(Unit, Mutant)>[];
+  final carried = <CaughtFault>[];
+  for (final (unit, mutant) in faults) {
+    final source = sources[unit.dart] ??= File(unit.dart).readAsStringSync();
+    final fault = known[(unit.dart, mutant.id)];
+    if (fault != null &&
+        now.hasSame(fault.by, earlier: then) &&
+        // The row of the ledger may have lost the test.
+        (Catchers.isScenario(fault.by) || unit.testPaths.contains(fault.by)) &&
+        fault.code == codeOf(mutant, source)) {
+      carried.add(fault);
+    } else {
+      open.add((unit, mutant));
+    }
+  }
+  File('${caught.path}/caught-earlier.tsv')
+      .writeAsStringSync([for (final fault in carried) '$fault\n'].join());
+  stderr.writeln(
+    'Left out ${carried.length} of ${faults.length} faults, which an earlier '
+    'round caught: neither they nor what caught them has changed.',
+  );
+  return open;
 }
 
 /// Waits until no other run works in a worktree of this repository.
@@ -330,14 +418,17 @@ void _checkUnchanged(
 /// Tries [mutants] and returns those it has a result for, and how many of them
 /// nothing noticed or explains.
 ///
-/// All stored inputs take [allInputsTime] without a fault.
+/// All stored inputs take [allInputsTime] without a fault. It calls [onCaught]
+/// for each fault that a test or a scenario caught, at once.
 Future<({int open, Iterable<Mutant> tried})> _mutate(
   Unit unit,
   List<Mutant> mutants,
   List<_Worker> workers,
   Set<(String, String)> explained,
-  Duration allInputsTime,
-) async {
+  Duration allInputsTime, {
+  required void Function(CaughtFault fault) onCaught,
+  required String round,
+}) async {
   final source = File(unit.dart).readAsStringSync();
   if (mutants.isEmpty) return (open: 0, tried: const <Mutant>[]);
   // At the same time, as in [_timeAllInputs].
@@ -370,6 +461,17 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
             mutant.apply(source),
             limits: limits,
           );
+          if (worker.caughtBy case final by?) {
+            onCaught(
+              CaughtFault(
+                file: unit.dart,
+                id: mutant.id,
+                code: codeOf(mutant, source),
+                by: by,
+                round: round,
+              ),
+            );
+          }
           // At once, so that a run that is stopped says how far it came.
           final hasRow = explained.contains((unit.dart, mutant.id));
           final note = switch (outcome) {
@@ -441,6 +543,10 @@ class _Worker {
   /// The scenario that found the last fault, which often finds the next one.
   String? _lastScenario;
 
+  /// Which of the [Catchers] caught the fault of the last [attempt]. Null if none
+  /// did, or if it did not compile, which takes no time to try again.
+  String? caughtBy;
+
   void restore(Unit unit, String source) =>
       File('$root/${unit.dart}').writeAsStringSync(source);
 
@@ -448,10 +554,12 @@ class _Worker {
     Unit unit,
     String source, {
     required Map<String, Duration> limits,
-  }) async =>
-      await tryFirstSteps(unit, source, limits: limits) ??
-      await _replay(_allInputs, all) ??
-      _Outcome.survived;
+  }) async {
+    caughtBy = null;
+    return await tryFirstSteps(unit, source, limits: limits) ??
+        await _replay(_allInputs, all) ??
+        _Outcome.survived;
+  }
 
   /// Tries all stored inputs with the files as they are.
   Future<_Outcome?> tryAllInputs() {
@@ -520,11 +628,22 @@ class _Worker {
     final printed = await output;
     await errors;
     durations[step] = watch.elapsed;
-    if (timedOut) return _Outcome.timeout;
+    final isTest = onFailure == .tests;
+    if (timedOut) {
+      caughtBy = isTest ? Catchers.test(step) : Catchers.anyScenario;
+      return _Outcome.timeout;
+    }
     // The VM's exit code for a compile error.
     if (code == 254) return _Outcome.invalid;
     if (code == 0) return null;
-    if (onFailure == .parity && printed.isNotEmpty) _lastScenario = printed;
+    if (isTest) {
+      caughtBy = Catchers.test(step);
+    } else if (printed.isEmpty) {
+      caughtBy = Catchers.anyScenario;
+    } else {
+      _lastScenario = printed;
+      caughtBy = Catchers.scenario(printed);
+    }
     return onFailure;
   }
 }

@@ -67,14 +67,20 @@ jobs:
   # which every job checks out, and its first parent, the `main` it is merged
   # into. `github.event.pull_request.base.sha` can be an older `main`: then the
   # faults of what was merged since are tried once more.
+  #
+  # The plan leaves out what an earlier round of this pull request caught, when
+  # neither the fault nor what caught it has changed since; see
+  # `tools/lib/caught.dart`. The record comes from a cache, which only the runs of
+  # this pull request can write. A pull request from a fork gets none: one of its
+  # rounds could run another workflow that writes a false one. Without a record,
+  # all faults of the change are tried.
   fault-plan:
     name: fault plan
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
-      base: ${{ steps.plan.outputs.base }}
-      parts: ${{ steps.plan.outputs.parts }}
+      parts: ${{ steps.open.outputs.parts || steps.plan.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,13 +101,6 @@ jobs:
           echo "base=$base" | tee -a "$GITHUB_OUTPUT"
           parts=$(dart run tools/mutate.dart --plan --record=planned.txt "--changed=$base")
           echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: faults-planned-${{ github.sha }}
-          path: planned.txt
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.plan.outputs.parts != '[]'
         with:
@@ -113,9 +112,37 @@ jobs:
           npm ci --prefix parity --no-audit --no-fund
           dart run tools/fetch_upstream.dart
           dart run parity/bin/parity.dart --upstream-only
-          zstd -1 -T0 --rm parity/build/cases.jsonl parity/build/upstream.jsonl
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # Nothing of this name may come from the branch.
+      - run: rm -rf caught earlier
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.plan.outputs.parts != '[]' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          path: caught
+          key: faults-caught-${{ github.sha }}
+          restore-keys: faults-caught-
+      - name: Leave out what an earlier round caught
+        id: open
         if: steps.plan.outputs.parts != '[]'
+        env:
+          BASE: ${{ steps.plan.outputs.base }}
+        run: |
+          if [[ -d caught ]]; then mv caught earlier; fi
+          parts=$(dart run tools/mutate.dart --plan --record=open.txt "--changed=$BASE" --caught=caught --earlier=earlier)
+          echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: faults-planned-${{ github.sha }}
+          path: |
+            planned.txt
+            open.txt
+            caught/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+      - if: steps.open.outputs.parts != '' && steps.open.outputs.parts != '[]'
+        run: zstd -1 -T0 --rm parity/build/cases.jsonl parity/build/upstream.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.open.outputs.parts != '' && steps.open.outputs.parts != '[]'
         with:
           name: upstream-results-${{ github.sha }}
           path: parity/build/*.jsonl.zst
@@ -140,7 +167,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -152,19 +178,27 @@ jobs:
           name: upstream-results-${{ github.sha }}
           path: parity/build
       - run: zstd -d --rm parity/build/*.zst
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: faults-planned-${{ github.sha }}
+          path: plan
       - name: Faults are noticed
         env:
-          BASE: ${{ needs.fault-plan.outputs.base }}
           PART: ${{ matrix.part }}
-        run: dart run tools/mutate.dart "--part=$PART" --record=tried.txt "--changed=$BASE"
-      - run: mv tried.txt "tried-$INDEX.txt"
-        env:
           INDEX: ${{ strategy.job-index }}
+        run: |
+          rm -rf caught
+          dart run tools/mutate.dart "--part=$PART" "--record=tried-$INDEX.txt" --caught=caught "--round=$GITHUB_RUN_ID" --only=plan/open.txt
+      # Also after a survivor or a new push: the next round need not try again
+      # what this one caught.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: faults-tried-${{ strategy.job-index }}-${{ github.sha }}
-          path: tried-*.txt
-          if-no-files-found: error
+          path: |
+            tried-*.txt
+            caught/
+          if-no-files-found: warn
           overwrite: true
           retention-days: 1
 
@@ -211,24 +245,35 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Same results and tests as upstream
-        env:
-          PARITY: ${{ needs.parity.result }}
-        run: test "$PARITY" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
         with:
           persist-credentials: false
-      # What is missing makes the next step fail.
+      # Nothing of these names may come from the branch.
+      - run: rm -rf faults caught
+      # What is missing makes the gate fail.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: github.event_name == 'pull_request'
         with:
           pattern: faults-*-${{ github.sha }}
           path: faults
           merge-multiple: true
+      # For the next round of the pull request, see `fault-plan`.
+      - if: github.event_name == 'pull_request' && hashFiles('faults/caught/states.tsv') != ''
+        run: cp -R faults/caught caught
       - name: Faults are noticed
         if: github.event_name == 'pull_request'
         env:
           PLAN: ${{ needs.fault-plan.result }}
           FAULTS: ${{ needs.faults.result }}
         run: tools/faults_gate.sh faults
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository && hashFiles('faults/caught/states.tsv') != ''
+        with:
+          path: caught
+          key: faults-caught-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Same results and tests as upstream
+        if: always()
+        env:
+          PARITY: ${{ needs.parity.result }}
+        run: test "$PARITY" = success
