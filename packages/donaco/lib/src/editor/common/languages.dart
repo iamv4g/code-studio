@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 
 import '../../base/common/cancellation.dart';
 import '../../base/common/color.dart';
+import '../../base/common/data_transfer.dart';
 import '../../base/common/event.dart';
 import '../../base/common/hierarchical_kind.dart';
 import '../../base/common/html_content.dart';
@@ -2048,6 +2049,193 @@ abstract interface class IOnTypeFormattingEditProvider {
 /// The next or the last value for a text, such as `false` for `true`.
 @immutable
 class const InplaceReplaceSupportResult(final Range range, final String value);
+
+/// Before which other edits one stands back, see [DropOrPasteEdit.yieldTo].
+@immutable
+sealed class const DropYieldTo();
+
+/// Those of this kind.
+final class const DropYieldToKind(final HierarchicalKind kind)
+    extends DropYieldTo;
+
+/// Those with this [DropOrPasteEdit.handledMimeType].
+final class const DropYieldToMimeType(final String mimeType)
+    extends DropYieldTo;
+
+/// A way to insert what is pasted or dropped.
+@immutable
+sealed class const DropOrPasteEdit({
+  /// The name of the way for the user, who can choose among several.
+  required final String title,
+  final HierarchicalKind? kind,
+
+  /// The type of the data from which the edit was made.
+  final String? handledMimeType,
+
+  /// The edits that come before this one.
+  final List<DropYieldTo> yieldTo = const [],
+  required final String insertText,
+
+  /// Whether [insertText] is a snippet.
+  final bool insertAsSnippet = false,
+
+  /// Changes elsewhere, also of other files.
+  final WorkspaceEdit? additionalEdit,
+});
+
+class const DocumentPasteEdit({
+  required super.title,
+  required HierarchicalKind super.kind,
+  super.handledMimeType,
+  super.yieldTo,
+  required super.insertText,
+  super.insertAsSnippet,
+  super.additionalEdit,
+}) extends DropOrPasteEdit {
+  @override
+  HierarchicalKind get kind => super.kind!;
+}
+
+class const DocumentDropEdit({
+  required super.title,
+  super.kind,
+  super.handledMimeType,
+  super.yieldTo,
+  required super.insertText,
+  super.insertAsSnippet,
+  super.additionalEdit,
+}) extends DropOrPasteEdit;
+
+enum DocumentPasteTriggerKind {
+  /// The user pasted.
+  automatic,
+
+  /// The user asked for the ways to paste.
+  pasteAs,
+}
+
+/// Which ways to paste are asked for.
+@immutable
+class const DocumentPasteContext({
+  required final DocumentPasteTriggerKind triggerKind,
+
+  /// The kind that contains all edits that are wanted. Null means any.
+  final HierarchicalKind? only,
+});
+
+/// Ways to paste that the editor disposes of when it needs them no longer.
+///
+/// A provider that has something to free then extends this class.
+class DocumentPasteEditsSession(final List<DocumentPasteEdit> edits)
+    implements IDisposable {
+  @override
+  void dispose() {}
+}
+
+/// See [DocumentPasteEditProviderDefaults] for what a provider can leave out.
+abstract interface class IDocumentPasteEditProvider {
+  /// The name by which the provider can be asked for alone.
+  String? get id;
+
+  /// The types that [prepareDocumentPaste] adds.
+  List<String> get copyMimeTypes;
+
+  /// The types of which one must be there for the provider to be asked. They
+  /// can be patterns, see [IReadonlyVSDataTransfer.matches].
+  List<String> get pasteMimeTypes;
+
+  /// The kinds of the edits.
+  List<HierarchicalKind> get providedPasteEditKinds;
+
+  /// Adds more to what the user copies from [ranges]. Null if the provider
+  /// only pastes.
+  Future<IReadonlyVSDataTransfer?> Function(
+    ITextModel model,
+    List<Range> ranges,
+    IReadonlyVSDataTransfer dataTransfer,
+    CancellationToken token,
+  )?
+  get prepareDocumentPaste;
+
+  ProviderResult<DocumentPasteEditsSession> provideDocumentPasteEdits(
+    ITextModel model,
+    List<Range> ranges,
+    IReadonlyVSDataTransfer dataTransfer,
+    DocumentPasteContext context,
+    CancellationToken token,
+  );
+
+  /// Finds the text and [DropOrPasteEdit.additionalEdit] of the edit that the
+  /// user takes. Only these members of the answer count. Null if the provider
+  /// gives all of it at once.
+  Future<DocumentPasteEdit> Function(
+    DocumentPasteEdit edit,
+    CancellationToken token,
+  )?
+  get resolveDocumentPasteEdit;
+}
+
+mixin DocumentPasteEditProviderDefaults implements IDocumentPasteEditProvider {
+  @override
+  String? get id => null;
+
+  @override
+  List<String> get copyMimeTypes => const [];
+
+  @override
+  Future<IReadonlyVSDataTransfer?> Function(
+    ITextModel model,
+    List<Range> ranges,
+    IReadonlyVSDataTransfer dataTransfer,
+    CancellationToken token,
+  )?
+  get prepareDocumentPaste => null;
+
+  @override
+  ProviderResult<DocumentPasteEditsSession> provideDocumentPasteEdits(
+    ITextModel model,
+    List<Range> ranges,
+    IReadonlyVSDataTransfer dataTransfer,
+    DocumentPasteContext context,
+    CancellationToken token,
+  ) => null;
+
+  @override
+  Future<DocumentPasteEdit> Function(
+    DocumentPasteEdit edit,
+    CancellationToken token,
+  )?
+  get resolveDocumentPasteEdit => null;
+}
+
+/// Ways to drop that the editor disposes of when it needs them no longer.
+///
+/// A provider that has something to free then extends this class.
+class DocumentDropEditsSession(final List<DocumentDropEdit> edits)
+    implements IDisposable {
+  @override
+  void dispose() {}
+}
+
+/// See [DocumentDropEditProviderDefaults] for what a provider can leave out.
+abstract interface class IDocumentDropEditProvider {
+  /// The types of which one must be there for the provider to be asked. They
+  /// can be patterns, see [IReadonlyVSDataTransfer.matches]. Null means that
+  /// it is always asked.
+  List<String>? get dropMimeTypes;
+
+  ProviderResult<DocumentDropEditsSession> provideDocumentDropEdits(
+    ITextModel model,
+    Position position,
+    IReadonlyVSDataTransfer dataTransfer,
+    CancellationToken token,
+  );
+}
+
+mixin DocumentDropEditProviderDefaults implements IDocumentDropEditProvider {
+  @override
+  List<String>? get dropMimeTypes => null;
+}
 
 class const TokenizationSupportChangedEvent({
   required final List<String> changedLanguages,

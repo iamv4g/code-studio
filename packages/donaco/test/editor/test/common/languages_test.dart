@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:donaco/src/base/common/cancellation.dart';
+import 'package:donaco/src/base/common/data_transfer.dart';
 import 'package:donaco/src/base/common/event.dart';
 import 'package:donaco/src/base/common/hierarchical_kind.dart';
 import 'package:donaco/src/base/common/html_content.dart';
@@ -169,6 +170,30 @@ class _RangeFormatter
     ITextModel model,
     Range range,
     FormattingOptions options,
+    CancellationToken token,
+  ) => null;
+}
+
+class _Paste
+    with DocumentPasteEditProviderDefaults
+    implements IDocumentPasteEditProvider {
+  @override
+  List<String> get pasteMimeTypes => const ['text/html'];
+
+  @override
+  List<HierarchicalKind> get providedPasteEditKinds => const [
+    HierarchicalKind('html'),
+  ];
+}
+
+class _Drop
+    with DocumentDropEditProviderDefaults
+    implements IDocumentDropEditProvider {
+  @override
+  ProviderResult<DocumentDropEditsSession> provideDocumentDropEdits(
+    ITextModel model,
+    Position position,
+    IReadonlyVSDataTransfer dataTransfer,
     CancellationToken token,
   ) => null;
 }
@@ -827,6 +852,63 @@ void main() {
     expect((ranges.extensionId, ranges.displayName), (null, null));
     expect(ranges.provideDocumentRangesFormattingEdits, isNull);
     expect(const FormattingEdits([]).eol, isNull);
+  });
+
+  group('paste and drop', () {
+    test('both have the same edits, but a pasted one has a kind', () {
+      const paste = DocumentPasteEdit(
+        title: 'a',
+        kind: HierarchicalKind('html'),
+        handledMimeType: 'text/html',
+        yieldTo: [
+          DropYieldToKind(HierarchicalKind('text')),
+          DropYieldToMimeType('text/plain'),
+        ],
+        insertText: 'b',
+        insertAsSnippet: true,
+        additionalEdit: WorkspaceEdit([]),
+      );
+      const drop = DocumentDropEdit(title: 'a', insertText: 'b');
+      List<Object?> fields(DropOrPasteEdit edit) => [
+        edit.title,
+        edit.kind,
+        edit.handledMimeType,
+        [
+          for (final other in edit.yieldTo)
+            switch (other) {
+              DropYieldToKind(:final kind) => kind.value,
+              DropYieldToMimeType(:final mimeType) => mimeType,
+            },
+        ],
+        edit.insertText,
+        edit.insertAsSnippet,
+        edit.additionalEdit?.edits,
+      ];
+      expect(fields(paste), [
+        'a',
+        const HierarchicalKind('html'),
+        'text/html',
+        ['text', 'text/plain'],
+        'b',
+        true,
+        isEmpty,
+      ]);
+      expect(fields(drop), ['a', null, null, isEmpty, 'b', false, null]);
+      expect(const HierarchicalKind('html').contains(paste.kind), isTrue);
+      final pasteSession = DocumentPasteEditsSession(const [paste]);
+      expect(pasteSession.dispose, returnsNormally);
+      expect(DocumentDropEditsSession(const [drop]).dispose, returnsNormally);
+    });
+
+    test('a provider can leave out what is optional', () {
+      final IDocumentPasteEditProvider paste = _Paste();
+      expect(paste.id, isNull);
+      expect(paste.copyMimeTypes, isEmpty);
+      expect(paste.prepareDocumentPaste, isNull);
+      expect(paste.resolveDocumentPasteEdit, isNull);
+      final IDocumentDropEditProvider drop = _Drop();
+      expect(drop.dropMimeTypes, isNull);
+    });
   });
 
   test('a structural diff has the changes that it explains', () {

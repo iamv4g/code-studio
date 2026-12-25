@@ -25,6 +25,11 @@
  },
  "src/vs/base/common/charCode.ts": {},
  "src/vs/base/common/color.ts": {},
+ "src/vs/base/common/dataTransfer.ts": {
+  "IDataTransferFile": {"members":4,"methods":1,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "IDataTransferItem": {"members":4,"methods":2,"anonymous":2,"implementers":[],"pair":{},"others":{}},
+  "IReadonlyVSDataTransfer": {"members":5,"methods":4,"anonymous":0,"implementers":["VSDataTransfer"],"pair":{},"others":{}}
+ },
  "src/vs/base/common/equals.ts": {
   "IEquatable": {"members":1,"methods":1,"anonymous":0,"implementers":["TextReplacement"],"pair":{},"others":{}}
  },

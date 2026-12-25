@@ -101,3 +101,5 @@
 - **`CodeAction.diagnostics` are the ranges of the markers**, because the light bulb reads nothing else of them. When `markers.ts` is ported, its marker can be a `Range`, as it is in upstream.
 - **`CodeAction` does not change.** The item that has the action takes a copy, with the edit that `resolveCodeAction` finds, or with the markers for "fix all".
 - **`HierarchicalKind` is an extension type over its text**, so that `==` compares the text, for which upstream has `equals`. `append` takes one part, which can have dots.
+- **What is pasted and what is dropped have one base, `DropOrPasteEdit`**, because `edit.ts` treats them alike. Only a pasted edit must have a kind. `yieldTo` has `DropYieldToKind`s and `DropYieldToMimeType`s, which upstream tells apart by the member they have.
+- **`copyPasteController.ts` writes the text that `resolveDocumentPasteEdit` finds into the edit.** It made that edit itself as a copy, together with the provider. Its port keeps what was found beside the edit, which does not change here.
