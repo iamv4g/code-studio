@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'char_code.dart';
 import 'extpath.dart';
@@ -118,6 +117,9 @@ List<String> splitGlobAware(String pattern, String separator) {
 
 // Patterns for which a comparison of texts is enough
 final _anyFileWithEnd = RegExp(r'^\*\*/\*\.[\w.-]+$'); // **/*.something
+final _anyFileWithOneEnd = RegExp(
+  r'^\*\*/\*\.\{([\w.-]+(,[\w.-]+)*)\}$', // **/*.{something,else}
+);
 final _anyWithName = RegExp(r'^\*\*/([\w.-]+)/?$'); // **/something
 final _severalOfThese = RegExp(
   // {**/*.something,**/*.else} or {**/package.json,**/project.json}
@@ -149,6 +151,12 @@ _Matcher _parse(String pattern, {required bool ignoreCase}) {
   if (_anyFileWithEnd.hasMatch(pattern)) {
     final end = pattern.substring('**/*'.length);
     return (path) => endsWith(path, end);
+  }
+  // Upstream has an expression for these, and so a limit for their length.
+  if (_anyFileWithOneEnd.firstMatch(pattern) case final match?
+      when pattern.length < _Program._maxLength ~/ 4) {
+    final ends = [for (final end in match[1]!.split(',')) '.$end'];
+    return (path) => ends.any((end) => endsWith(path, end));
   }
   if (_anyWithName.firstMatch(pattern) case final match?) {
     final name = match[1]!;
@@ -283,9 +291,10 @@ enum _Op {
 /// A pattern as a list of instructions.
 ///
 /// [matches] follows all ways through them at the same time, one character of
-/// the path after the other. So it takes at most as many steps as the path has
-/// characters times the instructions, where a regular expression that goes back
-/// and tries the next way can take a time that nobody waits for.
+/// the path after the other. A regular expression that goes back and tries the
+/// next way can take a time that nobody waits for. The places that it reaches
+/// together are a [_State], which remembers the state after each character, so
+/// that the next path only looks it up.
 class _Program._({required final bool _ignoreCase}) {
   /// Upstream makes a regular expression of the pattern and gives up when it is
   /// longer than this.
@@ -499,72 +508,117 @@ class _Program._({required final bool _ignoreCase}) {
   static int _lengthOf(int code) =>
       RegExp.escape(String.fromCharCode(code)).length;
 
-  bool matches(String path) {
-    final count = _ops.length;
-    // The instructions that wait for the next character, and for each
-    // instruction the last step in which it was reached
-    var waiting = Uint16List(count);
-    var next = Uint16List(count);
-    final reachedIn = Uint32List(count);
+  /// The states that were needed so far, by their places.
+  final Map<String, _State> _states = {};
+  _State? _start;
 
-    var step = 1;
-    var length = _reach(0, step, waiting, 0, reachedIn);
-    for (final code in path.codeUnits) {
-      step++;
-      final folded = _ignoreCase ? _foldCase(code) : code;
-      var nextLength = 0;
-      for (var i = 0; i < length; i++) {
-        final place = waiting[i];
-        final fits = switch (_ops[place]) {
-          .character => _arguments[place] == folded,
-          .separator => _isSeparator(code),
-          .nameCharacter => !_isSeparator(code),
-          .lineCharacter =>
-            code != CharCode.lineFeed &&
-                code != CharCode.carriageReturn &&
-                code != CharCode.lineSeparator &&
-                code != CharCode.paragraphSeparator,
-          .anyCharacter => true,
-          .characterClass => _classes[_arguments[place]].contains(folded),
-          .split || .jump || .end => false,
-        };
-        if (fits) {
-          nextLength = _reach(place + 1, step, next, nextLength, reachedIn);
-        }
-      }
-      if (nextLength == 0) {
+  /// How many steps the states know.
+  int _knownSteps = 0;
+
+  /// With more the program forgets all states and starts again, because some
+  /// patterns have very many. Usual ones have some hundred steps.
+  static const _maxKnownSteps = 4096;
+
+  bool matches(String path) {
+    var state = _start ??= _createStart();
+    for (var i = 0; i < path.length; i++) {
+      final code = path.codeUnitAt(i);
+      state =
+          (code < 128 ? state.ascii[code] : state.others[code]) ??
+          _addStep(state, code);
+      if (state.places.isEmpty) {
         return false;
       }
-      (waiting, next) = (next, waiting);
-      length = nextLength;
     }
-    return reachedIn[count - 1] == step;
+    return state.isEnd;
   }
 
-  /// Adds the instruction at [place] to those in [waiting], or if it takes no
-  /// character those that it leads to. Returns the new length.
-  int _reach(
-    int place,
-    int step,
-    Uint16List waiting,
-    int length,
-    Uint32List reachedIn,
-  ) {
-    while (reachedIn[place] != step) {
-      reachedIn[place] = step;
+  _State _createStart() {
+    final places = <int>{};
+    _reach(0, places);
+    return _stateOf(places);
+  }
+
+  _State _addStep(_State state, int code) {
+    if (_knownSteps == _maxKnownSteps) {
+      _states.clear();
+      _start = null;
+      _knownSteps = 0;
+    }
+    _knownSteps++;
+    final places = <int>{};
+    for (final place in state.places) {
+      if (_fits(place, code)) {
+        _reach(place + 1, places);
+      }
+    }
+    final next = _stateOf(places);
+    if (code < 128) {
+      state.ascii[code] = next;
+    } else {
+      state.others[code] = next;
+    }
+    return next;
+  }
+
+  _State _stateOf(Set<int> reached) {
+    final places = [
+      for (final place in reached)
+        if (_ops[place] != .split && _ops[place] != .jump) place,
+    ]..sort();
+    return _states[String.fromCharCodes(places)] ??= _State(
+      places,
+      isEnd: places.isNotEmpty && _ops[places.last] == .end,
+    );
+  }
+
+  /// Whether the instruction at [place] takes the character [code].
+  bool _fits(int place, int code) => switch (_ops[place]) {
+    .character => _arguments[place] == (_ignoreCase ? _foldCase(code) : code),
+    .separator => _isSeparator(code),
+    .nameCharacter => !_isSeparator(code),
+    .lineCharacter =>
+      code != CharCode.lineFeed &&
+          code != CharCode.carriageReturn &&
+          code != CharCode.lineSeparator &&
+          code != CharCode.paragraphSeparator,
+    .anyCharacter => true,
+    .characterClass => _classes[_arguments[place]].contains(
+      _ignoreCase ? _foldCase(code) : code,
+    ),
+    .split || .jump || .end => false,
+  };
+
+  /// Adds the instruction at [place] to [places], and if it takes no character
+  /// also those that it leads to.
+  void _reach(int place, Set<int> places) {
+    while (places.add(place)) {
       switch (_ops[place]) {
         case .jump:
           place = _arguments[place];
         case .split:
-          length = _reach(place + 1, step, waiting, length, reachedIn);
+          _reach(place + 1, places);
           place = _arguments[place];
         default:
-          waiting[length] = place;
-          return length + 1;
+          return;
       }
     }
-    return length;
   }
+}
+
+/// All places in a [_Program] that some way through it reaches with the same
+/// text.
+class _State(
+  /// The instructions that wait for the next character, in their order. Without
+  /// any no longer text matches.
+  final List<int> places, {
+
+  /// Whether the text matches.
+  required final bool isEnd,
+}) {
+  /// Where a character leads, as far as it was asked.
+  final List<_State?> ascii = List.filled(128, null);
+  late final Map<int, _State> others = {};
 }
 
 /// The characters between `[` and `]`.

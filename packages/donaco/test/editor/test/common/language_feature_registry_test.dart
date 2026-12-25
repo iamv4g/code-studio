@@ -144,6 +144,23 @@ void main() {
       expect(registry.ordered(model), ['all models', 'usual']);
     });
 
+    test('answers for many texts in turn', () {
+      final registry = createRegistry({
+        for (var i = 0; i < 20; i++)
+          '$i': LanguageFilter(pattern: GlobPattern('/x/$i')),
+      });
+      for (final _ in [1, 2, 3]) {
+        for (var i = 0; i < 20; i++) {
+          expect(registry.ordered(_Model('file:///x/$i', 'a')), ['$i']);
+        }
+      }
+      final one = _Model('file:///x/1', 'a');
+      final two = _Model('file:///x/2', 'a');
+      final first = registry.ordered(one);
+      expect(registry.ordered(two), ['2']);
+      expect(registry.ordered(one), same(first));
+    });
+
     test('sees another language of the same text', () {
       final registry = createRegistry(const {
         'a': LanguageFilter(language: 'a'),

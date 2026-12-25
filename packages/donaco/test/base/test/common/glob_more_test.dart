@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:donaco/src/base/common/glob.dart';
 import 'package:donaco/src/base/common/platform.dart';
 import 'package:test/test.dart';
@@ -104,12 +106,57 @@ void main() {
       });
     });
 
+    test('one of several ends', () {
+      check(ignoreCase: false, {
+        ('**/*.{ts,d.js}', 'a/b.ts'): true,
+        ('**/*.{ts,d.js}', '.ts'): true,
+        ('**/*.{ts,d.js}', 'a/ts'): false,
+        ('**/*.{ts,d.js}', 'b.d.js'): true,
+        ('**/*.{ts,d.js}', 'b.js'): false,
+        ('**/*.{ts,d.js}', 'b.TS'): false,
+        ('**/*.{${'a,' * 3000}ts}', 'b.ts'): true,
+        ('**/*.{${'a,' * 4100}ts}', 'b.ts'): false,
+      });
+      check(ignoreCase: true, {
+        ('**/*.{ts,js}', 'b.TS'): true,
+        ('**/*.{ts,js}', 'b.T'): false,
+      });
+    });
+
     test('several ** in a deep path take no time', () {
       final path = '/${'a/' * 2000}b';
       final pattern = GlobPattern('**/a/**/a/**/a/**/a/**/a/**/c*');
       final watch = Stopwatch()..start();
       expect(pattern.matches(path), isFalse);
       expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('a pattern with very many states', () {
+      // After each a another place can be the right one.
+      final pattern = GlobPattern('*a${'?' * 12}b');
+      final expression = RegExp('a.{12}b\$');
+      final random = Random(1);
+      var matching = 0;
+      for (var i = 0; i < 300; i++) {
+        final path = [for (var j = 0; j < 100; j++) 'aab'[random.nextInt(3)]]
+            .join();
+        final expected = expression.hasMatch(path);
+        expect(pattern.matches(path), expected, reason: path);
+        matching += expected ? 1 : 0;
+      }
+      expect(matching, inInclusiveRange(30, 270));
+    });
+
+    test('a path with very many different characters', () {
+      final path = String.fromCharCodes([
+        for (var code = 0x4e00; code < 0x4e00 + 10000; code++) code,
+      ]);
+      final pattern = GlobPattern('*\u4e01*z');
+      for (final _ in [1, 2]) {
+        expect(pattern.matches(path), isFalse);
+        expect(pattern.matches('${path}z'), isTrue);
+        expect(pattern.matches('${path.substring(2)}z'), isFalse);
+      }
     });
 
     test('the base', () {

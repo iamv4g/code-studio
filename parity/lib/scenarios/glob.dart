@@ -102,14 +102,15 @@ class GlobScenario extends Scenario {
         final word = _pick(rng, words);
         final other = _pick(rng, words);
         final folders = _folders(rng);
-        return switch (rng.below(8)) {
+        return switch (rng.below(9)) {
           0 => ('**/*.$word', '$folders$other.$word'),
           1 => ('**/$word/', '$folders$word'),
           2 => ('{**/$other,**/*.$word,**/x/}', '$folders$other.$word'),
           3 => ('{**/$other,**/$word/}', '$folders$word'),
           4 => ('**/$other/$word', '$folders$other${_separator(rng)}$word'),
           5 => ('$other/$word/', '$other${_separator(rng)}$word'),
-          6 => ('$other/$word/ x', '$other${_separator(rng)}$word\\ x'),
+          6 => ('**/*.{$other,$word}', '$folders$other.$word'),
+          7 => ('$other/$word/ x', '$other${_separator(rng)}$word\\ x'),
           _ => ('{$other/$word,( \\$word/}', '( \\$word'),
         };
       case 3:

@@ -1,4 +1,4 @@
-import 'dart:collection';
+import 'dart:math' as math;
 
 import '../../base/common/event.dart';
 import '../../base/common/lifecycle.dart';
@@ -11,21 +11,25 @@ typedef NotebookInfoResolver = NotebookInfo? Function(ResourceUri uri);
 
 class _Entry<T>(final LanguageSelector selector, final T provider);
 
-/// The question for which the providers were put in order last.
-class _Candidate(
+/// All on which the providers for a text and their order depend.
+class _Question(
   final ResourceUri uri,
   final String languageId, {
   required final bool isSynchronized,
   required final NotebookInfo? notebook,
   required final bool recursive,
 }) {
-  bool hasSameAnswerAs(_Candidate other) =>
+  bool isSameAs(_Question other) =>
       recursive == other.recursive &&
       isSynchronized == other.isSynchronized &&
       languageId == other.languageId &&
       uri == other.uri &&
       notebook?.type == other.notebook?.type &&
       notebook?.uri == other.notebook?.uri;
+}
+
+class _Answer<T>(final _Question question, final List<List<T>> groups) {
+  final List<T> ordered = .unmodifiable(groups.expand((group) => group));
 }
 
 /// The providers of one feature, such as completion, for all languages.
@@ -35,10 +39,9 @@ class LanguageFeatureRegistry<T>([
   /// In the order of their registration.
   final List<_Entry<T>> _entries = [];
 
-  /// The groups for [_lastCandidate].
-  List<List<T>> _groups = const [];
-  List<T> _ordered = const [];
-  _Candidate? _lastCandidate;
+  /// Some answers since something changed, and the one that was given last.
+  final List<_Answer<T>> _answers = [];
+  _Answer<T>? _lastAnswer;
 
   final _onDidChange = Emitter<int>();
 
@@ -52,13 +55,19 @@ class LanguageFeatureRegistry<T>([
     _didChange();
 
     return toDisposable(() {
-      _entries.remove(entry);
+      // Often one of the last
+      _entries.removeAt(
+        _entries.lastIndexWhere((other) => identical(other, entry)),
+      );
       _didChange();
     });
   }
 
   void _didChange() {
-    _lastCandidate = null;
+    if (_lastAnswer != null) {
+      _lastAnswer = null;
+      _answers.clear();
+    }
     _onDidChange.fire(_entries.length);
   }
 
@@ -83,20 +92,16 @@ class LanguageFeatureRegistry<T>([
   /// are left out instead: an exclusive provider asks so for the others.
   ///
   /// Nobody can change the list, and later registrations do not either.
-  List<T> ordered(ITextModel model, {bool recursive = false}) {
-    _update(model, recursive: recursive);
-    return _ordered;
-  }
+  List<T> ordered(ITextModel model, {bool recursive = false}) =>
+      _answerFor(model, recursive: recursive).ordered;
 
   /// The providers for [model] in the order of [ordered], with those of the
   /// same score in one list.
-  List<List<T>> orderedGroups(ITextModel model) {
-    _update(model, recursive: false);
-    return _groups;
-  }
+  List<List<T>> orderedGroups(ITextModel model) =>
+      _answerFor(model, recursive: false).groups;
 
-  void _update(ITextModel model, {required bool recursive}) {
-    final candidate = _Candidate(
+  _Answer<T> _answerFor(ITextModel model, {required bool recursive}) {
+    final question = _Question(
       model.uri,
       model.languageId,
       isSynchronized: shouldSynchronizeModel(model),
@@ -105,43 +110,63 @@ class LanguageFeatureRegistry<T>([
       notebook: _notebookInfoResolver?.call(model.uri),
       recursive: recursive,
     );
-    if (_lastCandidate?.hasSameAnswerAs(candidate) ?? false) {
-      // nothing has changed
-      return;
+    if (_lastAnswer case final answer?
+        when answer.question.isSameAs(question)) {
+      return answer;
     }
+    for (final answer in _answers) {
+      if (answer.question.isSameAs(question)) {
+        return _lastAnswer = answer;
+      }
+    }
+    if (_answers.length == _kKeptAnswers) {
+      _answers.removeAt(0);
+    }
+    final answer = _Answer(question, _findGroups(question));
+    _answers.add(answer);
+    return _lastAnswer = answer;
+  }
 
-    // The scores from the highest to the lowest
-    final byScore = SplayTreeMap<int, List<_Entry<T>>>((a, b) => b - a);
-    for (final entry in _entries.reversed) {
-      var score = entry.selector.score(
-        candidate.uri,
-        candidate.languageId,
-        isSynchronized: candidate.isSynchronized,
-        notebook: candidate.notebook,
-      );
-      if (score > 0 && entry.selector.isExclusive) {
-        score = recursive ? 0 : _kExclusiveScore;
-      }
-      if (score > 0) {
-        (byScore[score] ??= []).add(entry);
-      }
-    }
-    final groups = [
-      ?byScore[_kExclusiveScore],
-      if (!byScore.containsKey(_kExclusiveScore)) ...byScore.values,
+  List<List<T>> _findGroups(_Question question) {
+    // The last registered comes first.
+    final entries = _entries.reversed.toList();
+    final scores = [
+      for (final _Entry(:selector) in entries)
+        switch (selector.score(
+          question.uri,
+          question.languageId,
+          isSynchronized: question.isSynchronized,
+          notebook: question.notebook,
+        )) {
+          > 0 when selector.isExclusive =>
+            question.recursive ? 0 : _kExclusiveScore,
+          final score => score,
+        },
     ];
-    _groups = .unmodifiable([
-      for (final group in groups)
-        List<T>.unmodifiable([
+
+    final groups = <List<T>>[];
+    var score = scores.fold(0, math.max);
+    while (score > 0) {
+      groups.add(
+        .unmodifiable([
           for (final isBuiltin in const [false, true])
-            for (final entry in group)
-              if (entry.selector.isBuiltin == isBuiltin) entry.provider,
+            for (final (index, entry) in entries.indexed)
+              if (scores[index] == score &&
+                  entry.selector.isBuiltin == isBuiltin)
+                entry.provider,
         ]),
-    ]);
-    _ordered = .unmodifiable(_groups.expand((group) => group));
-    _lastCandidate = candidate;
+      );
+      if (score == _kExclusiveScore) {
+        break;
+      }
+      score = scores.where((other) => other < score).fold(0, math.max);
+    }
+    return .unmodifiable(groups);
   }
 }
 
 /// More than any selector gives.
 const _kExclusiveScore = 1000;
+
+/// Some more than the texts that are usually visible at the same time.
+const _kKeptAnswers = 8;
