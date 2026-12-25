@@ -119,7 +119,7 @@ class _Computation(
   /// Gets the changes of characters before they are made readable.
   final List<RangeMapping>? _rawChanges,
 ) {
-  bool _hitTimeout = false;
+  late bool _hitTimeout;
 
   LinesDiff compute({
     required bool dontAssertLines,
@@ -196,7 +196,11 @@ class _Computation(
         ? _computeMoves(changes, originalHashes, modifiedHashes)
         : const <MovedText>[];
 
-    assertFn(() => changes.every(_isValid));
+    assertFn(
+      () => changes.every(
+        (change) => isInTexts(change, _originalLines, _modifiedLines),
+      ),
+    );
     return LinesDiff(changes, moves, hitTimeout: _hitTimeout);
   }
 
@@ -327,7 +331,7 @@ class _Computation(
     if (rawChanges != null) {
       // The small-slice display algorithm favors consecutive matches over the
       // longest common subsequence.
-      final rawResult = useDynamicProgramming && !result.hitTimeout
+      final rawResult = useDynamicProgramming
           ? computeMyersDiff(slice1, slice2, timeout: _timeout)
           : result;
       _hitTimeout |= rawResult.hitTimeout;
@@ -363,27 +367,32 @@ class _Computation(
     _hitTimeout |= !_timeout.isValid;
     return [for (final diff in diffs) toRanges(diff)];
   }
+}
 
-  bool _isValid(DetailedLineRangeMapping change) {
-    bool isPosition(Position position, List<String> lines) =>
-        position.lineNumber >= 1 &&
-        position.lineNumber <= lines.length &&
-        position.column >= 1 &&
-        position.column <= lines[position.lineNumber - 1].length + 1;
-    bool isRange(Range range, List<String> lines) =>
-        isPosition(range.startPosition, lines) &&
-        isPosition(range.endPosition, lines);
-    // A LineRange never ends before its start.
-    bool areLines(LineRange range, List<String> lines) =>
-        range.startLineNumber >= 1 &&
-        range.endLineNumberExclusive <= lines.length + 1;
+/// Whether all positions of [change] exist in the two texts.
+bool isInTexts(
+  DetailedLineRangeMapping change,
+  List<String> originalLines,
+  List<String> modifiedLines,
+) {
+  bool isPosition(Position position, List<String> lines) =>
+      position.lineNumber >= 1 &&
+      position.lineNumber <= lines.length &&
+      position.column >= 1 &&
+      position.column <= lines[position.lineNumber - 1].length + 1;
+  bool isRange(Range range, List<String> lines) =>
+      isPosition(range.startPosition, lines) &&
+      isPosition(range.endPosition, lines);
+  // A LineRange never ends before its start.
+  bool areLines(LineRange range, List<String> lines) =>
+      range.startLineNumber >= 1 &&
+      range.endLineNumberExclusive <= lines.length + 1;
 
-    return change.innerChanges!.every(
-          (c) =>
-              isRange(c.originalRange, _originalLines) &&
-              isRange(c.modifiedRange, _modifiedLines),
-        ) &&
-        areLines(change.original, _originalLines) &&
-        areLines(change.modified, _modifiedLines);
-  }
+  return change.innerChanges!.every(
+        (c) =>
+            isRange(c.originalRange, originalLines) &&
+            isRange(c.modifiedRange, modifiedLines),
+      ) &&
+      areLines(change.original, originalLines) &&
+      areLines(change.modified, modifiedLines);
 }

@@ -210,6 +210,25 @@ void main() {
     });
 
     // Our own.
+    test('a word has letters and digits', () {
+      for (final inside in ['a', 'z', 'A', 'Z', '0', '9']) {
+        final sequence = _characters('-$inside-');
+        expect('${sequence.findWordContaining(1)}', '[1, 2)', reason: inside);
+      }
+      for (final outside in ['`', '{', '@', '[', '/', ':']) {
+        final sequence = _characters('-$outside-');
+        expect(sequence.findWordContaining(1), null, reason: outside);
+      }
+    });
+
+    test('a sub-word begins at each letter from A to Z', () {
+      for (final upper in ['A', 'Z']) {
+        final sequence = _characters('ab${upper}c');
+        expect('${sequence.findSubWordContaining(0)}', '[0, 2)', reason: upper);
+        expect('${sequence.findSubWordContaining(3)}', '[2, 4)', reason: upper);
+      }
+    });
+
     test('a capital letter belongs to the sub-word that it begins', () {
       final sequence = LinesSliceCharSequence(
         ['fooBar XY1'],
@@ -357,6 +376,54 @@ Map<String, List<String>> _readExcused(''';
     ]);
   });
 
+  test('whitespace after the first character is not at the end of a line', () {
+    final diff = const PackageLinesDiffComputer().computeDiff(
+      ['a b'],
+      ['a  b'],
+      const LinesDiffComputerOptions(
+        ignoreTrimWhitespace: true,
+        computeMoves: false,
+      ),
+    );
+    expect(_format(diff), ['{[1,2)->[1,2)} {[1,2 -> 1,2]->[1,2 -> 1,3]}']);
+  });
+
+  test('a change is in the texts when all its positions are', () {
+    const original = ['ab', 'c'];
+    const modified = ['d', 'ef', 'g'];
+    bool isValid(LineRange lines1, LineRange lines2, Range r1, Range r2) =>
+        isInTexts(
+          DetailedLineRangeMapping(lines1, lines2, [RangeMapping(r1, r2)]),
+          original,
+          modified,
+        );
+    final all1 = LineRange(1, 3), all2 = LineRange(1, 4);
+    const chars1 = Range(1, 1, 2, 2), chars2 = Range(1, 1, 3, 2);
+    expect(isValid(all1, all2, chars1, chars2), true);
+    expect(isValid(LineRange(0, 3), all2, chars1, chars2), false);
+    expect(isValid(LineRange(1, 4), all2, chars1, chars2), false);
+    expect(isValid(all1, LineRange(0, 4), chars1, chars2), false);
+    expect(isValid(all1, LineRange(1, 5), chars1, chars2), false);
+    for (final wrong in const [
+      Range(0, 1, 2, 2),
+      Range(1, 0, 2, 2),
+      Range(1, 4, 2, 2),
+      Range(1, 1, 2, 3),
+      Range(1, 1, 3, 1),
+    ]) {
+      expect(isValid(all1, all2, wrong, chars2), false, reason: '$wrong');
+    }
+    for (final wrong in const [
+      Range(0, 1, 3, 2),
+      Range(1, 0, 3, 2),
+      Range(1, 3, 3, 2),
+      Range(1, 1, 3, 3),
+      Range(1, 1, 4, 1),
+    ]) {
+      expect(isValid(all1, all2, chars1, wrong), false, reason: '$wrong');
+    }
+  });
+
   test('two texts without any line are equal', () {
     final diff = const DefaultLinesDiffComputer().computeDiff(
       [],
@@ -491,16 +558,52 @@ Map<String, List<String>> _readExcused(''';
     });
 
     test('go on over a similar line only up to 300 characters', () {
-      for (final (length, isSimilar) in [(300, true), (301, false)]) {
-        final long = 'x' * (length - 5);
+      String line(int length, String end) => 'x' * (length - 5) + end * 5;
+      for (final (length1, length2) in [
+        (300, 300),
+        (300, 301),
+        (301, 300),
+        (301, 301),
+      ]) {
         final result = moves(
-          [...block, '$long.....', ...between, 'end'],
-          ['new', ...between, 'other', ...block, '$long,,,,,', 'end'],
+          [...block, line(length1, '.'), ...between, 'end'],
+          ['new', ...between, 'other', ...block, line(length2, ','), 'end'],
         );
         expect(result, [
-          isSimilar ? '{[1,5)->[33,37)}' : '{[1,4)->[33,36)}',
-        ], reason: '$length');
+          length1 == 301 && length2 == 301
+              ? '{[1,4)->[33,36)}'
+              : '{[1,5)->[33,37)}',
+        ], reason: '$length1 and $length2');
       }
+    });
+
+    // The lines after the block are the same in both texts, and similar lines
+    // follow the other block. The move goes on up to the end of them.
+    const after = [
+      'unchanged line one',
+      'unchanged line two',
+      'unchanged line three',
+      'unchanged line four',
+    ];
+    final similar = [for (final line in after) '$line!'];
+
+    test('can end where the change begins that has their other side', () {
+      final first = [...block, ...after, 'end'];
+      final second = [...after, ...block, ...similar, 'end'];
+      expect(moves(first, second), ['{[1,8)->[5,12)}']);
+      expect(moves(second, first), ['{[5,12)->[1,8)}']);
+    });
+
+    test('do not contain the empty line at the end', () {
+      final diff = const PackageLinesDiffComputer().computeDiff(
+        [...block, ...after, ''],
+        [...after, ...block, ...similar],
+        const LinesDiffComputerOptions(
+          ignoreTrimWhitespace: false,
+          computeMoves: true,
+        ),
+      );
+      expect('${diff.moves.single.lineRangeMapping}', '{[1,8)->[5,12)}');
     });
   });
 
@@ -561,6 +664,12 @@ Map<String, List<String>> _readExcused(''';
     });
   });
 }
+
+LinesSliceCharSequence _characters(String line) => LinesSliceCharSequence(
+  [line],
+  Range(1, 1, 1, line.length + 1),
+  considerWhitespaceChanges: true,
+);
 
 final _expired = DefaultLinesDiffComputer(createTimeout: (_) => _Expired());
 

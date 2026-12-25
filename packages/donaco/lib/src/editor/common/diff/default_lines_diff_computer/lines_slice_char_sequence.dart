@@ -177,7 +177,7 @@ class LinesSliceCharSequence._(
     int offset,
     bool Function(int charCode) isInside,
   ) {
-    if (last != null && last.start < offset && offset < last.endExclusive) {
+    if (last != null && last.contains(offset)) {
       return last;
     }
     if (offset < 0 ||

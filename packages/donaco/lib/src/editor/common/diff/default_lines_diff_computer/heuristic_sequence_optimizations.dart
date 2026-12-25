@@ -134,15 +134,26 @@ List<SequenceDiff> _shiftSequenceDiffs(
 ) {
   final result = <SequenceDiff>[];
   for (final (i, diff) in sequenceDiffs.indexed) {
-    // don't touch previous or next!
-    final start = i == 0 ? OffsetPair.zero : result.last.endExclusives.delta(1);
-    final end = i == sequenceDiffs.length - 1
-        ? OffsetPair(sequence1.elements.length, sequence2.elements.length)
-        : sequenceDiffs[i + 1].starts.delta(-1);
+    // The elements between two diffs are equal, so that there are as many of
+    // them in both sequences. One of them stays, so that the diffs do not touch.
+    final maxBefore = i == 0
+        ? diff.seq1Range.start
+        : diff.seq1Range.start - result.last.seq1Range.endExclusive - 1;
+    // The others already are as far to the right as they can be, see
+    // _joinSequenceDiffsByShifting.
+    final maxAfter = i == sequenceDiffs.length - 1
+        ? sequence1.elements.length - diff.seq1Range.endExclusive
+        : 0;
 
     if (diff.seq1Range.isEmpty) {
       result.add(
-        _shiftDiffToBetterPosition(diff, sequence1, sequence2, start, end),
+        _shiftDiffToBetterPosition(
+          diff,
+          sequence1,
+          sequence2,
+          maxBefore,
+          maxAfter,
+        ),
       );
     } else if (diff.seq2Range.isEmpty) {
       result.add(
@@ -150,8 +161,8 @@ List<SequenceDiff> _shiftSequenceDiffs(
           diff.swap(),
           sequence2,
           sequence1,
-          OffsetPair(start.offset2, start.offset1),
-          OffsetPair(end.offset2, end.offset1),
+          maxBefore,
+          maxAfter,
         ).swap(),
       );
     } else {
@@ -161,32 +172,27 @@ List<SequenceDiff> _shiftSequenceDiffs(
   return result;
 }
 
-/// Moves [diff], which is empty in [sequence1], between [start] and [end].
+/// Moves [diff], which is empty in [sequence1], by at most [maxBefore] elements
+/// back or [maxAfter] forward.
 SequenceDiff _shiftDiffToBetterPosition(
   SequenceDiff diff,
   ISequence sequence1,
   ISequence sequence2,
-  OffsetPair start,
-  OffsetPair end,
+  int maxBefore,
+  int maxAfter,
 ) {
   const maxShiftLimit = 100; // To prevent performance issues
   final offset1 = diff.seq1Range.start;
   final OffsetRange(start: start2, endExclusive: end2) = diff.seq2Range;
 
-  final maxBefore = math.min(
-    math.min(offset1 - start.offset1, start2 - start.offset2),
-    maxShiftLimit - 1,
-  );
+  maxBefore = math.min(maxBefore, maxShiftLimit - 1);
   var before = 0;
   while (before < maxBefore &&
       sequence2.isStronglyEqual(start2 - before - 1, end2 - before - 1)) {
     before++;
   }
 
-  final maxAfter = math.min(
-    math.min(end.offset1 - offset1, end.offset2 - end2),
-    maxShiftLimit,
-  );
+  maxAfter = math.min(maxAfter, maxShiftLimit);
   var after = 0;
   while (after < maxAfter &&
       sequence2.isStronglyEqual(start2 + after, end2 + after)) {
@@ -198,28 +204,28 @@ SequenceDiff _shiftDiffToBetterPosition(
   }
 
   // find best scored delta
-  var bestDelta = 0;
-  var bestScore = -1;
-  for (var delta = -before; delta <= after; delta++) {
-    final score =
-        sequence1.getBoundaryScore(offset1 + delta) +
-        sequence2.getBoundaryScore(start2 + delta) +
-        sequence2.getBoundaryScore(end2 + delta);
-    if (score > bestScore) {
-      bestScore = score;
+  int score(int delta) =>
+      sequence1.getBoundaryScore(offset1 + delta) +
+      sequence2.getBoundaryScore(start2 + delta) +
+      sequence2.getBoundaryScore(end2 + delta);
+  var bestDelta = -before;
+  var bestScore = score(bestDelta);
+  for (var delta = bestDelta + 1; delta <= after; delta++) {
+    final deltaScore = score(delta);
+    if (deltaScore > bestScore) {
+      bestScore = deltaScore;
       bestDelta = delta;
     }
   }
   return diff.delta(bestDelta);
 }
 
-/// Joins the diffs with at most two elements between them.
+/// Joins the diffs with at most two elements between them. These are equal, so
+/// that there are as many of them in both sequences.
 List<SequenceDiff> removeShortMatches(List<SequenceDiff> sequenceDiffs) =>
     _joinWhere(
       sequenceDiffs,
-      (last, next) =>
-          next.seq1Range.start - last.seq1Range.endExclusive <= 2 ||
-          next.seq2Range.start - last.seq2Range.endExclusive <= 2,
+      (last, next) => next.seq1Range.start - last.seq1Range.endExclusive <= 2,
     );
 
 /// Joins each diff with the result before it when [shouldJoin].
@@ -256,10 +262,12 @@ List<SequenceDiff> extendDiffsToEntireWordIfAppropriate(
   // The first of the mappings that are left.
   var nextIndex = 0;
   final additional = <SequenceDiff>[];
-  var lastPoint = OffsetPair.zero;
+  // The end of the last word in the first sequence. When it is inside of an equal
+  // part, the word in the second sequence ends at the same place.
+  var lastEnd = 0;
 
   void scanWord(OffsetPair pair, SequenceDiff equalMapping) {
-    if (pair.offset1 < lastPoint.offset1 || pair.offset2 < lastPoint.offset2) {
+    if (pair.offset1 < lastEnd) {
       return;
     }
 
@@ -302,7 +310,7 @@ List<SequenceDiff> extendDiffsToEntireWordIfAppropriate(
     if (force && equalChars < chars || equalChars * 3 < chars * 2) {
       additional.add(word);
     }
-    lastPoint = word.endExclusives;
+    lastEnd = word.seq1Range.endExclusive;
   }
 
   while (nextIndex < equalMappings.length && timeout.isValid) {

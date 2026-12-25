@@ -16,6 +16,9 @@ void main() {
       checksum = _add(checksum, bits.getUint32(0), bits.getUint32(4));
     }
     expect(checksum, 148435243);
+    // Next to the place where the formula takes the next power of two.
+    expect(naturalLogarithm(189812244), 19.06154595206996);
+    expect(naturalLogarithm(1518497418), 21.140987142086434);
   });
 
   test('the score of a line', () {

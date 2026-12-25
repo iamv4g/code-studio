@@ -82,8 +82,8 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **To draw very long lines as HTML, on the web,** 2.6 times as long: 37 ms for 50 lines of 10000 characters, where a third is for the parts. Shorter lines take 0.8 to 1.2 times as long. It has no profile yet. It concerns the view for the web, which comes later. On the VM the HTML takes up to 2.2 times as long, but no view draws HTML there.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
-- **The diff of one very long line, on the web:** 1.4 times as long as the wasm, 0.7 ms instead of 0.5 for 13000 characters with 40 changed words. Upstream's own `advanced` takes 7 ms. No profile yet.
-- **A diff in which much has changed, on the web:** 1.04 to 1.12 times as long as the wasm, with 20% of the lines changed or all of 300 lines different. Ahead of time it takes 0.88 to 0.96 times as long.
+- **The diff of one very long line, on the web:** 1.5 times as long as the wasm, 0.8 ms instead of 0.5 for 13000 characters with 40 changed words. Upstream's own `advanced` takes 7 ms. No profile yet.
+- **A diff in which much has changed, on the web:** 1.08 times as long as the wasm with 300 lines that are all different, and as long with 20% of 1000 or 10000 lines changed. Ahead of time it takes 0.88 to 0.95 times as long.
 
 ## Measurements
 
@@ -577,39 +577,39 @@ Before, each line asked three times whether the text is short enough for a tree,
 
 ### The comparison of two texts
 
-`diff` and `diff_algorithms`, three runs on 2026-12-25 on an Apple M1, medians, load 1 to 2. A diff ignores the whitespace, as the setting does.
+`diff` on 2026-12-26 with a load of 2 to 4, and `diff_algorithms` on 2026-12-25 with 1 to 2, three runs on an Apple M1, medians. A diff ignores the whitespace, as the setting does.
 
 The default diff in µs, against the wasm of `@vscode/diff` in Node. A web worker of VS Code runs the same wasm.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines, 1% changed | 153 | 76.6 | 86.4 | 0.50 | 0.56 |
-| 100 lines, 20% changed | 302 | 227 | 272 | 0.75 | 0.90 |
-| 1000 lines, 1% changed | 844 | 296 | 321 | 0.35 | 0.38 |
-| 1000 lines, 20% changed | 2916 | 2609 | 3106 | 0.89 | 1.07 |
-| 10000 lines, 1% changed | 8811 | 3634 | 3831 | 0.41 | 0.43 |
-| 10000 lines, 20% changed | 48116 | 42514 | 50163 | 0.88 | 1.04 |
-| 50000 lines, 1% changed | 45827 | 19324 | 21886 | 0.42 | 0.48 |
-| 1000 Vietnamese lines, 5% changed | 1143 | 605 | 735 | 0.53 | 0.64 |
-| a line of 13000 characters, 40 words changed | 518 | 529 | 725 | 1.02 | 1.40 |
-| 300 lines, all different | 521510 | 501057 | 583814 | 0.96 | 1.12 |
-| 5000 lines, 400 moved | 5238 | 3371 | 4480 | 0.64 | 0.86 |
+| 100 lines, 1% changed | 156 | 83.9 | 97.0 | 0.54 | 0.62 |
+| 100 lines, 20% changed | 305 | 233 | 261 | 0.77 | 0.86 |
+| 1000 lines, 1% changed | 842 | 310 | 325 | 0.37 | 0.39 |
+| 1000 lines, 20% changed | 2947 | 2628 | 2955 | 0.89 | 1.00 |
+| 10000 lines, 1% changed | 8975 | 3745 | 3855 | 0.42 | 0.43 |
+| 10000 lines, 20% changed | 48945 | 42837 | 48287 | 0.88 | 0.99 |
+| 50000 lines, 1% changed | 45722 | 19856 | 22161 | 0.43 | 0.48 |
+| 1000 Vietnamese lines, 5% changed | 1163 | 606 | 729 | 0.52 | 0.63 |
+| a line of 13000 characters, 40 words changed | 525 | 529 | 793 | 1.01 | 1.51 |
+| 300 lines, all different | 531677 | 504789 | 573427 | 0.95 | 1.08 |
+| 5000 lines, 400 moved | 5333 | 3458 | 4608 | 0.65 | 0.86 |
 
 The diff `advanced` in µs, against upstream's `DefaultLinesDiffComputer`. It is faster than the wasm where little has changed in a large file, so that both are the measure. The default diff of the port is faster than the faster one of the two in each row where 1 or 5% changed.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines, 1% changed | 176 | 74.7 | 85.4 | 0.42 | 0.49 |
-| 100 lines, 20% changed | 536 | 211 | 254 | 0.39 | 0.47 |
-| 1000 lines, 1% changed | 514 | 290 | 309 | 0.56 | 0.60 |
-| 1000 lines, 20% changed | 6177 | 2371 | 2823 | 0.38 | 0.46 |
-| 10000 lines, 1% changed | 6992 | 3528 | 3776 | 0.50 | 0.54 |
-| 10000 lines, 20% changed | 116752 | 41274 | 47517 | 0.35 | 0.41 |
-| 50000 lines, 1% changed | 38204 | 18836 | 21323 | 0.49 | 0.56 |
-| 1000 Vietnamese lines, 5% changed | 1124 | 565 | 694 | 0.50 | 0.62 |
-| a line of 13000 characters, 40 words changed | 7089 | 525 | 723 | 0.07 | 0.10 |
-| 300 lines, all different | 1478638 | 445302 | 519596 | 0.30 | 0.35 |
-| 5000 lines, 400 moved | 8362 | 3363 | 4448 | 0.40 | 0.53 |
+| 100 lines, 1% changed | 179 | 74.9 | 85.2 | 0.42 | 0.48 |
+| 100 lines, 20% changed | 546 | 209 | 235 | 0.38 | 0.43 |
+| 1000 lines, 1% changed | 522 | 302 | 324 | 0.58 | 0.62 |
+| 1000 lines, 20% changed | 6281 | 2389 | 2698 | 0.38 | 0.43 |
+| 10000 lines, 1% changed | 7047 | 3684 | 3778 | 0.52 | 0.54 |
+| 10000 lines, 20% changed | 117838 | 40496 | 45702 | 0.34 | 0.39 |
+| 50000 lines, 1% changed | 38323 | 19755 | 21194 | 0.52 | 0.55 |
+| 1000 Vietnamese lines, 5% changed | 1134 | 563 | 689 | 0.50 | 0.61 |
+| a line of 13000 characters, 40 words changed | 7116 | 527 | 787 | 0.07 | 0.11 |
+| 300 lines, all different | 1487853 | 449810 | 509652 | 0.30 | 0.34 |
+| 5000 lines, 400 moved | 8296 | 3417 | 4601 | 0.41 | 0.55 |
 
 The algorithms alone, ns:
 
