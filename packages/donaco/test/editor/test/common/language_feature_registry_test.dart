@@ -15,7 +15,7 @@ void main() {
 
     LanguageFeatureRegistry<String> createRegistry(
       Map<String, LanguageSelector> providers, [
-      NotebookInfoResolver? resolver,
+      NotebookInfo? Function(ResourceUri uri)? resolver,
     ]) {
       final registry = LanguageFeatureRegistry<String>(resolver);
       providers.forEach(

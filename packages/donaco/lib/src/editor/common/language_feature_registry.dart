@@ -6,9 +6,6 @@ import '../../base/common/uri.dart';
 import 'language_selector.dart';
 import 'model.dart';
 
-/// Finds the notebook of which the text at an address is a part.
-typedef NotebookInfoResolver = NotebookInfo? Function(ResourceUri uri);
-
 class _Entry<T>(final LanguageSelector selector, final T provider);
 
 /// All on which the providers for a text and their order depend.
@@ -34,7 +31,8 @@ class _Answer<T>(final _Question question, final List<List<T>> groups) {
 
 /// The providers of one feature, such as completion, for all languages.
 class LanguageFeatureRegistry<T>([
-  final NotebookInfoResolver? _notebookInfoResolver,
+  /// Finds the notebook of which the text at an address is a part.
+  final NotebookInfo? Function(ResourceUri uri)? _notebookInfoResolver,
 ]) {
   /// In the order of their registration.
   final List<_Entry<T>> _entries = [];
