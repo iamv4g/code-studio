@@ -394,4 +394,4 @@ src/vs/base/common/glob.ts	IExcludeTreeEntry	omitted		Belongs to a part of glob.
 src/vs/base/common/extpath.ts	IPathWithLineAndColumn	omitted		Belongs to a part of extpath.ts that is not ported yet: parseLineAndColumnAware.
 src/vs/editor/common/languageSelector.ts	LanguageFilter	value	LanguageFilter	
 src/vs/editor/common/languageFeatureRegistry.ts	Entry	omitted		Internal: a private class.
-src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfoResolver	omitted		Only a function: the parameter of the constructor of LanguageFeatureRegistry.A function: the typedef NotebookInfoResolver.
+src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfoResolver	omitted		Only a function: the parameter of the constructor of LanguageFeatureRegistry.
