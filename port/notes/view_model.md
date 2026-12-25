@@ -68,7 +68,7 @@
 - **`EditorLineNumbers` is a value with the function for the text inside,** upstream a kind and a function beside it. `EditorLineNumbers.custom` is the only one that has a function. As in upstream, a setting that is not known switches the numbers off.
 - **`LineDecorationsWidth` knows whether it is in pixels or in characters.** Upstream has a negative number for a width in characters.
 - **`EnvironmentalOptions.memory` is a `ComputeOptionsMemory`** that the configuration of an editor keeps. Without one each layout is computed anew, as in upstream.
-- **A size without a limit counts as 0,** as in upstream. A font that was not measured has no width, so that all columns fit, as in upstream. A height or a width below 0 counts as 0; upstream gets one when a banner is higher than the editor, and computes with it. A minimap of the size `fill` or `fit` needs the height of a line and is as with `proportional` without one.
+- **A size without a limit counts as 0,** as in upstream. A font that was not measured has no width, so that all columns fit, as in upstream. Where there is no place for text either, one column does, upstream NaN. A height or a width below 0 counts as 0; upstream gets one when a banner is higher than the editor, and computes with it. A minimap of the size `fill` or `fit` needs the height of a line and is as with `proportional` without one.
 
 ## The layout of the view (`viewLayout.ts`)
 
