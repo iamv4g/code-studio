@@ -50,6 +50,7 @@ import { range } from './range.js';
 import { rangeMapping } from './rangeMapping.js';
 import { rect } from './rect.js';
 import { rgba } from './rgba.js';
+import { scrollable } from './scrollable.js';
 import { selection } from './selection.js';
 import { stringEdit } from './stringEdit.js';
 import { stringsScenario } from './strings.js';
@@ -133,6 +134,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	rangePriorityQueue,
 	rect,
 	rgba,
+	scrollable,
 	selection,
 	sparseTokens,
 	sparseTokensStore,

@@ -31,12 +31,12 @@ class const ScrollState._({
     double scrollTop = 0,
   }) {
     if (forceIntegerValues) {
-      width = width.truncateToDouble();
-      scrollWidth = scrollWidth.truncateToDouble();
-      scrollLeft = scrollLeft.truncateToDouble();
-      height = height.truncateToDouble();
-      scrollHeight = scrollHeight.truncateToDouble();
-      scrollTop = scrollTop.truncateToDouble();
+      width = _toWhole(width);
+      scrollWidth = _toWhole(scrollWidth);
+      scrollLeft = _toWhole(scrollLeft);
+      height = _toWhole(height);
+      scrollHeight = _toWhole(scrollHeight);
+      scrollTop = _toWhole(scrollTop);
     }
     if (width < 0) {
       width = 0;
@@ -56,6 +56,11 @@ class const ScrollState._({
       scrollTop: _limit(scrollTop, scrollHeight - height),
     );
   }
+
+  /// What is not a number counts as 0. It would never be equal to itself, so that
+  /// each call would send an event.
+  static double _toWhole(double value) =>
+      value.isNaN ? 0 : value.truncateToDouble();
 
   static double _limit(double position, double max) {
     if (position > max) {
@@ -122,7 +127,8 @@ class const ScrollEvent({
   required final ScrollState oldState,
   required final ScrollState state,
 
-  /// Whether more events follow until the position is reached.
+  /// Whether this is one of the steps to a position, also the last one, or a
+  /// change of the size between them.
   required final bool inSmoothScrolling,
 }) {
   bool get widthChanged => state.width != oldState.width;
@@ -258,11 +264,15 @@ class Scrollable({
     _scheduleStep();
   }
 
-  void _scheduleStep() => _animationFrame = _scheduleAtNextAnimationFrame(() {
+  void _scheduleStep() {
+    // A listener may have begun new steps.
     _animationFrame?.dispose();
-    _animationFrame = null;
-    _performSmoothScrolling();
-  });
+    _animationFrame = _scheduleAtNextAnimationFrame(() {
+      _animationFrame?.dispose();
+      _animationFrame = null;
+      _performSmoothScrolling();
+    });
+  }
 
   void _performSmoothScrolling() {
     final smoothScrolling = _smoothScrolling;

@@ -1551,4 +1551,49 @@ void main() {
       expect(linesLayout.getWhitespace(7).id, f); // 11
     });
   });
+
+  // Not from upstream
+  group('LinesLayout', () {
+    ensureNoDisposablesAreLeakedInTestSuite();
+
+    test('far down the places are counted from a multiple of 500000', () {
+      final layout = createLayout(100000, 20);
+      for (final (top, delta) in [
+        (499980, 0),
+        (500000, 500000),
+        (999980, 500000),
+        (1000000, 1000000),
+      ]) {
+        final view = layout.getLinesViewportData(top, top + 40);
+        expect(view.bigNumbersDelta, delta);
+        expect(view.relativeVerticalOffset.first, top - delta);
+      }
+    });
+
+    test('without padding nothing is in it', () {
+      final layout = createLayout(10, 20);
+      expect(layout.isInTopPadding(-1), isFalse);
+      expect(layout.isInBottomPadding(200), isFalse);
+    });
+
+    test('changes of the spaces are kept when the callback throws', () {
+      final layout = createLayout(10, 20);
+      expect(
+        () => layout.changeWhitespace((accessor) {
+          accessor.insertWhitespace(2, ordinal: 0, height: 5, minWidth: 0);
+          throw StateError('stop');
+        }),
+        throwsStateError,
+      );
+      expect(layout.linesTotalHeight, 205);
+    });
+
+    test('the list of the spaces belongs to the caller', () {
+      final layout = createLayout(10, 20);
+      insertWhitespace(layout, 2, 0, 5, 0);
+      layout.whitespaces.clear();
+      expect(layout.whitespaces, hasLength(1));
+      expect(layout.whitespacesCount, 1);
+    });
+  });
 }

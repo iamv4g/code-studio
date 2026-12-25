@@ -158,6 +158,34 @@ void main() {
       expect(events, hasLength(2));
     });
 
+    test(
+      'a position that is no number is the start, one without a limit the end',
+      () {
+        for (final (scrollTop, expected) in [
+          (double.nan, 0.0),
+          (double.infinity, 900.0),
+          (3e9, 900.0),
+          (double.negativeInfinity, 0.0),
+        ]) {
+          scrollable.setScrollPositionNow(scrollTop: 100);
+          events.clear();
+          scrollable
+            ..setScrollPositionNow(scrollTop: scrollTop)
+            ..setScrollPositionNow(scrollTop: scrollTop)
+            ..setScrollPositionNow(scrollLeft: 0);
+          expect(events, [(expected, false)]);
+        }
+      },
+    );
+
+    test('nothing happens after dispose', () {
+      scrollable
+        ..setScrollPositionSmooth(scrollTop: 200)
+        ..dispose();
+      expect(scrollable.hasPendingScrollAnimation, isFalse);
+      expect(frames.length, 0);
+    });
+
     test('can come back to the position that was asked for', () {
       for (final (useRawScrollPositions, expected) in [
         (true, 1900.0),

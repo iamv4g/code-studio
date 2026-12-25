@@ -963,6 +963,25 @@ void main() {
       expectHeights(manager, {4: 20, 5: 40, 6: 30});
     });
 
+    test(
+      'a lower range appears when the last line of a higher one is deleted',
+      () {
+        final manager = create([('a', 5, 15, 30), ('b', 15, 15, 20)]);
+        expect(manager.heightForLineNumber(15), 30);
+        manager.onLinesDeleted(15, 15);
+        expect(manager.heightForLineNumber(14), 30);
+        expect(manager.heightForLineNumber(15), 20);
+        expect(manager.heightForLineNumber(16), 10);
+        // At its start it stays hidden.
+        final other = create([('a', 5, 15, 30), ('b', 5, 5, 20)]);
+        expect(other.heightForLineNumber(5), 30);
+        other.onLinesDeleted(5, 5);
+        expect(other.heightForLineNumber(5), 30);
+        expect(other.heightForLineNumber(14), 30);
+        expect(other.heightForLineNumber(15), 10);
+      },
+    );
+
     test('all lines follow another default height', () {
       final manager = create([('a', 20, 20, 30)]);
       expectHeights(manager, {20: 30});
@@ -1163,6 +1182,19 @@ void main() {
       expect(
         (decorationId, startLineNumber, endLineNumber, lineHeight),
         ('id', 3, 8, 25.0),
+      );
+      expect(
+        CustomLineHeightData.ofDecoration(
+          ModelDecoration(
+            id: 'id',
+            ownerId: 1,
+            range: const Range(2, 3, 4, 1),
+            options: ModelDecorationOptions(description: ''),
+          ),
+          const _TwoLinesForEachConverter(),
+          defaultLineHeight: 20,
+        ).lineHeight,
+        0,
       );
     });
   });

@@ -153,7 +153,9 @@ class LineHeightsManager(
       if (segment == null || segment.end < fromLineNumber) {
         // Only lines without a height of their own
         _moveSegments(segments, index + 1, -count, _defaultLineHeight);
-      } else if (segment.start < fromLineNumber && toLineNumber < segment.end) {
+      } else if (toLineNumber < segment.end &&
+          _findSegment(segments, fromLineNumber) == index) {
+        // A lower range whose lines are all gone is still inside of it.
         segment.end -= count;
         _moveSegments(segments, index + 1, -count, segment.height);
       } else {
@@ -173,7 +175,7 @@ class LineHeightsManager(
       range.end += count;
       if (range.start >= fromLineNumber) {
         range.start += count;
-      } else if (!range.isRemoved) {
+      } else {
         height = math.max(height ?? range.height, range.height);
       }
     }
@@ -188,7 +190,7 @@ class LineHeightsManager(
         segments[index].end += count;
         _moveSegments(segments, index + 1, count, height!);
       } else {
-        // Between two segments that are both higher
+        // A higher range ends before the new lines.
         _invalidate();
       }
     }

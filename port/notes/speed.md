@@ -192,6 +192,8 @@ The times are divided by those of upstream. "Before" is the state in which each 
 | Open, a height on every 100th line | 155282 | 96093 | 103633 |
 | Open, one height on all lines | 10840194 | 152 | 238 |
 
+Three rows are behind upstream. To scroll in plain lines takes 0.1 µs more on the VM for a view of 50 lines, where each line is asked for its height as if some had one of their own. A line in a file with a height on every 10th line, on the VM, and with heights and spaces, on the web, moves one object for each part behind it, as upstream does with its lists. No profile yet; they are 0.1 to 3 µs, and to draw the view takes about 100.
+
 Before the heights moved with the lines, but were computed anew after each edit, a line took 60920 ns on the VM with a height on every 100th line and 658674 with one on every 10th.
 
 ### Text buffer, before the change of the change buffer

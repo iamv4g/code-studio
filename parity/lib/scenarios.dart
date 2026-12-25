@@ -51,6 +51,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
+import 'scenarios/scrollable.dart';
 import 'scenarios/selection.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
@@ -134,6 +135,7 @@ const scenarios = <Scenario>[
   RangeScenario(),
   RectScenario(),
   RgbaScenario(),
+  ScrollableScenario(),
   SelectionScenario(),
   SparseTokensScenario(),
   SparseTokensStoreScenario(),
