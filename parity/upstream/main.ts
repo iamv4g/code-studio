@@ -11,6 +11,7 @@ import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
 import { color } from './color.js';
 import { columnRange } from './columnRange.js';
+import { completionItemKinds } from './completionItemKinds.js';
 import { cursorCommands } from './cursorCommands.js';
 import { cursorConfiguration } from './cursorConfiguration.js';
 import { cursorController } from './cursorController.js';
@@ -27,6 +28,7 @@ import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
 import { glob } from './glob.js';
+import { hierarchicalKind } from './hierarchicalKind.js';
 import { indentation } from './indentation.js';
 import { intervalTree } from './intervalTree.js';
 import { languageFeatures } from './languageFeatures.js';
@@ -102,6 +104,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	colorValues,
 	modelColors,
 	columnRange,
+	completionItemKinds,
 	contiguousTokens,
 	contiguousTokensStore,
 	cursorCommands,
@@ -121,6 +124,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	errors,
 	event,
 	glob,
+	hierarchicalKind,
 	intervalTree,
 	languageBrackets,
 	languageFeatures,

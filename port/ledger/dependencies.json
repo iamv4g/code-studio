@@ -72,6 +72,7 @@
   "src/vs/base/common/platform.ts",
   "src/vs/base/common/strings.ts"
  ],
+ "src/vs/base/common/hierarchicalKind.ts": [],
  "src/vs/base/common/htmlContent.ts": [
   "src/vs/base/common/errors.ts",
   "src/vs/base/common/iconLabels.ts",
@@ -9266,5 +9267,11 @@
   "src/vs/platform/instantiation/common/extensions.ts",
   "src/vs/platform/notification/common/notification.ts",
   "src/vs/platform/undoRedo/common/undoRedo.ts"
+ ],
+ "src/vs/base/common/dataTransfer.ts": [
+  "src/vs/base/common/arrays.ts",
+  "src/vs/base/common/iterator.ts",
+  "src/vs/base/common/uri.ts",
+  "src/vs/base/common/uuid.ts"
  ]
 }

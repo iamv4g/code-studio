@@ -12,6 +12,7 @@ import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
 import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
+import 'scenarios/completion_item_kinds.dart';
 import 'scenarios/cursor_commands.dart';
 import 'scenarios/cursor_configuration.dart';
 import 'scenarios/cursor_controller.dart';
@@ -28,6 +29,7 @@ import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
 import 'scenarios/glob.dart';
+import 'scenarios/hierarchical_kind.dart';
 import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
@@ -103,6 +105,7 @@ const scenarios = <Scenario>[
   ColorValuesScenario(),
   ModelColorsScenario(),
   ColumnRangeScenario(),
+  CompletionItemKindsScenario(),
   ContiguousTokensScenario(),
   ContiguousTokensStoreScenario(),
   CursorCommandsScenario(),
@@ -122,6 +125,7 @@ const scenarios = <Scenario>[
   ErrorsScenario(),
   EventScenario(),
   GlobScenario(),
+  HierarchicalKindScenario(),
   IntervalTreeScenario(),
   LanguageBracketsScenario(),
   LanguageFeaturesScenario(),
