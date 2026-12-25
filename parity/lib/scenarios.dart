@@ -12,6 +12,7 @@ import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
 import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
+import 'scenarios/completion_item_kinds.dart';
 import 'scenarios/cursor_commands.dart';
 import 'scenarios/cursor_configuration.dart';
 import 'scenarios/cursor_controller.dart';
@@ -27,10 +28,15 @@ import 'scenarios/editor_layout.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
+import 'scenarios/glob.dart';
+import 'scenarios/hierarchical_kind.dart';
 import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
+import 'scenarios/language_features.dart';
 import 'scenarios/language_registry.dart';
 import 'scenarios/language_supports.dart';
+import 'scenarios/lcs_diff.dart';
+import 'scenarios/legacy_lines_diff.dart';
 import 'scenarios/lifecycle.dart';
 import 'scenarios/line_breaks.dart';
 import 'scenarios/line_edit.dart';
@@ -61,6 +67,7 @@ import 'scenarios/selection.dart';
 import 'scenarios/sequence_optimizations.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
+import 'scenarios/symbol_kinds.dart';
 import 'scenarios/text_buffer.dart';
 import 'scenarios/text_change.dart';
 import 'scenarios/text_edit.dart';
@@ -99,6 +106,7 @@ const scenarios = <Scenario>[
   ColorValuesScenario(),
   ModelColorsScenario(),
   ColumnRangeScenario(),
+  CompletionItemKindsScenario(),
   ContiguousTokensScenario(),
   ContiguousTokensStoreScenario(),
   CursorCommandsScenario(),
@@ -117,10 +125,15 @@ const scenarios = <Scenario>[
   EolCounterScenario(),
   ErrorsScenario(),
   EventScenario(),
+  GlobScenario(),
+  HierarchicalKindScenario(),
   IntervalTreeScenario(),
   LanguageBracketsScenario(),
+  LanguageFeaturesScenario(),
   LanguageRegistryScenario(),
   LanguageSupportsScenario(),
+  LcsDiffScenario(),
+  LegacyLinesDiffScenario(),
   LifecycleScenario(),
   GlyphLanesScenario(),
   LineBreaksScenario(),
@@ -158,6 +171,7 @@ const scenarios = <Scenario>[
   SparseTokensStoreScenario(),
   StringEditScenario(),
   StringsScenario(),
+  SymbolKindsScenario(),
   TextBufferScenario(),
   TextChangeScenario(),
   TextEditScenario(),

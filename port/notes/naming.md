@@ -16,6 +16,7 @@ Names follow upstream, except:
 - **An abbreviation of three or more letters is written like a word:** `StringEOL` is `StringEol`, `RGBA8` is `Rgba8`. This holds for functions too: `countEol`. When the result is taken, choose another name: `Uri` belongs to `dart:core`, and `uri.ts` has both `URI` and `Uri`, so that `URI` is `ResourceUri`.
 - **A class that `donaco.dart` exports gets another name when Flutter exports the same one,** because an application imports both: `Color` is `EditorColor`, `TextDirection` is `EditorTextDirection`, and `ColorScheme` is `EditorColorScheme`. `Rect` of `core/2d` keeps its name, since `donaco.dart` does not export it (see [core.md](core.md)). A color cannot stay hidden in the same way: the theme and the tokens show it to callers.
 - **`CharCode`** has `upperA` for `A`, `lowerA` for `a` and `nul` for `Null`, which is a reserved word in lower case. Names with underscores are joined and keep the leading `u`: `U_Combining_Grave_Accent` is `uCombiningGraveAccent`, `UTF8_BOM` is `utf8Bom`.
+- **`SymbolKind`** has `classType`, `enumType` and `nullType` for `Class`, `Enum` and `Null`, which are reserved words in lower case.
 
 ## Converted members
 

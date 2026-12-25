@@ -29,10 +29,16 @@ final class const MarkdownTrust._(
   bool allows(String command) => _enabledCommands?.contains(command) ?? true;
 }
 
-/// A text in Markdown, and what may be done with it.
+/// A text for the user, in Markdown or not.
 @immutable
+sealed class const MarkupContent(final String value);
+
+/// A text that is shown as it is.
+final class const PlainText(super.value) extends MarkupContent;
+
+/// A text in Markdown, and what may be done with it.
 final class const MarkdownString(
-  final String value, {
+  super.value, {
   final MarkdownTrust trust = .none,
   final bool supportThemeIcons = false,
   final bool supportHtml = false,
@@ -43,4 +49,4 @@ final class const MarkdownString(
 
   /// What to open instead of the destination of a link, by that destination.
   final Map<String, ResourceUri>? uris,
-});
+}) extends MarkupContent;

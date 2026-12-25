@@ -455,13 +455,11 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
     ];
   }
 
-  /// Without the ids, as upstream can make more decorations, which moves the
-  /// numbers.
   static List<Object?> _describeModelDecorations(
     List<ModelDecoration> decorations,
   ) => [
-    for (final ModelDecoration(:ownerId, :range, :options) in decorations)
-      [ownerId, '$range', options.description],
+    for (final ModelDecoration(:id, :ownerId, :range, :options) in decorations)
+      [id.split(';')[1], ownerId, '$range', options.description],
   ];
 
   static Object? _describeDecorations(ViewDecorationsCollection collection) => [

@@ -11,6 +11,7 @@ import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
 import { color } from './color.js';
 import { columnRange } from './columnRange.js';
+import { completionItemKinds } from './completionItemKinds.js';
 import { cursorCommands } from './cursorCommands.js';
 import { cursorConfiguration } from './cursorConfiguration.js';
 import { cursorController } from './cursorController.js';
@@ -26,10 +27,15 @@ import { editorLayout } from './editorLayout.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
+import { glob } from './glob.js';
+import { hierarchicalKind } from './hierarchicalKind.js';
 import { indentation } from './indentation.js';
 import { intervalTree } from './intervalTree.js';
+import { languageFeatures } from './languageFeatures.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
+import { lcsDiff } from './lcsDiff.js';
+import { legacyLinesDiff } from './legacyLinesDiff.js';
 import { lifecycle } from './lifecycle.js';
 import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
@@ -60,6 +66,7 @@ import { scrollable } from './scrollable.js';
 import { selection } from './selection.js';
 import { stringEdit } from './stringEdit.js';
 import { stringsScenario } from './strings.js';
+import { symbolKinds } from './symbolKinds.js';
 import { textBuffer } from './textBuffer.js';
 import { textChange } from './textChange.js';
 import { textEdit } from './textEdit.js';
@@ -98,6 +105,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	colorValues,
 	modelColors,
 	columnRange,
+	completionItemKinds,
 	contiguousTokens,
 	contiguousTokensStore,
 	cursorCommands,
@@ -116,10 +124,15 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	eolCounter,
 	errors,
 	event,
+	glob,
+	hierarchicalKind,
 	intervalTree,
 	languageBrackets,
+	languageFeatures,
 	languageRegistry,
 	languageSupports,
+	lcsDiff,
+	legacyLinesDiff,
 	lifecycle,
 	glyphLanes,
 	lineBreaks,
@@ -157,6 +170,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	sparseTokensStore,
 	stringEdit,
 	strings: stringsScenario,
+	symbolKinds,
 	textBuffer,
 	textChange,
 	textEdit,

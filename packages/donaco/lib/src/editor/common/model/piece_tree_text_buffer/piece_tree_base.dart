@@ -893,10 +893,17 @@ class PieceTreeBase {
     final buffer = _bufferOf(node);
     final startOffsetInBuffer = buffer.offsetAt(node.piece.start);
     final end = buffer.offsetAt(endCursor);
+    // The matches come in their order.
+    var lastLine = startCursor.line;
 
     /// Returns whether there are as many matches as wanted.
     bool add(Match match, int matchStart) {
-      final cursor = _positionInBuffer(node, matchStart - startOffsetInBuffer);
+      final cursor = _positionInBuffer(
+        node,
+        matchStart - startOffsetInBuffer,
+        fromLine: lastLine,
+      );
+      lastLine = cursor.line;
       final lineNumber =
           startLineNumber + _lineFeedCount(buffer, startCursor, cursor);
       final column = cursor.line == startCursor.line
@@ -1347,8 +1354,13 @@ class PieceTreeBase {
     _validateCrlfWithPrevNode(newNode);
   }
 
-  /// Returns the place of the offset [remainder] in [node] in its buffer.
-  BufferCursor _positionInBuffer(TreeNode node, int remainder) {
+  /// Returns the place of the offset [remainder] in [node] in its buffer. It is
+  /// not before [fromLine] of the buffer, and is found faster if it is near.
+  BufferCursor _positionInBuffer(
+    TreeNode node,
+    int remainder, {
+    int? fromLine,
+  }) {
     final piece = node.piece;
     final buffer = _bufferOf(node);
     final offset = buffer.offsetAt(piece.start) + remainder;
@@ -1356,6 +1368,15 @@ class PieceTreeBase {
     // binary search offset between startOffset and endOffset
     var low = piece.start.line;
     var high = piece.end.line;
+    if (fromLine != null) {
+      low = fromLine;
+      var step = 1;
+      while (low + step <= high && offset >= buffer.lineStarts[low + step]) {
+        low += step;
+        step *= 2;
+      }
+      high = math.min(high, low + step - 1);
+    }
     int mid;
     int midStart;
     do {

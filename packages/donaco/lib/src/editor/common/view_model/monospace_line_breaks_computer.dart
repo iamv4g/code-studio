@@ -334,7 +334,10 @@ class _MonospaceLineBreaksComputer(
         charClass = _kNone;
         width = 0;
         for (var i = offset; i < range.endOffset; i++) {
-          width += _widthOf(text.codeUnitAt(i), columnPixels + width);
+          // An injected text between `\r` and `\n` ends behind [text].
+          width += i < length
+              ? _widthOf(text.codeUnitAt(i), columnPixels + width)
+              : _halfwidthPixels;
         }
         injectedWidth = _roundWidth(range.widthInEm * _fontSize);
         next = range.endOffset;

@@ -206,8 +206,7 @@ class View {
 		const hidden = this.lines.getHiddenAreas();
 		for (let line = 1; line <= this.model.getLineCount(); line++) {
 			if (visible.has(line) === hidden.some(area => area.startLineNumber <= line && line <= area.endLineNumber)) {
-				this.lines.setHiddenAreas([]);
-				this.lines.setHiddenAreas(areas);
+				asIfOthersWereHidden(this.model, () => this.lines.setHiddenAreas(areas));
 				return true;
 			}
 		}
@@ -346,6 +345,20 @@ function createOptions(flags: number): IModelDecorationOptions {
 	};
 }
 
+/**
+ * Upstream hides nothing anew when the areas are the same. To hide none in between would give the decorations of the
+ * areas new ids, and the ids decide about the order of two decorations with the same range.
+ */
+export function asIfOthersWereHidden(model: TextModel, setHiddenAreas: () => void): void {
+	const { getDecorationRange } = model;
+	model.getDecorationRange = () => new Range(0, 0, 0, 0);
+	try {
+		setHiddenAreas();
+	} finally {
+		model.getDecorationRange = getDecorationRange;
+	}
+}
+
 /** Upstream shows all lines when all would be hidden, but says that they have changed also when all were visible before. */
 export function withoutHidingAll(model: ITextModel, areas: Range[]): Range[] {
 	const lines = Array.from({ length: model.getLineCount() }, (_, i) => i + 1);
@@ -353,9 +366,8 @@ export function withoutHidingAll(model: ITextModel, areas: Range[]): Range[] {
 	return lines.every(line => ranges.some(range => range.startLineNumber <= line && line <= range.endLineNumber)) ? [] : areas;
 }
 
-/** Without the ids: `setHiddenAreas` above can make more decorations than the port, which moves the numbers. */
 const describeModelDecorations = (decorations: IModelDecoration[]) =>
-	decorations.map(({ ownerId, range, options }) => [ownerId, String(range), options.description]);
+	decorations.map(({ id, ownerId, range, options }) => [id.split(';')[1], ownerId, String(range), options.description]);
 
 export function describeDecorations({ decorations, inlineDecorations, hasVariableFonts }: IViewDecorationsCollection): unknown {
 	return [

@@ -5,6 +5,8 @@
 - **`ModelLineProjectionData` has one list of `LineInjection`**, each an offset with its options. Upstream has two lists of the same length that are null together. A line without injected text has an empty list.
 - **The decorations of injected text are a method of the projection data**, `getInlineDecorations(baseViewLineNumber)`. Upstream has a class `InjectedTextInlineDecorationsComputer` with a context of five functions, which gives it the fields of that object. The number of the first line in the view is all that is not in it.
 - **`getInjectedText` returns the options** of the text at a place, upstream an object `InjectedText` around them.
+- **An injected text can stand one behind the end of its line.** With `\r\n` an edit can leave the end of a decoration between the two characters, in upstream as here. The text of its `after` is then shown at the end of the line, as in upstream, where `substring` cuts what is too far. Its style begins and ends one character late, also in upstream. Neither shows the `before` of a decoration that begins there, nor the `after` of one that is empty: a line is only asked for the decorations up to its end. An edit that joins the line with the next brings the place back into the text.
+- **Two decorations that start in one place can come in another order than upstream when lines are hidden.** Both sort them by the id then, as a text, so that `b;10` comes before `b;9`. The ids differ because the port keeps fewer tracked ranges. The views sort them again by what is drawn.
 
 - **`ModelLineProjection` is a sealed class**, upstream an interface with a function that makes it. A line that is folded away, a `HiddenLineProjection`, only has its number of lines, which is 0. All else is in `VisibleLineProjection`, so that asking a hidden line does not compile. Upstream throws an error for most of it, and gives an answer without a meaning for the rest.
 - **A projection does not change.** `copyWith(isVisible: ...)` gives the line shown or hidden. Upstream has `setVisible`, which changes some objects and returns others.
@@ -128,6 +130,7 @@ Where it differs:
 
 ## The layout of the view (`viewLayout.ts`)
 
+- **`LinesLayout` keeps the last `PartialViewLinesViewportData`** until a height, a space, the padding or the number of lines changes, and gives the same object to all who ask for that place. Upstream computes it for each of them. Nobody may change its list.
 - **`ViewLayout` holds the `Scrollable` itself.** Upstream has a class `EditorScrollable` between them, which only `ViewLayout` uses. The events and their order are the same, also the two in a row when another width needs a scrollbar, and so another height. The scenario `viewLayout` compares them.
 - **What is measured has a fraction, places are whole.** The width of a line is given as a `double`, `Viewport` and the size of the content are whole pixels, as upstream computes them. Who asks what is at a place can give a fraction, as that of a mouse. `Viewport` is a record.
 - **It also reads `scrollBeyondLastColumn` and `smoothScrolling`.** The height of the lines comes from `fontInfo`, which the option `lineHeight` of upstream returns after its computation, and whether lines wrap at the view from `layoutInfo`, of which `wrappingInfo` is a copy.

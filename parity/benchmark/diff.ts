@@ -1,6 +1,7 @@
 import { createDiffComputer } from '@vscode/diff';
 import { DefaultLinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js';
 import { ExternalLinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/externalLinesDiffComputer.js';
+import { LegacyLinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/legacyLinesDiffComputer.js';
 import { ILinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/linesDiffComputer.js';
 import { check, keep, measure } from './measure.js';
 
@@ -30,10 +31,11 @@ const edit = (lines: string[], perThousand: number, from = words) => lines.flatM
 const computers: [string, ILinesDiffComputer][] = [
 	['advanced', new DefaultLinesDiffComputer()],
 	['default', new ExternalLinesDiffComputer(await createDiffComputer({ useWasm: true }))],
+	['legacy', new LegacyLinesDiffComputer()],
 ];
-function measureDiff(name: string, original: string[], modified: string[], computeMoves = false): void {
+function measureDiff(name: string, original: string[], modified: string[], computeMoves = false, ignoreTrimWhitespace = true): void {
 	for (const [algorithm, computer] of computers) {
-		const compute = () => computer.computeDiff(original, modified, { ignoreTrimWhitespace: true, maxComputationTimeMs: 0, computeMoves });
+		const compute = () => computer.computeDiff(original, modified, { ignoreTrimWhitespace, maxComputationTimeMs: 0, computeMoves });
 		const { changes, moves } = compute();
 		check(`${algorithm}: ${name}`, `${changes.length} ${changes[0]} ${changes[changes.length - 1]} ${moves.length}`);
 		measure(`${algorithm}: ${name}`, 1, () => keep(compute().changes.length));
@@ -56,3 +58,4 @@ measureDiff('a line of 13000 characters, 40 words changed', [longLine.join(' ')]
 measureDiff('300 lines, all different', text(300), text(300));
 const lines = text(5000);
 measureDiff('5000 lines, 400 moved', lines, [...lines.slice(500, 900), ...lines.slice(0, 500), ...lines.slice(900)], true);
+measureDiff('5000 lines, all indented', lines, lines.map(line => `  ${line}`), false, false);
