@@ -41,6 +41,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
 - **To write tokens and read them:** 1.7 times as long on the web, where each line needs a view, see above.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in the brackets that have letters, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
+- **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 
@@ -81,6 +82,8 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **To draw very long lines as HTML, on the web,** 2.6 times as long: 37 ms for 50 lines of 10000 characters, where a third is for the parts. Shorter lines take 0.8 to 1.2 times as long. It has no profile yet. It concerns the view for the web, which comes later. On the VM the HTML takes up to 2.2 times as long, but no view draws HTML there.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
+- **The diff of one very long line, on the web:** 1.4 times as long as the wasm, 0.7 ms instead of 0.5 for 13000 characters with 40 changed words. Upstream's own `advanced` takes 7 ms. No profile yet.
+- **A diff in which much has changed, on the web:** 1.04 to 1.12 times as long as the wasm, with 20% of the lines changed or all of 300 lines different. Ahead of time it takes 0.88 to 0.96 times as long.
 
 ## Measurements
 
@@ -571,6 +574,57 @@ Before, each line asked three times whether the text is short enough for a tree,
 | 30000 decorations: type and delete a character | 405.4 | 286.1 | 264.0 | 0.71 | 0.65 |
 | 30000 decorations: search 1000 characters | 844.3 | 506.4 | 426.5 | 0.60 | 0.51 |
 | 30000 decorations: get all | 10.9 | 11.9 | 8.0 | 1.09 | 0.73 |
+
+### The comparison of two texts
+
+`diff` and `diff_algorithms`, three runs on 2026-12-25 on an Apple M1, medians, load 1 to 2. A diff ignores the whitespace, as the setting does.
+
+The default diff in µs, against the wasm of `@vscode/diff` in Node. A web worker of VS Code runs the same wasm.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1% changed | 153 | 76.6 | 86.4 | 0.50 | 0.56 |
+| 100 lines, 20% changed | 302 | 227 | 272 | 0.75 | 0.90 |
+| 1000 lines, 1% changed | 844 | 296 | 321 | 0.35 | 0.38 |
+| 1000 lines, 20% changed | 2916 | 2609 | 3106 | 0.89 | 1.07 |
+| 10000 lines, 1% changed | 8811 | 3634 | 3831 | 0.41 | 0.43 |
+| 10000 lines, 20% changed | 48116 | 42514 | 50163 | 0.88 | 1.04 |
+| 50000 lines, 1% changed | 45827 | 19324 | 21886 | 0.42 | 0.48 |
+| 1000 Vietnamese lines, 5% changed | 1143 | 605 | 735 | 0.53 | 0.64 |
+| a line of 13000 characters, 40 words changed | 518 | 529 | 725 | 1.02 | 1.40 |
+| 300 lines, all different | 521510 | 501057 | 583814 | 0.96 | 1.12 |
+| 5000 lines, 400 moved | 5238 | 3371 | 4480 | 0.64 | 0.86 |
+
+The diff `advanced` in µs, against upstream's `DefaultLinesDiffComputer`. It is faster than the wasm where little has changed in a large file, so that both are the measure. The default diff of the port is faster than the faster one of the two in each row where 1 or 5% changed.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1% changed | 176 | 74.7 | 85.4 | 0.42 | 0.49 |
+| 100 lines, 20% changed | 536 | 211 | 254 | 0.39 | 0.47 |
+| 1000 lines, 1% changed | 514 | 290 | 309 | 0.56 | 0.60 |
+| 1000 lines, 20% changed | 6177 | 2371 | 2823 | 0.38 | 0.46 |
+| 10000 lines, 1% changed | 6992 | 3528 | 3776 | 0.50 | 0.54 |
+| 10000 lines, 20% changed | 116752 | 41274 | 47517 | 0.35 | 0.41 |
+| 50000 lines, 1% changed | 38204 | 18836 | 21323 | 0.49 | 0.56 |
+| 1000 Vietnamese lines, 5% changed | 1124 | 565 | 694 | 0.50 | 0.62 |
+| a line of 13000 characters, 40 words changed | 7089 | 525 | 723 | 0.07 | 0.10 |
+| 300 lines, all different | 1478638 | 445302 | 519596 | 0.30 | 0.35 |
+| 5000 lines, 400 moved | 8362 | 3363 | 4448 | 0.40 | 0.53 |
+
+The algorithms alone, ns:
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| myers: 100 of 100000 changed | 200459 | 263772 | 296909 | 1.32 | 1.48 |
+| myers: 100 of 5000 changed | 127789 | 53794 | 61476 | 0.42 | 0.48 |
+| myers: 1000 of 5000 changed | 11108347 | 3374889 | 4064250 | 0.30 | 0.37 |
+| myers: 3000 characters, 600 changed | 4465298 | 1423046 | 1679889 | 0.32 | 0.38 |
+| myers: 100 characters, 10 changed | 2786 | 1470 | 1974 | 0.53 | 0.71 |
+| myers: 4000 characters, all different | 282051833 | 58257000 | 67389000 | 0.21 | 0.24 |
+| dynamic: 800 lines, 40 changed | 9031281 | 1773588 | 1284956 | 0.20 | 0.14 |
+| dynamic: 200 characters, 20 changed | 584695 | 126953 | 92981 | 0.22 | 0.16 |
+| dynamic: 20 characters, 2 changed | 3984 | 1360 | 1401 | 0.34 | 0.35 |
+| fragments: compare 100 with 100 | 125 | 96 | 111 | 0.77 | 0.89 |
 
 ### Text model
 
