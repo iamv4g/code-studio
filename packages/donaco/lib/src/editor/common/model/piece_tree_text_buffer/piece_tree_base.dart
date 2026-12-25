@@ -321,8 +321,8 @@ class _LineBlocks {
 
   final Map<TextChunk, List<String?>> _blocks = .identity();
 
-  /// How many blocks there are.
-  int count = 0;
+  /// How many blocks there are. The tree calls [forget] before it reads a line.
+  late int count;
 
   /// The same as [count], but counted, for the tests.
   int get keptCount =>
