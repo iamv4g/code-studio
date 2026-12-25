@@ -73,7 +73,7 @@
 ## The layout of the view (`viewLayout.ts`)
 
 - **`ViewLayout` holds the `Scrollable` itself.** Upstream has a class `EditorScrollable` between them, which only `ViewLayout` uses. The events and their order are the same, also the two in a row when another width needs a scrollbar, and so another height. The scenario `viewLayout` compares them.
-- **What is measured has a fraction, places are whole.** The width of a line is given as a `double`, `Viewport` and the size of the content are whole pixels, as upstream computes them. `Viewport` is a record.
+- **What is measured has a fraction, places are whole.** The width of a line is given as a `double`, `Viewport` and the size of the content are whole pixels, as upstream computes them. Who asks what is at a place can give a fraction, as that of a mouse. `Viewport` is a record.
 - **It also reads `scrollBeyondLastColumn` and `smoothScrolling`.** The height of the lines comes from `fontInfo`, which the option `lineHeight` of upstream returns after its computation, and whether lines wrap at the view from `layoutInfo`, of which `wrappingInfo` is a copy.
 - **The columns behind the longest line can be as many as the setting allows.** Upstream cuts their width to 32 bits, so that with 1073741823 it is some other number.
 - **Kept as upstream: the width of a whitespace counts from the next line that is measured on.** `changeWhitespace` only computes the height anew.
@@ -83,4 +83,5 @@
 
 - **A part of the view overrides one method, `handleEvent(event)`,** and switches over the sealed class `ViewEvent`. Upstream has a method for each of the 18 kinds. A part names the events that concern it and returns false for all others; `_` is fine there, but not in code that has to know every event.
 - **All else is as upstream:** a part has to be drawn when any event of a batch says so, all events of a batch are given in their order also after one said yes, and an error in one part ends the events for this part and goes on to who sent them.
+- **The class of an event is its kind.** `ViewEventType` is left out.
 - **`ViewScrollChangedEvent` has the `ScrollEvent`,** upstream copies eight of its members.

@@ -1,9 +1,11 @@
+import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/text_model_events.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:test/test.dart';
 
 import '../../../base/test/common/utils.dart';
+import 'test_font_info.dart';
 
 /// Has to be drawn for a change of the lines from line 3 on.
 class _Part() extends ViewEventHandler {
@@ -75,6 +77,24 @@ void main() {
     );
     expect(part.events, hasLength(2));
     expect(part.shouldRender, false);
+  });
+
+  test('a change of the options names them', () {
+    ComputedEditorOptions compute(EditorOptions options) =>
+        options.validate().compute(
+          EnvironmentalOptions(
+            outerWidth: 400,
+            outerHeight: 100,
+            fontInfo: createTestFontInfo(lineHeight: 10),
+            emptySelectionClipboard: true,
+          ),
+        );
+    final event = ViewConfigurationChangedEvent(
+      compute(EditorOptions(smoothScrolling: true))
+          .changesFrom(compute(EditorOptions()))!,
+    );
+    expect(event.hasChanged(.smoothScrolling), isTrue);
+    expect(event.hasChanged(.padding), isFalse);
   });
 
   test('a change of the decorations in the text', () {

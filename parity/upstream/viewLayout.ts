@@ -19,6 +19,7 @@ type Operation =
 	| ['flushed', number, Height[]]
 	| ['heights', Height[]]
 	| ['spaces', [number, number, number][]]
+	| ['space', number, number, number | null]
 	| ['maxLineWidth' | 'overlayWidth' | 'wait', number]
 	| ['scroll', number, number | null, number | null];
 
@@ -66,6 +67,7 @@ export function viewLayout(input: Input): unknown {
 			frames.push(callback);
 			return toDisposable(() => { frames = frames.filter(other => other !== callback); });
 		}));
+		const spaceIds: string[] = [];
 		const results: unknown[] = [describe(layout)];
 		store.add(layout.onDidScroll(e => results.push([
 			'scrolled',
@@ -111,7 +113,16 @@ export function viewLayout(input: Input): unknown {
 				}
 				case 'spaces': {
 					const spaces = operation[1];
-					results.push(layout.changeWhitespace(accessor => spaces.forEach(([line, height, minWidth]) => accessor.insertWhitespace(line, 0, height, minWidth))));
+					results.push(layout.changeWhitespace(accessor => spaces.forEach(([line, height, minWidth]) => spaceIds.push(accessor.insertWhitespace(line, 0, height, minWidth)))));
+					break;
+				}
+				case 'space': {
+					const [_, index, line, height] = operation;
+					if (spaceIds.length === 0) {
+						break;
+					}
+					const [id] = height === null ? spaceIds.splice(index % spaceIds.length, 1) : [spaceIds[index % spaceIds.length]];
+					results.push(layout.changeWhitespace(accessor => height === null ? accessor.removeWhitespace(id) : accessor.changeOneWhitespace(id, line, height)));
 					break;
 				}
 				case 'maxLineWidth': layout.setMaxLineWidth(operation[1]); break;

@@ -66,12 +66,7 @@ class ViewLayout(
 }) extends Disposable {
   final LinesLayout _lines;
   final Scrollable _scrollable;
-  _ScrollDimensions _dimensions = const _ScrollDimensions(
-    width: 0,
-    contentWidth: 0,
-    height: 0,
-    contentHeight: 0,
-  );
+  late _ScrollDimensions _dimensions;
   double _maxLineWidth = 0;
   double _overlayWidgetsMinWidth = 0;
 
@@ -94,13 +89,21 @@ class ViewLayout(
       ) {
     registerDisposable(_scrollable);
     final layoutInfo = _options.get(.layoutInfo);
-    _setDimensions(
-      _dimensions._with(
-        width: layoutInfo.contentWidth,
-        height: layoutInfo.height,
+    // An editor can be narrower than its margin.
+    final width = math.max(0, layoutInfo.contentWidth);
+    const contentWidth = 0;
+    final height = layoutInfo.height;
+    _dimensions = _ScrollDimensions(
+      width: width,
+      contentWidth: contentWidth,
+      height: height,
+      contentHeight: _computeContentHeight(
+        width: width,
+        contentWidth: contentWidth,
+        height: height,
       ),
     );
-    onHeightMaybeChanged();
+    _setScrollDimensions();
   }
 
   static int _getSmoothScrollDuration(ComputedEditorOptions options) =>
@@ -116,7 +119,6 @@ class ViewLayout(
   Scrollable get scrollable => _scrollable;
 
   void _setDimensions(_ScrollDimensions newDimensions) {
-    // An editor can be narrower than its margin.
     final dimensions = newDimensions._with(
       width: math.max(0, newDimensions.width),
     );
@@ -125,13 +127,7 @@ class ViewLayout(
     }
     final old = _dimensions;
     _dimensions = dimensions;
-    _scrollable.setScrollDimensions(
-      width: dimensions.width.toDouble(),
-      scrollWidth: dimensions.scrollWidth.toDouble(),
-      height: dimensions.height.toDouble(),
-      scrollHeight: dimensions.scrollHeight.toDouble(),
-      useRawScrollPositions: true,
-    );
+    _setScrollDimensions();
     final event = ContentSizeChangedEvent(
       oldContentWidth: old.contentWidth,
       oldContentHeight: old.contentHeight,
@@ -143,6 +139,14 @@ class ViewLayout(
     }
   }
 
+  void _setScrollDimensions() => _scrollable.setScrollDimensions(
+    width: _dimensions.width.toDouble(),
+    scrollWidth: _dimensions.scrollWidth.toDouble(),
+    height: _dimensions.height.toDouble(),
+    scrollHeight: _dimensions.scrollHeight.toDouble(),
+    useRawScrollPositions: true,
+  );
+
   void onConfigurationChanged(ConfigurationChangedEvent event) {
     if (event.hasChanged(.fontInfo)) {
       _lines.defaultLineHeight = _options.get(.fontInfo).lineHeight;
@@ -153,12 +157,18 @@ class ViewLayout(
     }
     if (event.hasChanged(.layoutInfo)) {
       final layoutInfo = _options.get(.layoutInfo);
-      final dimensions = _dimensions._with(
-        width: layoutInfo.contentWidth,
-        height: layoutInfo.height,
-      );
+      final width = layoutInfo.contentWidth;
+      final height = layoutInfo.height;
       _setDimensions(
-        dimensions._with(contentHeight: _computeContentHeight(dimensions)),
+        _dimensions._with(
+          width: width,
+          height: height,
+          contentHeight: _computeContentHeight(
+            width: width,
+            contentWidth: contentWidth,
+            height: height,
+          ),
+        ),
       );
     } else {
       onHeightMaybeChanged();
@@ -179,28 +189,37 @@ class ViewLayout(
 
   /// Has to be called after the lines have changed.
   void onHeightMaybeChanged() => _setDimensions(
-    _dimensions._with(contentHeight: _computeContentHeight(_dimensions)),
+    _dimensions._with(
+      contentHeight: _computeContentHeight(
+        width: _dimensions.width,
+        contentWidth: contentWidth,
+        height: _dimensions.height,
+      ),
+    ),
   );
 
-  int _computeContentHeight(_ScrollDimensions dimensions) {
-    final height = _lines.linesTotalHeight;
+  int _computeContentHeight({
+    required int width,
+    required int contentWidth,
+    required int height,
+  }) {
+    final linesHeight = _lines.linesTotalHeight;
     if (_options.get(.scrollBeyondLastLine)) {
-      return height +
+      return linesHeight +
           math.max(
             0,
-            dimensions.height -
+            height -
                 _options.get(.fontInfo).lineHeight -
                 _options.get(.padding).bottom,
           );
     }
     final scrollbar = _options.get(.scrollbar);
     final hasHorizontalScrollbar =
-        scrollbar.horizontal != .hidden &&
-        dimensions.width < dimensions.contentWidth;
+        scrollbar.horizontal != .hidden && width < contentWidth;
     return hasHorizontalScrollbar &&
             !scrollbar.ignoreHorizontalScrollbarInContentHeight
-        ? height + scrollbar.horizontalScrollbarSize
-        : height;
+        ? linesHeight + scrollbar.horizontalScrollbarSize
+        : linesHeight;
   }
 
   // ---- Layouting logic
@@ -253,8 +272,10 @@ class ViewLayout(
   }
 
   void _updateContentWidth() {
+    final width = _computeContentWidth();
+    // A view that measures something else must not stop the layout.
     _setDimensions(
-      _dimensions._with(contentWidth: _computeContentWidth().toInt()),
+      _dimensions._with(contentWidth: width.isFinite ? width.toInt() : 0),
     );
     // The height might depend on the fact that there is a horizontal scrollbar
     // or not
@@ -326,33 +347,39 @@ class ViewLayout(
   List<CustomLineHeight> getCustomLineHeights() =>
       _lines.getCustomLineHeights();
 
-  bool isAfterLines(int verticalOffset) => _lines.isAfterLines(verticalOffset);
+  /// The place of a mouse can have a fraction.
+  bool isAfterLines(num verticalOffset) => _lines.isAfterLines(verticalOffset);
 
-  bool isInTopPadding(int verticalOffset) =>
+  bool isInTopPadding(num verticalOffset) =>
       _lines.isInTopPadding(verticalOffset);
 
-  bool isInBottomPadding(int verticalOffset) =>
+  bool isInBottomPadding(num verticalOffset) =>
       _lines.isInBottomPadding(verticalOffset);
 
-  int getLineNumberAtVerticalOffset(int verticalOffset) =>
-      _lines.getLineNumberAtOrAfterVerticalOffset(verticalOffset);
+  int getLineNumberAtVerticalOffset(num verticalOffset) =>
+      _lines.getLineNumberAtOrAfterVerticalOffset(verticalOffset.toInt());
 
   ViewWhitespaceViewportData? getWhitespaceAtVerticalOffset(
-    int verticalOffset,
-  ) => _lines.getWhitespaceAtVerticalOffset(verticalOffset);
+    num verticalOffset,
+  ) => _lines.getWhitespaceAtVerticalOffset(verticalOffset.toInt());
 
   /// The lines that the view shows now.
   PartialViewLinesViewportData getLinesViewportData() =>
       _getLinesFrom(currentViewport.top);
 
   /// The lines that the view would show at another place.
-  PartialViewLinesViewportData getLinesViewportDataAtScrollTop(int scrollTop) =>
+  PartialViewLinesViewportData getLinesViewportDataAtScrollTop(num scrollTop) =>
       // do some minimal validations on scrollTop
       _getLinesFrom(
-        math.max(
-          0,
-          math.min(scrollTop, _dimensions.scrollHeight - _dimensions.height),
-        ),
+        math
+            .max(
+              0,
+              math.min(
+                scrollTop,
+                _dimensions.scrollHeight - _dimensions.height,
+              ),
+            )
+            .toInt(),
       );
 
   PartialViewLinesViewportData _getLinesFrom(int top) =>

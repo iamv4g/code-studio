@@ -118,7 +118,15 @@ Map<String, Object?> _generate(Rng rng) {
               [rng.below(lineCount + 1), rng.below(100), rng.below(1500)],
           ],
         ];
-      case 6 || 7:
+      case 6:
+        // Of the spaces that are there by then. Without a height it goes away.
+        return [
+          'space',
+          rng.below(100),
+          rng.below(lineCount + 1),
+          rng.below(3) == 0 ? null : rng.below(100),
+        ];
+      case 7:
         return ['maxLineWidth', rng.below(4000) / 4];
       case 8:
         return ['overlayWidth', rng.below(4000) / 4];
@@ -148,7 +156,7 @@ Map<String, Object?> _generate(Rng rng) {
     'lineHeight': lineHeight,
     'typicalWidth': (20 + rng.below(40)) / 4,
     'operations': [for (var i = 1 + rng.below(14); i > 0; i--) operation()],
-    'offsets': [for (var i = 0; i < 3; i++) rng.below(6000) - 200],
+    'offsets': [for (var i = 0; i < 3; i++) (rng.below(12000) - 400) / 2],
     'line': line(),
   };
 }
@@ -255,6 +263,7 @@ Object? _run(Map<String, Object?> input) {
     now: () => now,
   );
 
+  final spaceIds = <WhitespaceId>[];
   final results = <Object?>[_describe(layout)];
   final store = DisposableStore()
     ..add(layout)
@@ -335,13 +344,32 @@ Object? _run(Map<String, Object?> input) {
                 final int height,
                 final int minWidth,
               ]) {
-                accessor.insertWhitespace(
-                  line,
-                  ordinal: 0,
-                  height: height,
-                  minWidth: minWidth,
+                spaceIds.add(
+                  accessor.insertWhitespace(
+                    line,
+                    ordinal: 0,
+                    height: height,
+                    minWidth: minWidth,
+                  ),
                 );
               }
+            }
+          }),
+        );
+      case ['space', final int index, final int line, final int? height]
+          when spaceIds.isNotEmpty:
+        final id = spaceIds[index % spaceIds.length];
+        results.add(
+          layout.changeWhitespace((accessor) {
+            if (height == null) {
+              spaceIds.remove(id);
+              accessor.removeWhitespace(id);
+            } else {
+              accessor.changeOneWhitespace(
+                id,
+                afterLineNumber: line,
+                height: height,
+              );
             }
           }),
         );
@@ -378,7 +406,7 @@ Object? _run(Map<String, Object?> input) {
     results.add(_describe(layout));
   }
 
-  final offsets = (input['offsets']! as List<Object?>).cast<int>();
+  final offsets = (input['offsets']! as List<Object?>).cast<num>();
   final line = input['line']! as int;
   results.addAll([
     for (final offset in offsets)

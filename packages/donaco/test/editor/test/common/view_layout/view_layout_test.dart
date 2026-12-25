@@ -208,6 +208,41 @@ void main() {
     expect(layout.contentWidth, 700);
   });
 
+  test('nothing has a width before it is measured', () {
+    const noScrollbar = EditorScrollbarOptions(verticalScrollbarSize: 0);
+    for (final measure in [
+      () => layout.maxLineWidth = 0.5,
+      () => layout.overlayWidgetsMinWidth = 0.5,
+    ]) {
+      create(compute(options(scrollbar: noScrollbar)));
+      measure();
+      expect(layout.contentWidth, 0);
+    }
+  });
+
+  test('a width that is no number counts as 0', () {
+    create(compute(options()));
+    for (final width in [double.infinity, double.nan]) {
+      layout.maxLineWidth = 1000;
+      expect(layout.contentWidth, 1014);
+      layout.maxLineWidth = width;
+      expect(layout.contentWidth, 0);
+    }
+    layout.maxLineWidth = 1000;
+    expect(layout.contentWidth, 1014);
+  });
+
+  test('the place of a mouse has a fraction', () {
+    create(
+      compute(options(padding: const EditorPadding(top: 5, bottom: 3))),
+      lineCount: 2,
+    );
+    expect([4, 4.5, 5].map(layout.isInTopPadding), [true, true, false]);
+    expect([24.5, 25, 27.5].map(layout.isInBottomPadding), [false, true, true]);
+    expect([28, 28.5].map(layout.isAfterLines), [false, true]);
+    expect([14.5, 15].map(layout.getLineNumberAtVerticalOffset), [1, 2]);
+  });
+
   test('a text that wraps at the view is as wide as its longest line', () {
     final characterWidth = compute(options())
         .get(.fontInfo)
