@@ -438,8 +438,13 @@ class LinesLayout(
     final startLineNumber = getLineNumberAtOrAfterVerticalOffset(top);
     final startOffset = getVerticalOffsetForLineNumber(startLineNumber);
     // Lines stay at multiples of their height.
-    final bigNumbersDelta =
-        startOffset ~/ 500000 * 500000 ~/ defaultLineHeight * defaultLineHeight;
+    final bigNumbersDelta = defaultLineHeight == 0
+        ? 0
+        : startOffset ~/
+              500000 *
+              500000 ~/
+              defaultLineHeight *
+              defaultLineHeight;
 
     var whitespaceIndex = _findFirstWhitespaceFrom(startLineNumber);
     var endLineNumber = _lineCount;

@@ -1,3 +1,6 @@
+import 'package:collection/collection.dart';
+
+import '../../base/common/color.dart';
 import 'config/editor_options.dart';
 import 'coordinates_converter.dart';
 import 'core/position.dart';
@@ -15,7 +18,7 @@ typedef Viewport = ({int top, int left, int width, int height});
 
 /// A view of a text model.
 ///
-/// Only what the text model calls. The rest comes with the view model.
+/// Only what the text model calls. All others take the class `ViewModel`.
 abstract interface class IViewModel {
   void onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
@@ -26,8 +29,7 @@ abstract interface class IViewModel {
 
 /// What the commands of an editor need of its view model.
 ///
-/// It has only what the ported commands use; [IViewModel] takes it over when it
-/// is ported.
+/// It has only what the ported commands use.
 abstract interface class ICursorViewModel implements ICursorSimpleModel {
   ITextModel get model;
   CursorConfiguration get cursorConfig;
@@ -106,4 +108,64 @@ class const ViewLineData({
 }) {
   /// The last column of the line.
   int get maxColumn => content.length + 1;
+}
+
+/// What is drawn of a line of the view.
+class const ViewLineRenderingData(
+  final ViewLineData line, {
+
+  /// Whether each character is one of the visible ones of ASCII, or a tab.
+  required final bool isBasicAscii,
+
+  /// Whether a character is written from right to left.
+  required final bool containsRtl,
+
+  /// The decorations of the text and of the injected texts.
+  required final List<InlineDecoration> inlineDecorations,
+  required final int tabSize,
+  required final EditorTextDirection textDirection,
+
+  /// Whether a decoration changes the font.
+  required final bool hasVariableFonts,
+});
+
+/// The decorations of one color in the overview ruler.
+class OverviewRulerDecorationsGroup(
+  /// Null if the theme does not have the color.
+  final EditorColor? color,
+  final int zIndex,
+) implements Comparable<OverviewRulerDecorationsGroup> {
+  final List<({OverviewRulerLane lane, int from, int to})> _lines = [];
+
+  /// The lines from `from` to `to` in the lane `lane`.
+  List<({OverviewRulerLane lane, int from, int to})> get lines => _lines;
+
+  /// Adds the lines from [from] to [to]. Lines that touch those before them in
+  /// the same lane become one part with them.
+  void add(OverviewRulerLane lane, int from, int to) {
+    if (_lines.lastOrNull case final last?
+        when last.lane == lane && last.to + 1 >= from) {
+      if (to > last.to) {
+        _lines.last = (lane: lane, from: last.from, to: to);
+      }
+    } else {
+      _lines.add((lane: lane, from: from, to: to));
+    }
+  }
+
+  String get _colorText => color?.toString() ?? '';
+
+  /// The order in which the groups are drawn over each other.
+  @override
+  int compareTo(OverviewRulerDecorationsGroup other) =>
+      switch (zIndex.compareTo(other.zIndex)) {
+        0 => _colorText.compareTo(other._colorText),
+        final difference => difference,
+      };
+
+  /// Whether both look the same.
+  bool looksLike(OverviewRulerDecorationsGroup other) =>
+      color == other.color &&
+      zIndex == other.zIndex &&
+      const ListEquality<Object?>().equals(_lines, other._lines);
 }

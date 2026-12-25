@@ -1,8 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
-import 'package:donaco/src/editor/common/coordinates_converter.dart';
-import 'package:donaco/src/editor/common/cursor/cursor.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
 import 'package:donaco/src/editor/common/cursor_events.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
@@ -12,14 +10,16 @@ import 'package:donaco/src/editor/common/languages/modes_registry.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/text_model_edit_source.dart';
-import 'package:donaco/src/editor/common/text_model_events.dart';
+import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
-import 'package:donaco/src/editor/common/view_model.dart';
-import 'package:donaco/src/editor/common/view_model_event_dispatcher.dart';
+import 'package:donaco/src/editor/common/view_model/monospace_line_breaks_computer.dart';
+import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 
+import '../../../platform/theme/test/common/test_theme_service.dart';
 import '../common/modes/test_language_configuration_service.dart';
-import '../common/test_font_info.dart';
 import '../common/test_text_model.dart';
+import 'config/test_configuration.dart';
+import 'view_model/test_view_model.dart';
 
 /// Runs [callback] with an editor on [text], which it disposes of.
 /// [configuration] is that of its language.
@@ -48,20 +48,28 @@ void withTestCodeEditor(
   }
 }
 
-/// An editor that shows each line of [model] as it is.
+/// An editor without a view.
 class TestCodeEditor(
   final TextModel model,
   final ILanguageConfigurationService configurations, {
   EditorOptions? options,
 }) implements ICommandEditor {
-  @override
-  final TestViewModel viewModel = TestViewModel(
-    model,
-    _computeOptions(options ?? EditorOptions()),
-    configurations,
-  )..cursors.hasFocus = true;
+  final configuration = TestConfiguration(options ?? EditorOptions());
+  final _themeService = TestThemeService();
 
-  void dispose() => viewModel.dispose();
+  @override
+  late final TestViewModel viewModel = TestViewModel(
+    model: model,
+    configuration: configuration,
+    languageConfigurationService: configurations,
+    themeService: _themeService,
+  )..hasFocus = true;
+
+  void dispose() {
+    viewModel.dispose();
+    configuration.dispose();
+    _themeService.dispose();
+  }
 
   String get value => model.getValue();
 
@@ -109,146 +117,42 @@ class TestCodeEditor(
   void announce(String message) => announced.add(message);
 }
 
-ComputedEditorOptions _computeOptions(EditorOptions options) =>
-    options.validate().compute(
-      EnvironmentalOptions(
-        outerWidth: 100,
-        outerHeight: 100,
-        fontInfo: createTestFontInfo(),
-        emptySelectionClipboard: true,
-      ),
-    );
-
-/// Stands for the view model until it is ported. Each line of the text is one
-/// of the view.
-class TestViewModel(
-  @override final TextModel model,
-  var ComputedEditorOptions _options,
-  final ILanguageConfigurationService _configurations,
-) extends Disposable implements ICursorViewModel, IViewModel {
-  this {
-    // Every change from here on concerns the cursors.
-    model.registerViewModel(this);
-    registerDisposable(toDisposable(() => model.unregisterViewModel(this)));
-    registerDisposable(cursors);
-    registerDisposable(_onEvent);
-    registerDisposable(
-      model.onDidChangeLanguage.listen((_) => _updateConfiguration()),
-    );
-    registerDisposable(
-      model.onDidChangeLanguageConfiguration.listen(
-        (_) => _updateConfiguration(),
-      ),
-    );
-    registerDisposable(
-      model.onDidChangeOptions.listen((event) {
-        if (event.tabSize) _collect(cursors.onLineMappingChanged);
-        _updateConfiguration();
-      }),
-    );
+/// A view model that notes what it is asked for, and whose view can be said to
+/// show something else.
+class TestViewModel({
+  required super.model,
+  required TestConfiguration configuration,
+  required super.languageConfigurationService,
+  required super.themeService,
+}) extends ViewModel {
+  this
+    : super(
+        editorId: 1,
+        configuration: configuration,
+        advancedLineBreaksComputerFactory:
+            MonospaceLineBreaksComputerFactory.fromOptions(
+              configuration.options,
+            ),
+        simpleLineBreaksComputerFactory:
+            MonospaceLineBreaksComputerFactory.fromOptions(
+              configuration.options,
+            ),
+        scheduleAtNextAnimationFrame: (_) => throw UnimplementedError(),
+        attachedView: const NoAttachedView(),
+      ) {
+    addViewEventHandler(_handler);
   }
 
-  CursorConfiguration _createConfiguration() => CursorConfiguration(
-    model.languageId,
-    model.options,
-    _options,
-    _configurations,
-  );
+  late final _handler = _ViewEvents();
+
+  /// What the view has got.
+  List<ViewEvent> get viewEvents => _handler.events;
 
   @override
-  late CursorConfiguration cursorConfig = _createConfiguration();
-
-  void _updateConfiguration() =>
-      cursors.updateConfiguration(cursorConfig = _createConfiguration());
-
-  set options(EditorOptions options) {
-    _options = _computeOptions(options);
-    _updateConfiguration();
+  void dispose() {
+    _handler.dispose();
+    super.dispose();
   }
-
-  @override
-  T getEditorOption<T>(EditorOption<T> option) => _options.get(option);
-
-  @override
-  late final ICoordinatesConverter coordinatesConverter =
-      IdentityCoordinatesConverter(model);
-
-  late final cursors = CursorsController(
-    model,
-    model,
-    coordinatesConverter,
-    cursorConfig,
-  );
-
-  // Events. All of a change are sent together at its end.
-
-  ViewModelEventsCollector? _collector;
-
-  /// What the view would have got.
-  final List<ViewEvent> viewEvents = [];
-
-  final _onEvent = Emitter<OutgoingViewModelEvent>();
-  Event<OutgoingViewModelEvent> get onEvent => _onEvent.event;
-
-  T _collect<T>(T Function(ViewModelEventsCollector events) callback) {
-    if (_collector case final collector?) return callback(collector);
-    final collector = _collector = ViewModelEventsCollector();
-    try {
-      return callback(collector);
-    } finally {
-      _collector = null;
-      viewEvents.addAll(collector.viewEvents);
-      collector.outgoingEvents.forEach(_onEvent.fire);
-    }
-  }
-
-  void _edit(void Function(ViewModelEventsCollector events) callback) =>
-      _collect(
-        cursorConfig.readOnly
-            ? (events) =>
-                  events.emitOutgoingEvent(const ReadOnlyEditAttemptEvent())
-            : callback,
-      );
-
-  @override
-  void onDidChangeContentOrInjectedText(
-    ModelContentOrInjectedTextChangedEvent event,
-  ) {}
-
-  @override
-  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
-      _collect((events) => cursors.onModelContentChanged(events, event));
-
-  // The cursors.
-
-  @override
-  List<Selection> get selections => cursors.selections;
-
-  Selection get selection => selections.first;
-
-  @override
-  List<CursorState> get cursorStates => cursors.cursorStates;
-
-  @override
-  CursorState get primaryCursorState => cursors.primaryCursorState;
-
-  @override
-  int get lastAddedCursorIndex => cursors.lastAddedCursorIndex;
-
-  @override
-  ColumnSelectData get cursorColumnSelectData => cursors.cursorColumnSelectData;
-  @override
-  set cursorColumnSelectData(ColumnSelectData data) =>
-      cursors.cursorColumnSelectData = data;
-
-  @override
-  List<Range> get cursorAutoClosedCharacters => cursors.autoClosedCharacters;
-
-  @override
-  EditOperationType get prevEditOperationType => cursors.prevEditOperationType;
-  @override
-  set prevEditOperationType(EditOperationType type) =>
-      cursors.prevEditOperationType = type;
 
   /// Who moved the cursors last, and why.
   (String, CursorChangeReason)? lastChange;
@@ -260,156 +164,131 @@ class TestViewModel(
     List<PartialCursorState> states,
   ) {
     lastChange = (source, reason);
-    return _collect(
-      (events) => cursors.setStates(events, source, reason, states),
-    );
+    return super.setCursorStates(source, reason, states);
   }
 
-  void setSelections(
-    String source,
-    List<Selection> selections, [
-    CursorChangeReason reason = .notSet,
-  ]) => _collect(
-    (events) => cursors.setSelections(events, source, selections, reason),
-  );
-
-  void restoreSelections(List<Selection> selections) =>
-      _collect((events) => cursors.restoreSelections(events, selections));
-
+  @override
   void executeEdits(
     String source,
     List<SingleEditOperation> edits,
     CursorStateComputer cursorStateComputer, [
     TextModelEditSource? reason,
-  ]) => _edit(
-    (events) => cursors.executeEdits(
-      events,
-      source,
-      edits,
-      cursorStateComputer,
-      reason ?? .unknown(name: source),
-    ),
+  ]) => super.executeEdits(
+    source,
+    edits,
+    cursorStateComputer,
+    reason ?? .unknown(name: source),
   );
 
-  void startComposition() => _edit((_) => cursors.startComposition());
-
-  void endComposition([String source = kKeyboardSource]) =>
-      _edit((events) => cursors.endComposition(events, source));
-
+  @override
   void type(String text, [String source = kProgramSource]) =>
-      _edit((events) => cursors.type(events, text, source));
+      super.type(text, source);
 
+  @override
+  void cut([String source = kKeyboardSource]) => super.cut(source);
+
+  @override
+  void endComposition([String source = kKeyboardSource]) =>
+      super.endComposition(source);
+
+  @override
   void compositionType(
     String text, {
     int replacePrevCharCount = 0,
     int replaceNextCharCount = 0,
     int positionDelta = 0,
     String source = kKeyboardSource,
-  }) => _edit(
-    (events) => cursors.compositionType(
-      events,
-      text,
-      source,
-      replacePrevCharCount: replacePrevCharCount,
-      replaceNextCharCount: replaceNextCharCount,
-      positionDelta: positionDelta,
-    ),
+  }) => super.compositionType(
+    text,
+    replacePrevCharCount: replacePrevCharCount,
+    replaceNextCharCount: replaceNextCharCount,
+    positionDelta: positionDelta,
+    source: source,
   );
 
+  @override
   void paste(
     String text, {
     bool pasteOnNewLine = false,
     List<String>? multicursorText,
     bool isBlock = false,
     String source = kKeyboardSource,
-  }) => _edit(
-    (events) => cursors.paste(
-      events,
-      text,
-      source,
-      pasteOnNewLine: pasteOnNewLine,
-      multicursorText: multicursorText,
-      isBlock: isBlock,
-    ),
+  }) => super.paste(
+    text,
+    pasteOnNewLine: pasteOnNewLine,
+    multicursorText: multicursorText,
+    isBlock: isBlock,
+    source: source,
   );
 
-  void cut([String source = kKeyboardSource]) =>
-      _edit((events) => cursors.cut(events, source));
-
+  @override
   void executeCommand(ICommand command, [String source = kProgramSource]) =>
-      _edit((events) => cursors.executeCommand(events, command, source));
+      super.executeCommand(command, source);
 
+  @override
   void executeCommands(
     List<ICommand?> commands, [
     String source = kProgramSource,
-  ]) => _edit((events) => cursors.executeCommands(events, commands, source));
+  ]) => super.executeCommands(commands, source);
 
-  // The view.
-
-  @override
-  Range completelyVisibleViewRange = const Range(1, 1, 1, 1);
+  /// What is visible, if it is not what the layout says.
+  Range? visibleViewRange;
 
   @override
-  List<Range> hiddenAreas = [];
+  Range get completelyVisibleViewRange =>
+      visibleViewRange ?? super.completelyVisibleViewRange;
 
   /// The lines that go from right to left.
   Set<int> rtlLines = {};
 
   @override
   EditorTextDirection getTextDirection(int lineNumber) =>
-      rtlLines.contains(lineNumber) ? .rtl : .ltr;
+      rtlLines.contains(lineNumber) ? .rtl : super.getTextDirection(lineNumber);
 
   /// What commands wanted to show.
   final List<Object> revealed = [];
 
   @override
-  void revealPosition(Position position, {bool smooth = false}) =>
-      revealed.add((position, smooth: smooth));
+  void revealPosition(Position position, {bool smooth = true}) {
+    revealed.add((position, smooth: smooth));
+    super.revealPosition(position, smooth: smooth);
+  }
 
   @override
   void revealAllCursors(
     String source, {
     required bool horizontally,
     bool minimally = false,
-  }) => revealed.add((
-    'all',
-    source,
-    horizontally: horizontally,
-    minimally: minimally,
-  ));
+  }) {
+    revealed.add((
+      'all',
+      source,
+      horizontally: horizontally,
+      minimally: minimally,
+    ));
+    super.revealAllCursors(
+      source,
+      horizontally: horizontally,
+      minimally: minimally,
+    );
+  }
 
   @override
-  void revealTopMostCursor(String source) => revealed.add(('top', source));
+  void revealTopMostCursor(String source) {
+    revealed.add(('top', source));
+    super.revealTopMostCursor(source);
+  }
 
   @override
-  void revealBottomMostCursor(String source) =>
-      revealed.add(('bottom', source));
+  void revealBottomMostCursor(String source) {
+    revealed.add(('bottom', source));
+    super.revealBottomMostCursor(source);
+  }
+}
+
+class _ViewEvents() extends ViewEventHandler {
+  final List<ViewEvent> events = [];
 
   @override
-  int get lineCount => model.lineCount;
-
-  @override
-  String getLineContent(int lineNumber) => model.getLineContent(lineNumber);
-
-  @override
-  int getLineMinColumn(int lineNumber) => model.getLineMinColumn(lineNumber);
-
-  @override
-  int getLineMaxColumn(int lineNumber) => model.getLineMaxColumn(lineNumber);
-
-  @override
-  int getLineFirstNonWhitespaceColumn(int lineNumber) =>
-      model.getLineFirstNonWhitespaceColumn(lineNumber);
-
-  @override
-  int getLineLastNonWhitespaceColumn(int lineNumber) =>
-      model.getLineLastNonWhitespaceColumn(lineNumber);
-
-  @override
-  Position normalizePosition(Position position, PositionAffinity affinity) =>
-      model.normalizePosition(position, affinity);
-
-  @override
-  int getLineIndentColumn(int lineNumber) =>
-      model.getLineIndentColumn(lineNumber);
+  void handleEvents(List<ViewEvent> events) => this.events.addAll(events);
 }
