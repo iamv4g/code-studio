@@ -373,3 +373,4 @@ packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_chara
 packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_length: 0 => 1 #1	_renderParts calls clear before it adds the first character.
 packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	add: 2 => 3 #1	The list only grows faster.
 packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_getIndex: difference > 0 => difference >= 0 #1	The function has returned with difference == 0.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_length: _input.stopRenderingLineAfter >= _input.lineContent.length => _input.stopRenderingLineAfter > _input.lineContent.length #1	With both equal the other branch gives the same number.
