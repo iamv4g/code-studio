@@ -276,7 +276,9 @@ class ViewLayout(
     final width = _computeContentWidth();
     // A view that measures something else must not stop the layout.
     _setDimensions(
-      _dimensions._with(contentWidth: width.isFinite ? width.toInt() : 0),
+      _dimensions._with(
+        contentWidth: width.isFinite ? math.max(0, width.toInt()) : 0,
+      ),
     );
     // The height might depend on the fact that there is a horizontal scrollbar
     // or not

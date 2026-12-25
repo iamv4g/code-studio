@@ -646,6 +646,16 @@ void main() {
         const EditorScrollbarOptions(verticalScrollbarSize: 7),
         (it) => it.verticalScrollbarSize,
       ),
+      (
+        const EditorScrollbarOptions(horizontal: .hidden),
+        (it) => it.horizontal,
+      ),
+      (
+        const EditorScrollbarOptions(
+          ignoreHorizontalScrollbarInContentHeight: true,
+        ),
+        (it) => it.ignoreHorizontalScrollbarInContentHeight,
+      ),
     ], (value) => EditorOptions(scrollbar: value));
   });
 

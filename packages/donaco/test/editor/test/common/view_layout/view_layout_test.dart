@@ -220,9 +220,9 @@ void main() {
     }
   });
 
-  test('a width that is no number counts as 0', () {
+  test('a width that is no number, or below 0, counts as 0', () {
     create(compute(options()));
-    for (final width in [double.infinity, double.nan]) {
+    for (final width in [double.infinity, double.nan, -1000.0]) {
       layout.maxLineWidth = 1000;
       expect(layout.contentWidth, 1014);
       layout.maxLineWidth = width;

@@ -210,7 +210,7 @@ Before the heights moved with the lines, but were computed anew after each edit,
 | 100000 lines: a line | 733 | 551 | 368 |
 | 100000 lines: a longer line | 106 | 111 | 145 |
 
-Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longer line on the web, by 0.05 µs. On the web that took 0.23 µs until a list of three numbers and the check of the type of each option were left out.
+Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longer line, by 0.02 µs on the VM and 0.05 µs on the web. Why was not looked into further: they are asked for once in a picture of 16 ms or once for a line that is measured. The longer line took 0.21 µs on the web before the option was read without a check of its type; a list of three numbers that went away before gained little.
 
 ### Text buffer, before the change of the change buffer
 

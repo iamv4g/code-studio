@@ -948,8 +948,8 @@ class ComputedEditorOptions(
     }
   }
 
-  // The option itself has computed the value. On the web the check would take
-  // longer than all else in some things that are done for each line.
+  // The option itself has computed the value. On the web the check would be a
+  // third of the time of some things that are done for each line.
   @pragma('dart2js:as:trust')
   T get<T>(EditorOption<T> option) => _values[option.index] as T;
 
