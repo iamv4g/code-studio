@@ -11,6 +11,7 @@ import '../../base/common/lifecycle.dart';
 import '../../base/common/themables.dart';
 import '../../base/common/uri.dart';
 import '../../nls.dart';
+import 'core/edits/text_edit.dart';
 import 'core/position.dart';
 import 'core/range.dart';
 import 'core/ranges/offset_range.dart';
@@ -618,7 +619,8 @@ class const StructuralDiffCoverage({
   final bool isTest = false,
 });
 
-/// A symbol that was added, removed or changed, with those in it.
+/// A symbol in one or both texts, with its changes and those in it. The root
+/// stands for the whole text, also when nothing has changed.
 @immutable
 class const StructuralDiffNode({
   required final String id,
@@ -652,16 +654,6 @@ abstract interface class IStructuralDiffProvider {
   );
 }
 
-/// What a provider wants to change in a text.
-@immutable
-class const LanguageTextEdit(
-  final Range range,
-  final String text, {
-
-  /// The end of line for the whole text, if it has to change.
-  final EndOfLineSequence? eol,
-});
-
 /// A part of the text that opens something.
 @immutable
 class const DocumentLink._(
@@ -679,7 +671,8 @@ class const DocumentLink._(
   const new uri(Range range, ResourceUri uri, {String? tooltip})
     : this._(range, uri, tooltip);
 
-  /// The target as it stands in the text, if it is not a [uri].
+  /// The target as a text, if it is not a [uri]. It can be a path or one that
+  /// is not well-formed.
   String? get url => switch (_target) {
     final String url => url,
     _ => null,
@@ -740,8 +733,8 @@ class const ColorPresentation(
 
   /// What to change if the user chooses this one. Null means that the [label]
   /// replaces the color.
-  final LanguageTextEdit? textEdit,
-  final List<LanguageTextEdit> additionalTextEdits = const [],
+  final TextReplacement? textEdit,
+  final List<TextReplacement> additionalTextEdits = const [],
 });
 
 @immutable
@@ -894,7 +887,7 @@ class InlayHint._(
   var MarkupContent? tooltip,
 
   /// What to change when the user takes the hint into the text.
-  var List<LanguageTextEdit>? textEdits,
+  var List<TextReplacement>? textEdits,
   final InlayHintKind? kind,
   final bool paddingLeft = false,
   final bool paddingRight = false,
@@ -903,7 +896,7 @@ class InlayHint._(
     Position position,
     String label, {
     MarkupContent? tooltip,
-    List<LanguageTextEdit>? textEdits,
+    List<TextReplacement>? textEdits,
     InlayHintKind? kind,
     bool paddingLeft = false,
     bool paddingRight = false,
@@ -921,7 +914,7 @@ class InlayHint._(
     Position position,
     List<InlayHintLabelPart> parts, {
     MarkupContent? tooltip,
-    List<LanguageTextEdit>? textEdits,
+    List<TextReplacement>? textEdits,
     InlayHintKind? kind,
     bool paddingLeft = false,
     bool paddingRight = false,
@@ -940,6 +933,13 @@ class InlayHint._(
   List<InlayHintLabelPart> get parts => switch (_label) {
     final List<InlayHintLabelPart> parts => parts,
     final label => [InlayHintLabelPart(label as String)],
+  };
+
+  /// The part of the label at [index], or all of it if it is a single text. The
+  /// [index] can be older than the last [update].
+  InlayHintLabelPart partAt(int index) => switch (_label) {
+    final List<InlayHintLabelPart> parts => parts[index],
+    final label => InlayHintLabelPart(label as String),
   };
 
   /// Takes over what [resolved] adds, which

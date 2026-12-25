@@ -5,8 +5,10 @@ import 'package:donaco/src/base/common/event.dart';
 import 'package:donaco/src/base/common/html_content.dart';
 import 'package:donaco/src/base/common/themables.dart';
 import 'package:donaco/src/base/common/uri.dart';
+import 'package:donaco/src/editor/common/core/edits/text_edit.dart';
 import 'package:donaco/src/editor/common/core/position.dart';
 import 'package:donaco/src/editor/common/core/range.dart';
+import 'package:donaco/src/editor/common/diff/range_mapping.dart';
 import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/nls.dart' as nls;
@@ -229,7 +231,7 @@ void main() {
           position,
           'a',
           tooltip: const PlainText('tip'),
-          textEdits: const [LanguageTextEdit(range, 'x')],
+          textEdits: const [TextReplacement(range, 'x')],
           kind: .parameter,
           paddingLeft: true,
         ),
@@ -237,7 +239,7 @@ void main() {
           position,
           const [InlayHintLabelPart('a')],
           tooltip: const PlainText('tip'),
-          textEdits: const [LanguageTextEdit(range, 'x')],
+          textEdits: const [TextReplacement(range, 'x')],
           kind: .parameter,
           paddingLeft: true,
         ),
@@ -256,12 +258,22 @@ void main() {
       }
     });
 
+    test('gives the part at an index that is older than its label', () {
+      final hint = InlayHint.parts(position, const [
+        InlayHintLabelPart('a'),
+        InlayHintLabelPart('b'),
+      ]);
+      expect(hint.partAt(1).label, 'b');
+      hint.update(InlayHint(position, 'ab'));
+      expect(hint.partAt(1).label, 'ab');
+    });
+
     test('takes over what was resolved, and keeps the rest', () {
       final hint = InlayHint(
         position,
         'a',
         tooltip: const PlainText('old'),
-        textEdits: const [LanguageTextEdit(range, 'x')],
+        textEdits: const [TextReplacement(range, 'x')],
       );
       hint.update(InlayHint(position, 'b'));
       expect(hint.parts.single.label, 'b');
@@ -279,6 +291,36 @@ void main() {
       expect(hint.tooltip?.value, 'new');
       expect(hint.textEdits, isEmpty);
     });
+  });
+
+  test('a code lens can be moved and get its command', () {
+    final lens = CodeLens(range);
+    expect(lens.command, isNull);
+    const command = Command(id: 'a', title: 'A', arguments: [1, null]);
+    lens
+      ..range = const Range(5, 1, 5, 1)
+      ..command = command;
+    expect((lens.range, lens.command), (const Range(5, 1, 5, 1), command));
+    expect(CodeLens(range, command: command).command, command);
+  });
+
+  test('a structural diff has the changes that it explains', () {
+    const changes = [RangeMapping(range, range)];
+    const StructuralDiff diff = StructuralDiffResult(
+      root: StructuralDiffNode(id: 'a'),
+      isIncomplete: true,
+      changes: changes,
+    );
+    expect((diff.root.id, diff.isIncomplete), ('a', true));
+    expect((diff as StructuralDiffResult).changes, same(changes));
+  });
+
+  test('semantic tokens and their edits have the numbers', () {
+    final data = Uint32List.fromList([1, 2, 3, 4, 5]);
+    expect(SemanticTokens(data).data, same(data));
+    final edits = [SemanticTokensEdit(start: 1, deleteCount: 2, data: data)];
+    expect(SemanticTokensEdits(edits).edits, same(edits));
+    expect(edits.single.data, same(data));
   });
 
   test('semantic tokens and their edits have the id of the result', () {

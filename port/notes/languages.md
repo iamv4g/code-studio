@@ -70,12 +70,15 @@
 
 - **What comes in long lists is small and flat:** links, colors, folding ranges, code lenses, inlay hints and semantic tokens. No element has a closure, and no constructor copies a list.
 - **`CodeLens` and `InlayHint` can change where upstream writes them.** The editor moves the range of a lens with the text and sets its command, and it takes over what `resolveInlayHint` adds with `InlayHint.update`. So the provider sees its own object in the next call, as upstream, and no list is made again.
-- **An inlay hint has its text or its parts in one field.** Most have a text. `parts` makes a list for it, which upstream also does when it renders the hint.
+- **An inlay hint has its text or its parts in one field.** `parts` makes a list for a text, which upstream also does when it renders the hint. `inlayHintsController.ts` keeps the index of a part while the hint is resolved, and takes the whole text for any index if the label is one then: `partAt` does so.
 - **A `DocumentLink` has its target in one field, a string or a `ResourceUri`.** `links.ts` treats the two in different ways, so `url` and `uri` tell which it is.
 - **`FoldingRangeKind` is an extension type over its text.** `fromValue` has no place then: two kinds with the same text are the same.
 - **`onDidChangeInlayHints` is null without an event**, unlike the events of the other providers: `inlayHints.ts` leaves out a provider that has neither hints for a text nor an event.
+- **`CodeLensModel.isDisposed` of `codelens.ts` depends on a missing `dispose` upstream:** it stays false if no list of a provider has one. Here each list has one, so that a disposed model says so. This is what upstream does for a list with `dispose`.
+- **A `Command` does not change.** `codeActionController.ts` writes into the arguments of one, that of `inlineChat.start`. Its port must make a new command, because the list can be `const`.
+- **`Command.is` is a type test.** `inlayHintsController.ts` asks it about a member that is a `Command` or null, and `inlineCompletionsSource.ts` to tell a command from one with an icon, which will have a type of its own.
 - **The events have no value.** Upstream's `Event<this>` of folding and code lenses gives the provider, which no reader takes.
 - **`SelectionRange` is a `Range`**, its only member, and `FoldingContext`, which is empty, is left out.
-- **`LanguageTextEdit` is the `TextEdit` of `languages.ts`.** `donaco.dart` exports the other `TextEdit`, that of `textEdit.ts`.
+- **What a provider changes is a `TextReplacement`** of `textEdit.ts`, the same range and text as the `TextEdit` of `languages.ts`. That one also has `eol`, which only the formatting of a text reads, and there the last one counts for the whole text.
 - **`DocumentColor` has the four numbers of upstream's `IColor`**, because `EditorColor` has whole numbers and would round what a provider gives and gets back.
 - **The changes of a structural diff are `RangeMapping`s**, from which `structuralDiff.ts` makes its `DiffTextChange`s. `StructuralDiffContext`, whose only member they are, is a parameter. `isTest` stands for the tags, whose only value is `Test`.

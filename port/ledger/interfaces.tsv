@@ -436,7 +436,7 @@ src/vs/editor/common/languages.ts	StructuralDiffNode	value	StructuralDiffNode
 src/vs/editor/common/languages.ts	StructuralDiff	value	StructuralDiff	
 src/vs/editor/common/languages.ts	StructuralDiffResult	value	StructuralDiffResult	
 src/vs/editor/common/languages.ts	StructuralDiffProvider	contract	IStructuralDiffProvider	All providers are contracts, as upstream has them for extensions.
-src/vs/editor/common/languages.ts	TextEdit	value	LanguageTextEdit	Only data. TextEdit is the class of textEdit.ts, which stands for several replacements.
+src/vs/editor/common/languages.ts	TextEdit	merged	TextReplacement	The same range and text. eol comes with the providers that format a text, the only ones that give it.
 src/vs/editor/common/languages.ts	ILink	value	DocumentLink	Only data. The class Link of getLinks.ts has the link and its provider.
 src/vs/editor/common/languages.ts	ILinksList	value	DocumentLinkList	A value with a dispose that does nothing. A provider that has something to free extends it. LinksList is the class of getLinks.ts.
 src/vs/editor/common/languages.ts	LinkProvider	contract	ILinkProvider	All providers are contracts, as upstream has them for extensions. What is optional is in LinkProviderDefaults.
