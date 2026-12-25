@@ -1,6 +1,7 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
+import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/cursor/cursor.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
@@ -31,7 +32,8 @@ const _kPairs = LanguageConfiguration(
 
 Selection _at(int line, int column) => Selection(line, column, line, column);
 
-String _describeViewEvent(ViewEvent event) => switch (event) {
+/// Null for what the cursors do not send.
+String? _describeViewEvent(ViewEvent event) => switch (event) {
   ViewCursorStateChangedEvent() => [
     'cursors ${event.selections.join(' ')}',
     if (event.modelSelections.join() != event.selections.join())
@@ -50,10 +52,10 @@ String _describeViewEvent(ViewEvent event) => switch (event) {
     if (event.revealsHorizontally) 'horizontally',
     event.scrollType.name,
   ].join(', '),
-  _ => fail('The cursors do not send $event'),
+  _ => null,
 };
 
-String _describeOutgoingEvent(OutgoingViewModelEvent event) => switch (event) {
+String? _describeOutgoingEvent(OutgoingViewModelEvent event) => switch (event) {
   CursorStateChangedEvent() => [
     'changed ${event.oldSelections?.join(' ')} to ${event.selections.join(' ')}',
     'version ${event.oldModelVersionId} to ${event.modelVersionId}',
@@ -62,7 +64,7 @@ String _describeOutgoingEvent(OutgoingViewModelEvent event) => switch (event) {
     if (event.reachedMaxCursorCount) 'too many',
   ].join(', '),
   ReadOnlyEditAttemptEvent() => 'read-only',
-  _ => fail('The cursors do not send $event'),
+  _ => null,
 };
 
 /// What the view and others are told during [callback], the view first.
@@ -71,11 +73,14 @@ List<String> _eventsOf(TestCodeEditor editor, void Function() callback) {
   final outgoing = <String>[];
   viewModel.viewEvents.clear();
   final listener = viewModel.onEvent.listen(
-    (event) => outgoing.add(_describeOutgoingEvent(event)),
+    (event) => outgoing.addAll([?_describeOutgoingEvent(event)]),
   );
   callback();
   listener.dispose();
-  return [...viewModel.viewEvents.map(_describeViewEvent), ...outgoing];
+  return [
+    for (final event in viewModel.viewEvents) ?_describeViewEvent(event),
+    ...outgoing,
+  ];
 }
 
 /// The errors that go to the application until the test ends.
@@ -357,7 +362,7 @@ void main() {
             ),
           ]),
         ),
-        isEmpty,
+        ['cursors [1,10 -> 1,10], in the text [1,2 -> 1,2], notSet'],
       );
       expect(editor.selection, _at(1, 2));
       // The cursors still follow the text.
@@ -500,7 +505,7 @@ void main() {
           editor
             ..selections = const [Selection(3, 2, 1, 2), Selection(2, 2, 2, 2)]
             // This merges them only with their next change.
-            ..viewModel.options = EditorOptions();
+            ..configuration.replaceOptions(EditorOptions());
           expect(editor.selections, hasLength(2));
           editor.viewModel.cut();
           expect(editor.value, 'ohree\nfour');
@@ -634,9 +639,8 @@ void main() {
           [
             'cursors [1,4 -> 1,4], recoverFromMarkers',
             'cursors [1,1 -> 1,1], notSet',
-            'changed [1,1 -> 1,1] to [1,4 -> 1,4], version 2 to 2, '
-                'modelChange, recoverFromMarkers',
-            'changed [1,4 -> 1,4] to [1,1 -> 1,1], version 3 to 3, '
+            // Both changes in one
+            'changed [1,1 -> 1,1] to [1,1 -> 1,1], version 2 to 3, '
                 'api, notSet',
           ],
         );
@@ -683,7 +687,7 @@ void main() {
       final closed = <Range>[];
       withTestCodeEditor('\n' * (count - 1), configuration: _kPairs, (editor) {
         editor
-          ..viewModel.options = EditorOptions(multiCursorLimit: count)
+          ..configuration.replaceOptions(EditorOptions(multiCursorLimit: count))
           ..selections = [for (var i = 1; i <= count; i++) _at(i, 1)]
           ..executeEdits(
             'suggest',
@@ -905,13 +909,20 @@ void main() {
   group('typing', () {
     test('after a change that the cursors do not know they are moved', () {
       withTestCodeEditor(_kText, (editor) {
-        editor
-          ..selection = _at(3, 4)
-          ..model.unregisterViewModel(editor.viewModel)
-          ..model.setValue('one')
-          ..viewModel.type('x', 'keyboard');
+        final model = editor.model;
+        final cursors = CursorsController(
+          model,
+          model,
+          IdentityCoordinatesConverter(model),
+          editor.viewModel.cursorConfig,
+        );
+        final events = ViewModelEventsCollector();
+        cursors.setSelections(events, 'api', [_at(3, 4)], .notSet);
+        model.setValue('one');
+        cursors.type(events, 'x', 'keyboard');
         expect(editor.value, 'onex');
-        expect(editor.selection, _at(1, 5));
+        expect(cursors.selections, [_at(1, 5)]);
+        cursors.dispose();
       });
     });
 

@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 import '../../../base/common/color.dart';
+import '../../../base/common/event.dart';
 import '../../../base/common/lifecycle.dart';
 import '../../../base/common/themables.dart';
 import 'theme.dart';
@@ -22,6 +23,12 @@ abstract interface class IColorTheme {
   /// Returns whether the theme defines a value for the color. If not, that
   /// means the default color will be used.
   bool defines(ThemeColor color);
+}
+
+/// The theme that all editors have.
+abstract interface class IThemeService {
+  IColorTheme get colorTheme;
+  Event<IColorTheme> get onDidColorThemeChange;
 }
 
 /// How to draw what has a class name. Null leaves it as it is.

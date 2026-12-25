@@ -189,7 +189,7 @@ src/vs/editor/common/editorCommon.ts	IScrollEvent	omitted		Belongs to a part of 
 src/vs/editor/common/editorCommon.ts	IThemeDecorationInstanceRenderOptions	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the decorations of a theme.
 src/vs/editor/common/editorCommon.ts	IThemeDecorationRenderOptions	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the decorations of a theme.
 src/vs/editor/common/editorCommon.ts	ITriggerEditorOperationEvent	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
-src/vs/editor/common/editorCommon.ts	IViewState	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
+src/vs/editor/common/editorCommon.ts	IViewState	value	ViewState	Where the view was scrolled to. Upstream takes the text at the top also in its old form, without the position.
 src/vs/editor/common/editorCommon.ts	ReplacePreviousCharPayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
 src/vs/editor/common/editorCommon.ts	TypePayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
 src/vs/editor/common/encodedTokenAttributes.ts	ITokenPresentation	value	TokenPresentation	
@@ -302,6 +302,7 @@ src/vs/editor/common/viewModel/inlineDecorations.ts	IInlineModelDecorationsCompu
 src/vs/editor/common/viewModel/inlineDecorations.ts	IViewDecorationsCollection	value	ViewDecorationsCollection	
 src/vs/editor/common/viewModel/modelLineProjection.ts	IModelLineProjection	omitted		The sealed class ModelLineProjection takes its place. Only its class for lines that can be seen has the members that have no meaning for a hidden line, most of which throw there upstream.
 src/vs/editor/common/viewModel/modelLineProjection.ts	ISimpleModel	omitted		Only the text model is ever passed, so that ITextModel takes its place; the object of the tests is a text model here.
+src/vs/editor/common/viewModel/viewModelImpl.ts	IBatchableTarget	omitted		It has one method: the function type `BatchChanges`, which the constructor takes.
 src/vs/editor/common/viewModel/viewModelLines.ts	IViewModelLines	contract	IViewModelLines	The lines that can be wrapped and hidden, and those of a very large text, which are shown as they are.
 src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	ISimpleModel	contract	ISimpleModel	
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	merged	DeleteWordCommand	The constructor of the command.
@@ -370,7 +371,7 @@ src/vs/platform/theme/common/themeService.ts	IFileIconTheme	omitted		Not ported 
 src/vs/platform/theme/common/themeService.ts	IPartsSplash	omitted		What the workbench shows while it starts.
 src/vs/platform/theme/common/themeService.ts	IPartsSplashPartBounds	omitted		What the workbench shows while it starts.
 src/vs/platform/theme/common/themeService.ts	IProductIconTheme	omitted		Only for members of IThemeService that are not ported yet.
-src/vs/platform/theme/common/themeService.ts	IThemeService	omitted		Not ported yet: the first unit that uses it decides. The ported units get the theme as a parameter.
+src/vs/platform/theme/common/themeService.ts	IThemeService	contract	IThemeService	The application implements it. Only the theme and its change; the icons and the participants of upstream are not ported yet.
 src/vs/platform/theme/common/themeService.ts	IThemingParticipant	omitted		A type of a function, in Dart the typedef ThemingParticipant.
 src/vs/platform/theme/common/themeService.ts	IThemingRegistry	omitted		Upstream has one class for it, ThemingRegistry, and finds it through the registry of the platform. In Dart callers use the class.
 src/vs/platform/theme/common/themeService.ts	ITokenStyle	omitted		Only the result of getTokenStyleMetadata, which is not ported yet.

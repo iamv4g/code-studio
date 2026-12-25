@@ -29,6 +29,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **A closure costs where it is not reached,** if it holds a variable of the function around it: the VM makes room for it at the start. In a function that runs for each token, the part with the closure goes into a function of its own.
 - **`%` on numbers from 2^31 on is slow on the web,** more than twice as long as a division, a product and a difference.
 - **A typed list is slow to allocate on the web.** With two of them for each line, to add the semantic tokens took 515 ns in one run, with one 190 ns. On the VM a list that grows and closures are the slow part: 344 ns, and 141 ns without them.
+- **To start and stop a timer takes 2.5 to 2.9 µs on the VM,** measured alone on 2026-12-25. Whatever waits for a pause, as `RunOnceScheduler` does, pays that each time. V8 takes less than 0.5 µs, with all else that a scroll does.
 - **`-x` is `-0` for 0 on the web,** a floating-point number. V8 then keeps the field that it is added to as one, for all objects of the class. In the interval tree one such place made filling a tree of 30000 nodes take almost twice as long. Write `0 - x`.
 
 ## Behind upstream for a reason
@@ -71,10 +72,11 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **Enter in a long line, on the VM,** with rules as those of TypeScript: 2.5 times as long as upstream with 2000 characters, 216 instead of 88 µs for each key of the row. To type a letter or a bracket there is not slower. The reason is the expressions of the language, which the port cannot change: on such a line `increaseIndentPattern` takes 168 µs (V8: 11), `indentNextLinePattern` 280 (23) and `decreaseIndentPattern` 44 (7). They run on the line of the cursor, and the second one again for the line above. That is about 0.77 of the 0.86 ms that one round of the row takes. It took 3.2 times as long before the line above was asked only for what counts. On the web Enter takes 0.42 times as long. To keep the results for a line does not help: no rule is asked twice about the same text for one Enter, and the next Enter has a line with another text. Only the benchmark, which presses Enter in the same line again, would look better.
 - **To type a bracket in a large file, on the web:** as fast as upstream, 0.98 times as long with the other rows and 1.03 to 1.06 times alone. In a profile 43% of the time go into bringing the tree of the brackets up to date, upstream 30%. To join its parts without casts gained only 1% and was taken back.
 - **To delete a character with one cursor, on the web:** 0.97 to 1.05 times as long as upstream with the other rows, and 1.2 to 1.3 times alone. It was 1.24 to 1.29 and 1.36 to 1.48. It does not grow with the file, and with 1000 cursors it takes 0.78 times as long. In the profile 0.6 of 6.9 µs go into the hash table with the ids of the decorations: each key tracks the selection under a new id, as upstream. With all that the view reads it takes 1.06 times as long, in 100 lines and in 100000. It was 1.4 before the questions about brackets needed less work.
-- **From the text to the view and back:** 1.6 to 2.0 times as long on the VM and 2.1 to 2.4 times on the web, that is 60 to 180 ns for a place there and back. About half of the time on the web goes into `validatePosition`, which goes through the tree of the text once for the length of the line and once for the character. One way for both would need a new member of the text buffer. Most callers ask for a few places; the decorations of a view ask for many.
+- **From the text to the view and back:** 0.8 to 1.4 times as long as upstream on the VM and 1.3 to 1.7 times on the web, up to 105 ns more for a place there and back. `validatePosition` was about half of the time on the web; since it goes through the tree of the text once for each line, not twice, a place takes 28 to 45% less on the VM and 23 to 33% less on the web. What is left has no new profile. `validatePosition` alone, in ns on the VM and on the web, before and after, in a small program: 49 → 15 and 45 → 18 for a line in one piece, 43 → 23 and 44 → 29 for the last line, 72 → 37 and 72 → 40 for a line with one edit, 135 → 98 and 147 → 85 with 10 edits, 718 → 741 and 679 → 536 with 200.
 - **The data of a line in the view, on the VM:** 1.6 to 1.9 times as long, 50 to 75 ns more for a line, and 2.2 times with Vietnamese, 110 ns more. The VM copies each text that is cut out of another, V8 only refers to the old one until it is read. To cut out 50 characters takes 32 ns, and 66 ns where a character has two bytes, because that is a call into the runtime. On the web the port takes 0.9 to 1.0 times as long.
 - **The decorations of 50 lines in the view:** after a scroll 1.1 to 1.6 times as long on the VM and 1.0 to 1.8 on the web, after an edit 1.0 to 1.4 and 1.1 to 1.4. With two in each line that are after a scroll up to 1.3 µs more on the VM and 3.3 µs on the web for the whole view. Without a profile since the places in the view are found faster.
 - **To fold and unfold many regions at once** in 100000 lines: 1.3 to 1.6 times as long on the VM and 1.1 to 1.3 on the web, up to 2 ms more for 2000 regions, there and back. One region in 100 wrapped lines takes twice as long on the VM, 1.9 µs more. **To set the same regions again:** 1.3 to 1.5 times on the VM and up to 1.2 on the web, up to 63 µs more with 2000 regions, after a pause that follows an edit of whole lines. Without a profile on the VM yet.
+- **What the whole view model does,** see its table. *A scroll by one line* takes 1.9 to 2.5 times as long on the VM and 1.7 to 1.9 on the web, up to 3 µs more for each picture. On the VM 2.5 to 2.9 µs are one timer: after a pause the tokens of the lines that can be seen are looked at again, and each scroll starts this pause anew. Idea, not tried: a pause that begins again only moves its end, and the timer that runs looks at the end when it fires and waits for the rest. For that it needs a clock, and tests with a clock of their own, as those of Flutter, do not move a `Stopwatch`. *To set the same regions again* takes 15 to 30 times as long, up to 0.23 ms more on the VM and 0.35 on the web with 2000 regions: upstream looks only whether the regions are the same and not whether the lines agree. It happens after a pause that follows an edit of whole lines, and not for each key. *On the web* a letter takes 1.2 to 1.3 times as long, up to 5 µs more, and to move a cursor 1.7 to 1.8 times, 0.7 µs more. A scroll far away takes 1.2 to 1.4 times as long there, up to 8 µs more, and up to 1.2 on the VM. To fold in 100 lines takes 1.7 times, 4 µs more, and to fold many 1.4 times, 5 µs more. No profile yet of the web.
 - **To draw a line without HTML, on the VM,** 1.1 times as long as upstream with its HTML, in Vietnamese and Chinese 1.3 to 1.4 times: up to 54 µs more for a whole view, and 1.7 ms more for one with lines of 10000 characters, which takes 14 in upstream. On the web it is faster in all rows. See "What a line draws".
 - **To draw very long lines as HTML, on the web,** 2.6 times as long: 37 ms for 50 lines of 10000 characters, where a third is for the parts. Shorter lines take 0.8 to 1.2 times as long. It has no profile yet. It concerns the view for the web, which comes later. On the VM the HTML takes up to 2.2 times as long, but no view draws HTML there.
 
@@ -272,7 +274,7 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 
 ### The lines of the view
 
-`view_model_lines`, three runs on 2026-12-25, after `e1aaeef`, load 2 to 5. In each cell: upstream in Node, in ns where nothing else is said, and how many times as long the port takes on the VM and on the web. "The data", "the guides" and "places" are for one line and one place. The wrapped lines are broken at 60 columns. "Many" folds each tenth line, at most 2000. The three rows of the folds were measured again the same evening, after the last change of `setHiddenAreas`, load 6 to 8.
+`view_model_lines`, three runs on 2026-12-25, after `e1aaeef`, load 2 to 5. In each cell: upstream in Node, in ns where nothing else is said, and how many times as long the port takes on the VM and on the web. "The data", "the guides" and "places" are for one line and one place. The wrapped lines are broken at 60 columns. "Many" folds each tenth line, at most 2000. The three rows of the folds were measured again the same evening, after the last change of `setHiddenAreas`, load 6 to 8, and the row of the places after `validatePosition` goes through the tree once, load 4 to 8. In that run the places took 1.40 to 1.97 times as long on the VM before the change and 1.96 to 2.16 times on the web.
 
 | | 100 | 100000 | 100, wrapped | 100000, wrapped | 10000, Vietnamese, wrapped |
 |---|---:|---:|---:|---:|---:|
@@ -282,7 +284,7 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 | a new line and back | 1352, 0.52, 0.56 | 665 µs, 0.00, 0.00 | 2468, 0.63, 0.76 | 760 µs, 0.01, 0.01 | 71.3 µs, 0.04, 0.04 |
 | the data of 50 lines | 82, 1.63, 0.89 | 86, 1.64, 1.03 | 83, 1.90, 0.96 | 90, 1.81, 0.98 | 97, 2.15, 0.98 |
 | the guides of 50 lines | 539, 1.19, 1.04 | 112, 1.58, 1.03 | 310, 1.20, 1.15 | 95, 1.40, 1.03 | 97, 1.45, 1.01 |
-| 100 places there and back | 91, 1.67, 2.42 | 122, 1.62, 2.11 | 129, 1.89, 2.20 | 154, 2.03, 2.20 | 146, 1.89, 2.18 |
+| 100 places there and back | 109, 0.77, 1.44 | 127, 1.00, 1.32 | 138, 1.21, 1.56 | 159, 1.41, 1.66 | 154, 1.28, 1.49 |
 | fold and unfold | 1639, 1.35, 1.17 | 770 µs, 0.02, 0.01 | 1819, 2.05, 1.28 | 1.01 ms, 0.02, 0.01 | 101 µs, 0.09, 0.05 |
 | fold and unfold many | 8124, 0.95, 1.03 | 2.69 ms, 1.33, 1.14 | 8522, 1.06, 1.12 | 3.25 ms, 1.62, 1.28 | 1.07 ms, 0.89, 1.04 |
 | the same folds again | 804, 1.43, 1.03 | 160 µs, 1.40, 1.21 | 761, 1.49, 1.08 | 166 µs, 1.36, 1.22 | 80.4 µs, 1.30, 1.09 |
@@ -298,6 +300,25 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 Folding sets its regions again when a pause follows an edit that added or removed lines, or when the regions are others; not for each key. Upstream's view model stops there if they are the same (`viewModelImpl.ts:598`). The port goes on, because its lines may not agree with them, so this row is what a pause costs more. Then the port also looks whether the lines agree with them, which upstream does not. With 2000 regions in 100000 lines it took 3.4 times as long as upstream at first; now the blocks count their hidden lines, and what is in order already is not sorted.
 
 What does not grow with the file any more is a new line and a fold: upstream adds up all lines behind it. Opening is faster, because the text is not copied for lines that are not wrapped, and lines that wrap take one way through the text. A letter in lines that are not wrapped takes up to 1.1 times as long on the VM and 1.3 to 1.5 times on the web, which is up to 150 ns more. The other rows that are behind are under "Open".
+
+### The whole view model
+
+`view_model`, three runs on 2026-12-25, load 10 to 13. In each cell: upstream in Node, in ns where nothing else is said, and how many times as long the port takes on the VM and on the web. The view is 50 lines high, and the wrapped lines are broken at 60 columns. It has a listener for the events, and to draw is to ask for the decorations and for the lines that were not drawn yet, and to read their characters. "Many" folds each tenth line, at most 2000.
+
+| | 100 | 100000 | 100000, wrapped | 10000, Vietnamese, wrapped |
+|---|---:|---:|---:|---:|
+| open | 19.7 µs, 0.19, 0.35 | 15.7 ms, 0.08, 0.11 | 133 ms, 0.38, 0.41 | 12.1 ms, 0.24, 0.41 |
+| scroll by a line and draw | 1900, 2.45, 1.81 | 2670, 1.85, 1.74 | 2927, 1.86, 1.77 | 2768, 1.94, 1.90 |
+| scroll far and draw | 13.8 µs, 1.05, 1.24 | 19.4 µs, 0.92, 1.27 | 20 µs, 1.13, 1.41 | 21 µs, 1.18, 1.38 |
+| fold and unfold | 5466, 0.86, 1.66 | 1.15 ms, 0.01, 0.02 | 1.5 ms, 0.01, 0.02 | 155 µs, 0.05, 0.09 |
+| fold and unfold many | 12.5 µs, 0.88, 1.43 | 2.97 ms, 1.05, 0.91 | 3.73 ms, 0.91, 0.85 | 1.95 ms, 0.78, 1.11 |
+| the same folds again | 87, 15.26, 19.74 | 11.8 µs, 20.17, 30.29 | 11.8 µs, 20.65, 29.99 | 12.1 µs, 18.55, 29.25 |
+| a letter and undo | 15.6 µs, 0.92, 1.31 | 17.4 µs, 0.81, 1.25 | 20 µs, 0.83, 1.20 | 20.3 µs, 0.74, 1.19 |
+| a new line and undo | 68.4 µs, 0.32, 0.42 | 692 µs, 0.03, 0.05 | 1.35 ms, 0.02, 0.03 | 163 µs, 0.17, 0.24 |
+| move | 856, 0.94, 1.81 | 899, 0.88, 1.72 | 918, 0.92, 1.73 | 934, 0.89, 1.69 |
+| a letter and undo at 50 cursors | 1.63 ms, 0.21, 0.28 | 444 µs, 0.77, 1.01 | 539 µs, 0.68, 0.93 | 687 µs, 0.55, 0.73 |
+| a new line and undo at 50 cursors | 3.66 ms, 0.17, 0.20 | 34.4 ms, 0.02, 0.02 | 61.7 ms, 0.01, 0.02 | 7.63 ms, 0.11, 0.13 |
+| move at 50 cursors | 48.9 µs, 0.79, 1.05 | 51.5 µs, 0.78, 0.98 | 50.1 µs, 0.84, 1.04 | 51.1 µs, 0.86, 1.03 |
 
 ### Text buffer, before the change of the change buffer
 
@@ -668,6 +689,8 @@ Measured again on 2026-12-25 with load 2.5 to 5.2, after a range is put into its
 Before, each key sorted the cursors to merge them, 75 ns for each of 1000. When they are in order and apart that is now seen in one pass, 4 ns. Upstream always sorts.
 
 A cursor without a selection is now converted between the text and the view once, and not three times for its position and the two equal ends of its selection. To move right and left took 1.48 times as long as upstream on the VM and 1.14 on the web before that, and down and up 1.41 and 1.20. The table of the word separators is found at once when it is that of the last time: by words it was 1.61 and 1.59.
+
+The rows to the right and left are from before `validatePosition` goes through the tree of the text once, not twice. Both states measured in turn on 2026-12-25, 3 runs, load 12 to 28: to move takes 20 to 23% less on the VM and 14 to 16% less on the web, to select 22 to 34% and 18 to 22%, and by words 10 to 19% and 3 to 14%.
 
 ### Typing
 

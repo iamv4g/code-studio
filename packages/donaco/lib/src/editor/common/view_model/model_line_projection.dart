@@ -84,6 +84,15 @@ sealed class const VisibleLineProjection(super.projectionData)
   bool getViewLineContinuesWithWrappedLine(int outputLineIndex) =>
       outputLineIndex + 1 < viewLineCount;
 
+  /// What the view draws of the line [outputLineIndex]. [baseViewLineNumber] is
+  /// the number of the first line in the view.
+  ViewLineData getViewLineData(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+    required int baseViewLineNumber,
+  });
+
   /// What the view draws of [count] lines from [outputLineIndex] on.
   /// [baseViewLineNumber] is the number of the first line in the view.
   List<ViewLineData> getViewLinesData(
@@ -214,15 +223,7 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
     required int count,
     required int baseViewLineNumber,
   }) {
-    final injections = _data.injections;
-    var lineTokens = model.tokenization.getLineTokens(modelLineNumber);
-    if (injections.isNotEmpty) {
-      lineTokens = getLineTokensWithInjections(
-        lineTokens,
-        [for (final injection in injections) injection.options],
-        [for (final injection in injections) injection.offset],
-      );
-    }
+    final lineTokens = _getLineTokens(model, modelLineNumber);
     final inlineDecorations = _data.getInlineDecorations(baseViewLineNumber);
     for (var i = 0; i < count; i++) {
       final line = outputLineIndex + i;
@@ -232,6 +233,34 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
         outputLineIndex: line,
       );
     }
+  }
+
+  @override
+  ViewLineData getViewLineData(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+    required int baseViewLineNumber,
+  }) {
+    final inlineDecorations = _data.getInlineDecorations(baseViewLineNumber);
+    return _getViewLineData(
+      _getLineTokens(model, modelLineNumber),
+      inlineDecorations.isEmpty ? const [] : inlineDecorations[outputLineIndex],
+      outputLineIndex: outputLineIndex,
+    );
+  }
+
+  /// The tokens of the whole line, with those of the injected texts.
+  LineTokens _getLineTokens(ITextModel model, int modelLineNumber) {
+    final injections = _data.injections;
+    final lineTokens = model.tokenization.getLineTokens(modelLineNumber);
+    return injections.isEmpty
+        ? lineTokens
+        : getLineTokensWithInjections(
+            lineTokens,
+            [for (final injection in injections) injection.options],
+            [for (final injection in injections) injection.offset],
+          );
   }
 
   ViewLineData _getViewLineData(
@@ -333,9 +362,22 @@ class const _IdentityLineProjection() extends VisibleLineProjection {
     required int outputLineIndex,
     required int count,
     required int baseViewLineNumber,
+  }) => result[index] = getViewLineData(
+    model,
+    modelLineNumber,
+    outputLineIndex: outputLineIndex,
+    baseViewLineNumber: baseViewLineNumber,
+  );
+
+  @override
+  ViewLineData getViewLineData(
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+    required int baseViewLineNumber,
   }) {
     final tokens = model.tokenization.getLineTokens(modelLineNumber);
-    result[index] = ViewLineData(
+    return ViewLineData(
       content: tokens.lineContent,
       continuesWithWrappedLine: false,
       minColumn: 1,
