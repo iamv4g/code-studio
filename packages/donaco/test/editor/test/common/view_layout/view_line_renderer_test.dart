@@ -1657,7 +1657,7 @@ void main() {
         (1024 * 1024 - 1, '1024.0 KB'),
         (1024 * 1024, '1.0 MB'),
         (3000000, '2.9 MB'),
-        // Just above 1.05, so that one byte more in a KB would show
+        // Around 1.05, so that one character more in a KB would show
         (1101004, '1.0 MB'),
         (1101005, '1.1 MB'),
       ]) {
