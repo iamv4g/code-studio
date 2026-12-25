@@ -359,3 +359,17 @@ packages/donaco/lib/src/editor/common/model/tokens/tokenization_text_model_part.
 packages/donaco/lib/src/editor/common/model_line_projection_data.dart	translateToInputOffset: offset <= injection.offset => offset < injection.offset #1	At the offset of an injection max gives the same offset, and no later injection is before it.
 packages/donaco/lib/src/editor/common/view_layout/line_decorations.dart	_addSegment: _open.length > 1 => _open.length >= 1 #1	For a single decoration the loop does not run and the buffer holds its name alone. The condition only saves the buffer.
 packages/donaco/lib/src/editor/common/view_layout/line_decorations.dart	_order: 4 => 5 #1	Only the order of the values counts, and this is the largest.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_splitLongParts: false => true #1	This only says whether all parts can be returned as they are. The rest of the function gives the same parts again when none is long.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_splitLongParts: endIndex - start => endIndex + start #1	As above: the sum is never smaller, so that a long part is still found, and the rest gives the same parts again when none is long.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_splitLongParts: endIndex - start > _kLongPart => endIndex - start >= _kLongPart #1	As above: the rest of the function leaves a part of exactly this length as it is.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_splitLongParts: end - start > _kLongPart => end - start >= _kLongPart #1	Neither loop divides a part of exactly this length: both need a character behind the first 50.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_extractWhitespace: i > lastNonWhitespace => i >= lastNonWhitespace #2	The character at lastNonWhitespace is no white space, so that isInWhitespace is false before.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_renderParts: i > copyStart => i >= copyStart #1	With both equal the fault adds no character.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_renderParts: endIndex > copyStart => endIndex >= copyStart #1	With both equal the fault adds no character.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_renderParts: 32 => 33 #1	The number 32 is a space, which has a case of its own above.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_renderParts: charCode < 32 => charCode <= 32 #1	The number 32 is a space, which has a case of its own above.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_characters: 0 => 1 #1	Only the web has this length, and it does not use the list.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_characters: 64 => 65 #1	Only the length at the start. The list grows when it is full.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_length: 0 => 1 #1	_renderParts calls clear before it adds the first character.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	add: 2 => 3 #1	The list only grows faster.
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	_getIndex: difference > 0 => difference >= 0 #1	The function has returned with difference == 0.

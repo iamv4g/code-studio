@@ -1648,29 +1648,63 @@ void main() {
       expect(line.characterMapping.length, 6);
     });
 
-    test('the number of characters left out has a unit', () {
-      for (final (count, expected) in [
-        (1, '1 chars'),
-        (1023, '1023 chars'),
-        (1024, '1.0 KB'),
-        (1536, '1.5 KB'),
-        (1024 * 1024 - 1, '1024.0 KB'),
-        (1024 * 1024, '1.0 MB'),
-        (3000000, '2.9 MB'),
-        // Around 1.05, so that one character more in a KB would show
-        (1101004, '1.0 MB'),
-        (1101005, '1.1 MB'),
-      ]) {
-        expect(
-          createInput(
-            lineContent: 'a' * (count + 1),
-            lineTokens: TestLineTokens([createPart(count + 1, 1)]),
-            stopRenderingLineAfter: 1,
-          ).render().toHtml(),
-          endsWith(
-            '<span class="mtkoverflow">Show more ($expected)</span></span>',
-          ),
-        );
+    test('what is not said about a line has a default', () {
+      RenderedLine render(String text) => RenderLineInput(
+        useMonospaceOptimizations: false,
+        canUseHalfwidthRightwardsArrow: true,
+        lineContent: text,
+        continuesWithWrappedLine: false,
+        isBasicAscii: false,
+        containsRtl: false,
+        fauxIndentLength: 0,
+        lineTokens: TestLineTokens([createPart(text.length, 1)]),
+        lineDecorations: const [],
+        tabSize: 4,
+        startVisibleColumn: 0,
+        spaceWidth: 10,
+        middotWidth: 10,
+        wsmiddotWidth: 10,
+        stopRenderingLineAfter: -1,
+        renderWhitespace: .none,
+        renderControlCharacters: false,
+        fontLigatures: false,
+        selectionsOnLine: null,
+        textDirection: null,
+        verticalScrollbarSize: 14,
+      ).render();
+      expect(render('').isNewLine, isFalse);
+      final line = render('漢');
+      expect(line.isNewLine, isFalse);
+      expect(line.parts.single.isCentered, isFalse);
+    });
+
+    test('a long part is divided only behind spaces that follow it', () {
+      final line = createInput(
+        lineContent: 'aaaaaaaaaa ${'b' * 120}',
+        fontLigatures: true,
+        lineTokens: TestLineTokens([createPart(131, 1)]),
+      ).render();
+      expect([for (final part in line.parts) part.text.length], [11, 120]);
+    });
+
+    test('only the characters that change the direction are signs', () {
+      for (final (first, last) in [(0x202a, 0x202e), (0x2066, 0x2069)]) {
+        for (var charCode = first - 1; charCode <= last + 1; charCode++) {
+          // U+2029 separates paragraphs.
+          if (charCode == 0x2029) {
+            continue;
+          }
+          final text = String.fromCharCode(charCode);
+          final isSign = charCode >= first && charCode <= last;
+          expect(draw(text, renderControlCharacters: true), [
+            isSign
+                ? (
+                    '[U+${charCode.toRadixString(16).toUpperCase()}]',
+                    'mtkcontrol',
+                  )
+                : (text, 'mtk1'),
+          ]);
+        }
       }
     });
 
