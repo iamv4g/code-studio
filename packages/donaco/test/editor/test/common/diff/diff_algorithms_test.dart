@@ -5,6 +5,7 @@ import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algori
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/dynamic_programming_diffing.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/line_sequence.dart';
+import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/utils.dart';
 import 'package:test/test.dart';
 
 // All of it is our own. The scenario diffAlgorithms compares with upstream.
@@ -44,6 +45,20 @@ void main() {
       });
     });
   }
+
+  test('trims the characters that trim of JavaScript removes', () {
+    expect(
+      [
+        for (var charCode = 0; charCode < 0x10000; charCode++)
+          if (isTrimmed(charCode)) charCode,
+      ],
+      [
+        ...[0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680],
+        for (var charCode = 0x2000; charCode <= 0x200A; charCode++) charCode,
+        ...[0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF],
+      ],
+    );
+  });
 
   test('exact scores decide by one unit, also when their sum is large', () {
     // The run of equal letters gives 4950 * 2^45, which is more than 2^53.
