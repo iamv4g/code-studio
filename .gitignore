@@ -8,8 +8,9 @@ coverage/
 pubspec_overrides.yaml
 
 # Pinned VS Code checkout, fetched by tools/fetch_upstream.dart.
-/upstream/
+/upstream
 
 .claude/settings.local.json
 .claude/worktrees/
-node_modules/
+# Without a slash at the end, which would let a link of a worktree pass.
+node_modules
