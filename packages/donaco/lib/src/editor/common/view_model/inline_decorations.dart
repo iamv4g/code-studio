@@ -75,7 +75,8 @@ class ViewDecorationsCollector(
   /// read from it.
   final KeptInlineDecorations? _kept,
 
-  /// The first line that is not inside of the range, by default its last one.
+  /// The first line at the end of the range that is not kept, by default its
+  /// last one.
   int? keptEnd,
 ]) {
   final int _startLineNumber = viewRange.startLineNumber;
@@ -124,7 +125,7 @@ class ViewDecorationsCollector(
   /// The lines that can be kept, and how far they are from those of [kept].
   ///
   /// Not the first and the last line: which decorations a range has there
-  /// depends on its columns and on the hidden lines beside it. And the range can
+  /// depends on its columns and on hidden lines above it. And the range can
   /// begin above [kept], in the same wrapped line.
   ({int first, int end, int delta}) _innerLines(KeptInlineDecorations kept) {
     final delta = _startLineNumber - kept._firstLineNumber;

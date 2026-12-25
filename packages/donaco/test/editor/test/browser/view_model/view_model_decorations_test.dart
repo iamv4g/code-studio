@@ -381,6 +381,41 @@ void main() {
       });
     });
 
+    test('scrolling up loses the decorations of hidden lines below', () {
+      testViewModel(
+        ['1', '2', 'abc', 'hidden', '5', '6', '7', '8'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 10),
+        (viewModel, model, _) {
+          model.deltaDecorations(const [], [
+            ModelDeltaDecoration(
+              range: const Range(3, 3, 3, 4),
+              options: ModelDecorationOptions(
+                description: 'test',
+                after: InjectedTextOptions(content: 'x' * 30),
+              ),
+            ),
+            ModelDeltaDecoration(
+              range: const Range(4, 2, 4, 4),
+              options: ModelDecorationOptions(
+                description: 'test',
+                inlineClassName: 'a',
+              ),
+            ),
+          ]);
+          viewModel.setHiddenAreas(const [Range(4, 1, 4, 1)]);
+          List<int> read(int from, int to) => [
+            for (var line = from; line <= to; line++)
+              viewModel.inlineDecorations(from, to, line).length,
+          ];
+          final fresh = read(1, 6);
+          expect(viewModel.getLineContent(6), 'xxx');
+          read(2, 7);
+          expect(read(3, 8), contains(1));
+          expect(read(1, 6), fresh);
+        },
+      );
+    });
+
     test('scrolling inside of a long injected text goes beyond the lines that were read', () {
       testViewModel(['a'], wrapped, (viewModel, model, _) {
         model.deltaDecorations(const [], [

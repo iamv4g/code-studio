@@ -189,11 +189,24 @@ class _WiderRange(
     final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
         range;
     final endsInsideLine = endColumn < _model.getLineMaxColumn(endLineNumber);
+    if (endsInsideLine) {
+      for (final decoration in _decorations) {
+        final Range(startLineNumber: line, startColumn: column) =
+            decoration.range;
+        if (line == endLineNumber && column == endColumn) {
+          // Bracket pair colorization stops at the first node that reaches the end of the range,
+          // so it may leave out a bracket that starts exactly there (at a wrapped line's end).
+          return null;
+        }
+      }
+    }
     final collector = ViewDecorationsCollector(
       viewRange,
       _lines,
-      // Such a range leaves out the decorations behind it in a wrapped line, but one of the whole line would be in all its parts.
-      endsInsideLine && _decorations.isNotEmpty
+      // A decoration that begins behind the range is not in it, but would be in the parts of the last line before it if
+      // it is one of the whole line, or if it is in hidden lines below: these are at the end of that line, before a text
+      // that is injected there.
+      _decorations.isNotEmpty
           ? _coordinatesConverter
                 .convertModelPositionToViewPosition(
                   Position(endLineNumber, 1),
@@ -216,13 +229,6 @@ class _WiderRange(
           lastLine < startLineNumber ||
           lastLine == startLineNumber && lastColumn < startColumn) {
         continue;
-      }
-      if (endsInsideLine &&
-          firstLine == endLineNumber &&
-          firstColumn == endColumn) {
-        // Bracket pair colorization stops at the first node that reaches the end of the range,
-        // so it may leave out a bracket that starts exactly there (at a wrapped line's end).
-        return null;
       }
       if (lastLine == startLineNumber &&
           lastColumn == startColumn &&
