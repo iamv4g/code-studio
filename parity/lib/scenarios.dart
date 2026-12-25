@@ -72,9 +72,9 @@ import 'scenarios/unicode.dart';
 import 'scenarios/uri.dart';
 import 'scenarios/view_decorations.dart';
 import 'scenarios/view_layout.dart';
-import 'scenarios/view_model_lines.dart';
 import 'scenarios/view_line_renderer.dart';
 import 'scenarios/view_margins.dart';
+import 'scenarios/view_model_lines.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[

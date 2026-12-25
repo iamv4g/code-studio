@@ -5,16 +5,17 @@ import { equals as arrayEquals } from '../../upstream/src/vs/base/common/arrays.
 import { equals } from '../../upstream/src/vs/base/common/objects.js';
 import { computeOptions, createConfigurations, createModel, EditorOption } from './cursorSetup.js';
 
-/** The options that the port has, in its order. */
+/** The options that the port has, in its order. It has the effective ones in place of those of the settings. */
 const settable = [
-	'accessibilitySupport', 'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
-	'autoIndent', 'autoSurround', 'columnSelection', 'folding', 'glyphMargin', 'lineDecorationsWidth', 'lineNumbers',
+	'accessibilitySupport', 'allowVariableLineHeights', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
+	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
+	'autoIndent', 'autoSurround', 'columnSelection', 'folding', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'lineDecorationsWidth', 'lineNumbers',
 	'lineNumbersMinChars', 'minimap', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
-	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'readOnly', 'scrollbar',
+	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'readOnly', 'renderValidationDecorations', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling', 'tabFocusMode',
 	'trimWhitespaceOnDelete', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
 	'wordWrap', 'wordWrapBreakAfterCharacters', 'wordWrapBreakBeforeCharacters', 'wordWrapColumn', 'wordWrapIndicator',
-	'wordWrapOverride1', 'wordWrapOverride2', 'wrapOnEscapedLineFeeds',
+	'wordWrapOverride1', 'wordWrapOverride2', 'wrapOnEscapedLineFeeds', 'wrappingIndent', 'wrappingStrategy',
 ] as const;
 const ported = [...settable, 'fontInfo', 'layoutInfo'] as const;
 
@@ -36,6 +37,7 @@ function describe(options: IComputedEditorOptions, name: typeof settable[number]
 			['auto', 'hidden', 'visible'][options.get(EditorOption.scrollbar).horizontal - 1],
 			...pick('ignoreHorizontalScrollbarInContentHeight', 'arrowSize', 'verticalHasArrows', 'horizontalScrollbarSize', 'verticalScrollbarSize'),
 		];
+		case 'wrappingIndent': return ['none', 'same', 'indent', 'deepIndent'][value as number];
 		default: return value;
 	}
 }

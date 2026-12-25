@@ -889,6 +889,9 @@ class const _LayoutInfoOption() extends _ComputedOption<EditorLayoutInfo> {
 class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
   new({
     AccessibilitySupport? accessibilitySupport,
+    bool? allowVariableLineHeights,
+    bool? allowVariableFontsInAccessibilityMode,
+    bool? allowVariableFonts,
     EditorAutoClosingStrategy? autoClosingBrackets,
     EditorAutoClosingStrategy? autoClosingComments,
     EditorAutoClosingEditStrategy? autoClosingDelete,
@@ -898,6 +901,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorAutoSurroundStrategy? autoSurround,
     bool? columnSelection,
     bool? folding,
+    FullwidthCharacterWidth? fullwidthCharacterWidth,
     bool? glyphMargin,
     LineDecorationsWidth? lineDecorationsWidth,
     EditorLineNumbers? lineNumbers,
@@ -912,6 +916,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? overtypeOnPaste,
     EditorPadding? padding,
     bool? readOnly,
+    RenderValidationDecorations? renderValidationDecorations,
     EditorScrollbarOptions? scrollbar,
     bool? scrollBeyondLastLine,
     int? scrollBeyondLastColumn,
@@ -931,8 +936,14 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorWordWrapOverride? wordWrapOverride1,
     EditorWordWrapOverride? wordWrapOverride2,
     bool? wrapOnEscapedLineFeeds,
+    WrappingIndent? wrappingIndent,
+    WrappingStrategy? wrappingStrategy,
   }) : this._({
          .accessibilitySupport: ?accessibilitySupport,
+         .allowVariableLineHeights: ?allowVariableLineHeights,
+         .allowVariableFontsInAccessibilityMode:
+             ?allowVariableFontsInAccessibilityMode,
+         .allowVariableFonts: ?allowVariableFonts,
          .autoClosingBrackets: ?autoClosingBrackets,
          .autoClosingComments: ?autoClosingComments,
          .autoClosingDelete: ?autoClosingDelete,
@@ -942,6 +953,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .autoSurround: ?autoSurround,
          .columnSelection: ?columnSelection,
          .folding: ?folding,
+         .fullwidthCharacterWidth: ?fullwidthCharacterWidth,
          .glyphMargin: ?glyphMargin,
          .lineDecorationsWidth: ?lineDecorationsWidth,
          .lineNumbers: ?lineNumbers,
@@ -956,6 +968,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .overtypeOnPaste: ?overtypeOnPaste,
          .padding: ?padding,
          .readOnly: ?readOnly,
+         .renderValidationDecorations: ?renderValidationDecorations,
          .scrollbar: ?scrollbar,
          .scrollBeyondLastLine: ?scrollBeyondLastLine,
          .scrollBeyondLastColumn: ?scrollBeyondLastColumn,
@@ -975,6 +988,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .wordWrapOverride1: ?wordWrapOverride1,
          .wordWrapOverride2: ?wordWrapOverride2,
          .wrapOnEscapedLineFeeds: ?wrapOnEscapedLineFeeds,
+         .wrappingIndent: ?wrappingIndent,
+         .wrappingStrategy: ?wrappingStrategy,
        });
 
   /// Reads the options from settings, where they have the names of
