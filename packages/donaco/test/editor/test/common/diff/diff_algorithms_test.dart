@@ -1,0 +1,127 @@
+import 'dart:typed_data';
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/diff_algorithm.dart';
+import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/dynamic_programming_diffing.dart';
+import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart';
+import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/line_sequence.dart';
+import 'package:test/test.dart';
+
+// All of it is our own. The scenario diffAlgorithms compares with upstream.
+void main() {
+  LineSequence letters(String text) =>
+      LineSequence(Int32List.fromList(text.codeUnits), text.split(''));
+
+  for (final (name, compute) in <(String, _Algorithm)>[
+    ('dynamic programming', computeDynamicProgrammingDiff),
+    ('myers', computeMyersDiff),
+  ]) {
+    group(name, () {
+      test('gives the parts that differ', () {
+        final result = compute(letters('abcdef'), letters('xbcyzf'));
+        expect(result.diffs.join(' '), '[0, 1) <-> [0, 1) [3, 5) <-> [3, 5)');
+        expect(result.hitTimeout, false);
+        expect(compute(letters('abc'), letters('abc')).diffs, isEmpty);
+      });
+
+      test('gives one part when a sequence is empty', () {
+        // No time is needed for it.
+        final result = compute(letters('ab'), letters(''), timeout: _Rounds(0));
+        expect(result.diffs.single.toString(), '[0, 2) <-> [0, 0)');
+        expect(result.hitTimeout, false);
+      });
+
+      test('gives up when the time is over, also in the middle', () {
+        final timeout = _Rounds(2);
+        final result = compute(
+          letters('abcdefgh'),
+          letters('stuvwxyz'),
+          timeout: timeout,
+        );
+        expect(result.diffs.single.toString(), '[0, 8) <-> [0, 8)');
+        expect(result.hitTimeout, true);
+        expect(timeout.rounds, -1);
+      });
+    });
+  }
+
+  test('myers finds what is equal after many edits', () {
+    // Upstream finds nothing here: it reads after the end of an array that did
+    // not grow yet, see port/notes/diff.md.
+    expect(
+      computeMyersDiff(letters('eeeeeeeeea'), letters('a')).diffs.join(' '),
+      '[0, 9) <-> [0, 0)',
+    );
+  });
+
+  test('pairs of offsets are equal by their values', () {
+    // Not const, which would make them identical.
+    final offsets = [1, 2];
+    final pair = OffsetPair(offsets[0], offsets[1]);
+    expect(pair, const OffsetPair(1, 2));
+    expect(pair.hashCode, const OffsetPair(1, 2).hashCode);
+    expect(pair == const OffsetPair(1, 3), false);
+    expect(pair == const OffsetPair(2, 2), false);
+  });
+
+  group('DateTimeout', () {
+    test('ends after its time and does not begin again', () {
+      final stopwatch = _TestStopwatch();
+      final timeout = DateTimeout(
+        const Duration(milliseconds: 5),
+        stopwatch: stopwatch,
+      );
+      expect(stopwatch.isRunning, true);
+      expect(timeout.isValid, true);
+      stopwatch.elapsed = const Duration(microseconds: 4999);
+      expect(timeout.isValid, true);
+      stopwatch.elapsed = const Duration(milliseconds: 5);
+      expect(timeout.isValid, false);
+      stopwatch.elapsed = Duration.zero;
+      expect(timeout.isValid, false);
+    });
+
+    test('has a clock of its own', () {
+      expect(DateTimeout(const Duration(hours: 1)).isValid, true);
+    });
+
+    test('needs some time', () {
+      expect(
+        () => DateTimeout(Duration.zero),
+        throwsA(
+          isA<BugIndicatingError>().having(
+            (error) => error.message,
+            'message',
+            'timeout must be positive',
+          ),
+        ),
+      );
+    });
+  });
+}
+
+typedef _Algorithm = DiffAlgorithmResult Function(
+  ISequence sequence1,
+  ISequence sequence2, {
+  ITimeout timeout,
+});
+
+/// Is valid for a number of questions.
+class _Rounds(var int rounds) implements ITimeout {
+  @override
+  bool get isValid => rounds-- > 0;
+}
+
+class _TestStopwatch implements Stopwatch {
+  @override
+  Duration elapsed = Duration.zero;
+
+  @override
+  bool isRunning = false;
+
+  @override
+  void start() => isRunning = true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

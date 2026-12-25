@@ -42,6 +42,8 @@ export 'src/editor/common/core/text/text_length.dart';
 export 'src/editor/common/core/text_change.dart';
 export 'src/editor/common/core/word_character_classifier.dart';
 export 'src/editor/common/core/word_helper.dart';
+export 'src/editor/common/diff/lines_diff_computer.dart';
+export 'src/editor/common/diff/range_mapping.dart';
 export 'src/nls.dart' show MessageLookup, messageLookup;
 export 'src/platform/dialogs/common/dialogs.dart';
 export 'src/platform/notification/common/notification.dart';
