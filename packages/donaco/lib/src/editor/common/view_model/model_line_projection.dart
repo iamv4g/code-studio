@@ -150,11 +150,17 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
   int _getStartOffset(int outputLineIndex) =>
       outputLineIndex > 0 ? _data.breakOffsets[outputLineIndex - 1] : 0;
 
+  /// The usual indentations by their lengths.
+  static final _indents = [for (var i = 0; i <= 64; i++) ' ' * i];
+
   /// [text] behind the indentation of a line that goes on.
   String _indent(int outputLineIndex, String text) {
     final length = _data.getMinOutputOffset(outputLineIndex);
-    // Without the check the text would be copied, too.
-    return length == 0 ? text : '${' ' * length}$text';
+    if (length == 0) {
+      return text;
+    }
+    // On the VM a sum takes less than half of the time of an interpolation.
+    return (length < _indents.length ? _indents[length] : ' ' * length) + text;
   }
 
   String _withInjectedText(String text) {

@@ -851,10 +851,11 @@ class TextModel({
       isHighSurrogate(_buffer.getLineCharCode(lineNumber, column - 2));
 
   /// As [_isAfterHighSurrogate], but false for a lone half at the end of the
-  /// line.
+  /// line. The [column] has to be in the text, so that the length of the line is
+  /// asked for only where it matters.
   bool _isInSurrogatePair(int lineNumber, int column) =>
-      column <= _buffer.getLineLength(lineNumber) &&
-      _isAfterHighSurrogate(lineNumber, column);
+      _isAfterHighSurrogate(lineNumber, column) &&
+      column <= _buffer.getLineLength(lineNumber);
 
   bool _isInText(int lineNumber, int column) =>
       lineNumber >= 1 &&
