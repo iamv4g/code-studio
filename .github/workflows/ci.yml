@@ -169,8 +169,15 @@ jobs:
           retention-days: 1
 
   parity:
+    name: parity (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each compares its share of the inputs of every scenario. The step below
+        # counts the parts itself, so that none can be missing.
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,14 +193,17 @@ jobs:
       - run: npm ci --prefix parity --no-audit --no-fund
       - run: dart run tools/fetch_upstream.dart
       - name: Same results as upstream
-        run: dart run parity/bin/parity.dart
+        env:
+          INDEX: ${{ strategy.job-index }}
+          TOTAL: ${{ strategy.job-total }}
+        run: dart run parity/bin/parity.dart "--part=$((INDEX + 1))/$TOTAL"
       # Here because it needs the upstream sources too.
       - name: All upstream tests are ported
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && strategy.job-index == 0 }}
         run: dart run tools/check_tests.dart
 
-  # `main` requires this check. It must fail, not be skipped, when the job
-  # `parity` or a part of the faults fails: GitHub takes a skipped check for a passed one.
+  # `main` requires this check. It must fail, not be skipped, when a part of
+  # `parity` or of the faults fails: GitHub takes a skipped check for a passed one.
   # `tools/faults_gate.sh` tells the two apart.
   gates:
     needs: [parity, fault-plan, faults]
