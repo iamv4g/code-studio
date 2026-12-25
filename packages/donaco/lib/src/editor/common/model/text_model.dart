@@ -13,7 +13,6 @@ import '../../../base/common/uri.dart';
 import '../../../platform/undo_redo/common/undo_redo.dart';
 import '../core/edit_operation.dart';
 import '../core/edits/text_edit.dart';
-import '../core/misc/eol_counter.dart';
 import '../core/misc/indentation.dart' as indentation;
 import '../core/misc/text_model_defaults.dart';
 import '../core/position.dart';
@@ -1352,10 +1351,10 @@ class TextModel({
     final newLineCount = _buffer.lineCount;
     final result = <ModelRawChange>[];
     var lineCount = oldLineCount;
-    for (final InternalModelContentChange(:range, :text) in changes) {
+    for (final InternalModelContentChange(:range, :lines) in changes) {
       final Range(:startLineNumber, :endLineNumber) = range;
       final deleted = endLineNumber - startLineNumber;
-      final inserted = countEol(text).eolCount;
+      final inserted = lines.eolCount;
       final edited = math.min(deleted, inserted);
       lineCount += inserted - deleted;
       // From a line before the edits to the same line after them

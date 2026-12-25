@@ -12,7 +12,7 @@ class const TextEditInfo(
     : this(
         .fromPosition(change.range.startPosition),
         .fromPosition(change.range.endPosition),
-        .ofString(change.text),
+        Length(change.lines.eolCount, change.lines.lastLineLength),
       );
 
   /// Turns [changes], the last one in the text first, into edits in ascending

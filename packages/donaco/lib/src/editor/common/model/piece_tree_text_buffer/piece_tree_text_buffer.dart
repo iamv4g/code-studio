@@ -24,11 +24,15 @@ class ValidatedEditOperation({
   required final String text,
   required final bool forceMoveMarkers,
   required final bool isAutoWhitespaceEdit,
+
+  /// The [countEol] of [text], if it is known already.
+  final EolCount? _lines,
 }) {
-  late final _lines = countEol(text);
-  int get eolCount => _lines.eolCount;
-  int get firstLineLength => _lines.firstLineLength;
-  int get lastLineLength => _lines.lastLineLength;
+  /// The line endings of [text], counted once for all that need them.
+  late final EolCount lines = _lines ?? countEol(text);
+  int get eolCount => lines.eolCount;
+  int get firstLineLength => lines.firstLineLength;
+  int get lastLineLength => lines.lastLineLength;
 }
 
 /// A text in a [PieceTreeBase], which several edits can change at once.
@@ -274,10 +278,12 @@ class PieceTreeTextBuffer implements ITextBuffer {
   ) {
     final range = operation.range;
     var text = operation.text ?? '';
-    final textEol = countEol(text).eol;
+    EolCount? lines = countEol(text);
+    final textEol = lines.eol;
     final expectedEol = eol == '\r\n' ? StringEol.crlf : StringEol.lf;
     if (textEol != .unknown && textEol != expectedEol) {
       text = text.replaceAll(_lineEnding, eol);
+      lines = null;
     }
     return ValidatedEditOperation(
       sortIndex: sortIndex,
@@ -286,6 +292,7 @@ class PieceTreeTextBuffer implements ITextBuffer {
       rangeOffset: getOffsetAt(range.startLineNumber, range.startColumn),
       rangeLength: getValueLengthInRange(range),
       text: text,
+      lines: lines,
       forceMoveMarkers: operation.forceMoveMarkers,
       isAutoWhitespaceEdit: operation.isAutoWhitespaceEdit,
     );
@@ -474,6 +481,7 @@ class PieceTreeTextBuffer implements ITextBuffer {
           rangeOffset: rangeOffset,
           rangeLength: rangeLength,
           text: text,
+          lines: operation.lines,
           forceMoveMarkers: operation.forceMoveMarkers,
         ),
       );

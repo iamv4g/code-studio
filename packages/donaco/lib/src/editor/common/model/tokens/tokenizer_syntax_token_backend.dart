@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import '../../../../base/common/errors.dart';
 import '../../../../base/common/lifecycle.dart';
-import '../../core/misc/eol_counter.dart';
 import '../../core/position.dart';
 import '../../core/ranges/line_range.dart';
 import '../../encoded_token_attributes.dart';
@@ -189,10 +188,8 @@ class TokenizerSyntaxTokenBackend(
     if (event.isEolChange || tokenizer == null) {
       return;
     }
-    for (final ModelContentChange(:range, :text) in event.changes) {
-      final (:eolCount, :firstLineLength, lastLineLength: _, eol: _) = countEol(
-        text,
-      );
+    for (final ModelContentChange(:range, :lines) in event.changes) {
+      final (:eolCount, :firstLineLength, lastLineLength: _, eol: _) = lines;
       final line = range.startLineNumber;
       final oldCount = range.endLineNumber - line + 1;
       _tokens.acceptEdit(

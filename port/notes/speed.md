@@ -50,13 +50,12 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
 - **A letter, a pair and Enter in one very long line, on the VM,** take 2.4 to 3.1 times as long in 100000 characters: 2.3 ms for a letter and 179 for Enter. 93% of a letter is one expression of the language, `decreaseIndentPattern`. Enter has no profile there; see its entry for 2000 characters. This waits for the regular expressions of the syntax coloring.
-- **The next match in one very long line, on the VM,** copies the rest of the line: 20 µs in a line of 100000 characters and 124 µs in one of 1000000, where upstream stays below 1 µs. 96% of the time is that copy. To undo and redo a step there takes 3.7 times as long (69 µs), and 94% of it are copies of the line. To delete a character takes 3.0 times as long, without a profile.
+- **The next match in one very long line, on the VM,** copies the rest of the line: 20 µs in a line of 100000 characters and 124 µs in one of 1000000, where upstream stays below 1 µs. 96% of the time is that copy. To undo and redo a step there takes 3.6 times as long (72 µs), and 94% of it are copies of the line. To delete a character takes 3.0 times as long, without a profile.
 - **The tokenization in the background, on the web,** as long as the view package does not set `setTimeout0`. In Chrome the port takes 945 to 1052 ms for 100000 lines with nested timers, and 161 to 168 ms with a message to a `MessageChannel` in their place: about 140 steps, each of which waits for 5 ms. Upstream posts a message too, but was not measured in Chrome. Measured on 2026-12-24 with other work on the machine, 4 runs of each in turn.
 - **Opening a small file, on the web,** takes 1.3 times as long, see "Whole actions". A large file opens as fast as in upstream or faster. What a user would gain most from is a tree that is only built as far as the view needs it: all of the first tree of 100000 lines is built for the first 50. It was not tried. A bracket is red if its partner is missing, so that such a tree has to go on until the pairs of the view are closed, and edits have to meet a tree without an end.
 - **To replace all decorations,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree takes 1.2 to 1.3 times as long on both sides, and this is a part of it. To find a text and mark its 10000 matches takes 1.3 times as long on the VM; 41% of it goes into the decorations, a third of that into their nodes. In 100 lines it takes 2.5 times as long on the VM and 2.0 on the web, 4 to 7 µs more, without a profile.
-- **To replace many matches and undo it, on the web:** 1.16 times as long as upstream with 10000 matches in 100000 lines, 1.48 with Vietnamese (1.29 to 1.62 in the three runs) and 1.39 in one line of 100000 characters. Before the texts of an undo step were read with less work, it was 1.92, 1.94 and 3.58 times. In the profile of the first, 36% go into bringing the tree of the brackets up to date, as in upstream, 14% into garbage, 12% into `countEol`, and up to 12% into writing and reading the texts of the undo step. The buffer, the model, the tokens and the tree each count the line endings of the same text. Idea: a change counts them once for all.
-- **To replace many matches with Vietnamese and undo it, on the VM:** 1.10 times as long, without Vietnamese 0.97. 14% go into `Length.ofString`, which splits each new text with an expression to count its lines. With `countEol` in its place replacing took 8 to 9% less on the VM, but 2% more on the web, and 11% more there in one line of 100000 characters. It was taken back until a change counts once.
-- **To undo and redo a step in 100 lines, on the web,** 1.55 times as long, 21 µs more, without a profile. The questions about brackets that the view asks are the likely reason, see below. In one long line on the VM see "The next match in one very long line". The last element of the undo stack takes longer on the VM.
+- **To replace many matches and undo it, on the web:** 1.08 times as long as upstream with 10000 matches in 100000 lines and 1.16 with Vietnamese. It was 1.92 and 1.94 before the texts of an undo step were read with less work, and 1.16 and 1.48 before a change counted its line endings once. In the profile from before that last step, 36% go into bringing the tree of the brackets up to date, as in upstream, 14% into garbage, and up to 12% into writing and reading the texts of the undo step.
+- **To undo and redo a step in 100 lines, on the web,** 1.53 times as long, 21 µs more, without a profile. The questions about brackets that the view asks are the likely reason, see below. In one long line on the VM see "The next match in one very long line". The last element of the undo stack takes longer on the VM.
 - **The chain of deriveds, on the web,** 1.1 times as long. What is left are the iterators over the observers, mostly over a single one. `LiveSet.only` in their place would be wrong: an observer that is added during the loop has to hear of the change as well. First measure what could be gained at most.
 - **What a view of 50 lines asks for, on the VM** (`view_lines`, one run on 2026-12-25). Its decorations take 1.4 times as long as upstream after a scroll with 50 of them, 2.3 µs in total, and 1.8 times with 1000, 47 µs. After an edit it is 1.3 times on both platforms. Most of it is one look into the map of the places in the view for each decoration. The segments of a line with 200 decorations take 1.9 times as long, 87 µs, and with 8 less than upstream. 1000 zones of the overview ruler in another height take 1.8 times as long, 58 µs for each step of a resize. The decorations of 3 injected texts take 1.7 times as long on the web, 40 ns more for each such line. No profile yet of the last three: the segments, the zones and the injected texts.
 - **Other questions about brackets, on the VM:** in 100 lines, to match a bracket takes 1.2 times as long and to find the next and the last one 1.1 times.
@@ -76,7 +75,7 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ## Measurements
 
-2026-12-25, `506afdf`, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn, load 2.2 to 3.2, unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. All tables are from one session, one benchmark after the other, but for "Whole actions", "Brackets" and "Brackets and guides of a text model": they were measured again on the same day after the work on the tree of brackets, load 2.4 to 5.2. Before it, to open 100000 lines took 1.33 times as long as upstream ahead of time and 1.53 times on the web, and to get all its tokens and brackets 1.20 and 1.23. The rows with an undo in "Whole actions" were measured once more, after the texts of an undo step are read with less work, average load 4.6 over 15 minutes.
+2026-12-25, `506afdf`, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn, load 2.2 to 3.2, unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. All tables are from one session, one benchmark after the other, but for "Whole actions", "Brackets" and "Brackets and guides of a text model": they were measured again on the same day after the work on the tree of brackets, load 2.4 to 5.2. Before it, to open 100000 lines took 1.33 times as long as upstream ahead of time and 1.53 times on the web, and to get all its tokens and brackets 1.20 and 1.23. The rows with an undo in "Whole actions" were measured once more, after the texts of an undo step are read with less work and the line endings of a change are counted once, load 2.9 to 7.6.
 
 The runs of a row differ mostly by less than 5%, in single rows by up to 17% for upstream, 13% ahead of time and 20% on the web. More than that: in upstream up to 34% in the rows of `user_actions` with 100000 lines that type or show a page, and in 100000 lines of `brackets_and_guides` 83% for "type and delete a character" and 43% for "type, delete and read the brackets". On the web 34% in "down and up" with one cursor.
 
@@ -94,55 +93,55 @@ In a line of 100000 characters the tokenizer gives a single token, as VS Code do
 | 100 lines: type a pair | 73682.6 | 39197.9 | 98930.7 | 0.53 | 1.34 |
 | 100 lines: Enter and a letter | 76125.2 | 41844.4 | 84023.5 | 0.55 | 1.10 |
 | 100 lines: delete a character | 41023.9 | 23595.3 | 60570.8 | 0.58 | 1.48 |
-| 100 lines: undo and redo a step | 38635.3 | 23092.1 | 60040.2 | 0.60 | 1.55 |
-| 100 lines: paste 100 lines and undo | 847457.1 | 206469.0 | 306863.2 | 0.24 | 0.36 |
-| 100 lines: delete 50 lines and undo | 660252.4 | 122995.9 | 207183.1 | 0.19 | 0.31 |
+| 100 lines: undo and redo a step | 38735.1 | 23341.6 | 59253.2 | 0.60 | 1.53 |
+| 100 lines: paste 100 lines and undo | 835008.2 | 179125.7 | 297030.3 | 0.21 | 0.36 |
+| 100 lines: delete 50 lines and undo | 659838.2 | 107533.8 | 196189.2 | 0.16 | 0.30 |
 | 100 lines: show another page | 28267.2 | 18126.4 | 42236.4 | 0.64 | 1.49 |
 | 100 lines: find the next match | 1448.4 | 1175.1 | 1134.4 | 0.81 | 0.78 |
 | 100 lines: find a text and mark the matches | 4561.1 | 11256.6 | 8999.7 | 2.47 | 1.97 |
 | 100 lines: type a letter beside marked matches | 53299.0 | 30641.8 | 72386.4 | 0.57 | 1.36 |
-| 100 lines: replace all matches and undo | 269579.3 | 157528.8 | 295580.0 | 0.58 | 1.10 |
+| 100 lines: replace all matches and undo | 268317.3 | 151831.6 | 287069.3 | 0.57 | 1.07 |
 | 100000 lines: open and show the start | 56560833.0 | 48674000.0 | 55592000.0 | 0.86 | 0.98 |
 | 100000 lines: get all tokens and the brackets | 140269792.0 | 138199000.0 | 149344000.0 | 0.99 | 1.06 |
 | 100000 lines: type a letter | 76875.5 | 33986.0 | 76353.1 | 0.44 | 0.99 |
 | 100000 lines: type a pair | 105560.3 | 45543.1 | 112114.8 | 0.43 | 1.06 |
 | 100000 lines: Enter and a letter | 212027.3 | 47469.4 | 94726.4 | 0.22 | 0.45 |
 | 100000 lines: delete a character | 49886.7 | 27655.6 | 68473.8 | 0.55 | 1.37 |
-| 100000 lines: undo and redo a step | 79498.1 | 26659.3 | 65573.6 | 0.34 | 0.82 |
-| 100000 lines: paste 100 lines and undo | 931291.7 | 218357.7 | 331606.7 | 0.23 | 0.36 |
-| 100000 lines: paste 10000 lines and undo | 19141479.0 | 16980000.0 | 21003000.0 | 0.89 | 1.10 |
-| 100000 lines: delete 50 lines and undo | 683012.2 | 135888.9 | 237195.1 | 0.20 | 0.35 |
+| 100000 lines: undo and redo a step | 78877.1 | 26684.1 | 64898.3 | 0.34 | 0.82 |
+| 100000 lines: paste 100 lines and undo | 942507.2 | 188544.3 | 315053.2 | 0.20 | 0.33 |
+| 100000 lines: paste 10000 lines and undo | 19116979.0 | 14223666.7 | 18906000.0 | 0.74 | 0.99 |
+| 100000 lines: delete 50 lines and undo | 695479.5 | 120307.0 | 224389.3 | 0.17 | 0.32 |
 | 100000 lines: show another page | 41836.1 | 20696.6 | 50376.3 | 0.49 | 1.20 |
 | 100000 lines: find the next match | 1672.4 | 1376.8 | 1264.9 | 0.82 | 0.76 |
 | 100000 lines: find a text and mark the matches | 8621447.7 | 11399666.7 | 10357666.7 | 1.32 | 1.20 |
 | 100000 lines: type a letter beside marked matches | 67557.0 | 35211.6 | 79105.3 | 0.52 | 1.17 |
-| 100000 lines: replace all matches and undo | 313269125.0 | 303670000.0 | 364944000.0 | 0.97 | 1.16 |
+| 100000 lines: replace all matches and undo | 304694666.0 | 244901000.0 | 330242000.0 | 0.80 | 1.08 |
 | 100000 lines with Vietnamese: open and show the start | 62265167.0 | 59111000.0 | 64886000.0 | 0.95 | 1.04 |
 | 100000 lines with Vietnamese: get all tokens and the brackets | 143013250.0 | 147538000.0 | 149763000.0 | 1.03 | 1.05 |
 | 100000 lines with Vietnamese: type a letter | 78123.8 | 37387.5 | 76400.0 | 0.48 | 0.98 |
 | 100000 lines with Vietnamese: type a pair | 106902.6 | 50602.8 | 110290.3 | 0.47 | 1.03 |
 | 100000 lines with Vietnamese: Enter and a letter | 229289.2 | 51662.6 | 93193.3 | 0.23 | 0.41 |
 | 100000 lines with Vietnamese: delete a character | 62974.7 | 31174.5 | 68561.4 | 0.50 | 1.09 |
-| 100000 lines with Vietnamese: undo and redo a step | 79177.2 | 29527.6 | 65523.8 | 0.37 | 0.83 |
-| 100000 lines with Vietnamese: paste 100 lines and undo | 962779.6 | 221557.3 | 332359.6 | 0.23 | 0.35 |
-| 100000 lines with Vietnamese: paste 10000 lines and undo | 19467833.5 | 17003500.0 | 20418500.0 | 0.87 | 1.05 |
-| 100000 lines with Vietnamese: delete 50 lines and undo | 911801.3 | 153712.0 | 244180.3 | 0.17 | 0.27 |
+| 100000 lines with Vietnamese: undo and redo a step | 80149.5 | 29537.2 | 64171.0 | 0.37 | 0.80 |
+| 100000 lines with Vietnamese: paste 100 lines and undo | 977349.7 | 193210.5 | 315585.1 | 0.20 | 0.32 |
+| 100000 lines with Vietnamese: paste 10000 lines and undo | 19488437.5 | 14231500.0 | 18965500.0 | 0.73 | 0.97 |
+| 100000 lines with Vietnamese: delete 50 lines and undo | 917442.5 | 139733.3 | 229914.7 | 0.15 | 0.25 |
 | 100000 lines with Vietnamese: show another page | 52562.6 | 25679.9 | 51012.0 | 0.49 | 0.97 |
 | 100000 lines with Vietnamese: find the next match | 1719.4 | 1226.6 | 1285.9 | 0.71 | 0.75 |
 | 100000 lines with Vietnamese: find a text and mark the matches | 8763322.8 | 10115000.0 | 10728333.3 | 1.15 | 1.22 |
 | 100000 lines with Vietnamese: type a letter beside marked matches | 80015.8 | 38414.1 | 80300.0 | 0.48 | 1.00 |
-| 100000 lines with Vietnamese: replace all matches and undo | 311260375.0 | 343843000.0 | 460727000.0 | 1.10 | 1.48 |
+| 100000 lines with Vietnamese: replace all matches and undo | 311599209.0 | 280364000.0 | 361570000.0 | 0.90 | 1.16 |
 | a line of 100000 characters: open and show the start | 253317.7 | 188322.8 | 299602.2 | 0.74 | 1.18 |
 | a line of 100000 characters: get all tokens and the brackets | 1388.6 | 1555.4 | 3095.3 | 1.12 | 2.23 |
 | a line of 100000 characters: type a letter | 775828.7 | 2291062.5 | 401328.1 | 2.95 | 0.52 |
 | a line of 100000 characters: type a pair | 765410.4 | 2331214.3 | 402388.9 | 3.05 | 0.53 |
 | a line of 100000 characters: Enter and a letter | 74975093.8 | 178889000.0 | 37547250.0 | 2.39 | 0.50 |
 | a line of 100000 characters: delete a character | 13710.6 | 40510.8 | 17153.3 | 2.95 | 1.25 |
-| a line of 100000 characters: undo and redo a step | 19564.0 | 71397.7 | 16915.1 | 3.65 | 0.86 |
+| a line of 100000 characters: undo and redo a step | 19663.1 | 71642.9 | 15825.0 | 3.64 | 0.80 |
 | a line of 100000 characters: find the next match | 647.1 | 19338.1 | 790.1 | 29.88 | 1.22 |
 | a line of 100000 characters: find a text and mark the matches | 557290.9 | 1096642.9 | 878529.4 | 1.97 | 1.58 |
 | a line of 100000 characters: type a letter beside marked matches | 971875.0 | 2505750.0 | 759675.0 | 2.58 | 0.78 |
-| a line of 100000 characters: replace all matches and undo | 3518652.8 | 2641500.0 | 4888285.7 | 0.75 | 1.39 |
+| a line of 100000 characters: replace all matches and undo | 3497851.9 | 1905250.0 | 3645666.7 | 0.54 | 1.04 |
 
 ### Text buffer, before the change of the change buffer
 

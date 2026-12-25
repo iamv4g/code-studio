@@ -4,8 +4,10 @@ import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_impl.dart';
+import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/bracket_pairs_tree.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/text_model_bracket_pairs.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
@@ -81,6 +83,37 @@ void main() {
       model.setLanguage('none');
       expect(changes, 3);
       expect(textsIn(model, model.fullModelRange), isEmpty);
+    });
+
+    // What touches a change is read again, as in upstream, also if it only ends
+    // there. For this text the brackets would be the same without it.
+    test('reads the line before changed tokens again', () {
+      final support = _VerifyingTokenizationSupport();
+      store.add(tokenizationRegistry.register('test', support));
+      final model = create('a\n}\n}\n}');
+      model.tokenization.forceTokenization(4);
+      for (var line = 1; line <= 4; line++) {
+        support.store!.setEndState(line, support.getInitialState());
+      }
+      final tree = BracketPairsTree(
+        model,
+        languages.getLanguageConfiguration,
+        onDidChange: () {},
+      );
+      final range = model.fullModelRange;
+      tree.getBracketsInRange(range, onlyColorizedBrackets: false).toList();
+      expect(support.linesRead.toSet(), {1, 2, 3, 4});
+
+      support.linesRead.clear();
+      tree
+        ..handleDidChangeTokens(
+          const ModelTokensChangedEvent(
+            semanticTokensApplied: false,
+            ranges: [(fromLineNumber: 2, toLineNumber: 2)],
+          ),
+        )
+        ..getBracketsInRange(range, onlyColorizedBrackets: false).toList();
+      expect(support.linesRead.toSet(), {1, 2, 3});
     });
 
     test('is made again for a new configuration of its languages only', () {
@@ -718,12 +751,38 @@ class _BackgroundTokenizationSupport(final ITokenizationSupport _support)
   }) => _support.tokenizeEncoded(line, state, hasEol: hasEol);
 }
 
-class _IdleBackgroundTokenizer() implements IBackgroundTokenizer {
+/// Logs each line whose tokens are read: the model compares them with those of
+/// the background, which are never the same here.
+class _VerifyingTokenizationSupport extends TestTokenizationSupport {
+  new()
+    : super(
+        (_, state) => (tokens: [0, 1 | kBalancedBracketsMask], endState: state),
+      );
+
+  IBackgroundTokenizationStore? store;
+  final List<int> linesRead = [];
+
+  @override
+  bool get backgroundTokenizerShouldOnlyVerifyTokens => true;
+
+  @override
+  IBackgroundTokenizer createBackgroundTokenizer(
+    ITextModel textModel,
+    IBackgroundTokenizationStore store,
+  ) {
+    this.store = store;
+    return _IdleBackgroundTokenizer(linesRead.add);
+  }
+}
+
+class _IdleBackgroundTokenizer([
+  final void Function(int lineNumber)? _onMismatch,
+]) implements IBackgroundTokenizer {
   @override
   void requestTokens(int startLineNumber, int endLineNumberExclusive) {}
 
   @override
-  void reportMismatchingTokens(int lineNumber) {}
+  void reportMismatchingTokens(int lineNumber) => _onMismatch?.call(lineNumber);
 
   @override
   void dispose() {}
