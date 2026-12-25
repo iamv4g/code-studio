@@ -971,7 +971,27 @@ void main() {
         ),
         isNull,
       );
-      expect(wrap(defaultFactory(), 'foo bar', 4, halfwidth: 0), isNull);
+      for (final text in ['foo bar', '漢漢漢\tfoo bar']) {
+        expect(wrap(defaultFactory(), text, 4, halfwidth: 0), isNull);
+      }
+      expect(
+        wrap(
+          defaultFactory(),
+          '漢\tfoo bar',
+          4,
+          halfwidth: 0,
+          injectedTexts: const [
+            LineInjectedText(
+              ownerId: 0,
+              lineNumber: 1,
+              column: 3,
+              options: InjectedTextOptions(content: 'x'),
+              order: 0,
+            ),
+          ],
+        )?.breakOffsetsVisibleColumn,
+        [12],
+      );
       expect(
         wrap(
           defaultFactory(),
@@ -992,6 +1012,37 @@ void main() {
           wrap(defaultFactory(), '${text}a', 100, halfwidth: 7.2),
           isNotNull,
         );
+      }
+    });
+
+    test('a tab behind wide characters ends exactly at its column', () {
+      // In parts of a pixel, so that they are whole numbers.
+      for (final (half, full) in const [
+        (7168, 16875),
+        (7398, 12288),
+        (7398, 14796),
+        (8640, 12288),
+        (8640, 8448),
+        (1024, 1700),
+      ]) {
+        for (var count = 1; count < 40; count++) {
+          for (final start in ['', 'a', '\u0001']) {
+            // Of a tab size of 4
+            final before =
+                (start == 'a' ? half : start.length * full) + count * full;
+            final end = (before ~/ (4 * half) + 1) * 4 + 3;
+            ModelLineProjectionData? wrapAt(int column) => wrap(
+              defaultFactory(),
+              '$start${'漢' * count}\tabc',
+              column,
+              halfwidth: half / 1024,
+              columnsForFullWidthChar: full / half,
+              wordBreak: .keepAll,
+            );
+            expect(wrapAt(end), isNull, reason: '$half $full $count $start');
+            expect(wrapAt(end - 1)!.breakOffsetsVisibleColumn.last, end);
+          }
+        }
       }
     });
 

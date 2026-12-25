@@ -151,13 +151,13 @@ In a line of 100000 characters the tokenizer gives a single token, as VS Code do
 
 | | Upstream | Upstream, old breaks | Port, VM | Port, web |
 |---|---:|---:|---:|---:|
-| 100000 lines of code | 640 | 227 | 146 | 203 |
-| 100 lines of code | 645 | 228 | 112 | 179 |
-| 10000 lines in Vietnamese | 867 | 133 | 159 | 263 |
-| 10000 lines in Chinese | 579 | 122 | 514 | 592 |
-| 10000 lines with tabs inside | 853 | 132 | 901 | 853 |
-| 10000 lines with injected text | 2007 | | 1502 | 1437 |
-| 1 line of 1000000 characters | 15.8 ms | 0.77 ms | 1.3 ms | 2.6 ms |
+| 100000 lines of code | 657 | 232 | 159 | 210 |
+| 100 lines of code | 664 | 230 | 116 | 184 |
+| 10000 lines in Vietnamese | 887 | 135 | 164 | 262 |
+| 10000 lines in Chinese | 577 | 125 | 525 | 678 |
+| 10000 lines with tabs inside | 868 | 137 | 918 | 1033 |
+| 10000 lines with injected text | 2098 | | 1558 | 1615 |
+| 1 line of 1000000 characters | 16.4 ms | 0.78 ms | 1.3 ms | 2.6 ms |
 
 ### Text buffer, before the change of the change buffer
 

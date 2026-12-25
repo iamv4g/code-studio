@@ -104,18 +104,18 @@ class _MonospaceLineBreaksComputer(
   required bool useTwoCells,
 }) implements ILineBreaksComputer {
   final double _fontSize = fontInfo.fontSize;
-  final double _halfwidthPixels = _roundWidth(
-    fontInfo.typicalHalfwidthCharacterWidth,
-  );
+
+  /// A font that was not measured yet has no width.
+  final bool _isMeasured = fontInfo.typicalHalfwidthCharacterWidth > 0;
+
+  final double _halfwidthPixels = _widthOfColumn(fontInfo);
+  final double _tabPixels = _tabSize * _widthOfColumn(fontInfo);
 
   /// The width of a control character. When using
   /// `editor.renderControlCharacters`, the substitutions are often wide.
   final double _controlPixels = _roundWidth(
     fontInfo.typicalFullwidthCharacterWidth,
   );
-  final double _controlColumns =
-      fontInfo.typicalFullwidthCharacterWidth /
-      fontInfo.typicalHalfwidthCharacterWidth;
 
   /// The width of a full-width character: exactly two cells when these are
   /// forced into two monospace cells, otherwise the one measured from the font.
@@ -128,6 +128,13 @@ class _MonospaceLineBreaksComputer(
             fontInfo.typicalHalfwidthCharacterWidth;
 
   final List<int> _lineNumbers = [];
+
+  /// Without a measured font any width will do, because no line is wrapped for
+  /// its width then.
+  static double _widthOfColumn(FontInfo fontInfo) =>
+      fontInfo.typicalHalfwidthCharacterWidth > 0
+      ? _roundWidth(fontInfo.typicalHalfwidthCharacterWidth)
+      : fontInfo.fontSize;
 
   @override
   void addRequest(
@@ -225,9 +232,9 @@ class _MonospaceLineBreaksComputer(
 
     final wrappedIndent = _computeWrappedIndent(indentColumns);
     final wrappedColumns = _wrappingColumn - wrappedIndent;
-    // A font that was not measured yet has no width: then nothing is wrapped, or
-    // no character fits behind the indentation.
-    if (_halfwidthPixels <= 0 || wrappedColumns <= 0) {
+    // Without a measured font nothing is wrapped, or no character fits behind the
+    // indentation.
+    if (!_isMeasured || wrappedColumns <= 0) {
       return _kNotNarrow;
     }
     final breakOffsets = <int>[];
@@ -268,9 +275,13 @@ class _MonospaceLineBreaksComputer(
   /// Wraps a line with characters of any width and with injected text.
   ///
   /// The decision is taken in pixels, because injected text can request an
-  /// arbitrary width that is no whole number of columns. The visible column only
-  /// drives the tabs. These have to stay in sync with the rendering, which does
-  /// not know the width of injected text, so that it does not count here.
+  /// arbitrary width that is no whole number of columns. These widths are all
+  /// rounded, so that their sums are exact.
+  ///
+  /// The visible column only drives the tabs. These have to stay in sync with the
+  /// rendering, which does not know the width of injected text, so that it does
+  /// not count here. It is kept in pixels too: a wide character need not be a
+  /// whole number of columns, and in columns a tab behind it would be inexact.
   ModelLineProjectionData? _wrapAny(
     String text, {
     List<LineInjection> injections = const [],
@@ -284,19 +295,19 @@ class _MonospaceLineBreaksComputer(
         end: fixedWidthRanges.firstOrNull?.startOffset ?? length,
       ),
     );
-    final wrappedPixels = (_wrappingColumn - wrappedIndent) * _halfwidthPixels;
+    final wrappedPixels = _limitOf(_wrappingColumn - wrappedIndent);
 
     final breakOffsets = <int>[];
     final visibleColumns = <double>[];
     var lineStart = 0;
-    var lineEndPixels = _wrappingColumn * _halfwidthPixels;
+    var lineEndPixels = _limitOf(_wrappingColumn);
 
     // The last place where a break is good, if this line has one.
     int? breakOffset;
-    var breakColumn = 0.0;
+    var breakColumnPixels = 0.0;
     var breakPixels = 0.0;
 
-    var column = 0.0;
+    var columnPixels = 0.0;
     var pixels = 0.0;
     var previousClass = _kNone;
     var nextRange = 0;
@@ -305,44 +316,33 @@ class _MonospaceLineBreaksComputer(
       final offset = next;
       var charCode = text.codeUnitAt(offset);
       int charClass;
-      double columns;
       double width;
+      double? injectedWidth;
       if (nextRange < fixedWidthRanges.length &&
           fixedWidthRanges[nextRange].startOffset == offset) {
         // This is never broken.
         final range = fixedWidthRanges[nextRange++];
         charCode = CharCode.nul;
         charClass = _kNone;
-        columns = 0;
+        width = 0;
         for (var i = offset; i < range.endOffset; i++) {
-          columns += _columnsOf(text.codeUnitAt(i), column + columns);
+          width += _widthOf(text.codeUnitAt(i), columnPixels + width);
         }
-        width = range.widthInEm * _fontSize;
+        injectedWidth = _roundWidth(range.widthInEm * _fontSize);
         next = range.endOffset;
       } else if (isHighSurrogate(charCode)) {
         // A surrogate pair must always be considered as a single unit, so it is
         // never to be broken
         charClass = _kNone;
-        columns = 2;
         width = 2 * _halfwidthPixels;
         next = offset + 2;
       } else {
         charClass = _classifier.get(charCode);
-        if (charCode == CharCode.tab) {
-          columns = _tabSize - column % _tabSize;
-          width = columns * _halfwidthPixels;
-        } else if (isFullWidthCharacter(charCode)) {
-          columns = _fullwidthColumns;
-          width = _fullwidthPixels;
-        } else if (charCode < CharCode.space) {
-          columns = _controlColumns;
-          width = _controlPixels;
-        } else {
-          columns = 1;
-          width = _halfwidthPixels;
-        }
+        width = _widthOf(charCode, columnPixels);
         next = offset + 1;
       }
+
+      final drawnWidth = injectedWidth ?? width;
 
       // literal \n shall trigger a softwrap
       final wrapsHere =
@@ -350,32 +350,32 @@ class _MonospaceLineBreaksComputer(
       if (offset > 0 &&
           (wrapsHere || _canBreak(previousClass, charCode, charClass))) {
         breakOffset = offset;
-        breakColumn = column;
+        breakColumnPixels = columnPixels;
         breakPixels = pixels;
       }
 
       // check if this character goes over the breaking width
-      if (offset > 0 && (pixels + width > lineEndPixels || wrapsHere)) {
+      if (offset > 0 && (pixels + drawnWidth > lineEndPixels || wrapsHere)) {
         if (breakOffset == null ||
-            pixels + width - breakPixels > wrappedPixels) {
+            pixels + drawnWidth - breakPixels > wrappedPixels) {
           // Cannot break at a good place, must break here
           breakOffset = offset;
-          breakColumn = column;
+          breakColumnPixels = columnPixels;
           breakPixels = pixels;
         }
         // An injected text without characters that is too wide for the line would
         // leave an empty one. Then the break waits.
         if (breakOffset > lineStart) {
           breakOffsets.add(breakOffset);
-          visibleColumns.add(breakColumn);
+          visibleColumns.add(breakColumnPixels / _halfwidthPixels);
           lineStart = breakOffset;
           lineEndPixels = breakPixels + wrappedPixels;
           breakOffset = null;
         }
       }
 
-      column += columns;
-      pixels += width;
+      columnPixels += width;
+      pixels += drawnWidth;
       previousClass = charClass;
     }
 
@@ -385,18 +385,25 @@ class _MonospaceLineBreaksComputer(
     return ModelLineProjectionData(
       injections: injections,
       breakOffsets: breakOffsets..add(length),
-      breakOffsetsVisibleColumn: visibleColumns..add(column),
+      breakOffsetsVisibleColumn: visibleColumns
+        ..add(columnPixels / _halfwidthPixels),
       wrappedTextIndentLength: wrappedIndent,
     );
   }
 
-  double _columnsOf(int charCode, double column) => charCode == CharCode.tab
-      ? _tabSize - column % _tabSize
+  /// Where a line of [columns] ends.
+  double _limitOf(int columns) =>
+      _isMeasured ? columns * _halfwidthPixels : double.infinity;
+
+  /// The width of a character that starts [columnPixels] behind the start of the
+  /// line.
+  double _widthOf(int charCode, double columnPixels) => charCode == CharCode.tab
+      ? _tabPixels - columnPixels % _tabPixels
       : isFullWidthCharacter(charCode)
-      ? _fullwidthColumns
+      ? _fullwidthPixels
       : charCode < CharCode.space
-      ? _controlColumns
-      : 1;
+      ? _controlPixels
+      : _halfwidthPixels;
 
   /// The column behind a tab at [column].
   int _afterTab(int column) => column + _tabSize - column % _tabSize;

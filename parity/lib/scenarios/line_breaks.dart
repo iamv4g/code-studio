@@ -55,11 +55,17 @@ class LineBreaksScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) {
-    // Widths of which each sum is exact, as browsers measure them, and of which
-    // the number of columns is exact too: a tab ends at a column, and else the
-    // last digit would decide whether it fits.
+    // Widths of which each sum is exact, as browsers measure them.
     final half = const [7.0, 7.224609375, 8.4375][rng.below(3)];
-    final full = half * const [2, 2, 1.5, 1.25, 2.0625][rng.below(5)];
+    // Upstream computes a tab behind a character that is no exact number of
+    // columns wide so that the last digit decides whether it fits. With such
+    // widths there are no tabs; see port/notes/view_model.md.
+    final hasTabs = rng.below(3) > 0;
+    final full = hasTabs
+        ? half * const [2, 2, 1.5, 1.25, 2.0625][rng.below(5)]
+        : const [12.0, 8.25, 13.10546875][rng.below(3)];
+    String withoutTabs(String text) =>
+        hasTabs ? text : text.replaceAll('\t', ' ');
     return {
       'before': rng.below(3) == 0 ? '(' : null,
       // With only one of the two an indentation can be broken inside.
@@ -77,7 +83,7 @@ class LineBreaksScenario extends Scenario {
       ],
       'lines': [
         for (var i = 0; i < 3; i++)
-          if (_text(rng) case final text)
+          if (withoutTabs(_text(rng)) case final text)
             {
               'text': text,
               'injected': [
@@ -85,9 +91,12 @@ class LineBreaksScenario extends Scenario {
                   for (var i = rng.below(4); i > 0; i--)
                     [
                       _offset(rng, text),
-                      const [
-                        ...['', 'x', 'ab c', ' ', '\u00a0', '漢', '\t', 'a\tb'],
-                      ][rng.below(8)],
+                      withoutTabs(
+                        const [
+                          ...['', 'x', 'ab c', ' ', '\u00a0', '漢', '\t'],
+                          'a\tb',
+                        ][rng.below(8)],
+                      ),
                       const [null, 0, 0.5, 0.75, 1, 3][rng.below(6)],
                     ],
               ],
