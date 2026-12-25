@@ -34,10 +34,15 @@ class _MyersDiff(
 ) {
   /// The diagonal k has the index k + [_zero]. There is room for those from
   /// -[_zero] to [_zero].
-  int _zero = 0;
+  ///
+  /// The diagonal at the ends of both texts always has room.
+  int _zero = math.max(
+    _kFirstRoom,
+    (_elementsX.length - _elementsY.length).abs(),
+  );
 
   /// The X value of the longest d-line that ends in each diagonal, or -1.
-  Int32List _maxX = Int32List(0);
+  late Int32List _maxX = _newRow(_zero);
 
   /// The row of each d as bits: whether the last step of the longest d-line goes
   /// to the right. The way is made of them at the end, which needs much less
@@ -47,7 +52,7 @@ class _MyersDiff(
   Uint32List _steps = Uint32List(64);
 
   /// Where the rows of a block begin in [_steps].
-  int _blockStart = 0;
+  late final int _blockStart;
 
   /// The diagonals before this one end below the grid. The way through the first
   /// one after them is better, so that they are irrelevant for the result.
@@ -61,8 +66,6 @@ class _MyersDiff(
   List<SequenceDiff>? compute(ITimeout timeout) {
     // The diagonal that ends at the end of both texts.
     final end = _elementsX.length - _elementsY.length;
-    // At least so many steps are needed.
-    _makeRoom(math.max(_kFirstRoom, end.abs() + 1));
     var rowStart = 0;
     _maxX[_zero] = _getXAfterSnake(0, 0);
     for (var d = 1; ; d++) {
@@ -72,11 +75,12 @@ class _MyersDiff(
       if (d == 1 && _maxX[_zero + end] == _elementsX.length) {
         return []; // Both are equal.
       }
-      if (d > _kKeptRows && (d - 1) % _kBlockLength == 0) {
+      final before = d - 1;
+      if (before >= _kKeptRows && before % _kBlockLength == 0) {
         if (_blocks.isEmpty) {
           _blockStart = rowStart;
         }
-        _blocks.add(_maxX.sublist(_zero - d + 1, _zero + d));
+        _blocks.add(_maxX.sublist(_zero - before, _zero + d));
         rowStart = _blockStart;
       }
       _addRow(d, rowStart, -d, d);
@@ -91,11 +95,13 @@ class _MyersDiff(
   /// [first] to [last], and writes their steps from [rowStart] on.
   void _addRow(int d, int rowStart, int first, int last) {
     if (d >= _zero) {
-      _makeRoom(2 * _zero);
+      final zero = _kGrowth * _zero;
+      _maxX = _newRow(zero)..setAll(zero - _zero, _maxX);
+      _zero = zero;
     }
     final rowEnd = rowStart + _wordCount(d);
     if (rowEnd > _steps.length) {
-      _steps = Uint32List(2 * rowEnd)..setAll(0, _steps);
+      _steps = Uint32List(_kGrowth * rowEnd)..setAll(0, _steps);
     }
     final elementsX = _elementsX;
     final elementsY = _elementsY;
@@ -150,11 +156,10 @@ class _MyersDiff(
   int _wordCount(int d) =>
       ((_bound(d, _elementsX.length) + _bound(d, _elementsY.length)) >> 6) + 1;
 
-  void _makeRoom(int zero) {
-    _maxX = Int32List(2 * zero + 1)
-      ..fillRange(0, 2 * zero + 1, -1)
-      ..setAll(zero - _zero, _maxX);
-    _zero = zero;
+  /// A [_maxX] without values that has room up to the diagonal [zero].
+  static Int32List _newRow(int zero) {
+    final result = Int32List(2 * zero + 1);
+    return result..fillRange(0, result.length, -1);
   }
 
   /// What the longest d-line changes that ends in the diagonal [end]. The row of
@@ -186,7 +191,7 @@ class _MyersDiff(
     }
 
     var x = 0;
-    var previous = 0;
+    var previous = diagonals.last;
     for (final k in diagonals.reversed) {
       if (k > previous) {
         x = math.min(x + 1, _elementsX.length);
@@ -209,8 +214,7 @@ class _MyersDiff(
   int _findBlock(int d, int k) {
     final before = d - _kBlockLength;
     _firstRelevant = -_elementsY.length;
-    _maxX
-      ..fillRange(0, _maxX.length, -1)
+    _maxX = _newRow(_zero)
       ..setAll(_zero - before, _blocks[(before - _kKeptRows) ~/ _kBlockLength]);
     var rowStart = _blockStart;
     for (var row = before + 1; ; row++) {
@@ -233,7 +237,11 @@ class _MyersDiff(
   }
 }
 
+/// How many diagonals there is room for at first on each side.
 const _kFirstRoom = 16;
+
+/// How much larger a list becomes than what it has to hold.
+const _kGrowth = 2;
 
 /// The steps of the rows after these are kept for one block only. What is saved
 /// for each block needs a sixteenth of the memory of all steps. A multiple of
