@@ -19,6 +19,9 @@ void main() {
     // Next to the place where the formula takes the next power of two.
     expect(naturalLogarithm(189812244), 19.06154595206996);
     expect(naturalLogarithm(1518497418), 21.140987142086434);
+    // Next to the places where it takes the other formula, and leaves it.
+    expect(naturalLogarithm(740881520), 20.42335127843848);
+    expect(naturalLogarithm(762356985), 20.451925488198402);
   });
 
   test('the score of a line', () {
