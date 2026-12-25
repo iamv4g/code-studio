@@ -2,36 +2,8 @@ import 'package:donaco/donaco.dart';
 import 'package:test/test.dart';
 
 void main() {
-  // As in upstream's defaultLinesDiffComputer.test.ts. Its other tests need
-  // units that are not ported yet.
-  group('lineRangeMapping', () {
-    test('Simple', () {
-      expect(
-        const RangeMapping(Range(2, 1, 3, 1), Range(2, 1, 2, 1))
-            .toLineRangeMapping(
-              ArrayText(['const abc = "helloworld".split("");', '', '']),
-              ArrayText(['const asciiLower = "helloworld".split("");', '']),
-            )
-            .toString(),
-        '{[2,3)->[2,2)}',
-      );
-    });
-
-    test('Empty Lines', () {
-      expect(
-        const RangeMapping(Range(2, 1, 2, 1), Range(2, 1, 4, 1))
-            .toLineRangeMapping(
-              ArrayText(['', '']),
-              ArrayText(['', '', '', '']),
-            )
-            .toString(),
-        '{[2,2)->[2,4)}',
-      );
-    });
-  });
-
-  // Our own from here on. The scenario lineRangeMapping compares the rest with
-  // upstream.
+  // Our own. The tests of upstream are in default_lines_diff_computer_test.dart,
+  // and the scenario lineRangeMapping compares the rest.
   test('a mapping of an empty range at the end of the text is valid', () {
     final mapping = LineRangeMapping(LineRange(3, 3), LineRange(3, 4));
     expect(

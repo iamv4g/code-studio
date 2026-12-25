@@ -20,6 +20,7 @@ import 'scenarios/cursor_typing.dart';
 import 'scenarios/cursor_words.dart';
 import 'scenarios/cursors.dart';
 import 'scenarios/debounce.dart';
+import 'scenarios/default_lines_diff.dart';
 import 'scenarios/diff_algorithms.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/edit_stack.dart';
@@ -42,6 +43,7 @@ import 'scenarios/line_range.dart';
 import 'scenarios/line_range_mapping.dart';
 import 'scenarios/line_tokens.dart';
 import 'scenarios/lines_layout.dart';
+import 'scenarios/lines_slice_char_sequence.dart';
 import 'scenarios/linked_list.dart';
 import 'scenarios/live_map.dart';
 import 'scenarios/live_set.dart';
@@ -60,6 +62,7 @@ import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
 import 'scenarios/scrollable.dart';
 import 'scenarios/selection.dart';
+import 'scenarios/sequence_optimizations.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
 import 'scenarios/symbol_kinds.dart';
@@ -134,6 +137,10 @@ const scenarios = <Scenario>[
   LineProjectionScenario(),
   LinesLayoutScenario(),
   LineRangeMappingScenario(),
+  LinesSliceCharSequenceScenario(),
+  SequenceOptimizationsScenario(),
+  DefaultLinesDiffScenario(),
+  PackageLinesDiffScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
   LinkedListScenario(),

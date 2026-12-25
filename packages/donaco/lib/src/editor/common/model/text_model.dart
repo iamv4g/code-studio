@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:collection/collection.dart' show mergeSort;
+import 'package:collection/collection.dart' show IterableExtension, mergeSort;
 
 import '../../../base/common/char_code.dart';
 import '../../../base/common/errors.dart';
@@ -1567,6 +1567,11 @@ class TextModel({
     }
 
     _onDidChangeDecorations.beginDeferredEmit();
+    _decorationsTrees.beginChanges(
+      leaving: oldIds.length,
+      coming: newDecorations.length,
+      of: _decorations.length,
+    );
     try {
       final result = <String>[];
       for (final ModelDeltaDecoration(:range, :options) in newDecorations) {
@@ -1583,6 +1588,7 @@ class TextModel({
       }
       return result;
     } finally {
+      _decorationsTrees.endChanges();
       _onDidChangeDecorations.endDeferredEmit();
     }
   }
@@ -2066,19 +2072,151 @@ extension on ModelDecorationOptions {
       : .other;
 }
 
+/// How many decorations have to go and come, together and for each one that
+/// stays, for one pass through the trees. One that is replaced counts twice.
+/// Beside more others it would be slower than to change the trees for each, and
+/// with fewer there is little to gain, see port/notes/speed.md.
+const _kMinChanges = 100;
+const _kMinChangesForEachOther = 3;
+
+/// Many decorations that go and come. The [_trees] stay as they are up to
+/// [apply], which changes each of them in one pass.
+class _ManyChanges(final List<IntervalTree> _trees) {
+  final _coming = [for (final _ in _DecorationKind.values) <IntervalNode>[]];
+  final _isChanged = [for (final _ in _DecorationKind.values) false];
+
+  /// Takes [node] out of its tree. From now on it can have another place and
+  /// other options: the trees only need its links and its delta.
+  void delete(IntervalNode node) {
+    node.isInChanges = true;
+    _isChanged[node.options._kind.index] = true;
+  }
+
+  /// Puts [node] into the tree for its options.
+  void insert(IntervalNode node) {
+    node.isInChanges = true;
+    final kind = node.options._kind.index;
+    _coming[kind].add(node);
+    _isChanged[kind] = true;
+  }
+
+  void apply() {
+    // A node can leave one tree and come to another.
+    final staying = [
+      for (final (kind, isChanged) in _isChanged.indexed)
+        isChanged
+            ? _trees[kind].takeApart((node) => node.isInChanges)
+            : const <IntervalNode>[],
+    ];
+    for (final (kind, isChanged) in _isChanged.indexed) {
+      if (isChanged) {
+        for (final node in _coming[kind]) {
+          node.isInChanges = false;
+        }
+        _trees[kind].build(_merge(staying[kind], _coming[kind]));
+      }
+    }
+  }
+
+  /// Returns the nodes of both in their order. Those that come follow equal ones
+  /// that were there, as if they were inserted one after the other.
+  static List<IntervalNode> _merge(
+    List<IntervalNode> staying,
+    List<IntervalNode> coming,
+  ) {
+    if (!coming.isSorted(_compare)) {
+      mergeSort(coming, compare: _compare);
+    }
+    if (staying.isEmpty) {
+      return coming;
+    }
+    final result = <IntervalNode>[];
+    var next = 0;
+    for (final node in staying) {
+      while (next < coming.length && _compare(coming[next], node) < 0) {
+        result.add(coming[next++]);
+      }
+      result.add(node);
+    }
+    for (; next < coming.length; next++) {
+      result.add(coming[next]);
+    }
+    return result;
+  }
+
+  static int _compare(IntervalNode a, IntervalNode b) =>
+      intervalCompare(a.start, a.end, b.start, b.end);
+}
+
 /// The decorations of [_model] by the place of their ranges in the text.
 class _DecorationsTrees(final TextModel _model) {
-  final _trees = [for (final _ in _DecorationKind.values) IntervalTree()];
+  final _allTrees = [for (final _ in _DecorationKind.values) IntervalTree()];
+
+  /// The changes since [beginChanges] that the trees do not have yet.
+  _ManyChanges? _changes;
+
+  /// Whether the nodes of all trees are in their order. Only another line ending
+  /// can change that, as in upstream: an edit moves all nodes behind it by the
+  /// same, and puts those that it touches in again. Then the place of a new node
+  /// depends on the form of its tree. This stays so until [moveToRanges] looks
+  /// again, or the model gets a new text and new trees.
+  bool _isInOrder = true;
+
+  /// The trees with all changes.
+  List<IntervalTree> get _trees {
+    endChanges();
+    return _allTrees;
+  }
+
+  /// Has to be called before [leaving] of the [of] decorations are deleted and
+  /// [coming] are inserted. If they are many, the trees change only with
+  /// [endChanges], or when somebody asks for them.
+  void beginChanges({
+    required int leaving,
+    required int coming,
+    required int of,
+  }) {
+    endChanges();
+    final count = leaving + coming;
+    if (_isInOrder &&
+        count >= _kMinChanges &&
+        count >= _kMinChangesForEachOther * (of - leaving)) {
+      assert(_allTrees.every((tree) => tree.isInOrder));
+      _changes = _ManyChanges(_allTrees);
+    }
+  }
+
+  void endChanges() {
+    if (_changes case final changes?) {
+      _changes = null;
+      changes.apply();
+    }
+  }
 
   IntervalTree _treeOf(IntervalNode node) => _trees[node.options._kind.index];
 
-  void insert(IntervalNode node) => _treeOf(node).insert(node);
+  void insert(IntervalNode node) {
+    if (_changes case final changes?) {
+      changes.insert(node);
+    } else {
+      _treeOf(node).insert(node);
+    }
+  }
 
-  void delete(IntervalNode node) => _treeOf(node).delete(node);
+  void delete(IntervalNode node) {
+    if (_changes case final changes? when !node.isInChanges) {
+      changes.delete(node);
+    } else {
+      // Also for a node that has been inserted since [beginChanges], as when an
+      // id is there twice: that one must be in its tree first.
+      _treeOf(node).delete(node);
+    }
+  }
 
   Range rangeOf(IntervalNode node) {
     if (node.cachedVersionId != _model._versionId) {
-      _treeOf(node).resolveNode(node, _model._versionId);
+      // The deltas do not change before [endChanges].
+      _allTrees[node.options._kind.index].resolveNode(node, _model._versionId);
     }
     return _cachedRangeOf(node);
   }
@@ -2195,6 +2333,7 @@ class _DecorationsTrees(final TextModel _model) {
           ..recomputeMaxEnd();
       }
     }
+    _isInOrder = _trees.every((tree) => tree.isInOrder);
   }
 }
 
