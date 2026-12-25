@@ -74,13 +74,13 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 2026-12-25, `506afdf`, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn, load 2.2 to 3.2, unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. All tables are from one session, one benchmark after the other.
 
-The runs of a row differ by up to 5%, with these exceptions. Upstream: up to 25% in the rows of `user_actions` with 100000 lines that type or show a page, and in 100000 lines of `brackets_and_guides` 83% for "type and delete a character" and 43% for "type, delete and read the brackets". On the web: up to 20% in single rows, and 34% in "down and up" with one cursor.
+The runs of a row differ mostly by less than 5%, in single rows by up to 17% for upstream, 13% ahead of time and 20% on the web. More than that: in upstream up to 34% in the rows of `user_actions` with 100000 lines that type or show a page, and in 100000 lines of `brackets_and_guides` 83% for "type and delete a character" and 43% for "type, delete and read the brackets". On the web 34% in "down and up" with one cursor.
 
 ### Whole actions
 
 `user_actions`: what a user does, from the key to all that a view of 50 lines reads afterwards. That are the tokens and the text of the line, or of all lines for a new page, the decorations with the colors of the brackets, the partner of the bracket at the cursor and the guides of the indentation. The painting is not part of it. A block of ten lines has four levels of brackets, comments and texts. The rows that type, paste, delete and replace take everything back at the end and show the text again. Opening starts from the text in chunks, and needs the tokens of the first page only; the tree of the brackets then comes from the whole text without tokens. "Get all tokens" has the time of the tokenizer of the benchmark in it.
 
-In a line of 100000 characters the tokenizer gives a single token, as VS Code does from 20000 on, so that it has no brackets to show. Of a line of 1000000 characters there is no row: Enter in it did not end within a minute, in upstream either.
+In a line of 100000 characters the tokenizer gives a single token, as VS Code does from 20000 on, so that it has no brackets to show. Of a line of 1000000 characters there is no row: in upstream Enter in it did not end within a minute, and the port was not tried.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
