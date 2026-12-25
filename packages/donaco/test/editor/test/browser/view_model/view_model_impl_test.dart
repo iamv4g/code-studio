@@ -1122,6 +1122,18 @@ void main() {
       });
     });
 
+    test('no line has lanes for its glyphs before the view sets them', () {
+      testLines(['a', 'b'], (viewModel, _) {
+        final lanes = viewModel.glyphLanes
+          ..push(.left, const Range(1, 1, 1, 1));
+        expect(lanes.getLanesAtLine(1), [GlyphMarginLane.center]);
+        lanes
+          ..reset(2)
+          ..push(.left, const Range(1, 1, 1, 1));
+        expect(lanes.getLanesAtLine(1), [GlyphMarginLane.left]);
+      });
+    });
+
     test('a line wrapped anew is told whatever else has changed', () {
       testViewModel(
         ['abcd', 'x', 'efgh'],
