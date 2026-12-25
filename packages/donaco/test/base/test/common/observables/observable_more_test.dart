@@ -197,6 +197,31 @@ void main() {
       ]);
     });
 
+    for (final (name, handleValue) in [
+      ('with', (int value) => log.log('value $value')),
+      ('without', null),
+    ]) {
+      test('lets the others run again after that, $name a function', () {
+        source.set(1, null);
+        final d = derived((reader) => compute(reader, (value) => value));
+        final store = ds.add(DisposableStore());
+        d.recomputeInitiallyAndOnChange(store, handleValue);
+        ds.add(autorun((reader) => log.log('run ${source.read(reader)}')));
+        log.getAndClearEntries();
+        transaction((tx) {
+          source.set(-1, tx);
+          store.clear();
+        });
+        expect(log.getAndClearEntries(), [
+          'compute -1',
+          'error: negative',
+          'run -1',
+        ]);
+        source.set(2, null);
+        expect(log.getAndClearEntries(), ['run 2']);
+      });
+    }
+
     // Upstream lets the error out of the transaction. The last autorun then
     // stays in the update and never runs again.
     test(

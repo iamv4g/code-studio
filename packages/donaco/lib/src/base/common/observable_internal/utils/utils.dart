@@ -42,18 +42,19 @@ class _KeepAliveObserver<T>({
   void endUpdate(IObservable<Object?> observable) {
     try {
       if (_counter == 1 && _forceRecompute) {
-        if (_handleValue case final handleValue?) {
-          final T value;
-          try {
-            value = observable.get() as T;
-          } catch (error, stackTrace) {
-            onBugIndicatingError(error, stackTrace);
+        final T value;
+        try {
+          if (_handleValue == null) {
+            observable.reportChanges();
             return;
           }
-          handleValue(value);
-        } else {
-          observable.reportChanges();
+          value = observable.get() as T;
+        } catch (error, stackTrace) {
+          // It would leave the other observers without the end of their update.
+          onBugIndicatingError(error, stackTrace);
+          return;
         }
+        _handleValue(value);
       }
     } finally {
       _counter--;

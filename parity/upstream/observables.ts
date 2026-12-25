@@ -33,31 +33,38 @@ Derived.prototype.get = function (this: any) {
 };
 
 /**
- * When `recomputeInitiallyAndOnChange` asks for the value and the computation
- * throws, the port reports the error. Upstream lets it out of the transaction,
- * and leaves the other observers without the end of their update; see
- * port/notes/base.md. An error of the function that gets the value, and one of
- * `reportChanges`, go on as upstream has them.
+ * When the reaction of `recomputeInitiallyAndOnChange` is disposed of in a
+ * transaction, it asks once more at the end, when maybe nobody observes the
+ * derived any more. If the computation then throws, the port reports the error.
+ * Upstream lets it out of the transaction, and leaves the other observers
+ * without the end of their update; see port/notes/base.md. An error of the
+ * function that gets the value goes on as upstream has it.
  *
  * So this comparison proves nothing about who gets the error here: the Dart
  * tests do.
  */
 const { endUpdate } = KeepAliveObserver.prototype;
-KeepAliveObserver.prototype.endUpdate = function (this: any, observable: IObservable<unknown>) {
-	let isWithoutValue = false;
-	const get = () => {
+KeepAliveObserver.prototype.endUpdate = function (this: any, observable: any) {
+	let isReported = false;
+	const report = <T>(ask: () => T): T => {
+		const isObserved = observable._observers.size > 0;
 		try {
-			return observable.get();
+			return ask();
 		} catch (error) {
-			isWithoutValue = true;
-			onBugIndicatingError(error);
+			if (!isObserved) {
+				isReported = true;
+				onBugIndicatingError(error);
+			}
 			throw error;
 		}
 	};
 	try {
-		endUpdate.call(this, { get, reportChanges: () => observable.reportChanges() } as IObservable<unknown>);
+		endUpdate.call(this, {
+			get: () => report(() => observable.get()),
+			reportChanges: () => report(() => observable.reportChanges()),
+		} as IObservable<unknown>);
 	} catch (error) {
-		if (!isWithoutValue) {
+		if (!isReported) {
 			throw error;
 		}
 		this._counter--;
