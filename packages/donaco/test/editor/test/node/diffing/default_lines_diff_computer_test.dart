@@ -41,7 +41,7 @@ void main() {
       final result = _expired.computeDiffWithRawChanges(
         original.lines,
         modified.lines,
-        _limited,
+        _kLimited,
       );
       final edit = TextEdit([
         for (final change in result.rawChanges) change.toTextEdit(modified),
@@ -94,37 +94,33 @@ void main() {
       );
     }
 
-    test(
-      'move detection does not throw when a move starts in the first line of '
-      'only one side',
-      () {
-        const original = [
-          '\t\t\t\t// ignore',
-          '\t\t\t}',
-          '\t}',
-          '\t\tthis._recommendations = [];',
-          '\t\tthis._ignoredRecommendations = [];',
-          '\t\t\t\t\t}',
-        ];
-        const modified = [
-          '\t\tthis._recommendations = [];',
-          '\t\tthis._ignoredRecommendations = [];',
-          '',
-          '\t\t\t\t// ignore',
-          '\t\t\t}',
-          '\t\t}',
-        ];
-        final diff = const DefaultLinesDiffComputer().computeDiff(
-          original,
-          modified,
-          const LinesDiffComputerOptions(
-            ignoreTrimWhitespace: false,
-            computeMoves: true,
-          ),
-        );
-        expect(diff.moves, isEmpty);
-      },
-    );
+    test('move detection does not throw when a move starts in the first line of only one side', () {
+      const original = [
+        '\t\t\t\t// ignore',
+        '\t\t\t}',
+        '\t}',
+        '\t\tthis._recommendations = [];',
+        '\t\tthis._ignoredRecommendations = [];',
+        '\t\t\t\t\t}',
+      ];
+      const modified = [
+        '\t\tthis._recommendations = [];',
+        '\t\tthis._ignoredRecommendations = [];',
+        '',
+        '\t\t\t\t// ignore',
+        '\t\t\t}',
+        '\t\t}',
+      ];
+      final diff = const DefaultLinesDiffComputer().computeDiff(
+        original,
+        modified,
+        const LinesDiffComputerOptions(
+          ignoreTrimWhitespace: false,
+          computeMoves: true,
+        ),
+      );
+      expect(diff.moves, isEmpty);
+    });
   });
 
   group('myers', () {
@@ -269,7 +265,7 @@ void main() {
     const modified = ['a', 'b x', 'd', 'e'];
 
     test('replaces the whole text and says so', () {
-      final diff = _expired.computeDiff(original, modified, _limited);
+      final diff = _expired.computeDiff(original, modified, _kLimited);
       expect(diff.hitTimeout, true);
       expect(_format(diff), ['{[1,5)->[1,5)} {[1,1 -> 4,2]->[1,1 -> 4,2]}']);
     });
@@ -315,7 +311,7 @@ void main() {
 
     test('is the same for the default diff', () {
       final diff = PackageLinesDiffComputer(createTimeout: (_) => _Expired())
-          .computeDiff(original, modified, _limited);
+          .computeDiff(original, modified, _kLimited);
       expect(diff.hitTimeout, true);
       expect(_format(diff), ['{[1,5)->[1,5)} {[1,1 -> 4,2]->[1,1 -> 4,2]}']);
     });
@@ -324,7 +320,7 @@ void main() {
 
 final _expired = DefaultLinesDiffComputer(createTimeout: (_) => _Expired());
 
-const _limited = LinesDiffComputerOptions(
+const _kLimited = LinesDiffComputerOptions(
   ignoreTrimWhitespace: false,
   computeMoves: false,
   maxComputationTime: Duration(seconds: 5),

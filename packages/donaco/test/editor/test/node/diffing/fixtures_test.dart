@@ -124,7 +124,7 @@ void main() {
       for (final folder in kFixtureFolders) {
         final first = readText(folder, '1.').$2;
         final second = readText(folder, '2.').$2;
-        for (final (name, algorithm) in _algorithms) {
+        for (final (name, algorithm) in _kAlgorithms) {
           for (final ignoreTrimWhitespace in [false, true]) {
             final validity = verifyLinesDiff(
               _computeDiff(
@@ -163,7 +163,7 @@ void main() {
           final second = readText(folder, '2.').$2;
           for (final ignoreTrimWhitespace in [false, true]) {
             final [expected, actual] = [
-              for (final (_, algorithm) in _algorithms)
+              for (final (_, algorithm) in _kAlgorithms)
                 _computeDiff(
                   algorithm,
                   first,
@@ -211,7 +211,7 @@ void main() {
   });
 }
 
-const List<(String, ILinesDiffComputer)> _algorithms = [
+const List<(String, ILinesDiffComputer)> _kAlgorithms = [
   ('advanced', DefaultLinesDiffComputer()),
   ('advanced-wasm', PackageLinesDiffComputer()),
 ];
