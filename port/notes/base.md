@@ -147,6 +147,11 @@ Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `St
 - **`StopWatch` is the `Stopwatch` of the SDK.**
 - **Tests with timers** need no real time: the scenario `debounce` shows how the port and upstream run on a time of their own.
 
+## Scrolling (`scrollable.ts`)
+
+- **A position behind the end is the end, however large it is.** Upstream cuts it to 32 bits with whole numbers, so that infinity and 3000000000 are the start.
+- **A listener that begins new steps during a step waits for one picture.** Upstream then waits twice and takes two steps for the next one. The scenario `scrollable` takes the first away from upstream.
+
 ## URI, path and color
 
 - **`URI` is `ResourceUri`,** because `Uri` belongs to `dart:core`. `Uri` cannot take its place: it changes what it parses, and the editor compares the exact components and texts.

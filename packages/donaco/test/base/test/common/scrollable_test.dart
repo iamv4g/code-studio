@@ -249,6 +249,25 @@ void main() {
       expect(frames.length, 0);
     });
 
+    test('a listener that begins new steps waits for one picture', () {
+      var isFirst = true;
+      store.add(
+        scrollable.onScroll.listen((event) {
+          if (isFirst) {
+            isFirst = false;
+            scrollable.setScrollPositionSmooth(scrollTop: 400);
+          }
+        }),
+      );
+      scrollable.setScrollPositionSmooth(scrollTop: 200);
+      frames.pass(45);
+      expect(frames.length, 1);
+      frames.pass(200);
+      expect(scrollable.state.scrollTop, 400);
+      expect(scrollable.hasPendingScrollAnimation, isFalse);
+      expect(frames.length, 0);
+    });
+
     test('another target begins new steps, or takes over the old ones', () {
       // New steps from 175 on are at 14 of 110 ms after 4:
       // 175 + 225 * (1 - (96 / 110)^3).
