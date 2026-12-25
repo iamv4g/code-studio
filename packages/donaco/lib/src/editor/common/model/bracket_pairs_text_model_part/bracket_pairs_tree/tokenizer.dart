@@ -39,15 +39,15 @@ class const TextToken._(@override final TextAstNode astNode) extends Token {
   /// They are in one list, those without a line ending first.
   static final List<TextToken> _short = [
     for (var lineCount = 0; lineCount < 2; lineCount++)
-      for (var columnCount = 0; columnCount < _kShort; columnCount++)
+      for (var columnCount = 0; columnCount < _shortLength; columnCount++)
         TextToken(Length(lineCount, columnCount)),
   ];
-  static const _kShort = 60;
+  static const _shortLength = 60;
 
   /// The token of a text of this length, which can be one that others have too.
   factory shared(int lineCount, int columnCount) =>
-      lineCount < 2 && columnCount < _kShort
-      ? _short[lineCount * _kShort + columnCount]
+      lineCount < 2 && columnCount < _shortLength
+      ? _short[lineCount * _shortLength + columnCount]
       : TextToken(Length(lineCount, columnCount));
 }
 

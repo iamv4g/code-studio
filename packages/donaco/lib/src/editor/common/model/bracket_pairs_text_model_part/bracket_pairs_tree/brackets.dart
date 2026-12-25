@@ -106,7 +106,7 @@ class BracketTokens._(final Map<String, BracketToken> _tokens) {
     final stops = _stops;
     for (var i = start; i < end; i++) {
       final unit = text.codeUnitAt(i);
-      if (unit < 128 && stops[unit] != 0) {
+      if (unit < 128 && stops[unit] == 1) {
         return i;
       }
     }
