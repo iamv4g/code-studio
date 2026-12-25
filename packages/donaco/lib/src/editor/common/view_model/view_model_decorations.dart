@@ -4,6 +4,7 @@ import '../config/editor_configuration.dart';
 import '../coordinates_converter.dart';
 import '../core/range.dart';
 import '../model.dart';
+import '../model/text_model.dart';
 import 'inline_decorations.dart';
 import 'view_model_decoration.dart';
 import 'view_model_lines.dart';
@@ -162,18 +163,15 @@ class _WiderRange(
     for (final decoration in decorations) _WiderRangeDecoration(decoration),
   ];
 
-  /// Null if a decoration depends on the tokens, which change without a reset.
+  /// Null if there are no inline decorations, or if a decoration depends on the tokens, which change without a reset.
   final KeptInlineDecorations? _lines =
-      decorations.any(
-        (decoration) =>
-            decoration.options.hideInCommentTokens ||
-            decoration.options.hideInStringTokens,
-      )
-      ? null
-      : KeptInlineDecorations(
+      decorations.any((decoration) => decoration.options._isInline) &&
+          !decorations.any((decoration) => decoration.options._dependsOnTokens)
+      ? KeptInlineDecorations(
           viewRange.startLineNumber,
           viewRange.endLineNumber - viewRange.startLineNumber + 1,
-        );
+        )
+      : null;
 
   /// Whether these can tell the decorations of [range]: the model's text did not change since they were read
   /// (edits notify decoration changes only after the content change), they were read with the same [filters],
@@ -224,6 +222,7 @@ class _WiderRange(
       if (_lines != null || model.isVisibleIn(_model)) {
         collector.add(
           decoration.inView ??= _computer.getViewModelDecoration(model),
+          model.options,
         );
       }
     }
@@ -237,4 +236,13 @@ class _WiderRange(
 class _WiderRangeDecoration(final ModelDecoration model) {
   final Range range = model.range;
   ViewModelDecoration? inView;
+}
+
+extension on ModelDecorationOptions {
+  bool get _isInline =>
+      inlineClassName != null ||
+      beforeContentClassName != null ||
+      afterContentClassName != null;
+
+  bool get _dependsOnTokens => hideInCommentTokens || hideInStringTokens;
 }

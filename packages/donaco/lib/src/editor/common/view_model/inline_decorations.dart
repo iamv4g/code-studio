@@ -90,14 +90,19 @@ class ViewDecorationsCollector(
   );
 
   /// Whether a line comes from [_kept], so that nothing may be added to it.
-  late final _isKept = List.filled(_inlineDecorations.length, false);
+  final List<bool>? _isKept = _kept == null
+      ? null
+      : List.filled(
+          viewRange.endLineNumber - viewRange.startLineNumber + 1,
+          false,
+        );
 
   this {
     if (_kept case final kept?) {
       final (:first, :end, :delta) = _innerLines(kept);
       for (var i = first; i < end; i++) {
         if (kept._lines[i + delta] case final line?) {
-          _isKept[i] = true;
+          _isKept![i] = true;
           _inlineDecorations[i] = line;
           _hasVariableFonts[i] = kept._hasVariableFonts[i + delta];
         }
@@ -130,16 +135,17 @@ class ViewDecorationsCollector(
     final kept = _kept!;
     final (:first, :end, :delta) = _innerLines(kept);
     for (var i = first; i < end; i++) {
-      if (!_isKept[i]) {
+      if (!_isKept![i]) {
         kept._lines[i + delta] = _inlineDecorations[i];
         kept._hasVariableFonts[i + delta] = _hasVariableFonts[i];
       }
     }
   }
 
-  void add(ViewModelDecoration decoration) {
+  /// Adds [decoration], which [options] of the text model describe.
+  void add(ViewModelDecoration decoration, ModelDecorationOptions options) {
     _decorations.add(decoration);
-    final ViewModelDecoration(:range, :options) = decoration;
+    final range = decoration.range;
     if (options.inlineClassName case final className?) {
       InlineDecoration? inlineDecoration;
       final last = math.min(_endLineNumber, range.endLineNumber);
@@ -188,7 +194,7 @@ class ViewDecorationsCollector(
   }
 
   bool _isOpen(int lineNumber) =>
-      _kept == null || !_isKept[lineNumber - _startLineNumber];
+      !(_isKept?[lineNumber - _startLineNumber] ?? false);
 
   void _addToLine(
     int lineNumber,
@@ -254,7 +260,10 @@ class InlineModelDecorationsComputer(
     final collector = ViewDecorationsCollector(viewRange);
     for (final modelDecoration in modelDecorations) {
       if (modelDecoration.isVisibleIn(_model)) {
-        collector.add(getViewModelDecoration(modelDecoration));
+        collector.add(
+          getViewModelDecoration(modelDecoration),
+          modelDecoration.options,
+        );
       }
     }
     return collector.collection;
