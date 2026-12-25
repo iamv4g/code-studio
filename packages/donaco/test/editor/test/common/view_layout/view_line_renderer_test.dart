@@ -1656,8 +1656,10 @@ void main() {
         (1536, '1.5 KB'),
         (1024 * 1024 - 1, '1024.0 KB'),
         (1024 * 1024, '1.0 MB'),
-        // 2.86 MB, with 1000 KB in one it would be 2.93
         (3000000, '2.9 MB'),
+        // Just above 1.05, so that one byte more in a KB would show
+        (1101004, '1.0 MB'),
+        (1101005, '1.1 MB'),
       ]) {
         expect(
           createInput(
