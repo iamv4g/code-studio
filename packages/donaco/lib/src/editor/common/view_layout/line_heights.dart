@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
 
+import '../../../base/common/js_number.dart';
 import '../coordinates_converter.dart';
 import '../core/range.dart';
 import '../model.dart';
@@ -40,7 +43,8 @@ typedef CustomLineHeight = ({int lineNumber, int height});
 /// A line that several decorations give a height has the largest of them. The
 /// decorations are kept as ranges, and move at once with the lines. From them
 /// the parts of the text with one height are computed when somebody asks, so
-/// that a question costs a binary search, however long the ranges are.
+/// that a question costs a binary search, however long the ranges are. These
+/// segments move with the lines too, where an edit changes no height.
 class LineHeightsManager(
   int defaultLineHeight,
   List<CustomLineHeightData> customLineHeights,
@@ -48,6 +52,11 @@ class LineHeightsManager(
   int _defaultLineHeight = defaultLineHeight;
 
   final Map<String, _Range> _ranges = {};
+
+  /// All of [_ranges] but [_newRanges], by their start, which an edit of the
+  /// lines leaves in order. Has removed ones until the segments are computed.
+  List<_Range> _orderedRanges = [];
+  final List<_Range> _newRanges = [];
 
   /// The parts of the text with heights of their own, in order, or null when
   /// they have to be computed again.
@@ -93,25 +102,33 @@ class LineHeightsManager(
       removeCustomLineHeight(decorationId);
       return;
     }
-    _ranges[decorationId] = _Range(
-      startLineNumber,
-      endLineNumber,
-      lineHeight.round(),
-    );
+    final height = lineHeight.round();
+    if (_ranges[decorationId] case final range?) {
+      if (range.start == startLineNumber &&
+          range.end == endLineNumber &&
+          range.height == height) {
+        return;
+      }
+      range.isRemoved = true;
+    }
+    final range = _Range(startLineNumber, endLineNumber, height);
+    _ranges[decorationId] = range;
+    _newRanges.add(range);
     _invalidate();
   }
 
   void removeCustomLineHeight(String decorationId) {
-    if (_ranges.remove(decorationId) != null) {
+    if (_ranges.remove(decorationId) case final range?) {
+      range.isRemoved = true;
       _invalidate();
     }
   }
 
   void onLinesDeleted(int fromLineNumber, int toLineNumber) {
     final count = toLineNumber - fromLineNumber + 1;
-    for (final range in _ranges.values) {
+    void move(_Range range) {
       if (range.end < fromLineNumber) {
-        continue;
+        return;
       }
       final startsBefore = range.start < fromLineNumber;
       if (range.start > toLineNumber) {
@@ -126,22 +143,72 @@ class LineHeightsManager(
         // that takes their place.
         range.end = startsBefore ? fromLineNumber - 1 : fromLineNumber;
       }
-      _invalidate();
+    }
+
+    _orderedRanges.forEach(move);
+    _newRanges.forEach(move);
+    if (_segments case final segments?) {
+      final index = _findSegment(segments, toLineNumber);
+      final segment = index < 0 ? null : segments[index];
+      if (segment == null || segment.end < fromLineNumber) {
+        // Only lines without a height of their own
+        _moveSegments(segments, index + 1, -count, _defaultLineHeight);
+      } else if (segment.start < fromLineNumber && toLineNumber < segment.end) {
+        segment.end -= count;
+        _moveSegments(segments, index + 1, -count, segment.height);
+      } else {
+        _invalidate();
+      }
     }
   }
 
   void onLinesInserted(int fromLineNumber, int toLineNumber) {
     final count = toLineNumber - fromLineNumber + 1;
-    for (final range in _ranges.values) {
+    // The height that the new lines have because they are inside of a range
+    int? height;
+    void move(_Range range) {
       if (range.end < fromLineNumber) {
-        continue;
+        return;
       }
       range.end += count;
       if (range.start >= fromLineNumber) {
         range.start += count;
+      } else if (!range.isRemoved) {
+        height = math.max(height ?? range.height, range.height);
       }
-      _invalidate();
     }
+
+    _orderedRanges.forEach(move);
+    _newRanges.forEach(move);
+    if (_segments case final segments?) {
+      final index = _findSegment(segments, fromLineNumber - 1);
+      if (height == null) {
+        _moveSegments(segments, index + 1, count, _defaultLineHeight);
+      } else if (segments[index].height == height) {
+        segments[index].end += count;
+        _moveSegments(segments, index + 1, count, height!);
+      } else {
+        // Between two segments that are both higher
+        _invalidate();
+      }
+    }
+  }
+
+  /// Moves the segments from [index] on by [count] lines, which are [height]
+  /// pixels high.
+  void _moveSegments(
+    List<_Segment> segments,
+    int index,
+    int count,
+    int height,
+  ) {
+    for (var i = index; i < segments.length; i++) {
+      segments[i]
+        ..start += count
+        ..end += count
+        ..top += count * height;
+    }
+    _customLineHeights = null;
   }
 
   int heightForLineNumber(int lineNumber) {
@@ -191,11 +258,33 @@ class LineHeightsManager(
     return low - 1;
   }
 
-  List<_Segment> _computeSegments() {
-    if (_ranges.isEmpty) {
-      return const [];
+  /// Brings [_newRanges] into [_orderedRanges] and leaves out what was removed.
+  List<_Range> _orderRanges() {
+    _newRanges.sort((a, b) => a.start - b.start);
+    final result = <_Range>[];
+    var next = 0;
+    void addNew(int end) {
+      while (next < _newRanges.length && _newRanges[next].start < end) {
+        final range = _newRanges[next++];
+        if (!range.isRemoved) {
+          result.add(range);
+        }
+      }
     }
-    final ranges = _ranges.values.toList()..sort((a, b) => a.start - b.start);
+
+    for (final range in _orderedRanges) {
+      if (!range.isRemoved) {
+        addNew(range.start);
+        result.add(range);
+      }
+    }
+    addNew(kMaxSafeInteger);
+    _newRanges.clear();
+    return _orderedRanges = result;
+  }
+
+  List<_Segment> _computeSegments() {
+    final ranges = _orderRanges();
     final result = <_Segment>[];
     // Those that have begun, the highest first
     final active = HeapPriorityQueue<_Range>((a, b) => b.height - a.height);
@@ -236,16 +325,18 @@ class LineHeightsManager(
 }
 
 /// The lines to which a decoration gives a height.
-class _Range(var int start, var int end, final int height);
+class _Range(var int start, var int end, final int height) {
+  bool isRemoved = false;
+}
 
 /// Lines after one another with the same height.
-class const _Segment(
-  final int start,
-  final int end,
+class _Segment(
+  var int start,
+  var int end,
   final int height, {
 
   /// The height of all lines before it.
-  required final int top,
+  required var int top,
 }) {
   int get bottom => top + height * (end - start + 1);
 }

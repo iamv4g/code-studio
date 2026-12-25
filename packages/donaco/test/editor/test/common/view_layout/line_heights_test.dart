@@ -1,4 +1,6 @@
 // Upstream: src/vs/editor/test/common/viewLayout/lineHeights.test.ts
+import 'dart:math';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/model.dart';
@@ -975,6 +977,158 @@ void main() {
           lineHeight: 30,
         );
       expectHeights(manager, {});
+    });
+
+    test('moving the heights gives the same as computing them anew', () {
+      for (final (what, heights, change, expected)
+          in <
+            (
+              String,
+              List<(String, int, int, double)>,
+              void Function(LineHeightsManager),
+              Map<int, int>,
+            )
+          >[
+            (
+              'inserted before',
+              [('a', 5, 6, 30)],
+              (manager) => manager.onLinesInserted(5, 6),
+              {7: 30, 8: 30},
+            ),
+            (
+              'inserted inside',
+              [('a', 5, 6, 30), ('b', 9, 9, 40)],
+              (manager) => manager.onLinesInserted(6, 7),
+              {5: 30, 6: 30, 7: 30, 8: 30, 11: 40},
+            ),
+            (
+              'inserted behind',
+              [('a', 5, 6, 30), ('b', 9, 9, 40)],
+              (manager) => manager.onLinesInserted(7, 7),
+              {5: 30, 6: 30, 10: 40},
+            ),
+            (
+              'between two that end and begin there',
+              [('a', 5, 6, 30), ('b', 7, 7, 40)],
+              (manager) => manager.onLinesInserted(7, 8),
+              {5: 30, 6: 30, 9: 40},
+            ),
+            (
+              'inside of the lower one, behind the higher one',
+              [('low', 5, 8, 30), ('high', 5, 6, 40)],
+              (manager) => manager.onLinesInserted(7, 7),
+              {5: 40, 6: 40, 7: 30, 8: 30, 9: 30},
+            ),
+            (
+              'inside of the lower one, between two higher ones',
+              [('low', 5, 8, 15), ('b', 5, 6, 40), ('c', 7, 8, 50)],
+              (manager) => manager.onLinesInserted(7, 7),
+              {5: 40, 6: 40, 7: 15, 8: 50, 9: 50},
+            ),
+            (
+              'inside of a removed one',
+              [('a', 5, 8, 30), ('b', 5, 6, 20)],
+              (manager) => manager
+                ..removeCustomLineHeight('a')
+                ..onLinesInserted(6, 6),
+              {5: 20, 6: 20, 7: 20},
+            ),
+            (
+              'deleted before',
+              [('a', 5, 6, 30)],
+              (manager) => manager.onLinesDeleted(3, 4),
+              {3: 30, 4: 30},
+            ),
+            (
+              'deleted inside',
+              [('a', 5, 9, 30), ('b', 12, 12, 40)],
+              (manager) => manager.onLinesDeleted(6, 8),
+              {5: 30, 6: 30, 9: 40},
+            ),
+            (
+              'the first line deleted',
+              [('a', 5, 9, 30)],
+              (manager) => manager.onLinesDeleted(5, 5),
+              {5: 30, 6: 30, 7: 30, 8: 30},
+            ),
+            (
+              'the last line deleted, on which a lower one stays',
+              [('high', 5, 7, 30), ('low', 7, 7, 20)],
+              (manager) => manager.onLinesDeleted(7, 7),
+              {5: 30, 6: 30, 7: 20},
+            ),
+          ]) {
+        for (final isAsked in [false, true]) {
+          final manager = create(heights);
+          if (isAsked) {
+            manager.getCustomLineHeights();
+          }
+          change(manager);
+          printOnFailure('$what, asked before: $isAsked');
+          expectHeights(manager, expected);
+        }
+      }
+    });
+
+    test('many changes give the same, asked after each one or at the end', () {
+      final random = Random(1);
+      for (var round = 0; round < 300; round++) {
+        final asked = create([]);
+        final other = create([]);
+        for (var step = 0; step < 12; step++) {
+          final from = 1 + random.nextInt(15);
+          final to = from + random.nextInt(4);
+          final id = 'd${random.nextInt(6)}';
+          final height = 5.0 * random.nextInt(6);
+          final kind = random.nextInt(5);
+          for (final manager in [asked, other]) {
+            switch (kind) {
+              case 0:
+                manager.removeCustomLineHeight(id);
+              case 1 || 2:
+                manager.insertOrChangeCustomLineHeight(
+                  id,
+                  startLineNumber: from,
+                  endLineNumber: to,
+                  lineHeight: height,
+                );
+              case 3:
+                manager.onLinesInserted(from, to);
+              case 4:
+                manager.onLinesDeleted(from, to);
+            }
+          }
+          asked.getCustomLineHeights();
+        }
+        expectHeights(other, {
+          for (final (:lineNumber, :height) in asked.getCustomLineHeights())
+            lineNumber: height,
+        });
+        expect(
+          asked.getAccumulatedLineHeightsIncludingLineNumber(40),
+          other.getAccumulatedLineHeightsIncludingLineNumber(40),
+        );
+      }
+    });
+
+    test('the same height again changes nothing', () {
+      final manager = create([('a', 5, 6, 30)]);
+      final heights = manager.getCustomLineHeights();
+      void change(int start, int end, double height) =>
+          manager.insertOrChangeCustomLineHeight(
+            'a',
+            startLineNumber: start,
+            endLineNumber: end,
+            lineHeight: height,
+          );
+      change(5, 6, 30.2);
+      expect(manager.getCustomLineHeights(), same(heights));
+      change(5, 7, 30);
+      expectHeights(manager, {5: 30, 6: 30, 7: 30});
+      change(6, 7, 30);
+      expectHeights(manager, {6: 30, 7: 30});
+      change(6, 7, 31);
+      expectHeights(manager, {6: 31, 7: 31});
     });
 
     test('a decoration gives its height to its lines in the view', () {
