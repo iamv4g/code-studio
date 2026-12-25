@@ -835,7 +835,7 @@ class PieceTreeBase {
   /// of [node] and goes on after it, or is the last one.
   int _validateColumnFrom(TreeNode node, int column) {
     var length = 0;
-    var codeUnitBefore = -1;
+    late int codeUnitBefore;
     for (var x = node; x != kSentinel; x = x.next) {
       final piece = x.piece;
       final buffer = _bufferOf(x);

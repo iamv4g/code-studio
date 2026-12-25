@@ -566,6 +566,7 @@ void main() {
               );
             }
           }
+          expect(tree.validateColumn(tree.lineCount + 1, 5), 1);
           final number = 1 + random.nextInt(tree.lineCount);
           final length = tree.getLineLength(number);
           final column = 1 + random.nextInt(length + 1);
