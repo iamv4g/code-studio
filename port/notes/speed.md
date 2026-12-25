@@ -148,16 +148,18 @@ The times are divided by those of upstream. "Before" is the state in which each 
 | a line of 100000 characters: type a letter beside marked matches | 1026151.0 | 2.48 | 2.45 | 0.85 | 0.86 |
 | a line of 100000 characters: replace all matches and undo | 3512486.1 | 0.55 | 0.54 | 1.04 | 1.03 |
 
-A find box searches for a single letter after the first key. Measured on 2026-12-25 on another machine, Apple M1, 8 cores, 16 GB, 5 runs in turn, load 1.9 to 2.3. "Before" is `e1aaeef`, where the regular expression searched on the VM too. All places of "e" without regard to case, at most 19999:
+A find box searches for a single letter after the first key. Measured on 2026-12-25 on another machine, Apple M1, 8 cores, 16 GB, 5 runs in turn, load 2.0 to 2.3. "Before" is `e1aaeef`, where the regular expression searched on the VM too. All places of "e" without regard to case, at most 19999:
 
 | | Upstream, ns | AOT before | AOT | Web before | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: find the places of a letter | 14011.0 | 4.71 | 1.44 | 2.32 | 2.31 |
-| 100000 lines: find the places of a letter | 3369013.9 | 3.18 | 1.20 | 1.55 | 1.55 |
-| 100000 lines with Vietnamese: find the places of a letter | 3917343.7 | 4.11 | 1.25 | 1.50 | 1.49 |
-| a line of 100000 characters: find the places of a letter | 228093.4 | 9.84 | 1.97 | 3.07 | 3.09 |
+| 100 lines: find the places of a letter | 14071.8 | 4.69 | 1.41 | 2.33 | 2.32 |
+| 100000 lines: find the places of a letter | 3331833.3 | 3.23 | 1.23 | 1.57 | 1.58 |
+| 100000 lines with Vietnamese: find the places of a letter | 3908942.7 | 4.13 | 1.26 | 1.51 | 1.51 |
+| a line of 100000 characters: find the places of a letter | 224601.1 | 10.16 | 2.01 | 3.17 | 3.13 |
 
-In the same run, "find a text and mark the matches" took 2 to 4% longer on the VM than before, 1.82 instead of 1.76 times as long as upstream in 100 lines and 1.48 instead of 1.45 in 100000. The cause was not looked for; a match can now be of two classes there. The next match takes as long as before.
+In the same run, "find a text and mark the matches" took 0 to 2% longer on the VM than before. A first version, in which one method gave the matches of both ways, took 2 to 4% longer. The next match takes as long as before.
+
+In a small program on the same machine, a letter of Vietnamese that is in each line of 10000 takes 0.12 times as long as with the expression, and one that is not in the text as long as with it.
 
 ### Lines that wrap
 

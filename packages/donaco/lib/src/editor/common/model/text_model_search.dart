@@ -666,7 +666,7 @@ const _kLettersWithTwoForms =
 
 /// Finds a single character, or one of its other forms.
 ///
-/// On the VM a [RegExp] takes about 20 times as long for it, and a find box
+/// On the VM a [RegExp] takes about ten times as long for it, and a find box
 /// searches for a single character after the first key.
 class _CharacterSearch(
   final int _form,
