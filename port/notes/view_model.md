@@ -20,6 +20,21 @@
 - **With a font that is not measured no line is wrapped for its width,** also not with injected text. Upstream takes a limit of 0 pixels there. With `FontInfo.unknown()` all characters have no width either, so that it wraps nothing. It does so only in a font that has some size or width but none for half a cell, which no view has: where VS Code cannot measure a width it takes 5 pixels (`fontMeasurements.ts`).
 - **A tab is computed in pixels, whose sums are exact, and not in columns.** Where a wide character is no exact number of columns wide, such as 12 pixels beside 8.4375, upstream adds up inexact columns. Then the last digit decides whether a line that just fits behind a tab is broken, or whether a tab at a tab stop is as wide as nothing. All 1200000 lines of a run with 200000 inputs, with widths of this kind and tabs, were also computed with the algorithm of upstream in whole parts of a pixel. The port gave the same in each. That check is not in the repository. Upstream gave something else in 633: another place to break in 626, and only another column in 7. 165 of them have injected text, 138 others `wrapOnEscapedLineFeeds`, and all have a tab. In the scenario fonts of this kind therefore get no tabs, and a test in `monospace_line_breaks_computer_test.dart` has them.
 
+## The lines of the view (`viewModelLines.ts`)
+
+- **`LineProjections` holds the lines in blocks of about 256,** each with the number of its lines in the view. Upstream has a list of all lines and one of their sums (`ConstantTimePrefixSumComputer`), which it copies or computes anew behind each edit. Here an edit concerns one block and the starts of those behind it, and hidden lines are skipped by whole blocks. A random test compares it with a plain list.
+- **`ViewModelLinesFromProjectedModel` is the `ICoordinatesConverter` itself.** Upstream has a class `CoordinatesConverter` that passes each call on.
+- **`WrappingSettings` is one value** for what upstream passes as six parameters. `wrapOnEscapedLineFeeds` is part of it, so that a change applies at once. Upstream reads it only when the view model is made.
+- **When a file is opened without wrapping, no line is asked for its breaks,** unless a text is injected into it. Which lines have injected text is asked for once for the whole text.
+- **`belowHiddenRanges` without a visible line below gives the end of the last visible line above.** Upstream runs past the end of its lines there and throws a `TypeError`. The scenario leaves this case out, and a test has it.
+- **The guides of the brackets keep the rule of [model.md](model.md)** for the last line that is asked for, also in the first line of a folded region and in a wrapped line that goes on below the window. The scenario gives upstream this rule.
+- **`onlyMarginDecorations` holds with hidden lines too.** Upstream does not pass it on there. No caller in the editor asks for it with this class.
+- **Hidden regions that an edit has moved over each other are joined before the lines are made anew.** Upstream goes through them as if they were apart, and can show lines again that are hidden. The scenario sets them again before it changes the size of a tab or the width.
+
+## The decorations of the view (`viewModelDecorations.ts`)
+
+- **All is as upstream,** also that a scroll reads one viewport more on both sides. `reset` stands for the three methods and `dispose` of upstream, which do the same.
+
 ## How a line is drawn (`viewLineRenderer.ts`)
 
 - **`RenderLineInput.render()` gives a `RenderedLine` without HTML**: its parts, each with the text as it is shown, its class names and its width where it has one, and the `CharacterMapping`. A view that draws by itself takes these. `toHtml()` in `view_line_html.dart` writes them as HTML for the views that need it. Upstream has one function that does both. The scenario `viewLineRenderer` compares the HTML and the mapping, and so all of it.
