@@ -130,18 +130,16 @@ void main() {
       },
     );
 
-    // Upstream gives the answer from before the change.
-    test('sees that a text is no longer synchronized', () {
+    // Upstream gives the answer for the model before.
+    test('sees that a text was opened again with another size', () {
       final registry = createRegistry(const {
         'usual': LanguageFilter(language: 'a'),
         'all models': LanguageFilter(language: 'a', hasAccessToAllModels: true),
       });
-      final model = _Model('file:///x/a.js', 'a');
-      expect(registry.ordered(model), ['all models', 'usual']);
-      model.isTooLargeForSyncing = true;
-      expect(registry.ordered(model), ['all models']);
-      model.isTooLargeForSyncing = false;
-      expect(registry.ordered(model), ['all models', 'usual']);
+      final large = _Model('file:///x/a.js', 'a', isTooLargeForSyncing: true);
+      expect(registry.ordered(a), ['all models', 'usual']);
+      expect(registry.ordered(large), ['all models']);
+      expect(registry.ordered(a), ['all models', 'usual']);
     });
 
     test('answers for many texts in turn', () {
@@ -159,6 +157,11 @@ void main() {
       final first = registry.ordered(one);
       expect(registry.ordered(two), ['2']);
       expect(registry.ordered(one), same(first));
+      // It does not keep the answers for all texts that were ever open.
+      for (var i = 3; i < 20; i++) {
+        registry.ordered(_Model('file:///x/$i', 'a'));
+      }
+      expect(registry.ordered(one), isNot(same(first)));
     });
 
     test('sees another language of the same text', () {
@@ -186,6 +189,24 @@ void main() {
       notebook = NotebookInfo(uri: .parse('book:/x'), type: 'm');
       expect(registry.ordered(a), ['folder']);
       expect(registry.ordered(_Model('file:///x/b.js', 'a')), isEmpty);
+    });
+
+    test('one provider can be registered twice', () {
+      final registry = LanguageFeatureRegistry<String>();
+      final first = registry.register(const LanguageFilter(language: 'a'), '1');
+      store.add(registry.register(const LanguageFilter(language: 'b'), '1'));
+      first.dispose();
+      expect(registry.ordered(a), isEmpty);
+      expect(registry.ordered(_Model('file:///x/a.js', 'b')), ['1']);
+    });
+
+    // The snippet controller has the path of its text as the pattern.
+    test('a path can have the signs of a pattern', () {
+      final registry = createRegistry({
+        '1': LanguageFilter(pattern: GlobPattern('/x/[id]{.js')),
+      });
+      expect(registry.ordered(_Model('file:///x/[id]{.js', 'a')), ['1']);
+      expect(registry.ordered(_Model('file:///x/i.js', 'a')), isEmpty);
     });
 
     test('tells how many there are', () {
@@ -264,13 +285,13 @@ void main() {
   });
 }
 
-class _Model(String uri, @override var String languageId)
-    implements ITextModel {
+class _Model(
+  String uri,
+  @override var String languageId, {
+  @override final bool isTooLargeForSyncing = false,
+}) implements ITextModel {
   @override
   final ResourceUri uri = .parse(uri);
-
-  @override
-  bool isTooLargeForSyncing = false;
 
   @override
   bool get isForSimpleWidget => false;

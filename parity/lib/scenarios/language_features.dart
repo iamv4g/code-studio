@@ -12,7 +12,10 @@ import '../scenario.dart';
 /// Where the port has a rule of its own, see `port/notes/languages.md`, the
 /// input leaves the case out: at most one exclusive provider, and two texts
 /// with the same address and language are both synchronized or both not. Without
-/// a text the providers and the languages have no order here. No address differs
+/// a text the providers and the languages have no order here. Upstream gets a
+/// filter with nothing but a language as a plain string, except for an empty one
+/// and `*`, which mean something else there if a text has such a language. Some
+/// registrations have the same provider. No address differs
 /// from a base only in its case, which matters on some systems.
 class LanguageFeaturesScenario extends Scenario {
   const LanguageFeaturesScenario();
@@ -29,6 +32,7 @@ class LanguageFeaturesScenario extends Scenario {
     'cell:///x/a.js#1',
     'cell:/x/b.ts',
     'git:x',
+    'file:///x/[id].js',
   ];
 
   static T? _maybe<T>(Rng rng, List<T> values) =>
@@ -40,7 +44,7 @@ class LanguageFeaturesScenario extends Scenario {
         : _languages[rng.below(_languages.length)],
     'scheme': _maybe(rng, const ['', '*', 'file', 'file', 'cell', 'git']),
     'pattern': _maybe(rng, const [
-      '', '/x/a.js', '**/*.js', '/x/[a.js', '/x/**', //
+      '', '/x/a.js', '**/*.js', '/x/[a.js', '/x/**', '/x/[id].js', //
     ]),
     'base': _maybe(rng, const ['/x', '/x/', '/x/y/..', '/x/./y']),
     'notebookType': rng.below(8) == 0
@@ -136,7 +140,7 @@ class LanguageFeaturesScenario extends Scenario {
         in (input['steps']! as List<Object?>).cast<Map<String, Object?>>()) {
       if (step.containsKey('register')) {
         final selector = _toSelector(step['register']);
-        registrations.add(registry.register(selector, selectors.length));
+        registrations.add(registry.register(selector, selectors.length % 5));
         selectors.add(selector);
       } else if (step['dispose'] case final int index) {
         if (index < registrations.length) {

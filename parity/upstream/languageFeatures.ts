@@ -11,6 +11,7 @@ const uris = [
 	'cell:///x/a.js#1',
 	'cell:/x/b.ts',
 	'git:x',
+	'file:///x/[id].js',
 ].map(uri => URI.parse(uri));
 
 interface Filter {
@@ -30,7 +31,10 @@ interface Input {
 	steps: { register?: Filter | Filter[]; dispose?: number; uri?: number; language?: string; recursive?: boolean }[];
 }
 
-const toFilter = (raw: Filter): LanguageFilter => ({
+const isPlain = (raw: Filter) => !!raw.language && raw.language !== '*' && !raw.scheme && raw.pattern === null && !raw.notebookType
+	&& !raw.hasAccessToAllModels && !raw.exclusive && !raw.isBuiltin;
+
+const toFilter = (raw: Filter): string | LanguageFilter => isPlain(raw) ? raw.language! : ({
 	language: raw.language ?? undefined,
 	scheme: raw.scheme ?? undefined,
 	pattern: raw.pattern === null ? undefined : raw.base === null ? raw.pattern : { base: raw.base, pattern: raw.pattern },
@@ -51,7 +55,7 @@ export function languageFeatures(input: Input): unknown {
 	for (const step of input.steps) {
 		if (step.register) {
 			const selector = Array.isArray(step.register) ? step.register.map(toFilter) : toFilter(step.register);
-			registrations.push(registry.register(selector, selectors.length));
+			registrations.push(registry.register(selector, selectors.length % 5));
 			selectors.push(selector);
 		} else if (step.dispose !== undefined) {
 			registrations[step.dispose]?.dispose();
