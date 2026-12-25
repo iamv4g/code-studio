@@ -10,6 +10,9 @@ import 'text_model_events.dart';
 import 'tokens/line_tokens.dart';
 import 'view_model/inline_decorations.dart';
 
+/// The part of the text that a view shows, in pixels.
+typedef Viewport = ({int top, int left, int width, int height});
+
 /// A view of a text model.
 ///
 /// Only what the text model calls. The rest comes with the view model.

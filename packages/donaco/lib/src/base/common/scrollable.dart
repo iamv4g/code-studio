@@ -155,9 +155,10 @@ class Scrollable({
   required final IDisposable Function(void Function() callback)
   _scheduleAtNextAnimationFrame,
 
-  /// The time in milliseconds, from any start.
-  final int Function() _now = _getTime,
+  /// The time in milliseconds, from any start. Null for that of the system.
+  int Function()? now,
 }) extends Disposable {
+  final int Function() _now = now ?? _getTime;
   ScrollState _state = ScrollState(forceIntegerValues: forceIntegerValues);
   SmoothScrollingOperation? _smoothScrolling;
   IDisposable? _animationFrame;
