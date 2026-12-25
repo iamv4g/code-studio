@@ -635,6 +635,7 @@ void main() {
       expect(closedAfter('suggest', ['\n()']), isEmpty);
       expect(closedAfter('suggest', ['f()', 'g']), isEmpty);
       expect(closedAfter('suggest', [')']), isEmpty);
+      expect(closedAfter('suggest', [')(']), isEmpty);
     });
 
     test('types over the closing character of a suggestion', () {
@@ -855,6 +856,8 @@ void main() {
                 'version 1 to 1, keyboard, notSet',
           ],
         );
+        editor.viewModel.compositionType('', positionDelta: 1);
+        expect(editor.selection, _at(1, 3));
         editor.viewModel.compositionType('', positionDelta: 2);
         expect(editor.selection, _at(1, 4));
         editor
