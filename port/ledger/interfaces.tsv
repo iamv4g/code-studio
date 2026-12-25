@@ -516,7 +516,7 @@ src/vs/editor/common/languages.ts	ICustomEdit	omitted		bulkEditService.ts throws
 src/vs/editor/common/languages.ts	Rejection	value	Rejection	One of the answers of a rename provider, instead of a member that each answer can have.
 src/vs/editor/common/languages.ts	RenameLocation	value	RenameLocation	Only data, and one of the answers of a rename provider.
 src/vs/editor/common/languages.ts	RenameProvider	contract	IRenameProvider	All providers are contracts, as upstream has them for extensions. What is optional is in RenameProviderDefaults.
-src/vs/editor/common/languages.ts	NewSymbolName	value	NewSymbolName	
+src/vs/editor/common/languages.ts	NewSymbolName	value	NewSymbolName	isAiGenerated stands for the tags, whose only value is AIGenerated.
 src/vs/editor/common/languages.ts	NewSymbolNamesProvider	contract	INewSymbolNamesProvider	All providers are contracts, as upstream has them for extensions. What is optional is in NewSymbolNamesProviderDefaults.
 src/vs/editor/common/languages.ts	Command	value	Command	
 src/vs/editor/common/languages.ts	CommentThreadTemplate	omitted		No file in scope reads the types of the comments.

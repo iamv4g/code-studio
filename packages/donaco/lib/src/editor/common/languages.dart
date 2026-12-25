@@ -1217,7 +1217,8 @@ class const CompletionItem({
   ///
   /// Null means that [ICompletionItemProvider.resolveCompletionItem] may still
   /// find some: the editor then applies them after the text. An empty list
-  /// means that there are none, and it does not wait.
+  /// means that there are none, and it does not wait. But the item then counts
+  /// as one that changes the text, as with any other list.
   final List<TextReplacement>? additionalTextEdits,
 
   /// Runs after the item was accepted.
@@ -1401,8 +1402,8 @@ class const InlineCompletionContext({
   /// Nothing is shown before.
   required final DateTime earliestShownAt,
 
-  /// Set if [IInlineCompletionsProvider.onDidChangeInlineCompletions] led to
-  /// this request.
+  /// Set if [IInlineCompletionsProvider.onDidChangeInlineCompletions] or a
+  /// command with such a hint led to this request.
   final InlineCompletionChangeHint? changeHint,
 });
 
