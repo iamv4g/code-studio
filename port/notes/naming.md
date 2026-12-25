@@ -258,6 +258,9 @@ To find the Dart form of an upstream call:
 | `IEditorOptions` | `EditorOptions(readOnly: true)`, or `EditorOptions.fromJson(settings)` |
 | `'languageDefined'` of `EditorAutoClosingStrategy` and the other texts of options | `.languageDefined`: enum values of the same name |
 | `EditorOptions.multiCursorPaste` `'spread' \| 'full'` | `MultiCursorPaste` |
+| `lineNumbers: 'on'` or a function, `{ renderType, renderFn }` | `EditorLineNumbers.on`, `.custom(render)` |
+| `lineDecorationsWidth: 10` or `'1.5ch'` | `LineDecorationsWidth.pixels(10)`, `.characters(1.5)` |
+| `EditorLayoutInfoComputer.computeLayout(options, env)` | `EditorLayoutInfo.compute(env, options)` |
 | `new ConfigurationChangedEvent(values)` after comparing in `editorConfiguration.ts` | `options.changesFrom(previous)`, null if nothing changed |
 | `InputMode.getInputMode()`, `setInputMode('overtype')`, `onDidChangeInputMode` | `globalInputMode.mode`, `globalInputMode.mode = .overtype`, `globalInputMode.onDidChange`; `InputMode` is the enum |
 | `new CursorConfiguration(languageId, modelOptions, configuration, service)` | `CursorConfiguration(languageId, modelOptions, options, service)` |

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:donaco/src/editor/common/config/editor_layout_info.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/config/font_info.dart';
@@ -107,17 +109,34 @@ Map<String, Object?> _generate(Rng rng) {
   final lineHeight = 8 + rng.below(24);
   final typicalWidth = (20 + rng.below(60)) / 4;
   final maxDigitWidth = (20 + rng.below(60)) / 4;
+  // The memory only matters when the lines wrap at the viewport beside a minimap
+  // that shows all of them, and only their number changes.
+  final isTyping = rng.below(4) == 0;
+  if (isTyping) {
+    lines = height ~/ 2 + rng.below(height + 1);
+  }
   return {
     'settings': {
       for (final MapEntry(key: option, value: kind) in _options.entries)
         if (rng.below(3) > 0) option.name: _valueOf(kind, rng),
+      if (isTyping) ...{
+        'wordWrap': 'on',
+        'wordWrapOverride1': 'inherit',
+        'wordWrapOverride2': 'inherit',
+        'minimap': {
+          'size': const ['fill', 'fit'][rng.below(2)],
+          'scale': 1 + rng.below(3),
+        },
+      },
     },
     'hasMemory': rng.below(4) > 0,
     'environments': [
       for (var i = 1 + rng.below(4); i > 0; i--)
         () {
           // As when somebody types, or changes the size of the window.
-          switch (rng.below(6)) {
+          switch (isTyping ? 6 : rng.below(6)) {
+            case 6:
+              lines = math.max(1, lines + rng.below(400) - 200);
             case 0:
               width = 200 + rng.below(1500);
             case 1:
