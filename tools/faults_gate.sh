@@ -1,16 +1,18 @@
 #!/bin/bash
-# Fails unless the fault jobs of a pull request tried each planned fault once and
-# passed. For the job `gates` in .github/workflows/ci.yml.
+# Fails unless each planned fault was tried once now, with success, or caught in
+# an earlier round of the pull request. For the job `gates` in .github/workflows/ci.yml.
 #
 # Usage: PLAN=RESULT FAULTS=RESULT tools/faults_gate.sh DIRECTORY
 #
 # PLAN and FAULTS are the results of the jobs `fault-plan` and `faults`. The
 # directory has `planned.txt` and a `tried-N.txt` from each fault job, written by
-# `tools/mutate.dart --record`.
+# `tools/mutate.dart --record`. If the plan left faults out, they are in
+# `caught/caught-earlier.tsv`, with what caught them and in which round.
 #
-# GitHub skips the fault jobs when the plan has no faults, but also when the plan
+# GitHub skips the fault jobs when there are no faults to try, but also when the plan
 # failed, and takes a skipped job for a passed one. So a skipped job only counts
-# as passed when the plan succeeded and its list is there and empty.
+# as passed when the plan succeeded, its list is there and all of it was caught
+# before.
 set -euo pipefail
 export LC_ALL=C
 
@@ -21,18 +23,27 @@ if [[ ${PLAN:-} != success || ! -f $planned ]]; then
   exit 1
 fi
 
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+earlier=$1/caught/caught-earlier.tsv
+if [[ ! -f $earlier ]]; then earlier=/dev/null; fi
+cut -f 1,2 "$earlier" | sort > "$work/earlier"
+sort "$planned" > "$work/planned"
+
 expected=success
-if [[ ! -s $planned ]]; then expected=skipped; fi
+if diff -q "$work/planned" "$work/earlier" > /dev/null; then expected=skipped; fi
 if [[ ${FAULTS:-} != "$expected" ]]; then
   echo "The result of the fault jobs must be $expected." >&2
   exit 1
 fi
 
-tried=$(mktemp)
-trap 'rm -f "$tried"' EXIT
-find "$1" -name 'tried-*.txt' -exec cat {} + | sort > "$tried"
-if ! diff <(sort "$planned") "$tried"; then
-  echo 'Lines with < were planned and not tried, with > tried and not planned.' >&2
+find "$1" -name 'tried-*.txt' -exec cat {} + | sort > "$work/tried"
+if ! diff "$work/planned" <(sort "$work/tried" "$work/earlier"); then
+  echo 'Lines with < were planned and neither tried nor caught before, with >' \
+    'not planned or there twice.' >&2
   exit 1
 fi
-echo "Tried all $(wc -l < "$planned" | tr -d ' ') faults of the plan, each once."
+count() { wc -l < "$1" | tr -d ' '; }
+echo "$(count "$work/planned") faults planned: $(count "$work/tried") tried now," \
+  "$(count "$work/earlier") caught before."
+cut -f 5 "$earlier" | sort | uniq -c | sed 's/^ *\([0-9]*\) /  \1 in round /'

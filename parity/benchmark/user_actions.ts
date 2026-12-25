@@ -156,6 +156,9 @@ for (const [name, text] of [
 	measure(`${name}: find the next match`, 1, () => {
 		keep(model.findNextMatch('compute', start, false, false, null, false)!.range.startColumn);
 	});
+	measure(`${name}: find the places of a letter`, 1, () => {
+		keep(model.findMatches('e', true, false, false, null, false, 19999).length);
+	});
 	const options = ModelDecorationOptions.register({
 		description: 'find-match', className: 'findMatch', stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges, zIndex: 10,
 	});

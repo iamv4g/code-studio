@@ -98,7 +98,7 @@ bool isMultilineRegexSource(String searchString) {
 
 FindMatch createFindMatch(
   Range range,
-  RegExpMatch rawMatches, {
+  Match rawMatches, {
   required bool captureMatches,
 }) => FindMatch(
   range,
@@ -164,7 +164,7 @@ class const TextModelSearch(final ITextModel _model) {
   Range _getMultilineMatchRange(
     int deltaOffset,
     _LineFeedCounter? lfCounter,
-    RegExpMatch match,
+    Match match,
   ) {
     var startOffset = deltaOffset + match.start;
     var endOffset = deltaOffset + match.end;
@@ -421,7 +421,7 @@ class const TextModelSearch(final ITextModel _model) {
   }
 
   static FindMatch? _createLineMatch(
-    RegExpMatch? match,
+    Match? match,
     int lineNumber, {
     required bool captureMatches,
   }) => match == null
@@ -530,7 +530,7 @@ class const TextModelSearch(final ITextModel _model) {
     int lineNumber, {
     required bool captureMatches,
   }) {
-    RegExpMatch? last;
+    Match? last;
     searcher.reset(0);
     for (
       var match = searcher.next(text);
@@ -647,12 +647,102 @@ bool _isPlainText(String pattern) {
   return pattern.isNotEmpty;
 }
 
+/// Whether this was compiled by dart2js. A [RegExp] is the faster way to find a
+/// character too there.
+const _kIsJavaScript = bool.fromEnvironment('dart.tool.dart2js');
+
+/// The two characters that match a letter of ASCII without regard to case.
+const _kKelvinSign = 0x212a;
+const _kLongS = 0x017f;
+
+/// Letters outside of ASCII that match only themselves and their capital: all of
+/// Vietnamese, and those of some other languages. `å` and `ß` have a third form.
+const _kLettersWithTwoForms =
+    'àáâãäæçèéêëìíîïñòóôõöøùúûüýÿœ'
+    'ąćęłńśźżčďěňřšťůž'
+    'ăđĩũơư'
+    'ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọ'
+    'ỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ';
+
+/// Finds a single character, or one of its other forms.
+///
+/// On the VM a [RegExp] takes about ten times as long for it, and a find box
+/// searches for a single character after the first key.
+class _CharacterSearch(
+  final int _form,
+  final int _secondForm,
+  final int _thirdForm,
+) {
+  /// Whether the character has two bytes. The VM keeps a text without such
+  /// characters in one byte each, and a [RegExp] knows at once that there is no
+  /// match in it.
+  final bool hasTwoBytes = _form > 0xff;
+
+  /// Returns null if [regex], which has this [pattern], is not a single
+  /// character whose forms are known.
+  static _CharacterSearch? of(RegExp regex, String pattern) {
+    if (_kIsJavaScript) {
+      return null;
+    }
+    // Most patterns are longer, and this is asked for each search.
+    final char = switch (pattern.length) {
+      1 => pattern.codeUnitAt(0),
+      2 when pattern.codeUnitAt(0) == CharCode.backslash => pattern.codeUnitAt(
+        1,
+      ),
+      _ => null,
+    };
+    if (char == null ||
+        isHighSurrogate(char) ||
+        isLowSurrogate(char) ||
+        !regex.isUnicode ||
+        !_isPlainText(pattern)) {
+      return null;
+    }
+    if (regex.isCaseSensitive ||
+        !_hasCase.hasMatch(String.fromCharCode(char))) {
+      return _CharacterSearch(char, char, char);
+    }
+    if (char > 0x7f) {
+      final letter = String.fromCharCode(char);
+      final lower = letter.toLowerCase();
+      if (!_kLettersWithTwoForms.contains(lower)) {
+        return null;
+      }
+      final form = lower.codeUnitAt(0);
+      return _CharacterSearch(form, letter.toUpperCase().codeUnitAt(0), form);
+    }
+    final lower = char | 0x20;
+    return _CharacterSearch(lower, lower - 0x20, switch (lower) {
+      CharCode.lowerK => _kKelvinSign,
+      CharCode.lowerS => _kLongS,
+      _ => lower,
+    });
+  }
+
+  /// The first place from [start] on, or null.
+  int? firstIndexIn(String text, int start) {
+    for (var i = start; i < text.length; i++) {
+      final char = text.codeUnitAt(i);
+      if (char == _form || char == _secondForm || char == _thirdForm) {
+        return i;
+      }
+    }
+    return null;
+  }
+}
+
 /// Finds one match after the other, only whole words if there are
 /// [wordSeparators].
 class Searcher(
   final WordCharacterClassifier? wordSeparators,
   final RegExp _searchRegex,
 ) {
+  /// Kept because the VM leaves Dart each time to ask for it.
+  final String _pattern = _searchRegex.pattern;
+
+  late final _CharacterSearch? _character = .of(_searchRegex, _pattern);
+
   /// Where the next search starts. A [RegExp] of Dart does not keep this.
   int _lastIndex = 0;
   int _prevMatchStartIndex = -1;
@@ -660,12 +750,11 @@ class Searcher(
 
   /// Whether a match may depend on any text before it.
   late final bool looksBehind =
-      _searchRegex.pattern.contains('(?<=') ||
-      _searchRegex.pattern.contains('(?<!');
+      _pattern.contains('(?<=') || _pattern.contains('(?<!');
 
   /// Whether the pattern is only a text without a line ending, so that a match
   /// does not depend on any other line.
-  late final bool isPlainText = _isPlainText(_searchRegex.pattern);
+  late final bool isPlainText = _isPlainText(_pattern);
 
   void reset(int lastIndex) {
     _lastIndex = lastIndex;
@@ -674,14 +763,45 @@ class Searcher(
   }
 
   /// The matches in [text] from [start] on.
-  Iterable<RegExpMatch> matchesIn(String text, [int start = 0]) sync* {
+  Iterable<Match> matchesIn(String text, [int start = 0]) sync* {
     reset(start);
     for (var match = next(text); match != null; match = next(text)) {
       yield match;
     }
   }
 
-  RegExpMatch? next(String text) {
+  Match? next(String text) {
+    final character = _character;
+    return character != null && (!character.hasTwoBytes || _prevMatchLength > 0)
+        ? _nextCharacter(character, text)
+        : _nextOfRegex(text);
+  }
+
+  /// Does the same as [_nextOfRegex], for matches of one code unit.
+  Match? _nextCharacter(_CharacterSearch character, String text) {
+    while (_prevMatchStartIndex + _prevMatchLength != text.length) {
+      final start = character.firstIndexIn(text, _lastIndex);
+      if (start == null) {
+        _lastIndex = 0;
+        return null;
+      }
+      _lastIndex = start + 1;
+      if (start == _prevMatchStartIndex) {
+        return null;
+      }
+      _prevMatchStartIndex = start;
+      _prevMatchLength = 1;
+
+      final wordSeparators = this.wordSeparators;
+      if (wordSeparators == null ||
+          isValidMatch(wordSeparators, text, start, 1)) {
+        return text[start].matchAsPrefix(text, start);
+      }
+    }
+    return null;
+  }
+
+  RegExpMatch? _nextOfRegex(String text) {
     // Until the end of the line is reached
     while (_prevMatchStartIndex + _prevMatchLength != text.length) {
       final match = _lastIndex > text.length
