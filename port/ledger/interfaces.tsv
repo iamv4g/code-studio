@@ -489,7 +489,7 @@ src/vs/editor/common/languages.ts	StructuralDiffNode	value	StructuralDiffNode
 src/vs/editor/common/languages.ts	StructuralDiff	value	StructuralDiff	
 src/vs/editor/common/languages.ts	StructuralDiffResult	value	StructuralDiffResult	
 src/vs/editor/common/languages.ts	StructuralDiffProvider	contract	IStructuralDiffProvider	All providers are contracts, as upstream has them for extensions.
-src/vs/editor/common/languages.ts	TextEdit	merged	TextReplacement	The same range and text. eol comes with the providers that format a text, the only ones that give it.
+src/vs/editor/common/languages.ts	TextEdit	merged	TextReplacement	The same range and text. eol, which only a formatter gives, is in FormattingEdits.
 src/vs/editor/common/languages.ts	FormattingOptions	value	FormattingOptions	Only data. ITextModel.formattingOptions makes one from the options of the text.
 src/vs/editor/common/languages.ts	DocumentFormattingEditProvider	contract	IDocumentFormattingEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentFormattingEditProviderDefaults.
 src/vs/editor/common/languages.ts	DocumentRangeFormattingEditProvider	contract	IDocumentRangeFormattingEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentRangeFormattingEditProviderDefaults.
