@@ -111,7 +111,7 @@ function measureLines(name: string, count: number, line: string, column: number)
 		});
 	}
 
-	for (const density of [0, 1, 20]) {
+	for (const density of [0, 1, 2, 20]) {
 		const ids = model.deltaDecorations([], Array.from({ length: Math.min(count, 5000) * density }, (_, index) => {
 			const line = 1 + Math.floor(index / density);
 			const i = index % density;

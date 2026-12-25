@@ -164,7 +164,7 @@ void _measureLines(String name, int count, String line, int column) {
     return result;
   });
 
-  for (final density in [0, 1, 20]) {
+  for (final density in [0, 1, 2, 20]) {
     final ids = model.deltaDecorations(const [], [
       for (var line = 1; line <= math.min(count, 5000); line++)
         for (var i = 0; i < density; i++)
