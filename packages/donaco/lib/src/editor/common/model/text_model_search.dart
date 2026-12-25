@@ -761,7 +761,7 @@ class Searcher(
   int get patternLength => _pattern.length;
 
   /// The same search, but not only for whole words.
-  Searcher get ofAnyText => Searcher(null, _searchRegex);
+  late final Searcher ofAnyText = Searcher(null, _searchRegex);
 
   void reset(int lastIndex) {
     _lastIndex = lastIndex;

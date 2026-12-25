@@ -897,12 +897,14 @@ class PieceTreeBase {
       final lineEnd = startLineNumber == searchRange.endLineNumber
           ? (searchRange.endColumn - 1).clamp(lineStart, line.length)
           : line.length;
-      // For a plain text what is before does not matter, and a copy of a long
-      // line takes longer than to find a match that is near.
+      // For a plain text what is before does not matter, unless the range
+      // divides a character. A copy of a long line takes longer than to find a
+      // match that is near.
       final isCopied =
           lineEnd < line.length ||
           searchData.wordSeparators != null ||
-          !searcher.isPlainText;
+          !searcher.isPlainText ||
+          lineStart < line.length && isLowSurrogate(line.codeUnitAt(lineStart));
       _findMatchesInLine(
         searchData,
         searcher,

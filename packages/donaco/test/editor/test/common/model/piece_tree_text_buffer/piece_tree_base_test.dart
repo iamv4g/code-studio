@@ -713,6 +713,16 @@ void main() {
         }
       }
       expect(matches('^foo'), [(1, 2, 5)]);
+
+      // Half a character
+      final pairs = _tree(['a\u{1f600}b', 'c\u{1f600}']);
+      List<(int, int, int)> inPairs(String pattern) => find(
+        pairs,
+        RegExp(pattern, unicode: true),
+        range: const Range(1, 3, 1, 8),
+      );
+      expect(inPairs('\u{1f600}'), [(1, 6, 8)]);
+      expect(inPairs('\ude00'), [(1, 3, 4)]);
     });
 
     test('finds nothing in an empty text', () {
