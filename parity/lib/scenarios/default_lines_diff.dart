@@ -99,7 +99,7 @@ class DefaultLinesDiffScenario extends Scenario {
   }
 
   @override
-  Object? run(Object? input) => _withErrors(() {
+  Object? run(Object? input) => withErrors(() {
     final (original, modified, options) = _parse(input);
     const computer = DefaultLinesDiffComputer();
     final (:diff, :rawChanges) = computer.computeDiffWithRawChanges(
@@ -141,7 +141,7 @@ class PackageLinesDiffScenario extends DefaultLinesDiffScenario {
     // The time is over before the diff begins.
     final limited = PackageLinesDiffComputer(createTimeout: (_) => _Expired());
     return [
-      _withErrors(
+      withErrors(
         () => _result(
           const PackageLinesDiffComputer().computeDiff(
             original,
@@ -150,7 +150,7 @@ class PackageLinesDiffScenario extends DefaultLinesDiffScenario {
           ),
         ),
       ),
-      _withErrors(
+      withErrors(
         () => _result(
           limited.computeDiff(
             original,
@@ -175,7 +175,7 @@ class _Expired implements ITimeout {
 
 /// The result of [body], and how often it reports an error. Both sides do that for
 /// some whitespace that is deleted at the end of a text.
-Object _withErrors(Object Function() body) {
+Object withErrors(Object Function() body) {
   var errors = 0;
   final previousHandler = errorHandler.unexpectedErrorHandler;
   errorHandler.unexpectedErrorHandler = (_, _) => errors++;

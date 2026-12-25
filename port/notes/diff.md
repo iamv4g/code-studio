@@ -5,7 +5,7 @@ The comparison of two texts: `src/vs/editor/common/diff` and `src/vs/base/common
 ## What a diff is made of
 
 - **The functions of `rangeMapping.ts` that take a mapping are methods of it,** see [naming.md](naming.md). Left out is what only the inline completions call, which are out of scope, or nothing: `fromEdit`, `fromEditJoin` and both forms of `join` of `RangeMapping`, and `LineRangeMapping.changedLineCount`.
-- **`ChangedLines` (upstream `IChange`) is in `range_mapping.dart`,** not beside the old algorithm. In upstream the two files import each other. Here only the old algorithm needs the other. `ILineChange` and `ICharChange`, which extend it, keep the names `LineChange` and `CharChange` for the old algorithm.
+- **`ChangedLines` (upstream `IChange`) is in `range_mapping.dart`,** not beside the old algorithm. In upstream the two files import each other. Here neither needs the other.
 - **`toValidRangeMapping` is `toRangeMapping2`.** It takes a valid diff, as its comment upstream says. Upstream also moves lines outside of the text into it; no diff has them, and here they throw.
 - **The mappings have no `==`,** because upstream has no `equals` for them and keeps `DetailedLineRangeMapping` in a `Set` by its identity.
 - **No limit of time is null, not 0,** and the limit is a `Duration`: `maxComputationTimeMs: 0` is `maxComputationTime: null`. `Duration.zero` throws, as a negative limit does upstream. Whoever reads the option `maxComputationTime` of the diff editor has to turn its 0 into null.
@@ -36,7 +36,7 @@ The comparison of two texts: `src/vs/editor/common/diff` and `src/vs/base/common
 - **In `advanced` the score of a line is a double,** 1 plus a logarithm with a formula of its own, `naturalLogarithm`. The scores are summed up and compared, so that the last bit can decide between two diffs. `log` of `dart:math` on the VM differs from V8 in the last bit for 36 of the lengths up to 2000. Upstream does not agree with itself either: on ARM, V8 gives another last bit than on Intel for 14, 196 and 835. The port gives the values of Intel on every platform.
 - **In the default diff the score of a line is an integer,** as in the wasm: `exactLineScore`. The sum does not depend on the order then, and two ways that are equally good have the same score. With doubles, 14 of 60000 pairs of small texts with many equal lines got another diff than from the wasm, such as ` x `, `a`, `b`, `a` against `a`, `fooBarb`, `b`, ` x `, `a`. The rule was read from the code of the wasm, and the 120000 texts above prove it: no diff differs through the scores. 1 is 100 * 2^32, a line that differs in whitespace has 99 * 2^32, and an empty one 10 * 2^32. The logarithm to the base 2 is found with 40 bits by squaring, and multiplied by ln(2) with 64 bits; each step cuts off the rest. A sum can need more than the 53 bits that an integer has on the web, so that `computeExactDynamicProgrammingDiff` keeps it in two parts.
 - **The assertion about the first lines** is reported by `advanced` for some whitespace that is deleted at the end of a text. The package reports it only for what is left after hiding, and so does the port. The scenarios compare the number of reports.
-- **The fixtures are read from `upstream/`,** 1.5 MB that are not copied. `fixtures_test.dart` has all of them for `advanced`. Those for `legacy` come with that algorithm.
+- **The fixtures are read from `upstream/`,** 1.5 MB that are not copied. `fixtures_test.dart` has all of them, for `advanced` and for `legacy`.
 
 ## The diff of the base library (`base/common/diff/diff.ts`)
 
@@ -48,3 +48,15 @@ It is another algorithm of Myers: it searches from both ends until the ways meet
 - **When the caller ends the search in the first round of a part,** upstream can go back from the point (0, 0), which no way has reached. It says then that an element did not change that has no equal one: for `ab` and `cd` only `b` against `cd`. The port gives the whole part as changed. The scenario `lcsDiff` gives upstream the same rule from outside. This can only show when the limit of time ends just there.
 - **How far the search came means nothing without an equal element.** Upstream then tells the caller 0 or the last place, and the port the place before the start of the part. No caller reads it, and the scenario compares it only with an equal element.
 - **Left out:** `computeLevenshteinDistance`, which only the notebooks of the workbench use; assertions; and the way back that upstream has after its main loop, which always returns before.
+
+## The diff `legacy` (`legacyLinesDiffComputer.ts`)
+
+- **It gives `DetailedLineRangeMapping` at once.** Upstream makes objects with eight numbers, in which the end 0 stands for an empty part, and then turns them into mappings. The class `DiffComputer` is the method `computeLineChanges`, which the worker needs for the changes since the last commit. Its option `shouldMakePrettyDiff` is always true upstream, and so left out.
+- **It keeps a fault of upstream with the whitespace after a line.** To see how much of it is the same in both lines, upstream takes both characters from the original line. When a tab becomes a space at the end of a line, it finds no change at all. The owner decided that `legacy` has the results of upstream. The default diff does not have the fault.
+- **The place of a character is computed** from the lines of the change, at most 19, where upstream keeps the line and the column of each character.
+- **The changes of a file whose indentation changed** go into one list that grows. No list is copied for each line.
+
+## The choice of the algorithm
+
+- **`DiffAlgorithmName` has the diff of each value of the setting.** `advanced-external` is the TypeScript of the package upstream, and `advanced-wasm`, the default, its wasm. Here both are `PackageLinesDiffComputer`, with the results of the wasm.
+- **`computeLinesDiffWithFallback` waits for nothing.** Upstream has a third reason for the fallback, that the package did not load. As upstream, it takes the result of `advanced` when the default diff throws, or when the caller wants the diff verified and it is wrong.

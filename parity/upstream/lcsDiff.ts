@@ -17,7 +17,6 @@ export function lcsDiff({ original, modified, isLines, isStrict, rounds }: Input
 		...[false, true].map(pretty => {
 			const matches: unknown[] = [];
 			const diff = new LcsDiff(sequence(original), sequence(modified), rounds === null ? null : (furthest, matchLength) => {
-				hasNoPoint = matchLength % 1 !== 0;
 				matchLength = Math.floor(matchLength);
 				matches.push(matchLength === 0 ? 0 : [furthest, matchLength]);
 				return matches.length <= rounds;
@@ -35,9 +34,22 @@ export function lcsDiff({ original, modified, isLines, isStrict, rounds }: Input
 // whole part as changed, as upstream does when there are no equal elements, see port/notes/diff.md.
 let hasNoPoint = false;
 interface Walk {
+	ContinueProcessingPredicate: ((furthest: number, matchLength: number) => boolean) | null;
+	ComputeDiff(pretty: boolean): unknown;
 	WALKTRACE(...values: unknown[]): DiffChange[];
 }
 const prototype = LcsDiff.prototype as unknown as Walk;
+const computeDiff = prototype.ComputeDiff;
+prototype.ComputeDiff = function (pretty) {
+	const predicate = this.ContinueProcessingPredicate;
+	if (predicate) {
+		this.ContinueProcessingPredicate = (furthest, matchLength) => {
+			hasNoPoint = matchLength % 1 !== 0;
+			return predicate(furthest, matchLength);
+		};
+	}
+	return computeDiff.call(this, pretty);
+};
 const walkTrace = prototype.WALKTRACE;
 prototype.WALKTRACE = function (...values) {
 	const [diagonalForwardBase, , , diagonalForwardOffset] = values as number[];

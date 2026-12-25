@@ -1,9 +1,9 @@
-// The tests of upstream's fixtures.test.ts for `advanced`. Those for `legacy`
-// come with legacyLinesDiffComputer.ts.
+// Upstream: src/vs/editor/test/node/diffing/fixtures.test.ts
 import 'dart:convert';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/default_lines_diff_computer.dart';
+import 'package:donaco/src/editor/common/diff/legacy_lines_diff_computer.dart';
 import 'package:donaco/src/editor/common/diff/package_lines_diff_computer.dart';
 import 'package:donaco/src/editor/common/diff/verify_lines_diff.dart';
 import 'package:test/test.dart';
@@ -114,6 +114,9 @@ void main() {
     });
 
     for (final folder in kFixtureFolders) {
+      test('$folder-legacy', () {
+        runTest(folder, 'legacy', const LegacyLinesDiffComputer());
+      });
       test('$folder-advanced', () {
         runTest(folder, 'advanced', const DefaultLinesDiffComputer());
       });
@@ -195,8 +198,7 @@ void main() {
       },
     );
 
-    test('@vscode/diff: ignoreTrimWhitespace hides only leading/trailing '
-        'whitespace changes', () {
+    test('@vscode/diff: ignoreTrimWhitespace hides only leading/trailing whitespace changes', () {
       final diff = _computeDiff(
         const PackageLinesDiffComputer(),
         ['if (a) {', '\tfoo();  ', '}', 'bar(x, y);', '  ', 'let a = 1;'],

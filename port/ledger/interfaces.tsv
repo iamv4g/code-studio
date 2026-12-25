@@ -168,9 +168,19 @@ src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	I
 src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	ISequence	contract	ISequence	
 src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	ITimeout	contract	ITimeout	
 src/vs/editor/common/diff/defaultLinesDiffComputer/computeMovedLines.ts	PossibleMapping	value	_PossibleMapping	Only data inside of one function, whose length grows; no class implements it.
+src/vs/editor/common/diff/documentDiffProvider.ts	IDocumentDiff	omitted		Belongs to a part of documentDiffProvider.ts that is not ported yet.
+src/vs/editor/common/diff/documentDiffProvider.ts	IDocumentDiffProvider	omitted		Belongs to a part of documentDiffProvider.ts that is not ported yet.
+src/vs/editor/common/diff/documentDiffProvider.ts	IDocumentDiffProviderOptions	omitted		It has the members of ILinesDiffComputerOptions, which is LinesDiffComputerOptions.
 src/vs/editor/common/diff/externalLinesDiffComputer.ts	IPackageDiffComputer	omitted		It says which engine of the package was loaded. The port has one, in Dart.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	IChange	omitted		ChangedLines in range_mapping.dart takes its place.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	ICharChange	omitted		RangeMapping takes its place, with the positions in order.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	IDiffComputationResult	omitted		Nothing uses it.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	IDiffComputerOpts	omitted		The parameters of LegacyLinesDiffComputer.computeLineChanges.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	IDiffComputerResult	omitted		A record.
+src/vs/editor/common/diff/legacyLinesDiffComputer.ts	ILineChange	omitted		DetailedLineRangeMapping takes its place, where an empty part is an empty LineRange.
 src/vs/editor/common/diff/linesDiffComputer.ts	ILinesDiffComputer	contract	ILinesDiffComputer	
 src/vs/editor/common/diff/linesDiffComputer.ts	ILinesDiffComputerOptions	value	LinesDiffComputerOptions	Only data that the callers make as object literals; no class implements it.
+src/vs/editor/common/diff/linesDiffWithFallback.ts	ILinesDiffWithFallback	value	LinesDiffWithFallback	A record.
 src/vs/editor/common/editorCommon.ts	CompositionTypePayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
 src/vs/editor/common/editorCommon.ts	ICodeEditorViewState	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
 src/vs/editor/common/editorCommon.ts	ICommand	contract	ICommand	
