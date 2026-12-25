@@ -187,6 +187,18 @@ The limit of the blocks holds for all lines together. Several cursors, each in i
 
 From 11 such lines on, each round throws out the blocks that the next one needs, and a line takes 3 to 10 µs longer than without blocks. That is left as it is: a higher limit only moves the border and keeps more text, and to make no new blocks at the limit would leave a line that is edited later without any. The highest memory of the process rose from 66 to 82 MB in ASCII and from 86 to 112 with characters of two bytes, more than the blocks themselves, which hold at most one million characters. 50 cursors in lines of 20000 characters stay below the limit: 13 µs before, 7 now, and 36 MB before, 69 now.
 
+Only the blocks are held longer; the rest is garbage, for which the VM lets its heap grow. The heap after a full collection, in MB, before and after the blocks, when 30 letters were typed and undone again and again:
+
+| | Opened | 60 steps | 600 steps | 3000 steps | A new text |
+|---|---:|---:|---:|---:|---:|
+| VM, 50 cursors in lines of 20000 characters, ASCII | 20.8 → 20.9 | 22.8 → 23.8 | 23.2 → 24.2 | 23.3 → 24.3 | 21.2 → 21.3 |
+| VM, 20 cursors in lines of 100000 characters, ASCII | 31.4 → 31.7 | 31.5 → 32.0 | 31.6 → 32.4 | 31.7 → 32.4 | 21.5 → 21.6 |
+| VM, one line of 1000000 characters, ASCII | 23.4 → 23.5 | 24.4 → 25.6 | 24.4 → 25.6 | 24.5 → 25.6 | 22.5 → 22.6 |
+| the same with characters of two bytes | 25.5 → 25.6 | 27.5 → 29.6 | 27.5 → 29.6 | 27.5 → 29.7 | 23.5 → 23.7 |
+| Node, one line of 1000000 characters, ASCII | 7.8 → 7.8 | 8.8 → 8.8 | 8.8 → 8.8 | 8.9 → 8.8 | 6.8 → 6.8 |
+
+With dart2js there are no blocks. Where a part of a string is a view of the whole, a block could only hold the text of its own chunk, which the tree holds as well, never the line from before an edit.
+
 ### Lines that wrap
 
 `line_breaks`, one run on 2026-12-25, ns for each line, all lines of the file wrapped at 80 and 70 columns in turn. "Old breaks" is the second algorithm of upstream, which starts from the breaks of the other width; VS Code never runs it.
