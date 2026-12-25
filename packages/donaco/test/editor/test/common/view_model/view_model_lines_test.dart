@@ -344,25 +344,41 @@ void main() {
     expect(lines.getHiddenAreas(), isEmpty);
   });
 
-  test('regions that an edit moves over each other stay hidden', () {
-    final model = _createModel([for (var i = 1; i <= 14; i++) '$i'].join('\n'));
-    final lines = _createLines(model)
-      ..setHiddenAreas(const [
-        Range(2, 1, 5, 1),
-        Range(7, 1, 8, 1),
-        Range(11, 1, 12, 1),
-      ]);
-    model.applyEdits(const [
-      SingleEditOperation(range: Range(3, 1, 8, 2), text: ''),
-    ]);
-    expect(lines.getHiddenAreas(), const [
-      Range(2, 1, 3, 1),
-      Range(3, 1, 3, 1),
-      Range(6, 1, 7, 1),
-    ]);
-    // Upstream shows 11 and 12 again.
-    expect(lines.setTabSize(1), isTrue);
-    expect(_contents(lines), ['1', '9', '10', '13', '14']);
+  test('after an edit new settings keep the same lines hidden', () {
+    for (final (deleted, hiddenAreas, contents) in const [
+      // Two regions are over each other. Upstream shows 11 and 12.
+      (
+        Range(3, 1, 8, 2),
+        [Range(2, 1, 3, 1), Range(3, 1, 3, 1), Range(6, 1, 7, 1)],
+        ['1', '9', '10', '13', '14'],
+      ),
+      // They are at the end of the line above. Upstream hides 1, too.
+      (
+        Range(1, 2, 8, 2),
+        [Range(1, 2, 1, 2), Range(1, 2, 1, 2), Range(4, 1, 5, 1)],
+        ['1', '9', '10', '13', '14'],
+      ),
+      // Upstream hides 1.
+      (
+        Range(1, 2, 3, 2),
+        [Range(1, 2, 3, 1), Range(5, 1, 6, 1), Range(9, 1, 10, 1)],
+        ['1', '6', '9', '10', '13', '14'],
+      ),
+    ]) {
+      final model = _createModel(
+        [for (var i = 1; i <= 14; i++) '$i'].join('\n'),
+      );
+      final lines = _createLines(model)
+        ..setHiddenAreas(const [
+          Range(2, 1, 5, 1),
+          Range(7, 1, 8, 1),
+          Range(11, 1, 12, 1),
+        ]);
+      model.applyEdits([SingleEditOperation(range: deleted, text: '')]);
+      expect(lines.getHiddenAreas(), hiddenAreas);
+      expect(lines.setTabSize(1), isTrue);
+      expect(_contents(lines), contents);
+    }
   });
 
   test('the strategy chooses who finds the breaks', () {

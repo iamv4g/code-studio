@@ -180,7 +180,17 @@ class ViewModelLinesFromProjectedModel({
       (lineNumber) => .create(lineBreaks?[lineNumber - 1]),
     );
     if (_hiddenAreasDecorationIds.isNotEmpty) {
-      _lines.setHidden(_toLines(_sortedHiddenAreas));
+      _lines.setHidden(
+        _toLines([
+          // Text that an edit deleted has joined the start of a region that is
+          // not in column 1 to the line above, which can be seen.
+          for (final range in _sortedHiddenAreas)
+            if (range.startColumn == 1)
+              range
+            else if (range.startLineNumber < range.endLineNumber)
+              Range(range.startLineNumber + 1, 1, range.endLineNumber, 1),
+        ]),
+      );
     }
     acceptVersionId(_model.versionId);
   }
