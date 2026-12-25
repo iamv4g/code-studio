@@ -17,10 +17,10 @@ class _Handler([final void Function()? _then]) extends ViewEventHandler {
   }
 }
 
-const _start = ViewCompositionStartEvent();
-const _end = ViewCompositionEndEvent();
-const _zones = OutgoingViewZonesChangedEvent();
-const _hidden = HiddenAreasChangedEvent();
+const _kStart = ViewCompositionStartEvent();
+const _kEnd = ViewCompositionEndEvent();
+const _kZones = OutgoingViewZonesChangedEvent();
+const _kHidden = HiddenAreasChangedEvent();
 
 ScrollState _scrollState({
   double scrollWidth = 10,
@@ -68,16 +68,16 @@ void main() {
       final handler = _Handler();
       dispatcher.addViewEventHandler(handler);
       final result = dispatcher.collectViewEvents((outer) {
-        outer.emitViewEvent(_start);
+        outer.emitViewEvent(_kStart);
         dispatcher
-          ..collectViewEvents((inner) => inner.emitViewEvent(_end))
-          ..emitSingleViewEvent(_start);
+          ..collectViewEvents((inner) => inner.emitViewEvent(_kEnd))
+          ..emitSingleViewEvent(_kStart);
         expect(handler.heard, isEmpty);
         return 7;
       });
       expect(result, 7);
       expect(handler.heard, [
-        [_start, _end, _start],
+        [_kStart, _kEnd, _kStart],
       ]);
       handler.dispose();
     });
@@ -96,14 +96,14 @@ void main() {
       dispatcher.addViewEventHandler(handler);
       expect(
         () => dispatcher.collectViewEvents((collector) {
-          collector.emitViewEvent(_start);
+          collector.emitViewEvent(_kStart);
           throw StateError('of the test');
         }),
         throwsStateError,
       );
       expect(handler.heard, hasLength(1));
-      dispatcher.emitSingleViewEvent(_end);
-      expect(handler.heard.last, [_end]);
+      dispatcher.emitSingleViewEvent(_kEnd);
+      expect(handler.heard.last, [_kEnd]);
       handler.dispose();
     });
 
@@ -114,7 +114,7 @@ void main() {
         order.add('a');
         if (isFirst) {
           isFirst = false;
-          dispatcher.emitSingleViewEvent(_end);
+          dispatcher.emitSingleViewEvent(_kEnd);
           order.add('a goes on');
         }
       });
@@ -122,7 +122,7 @@ void main() {
       dispatcher
         ..addViewEventHandler(a)
         ..addViewEventHandler(b)
-        ..emitSingleViewEvent(_start);
+        ..emitSingleViewEvent(_kStart);
       expect(order, ['a', 'a goes on', 'b', 'a', 'b']);
       a.dispose();
       b.dispose();
@@ -135,8 +135,8 @@ void main() {
       dispatcher
         ..addViewEventHandler(a)
         ..addViewEventHandler(b)
-        ..emitSingleViewEvent(_start)
-        ..emitSingleViewEvent(_end);
+        ..emitSingleViewEvent(_kStart)
+        ..emitSingleViewEvent(_kEnd);
       expect(a.heard, hasLength(1));
       expect(b.heard, hasLength(2));
       a.dispose();
@@ -161,9 +161,9 @@ void main() {
         }
       });
       dispatcher.addViewEventHandler(handler);
-      expect(() => dispatcher.emitSingleViewEvent(_start), throwsStateError);
+      expect(() => dispatcher.emitSingleViewEvent(_kStart), throwsStateError);
       throws = false;
-      dispatcher.emitSingleViewEvent(_end);
+      dispatcher.emitSingleViewEvent(_kEnd);
       expect(handler.heard, hasLength(2));
       handler.dispose();
     });
@@ -173,18 +173,18 @@ void main() {
     test('hear of a change after the parts of the view', () {
       final order = <Object>[];
       final handler = _Handler(() {
-        dispatcher.emitOutgoingEvent(_hidden);
+        dispatcher.emitOutgoingEvent(_kHidden);
         order.add('view');
       });
       dispatcher.onEvent.listen(order.add);
       dispatcher
         ..addViewEventHandler(handler)
         ..collectViewEvents((collector) {
-          dispatcher.emitOutgoingEvent(_zones);
-          collector.emitViewEvent(_start);
+          dispatcher.emitOutgoingEvent(_kZones);
+          collector.emitViewEvent(_kStart);
           expect(order, isEmpty);
         });
-      expect(order, ['view', _zones, _hidden]);
+      expect(order, ['view', _kZones, _kHidden]);
       handler.dispose();
     });
 
@@ -197,15 +197,15 @@ void main() {
           ..emitOutgoingEvent(
             const FocusChangedEvent(oldHasFocus: true, hasFocus: false),
           )
-          ..emitOutgoingEvent(_zones);
+          ..emitOutgoingEvent(_kZones);
       });
-      expect(sent, [_zones]);
+      expect(sent, [_kZones]);
     });
 
     test('hear of two events in a row if nothing holds the first back', () {
       dispatcher
-        ..emitOutgoingEvent(_zones)
-        ..emitOutgoingEvent(_zones);
+        ..emitOutgoingEvent(_kZones)
+        ..emitOutgoingEvent(_kZones);
       expect(sent, hasLength(2));
     });
   });
@@ -228,7 +228,7 @@ void main() {
                   contentWidth: 3,
                   contentHeight: 4,
                 ),
-                _hidden,
+                _kHidden,
                 ContentSizeChangedEvent(
                   oldContentWidth: 3,
                   oldContentHeight: 4,
@@ -237,7 +237,7 @@ void main() {
                 ),
               ]).first
               as ContentSizeChangedEvent;
-      expect(sent.last, _hidden);
+      expect(sent.last, _kHidden);
       expect(sent, hasLength(2));
       expect((event.contentWidth, event.contentHeight), (5, 2));
       expect(event.contentWidthChanged, isTrue);
@@ -312,14 +312,14 @@ void main() {
 
     test('events that only say that something happened', () {
       merge(const [
-        _zones,
-        _hidden,
+        _kZones,
+        _kHidden,
         ReadOnlyEditAttemptEvent(),
         ReadOnlyEditAttemptEvent(),
-        _hidden,
-        _zones,
+        _kHidden,
+        _kZones,
       ]);
-      expect(sent, const [_zones, _hidden, ReadOnlyEditAttemptEvent()]);
+      expect(sent, const [_kZones, _kHidden, ReadOnlyEditAttemptEvent()]);
     });
 
     test('the cursors', () {
