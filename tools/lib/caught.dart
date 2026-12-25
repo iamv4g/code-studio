@@ -9,11 +9,12 @@
 /// - what caught it. For a test that is its file with all that it imports outside
 ///   of the port. For a scenario of `parity` it is the Dart side with its
 ///   imports, and the stored inputs and upstream results. These also show a
-///   change of the upstream side, or of code of the port that makes the inputs;
+///   change of the upstream side, or of code of the port that makes the inputs.
+///   A fault that did not compile was caught by the compiler, which has no files;
 /// - the tools, the versions of the packages and of Dart.
 ///
-/// It does not see a change in other code of the port that hides the fault. The
-/// nightly run does, because it tries every fault.
+/// It does not see a change in other code of the port that hides the fault, or
+/// with which it compiles. The nightly run does, because it tries every fault.
 library;
 
 import 'dart:convert';
@@ -129,21 +130,25 @@ class Catchers {
   /// makes a loop without an end, or a crash.
   static const anyScenario = 'any scenario';
 
+  /// For a fault that did not compile. Of its own it has no state.
+  static const compiler = 'compiler';
+
   static const _scenario = 'scenario ';
 
   static String scenario(String name) => '$_scenario$name';
 
   static String test(String path) => path;
 
-  /// Whether [name] is one of the scenarios, or [anyScenario], and no test.
-  static bool isScenario(String name) =>
-      name == anyScenario || name.startsWith(_scenario);
+  /// Whether [name] is a test, and none of the others here.
+  static bool isTest(String name) =>
+      name != anyScenario && name != compiler && !name.startsWith(_scenario);
 
   /// Whether what is called [name] was there [earlier] and is still the same.
   bool hasSame(String name, {required Catchers earlier}) {
     bool same(String name) =>
         _states[name] != null && _states[name] == earlier._states[name];
     if (!same(environment)) return false;
+    if (name == compiler) return true;
     if (name != anyScenario) return same(name);
     // A new scenario cannot hide what one of the others catches.
     final scenarios = earlier._states.keys.where(
@@ -207,6 +212,8 @@ final _scenarioName = RegExp(r"String get name =>\s*'([^']+)'");
 const _environment = [
   'pubspec.lock',
   'packages/donaco/pubspec.yaml',
+  // The version of the fixtures that tests read from `upstream/`.
+  'port/upstream.json',
   'tools/mutate.dart',
   'tools/lib/caught.dart',
   'tools/lib/mutants.dart',

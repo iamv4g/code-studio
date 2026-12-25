@@ -1,4 +1,4 @@
-import 'package:donaco/donaco.dart';
+import 'package:donaco/donaco.dart' hide RangeMapping;
 import 'package:donaco/src/editor/common/core/ranges/range_mapping.dart';
 
 import '../scenario.dart';

@@ -292,7 +292,7 @@ Future<List<(Unit, Mutant)>> _withoutCaught(
     if (fault != null &&
         now.hasSame(fault.by, earlier: then) &&
         // The row of the ledger may have lost the test.
-        (Catchers.isScenario(fault.by) || unit.testPaths.contains(fault.by)) &&
+        (!Catchers.isTest(fault.by) || unit.testPaths.contains(fault.by)) &&
         fault.code == codeOf(mutant, source)) {
       carried.add(fault);
     } else {
@@ -419,7 +419,7 @@ void _checkUnchanged(
 /// nothing noticed or explains.
 ///
 /// All stored inputs take [allInputsTime] without a fault. It calls [onCaught]
-/// for each fault that a test or a scenario caught, at once.
+/// for each fault that something caught, at once.
 Future<({int open, Iterable<Mutant> tried})> _mutate(
   Unit unit,
   List<Mutant> mutants,
@@ -514,10 +514,19 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
 const _firstInputs = 'first inputs of each scenario';
 const _allInputs = 'all stored inputs';
 
+/// What tests read from `upstream/`. Without it the tests that need it fail, also
+/// before the first fault, which stops the run.
+const _fixtures = 'upstream/src/vs/editor/test/node/diffing/fixtures';
+
 /// A copy of the packages in which one fault at a time is tried.
 class _Worker {
   _Worker(this.root, this.quick, this.all) {
-    for (final directory in ['packages/donaco', 'parity/lib', 'parity/bin']) {
+    for (final directory in [
+      'packages/donaco',
+      'parity/lib',
+      'parity/bin',
+      if (Directory(_fixtures).existsSync()) _fixtures,
+    ]) {
       for (final entity in Directory(directory).listSync(recursive: true)) {
         if (entity is File) {
           final target = File('$root/${entity.path}');
@@ -544,7 +553,7 @@ class _Worker {
   String? _lastScenario;
 
   /// Which of the [Catchers] caught the fault of the last [attempt]. Null if none
-  /// did, or if it did not compile, which takes no time to try again.
+  /// did.
   String? caughtBy;
 
   void restore(Unit unit, String source) =>
@@ -634,7 +643,10 @@ class _Worker {
       return _Outcome.timeout;
     }
     // The VM's exit code for a compile error.
-    if (code == 254) return _Outcome.invalid;
+    if (code == 254) {
+      caughtBy = Catchers.compiler;
+      return _Outcome.invalid;
+    }
     if (code == 0) return null;
     if (isTest) {
       caughtBy = Catchers.test(step);

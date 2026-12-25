@@ -98,6 +98,22 @@ enum E {
       );
     });
 
+    test('the compiler needs only the same environment', () {
+      const name = Catchers.compiler;
+      expect(same({Catchers.environment: '1'}, name), isTrue);
+      expect(same({Catchers.environment: 'x', a: '2'}, name), isFalse);
+      // As without a record of an earlier round.
+      final now = Catchers({Catchers.environment: '1'});
+      expect(now.hasSame(name, earlier: Catchers(const {})), isFalse);
+    });
+
+    test('tells a test from the others', () {
+      expect(Catchers.isTest(Catchers.test(test1)), isTrue);
+      expect(Catchers.isTest(a), isFalse);
+      expect(Catchers.isTest(Catchers.anyScenario), isFalse);
+      expect(Catchers.isTest(Catchers.compiler), isFalse);
+    });
+
     test('are read as they were written', () {
       final read = Catchers.parse('$earlier');
       for (final name in [a, b, test1, Catchers.anyScenario]) {
