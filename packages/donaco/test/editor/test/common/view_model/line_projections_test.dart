@@ -103,6 +103,7 @@ void main() {
     }
     expect(() => lines.insertAll(0, [_line(1)]), throwsRangeError);
     expect(() => lines.insertAll(5, [_line(1)]), throwsRangeError);
+    expect(() => lines.insertAll(5, []), throwsRangeError);
     expect(() => lines.removeRange(1, 4), throwsRangeError);
     // Nothing
     for (final line in [1, 2, 4]) {
@@ -189,6 +190,50 @@ void main() {
       lines[line] = expected[line - 1] = projection;
       _check(lines, expected, [1, 2, 255, 256, 257, 299, 300, 301, 600]);
     }
+    _check(lines, expected);
+  });
+
+  test('adds lines at the border of two blocks', () {
+    for (final line in [1, 2, 3, 257, 258, 259]) {
+      final expected = [for (var i = 1; i <= 600; i++) _line(1 + i % 3)];
+      final lines = LineProjections(600, (line) => expected[line - 1])
+        // The first block keeps one line.
+        ..removeRange(1, 255);
+      expected.removeRange(0, 255);
+      expect(lines.blockLengths, [1, 256, 88]);
+      final added = [_line(2), _line(4)];
+      lines.insertAll(line, added);
+      expected.insertAll(line - 1, added);
+      _check(lines, expected);
+    }
+  });
+
+  test('a block that has become too long is divided', () {
+    final expected = [for (var i = 1; i <= 300; i++) _line(1)];
+    final lines = LineProjections(300, (line) => expected[line - 1]);
+    void insert(int count) {
+      final added = [for (var i = 0; i < count; i++) _line(2)];
+      lines.insertAll(5, added);
+      expected.insertAll(4, added);
+      _check(lines, expected);
+    }
+
+    insert(256);
+    expect(lines.blockLengths, [512, 44]);
+    insert(1);
+    expect(lines.blockLengths, [256, 256, 1, 44]);
+  });
+
+  test('a block that was found last and is gone is not used', () {
+    final expected = [for (var i = 1; i <= 1280; i++) _line(1)];
+    final lines = LineProjections(1280, (line) => expected[line - 1])
+      // The third block keeps one line, then it goes with the fourth. The last
+      // one starts before the place where the fourth did, and ends behind it.
+      ..removeRange(513, 767)
+      ..removeRange(513, 769);
+    expected.removeRange(512, 1024);
+    expect(lines.blockLengths, [256, 256, 256]);
+    expect(lines[700], same(expected[699]));
     _check(lines, expected);
   });
 

@@ -729,6 +729,24 @@ void main() {
       expect(inlineDecorations, isEmpty);
     });
 
+    test('the lines of a wrapped line are indented', () {
+      final model = createTextModel('abcd');
+      addTearDown(model.dispose);
+      for (final length in [0, 1, 64, 65, 66, 200]) {
+        final line = ModelLineProjection.create(
+          ModelLineProjectionData(
+            breakOffsets: const [2, 4],
+            breakOffsetsVisibleColumn: const [2, 4],
+            wrappedTextIndentLength: length,
+          ),
+        ) as VisibleLineProjection;
+        expect(
+          line.getViewLineContent(model, 1, outputLineIndex: 1),
+          '${' ' * length}cd',
+        );
+      }
+    });
+
     test('a wrapped line with injected text', () {
       final model = createModel('x\nabcdef');
       const options = InjectedTextOptions(content: 'IN', inlineClassName: 'i');

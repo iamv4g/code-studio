@@ -564,6 +564,12 @@ void main() {
     expect((advanced.count, simple.count), (1, 1));
   });
 
+  test('no lines have no data', () {
+    final lines = _createLines(_createModel('1\n2\n3'));
+    expect(lines.getViewLinesData(3, 2, const []), isEmpty);
+    expect(lines.getViewLinesData(3, 1, const []), isEmpty);
+  });
+
   test('only the texts that this editor sees are injected', () {
     final model = _createModel('ab\ncd');
     for (final (owner, line) in [(0, 1), (1, 1), (2, 2)]) {
@@ -662,7 +668,11 @@ void main() {
       [
         for (final decoration in lines.getDecorationsInRange(
           visible,
+          ownerId: 0,
+          filterOutValidation: false,
           filterFontDecorations: true,
+          onlyMinimapDecorations: false,
+          onlyMarginDecorations: false,
         ))
           if (ids.contains(decoration.id)) ids.indexOf(decoration.id),
       ],

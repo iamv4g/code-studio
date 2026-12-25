@@ -23,11 +23,11 @@ class _Lines(super._model) extends ViewModelLinesFromModelAsIs {
   @override
   List<ModelDecoration> getDecorationsInRange(
     Range range, {
-    int ownerId = 0,
-    bool filterOutValidation = false,
-    bool filterFontDecorations = false,
-    bool onlyMinimapDecorations = false,
-    bool onlyMarginDecorations = false,
+    required int ownerId,
+    required bool filterOutValidation,
+    required bool filterFontDecorations,
+    required bool onlyMinimapDecorations,
+    required bool onlyMarginDecorations,
   }) {
     reads.add(range);
     isForMinimap = onlyMinimapDecorations;

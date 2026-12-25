@@ -55,6 +55,7 @@ class ViewModelDecorations({
     filterOutValidation: _filterOutValidation,
     filterFontDecorations: _filterFontDecorations,
     onlyMinimapDecorations: onlyMinimapDecorations,
+    onlyMarginDecorations: false,
   );
 
   List<ViewModelDecoration> getMinimapDecorationsInRange(Range viewRange) =>

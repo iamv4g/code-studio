@@ -124,11 +124,11 @@ abstract interface class IViewModelLines implements IDisposable {
   /// [ITextModel.getDecorationsInRange] explains the parameters.
   List<ModelDecoration> getDecorationsInRange(
     Range range, {
-    int ownerId,
-    bool filterOutValidation,
-    bool filterFontDecorations,
-    bool onlyMinimapDecorations,
-    bool onlyMarginDecorations,
+    required int ownerId,
+    required bool filterOutValidation,
+    required bool filterFontDecorations,
+    required bool onlyMinimapDecorations,
+    required bool onlyMarginDecorations,
   });
 
   /// The range of the text from which [getDecorationsInRange] reads the
@@ -738,11 +738,11 @@ class ViewModelLinesFromProjectedModel({
   @override
   List<ModelDecoration> getDecorationsInRange(
     Range range, {
-    int ownerId = 0,
-    bool filterOutValidation = false,
-    bool filterFontDecorations = false,
-    bool onlyMinimapDecorations = false,
-    bool onlyMarginDecorations = false,
+    required int ownerId,
+    required bool filterOutValidation,
+    required bool filterFontDecorations,
+    required bool onlyMinimapDecorations,
+    required bool onlyMarginDecorations,
   }) {
     List<ModelDecoration> get(Range range) => _model.getDecorationsInRange(
       range,
@@ -1158,11 +1158,11 @@ class ViewModelLinesFromModelAsIs(final ITextModel _model)
   @override
   List<ModelDecoration> getDecorationsInRange(
     Range range, {
-    int ownerId = 0,
-    bool filterOutValidation = false,
-    bool filterFontDecorations = false,
-    bool onlyMinimapDecorations = false,
-    bool onlyMarginDecorations = false,
+    required int ownerId,
+    required bool filterOutValidation,
+    required bool filterFontDecorations,
+    required bool onlyMinimapDecorations,
+    required bool onlyMarginDecorations,
   }) => _model.getDecorationsInRange(
     range,
     ownerId: ownerId,

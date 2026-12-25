@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:meta/meta.dart';
 
 import 'model_line_projection.dart';
 
@@ -46,6 +47,12 @@ class LineProjections(
   int _lastBlock = 0;
 
   int _length = length;
+
+  /// How many lines each block has.
+  @visibleForTesting
+  List<int> get blockLengths => [
+    for (final block in _blocks) block.lines.length,
+  ];
 
   /// The number of lines of the text.
   int get length => _length;
