@@ -207,6 +207,20 @@ void _measure(String name, String text, Tokenizer tokenizer) {
           .startColumn,
     );
   });
+  measure('$name: find the places of a letter', 1, (_) {
+    keep(
+      model
+          .findMatches(
+            'e',
+            isRegex: false,
+            matchCase: false,
+            wordSeparators: null,
+            captureMatches: false,
+            limitResultCount: 19999,
+          )
+          .length,
+    );
+  });
   final options = ModelDecorationOptions(
     description: 'find-match',
     className: 'findMatch',
