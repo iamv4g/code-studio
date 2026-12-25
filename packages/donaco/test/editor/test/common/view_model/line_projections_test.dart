@@ -194,7 +194,16 @@ void main() {
   });
 
   test('adds lines at the border of two blocks', () {
-    for (final line in [1, 2, 3, 257, 258, 259]) {
+    for (final (line, lengths) in [
+      // Before all, and behind the only line of the first block
+      (1, [3, 256, 88]),
+      (2, [3, 256, 88]),
+      (3, [1, 258, 88]),
+      // Behind the last line of the second block, not before the third
+      (257, [1, 258, 88]),
+      (258, [1, 258, 88]),
+      (259, [1, 256, 90]),
+    ]) {
       final expected = [for (var i = 1; i <= 600; i++) _line(1 + i % 3)];
       final lines = LineProjections(600, (line) => expected[line - 1])
         // The first block keeps one line.
@@ -204,6 +213,7 @@ void main() {
       final added = [_line(2), _line(4)];
       lines.insertAll(line, added);
       expected.insertAll(line - 1, added);
+      expect(lines.blockLengths, lengths, reason: 'line $line');
       _check(lines, expected);
     }
   });

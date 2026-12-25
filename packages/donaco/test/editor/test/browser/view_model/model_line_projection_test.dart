@@ -729,7 +729,7 @@ void main() {
       expect(inlineDecorations, isEmpty);
     });
 
-    test('the lines of a wrapped line are indented', () {
+    test('a wrapped line is indented from its second line on', () {
       final model = createTextModel('abcd');
       addTearDown(model.dispose);
       for (final length in [0, 1, 64, 65, 66, 200]) {
@@ -741,8 +741,11 @@ void main() {
           ),
         ) as VisibleLineProjection;
         expect(
-          line.getViewLineContent(model, 1, outputLineIndex: 1),
-          '${' ' * length}cd',
+          [
+            for (var i = 0; i < 2; i++)
+              line.getViewLineContent(model, 1, outputLineIndex: i),
+          ],
+          ['ab', '${' ' * length}cd'],
         );
       }
     });
