@@ -764,6 +764,7 @@ void main() {
       final change = lines.onModelLineChanged(null, 2, null);
       expect(change.lineMappingChanged, isFalse);
       expect((change.changed!.fromLineNumber, change.changed!.count), (2, 1));
+      expect(lines.acceptVersionId(2), isFalse);
     });
   });
 }
