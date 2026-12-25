@@ -189,17 +189,6 @@ class _WiderRange(
     final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
         range;
     final endsInsideLine = endColumn < _model.getLineMaxColumn(endLineNumber);
-    if (endsInsideLine) {
-      for (final decoration in _decorations) {
-        final Range(startLineNumber: line, startColumn: column) =
-            decoration.range;
-        if (line == endLineNumber && column == endColumn) {
-          // Bracket pair colorization stops at the first node that reaches the end of the range,
-          // so it may leave out a bracket that starts exactly there (at a wrapped line's end).
-          return null;
-        }
-      }
-    }
     final collector = ViewDecorationsCollector(
       viewRange,
       _lines,
@@ -229,6 +218,13 @@ class _WiderRange(
           lastLine < startLineNumber ||
           lastLine == startLineNumber && lastColumn < startColumn) {
         continue;
+      }
+      if (endsInsideLine &&
+          firstLine == endLineNumber &&
+          firstColumn == endColumn) {
+        // Bracket pair colorization stops at the first node that reaches the end of the range,
+        // so it may leave out a bracket that starts exactly there (at a wrapped line's end).
+        return null;
       }
       if (lastLine == startLineNumber &&
           lastColumn == startColumn &&
