@@ -647,8 +647,8 @@ bool _isPlainText(String pattern) {
   return pattern.isNotEmpty;
 }
 
-/// Whether this was compiled to JavaScript, where a [RegExp] is the faster way
-/// to find a character too.
+/// Whether this was compiled by dart2js. A [RegExp] is the faster way to find a
+/// character too there.
 const _kIsJavaScript = bool.fromEnvironment('dart.tool.dart2js');
 
 /// The two characters that match a letter of ASCII without regard to case.

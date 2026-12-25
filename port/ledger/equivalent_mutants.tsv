@@ -172,7 +172,6 @@ packages/donaco/lib/src/editor/common/model/prefix_sum_computer.dart	getPrefixSu
 packages/donaco/lib/src/editor/common/model/text_model_search.dart	_prevMatchStartIndex: 1 => 2 #1	-2 is no place in a text either: it equals no start of a match, and with a length of 0 no length of a text.
 packages/donaco/lib/src/editor/common/model/text_model_search.dart	reset: 1 => 2 #1	-2 is no place in a text either: it equals no start of a match, and with a length of 0 no length of a text.
 packages/donaco/lib/src/editor/common/model/text_model_search.dart	of: _kIsJavaScript => !(_kIsJavaScript) #1	Only decides whether the loop or the regular expression searches. Both find the same, and the loop is faster on the VM.
-packages/donaco/lib/src/editor/common/model/text_model_search.dart	of: 2 => 3 #1	An escaped character then goes to the regular expression, which finds the same and only takes longer.
 packages/donaco/lib/src/editor/common/model/text_model_search.dart	of: 0 => 1 #2	An escaped character then goes to the regular expression, which finds the same and only takes longer.
 packages/donaco/lib/src/editor/common/model/text_model_search.dart	of: char > 0x7f => char >= 0x7f #1	U+007F has no case, so that it has got its search before.
 packages/donaco/lib/src/editor/common/model/text_model_search.dart	of: 0x7f => 128 #1	U+0080 has no case, so that it has got its search before.

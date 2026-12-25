@@ -1614,12 +1614,13 @@ void main() {
       test('and two characters, or a letter without the flag u, too', () {
         for (final (pattern, unicode) in [
           ('ab', true),
+          (r'\.a', true),
           ('k', false),
           ('s', false),
         ]) {
           final regex = RegExp(pattern, caseSensitive: false, unicode: unicode);
-          expect(matches(regex, 'b ab K \u212a S \u017f'), [
-            for (final match in regex.allMatches('b ab K \u212a S \u017f'))
+          expect(matches(regex, 'b ab . .a K \u212a S \u017f'), [
+            for (final match in regex.allMatches('b ab . .a K \u212a S \u017f'))
               (match.start, match.end),
           ], reason: pattern);
         }
