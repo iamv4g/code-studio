@@ -1,3 +1,4 @@
+// Upstream: src/vs/editor/test/browser/viewModel/modelLineProjection.test.ts
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
@@ -74,6 +75,11 @@ typedef _Line = ({
   int maxColumn,
   List<(int, int)> tokens,
 });
+
+/// [line] as a list, which `expect` compares with all that is in it.
+List<Object>? _toList(_Line? line) => line == null
+    ? null
+    : [line.content, line.minColumn, line.maxColumn, line.tokens];
 
 _Line? _describe(ViewLineData? line) => line == null
     ? null
@@ -530,8 +536,8 @@ void main() {
       for (final (index, line) in all.indexed) {
         expect(lines.getViewLineContent(index + 1), line.content);
         expect(
-          _describe(lines.getViewLineData(index + 1)).toString(),
-          line.toString(),
+          _toList(_describe(lines.getViewLineData(index + 1))),
+          _toList(line),
         );
       }
       for (var start = 0; start < all.length; start++) {
@@ -540,14 +546,18 @@ void main() {
           for (final modulo in [1, 2, 3]) {
             final needed = [for (var i = start; i < end; i++) i % modulo == 0];
             expect(
-              lines
-                  .getViewLinesData(start + 1, end, needed)
-                  .map(_describe)
-                  .toString(),
+              [
+                for (final line in lines.getViewLinesData(
+                  start + 1,
+                  end,
+                  needed,
+                ))
+                  _toList(_describe(line)),
+              ],
               [
                 for (var i = start; i < end; i++)
-                  needed[i - start] ? all[i] : null,
-              ].map((line) => line).toString(),
+                  needed[i - start] ? _toList(all[i]) : null,
+              ],
             );
           }
         }

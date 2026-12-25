@@ -1,0 +1,197 @@
+import 'dart:math' as math;
+
+import 'package:donaco/src/editor/common/model_line_projection_data.dart';
+import 'package:donaco/src/editor/common/view_model/line_projections.dart';
+import 'package:donaco/src/editor/common/view_model/model_line_projection.dart';
+import 'package:test/test.dart';
+
+/// A line that has [viewLineCount] lines in the view while it is visible.
+ModelLineProjection _line(int viewLineCount, {bool isVisible = true}) =>
+    .create(
+      ModelLineProjectionData(
+        breakOffsets: [for (var i = 1; i <= viewLineCount; i++) i],
+        breakOffsetsVisibleColumn: [
+          for (var i = 1; i <= viewLineCount; i++) i.toDouble(),
+        ],
+        wrappedTextIndentLength: 0,
+      ),
+      isVisible: isVisible,
+    );
+
+/// Compares [lines] with a plain list of the same lines, at [probes] or
+/// everywhere.
+void _check(
+  LineProjections lines,
+  List<ModelLineProjection> expected, [
+  Iterable<int>? probes,
+]) {
+  expect(lines.length, expected.length);
+  final places = <ViewLineInfo>[];
+  final before = <int>[];
+  for (final (i, line) in expected.indexed) {
+    before.add(places.length);
+    for (var j = 0; j < line.viewLineCount; j++) {
+      places.add((lineNumber: i + 1, outputLineIndex: j));
+    }
+  }
+  expect(lines.viewLineCount, places.length);
+
+  final all = Iterable.generate(expected.length, (i) => i + 1);
+  for (final line in probes ?? all) {
+    expect(lines[line], same(expected[line - 1]), reason: 'line $line');
+    expect(lines.getViewLineCountBefore(line), before[line - 1]);
+    final above = expected.lastIndexWhere((line) => line.isVisible, line - 1);
+    expect(lines.findVisibleUpwards(line), above == -1 ? null : above + 1);
+    for (final isVisible in [true, false]) {
+      final below = expected.indexWhere(
+        (line) => line.isVisible == isVisible,
+        line - 1,
+      );
+      expect(
+        lines.findDownwards(line, isVisible: isVisible),
+        below == -1 ? null : below + 1,
+      );
+    }
+  }
+  final step = probes == null ? 1 : math.max(1, places.length ~/ 40);
+  for (var i = 0; i < places.length; i += step) {
+    expect(lines.getViewLineInfo(i + 1), places[i], reason: 'view line $i');
+  }
+}
+
+void main() {
+  test('gives each line its number', () {
+    for (final length in [0, 1, 255, 256, 257, 700]) {
+      final expected = [for (var i = 1; i <= length; i++) _line(1 + i % 3)];
+      final asked = <int>[];
+      final lines = LineProjections(length, (lineNumber) {
+        asked.add(lineNumber);
+        return expected[lineNumber - 1];
+      });
+      expect(asked, [for (var i = 1; i <= length; i++) i]);
+      _check(lines, expected);
+    }
+  });
+
+  test('finds nothing behind the last line', () {
+    final lines = LineProjections(3, (_) => _line(1));
+    expect(lines.findDownwards(4, isVisible: true), isNull);
+    expect(lines.findDownwards(4, isVisible: false), isNull);
+  });
+
+  test('rejects lines that do not exist', () {
+    final lines = LineProjections(3, (_) => _line(1));
+    for (final line in [0, 4]) {
+      expect(() => lines[line], throwsRangeError);
+      expect(() => lines[line] = _line(1), throwsRangeError);
+    }
+    expect(() => lines.insertAll(0, [_line(1)]), throwsRangeError);
+    expect(() => lines.insertAll(5, [_line(1)]), throwsRangeError);
+    expect(() => lines.removeRange(1, 4), throwsRangeError);
+    _check(lines, [for (var i = 1; i <= 3; i++) lines[i]]);
+  });
+
+  test('hides whole blocks and parts of them', () {
+    for (final ranges in <List<({int from, int to})>>[
+      [],
+      [(from: 1, to: 900)],
+      [(from: 1, to: 256)],
+      [(from: 257, to: 512)],
+      [(from: 256, to: 257)],
+      [(from: 2, to: 899)],
+      [(from: 1, to: 1), (from: 3, to: 3), (from: 900, to: 900)],
+      [(from: 10, to: 300), (from: 302, to: 302), (from: 500, to: 513)],
+    ]) {
+      final expected = [for (var i = 1; i <= 900; i++) _line(1 + i % 3)];
+      final lines = LineProjections(900, (line) => expected[line - 1]);
+      bool isHidden(int line) =>
+          ranges.any((range) => range.from <= line && line <= range.to);
+
+      lines.setHidden(ranges);
+      final hidden = [for (var i = 1; i <= 900; i++) lines[i]];
+      for (final (i, line) in hidden.indexed) {
+        expect(line.isVisible, !isHidden(i + 1), reason: '$ranges, line $i');
+        expect(line.projectionData, same(expected[i].projectionData));
+      }
+      _check(lines, hidden);
+
+      // The same once more leaves the lines alone.
+      lines.setHidden(ranges);
+      _check(lines, hidden);
+
+      lines.setHidden(const []);
+      expect([
+        for (var i = 1; i <= 900; i++) lines[i].isVisible,
+      ], everyElement(true));
+      _check(lines, [for (var i = 1; i <= 900; i++) lines[i]]);
+    }
+  });
+
+  test('a new line keeps the numbers of the others right', () {
+    final expected = [for (var i = 1; i <= 600; i++) _line(1)];
+    final lines = LineProjections(600, (line) => expected[line - 1]);
+    for (final (line, projection) in [
+      (1, _line(3)),
+      (1, _line(2)),
+      (256, _line(2)),
+      (257, _line(2)),
+      (600, _line(4)),
+      (300, _line(5, isVisible: false)),
+      // As many lines in the view as before
+      (300, _line(2, isVisible: false)),
+      (2, _line(1)),
+    ]) {
+      lines[line] = expected[line - 1] = projection;
+      _check(lines, expected, [1, 2, 255, 256, 257, 299, 300, 301, 600]);
+    }
+    _check(lines, expected);
+  });
+
+  test('many edits in a row', () {
+    final random = math.Random(1);
+    for (var run = 0; run < 12; run++) {
+      ModelLineProjection create() =>
+          _line(1 + random.nextInt(3), isVisible: random.nextInt(4) > 0);
+      final expected = [
+        for (var i = random.nextInt(1500); i > 0; i--) create(),
+      ];
+      final lines = LineProjections(
+        expected.length,
+        (line) => expected[line - 1],
+      );
+      for (var step = 0; step < 60; step++) {
+        switch (random.nextInt(3)) {
+          case 0:
+            // Some are longer than a block may be.
+            final added = [
+              for (
+                var i = random.nextInt([3, 40, 1200][random.nextInt(3)]);
+                i > 0;
+                i--
+              )
+                create(),
+            ];
+            final at = 1 + random.nextInt(expected.length + 1);
+            lines.insertAll(at, added);
+            expected.insertAll(at - 1, added);
+          case 1 when expected.isNotEmpty:
+            final from = 1 + random.nextInt(expected.length);
+            final to = math.min(
+              expected.length,
+              from - 1 + random.nextInt([3, 40, 900][random.nextInt(3)]),
+            );
+            lines.removeRange(from, to);
+            expected.removeRange(from - 1, math.max(from - 1, to));
+          case _ when expected.isNotEmpty:
+            final line = 1 + random.nextInt(expected.length);
+            lines[line] = expected[line - 1] = create();
+        }
+        _check(lines, expected, [
+          if (expected.isNotEmpty)
+            for (var i = 0; i < 12; i++) 1 + random.nextInt(expected.length),
+        ]);
+      }
+      _check(lines, expected);
+    }
+  });
+}
