@@ -22,7 +22,20 @@ class LineSequence(
     return 1000 - (indentationBefore + indentationAfter);
   }
 
-  String getText(OffsetRange range) => range.slice(_lines).join('\n');
+  /// Whether the lines in [range] have more than [count] characters that are not
+  /// whitespace.
+  bool hasMoreThan(int count, OffsetRange range) {
+    var left = count;
+    for (var i = range.start; i < range.endExclusive; i++) {
+      final line = _lines[i];
+      for (var j = 0; j < line.length; j++) {
+        if (!isTrimmed(line.codeUnitAt(j)) && left-- == 0) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
   @override
   bool isStronglyEqual(int offset1, int offset2) =>

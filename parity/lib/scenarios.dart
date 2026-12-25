@@ -57,6 +57,7 @@ import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
 import 'scenarios/scrollable.dart';
 import 'scenarios/selection.dart';
+import 'scenarios/sequence_optimizations.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
 import 'scenarios/text_buffer.dart';
@@ -127,6 +128,7 @@ const scenarios = <Scenario>[
   LinesLayoutScenario(),
   LineRangeMappingScenario(),
   LinesSliceCharSequenceScenario(),
+  SequenceOptimizationsScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
   LinkedListScenario(),

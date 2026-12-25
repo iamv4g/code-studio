@@ -45,7 +45,7 @@ export function diffAlgorithms({ first, second, weights, timesOut, diffs, offset
 		SequenceDiff.invert(myers.diffs, first.length).join(' '),
 		...Array.from({ length: first.length + 1 }, (_, i) => sequence1.getBoundaryScore(i)),
 		...Array.from({ length: Math.min(first.length, second.length) }, (_, i) => sequence1.isStronglyEqual(i, first.length - 1 - i)),
-		sequence1.getText(new OffsetRange(range[0], range[1])),
+		...Array.from({ length: 8 }, (_, count) => sequence1.getText(new OffsetRange(range[0], Math.max(range[0], range[1]))).replace(/\s/g, '').length > count),
 		`${diff1}`,
 		`${diff1.swap()}`,
 		`${diff1.join(diff2)}`,
@@ -87,7 +87,7 @@ function result({ diffs, hitTimeout }: DiffAlgorithmResult): unknown {
  * Upstream reads after the end of an array that did not grow yet and then misses equal elements,
  * see port/notes/diff.md. With arrays that are large from the start it finds what the port finds.
  */
-function withLargeArrays<T>(body: () => T): T {
+export function withLargeArrays<T>(body: () => T): T {
 	const original = globalThis.Int32Array;
 	globalThis.Int32Array = class extends original {
 		constructor(length: number) { super(Math.max(length, 1000)); }
