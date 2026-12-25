@@ -1570,7 +1570,7 @@ void main() {
     group('finds a single character as the expression does,', () {
       // Every code unit but the halves of pairs, then some of those
       final text =
-          '${String.fromCharCodes([for (var unit = 0; unit < 0xd800; unit++) unit, for (var unit = 0xe000; unit < 0x10000; unit++) unit])}\u{1f600}k\ud83d s\ude00';
+          '${String.fromCharCodes([for (var unit = 0; unit < 0xd800; unit++) unit, for (var unit = 0xe000; unit < 0x10000; unit++) unit])}\u{1f600}k\ud83d s\ude00 \ud83d\u{1f600}\ude00';
 
       void check(String character, {required bool caseSensitive}) {
         final regex = RegExp(
@@ -1595,6 +1595,14 @@ void main() {
         for (var unit = 0; unit < 0x80; unit++) {
           for (final caseSensitive in [true, false]) {
             check(String.fromCharCode(unit), caseSensitive: caseSensitive);
+          }
+        }
+      });
+
+      test('each letter of the blocks of Latin with Vietnamese', () {
+        for (final (first, end) in [(0xa0, 0x250), (0x1e90, 0x1f10)]) {
+          for (var unit = first; unit < end; unit++) {
+            check(String.fromCharCode(unit), caseSensitive: false);
           }
         }
       });
@@ -1632,6 +1640,12 @@ void main() {
         expect(matches(regex, 'a', start: 2), isEmpty);
         expect(matches(regex, 'a aa A-ba a', wholeWords: true), [
           (0, 1),
+          (5, 6),
+          (10, 11),
+        ]);
+        final vietnamese = RegExp('đ', caseSensitive: false, unicode: true);
+        expect(matches(vietnamese, 'đi đ Đ-đo Đ', wholeWords: true), [
+          (3, 4),
           (5, 6),
           (10, 11),
         ]);
