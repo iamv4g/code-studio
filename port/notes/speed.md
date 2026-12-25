@@ -19,7 +19,7 @@ The aim: faster than upstream, compiled ahead of time and on the web, compared w
 
 Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 
-- **`String.fromCharCodes` of a part of a `Uint16List` is slow on the web:** 1145 ns for 25 characters, against 5 ns for a substring. The SDK goes through `skip` and `take` and checks each character. Only `Uint8List` and plain lists have a short way. On the VM it takes 123 ns, a substring 14 ns. To read a text of 1000 characters from the bytes of a change took 15.7 µs on the web and 5.8 on the VM. Through a `Uint8List`, if all characters have one byte, it takes 6.1 and 1.0. With other characters a plain list takes 6.4 µs on the web, but 5.8 on the VM, where a `Uint16List` takes 4.2. That is with such a character near the start: up to the first one the text is read twice.
+- **`String.fromCharCodes` of a part of a `Uint16List` is slow on the web:** 1145 ns for 25 characters, against 5 ns for a substring. The SDK goes through `skip` and `take` and checks each character. Only `Uint8List` and plain lists have a short way. On the VM it takes 123 ns, a substring 14 ns. To read a text of 1000 characters from the bytes of a change took 15.7 µs on the web and 5.8 on the VM. Through a `Uint8List`, if all characters have one byte, it takes 6.1 and 1.0. With other characters a plain list takes 6.4 µs on the web, but 5.8 on the VM, where a `Uint16List` takes 4.2. That is with such a character near the start: up to the first one the text is read twice. The text of a part of a drawn line is put together from such a list on the VM and from joined texts on the web; joined texts took 1.1 to 1.8 times as long on the VM, the list 3 times on the web.
 - **`+` of two strings is a call into the runtime on the VM,** 50 to 70 ns. `StringBuffer.write` takes 14 ns, but `toString` copies.
 - **A line in several pieces is joined by copying on the VM.** V8 only links the parts. The cost is linear: each part is copied out of its buffer, `StringBuffer` keeps the parts, and `toString` copies them once more into the line. A list of code units of the known length would save one copy, but making a string of it costs more than that: 123 ns for 25 characters. For 3 parts `StringBuffer` takes 125 ns, `List.join` 72 ns and `+` 105 ns on the VM; on the web 10, 105 and 9 ns. `+` is faster for 2 or 3 parts but quadratic in their number, so that the port keeps `StringBuffer`.
 - **An iteration with `sync*` is slow on both.** An iterator class of its own for `LiveMap` took the row "map with 2" from 132 to 69 ns on the VM and from 139 to 99 ns on the web.
@@ -69,6 +69,8 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **Enter in a long line, on the VM,** with rules as those of TypeScript: 2.5 times as long as upstream with 2000 characters, 216 instead of 88 µs for each key of the row. To type a letter or a bracket there is not slower. The reason is the expressions of the language, which the port cannot change: on such a line `increaseIndentPattern` takes 168 µs (V8: 11), `indentNextLinePattern` 280 (23) and `decreaseIndentPattern` 44 (7). They run on the line of the cursor, and the second one again for the line above. That is about 0.77 of the 0.86 ms that one round of the row takes. It took 3.2 times as long before the line above was asked only for what counts. On the web Enter takes 0.42 times as long. To keep the results for a line does not help: no rule is asked twice about the same text for one Enter, and the next Enter has a line with another text. Only the benchmark, which presses Enter in the same line again, would look better.
 - **To type a bracket in a large file, on the web:** as fast as upstream, 0.98 times as long with the other rows and 1.03 to 1.06 times alone. In a profile 43% of the time go into bringing the tree of the brackets up to date, upstream 30%. To join its parts without casts gained only 1% and was taken back.
 - **To delete a character with one cursor, on the web:** 0.97 to 1.05 times as long as upstream with the other rows, and 1.2 to 1.3 times alone. It was 1.24 to 1.29 and 1.36 to 1.48. It does not grow with the file, and with 1000 cursors it takes 0.78 times as long. In the profile 0.6 of 6.9 µs go into the hash table with the ids of the decorations: each key tracks the selection under a new id, as upstream. With all that the view reads it takes 1.06 times as long, in 100 lines and in 100000. It was 1.4 before the questions about brackets needed less work.
+- **To draw a line without HTML, on the VM,** 1.1 times as long as upstream with its HTML, in Vietnamese and Chinese 1.3 to 1.4 times: up to 54 µs more for a whole view. On the web it is faster in all rows. See "What a line draws".
+- **To draw very long lines as HTML, on the web,** 2.6 times as long: 37 ms for 50 lines of 10000 characters, where a third is for the parts. Shorter lines take 0.8 to 1.2 times as long. It has no profile yet. It concerns the view for the web, which comes later. On the VM the HTML takes up to 2.2 times as long, but no view draws HTML there.
 
 Not about the speed of the port: a fault in a red-black tree often makes a circle or a loop without an end, and `mutate.dart` then waits for its limit. For `rb_tree_base.dart` these are 64 of 122 faults. A check of the invariants of the tree, turned on in the tests, would find them at once. Upstream has `assertTreeInvariants`.
 
@@ -157,6 +159,20 @@ The times are divided by those of upstream. "Before" is the state in which each 
 | 10000 lines with tabs inside | 868 | 137 | 918 | 1033 |
 | 10000 lines with injected text | 2098 | | 1558 | 1615 |
 | 1 line of 1000000 characters | 16.4 ms | 0.78 ms | 1.3 ms | 2.6 ms |
+
+### What a line draws
+
+`render_lines`, one run on 2026-12-25, µs for a view of 50 lines, which a page of scrolling draws. "Parts" is all that a view without HTML needs. Upstream has no such step, so its number is that of the HTML.
+
+| | Upstream | Parts, VM | Parts, web | HTML, VM | HTML, web |
+|---|---:|---:|---:|---:|---:|
+| Code | 104 | 115 | 89 | 202 | 114 |
+| Code, white space shown | 180 | 199 | 124 | 380 | 177 |
+| Code with 4 decorations in a line | 173 | 160 | 113 | 276 | 147 |
+| Vietnamese | 151 | 206 | 148 | 330 | 186 |
+| Chinese | 91 | 116 | 81 | 182 | 102 |
+| Tabs inside | 135 | 150 | 122 | 264 | 157 |
+| Lines of 10000 characters | 14161 | 15870 | 12443 | 25867 | 37447 |
 
 ### Text buffer, before the change of the change buffer
 

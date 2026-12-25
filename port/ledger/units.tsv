@@ -417,7 +417,7 @@ src/vs/editor/common/viewLayout/lineHeights.ts	donaco	todo	521
 src/vs/editor/common/viewLayout/linePart.ts	donaco	verified	36	packages/donaco/lib/src/editor/common/view_layout/line_part.dart	packages/donaco/test/editor/test/common/view_layout/line_part_test.dart	
 src/vs/editor/common/viewLayout/linesLayout.ts	donaco	todo	920			
 src/vs/editor/common/viewLayout/viewLayout.ts	donaco	todo	493			
-src/vs/editor/common/viewLayout/viewLineRenderer.ts	donaco	todo	1267			
+src/vs/editor/common/viewLayout/viewLineRenderer.ts	donaco	verified	1267	packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	packages/donaco/test/editor/test/common/view_layout/view_line_renderer_test.dart	The HTML is written in view_line_html.dart
 src/vs/editor/common/viewLayout/viewLinesViewportData.ts	donaco	todo	87			
 src/vs/editor/common/viewModel.ts	donaco	partial	453	packages/donaco/lib/src/editor/common/view_model.dart	packages/donaco/test/editor/test/browser/view_model/model_line_projection_test.dart	Only ViewLineData, and of IViewModel what the text model and the commands of the cursors use. Open: the rest of IViewModel and the other classes, each with the unit that makes them, up to viewModelImpl.ts
 src/vs/editor/common/viewModel/glyphLanesModel.ts	donaco	verified	70	packages/donaco/lib/src/editor/common/view_model/glyph_lanes_model.dart	packages/donaco/test/editor/test/common/view_model/glyph_lanes_model_test.dart	
