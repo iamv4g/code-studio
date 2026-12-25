@@ -473,6 +473,25 @@ void main() {
       });
     }
 
+    // Upstream leaves 4 hidden.
+    test('until the same regions are set again', () {
+      const regions = [Range(3, 1, 3, 1)];
+      final model = _createModel('a\nf {\n  y\n}\ne');
+      final lines = _createLines(model);
+      _tellOfEdits(model, lines);
+      expect(lines.setHiddenAreas(regions), isTrue);
+      model
+        ..pushEditOperations(null, const [
+          SingleEditOperation(range: Range(2, 4, 4, 1), text: '  w\n'),
+        ], (_) => null)
+        ..undo();
+      expect(lines.getHiddenAreas(), regions);
+      expect(_visibleLines(lines), [1, 2, 5]);
+      expect(lines.setHiddenAreas(regions), isTrue);
+      expect(_visibleLines(lines), [1, 2, 4, 5]);
+      expect(lines.setHiddenAreas(regions), isFalse);
+    });
+
     test('whatever is edited', () {
       final random = math.Random(1);
       for (var run = 0; run < 300; run++) {

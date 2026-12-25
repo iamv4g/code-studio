@@ -320,13 +320,8 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
 
   /// When upstream makes its lines anew, it hides others if an edit has moved
   /// the hidden areas over each other or to lines that they do not hide.
-  void _normalizeHiddenAreas() {
-    final areas = _lines.getHiddenAreas();
-    // The same areas alone would change nothing.
-    _lines
-      ..setHiddenAreas(const [])
-      ..setHiddenAreas(areas);
-  }
+  void _normalizeHiddenAreas() =>
+      _lines.setHiddenAreas(_lines.getHiddenAreas());
 
   static ModelDecorationOptions _createOptions(int flags) {
     bool has(int bit) => flags & bit != 0;
@@ -459,11 +454,13 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
     ];
   }
 
+  /// Without the ids, as upstream can make more decorations, which moves the
+  /// numbers.
   static List<Object?> _describeModelDecorations(
     List<ModelDecoration> decorations,
   ) => [
-    for (final ModelDecoration(:id, :ownerId, :range, :options) in decorations)
-      [id.split(';').last, ownerId, '$range', options.description],
+    for (final ModelDecoration(:ownerId, :range, :options) in decorations)
+      [ownerId, '$range', options.description],
   ];
 
   static Object? _describeDecorations(ViewDecorationsCollection collection) => [

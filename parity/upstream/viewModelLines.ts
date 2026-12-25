@@ -162,7 +162,7 @@ class View {
 		} else if (kind === 5) {
 			model.undo();
 		} else if (kind < 10) {
-			changed = lines.setHiddenAreas(pairs.map(([line, count]) => {
+			changed = this.setHiddenAreas(pairs.map(([line, count]) => {
 				const from = 1 + line % model.getLineCount();
 				return new Range(from, 1, from + count % 4, 1);
 			}));
@@ -190,9 +190,27 @@ class View {
 	}
 
 	private normalizeHiddenAreas(): void {
-		const areas = this.lines.getHiddenAreas();
-		this.lines.setHiddenAreas([]);
-		this.lines.setHiddenAreas(areas);
+		this.setHiddenAreas(this.lines.getHiddenAreas());
+	}
+
+	/** Also when only the areas are the same, but not the lines that are hidden. */
+	private setHiddenAreas(areas: Range[]): boolean {
+		if (this.lines.setHiddenAreas(areas)) {
+			return true;
+		}
+		const visible = new Set<number>();
+		for (let line = 1; line <= this.lines.getViewLineCount(); line++) {
+			visible.add(this.converter.convertViewPositionToModelPosition(new Position(line, 1)).lineNumber);
+		}
+		const hidden = this.lines.getHiddenAreas();
+		for (let line = 1; line <= this.model.getLineCount(); line++) {
+			if (visible.has(line) === hidden.some(area => area.startLineNumber <= line && line <= area.endLineNumber)) {
+				this.lines.setHiddenAreas([]);
+				this.lines.setHiddenAreas(areas);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	describe(probes: number[]): unknown {
@@ -327,8 +345,9 @@ function createOptions(flags: number): IModelDecorationOptions {
 	};
 }
 
+/** Without the ids: `setHiddenAreas` above can make more decorations than the port, which moves the numbers. */
 const describeModelDecorations = (decorations: IModelDecoration[]) =>
-	decorations.map(({ id, ownerId, range, options }) => [id.split(';').at(-1), ownerId, String(range), options.description]);
+	decorations.map(({ ownerId, range, options }) => [ownerId, String(range), options.description]);
 
 function describeDecorations({ decorations, inlineDecorations, hasVariableFonts }: IViewDecorationsCollection): unknown {
 	return [

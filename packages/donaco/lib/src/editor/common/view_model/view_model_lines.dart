@@ -239,7 +239,10 @@ class ViewModelLinesFromProjectedModel({
       [for (final range in ranges) _model.validateRange(range)]
         ..sort(Range.compareRangesUsingStarts),
     );
-    if (const ListEquality<Range>().equals(newRanges, _sortedHiddenAreas)) {
+    final hidden = _toLines(newRanges);
+    // An edit and its undo can bring back the regions, but not the lines.
+    if (const ListEquality<Range>().equals(newRanges, _sortedHiddenAreas) &&
+        const ListEquality<Object>().equals(hidden, _lines.hiddenLines)) {
       return false;
     }
     _hiddenAreasDecorationIds = _model.deltaDecorations(
@@ -252,7 +255,7 @@ class ViewModelLinesFromProjectedModel({
           ),
       ],
     );
-    _lines.setHidden(_toLines(newRanges));
+    _lines.setHidden(hidden);
     if (viewLineCount == 0) {
       // Cannot have everything be hidden => reveal everything!
       setHiddenAreas(const []);

@@ -254,7 +254,7 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 | decorations of 50 lines, 20 in each: scroll | 35.9 µs, 1.53, 1.51 | 49.7 µs, 1.35, 1.43 | 18.6 µs, 1.64, 1.83 | 24.2 µs, 1.43, 1.53 | 24.5 µs, 1.42, 1.50 |
 | decorations of 50 lines, 20 in each: after an edit | 204 µs, 1.07, 1.32 | 214 µs, 1.02, 1.30 | 109 µs, 1.39, 1.38 | 113 µs, 1.35, 1.28 | 113 µs, 1.31, 1.25 |
 
-What does not grow with the file any more is a new line and a fold: upstream adds up all lines behind it. Opening is faster, because the text is not copied for lines that are not wrapped, and lines that wrap take one way through the text. What is behind upstream is under "Open".
+What does not grow with the file any more is a new line and a fold: upstream adds up all lines behind it. Opening is faster, because the text is not copied for lines that are not wrapped, and lines that wrap take one way through the text. A letter in lines that are not wrapped takes up to 1.3 times as long, and 1.5 times on the web in 100000 lines: 80 to 150 ns. The other rows that are behind are under "Open".
 
 ### Text buffer, before the change of the change buffer
 
