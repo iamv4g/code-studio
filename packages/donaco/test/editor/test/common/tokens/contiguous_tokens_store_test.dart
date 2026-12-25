@@ -48,6 +48,28 @@ void main() {
     expect(get(1, 'abc'), [3, defaults | 1]);
   });
 
+  test('gives unknown lines of any length and language their tokens', () {
+    // The second time they may come from the first.
+    for (final _ in [1, 2]) {
+      for (final (languageId, id) in [('plaintext', 1), ('a', 2)]) {
+        for (final length in [0, 1, 255, 256, 257]) {
+          expect(render(store.getTokens(languageId, 0, 'x' * length)), [
+            length,
+            defaults | id,
+          ]);
+        }
+      }
+    }
+  });
+
+  test('an edit of a line does not change the tokens of unknown lines', () {
+    set(0, 3, null);
+    expect(get(1, 'abc'), [3, defaults | 1]);
+    store.acceptEdit(const Range(1, 1, 1, 1), eolCount: 0, firstLineLength: 2);
+    expect(get(0, 'xxabc'), [5, defaults | 1]);
+    expect(get(1, 'abc'), [3, defaults | 1]);
+  });
+
   test('setTokens makes the last token end with the text', () {
     final tokens = Uint32List.fromList([2, 5, 9, 7]);
     store.setTokens('plaintext', 0, 3, tokens);

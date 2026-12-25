@@ -102,6 +102,61 @@ void main() {
       expect(textsIn(model, model.fullModelRange), ['0 <>']);
     });
 
+    test('takes the new brackets of each of its languages', () {
+      final codec = TestLanguageIdCodec();
+      int metadata(String languageId) =>
+          codec.encodeLanguageId(languageId).value | kBalancedBracketsMask;
+      store
+        ..add(
+          languages.register(
+            'inner',
+            const LanguageConfiguration(brackets: [(open: '[', close: ']')]),
+          ),
+        )
+        ..add(
+          tokenizationRegistry.register(
+            'test',
+            TestTokenizationSupport(
+              (line, state) => (
+                // The 7 characters in the middle are in the other language.
+                tokens: [
+                  0,
+                  metadata('test'),
+                  2,
+                  metadata('inner'),
+                  9,
+                  metadata('test'),
+                ],
+                endState: state,
+              ),
+            ),
+          ),
+        );
+      final model = create('é{[](<é>)}ü', codec: codec)
+        ..tokenization.forceTokenization(1);
+      // Both languages before and after their configuration changes.
+      expect(textsIn(model, model.fullModelRange), ['0 {[](<é>)}', '1 []']);
+      store.add(
+        languages.register(
+          'inner',
+          const LanguageConfiguration(brackets: [(open: '(<', close: '>)')]),
+          priority: 1,
+        ),
+      );
+      expect(textsIn(model, model.fullModelRange), ['0 {[](<é>)}', '1 (<é>)']);
+      store.add(
+        languages.register(
+          'test',
+          const LanguageConfiguration(brackets: [(open: 'é', close: 'ü')]),
+          priority: 1,
+        ),
+      );
+      expect(textsIn(model, model.fullModelRange), [
+        '0 é{[](<é>)}ü',
+        '1 (<é>)',
+      ]);
+    });
+
     test('ignores strings as soon as all tokens are there', () {
       final codec = TestLanguageIdCodec();
       final other =
