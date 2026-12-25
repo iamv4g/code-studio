@@ -729,6 +729,27 @@ void main() {
       expect(inlineDecorations, isEmpty);
     });
 
+    test('a wrapped line is indented from its second line on', () {
+      final model = createTextModel('abcd');
+      addTearDown(model.dispose);
+      for (final length in [0, 1, 64, 65, 66, 200]) {
+        final line = ModelLineProjection.create(
+          ModelLineProjectionData(
+            breakOffsets: const [2, 4],
+            breakOffsetsVisibleColumn: const [2, 4],
+            wrappedTextIndentLength: length,
+          ),
+        ) as VisibleLineProjection;
+        expect(
+          [
+            for (var i = 0; i < 2; i++)
+              line.getViewLineContent(model, 1, outputLineIndex: i),
+          ],
+          ['ab', '${' ' * length}cd'],
+        );
+      }
+    });
+
     test('a wrapped line with injected text', () {
       final model = createModel('x\nabcdef');
       const options = InjectedTextOptions(content: 'IN', inlineClassName: 'i');

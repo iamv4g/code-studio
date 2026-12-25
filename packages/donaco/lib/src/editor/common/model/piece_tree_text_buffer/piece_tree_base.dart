@@ -11,8 +11,8 @@ import 'rb_tree_base.dart';
 
 const int _kAverageBufferSize = 65535;
 
-/// How many lines of a piece a search for a text looks at first.
-const int _kFirstLinesToSearch = 16;
+/// How many characters of a piece a search for a text looks at first.
+const int _kFirstLengthToSearch = 512;
 
 final RegExp _lineEnding = RegExp(r'\r\n|\r|\n');
 
@@ -751,73 +751,104 @@ class PieceTreeBase {
     final end = buffer.offsetAt(endCursor);
 
     /// Returns whether there are as many matches as wanted.
-    bool findBetween(int start, int end) {
-      // Without word separators upstream searches in the buffer from its start,
-      // so that the pattern sees what is before the piece. To copy all of it
-      // for each piece is slow here, and only a lookbehind sees more than the
-      // character before.
-      final textStart = searcher.wordSeparators != null
-          ? start
-          : searcher.looksBehind
-          ? 0
-          : math.max(0, start - 2);
-      final searchText = buffer.substring(textStart, end);
-
-      for (final match in searcher.matchesIn(searchText, start - textStart)) {
-        final matchStart = textStart + match.start;
-        if (matchStart >= end) {
-          break;
-        }
-        final cursor = _positionInBuffer(
-          node,
-          matchStart - startOffsetInBuffer,
-        );
-        final lineNumber =
-            startLineNumber + _lineFeedCount(buffer, startCursor, cursor);
-        final column = cursor.line == startCursor.line
-            ? cursor.column - startCursor.column + startColumn
-            : cursor.column + 1;
-        final matchLength = match.end - match.start;
-        result.add(
-          createFindMatch(
-            Range(lineNumber, column, lineNumber, column + matchLength),
-            match,
-            captureMatches: captureMatches,
-          ),
-        );
-        if (result.length >= limitResultCount) {
-          return true;
-        }
-      }
-      return false;
+    bool add(Match match, int matchStart) {
+      final cursor = _positionInBuffer(node, matchStart - startOffsetInBuffer);
+      final lineNumber =
+          startLineNumber + _lineFeedCount(buffer, startCursor, cursor);
+      final column = cursor.line == startCursor.line
+          ? cursor.column - startCursor.column + startColumn
+          : cursor.column + 1;
+      final matchLength = match.end - match.start;
+      result.add(
+        createFindMatch(
+          Range(lineNumber, column, lineNumber, column + matchLength),
+          match,
+          captureMatches: captureMatches,
+        ),
+      );
+      return result.length >= limitResultCount;
     }
 
-    var start = buffer.offsetAt(startCursor);
+    final start = buffer.offsetAt(startCursor);
     // The whole text of a chunk is not copied.
     final isWholeChunk =
         buffer is TextChunk && start == 0 && end == buffer.length;
     if (!isWholeChunk && searcher.isPlainText) {
-      // To copy the whole piece is slow if the first match is near, and a
-      // search in the buffer itself would go on behind the piece, once for each
-      // piece without a match. So search in parts of whole lines, each twice as
-      // long as the one before. The text has no line ending, so that no match
-      // is in two of them, and a line ending separates words as the end of a
-      // part does.
-      var line = startCursor.line;
-      for (
-        var count = _kFirstLinesToSearch;
-        endCursor.line - line > count;
-        count *= 2
-      ) {
-        line += count;
-        final partEnd = buffer.lineStarts[line];
-        if (findBetween(start, partEnd)) {
-          return;
-        }
-        start = partEnd;
+      _findTextBetween(buffer, start, end, searcher, add);
+      return;
+    }
+
+    // Without word separators upstream searches in the buffer from its start,
+    // so that the pattern sees what is before the piece. To copy all of it for
+    // each piece is slow here, and only a lookbehind sees more than the
+    // character before.
+    final textStart = searcher.wordSeparators != null
+        ? start
+        : searcher.looksBehind
+        ? 0
+        : math.max(0, start - 2);
+    final searchText = buffer.substring(textStart, end);
+    for (final match in searcher.matchesIn(searchText, start - textStart)) {
+      final matchStart = textStart + match.start;
+      // An empty match can be at the end, where the next piece starts.
+      if (matchStart >= end || add(match, matchStart)) {
+        return;
       }
     }
-    findBetween(start, end);
+  }
+
+  /// Calls [add] with each match of a plain text from [start] to [end] of
+  /// [buffer] and its place, until that returns true.
+  ///
+  /// To copy all of it is slow if the first match is near, and a search in the
+  /// buffer itself would go on behind the end, once for each piece without a
+  /// match. So this searches in parts, each twice as long as the one before.
+  void _findTextBetween(
+    _Buffer buffer,
+    int start,
+    int end,
+    Searcher searcher,
+    bool Function(Match match, int matchStart) add,
+  ) {
+    final wordSeparators = searcher.wordSeparators;
+    // Gives also what is no whole word, because the search goes on behind it.
+    final parts = wordSeparators == null ? searcher : searcher.ofAnyText;
+    var partStart = start;
+    for (var length = _kFirstLengthToSearch; partStart < end; length *= 2) {
+      final partEnd = partStart + length;
+      // Two characters before are enough to see a surrogate pair and the border
+      // of a word. For whole words upstream does not see what is before the
+      // piece.
+      final textStart = math.max(
+        wordSeparators == null ? 0 : start,
+        partStart - 2,
+      );
+      // A match that starts in this part ends in the text, with the character
+      // behind it. The pattern is as long as the match or longer.
+      final text = buffer.substring(
+        textStart,
+        math.min(partEnd + searcher.patternLength, end),
+      );
+      var next = partEnd;
+      for (final match in parts.matchesIn(text, partStart - textStart)) {
+        final matchStart = textStart + match.start;
+        if (matchStart >= partEnd) {
+          break;
+        }
+        next = math.max(next, textStart + match.end);
+        if ((wordSeparators == null ||
+                isValidMatch(
+                  wordSeparators,
+                  text,
+                  match.start,
+                  match.end - match.start,
+                )) &&
+            add(match, matchStart)) {
+          return;
+        }
+      }
+      partStart = next;
+    }
   }
 
   /// Finds matches that do not go over the end of a line.
@@ -868,12 +899,21 @@ class PieceTreeBase {
       final lineEnd = startLineNumber == searchRange.endLineNumber
           ? (searchRange.endColumn - 1).clamp(lineStart, line.length)
           : line.length;
+      // For a plain text what is before does not matter, unless the range
+      // divides a character. A copy of a long line takes longer than to find a
+      // match that is near.
+      final isCopied =
+          lineEnd < line.length ||
+          searchData.wordSeparators != null ||
+          !searcher.isPlainText ||
+          lineStart < line.length && isLowSurrogate(line.codeUnitAt(lineStart));
       _findMatchesInLine(
         searchData,
         searcher,
-        line.substring(lineStart, lineEnd),
+        isCopied ? line.substring(lineStart, lineEnd) : line,
         startLineNumber,
-        startColumn() - 1,
+        isCopied ? startColumn() - 1 : 0,
+        start: isCopied ? 0 : lineStart,
         captureMatches: captureMatches,
         limitResultCount: limitResultCount,
         result: result,
@@ -938,6 +978,7 @@ class PieceTreeBase {
     String text,
     int lineNumber,
     int deltaOffset, {
+    required int start,
     required bool captureMatches,
     required int limitResultCount,
     required List<FindMatch> result,
@@ -954,7 +995,7 @@ class PieceTreeBase {
       final wordSeparators = searchData.wordSeparators;
       final searchLength = searchString.length;
       for (
-        var index = text.indexOf(searchString);
+        var index = text.indexOf(searchString, start);
         index != -1;
         index = text.indexOf(searchString, index + searchLength)
       ) {
@@ -969,7 +1010,7 @@ class PieceTreeBase {
       return;
     }
 
-    for (final match in searcher.matchesIn(text)) {
+    for (final match in searcher.matchesIn(text, start)) {
       result.add(
         createFindMatch(
           rangeOf(match.start, match.end),

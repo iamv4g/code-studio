@@ -53,6 +53,9 @@ void _check(
   for (final line in probes ?? all) {
     expect(lines[line], same(expected[line - 1]), reason: 'line $line');
     expect(lines.getViewLineCountBefore(line), before[line - 1]);
+    final found = lines.find(line);
+    expect(found.line, same(expected[line - 1]));
+    expect(found.viewLinesBefore, before[line - 1]);
     final above = expected.lastIndexWhere((line) => line.isVisible, line - 1);
     expect(lines.findVisibleUpwards(line), above == -1 ? null : above + 1);
     for (final isVisible in [true, false]) {
@@ -100,6 +103,7 @@ void main() {
     }
     expect(() => lines.insertAll(0, [_line(1)]), throwsRangeError);
     expect(() => lines.insertAll(5, [_line(1)]), throwsRangeError);
+    expect(() => lines.insertAll(5, []), throwsRangeError);
     expect(() => lines.removeRange(1, 4), throwsRangeError);
     // Nothing
     for (final line in [1, 2, 4]) {
@@ -186,6 +190,77 @@ void main() {
       lines[line] = expected[line - 1] = projection;
       _check(lines, expected, [1, 2, 255, 256, 257, 299, 300, 301, 600]);
     }
+    _check(lines, expected);
+  });
+
+  test('adds lines at the border of two blocks', () {
+    for (final (line, lengths) in [
+      // Before all, and behind the only line of the first block
+      (1, [3, 256, 88]),
+      (2, [3, 256, 88]),
+      (3, [1, 258, 88]),
+      // Behind the last line of the second block, not before the third
+      (257, [1, 258, 88]),
+      (258, [1, 258, 88]),
+      (259, [1, 256, 90]),
+    ]) {
+      final expected = [for (var i = 1; i <= 600; i++) _line(1 + i % 3)];
+      final lines = LineProjections(600, (line) => expected[line - 1])
+        // The first block keeps one line.
+        ..removeRange(1, 255);
+      expected.removeRange(0, 255);
+      expect(lines.blockLengths, [1, 256, 88]);
+      final added = [_line(2), _line(4)];
+      lines.insertAll(line, added);
+      expected.insertAll(line - 1, added);
+      expect(lines.blockLengths, lengths, reason: 'line $line');
+      _check(lines, expected);
+    }
+  });
+
+  test('a block that has become too long is divided', () {
+    final expected = [for (var i = 1; i <= 300; i++) _line(1)];
+    final lines = LineProjections(300, (line) => expected[line - 1]);
+    void insert(int count) {
+      final added = [for (var i = 0; i < count; i++) _line(2)];
+      lines.insertAll(5, added);
+      expected.insertAll(4, added);
+      _check(lines, expected);
+    }
+
+    insert(256);
+    expect(lines.blockLengths, [512, 44]);
+    insert(1);
+    expect(lines.blockLengths, [256, 256, 1, 44]);
+  });
+
+  test('blocks that have become small are joined', () {
+    for (final (length, from, to, lengths) in [
+      // Also with the next one, which has lost no line
+      (600, 101, 500, [200]),
+      // As many lines as are usual, and one more
+      (768, 101, 356, [256, 256]),
+      (768, 102, 356, [101, 156, 256]),
+    ]) {
+      final expected = [for (var i = 1; i <= length; i++) _line(1 + i % 3)];
+      final lines = LineProjections(length, (line) => expected[line - 1])
+        ..removeRange(from, to);
+      expected.removeRange(from - 1, to);
+      expect(lines.blockLengths, lengths);
+      _check(lines, expected);
+    }
+  });
+
+  test('a block that was found last and is gone is not used', () {
+    final expected = [for (var i = 1; i <= 1280; i++) _line(1)];
+    final lines = LineProjections(1280, (line) => expected[line - 1])
+      // The third block keeps one line, then it goes with the fourth. The last
+      // one starts before the place where the fourth did, and ends behind it.
+      ..removeRange(513, 767)
+      ..removeRange(513, 769);
+    expected.removeRange(512, 1024);
+    expect(lines.blockLengths, [256, 256, 256]);
+    expect(lines[700], same(expected[699]));
     _check(lines, expected);
   });
 

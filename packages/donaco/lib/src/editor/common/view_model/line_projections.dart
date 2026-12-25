@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
+import 'package:meta/meta.dart';
+
 import 'model_line_projection.dart';
 
 /// A place in the view: a line of the text, and which of its lines in the view
@@ -44,6 +47,12 @@ class LineProjections(
   int _lastBlock = 0;
 
   int _length = length;
+
+  /// How many lines each block has.
+  @visibleForTesting
+  List<int> get blockLengths => [
+    for (final block in _blocks) block.lines.length,
+  ];
 
   /// The number of lines of the text.
   int get length => _length;
@@ -168,7 +177,7 @@ class LineProjections(
   /// The first line that is visible, or hidden, from [lineNumber] on to the line
   /// [to] or the end of the text. Null if there is none.
   int? findDownwards(int lineNumber, {required bool isVisible, int? to}) {
-    final last = to == null || to > _length ? _length : to;
+    final last = math.min(to ?? _length, _length);
     if (lineNumber > last) {
       return null;
     }
@@ -337,7 +346,7 @@ class _Block(final List<ModelLineProjection> lines) {
   int viewLineCount = 0;
   int hiddenCount = 0;
 
-  /// The number of lines of the view before each line, and that of all.
+  /// The number of lines of the view before each line.
   Uint32List? _viewStarts;
 
   this {
@@ -367,13 +376,12 @@ class _Block(final List<ModelLineProjection> lines) {
   bool get _isPlain => hiddenCount == 0 && viewLineCount == lines.length;
 
   Uint32List _computeViewStarts() {
-    final result = Uint32List(lines.length + 1);
+    final result = Uint32List(lines.length);
     var sum = 0;
     for (var i = 0; i < lines.length; i++) {
       result[i] = sum;
       sum += lines[i].viewLineCount;
     }
-    result[lines.length] = sum;
     return result;
   }
 
@@ -420,8 +428,7 @@ class _Block(final List<ModelLineProjection> lines) {
   }
 
   Iterable<_Block> split(int length) => [
-    for (var from = 0; from < lines.length; from += length)
-      _Block(lines.sublist(from, math.min(from + length, lines.length))),
+    for (final part in lines.slices(length)) _Block([...part]),
   ];
 
   /// Returns whether a line has changed.
