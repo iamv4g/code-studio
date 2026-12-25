@@ -164,7 +164,7 @@ void _measureLines(String name, int count, String line, int column) {
     return result;
   });
 
-  // Folding does so after a pause in typing.
+  // Folding does so after a pause that follows an edit of whole lines.
   lines.setHiddenAreas(folds);
   run(
     'the same folds again',
