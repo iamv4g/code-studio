@@ -386,15 +386,12 @@ class _BracketCollector(
           :final child,
           :final closingBracket,
         ):
+          final closing = closingBracket?.bracketInfo;
           final colorize =
               !onlyColorizedBrackets ||
-              closingBracket == null ||
-              switch (closingBracket.bracketInfo) {
-                final ClosingBracketKind closing => closing.closesColorized(
-                  openingBracket.bracketInfo,
-                ),
-                _ => false,
-              };
+              closing == null ||
+              closing is ClosingBracketKind &&
+                  closing.closesColorized(openingBracket.bracketInfo);
           final type = _typeOf(openingBracket);
           final levelOfType = _levels[type];
 

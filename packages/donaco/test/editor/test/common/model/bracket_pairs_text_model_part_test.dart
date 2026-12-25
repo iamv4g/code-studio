@@ -287,6 +287,62 @@ void main() {
       check(brackets.getBracketPairsInRange(all), 5);
     });
 
+    // As upstream, a closing bracket that closes nothing is not found.
+    test('knows the last and the next bracket of each place', () {
+      final model = create(' begin ) (x\n(  \nend }\n)) {{}');
+      final brackets = model.bracketPairs;
+      const ranges = [
+        Range(1, 2, 1, 7),
+        Range(1, 10, 1, 11),
+        Range(2, 1, 2, 2),
+        Range(3, 1, 3, 4),
+        Range(4, 4, 4, 5),
+        Range(4, 5, 4, 6),
+        Range(4, 6, 4, 7),
+      ];
+      for (var line = 1; line <= model.lineCount; line++) {
+        for (var column = 1; column <= model.getLineMaxColumn(line); column++) {
+          final position = Position(line, column);
+          expect(
+            brackets.findPrevBracket(position)?.range,
+            ranges
+                .where((range) => range.startPosition.isBefore(position))
+                .lastOrNull,
+            reason: 'before $position',
+          );
+          expect(
+            brackets.findNextBracket(position)?.range,
+            ranges
+                .where((range) => position.isBefore(range.endPosition))
+                .firstOrNull,
+            reason: 'after $position',
+          );
+        }
+      }
+    });
+
+    test('finds the last bracket in any depth', () {
+      final model = create('${'(' * 100}${')' * 100}');
+      final brackets = model.bracketPairs;
+      for (var i = 0; i < 200; i++) {
+        final Position(:lineNumber, :column) = model.fullModelRange.endPosition;
+        // The place before the first closing bracket
+        final middle = Position(lineNumber, (column + 1) ~/ 2);
+        expect(
+          brackets.findPrevBracket(middle)?.range.endPosition,
+          middle,
+          reason: '${100 * (i + 1)} levels',
+        );
+        model.applyEdits([
+          .new(range: const Range(1, 1, 1, 1), text: '(' * 100),
+          .new(
+            range: Range(lineNumber, column, lineNumber, column),
+            text: ')' * 100,
+          ),
+        ]);
+      }
+    });
+
     test('finds an unmatched bracket in any depth', () {
       final model = create('${'(' * 100}}${')' * 100}');
       final brackets = model.bracketPairs;
