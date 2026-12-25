@@ -294,8 +294,8 @@ class _MonospaceLineBreaksComputer(
     var lineStart = 0;
     var lineEndPixels = _wrappingColumn * _halfwidthPixels;
 
-    // The last place where a break is good. 0 for none in this line.
-    var breakOffset = 0;
+    // The last place where a break is good, if this line has one.
+    int? breakOffset;
     var breakColumn = 0.0;
     var breakPixels = 0.0;
 
@@ -359,7 +359,8 @@ class _MonospaceLineBreaksComputer(
 
       // check if this character goes over the breaking width
       if (offset > 0 && (pixels + width > lineEndPixels || wrapsHere)) {
-        if (breakOffset == 0 || pixels + width - breakPixels > wrappedPixels) {
+        if (breakOffset == null ||
+            pixels + width - breakPixels > wrappedPixels) {
           // Cannot break at a good place, must break here
           breakOffset = offset;
           breakColumn = column;
@@ -372,7 +373,7 @@ class _MonospaceLineBreaksComputer(
           visibleColumns.add(breakColumn);
           lineStart = breakOffset;
           lineEndPixels = breakPixels + wrappedPixels;
-          breakOffset = 0;
+          breakOffset = null;
         }
       }
 
