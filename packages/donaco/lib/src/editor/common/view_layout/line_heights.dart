@@ -83,10 +83,8 @@ class LineHeightsManager(
 
   int get defaultLineHeight => _defaultLineHeight;
   set defaultLineHeight(int value) {
-    if (value != _defaultLineHeight) {
-      _defaultLineHeight = value;
-      _invalidate();
-    }
+    _defaultLineHeight = value;
+    _invalidate();
   }
 
   void _invalidate() {
