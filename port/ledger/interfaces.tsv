@@ -18,6 +18,10 @@ src/vs/base/common/cancellation.ts	CancellationToken	value	CancellationToken	A c
 src/vs/base/common/dataTransfer.ts	IDataTransferFile	contract	IDataTransferFile	The items of the browser and those of a test implement it. No file in scope reads id.
 src/vs/base/common/dataTransfer.ts	IDataTransferItem	contract	IDataTransferItem	The items of the browser and those of a test implement it. No file in scope reads id or value.
 src/vs/base/common/dataTransfer.ts	IReadonlyVSDataTransfer	contract	IReadonlyVSDataTransfer	What a provider sees of a VSDataTransfer, which comes later.
+src/vs/base/common/diff/diff.ts	IContinueProcessingPredicate	omitted		A function type in Dart.
+src/vs/base/common/diff/diff.ts	IDiffChange	omitted		DiffChange of diffChange.ts takes its place, the only class with these members.
+src/vs/base/common/diff/diff.ts	IDiffResult	value	DiffResult	A record.
+src/vs/base/common/diff/diff.ts	ISequence	value	DiffSequence	LcsDiff reads only the elements and what lines were before they were trimmed, so that one class holds them. Places in a text belong to the callers.
 src/vs/base/common/equals.ts	IEquatable	omitted		Only a method equals; in Dart that is `==`. Only thisEqualsC takes it, which is not ported.
 src/vs/base/common/errors.ts	ErrorListenerCallback	omitted		Only a call signature: the function type `ErrorListener`, which also gets the stack trace.
 src/vs/base/common/errors.ts	ErrorListenerUnbind	omitted		Only a call signature: `void Function()`.

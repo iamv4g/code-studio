@@ -911,8 +911,8 @@ class InlayHint._(
   /// What to change when the user takes the hint into the text.
   var List<TextReplacement>? textEdits,
   final InlayHintKind? kind,
-  final bool paddingLeft = false,
-  final bool paddingRight = false,
+  required final bool paddingLeft,
+  required final bool paddingRight,
 }) {
   new(
     Position position,
