@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../base/common/char_code.dart';
 import '../../../base/common/platform.dart';
 import '../../../base/common/strings.dart';
@@ -664,33 +666,64 @@ const _kLettersWithTwoForms =
 /// Finds the first of some [characters], each of one code unit.
 ///
 /// It keeps the next place of each, so that one that is rare is not searched
-/// for again after each place of a frequent one.
+/// for again after each place of a frequent one. It goes through the text part
+/// by part, so that one that is missing is not searched for in all of a long
+/// text when another one is near.
 class FirstOfCharacters(final List<String> characters) {
   // No text is so long. A larger number is slower with dart2js.
   static const _none = 0x3fffffff;
 
-  String _text = '';
+  static const _firstLength = 1024;
 
-  /// From where on the [_places] are the first ones in [_text].
+  String _text = '';
   int _start = 0;
 
-  /// The next place of each of the [characters], or [_none].
+  /// The part of [_text] that is searched, from [_partStart] to [_partEnd].
+  String _part = '';
+  int _partStart = 0;
+  int _partEnd = 0;
+
+  /// How long the next part is. Each is longer than the one before.
+  int _nextLength = _firstLength;
+
+  /// The next place of each of the [characters] in [_part], or [_none]. It is
+  /// not known if it is before the last start.
   final List<int> _places = .filled(characters.length, _none);
 
   /// The first place from [start] on, or null.
   int? firstIndexIn(String text, int start) {
-    if (start > text.length) {
-      return null;
+    if (start < _start || text != _text) {
+      _text = text;
+      _partEnd = 0;
+      _nextLength = _firstLength;
     }
-    final isKnown = text == _text && start >= _start;
-    _text = text;
     _start = start;
+    while (true) {
+      if (start < _partEnd) {
+        final first = _firstInPart(start - _partStart);
+        if (first != _none) {
+          return _partStart + first;
+        }
+        start = _partEnd;
+      }
+      if (start >= text.length) {
+        return null;
+      }
+      _partStart = start;
+      _partEnd = math.min(start + _nextLength, text.length);
+      _part = text.substring(_partStart, _partEnd);
+      _nextLength *= 4;
+      _places.fillRange(0, _places.length, -1);
+    }
+  }
+
+  int _firstInPart(int start) {
     var first = _none;
     // With `indexed` and `min` a match takes 1.4 times as long with dart2js.
     for (var i = 0; i < _places.length; i++) {
       var place = _places[i];
-      if (!isKnown || place < start) {
-        place = text.indexOf(characters[i], start);
+      if (place < start) {
+        place = _part.indexOf(characters[i], start);
         if (place < 0) {
           place = _none;
         }
@@ -700,7 +733,7 @@ class FirstOfCharacters(final List<String> characters) {
         first = place;
       }
     }
-    return first == _none ? null : first;
+    return first;
   }
 }
 
@@ -757,7 +790,7 @@ class _CharacterSearch(
     });
   }
 
-  /// With dart2js the loop of [firstIndexIn] takes up to 80 times as long as
+  /// With dart2js the loop of [firstIndexIn] takes up to 86 times as long as
   /// this. On the VM `indexOf` is such a loop too, and would go through the text
   /// once for each form.
   final FirstOfCharacters? _forms = kIsDart2js
@@ -935,10 +968,19 @@ class _Matches(final Searcher _searcher, final String _text, final int _start)
 class _MatchIterator(final Searcher _searcher, final String _text)
     implements Iterator<Match> {
   Match? _current;
+  bool _isAtEnd = false;
 
   @override
   Match get current => _current!;
 
   @override
-  bool moveNext() => (_current = _searcher.next(_text)) != null;
+  bool moveNext() {
+    // The searcher begins again after the last match.
+    if (_isAtEnd) {
+      return false;
+    }
+    _current = _searcher.next(_text);
+    _isAtEnd = _current == null;
+    return !_isAtEnd;
+  }
 }

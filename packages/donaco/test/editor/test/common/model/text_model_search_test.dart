@@ -1654,8 +1654,11 @@ void main() {
       test('also with FirstOfCharacters, which the web uses', () {
         final random = Random(1);
         String randomText() => [
-          for (var i = random.nextInt(12); i > 0; i--)
+          for (var i = random.nextInt(12); i > 0; i--) ...[
             'aAbB-đ'[random.nextInt(6)],
+            // A long text is searched part by part.
+            if (random.nextInt(40) == 0) '-' * random.nextInt(9000),
+          ],
         ].join();
         for (final characters in [
           ['a'],
@@ -1683,11 +1686,24 @@ void main() {
                 text = randomText();
               case 2:
                 // Back, or behind the end
-                start = random.nextInt(14);
+                start = random.nextInt(text.length + 3);
               default:
                 start = expected == null ? 0 : expected + 1;
             }
           }
+        }
+      });
+
+      test('ends once, also when it is asked again', () {
+        for (final pattern in ['a', 'ab']) {
+          final iterator = Searcher(
+            null,
+            RegExp(pattern, unicode: true),
+          ).matchesIn('ab-ab').iterator;
+          expect(
+            [for (var i = 0; i < 5; i++) iterator.moveNext()],
+            [true, true, false, false, false],
+          );
         }
       });
 
