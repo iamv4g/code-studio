@@ -19,6 +19,7 @@ import 'scenarios/cursor_typing.dart';
 import 'scenarios/cursor_words.dart';
 import 'scenarios/cursors.dart';
 import 'scenarios/debounce.dart';
+import 'scenarios/diff_algorithms.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/edit_stack.dart';
 import 'scenarios/editor_layout.dart';
@@ -34,6 +35,7 @@ import 'scenarios/line_breaks.dart';
 import 'scenarios/line_edit.dart';
 import 'scenarios/line_projection.dart';
 import 'scenarios/line_range.dart';
+import 'scenarios/line_range_mapping.dart';
 import 'scenarios/line_tokens.dart';
 import 'scenarios/lines_layout.dart';
 import 'scenarios/linked_list.dart';
@@ -105,6 +107,7 @@ const scenarios = <Scenario>[
   IndentationScenario(),
   CursorsScenario(),
   DebounceScenario(),
+  DiffAlgorithmsScenario(),
   EditOperationScenario(),
   EditStackScenario(),
   EditorLayoutScenario(),
@@ -121,6 +124,7 @@ const scenarios = <Scenario>[
   LineEditScenario(),
   LineProjectionScenario(),
   LinesLayoutScenario(),
+  LineRangeMappingScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
   LinkedListScenario(),

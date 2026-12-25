@@ -157,6 +157,11 @@ src/vs/editor/common/cursorCommon.ts	IColumnSelectData	value	ColumnSelectData
 src/vs/editor/common/cursorCommon.ts	ICursorSimpleModel	contract	ICursorSimpleModel	
 src/vs/editor/common/cursorEvents.ts	ICursorPositionChangedEvent	value	CursorPositionChangedEvent	
 src/vs/editor/common/cursorEvents.ts	ICursorSelectionChangedEvent	value	CursorSelectionChangedEvent	
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	IDiffAlgorithm	omitted		Nothing uses it as a type. Its two classes have one method and no state, and are functions.
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	ISequence	contract	ISequence	
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	ITimeout	contract	ITimeout	
+src/vs/editor/common/diff/linesDiffComputer.ts	ILinesDiffComputer	contract	ILinesDiffComputer	
+src/vs/editor/common/diff/linesDiffComputer.ts	ILinesDiffComputerOptions	value	LinesDiffComputerOptions	Only data that the callers make as object literals; no class implements it.
 src/vs/editor/common/editorCommon.ts	CompositionTypePayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
 src/vs/editor/common/editorCommon.ts	ICodeEditorViewState	omitted		Belongs to a part of editorCommon.ts that is not ported yet: the editor with its actions, contributions and states.
 src/vs/editor/common/editorCommon.ts	ICommand	contract	ICommand	

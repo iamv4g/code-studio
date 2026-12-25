@@ -18,6 +18,7 @@ import { cursorTyping } from './cursorTyping.js';
 import { cursorDelete, cursorWords } from './cursorWords.js';
 import { cursors } from './cursors.js';
 import { debounce } from './debounce.js';
+import { diffAlgorithms } from './diffAlgorithms.js';
 import { editOperation } from './editOperation.js';
 import { editStack } from './editStack.js';
 import { editorLayout } from './editorLayout.js';
@@ -33,6 +34,7 @@ import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
 import { lineProjection } from './lineProjection.js';
 import { linesLayout } from './linesLayout.js';
+import { lineRangeMapping } from './lineRangeMapping.js';
 import { lineRange } from './lineRange.js';
 import { lineTokens } from './lineTokens.js';
 import { linkedList } from './linkedList.js';
@@ -104,6 +106,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	indentation,
 	cursors,
 	debounce,
+	diffAlgorithms,
 	editOperation,
 	editStack,
 	editorLayout,
@@ -121,6 +124,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	lineProjection,
 	linesLayout,
 	lineRange,
+	lineRangeMapping,
 	lineTokens,
 	linkedList,
 	liveMap,
