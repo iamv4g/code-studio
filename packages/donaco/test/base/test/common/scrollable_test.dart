@@ -165,6 +165,7 @@ void main() {
           (double.nan, 0.0),
           (double.infinity, 900.0),
           (3e9, 900.0),
+          (-3e9, 0.0),
           (double.negativeInfinity, 0.0),
         ]) {
           scrollable.setScrollPositionNow(scrollTop: 100);
@@ -216,6 +217,49 @@ void main() {
       expect(events, [(175.0, true), (200.0, true)]);
       expect(scrollable.hasPendingScrollAnimation, isFalse);
       expect(frames.length, 0);
+    });
+
+    test('the last step ends steps that its listener begins', () {
+      var isFirst = true;
+      store.add(
+        scrollable.onScroll.listen((_) {
+          if (isFirst) {
+            isFirst = false;
+            scrollable.setScrollPositionSmooth(scrollTop: 400);
+          }
+        }),
+      );
+      scrollable.setScrollPositionSmooth(scrollTop: 200);
+      frames.pass(100);
+      expect(scrollable.state.scrollTop, 200);
+      expect(scrollable.hasPendingScrollAnimation, isFalse);
+      expect(frames.length, 0);
+    });
+
+    test('takes the time of the system in milliseconds', () async {
+      // The first would be at its end after 20 ms if it counted microseconds.
+      for (final (duration, wait, isAtEnd) in [
+        (10000, 20, false),
+        (20, 50, true),
+      ]) {
+        final scrollable =
+            store.add(
+                Scrollable(
+                  forceIntegerValues: true,
+                  smoothScrollDuration: duration,
+                  scheduleAtNextAnimationFrame: frames.schedule,
+                ),
+              )
+              ..setScrollDimensions(
+                height: 100,
+                scrollHeight: 1000,
+                useRawScrollPositions: false,
+              )
+              ..setScrollPositionSmooth(scrollTop: 900);
+        await Future<void>.delayed(Duration(milliseconds: wait));
+        frames.pass(0);
+        expect(scrollable.state.scrollTop, isAtEnd ? 900 : lessThan(900));
+      }
     });
 
     test('goes at once without a duration', () {

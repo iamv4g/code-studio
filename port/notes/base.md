@@ -149,8 +149,8 @@ Decided on 2026-12-23: our own classes with the algorithm of upstream, not a `St
 
 ## Scrolling (`scrollable.ts`)
 
-- **A position behind the end is the end, however large it is.** Upstream cuts it to 32 bits with whole numbers, so that infinity and 3000000000 are the start.
-- **A listener that begins new steps during a step waits for one picture.** Upstream then waits twice and takes two steps for the next one. The scenario `scrollable` takes the first away from upstream.
+- **A position behind the end is the end and one before the start is the start, however far away it is.** Upstream cuts it to 32 bits with whole numbers, so that infinity and 3000000000 are the start and -3000000000 is the end.
+- **A listener that begins new steps during a step waits for one picture.** Upstream then waits twice, and takes two steps for each picture until the end. The scenario `scrollable` takes the first away from upstream. As in upstream, the last step ends also those that its listener begins.
 
 ## URI, path and color
 
