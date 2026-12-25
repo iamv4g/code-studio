@@ -266,22 +266,22 @@ src/vs/editor/common/cursor/cursorWordOperations.ts	donaco	verified	868	packages
 src/vs/editor/common/cursor/oneCursor.ts	donaco	verified	165	packages/donaco/lib/src/editor/common/cursor/one_cursor.dart	packages/donaco/test/editor/test/browser/controller/cursor_test.dart;packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursorMoveCommand.test.ts tests it through the commands, and cursor.test.ts tests it through the controller
 src/vs/editor/common/cursorCommon.ts	donaco	verified	436	packages/donaco/lib/src/editor/common/cursor_common.dart	packages/donaco/test/editor/test/browser/controller/cursor_test.dart;packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	No upstream test covers it alone; cursorMoveCommand.test.ts tests it through the commands, and cursor.test.ts tests it through the controller
 src/vs/editor/common/cursorEvents.ts	donaco	verified	95	packages/donaco/lib/src/editor/common/cursor_events.dart	packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	Only data. cursor.ts makes the events
-src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	donaco	todo	208			
-src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/dynamicProgrammingDiffing.ts	donaco	todo	107			
-src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/myersDiffAlgorithm.ts	donaco	todo	176			
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.ts	donaco	verified	208	packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/algorithms/diff_algorithm.dart	packages/donaco/test/editor/test/common/diff/diff_algorithms_test.dart	
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/dynamicProgrammingDiffing.ts	donaco	verified	107	packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/algorithms/dynamic_programming_diffing.dart	packages/donaco/test/editor/test/common/diff/diff_algorithms_test.dart	
+src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/myersDiffAlgorithm.ts	donaco	verified	176	packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart	packages/donaco/test/editor/test/common/diff/diff_algorithms_test.dart	
 src/vs/editor/common/diff/defaultLinesDiffComputer/computeMovedLines.ts	donaco	todo	329			
 src/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.ts	donaco	todo	293			
 src/vs/editor/common/diff/defaultLinesDiffComputer/heuristicSequenceOptimizations.ts	donaco	todo	473			
-src/vs/editor/common/diff/defaultLinesDiffComputer/lineSequence.ts	donaco	todo	45			
+src/vs/editor/common/diff/defaultLinesDiffComputer/lineSequence.ts	donaco	verified	45	packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/line_sequence.dart	packages/donaco/test/editor/test/common/diff/diff_algorithms_test.dart	
 src/vs/editor/common/diff/defaultLinesDiffComputer/linesSliceCharSequence.ts	donaco	todo	246			
-src/vs/editor/common/diff/defaultLinesDiffComputer/utils.ts	donaco	todo	74			
+src/vs/editor/common/diff/defaultLinesDiffComputer/utils.ts	donaco	verified	74	packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/utils.dart	packages/donaco/test/editor/test/common/diff/diff_algorithms_test.dart	
 src/vs/editor/common/diff/documentDiffProvider.ts	donaco	todo	103			
 src/vs/editor/common/diff/externalLinesDiffComputer.ts	donaco	todo	149			
 src/vs/editor/common/diff/legacyLinesDiffComputer.ts	donaco	todo	691			
-src/vs/editor/common/diff/linesDiffComputer.ts	donaco	todo	59			
+src/vs/editor/common/diff/linesDiffComputer.ts	donaco	verified	59	packages/donaco/lib/src/editor/common/diff/lines_diff_computer.dart	packages/donaco/test/editor/test/common/diff/range_mapping_test.dart	
 src/vs/editor/common/diff/linesDiffComputers.ts	donaco	todo	16			
 src/vs/editor/common/diff/linesDiffWithFallback.ts	donaco	todo	71			
-src/vs/editor/common/diff/rangeMapping.ts	donaco	todo	428			
+src/vs/editor/common/diff/rangeMapping.ts	donaco	verified	428	packages/donaco/lib/src/editor/common/diff/range_mapping.dart	packages/donaco/test/editor/test/common/diff/range_mapping_test.dart	
 src/vs/editor/common/diff/verifyLinesDiff.ts	donaco	todo	35			
 src/vs/editor/common/editorAction.ts	donaco	todo	33			
 src/vs/editor/common/editorCommon.ts	donaco	partial	783	packages/donaco/lib/src/editor/common/editor_common.dart	packages/donaco/test/editor/test/common/cursor/command_executor_test.dart;packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	Only ICommand with what it uses, ScrollType and the sources of a change. Open: the rest, for the units that need it

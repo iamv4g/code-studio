@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import '../../../core/ranges/offset_range.dart';
 import 'diff_algorithm.dart';
 
-const _skipFirst = 1;
-const _skipSecond = 2;
-const _align = 3;
+const _kSkipFirst = 1;
+const _kSkipSecond = 2;
+const _kAlign = 3;
 
 /// A O(MN) diffing algorithm that supports a score function.
 ///
@@ -60,13 +60,13 @@ DiffAlgorithmResult computeDynamicProgrammingDiff(
       }
       if (score >= horizontalScore && score >= verticalScore) {
         // Prefer diagonals
-        direction = _align;
+        direction = _kAlign;
         length = diagonalLength + 1;
       } else if (horizontalScore >= verticalScore) {
-        direction = _skipFirst;
+        direction = _kSkipFirst;
         score = horizontalScore;
       } else {
-        direction = _skipSecond;
+        direction = _kSkipSecond;
         score = verticalScore;
       }
       directions[row + s2] = direction;
@@ -98,11 +98,11 @@ DiffAlgorithmResult computeDynamicProgrammingDiff(
   var s2 = length2 - 1;
   while (s1 >= 0 && s2 >= 0) {
     switch (directions[s1 * length2 + s2]) {
-      case _align:
+      case _kAlign:
         reportAligned(s1, s2);
         s1--;
         s2--;
-      case _skipFirst:
+      case _kSkipFirst:
         s1--;
       default:
         s2--;
