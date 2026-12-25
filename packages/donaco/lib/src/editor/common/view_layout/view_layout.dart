@@ -253,11 +253,12 @@ class ViewLayout(
           : _maxLineWidth;
     }
     final extraSpace = _options.get(.scrollBeyondLastColumn) * characterWidth;
-    return [
-      _maxLineWidth + extraSpace + layoutInfo.verticalScrollbarWidth,
-      _lines.whitespaceMinWidth.toDouble(),
-      _overlayWidgetsMinWidth,
-    ].reduce(math.max);
+    final linesWidth =
+        _maxLineWidth + extraSpace + layoutInfo.verticalScrollbarWidth;
+    return math.max(
+      linesWidth,
+      math.max(_lines.whitespaceMinWidth.toDouble(), _overlayWidgetsMinWidth),
+    );
   }
 
   /// The width of the longest line that was measured.
