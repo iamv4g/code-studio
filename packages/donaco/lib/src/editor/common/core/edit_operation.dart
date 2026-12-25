@@ -42,3 +42,15 @@ class const SingleEditOperation({
   const new replaceMove(Range range, String? text)
     : this(range: range, text: text, forceMoveMarkers: true);
 }
+
+extension TrackedEditOperation on SingleEditOperation {
+  /// The same operation with [isTracked].
+  SingleEditOperation asTracked() => .new(
+    range: range,
+    text: text,
+    forceMoveMarkers: forceMoveMarkers,
+    identifier: identifier,
+    isAutoWhitespaceEdit: isAutoWhitespaceEdit,
+    isTracked: true,
+  );
+}

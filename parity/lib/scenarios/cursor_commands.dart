@@ -368,6 +368,9 @@ class _View(
   List<Range> get cursorAutoClosedCharacters => const [];
 
   @override
+  EditOperationType prevEditOperationType = .other;
+
+  @override
   void revealPosition(Position position, {bool smooth = false}) {}
 
   @override

@@ -64,6 +64,10 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   /// The closing characters that the editor has typed.
   List<Range> get cursorAutoClosedCharacters;
 
+  /// What the last edit of the cursors was, which decides where a step to undo
+  /// ends.
+  abstract EditOperationType prevEditOperationType;
+
   /// Scrolls to a position of the text.
   void revealPosition(Position position, {bool smooth});
 

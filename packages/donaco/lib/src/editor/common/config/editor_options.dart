@@ -108,6 +108,11 @@ enum EditorOption<T> {
   multiCursorLimit<int>(_IntOption(10000, minimum: 1, maximum: 100000)),
   overtypeOnPaste<bool>(_BoolOption(true)),
   readOnly<bool>(_BoolOption(false)),
+
+  /// Whether Tab goes to the next part of the application instead of being
+  /// typed. Upstream also has a command for it, for all editors at once, which
+  /// here is left to the application.
+  tabFocusMode<bool>(_BoolOption(false)),
   trimWhitespaceOnDelete<bool>(_BoolOption(false)),
   useTabStops<bool>(_BoolOption(true)),
   wordSegmenterLocales<List<String>>(_WordSegmenterLocales()),
@@ -322,6 +327,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     int? multiCursorLimit,
     bool? overtypeOnPaste,
     bool? readOnly,
+    bool? tabFocusMode,
     bool? trimWhitespaceOnDelete,
     bool? useTabStops,
     List<String>? wordSegmenterLocales,
@@ -343,6 +349,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .multiCursorLimit: ?multiCursorLimit,
          .overtypeOnPaste: ?overtypeOnPaste,
          .readOnly: ?readOnly,
+         .tabFocusMode: ?tabFocusMode,
          .trimWhitespaceOnDelete: ?trimWhitespaceOnDelete,
          .useTabStops: ?useTabStops,
          .wordSegmenterLocales: ?wordSegmenterLocales,

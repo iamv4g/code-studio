@@ -236,9 +236,7 @@ class const CompositionOutcome({
   required final int deletedSelectionStart,
   required final int deletedSelectionEnd,
 
-  /// The text that is there now, and what of it is selected.
+  /// The text that is there now.
   required final String insertedText,
-  required final int insertedSelectionStart,
-  required final int insertedSelectionEnd,
   required final Range insertedTextRange,
 });

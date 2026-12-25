@@ -17,7 +17,7 @@ import 'indentation.dart';
 
 /// The languages, with the rules for lines of [indentationLanguages].
 /// `parity/upstream/cursorTyping.ts` has the same.
-final _languages = [
+final typingLanguages = [
   LanguageConfiguration(
     comments: const CommentRule(
       lineComment: .new(comment: '//'),
@@ -300,7 +300,7 @@ class CursorTypingScenario extends Scenario {
 class _Run(final Map<String, Object?> input) {
   late final _service = TwoLanguages([
     for (final index in input['languages']! as List<Object?>)
-      _languages[index! as int],
+      typingLanguages[index! as int],
   ]);
   late final TextModel model = createModel(
     (input['lines']! as List<Object?>).join('\n'),
@@ -497,8 +497,6 @@ class _Run(final Map<String, Object?> input) {
                     deletedSelectionEnd:
                         deleted[i].length - (outcome == 3 ? 1 : 0),
                     insertedText: outcome == 4 && i > 0 ? '$text ' : text,
-                    insertedSelectionStart: text.length,
-                    insertedSelectionEnd: text.length,
                     insertedTextRange: Range.fromPositions(
                       selection.position.delta(0, -text.length),
                       selection.position,

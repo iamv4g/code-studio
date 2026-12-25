@@ -3,6 +3,7 @@
 import 'package:donaco/src/editor/common/core/edit_operation.dart';
 import 'package:donaco/src/editor/common/core/position.dart';
 import 'package:donaco/src/editor/common/core/range.dart';
+import 'package:donaco/src/editor/common/model.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -22,6 +23,23 @@ void main() {
     expect(operation.forceMoveMarkers, isNull);
     expect(operation.isAutoWhitespaceEdit, isFalse);
     expect(operation.isTracked, isFalse);
+  });
+
+  test('asTracked changes nothing else', () {
+    const identifier = SingleEditOperationIdentifier(1, 2);
+    final operation = const SingleEditOperation(
+      range: range,
+      text: 'text',
+      forceMoveMarkers: true,
+      identifier: identifier,
+      isAutoWhitespaceEdit: true,
+    ).asTracked();
+    expect(operation.isTracked, isTrue);
+    expect(operation.range, same(range));
+    expect(operation.text, 'text');
+    expect(operation.forceMoveMarkers, isTrue);
+    expect(operation.identifier, same(identifier));
+    expect(operation.isAutoWhitespaceEdit, isTrue);
   });
 
   test('only replaceMove moves markers', () {

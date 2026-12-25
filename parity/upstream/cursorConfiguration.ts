@@ -9,7 +9,7 @@ import { computeOptions, createConfigurations, createModel, EditorOption } from 
 const settable = [
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
 	'autoIndent', 'autoSurround', 'columnSelection', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
-	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'readOnly',
+	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'readOnly', 'tabFocusMode',
 	'trimWhitespaceOnDelete', 'useTabStops', 'wordSegmenterLocales', 'wordSeparators',
 ] as const;
 const ported = [...settable, 'fontInfo', 'layoutInfo'] as const;

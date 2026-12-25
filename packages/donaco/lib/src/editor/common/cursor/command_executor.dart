@@ -66,7 +66,7 @@ List<Selection>? _execute(
   ];
   if (isTracked && remaining.isNotEmpty) {
     // One is enough to tell the model.
-    remaining.first = _asTracked(remaining.first);
+    remaining.first = remaining.first.asTracked();
   }
 
   // The history gets them without those of the losing cursors too, so that redo
@@ -101,15 +101,6 @@ List<Selection>? _execute(
           if (!losers.contains(i)) selection,
       ];
 }
-
-SingleEditOperation _asTracked(SingleEditOperation operation) => .new(
-  range: operation.range,
-  text: operation.text,
-  forceMoveMarkers: operation.forceMoveMarkers,
-  identifier: operation.identifier,
-  isAutoWhitespaceEdit: operation.isAutoWhitespaceEdit,
-  isTracked: true,
-);
 
 /// The cursors whose operations overlap those of a cursor before them.
 Set<int> _findLosers(List<SingleEditOperation> operations) {

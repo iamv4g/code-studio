@@ -86,7 +86,7 @@ export function computeOptions(settings: Record<string, unknown>, { height = 100
 	const environment = {
 		memory: null, outerWidth: 100, outerHeight: height, fontInfo: createFontInfo(lineHeight), extraEditorClassName: '',
 		isDominatedByLongLines: false, viewLineCount: 1, lineNumbersDigitCount: 1, emptySelectionClipboard,
-		pixelRatio: 1, tabFocusMode: false, inputMode: 'insert' as const, accessibilitySupport: 0,
+		pixelRatio: 1, tabFocusMode: validated[EditorOption.tabFocusMode] as boolean, inputMode: 'insert' as const, accessibilitySupport: 0,
 		glyphMarginDecorationLaneCount: 1, editContextSupported: true,
 	};
 	for (const option of editorOptionsRegistry) {
@@ -111,7 +111,7 @@ export class WrappedView implements ICursorSimpleModel, ICoordinatesConverter {
 	/** The line of the text and the offsets in it of each line of the view. */
 	private lines: [number, number, number][] = [];
 
-	constructor(private readonly model: ITextModel, private readonly width: number, private readonly indent: number, private readonly hasInjectedText = false) {
+	constructor(private readonly model: ITextModel, public width: number, private readonly indent: number, private readonly hasInjectedText = false) {
 		this.update();
 	}
 

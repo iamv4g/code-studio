@@ -1,6 +1,8 @@
 // Upstream: src/vs/editor/contrib/wordOperations/test/browser/wordOperations.test.ts
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/core_commands.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
+import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/contrib/word_operations/browser/word_operations.dart';
 import 'package:test/test.dart';
@@ -272,8 +274,29 @@ void main() {
     );
   });
 
-  // 'issue #51275 - cursorWordStartLeft does not push undo/redo stack element'
-  // types text. It comes with cursor.ts.
+  test(
+    'issue #51275 - cursorWordStartLeft does not push undo/redo stack element',
+    () {
+      void type(TestCodeEditor editor, String text) {
+        for (final char in text.split('')) {
+          editor.viewModel.type(char, kKeyboardSource);
+        }
+      }
+
+      withTestCodeEditor('', (editor) {
+        type(editor, 'foo bar baz');
+        expect(editor.value, 'foo bar baz');
+
+        cursorWordStartLeft(editor);
+        cursorWordStartLeft(editor);
+        type(editor, 'q');
+        expect(editor.value, 'foo qbar baz');
+
+        CoreEditingCommands.undo.execute(editor);
+        expect(editor.value, 'foo bar baz');
+      });
+    },
+  );
 
   test('cursorWordEndLeft', () {
     _expectStops(
