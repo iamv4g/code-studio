@@ -16,7 +16,7 @@ sealed class const ModelLineProjection(
     ModelLineProjectionData? projectionData, {
     bool isVisible = true,
   }) => switch (projectionData) {
-    null when isVisible => const _IdentityLineProjection(),
+    null when isVisible => VisibleLineProjection.identity,
     null => const HiddenLineProjection._(null),
     final data when isVisible => _WrappedLineProjection(data),
     final data => HiddenLineProjection._(data),
@@ -48,6 +48,9 @@ class const HiddenLineProjection._(super.projectionData)
 /// An `outputLineIndex` counts its lines in the view from 0.
 sealed class const VisibleLineProjection(super.projectionData)
     extends ModelLineProjection {
+  /// A line that is shown as it is.
+  static const VisibleLineProjection identity = _IdentityLineProjection();
+
   @override
   bool get isVisible => true;
 
