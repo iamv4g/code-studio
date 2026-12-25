@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_base.dart';
@@ -336,6 +338,170 @@ void main() {
       expect(tree.getLinesRawContent(), 'ab\r\n');
       expect(tree.lineCount, 2);
       expect(_pieceLengths(tree), everyElement(isPositive));
+    });
+  });
+
+  group('PieceTreeBase.getLineContent of a long line, not in upstream:', () {
+    // Each character is another one than those near it, so that a block at a
+    // wrong place is noticed.
+    String longText(int length, {int seed = 0}) => String.fromCharCodes([
+      for (var i = 0; i < length; i++) 0x21 + (i * 7 + i ~/ 90 + seed) % 90,
+    ]);
+
+    test('is right after each of many edits', () {
+      for (var seed = 0; seed < 12; seed++) {
+        final random = Random(seed);
+        final wide = seed.isOdd ? '\u1ed5' : '';
+        var eol = seed % 3 == 0 ? '\r\n' : '\n';
+        var text =
+            'a$eol${longText(9000, seed: seed)}$wide${longText(6000)}$eol'
+            '${longText(12000, seed: seed + 1)}${eol}b';
+        final cut = 7000 + random.nextInt(3000);
+        final tree = _tree([
+          text.substring(0, cut),
+          text.substring(cut),
+        ], eol: eol);
+
+        void check(String reason) {
+          final lines = text.split(eol);
+          expect(tree.lineCount, lines.length, reason: reason);
+          // Not always in the same order, and sometimes only one of them
+          final numbers = [for (var i = 1; i <= lines.length; i++) i];
+          for (final line in numbers..shuffle(random)) {
+            if (random.nextInt(4) > 0) {
+              expect(
+                tree.getLineContent(line) == lines[line - 1],
+                isTrue,
+                reason: '$reason, line $line',
+              );
+            }
+          }
+        }
+
+        check('at first');
+        var place = 5000;
+        for (var step = 0; step < 120; step++) {
+          // Most edits are near the last one, as those of a user.
+          place = random.nextInt(5) == 0
+              ? random.nextInt(text.length + 1)
+              : (place + random.nextInt(7) - 3).clamp(0, text.length);
+          final inserted = switch (random.nextInt(12)) {
+            0 => eol,
+            1 => longText(5000, seed: step),
+            2 => '',
+            _ => 'x$step',
+          };
+          var end = (place + random.nextInt(3)).clamp(0, text.length);
+          if (random.nextInt(20) == 0) {
+            end = (place + 3000).clamp(0, text.length);
+          }
+          if (eol == '\r\n') {
+            // The text model never divides a line ending.
+            bool isInside(int offset) => text.startsWith(eol, offset - 1);
+            if (place > 0 && isInside(place)) place--;
+            if (end > 0 && isInside(end)) end++;
+          }
+          tree
+            ..delete(place, end - place)
+            ..insert(place, inserted, eolNormalized: true);
+          text = text.replaceRange(place, end, inserted);
+          check('$seed, step $step');
+          if (step == 60) {
+            final other = eol == '\n' ? '\r\n' : '\n';
+            tree.setEol(other);
+            text = text.replaceAll(eol, other);
+            eol = other;
+            check('$seed, other line endings');
+            place = place.clamp(0, text.length);
+          }
+        }
+      }
+    });
+
+    test('keeps the blocks of long lines', testOn: 'vm', () {
+      final line = longText(9000);
+      PieceTreeBase edited(int length, int place) {
+        final tree = _tree(['a\n${longText(length)}\n$line\nb']);
+        expect(tree.getLineContent(2), hasLength(length));
+        expect(tree.keptBlockCount, 0, reason: 'a line in one piece');
+        // The line starts at 2, so that a part before the place starts there.
+        tree
+          ..insert(place + 2, 'x')
+          ..getLineContent(2);
+        return tree;
+      }
+
+      final tree = edited(9000, 4500);
+      // 1024 to 4096 and 5120 to 8192
+      expect(tree.keptBlockCount, 3 + 3);
+      tree
+        ..insert(4503, 'y')
+        ..getLineContent(2);
+      expect(tree.keptBlockCount, 3 + 3);
+      tree.getLineContent(1);
+      expect(tree.keptBlockCount, 3 + 3, reason: 'a short line');
+      tree
+        ..insert(9000 + 5 + 2000, 'z')
+        ..getLineContent(3);
+      // 11264 to 17408, only from the part after the place
+      expect(tree.keptBlockCount, 6 + 6, reason: 'another line too');
+      tree.setEol('\r\n');
+      expect(tree.keptBlockCount, 0, reason: 'another text');
+
+      // A line in two chunks: one that is used as a whole needs no blocks, and
+      // those of both are kept.
+      final inTwo = _tree([line, line])
+        ..insert(4096, 'x')
+        ..getLineContent(1);
+      expect(inTwo.keptBlockCount, 4 + 4);
+      inTwo
+        ..insert(9000 + 1 + 4096, 'y')
+        ..getLineContent(1);
+      expect(inTwo.keptBlockCount, 2 * (4 + 4));
+
+      expect(edited(4096 + 10, 4096).keptBlockCount, 3);
+      expect(edited(4096 + 10, 4095).keptBlockCount, 0, reason: 'short part');
+    });
+
+    test('keeps no more blocks than the limit', testOn: 'vm', () {
+      const longest = 512 * 1024;
+      PieceTreeBase edited(int first, int second) =>
+          _tree(['a\n', longText(first + second), '\nb'])
+            ..insert(first + 2, 'x')
+            ..getLineContent(2);
+      final tree = edited(longest, longest);
+      expect(tree.keptBlockCount, 1024);
+      tree
+        ..insert(longest + 3, 'y')
+        ..getLineContent(2);
+      expect(tree.keptBlockCount, 1024, reason: 'the same blocks');
+
+      expect(edited(longest + 1, longest).keptBlockCount, 511);
+      expect(edited(longest, longest + 1).keptBlockCount, 512);
+
+      // Two long lines need some blocks more than the limit.
+      final two = _tree([
+        '${longText(longest)}\n${longText(longest)}\n${longText(20000)}',
+        '\nb',
+      ]);
+      for (final line in [3, 2, 1]) {
+        two
+          ..insert(two.getOffsetAt(line, 5000), 'x')
+          ..getLineContent(line);
+      }
+      expect(two.keptBlockCount, inInclusiveRange(1, 30));
+    });
+
+    test('is right with more text than the blocks may have', () {
+      const length = 2500000;
+      var line = longText(length);
+      final tree = _tree(['a\n$line\nb']);
+      // Parts below and above the limit of 1024 blocks, together above it
+      for (final place in [1000000, 1000001, 1700000, 500, length - 500]) {
+        tree.insert(place + 2, 'x');
+        line = line.replaceRange(place, place, 'x');
+        expect(tree.getLineContent(2) == line, isTrue, reason: '$place');
+      }
     });
   });
 

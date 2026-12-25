@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import '../../../../base/common/char_code.dart';
+import '../../../../base/common/platform.dart';
 import '../../../../base/common/strings.dart';
 import '../../core/position.dart';
 import '../../core/range.dart';
@@ -297,6 +300,77 @@ class _ChangeBuffer extends _Buffer {
   }
 }
 
+/// The text of long lines in blocks, to join a line again after an edit.
+///
+/// The VM cuts a text of ASCII character by character, which takes about ten
+/// times as long as to join texts. An edit changes only what is between two
+/// blocks. The text of a chunk never changes, so that a block stays right.
+class _LineBlocks {
+  static const _blockBits = 10;
+  static const _blockLength = 1 << _blockBits;
+
+  /// With less the blocks gain little.
+  static const _minLength = 4 * _blockLength;
+
+  /// When there are so many, all go.
+  static const _maxCount = 1 << 10;
+
+  /// With more the gain is small and the first edit takes longer. The two parts
+  /// of a line that is edited in the middle have a place together.
+  static const _maxLength = _maxCount * _blockLength ~/ 2;
+
+  final Map<TextChunk, List<String?>> _blocks = .identity();
+
+  /// How many blocks there are. The tree calls [forget] before it reads a line.
+  late int count;
+
+  /// The same as [count], but counted, for the tests.
+  int get keptCount =>
+      _blocks.values.expand((blocks) => blocks.nonNulls).length;
+
+  void forget() {
+    _blocks.clear();
+    count = 0;
+  }
+
+  List<String?> _blocksOf(TextChunk chunk) =>
+      _blocks[chunk] ??= .filled(chunk.length >> _blockBits, null);
+
+  /// Adds the text of [buffer] from [start] to [end], which is a part of a line,
+  /// to [result].
+  void write(StringBuffer result, _Buffer buffer, int start, int end) {
+    final length = end - start;
+    if (kIsDart2js ||
+        buffer is! TextChunk ||
+        length < _minLength ||
+        length > _maxLength ||
+        // The VM does not copy the whole text.
+        length == buffer.length) {
+      result.write(buffer.substring(start, end));
+      return;
+    }
+    var blocks = _blocksOf(buffer);
+    // The start of the next block, or of this one if the part starts there
+    var from = (start + _blockLength - 1) >> _blockBits << _blockBits;
+    result.write(buffer.substring(start, from));
+    for (; from + _blockLength <= end; from += _blockLength) {
+      final index = from >> _blockBits;
+      var block = blocks[index];
+      if (block == null) {
+        if (count == _maxCount) {
+          forget();
+          blocks = _blocksOf(buffer);
+        }
+        block = buffer.substring(from, from + _blockLength);
+        blocks[index] = block;
+        count++;
+      }
+      result.write(block);
+    }
+    result.write(buffer.substring(from, end));
+  }
+}
+
 /// Readonly snapshot for piece tree.
 ///
 /// The pieces are immutable and the buffers only grow, so that it keeps its text
@@ -367,6 +441,12 @@ class PieceTreeBase {
   /// Upstream has a list, but never more than one entry.
   _CacheEntry? _searchCache;
 
+  final _LineBlocks _lineBlocks = _LineBlocks();
+
+  /// How many blocks of 1024 characters are kept for long lines.
+  @visibleForTesting
+  int get keptBlockCount => _lineBlocks.keptCount;
+
   /// The line that was read last, or null after a change of the text.
   int? _lastVisitedLineNumber;
   String _lastVisitedLine = '';
@@ -396,6 +476,7 @@ class PieceTreeBase {
     }
 
     _searchCache = null;
+    _lineBlocks.forget();
     _forgetLastVisitedLine();
     _computeBufferMetadata();
   }
@@ -1396,18 +1477,35 @@ class PieceTreeBase {
     }
 
     // The line goes on after this piece.
-    final result = StringBuffer(
-      _textInNode(x, _accumulatedValue(x, index - 1), x.piece.length),
-    );
+    final result = StringBuffer();
+    _writeLinePart(result, x, index - 1, index, 0);
     // search in order, to find the node contains end column
     for (x = x.next; x != kSentinel; x = x.next) {
       if (x.piece.lineFeedCount > 0) {
-        result.write(_lineInNode(x, 0, endOffset));
+        _writeLinePart(result, x, -1, 0, endOffset);
         break;
       }
-      result.write(_nodeContent(x));
+      _writeLinePart(result, x, -1, 0, 0);
     }
     return result.toString();
+  }
+
+  /// Adds the text of [node] between two line endings, see [_lineEndIn], to
+  /// [result], without the last [endOffset] characters.
+  void _writeLinePart(
+    StringBuffer result,
+    TreeNode node,
+    int firstIndex,
+    int lastIndex,
+    int endOffset,
+  ) {
+    final buffer = _bufferOf(node);
+    _lineBlocks.write(
+      result,
+      buffer,
+      _lineEndIn(buffer, node.piece, firstIndex),
+      _lineEndIn(buffer, node.piece, lastIndex) - endOffset,
+    );
   }
 
   void _computeBufferMetadata() {
