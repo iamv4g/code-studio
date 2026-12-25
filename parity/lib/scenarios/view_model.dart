@@ -107,8 +107,40 @@ class ViewModelScenario extends Scenario {
           'settings': _settings(rng, 5),
           'probes': _numbers(rng, 6),
         },
+      if (rng.below(8) == 0) ..._splitLineEndings(rng),
     ],
   };
+
+  /// An edit that can leave the end of a decoration with injected text between
+  /// `\r` and `\n`, which the other steps nearly never do.
+  static List<Object?> _splitLineEndings(Rng rng) => [
+    for (final (kind, numbers, text) in [
+      ('eol', [0, 0, 0], ''),
+      (
+        'decorate',
+        [
+          // The flags of an injected text, see _createOptions
+          for (var i = 0; i < 2; i++) ...[
+            24 + 96 * rng.below(10000),
+            4 * rng.below(100000),
+          ],
+        ],
+        '',
+      ),
+      (
+        'edit',
+        [3 * rng.below(100000), ..._numbers(rng, 2)],
+        '${_text(rng, 3)}\n\n',
+      ),
+    ])
+      {
+        'kind': kind,
+        'numbers': numbers,
+        'text': text,
+        'settings': const <String, Object?>{},
+        'probes': _numbers(rng, 6),
+      },
+  ];
 
   @override
   Object? run(Object? input) {
