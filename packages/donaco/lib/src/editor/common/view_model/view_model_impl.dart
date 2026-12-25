@@ -337,18 +337,20 @@ class ViewModel({
     );
 
     // Update the configuration and reset the centered view line
-    final wasValid = _viewportStart.isValid;
+    final oldViewportStart = _viewportStart.line;
     _viewportStart.invalidate();
     _configuration.modelLineCount = model.lineCount;
     _updateConfigurationLineCount();
 
     // Another editor has changed the text: this one goes on to show the same.
-    if (!_hasFocus && model.attachedEditorCount >= 2 && wasValid) {
+    if (oldViewportStart != null &&
+        !_hasFocus &&
+        model.attachedEditorCount >= 2) {
+      // A listener of the configuration can have drawn the view again.
+      final (lineNumber: _, :lineDelta) =
+          _viewportStart.line ?? oldViewportStart;
       if (_viewportStart.position case final position?) {
-        _recoverViewportStart((
-          position: position,
-          lineDelta: _viewportStart.lineDelta,
-        ));
+        _recoverViewportStart((position: position, lineDelta: lineDelta));
       }
     }
     _tellVisibleLines(stabilized: false);
@@ -725,15 +727,16 @@ class ViewModel({
   /// What of the text is at the top of the view, to go on to show it after a
   /// change. Null at the top of the text, or if it is not known.
   _ViewportPosition? _captureViewportStart() {
-    if (!_viewportStart.isValid || viewLayout.currentScrollTop <= 0) {
+    final line = _viewportStart.line;
+    if (line == null || viewLayout.currentScrollTop <= 0) {
       return null;
     }
-    final lineNumber = _viewportStart.viewLineNumber;
+    final (:lineNumber, :lineDelta) = line;
     return (
       position: coordinatesConverter.convertViewPositionToModelPosition(
         Position(lineNumber, getLineMinColumn(lineNumber)),
       ),
-      lineDelta: _viewportStart.lineDelta,
+      lineDelta: lineDelta,
     );
   }
 
@@ -1368,15 +1371,10 @@ typedef _ViewportPosition = ({Position position, int lineDelta});
 
 /// The first line of the view, as it was drawn last.
 class _ViewportStart(final ITextModel _model) implements IDisposable {
-  /// Whether nothing has changed since then.
-  bool get isValid => _isValid;
-  bool _isValid = false;
-
-  int get viewLineNumber => _viewLineNumber;
-  int _viewLineNumber = 1;
-
-  int get lineDelta => _lineDelta;
-  int _lineDelta = 0;
+  /// Its number, and how far it was scrolled over the top. Null if it was not
+  /// drawn yet or something has changed since then.
+  ({int lineNumber, int lineDelta})? get line => _line;
+  ({int lineNumber, int lineDelta})? _line;
 
   /// Follows the start of the line through the edits.
   String? _trackedRange;
@@ -1405,12 +1403,13 @@ class _ViewportStart(final ITextModel _model) implements IDisposable {
         ),
       ),
     );
-    _viewLineNumber = lineNumber;
-    _isValid = true;
-    _lineDelta =
-        layout.currentScrollTop -
-        layout.getVerticalOffsetForLineNumber(lineNumber);
+    _line = (
+      lineNumber: lineNumber,
+      lineDelta:
+          layout.currentScrollTop -
+          layout.getVerticalOffsetForLineNumber(lineNumber),
+    );
   }
 
-  void invalidate() => _isValid = false;
+  void invalidate() => _line = null;
 }

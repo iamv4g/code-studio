@@ -1103,6 +1103,25 @@ void main() {
       });
     });
 
+    test('a line that is shown again keeps its height', () {
+      testLines(['first', 'b', 'c', 'd'], (viewModel, model) {
+        viewModel.setHiddenAreas(const [Range(1, 1, 2, 1)]);
+        model
+          ..deltaDecorations(const [], [
+            ModelDeltaDecoration(
+              range: const Range(1, 1, 1, 2),
+              options: ModelDecorationOptions(
+                description: 'high',
+                lineHeight: 2,
+              ),
+            ),
+          ])
+          ..applyEdits([_edit(const Range(2, 2, 4, 2), null)]);
+        expect(contents(viewModel), ['first']);
+        expect(viewModel.viewLayout.getLineHeightForLineNumber(1), 19 * 2);
+      });
+    });
+
     test('a line wrapped anew is told whatever else has changed', () {
       testViewModel(
         ['abcd', 'x', 'efgh'],
@@ -1239,8 +1258,31 @@ void main() {
             ..setScrollPosition(.immediate, scrollTop: 190);
           viewModel.setViewport(11);
           layout.setScrollPosition(.immediate, scrollTop: 380);
+          viewModel.setHiddenAreas(const [Range(40, 1, 41, 1)]);
+          expect(layout.currentScrollTop, 380);
           viewModel.setHiddenAreas(const [Range(3, 1, 12, 1)]);
           expect(layout.currentScrollTop, 380);
+        });
+      });
+
+      test('do not move a view that was not drawn yet', () {
+        testLines(manyLines, (viewModel, _) {
+          final layout = viewModel.viewLayout
+            ..setScrollPosition(.immediate, scrollTop: 190);
+          viewModel.setHiddenAreas(const [Range(20, 1, 22, 1)]);
+          expect(layout.currentScrollTop, 190);
+        });
+      });
+
+      test('that open above a view that is scrolled by one pixel', () {
+        testLines(manyLines, (viewModel, _) {
+          viewModel.setHiddenAreas(const [Range(1, 1, 2, 1)]);
+          final layout = viewModel.viewLayout
+            ..setScrollPosition(.immediate, scrollTop: 1);
+          viewModel
+            ..setViewport(1)
+            ..setHiddenAreas(const []);
+          expect(layout.currentScrollTop, 19 * 2 + 1);
         });
       });
 
@@ -1291,6 +1333,44 @@ void main() {
           views.forEach(model.onBeforeDetached);
         });
       }
+    });
+
+    test('such an edit does not move a view that has been scrolled since', () {
+      testLines(manyLines, (viewModel, model) {
+        final views = [for (var i = 0; i < 2; i++) model.onBeforeAttached()];
+        final layout = viewModel.viewLayout
+          ..setScrollPosition(.immediate, scrollTop: 190);
+        viewModel.setViewport(11);
+        layout.setScrollPosition(.immediate, scrollTop: 380);
+        model.applyEdits([_edit(const Range(1, 1, 1, 1), 'new\n')]);
+        expect(layout.currentScrollTop, 380);
+        views.forEach(model.onBeforeDetached);
+      });
+    });
+
+    test('a view that is drawn again during such an edit stays there', () {
+      testViewModel(
+        List.filled(99, 'x'),
+        EditorOptions(lineNumbersMinChars: 1),
+        (viewModel, model, configuration) {
+          final views = [for (var i = 0; i < 2; i++) model.onBeforeAttached()];
+          final layout = viewModel.viewLayout
+            ..setScrollPosition(.immediate, scrollTop: 19 * 10 + 5);
+          viewModel.setViewport(11);
+          // The line numbers need one more digit.
+          var count = 0;
+          final listener = configuration.onDidChange.listen((_) {
+            count++;
+            layout.setScrollPosition(.immediate, scrollTop: 19 * 21 + 1);
+            viewModel.setViewport(22);
+          });
+          model.applyEdits([_edit(const Range(1, 1, 1, 1), 'new\n')]);
+          expect(count, 1);
+          expect(layout.currentScrollTop, 19 * 21 + 1);
+          listener.dispose();
+          views.forEach(model.onBeforeDetached);
+        },
+      );
     });
 
     test('what the view shows is told to the text', () {
@@ -1359,7 +1439,7 @@ void main() {
     test('a high editor asks for its height around the view', () {
       final configuration = TestConfiguration(EditorOptions(), height: 19 * 30);
       store.add(configuration);
-      final model = createTextModel(List.filled(200, 'x').join('\n'));
+      final model = createTextModel(List.filled(4000, 'x').join('\n'));
       final viewModel = createTestViewModel(
         model,
         configuration,
@@ -1371,6 +1451,11 @@ void main() {
       )..viewLayout.setScrollPosition(.immediate, scrollTop: 19 * 100);
       expect(viewModel.visibleRangesPlusViewportAboveBelow, const [
         Range(71, 1, 160, 2),
+      ]);
+      configuration.lineHeight = 1;
+      viewModel.viewLayout.setScrollPosition(.immediate, scrollTop: 1000);
+      expect(viewModel.visibleRangesPlusViewportAboveBelow, const [
+        Range(431, 1, 2140, 2),
       ]);
       viewModel.dispose();
       model.dispose();
@@ -1635,6 +1720,7 @@ void main() {
           ..revealPosition(const Position(9, 9), smooth: false)
           ..revealPrimaryCursor('primary', horizontally: false)
           ..revealAllCursors('all', horizontally: true, minimally: true)
+          ..revealAllCursors('all', horizontally: false)
           ..removeViewEventHandler(handler);
         handler.dispose();
         expect(
@@ -1663,6 +1749,7 @@ void main() {
               ScrollType.smooth,
             ),
             ('all', const Range(1, 1, 1, 1), true, true, ScrollType.smooth),
+            ('all', const Range(1, 1, 1, 1), false, false, ScrollType.smooth),
           ],
         );
         expect(viewModel.selection, const Selection(1, 1, 1, 1));
