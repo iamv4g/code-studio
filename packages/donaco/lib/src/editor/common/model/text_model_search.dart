@@ -719,11 +719,12 @@ class _CharacterSearch(
     });
   }
 
-  Match? firstMatch(String text, int start) {
+  /// The first place from [start] on, or null.
+  int? firstIndexIn(String text, int start) {
     for (var i = start; i < text.length; i++) {
       final char = text.codeUnitAt(i);
       if (char == _form || char == _secondForm || char == _thirdForm) {
-        return text[i].matchAsPrefix(text, i);
+        return i;
       }
     }
     return null;
@@ -769,13 +770,41 @@ class Searcher(
   }
 
   Match? next(String text) {
+    final character = _character;
+    return character != null && (!character.hasTwoBytes || _prevMatchLength > 0)
+        ? _nextCharacter(character, text)
+        : _nextOfRegex(text);
+  }
+
+  /// Does the same as [_nextOfRegex], for matches of one code unit.
+  Match? _nextCharacter(_CharacterSearch character, String text) {
+    while (_prevMatchStartIndex + _prevMatchLength != text.length) {
+      final start = character.firstIndexIn(text, _lastIndex);
+      if (start == null) {
+        _lastIndex = 0;
+        return null;
+      }
+      _lastIndex = start + 1;
+      if (start == _prevMatchStartIndex) {
+        return null;
+      }
+      _prevMatchStartIndex = start;
+      _prevMatchLength = 1;
+
+      final wordSeparators = this.wordSeparators;
+      if (wordSeparators == null ||
+          isValidMatch(wordSeparators, text, start, 1)) {
+        return text[start].matchAsPrefix(text, start);
+      }
+    }
+    return null;
+  }
+
+  RegExpMatch? _nextOfRegex(String text) {
     // Until the end of the line is reached
     while (_prevMatchStartIndex + _prevMatchLength != text.length) {
       final match = _lastIndex > text.length
           ? null
-          : _character != null &&
-                (!_character.hasTwoBytes || _prevMatchLength > 0)
-          ? _character.firstMatch(text, _lastIndex)
           : _searchRegex.allMatches(text, _lastIndex).firstOrNull;
       if (match == null) {
         _lastIndex = 0;
