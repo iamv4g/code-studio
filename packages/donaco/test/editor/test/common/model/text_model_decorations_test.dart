@@ -475,6 +475,25 @@ void main() {
       expect(take(), ['decorations']);
     });
 
+    test('a selection is tracked as a plain range', () {
+      listen('one\ntwo');
+      String? id;
+      for (final (selection, range) in const [
+        (Selection(1, 2, 1, 3), Range(1, 2, 1, 3)),
+        (Selection(2, 2, 1, 3), Range(1, 3, 2, 2)),
+        (Selection(2, 4, 2, 4), Range(2, 4, 2, 4)),
+        // What is not in the text is moved into it.
+        (Selection(1, 0, 1, 9), Range(1, 1, 1, 4)),
+        (Selection(0, 5, 1, 2), Range(1, 1, 1, 2)),
+        (Selection(3, 1, 1, 7), Range(1, 4, 2, 4)),
+      ]) {
+        id = model.setTrackedRange(id, selection, .values[0]);
+        final tracked = model.getTrackedRange(id!);
+        expect(tracked, range);
+        expect(tracked, isNot(isA<Selection>()));
+      }
+    });
+
     test('of a tracked range are none', () {
       listen('one');
       final id = model.setTrackedRange(null, word, .growsOnlyWhenTypingBefore)!;

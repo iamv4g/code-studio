@@ -1594,6 +1594,103 @@ void main() {
       expect(layout.linesTotalHeight, 205);
     });
 
+    test('the lines of a viewport are kept until something changes', () {
+      List<Object> describe(PartialViewLinesViewportData data) => [
+        data.bigNumbersDelta,
+        data.startLineNumber,
+        data.endLineNumber,
+        data.relativeVerticalOffset,
+        data.centeredLineNumber,
+        data.completelyVisibleStartLineNumber,
+        data.completelyVisibleEndLineNumber,
+        data.lineHeight,
+      ];
+
+      final layout = createLayout(20, 10);
+      void expectNew(void Function() change) {
+        final before = layout.getLinesViewportData(35, 95);
+        expect(layout.getLinesViewportData(35, 95), same(before));
+        change();
+        final after = describe(layout.getLinesViewportData(35, 95));
+        expect(after, isNot(describe(before)));
+        // Another place in between makes it anew.
+        layout.getLinesViewportData(0, 1);
+        expect(describe(layout.getLinesViewportData(35, 95)), after);
+      }
+
+      expect(layout.getLinesViewportData(35, 95).endLineNumber, 10);
+      expect(layout.getLinesViewportData(35, 75).endLineNumber, 8);
+      expect(layout.getLinesViewportData(55, 75).startLineNumber, 6);
+
+      late WhitespaceId id;
+      expectNew(() => id = insertWhitespace(layout, 4, 0, 3, 0));
+      expectNew(
+        () => layout.changeWhitespace(
+          (accessor) =>
+              accessor.changeOneWhitespace(id, afterLineNumber: 5, height: 4),
+        ),
+      );
+      expectNew(() => layout.onLinesInserted(2, 3));
+      expectNew(() => layout.onLinesDeleted(2, 2));
+      expectNew(() => layout.setPadding(top: 7, bottom: 0));
+      expectNew(
+        () => layout.changeLineHeights((accessor) {
+          void setHeight(String id, int line) =>
+              accessor.insertOrChangeCustomLineHeight(
+                id,
+                startLineNumber: line,
+                endLineNumber: line,
+                lineHeight: 17,
+              );
+          setHeight('a', 3);
+          // Also between two changes
+          final first = describe(layout.getLinesViewportData(35, 95));
+          setHeight('b', 4);
+          final second = describe(layout.getLinesViewportData(35, 95));
+          expect(second, isNot(first));
+          accessor.removeCustomLineHeight('b');
+          expect(describe(layout.getLinesViewportData(35, 95)), first);
+        }),
+      );
+      expectNew(() => layout.defaultLineHeight = 12);
+      expectNew(
+        () => layout.changeWhitespace(
+          (accessor) => accessor.removeWhitespace(id),
+        ),
+      );
+      expectNew(() => layout.onFlushed(6, const []));
+    });
+
+    test('the lines of a viewport have their own heights', () {
+      final layout = createLayout(12, 10)
+        ..changeLineHeights((accessor) {
+          for (final (id, from, to, height) in [
+            ('a', 2, 3, 15.0),
+            ('b', 4, 4, 25.0),
+            ('c', 8, 8, 5.0),
+          ]) {
+            accessor.insertOrChangeCustomLineHeight(
+              id,
+              startLineNumber: from,
+              endLineNumber: to,
+              lineHeight: height,
+            );
+          }
+        });
+      expect(layout.getLinesViewportData(0, 1000).relativeVerticalOffset, [
+        for (var line = 1; line <= 12; line++)
+          layout.getVerticalOffsetForLineNumber(line),
+      ]);
+      expect(layout.getLinesViewportData(0, 1000).relativeVerticalOffset, [
+        ...[0, 10, 25, 40, 65, 75, 85, 95, 100, 110, 120, 130],
+      ]);
+      // The last line is only visible as a whole if its own height fits.
+      PartialViewLinesViewportData upTo(int bottom) =>
+          layout.getLinesViewportData(0, bottom);
+      expect(upTo(64).completelyVisibleEndLineNumber, 3);
+      expect(upTo(65).completelyVisibleEndLineNumber, 4);
+    });
+
     test('the list of the spaces belongs to the caller', () {
       final layout = createLayout(10, 20);
       insertWhitespace(layout, 2, 0, 5, 0);
