@@ -220,9 +220,9 @@ void main() {
     }
   });
 
-  test('a width that is no number, or below 0, counts as 0', () {
+  test('a width that is no number counts as 0', () {
     create(compute(options()));
-    for (final width in [double.infinity, double.nan, -1000.0]) {
+    for (final width in [double.infinity, double.nan]) {
       layout.maxLineWidth = 1000;
       expect(layout.contentWidth, 1014);
       layout.maxLineWidth = width;
@@ -230,6 +230,14 @@ void main() {
     }
     layout.maxLineWidth = 1000;
     expect(layout.contentWidth, 1014);
+  });
+
+  test('a line with a width below 0 leaves the content without a width', () {
+    create(compute(options(wordWrap: .on)));
+    layout.maxLineWidth = 100;
+    expect(layout.contentWidth, 100);
+    layout.maxLineWidth = -5;
+    expect(layout.contentWidth, 0);
   });
 
   test('the place of a mouse has a fraction', () {
