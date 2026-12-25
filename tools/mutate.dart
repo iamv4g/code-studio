@@ -292,7 +292,7 @@ Future<List<(Unit, Mutant)>> _withoutCaught(
     if (fault != null &&
         now.hasSame(fault.by, earlier: then) &&
         // The row of the ledger may have lost the test.
-        (Catchers.isScenario(fault.by) || unit.testPaths.contains(fault.by)) &&
+        (!Catchers.isTest(fault.by) || unit.testPaths.contains(fault.by)) &&
         fault.code == codeOf(mutant, source)) {
       carried.add(fault);
     } else {
@@ -419,7 +419,7 @@ void _checkUnchanged(
 /// nothing noticed or explains.
 ///
 /// All stored inputs take [allInputsTime] without a fault. It calls [onCaught]
-/// for each fault that a test or a scenario caught, at once.
+/// for each fault that something caught, at once.
 Future<({int open, Iterable<Mutant> tried})> _mutate(
   Unit unit,
   List<Mutant> mutants,
@@ -553,7 +553,7 @@ class _Worker {
   String? _lastScenario;
 
   /// Which of the [Catchers] caught the fault of the last [attempt]. Null if none
-  /// did, or if it did not compile, which takes no time to try again.
+  /// did.
   String? caughtBy;
 
   void restore(Unit unit, String source) =>
@@ -643,7 +643,10 @@ class _Worker {
       return _Outcome.timeout;
     }
     // The VM's exit code for a compile error.
-    if (code == 254) return _Outcome.invalid;
+    if (code == 254) {
+      caughtBy = Catchers.compiler;
+      return _Outcome.invalid;
+    }
     if (code == 0) return null;
     if (isTest) {
       caughtBy = Catchers.test(step);
