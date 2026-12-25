@@ -8,7 +8,7 @@ description: Commit, open a pull request, wait for CI and merge in this reposito
 `main` is protected. Every change goes through a pull request.
 
 1. Start from a fresh `main`: `git switch -c <type>/<topic> origin/main`. The port loop may start one group ahead, see "While the review and CI run" in `port/loop.md`.
-2. Run `dart run tools/check.dart`. Do not push while it fails.
+2. Run `dart run tools/check.dart`, and after the first push only its group `static` and the tests of what changed: CI runs everything again. Do not push while something fails.
 3. Commit as `type(scope): subject`, with `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci` or `chore`. No AI attribution, in the commit or in the pull request.
 4. Push the branch and open the pull request with `gh pr create --assignee iamv4g`. Every pull request is assigned to the owner. The body says what changed, which ledger rows moved, which checks ran with their result, and what is still open. Refer to the stage's issue (`Part of #N`, from `port/stages.json`); write `Closes #N` only when the stage is finished.
 5. Wait with `gh pr checks <n> --watch`, in the background. Fix failures on the branch. Never bypass or weaken a check.
