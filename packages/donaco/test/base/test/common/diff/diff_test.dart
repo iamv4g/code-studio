@@ -159,6 +159,16 @@ void main() {
       expect(result.changes, const [DiffChange(0, 2, 0, 2)]);
     });
 
+    test('gives a new list each time that it is asked', () {
+      final lcsDiff = LcsDiff(.ofText('xaay'), .ofText('xaaay'));
+      final first = lcsDiff.computeDiff(pretty: false).changes;
+      final before = [...first];
+      final second = lcsDiff.computeDiff(pretty: true).changes;
+      expect(first, before);
+      expect(second, hasLength(1));
+      expect(second, isNot(same(first)));
+    });
+
     group('after 1448 rounds', () {
       /// [middle] between [before] and [after] elements that no other sequence
       /// has.

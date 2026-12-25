@@ -121,10 +121,10 @@ class LcsDiff(
   final bool Function(int furthestOriginalIndex, int matchLengthOfLongest)?
   _continueProcessing,
 }) {
-  final List<DiffChange> _changes = [];
+  late List<DiffChange> _changes;
 
   DiffResult computeDiff({required bool pretty}) {
-    _changes.clear();
+    _changes = [];
     final isComplete = _compute(
       0,
       _original.elements.length,
