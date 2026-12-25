@@ -21,17 +21,42 @@ void main() {
 
   test('splits the inputs without changing them', () {
     final batches = [
-      ...generateBatches([_Counter('a'), _Counter('b')], Rng(1), 2500),
+      ...generateBatches([
+        (_Counter('a'), Rng(1)),
+        (_Counter('b'), Rng(2)),
+      ], 2500),
     ];
     expect(
       [for (final batch in batches) (batch.values.single! as List).length],
       [1000, 1000, 500, 1000, 1000, 500],
     );
-    final rng = Rng(1);
     expect(
       [for (final batch in batches) ...batch.values.single! as List<Object?>],
-      [for (var i = 0; i < 5000; i++) rng.below(1000)],
+      [
+        for (final rng in [Rng(1), Rng(2)])
+          for (var i = 0; i < 2500; i++) rng.below(1000),
+      ],
     );
+  });
+
+  test('the next round goes on with the sequence of each scenario', () {
+    List<Object?> inputs(List<int> rounds) {
+      final sequences = [
+        for (final name in ['a', 'b'])
+          (_Counter(name), Rng.forScenario(1, name)),
+      ];
+      final found = <String, List<Object?>>{};
+      for (final count in rounds) {
+        for (final batch in generateBatches(sequences, count)) {
+          for (final MapEntry(:key, :value) in batch.entries) {
+            found.putIfAbsent(key, () => []).addAll(value! as List<Object?>);
+          }
+        }
+      }
+      return [found['a'], found['b']];
+    }
+
+    expect(inputs([1500, 1500]), inputs([3000]));
   });
 
   test('reads back what it wrote', () async {

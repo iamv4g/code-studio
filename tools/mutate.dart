@@ -378,6 +378,9 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
               'did not survive (${outcome.name}) in spite of its row in '
                   'equivalent_mutants.tsv',
             .timeout => 'timed out',
+            // Few inputs notice it: neither the first ones nor a test did.
+            .parity when worker.durations.keys.last == _allInputs =>
+              'found only by "$_allInputs", in ${worker._lastScenario}',
             _ => null,
           };
           if (note != null) {
