@@ -197,6 +197,71 @@ void main() {
       ]);
     });
 
+    for (final (name, handleValue) in [
+      ('with', (int value) => log.log('value $value')),
+      ('without', null),
+    ]) {
+      test('lets the others run again after that, $name a function', () {
+        source.set(1, null);
+        final d = derived((reader) => compute(reader, (value) => value));
+        final store = ds.add(DisposableStore());
+        d.recomputeInitiallyAndOnChange(store, handleValue);
+        ds.add(autorun((reader) => log.log('run ${source.read(reader)}')));
+        log.getAndClearEntries();
+        transaction((tx) {
+          source.set(-1, tx);
+          store.clear();
+        });
+        expect(log.getAndClearEntries(), [
+          'compute -1',
+          'error: negative',
+          'run -1',
+        ]);
+        source.set(2, null);
+        expect(log.getAndClearEntries(), ['run 2']);
+      });
+    }
+
+    // Upstream lets the error out of the transaction. The last autorun then
+    // stays in the update and never runs again.
+    test(
+      'is reported when it failed because it was computed within itself',
+      () {
+        final other = ObservableValue(0);
+        final d = derived((reader) {
+          final value = source.read(reader);
+          if (value == 1) {
+            other.set(1, null);
+          }
+          return value + other.read(reader);
+        });
+        final store = ds.add(DisposableStore());
+        d.recomputeInitiallyAndOnChange(store, (v) => log.log('value $v'));
+        ds
+          ..add(
+            autorun((reader) {
+              other.read(reader);
+              log.log('run ${d.get()}');
+            }),
+          )
+          ..add(autorun((reader) => log.log('source ${source.read(reader)}')));
+        expect(log.getAndClearEntries(), ['value -1', 'run -1', 'source -1']);
+        transaction((tx) {
+          source.set(1, tx);
+          store.clear();
+        });
+        expect(log.getAndClearEntries(), [
+          'run 2',
+          'error: BugIndicatingError: The reader object cannot be used outside '
+              'its compute function!',
+          'source 1',
+        ]);
+        source.set(2, null);
+        other.set(3, null);
+        expect(log.getAndClearEntries(), ['source 2', 'run 5']);
+      },
+    );
+
     test('is reported once by recomputeInitiallyAndOnChange alone', () {
       derived((reader) => compute(reader, (value) => value))
           .recomputeInitiallyAndOnChange(ds.add(DisposableStore()));
