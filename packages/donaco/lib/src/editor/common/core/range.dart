@@ -235,6 +235,7 @@ class const Range._(
   /// A plain range never equals a selection, which also has a direction.
   @override
   bool operator ==(Object other) =>
+      identical(this, other) ||
       other is Range && other.runtimeType == runtimeType && equalsRange(other);
 
   @override

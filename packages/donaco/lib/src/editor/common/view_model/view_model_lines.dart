@@ -91,7 +91,10 @@ abstract interface class IViewModelLines implements IDisposable {
     int lineNumber,
     ModelLineProjectionData? lineBreakData,
   );
-  void acceptVersionId(int versionId);
+
+  /// Has to be called after all changes of a version. Returns whether the first
+  /// line has been made visible, because all lines of the view were gone.
+  bool acceptVersionId(int versionId);
 
   int get viewLineCount;
   ActiveIndentGuideInfo getActiveIndentGuide(
@@ -141,6 +144,10 @@ abstract interface class IViewModelLines implements IDisposable {
 
   /// Gets the column at which indentation stops at a given line.
   int getLineIndentColumn(int lineNumber);
+
+  /// The groups of lines without a hidden one between them, from the line
+  /// [from] of the text to the line [to].
+  Iterable<({int from, int to})> getVisibleLines(int from, int to);
 }
 
 /// Lines that can be wrapped and hidden.
@@ -241,13 +248,20 @@ class ViewModelLinesFromProjectedModel({
     final newRanges = _joinLines(
       _sorted([for (final range in ranges) _model.validateRange(range)]),
     );
+    if (newRanges case [Range(startLineNumber: 1, :final endLineNumber)]
+        when endLineNumber == _model.lineCount) {
+      // Cannot have everything be hidden => reveal everything!
+      return setHiddenAreas(const []);
+    }
     final hidden = _toLines(newRanges);
-    // An edit and its undo can bring back the regions, but not the lines.
+    // An edit and its undo can bring back the regions, but not the lines. Lines
+    // that have not seen the last edit yet cannot be compared with them.
     if (const ListEquality<Range>().equals(
           newRanges,
           _sorted(getHiddenAreas()),
         ) &&
-        _lines.areHidden(hidden)) {
+        (_validModelVersionId != _model.versionId ||
+            _lines.areHidden(hidden))) {
       return false;
     }
     _hiddenAreasDecorationIds = _model.deltaDecorations(
@@ -261,11 +275,8 @@ class ViewModelLinesFromProjectedModel({
       ],
     );
     _lines.setHidden(hidden);
-    if (viewLineCount == 0) {
-      // Cannot have everything be hidden => reveal everything!
-      setHiddenAreas(const []);
-    }
-    return true;
+    // The text can have lines that this view has not been told of yet.
+    return viewLineCount > 0 || setHiddenAreas(const []);
   }
 
   @override
@@ -404,12 +415,14 @@ class ViewModelLinesFromProjectedModel({
   }
 
   @override
-  void acceptVersionId(int versionId) {
+  bool acceptVersionId(int versionId) {
     _validModelVersionId = versionId;
-    if (viewLineCount == 0) {
-      // There is always a visible line.
-      _lines[1] = _lines[1].copyWith(isVisible: true);
+    if (viewLineCount > 0) {
+      return false;
     }
+    // There is always a visible line.
+    _lines[1] = _lines[1].copyWith(isVisible: true);
+    return true;
   }
 
   @override
@@ -453,9 +466,8 @@ class ViewModelLinesFromProjectedModel({
     );
   }
 
-  /// The groups of lines without a hidden one between them, from the line
-  /// [from] of the text to the line [to].
-  Iterable<({int from, int to})> _getVisibleRuns(int from, int to) sync* {
+  @override
+  Iterable<({int from, int to})> getVisibleLines(int from, int to) sync* {
     int? start = from;
     while (true) {
       start = _lines.findDownwards(start!, isVisible: true, to: to);
@@ -485,7 +497,7 @@ class ViewModelLinesFromProjectedModel({
         ? null
         : convertViewPositionToModelPosition(activePosition);
     final result = <List<IndentGuide>>[];
-    for (final (:from, :to) in _getVisibleRuns(
+    for (final (:from, :to) in getVisibleLines(
       start.lineNumber,
       end.lineNumber,
     )) {
@@ -583,7 +595,7 @@ class ViewModelLinesFromProjectedModel({
     final start = _getViewLineInfo(startLineNumber);
     final end = _getViewLineInfo(endLineNumber);
     final result = <int>[];
-    for (final (:from, :to) in _getVisibleRuns(
+    for (final (:from, :to) in getVisibleLines(
       start.lineNumber,
       end.lineNumber,
     )) {
@@ -654,15 +666,12 @@ class ViewModelLinesFromProjectedModel({
     final (:lineNumber, :outputLineIndex) = _lines.getViewLineInfo(
       validLineNumber,
     );
-    return _getVisible(lineNumber)
-        .getViewLinesData(
-          _model,
-          lineNumber,
-          outputLineIndex: outputLineIndex,
-          count: 1,
-          baseViewLineNumber: validLineNumber - outputLineIndex,
-        )
-        .single;
+    return _getVisible(lineNumber).getViewLineData(
+      _model,
+      lineNumber,
+      outputLineIndex: outputLineIndex,
+      baseViewLineNumber: validLineNumber - outputLineIndex,
+    );
   }
 
   @override
@@ -760,7 +769,7 @@ class ViewModelLinesFromProjectedModel({
     final end = convertViewPositionToModelPosition(range.endPosition);
     // One that goes over hidden lines is in several groups.
     final result = {
-      for (final (:from, :to) in _getVisibleRuns(
+      for (final (:from, :to) in getVisibleLines(
         start.lineNumber,
         end.lineNumber,
       ))
@@ -1082,7 +1091,7 @@ class ViewModelLinesFromModelAsIs(final ITextModel _model)
   );
 
   @override
-  void acceptVersionId(int versionId) {}
+  bool acceptVersionId(int versionId) => false;
 
   @override
   int get viewLineCount => _model.lineCount;
@@ -1130,16 +1139,13 @@ class ViewModelLinesFromModelAsIs(final ITextModel _model)
   bool getViewLineContinuesWithWrappedLine(int viewLineNumber) => false;
 
   @override
-  ViewLineData getViewLineData(int viewLineNumber) => VisibleLineProjection
-      .identity
-      .getViewLinesData(
+  ViewLineData getViewLineData(int viewLineNumber) =>
+      VisibleLineProjection.identity.getViewLineData(
         _model,
         viewLineNumber,
         outputLineIndex: 0,
-        count: 1,
         baseViewLineNumber: viewLineNumber,
-      )
-      .single;
+      );
 
   @override
   List<ViewLineData?> getViewLinesData(
@@ -1185,6 +1191,11 @@ class ViewModelLinesFromModelAsIs(final ITextModel _model)
   @override
   int getLineIndentColumn(int lineNumber) =>
       _model.getLineIndentColumn(lineNumber);
+
+  @override
+  List<({int from, int to})> getVisibleLines(int from, int to) => [
+    (from: from, to: to),
+  ];
 }
 
 class _NoLineBreaksComputer() implements ILineBreaksComputer {

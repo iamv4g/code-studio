@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/base/common/strings.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_base.dart';
 import 'package:test/test.dart';
@@ -536,6 +537,48 @@ void main() {
       tree.insert(2, '\n');
       expect(_parts(snapshot), ['a\r\n']);
     });
+  });
+
+  test('PieceTreeBase.validateColumn, not in upstream', () {
+    final random = Random(1);
+    const parts = ['a', 'xyz', '📚', '\ud83d', '\udcda'];
+    for (final eol in ['\n', '\r\n']) {
+      String text(int length) => [
+        for (var i = 0; i < length; i++)
+          random.nextInt(4) == 0 ? eol : parts[random.nextInt(parts.length)],
+      ].join();
+
+      for (var round = 0; round < 20; round++) {
+        final tree = _tree([text(20), text(20)], eol: eol, eolNormalized: true);
+        for (var edit = 0; edit < 10; edit++) {
+          for (var number = 1; number <= tree.lineCount; number++) {
+            final line = tree.getLineContent(number);
+            for (var column = -1; column <= line.length + 3; column++) {
+              final inLine = column.clamp(1, line.length + 1);
+              final isInPair =
+                  inLine > 1 &&
+                  inLine <= line.length &&
+                  isHighSurrogate(line.codeUnitAt(inLine - 2));
+              expect(
+                tree.validateColumn(number, column),
+                isInPair ? inLine - 1 : inLine,
+                reason: 'line $number, column $column in "$line"',
+              );
+            }
+          }
+          expect(tree.validateColumn(tree.lineCount + 1, 5), 1);
+          final number = 1 + random.nextInt(tree.lineCount);
+          final length = tree.getLineLength(number);
+          final column = 1 + random.nextInt(length + 1);
+          final offset = tree.getOffsetAt(number, column);
+          tree
+            ..insert(offset, text(3))
+            // The first piece then starts behind the first half of a pair.
+            ..insert(0, '\ud83da$eol')
+            ..delete(0, 1);
+        }
+      }
+    }
   });
 
   group('PieceTreeBase.findMatchesLineByLine, not in upstream:', () {

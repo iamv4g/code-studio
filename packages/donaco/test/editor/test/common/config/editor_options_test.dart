@@ -90,8 +90,24 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
       'scale': 2,
     },
   ),
+  .stickyScroll: (
+    EditorStickyScrollOptions(),
+    EditorStickyScrollOptions(
+      enabled: false,
+      maxLineCount: 7,
+      defaultModel: .indentationModel,
+      scrollWithEditor: false,
+    ),
+    {
+      'enabled': false,
+      'maxLineCount': 7,
+      'defaultModel': 'indentationModel',
+      'scrollWithEditor': false,
+    },
+  ),
   .stickyTabStops: (false, true, true),
   .copyWithSyntaxHighlighting: (true, false, false),
+  .cursorSurroundingLines: (0, 7, 7),
   .emptySelectionClipboard: (true, false, false),
   .multiCursorMergeOverlapping: (true, false, false),
   .multiCursorPaste: (MultiCursorPaste.spread, MultiCursorPaste.full, 'full'),
@@ -217,8 +233,15 @@ final _allSet = EditorOptions(
     maxColumn: 7,
     scale: 2,
   ),
+  stickyScroll: const EditorStickyScrollOptions(
+    enabled: false,
+    maxLineCount: 7,
+    defaultModel: .indentationModel,
+    scrollWithEditor: false,
+  ),
   stickyTabStops: true,
   copyWithSyntaxHighlighting: false,
+  cursorSurroundingLines: 7,
   emptySelectionClipboard: false,
   multiCursorMergeOverlapping: false,
   multiCursorPaste: .full,
@@ -716,6 +739,21 @@ void main() {
       (const EditorMinimapOptions(maxColumn: 7), (it) => it.maxColumn),
       (const EditorMinimapOptions(scale: 2), (it) => it.scale),
     ], (value) => EditorOptions(minimap: value));
+    check<EditorStickyScrollOptions>(.stickyScroll, [
+      (const EditorStickyScrollOptions(enabled: false), (it) => it.enabled),
+      (
+        const EditorStickyScrollOptions(maxLineCount: 7),
+        (it) => it.maxLineCount,
+      ),
+      (
+        const EditorStickyScrollOptions(defaultModel: .foldingProviderModel),
+        (it) => it.defaultModel,
+      ),
+      (
+        const EditorStickyScrollOptions(scrollWithEditor: false),
+        (it) => it.scrollWithEditor,
+      ),
+    ], (value) => EditorOptions(stickyScroll: value));
     check<EditorScrollbarOptions>(.scrollbar, [
       (const EditorScrollbarOptions(arrowSize: 7), (it) => it.arrowSize),
       (

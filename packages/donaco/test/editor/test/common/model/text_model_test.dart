@@ -1,5 +1,6 @@
 // Upstream: src/vs/editor/test/common/model/textModel.test.ts
 import 'dart:async';
+import 'dart:math';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/base/common/strings.dart';
@@ -914,6 +915,102 @@ void main() {
       expect(m.validateRange(const Range(1, 5, 1, 5)), const Range(1, 5, 1, 5));
 
       m.dispose();
+    });
+
+    test('validates nothing after it was disposed of, not in upstream', () {
+      final m = createTextModel('ab')..dispose();
+      for (final range in const [Range(1, 1, 1, 1), Range(1, 1, 1, 2)]) {
+        expect(() => m.isValidRange(range), throwsA(isA<BugIndicatingError>()));
+        expect(
+          () => m.validateRange(range),
+          throwsA(isA<BugIndicatingError>()),
+        );
+        expect(
+          () => m.validatePosition(range.endPosition),
+          throwsA(isA<BugIndicatingError>()),
+        );
+      }
+    });
+
+    test('validates as in the lines after each edit, not in upstream', () {
+      final random = Random(1);
+      const parts = ['a', 'xyz', '📚', '\ud83d', '\udcda', '\n', '\r\n', ''];
+      String text(int length) =>
+          [for (var i = 0; i < length; i++) parts[random.nextInt(parts.length)]]
+              .join();
+
+      for (var round = 0; round < 20; round++) {
+        final m = createTextModel(text(30));
+        for (var edit = 0; edit < 8; edit++) {
+          final lines = m.getLinesContent();
+          final longest = lines.map((line) => line.length).reduce(max);
+          final all = [
+            for (var line = 0; line <= lines.length + 1; line++)
+              for (var column = -1; column <= longest + 3; column++)
+                Position(line, column),
+          ];
+          Position inText(Position p) => p.lineNumber < 1
+              ? const Position(1, 1)
+              : p.lineNumber > lines.length
+              ? Position(lines.length, lines.last.length + 1)
+              : Position(
+                  p.lineNumber,
+                  p.column.clamp(1, lines[p.lineNumber - 1].length + 1),
+                );
+          bool isAfterHigh(Position p) =>
+              p.column > 1 &&
+              isHighSurrogate(lines[p.lineNumber - 1].codeUnitAt(p.column - 2));
+          bool isInPair(Position p) =>
+              isAfterHigh(p) && p.column <= lines[p.lineNumber - 1].length;
+
+          for (final position in all) {
+            final p = inText(position);
+            expect(
+              m.validatePosition(position),
+              isInPair(p) ? p.delta(0, -1) : p,
+              reason: '$position in $lines',
+            );
+          }
+          for (var i = 0; i < 200; i++) {
+            final range = Range.fromPositions(
+              all[random.nextInt(all.length)],
+              all[random.nextInt(all.length)],
+            );
+            final start = inText(range.startPosition);
+            final end = inText(range.endPosition);
+            final isValid =
+                start == range.startPosition &&
+                end == range.endPosition &&
+                !isAfterHigh(start) &&
+                !isInPair(end);
+            final reason = '$range in $lines';
+            expect(m.isValidRange(range), isValid, reason: reason);
+            expect(
+              m.validateRange(range),
+              start == end && isAfterHigh(start)
+                  ? Range.fromPositions(start.delta(0, -1))
+                  : Range.fromPositions(
+                      isAfterHigh(start) ? start.delta(0, -1) : start,
+                      isInPair(end) ? end.delta(0, 1) : end,
+                    ),
+              reason: reason,
+            );
+          }
+
+          final start = random.nextInt(m.getValueLength() + 1);
+          final end = min(start + random.nextInt(4), m.getValueLength());
+          m.applyEdits([
+            SingleEditOperation(
+              range: Range.fromPositions(
+                m.getPositionAt(start),
+                m.getPositionAt(end),
+              ),
+              text: text(random.nextInt(4)),
+            ),
+          ]);
+        }
+        m.dispose();
+      }
     });
 
     test('validateRange around high-low surrogate pairs 2', () {

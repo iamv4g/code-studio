@@ -221,10 +221,39 @@ void main() {
   test('all lines cannot be hidden', () {
     final model = _createModel('1\n2\n3');
     final lines = _createLines(model);
-    expect(lines.setHiddenAreas(const [Range(1, 1, 3, 1)]), isTrue);
+    const allLines = [Range(1, 1, 1, 1), Range(2, 1, 3, 1)];
+    expect(lines.setHiddenAreas(allLines), isFalse);
+    expect(lines.setHiddenAreas(const [Range(2, 1, 2, 1)]), isTrue);
+    expect(lines.setHiddenAreas(allLines), isTrue);
     expect(_contents(lines), ['1', '2', '3']);
     expect(lines.getHiddenAreas(), isEmpty);
+    expect(lines.setHiddenAreas(allLines), isFalse);
   });
+
+  test('all lines cannot be hidden when the text has one more already', () {
+    final model = _createModel('1\n2\n3');
+    final lines = _createLines(model);
+    model.applyEdits(const [
+      SingleEditOperation(range: Range(3, 2, 3, 2), text: '\n4'),
+    ]);
+    expect(lines.setHiddenAreas(const [Range(1, 1, 3, 1)]), isTrue);
+    expect(lines.viewLineCount, 3);
+    expect(lines.getHiddenAreas(), isEmpty);
+  });
+
+  test(
+    'hidden lines that an edit has moved are the same before it is told',
+    () {
+      final model = _createModel('1\n2\n3');
+      final lines = _createLines(model)
+        ..setHiddenAreas(const [Range(2, 1, 3, 1)]);
+      model.applyEdits(const [
+        SingleEditOperation(range: Range(1, 1, 1, 1), text: 'new\n'),
+      ]);
+      expect(lines.setHiddenAreas(const [Range(3, 1, 4, 1)]), isFalse);
+      expect(lines.viewLineCount, 1);
+    },
+  );
 
   test('a line is left when the others have been deleted', () {
     final model = _createModel('1\n2\n3');
@@ -587,6 +616,30 @@ void main() {
     expect(_contents(_createLines(model)), ['a01b', 'cd']);
   });
 
+  test('an injected text is drawn in its part of a wrapped line', () {
+    final model = _createModel('first\nabcdefgh');
+    model.deltaDecorations(const [], [
+      ModelDeltaDecoration(
+        range: const Range(2, 7, 2, 7),
+        options: ModelDecorationOptions(
+          description: 'test',
+          showIfCollapsed: true,
+          after: const InjectedTextOptions(content: 'X', inlineClassName: 'i'),
+        ),
+      ),
+    ]);
+    final lines = _createLines(model, wrapping: _wrapAt(4));
+    final first = lines.viewLineCount - 2;
+    expect(_contents(lines).skip(first - 1), ['abcd', 'efXg', 'h']);
+    expect(lines.getViewLineData(first).inlineDecorations, isEmpty);
+    final decoration = lines
+        .getViewLineData(first + 1)
+        .inlineDecorations
+        .single;
+    expect(decoration.inlineClassName, 'i');
+    expect(decoration.range, Range(first + 1, 3, first + 1, 4));
+  });
+
   test('disposing removes what the hidden lines left in the text', () {
     final model = _createModel('1\n2\n3');
     final lines = _createLines(model)
@@ -711,6 +764,7 @@ void main() {
       final change = lines.onModelLineChanged(null, 2, null);
       expect(change.lineMappingChanged, isFalse);
       expect((change.changed!.fromLineNumber, change.changed!.count), (2, 1));
+      expect(lines.acceptVersionId(2), isFalse);
     });
   });
 }

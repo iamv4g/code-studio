@@ -383,6 +383,7 @@ void main() {
       .tabFocusMode,
       // Only the view reads these.
       .accessibilitySupport,
+      .cursorSurroundingLines,
       .folding,
       .glyphMargin,
       .lineDecorationsWidth,
@@ -395,6 +396,7 @@ void main() {
       .scrollBeyondLastColumn,
       .showFoldingControls,
       .smoothScrolling,
+      .stickyScroll,
       .wordWrap,
       .wordWrapColumn,
       .wordWrapIndicator,

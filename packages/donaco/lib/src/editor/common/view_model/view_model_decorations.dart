@@ -34,7 +34,7 @@ class ViewModelDecorations({
     _widerRange = null;
   }
 
-  bool get _filterOutValidation {
+  bool get filterOutValidation {
     final options = _configuration.options;
     return switch (options.get(.renderValidationDecorations)) {
       .editable => options.get(.readOnly),
@@ -43,7 +43,7 @@ class ViewModelDecorations({
     };
   }
 
-  bool get _filterFontDecorations =>
+  bool get filterFontDecorations =>
       !_configuration.options.get(.allowVariableFonts);
 
   List<ModelDecoration> _getModelDecorations(
@@ -52,8 +52,8 @@ class ViewModelDecorations({
   }) => _lines.getDecorationsInRange(
     viewRange,
     ownerId: _editorId,
-    filterOutValidation: _filterOutValidation,
-    filterFontDecorations: _filterFontDecorations,
+    filterOutValidation: filterOutValidation,
+    filterFontDecorations: filterFontDecorations,
     onlyMinimapDecorations: onlyMinimapDecorations,
     onlyMarginDecorations: false,
   );
@@ -102,8 +102,8 @@ class ViewModelDecorations({
       return null;
     }
     final filters = (
-      validation: _filterOutValidation,
-      fonts: _filterFontDecorations,
+      validation: filterOutValidation,
+      fonts: filterFontDecorations,
     );
     if (_widerRange case final widerRange?
         when widerRange.covers(modelRange, filters)) {

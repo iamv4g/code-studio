@@ -10,7 +10,7 @@ const settable = [
 	'accessibilitySupport', 'allowVariableLineHeights', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
 	'autoIndent', 'autoSurround', 'columnSelection', 'folding', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'lineDecorationsWidth', 'lineNumbers',
-	'lineNumbersMinChars', 'minimap', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'emptySelectionClipboard',
+	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'cursorSurroundingLines', 'emptySelectionClipboard',
 	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'readOnly', 'renderValidationDecorations', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling', 'tabFocusMode',
 	'trimWhitespaceOnDelete', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
@@ -37,6 +37,7 @@ function describe(options: IComputedEditorOptions, name: typeof settable[number]
 			['auto', 'hidden', 'visible'][options.get(EditorOption.scrollbar).horizontal - 1],
 			...pick('ignoreHorizontalScrollbarInContentHeight', 'arrowSize', 'verticalHasArrows', 'horizontalScrollbarSize', 'verticalScrollbarSize'),
 		];
+		case 'stickyScroll': return pick('enabled', 'maxLineCount', 'defaultModel', 'scrollWithEditor');
 		case 'wrappingIndent': return ['none', 'same', 'indent', 'deepIndent'][value as number];
 		default: return value;
 	}
@@ -60,7 +61,7 @@ interface Input {
 }
 
 /** As `EditorConfiguration` compares them. */
-function changedOptions(a: IComputedEditorOptions, b: IComputedEditorOptions): ConfigurationChangedEvent | null {
+export function changedOptions(a: IComputedEditorOptions, b: IComputedEditorOptions): ConfigurationChangedEvent | null {
 	const changed: boolean[] = [];
 	let any = false;
 	for (const { id } of editorOptionsRegistry) {
