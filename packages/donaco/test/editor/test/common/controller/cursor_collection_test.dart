@@ -381,6 +381,11 @@ void main() {
       .columnSelection,
       .copyWithSyntaxHighlighting,
       .tabFocusMode,
+      // Only the view reads these.
+      .wordBreak,
+      .wordWrapBreakAfterCharacters,
+      .wordWrapBreakBeforeCharacters,
+      .wrapOnEscapedLineFeeds,
     };
     for (final option in EditorOption.values) {
       expect(

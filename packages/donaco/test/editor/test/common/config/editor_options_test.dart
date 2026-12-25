@@ -56,8 +56,17 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .tabFocusMode: (false, true, true),
   .trimWhitespaceOnDelete: (false, true, true),
   .useTabStops: (true, false, false),
+  .wordBreak: (WordBreak.normal, WordBreak.keepAll, 'keepAll'),
   .wordSegmenterLocales: (<String>[], ['ja'], ['ja']),
   .wordSeparators: (kUsualWordSeparators, '-', '-'),
+  .wordWrapBreakAfterCharacters: (
+    ' \t})]?|/&.,;¢°′″‰℃、。｡､￠，．：；？！％・･ゝゞヽヾーァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎゕゖ'
+        'ㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ々〻ｧｨｩｪｫｬｭｮｯｰ”〉》」』】〕）］｝｣',
+    '-',
+    '-',
+  ),
+  .wordWrapBreakBeforeCharacters: ('([{‘“〈《「『【〔（［｛｢£¥＄￡￥+＋', '-', '-'),
+  .wrapOnEscapedLineFeeds: (false, true, true),
 };
 
 /// Sets every option through the constructor to the second value of
@@ -82,8 +91,12 @@ final _allSet = EditorOptions(
   tabFocusMode: true,
   trimWhitespaceOnDelete: true,
   useTabStops: false,
+  wordBreak: .keepAll,
   wordSegmenterLocales: ['ja'],
   wordSeparators: '-',
+  wordWrapBreakAfterCharacters: '-',
+  wordWrapBreakBeforeCharacters: '-',
+  wrapOnEscapedLineFeeds: true,
 );
 
 EnvironmentalOptions _environment({

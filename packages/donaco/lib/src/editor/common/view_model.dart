@@ -7,6 +7,8 @@ import 'cursor_common.dart';
 import 'cursor_events.dart';
 import 'model.dart';
 import 'text_model_events.dart';
+import 'tokens/line_tokens.dart';
+import 'view_model/inline_decorations.dart';
 
 /// A view of a text model.
 ///
@@ -80,4 +82,25 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   });
   void revealTopMostCursor(String source);
   void revealBottomMostCursor(String source);
+}
+
+/// What a line of the view shows, apart from the decorations of the text.
+class const ViewLineData({
+  required final String content,
+  required final bool continuesWithWrappedLine,
+
+  /// The first column that belongs to the text. Before it a wrapped line only
+  /// has its indentation.
+  required final int minColumn,
+
+  /// The visible column at the start of the text, counted from the start of the
+  /// line that is wrapped.
+  required final double startVisibleColumn,
+  required final IViewLineTokens tokens,
+
+  /// The decorations of the injected texts.
+  required final List<InlineDecoration> inlineDecorations,
+}) {
+  /// The last column of the line.
+  int get maxColumn => content.length + 1;
 }

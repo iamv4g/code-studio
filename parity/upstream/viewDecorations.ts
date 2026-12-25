@@ -47,7 +47,7 @@ class View extends WrappedView {
 }
 
 /** Knows comments between number signs and strings between quotes. */
-const tokenizer: ITokenizationSupport = {
+export const tokenizer: ITokenizationSupport = {
 	getInitialState: () => NullState,
 	tokenize: undefined!,
 	tokenizeEncoded: (line, _, state) => {

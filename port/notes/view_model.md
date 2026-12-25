@@ -6,6 +6,18 @@
 - **The decorations of injected text are a method of the projection data**, `getInlineDecorations(baseViewLineNumber)`. Upstream has a class `InjectedTextInlineDecorationsComputer` with a context of five functions, which gives it the fields of that object. The number of the first line in the view is all that is not in it.
 - **`getInjectedText` returns the options** of the text at a place, upstream an object `InjectedText` around them.
 
+- **`ModelLineProjection` is a sealed class**, upstream an interface with a function that makes it. A line that is folded away, a `HiddenLineProjection`, only has its number of lines, which is 0. All else is in `VisibleLineProjection`, so that asking a hidden line does not compile. Upstream throws an error for most of it, and gives an answer without a meaning for the rest.
+- **A projection does not change.** `copyWith(isVisible: ...)` gives the line shown or hidden. Upstream has `setVisible`, which changes some objects and returns others.
+- **`getViewLinesData` returns the lines.** Upstream fills a list from a place on and skips those that are not `needed`; the caller does that here.
+
+## Where a line is wrapped (`monospaceLineBreaksComputer.ts`)
+
+- **There is one algorithm, which computes the breaks anew.** Upstream has a second one that begins from the breaks of the width before. VS Code never runs it: it does so only when `getLineInjectedText` gives null, and the text model gives an empty list (`viewModelLines.ts:329`, `textModel.ts:1855`). Only the tests of upstream reach it, and they pass here. It is also not always right: run in Node on random lines, it differs from a fresh computation in 61 of 115225 lines with tabs, where it adds an empty line at the end, in 1 of 5 lines with control characters, and in some lines without either, such as `a힯` at 1 column. IntelliJ IDEA computes all wraps anew too when the width changes.
+- **`addRequest` takes the old breaks all the same**, because the computer of the web view may use them. Here they change nothing, and a test goes through all pairs of some widths.
+- **A line that has only characters of one column behind its indentation** is wrapped by `_wrapNarrow`. A column follows there from an offset, so that each break is searched backwards from the end of the line in the view, and a line that fits needs no search. All other lines go through `_wrapAny`, which takes one character after the other as upstream does. The scenario `lineBreaks` compares both with upstream.
+- **A surrogate pair at the start of a line** has no kind here, whole or half, as in all other places. Upstream gives it the kind of the code unit behind its first half. That shows only in broken text, or when one of the options for the characters to break at has a character outside of the BMP.
+- **The widths of the font are rounded to 24 bits**, as fine as browsers and Flutter measure. With a width such as 7.2 the sums of upstream are inexact, so that 100 characters may not fit into 100 columns. The scenario has only widths whose sums are exact.
+
 ## Decorations
 
 - **`isVisibleIn`, `isInComment` and `isInString` belong to `ModelDecoration`**, as an extension in `view_model_decoration.dart`. Upstream has functions that take the model and the decoration.

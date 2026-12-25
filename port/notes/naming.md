@@ -306,4 +306,5 @@ To find the Dart form of an upstream call:
 | `LineDecorationsNormalizer.normalize(text, decorations)`, `LineDecoration.compare(a, b)` | `normalizeLineDecorations(text, decorations)`, `a.compareTo(b)` |
 | `new InjectedTextInlineDecorationsComputer(context).getInlineDecorations(line)` | `data.getInlineDecorations(baseViewLineNumber)` on `ModelLineProjectionData` |
 | `data.injectionOffsets`, `data.injectionOptions` | `data.injections`, a list of `LineInjection` |
+| `createModelLineProjection(data, isVisible)`, `line.setVisible(isVisible)` | `ModelLineProjection.create(data, isVisible: isVisible)`, `line.copyWith(isVisible: isVisible)` |
 | `manager.setPixelRatio(ratio)`, `manager.getId2Color()[id]` | `manager.pixelRatio = ratio`, `manager.getColor(id)` |

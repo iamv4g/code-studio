@@ -46,8 +46,9 @@ class const ModelLineProjectionData({
   /// injections.
   required final List<int> breakOffsets,
 
-  /// The visible column of each of [breakOffsets].
-  required final List<int> breakOffsetsVisibleColumn,
+  /// The visible column of each of [breakOffsets]. Not a whole number behind a
+  /// character whose width in the font is none.
+  required final List<double> breakOffsetsVisibleColumn,
   required final int wrappedTextIndentLength,
 }) {
   int get outputLineCount => breakOffsets.length;

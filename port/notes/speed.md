@@ -59,6 +59,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **To undo and redo a step in 100 lines, on the web,** 1.55 times as long, 21 µs more, without a profile. The questions about brackets that the view asks are the likely reason, see below. In one long line on the VM see "The next match in one very long line". The last element of the undo stack takes longer on the VM.
 - **The chain of deriveds, on the web,** 1.1 times as long. What is left are the iterators over the observers, mostly over a single one. `LiveSet.only` in their place would be wrong: an observer that is added during the loop has to hear of the change as well. First measure what could be gained at most.
 - **What a view of 50 lines asks for, on the VM** (`view_lines`, one run on 2026-12-25). Its decorations take 1.4 times as long as upstream after a scroll with 50 of them, 2.3 µs in total, and 1.8 times with 1000, 47 µs. After an edit it is 1.3 times on both platforms. Most of it is one look into the map of the places in the view for each decoration. The segments of a line with 200 decorations take 1.9 times as long, 87 µs, and with 8 less than upstream. 1000 zones of the overview ruler in another height take 1.8 times as long, 58 µs for each step of a resize. The decorations of 3 injected texts take 1.7 times as long on the web, 40 ns more for each such line. No profile yet of the last three: the segments, the zones and the injected texts.
+- **To wrap lines whose characters are not all of one width,** such as Chinese, or with tabs inside. The port is as fast as what VS Code runs, but the second algorithm of upstream, which VS Code never runs (see [view_model.md](view_model.md)), needs only a quarter to a seventh of the time there. Idea for a change of the width: take the old breaks as a guess and check it, so that the result stays that of a fresh computation.
 - **Other questions about brackets, on the VM:** in 100 lines, to match a bracket takes 1.2 times as long and to find the next and the last one 1.1 times.
 - **The guides of the indentation:** 1.2 to 1.5 times as long. On the VM each line is copied to read its first characters, see [model.md](model.md). It needs a new member of the text buffer. Not looked at on the web.
 - **To ask for brackets on the web:** up to 1.9 times as long, 1 to 7 µs more for each question. In 100 lines this is most of what a key takes longer with all that the view reads, 1.1 to 1.5 times in total: the walk of the next entry takes about 29 µs of a letter, in upstream 16.
@@ -143,6 +144,20 @@ In a line of 100000 characters the tokenizer gives a single token, as VS Code do
 | a line of 100000 characters: find a text and mark the matches | 557290.9 | 1096642.9 | 878529.4 | 1.97 | 1.58 |
 | a line of 100000 characters: type a letter beside marked matches | 971875.0 | 2505750.0 | 759675.0 | 2.58 | 0.78 |
 | a line of 100000 characters: replace all matches and undo | 3518652.8 | 2641500.0 | 4888285.7 | 0.75 | 1.39 |
+
+### Lines that wrap
+
+`line_breaks`, one run on 2026-12-25, ns for each line, all lines of the file wrapped at 80 and 70 columns in turn. "Old breaks" is the second algorithm of upstream, which starts from the breaks of the other width; VS Code never runs it.
+
+| | Upstream | Upstream, old breaks | Port, VM | Port, web |
+|---|---:|---:|---:|---:|
+| 100000 lines of code | 640 | 227 | 146 | 203 |
+| 100 lines of code | 645 | 228 | 112 | 179 |
+| 10000 lines in Vietnamese | 867 | 133 | 159 | 263 |
+| 10000 lines in Chinese | 579 | 122 | 514 | 592 |
+| 10000 lines with tabs inside | 853 | 132 | 901 | 853 |
+| 10000 lines with injected text | 2007 | | 1502 | 1437 |
+| 1 line of 1000000 characters | 15.8 ms | 0.77 ms | 1.3 ms | 2.6 ms |
 
 ### Text buffer, before the change of the change buffer
 

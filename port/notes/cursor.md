@@ -11,7 +11,7 @@
 - **`layoutInfo` has only the width and the height of the editor.** The place of its parts comes with the view, and the options that decide about it.
 - **`wordSegmenterLocales` keeps a locale if `WordCharacterClassifier.createSegmenter` has something for it**, upstream if `Intl.Segmenter` does. Without the function the option is empty.
 - The option has no text for a settings page and no JSON schema. They are upstream's for `package.json` of VS Code.
-- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `columnSelection`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `tabFocusMode`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`.
+- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `columnSelection`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `tabFocusMode`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`. For the wrapping of lines there are `wordBreak`, `wordWrapBreakAfterCharacters`, `wordWrapBreakBeforeCharacters` and `wrapOnEscapedLineFeeds`; `wrappingIndent` has only its enum, because its value depends on whether a screen reader is attached.
 
 ## Configuration (`cursorCommon.ts`)
 
