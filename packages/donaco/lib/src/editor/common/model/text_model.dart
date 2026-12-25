@@ -2073,9 +2073,9 @@ extension on ModelDecorationOptions {
 }
 
 /// How many decorations have to go and come, together and for each one that
-/// stays, so that one pass through the trees is faster than to change them for
-/// each. A decoration that is replaced counts twice. The numbers are in
-/// port/notes/speed.md.
+/// stays, for one pass through the trees. One that is replaced counts twice.
+/// Beside more others it would be slower than to change the trees for each, and
+/// with fewer there is little to gain, see port/notes/speed.md.
 const _kMinChanges = 100;
 const _kMinChangesForEachOther = 3;
 
@@ -2111,9 +2111,7 @@ class _ManyChanges(final List<IntervalTree> _trees) {
     for (final (kind, isChanged) in _isChanged.indexed) {
       if (isChanged) {
         for (final node in _coming[kind]) {
-          node
-            ..isInChanges = false
-            ..maxEnd = node.end;
+          node.isInChanges = false;
         }
         _trees[kind].build(_merge(staying[kind], _coming[kind]));
       }

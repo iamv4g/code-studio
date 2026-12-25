@@ -235,6 +235,54 @@ void main() {
     }
   });
 
+  test('isInOrder compares each node with the one before, not in upstream', () {
+    final random = Random(1);
+    final seen = {true: 0, false: 0};
+    for (var round = 0; round < 10000; round++) {
+      final intervals = [
+        for (var i = random.nextInt(12); i > 0; i--)
+          (random.nextInt(9), random.nextInt(3)),
+      ]..sort((a, b) => intervalCompare(a.$1, a.$2, b.$1, b.$2));
+      if (intervals.length > 1 && random.nextBool()) {
+        // Often only by one, and at any place of the tree
+        final i = random.nextInt(intervals.length);
+        final (start, length) = intervals[i];
+        intervals[i] = random.nextBool()
+            ? (start + random.nextInt(3) - 1, length)
+            : (start, length + random.nextInt(3) - 1);
+      }
+      final nodes = [
+        for (final (i, (start, length)) in intervals.indexed)
+          IntervalNode('$i', 100 + start, 100 + start + length),
+      ];
+      final expected = nodes.isSorted(
+        (a, b) => intervalCompare(a.start, a.end, b.start, b.end),
+      );
+      final tree = IntervalTree()..build(nodes);
+      // The same places, but some of them with a delta
+      void move(IntervalNode node, int by) {
+        if (node != kSentinel) {
+          node
+            ..start += by
+            ..end += by;
+          move(node.left, by);
+          move(node.right, by);
+        }
+      }
+
+      for (final node in nodes) {
+        if (node.right != kSentinel && random.nextBool()) {
+          final delta = random.nextInt(21) - 10;
+          node.delta += delta;
+          move(node.right, -delta);
+        }
+      }
+      expect(tree.isInOrder, expected, reason: '$intervals');
+      seen[expected] = seen[expected]! + 1;
+    }
+    expect(seen.values, everyElement(greaterThan(500)));
+  });
+
   group('IntervalTree 1', () {
     group('generated', () {
       test('gen01', () {

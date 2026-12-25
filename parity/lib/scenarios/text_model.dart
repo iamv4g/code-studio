@@ -580,7 +580,8 @@ class _Operation(
         return _find();
       case 30 || 31 || 32:
         final all = decorations.ids.length;
-        final count = all >= 100 ? all - flags : flags % (all + 1);
+        // With many of them all but a few, or a few
+        final count = all >= 100 && has(8) ? all - flags : flags % (all + 1);
         final old = decorations.ids.take(count).toList();
         decorations.ids.removeRange(0, count);
         final fresh = [

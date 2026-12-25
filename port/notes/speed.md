@@ -571,18 +571,18 @@ Before, each line asked three times whether the text is short enough for a tree,
 | 30000 decorations: search 1000 characters | 844.3 | 506.4 | 426.5 | 0.60 | 0.51 |
 | 30000 decorations: get all | 10.9 | 11.9 | 8.0 | 1.09 | 0.73 |
 
-**Many decorations in one pass.** Since 2026-12-26 `deltaDecorations` changes the trees at the end and in one pass, when at least 100 decorations go and come and at least 3 for each one that stays, see [model.md](model.md). "Find a text and mark the matches" of `user_actions`, 3 runs on 2026-12-26, load 4 to 7, before and after in turn, as times of upstream:
+**Many decorations in one pass.** Since 2026-12-26 `deltaDecorations` changes the trees at the end and in one pass, when at least 100 decorations go and come and at least 3 for each one that stays, see [model.md](model.md). One that is replaced counts twice. "Find a text and mark the matches" of `user_actions`, 3 runs on 2026-12-26, load 5 to 9, before and after in turn, as times of upstream:
 
 | | Upstream, ns | AOT before | AOT | Web before | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines, 10 matches, one by one as before | 4315.1 | 1.78 | 1.80 | 1.36 | 1.38 |
-| 100000 lines, 10000 matches | 9341135.5 | 1.26 | 1.11 | 0.95 | 0.71 |
-| 100000 lines with Vietnamese | 8666250.0 | 1.15 | 0.93 | 1.04 | 0.76 |
-| a line of 100000 characters | 817879.5 | 1.36 | 1.05 | 1.34 | 0.86 |
+| 100 lines, 10 matches, one by one as before | 4215.1 | 1.87 | 1.86 | 1.44 | 1.45 |
+| 100000 lines, 10000 matches | 8772645.8 | 1.30 | 1.15 | 1.03 | 0.74 |
+| 100000 lines with Vietnamese | 8897927.0 | 1.11 | 0.95 | 1.11 | 0.77 |
+| a line of 100000 characters | 809087.8 | 1.35 | 1.07 | 1.35 | 0.79 |
 
 A letter beside marked matches takes as long as before, 0.39 times as long as upstream on the VM and 0.76 on the web.
 
-Where the gain begins, with one pass for all of these. "Others" stay, "marks" are replaced by as many, or come and go again. How many times as long as one by one, medians of 3 runs:
+Where the gain begins, with one pass for all of these. The condition leaves out all that are slower on the VM but one: 100 others with 150 marks. Fewer than 100 changes go one by one because there is little to gain, 3 µs at most. "Others" stay, "marks" are replaced by as many, or come and go again. How many times as long as one by one, medians of 3 runs with the first form of the change, which did not yet let anybody read the trees in between:
 
 | Others | Marks | AOT, replace | AOT, come and go | Web, replace | Web, come and go |
 |---:|---:|---:|---:|---:|---:|
