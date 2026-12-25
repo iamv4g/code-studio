@@ -11,9 +11,9 @@
 ///     [--changed=GIT_REF | FILE...]
 ///
 /// Without a file it tries every file of `donaco`. With `--part` it tries only
-/// one of N equal pieces of the list of faults, for CI, which tries the parts
-/// side by side. Run `dart run parity/bin/parity.dart` first; it stores the
-/// upstream results.
+/// one of N pieces of the list of faults, which take about the same time, for
+/// CI, which tries the parts side by side. Run `dart run parity/bin/parity.dart`
+/// first; it stores the upstream results.
 ///
 /// With `--plan` it tries nothing and prints the parts that the faults need, as
 /// a JSON list for the matrix of a workflow: `["1/2","2/2"]`.
@@ -39,7 +39,15 @@ import 'package:code_studio_tools/mutants.dart';
 
 enum _Outcome { tests, parity, timeout, invalid, survived }
 
-/// The limit for each step with the unchanged file.
+/// How many other faults take as long as one with a row in
+/// `equivalent_mutants.tsv`.
+///
+/// It survives, so that it runs every test file and all stored inputs. In the
+/// nightly run of 2026-12-24 that took about 146 seconds, and other faults took
+/// 3 to 6 on average.
+const _explainedCost = 30;
+
+/// The limit for each step with the unchanged files.
 ///
 /// It only ends a run that hangs, so it is far from what a step takes. In CI all
 /// stored inputs took 195 seconds with 69 scenarios, and with 71 more than 300 on
@@ -161,9 +169,13 @@ Future<void> main(List<String> allArguments) async {
               as Map<String, Object?>)['maximumUnexplainedSurvivors']!
           as int;
 
-  // A part gets neighbors, not each Nth fault: the first run of a file, with no
-  // fault, takes as long as dozens of faults, and each part repeats it.
-  final chosen = part.of(faults);
+  // A part gets neighbors, not each Nth fault: each file starts with a run of its
+  // tests without a fault, and each part repeats it.
+  final chosen = part.of(
+    faults,
+    cost: ((Unit, Mutant) fault) =>
+        explained.contains((fault.$1.dart, fault.$2.id)) ? _explainedCost : 1,
+  );
 
   final lock = await _waitForTurn();
   final temp = Directory.systemTemp.createTempSync('mutate');
@@ -180,12 +192,22 @@ Future<void> main(List<String> allArguments) async {
       for (var i = 0; i < max(1, Platform.numberOfProcessors ~/ 2); i++)
         _Worker('${temp.path}/$i', quick, all),
     ];
+    // Once for all files: without a fault it is the same program for each.
+    final allInputsTime = chosen.isEmpty
+        ? Duration.zero
+        : await _timeAllInputs(workers);
     for (final unit in selected) {
       final mutants = [
         for (final (owner, mutant) in chosen)
           if (owner == unit) mutant,
       ];
-      final (:open, :tried) = await _mutate(unit, mutants, workers, explained);
+      final (:open, :tried) = await _mutate(
+        unit,
+        mutants,
+        workers,
+        explained,
+        allInputsTime,
+      );
       unexplained += open;
       write(unit, tried);
     }
@@ -263,54 +285,77 @@ List<Mutant> _faultsOf(
   return open;
 }
 
+/// Runs all stored inputs with the unchanged files and returns the time of the
+/// slowest worker.
+///
+/// All workers do it at the same time, because the limit for a fault needs the
+/// time that a step takes while the others are busy.
+Future<Duration> _timeAllInputs(List<_Worker> workers) async {
+  final outcomes = await Future.wait([
+    for (final worker in workers) worker.tryAllInputs(),
+  ]);
+  _checkUnchanged('The unchanged files fail', workers, outcomes);
+  final time = _slowest(workers, _allInputs);
+  // Shows in the logs how near the step comes to its limit.
+  stdout.writeln('The step "$_allInputs" takes ${time.inSeconds} s.');
+  return time;
+}
+
+Duration _slowest(List<_Worker> workers, String step) =>
+    [for (final worker in workers) worker.durations[step]!]
+        .reduce((a, b) => a > b ? a : b);
+
+/// Ends the program if one of [outcomes] is a failure.
+///
+/// Without this, a broken setup would look like perfect tests.
+void _checkUnchanged(
+  String message,
+  List<_Worker> workers,
+  List<_Outcome?> outcomes,
+) {
+  for (final (index, outcome) in outcomes.indexed) {
+    if (outcome == null) continue;
+    // The step that failed is the last one.
+    final MapEntry(key: step, value: time) =
+        workers[index].durations.entries.last;
+    stderr.writeln(
+      '$message (${outcome.name}) in the step "$step" after '
+      '${time.inSeconds} s.',
+    );
+    exit(2);
+  }
+}
+
 /// Tries [mutants] and returns those it has a result for, and how many of them
 /// nothing noticed or explains.
+///
+/// All stored inputs take [allInputsTime] without a fault.
 Future<({int open, Iterable<Mutant> tried})> _mutate(
   Unit unit,
   List<Mutant> mutants,
   List<_Worker> workers,
   Set<(String, String)> explained,
+  Duration allInputsTime,
 ) async {
   final source = File(unit.dart).readAsStringSync();
   if (mutants.isEmpty) return (open: 0, tried: const <Mutant>[]);
-  // Without this, a broken setup would look like perfect tests. All workers do
-  // it at the same time, because the limits below need the time that a step
-  // takes while the others are busy.
-  final baselines = await Future.wait([
+  // At the same time, as in [_timeAllInputs].
+  final unchanged = await Future.wait([
     for (final worker in workers)
-      worker.attempt(unit, source, limits: const {}),
+      worker.tryFirstSteps(unit, source, limits: const {}),
   ]);
-  for (final (index, baseline) in baselines.indexed) {
-    if (baseline != _Outcome.survived) {
-      // The step that failed is the last one.
-      final MapEntry(key: step, value: time) =
-          workers[index].durations.entries.last;
-      stderr.writeln(
-        '${unit.dart}: the unchanged file fails (${baseline.name}) in the step '
-        '"$step" after ${time.inSeconds} s.',
-      );
-      exit(2);
-    }
-  }
+  _checkUnchanged('${unit.dart}: the unchanged file fails', workers, unchanged);
 
   // A fault that ends in a loop counts as found. A run that is only slow must
   // not. Each step has its own limit, from the slowest worker: the last step
   // takes ten times as long as the first, which finds most loops.
-  final limits = <String, Duration>{};
-  for (final worker in workers) {
-    for (final MapEntry(:key, :value) in worker.durations.entries) {
-      final limit = value * 4;
-      if (limit > (limits[key] ?? _minimumLimit)) limits[key] = limit;
-      limits.putIfAbsent(key, () => _minimumLimit);
-    }
-  }
-
-  // Shows in the logs how near the steps come to their limit.
-  final slowest = [for (final worker in workers) worker.durations[_allInputs]!];
-  stdout.writeln(
-    '${unit.dart}: the step "$_allInputs" takes '
-    '${slowest.reduce((a, b) => a > b ? a : b).inSeconds} s.',
-  );
+  Duration limit(Duration time) =>
+      time * 4 > _minimumLimit ? time * 4 : _minimumLimit;
+  final limits = {
+    for (final step in workers.first.durations.keys)
+      step: limit(_slowest(workers, step)),
+    _allInputs: limit(allInputsTime),
+  };
 
   final outcomes = <Mutant, _Outcome>{};
   final queue = mutants.reversed.toList();
@@ -399,6 +444,23 @@ class _Worker {
     Unit unit,
     String source, {
     required Map<String, Duration> limits,
+  }) async =>
+      await tryFirstSteps(unit, source, limits: limits) ??
+      await _replay(_allInputs, all) ??
+      _Outcome.survived;
+
+  /// Tries all stored inputs with the files as they are.
+  Future<_Outcome?> tryAllInputs() {
+    _limits = const {};
+    durations.clear();
+    return _replay(_allInputs, all);
+  }
+
+  /// Tries the steps before all stored inputs.
+  Future<_Outcome?> tryFirstSteps(
+    Unit unit,
+    String source, {
+    required Map<String, Duration> limits,
   }) async {
     _limits = limits;
     durations.clear();
@@ -413,7 +475,7 @@ class _Worker {
       final failure = await _run(test, [test], _Outcome.tests);
       if (failure != null) return failure;
     }
-    return await _replay(_allInputs, all) ?? _Outcome.survived;
+    return null;
   }
 
   /// Tries [stored] inputs, with those of the scenario [first] at the start if

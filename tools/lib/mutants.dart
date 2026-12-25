@@ -264,8 +264,24 @@ class Part {
   @override
   String toString() => '$number/$count';
 
-  List<T> of<T>(List<T> all) => all.sublist(
-    all.length * (number - 1) ~/ count,
-    all.length * number ~/ count,
-  );
+  /// The items of [all] in this part: neighbors, whose [cost] is about the same
+  /// in each part. Without [cost] each item counts the same.
+  ///
+  /// The part of an item follows from the cost up to its end, so that each item
+  /// is in exactly one part, whatever the costs are.
+  List<T> of<T>(List<T> all, {int Function(T item)? cost}) {
+    final costs = [for (final item in all) cost?.call(item) ?? 1];
+    if (costs.any((cost) => cost < 1)) {
+      throw ArgumentError('An item costs less than 1');
+    }
+    final total = costs.fold(0, (sum, cost) => sum + cost);
+    final items = <T>[];
+    var end = 0;
+    for (final (index, item) in all.indexed) {
+      end += costs[index];
+      // Rounded up, so that the parts are 1 to [count].
+      if ((end * count + total - 1) ~/ total == number) items.add(item);
+    }
+    return items;
+  }
 }
