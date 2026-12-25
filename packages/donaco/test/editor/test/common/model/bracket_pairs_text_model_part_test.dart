@@ -85,8 +85,8 @@ void main() {
       expect(textsIn(model, model.fullModelRange), isEmpty);
     });
 
-    // The brackets would be the same without the first of these lines. But what
-    // touches a change is read again, as in upstream, also if it only ends there.
+    // What touches a change is read again, as in upstream, also if it only ends
+    // there. For this text the brackets would be the same without it.
     test('reads the line before changed tokens again', () {
       final support = _VerifyingTokenizationSupport();
       store.add(tokenizationRegistry.register('test', support));

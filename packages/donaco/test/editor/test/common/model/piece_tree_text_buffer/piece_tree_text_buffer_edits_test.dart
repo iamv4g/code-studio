@@ -1,5 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/mirror_text_model.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
 import 'package:test/test.dart';
@@ -144,6 +145,41 @@ void main() {
             expect(_text(buffer), 'ab${eol}cd');
           }
         }
+      }
+    });
+
+    test('counts a text only if nobody has done it yet', () {
+      const known = (
+        eolCount: 7,
+        firstLineLength: 8,
+        lastLineLength: 9,
+        eol: StringEol.lf,
+      );
+      for (final lines in [null, known]) {
+        expect(
+          ModelContentChange(
+            range: const Range(1, 1, 1, 1),
+            rangeOffset: 0,
+            rangeLength: 0,
+            text: 'a\nbc',
+            lines: lines,
+          ).lines,
+          lines ?? countEol('a\nbc'),
+        );
+        expect(
+          ValidatedEditOperation(
+            sortIndex: 0,
+            identifier: null,
+            range: const Range(1, 1, 1, 1),
+            rangeOffset: 0,
+            rangeLength: 0,
+            text: 'a\nbc',
+            forceMoveMarkers: false,
+            isAutoWhitespaceEdit: false,
+            lines: lines,
+          ).lines,
+          lines ?? countEol('a\nbc'),
+        );
       }
     });
 

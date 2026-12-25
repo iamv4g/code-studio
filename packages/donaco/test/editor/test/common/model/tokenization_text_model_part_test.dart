@@ -136,6 +136,16 @@ void main() {
       expect(tokens.hasAccurateTokensForLine(4), isTrue);
     });
 
+    test('end where the first line of an inserted text ends', () {
+      final model = create('a/*b*/c');
+      final tokens = model.tokenization..forceTokenization(1);
+      model.applyEdits(const [
+        SingleEditOperation(range: Range(1, 2, 1, 2), text: 'xyz\nw'),
+      ]);
+      final line = tokens.getLineTokens(1);
+      expect([for (var i = 0; i < line.count; i++) line.getEndOffset(i)], [4]);
+    });
+
     test('begin again with a new text, without an event', () {
       final model = create('/* a */');
       model.tokenization.forceTokenization(1);
@@ -730,6 +740,15 @@ void main() {
       ]);
       expect(tokens.getLineTokens(1).count, 1);
       expect(tokens.getLineTokens(2).getStartOffset(1), 3);
+      model.applyEdits(const [
+        SingleEditOperation(range: Range(2, 2, 2, 2), text: 'xyz\nw'),
+      ]);
+      final line = tokens.getLineTokens(3);
+      expect(model.getLineContent(3), 'wa bc');
+      expect(
+        [for (var i = 0; i < line.count; i++) line.getEndOffset(i)],
+        [3, 5],
+      );
       model.setEol(.crlf);
       expect(tokens.hasSomeSemanticTokens, isTrue);
       model.setValue('a bc');
