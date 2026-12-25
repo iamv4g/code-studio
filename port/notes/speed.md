@@ -669,6 +669,8 @@ Before, each key sorted the cursors to merge them, 75 ns for each of 1000. When 
 
 A cursor without a selection is now converted between the text and the view once, and not three times for its position and the two equal ends of its selection. To move right and left took 1.48 times as long as upstream on the VM and 1.14 on the web before that, and down and up 1.41 and 1.20. The table of the word separators is found at once when it is that of the last time: by words it was 1.61 and 1.59.
 
+The rows to the right and left are from before `validatePosition` goes through the tree of the text once, not twice. Both states measured in turn on 2026-12-25, 3 runs, load 12 to 28: to move takes 20 to 23% less on the VM and 14 to 16% less on the web, to select 22 to 34% and 18 to 22%, and by words 10 to 19% and 3 to 14%.
+
 ### Typing
 
 `typing`. The nanoseconds are for one key and one cursor, with its new text, the new cursor, the tokens of its line, and its part of taking everything back.
