@@ -158,6 +158,16 @@ void main() {
       expect(matching, inInclusiveRange(30, 270));
     });
 
+    test('a name with many characters', () {
+      // Each place in the name is a state of its own.
+      check({
+        ('?' * 300, 'a' * 300): true,
+        ('?' * 300, 'a' * 299): false,
+        ('?' * 300, '\u0080' * 300): true,
+        ('?' * 300, '\u007f' * 300): true,
+      });
+    });
+
     test('a path with very many different characters', () {
       final path = String.fromCharCodes([
         for (var code = 0x4e00; code < 0x4e00 + 10000; code++) code,
