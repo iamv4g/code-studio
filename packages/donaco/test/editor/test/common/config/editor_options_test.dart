@@ -421,7 +421,8 @@ void main() {
         expect(EditorOption.minimap.validate(input), minimap);
       }
     }
-    // What is missing or of the wrong kind has its default.
+    // What is missing has its default, and so has a number or a name of the
+    // wrong kind. A switch is off for nothing and `false`, and on for the rest.
     expect(
       EditorOption.minimap.validate({
         'enabled': null,
@@ -527,6 +528,56 @@ void main() {
     expect(options.get(.useTabStops), false);
   });
 
+  test('settings change only the parts of an option that they name', () {
+    final json = EditorOptions.fromJson({
+      'padding': {'top': 10, 'bottom': 20},
+      'minimap': {'size': 'fit', 'scale': 2, 'side': 'left'},
+      'scrollbar': {'arrowSize': 3},
+    });
+    final values = EditorOptions(
+      padding: const EditorPadding(top: 10, bottom: 20),
+      minimap: const EditorMinimapOptions(size: .fit, scale: 2, side: .left),
+      scrollbar: const EditorScrollbarOptions(arrowSize: 3),
+    );
+    final update = EditorOptions.fromJson({
+      'padding': {'top': 1},
+      'minimap': {'enabled': false, 'scale': 'x'},
+      'scrollbar': {'verticalHasArrows': true},
+    });
+    for (final options in [json, values]) {
+      final updated = options.updatedWith(update).validate();
+      expect(updated.get(.padding), const EditorPadding(top: 1, bottom: 20));
+      expect(
+        updated.get(.minimap),
+        const EditorMinimapOptions(enabled: false, size: .fit, side: .left),
+      );
+      expect(
+        updated.get(.scrollbar),
+        const EditorScrollbarOptions(arrowSize: 3, verticalHasArrows: true),
+      );
+      // A value has all parts.
+      expect(
+        options
+            .updatedWith(EditorOptions(padding: const EditorPadding(top: 1)))
+            .validate()
+            .get(.padding),
+        const EditorPadding(top: 1),
+      );
+      // Anything else takes the place of all parts.
+      expect(
+        options
+            .updatedWith(EditorOptions.fromJson({'padding': null}))
+            .validate()
+            .get(.padding),
+        const EditorPadding(),
+      );
+    }
+    expect(
+      EditorOptions().updatedWith(update).validate().get(.padding),
+      const EditorPadding(top: 1),
+    );
+  });
+
   test('an option can get its default back', () {
     final options = EditorOptions(
       readOnly: true,
@@ -579,6 +630,33 @@ void main() {
       expect(options.get(.fontInfo), same(fontInfo));
       final EditorLayoutInfo(:width, :height) = options.get(.layoutInfo);
       expect((width, height), (640, 480));
+    });
+
+    test('with a font without a width all columns fit', () {
+      int wrappingColumn(EditorWordWrap wordWrap, double outerWidth) =>
+          _compute(
+            EditorOptions(wordWrap: wordWrap),
+            _environment(
+              outerWidth: outerWidth,
+              fontInfo: const FontInfo.unknown(),
+            ),
+          ).get(.layoutInfo).wrappingColumn;
+      expect(wrappingColumn(.on, 1000), greaterThan(1000000000));
+      expect(wrappingColumn(.bounded, 1000), 80);
+      expect(wrappingColumn(.off, 1000), -1);
+      // Without any room
+      expect(wrappingColumn(.on, 0), 1);
+    });
+
+    test('a size below 0 counts as none', () {
+      for (final height in [-6.0, 0.0]) {
+        final EditorLayoutInfo(:width, height: actual, :minimap) = _compute(
+          EditorOptions(minimap: const EditorMinimapOptions(size: .fill)),
+          _environment(outerWidth: -5, outerHeight: height),
+        ).get(.layoutInfo);
+        expect((width, actual), (0, 0));
+        expect(minimap.minimapCanvasInnerHeight, 0);
+      }
     });
 
     test('a size without a limit counts as none', () {

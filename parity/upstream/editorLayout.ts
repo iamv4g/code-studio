@@ -17,6 +17,7 @@ interface Environment {
 
 interface Input {
 	settings: Record<string, unknown>;
+	update: Record<string, unknown> | null;
 	hasMemory: boolean;
 	environments: Environment[];
 }
@@ -61,7 +62,15 @@ class Options implements IComputedEditorOptions {
 
 export function editorLayout(input: Input): unknown {
 	const memory = input.hasMemory ? new ComputeOptionsMemory() : null;
-	return input.environments.map(env => describe(new Options(input.settings, {
+	// As `EditorConfiguration.updateOptions`. It changes the objects of the settings.
+	const settings = structuredClone(input.settings);
+	for (const option of editorOptions) {
+		if (input.update && option.name in input.update) {
+			const applyUpdate = option.applyUpdate as (value: unknown, update: unknown) => { newValue: unknown };
+			settings[option.name] = applyUpdate.call(option, settings[option.name], input.update[option.name]).newValue;
+		}
+	}
+	return input.environments.map(env => describe(new Options(settings, {
 		memory,
 		outerWidth: env.width,
 		outerHeight: env.height,
@@ -83,6 +92,9 @@ export function editorLayout(input: Input): unknown {
 		editContextSupported: false,
 	})));
 }
+
+/** With a font without a width all columns fit, and upstream has `Infinity`. In no room at all it has `NaN`, the port 1. */
+const column = (value: number) => Number.isNaN(value) ? 1 : value < 2 ** 30 - 1 ? value : 'all';
 
 function describe(options: Options): unknown {
 	const minimap = options.get(EditorOption.minimap);
@@ -137,10 +149,10 @@ function describe(options: Options): unknown {
 			layout.decorationsWidth,
 			layout.contentLeft,
 			layout.contentWidth,
-			layout.viewportColumn,
+			column(layout.viewportColumn),
 			layout.isWordWrapMinified,
 			layout.isViewportWrapping,
-			layout.wrappingColumn,
+			column(layout.wrappingColumn),
 			layout.verticalScrollbarWidth,
 			layout.horizontalScrollbarHeight,
 			ruler.top,

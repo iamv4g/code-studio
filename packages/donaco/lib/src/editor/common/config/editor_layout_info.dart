@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 
+import '../../../base/common/uint.dart';
 import 'editor_options.dart';
 
 /// Where the overview ruler is, in pixels from the edges of the editor.
@@ -128,8 +129,8 @@ class const EditorLayoutInfo({
   /// Computes the layout from [options], of which those that are declared
   /// before it are known.
   factory compute(EnvironmentalOptions env, ComputedEditorOptions options) {
-    final outerWidth = _toWhole(env.outerWidth);
-    final outerHeight = _toWhole(env.outerHeight);
+    final outerWidth = math.max(0, _toWhole(env.outerWidth));
+    final outerHeight = math.max(0, _toWhole(env.outerHeight));
     final fontInfo = env.fontInfo;
 
     final override2 = options.get(.wordWrapOverride2);
@@ -188,13 +189,12 @@ class const EditorLayoutInfo({
     final contentWidth = remainingWidth - minimap.minimapWidth;
 
     // (leaving 2px for the cursor to have space after the last character)
-    final viewportColumn = math.max(
-      1,
-      _toWhole(
-        (contentWidth - verticalScrollbarWidth - 2) /
-            fontInfo.typicalHalfwidthCharacterWidth,
-      ),
-    );
+    final widthForText = contentWidth - verticalScrollbarWidth - 2;
+    final characterWidth = fontInfo.typicalHalfwidthCharacterWidth;
+    // A font that was not measured yet has no width. Then all columns fit.
+    final viewportColumn = characterWidth == 0 && widthForText > 0
+        ? kMaxSafeSmallInteger
+        : math.max(1, _toWhole(widthForText / characterWidth));
     var wrappingColumn = -1;
     if (isViewportWrapping) {
       // (leaving the rightmost column for the word wrap indicator so that it
@@ -274,8 +274,7 @@ class const EditorLayoutInfo({
 }
 
 /// The whole pixels or columns of [value]. A size without a limit, as a parent
-/// in Flutter can give it, counts as 0, and so does what follows from a font
-/// that was not measured yet.
+/// in Flutter can give it, counts as 0.
 int _toWhole(double value) => value.isFinite ? value.toInt() : 0;
 
 /// What the computation of the layout remembers of the last time.

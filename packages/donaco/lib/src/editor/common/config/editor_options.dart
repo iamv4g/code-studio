@@ -173,9 +173,31 @@ class const LineDecorationsWidth._(
   String toString() => _isInCharacters ? '${_value}ch' : '$_value';
 }
 
-/// The space above the first line and below the last one, in pixels.
+/// The value of an option with several parts.
+///
+/// As a value it sets all of them. To change only some, read an
+/// [EditorOptions.fromJson] with these.
 @immutable
-class const EditorPadding({final int top = 0, final int bottom = 0}) {
+abstract class const _Parts() {
+  /// The parts by their names in the settings.
+  Map<String, Object> get _parts;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Parts &&
+      runtimeType == other.runtimeType &&
+      const MapEquality<String, Object>().equals(_parts, other._parts);
+
+  @override
+  int get hashCode => const MapEquality<String, Object>().hash(_parts);
+
+  @override
+  String toString() => '$runtimeType$_parts';
+}
+
+/// The space above the first line and below the last one, in pixels.
+class const EditorPadding({final int top = 0, final int bottom = 0})
+    extends _Parts {
   factory _fromSettings(_Settings settings) => EditorPadding(
     top: settings.getInt('top', 0),
     bottom: settings.getInt('bottom', 0),
@@ -185,14 +207,7 @@ class const EditorPadding({final int top = 0, final int bottom = 0}) {
       EditorPadding(top: top.clamp(0, 1000), bottom: bottom.clamp(0, 1000));
 
   @override
-  bool operator ==(Object other) =>
-      other is EditorPadding && top == other.top && bottom == other.bottom;
-
-  @override
-  int get hashCode => Object.hash(top, bottom);
-
-  @override
-  String toString() => 'EditorPadding(top: $top, bottom: $bottom)';
+  Map<String, Object> get _parts => {'top': top, 'bottom': bottom};
 }
 
 enum MinimapSide { left, right }
@@ -215,7 +230,6 @@ enum MinimapShowSlider { always, mouseover }
 /// The minimap, a small picture of the text beside it.
 ///
 /// Only what its layout needs. The rest comes with its drawing.
-@immutable
 class const EditorMinimapOptions({
   final bool enabled = true,
   final MinimapSide side = .right,
@@ -230,7 +244,7 @@ class const EditorMinimapOptions({
 
   /// The size of its font, from 1 to 3.
   final int scale = 1,
-}) {
+}) extends _Parts {
   static const _defaults = EditorMinimapOptions();
 
   factory _fromSettings(_Settings settings) => EditorMinimapOptions(
@@ -260,31 +274,21 @@ class const EditorMinimapOptions({
     scale: scale.clamp(1, 3),
   );
 
-  Object get _fields => (
-    enabled: enabled,
-    side: side,
-    size: size,
-    showSlider: showSlider,
-    renderCharacters: renderCharacters,
-    maxColumn: maxColumn,
-    scale: scale,
-  );
-
   @override
-  bool operator ==(Object other) =>
-      other is EditorMinimapOptions && _fields == other._fields;
-
-  @override
-  int get hashCode => _fields.hashCode;
-
-  @override
-  String toString() => 'EditorMinimapOptions$_fields';
+  Map<String, Object> get _parts => {
+    'enabled': enabled,
+    'side': side,
+    'size': size,
+    'showSlider': showSlider,
+    'renderCharacters': renderCharacters,
+    'maxColumn': maxColumn,
+    'scale': scale,
+  };
 }
 
 /// The scrollbars of the editor, with their sizes in pixels.
 ///
 /// Only what the layout needs. The rest comes with their drawing.
-@immutable
 class const EditorScrollbarOptions({
   /// The size of the arrows, if there are any.
   final int arrowSize = 11,
@@ -293,7 +297,7 @@ class const EditorScrollbarOptions({
   final bool verticalHasArrows = false,
   final int horizontalScrollbarSize = 12,
   final int verticalScrollbarSize = 14,
-}) {
+}) extends _Parts {
   static const _defaults = EditorScrollbarOptions();
 
   factory _fromSettings(_Settings settings) => EditorScrollbarOptions(
@@ -319,22 +323,13 @@ class const EditorScrollbarOptions({
     verticalScrollbarSize: verticalScrollbarSize.clamp(0, 1000),
   );
 
-  Object get _fields => (
-    arrowSize: arrowSize,
-    verticalHasArrows: verticalHasArrows,
-    horizontalScrollbarSize: horizontalScrollbarSize,
-    verticalScrollbarSize: verticalScrollbarSize,
-  );
-
   @override
-  bool operator ==(Object other) =>
-      other is EditorScrollbarOptions && _fields == other._fields;
-
-  @override
-  int get hashCode => _fields.hashCode;
-
-  @override
-  String toString() => 'EditorScrollbarOptions$_fields';
+  Map<String, Object> get _parts => {
+    'arrowSize': arrowSize,
+    'verticalHasArrows': verticalHasArrows,
+    'horizontalScrollbarSize': horizontalScrollbarSize,
+    'verticalScrollbarSize': verticalScrollbarSize,
+  };
 }
 
 /// What the view knows of its surroundings, from which options are computed.
@@ -869,9 +864,24 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
             option: json[option.name],
       });
 
-  /// These options with those that [update] sets in their place.
-  EditorOptions updatedWith(EditorOptions update) =>
-      ._({..._values, ...update._values});
+  /// These options with those that [update] sets in their place. Of an option
+  /// with several parts the settings change only those that they name.
+  EditorOptions updatedWith(EditorOptions update) => ._({
+    ..._values,
+    for (final MapEntry(:key, :value) in update._values.entries)
+      key: _merge(_values[key], value),
+  });
+
+  static Object? _merge(Object? value, Object? update) {
+    final parts = value is _Parts ? value._parts : value;
+    return parts is Map<Object?, Object?> && update is Map<Object?, Object?>
+        ? {
+            ...parts,
+            for (final MapEntry(:key, :value) in update.entries)
+              key: _merge(parts[key], value),
+          }
+        : update;
+  }
 
   /// These options with the default for each of [options].
   EditorOptions without(Set<EditorOption<Object?>> options) => ._({

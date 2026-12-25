@@ -101,13 +101,20 @@ final _options = <EditorOption<Object>, _Kind>{
   .wordWrapOverride2: _oneOf(['off', 'on', 'inherit', 'inherit', 'inherit']),
 };
 
+/// Gives a value to [share] of three options.
+Map<String, Object?> _settings(Rng rng, int share) => {
+  for (final MapEntry(key: option, value: kind) in _options.entries)
+    if (rng.below(3) < share) option.name: _valueOf(kind, rng),
+};
+
 Map<String, Object?> _generate(Rng rng) {
   var width = rng.below(8) == 0 ? rng.below(60) : 200 + rng.below(1500);
   var height = rng.below(8) == 0 ? rng.below(20) : 100 + rng.below(900);
   var lines = _lineCount(rng);
   final pixelRatio = const [1, 1, 1.25, 1.5, 1.96, 2, 2, 3][rng.below(8)];
   final lineHeight = 8 + rng.below(24);
-  final typicalWidth = (20 + rng.below(60)) / 4;
+  // A font that was not measured yet has no width.
+  final typicalWidth = rng.below(20) == 0 ? 0 : (20 + rng.below(60)) / 4;
   final maxDigitWidth = (20 + rng.below(60)) / 4;
   // The memory only matters when the lines wrap at the viewport beside a minimap
   // that shows all of them, and only their number changes.
@@ -117,8 +124,7 @@ Map<String, Object?> _generate(Rng rng) {
   }
   return {
     'settings': {
-      for (final MapEntry(key: option, value: kind) in _options.entries)
-        if (rng.below(3) > 0) option.name: _valueOf(kind, rng),
+      ..._settings(rng, 2),
       if (isTyping) ...{
         'wordWrap': 'on',
         'wordWrapOverride1': 'inherit',
@@ -129,6 +135,8 @@ Map<String, Object?> _generate(Rng rng) {
         },
       },
     },
+    // What `updateOptions` gets
+    'update': !isTyping && rng.below(3) == 0 ? _settings(rng, 1) : null,
     'hasMemory': rng.below(4) > 0,
     'environments': [
       for (var i = 1 + rng.below(4); i > 0; i--)
@@ -170,9 +178,13 @@ int _lineCount(Rng rng) =>
     1 + rng.below(const [20, 200, 1000, 100000][rng.below(4)]);
 
 Object? _run(Map<String, Object?> input) {
-  final options = EditorOptions.fromJson(
+  var settings = EditorOptions.fromJson(
     input['settings']! as Map<String, Object?>,
-  ).validate();
+  );
+  if (input['update'] case final Map<String, Object?> update) {
+    settings = settings.updatedWith(.fromJson(update));
+  }
+  final options = settings.validate();
   final memory = input['hasMemory']! as bool ? ComputeOptionsMemory() : null;
   return [
     for (final environment
@@ -218,6 +230,9 @@ EnvironmentalOptions _readEnvironment(
     memory: memory,
   );
 }
+
+/// With a font without a width all columns fit, and upstream has `Infinity`.
+Object _column(int value) => value < (1 << 30) - 1 ? value : 'all';
 
 Object? _describe(ComputedEditorOptions options) {
   final EditorMinimapOptions minimap = options.get(.minimap);
@@ -271,10 +286,10 @@ Object? _describe(ComputedEditorOptions options) {
       layout.decorationsWidth,
       layout.contentLeft,
       layout.contentWidth,
-      layout.viewportColumn,
+      _column(layout.viewportColumn),
       layout.isWordWrapMinified,
       layout.isViewportWrapping,
-      layout.wrappingColumn,
+      _column(layout.wrappingColumn),
       layout.verticalScrollbarWidth,
       layout.horizontalScrollbarHeight,
       ruler.top,
