@@ -32,8 +32,16 @@ class LineProjections(
       ]),
   ];
 
+  /// The numbers of lines of the text and of the view before each block.
+  Uint32List _starts = Uint32List(0);
+  Uint32List _viewStarts = Uint32List(0);
+
   /// The first blocks whose starts can be trusted.
   int _validBlocks = 0;
+
+  /// The block that was found last. Most questions are about lines near each
+  /// other.
+  int _lastBlock = 0;
 
   int _length = length;
 
@@ -46,19 +54,26 @@ class LineProjections(
       return 0;
     }
     _validateStarts();
-    return _blocks.last.viewStart + _blocks.last.viewLineCount;
+    return _viewStarts[_blocks.length - 1] + _blocks.last.viewLineCount;
   }
 
   void _validateStarts() {
+    if (_validBlocks >= _blocks.length) {
+      return;
+    }
+    if (_starts.length < _blocks.length) {
+      // With room for more, so that this is rare
+      final length = _blocks.length * 2;
+      _starts = Uint32List(length)..setRange(0, _validBlocks, _starts);
+      _viewStarts = Uint32List(length)..setRange(0, _validBlocks, _viewStarts);
+    }
     for (; _validBlocks < _blocks.length; _validBlocks++) {
-      final block = _blocks[_validBlocks];
-      if (_validBlocks == 0) {
-        block.start = block.viewStart = 0;
-      } else {
-        final previous = _blocks[_validBlocks - 1];
-        block
-          ..start = previous.start + previous.lines.length
-          ..viewStart = previous.viewStart + previous.viewLineCount;
+      // Before the first there is nothing.
+      if (_validBlocks > 0) {
+        final previous = _validBlocks - 1;
+        final block = _blocks[previous];
+        _starts[_validBlocks] = _starts[previous] + block.lines.length;
+        _viewStarts[_validBlocks] = _viewStarts[previous] + block.viewLineCount;
       }
     }
   }
@@ -66,58 +81,64 @@ class LineProjections(
   void _invalidateFrom(int blockIndex) =>
       _validBlocks = math.min(_validBlocks, blockIndex);
 
-  /// The index of the last block whose [start] is not above [value].
-  int _findBlock(int value, int Function(_Block block) start) {
-    _validateStarts();
-    var low = 0;
-    var high = _blocks.length - 1;
-    while (low < high) {
-      final middle = (low + high + 1) >> 1;
-      if (start(_blocks[middle]) <= value) {
-        low = middle;
-      } else {
-        high = middle - 1;
-      }
+  /// The index of the last block that starts at [value] or before it.
+  int _findBlock(Uint32List starts, int value) {
+    final last = _lastBlock;
+    if (last < _blocks.length &&
+        starts[last] <= value &&
+        (last + 1 == _blocks.length || starts[last + 1] > value)) {
+      return last;
     }
-    return low;
+    return _lastBlock = starts.findLastUpTo(value, _blocks.length);
   }
 
-  int _findBlockOfLine(int lineNumber) => _findBlock(
-    RangeError.checkValueInInterval(lineNumber, 1, _length) - 1,
-    _start,
-  );
-
-  static int _start(_Block block) => block.start;
-  static int _viewStart(_Block block) => block.viewStart;
+  int _findBlockOfLine(int lineNumber) {
+    RangeError.checkValueInInterval(lineNumber, 1, _length);
+    _validateStarts();
+    return _findBlock(_starts, lineNumber - 1);
+  }
 
   ModelLineProjection operator [](int lineNumber) {
-    final block = _blocks[_findBlockOfLine(lineNumber)];
-    return block.lines[lineNumber - 1 - block.start];
+    final index = _findBlockOfLine(lineNumber);
+    return _blocks[index].lines[lineNumber - 1 - _starts[index]];
   }
 
   void operator []=(int lineNumber, ModelLineProjection line) {
     final index = _findBlockOfLine(lineNumber);
     final block = _blocks[index];
-    if (block.replace(lineNumber - 1 - block.start, line)) {
+    if (block.replace(lineNumber - 1 - _starts[index], line)) {
       _invalidateFrom(index + 1);
     }
   }
 
+  /// The line [lineNumber] with the number of lines of the view before it.
+  ({ModelLineProjection line, int viewLinesBefore}) find(int lineNumber) {
+    final blockIndex = _findBlockOfLine(lineNumber);
+    final block = _blocks[blockIndex];
+    final index = lineNumber - 1 - _starts[blockIndex];
+    return (
+      line: block.lines[index],
+      viewLinesBefore:
+          _viewStarts[blockIndex] + block.getViewLineCountBefore(index),
+    );
+  }
+
   /// The number of lines of the view before the line [lineNumber] of the text.
   int getViewLineCountBefore(int lineNumber) {
-    final block = _blocks[_findBlockOfLine(lineNumber)];
-    return block.viewStart +
-        block.getViewLineCountBefore(lineNumber - 1 - block.start);
+    final index = _findBlockOfLine(lineNumber);
+    return _viewStarts[index] +
+        _blocks[index].getViewLineCountBefore(lineNumber - 1 - _starts[index]);
   }
 
   /// Finds a line of the view, counted from 1.
   ViewLineInfo getViewLineInfo(int viewLineNumber) {
-    final block = _blocks[_findBlock(viewLineNumber - 1, _viewStart)];
-    final (:index, :outputLineIndex) = block.findViewLine(
-      viewLineNumber - 1 - block.viewStart,
+    _validateStarts();
+    final blockIndex = _findBlock(_viewStarts, viewLineNumber - 1);
+    final (:index, :outputLineIndex) = _blocks[blockIndex].findViewLine(
+      viewLineNumber - 1 - _viewStarts[blockIndex],
     );
     return (
-      lineNumber: block.start + index + 1,
+      lineNumber: _starts[blockIndex] + index + 1,
       outputLineIndex: outputLineIndex,
     );
   }
@@ -126,13 +147,13 @@ class LineProjections(
   /// text. Null if there is none.
   int? findVisibleUpwards(int lineNumber) {
     var blockIndex = _findBlockOfLine(lineNumber);
-    var index = lineNumber - 1 - _blocks[blockIndex].start;
+    var index = lineNumber - 1 - _starts[blockIndex];
     while (true) {
       final block = _blocks[blockIndex];
       if (!block.isHidden) {
         for (; index >= 0; index--) {
           if (block.lines[index].isVisible) {
-            return block.start + index + 1;
+            return _starts[blockIndex] + index + 1;
           }
         }
       }
@@ -151,13 +172,13 @@ class LineProjections(
       return null;
     }
     var blockIndex = _findBlockOfLine(lineNumber);
-    var index = lineNumber - 1 - _blocks[blockIndex].start;
+    var index = lineNumber - 1 - _starts[blockIndex];
     for (; blockIndex < _blocks.length; blockIndex++) {
       final block = _blocks[blockIndex];
       if (!(isVisible ? block.isHidden : block.isVisible)) {
         for (; index < block.lines.length; index++) {
           if (block.lines[index].isVisible == isVisible) {
-            return block.start + index + 1;
+            return _starts[blockIndex] + index + 1;
           }
         }
       }
@@ -176,9 +197,10 @@ class LineProjections(
       _blocks.add(_Block([]));
     }
     // Behind the last line of a block, and not before the first of the next
-    final index = _findBlock(math.max(0, lineNumber - 2), _start);
-    final block = _blocks[index];
-    block.insertAll(lineNumber - 1 - block.start, lines);
+    _validateStarts();
+    final index = _findBlock(_starts, math.max(0, lineNumber - 2));
+    final block = _blocks[index]
+      ..insertAll(lineNumber - 1 - _starts[index], lines);
     _length += lines.length;
     if (block.lines.length > _maxLength) {
       _blocks.replaceRange(index, index + 1, block.split(_usualLength));
@@ -199,8 +221,8 @@ class LineProjections(
     for (var index = first; index <= last; index++) {
       final block = _blocks[index];
       block.removeRange(
-        math.max(0, from - 1 - block.start),
-        math.min(block.lines.length, to - block.start),
+        math.max(0, from - 1 - _starts[index]),
+        math.min(block.lines.length, to - _starts[index]),
       );
     }
     _length -= to - from + 1;
@@ -229,8 +251,8 @@ class LineProjections(
     _validateStarts();
     var next = 0;
     for (final (index, block) in _blocks.indexed) {
-      final start = block.start + 1;
-      final end = block.start + block.lines.length;
+      final start = _starts[index] + 1;
+      final end = _starts[index] + block.lines.length;
       while (next < ranges.length && ranges[next].to < start) {
         next++;
       }
@@ -256,12 +278,26 @@ class LineProjections(
   }
 }
 
+extension on Uint32List {
+  /// The index of the last of the first [length] numbers, which are in order,
+  /// that is not above [value]. The first one is 0.
+  int findLastUpTo(int value, int length) {
+    var low = 0;
+    var high = length - 1;
+    while (low < high) {
+      final middle = (low + high + 1) >> 1;
+      if (this[middle] <= value) {
+        low = middle;
+      } else {
+        high = middle - 1;
+      }
+    }
+    return low;
+  }
+}
+
 /// Some lines after one another.
 class _Block(final List<ModelLineProjection> lines) {
-  /// The numbers of lines of the text and of the view before it.
-  int start = 0;
-  int viewStart = 0;
-
   int viewLineCount = 0;
   int _hiddenCount = 0;
 
@@ -313,19 +349,9 @@ class _Block(final List<ModelLineProjection> lines) {
       return (index: viewLine, outputLineIndex: 0);
     }
     final viewStarts = _viewStarts ??= _computeViewStarts();
-    // The last line that does not start behind it. A hidden line starts where
-    // the next one does.
-    var low = 0;
-    var high = lines.length - 1;
-    while (low < high) {
-      final middle = (low + high + 1) >> 1;
-      if (viewStarts[middle] <= viewLine) {
-        low = middle;
-      } else {
-        high = middle - 1;
-      }
-    }
-    return (index: low, outputLineIndex: viewLine - viewStarts[low]);
+    // A hidden line starts where the next one does.
+    final index = viewStarts.findLastUpTo(viewLine, lines.length);
+    return (index: index, outputLineIndex: viewLine - viewStarts[index]);
   }
 
   /// Returns whether the number of lines in the view has changed.

@@ -3,6 +3,7 @@ import '../core/range.dart';
 import '../model.dart';
 import '../model/text_model.dart';
 import '../model_line_projection_data.dart';
+import '../tokens/line_tokens.dart';
 import '../view_model.dart';
 import 'inline_decorations.dart';
 
@@ -126,9 +127,12 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
   int _getStartOffset(int outputLineIndex) =>
       outputLineIndex > 0 ? _data.breakOffsets[outputLineIndex - 1] : 0;
 
-  /// What stands before the text of a line that goes on.
-  String _getIndent(int outputLineIndex) =>
-      ' ' * _data.getMinOutputOffset(outputLineIndex);
+  /// [text] behind the indentation of a line that goes on.
+  String _indent(int outputLineIndex, String text) {
+    final length = _data.getMinOutputOffset(outputLineIndex);
+    // Without the check the text would be copied, too.
+    return length == 0 ? text : '${' ' * length}$text';
+  }
 
   String _withInjectedText(String text) {
     final result = StringBuffer();
@@ -157,7 +161,7 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
           )
         : _withInjectedText(model.getLineContent(modelLineNumber))
               .substring(start, end);
-    return '${_getIndent(outputLineIndex)}$content';
+    return _indent(outputLineIndex, content);
   }
 
   @override
@@ -191,27 +195,37 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
     final inlineDecorations = _data.getInlineDecorations(baseViewLineNumber);
     return [
       for (var i = outputLineIndex; i < outputLineIndex + count; i++)
-        () {
-          final indentLength = _data.getMinOutputOffset(i);
-          final tokens = lineTokens.sliceAndInflate(
-            _getStartOffset(i),
-            _data.breakOffsets[i],
-            indentLength,
-          );
-          return ViewLineData(
-            content: '${_getIndent(i)}${tokens.lineContent}',
-            continuesWithWrappedLine: getViewLineContinuesWithWrappedLine(i),
-            minColumn: indentLength + 1,
-            startVisibleColumn: i == 0
-                ? 0
-                : _data.breakOffsetsVisibleColumn[i - 1],
-            tokens: tokens,
-            inlineDecorations: inlineDecorations.isEmpty
-                ? const []
-                : inlineDecorations[i],
-          );
-        }(),
+        _getViewLineData(
+          lineTokens,
+          inlineDecorations.isEmpty ? const [] : inlineDecorations[i],
+          outputLineIndex: i,
+        ),
     ];
+  }
+
+  ViewLineData _getViewLineData(
+    LineTokens lineTokens,
+    List<InlineDecoration> inlineDecorations, {
+    required int outputLineIndex,
+  }) {
+    final indentLength = _data.getMinOutputOffset(outputLineIndex);
+    final tokens = lineTokens.sliceAndInflate(
+      _getStartOffset(outputLineIndex),
+      _data.breakOffsets[outputLineIndex],
+      indentLength,
+    );
+    return ViewLineData(
+      content: _indent(outputLineIndex, tokens.lineContent),
+      continuesWithWrappedLine: getViewLineContinuesWithWrappedLine(
+        outputLineIndex,
+      ),
+      minColumn: indentLength + 1,
+      startVisibleColumn: outputLineIndex == 0
+          ? 0
+          : _data.breakOffsetsVisibleColumn[outputLineIndex - 1],
+      tokens: tokens,
+      inlineDecorations: inlineDecorations,
+    );
   }
 
   @override

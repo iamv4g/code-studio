@@ -396,8 +396,13 @@ class ViewModelLinesFromProjectedModel({
   @override
   int get viewLineCount => _lines.viewLineCount;
 
-  int _toValidViewLineNumber(int viewLineNumber) =>
-      viewLineNumber.clamp(1, viewLineCount);
+  int _toValidViewLineNumber(int viewLineNumber) {
+    if (viewLineNumber < 1) {
+      return 1;
+    }
+    final count = viewLineCount;
+    return viewLineNumber > count ? count : viewLineNumber;
+  }
 
   ViewLineInfo _getViewLineInfo(int viewLineNumber) =>
       _lines.getViewLineInfo(_toValidViewLineNumber(viewLineNumber));
@@ -626,25 +631,20 @@ class ViewModelLinesFromProjectedModel({
 
   @override
   ViewLineData getViewLineData(int viewLineNumber) {
-    final (:lineNumber, :outputLineIndex) = _getViewLineInfo(viewLineNumber);
-    return _getViewLinesData(
-      lineNumber,
-      outputLineIndex: outputLineIndex,
-      count: 1,
-    ).single;
+    final validLineNumber = _toValidViewLineNumber(viewLineNumber);
+    final (:lineNumber, :outputLineIndex) = _lines.getViewLineInfo(
+      validLineNumber,
+    );
+    return _getVisible(lineNumber)
+        .getViewLinesData(
+          _model,
+          lineNumber,
+          outputLineIndex: outputLineIndex,
+          count: 1,
+          baseViewLineNumber: validLineNumber - outputLineIndex,
+        )
+        .single;
   }
-
-  List<ViewLineData> _getViewLinesData(
-    int lineNumber, {
-    required int outputLineIndex,
-    required int count,
-  }) => _getVisible(lineNumber).getViewLinesData(
-    _model,
-    lineNumber,
-    outputLineIndex: outputLineIndex,
-    count: count,
-    baseViewLineNumber: _lines.getViewLineCountBefore(lineNumber) + 1,
-  );
 
   @override
   List<ViewLineData?> getViewLinesData(
@@ -664,13 +664,15 @@ class ViewModelLinesFromProjectedModel({
         next++;
         continue;
       }
+      final viewLineNumber = startLineNumber + next;
       final (:lineNumber, :outputLineIndex) = _lines.getViewLineInfo(
-        startLineNumber + next,
+        viewLineNumber,
       );
+      final line = _getVisible(lineNumber);
       // Together with the needed lines behind it that come from the same line
       final limit = math.min(
         result.length,
-        next + _getVisible(lineNumber).viewLineCount - outputLineIndex,
+        next + line.viewLineCount - outputLineIndex,
       );
       var end = next + 1;
       while (end < limit && needed[end]) {
@@ -678,10 +680,12 @@ class ViewModelLinesFromProjectedModel({
       }
       result.setAll(
         next,
-        _getViewLinesData(
+        line.getViewLinesData(
+          _model,
           lineNumber,
           outputLineIndex: outputLineIndex,
           count: end - next,
+          baseViewLineNumber: viewLineNumber - outputLineIndex,
         ),
       );
       next = end;
@@ -845,36 +849,34 @@ class ViewModelLinesFromProjectedModel({
     bool belowHiddenRanges = false,
   }) {
     final position = _model.validatePosition(modelPosition);
-    if (_lines[position.lineNumber] case final VisibleLineProjection line) {
-      return _toViewPosition(line, position, affinity);
+    final (:line, :viewLinesBefore) = _lines.find(position.lineNumber);
+    if (line is VisibleLineProjection) {
+      return line.getViewPositionOfModelPosition(
+        viewLinesBefore + 1,
+        position.column,
+        affinity ?? .none,
+      );
     }
     if (belowHiddenRanges) {
       final below = _lines.findDownwards(position.lineNumber, isVisible: true);
       if (below != null) {
-        return _toViewPosition(
-          _getVisible(below),
-          Position(below, 1),
-          affinity,
-        );
+        return _toViewPosition(below, 1, affinity);
       }
     }
     final above = _lines.findVisibleUpwards(position.lineNumber);
     return above == null
         ? Position(allowZeroLineNumber ? 0 : 1, 1)
-        : _toViewPosition(
-            _getVisible(above),
-            Position(above, _model.getLineMaxColumn(above)),
-            affinity,
-          );
+        : _toViewPosition(above, _model.getLineMaxColumn(above), affinity);
   }
 
+  /// The place of a column in the view, for a line that can be seen.
   Position _toViewPosition(
-    VisibleLineProjection line,
-    Position position,
+    int lineNumber,
+    int column,
     PositionAffinity? affinity,
-  ) => line.getViewPositionOfModelPosition(
-    _lines.getViewLineCountBefore(position.lineNumber) + 1,
-    position.column,
+  ) => _getVisible(lineNumber).getViewPositionOfModelPosition(
+    _lines.getViewLineCountBefore(lineNumber) + 1,
+    column,
     affinity ?? .none,
   );
 
@@ -890,6 +892,26 @@ class ViewModelLinesFromProjectedModel({
           affinity: affinity ?? .left,
         ),
       );
+    }
+    if (modelRange.startLineNumber == modelRange.endLineNumber) {
+      // As most decorations are
+      final start = _model.validatePosition(modelRange.startPosition);
+      final end = _model.validatePosition(modelRange.endPosition);
+      final (:line, :viewLinesBefore) = _lines.find(start.lineNumber);
+      if (line is VisibleLineProjection) {
+        return .fromPositions(
+          line.getViewPositionOfModelPosition(
+            viewLinesBefore + 1,
+            start.column,
+            .right,
+          ),
+          line.getViewPositionOfModelPosition(
+            viewLinesBefore + 1,
+            end.column,
+            .left,
+          ),
+        );
+      }
     }
     return .fromPositions(
       convertModelPositionToViewPosition(
