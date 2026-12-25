@@ -263,6 +263,13 @@ packages/donaco/lib/src/editor/common/view_model/line_projections.dart	[]=: inde
 packages/donaco/lib/src/editor/common/view_model/line_projections.dart	findDownwards: _starts[blockIndex] < last => _starts[blockIndex] <= last #1	Of a block that starts at the last line that is asked for, no line is looked at, because end is 0 then.
 packages/donaco/lib/src/editor/common/view_model/line_projections.dart	replace: false => true #1	The starts of the blocks behind it are then computed again although they are right, with the same result.
 packages/donaco/lib/src/editor/common/view_model/line_projections.dart	setHidden: false => true #2	The lines of the block are then counted again, and the starts behind it computed again, although nothing has changed, with the same result.
+packages/donaco/lib/src/editor/common/view_model/line_projections.dart	_findBlock: starts[last] <= value => starts[last] < value #1	The first line of the block that was found last is then searched for, with the same result.
+packages/donaco/lib/src/editor/common/view_model/line_projections.dart	_validateStarts: 2 => 3 #1	The lists only get more room than they need.
+packages/donaco/lib/src/editor/common/view_model/line_projections.dart	_validateStarts: _starts.length < _blocks.length => _starts.length <= _blocks.length #1	The lists only get more room one block earlier than they need it.
+packages/donaco/lib/src/editor/common/view_model/line_projections.dart	_validateStarts: _validBlocks >= _blocks.length => _validBlocks > _blocks.length #1	If all starts are valid, there is room for them and the loop has none to compute.
+packages/donaco/lib/src/editor/common/view_model/line_projections.dart	insertAll: index + 1 => index - 1 #2	The starts of two more blocks are computed again, with the same result: those of the first block are always 0.
+packages/donaco/lib/src/editor/common/view_model/model_line_projection.dart	_indents: 64 => 65 #1	Only how many indentations are kept. A longer one is made anew, with the same text.
+packages/donaco/lib/src/editor/common/view_model/model_line_projection.dart	_indents: i <= 64 => i < 64 #1	Only how many indentations are kept. A longer one is made anew, with the same text.
 packages/donaco/lib/src/editor/common/view_model/monospace_line_breaks_computer.dart	_kBreakIdeographic: 3 => 4 #1	The classes are only compared with ==, so that any other number will do that none of the others has.
 packages/donaco/lib/src/editor/common/view_model/monospace_line_breaks_computer.dart	_kNotNarrow: 0 => 1 #1	Nobody reads its parts: _wrap only asks whether it got this one object.
 packages/donaco/lib/src/editor/common/view_model/monospace_line_breaks_computer.dart	_rounded: 1 => 2 #1	Only the first number of the list is written and read.

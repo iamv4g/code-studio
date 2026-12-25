@@ -224,6 +224,23 @@ void main() {
     expect(lines.blockLengths, [256, 256, 1, 44]);
   });
 
+  test('blocks that have become small are joined', () {
+    for (final (length, from, to, lengths) in [
+      // Also with the next one, which has lost no line
+      (600, 101, 500, [200]),
+      // As many lines as are usual, and one more
+      (768, 101, 356, [256, 256]),
+      (768, 102, 356, [101, 156, 256]),
+    ]) {
+      final expected = [for (var i = 1; i <= length; i++) _line(1 + i % 3)];
+      final lines = LineProjections(length, (line) => expected[line - 1])
+        ..removeRange(from, to);
+      expected.removeRange(from - 1, to);
+      expect(lines.blockLengths, lengths);
+      _check(lines, expected);
+    }
+  });
+
   test('a block that was found last and is gone is not used', () {
     final expected = [for (var i = 1; i <= 1280; i++) _line(1)];
     final lines = LineProjections(1280, (line) => expected[line - 1])
