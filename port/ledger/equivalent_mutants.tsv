@@ -449,3 +449,5 @@ packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/algorithm
 packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart	_newRow: 1 => 2 #2	The value only has to be lower than each X value.
 packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart	_findBlock: d - row => d + row #1	More diagonals are followed, below the grid or far from the way back. Upstream follows all of them, with the same result.
 packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart	_findBlock: d - row => d + row #2	More diagonals are followed, below the grid or far from the way back. Upstream follows all of them, with the same result.
+packages/donaco/lib/src/editor/common/language_feature_registry.dart	_findGroups: 0 => 1 #1	A selector gives 0, 5 or 10, so that above 0 and above 1 are the same.
+packages/donaco/lib/src/editor/common/language_selector.dart	score: 10 => 11 #3	It only ends the loop early. No filter gives more than 10, so that the best score is the same at the end.

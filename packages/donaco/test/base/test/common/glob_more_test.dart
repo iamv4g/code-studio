@@ -103,6 +103,8 @@ void main() {
         // In the expression `*` has 8 characters.
         ('*${'a' * 8184}', 'a' * 8184): true,
         ('*${'a' * 8185}', 'a' * 8185): false,
+        // Several in turn count as one.
+        ('a${'*' * 8000}b?', 'axb1'): true,
       });
     });
 
