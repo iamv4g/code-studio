@@ -8,6 +8,9 @@ import { isSpace, LineRangeFragment } from '../../upstream/src/vs/editor/common/
 import { DetailedLineRangeMapping } from '../../upstream/src/vs/editor/common/diff/rangeMapping.js';
 import { attempt } from './attempt.js';
 
+// The one of upstream; sequenceOptimizations.ts puts another in its place.
+const { equals } = OffsetPair.prototype;
+
 type Four = [number, number, number, number];
 
 interface Input {
@@ -60,7 +63,7 @@ export function diffAlgorithms({ first, second, weights, timesOut, diffs, offset
 		diff1.deltaStart(0) === diff1,
 		diff1.deltaEnd(0) === diff1,
 		`${diff1.getEndExclusives()}`,
-		diff1.getStarts().equals(diff2.getStarts()),
+		equals.call(diff1.getStarts(), diff2.getStarts()),
 		`${OffsetPair.zero} ${OffsetPair.max}`,
 		...(first.length > 0 && second.length > 0 ? [(() => {
 			const range1 = new LineRange(1, first.length + 1);

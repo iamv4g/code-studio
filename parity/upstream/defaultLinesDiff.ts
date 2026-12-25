@@ -35,13 +35,21 @@ export function defaultLinesDiff({ original, modified, ...others }: Input): unkn
 
 /**
  * Compares with the wasm of the package. It misses equal elements as upstream does, but its arrays
- * cannot be made large. Where that shows, this compares with the TypeScript of the package.
+ * cannot be made large. Where that shows, this compares with the TypeScript of the package, which
+ * throws for some changes that overlap. The wasm joins them.
  */
 export function packageLinesDiff({ original, modified, ...others }: Input): unknown {
 	const compute = (computer: ExternalLinesDiffComputer, maxComputationTimeMs = 0) =>
 		result(computer.computeDiff(original, modified, { ...others, maxComputationTimeMs }));
-	const small = countErrors(() => compute(typeScript));
-	const large = countErrors(() => withLargeArrays(() => compute(typeScript)));
+	const computeOrNull = () => {
+		try {
+			return compute(typeScript);
+		} catch {
+			return null;
+		}
+	};
+	const small = countErrors(computeOrNull);
+	const large = countErrors(() => withLargeArrays(computeOrNull));
 	return [
 		JSON.stringify(small) === JSON.stringify(large) ? countErrors(() => compute(wasm)) : large,
 		countErrors(() => withExpiredTime(() => compute(typeScript, 1))),

@@ -460,7 +460,9 @@ List<SequenceDiff> removeVeryShortMatchingTextBetweenLongDiffs(
         ),
       )!;
     }
-    if (result.isNotEmpty && result.last.endExclusives == extended.starts) {
+    // Two diffs overlap when both are extended over the text between them.
+    if (result.isNotEmpty &&
+        result.last.seq1Range.endExclusive >= extended.seq1Range.start) {
       result.last = result.last.join(extended);
     } else {
       result.add(extended);

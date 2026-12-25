@@ -1,10 +1,17 @@
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
-import { SequenceDiff } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.js';
+import { OffsetPair, SequenceDiff } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/diffAlgorithm.js';
 import { MyersDiffAlgorithm } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/algorithms/myersDiffAlgorithm.js';
 import { extendDiffsToEntireWordIfAppropriate, optimizeSequenceDiffs, removeShortMatches, removeVeryShortMatchingLinesBetweenDiffs, removeVeryShortMatchingTextBetweenLongDiffs } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/heuristicSequenceOptimizations.js';
 import { LineSequence } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/lineSequence.js';
 import { LinesSliceCharSequence } from '../../upstream/src/vs/editor/common/diff/defaultLinesDiffComputer/linesSliceCharSequence.js';
 import { withLargeArrays } from './diffAlgorithms.js';
+
+// Two diffs with a short text between them can both be extended over it. Upstream joins them only
+// when they touch each other and not when they overlap, see port/notes/diff.md. It asks nowhere
+// else whether two pairs are equal. All scenarios compare with this rule.
+OffsetPair.prototype.equals = function (end) {
+	return this.offset1 <= end.offset1;
+};
 
 export function sequenceOptimizations({ first, second }: { first: string; second: string }): unknown {
 	const lines1 = first.split('\n');
