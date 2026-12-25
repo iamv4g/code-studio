@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:math';
+
 import 'package:code_studio_tools/mutants.dart';
 import 'package:test/test.dart';
 
@@ -104,6 +107,53 @@ List<int> f(int a, int b) {
           for (var i = 1; i <= 8; i++) ...Part.parse('$i/8').of(all),
         ], all);
       }
+    });
+
+    test('has about the same cost as the others', () {
+      final ones = List.filled(30, 1);
+      expect(
+        [
+          for (var i = 1; i <= 4; i++)
+            Part.parse('$i/4').of([30, ...ones, ...ones, 30], cost: (c) => c),
+        ],
+        [
+          [30],
+          ones,
+          ones,
+          [30],
+        ],
+      );
+      expect(
+        () => Part.parse('1/2').of([1, 0], cost: (cost) => cost),
+        throwsArgumentError,
+      );
+    });
+
+    test('has each fault in one part, whatever the costs are', () {
+      final random = Random(1);
+      for (var round = 0; round < 500; round++) {
+        final length = random.nextInt(400);
+        final all = [for (var i = 0; i < length; i++) i];
+        final costs = [for (final _ in all) random.nextInt(8) == 0 ? 30 : 1];
+        final count = 1 + random.nextInt(30);
+        expect([
+          for (var i = 1; i <= count; i++)
+            ...Part.parse('$i/$count').of(all, cost: (item) => costs[item]),
+        ], all);
+      }
+    });
+
+    test('is in the nightly run with all others', () {
+      final workflow = File('../.github/workflows/nightly.yml');
+      final parts = [
+        for (final match in RegExp(r'\b\d+/\d+\b').allMatches(
+          workflow.readAsStringSync().split('part: [')[1].split(']')[0],
+        ))
+          match[0],
+      ];
+      expect(parts, [
+        for (var i = 1; i <= parts.length; i++) '$i/${parts.length}',
+      ]);
     });
 
     test('is planned by the number of faults', () {
