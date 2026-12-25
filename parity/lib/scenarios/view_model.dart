@@ -321,7 +321,12 @@ class _Editor(final TextModel _model, final Map<String, Object?> _input)
       step['text']! as String,
       step['settings']! as Map<String, Object?>,
     );
-    return [null, _log, describe((step['probes']! as List<Object?>).cast())];
+    return [
+      // They decide about the order of decorations with the same range when
+      // lines are hidden.
+      [for (final id in _decorationIds) id.split(';')[1]],
+      _log, describe((step['probes']! as List<Object?>).cast()),
+    ];
   }
 
   Position _positionAt(int number) =>
@@ -635,7 +640,7 @@ class _Editor(final TextModel _model, final Map<String, Object?> _input)
         for (final decoration in _withoutTracked(
           _viewModel.getMinimapDecorationsInRange(range),
         ))
-          '${decoration.range}',
+          ['${decoration.range}', decoration.options.description],
       ],
       [
         for (final group in _viewModel.getAllOverviewRulerDecorations(_theme))
@@ -676,7 +681,7 @@ class _Editor(final TextModel _model, final Map<String, Object?> _input)
     ];
   }
 
-  /// Without the ranges that the cursors track. Upstream keeps more of them.
+  /// Without the ranges that the model tracks for the cursors and the viewport.
   static Iterable<ViewModelDecoration> _withoutTracked(
     List<ViewModelDecoration> decorations,
   ) => decorations.where(
