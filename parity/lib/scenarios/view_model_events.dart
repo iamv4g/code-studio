@@ -207,7 +207,7 @@ class _Run(final Map<String, Object?> _input) {
         reachedMaxCursorCount: d == 1,
       ),
       'readOnly' => const ReadOnlyEditAttemptEvent(),
-      _ => switch (c % 4 * 2 + d % 2) {
+      _ => switch (c < 2 ? 7 : c % 2 * 4 + d) {
         0 => const OutgoingModelDecorationsChangedEvent(
           ModelDecorationsChangedEvent(
             affectsMinimap: false,

@@ -43,7 +43,7 @@ function createEvent({ do: kind, numbers: [a, b, c, d] }: Operation): outgoing.O
 		case 'hidden': return new outgoing.HiddenAreasChangedEvent();
 		case 'cursor': return new outgoing.CursorStateChangedEvent(a === 0 ? null : selections(a), selections(b), 1 + c % 2, 2, `source ${d}`, d, d === 1);
 		case 'readOnly': return new outgoing.ReadOnlyEditAttemptEvent();
-		default: return createModelEvents(a, b)[c % 4 * 2 + d % 2];
+		default: return createModelEvents(a, b)[c < 2 ? 7 : c % 2 * 4 + d];
 	}
 }
 
@@ -71,7 +71,7 @@ function describeEvent(event: outgoing.OutgoingViewModelEvent): unknown {
 		case Kind.ModelContentChanged: return ['model', 3];
 		case Kind.ModelOptionsChanged: return ['model', 4];
 		case Kind.ModelLineHeightChanged: return ['model', 5];
-		case Kind.ModelFontChanged: return ['model', 6];
+		case Kind.ModelFontChangedEvent: return ['model', 6];
 	}
 }
 

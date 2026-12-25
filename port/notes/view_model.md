@@ -39,9 +39,9 @@
 
 - **`collectViewEvents(change)` stands for `beginEmitViewEvents` and `endEmitViewEvents`,** which upstream calls in a `try` and its `finally`. The end cannot be forgotten, also when the change throws. The scenario `viewModelEvents` compares what is told, in which order and with which errors.
 - **The class of an event is its kind.** Those that hand on an event of the text model are `OutgoingModel...ChangedEvent`, because the event inside has the name without `Outgoing`. So is `OutgoingViewZonesChangedEvent`, beside the event for the parts of the view.
-- **Two events of the focus of the widgets in one stay an event of the widgets.** Upstream makes a `FocusChangedEvent` of them, that is of the focus of the text. The editor cannot show it: the focus is told only when it has changed (`CodeEditorWidgetFocusTracker`), and then two in one cancel each other. So there is no fault in VS Code, only a class that can be told wrong here.
-- **To add a part of the view twice is an assertion that fails.** Upstream writes a warning. Both tell it everything twice after that.
-- **As upstream:** an error in a part of the view ends the events of this change for the parts behind it. What has come in meanwhile, and the events for the others, wait for the next change.
+- **Two events of the focus of the widgets in one stay an event of the widgets.** Upstream makes a `FocusChangedEvent` of them, that is of the focus of the text. The editor cannot show it: `FocusTracker` tells that the focus is gone only from a timer, so that two changes never come in one. There is no fault in VS Code, only a class that can be told wrong here.
+- **To add a part of the view twice is an assertion that fails.** Upstream writes a warning and tells it everything twice after that, as the port does without assertions.
+- **As upstream:** an error in a part of the view ends the events of this change for the parts behind it. What has come in meanwhile, and the events for the others, wait until something is sent again.
 
 ## The decorations of the view (`viewModelDecorations.ts`)
 

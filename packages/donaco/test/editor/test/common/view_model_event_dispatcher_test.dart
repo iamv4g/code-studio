@@ -286,14 +286,14 @@ void main() {
     test('the focus of the widgets stays that', () {
       WidgetFocusChangedEvent widgetFocus(bool from, bool to) =>
           WidgetFocusChangedEvent(oldHasFocus: from, hasFocus: to);
-      final event =
-          merge([
-                widgetFocus(false, true),
-                widgetFocus(true, false),
-                widgetFocus(false, true),
-              ]).single
-              as WidgetFocusChangedEvent;
-      expect((event.oldHasFocus, event.hasFocus), (false, true));
+      for (final (first, second) in [
+        (widgetFocus(false, false), widgetFocus(false, true)),
+        (widgetFocus(false, true), widgetFocus(true, true)),
+      ]) {
+        sent.clear();
+        final event = merge([first, second]).single as WidgetFocusChangedEvent;
+        expect((event.oldHasFocus, event.hasFocus), (false, true));
+      }
       expect(
         const WidgetFocusChangedEvent(oldHasFocus: true, hasFocus: true).isNoOp,
         isTrue,
