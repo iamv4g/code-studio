@@ -226,6 +226,30 @@ void main() {
       }
     });
 
+    test('can be asked while a listener disposes of the model', () {
+      for (final line in [1, 2]) {
+        final model = create('/* a\nb');
+        final subscription = model.onDidChangeTokens.listen(
+          (_) => model.dispose(),
+        );
+        expect(
+          model.tokenization.getTokenTypeIfInsertingCharacter(line, 2, 'x'),
+          StandardTokenType.other,
+        );
+        expect(model.isDisposed, isTrue);
+        subscription.dispose();
+      }
+      final model = create('/* a\nb');
+      final subscription = model.onDidChangeTokens.listen(
+        (_) => model.dispose(),
+      );
+      expect(model.tokenization.tokenizeLinesAt(2, ['c'])!.map(_show), [
+        '0:comment',
+      ]);
+      expect(model.isDisposed, isTrue);
+      subscription.dispose();
+    });
+
     test('refuse a line that is not there', () {
       final tokens = create('a').tokenization;
       for (final ask in <void Function(int)>[
