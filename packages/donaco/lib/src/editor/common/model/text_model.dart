@@ -1710,13 +1710,16 @@ class TextModel({
 
   /// As [validateRange], but may leave [range] in a surrogate pair.
   Range _clampRange(Range range) {
-    if (range is! Selection &&
-        _isInText(range.endLineNumber, range.endColumn) &&
+    final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
+        range;
+    if (_isInText(endLineNumber, endColumn) &&
         // The start of a range is not behind its end.
-        (range.startLineNumber == range.endLineNumber
-            ? range.startColumn >= 1
-            : _isInText(range.startLineNumber, range.startColumn))) {
-      return range;
+        (startLineNumber == endLineNumber
+            ? startColumn >= 1
+            : _isInText(startLineNumber, startColumn))) {
+      return range is Selection
+          ? Range(startLineNumber, startColumn, endLineNumber, endColumn)
+          : range;
     }
     return Range.fromPositions(
       _clampPosition(range.startPosition),
@@ -1741,7 +1744,7 @@ class TextModel({
       }
       return null;
     }
-    final options = _kTrackedRangeOptions[newStickiness]!;
+    final options = _kTrackedRangeOptions[newStickiness.index];
     if (node == null) {
       return _deltaDecorations(0, const [], [
         ModelDeltaDecoration(range: newRange, options: options),
@@ -2431,30 +2434,23 @@ class _DidChangeDecorationsEmitter(final _TellWhatDecorationsAffect _beforeFire)
   void dispose() => _actual.dispose();
 }
 
-final _kTrackedRangeOptions = {
-  for (final (stickiness, description) in const [
-    (
-      TrackedRangeStickiness.alwaysGrowsWhenTypingAtEdges,
-      'tracked-range-always-grows-when-typing-at-edges',
-    ),
-    (
-      TrackedRangeStickiness.neverGrowsWhenTypingAtEdges,
-      'tracked-range-never-grows-when-typing-at-edges',
-    ),
-    (
-      TrackedRangeStickiness.growsOnlyWhenTypingBefore,
-      'tracked-range-grows-only-when-typing-before',
-    ),
-    (
-      TrackedRangeStickiness.growsOnlyWhenTypingAfter,
-      'tracked-range-grows-only-when-typing-after',
-    ),
-  ])
-    stickiness: ModelDecorationOptions(
-      description: description,
+/// The options of a tracked range by the index of its stickiness.
+final _kTrackedRangeOptions = [
+  for (final stickiness in TrackedRangeStickiness.values)
+    ModelDecorationOptions(
+      description: switch (stickiness) {
+        .alwaysGrowsWhenTypingAtEdges =>
+          'tracked-range-always-grows-when-typing-at-edges',
+        .neverGrowsWhenTypingAtEdges =>
+          'tracked-range-never-grows-when-typing-at-edges',
+        .growsOnlyWhenTypingBefore =>
+          'tracked-range-grows-only-when-typing-before',
+        .growsOnlyWhenTypingAfter =>
+          'tracked-range-grows-only-when-typing-after',
+      },
       stickiness: stickiness,
     ),
-};
+];
 
 /// Fires one event at the end for all between [beginDeferredEmit] and
 /// [endDeferredEmit].
