@@ -1687,6 +1687,24 @@ void main() {
       expect([for (final part in line.parts) part.text.length], [11, 120]);
     });
 
+    test('tokens that end before the line leave nothing out', () {
+      final line = createInput(
+        lineContent: 'ab cd ',
+        lineTokens: TestLineTokens([createPart(1, 1), createPart(2, 2)]),
+        renderWhitespace: .all,
+      ).render();
+      expect(
+        [for (final part in line.parts) (part.text, part.className)],
+        [
+          ('a', 'mtk1'),
+          ('b', 'mtk2'),
+          ('·\u200c', 'mtkz'),
+          ('cd', 'mtk2'),
+          ('·\u200c', 'mtkz'),
+        ],
+      );
+    });
+
     test('only the characters that change the direction are signs', () {
       for (final (first, last) in [(0x202a, 0x202e), (0x2066, 0x2069)]) {
         for (var charCode = first - 1; charCode <= last + 1; charCode++) {
