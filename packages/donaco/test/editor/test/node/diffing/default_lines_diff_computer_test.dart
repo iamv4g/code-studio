@@ -260,6 +260,66 @@ void main() {
 
   // Our own. The scenarios defaultLinesDiff and packageLinesDiff compare whole
   // diffs with upstream.
+  test('a line between two deletions is not replaced by itself', () {
+    // VS Code 1.151.1 marks the line `  );` as deleted and inserted, see
+    // port/notes/diff.md.
+    const original = r'''
+    stages: stages,
+    dependencies: dependencies,
+    testsMatched: tests.matched,
+    testsTotal: tests.total,
+    openInterfaces: [
+      for (final row in readInterfaceRows())
+        if (row.decision == InterfaceDecision.open) row,
+    ],
+  );
+}
+
+List<InterfaceRow> readInterfaceRows() =>
+    parseInterfaceRows(File('port/ledger/interfaces.tsv').readAsStringSync());
+
+InterfaceUses readInterfaceUses() => parseInterfaceUses(
+  jsonDecode(File('port/ledger/interfaces.json').readAsStringSync())
+      as Map<String, Object?>,
+);
+
+/// The types that the packages declare, by file.
+Map<String, Map<String, DartKind>> readPackageDeclarations() => {
+  for (final file in dartFiles('packages'))
+    if (file.path.contains('/lib/'))
+      file.path: readDeclarations(file.readAsStringSync()),
+};
+
+Map<String, List<String>> _readExcused(''';
+    final lines = original.split('\n');
+    final modified = [
+      ...lines.sublist(1, 4),
+      ...lines.sublist(8, 10),
+      '',
+      lines.last,
+    ];
+    for (final computer in const <ILinesDiffComputer>[
+      DefaultLinesDiffComputer(),
+      PackageLinesDiffComputer(),
+    ]) {
+      final diff = computer.computeDiff(
+        lines,
+        modified,
+        const LinesDiffComputerOptions(
+          ignoreTrimWhitespace: true,
+          computeMoves: false,
+        ),
+      );
+      expect(
+        [
+          for (final change in diff.changes)
+            '${change.original}->${change.modified}',
+        ],
+        ['[1,2)->[1,1)', '[5,9)->[4,4)', '[11,26)->[6,6)'],
+      );
+    }
+  });
+
   group('a diff whose time is over', () {
     const original = ['a', 'b c', 'd', 'e'];
     const modified = ['a', 'b x', 'd', 'e'];
