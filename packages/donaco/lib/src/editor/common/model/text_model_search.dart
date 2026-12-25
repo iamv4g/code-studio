@@ -756,6 +756,13 @@ class Searcher(
   /// does not depend on any other line.
   late final bool isPlainText = _isPlainText(_pattern);
 
+  /// At least the length of a match, if [isPlainText]. The forms of a letter
+  /// without regard to case are as long as the letter.
+  int get patternLength => _pattern.length;
+
+  /// The same search, but not only for whole words.
+  Searcher get ofAnyText => Searcher(null, _searchRegex);
+
   void reset(int lastIndex) {
     _lastIndex = lastIndex;
     _prevMatchStartIndex = -1;
