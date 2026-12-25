@@ -408,8 +408,8 @@ class ViewModel({
           _lines.onModelFlushed();
           events.emitViewEvent(const ViewFlushedEvent());
           _decorations.reset();
+          // No other change comes with this one.
           viewLayout.onFlushed(lineCount, _getCustomLineHeights());
-          hasOtherLines = true;
         case ModelRawLinesDeleted(
           :final fromLineNumber,
           :final toLineNumber,
