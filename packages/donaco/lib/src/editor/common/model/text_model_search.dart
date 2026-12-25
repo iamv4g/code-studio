@@ -675,7 +675,7 @@ class FirstOfCharacters(final List<String> characters) {
   int _start = 0;
 
   /// The next place of each of the [characters], or [_none].
-  late final List<int> _places = .filled(characters.length, _none);
+  final List<int> _places = .filled(characters.length, _none);
 
   /// The first place from [start] on, or null.
   int? firstIndexIn(String text, int start) {
@@ -757,16 +757,20 @@ class _CharacterSearch(
     });
   }
 
-  late final _forms = FirstOfCharacters([
-    for (final form in {_form, _secondForm, _thirdForm}) .fromCharCode(form),
-  ]);
+  /// With dart2js the loop of [firstIndexIn] takes up to 80 times as long as
+  /// this. On the VM `indexOf` is such a loop too, and would go through the text
+  /// once for each form.
+  final FirstOfCharacters? _forms = kIsDart2js
+      ? FirstOfCharacters([
+          for (final form in {_form, _secondForm, _thirdForm})
+            .fromCharCode(form),
+        ])
+      : null;
 
   /// The first place from [start] on, or null.
   int? firstIndexIn(String text, int start) {
-    // With dart2js the loop takes up to 80 times as long. On the VM `indexOf` is
-    // such a loop too, and goes through the text once for each form.
-    if (kIsDart2js) {
-      return _forms.firstIndexIn(text, start);
+    if (_forms case final forms?) {
+      return forms.firstIndexIn(text, start);
     }
     for (var i = start; i < text.length; i++) {
       final char = text.codeUnitAt(i);
@@ -816,12 +820,8 @@ class Searcher(
   }
 
   /// The matches in [text] from [start] on.
-  Iterable<Match> matchesIn(String text, [int start = 0]) sync* {
-    reset(start);
-    for (var match = next(text); match != null; match = next(text)) {
-      yield match;
-    }
-  }
+  Iterable<Match> matchesIn(String text, [int start = 0]) =>
+      _Matches(this, text, start);
 
   Match? next(String text) {
     final character = _character;
@@ -894,4 +894,26 @@ class Searcher(
     }
     return null;
   }
+}
+
+/// Not made with `sync*`, which takes a tenth of the time of a search for a
+/// letter with dart2js.
+class _Matches(final Searcher _searcher, final String _text, final int _start)
+    extends Iterable<Match> {
+  @override
+  Iterator<Match> get iterator {
+    _searcher.reset(_start);
+    return _MatchIterator(_searcher, _text);
+  }
+}
+
+class _MatchIterator(final Searcher _searcher, final String _text)
+    implements Iterator<Match> {
+  Match? _current;
+
+  @override
+  Match get current => _current!;
+
+  @override
+  bool moveNext() => (_current = _searcher.next(_text)) != null;
 }
