@@ -2263,6 +2263,62 @@ void main() {
         expect(many.last, isEmpty);
       });
 
+      test('after any edit, which leaves them in their order', () {
+        final random = Random(1);
+        for (var round = 0; round < 60; round++) {
+          final model = create('some words\r\nof text\r\n' * 8);
+          Range randomRange() {
+            final length = model.getValueLength();
+            final start = random.nextInt(length + 1);
+            final end = min(length, start + random.nextInt(9));
+            return Range.fromPositions(
+              model.getPositionAt(start),
+              model.getPositionAt(end),
+            );
+          }
+
+          List<ModelDeltaDecoration> decorations(int count) => [
+            for (var i = 0; i < count; i++)
+              ModelDeltaDecoration(
+                range: randomRange(),
+                options: ModelDecorationOptions(
+                  description: 'test',
+                  stickiness: TrackedRangeStickiness.values[i % 4],
+                  collapseOnReplaceEdit: i % 5 == 0,
+                ),
+              ),
+          ];
+          model.deltaDecorations([], decorations(40));
+          for (var step = 0; step < 25; step++) {
+            switch (random.nextInt(8)) {
+              case 0:
+                model.undo();
+              case 1:
+                model.redo();
+              case 2 when round.isEven:
+                model.setEol(random.nextBool() ? .lf : .crlf);
+              default:
+                model.pushEditOperations(null, [
+                  SingleEditOperation(
+                    range: randomRange(),
+                    text: const [
+                      '', '', 'a', '\n', '\r\n', 'ab\r\ncd', '\r\n\r\n', //
+                    ][random.nextInt(7)],
+                    forceMoveMarkers: random.nextBool(),
+                  ),
+                ], (_) => null);
+            }
+            // An assert in the model checks the order of all trees here.
+            final before = read(model);
+            model.deltaDecorations(
+              model.deltaDecorations([], decorations(120)),
+              [],
+            );
+            expect(read(model), before);
+          }
+        }
+      });
+
       test('when another line ending has changed their order', () {
         TextModel make() {
           final model = create('abcdefgh\r\n${'line\r\n' * 5}');

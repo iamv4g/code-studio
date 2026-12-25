@@ -2155,9 +2155,11 @@ class _DecorationsTrees(final TextModel _model) {
   /// The changes since [beginChanges] that the trees do not have yet.
   _ManyChanges? _changes;
 
-  /// Whether the nodes of all trees are in their order. Another line ending can
-  /// change that, as in upstream. Then the place of a new node depends on the
-  /// form of its tree.
+  /// Whether the nodes of all trees are in their order. Only another line ending
+  /// can change that, as in upstream: an edit moves all nodes behind it by the
+  /// same, and puts those that it touches in again. Then the place of a new node
+  /// depends on the form of its tree. This stays so until [moveToRanges] looks
+  /// again, or the model gets a new text and new trees.
   bool _isInOrder = true;
 
   /// The trees with all changes.
@@ -2179,6 +2181,7 @@ class _DecorationsTrees(final TextModel _model) {
     if (_isInOrder &&
         count >= _kMinChanges &&
         count >= _kMinChangesForEachOther * (of - leaving)) {
+      assert(_allTrees.every((tree) => tree.isInOrder));
       _changes = _ManyChanges(_allTrees);
     }
   }
