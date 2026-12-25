@@ -174,6 +174,8 @@ An edit in a file of 10 MB, in a small program without a view: the time until th
 
 The first edit in a long line takes 6 to 13 µs longer, because the blocks are cut then; the edits after it earn that back. One line of 10 million characters, edited in the middle, has no blocks, so that its differences are those from run to run. Only parts of at most 524288 characters get some, such as the start of the line before an edit near it.
 
+To read a short line of several pieces takes 3 to 4% longer with the blocks, about 12 ns, in 100 lines with many edits; in 100000 lines the difference is at most 3%. To look at the length before the call to the blocks gained at most 1% and was taken back.
+
 The limit of the blocks holds for all lines together. Several cursors, each in its own line of 100000 characters, that type 30 letters and undo them, in the same kind of program, µs for each line and step, two runs:
 
 | | Before: type | Now: type | Before: undo | Now: undo |
