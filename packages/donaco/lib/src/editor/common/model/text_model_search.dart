@@ -664,6 +664,11 @@ class _CharacterSearch(
   final int _secondForm,
   final int _thirdForm,
 ) {
+  /// Whether the character has two bytes. The VM keeps a text without such
+  /// characters in one byte each, and a [RegExp] knows at once that there is no
+  /// match in it.
+  final bool hasTwoBytes = _form > 0xff;
+
   /// Returns null if [regex], which has this [pattern], is not a single
   /// character whose forms are known.
   static _CharacterSearch? of(RegExp regex, String pattern) {
@@ -754,7 +759,8 @@ class Searcher(
     while (_prevMatchStartIndex + _prevMatchLength != text.length) {
       final match = _lastIndex > text.length
           ? null
-          : _character != null
+          : _character != null &&
+                (!_character.hasTwoBytes || _prevMatchLength > 0)
           ? _character.firstMatch(text, _lastIndex)
           : _searchRegex.allMatches(text, _lastIndex).firstOrNull;
       if (match == null) {
