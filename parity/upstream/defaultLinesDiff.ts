@@ -4,6 +4,7 @@ import { DefaultLinesDiffComputer } from '../../upstream/src/vs/editor/common/di
 import { ExternalLinesDiffComputer } from '../../upstream/src/vs/editor/common/diff/externalLinesDiffComputer.js';
 import { LinesDiff } from '../../upstream/src/vs/editor/common/diff/linesDiffComputer.js';
 import { DetailedLineRangeMapping } from '../../upstream/src/vs/editor/common/diff/rangeMapping.js';
+import { verifyLinesDiff } from '../../upstream/src/vs/editor/common/diff/verifyLinesDiff.js';
 import { withLargeArrays } from './diffAlgorithms.js';
 
 const typeScript = new ExternalLinesDiffComputer(await createDiffComputer());
@@ -25,6 +26,7 @@ export function defaultLinesDiff({ original, modified, ...others }: Input): unkn
 		const { diff, rawChanges } = computer.computeDiffWithRawChanges(original, modified, options);
 		return [
 			result(diff),
+			...[false, true].map(isStrict => verifyLinesDiff(diff, original, modified, !isStrict)),
 			rawChanges.join(' '),
 			result(computer.computeDiff(original, modified, options)),
 		];
@@ -36,11 +38,26 @@ export function defaultLinesDiff({ original, modified, ...others }: Input): unkn
  * cannot be made large. Where that shows, this compares with the TypeScript of the package.
  */
 export function packageLinesDiff({ original, modified, ...others }: Input): unknown {
-	const options = { ...others, maxComputationTimeMs: 0 };
-	const compute = (computer: ExternalLinesDiffComputer) => () => result(computer.computeDiff(original, modified, options));
-	const small = countErrors(compute(typeScript));
-	const large = countErrors(() => withLargeArrays(compute(typeScript)));
-	return JSON.stringify(small) === JSON.stringify(large) ? countErrors(compute(wasm)) : large;
+	const compute = (computer: ExternalLinesDiffComputer, maxComputationTimeMs = 0) =>
+		result(computer.computeDiff(original, modified, { ...others, maxComputationTimeMs }));
+	const small = countErrors(() => compute(typeScript));
+	const large = countErrors(() => withLargeArrays(() => compute(typeScript)));
+	return [
+		JSON.stringify(small) === JSON.stringify(large) ? countErrors(() => compute(wasm)) : large,
+		countErrors(() => withExpiredTime(() => compute(typeScript, 1))),
+	];
+}
+
+/** A clock that has moved on each time it is asked. */
+function withExpiredTime<T>(body: () => T): T {
+	const now = Date.now;
+	let time = 0;
+	Date.now = () => time += 10;
+	try {
+		return body();
+	} finally {
+		Date.now = now;
+	}
 }
 
 /** The result of `body`, and how often it reports an error. */

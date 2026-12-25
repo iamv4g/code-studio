@@ -1,11 +1,13 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/diff_algorithm.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/default_lines_diff_computer.dart';
 import 'package:donaco/src/editor/common/diff/package_lines_diff_computer.dart';
+import 'package:donaco/src/editor/common/diff/verify_lines_diff.dart';
 
 import '../scenario.dart';
 
-/// Covers `defaultLinesDiffComputer.ts` and `computeMovedLines.ts`: the diff of
-/// two texts, with all options.
+/// Covers `defaultLinesDiffComputer.ts`, `computeMovedLines.ts` and
+/// `verifyLinesDiff.ts`: the diff of two texts, with all options.
 class DefaultLinesDiffScenario extends Scenario {
   const DefaultLinesDiffScenario();
 
@@ -93,6 +95,13 @@ class DefaultLinesDiffScenario extends Scenario {
     );
     return [
       _result(diff),
+      for (final isStrict in [false, true])
+        verifyLinesDiff(
+          diff,
+          original,
+          modified,
+          ignoreTrimWhitespace: !isStrict,
+        ).name,
       rawChanges.join(' '),
       _result(computer.computeDiff(original, modified, options)),
     ];
@@ -108,12 +117,46 @@ class PackageLinesDiffScenario extends DefaultLinesDiffScenario {
   String get name => 'packageLinesDiff';
 
   @override
-  Object? run(Object? input) => _withErrors(() {
+  Object? run(Object? input) {
     final (original, modified, options) = _parse(input);
-    return _result(
-      const PackageLinesDiffComputer().computeDiff(original, modified, options),
-    );
-  });
+    final LinesDiffComputerOptions(
+      :ignoreTrimWhitespace,
+      :computeMoves,
+      :extendToSubwords,
+    ) = options;
+    // The time is over before the diff begins.
+    final limited = PackageLinesDiffComputer(createTimeout: (_) => _Expired());
+    return [
+      _withErrors(
+        () => _result(
+          const PackageLinesDiffComputer().computeDiff(
+            original,
+            modified,
+            options,
+          ),
+        ),
+      ),
+      _withErrors(
+        () => _result(
+          limited.computeDiff(
+            original,
+            modified,
+            LinesDiffComputerOptions(
+              ignoreTrimWhitespace: ignoreTrimWhitespace,
+              maxComputationTime: const Duration(milliseconds: 1),
+              computeMoves: computeMoves,
+              extendToSubwords: extendToSubwords,
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+}
+
+class _Expired implements ITimeout {
+  @override
+  bool get isValid => false;
 }
 
 /// The result of [body], and how often it reports an error. Both sides do that for
