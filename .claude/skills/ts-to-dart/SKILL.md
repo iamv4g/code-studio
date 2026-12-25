@@ -13,6 +13,7 @@ description: Differences between TypeScript and Dart that compile but change beh
 | `a / b` on integers, then `\| 0` | `a ~/ b` |
 | `a % b` keeps the sign of `a` | `%` is never negative. Use `a.remainder(b)` |
 | `\| & ^ ~ <<` give signed 32-bit results | 64-bit on the VM, unsigned 32-bit on the web. Finish with `.toSigned(32)`, or `.toUnsigned(32)` for `>>> 0` |
+| `-3 >> 1` is `-2` | `-2` on the VM, `4294967294` on the web. Finish with `.toSigned(32)`, or make sure that the value is not negative. Only a run on the web shows it |
 | `x \| 0` on an integer | Not a no-op: it wraps to 32 bits, and upstream passes `Number.MAX_SAFE_INTEGER` as a column. Use `x.toSigned(32)` |
 | `Math.round(-1.5)` is `-1` | `(-1.5).round()` is `-2`. Use `(x + 0.5).floor()` |
 | `s.charCodeAt(i)` out of range is `NaN` | `codeUnitAt` throws |
