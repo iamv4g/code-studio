@@ -255,7 +255,7 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 | decorations of 50 lines, 20 in each: scroll | 35.9 µs, 1.53, 1.51 | 49.7 µs, 1.35, 1.43 | 18.6 µs, 1.64, 1.83 | 24.2 µs, 1.43, 1.53 | 24.5 µs, 1.42, 1.50 |
 | decorations of 50 lines, 20 in each: after an edit | 204 µs, 1.07, 1.32 | 214 µs, 1.02, 1.30 | 109 µs, 1.39, 1.38 | 113 µs, 1.35, 1.28 | 113 µs, 1.31, 1.25 |
 
-Folding sets its regions again after each edit, mostly the same. Then the port also looks whether the lines agree with them, which upstream does not. With 2000 regions in 100000 lines it took 3.4 times as long as upstream at first; now the blocks count their hidden lines, and what is in order already is not sorted.
+Folding sets its regions again after an edit, mostly the same. It does so once after a pause in typing and not for each key. Then the port also looks whether the lines agree with them, which upstream does not. With 2000 regions in 100000 lines it took 3.4 times as long as upstream at first; now the blocks count their hidden lines, and what is in order already is not sorted.
 
 What does not grow with the file any more is a new line and a fold: upstream adds up all lines behind it. Opening is faster, because the text is not copied for lines that are not wrapped, and lines that wrap take one way through the text. A letter in lines that are not wrapped takes up to 1.1 times as long on the VM and 1.3 to 1.5 times on the web, which is up to 150 ns more. The other rows that are behind are under "Open".
 
