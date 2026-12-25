@@ -175,6 +175,32 @@ void main() {
     expect(names(read(const Range(13, 5, 20, 11))).first, isEmpty);
   });
 
+  test('scrolling keeps the lines for each kind of inline decoration', () {
+    for (final (inline, before, after) in const [
+      ('a', null, null),
+      (null, 'a', null),
+      (null, null, 'a'),
+    ]) {
+      add(
+        const Range(5, 2, 5, 4),
+        ModelDecorationOptions(
+          description: 'a',
+          inlineClassName: inline,
+          beforeContentClassName: before,
+          afterContentClassName: after,
+        ),
+      );
+      List<InlineDecoration> read(int first) => decorations
+          .getDecorationsViewportData(viewport(first, first + 9))
+          .inlineDecorations[5 - first];
+      read(1);
+      final line = read(2);
+      expect(line.single.inlineClassName, 'a');
+      expect(read(3), same(line));
+      model.removeAllDecorationsWithOwnerId(0);
+    }
+  });
+
   test('scrolling asks again whether a decoration is hidden by its token', () {
     for (final (type, comment, string) in const [
       (StandardTokenType.comment, true, false),
