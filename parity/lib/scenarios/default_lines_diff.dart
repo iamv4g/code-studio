@@ -89,15 +89,6 @@ class DefaultLinesDiffScenario extends Scenario {
     }
     if (rng.below(3) == 0) original.add('');
     if (rng.below(3) == 0) modified.add('');
-    // So far inside that a place between two lines has a score below zero.
-    if (length < 60 && rng.below(10) == 0) {
-      final indentation = ' ' * (400 + rng.below(300));
-      for (final lines in [original, modified]) {
-        for (final (i, line) in lines.indexed) {
-          lines[i] = indentation + line;
-        }
-      }
-    }
     return {
       'original': rng.below(40) == 0 ? [''] : original,
       'modified': modified.isEmpty ? [''] : modified,

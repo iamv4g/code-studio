@@ -27,6 +27,9 @@ export function sequenceOptimizations({ first, second }: { first: string; second
 	}), lines);
 	const characters = (lines: string[]) => new LinesSliceCharSequence(lines, new Range(1, 1, lines.length, lines[lines.length - 1].length + 1), true);
 
+	const indentation = ' '.repeat(499 + lines1.length % 3);
+	const farInside = (lines: string[]) => lineSequence(lines.map(line => indentation + line));
+
 	const sequence1 = lineSequence(lines1);
 	const sequence2 = lineSequence(lines2);
 	const slice1 = characters(lines1);
@@ -46,6 +49,7 @@ export function sequenceOptimizations({ first, second }: { first: string; second
 	return [
 		ofLines,
 		optimizedLines,
+		optimizeSequenceDiffs(farInside(lines1), farInside(lines2), [...ofLines]),
 		removeVeryShortMatchingLinesBetweenDiffs(sequence1, sequence2, [...ofLines]),
 		removeVeryShortMatchingLinesBetweenDiffs(sequence1, sequence2, [...optimizedLines]),
 		diffs,

@@ -11,6 +11,18 @@ const typeScript = new ExternalLinesDiffComputer(await createDiffComputer());
 // The one that VS Code uses, unless it cannot load it.
 const wasm = new ExternalLinesDiffComputer(await createDiffComputer({ useWasm: true }));
 
+// On ARM the logarithm of V8 has another last bit for some numbers than on Intel, which decides
+// between two diffs of `advanced` now and then. The port has the values of Intel everywhere, see
+// port/notes/diff.md. These are all such numbers up to 10000.
+if (process.arch === 'arm64') {
+	const log = Math.log;
+	const onIntel = new Map([
+		[14, 2.6390573296152584], [196, 5.278114659230518], [835, 6.727431724850856],
+		[2486, 7.818430272070657], [2519, 7.831617276352611],
+	]);
+	Math.log = value => onIntel.get(value) ?? log(value);
+}
+
 interface Input {
 	original: string[];
 	modified: string[];

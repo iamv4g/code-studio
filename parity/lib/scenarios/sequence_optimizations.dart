@@ -68,6 +68,11 @@ class SequenceOptimizationsScenario extends Scenario {
           considerWhitespaceChanges: true,
         );
 
+    // So far inside that places between two lines have scores around zero.
+    final indentation = ' ' * (499 + lines1.length % 3);
+    LineSequence farInside(List<String> lines) =>
+        lineSequence([for (final line in lines) indentation + line]);
+
     final sequence1 = lineSequence(lines1);
     final sequence2 = lineSequence(lines2);
     final slice1 = characters(lines1);
@@ -100,6 +105,7 @@ class SequenceOptimizationsScenario extends Scenario {
       for (final result in [
         ofLines,
         optimizedLines,
+        optimizeSequenceDiffs(farInside(lines1), farInside(lines2), ofLines),
         removeVeryShortMatchingLinesBetweenDiffs(sequence1, ofLines),
         removeVeryShortMatchingLinesBetweenDiffs(sequence1, optimizedLines),
         diffs,
