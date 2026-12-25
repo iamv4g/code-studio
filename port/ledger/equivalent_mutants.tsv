@@ -46,6 +46,12 @@ packages/donaco/lib/src/base/common/glob.dart	_stateOf: _ops[place] != .split &&
 packages/donaco/lib/src/base/common/glob.dart	_stateOf: 128 => 129 #1	Only how large the table gets, and when. It never gets too small for the states that there are.
 packages/donaco/lib/src/base/common/glob.dart	_stateOf: _places.length * 128 > _next.length => _places.length * 128 >= _next.length #1	Only how large the table gets, and when. It never gets too small for the states that there are.
 packages/donaco/lib/src/base/common/glob.dart	_stateOf: 2 => 3 #1	Only how large the table gets, and when. It never gets too small for the states that there are.
+packages/donaco/lib/src/base/common/glob.dart	_addStep: _knownSteps == _maxKnownSteps => !(_knownSteps == _maxKnownSteps) #1	Only slower. It forgets the states at each step and goes on from the places that it has, as it does at the limit, so that the answer is the same.
+packages/donaco/lib/src/base/common/glob.dart	_addStep: _knownSteps == _maxKnownSteps => _knownSteps != _maxKnownSteps #1	Only slower. It forgets the states at each step and goes on from the places that it has, as it does at the limit, so that the answer is the same.
+packages/donaco/lib/src/base/common/glob.dart	_addStep: 0 => 1 #1	Only when the program forgets its states. It then works them out again, with the same result.
+packages/donaco/lib/src/base/common/glob.dart	_addStep: 2 => 3 #1	One old state stays in the list, but not in _states, and nothing leads to it. At the limit there are at least three, so that the list never gets longer here.
+packages/donaco/lib/src/base/common/glob.dart	_addStep: 16 => 17 #1	Only how large the table is after the program forgets its states. _stateOf makes it larger before a state has no row.
+packages/donaco/lib/src/base/common/glob.dart	_addStep: 128 => 129 #1	Only how large the table is after the program forgets its states. _stateOf makes it larger before a state has no row.
 packages/donaco/lib/src/base/common/path.dart	_normalizeString: 0 => 1 #1	The value is only compared with 2, and the first segment sets it.
 packages/donaco/lib/src/base/common/path.dart	_normalizeString: 0 => 1 #3	It is only read before the first character when the path is empty, and neither value is a separator.
 packages/donaco/lib/src/base/common/path.dart	_normalizeString: res.length > 2 => res.length >= 2 #1	A result of two characters has no separator in it, because no segment is empty. Then both branches make it empty.
