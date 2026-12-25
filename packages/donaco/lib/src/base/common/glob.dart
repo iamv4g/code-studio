@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'char_code.dart';
@@ -71,9 +72,10 @@ class GlobPattern(
       }
       // The base may end in a separator, or be longer than the path if it has
       // a `..`.
-      path = path.length <= base.length
-          ? ''
-          : ltrim(path.substring(base.length), PathStyle.platform.separator);
+      path = ltrim(
+        path.substring(math.min(base.length, path.length)),
+        PathStyle.platform.separator,
+      );
     }
     final matcher = ignoreCase ?? false ? _matcherIgnoringCase : _matcher;
     return matcher(path);
