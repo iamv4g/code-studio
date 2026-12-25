@@ -31,6 +31,7 @@ import { lifecycle } from './lifecycle.js';
 import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
 import { lineProjection } from './lineProjection.js';
+import { linesLayout } from './linesLayout.js';
 import { lineRange } from './lineRange.js';
 import { lineTokens } from './lineTokens.js';
 import { linkedList } from './linkedList.js';
@@ -111,6 +112,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	lineBreaks,
 	lineEdit,
 	lineProjection,
+	linesLayout,
 	lineRange,
 	lineTokens,
 	linkedList,

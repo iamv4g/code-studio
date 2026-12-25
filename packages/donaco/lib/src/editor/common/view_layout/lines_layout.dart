@@ -570,7 +570,8 @@ class _WhitespaceChanges() implements IWhitespaceChangeAccessor {
   final Map<WhitespaceId, _WhitespaceChange> changes = {};
   final Set<WhitespaceId> removes = {};
 
-  int get count => inserts.length + changes.length + removes.length;
+  /// How often something was asked for, also twice for one whitespace.
+  int count = 0;
 
   @override
   WhitespaceId insertWhitespace(
@@ -579,6 +580,7 @@ class _WhitespaceChanges() implements IWhitespaceChangeAccessor {
     required int height,
     required int minWidth,
   }) {
+    count++;
     final id = WhitespaceId(++LinesLayout._lastWhitespaceId);
     inserts.add(
       EditorWhitespace(id, afterLineNumber, ordinal, height, minWidth),
@@ -591,10 +593,16 @@ class _WhitespaceChanges() implements IWhitespaceChangeAccessor {
     WhitespaceId id, {
     required int afterLineNumber,
     required int height,
-  }) => changes[id] = (afterLineNumber: afterLineNumber, height: height);
+  }) {
+    count++;
+    changes[id] = (afterLineNumber: afterLineNumber, height: height);
+  }
 
   @override
-  void removeWhitespace(WhitespaceId id) => removes.add(id);
+  void removeWhitespace(WhitespaceId id) {
+    count++;
+    removes.add(id);
+  }
 }
 
 class _LineHeightChanges(final LineHeightsManager _lineHeights)

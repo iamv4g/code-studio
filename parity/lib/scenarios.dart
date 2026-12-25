@@ -32,6 +32,7 @@ import 'scenarios/lifecycle.dart';
 import 'scenarios/line_breaks.dart';
 import 'scenarios/line_edit.dart';
 import 'scenarios/line_projection.dart';
+import 'scenarios/lines_layout.dart';
 import 'scenarios/line_range.dart';
 import 'scenarios/line_tokens.dart';
 import 'scenarios/linked_list.dart';
@@ -112,6 +113,7 @@ const scenarios = <Scenario>[
   LineBreaksScenario(),
   LineEditScenario(),
   LineProjectionScenario(),
+  LinesLayoutScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
   LinkedListScenario(),
