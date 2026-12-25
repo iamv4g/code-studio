@@ -74,9 +74,13 @@ class ViewDecorationsCollector(
   /// The lines that are known already. Those that are inside of the range are
   /// read from it, and it gets the others by [keepLines].
   final KeptInlineDecorations? _kept,
+
+  /// The first line that is not inside of the range, by default its last one.
+  int? keptEnd,
 ]) {
   final int _startLineNumber = viewRange.startLineNumber;
   final int _endLineNumber = viewRange.endLineNumber;
+  final int _keptEnd = keptEnd ?? viewRange.endLineNumber;
   final _decorations = <ViewModelDecoration>[];
 
   // A line shares the empty list until it has a decoration.
@@ -125,7 +129,7 @@ class ViewDecorationsCollector(
     final delta = _startLineNumber - kept._firstLineNumber;
     return (
       first: math.max(1, -delta),
-      end: math.min(_inlineDecorations.length - 1, kept._lines.length - delta),
+      end: math.min(_keptEnd - _startLineNumber, kept._lines.length - delta),
       delta: delta,
     );
   }

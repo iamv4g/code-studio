@@ -439,13 +439,14 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
           ),
       ],
       // The view scrolls by some lines and back.
-      for (final first in [from, from + 1, from - 1, from + 3, from])
-        if (math.max(1, first) case final start when start + 2 <= count)
-          _describeDecorations(
-            _decorations.getDecorationsViewportData(
-              linesRange(start, start + 2),
+      for (final last in const [2, 6])
+        for (final first in [from, from + 1, from - 1, from + 3, from])
+          if (math.max(1, first) case final start when start + last <= count)
+            _describeDecorations(
+              _decorations.getDecorationsViewportData(
+                linesRange(start, start + last),
+              ),
             ),
-          ),
       _describeDecorations(_decorations.getDecorationsOnLine(active)),
       _decorations.getMinimapDecorationsInRange(range).map((decoration) {
         return '${decoration.range}';

@@ -327,6 +327,29 @@ void main() {
       });
     });
 
+    test('scrolling up in a wrapped line loses what decorates it from behind the viewport', () {
+      testViewModel(wrappedText, wrapped, (viewModel, model, _) {
+        expectWrapped(viewModel);
+        model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 46, 1, 48),
+            options: ModelDecorationOptions(
+              description: 'test',
+              isWholeLine: true,
+              inlineClassName: 'a',
+            ),
+          ),
+        ]);
+        List<int> read(int from, int to) => [
+          for (var line = from; line <= to; line++)
+            viewModel.inlineDecorations(from, to, line).length,
+        ];
+        expect(read(1, 4), [0, 0, 0, 0]);
+        expect(read(2, 5), [1, 1, 1, 1]);
+        expect(read(1, 4), [0, 0, 0, 0]);
+      });
+    });
+
     test('the decorations of a viewport equal those read for exactly that viewport', () {
       for (var seed = 0; seed < 100; seed++) {
         _checkWhileScrolling(seed);

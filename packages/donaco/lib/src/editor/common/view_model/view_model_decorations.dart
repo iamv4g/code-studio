@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../config/editor_configuration.dart';
 import '../coordinates_converter.dart';
+import '../core/position.dart';
 import '../core/range.dart';
 import '../model.dart';
 import '../model/text_model.dart';
@@ -133,6 +134,7 @@ class ViewModelDecorations({
     final widerRange = _widerRange = _WiderRange(
       _model,
       _computer,
+      _coordinatesConverter,
       widerViewRange,
       widerModelRange,
       _getModelDecorations(widerViewRange),
@@ -152,6 +154,7 @@ typedef _Filters = ({bool validation, bool fonts});
 class _WiderRange(
   final ITextModel _model,
   final InlineModelDecorationsComputer _computer,
+  final ICoordinatesConverter _coordinatesConverter,
   Range viewRange,
   final Range _range,
   List<ModelDecoration> decorations,
@@ -191,7 +194,19 @@ class _WiderRange(
     final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
         range;
     final endsInsideLine = endColumn < _model.getLineMaxColumn(endLineNumber);
-    final collector = ViewDecorationsCollector(viewRange, _lines);
+    final collector = ViewDecorationsCollector(
+      viewRange,
+      _lines,
+      // Such a range leaves out the decorations behind it in a wrapped line, but one of the whole line would be in all its parts.
+      endsInsideLine && _lines != null
+          ? _coordinatesConverter
+                .convertModelPositionToViewPosition(
+                  Position(endLineNumber, 1),
+                  affinity: .left,
+                )
+                .lineNumber
+          : null,
+    );
     for (final decoration in _decorations) {
       final Range(
         startLineNumber: firstLine,

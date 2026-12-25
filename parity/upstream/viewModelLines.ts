@@ -248,7 +248,7 @@ class View {
 			[0, probes[6]].map(flags => describeModelDecorations(lines.getDecorationsInRange(
 				range, flags % 3, (flags & 4) !== 0, (flags & 8) !== 0, (flags & 48) === 16, modelRange !== null && (flags & 48) === 32,
 			))),
-			...[from, from + 1, from - 1, from + 3, from].map(first => Math.max(1, first)).map(first => [first, first + 2]).filter(([_, end]) => end <= count).map(([start, end]) =>
+			...[2, 6].flatMap(last => [from, from + 1, from - 1, from + 3, from].map(first => Math.max(1, first)).map(first => [first, first + last])).filter(([_, end]) => end <= count).map(([start, end]) =>
 				describeDecorations(decorations.getDecorationsViewportData(linesRange(start, end)))),
 			describeDecorations(decorations.getDecorationsOnLine(active)),
 			decorations.getMinimapDecorationsInRange(range).map(({ range }) => String(range)),
