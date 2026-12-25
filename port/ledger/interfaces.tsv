@@ -398,6 +398,14 @@ src/vs/base/common/extpath.ts	IPathWithLineAndColumn	omitted		Belongs to a part 
 src/vs/editor/common/languageSelector.ts	LanguageFilter	value	LanguageFilter	
 src/vs/editor/common/languageFeatureRegistry.ts	Entry	omitted		Internal: a private class.
 src/vs/editor/common/languageFeatureRegistry.ts	NotebookInfoResolver	omitted		Only a function: the parameter of the constructor of LanguageFeatureRegistry.
+src/vs/editor/common/languages.ts	ILanguageIdCodec	contract	ILanguageIdCodec	
+src/vs/editor/common/languages.ts	IFontToken	value	FontToken	
+src/vs/editor/common/languages.ts	SyntaxNode	value	SyntaxNode	
+src/vs/editor/common/languages.ts	QueryCapture	value	QueryCapture	
+src/vs/editor/common/languages.ts	ITokenizationSupport	contract	ITokenizationSupport	Each tokenizer of a language implements it. Upstream makes them as object literals.
+src/vs/editor/common/languages.ts	IBackgroundTokenizer	contract	IBackgroundTokenizer	
+src/vs/editor/common/languages.ts	IBackgroundTokenizationStore	contract	IBackgroundTokenizationStore	The text model gives a tokenizer an object of its own for it.
+src/vs/editor/common/languages.ts	IState	contract	IState	
 src/vs/editor/common/languages.ts	Hover	value	Hover	
 src/vs/editor/common/languages.ts	HoverProvider	contract	IHoverProvider	All providers are contracts, as upstream has them for extensions.
 src/vs/editor/common/languages.ts	HoverContext	merged	HoverVerbosityRequest	Its only member is the request, which is a parameter of provideHover.
@@ -416,7 +424,7 @@ src/vs/editor/common/languages.ts	CompletionList	value	CompletionList	A value wi
 src/vs/editor/common/languages.ts	PartialAcceptInfo	value	PartialAcceptInfo	
 src/vs/editor/common/languages.ts	CompletionContext	value	CompletionContext	
 src/vs/editor/common/languages.ts	CompletionItemProvider	contract	ICompletionItemProvider	All providers are contracts, as upstream has them for extensions. What is optional is in CompletionItemProviderDefaults.
-src/vs/editor/common/languages.ts	IInlineCompletionChangeHint	value	InlineCompletionChangeHint	A class to extend, with the data of the provider in the subclass.
+src/vs/editor/common/languages.ts	IInlineCompletionChangeHint	value	InlineCompletionChangeHint	
 src/vs/editor/common/languages.ts	InlineCompletionContext	value	InlineCompletionContext	Only data. No file in scope reads userPrompt.
 src/vs/editor/common/languages.ts	IInlineCompletionModelInfo	value	InlineCompletionModelInfo	
 src/vs/editor/common/languages.ts	IInlineCompletionModel	value	InlineCompletionModel	
@@ -524,6 +532,9 @@ src/vs/editor/common/languages.ts	SemanticTokensEdit	value	SemanticTokensEdit
 src/vs/editor/common/languages.ts	SemanticTokensEdits	value	SemanticTokensEdits	
 src/vs/editor/common/languages.ts	DocumentSemanticTokensProvider	contract	IDocumentSemanticTokensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentSemanticTokensProviderDefaults.
 src/vs/editor/common/languages.ts	DocumentRangeSemanticTokensProvider	contract	IDocumentRangeSemanticTokensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentRangeSemanticTokensProviderDefaults.
+src/vs/editor/common/languages.ts	ITokenizationSupportChangedEvent	value	TokenizationSupportChangedEvent	
+src/vs/editor/common/languages.ts	ILazyTokenizationSupport	contract	ILazyTokenizationSupport	An application implements it to load a tokenizer when it is needed first. The class LazyTokenizationSupport is only used by standaloneLanguages.ts, which is out of scope.
+src/vs/editor/common/languages.ts	ITokenizationRegistry	contract	ITokenizationRegistry	
 src/vs/editor/common/languages.ts	DocumentDropEdit	value	DocumentDropEdit	Only data. Its members are in DropOrPasteEdit, which it shares with DocumentPasteEdit.
 src/vs/editor/common/languages.ts	DocumentDropEditsSession	value	DocumentDropEditsSession	A value with a dispose that does nothing. A provider that has something to free extends it.
-src/vs/editor/common/languages.ts	DocumentDropEditProvider	contract	IDocumentDropEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentDropEditProviderDefaults. No file in scope reads id, providedDropEditKinds or resolveDocumentDropEdit.
+src/vs/editor/common/languages.ts	DocumentDropEditProvider	contract	IDocumentDropEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentDropEditProviderDefaults. No file in scope reads providedDropEditKinds or resolveDocumentDropEdit. dropIntoEditorController.ts writes id into its edits, and nobody reads it there.

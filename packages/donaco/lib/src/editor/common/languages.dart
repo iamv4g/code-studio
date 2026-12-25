@@ -61,6 +61,25 @@ class const EncodedTokenizationResult(
   final IState endState,
 );
 
+/// A place in the syntax tree of a text.
+class const SyntaxNode({
+  required final int startIndex,
+  required final int endIndex,
+  required final Position startPosition,
+  required final Position endPosition,
+});
+
+/// What a query finds in the syntax tree of a text.
+class const QueryCapture({
+  /// The name that the query gives it, such as `keyword`.
+  required final String name,
+  final String? text,
+  required final SyntaxNode node,
+
+  /// The language of the text there, which can stand in another one.
+  required final LanguageId encodedLanguageId,
+});
+
 /// The state of the tokenizer between two lines.
 /// It is useful to store flags such as in multiline comment, etc.
 /// The model will clone the previous line's state and pass it in to tokenize
@@ -1351,9 +1370,12 @@ class const SelectedSuggestionInfo({
 }
 
 /// Why a provider asked for a new request. It gets the same object back in
-/// [InlineCompletionContext.changeHint], and can extend this class for data of
-/// its own.
-class const InlineCompletionChangeHint();
+/// [InlineCompletionContext.changeHint].
+class const InlineCompletionChangeHint([
+  /// Whatever the provider wants to know again. A command that asks for
+  /// completions can give it too.
+  final Object? data,
+]);
 
 /// Why and what inline completions are asked for.
 @immutable
@@ -1364,10 +1386,11 @@ class const InlineCompletionContext({
   /// Names the request, also to the other providers.
   required final String requestUuid,
 
-  /// Whether to give those with [InlineCompletion.isInlineEdit].
+  /// Whether to give those with [InlineCompletion.isInlineEdit] or
+  /// [InlineCompletion.showInlineEditMenu].
   required final bool includeInlineEdits,
 
-  /// Whether to give those without [InlineCompletion.isInlineEdit].
+  /// Whether to give those with neither of them.
   required final bool includeInlineCompletions,
   required final DateTime requestIssuedAt,
 
@@ -1409,6 +1432,10 @@ class const InlineCompletion({
 
   /// Goes into the menu beside the line.
   final Command? gutterMenuLinkAction,
+
+  /// Runs when the completion is shown for the first time. A provider in Dart
+  /// has [IInlineCompletionsProvider.handleItemDidShow] for that.
+  final Command? shownCommand,
 
   /// Whether brackets are closed that [insertText] leaves open, and those are
   /// taken away that it closes without need.
@@ -1773,8 +1800,9 @@ abstract interface class IRenameProvider {
     CancellationToken token,
   );
 
-  /// Finds out what is renamed at a position. If it is null, or no provider
-  /// has a location, it is the word there.
+  /// Finds out what is renamed at a position. If it is null, or all providers
+  /// answer null, it is the word there. If none has a location and one gave a
+  /// [Rejection], the user reads that instead.
   ProviderResult<RenamePreparation> Function(
     ITextModel model,
     Position position,
@@ -1902,7 +1930,8 @@ abstract interface class ICodeActionProvider {
   List<HierarchicalKind>? get providedCodeActionKinds;
   List<CodeActionDocumentation> get documentation;
 
-  /// The [range] is a [Selection] if the user asked.
+  /// [CodeActionContext.trigger] tells whether the user asked. The [range] is
+  /// often their [Selection] in both cases.
   ProviderResult<CodeActionList> provideCodeActions(
     ITextModel model,
     Range range,

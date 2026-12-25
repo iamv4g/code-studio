@@ -186,6 +186,16 @@ class _Paste
   ];
 }
 
+class _NoModel implements ITextModel {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoData implements IReadonlyVSDataTransfer {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Drop
     with DocumentDropEditProviderDefaults
     implements IDocumentDropEditProvider {
@@ -468,6 +478,21 @@ void main() {
       for (final name in ['user', 'classType', 'Method', '']) {
         expect(CompletionItemKind.fromName(name), CompletionItemKind.property);
       }
+    });
+
+    test('asks for its translation with the key of upstream', () {
+      addTearDown(() => nls.messageLookup = null);
+      nls.messageLookup = (file, key) => '$file $key';
+      const prefix = 'vs/editor/common/languages suggestWidget.kind.';
+      const keys =
+          'method function constructor field variable class struct '
+          'interface module property event operator unit value constant '
+          'enum enumMember keyword text color file reference customcolor '
+          'folder typeParameter user issue tool snippet';
+      expect(
+        [for (final kind in CompletionItemKind.values) kind.label],
+        [for (final key in keys.split(' ')) '$prefix$key'],
+      );
     });
 
     test('has the numbers of upstream', () {
@@ -906,6 +931,16 @@ void main() {
       expect(paste.copyMimeTypes, isEmpty);
       expect(paste.prepareDocumentPaste, isNull);
       expect(paste.resolveDocumentPasteEdit, isNull);
+      expect(
+        paste.provideDocumentPasteEdits(
+          _NoModel(),
+          const [range],
+          _NoData(),
+          const DocumentPasteContext(triggerKind: .automatic),
+          CancellationToken.none,
+        ),
+        isNull,
+      );
       final IDocumentDropEditProvider drop = _Drop();
       expect(drop.dropMimeTypes, isNull);
     });
