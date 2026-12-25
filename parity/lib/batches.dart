@@ -15,13 +15,12 @@ import 'scenario.dart';
 /// before the tests.
 const batchSize = 1000;
 
-/// Generates [count] inputs for each of [scenarios].
+/// Generates [count] inputs for each scenario, from its own sequence.
 Iterable<Map<String, Object?>> generateBatches(
-  List<Scenario> scenarios,
-  Rng rng,
+  List<(Scenario, Rng)> scenarios,
   int count,
 ) sync* {
-  for (final scenario in scenarios) {
+  for (final (scenario, rng) in scenarios) {
     for (var start = 0; start < count; start += batchSize) {
       yield {
         scenario.name: [

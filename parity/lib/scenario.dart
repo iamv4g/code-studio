@@ -22,13 +22,27 @@ abstract class Scenario {
 class Rng {
   Rng(int seed) : _state = seed % _modulus == 0 ? 1 : seed % _modulus;
 
+  /// The sequence of the scenario [name] in a run with [seed].
+  ///
+  /// Each scenario has its own, so that a change of one leaves the inputs of the
+  /// others as they are. Not with `hashCode`, which another version of Dart may
+  /// compute in another way.
+  factory Rng.forScenario(int seed, String name) {
+    final rng = Rng(seed);
+    for (final unit in name.codeUnits) {
+      rng._state = (rng._state * _multiplier + unit) % _modulus;
+    }
+    return Rng(rng._state);
+  }
+
   static const _modulus = 2147483647;
+  static const _multiplier = 48271;
   int _state;
 
   /// Returns an integer from 0 up to, but not including, [max].
   int below(int max) {
     // The product stays below 2^53, which the web needs.
-    _state = _state * 48271 % _modulus;
+    _state = _state * _multiplier % _modulus;
     return _state % max;
   }
 }
