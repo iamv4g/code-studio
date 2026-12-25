@@ -55,12 +55,14 @@ class LineRangeFragment._(
     var i = 0;
     var j = 0;
     while (i < _characters.length && j < other._characters.length) {
-      final difference = _characters[i] - other._characters[j];
-      if (difference == 0) {
-        common += math.min(_counts[i], other._counts[j]);
+      switch ((_characters[i] - other._characters[j]).sign) {
+        case 0:
+          common += math.min(_counts[i++], other._counts[j++]);
+        case -1:
+          i++;
+        default:
+          j++;
       }
-      if (difference <= 0) i++;
-      if (difference >= 0) j++;
     }
     final total = _totalCount + other._totalCount;
     return 1 - (total - 2 * common) / total;

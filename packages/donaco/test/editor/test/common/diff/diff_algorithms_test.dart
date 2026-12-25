@@ -68,6 +68,21 @@ void main() {
     }
   });
 
+  test('myers finds its way back through several blocks of edits', () {
+    // It keeps the steps of the first 4096 edits, and then of 1024 at a time.
+    LineSequence sequence(int changed) => LineSequence(
+      Int32List.fromList([
+        for (var i = 0; i < 3300; i++) ...[i, changed + i],
+      ]),
+      const [],
+    );
+    expect(
+      computeMyersDiff(sequence(10000), sequence(20000)).diffs.join(' '),
+      [for (var i = 1; i < 6600; i += 2) '[$i, ${i + 1}) <-> [$i, ${i + 1})']
+          .join(' '),
+    );
+  });
+
   test('pairs of offsets are equal by their values', () {
     // Not const, which would make them identical.
     final offsets = [1, 2];

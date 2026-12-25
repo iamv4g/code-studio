@@ -42,7 +42,7 @@ export function lineRangeMapping(input: Input): unknown {
 			]),
 			attempt(() => RangeMapping.assertSorted(changes)),
 			attempt(() => detailed(DetailedLineRangeMapping.fromRangeMappings(changes))),
-			...[false, true].map(dontAssertStartLine => attempt(() => {
+			...[false, true].flatMap(dontAssertStartLine => [attempt(() => {
 				const result = lineRangeMappingFromRangeMappings(changes, originalText, modifiedText, dontAssertStartLine);
 				const move = new MovedText(new LineRangeMapping(new LineRange(a, b), new LineRange(c, d)), result);
 				return [
@@ -55,7 +55,7 @@ export function lineRangeMapping(input: Input): unknown {
 						modifiedText,
 					).replacements.map(replacement => `${replacement}`),
 				];
-			})),
+			}), errors.length]),
 			errors,
 			...mappings.map(mapping => [
 				`${mapping}`,

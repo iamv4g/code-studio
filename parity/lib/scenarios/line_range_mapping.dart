@@ -132,14 +132,20 @@ class LineRangeMappingScenario extends Scenario {
         attempt(
           () => _detailed(DetailedLineRangeMapping.fromRangeMappings(changes)),
         ),
-        for (final dontAssertStartLine in [false, true])
+        for (final dontAssertStartLine in [false, true]) ...[
           attempt(() {
-            final result = lineRangeMappingsFromRangeMappings(
-              changes,
-              originalText,
-              modifiedText,
-              dontAssertStartLine: dontAssertStartLine,
-            );
+            final result = dontAssertStartLine
+                ? lineRangeMappingsFromRangeMappings(
+                    changes,
+                    originalText,
+                    modifiedText,
+                    dontAssertStartLine: true,
+                  )
+                : lineRangeMappingsFromRangeMappings(
+                    changes,
+                    originalText,
+                    modifiedText,
+                  );
             final move = MovedText(
               LineRangeMapping(LineRange(a, b), LineRange(c, d)),
               result,
@@ -162,6 +168,8 @@ class LineRangeMappingScenario extends Scenario {
               ],
             ];
           }),
+          errors.length,
+        ],
         errors,
         for (final mapping in mappings)
           [

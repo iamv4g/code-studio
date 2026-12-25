@@ -4,120 +4,243 @@ import 'dart:typed_data';
 import '../../../core/ranges/offset_range.dart';
 import 'diff_algorithm.dart';
 
-/// An O(ND) diff algorithm that has a quadratic space worst-case complexity.
+/// An O(ND) diff algorithm.
 DiffAlgorithmResult computeMyersDiff(
   ISequence seq1,
   ISequence seq2, {
   ITimeout timeout = const InfiniteTimeout(),
 }) {
-  final elementsX = seq1.elements; // Text on the x axis
-  final elementsY = seq2.elements; // Text on the y axis
-  final lengthX = elementsX.length;
-  final lengthY = elementsY.length;
   // These are common special cases.
   // The early return improves performance dramatically.
-  if (lengthX == 0 || lengthY == 0) {
+  if (seq1.elements.isEmpty || seq2.elements.isEmpty) {
     return .trivial(seq1, seq2);
   }
+  return switch (_MyersDiff(seq1.elements, seq2.elements).compute(timeout)) {
+    null => .trivial(seq1, seq2, hitTimeout: true),
+    final diffs => DiffAlgorithmResult(diffs, hitTimeout: false),
+  };
+}
 
-  int getXAfterSnake(int x, int y) {
-    while (x < lengthX && y < lengthY && elementsX[x] == elementsY[y]) {
+/// Finds a shortest way from (0,0) to the ends of both texts. A step to the
+/// right leaves out an element of the first text, a step down takes one of the
+/// second, and a snake goes along equal elements.
+///
+/// A d-line is a way that uses exactly d steps. The diagonal k is the set of
+/// points (x,y) with x-y = k, for example (1,0) and (2,1) for 1. A d-line ends
+/// in one of the diagonals -d, -d + 2, ..., d. They are the row of d.
+class _MyersDiff(
+  final Int32List _elementsX, // Text on the x axis
+  final Int32List _elementsY, // Text on the y axis
+) {
+  /// The diagonal k has the index k + [_zero]. There is room for those from
+  /// -[_zero] to [_zero].
+  int _zero = 0;
+
+  /// The X value of the longest d-line that ends in each diagonal, or -1.
+  Int32List _maxX = Int32List(0);
+
+  /// The row of each d as bits: whether the last step of the longest d-line goes
+  /// to the right. The way is made of them at the end, which needs much less
+  /// memory than to keep the snakes of all d-lines.
+  ///
+  /// It has the first [_kKeptRows] rows and those of the current block.
+  Uint32List _steps = Uint32List(64);
+
+  /// Where the rows of a block begin in [_steps].
+  int _blockStart = 0;
+
+  /// The diagonals before this one end below the grid. The way through the first
+  /// one after them is better, so that they are irrelevant for the result.
+  int _firstRelevant = -_elementsY.length;
+
+  /// [_firstRelevant] and [_maxX] from the diagonal -d to d for the d before
+  /// each block, from which the steps of the block can be found again.
+  final List<(int, Int32List)> _blocks = [];
+
+  /// Null if there was not enough time.
+  List<SequenceDiff>? compute(ITimeout timeout) {
+    // The diagonal that ends at the end of both texts.
+    final end = _elementsX.length - _elementsY.length;
+    // At least so many steps are needed.
+    _makeRoom(math.max(_kFirstRoom, end.abs() + 1));
+    var rowStart = 0;
+    _maxX[_zero] = _getXAfterSnake(0, 0);
+    for (var d = 1; ; d++) {
+      if (!timeout.isValid) {
+        return null;
+      }
+      if (d == 1 && _maxX[_zero + end] == _elementsX.length) {
+        return []; // Both are equal.
+      }
+      if (d > _kKeptRows && (d - 1) % _kBlockLength == 0) {
+        if (_blocks.isEmpty) {
+          _blockStart = rowStart;
+        }
+        _blocks.add((_firstRelevant, _maxX.sublist(_zero - d + 1, _zero + d)));
+        rowStart = _blockStart;
+      }
+      _addRow(d, rowStart, -d, d);
+      if (_maxX[_zero + end] == _elementsX.length) {
+        return _wayTo(end, d, rowStart);
+      }
+      rowStart += _wordCount(d);
+    }
+  }
+
+  /// Finds the longest d-lines from the (d-1)-lines, for the diagonals from
+  /// [first] to [last], and writes their steps from [rowStart] on.
+  void _addRow(int d, int rowStart, int first, int last) {
+    if (d >= _zero) {
+      _makeRoom(2 * _zero);
+    }
+    final rowEnd = rowStart + _wordCount(d);
+    if (rowEnd > _steps.length) {
+      _steps = Uint32List(2 * rowEnd)..setAll(0, _steps);
+    }
+    final elementsX = _elementsX;
+    final elementsY = _elementsY;
+    final lengthX = elementsX.length;
+    final lengthY = elementsY.length;
+    final zero = _zero;
+    final maxX = _maxX;
+    final steps = _steps;
+    final lower = -_bound(d, lengthY);
+    final upper = math.min(last, _bound(d, lengthX));
+
+    var i = math.max(0, (math.max(first, _firstRelevant) - lower + 1) >> 1);
+    var word = 0;
+    for (var k = lower + 2 * i; k <= upper; k += 2, i++) {
+      // We can use the X values of (d-1)-lines to compute X value of the longest
+      // d-lines.
+      // We take a vertical non-diagonal (add a symbol in seqX)
+      final top = maxX[zero + k + 1];
+      // We take a horizontal non-diagonal (+1 x) (delete a symbol in seqX)
+      final left = maxX[zero + k - 1] + 1;
+      var x = top;
+      if (left > top && top < lengthX) {
+        x = math.min(left, lengthX);
+        word |= 1 << (i & 31);
+      }
+      if (i & 31 == 31) {
+        steps[rowStart + (i >> 5)] = word;
+        word = 0;
+      }
+      var y = x - k;
+      if (y > lengthY) {
+        maxX[zero + k] = -1;
+        _firstRelevant = k + 1;
+        continue;
+      }
+      while (x < lengthX && y < lengthY && elementsX[x] == elementsY[y]) {
+        x++;
+        y++;
+      }
+      maxX[zero + k] = x;
+    }
+    if (i & 31 != 0) {
+      steps[rowStart + (i >> 5)] = word;
+    }
+  }
+
+  /// The last diagonal of the row of [d] on the side of a text with [length].
+  /// Those after its end cannot influence the result.
+  static int _bound(int d, int length) =>
+      d <= length ? d : length - (d - length) % 2;
+
+  /// The length of the row of [d] in [_steps].
+  int _wordCount(int d) =>
+      ((_bound(d, _elementsX.length) + _bound(d, _elementsY.length)) >> 6) + 1;
+
+  void _makeRoom(int zero) {
+    _maxX = Int32List(2 * zero + 1)
+      ..fillRange(0, 2 * zero + 1, -1)
+      ..setAll(zero - _zero, _maxX);
+    _zero = zero;
+  }
+
+  /// What the longest d-line changes that ends in the diagonal [end]. The row of
+  /// [d] in [_steps] begins at [rowStart].
+  List<SequenceDiff> _wayTo(int end, int d, int rowStart) {
+    // The diagonals from the end to the start.
+    final diagonals = [end];
+    var k = end;
+    for (var row = d, start = rowStart; row > 0;) {
+      final i = (k + _bound(row, _elementsY.length)) >> 1;
+      final isRight = _steps[start + (i >> 5)] >> (i & 31) & 1 == 1;
+      k += isRight ? -1 : 1;
+      diagonals.add(k);
+      row--;
+      if (row > _kKeptRows && row % _kBlockLength == 0) {
+        start = _findBlock(row, k);
+      } else {
+        start = (row == _kKeptRows ? _blockStart : start) - _wordCount(row);
+      }
+    }
+
+    final result = <SequenceDiff>[];
+    var endX = 0;
+    var endY = 0;
+    void add(int x, int y) {
+      if (x != endX || y != endY) {
+        result.add(SequenceDiff(OffsetRange(endX, x), OffsetRange(endY, y)));
+      }
+    }
+
+    var x = 0;
+    var previous = 0;
+    for (final k in diagonals.reversed) {
+      if (k > previous) {
+        x = math.min(x + 1, _elementsX.length);
+      }
+      final snakeEnd = _getXAfterSnake(x, x - k);
+      if (snakeEnd != x) {
+        add(x, x - k);
+        endX = snakeEnd;
+        endY = snakeEnd - k;
+        x = snakeEnd;
+      }
+      previous = k;
+    }
+    add(_elementsX.length, _elementsY.length);
+    return result;
+  }
+
+  /// Writes the steps of the block again that ends with [d], as far as a way to
+  /// the diagonal [k] can need them. Returns where the row of [d] begins.
+  int _findBlock(int d, int k) {
+    final before = d - _kBlockLength;
+    final (firstRelevant, maxX) =
+        _blocks[(before - _kKeptRows) ~/ _kBlockLength];
+    _firstRelevant = firstRelevant;
+    _maxX
+      ..fillRange(0, _maxX.length, -1)
+      ..setAll(_zero - before, maxX);
+    var rowStart = _blockStart;
+    for (var row = before + 1; ; row++) {
+      _addRow(row, rowStart, k - (d - row), k + (d - row));
+      if (row == d) {
+        return rowStart;
+      }
+      rowStart += _wordCount(row);
+    }
+  }
+
+  int _getXAfterSnake(int x, int y) {
+    while (x < _elementsX.length &&
+        y < _elementsY.length &&
+        _elementsX[x] == _elementsY[y]) {
       x++;
       y++;
     }
     return x;
   }
-
-  // A d-line is a path from (0,0) to (x,y) that uses exactly d non-diagonals.
-  // The diagonal k is the set of points (x,y) with x-y = k, for example (1,0)
-  // and (2,1) for 1. A d-line ends in one from -d to d. The diagonal k has the
-  // index k + zero, and there is room for those from -zero to zero.
-  var zero = _kFirstRoom;
-  // The X value of the longest d-line that ends in each diagonal.
-  var maxX = Int32List(2 * zero + 1);
-  // The last snake of that line.
-  var paths = List<_SnakePath?>.filled(maxX.length, null);
-
-  final start = getXAfterSnake(0, 0);
-  maxX[zero] = start;
-  if (start != 0) {
-    paths[zero] = _SnakePath(null, 0, 0, start);
-  }
-
-  // The diagonal that ends at the end of both texts.
-  final end = lengthX - lengthY;
-  search:
-  for (var d = 1; ; d++) {
-    if (!timeout.isValid) {
-      return .trivial(seq1, seq2, hitTimeout: true);
-    }
-    if (d > zero) {
-      // Before anything is read, and not only when something is written: a
-      // diagonal can be read that has no d-line yet, whose X value is 0.
-      final room = 2 * zero;
-      final length = maxX.length;
-      maxX = Int32List(2 * room + 1)..setRange(zero, zero + length, maxX);
-      paths = List<_SnakePath?>.filled(maxX.length, null)
-        ..setRange(zero, zero + length, paths);
-      zero = room;
-    }
-    // The paper has `for (k = -d; k <= d; k += 2)`, but we can ignore diagonals
-    // that cannot influence the result.
-    final int lowerBound = zero - math.min(d, lengthY + d % 2);
-    final int upperBound = zero + math.min(d, lengthX + d % 2);
-    for (var k = lowerBound; k <= upperBound; k += 2) {
-      // We can use the X values of (d-1)-lines to compute X value of the longest
-      // d-lines.
-      // We take a vertical non-diagonal (add a symbol in seqX)
-      final maxXofDLineTop = k == upperBound ? -1 : maxX[k + 1];
-      // We take a horizontal non-diagonal (+1 x) (delete a symbol in seqX)
-      final maxXofDLineLeft = k == lowerBound ? -1 : maxX[k - 1] + 1;
-      final x = math.min(math.max(maxXofDLineTop, maxXofDLineLeft), lengthX);
-      final y = x - (k - zero);
-      if (y > lengthY) {
-        // This diagonal is irrelevant for the result.
-        continue;
-      }
-      final newMaxX = getXAfterSnake(x, y);
-      maxX[k] = newMaxX;
-      final lastPath = x == maxXofDLineTop ? paths[k + 1] : paths[k - 1];
-      paths[k] = newMaxX == x
-          ? lastPath
-          : _SnakePath(lastPath, x, y, newMaxX - x);
-
-      if (k - zero == end && newMaxX == lengthX) {
-        break search;
-      }
-    }
-  }
-
-  final result = <SequenceDiff>[];
-  var nextX = lengthX;
-  var nextY = lengthY;
-  void reportUntil(int endX, int endY) {
-    if (endX != nextX || endY != nextY) {
-      result.add(
-        SequenceDiff(OffsetRange(endX, nextX), OffsetRange(endY, nextY)),
-      );
-    }
-  }
-
-  for (var path = paths[end + zero]; path != null; path = path.previous) {
-    reportUntil(path.x + path.length, path.y + path.length);
-    nextX = path.x;
-    nextY = path.y;
-  }
-  reportUntil(0, 0);
-  return DiffAlgorithmResult(result.reversed.toList(), hitTimeout: false);
 }
 
-/// For so many edits there is room from the start.
 const _kFirstRoom = 16;
 
-/// Equal elements, and those before them on the way to the start.
-class const _SnakePath(
-  final _SnakePath? previous,
-  final int x,
-  final int y,
-  final int length,
-);
+/// The steps of the rows after these are kept for one block only, so that the
+/// memory does not grow with the square of the number of edits. A multiple of
+/// [_kBlockLength].
+const _kKeptRows = 4096;
+
+const _kBlockLength = 1024;
