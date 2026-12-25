@@ -951,6 +951,18 @@ void main() {
       }
     });
 
+    test('a decoration that is added to two others can be the highest', () {
+      final manager = create([('a', 4, 6, 20), ('b', 5, 6, 30)]);
+      expectHeights(manager, {4: 20, 5: 30, 6: 30});
+      manager.insertOrChangeCustomLineHeight(
+        'c',
+        startLineNumber: 5,
+        endLineNumber: 5,
+        lineHeight: 40,
+      );
+      expectHeights(manager, {4: 20, 5: 40, 6: 30});
+    });
+
     test('all lines follow another default height', () {
       final manager = create([('a', 20, 20, 30)]);
       expectHeights(manager, {20: 30});

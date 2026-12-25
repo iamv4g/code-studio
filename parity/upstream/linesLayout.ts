@@ -74,7 +74,7 @@ export function linesLayout(input: Input): unknown {
 						}
 					}
 				}));
-				// Upstream can keep the height of a removed decoration for a line that has another one.
+				// Upstream can keep the height that a line had, when it has several decorations and one is added or removed.
 				recompute(layout);
 				break;
 			case 'spaces':
