@@ -15,7 +15,7 @@ class LineBreaksScenario extends Scenario {
   /// Texts that are nearly always wrapped in the same way as code.
   static const _narrow = [
     ...['a', 'b', 'cd', 'foo', ' ', ' ', ' ', '  ', '(', ')', '((', ').'],
-    ...['.', ',', '=', '"', '£', 'ế', 'tổng', '…', '’', '“', '-', '+'],
+    ...['.', ',', '=', '"', '£', 'ế', 'tổng', '…', '’', '“', '-', '+', r'\n'],
   ];
 
   static const _any = [

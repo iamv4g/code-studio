@@ -83,7 +83,7 @@ class _WrappingCharacterClassifier(String breakBefore, String breakAfter)
 /// exact. Else a line that is as wide as the window may be a bit too wide.
 ///
 /// Browsers and Flutter measure no finer.
-double _roundWidth(double width) => (Float32List(1)..[0] = width)[0];
+double _roundWidth(double width) => Float32List.fromList([width]).single;
 
 /// Stands for a line that is not of the kind that can be wrapped faster.
 const _kNotNarrow = ModelLineProjectionData(
@@ -151,7 +151,7 @@ class _MonospaceLineBreaksComputer(
     final wrapsOnLineFeeds =
         _wrapOnEscapedLineFeeds && text.contains('"') && text.contains(r'\n');
     if (injectedTexts.isEmpty) {
-      if (_wrappingColumn == -1 || text.length <= 1) {
+      if (_wrappingColumn == -1) {
         return null;
       }
       if (!wrapsOnLineFeeds) {

@@ -1007,6 +1007,25 @@ void main() {
       );
     });
 
+    test('an escaped line feed is a break only in a text with quotes', () {
+      for (final (text, wrapOnEscapedLineFeeds, expected) in [
+        (r'"ab\ncd"', true, [5, 8]),
+        (r'"ab\ncd"', false, null),
+        (r'ab\ncd', true, null),
+      ]) {
+        expect(
+          wrap(
+            defaultFactory(),
+            text,
+            20,
+            wrapOnEscapedLineFeeds: wrapOnEscapedLineFeeds,
+          )?.breakOffsets,
+          expected,
+          reason: '$text, $wrapOnEscapedLineFeeds',
+        );
+      }
+    });
+
     test('a line can be broken at Han and Kana, and only there', () {
       for (final (first, last) in [
         (0x3040, 0x30FF),
