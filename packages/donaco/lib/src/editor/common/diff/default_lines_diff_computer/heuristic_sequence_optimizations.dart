@@ -247,6 +247,7 @@ List<SequenceDiff> extendDiffsToEntireWordIfAppropriate(
   OffsetRange? Function(LinesSliceCharSequence sequence, int offset)
   findParent, {
   bool force = false,
+  ITimeout timeout = const InfiniteTimeout(),
 }) {
   final equalMappings = SequenceDiff.invert(
     sequenceDiffs,
@@ -304,7 +305,7 @@ List<SequenceDiff> extendDiffsToEntireWordIfAppropriate(
     lastPoint = word.endExclusives;
   }
 
-  while (nextIndex < equalMappings.length) {
+  while (nextIndex < equalMappings.length && timeout.isValid) {
     final next = equalMappings[nextIndex++];
     if (next.seq1Range.isEmpty) {
       continue;
@@ -382,8 +383,9 @@ List<SequenceDiff> _joinRepeatedly(
 List<SequenceDiff> removeVeryShortMatchingTextBetweenLongDiffs(
   LinesSliceCharSequence sequence1,
   LinesSliceCharSequence sequence2,
-  List<SequenceDiff> sequenceDiffs,
-) {
+  List<SequenceDiff> sequenceDiffs, {
+  ITimeout timeout = const InfiniteTimeout(),
+}) {
   final elements1 = sequence1.elements;
 
   /// [range] without the whitespace at its ends.
@@ -437,7 +439,8 @@ List<SequenceDiff> removeVeryShortMatchingTextBetweenLongDiffs(
   final result = <SequenceDiff>[];
   for (final (i, diff) in diffs.indexed) {
     var extended = diff;
-    if (diff.seq1Range.length + diff.seq2Range.length > 100) {
+    if (diff.seq1Range.length + diff.seq2Range.length > 100 &&
+        timeout.isValid) {
       final lines = sequence1.extendToFullLines(diff.seq1Range);
       final prefix = OffsetRange(lines.start, diff.seq1Range.start);
       if (trim(prefix).length <= 3) {

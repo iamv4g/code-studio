@@ -160,10 +160,9 @@ List<LineRangeMapping> _computeUnchangedMoves(
         nextMappings[start + 1] = mapping;
       }
       lastMappings = nextMappings;
-    }
-
-    if (!timeout.isValid) {
-      return [];
+      if (!timeout.isValid) {
+        return [];
+      }
     }
   }
 

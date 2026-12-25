@@ -6,6 +6,7 @@ import '../../core/range.dart';
 import '../../core/ranges/line_range.dart';
 import '../../core/text/abstract_text.dart';
 import '../lines_diff_computer.dart';
+import '../package_lines_diff_computer.dart';
 import '../range_mapping.dart';
 import 'algorithms/diff_algorithm.dart';
 import 'algorithms/dynamic_programming_diffing.dart';
@@ -17,7 +18,10 @@ import 'line_sequence.dart';
 import 'lines_slice_char_sequence.dart';
 import 'utils.dart';
 
-/// The diff that the editor shows. The setting calls it `advanced`.
+/// The diff that the setting calls `advanced`.
+///
+/// When it ignores whitespace, it can also hide a change of whitespace inside of
+/// a line. [PackageLinesDiffComputer] does not.
 ///
 /// [createTimeout] is for tests.
 class const DefaultLinesDiffComputer({
@@ -225,17 +229,18 @@ class _Computation(
     Int32List originalHashes,
     Int32List modifiedHashes,
   ) {
-    // As upstream, a move that took too long does not count.
-    final hitTimeout = _hitTimeout;
-    final moves = [
-      for (final move in computeMovedLines(
-        changes,
-        _originalLines,
-        _modifiedLines,
-        originalHashes,
-        modifiedHashes,
-        _timeout,
-      ))
+    final moves = computeMovedLines(
+      changes,
+      _originalLines,
+      _modifiedLines,
+      originalHashes,
+      modifiedHashes,
+      _timeout,
+    );
+    // The search gives what it has when the time is over.
+    _hitTimeout |= !_timeout.isValid;
+    return [
+      for (final move in moves)
         MovedText(
           move,
           lineRangeMappingsFromRangeMappings(
@@ -246,8 +251,6 @@ class _Computation(
           ),
         ),
     ];
-    _hitTimeout = hitTimeout;
-    return moves;
   }
 
   /// The changes of characters in the lines of [original] and [modified].
@@ -275,6 +278,17 @@ class _Computation(
       slice2.translateRange(diff.seq2Range),
     );
 
+    // The algorithms would ask only after they have made their tables, which
+    // takes longer than the rest when there are many small changes.
+    if (!_timeout.isValid) {
+      _hitTimeout = true;
+      final everything = toRanges(
+        DiffAlgorithmResult.trivial(slice1, slice2).diffs.single,
+      );
+      rawChanges?.add(everything);
+      return [everything];
+    }
+
     final useDynamicProgramming =
         slice1.elements.length + slice2.elements.length < 500;
     final result = useDynamicProgramming
@@ -298,6 +312,7 @@ class _Computation(
       slice2,
       diffs,
       (sequence, offset) => sequence.findWordContaining(offset),
+      timeout: _timeout,
     );
     if (_options.extendToSubwords) {
       diffs = extendDiffsToEntireWordIfAppropriate(
@@ -306,10 +321,18 @@ class _Computation(
         diffs,
         (sequence, offset) => sequence.findSubWordContaining(offset),
         force: true,
+        timeout: _timeout,
       );
     }
     diffs = removeShortMatches(diffs);
-    diffs = removeVeryShortMatchingTextBetweenLongDiffs(slice1, slice2, diffs);
+    diffs = removeVeryShortMatchingTextBetweenLongDiffs(
+      slice1,
+      slice2,
+      diffs,
+      timeout: _timeout,
+    );
+    // The steps above stop when the time is over.
+    _hitTimeout |= !_timeout.isValid;
     return [for (final diff in diffs) toRanges(diff)];
   }
 
