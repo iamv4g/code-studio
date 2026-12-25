@@ -22,6 +22,7 @@ import 'scenarios/edit_stack.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
+import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_registry.dart';
 import 'scenarios/language_supports.dart';
@@ -84,6 +85,7 @@ const scenarios = <Scenario>[
   CursorConfigurationScenario(),
   CursorDeleteScenario(),
   CursorWordsScenario(),
+  IndentationScenario(),
   CursorsScenario(),
   DebounceScenario(),
   EditOperationScenario(),

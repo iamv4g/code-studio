@@ -20,6 +20,7 @@ import { editStack } from './editStack.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
+import { indentation } from './indentation.js';
 import { intervalTree } from './intervalTree.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
@@ -82,6 +83,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	cursorConfiguration,
 	cursorDelete,
 	cursorWords,
+	indentation,
 	cursors,
 	debounce,
 	editOperation,

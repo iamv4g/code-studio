@@ -39,18 +39,20 @@ List<Selection> mergeOverlapping(List<Selection> selections) {
   return merged;
 }
 
-/// Creates a model without a language of its own.
+/// Creates a model in the first of [languages], whose numbers in the tokens start
+/// at 1.
 TextModel createModel(
   String text,
   ILanguageConfigurationService configurations, {
   int tabSize = 4,
   int? indentSize,
   bool insertSpaces = true,
+  List<String> languages = const ['plaintext'],
 }) {
-  final services = _Services();
+  final services = _Services(languages);
   return TextModel(
     source: createTextBufferFactory(text),
-    languageId: 'plaintext',
+    languageId: languages.first,
     creationOptions: TextModelCreationOptions(
       tabSize: tabSize,
       indentSize: indentSize == null ? .tabSize : .new(indentSize),
@@ -105,7 +107,7 @@ ComputedEditorOptions computeOptions(
   ),
 );
 
-class _Services
+class _Services(final List<String> _languages)
     implements
         IDialogService,
         INotificationService,
@@ -115,10 +117,12 @@ class _Services
   ILanguageIdCodec get languageIdCodec => this;
 
   @override
-  LanguageId encodeLanguageId(String languageId) => const LanguageId(1);
+  LanguageId encodeLanguageId(String languageId) =>
+      LanguageId(_languages.indexOf(languageId) + 1);
 
   @override
-  String decodeLanguageId(LanguageId languageId) => 'plaintext';
+  String decodeLanguageId(LanguageId languageId) =>
+      languageId.value == 0 ? 'null' : _languages[languageId.value - 1];
 
   @override
   void requestRichLanguageFeatures(String languageId) {}

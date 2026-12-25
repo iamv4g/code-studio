@@ -79,6 +79,7 @@ src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		B
 src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omitted		Belongs to the contributions of a diff editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/common/commands/shiftCommand.ts	IShiftCommandOpts	merged	ShiftCommand	Named parameters of the constructor.
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfo	value	EditorLayoutInfo	
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfoComputerEnv	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
 src/vs/editor/common/config/editorOptions.ts	EditorMinimapLayoutInfo	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the layout of the parts of the editor.
@@ -177,6 +178,8 @@ src/vs/editor/common/editorCommon.ts	IViewState	omitted		Belongs to a part of ed
 src/vs/editor/common/editorCommon.ts	ReplacePreviousCharPayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
 src/vs/editor/common/editorCommon.ts	TypePayload	omitted		Belongs to a part of editorCommon.ts that is not ported yet: what typing passes to a handler.
 src/vs/editor/common/encodedTokenAttributes.ts	ITokenPresentation	value	TokenPresentation	
+src/vs/editor/common/languages/autoIndent.ts	IIndentConverter	merged	IndentConverter	A value with the options of the text. Every caller upstream builds the same two functions; normalizeIndentation is only for the one that has it.
+src/vs/editor/common/languages/autoIndent.ts	IVirtualModel	contract	IVirtualModel	Moving lines asks for the indentation in a text that is not there yet.
 src/vs/editor/common/languages/language.ts	ILanguageExtensionPoint	value	LanguageExtensionPoint	
 src/vs/editor/common/languages/language.ts	ILanguageIcon	value	LanguageIcon	
 src/vs/editor/common/languages/language.ts	ILanguageNameIdPair	value	LanguageNameIdPair	

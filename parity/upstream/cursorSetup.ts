@@ -33,17 +33,17 @@ export function mergeOverlapping(selections: readonly Selection[]): Selection[] 
 	return merged;
 }
 
-/** Creates a model without a language of its own. */
-export function createModel(text: string, configurations: ILanguageConfigurationService, { tabSize = 4, indentSize = null, insertSpaces = true }: { tabSize?: number; indentSize?: number | null; insertSpaces?: boolean } = {}): TextModel {
+/** Creates a model in the first of `languages`, whose numbers in the tokens start at 1. */
+export function createModel(text: string, configurations: ILanguageConfigurationService, { tabSize = 4, indentSize = null, insertSpaces = true, languages = ['plaintext'] }: { tabSize?: number; indentSize?: number | null; insertSpaces?: boolean; languages?: string[] } = {}): TextModel {
 	const languageService = {
-		languageIdCodec: { encodeLanguageId: () => 1, decodeLanguageId: () => 'plaintext' },
+		languageIdCodec: { encodeLanguageId: (id: string) => languages.indexOf(id) + 1, decodeLanguageId: (id: number) => languages[id - 1] ?? 'null' },
 		requestRichLanguageFeatures: () => { },
 	} as unknown as ILanguageService;
 	const instantiationService = {
 		createInstance: (constructor: any, ...args: unknown[]) =>
 			new constructor(...args, languageService, configurations, instantiationService, { supportsLanguage: () => false }),
 	} as unknown as IInstantiationService;
-	return new TextModel(text, 'plaintext', {
+	return new TextModel(text, languages[0], {
 		tabSize,
 		indentSize: indentSize ?? 'tabSize',
 		insertSpaces,

@@ -203,11 +203,11 @@ src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorWidgetImpl.ts	fonaco
 src/vs/editor/browser/widget/multiDiffEditor/utils.ts	fonaco	todo	17			
 src/vs/editor/browser/widget/multiDiffEditor/virtualizedItemManager.ts	fonaco	todo	296			
 src/vs/editor/browser/widget/multiDiffEditor/workbenchUIElementFactory.ts	fonaco	todo	51			
-src/vs/editor/common/commands/columnSelectionPasteCommand.ts	donaco	todo	74			
+src/vs/editor/common/commands/columnSelectionPasteCommand.ts	donaco	verified	74	packages/donaco/lib/src/editor/common/commands/column_selection_paste_command.dart	packages/donaco/test/editor/test/browser/commands/column_selection_paste_command_test.dart	Own tests and the scenario indentation compare it. columnSelectionPaste.test.ts pastes through the controller and comes with cursor.ts
 src/vs/editor/common/commands/replaceCommand.ts	donaco	verified	215	packages/donaco/lib/src/editor/common/commands/replace_command.dart	packages/donaco/test/editor/test/common/controller/command_executor_test.dart	No upstream test covers it alone; the scenario cursorDelete compares every class, and cursor.test.ts comes with cursor.ts
-src/vs/editor/common/commands/shiftCommand.ts	donaco	todo	278			
-src/vs/editor/common/commands/surroundSelectionCommand.ts	donaco	todo	84			
-src/vs/editor/common/commands/trimTrailingWhitespaceCommand.ts	donaco	todo	126			
+src/vs/editor/common/commands/shiftCommand.ts	donaco	verified	278	packages/donaco/lib/src/editor/common/commands/shift_command.dart	packages/donaco/test/editor/test/browser/commands/shift_command_test.dart	Also the scenario indentation
+src/vs/editor/common/commands/surroundSelectionCommand.ts	donaco	verified	84	packages/donaco/lib/src/editor/common/commands/surround_selection_command.dart	packages/donaco/test/editor/test/browser/commands/surround_selection_command_test.dart	No upstream test covers it alone; own tests and the scenario indentation compare it. cursor.test.ts comes with cursor.ts
+src/vs/editor/common/commands/trimTrailingWhitespaceCommand.ts	donaco	verified	126	packages/donaco/lib/src/editor/common/commands/trim_trailing_whitespace_command.dart	packages/donaco/test/editor/test/browser/commands/trim_trailing_whitespace_command_test.dart	Also the scenario indentation
 src/vs/editor/common/config/diffEditor.ts	donaco	todo	41			
 src/vs/editor/common/config/editorConfiguration.ts	donaco	todo	83			
 src/vs/editor/common/config/editorConfigurationSchema.ts	donaco	todo	438			
@@ -292,9 +292,9 @@ src/vs/editor/common/inputMode.ts	donaco	verified	27	packages/donaco/lib/src/edi
 src/vs/editor/common/languageFeatureRegistry.ts	donaco	todo	244			
 src/vs/editor/common/languageSelector.ts	donaco	todo	159			
 src/vs/editor/common/languages.ts	donaco	todo	2718	packages/donaco/lib/src/editor/common/languages.dart		Only what the tokens, the tokenizers and their registry need, and ProviderId, VersionedExtensionId and FormattingOptions for the text model, are in the Dart file
-src/vs/editor/common/languages/autoIndent.ts	donaco	todo	477			
+src/vs/editor/common/languages/autoIndent.ts	donaco	verified	477	packages/donaco/lib/src/editor/common/languages/auto_indent.dart	packages/donaco/test/editor/contrib/indentation/test/browser/indentation_line_processor_test.dart;packages/donaco/test/editor/test/browser/commands/shift_command_test.dart;packages/donaco/test/editor/test/common/modes/auto_indent_test.dart	No upstream test covers it alone; own tests and the scenario indentation compare it. Its commands and cursor.test.ts, which test it through typing, come later
 src/vs/editor/common/languages/defaultDocumentColorsComputer.ts	donaco	todo	152			
-src/vs/editor/common/languages/enterAction.ts	donaco	todo	65			
+src/vs/editor/common/languages/enterAction.ts	donaco	verified	65	packages/donaco/lib/src/editor/common/languages/enter_action.dart	packages/donaco/test/editor/test/common/modes/auto_indent_test.dart	No upstream test covers it alone; own tests and the scenario indentation compare it. cursor.test.ts comes with cursor.ts
 src/vs/editor/common/languages/language.ts	donaco	verified	168	packages/donaco/lib/src/editor/common/languages/language.dart	packages/donaco/test/editor/test/common/languages/language_configuration_registry_test.dart	Only interfaces and data. The service itself is services/languageService.ts
 src/vs/editor/common/languages/languageConfiguration.ts	donaco	verified	430	packages/donaco/lib/src/editor/common/languages/language_configuration.dart	packages/donaco/test/editor/test/common/modes/language_configuration_test.dart	
 src/vs/editor/common/languages/languageConfigurationRegistry.ts	donaco	verified	480	packages/donaco/lib/src/editor/common/languages/language_configuration_registry.dart	packages/donaco/test/editor/test/common/languages/language_configuration_registry_test.dart	No upstream test covers it alone; languageConfiguration.test.ts has one for the priorities
@@ -305,7 +305,7 @@ src/vs/editor/common/languages/supports.ts	donaco	verified	126	packages/donaco/l
 src/vs/editor/common/languages/supports/characterPair.ts	donaco	verified	51	packages/donaco/lib/src/editor/common/languages/supports/character_pair.dart	packages/donaco/test/editor/test/common/modes/supports/character_pair_test.dart	
 src/vs/editor/common/languages/supports/electricCharacter.ts	donaco	verified	78	packages/donaco/lib/src/editor/common/languages/supports/electric_character.dart	packages/donaco/test/editor/test/common/modes/supports/electric_character_test.dart	
 src/vs/editor/common/languages/supports/indentRules.ts	donaco	verified	83	packages/donaco/lib/src/editor/common/languages/supports/indent_rules.dart	packages/donaco/test/editor/test/common/languages/supports/indent_rules_test.dart	
-src/vs/editor/common/languages/supports/indentationLineProcessor.ts	donaco	todo	236			
+src/vs/editor/common/languages/supports/indentationLineProcessor.ts	donaco	verified	236	packages/donaco/lib/src/editor/common/languages/supports/indentation_line_processor.dart	packages/donaco/test/editor/contrib/indentation/test/browser/indentation_line_processor_test.dart	Also the scenario indentation
 src/vs/editor/common/languages/supports/inplaceReplaceSupport.ts	donaco	todo	99			
 src/vs/editor/common/languages/supports/languageBracketsConfiguration.ts	donaco	verified	168	packages/donaco/lib/src/editor/common/languages/supports/language_brackets_configuration.dart	packages/donaco/test/editor/test/common/languages/supports/language_brackets_configuration_test.dart	
 src/vs/editor/common/languages/supports/onEnter.ts	donaco	verified	135	packages/donaco/lib/src/editor/common/languages/supports/on_enter.dart	packages/donaco/test/editor/test/common/modes/supports/on_enter_test.dart	

@@ -270,6 +270,9 @@ To find the Dart form of an upstream call:
 | `AtomicTabMoveOperations.atomicPosition`, `whitespaceVisibleColumn`, `Direction` | `atomicTabPosition`, `whitespaceVisibleColumn`, both null instead of -1, `AtomicTabMoveDirection` |
 | `cursors.getPrimaryCursor()`, `getTopMostViewPosition()`, `getLastAddedCursorIndex()` | `cursors.primaryCursor`, `topMostViewPosition`, `lastAddedCursorIndex` |
 | `WordOperations.moveWordLeft(wordSeparators, model, position, type, hasMulticursor)` and the others, `WordPartOperations` | `WordOperations(wordSeparators, model).moveWordLeft(position, type, hasMulticursor: ...)` |
+| `getInheritIndentForLine(autoIndent, model, line, honorIntentionalIndent, service)` and the others of `autoIndent.ts` | `AutoIndent(autoIndent, service).getInheritIndentForLine(model, line, honorIntentionalIndent: ...)` |
+| `ShiftCommand.shiftIndent(line, column, tabSize, indentSize, insertSpaces)`, `IIndentConverter` | `IndentConverter(...).shiftIndentBefore(line, column)`, `.shiftIndent(indentation)` |
+| `new IndentationContextProcessor(model, service).getProcessedTokenContextAroundRange(range)` | `IndentationContext(model, range, service)` |
 | `DeleteOperations.deleteLeft(prevEditOperationType, config, model, selections, autoClosedCharacters)` | `DeleteOperations(config, model).deleteLeft(prevEditOperationType, selections, autoClosedCharacters)` |
 | `CommandExecutor.executeCommands(...)` of `cursor.ts` | `executeCommands(...)` of `command_executor.dart` |
 | `new CursorWordLeft()`, `new DeleteWordLeft()` and the others | `WordCommands.cursorWordLeft`, `WordCommands.deleteWordLeft`, by their ids |
