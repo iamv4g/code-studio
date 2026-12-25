@@ -893,16 +893,18 @@ class TextModel({
   }
 
   @override
-  bool isValidRange(Range range) =>
-      range.endLineNumber >= 1 &&
-      range.endLineNumber <= _buffer.lineCount &&
-      _buffer.validateColumn(range.endLineNumber, range.endColumn) ==
-          range.endColumn &&
-      // The start of a range is not behind its end.
-      (range.startLineNumber == range.endLineNumber
-          ? range.startColumn >= 1
-          : _isInText(range.startLineNumber, range.startColumn)) &&
-      !_isAfterHighSurrogate(range.startLineNumber, range.startColumn);
+  bool isValidRange(Range range) {
+    _assertNotDisposed();
+    return range.endLineNumber >= 1 &&
+        range.endLineNumber <= _buffer.lineCount &&
+        _buffer.validateColumn(range.endLineNumber, range.endColumn) ==
+            range.endColumn &&
+        // The start of a range is not behind its end.
+        (range.startLineNumber == range.endLineNumber
+            ? range.startColumn >= 1
+            : _isInText(range.startLineNumber, range.startColumn)) &&
+        !_isAfterHighSurrogate(range.startLineNumber, range.startColumn);
+  }
 
   @override
   Range validateRange(Range range) {

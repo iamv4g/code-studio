@@ -822,16 +822,40 @@ class PieceTreeBase {
             ? length + 1
             : _beforePair(column, buffer.codeUnitAt(start + column - 2));
       } else if (lineFeedsLeft + piece.lineFeedCount + 1 == line) {
-        break;
+        return _validateColumnFrom(x, column);
       } else {
         line -= lineFeedsLeft + piece.lineFeedCount;
         x = x.right;
       }
     }
-    final length = getLineLength(lineNumber);
-    return column > length
-        ? length + 1
-        : _beforePair(column, getLineCharCode(lineNumber, column - 2));
+    return 1;
+  }
+
+  /// As [validateColumn], for the line that starts behind the last line ending
+  /// of [node] and goes on after it, or is the last one.
+  int _validateColumnFrom(TreeNode node, int column) {
+    var length = 0;
+    var codeUnitBefore = -1;
+    for (var x = node; x != kSentinel; x = x.next) {
+      final piece = x.piece;
+      final buffer = _bufferOf(x);
+      final index = x == node ? piece.lineFeedCount : 0;
+      final start = _lineEndIn(buffer, piece, index - 1);
+      final end = _lineEndIn(buffer, piece, index);
+      final offsetBefore = start + column - 2 - length;
+      if (offsetBefore >= start && offsetBefore < end) {
+        codeUnitBefore = buffer.codeUnitAt(offsetBefore);
+      }
+      length += end - start;
+      if (x != node && piece.lineFeedCount > 0) {
+        length -= _eol.length;
+        break;
+      }
+      if (column <= length) {
+        break;
+      }
+    }
+    return column > length ? length + 1 : _beforePair(column, codeUnitBefore);
   }
 
   static int _beforePair(int column, int codeUnitBefore) =>

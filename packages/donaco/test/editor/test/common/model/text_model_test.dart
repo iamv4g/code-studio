@@ -917,6 +917,21 @@ void main() {
       m.dispose();
     });
 
+    test('validates nothing after it was disposed of, not in upstream', () {
+      final m = createTextModel('ab')..dispose();
+      for (final range in const [Range(1, 1, 1, 1), Range(1, 1, 1, 2)]) {
+        expect(() => m.isValidRange(range), throwsA(isA<BugIndicatingError>()));
+        expect(
+          () => m.validateRange(range),
+          throwsA(isA<BugIndicatingError>()),
+        );
+        expect(
+          () => m.validatePosition(range.endPosition),
+          throwsA(isA<BugIndicatingError>()),
+        );
+      }
+    });
+
     test('validates as in the lines after each edit, not in upstream', () {
       final random = Random(1);
       const parts = ['a', 'xyz', '📚', '\ud83d', '\udcda', '\n', '\r\n', ''];
