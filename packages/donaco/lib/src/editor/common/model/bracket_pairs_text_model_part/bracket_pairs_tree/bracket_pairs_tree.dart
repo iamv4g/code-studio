@@ -210,6 +210,8 @@ class BracketPairsTree(
 }
 
 /// The collectors do not go deeper, so that the stack is large enough for them.
+/// As in upstream, a pair that gets no color does not count if only the colors
+/// are asked for: the stack is too small for about 4500 of those in each other.
 ///
 /// The parser only nests 150 brackets, but it puts whole parts of the tree of
 /// before an edit into the new one, so that edits can nest more.
@@ -396,7 +398,6 @@ class _BracketCollector(
           final levelOfType = _levels[type];
 
           final showsBrackets = colorize && level < _kMaxLevel;
-          final isIncomplete = closingBracket == null;
 
           if (showsBrackets &&
               !_pushBracket(
@@ -404,7 +405,7 @@ class _BracketCollector(
                 offset,
                 level,
                 levelOfType,
-                isInvalid: isIncomplete,
+                isInvalid: closingBracket == null,
               )) {
             return false;
           }
@@ -438,7 +439,7 @@ class _BracketCollector(
                 offset,
                 level,
                 levelOfType,
-                isInvalid: isIncomplete,
+                isInvalid: false,
               );
 
         case InvalidBracketAstNode():

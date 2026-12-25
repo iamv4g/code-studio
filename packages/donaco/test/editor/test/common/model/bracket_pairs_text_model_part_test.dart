@@ -360,6 +360,43 @@ void main() {
       }
     });
 
+    test('leaves out what begins where the range ends, but for a pair', () {
+      final model = create('()(a)');
+      Iterable<int> columns(int end) => model.bracketPairs
+          .getBracketsInRange(Range(1, 1, 1, end))
+          .toList()
+          .map((it) => it.range.startColumn);
+      expect(columns(3), [1, 2]);
+      expect(columns(4), [1, 2, 3]);
+      // The text in the pair ends there.
+      expect(columns(5), [1, 2, 3]);
+      expect(columns(6), [1, 2, 3, 5]);
+    });
+
+    test('counts the equal brackets around a pair', () {
+      final model = create('({(())()})()');
+      expect(
+        model.bracketPairs
+            .getBracketPairsInRange(model.fullModelRange)
+            .toList()
+            .map((it) => (it.nestingLevel, it.nestingLevelOfEqualBracketType)),
+        [(0, 0), (1, 0), (2, 1), (3, 2), (2, 1), (0, 0)],
+      );
+    });
+
+    test('shows a wrong bracket in the last level', () {
+      final model = create('${'(' * 100}}${')' * 100}');
+      final brackets = model.bracketPairs;
+      int count() =>
+          brackets.getBracketsInRange(model.fullModelRange).toList().length;
+      expect(count(), 201);
+      model.applyEdits([
+        .new(range: const Range(1, 1, 1, 1), text: '(' * 100),
+        .new(range: const Range(1, 202, 1, 202), text: ')' * 100),
+      ]);
+      expect(count(), 401);
+    });
+
     test('goes with its part, and nobody can ask a model that is gone', () {
       final model = create('{}');
       final part = BracketPairsTextModelPart(model, languages);
