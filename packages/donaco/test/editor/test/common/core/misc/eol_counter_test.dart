@@ -75,4 +75,6 @@ void main() {
       eol: StringEol.invalid,
     ));
   });
+
+  test('trial', () => expect(trialSum(1), 8));
 }
