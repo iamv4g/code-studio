@@ -48,12 +48,15 @@ TextModel createTextModel(
           largeFileOptimizations ?? defaults.largeFileOptimizations,
       bracketPairColorizationOptions: defaults.bracketPairColorizationOptions,
     ),
-    undoRedoService: UndoRedoService(_NoDialogs(), _NoDialogs()),
+    undoRedoService: createTestUndoRedoService(),
     languageService: TestLanguageService(languageIdCodec),
     languageConfigurationService: languageConfigurationService,
   );
   return model..registerDisposable(services);
 }
+
+IUndoRedoService createTestUndoRedoService() =>
+    UndoRedoService(_NoDialogs(), _NoDialogs());
 
 /// Fails if something asks the user.
 class _NoDialogs implements IDialogService, INotificationService {

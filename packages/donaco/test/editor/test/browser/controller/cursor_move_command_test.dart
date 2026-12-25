@@ -317,12 +317,7 @@ void main() {
       'move to view top line moves to first visible line if it is first line',
       () {
         executeTest((editor) {
-          editor.viewModel.completelyVisibleViewRange = const Range(
-            1,
-            1,
-            10,
-            1,
-          );
+          editor.viewModel.visibleViewRange = const Range(1, 1, 10, 1);
 
           moveTo(editor, 2, 2);
           moveToTop(editor);
@@ -334,7 +329,7 @@ void main() {
 
     test('move to view top line moves to top visible line when first line is not visible', () {
       executeTest((editor) {
-        editor.viewModel.completelyVisibleViewRange = const Range(2, 1, 10, 1);
+        editor.viewModel.visibleViewRange = const Range(2, 1, 10, 1);
 
         moveTo(editor, 4, 1);
         moveToTop(editor);
@@ -345,7 +340,7 @@ void main() {
 
     test('move to view top line moves to nth line from top', () {
       executeTest((editor) {
-        editor.viewModel.completelyVisibleViewRange = const Range(1, 1, 10, 1);
+        editor.viewModel.visibleViewRange = const Range(1, 1, 10, 1);
 
         moveTo(editor, 4, 1);
         moveToTop(editor, 3);
@@ -356,7 +351,7 @@ void main() {
 
     test('move to view top line moves to last line if n is greater than last visible line number', () {
       executeTest((editor) {
-        editor.viewModel.completelyVisibleViewRange = const Range(1, 1, 3, 1);
+        editor.viewModel.visibleViewRange = const Range(1, 1, 3, 1);
 
         moveTo(editor, 2, 2);
         moveToTop(editor, 4);
@@ -367,7 +362,7 @@ void main() {
 
     test('move to view center line moves to the center line', () {
       executeTest((editor) {
-        editor.viewModel.completelyVisibleViewRange = const Range(3, 1, 3, 1);
+        editor.viewModel.visibleViewRange = const Range(3, 1, 3, 1);
 
         moveTo(editor, 2, 2);
         moveToCenter(editor);
@@ -380,7 +375,7 @@ void main() {
       'move to view bottom line moves to last visible line if it is last line',
       () {
         executeTest((editor) {
-          editor.viewModel.completelyVisibleViewRange = const Range(1, 1, 5, 1);
+          editor.viewModel.visibleViewRange = const Range(1, 1, 5, 1);
 
           moveTo(editor, 2, 2);
           moveToBottom(editor);
@@ -392,7 +387,7 @@ void main() {
 
     test('move to view bottom line moves to last visible line when last line is not visible', () {
       executeTest((editor) {
-        editor.viewModel.completelyVisibleViewRange = const Range(2, 1, 3, 1);
+        editor.viewModel.visibleViewRange = const Range(2, 1, 3, 1);
 
         moveTo(editor, 2, 2);
         moveToBottom(editor);
@@ -403,7 +398,7 @@ void main() {
 
     test('move to view bottom line moves to nth line from bottom', () {
       executeTest((editor) {
-        editor.viewModel.completelyVisibleViewRange = const Range(1, 1, 5, 1);
+        editor.viewModel.visibleViewRange = const Range(1, 1, 5, 1);
 
         moveTo(editor, 4, 1);
         moveToBottom(editor, 3);
@@ -414,7 +409,7 @@ void main() {
 
     test('move to view bottom line moves to first line if n is lesser than first visible line number', () {
       executeTest((editor) {
-        editor.viewModel.completelyVisibleViewRange = const Range(2, 1, 5, 1);
+        editor.viewModel.visibleViewRange = const Range(2, 1, 5, 1);
 
         moveTo(editor, 4, 1);
         moveToBottom(editor, 5);
@@ -515,7 +510,7 @@ void main() {
     test('move down by foldedLine skips a fold below the cursor', () {
       executeFoldTest((editor) {
         // Line 4 is hidden (folded under line 3 as header)
-        editor.viewModel.hiddenAreas = const [Range(4, 1, 4, 1)];
+        editor.viewModel.setHiddenAreas(const [Range(4, 1, 4, 1)]);
         moveTo(editor, 2, 1);
         // j from line 2 → line 3 (visible fold header)
         moveDownByFoldedLine(editor);
@@ -529,7 +524,7 @@ void main() {
     test('move up by foldedLine skips a fold above the cursor', () {
       executeFoldTest((editor) {
         // Line 3 is hidden (folded under line 2 as header)
-        editor.viewModel.hiddenAreas = const [Range(3, 1, 3, 1)];
+        editor.viewModel.setHiddenAreas(const [Range(3, 1, 3, 1)]);
         moveTo(editor, 4, 1);
         // k from line 4: line 3 is hidden, lands on line 2 (fold header)
         moveUpByFoldedLine(editor);
@@ -543,7 +538,7 @@ void main() {
     test('move down by foldedLine with count treats each fold as one step', () {
       executeFoldTest((editor) {
         // Line 3 is hidden
-        editor.viewModel.hiddenAreas = const [Range(3, 1, 3, 1)];
+        editor.viewModel.setHiddenAreas(const [Range(3, 1, 3, 1)]);
         moveTo(editor, 1, 1);
         // 3j from line 1: step1→2, step2→3(hidden)→4, step3→5
         moveDownByFoldedLine(editor, 3);
@@ -554,7 +549,7 @@ void main() {
     test('move down by foldedLine skips a multi-line fold as one step', () {
       executeFoldTest((editor) {
         // Lines 2-4 are hidden (folded under line 1 as header)
-        editor.viewModel.hiddenAreas = const [Range(2, 1, 4, 1)];
+        editor.viewModel.setHiddenAreas(const [Range(2, 1, 4, 1)]);
         moveTo(editor, 1, 1);
         // j from line 1: lines 2-4 are all hidden, lands directly on line 5
         moveDownByFoldedLine(editor);
@@ -581,7 +576,7 @@ void main() {
     test('move down by foldedLine with count clamps to last visible line after fold', () {
       executeFoldTest((editor) {
         // Lines 2-4 are hidden. Visible lines are 1 and 5.
-        editor.viewModel.hiddenAreas = const [Range(2, 1, 4, 1)];
+        editor.viewModel.setHiddenAreas(const [Range(2, 1, 4, 1)]);
         moveTo(editor, 1, 1);
         // 2j should land on line 5 and clamp there.
         moveDownByFoldedLine(editor, 2);
@@ -592,7 +587,7 @@ void main() {
     test('move up by foldedLine with count clamps to first visible line before fold', () {
       executeFoldTest((editor) {
         // Lines 2-4 are hidden. Visible lines are 1 and 5.
-        editor.viewModel.hiddenAreas = const [Range(2, 1, 4, 1)];
+        editor.viewModel.setHiddenAreas(const [Range(2, 1, 4, 1)]);
         moveTo(editor, 5, 1);
         // 2k should land on line 1 and clamp there.
         moveUpByFoldedLine(editor, 2);

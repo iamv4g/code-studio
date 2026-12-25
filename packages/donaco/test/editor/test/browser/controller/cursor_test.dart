@@ -755,6 +755,74 @@ void main() {
 
     // --------- move to beginning of line
 
+    /// What the cursor says in the view after going down and up again.
+    List<String> goDownAndUp(TestCodeEditor editor) {
+      Position position() =>
+          editor.viewModel.primaryCursorState.viewState.position;
+      editor.selection = const Selection(1, 1, 1, 1);
+      final result = ['${position()}'];
+      for (final move in [
+        for (var i = 0; i < 4; i++) editor.moveDown,
+        for (var i = 0; i < 4; i++) editor.moveUp,
+      ]) {
+        move();
+        result.add('${position()}');
+      }
+      return result;
+    }
+
+    const words = 'Word1 Word2 Word3 Word4\nWord5 Word6 Word7 Word8';
+    final wrapAt20 = EditorOptions(
+      wrappingIndent: .indent,
+      wordWrap: .wordWrapColumn,
+      wordWrapColumn: 20,
+    );
+
+    test('issue #144041: Cursor up/down works', () {
+      withTestCodeEditor(words, options: wrapAt20, (editor) {
+        expect(goDownAndUp(editor), [
+          '(1,1)',
+          '(2,5)',
+          '(3,1)',
+          '(4,5)',
+          '(4,10)',
+          '(3,1)',
+          '(2,5)',
+          '(1,1)',
+          '(1,1)',
+        ]);
+      });
+    });
+
+    test('issue #140195: Cursor up/down makes progress', () {
+      withTestCodeEditor(words, options: wrapAt20, (editor) {
+        editor.model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 22, 1, 22),
+            options: ModelDecorationOptions(
+              showIfCollapsed: true,
+              description: 'test',
+              after: const InjectedTextOptions(
+                content:
+                    'some very very very very very very very very long text',
+              ),
+            ),
+          ),
+        ]);
+        expect(goDownAndUp(editor), [
+          '(1,1)',
+          '(2,5)',
+          '(5,19)',
+          '(6,1)',
+          '(7,5)',
+          '(6,1)',
+          '(2,8)',
+          '(1,1)',
+          '(1,1)',
+        ]);
+      });
+    });
+
     test('move to beginning of line', () {
       _withText((editor) {
         editor.moveToBeginningOfLine();
@@ -2383,6 +2451,112 @@ void main() {
       });
     });
 
+    EditorOptions wrapAt(int column, {bool stickyTabStops = false}) =>
+        EditorOptions(
+          wordWrap: .wordWrapColumn,
+          wordWrapColumn: column,
+          stickyTabStops: stickyTabStops,
+        );
+
+    test('issue #36740: wordwrap creates an extra step / character at the wrapping point', () {
+      // a single model line => 4 view lines
+      withTestCodeEditor(
+        'Lorem ipsum dolor sit amet consectetur adipiscing elit',
+        options: wrapAt(16),
+        (editor) {
+          editor.selection = const Selection(1, 7, 1, 7);
+          // The last one moves to view line 2.
+          for (var column = 8; column <= 14; column++) {
+            editor
+              ..moveRight()
+              ..expectPosition(1, column);
+          }
+          // moving back to view line 1
+          editor
+            ..moveLeft()
+            ..expectPosition(1, 13)
+            ..moveLeft()
+            ..expectPosition(1, 12);
+        },
+      );
+    });
+
+    test(
+      'issue #110376: multiple selections with wordwrap behave differently',
+      () {
+        // a single model line => 4 view lines
+        withTestCodeEditor(
+          'just a sentence. just a sentence. just a sentence.',
+          options: wrapAt(25),
+          (editor) {
+            const selections = [
+              Selection(1, 1, 1, 16),
+              Selection(1, 18, 1, 33),
+              Selection(1, 35, 1, 50),
+            ];
+            editor
+              ..selections = selections
+              ..moveLeft()
+              ..expectSelections(const [
+                Selection(1, 1, 1, 1),
+                Selection(1, 18, 1, 18),
+                Selection(1, 35, 1, 35),
+              ])
+              ..selections = selections
+              ..moveRight()
+              ..expectSelections(const [
+                Selection(1, 16, 1, 16),
+                Selection(1, 33, 1, 33),
+                Selection(1, 50, 1, 50),
+              ]);
+          },
+        );
+      },
+    );
+
+    test('issue #98320: Multi-Cursor, Wrap lines and cursorSelectRight ==> cursors out of sync', () {
+      withTestCodeEditor(
+        'lorem_ipsum-1993x11x13\n'
+        'dolor_sit_amet-1998x04x27\n'
+        'consectetur-2007x10x08\n'
+        'adipiscing-2012x07x27\n'
+        'elit-2015x02x27',
+        options: wrapAt(16),
+        (editor) {
+          const columns = [13, 16, 13, 12, 6];
+          List<Selection> selected(int count) => [
+            for (final (i, column) in columns.indexed)
+              Selection(i + 1, column, i + 1, column + count),
+          ];
+          editor
+            ..selections = selected(0)
+            ..expectSelections(selected(0));
+          for (var count = 1; count <= 4; count++) {
+            editor
+              ..moveRight(select: true)
+              ..expectSelections(selected(count));
+          }
+        },
+      );
+    });
+
+    test('issue #41573 - delete across multiple lines does not shrink the selection when word wraps', () {
+      withTestCodeEditor(
+        "Authorization: 'Bearer pHKRfCTFSnGxs6akKlb9ddIXcca0sIUSZJutPHYqz7vEeHdMTMh0SGN0IGU3a0n59DXjTLRsj5EJ2u33qLNIFi9fk5XF8pK39PndLYUZhPt4QvHGLScgSkK0L4gwzkzMloTQPpKhqiikiIOvyNNSpd2o8j29NnOmdTUOKi9DVt74PD2ohKxyOrWZ6oZprTkb3eKajcpnS0LABKfaw2rmv4',",
+        options: wrapAt(100),
+        (editor) {
+          editor
+            ..moveTo(1, 43)
+            ..moveTo(1, 147, select: true)
+            ..expectSelection(1, 43, 1, 147)
+            ..model.applyEdits(const [
+              SingleEditOperation(range: Range(1, 1, 1, 43), text: ''),
+            ])
+            ..expectSelection(1, 1, 1, 105);
+        },
+      );
+    });
+
     test(
       'issue #22717: Moving text cursor cause an incorrect position in Chinese',
       () {
@@ -2406,6 +2580,32 @@ void main() {
             editor.moveUp();
             editor.expectSelection(1, 6, 1, 6);
           },
+        );
+      },
+    );
+
+    test(
+      'issue #112301: new stickyTabStops feature interferes with word wrap',
+      () {
+        withTestCodeEditor(
+          'function hello() {\n'
+          '        console.log(`this is a long console message`)\n'
+          '}',
+          options: wrapAt(32, stickyTabStops: true),
+          (editor) => editor
+            ..selection = const Selection(2, 31, 2, 31)
+            ..moveRight()
+            ..expectPosition(2, 32)
+            ..moveRight()
+            ..expectPosition(2, 33)
+            ..moveRight()
+            ..expectPosition(2, 34)
+            ..moveLeft()
+            ..expectPosition(2, 33)
+            ..moveLeft()
+            ..expectPosition(2, 32)
+            ..moveLeft()
+            ..expectPosition(2, 31),
         );
       },
     );
@@ -2599,6 +2799,87 @@ void main() {
           CoreEditingCommands.deleteLeft.execute(editor);
           expect(model.getValue(eol: .lf), '');
         },
+      );
+    });
+
+    test(
+      'issue #105730: move left behaves differently for multiple cursors',
+      () {
+        withTestCodeEditor(
+          'asdfghjkl, asdfghjkl, asdfghjkl, ',
+          options: wrapAt(24),
+          (editor) {
+            const selections = [
+              Selection(1, 10, 1, 12),
+              Selection(1, 21, 1, 23),
+              Selection(1, 32, 1, 34),
+            ];
+            editor
+              ..selections = selections
+              ..moveLeft()
+              ..expectSelections(const [
+                Selection(1, 10, 1, 10),
+                Selection(1, 21, 1, 21),
+                Selection(1, 32, 1, 32),
+              ])
+              ..selections = selections
+              ..moveLeft(select: true)
+              ..expectSelections(const [
+                Selection(1, 10, 1, 11),
+                Selection(1, 21, 1, 22),
+                Selection(1, 32, 1, 33),
+              ]);
+          },
+        );
+      },
+    );
+
+    test('issue #105730: move right should always skip wrap point', () {
+      withTestCodeEditor(
+        'asdfghjkl, asdfghjkl, asdfghjkl, \nasdfghjkl,',
+        options: wrapAt(24),
+        (editor) => editor
+          ..selection = const Selection(1, 22, 1, 22)
+          ..moveRight()
+          ..moveRight()
+          ..expectPosition(1, 24)
+          ..selection = const Selection(1, 22, 1, 22)
+          ..moveRight(select: true)
+          ..moveRight(select: true)
+          ..expectSelection(1, 22, 1, 24),
+      );
+    });
+
+    test('move right normalizes the cursor to the next wrapped line', () {
+      withTestCodeEditor(
+        'text edit',
+        options: EditorOptions(
+          wordWrap: .wordWrapColumn,
+          wordWrapColumn: 5,
+          wrappingIndent: .none,
+        ),
+        (editor) {
+          editor
+            ..selection = const Selection(1, 5, 1, 5)
+            ..moveRight();
+          expect(
+            editor.viewModel.primaryCursorState.viewState.position,
+            const Position(2, 1),
+          );
+        },
+      );
+    });
+
+    test('issue #123178: sticky tab in consecutive wrapped lines', () {
+      withTestCodeEditor(
+        '    aaaa        aaaa',
+        options: wrapAt(8, stickyTabStops: true),
+        (editor) => editor
+          ..selection = const Selection(1, 9, 1, 9)
+          ..moveRight()
+          ..expectPosition(1, 10)
+          ..moveLeft()
+          ..expectPosition(1, 9),
       );
     });
 
@@ -4051,18 +4332,16 @@ void main() {
             autoClosingBrackets: .never,
           ),
           (editor, model) {
-            editor.viewModel.options = EditorOptions(
-              autoIndent: .keep,
-              autoClosingBrackets: .never,
+            editor.configuration.replaceOptions(
+              EditorOptions(autoIndent: .keep, autoClosingBrackets: .never),
             );
             editor.moveTo(2, 3);
             editor.type('}');
             expect(model.getValue(), 'foo {\n  }');
 
             model.setValue('foo {\n  ');
-            editor.viewModel.options = EditorOptions(
-              autoIndent: .brackets,
-              autoClosingBrackets: .never,
+            editor.configuration.replaceOptions(
+              EditorOptions(autoIndent: .brackets, autoClosingBrackets: .never),
             );
             editor.moveTo(2, 3);
             editor.type('}');

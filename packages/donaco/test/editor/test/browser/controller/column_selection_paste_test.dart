@@ -46,12 +46,15 @@ void _withEditor(
   MultiCursorPaste mode = .spread,
   int? multiCursorLimit,
   bool? readOnly,
+  int? wrappingColumn,
 }) => withTestCodeEditor(
   text.join('\n'),
   options: EditorOptions(
     multiCursorPaste: mode,
     multiCursorLimit: multiCursorLimit,
     readOnly: readOnly,
+    wordWrap: wrappingColumn == null ? null : .wordWrapColumn,
+    wordWrapColumn: wrappingColumn,
   ),
   callback,
 );
@@ -67,11 +70,13 @@ void _expectPaste({
   MultiCursorPaste mode = .spread,
   int? multiCursorLimit,
   bool? readOnly,
+  int? wrappingColumn,
 }) => _withEditor(
   text,
   mode: mode,
   multiCursorLimit: multiCursorLimit,
   readOnly: readOnly,
+  wrappingColumn: wrappingColumn,
   (editor) {
     editor.model.updateOptions(tabSize: tabSize);
     editor
@@ -289,6 +294,16 @@ void main() {
         'left\u{1F600}   --right',
         'lefte\u0301    --right',
       ],
+    ),
+  );
+
+  test(
+    'uses successive model lines when word wrap is enabled',
+    () => _expectPaste(
+      text: const ['left--right', 'left--right', 'left--right'],
+      selections: const [Selection(1, 5, 1, 5)],
+      wrappingColumn: 6,
+      expected: const ['leftA --right', 'leftBC--right', 'leftD --right'],
     ),
   );
 
@@ -613,7 +628,7 @@ void main() {
         (.spread, ['leftA ', 'x   BC', '    D ']),
       ]) {
         editor
-          ..viewModel.options = EditorOptions(multiCursorPaste: mode)
+          ..configuration.replaceOptions(EditorOptions(multiCursorPaste: mode))
           ..position = const Position(1, 5)
           ..paste();
         expect(editor.model.getLinesContent(), expected);

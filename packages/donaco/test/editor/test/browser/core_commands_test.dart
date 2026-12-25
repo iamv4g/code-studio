@@ -425,7 +425,7 @@ void main() {
         ('viewPortBottom', -5, 3),
       ]) {
         _withEditor((editor) {
-          editor.viewModel.completelyVisibleViewRange = const Range(1, 1, 3, 3);
+          editor.viewModel.visibleViewRange = const Range(1, 1, 3, 3);
           final result = CoreNavigationCommands.cursorMove.executeJson(editor, {
             'to': to,
             'value': value,
@@ -438,13 +438,13 @@ void main() {
 
     test('moves only the cursors that cannot be seen', () {
       _withEditor((editor) {
-        editor.viewModel.completelyVisibleViewRange = const Range(1, 1, 3, 3);
+        editor.viewModel.visibleViewRange = const Range(1, 1, 3, 3);
         CoreNavigationCommands.cursorMove.executeJson(editor, {
           'to': 'viewPortIfOutside',
         });
         // The last line of the range does not count, as upstream.
         expect(_describe(editor.selections), '(2,4)(2,6) (2,2)');
-        editor.viewModel.completelyVisibleViewRange = const Range(3, 1, 3, 3);
+        editor.viewModel.visibleViewRange = const Range(3, 1, 3, 3);
         CoreNavigationCommands.cursorMove.executeJson(editor, {
           'to': 'viewPortIfOutside',
         });

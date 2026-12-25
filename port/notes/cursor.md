@@ -80,7 +80,7 @@
 - **`viewPortTop` and `viewPortBottom` stay in the text.** When only the middle of a long wrapped last line can be seen, upstream asks for a line behind the text and throws, and so it does for a negative value. Here the cursor goes to the nearest line.
 - **`cursorMove` tells when it does not understand its arguments.** Upstream does nothing for a direction that it does not know, and throws for a wrong type. A unit that it does not know counts as none in both.
 - **`viewPortIfOutside` takes the last line that can be seen for one that cannot**, as upstream.
-- **`ICursorViewModel` has what the commands ask of the view model.** `IViewModel` takes it over when it is ported.
+- **`ICursorViewModel` has what the commands ask of the view model.** `ViewModel` implements it.
 - **The scenario `cursorCommands` runs upstream's own commands**, which are loaded in Node with stand-ins for what they expect of a page, in `parity/upstream/browserStandIns.ts`. The keys in `core_commands_test.dart` are what upstream's registry has on each system.
 - **The commands that type and delete are `CoreEditingCommands`.** What a key types is no command; the view gives it to the controller.
 - **`tabFocusMode` is an option of the editor only.** Upstream also has a command that switches it for all editors at once, which here is left to the application.
@@ -88,8 +88,8 @@
 
 ## The controller (`cursor.ts`)
 
-- **`CursorsController` gets a collector for the events with each call that can change something,** as upstream. Who calls it sends them when the change is complete. The view model does that in stage 5; in the tests it is `TestViewModel`.
-- **Only the events that the cursors send are there,** in `view_events.dart` and `view_model_event_dispatcher.dart`, as sealed classes, and `ReadOnlyEditAttemptEvent`, which the view model sends in place of an edit. The rest comes with the view model. An event to scroll is one of two classes, for a place or for selections; upstream has one with two fields, of which one is null.
+- **`CursorsController` gets a collector for the events with each call that can change something,** as upstream. Who calls it sends them when the change is complete. The view model does that.
+- **The events that the cursors send are** in `view_events.dart` and `view_model_event_dispatcher.dart`, as sealed classes, and `ReadOnlyEditAttemptEvent`, which the view model sends in place of an edit. The other events are those of the view model, see [view_model.md](view_model.md). An event to scroll is one of two classes, for a place or for selections; upstream has one with two fields, of which one is null.
 - **A call always says who asks for it.** Upstream lets the source be missing and takes `'keyboard'` then in some places only.
 - **`restoreSelections` takes selections.** There is no `saveState`: the selections of the editor are the state. Upstream stores each with a flag that it does not read.
 - **`cursorColumnSelectData` is a property.** After every other change of the cursors it stands for the primary cursor, as upstream.
@@ -98,4 +98,3 @@
 - **`executeEdits` finds the pair in a suggestion or a snippet** by the last closing character in its text, as upstream, also if that belongs to another pair in the text.
 - **The scenario `cursorController` runs whole steps of a user** next to upstream: keys, input methods, pasting, commands, undo, changes from outside, options, another wrapping and injected text. It compares every event. It leaves out a block without any text, see "Indentation".
 - **Redo never brings back the cursor of a command that lost.** Upstream takes these cursors out of the list after the history has it, so a listener of the text that calls undo during the edit keeps them there. The scenario `cursorController` only calls undo there with one cursor.
-- **What waits for the view model:** 11 tests of `cursor.test.ts` and one of `columnSelectionPaste.test.ts` with lines that wrap. The scenario has such lines, with a view of its own.
