@@ -322,7 +322,11 @@ class _LineBlocks {
   final Map<TextChunk, List<String?>> _blocks = .identity();
 
   /// How many blocks there are.
-  late int count;
+  int count = 0;
+
+  /// The same as [count], but counted, for the tests.
+  int get keptCount =>
+      _blocks.values.expand((blocks) => blocks.nonNulls).length;
 
   void forget() {
     _blocks.clear();
@@ -437,11 +441,11 @@ class PieceTreeBase {
   /// Upstream has a list, but never more than one entry.
   _CacheEntry? _searchCache;
 
-  final _LineBlocks _lineBlocks = _LineBlocks()..forget();
+  final _LineBlocks _lineBlocks = _LineBlocks();
 
   /// How many blocks of 1024 characters are kept for long lines.
   @visibleForTesting
-  int get keptBlockCount => _lineBlocks.count;
+  int get keptBlockCount => _lineBlocks.keptCount;
 
   /// The line that was read last, or null after a change of the text.
   int? _lastVisitedLineNumber;
@@ -1474,26 +1478,34 @@ class PieceTreeBase {
 
     // The line goes on after this piece.
     final result = StringBuffer();
-    void write(TreeNode node, int firstIndex, int lastIndex, int endOffset) {
-      final buffer = _bufferOf(node);
-      _lineBlocks.write(
-        result,
-        buffer,
-        _lineEndIn(buffer, node.piece, firstIndex),
-        _lineEndIn(buffer, node.piece, lastIndex) - endOffset,
-      );
-    }
-
-    write(x, index - 1, index, 0);
+    _writeLinePart(result, x, index - 1, index, 0);
     // search in order, to find the node contains end column
     for (x = x.next; x != kSentinel; x = x.next) {
       if (x.piece.lineFeedCount > 0) {
-        write(x, -1, 0, endOffset);
+        _writeLinePart(result, x, -1, 0, endOffset);
         break;
       }
-      write(x, -1, 0, 0);
+      _writeLinePart(result, x, -1, 0, 0);
     }
     return result.toString();
+  }
+
+  /// Adds the text of [node] between two line endings, see [_lineEndIn], to
+  /// [result], without the last [endOffset] characters.
+  void _writeLinePart(
+    StringBuffer result,
+    TreeNode node,
+    int firstIndex,
+    int lastIndex,
+    int endOffset,
+  ) {
+    final buffer = _bufferOf(node);
+    _lineBlocks.write(
+      result,
+      buffer,
+      _lineEndIn(buffer, node.piece, firstIndex),
+      _lineEndIn(buffer, node.piece, lastIndex) - endOffset,
+    );
   }
 
   void _computeBufferMetadata() {
