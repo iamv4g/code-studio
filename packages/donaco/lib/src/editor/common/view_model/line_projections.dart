@@ -305,8 +305,6 @@ class LineProjections(
       final bool changed;
       if (range == null || range.from > end) {
         changed = !block.isVisible && block.setHidden((_) => false);
-      } else if (range.from <= start && range.to >= end) {
-        changed = !block.isHidden && block.setHidden((_) => true);
       } else {
         var current = next;
         changed = block.setHidden((i) {
@@ -350,16 +348,9 @@ class _Block(final List<ModelLineProjection> lines) {
   Uint32List? _viewStarts;
 
   this {
-    _count();
-  }
-
-  void _count() {
-    viewLineCount = 0;
-    hiddenCount = 0;
     for (final line in lines) {
       _add(line, 1);
     }
-    _viewStarts = null;
   }
 
   void _add(ModelLineProjection line, int sign) {
@@ -437,12 +428,14 @@ class _Block(final List<ModelLineProjection> lines) {
     for (var i = 0; i < lines.length; i++) {
       final hides = isHidden(i);
       if (lines[i].isVisible == hides) {
+        _add(lines[i], -1);
         lines[i] = lines[i].copyWith(isVisible: !hides);
+        _add(lines[i], 1);
         changed = true;
       }
     }
     if (changed) {
-      _count();
+      _viewStarts = null;
     }
     return changed;
   }
