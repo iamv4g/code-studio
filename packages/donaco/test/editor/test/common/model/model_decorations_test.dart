@@ -1,4 +1,7 @@
 // Upstream: src/vs/editor/test/common/model/modelDecorations.test.ts
+import 'dart:collection';
+import 'dart:math';
+
 import 'package:donaco/src/base/common/html_content.dart';
 import 'package:donaco/src/editor/common/core/edit_operation.dart';
 import 'package:donaco/src/editor/common/core/position.dart';
@@ -1978,5 +1981,430 @@ void main() {
       ]);
       expect(model.getDecorationRange(id), const Range(1, 1, 1, 1));
     });
+
+    group('many at once give the same as one after the other, '
+        'not in upstream:', () {
+      final kinds = [
+        ModelDecorationOptions(description: 'test', className: 'plain'),
+        ModelDecorationOptions(
+          description: 'test',
+          className: 'ruler',
+          overviewRuler: ModelDecorationOverviewRulerOptions(
+            color: FixedDecorationColor(.fromHex('#ff0000')),
+          ),
+        ),
+        ModelDecorationOptions(
+          description: 'test',
+          className: 'text',
+          after: const InjectedTextOptions(content: 'x'),
+        ),
+        ModelDecorationOptions(
+          description: 'test',
+          className: 'height',
+          lineHeight: 40,
+        ),
+      ];
+
+      /// A model that writes down what it tells.
+      (TextModel, List<Object?>) createAndListen() {
+        final model = create('some words of text\n' * 40);
+        final log = <Object?>[];
+        final listeners = [
+          model.onDidChangeDecorations.listen(
+            (event) => log.add((
+              event.affectsMinimap,
+              event.affectsOverviewRuler,
+              event.affectsGlyphMargin,
+              event.affectsLineNumber,
+            )),
+          ),
+          model.onDidChangeLineHeight.listen(
+            (event) => log.add([
+              for (final change in event.changes)
+                (
+                  change.decorationId.split(';').last,
+                  change.lineNumber,
+                  change.lineHeightMultiplier,
+                ),
+            ]),
+          ),
+        ];
+        for (final listener in listeners) {
+          addTearDown(listener.dispose);
+        }
+        return (model, log);
+      }
+
+      /// What `deltaDecorations` does, with a call for each decoration.
+      List<String> oneByOne(
+        TextModel model,
+        List<String> oldIds,
+        List<ModelDeltaDecoration> decorations, {
+        bool deletesTheRest = true,
+      }) {
+        final result = <String>[];
+        model.changeDecorations((accessor) {
+          var next = 0;
+          List<String> takeOldId() {
+            while (next < oldIds.length) {
+              final id = oldIds[next++];
+              if (model.getDecorationOptions(id) != null) {
+                return [id];
+              }
+            }
+            return const [];
+          }
+
+          for (final decoration in decorations) {
+            result.addAll(accessor.deltaDecorations(takeOldId(), [decoration]));
+          }
+          while (deletesTheRest && next < oldIds.length) {
+            if (takeOldId() case final id when id.isNotEmpty) {
+              accessor.deltaDecorations(id, const []);
+            }
+          }
+        });
+        return result;
+      }
+
+      List<Object?> read(TextModel model) => [
+        for (final it in model.getAllDecorations())
+          (it.id.split(';').last, it.range, it.options.className),
+      ];
+
+      test('with random decorations and edits', () {
+        final random = Random(1);
+        for (var round = 0; round < 60; round++) {
+          final (many, manyLog) = createAndListen();
+          final (single, singleLog) = createAndListen();
+          var manyIds = <String>[];
+          var singleIds = <String>[];
+          final isSorted = random.nextBool();
+
+          List<ModelDeltaDecoration> decorations(int count) {
+            final offsets = [
+              for (var i = 0; i < count; i++) random.nextInt(700),
+            ];
+            if (isSorted) {
+              offsets.sort();
+            }
+            return [
+              for (final offset in offsets)
+                ModelDeltaDecoration(
+                  range: .fromPositions(
+                    many.getPositionAt(offset),
+                    many.getPositionAt(offset + random.nextInt(3)),
+                  ),
+                  options: kinds[random.nextInt(round.isEven ? 1 : 4)],
+                ),
+            ];
+          }
+
+          void change(int count, {bool withStrangeIds = false}) {
+            final fresh = decorations(count);
+            List<String> old(List<String> ids) => withStrangeIds
+                ? ['none', ...ids, ids[3], ids[90], ids[3]]
+                : ids;
+            manyLog.clear();
+            singleLog.clear();
+            manyIds = many.deltaDecorations(old(manyIds), fresh);
+            singleIds = oneByOne(single, old(singleIds), fresh);
+            expect(read(many), read(single));
+            expect(
+              [for (final id in manyIds) id.split(';').last],
+              [for (final id in singleIds) id.split(';').last],
+            );
+            expect(manyLog, singleLog);
+          }
+
+          final others = decorations(random.nextInt(60));
+          many.deltaDecorations(const [], others, ownerId: 7);
+          single.deltaDecorations(const [], others, ownerId: 7);
+          change(100 + random.nextInt(60));
+          for (final model in [many, single]) {
+            model.applyEdits([
+              for (var line = 3; line < 30; line += 9)
+                SingleEditOperation(
+                  range: Range(line, 2, line + 1, 4),
+                  text: 'abc' * (line % 4),
+                ),
+            ]);
+          }
+          change(100 + random.nextInt(60));
+          // more than there were, fewer, and none
+          change(170);
+          change(110);
+          change(100 + random.nextInt(60), withStrangeIds: true);
+          change(0);
+        }
+      });
+
+      test('when those of one pass stay in the next one', () {
+        List<ModelDeltaDecoration> decorations(int count, int column) => [
+          for (var i = 0; i < count; i++)
+            ModelDeltaDecoration(
+              range: Range(i % 40 + 1, column + i % 7, i % 40 + 1, column + 8),
+              options: kinds[i % 4],
+            ),
+        ];
+        // How many of those before go each time, or change their place
+        for (final leaving in [0, 20]) {
+          final (many, manyLog) = createAndListen();
+          final (single, singleLog) = createAndListen();
+          var manyIds = <String>[];
+          var singleIds = <String>[];
+          // Each time at least 3 for each one that stays
+          for (final (count, column) in [(120, 1), (400, 3), (1600, 5)]) {
+            manyLog.clear();
+            singleLog.clear();
+            final fresh = decorations(count, column);
+            manyIds = many.deltaDecorations([...manyIds.take(leaving)], fresh);
+            singleIds = oneByOne(single, [...singleIds.take(leaving)], fresh);
+            expect(read(many), read(single));
+            expect(manyLog, singleLog);
+          }
+          expect(many.getAllDecorations(), hasLength(2120 - 2 * leaving));
+        }
+      });
+
+      test('when an error comes in the middle', () {
+        final (many, _) = createAndListen();
+        final (single, _) = createAndListen();
+        final decorations = [
+          for (var i = 0; i < 120; i++)
+            ModelDeltaDecoration(
+              range: Range(i ~/ 4 + 1, 1, i ~/ 4 + 1, 3),
+              options: kinds[i % 4],
+            ),
+        ];
+        final manyIds = many.deltaDecorations(const [], decorations);
+        final singleIds = single.deltaDecorations(const [], decorations);
+        Iterable<ModelDeltaDecoration> moved(int count) => [
+          for (var i = 0; i < count; i++)
+            ModelDeltaDecoration(
+              range: Range(40 - i ~/ 4, 2, 40 - i ~/ 4, 2),
+              options: kinds[i % 3],
+            ),
+        ];
+        expect(
+          () => many.deltaDecorations(
+            manyIds,
+            _LazyList(
+              120,
+              (i) => i < 50 ? moved(50).elementAt(i) : throw StateError('$i'),
+            ),
+          ),
+          throwsStateError,
+        );
+        oneByOne(single, singleIds, [...moved(50)], deletesTheRest: false);
+        expect(read(many), read(single));
+      });
+
+      test('when the model is read, edited and changed in the middle', () {
+        for (final what in <Object? Function(TextModel, String)>[
+          (model, id) => model.getDecorationRange(id),
+          (model, id) => model.getDecorationOptions(id),
+          (model, _) => model.getAllDecorations().length,
+          (model, _) => model.getLineDecorations(3).length,
+          (model, id) => model.changeDecorations((accessor) {
+            accessor.changeDecoration(id, const Range(5, 1, 6, 2));
+            return 'moved';
+          }),
+          (model, id) => model.changeDecorations((accessor) {
+            accessor.changeDecorationOptions(id, kinds[1]);
+            return 'changed';
+          }),
+          (model, _) {
+            model.applyEdits([
+              const SingleEditOperation(range: Range(2, 3, 3, 1), text: 'x'),
+            ]);
+            return null;
+          },
+          (model, _) {
+            model.setEol(.crlf);
+            return null;
+          },
+        ]) {
+          final (many, _) = createAndListen();
+          final (single, _) = createAndListen();
+          final seen = <(int, Object?)>[];
+          List<ModelDeltaDecoration> decorations(
+            TextModel model,
+            List<String> ids,
+          ) => _LazyList(150, (i) {
+            // before and behind the place of the change
+            if (ids.isNotEmpty && i % 40 == 20) {
+              seen.add((i, what(model, ids[i - 5])));
+              seen.add((i, what(model, ids[i + 5])));
+            }
+            return ModelDeltaDecoration(
+              range: Range(i ~/ 4 + 1, 1 + i % 3, i ~/ 4 + 1, 3 + ids.length),
+              options: kinds[(i + ids.length) % 4],
+            );
+          });
+          final manyIds = many.deltaDecorations([], decorations(many, []));
+          many.deltaDecorations(manyIds, decorations(many, manyIds));
+          final manySeen = [...seen];
+          seen.clear();
+          final singleIds = single.deltaDecorations(
+            [],
+            decorations(single, []),
+          );
+          oneByOne(single, singleIds, decorations(single, singleIds));
+          expect(manySeen, seen);
+          expect(seen, hasLength(8));
+          expect(read(many), read(single));
+          expect(many.getValue(), single.getValue());
+        }
+      });
+
+      test('when a listener reads them', () {
+        final decorations = [
+          for (var i = 0; i < 120; i++)
+            ModelDeltaDecoration(
+              range: Range(i ~/ 4 + 1, 1, i ~/ 4 + 1, 3),
+              options: kinds[i % 4],
+            ),
+        ];
+        final [many, single] = [
+          for (final change in [
+            (
+              TextModel model,
+              List<String> ids,
+              List<ModelDeltaDecoration> it,
+            ) => model.deltaDecorations(ids, it),
+            oneByOne,
+          ])
+            () {
+              final (model, _) = createAndListen();
+              final seen = <Object?>[];
+              final listener = model.onDidChangeDecorations.listen(
+                (_) => seen.add(read(model)),
+              );
+              addTearDown(listener.dispose);
+              change(model, change(model, [], decorations), []);
+              return seen;
+            }(),
+        ];
+        expect(many, single);
+        expect(many.first, hasLength(120));
+        expect(many.last, isEmpty);
+      });
+
+      test('after any edit, which leaves them in their order', () {
+        final random = Random(1);
+        for (var round = 0; round < 60; round++) {
+          final model = create('some words\r\nof text\r\n' * 8);
+          Range randomRange() {
+            final length = model.getValueLength();
+            final start = random.nextInt(length + 1);
+            final end = min(length, start + random.nextInt(9));
+            return Range.fromPositions(
+              model.getPositionAt(start),
+              model.getPositionAt(end),
+            );
+          }
+
+          List<ModelDeltaDecoration> decorations(int count) => [
+            for (var i = 0; i < count; i++)
+              ModelDeltaDecoration(
+                range: randomRange(),
+                options: ModelDecorationOptions(
+                  description: 'test',
+                  stickiness: TrackedRangeStickiness.values[i % 4],
+                  collapseOnReplaceEdit: i % 5 == 0,
+                ),
+              ),
+          ];
+          model.deltaDecorations([], decorations(40));
+          for (var step = 0; step < 25; step++) {
+            switch (random.nextInt(8)) {
+              case 0:
+                model.undo();
+              case 1:
+                model.redo();
+              case 2 when round.isEven:
+                model.setEol(random.nextBool() ? .lf : .crlf);
+              default:
+                model.pushEditOperations(null, [
+                  SingleEditOperation(
+                    range: randomRange(),
+                    text: const [
+                      '', '', 'a', '\n', '\r\n', 'ab\r\ncd', '\r\n\r\n', //
+                    ][random.nextInt(7)],
+                    forceMoveMarkers: random.nextBool(),
+                  ),
+                ], (_) => null);
+            }
+            // An assert in the model checks the order of all trees here.
+            final before = read(model);
+            model.deltaDecorations(
+              model.deltaDecorations([], decorations(120)),
+              [],
+            );
+            expect(read(model), before);
+          }
+        }
+      });
+
+      test('when another line ending has changed their order', () {
+        TextModel make() {
+          final model = create('abcdefgh\r\n${'line\r\n' * 5}');
+          ModelDeltaDecoration decoration(Range range) => ModelDeltaDecoration(
+            range: range,
+            options: ModelDecorationOptions(
+              description: 'test',
+              className: '$range',
+              stickiness: .neverGrowsWhenTypingAtEdges,
+            ),
+          );
+          model
+            ..deltaDecorations([], [
+              decoration(const Range(1, 4, 6, 1)),
+              decoration(const Range(1, 5, 1, 6)),
+              decoration(const Range(3, 1, 3, 2)),
+            ])
+            // The first one starts between the two characters of a line ending
+            // after that.
+            ..applyEdits([
+              const SingleEditOperation(
+                range: Range(1, 1, 1, 9),
+                text: 'xy\r\nz1234',
+              ),
+            ])
+            ..setEol(.lf);
+          return model;
+        }
+
+        final many = make();
+        final single = make();
+        final decorations = [
+          for (var i = 0; i < 120; i++)
+            ModelDeltaDecoration(
+              range: i == 0 ? const Range(2, 1, 2, 4) : const Range(5, 1, 5, 2),
+              options: kinds[0],
+            ),
+        ];
+        many.deltaDecorations([], decorations);
+        oneByOne(single, [], decorations);
+        expect(read(many), read(single));
+      });
+    });
   });
+}
+
+/// Makes each element when it is asked for it.
+class _LazyList(
+  @override final int length,
+  final ModelDeltaDecoration Function(int index) _elementAt,
+) extends ListBase<ModelDeltaDecoration> {
+  @override
+  ModelDeltaDecoration operator [](int index) => _elementAt(index);
+
+  @override
+  void operator []=(int index, ModelDeltaDecoration value) =>
+      throw UnsupportedError('It cannot be changed');
+
+  @override
+  set length(int length) => throw UnsupportedError('It cannot be changed');
 }
