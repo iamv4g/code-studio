@@ -217,10 +217,10 @@ class const ScrollChangedEvent({
 }
 
 /// Something is shown between two lines, or no longer.
-class const ViewZonesChangedEvent() extends OutgoingViewModelEvent {
+class const OutgoingViewZonesChangedEvent() extends OutgoingViewModelEvent {
   @override
-  ViewZonesChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
-      later is ViewZonesChangedEvent ? this : null;
+  OutgoingViewZonesChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
+      later is OutgoingViewZonesChangedEvent ? this : null;
 }
 
 /// Lines were folded or unfolded.
