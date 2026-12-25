@@ -19,6 +19,7 @@ import 'diff/range_mapping.dart';
 import 'encoded_token_attributes.dart';
 import 'language_selector.dart';
 import 'model.dart';
+import 'text_model_edit_source.dart';
 import 'text_model_events.dart';
 import 'tokenization_registry.dart';
 import 'tokens/contiguous_multiline_tokens.dart';
@@ -1077,6 +1078,580 @@ mixin DocumentRangeSemanticTokensProviderDefaults
     implements IDocumentRangeSemanticTokensProvider {
   @override
   Event<void> get onDidChange => Event.none;
+}
+
+/// What a [CompletionItem] stands for. `index` is the number of upstream, which
+/// a store of the last choices can have kept.
+enum CompletionItemKind(
+  final String _key,
+  final String _message,
+
+  /// The icon in front of the item.
+  final ThemeIcon icon,
+) {
+  method('method', 'Method', ThemeIcon('symbol-method')),
+  function('function', 'Function', ThemeIcon('symbol-function')),
+  constructor('constructor', 'Constructor', ThemeIcon('symbol-constructor')),
+  field('field', 'Field', ThemeIcon('symbol-field')),
+  variable('variable', 'Variable', ThemeIcon('symbol-variable')),
+  classType('class', 'Class', ThemeIcon('symbol-class')),
+  struct('struct', 'Struct', ThemeIcon('symbol-struct')),
+  interface('interface', 'Interface', ThemeIcon('symbol-interface')),
+  module('module', 'Module', ThemeIcon('symbol-module')),
+  property('property', 'Property', ThemeIcon('symbol-property')),
+  event('event', 'Event', ThemeIcon('symbol-event')),
+  operator('operator', 'Operator', ThemeIcon('symbol-operator')),
+  unit('unit', 'Unit', ThemeIcon('symbol-unit')),
+  value('value', 'Value', ThemeIcon('symbol-value')),
+  constant('constant', 'Constant', ThemeIcon('symbol-constant')),
+  enumType('enum', 'Enum', ThemeIcon('symbol-enum')),
+  enumMember('enumMember', 'Enum Member', ThemeIcon('symbol-enum-member')),
+  keyword('keyword', 'Keyword', ThemeIcon('symbol-keyword')),
+  text('text', 'Text', ThemeIcon('symbol-text')),
+  color('color', 'Color', ThemeIcon('symbol-color')),
+  file('file', 'File', ThemeIcon('symbol-file')),
+  reference('reference', 'Reference', ThemeIcon('symbol-reference')),
+  customColor('customcolor', 'Custom Color', ThemeIcon('symbol-customcolor')),
+  folder('folder', 'Folder', ThemeIcon('symbol-folder')),
+  typeParameter(
+    'typeParameter',
+    'Type Parameter',
+    ThemeIcon('symbol-type-parameter'),
+  ),
+  user('user', 'User', ThemeIcon('account')),
+  issue('issue', 'Issue', ThemeIcon('issues')),
+  tool('tool', 'Tool', ThemeIcon('tools')),
+  snippet('snippet', 'Snippet', ThemeIcon('symbol-snippet'));
+
+  /// The name of the kind for the user.
+  String get label => _kNls.localize('suggestWidget.kind.$_key', _message);
+
+  static final Map<String, CompletionItemKind> _byName = {
+    for (final kind in values)
+      if (kind != user) kind._key: kind,
+    'account': user,
+    'enum-member': enumMember,
+    'type-parameter': typeParameter,
+  };
+
+  /// The kind with the [name] of upstream, such as `enum-member`. [property]
+  /// if there is none.
+  static CompletionItemKind fromName(String name) =>
+      _byName[name] ?? CompletionItemKind.property;
+}
+
+/// Something that can be written at the cursor, in the list of suggestions.
+///
+/// Lists of them are long, so that an item is flat.
+@immutable
+class const CompletionItem({
+  /// What the list shows. It is also what the item is sorted and found by, if
+  /// it has no [sortText] or [filterText].
+  required final String label,
+
+  /// Right after the label, such as the parameters of a function.
+  final String? labelDetail,
+
+  /// At the end of the line, such as the file from which the item comes.
+  final String? labelDescription,
+  required final CompletionItemKind kind,
+
+  /// Shows the label crossed out.
+  final bool isDeprecated = false,
+
+  /// More about the item, such as its type. The list shows it at the end of
+  /// the line if [labelDetail] and [labelDescription] are both null.
+  final String? detail,
+  final MarkupContent? documentation,
+  final String? sortText,
+  final String? filterText,
+
+  /// Whether the list starts with this item. Of several that match equally
+  /// well the first one counts.
+  final bool preselect = false,
+  required final String insertText,
+
+  /// Whether [insertText] is a snippet.
+  final bool insertAsSnippet = false,
+
+  /// Whether the further lines of [insertText] keep their own indentation
+  /// instead of that of the line with the cursor.
+  final bool keepWhitespace = false,
+
+  /// What the item replaces. It is on one line and contains the position at
+  /// which the suggestions were asked for. Null means the word there, or its
+  /// part before the position if the user inserts instead of replacing.
+  final Range? range,
+
+  /// What the item replaces if the user inserts instead of replacing: a part
+  /// of [range] from its start. Null means all of [range].
+  final Range? insertRange,
+
+  /// Each accepts the item when it is typed, and is then typed itself. They
+  /// have one character.
+  final List<String> commitCharacters = const [],
+
+  /// Changes elsewhere, such as an import. They touch neither each other nor
+  /// [range].
+  final List<TextReplacement>? additionalTextEdits,
+
+  /// Runs after the item was accepted.
+  final Command? command,
+
+  /// Goes into the menu beside the text when the item is shown there, as an
+  /// inline completion.
+  final Command? action,
+
+  /// The extension from which the item comes.
+  final String? extensionId,
+}) {
+  this : assert(insertRange == null || range != null);
+
+  /// This item with what a provider finds later. A subclass with data of its
+  /// own overrides this.
+  CompletionItem copyWith({
+    String? detail,
+    MarkupContent? documentation,
+    List<TextReplacement>? additionalTextEdits,
+    Command? command,
+  }) => CompletionItem(
+    label: label,
+    labelDetail: labelDetail,
+    labelDescription: labelDescription,
+    kind: kind,
+    isDeprecated: isDeprecated,
+    detail: detail ?? this.detail,
+    documentation: documentation ?? this.documentation,
+    sortText: sortText,
+    filterText: filterText,
+    preselect: preselect,
+    insertText: insertText,
+    insertAsSnippet: insertAsSnippet,
+    keepWhitespace: keepWhitespace,
+    range: range,
+    insertRange: insertRange,
+    commitCharacters: commitCharacters,
+    additionalTextEdits: additionalTextEdits ?? this.additionalTextEdits,
+    command: command ?? this.command,
+    action: action,
+    extensionId: extensionId,
+  );
+}
+
+/// Suggestions that the editor disposes of when it needs them no longer.
+///
+/// A provider that has something to free then extends this class.
+class CompletionList(
+  final List<CompletionItem> suggestions, {
+
+  /// Whether to ask again when the user goes on typing.
+  final bool isIncomplete = false,
+
+  /// How long the provider needed, if it says so.
+  final Duration? duration,
+}) implements IDisposable {
+  @override
+  void dispose() {}
+}
+
+enum CompletionTriggerKind {
+  invoke,
+  triggerCharacter,
+
+  /// The user went on typing, and [CompletionList.isIncomplete] was set.
+  triggerForIncompleteCompletions,
+}
+
+/// Why suggestions are asked for.
+@immutable
+class const CompletionContext({
+  required final CompletionTriggerKind triggerKind,
+
+  /// The character that was typed, for
+  /// [CompletionTriggerKind.triggerCharacter].
+  final String? triggerCharacter,
+});
+
+/// See [CompletionItemProviderDefaults] for what a provider can leave out.
+abstract interface class ICompletionItemProvider {
+  /// The name of the provider for whoever looks for a fault.
+  String get debugDisplayName;
+
+  /// Each asks for suggestions when it is typed.
+  List<String> get triggerCharacters;
+
+  ProviderResult<CompletionList> provideCompletionItems(
+    ITextModel model,
+    Position position,
+    CompletionContext context,
+    CancellationToken token,
+  );
+
+  /// Finds what takes long, such as the documentation, when the user comes to
+  /// the item. It gives the whole item, see [CompletionItem.copyWith], and is
+  /// asked once for each. Null if the provider gives all of it at once.
+  ProviderResult<CompletionItem> Function(
+    CompletionItem item,
+    CancellationToken token,
+  )?
+  get resolveCompletionItem;
+}
+
+mixin CompletionItemProviderDefaults implements ICompletionItemProvider {
+  @override
+  List<String> get triggerCharacters => const [];
+
+  @override
+  ProviderResult<CompletionItem> Function(
+    CompletionItem item,
+    CancellationToken token,
+  )?
+  get resolveCompletionItem => null;
+}
+
+enum InlineCompletionTriggerKind {
+  /// The user typed. One completion is enough.
+  automatic,
+
+  /// The user asked for completions and can go through several.
+  explicit,
+}
+
+/// The suggestion that is selected in the list while inline completions are
+/// asked for.
+@immutable
+class const SelectedSuggestionInfo({
+  required final Range range,
+  required final String text,
+  required final CompletionItemKind completionKind,
+  required final bool isSnippetText,
+}) {
+  /// Compares only the ends of the ranges, so that a selection is equal to its
+  /// range here.
+  @override
+  bool operator ==(Object other) =>
+      other is SelectedSuggestionInfo &&
+      range.equalsRange(other.range) &&
+      text == other.text &&
+      completionKind == other.completionKind &&
+      isSnippetText == other.isSnippetText;
+
+  @override
+  int get hashCode => Object.hash(
+    range.startLineNumber,
+    range.startColumn,
+    range.endLineNumber,
+    range.endColumn,
+    text,
+    completionKind,
+    isSnippetText,
+  );
+}
+
+/// Why a provider asked for a new request. It gets the same object back in
+/// [InlineCompletionContext.changeHint], and can extend this class for data of
+/// its own.
+class const InlineCompletionChangeHint();
+
+/// Why and what inline completions are asked for.
+@immutable
+class const InlineCompletionContext({
+  required final InlineCompletionTriggerKind triggerKind,
+  final SelectedSuggestionInfo? selectedSuggestionInfo,
+
+  /// Names the request, also to the other providers.
+  required final String requestUuid,
+
+  /// Whether to give those with [InlineCompletion.isInlineEdit].
+  required final bool includeInlineEdits,
+
+  /// Whether to give those without [InlineCompletion.isInlineEdit].
+  required final bool includeInlineCompletions,
+  required final DateTime requestIssuedAt,
+
+  /// Nothing is shown before.
+  required final DateTime earliestShownAt,
+
+  /// Set if [IInlineCompletionsProvider.onDidChangeInlineCompletions] led to
+  /// this request.
+  final InlineCompletionChangeHint? changeHint,
+});
+
+/// A text that the editor shows where it would go.
+///
+/// It has an [insertText], a [jumpToPosition] or a [hint]. With a
+/// [jumpToPosition] the [insertText] is not used.
+@immutable
+class const InlineCompletion({
+  /// The text to insert. If it has several lines, [range] ends at the end of
+  /// its line.
+  final String? insertText,
+
+  /// Whether [insertText] is a snippet. It is shown with its defaults.
+  final bool insertAsSnippet = false,
+
+  /// What [insertText] replaces, on one line. Null means from the start of the
+  /// word at the position to the end of the line.
+  final Range? range,
+
+  /// Changes elsewhere, such as an import. They touch neither each other nor
+  /// [range].
+  final List<TextReplacement> additionalTextEdits = const [],
+
+  /// The text to which the ranges and [jumpToPosition] belong, if it is not
+  /// the one that was asked for.
+  final ResourceUri? uri,
+
+  /// Runs after the completion was accepted.
+  final Command? command,
+
+  /// Goes into the menu beside the line.
+  final Command? gutterMenuLinkAction,
+
+  /// Whether brackets are closed that [insertText] leaves open, and those are
+  /// taken away that it closes without need.
+  final bool completeBracketPairs = false,
+
+  /// Whether this changes what is there, and is shown as a change.
+  final bool isInlineEdit = false,
+
+  /// Whether to show the menu of a change. Null means only if it is shown as
+  /// one.
+  final bool? showInlineEditMenu,
+
+  /// Where the cursor must be for the completion to be shown.
+  final Range? showRange,
+  final InlineCompletionWarning? warning,
+  final InlineCompletionHint? hint,
+
+  /// Whether the editor may make a renaming of the change.
+  final bool supportsRename = false,
+
+  /// By this the provider knows the completion again.
+  final String? correlationId,
+
+  /// Where accepting it brings the cursor instead of inserting a text.
+  final Position? jumpToPosition,
+
+  /// Keeps the completion out of the log.
+  final bool doNotLog = false,
+}) {
+  this : assert(insertText != null || jumpToPosition != null || hint != null);
+}
+
+/// Shown with an [InlineCompletion].
+@immutable
+class const InlineCompletionWarning(
+  final MarkupContent message, {
+  final ThemeIcon? icon,
+});
+
+/// Whether a hint looks like code or like a label.
+enum InlineCompletionHintStyle { code, label }
+
+/// What is shown for an [InlineCompletion] in place of its text.
+@immutable
+class const InlineCompletionHint({
+  /// Where it is shown, in the text that was asked for.
+  required final Range range,
+  required final InlineCompletionHintStyle style,
+  required final String content,
+});
+
+/// A command that goes with a list of inline completions.
+@immutable
+class const InlineCompletionCommand(
+  final Command command, {
+  final ThemeIcon? icon,
+});
+
+/// The answer of an [IInlineCompletionsProvider]. The editor gives it back in
+/// [IInlineCompletionsProvider.disposeInlineCompletions].
+class const InlineCompletions(
+  final List<InlineCompletion> items, {
+  final List<InlineCompletionCommand> commands = const [],
+
+  /// Whether the list of suggestions stays away while one of the [items] is
+  /// shown. Null means that the settings decide.
+  final bool? suppressSuggestions,
+
+  /// Whether a completion stays the same while the user types its text.
+  final bool enableForwardStability = false,
+});
+
+/// How much of a completion was accepted.
+@immutable
+class const PartialAcceptInfo({
+  required final PartialAcceptTriggerKind kind,
+  required final int acceptedLength,
+});
+
+enum PartialAcceptTriggerKind { word, line, suggest }
+
+/// Why the editor needs [InlineCompletions] no longer.
+enum InlineCompletionsDisposeReason {
+  /// Another provider was faster.
+  lostRace,
+  tokenCancellation,
+
+  /// It has no completion that can be shown.
+  empty,
+  notTaken,
+  other,
+}
+
+/// What became of an [InlineCompletion].
+@immutable
+sealed class const InlineCompletionEndOfLifeReason();
+
+final class const InlineCompletionAccepted({
+  /// Whether the user took the other action that was offered.
+  required final bool alternativeAction,
+}) extends InlineCompletionEndOfLifeReason;
+
+/// The user saw it and did not want it.
+final class const InlineCompletionRejected()
+    extends InlineCompletionEndOfLifeReason;
+
+final class const InlineCompletionIgnored({
+  final InlineCompletion? supersededBy,
+
+  /// Whether the user typed something else.
+  required final bool userTypingDisagreed,
+}) extends InlineCompletionEndOfLifeReason;
+
+/// The models among which the user can choose.
+@immutable
+class const InlineCompletionModelInfo({
+  required final List<InlineCompletionModel> models,
+  required final String currentModelId,
+});
+
+@immutable
+class const InlineCompletionModel({
+  required final String id,
+  required final String name,
+});
+
+/// See [InlineCompletionsProviderDefaults] for what a provider can leave out.
+///
+/// The methods that tell what became of a completion get the objects that the
+/// provider gave. One that gives a subclass can declare the parameters
+/// `covariant`.
+abstract interface class IInlineCompletionsProvider {
+  /// The name of the provider for the user, if it has one.
+  String? get displayName;
+  ProviderId? get providerId;
+
+  /// The group of the provider, for [yieldsToGroupIds] and [excludesGroupIds].
+  /// Several can have the same.
+  String? get groupId;
+
+  /// The providers that go first: this one is asked only if none of them has
+  /// a completion to show.
+  List<String> get yieldsToGroupIds;
+
+  /// The providers that are not asked together with this one.
+  List<String> get excludesGroupIds;
+
+  /// How long to wait after the user has typed. Null leaves it to the editor.
+  Duration? get debounceDelay;
+
+  /// Asks for a new request.
+  Event<InlineCompletionChangeHint?> get onDidChangeInlineCompletions;
+
+  /// The models of the provider, if the user can choose.
+  InlineCompletionModelInfo? get modelInfo;
+
+  ProviderResult<InlineCompletions> provideInlineCompletions(
+    ITextModel model,
+    Position position,
+    InlineCompletionContext context,
+    CancellationToken token,
+  );
+
+  /// Called when the user has chosen one of [modelInfo].
+  Future<void> setModelId(String modelId);
+
+  /// Called when [item] is shown. [updatedInsertText] is its text with the
+  /// brackets of [InlineCompletion.completeBracketPairs].
+  void handleItemDidShow(
+    InlineCompletions completions,
+    InlineCompletion item,
+    String updatedInsertText,
+    EditDeltaInfo editDeltaInfo,
+  );
+
+  void handlePartialAccept(
+    InlineCompletions completions,
+    InlineCompletion item,
+    PartialAcceptInfo info,
+  );
+
+  /// Called once for each item, when it is no longer used.
+  void handleEndOfLifetime(
+    InlineCompletions completions,
+    InlineCompletion item,
+    InlineCompletionEndOfLifeReason reason,
+  );
+
+  /// Called when the editor needs [completions] no longer.
+  void disposeInlineCompletions(
+    InlineCompletions completions,
+    InlineCompletionsDisposeReason reason,
+  );
+}
+
+mixin InlineCompletionsProviderDefaults implements IInlineCompletionsProvider {
+  @override
+  String? get displayName => null;
+
+  @override
+  ProviderId? get providerId => null;
+
+  @override
+  String? get groupId => null;
+
+  @override
+  List<String> get yieldsToGroupIds => const [];
+
+  @override
+  List<String> get excludesGroupIds => const [];
+
+  @override
+  Duration? get debounceDelay => null;
+
+  @override
+  Event<InlineCompletionChangeHint?> get onDidChangeInlineCompletions =>
+      Event.none;
+
+  @override
+  InlineCompletionModelInfo? get modelInfo => null;
+
+  @override
+  Future<void> setModelId(String modelId) async {}
+
+  @override
+  void handleItemDidShow(
+    InlineCompletions completions,
+    InlineCompletion item,
+    String updatedInsertText,
+    EditDeltaInfo editDeltaInfo,
+  ) {}
+
+  @override
+  void handlePartialAccept(
+    InlineCompletions completions,
+    InlineCompletion item,
+    PartialAcceptInfo info,
+  ) {}
+
+  @override
+  void handleEndOfLifetime(
+    InlineCompletions completions,
+    InlineCompletion item,
+    InlineCompletionEndOfLifeReason reason,
+  ) {}
 }
 
 /// How to indent the text that a formatter writes.

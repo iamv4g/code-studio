@@ -82,3 +82,15 @@
 - **What a provider changes is a `TextReplacement`** of `textEdit.ts`, the same range and text as the `TextEdit` of `languages.ts`. That one also has `eol`, which only the formatting of a text reads, and there the last one counts for the whole text.
 - **`DocumentColor` has the four numbers of upstream's `IColor`**, because `EditorColor` has whole numbers and would round what a provider gives and gets back.
 - **The changes of a structural diff are `RangeMapping`s**, from which `structuralDiff.ts` makes its `DiffTextChange`s. `StructuralDiffContext`, whose only member they are, is a parameter. `isTest` stands for the tags, whose only value is `Test`.
+
+## What changes a text
+
+- **A `CompletionItem` is one flat object that does not change.** Upstream has a label with three texts, a range of two ranges, and flags in a number; the lists are long. `suggest.ts` writes a missing range and `sortText` into the item: its port keeps them in its own item beside it. So a provider can give the same `const` items each time.
+- **`resolveCompletionItem` gives the whole item**, made with `copyWith`, and the port of `suggest.ts` then takes it in place of the old one. Upstream copies the members of the answer into the item, so that an answer can be a part of one there. Such an answer needs a label, a kind and a text here anyway.
+- **The label counts as a plain text if `labelDetail` and `labelDescription` are both null.** Then the list shows `detail` at the end of the line, as upstream for a label that is a string. Who has a label with neither, but does not want that, gives an empty text for one of them.
+- **`CompletionItemKind` has `label`, `icon` and `fromName`** for `CompletionItemKinds`. Its `index` is the number of upstream, because `suggestMemory.ts` stores it. `fromName` has no strict form, which no file in scope uses.
+- **A snippet is a text with `insertAsSnippet`**, in all types that insert something. Upstream has a flag in one of them and an object with the member `snippet` in the others. `provideInlineCompletions.ts` writes the closed brackets into that object, which is the one of the provider; the text here cannot change.
+- **What a provider of inline completions is told are methods that do nothing by default**, not functions that can be null: nothing happens without them. A provider with items of its own declares the parameter `covariant`, so that the contract needs no type parameter.
+- **`handleRejection`, which upstream calls outdated, is left out:** `handleEndOfLifetime` tells the same with `InlineCompletionRejected`. So is the number beside `PartialAcceptInfo`. `LifetimeSummary` is left out too: these are figures about the use of the editor, and no file in scope reads them.
+- **An `InlineCompletion` has a text, a hint or another place**, which an assertion checks. Upstream finds out when it shows the completion, and writes an error into the log.
+- **`suppressSuggestions` and `showInlineEditMenu` can be null**, because the settings of the editor or the way the completion is shown decide then.

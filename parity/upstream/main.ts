@@ -11,6 +11,7 @@ import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
 import { color } from './color.js';
 import { columnRange } from './columnRange.js';
+import { completionItemKinds } from './completionItemKinds.js';
 import { cursorCommands } from './cursorCommands.js';
 import { cursorConfiguration } from './cursorConfiguration.js';
 import { cursorController } from './cursorController.js';
@@ -98,6 +99,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	colorValues,
 	modelColors,
 	columnRange,
+	completionItemKinds,
 	contiguousTokens,
 	contiguousTokensStore,
 	cursorCommands,

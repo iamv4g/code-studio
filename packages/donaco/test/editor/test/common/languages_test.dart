@@ -8,9 +8,11 @@ import 'package:donaco/src/base/common/uri.dart';
 import 'package:donaco/src/editor/common/core/edits/text_edit.dart';
 import 'package:donaco/src/editor/common/core/position.dart';
 import 'package:donaco/src/editor/common/core/range.dart';
+import 'package:donaco/src/editor/common/core/selection.dart';
 import 'package:donaco/src/editor/common/diff/range_mapping.dart';
 import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/text_model_edit_source.dart';
 import 'package:donaco/src/nls.dart' as nls;
 import 'package:test/test.dart';
 
@@ -54,6 +56,62 @@ class _InlineValues
     CancellationToken token,
   ) => null;
 }
+
+class _Completions
+    with CompletionItemProviderDefaults
+    implements ICompletionItemProvider {
+  @override
+  String get debugDisplayName => 'test';
+
+  @override
+  ProviderResult<CompletionList> provideCompletionItems(
+    ITextModel model,
+    Position position,
+    CompletionContext context,
+    CancellationToken token,
+  ) => null;
+}
+
+class _InlineCompletions
+    with InlineCompletionsProviderDefaults
+    implements IInlineCompletionsProvider {
+  @override
+  ProviderResult<InlineCompletions> provideInlineCompletions(
+    ITextModel model,
+    Position position,
+    InlineCompletionContext context,
+    CancellationToken token,
+  ) => null;
+
+  @override
+  void disposeInlineCompletions(
+    InlineCompletions completions,
+    InlineCompletionsDisposeReason reason,
+  ) {}
+}
+
+class const _OwnInlineCompletion(final String data) extends InlineCompletion {
+  this : super(insertText: 'a');
+}
+
+class _OwnInlineCompletions extends _InlineCompletions {
+  final List<String> shown = [];
+
+  @override
+  void handleItemDidShow(
+    InlineCompletions completions,
+    covariant _OwnInlineCompletion item,
+    String updatedInsertText,
+    EditDeltaInfo editDeltaInfo,
+  ) => shown.add(item.data);
+}
+
+const _kDelta = EditDeltaInfo(
+  linesAdded: 0,
+  linesRemoved: 0,
+  charsAdded: 1,
+  charsRemoved: 0,
+);
 
 class _Links with LinkProviderDefaults implements ILinkProvider {
   @override
@@ -302,6 +360,269 @@ void main() {
       ..command = command;
     expect((lens.range, lens.command), (const Range(5, 1, 5, 1), command));
     expect(CodeLens(range, command: command).command, command);
+  });
+
+  group('CompletionItemKind', () {
+    test('finds a kind by the name of upstream', () {
+      const names = {
+        'method': CompletionItemKind.method,
+        'class': CompletionItemKind.classType,
+        'enum': CompletionItemKind.enumType,
+        'enum-member': CompletionItemKind.enumMember,
+        'enumMember': CompletionItemKind.enumMember,
+        'customcolor': CompletionItemKind.customColor,
+        'type-parameter': CompletionItemKind.typeParameter,
+        'typeParameter': CompletionItemKind.typeParameter,
+        'account': CompletionItemKind.user,
+        'snippet': CompletionItemKind.snippet,
+      };
+      for (final MapEntry(:key, :value) in names.entries) {
+        expect(CompletionItemKind.fromName(key), value, reason: key);
+      }
+      // As upstream, the user is only found as an account.
+      for (final name in ['user', 'classType', 'Method', '']) {
+        expect(CompletionItemKind.fromName(name), CompletionItemKind.property);
+      }
+    });
+
+    test('has the numbers of upstream', () {
+      expect(CompletionItemKind.method.index, 0);
+      expect(CompletionItemKind.text.index, 18);
+      expect(CompletionItemKind.snippet.index, 28);
+    });
+  });
+
+  group('CompletionItem', () {
+    const edit = TextReplacement(range, 'import');
+    const command = Command(id: 'a', title: 'A');
+    const item = CompletionItem(
+      label: 'label',
+      labelDetail: 'labelDetail',
+      labelDescription: 'labelDescription',
+      kind: .method,
+      isDeprecated: true,
+      detail: 'detail',
+      documentation: PlainText('documentation'),
+      sortText: 'sortText',
+      filterText: 'filterText',
+      preselect: true,
+      insertText: 'insertText',
+      insertAsSnippet: true,
+      keepWhitespace: true,
+      range: Range(1, 1, 1, 5),
+      insertRange: Range(1, 1, 1, 3),
+      commitCharacters: ['.'],
+      additionalTextEdits: [edit],
+      command: command,
+      action: Command(id: 'b', title: 'B'),
+      extensionId: 'extension',
+    );
+
+    List<Object?> fields(CompletionItem item) => [
+      item.label,
+      item.labelDetail,
+      item.labelDescription,
+      item.kind,
+      item.isDeprecated,
+      item.detail,
+      item.documentation,
+      item.sortText,
+      item.filterText,
+      item.preselect,
+      item.insertText,
+      item.insertAsSnippet,
+      item.keepWhitespace,
+      item.range,
+      item.insertRange,
+      item.commitCharacters,
+      item.additionalTextEdits,
+      item.command,
+      item.action,
+      item.extensionId,
+    ];
+
+    test('keeps in a copy what a provider does not add', () {
+      expect(fields(item.copyWith()), fields(item));
+      const documentation = PlainText('more');
+      final edits = [edit, edit];
+      const other = Command(id: 'c', title: 'C');
+      final copy = item.copyWith(
+        detail: 'other',
+        documentation: documentation,
+        additionalTextEdits: edits,
+        command: other,
+      );
+      expect(
+        fields(copy),
+        fields(item)
+          ..[5] = 'other'
+          ..[6] = documentation
+          ..[16] = edits
+          ..[17] = other,
+      );
+    });
+
+    test('has no flag and no range without them', () {
+      const plain = CompletionItem(label: 'a', kind: .text, insertText: 'b');
+      expect(fields(plain), [
+        'a',
+        null,
+        null,
+        CompletionItemKind.text,
+        false,
+        null,
+        null,
+        null,
+        null,
+        false,
+        'b',
+        false,
+        false,
+        null,
+        null,
+        isEmpty,
+        null,
+        null,
+        null,
+        null,
+      ]);
+    });
+
+    test('needs a range for the one to insert at', () {
+      expect(
+        () => CompletionItem(
+          label: 'a',
+          kind: .text,
+          insertText: 'a',
+          insertRange: range,
+        ),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+  });
+
+  test('a provider of completions can leave out what is optional', () {
+    final ICompletionItemProvider provider = _Completions();
+    expect(provider.triggerCharacters, isEmpty);
+    expect(provider.resolveCompletionItem, isNull);
+    final list = CompletionList(const []);
+    expect((list.isIncomplete, list.duration), (false, null));
+    expect(list.dispose, returnsNormally);
+  });
+
+  group('inline completions', () {
+    const info = SelectedSuggestionInfo(
+      range: Range(1, 1, 1, 3),
+      text: 'abc',
+      completionKind: .method,
+      isSnippetText: false,
+    );
+
+    test('a selected suggestion is equal by what it says', () {
+      const same = SelectedSuggestionInfo(
+        range: Selection(1, 3, 1, 1),
+        text: 'abc',
+        completionKind: .method,
+        isSnippetText: false,
+      );
+      expect(same, info);
+      expect(same.hashCode, info.hashCode);
+      const others = [
+        SelectedSuggestionInfo(
+          range: Range(1, 1, 1, 4),
+          text: 'abc',
+          completionKind: .method,
+          isSnippetText: false,
+        ),
+        SelectedSuggestionInfo(
+          range: Range(1, 1, 1, 3),
+          text: 'ab',
+          completionKind: .method,
+          isSnippetText: false,
+        ),
+        SelectedSuggestionInfo(
+          range: Range(1, 1, 1, 3),
+          text: 'abc',
+          completionKind: .field,
+          isSnippetText: false,
+        ),
+        SelectedSuggestionInfo(
+          range: Range(1, 1, 1, 3),
+          text: 'abc',
+          completionKind: .method,
+          isSnippetText: true,
+        ),
+      ];
+      for (final other in others) {
+        expect(other, isNot(info));
+      }
+    });
+
+    test('one shows a text, a hint or another place', () {
+      const text = InlineCompletion(insertText: 'a');
+      expect(
+        (
+          text.insertAsSnippet,
+          text.completeBracketPairs,
+          text.isInlineEdit,
+          text.showInlineEditMenu,
+          text.supportsRename,
+          text.doNotLog,
+        ),
+        (false, false, false, null, false, false),
+      );
+      expect(text.additionalTextEdits, isEmpty);
+      const InlineCompletion(jumpToPosition: Position(1, 1));
+      const InlineCompletion(
+        hint: InlineCompletionHint(range: range, style: .label, content: 'a'),
+      );
+      expect(InlineCompletion.new, throwsA(isA<AssertionError>()));
+      const list = InlineCompletions([text]);
+      expect(list.commands, isEmpty);
+      expect(
+        (list.suppressSuggestions, list.enableForwardStability),
+        (null, false),
+      );
+    });
+
+    test('a provider can leave out what is optional', () async {
+      final IInlineCompletionsProvider provider = _InlineCompletions();
+      expect(provider.displayName, isNull);
+      expect(provider.providerId, isNull);
+      expect(provider.groupId, isNull);
+      expect(provider.yieldsToGroupIds, isEmpty);
+      expect(provider.excludesGroupIds, isEmpty);
+      expect(provider.debounceDelay, isNull);
+      expect(provider.modelInfo, isNull);
+      expect(provider.onDidChangeInlineCompletions, same(Event.none));
+      await provider.setModelId('a');
+      const item = InlineCompletion(insertText: 'a');
+      const completions = InlineCompletions([item]);
+      provider
+        ..handleItemDidShow(completions, item, 'a', _kDelta)
+        ..handlePartialAccept(
+          completions,
+          item,
+          const PartialAcceptInfo(kind: .word, acceptedLength: 1),
+        )
+        ..handleEndOfLifetime(
+          completions,
+          item,
+          const InlineCompletionRejected(),
+        );
+    });
+
+    test('a provider gets its own objects back', () {
+      final provider = _OwnInlineCompletions();
+      const item = _OwnInlineCompletion('b');
+      (provider as IInlineCompletionsProvider).handleItemDidShow(
+        const InlineCompletions([item]),
+        item,
+        'a',
+        _kDelta,
+      );
+      expect(provider.shown, ['b']);
+    });
   });
 
   test('a structural diff has the changes that it explains', () {

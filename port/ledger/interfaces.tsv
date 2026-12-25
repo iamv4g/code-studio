@@ -406,6 +406,24 @@ src/vs/editor/common/languages.ts	InlineValueText	value	InlineValueText
 src/vs/editor/common/languages.ts	InlineValueVariableLookup	value	InlineValueVariableLookup	
 src/vs/editor/common/languages.ts	InlineValueExpression	value	InlineValueExpression	
 src/vs/editor/common/languages.ts	InlineValuesProvider	contract	IInlineValuesProvider	All providers are contracts, as upstream has them for extensions. What is optional is in InlineValuesProviderDefaults.
+src/vs/editor/common/languages.ts	CompletionItemLabel	omitted		Its members are labelDetail and labelDescription of CompletionItem, so that an item is one object.
+src/vs/editor/common/languages.ts	CompletionItemRanges	omitted		Its members are range and insertRange of CompletionItem.
+src/vs/editor/common/languages.ts	CompletionItem	value	CompletionItem	Only data, and does not change: suggest.ts, which writes into it upstream, can keep what it adds. _id is only for the host of the extensions.
+src/vs/editor/common/languages.ts	CompletionList	value	CompletionList	A value with a dispose that does nothing. A provider that has something to free extends it.
+src/vs/editor/common/languages.ts	PartialAcceptInfo	value	PartialAcceptInfo	
+src/vs/editor/common/languages.ts	CompletionContext	value	CompletionContext	
+src/vs/editor/common/languages.ts	CompletionItemProvider	contract	ICompletionItemProvider	All providers are contracts, as upstream has them for extensions. What is optional is in CompletionItemProviderDefaults.
+src/vs/editor/common/languages.ts	IInlineCompletionChangeHint	value	InlineCompletionChangeHint	A class to extend, with the data of the provider in the subclass.
+src/vs/editor/common/languages.ts	InlineCompletionContext	value	InlineCompletionContext	Only data. No file in scope reads userPrompt.
+src/vs/editor/common/languages.ts	IInlineCompletionModelInfo	value	InlineCompletionModelInfo	
+src/vs/editor/common/languages.ts	IInlineCompletionModel	value	InlineCompletionModel	
+src/vs/editor/common/languages.ts	IInlineCompletionProviderOption	omitted		No file in scope reads the options of a provider.
+src/vs/editor/common/languages.ts	IInlineCompletionProviderOptionValue	omitted		No file in scope reads the options of a provider.
+src/vs/editor/common/languages.ts	InlineCompletion	value	InlineCompletion	Only data. SuggestInlineCompletion can extend it.
+src/vs/editor/common/languages.ts	InlineCompletionWarning	value	InlineCompletionWarning	
+src/vs/editor/common/languages.ts	IInlineCompletionHint	value	InlineCompletionHint	
+src/vs/editor/common/languages.ts	InlineCompletions	value	InlineCompletions	Only data. InlineCompletionResults can implement it, and then work out its items when they are read.
+src/vs/editor/common/languages.ts	InlineCompletionsProvider	contract	IInlineCompletionsProvider	All providers are contracts, as upstream has them for extensions. What is optional is in InlineCompletionsProviderDefaults.
 src/vs/editor/common/languages.ts	ParameterInformation	value	ParameterInformation	
 src/vs/editor/common/languages.ts	SignatureInformation	value	SignatureInformation	
 src/vs/editor/common/languages.ts	SignatureHelp	value	SignatureHelp	
