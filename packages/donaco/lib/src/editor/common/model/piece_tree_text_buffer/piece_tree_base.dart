@@ -789,7 +789,9 @@ class PieceTreeBase {
         : math.max(0, start - 2);
     final searchText = buffer.substring(textStart, end);
     for (final match in searcher.matchesIn(searchText, start - textStart)) {
-      if (add(match, textStart + match.start)) {
+      final matchStart = textStart + match.start;
+      // An empty match can be at the end, where the next piece starts.
+      if (matchStart >= end || add(match, matchStart)) {
         return;
       }
     }

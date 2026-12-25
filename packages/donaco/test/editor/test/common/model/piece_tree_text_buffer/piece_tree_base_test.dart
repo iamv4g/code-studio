@@ -725,6 +725,30 @@ void main() {
       expect(inPairs('\ude00'), [(1, 3, 4)]);
     });
 
+    test('finds no empty match at the end of the range', () {
+      final whole = _tree(['abo']);
+      final lines = _tree(['abo\nb', 'ob\nab']);
+      for (final wholeWords in [false, true]) {
+        expect(find(whole, RegExp('o*'), wholeWords: wholeWords), [
+          if (!wholeWords) (1, 1, 1),
+          if (!wholeWords) (1, 2, 2),
+          if (!wholeWords) (1, 3, 4),
+        ]);
+      }
+      expect(find(whole, RegExp('o*'), range: const Range(1, 1, 1, 3)), [
+        (1, 1, 1),
+        (1, 2, 2),
+      ]);
+      expect(find(lines, RegExp('x*'), range: const Range(1, 1, 1, 3)), [
+        (1, 1, 1),
+        (1, 2, 2),
+      ]);
+      expect(find(lines, RegExp('x*'), range: const Range(3, 1, 3, 3)), [
+        (3, 1, 1),
+        (3, 2, 2),
+      ]);
+    });
+
     test('finds nothing in an empty text', () {
       expect(find(_tree([]), RegExp('a')), isEmpty);
     });
