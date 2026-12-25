@@ -1710,6 +1710,8 @@ void main() {
       for (final type in [
         InlineDecorationType.before,
         InlineDecorationType.after,
+        // Its width comes from its class.
+        InlineDecorationType.widthOnly,
       ]) {
         final line = createInput(
           lineContent: 'a漢',
