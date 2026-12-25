@@ -165,6 +165,8 @@ void main() {
         ('?' * 300, 'a' * 299): false,
         ('?' * 300, '\u0080' * 300): true,
         ('?' * 300, '\u007f' * 300): true,
+        // The character after the last one of the table.
+        ('??', '\u0080\u0000'): true,
       });
     });
 
