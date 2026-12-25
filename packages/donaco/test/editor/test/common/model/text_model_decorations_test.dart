@@ -659,6 +659,10 @@ void main() {
       at(const Range(0, 5, 1, 9), plain),
       at(const Range(1, 2, 9, 1), plain),
       at(const Range(8, 2, 9, 1), plain),
+      at(const Range(2, 0, 2, 2), plain),
+      at(const Range(2, 2, 2, 9), plain),
+      at(const Range(1, 0, 2, 2), plain),
+      at(const Range(1, 9, 2, 2), plain),
       at(const Selection(2, 3, 1, 2), plain),
     ]);
     final ranges = ids.map(model.getDecorationRange).toList();
@@ -666,9 +670,56 @@ void main() {
       Range(1, 1, 1, 4),
       Range(1, 2, 2, 4),
       Range(2, 4, 2, 4),
+      Range(2, 1, 2, 2),
+      Range(2, 2, 2, 4),
+      Range(1, 1, 2, 2),
+      Range(1, 4, 2, 2),
       Range(1, 2, 2, 3),
     ]);
     expect(ranges.last, isNot(isA<Selection>()));
+  });
+
+  test('a range has the offsets of its ends', () {
+    const text = 'one\ntwo\n\nthree';
+    final model = create(text);
+    // Not from 0, where the text below comes in
+    for (var start = 1; start <= text.length; start++) {
+      for (var end = start; end <= text.length; end++) {
+        final range = Range.fromPositions(
+          model.getPositionAt(start),
+          model.getPositionAt(end),
+        );
+        final [id] = model.deltaDecorations(const [], [at(range, plain)]);
+        // An edit elsewhere makes the model read the offsets.
+        model.applyEdits([const .new(range: Range(1, 1, 1, 1), text: 'x\n')]);
+        expect(
+          model.getDecorationRange(id),
+          Range(
+            range.startLineNumber + 1,
+            range.startColumn,
+            range.endLineNumber + 1,
+            range.endColumn,
+          ),
+          reason: '$start to $end',
+        );
+        model
+          ..deltaDecorations([id], const [])
+          ..applyEdits([const .new(range: Range(1, 1, 2, 1), text: '')]);
+      }
+    }
+  });
+
+  test('a range that is in the text stays the same object', () {
+    final model = create('one\ntwo');
+    for (final range in const [
+      Range(1, 1, 1, 1),
+      Range(1, 1, 1, 4),
+      Range(1, 2, 2, 1),
+      Range(1, 4, 2, 4),
+    ]) {
+      final [id] = model.deltaDecorations(const [], [at(range, plain)]);
+      expect(model.getDecorationRange(id), same(range));
+    }
   });
 
   test('another line ending leaves each range where it was', () {

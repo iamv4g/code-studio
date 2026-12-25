@@ -59,6 +59,37 @@ void main() {
     expect(inputs([1500, 1500]), inputs([3000]));
   });
 
+  test('the parts have the inputs of the whole run, each once', () {
+    List<String> run(int count, String part) {
+      final sequences = [
+        for (final name in ['a', 'b'])
+          (_Counter(name), Rng.forScenario(1, name)),
+      ];
+      return [
+        // Two rounds, as for more inputs than fit into the files at once.
+        for (var round = 0; round < 2; round++)
+          for (final batch in generateBatches(
+            sequences,
+            count,
+            part: .parse(part),
+          ))
+            jsonEncode(batch),
+      ];
+    }
+
+    for (final count in [500, 4500, 20000]) {
+      final parts = [for (var i = 1; i <= 4; i++) ...run(count, '$i/4')];
+      expect(parts..sort(), run(count, '1/1')..sort());
+    }
+    expect(run(20000, '1/4'), hasLength(2 * 2 * 5));
+  });
+
+  test('refuses a part that does not exist', () {
+    for (final part in ['0/4', '5/4', '1', 'a/4']) {
+      expect(() => Part.parse(part), throwsA(anything), reason: part);
+    }
+  });
+
   test('reads back what it wrote', () async {
     final batches = [
       {

@@ -229,6 +229,34 @@ void main() {
       );
     });
 
+    test('gives the length of a line in one piece or in several', () {
+      // Each piece begins or ends at another place of a line.
+      const pieces = ['a', 'bc\n', '\n', 'def\ngh', '', 'i\n\n', 'jklm', '\nn'];
+      for (var from = 0; from < pieces.length; from++) {
+        for (var to = from + 1; to <= pieces.length; to++) {
+          final chunks = pieces.sublist(from, to);
+          final tree = _tree(chunks);
+          // The same text in many small pieces, so that the tree is deeper
+          final typed = _tree([]);
+          final text = chunks.join();
+          for (var i = text.length - 1; i >= 0; i--) {
+            typed.insert(0, text[i]);
+          }
+          final lengths = [for (final line in text.split('\n')) line.length];
+          for (final it in [tree, typed]) {
+            expect(
+              [
+                for (var line = 1; line <= it.lineCount; line++)
+                  it.getLineLength(line),
+              ],
+              lengths,
+              reason: '$chunks',
+            );
+          }
+        }
+      }
+    });
+
     test('gives characters', () {
       final tree = _tree(['ab', '\nc']);
       expect([

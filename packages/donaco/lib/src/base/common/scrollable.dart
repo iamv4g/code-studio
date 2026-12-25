@@ -58,9 +58,9 @@ class const ScrollState._({
   }
 
   /// What is not a number counts as 0. It would never be equal to itself, so that
-  /// each call would send an event.
+  /// each call would send an event. The sum turns -0.0 into 0.0.
   static double _toWhole(double value) =>
-      value.isNaN ? 0 : value.truncateToDouble();
+      value.isNaN ? 0 : value.truncateToDouble() + 0;
 
   static double _limit(double position, double max) {
     if (position > max) {

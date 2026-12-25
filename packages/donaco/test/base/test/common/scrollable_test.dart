@@ -116,6 +116,17 @@ void main() {
   });
 
   // Not from upstream
+  test('ScrollState has no negative zero', () {
+    final state = ScrollState(
+      forceIntegerValues: true,
+      width: -0.5,
+      scrollLeft: -0.5,
+    );
+    for (final value in [state.width, state.scrollLeft, state.rawScrollLeft]) {
+      expect('$value', anyOf('0', '0.0'));
+    }
+  });
+
   test('ScrollState begins with nothing at the start', () {
     final state = ScrollState(forceIntegerValues: true);
     expect([
