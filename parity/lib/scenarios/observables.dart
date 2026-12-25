@@ -15,11 +15,10 @@ const _reactions = 5;
 /// The result is everything that happened, in its order. What is computed can
 /// change the values, throw, and dispose of a reaction.
 ///
-/// `recomputeInitiallyAndOnChange` gets a function only for what does not throw
-/// or stays observed. If it is disposed of within a transaction that also makes
-/// the computation throw, upstream lets the error out of the transaction and
-/// leaves the other observers without the end of their update; the port reports
-/// it.
+/// If the reaction of `recomputeInitiallyAndOnChange` is disposed of within a
+/// transaction that also makes the computation throw, upstream lets the error
+/// out of the transaction and leaves the other observers without the end of
+/// their update. The port reports it, and upstream's side does so here, too.
 ///
 /// A `beforeUpdate` of a change tracker that itself throws is left out, because
 /// upstream then never ends. The tests in Dart cover it.
@@ -303,8 +302,6 @@ class _Run {
       7 => runOnChange<Object?, int>(target, (value, previous, deltas) {
         _log.add([who, _number(value), _number(previous), deltas]);
       }),
-      8 when _canThrowUnobserved((input['tracked']! as List<Object?>).first!) =>
-        keepObserved(target),
       8 => recomputeInitiallyAndOnChange(target, log),
       9 => recomputeInitiallyAndOnChange(target),
       10 => Event.fromObservable(target).listen(log),
@@ -312,16 +309,6 @@ class _Run {
       12 => keepObserved(target),
       _ => _observe(target, _LoggingObserver(who, _log)),
     };
-  }
-
-  bool _canThrowUnobserved(Object id) {
-    if (id is! int || id < _sources) {
-      return false;
-    }
-    final derived =
-        (_input['deriveds']! as List<Object?>)[id - _sources]!
-            as Map<String, Object?>;
-    return derived['throws']! as bool && !(derived['isKept']! as bool);
   }
 
   static IDisposable _observe(

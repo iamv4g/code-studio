@@ -103,6 +103,8 @@ void main() {
         // In the expression `*` has 8 characters.
         ('*${'a' * 8184}', 'a' * 8184): true,
         ('*${'a' * 8185}', 'a' * 8185): false,
+        // Several in turn count as one.
+        ('a${'*' * 8000}b?', 'axb1'): true,
       });
     });
 
@@ -154,6 +156,18 @@ void main() {
         matching += expected ? 1 : 0;
       }
       expect(matching, inInclusiveRange(30, 270));
+    });
+
+    test('a name with many characters', () {
+      // Each place in the name is a state of its own.
+      check({
+        ('?' * 300, 'a' * 300): true,
+        ('?' * 300, 'a' * 299): false,
+        ('?' * 300, '\u0080' * 300): true,
+        ('?' * 300, '\u007f' * 300): true,
+        // The character after the last one of the table.
+        ('??', '\u0080\u0000'): true,
+      });
     });
 
     test('a path with very many different characters', () {

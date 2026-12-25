@@ -18,6 +18,7 @@ import { cursorTyping } from './cursorTyping.js';
 import { cursorDelete, cursorWords } from './cursorWords.js';
 import { cursors } from './cursors.js';
 import { debounce } from './debounce.js';
+import { defaultLinesDiff, packageLinesDiff } from './defaultLinesDiff.js';
 import { diffAlgorithms } from './diffAlgorithms.js';
 import { editOperation } from './editOperation.js';
 import { editStack } from './editStack.js';
@@ -37,6 +38,8 @@ import { lineEdit } from './lineEdit.js';
 import { lineProjection } from './lineProjection.js';
 import { linesLayout } from './linesLayout.js';
 import { lineRangeMapping } from './lineRangeMapping.js';
+import { linesSliceCharSequence } from './linesSliceCharSequence.js';
+import { sequenceOptimizations } from './sequenceOptimizations.js';
 import { lineRange } from './lineRange.js';
 import { lineTokens } from './lineTokens.js';
 import { linkedList } from './linkedList.js';
@@ -130,6 +133,10 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	linesLayout,
 	lineRange,
 	lineRangeMapping,
+	linesSliceCharSequence,
+	sequenceOptimizations,
+	defaultLinesDiff,
+	packageLinesDiff,
 	lineTokens,
 	linkedList,
 	liveMap,
