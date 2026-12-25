@@ -349,6 +349,11 @@ class RangePriorityQueue {
     } else if (to - from == 2) {
       _bounds[from] = endExclusive;
       _bounds[from + 1] = start;
+    } else if (from == _bounds.length) {
+      // As with each key in a text that is tokenized.
+      _bounds
+        ..add(endExclusive)
+        ..add(start);
     } else {
       _bounds.replaceRange(from, to, [endExclusive, start]);
     }

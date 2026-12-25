@@ -162,12 +162,8 @@ class const TextModelEditSource._(
     'source': 'reloadFromDisk',
   });
 
-  new cursor(CursorEditKind kind, {String? detailedSource})
-    : this._({
-        'source': 'cursor',
-        'kind': kind.name,
-        'detailedSource': detailedSource,
-      });
+  const factory cursor(CursorEditKind kind, {String? detailedSource}) =
+      _CursorEditSource;
 
   static const setValue = TextModelEditSource._({'source': 'setValue'});
   static const eolChange = TextModelEditSource._({'source': 'eolChange'});
@@ -217,6 +213,22 @@ class const TextModelEditSource._(
 
   bool get isUserEdit =>
       source == 'cursor' && metadata['kind'] == CursorEditKind.type.name;
+}
+
+/// Makes [metadata] only when somebody reads it, because each key makes one of
+/// these.
+class const _CursorEditSource(
+  final CursorEditKind _kind, {
+  final String? _detailedSource,
+}) extends TextModelEditSource {
+  this : super._(const {});
+
+  @override
+  Map<String, Object?> get metadata => {
+    'source': 'cursor',
+    'kind': _kind.name,
+    'detailedSource': _detailedSource,
+  };
 }
 
 Map<String, Object?> _toProperties(ProviderId? version) => version == null

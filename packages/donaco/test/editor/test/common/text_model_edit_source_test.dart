@@ -69,11 +69,11 @@ void main() {
   });
 
   test('type, isAiEdit and isUserEdit', () {
-    final typed = TextModelEditSource.cursor(.type);
+    final typed = const TextModelEditSource.cursor(.type);
     expect(typed.type, 'type');
     expect(typed.isUserEdit, isTrue);
     expect(typed.isAiEdit, isFalse);
-    expect(TextModelEditSource.cursor(.paste).isUserEdit, isFalse);
+    expect(const TextModelEditSource.cursor(.paste).isUserEdit, isFalse);
     expect(TextModelEditSource.setValue.isUserEdit, isFalse);
     expect(TextModelEditSource.unknown().type, 'unknown');
     expect(TextModelEditSource.unknown(name: '').type, 'unknown');

@@ -2,6 +2,7 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_delete_operations.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:test/test.dart';
 
 import '../test_code_editor.dart';
@@ -35,6 +36,37 @@ List<Range?> _cut(
 /// Upstream has no order for selections that overlap, so the scenario
 /// `cursorDelete` compares `cut` only with others. These are all kinds.
 void main() {
+  test('a pair is deleted together only if the option says so', () {
+    for (final (option, isTyped, expected)
+        in <(EditorAutoClosingEditStrategy, bool, bool)>[
+          (.always, false, true),
+          (.auto, false, false),
+          (.auto, true, true),
+          (.never, false, false),
+          (.never, true, false),
+        ]) {
+      withTestCodeEditor('()', (editor) {
+        expect(
+          isAutoClosingPairDelete(
+            editor.model,
+            const [Selection(1, 2, 1, 2)],
+            autoClosingDelete: option,
+            autoClosingBrackets: .always,
+            autoClosingQuotes: .always,
+            autoClosingPairs: AutoClosingPairs([
+              StandardAutoClosingPairConditional(
+                const AutoClosingPairConditional(open: '(', close: ')'),
+              ),
+            ]),
+            autoClosedCharacters: [if (isTyped) const Range(1, 2, 1, 3)],
+          ),
+          expected,
+          reason: '$option, $isTyped',
+        );
+      });
+    }
+  });
+
   group('cut goes from the top to the bottom', () {
     test('with selections that are apart', () {
       expect(

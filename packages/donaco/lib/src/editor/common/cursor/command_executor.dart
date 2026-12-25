@@ -37,7 +37,8 @@ List<Selection>? _execute(
 ) {
   final operations = <SingleEditOperation>[];
   var isTracked = false;
-  for (final (i, command) in commands.indexed) {
+  for (var i = 0; i < commands.length; i++) {
+    final command = commands[i];
     if (command == null) continue;
 
     final builder = _EditOperationBuilder(i, command, tracked);
@@ -72,7 +73,11 @@ List<Selection>? _execute(
   // The history gets them without those of the losing cursors too, so that redo
   // does not bring these back.
   return model.pushEditOperations(selectionsBefore, remaining, (inverseEdits) {
-        final editsOf = <int, List<ValidEditOperation>>{};
+        // By the cursor. A list, because this runs with each key.
+        final editsOf = List<List<ValidEditOperation>?>.filled(
+          commands.length,
+          null,
+        );
         for (final edit in inverseEdits) {
           // Without an identifier it is perhaps an auto whitespace trim edit.
           if (edit.identifier case final identifier?) {
@@ -80,10 +85,10 @@ List<Selection>? _execute(
           }
         }
         return [
-          for (final (i, selection) in selectionsBefore.indexed)
+          for (var i = 0; i < selectionsBefore.length; i++)
             if (!losers.contains(i))
               switch (editsOf[i]) {
-                null => selection,
+                null => selectionsBefore[i],
                 final edits => commands[i]!.computeCursorState(
                   model,
                   _CursorStateComputerData(
@@ -104,6 +109,8 @@ List<Selection>? _execute(
 
 /// The cursors whose operations overlap those of a cursor before them.
 Set<int> _findLosers(List<SingleEditOperation> operations) {
+  if (operations.length == 1) return const {};
+
   // Sort operations with last one first
   final sorted = [...operations];
   mergeSort(

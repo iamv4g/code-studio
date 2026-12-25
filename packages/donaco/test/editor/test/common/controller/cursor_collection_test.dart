@@ -240,6 +240,76 @@ void main() {
     expect(state.leftoverVisibleColumns, 0);
   });
 
+  test(
+    'a position outside of the text becomes valid, also with a valid start',
+    () {
+      create('ab\ncd');
+      cursors.setStates([
+        PartialModelCursorState(
+          SingleCursorState(
+            const Range(1, 1, 1, 1),
+            .simple,
+            0,
+            const Position(1, 9),
+            0,
+          ),
+        ),
+      ]);
+      expect(cursors.getSelections(), const [Selection(1, 1, 1, 3)]);
+      expect(cursors.getViewSelections(), const [Selection(1, 1, 1, 3)]);
+    },
+  );
+
+  test('a selection of the view does not end inside of a surrogate pair', () {
+    create('a\u{1F600}b');
+    cursors.setStates([
+      PartialViewCursorState(
+        SingleCursorState(
+          const Range(1, 1, 1, 1),
+          .simple,
+          0,
+          const Position(1, 3),
+          0,
+        ),
+      ),
+    ]);
+    expect(cursors.getSelections(), const [Selection(1, 1, 1, 2)]);
+  });
+
+  test('a place that the view gives becomes valid in the text', () {
+    create('ab\ncd');
+    cursors = CursorCollection(
+      CursorContext(model, model, _CarelessConverter(model), config),
+    );
+    addTearDown(cursors.dispose);
+    cursors.setStates([
+      PartialViewCursorState(
+        SingleCursorState(
+          const Range(1, 1, 1, 1),
+          .simple,
+          0,
+          const Position(1, 3),
+          0,
+        ),
+      ),
+    ]);
+    expect(cursors.getSelections(), const [Selection(1, 1, 1, 3)]);
+  });
+
+  test('the text decides where the selection of the view starts', () {
+    create('abcd');
+    SingleCursorState from(int start) => SingleCursorState(
+      Range(1, start, 1, start),
+      .simple,
+      0,
+      const Position(1, 3),
+      0,
+    );
+    cursors.setStates([CursorState(from(1), from(3))]);
+    expect(cursors.getSelections(), const [Selection(1, 1, 1, 3)]);
+    expect(cursors.getViewSelections(), const [Selection(1, 1, 1, 3)]);
+  });
+
   test('moving down keeps the visible column over shorter lines', () {
     create('\tabcd\nx\n\tabcd');
     cursors.setSelections(const [Selection(1, 4, 1, 4)]);
@@ -507,4 +577,11 @@ class const _View(
       affinity == .none && (_step == 0 || position.lineNumber <= _step)
       ? Position(1, position.column)
       : position;
+}
+
+/// Gives places that are behind the end of their line.
+class _CarelessConverter(super.model) extends IdentityCoordinatesConverter {
+  @override
+  Position convertViewPositionToModelPosition(Position viewPosition) =>
+      viewPosition.delta(0, 5);
 }

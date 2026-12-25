@@ -19,7 +19,7 @@ typedef WordSegmenter = Iterable<WordSegment> Function(String line);
 
 /// Knows which characters separate words.
 class WordCharacterClassifier(
-  String wordSeparators, [
+  final String _wordSeparators, [
   final List<String> intlSegmenterLocales = const [],
 ]) {
   /// Classifiers are kept for the last ten sets of separators and locales.
@@ -27,6 +27,15 @@ class WordCharacterClassifier(
     String wordSeparators, [
     List<String> intlSegmenterLocales = const [],
   ]) {
+    final last = _last;
+    if (last != null &&
+        last._wordSeparators == wordSeparators &&
+        last.intlSegmenterLocales.isEmpty &&
+        intlSegmenterLocales.isEmpty) {
+      // Every move by a word asks, and mostly for the same separators.
+      return last;
+    }
+
     final key = '$wordSeparators/${intlSegmenterLocales.join(',')}';
     final result =
         _cache.remove(key) ??
@@ -35,10 +44,13 @@ class WordCharacterClassifier(
     if (_cache.length > 10) {
       _cache.remove(_cache.keys.first);
     }
-    return result;
+    return _last = result;
   }
 
   static final Map<String, WordCharacterClassifier> _cache = {};
+
+  /// The one that was asked for last, which is also the last of [_cache].
+  static WordCharacterClassifier? _last;
 
   /// Creates a segmenter for locales, or null if it cannot.
   ///
@@ -47,7 +59,7 @@ class WordCharacterClassifier(
   /// classifier with locales is used. Without it the locales have no effect.
   static WordSegmenter? Function(List<String> locales)? createSegmenter;
 
-  final CharacterClassifier _classifier = _createClassifier(wordSeparators);
+  final CharacterClassifier _classifier = _createClassifier(_wordSeparators);
   late final WordSegmenter? _segmenter = intlSegmenterLocales.isEmpty
       ? null
       : createSegmenter?.call(intlSegmenterLocales);

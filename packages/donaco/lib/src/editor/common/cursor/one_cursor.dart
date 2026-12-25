@@ -125,6 +125,11 @@ class Cursor(CursorContext context) {
     );
   }
 
+  static bool _isCollapsedAt(Range range, Position position) =>
+      range.isEmpty &&
+      range.startLineNumber == position.lineNumber &&
+      range.startColumn == position.column;
+
   /// Takes the valid form of a state. Where only one of the two is given, the
   /// other is computed from it. Without both nothing changes.
   void setState(
@@ -141,11 +146,16 @@ class Cursor(CursorContext context) {
     if (modelState != null) {
       // Validate new model state
       final selectionStart = model.validateRange(modelState.selectionStart);
-      final position = model.validatePosition(modelState.position);
-
       final isStartValid = modelState.selectionStart.equalsRange(
         selectionStart,
       );
+      // The most frequent case is a cursor that selects nothing, where the
+      // valid start says the same of the position.
+      final position =
+          isStartValid && _isCollapsedAt(selectionStart, modelState.position)
+          ? modelState.position
+          : model.validatePosition(modelState.position);
+
       final isPositionValid = modelState.position == position;
       if (!isStartValid || !isPositionValid) {
         modelState = SingleCursorState(
@@ -158,19 +168,26 @@ class Cursor(CursorContext context) {
       }
     } else if (viewState != null) {
       // We only have the view state => compute the model state
+      final position = coordinatesConverter.convertViewPositionToModelPosition(
+        viewState.position,
+      );
+      final cursor = Range.fromPositions(position);
+      // Where nothing is selected and the place is valid, the start is the same
+      // place. In the middle of a surrogate pair a range moves in another way.
+      final isCursor =
+          _isCollapsedAt(viewState.selectionStart, viewState.position) &&
+          model.validateRange(cursor).equalsRange(cursor);
       modelState = SingleCursorState(
-        model.validateRange(
-          coordinatesConverter.convertViewRangeToModelRange(
-            viewState.selectionStart,
-          ),
-        ),
+        isCursor
+            ? cursor
+            : model.validateRange(
+                coordinatesConverter.convertViewRangeToModelRange(
+                  viewState.selectionStart,
+                ),
+              ),
         viewState.selectionStartKind,
         viewState.selectionStartLeftoverVisibleColumns,
-        model.validatePosition(
-          coordinatesConverter.convertViewPositionToModelPosition(
-            viewState.position,
-          ),
-        ),
+        isCursor ? position : model.validatePosition(position),
         viewState.leftoverVisibleColumns,
       );
     } else {
@@ -181,27 +198,34 @@ class Cursor(CursorContext context) {
     final Position viewPosition;
     if (viewState == null) {
       // We only have the model state => compute the view state
-      viewSelectionStart = Range.fromPositions(
-        coordinatesConverter.convertModelPositionToViewPosition(
-          modelState.selectionStart.startPosition,
-        ),
-        coordinatesConverter.convertModelPositionToViewPosition(
-          modelState.selectionStart.endPosition,
-        ),
-      );
       viewPosition = coordinatesConverter.convertModelPositionToViewPosition(
         modelState.position,
       );
+      viewSelectionStart =
+          _isCollapsedAt(modelState.selectionStart, modelState.position)
+          ? Range.fromPositions(viewPosition)
+          : Range.fromPositions(
+              coordinatesConverter.convertModelPositionToViewPosition(
+                modelState.selectionStart.startPosition,
+              ),
+              coordinatesConverter.convertModelPositionToViewPosition(
+                modelState.selectionStart.endPosition,
+              ),
+            );
     } else {
       // Validate new view state
-      viewSelectionStart = coordinatesConverter.validateViewRange(
-        viewState.selectionStart,
-        modelState.selectionStart,
-      );
       viewPosition = coordinatesConverter.validateViewPosition(
         viewState.position,
         modelState.position,
       );
+      viewSelectionStart =
+          _isCollapsedAt(viewState.selectionStart, viewState.position) &&
+              _isCollapsedAt(modelState.selectionStart, modelState.position)
+          ? Range.fromPositions(viewPosition)
+          : coordinatesConverter.validateViewRange(
+              viewState.selectionStart,
+              modelState.selectionStart,
+            );
     }
 
     _modelState = modelState;
