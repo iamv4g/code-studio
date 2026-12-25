@@ -53,9 +53,9 @@ class _MyersDiff(
   /// one after them is better, so that they are irrelevant for the result.
   int _firstRelevant = -_elementsY.length;
 
-  /// [_firstRelevant] and [_maxX] from the diagonal -d to d for the d before
-  /// each block, from which the steps of the block can be found again.
-  final List<(int, Int32List)> _blocks = [];
+  /// [_maxX] from the diagonal -d to d for the d before each block, from which
+  /// the steps of the block can be found again.
+  final List<Int32List> _blocks = [];
 
   /// Null if there was not enough time.
   List<SequenceDiff>? compute(ITimeout timeout) {
@@ -76,7 +76,7 @@ class _MyersDiff(
         if (_blocks.isEmpty) {
           _blockStart = rowStart;
         }
-        _blocks.add((_firstRelevant, _maxX.sublist(_zero - d + 1, _zero + d)));
+        _blocks.add(_maxX.sublist(_zero - d + 1, _zero + d));
         rowStart = _blockStart;
       }
       _addRow(d, rowStart, -d, d);
@@ -127,7 +127,6 @@ class _MyersDiff(
       }
       var y = x - k;
       if (y > lengthY) {
-        maxX[zero + k] = -1;
         _firstRelevant = k + 1;
         continue;
       }
@@ -209,12 +208,10 @@ class _MyersDiff(
   /// the diagonal [k] can need them. Returns where the row of [d] begins.
   int _findBlock(int d, int k) {
     final before = d - _kBlockLength;
-    final (firstRelevant, maxX) =
-        _blocks[(before - _kKeptRows) ~/ _kBlockLength];
-    _firstRelevant = firstRelevant;
+    _firstRelevant = -_elementsY.length;
     _maxX
       ..fillRange(0, _maxX.length, -1)
-      ..setAll(_zero - before, maxX);
+      ..setAll(_zero - before, _blocks[(before - _kKeptRows) ~/ _kBlockLength]);
     var rowStart = _blockStart;
     for (var row = before + 1; ; row++) {
       _addRow(row, rowStart, k - (d - row), k + (d - row));
@@ -238,8 +235,8 @@ class _MyersDiff(
 
 const _kFirstRoom = 16;
 
-/// The steps of the rows after these are kept for one block only, so that the
-/// memory does not grow with the square of the number of edits. A multiple of
+/// The steps of the rows after these are kept for one block only. What is saved
+/// for each block needs a sixteenth of the memory of all steps. A multiple of
 /// [_kBlockLength].
 const _kKeptRows = 4096;
 

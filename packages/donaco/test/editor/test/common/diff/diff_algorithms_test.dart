@@ -83,6 +83,43 @@ void main() {
     );
   });
 
+  test('myers finds a shortest way for all short sequences', () {
+    final sequences = [
+      for (var length = 1; length <= 6; length++)
+        for (var bits = 0; bits < 1 << length; bits++)
+          LineSequence(
+            Int32List.fromList([
+              for (var i = 0; i < length; i++) bits >> i & 1,
+            ]),
+            const [],
+          ),
+    ];
+    for (final first in sequences) {
+      for (final second in sequences) {
+        _expectShortest(first, second);
+      }
+    }
+  });
+
+  test('myers finds a shortest way back through blocks far from its start', () {
+    // More than 5120 edits each. The diagonals of the ways, and how many of
+    // them end below the grid, are different in each.
+    var seed = 1;
+    int below(int limit) => (seed = seed * 48271 % 2147483647) % limit;
+    for (final (length1, length2) in [
+      (4000, 3000),
+      (3000, 4000),
+      (6000, 400),
+      (400, 6000),
+    ]) {
+      LineSequence random(int length) => LineSequence(
+        Int32List.fromList([for (var i = 0; i < length; i++) below(40)]),
+        const [],
+      );
+      _expectShortest(random(length1), random(length2));
+    }
+  });
+
   test('pairs of offsets are equal by their values', () {
     // Not const, which would make them identical.
     final offsets = [1, 2];
@@ -153,4 +190,43 @@ class _TestStopwatch implements Stopwatch {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Expects a diff of Myers that leads from [first] to [second] with as few edits
+/// as possible.
+void _expectShortest(LineSequence first, LineSequence second) {
+  final elements1 = first.elements;
+  final elements2 = second.elements;
+  final equalParts = SequenceDiff.invert(
+    computeMyersDiff(first, second).diffs,
+    elements1.length,
+  );
+  var equalCount = 0;
+  for (final SequenceDiff(:seq1Range, :seq2Range) in equalParts) {
+    expect(seq1Range.length, seq2Range.length);
+    for (var i = 0; i < seq1Range.length; i++) {
+      if (elements1[seq1Range.start + i] != elements2[seq2Range.start + i]) {
+        fail('$equalParts are not equal in $elements1 and $elements2');
+      }
+    }
+    equalCount += seq1Range.length;
+  }
+  expect(equalCount, _longestCommonLength(elements1, elements2));
+}
+
+/// The length of the longest common subsequence, by the simplest algorithm.
+int _longestCommonLength(List<int> first, List<int> second) {
+  var row = Int32List(second.length + 1);
+  for (final element in first) {
+    final next = Int32List(second.length + 1);
+    for (var i = 0; i < second.length; i++) {
+      next[i + 1] = element == second[i]
+          ? row[i] + 1
+          : row[i + 1] > next[i]
+          ? row[i + 1]
+          : next[i];
+    }
+    row = next;
+  }
+  return row.last;
 }

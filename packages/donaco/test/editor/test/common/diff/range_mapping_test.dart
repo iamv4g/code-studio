@@ -53,6 +53,31 @@ void main() {
     );
   });
 
+  test('changes that touch only after they were joined are reported', () {
+    // The changes have to be sorted. Here the first two are joined, and then
+    // touch the last one.
+    final errors = <Object>[];
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+    addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+    final text = ArrayText(List.filled(6, 'a'));
+    List<String> join(List<int> lines) => [
+      for (final change in lineRangeMappingsFromRangeMappings(
+        [
+          for (final line in lines)
+            RangeMapping(Range(line, 1, line, 2), Range(line, 1, line, 2)),
+        ],
+        text,
+        text,
+      ))
+        '$change',
+    ];
+    expect(join([2, 4]), ['{[2,3)->[2,3)}', '{[4,5)->[4,5)}']);
+    expect(errors, isEmpty);
+    expect(join([4, 3, 5]), ['{[3,5)->[3,5)}', '{[5,6)->[5,6)}']);
+    expect(errors.single, isA<BugIndicatingError>());
+  });
+
   test('the options have defaults', () {
     const options = LinesDiffComputerOptions(
       ignoreTrimWhitespace: true,
