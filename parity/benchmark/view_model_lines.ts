@@ -110,6 +110,9 @@ function measureLines(name: string, count: number, line: string, column: number)
 			return result;
 		});
 	}
+	lines.setHiddenAreas(folds);
+	run('the same folds again', 1, () => lines.setHiddenAreas([...folds]) ? 1 : lines.getViewLineCount());
+	lines.setHiddenAreas([]);
 
 	for (const density of [0, 1, 2, 20]) {
 		const ids = model.deltaDecorations([], Array.from({ length: Math.min(count, 5000) * density }, (_, index) => {

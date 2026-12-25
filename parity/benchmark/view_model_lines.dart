@@ -164,6 +164,15 @@ void _measureLines(String name, int count, String line, int column) {
     return result;
   });
 
+  // Folding does so after each edit.
+  lines.setHiddenAreas(folds);
+  run(
+    'the same folds again',
+    1,
+    (_) => lines.setHiddenAreas(folds) ? 1 : lines.viewLineCount,
+  );
+  lines.setHiddenAreas(const []);
+
   for (final density in [0, 1, 2, 20]) {
     final ids = model.deltaDecorations(const [], [
       for (var line = 1; line <= math.min(count, 5000); line++)

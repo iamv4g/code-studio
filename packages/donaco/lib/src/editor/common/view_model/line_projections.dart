@@ -206,6 +206,23 @@ class LineProjections(
     return result;
   }
 
+  /// Whether the lines of [ranges] are hidden and all others visible. The ranges
+  /// are in order and do not touch each other.
+  bool areHidden(List<({int from, int to})> ranges) {
+    var others = 0;
+    for (final block in _blocks) {
+      others += block.hiddenCount;
+    }
+    for (final (:from, :to) in ranges) {
+      if (to > _length ||
+          findDownwards(from, isVisible: true, to: to) != null) {
+        return false;
+      }
+      others -= to - from + 1;
+    }
+    return others == 0;
+  }
+
   /// Puts [lines] before the line [lineNumber], or behind the last one.
   void insertAll(int lineNumber, List<ModelLineProjection> lines) {
     RangeError.checkValueInInterval(lineNumber, 1, _length + 1);
@@ -318,7 +335,7 @@ extension on Uint32List {
 /// Some lines after one another.
 class _Block(final List<ModelLineProjection> lines) {
   int viewLineCount = 0;
-  int _hiddenCount = 0;
+  int hiddenCount = 0;
 
   /// The number of lines of the view before each line, and that of all.
   Uint32List? _viewStarts;
@@ -329,7 +346,7 @@ class _Block(final List<ModelLineProjection> lines) {
 
   void _count() {
     viewLineCount = 0;
-    _hiddenCount = 0;
+    hiddenCount = 0;
     for (final line in lines) {
       _add(line, 1);
     }
@@ -339,15 +356,15 @@ class _Block(final List<ModelLineProjection> lines) {
   void _add(ModelLineProjection line, int sign) {
     viewLineCount += sign * line.viewLineCount;
     if (!line.isVisible) {
-      _hiddenCount += sign;
+      hiddenCount += sign;
     }
   }
 
-  bool get isHidden => _hiddenCount == lines.length;
-  bool get isVisible => _hiddenCount == 0;
+  bool get isHidden => hiddenCount == lines.length;
+  bool get isVisible => hiddenCount == 0;
 
   /// Whether each line is one in the view, as most are.
-  bool get _isPlain => _hiddenCount == 0 && viewLineCount == lines.length;
+  bool get _isPlain => hiddenCount == 0 && viewLineCount == lines.length;
 
   Uint32List _computeViewStarts() {
     final result = Uint32List(lines.length + 1);

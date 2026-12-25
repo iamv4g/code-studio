@@ -74,7 +74,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **From the text to the view and back:** 1.6 to 2.0 times as long on the VM and 2.1 to 2.4 times on the web, that is 60 to 180 ns for a place there and back. About half of the time on the web goes into `validatePosition`, which goes through the tree of the text once for the length of the line and once for the character. One way for both would need a new member of the text buffer. Most callers ask for a few places; the decorations of a view ask for many.
 - **The data of a line in the view, on the VM:** 1.6 to 1.9 times as long, 50 to 75 ns more for a line, and 2.2 times with Vietnamese, 110 ns more. The VM copies each text that is cut out of another, V8 only refers to the old one until it is read. To cut out 50 characters takes 32 ns, and 66 ns where a character has two bytes, because that is a call into the runtime. On the web the port takes 0.9 to 1.0 times as long.
 - **The decorations of 50 lines in the view:** after a scroll 1.1 to 1.6 times as long on the VM and 1.0 to 1.8 on the web, after an edit 1.0 to 1.4 and 1.1 to 1.4. With two in each line that are after a scroll up to 1.3 µs more on the VM and 3.3 µs on the web for the whole view. Without a profile since the places in the view are found faster.
-- **To fold and unfold many regions at once** in 100000 lines: 1.1 to 1.6 times as long on the VM and 1.3 to 1.5 on the web, up to 1.6 ms more for 2000 regions, there and back. One region in 100 wrapped lines takes 1.9 times as long on the VM, 1.7 µs more. Without a profile yet.
+- **To fold and unfold many regions at once** in 100000 lines: 1.3 to 1.6 times as long on the VM and 1.1 to 1.3 on the web, up to 2 ms more for 2000 regions, there and back. One region in 100 wrapped lines takes twice as long on the VM, 1.9 µs more. **To set the same regions again:** 1.3 to 1.5 times on the VM and up to 1.2 on the web, up to 60 µs more after an edit with 2000 regions. Without a profile on the VM yet.
 - **To draw a line without HTML, on the VM,** 1.1 times as long as upstream with its HTML, in Vietnamese and Chinese 1.3 to 1.4 times: up to 54 µs more for a whole view, and 1.7 ms more for one with lines of 10000 characters, which takes 14 in upstream. On the web it is faster in all rows. See "What a line draws".
 - **To draw very long lines as HTML, on the web,** 2.6 times as long: 37 ms for 50 lines of 10000 characters, where a third is for the parts. Shorter lines take 0.8 to 1.2 times as long. It has no profile yet. It concerns the view for the web, which comes later. On the VM the HTML takes up to 2.2 times as long, but no view draws HTML there.
 
@@ -232,7 +232,7 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 
 ### The lines of the view
 
-`view_model_lines`, three runs on 2026-12-25, after `e1aaeef`, load 2 to 5. In each cell: upstream in Node, in ns where nothing else is said, and how many times as long the port takes on the VM and on the web. "The data", "the guides" and "places" are for one line and one place. The wrapped lines are broken at 60 columns. "Many" folds each tenth line, at most 2000.
+`view_model_lines`, three runs on 2026-12-25, after `e1aaeef`, load 2 to 5. In each cell: upstream in Node, in ns where nothing else is said, and how many times as long the port takes on the VM and on the web. "The data", "the guides" and "places" are for one line and one place. The wrapped lines are broken at 60 columns. "Many" folds each tenth line, at most 2000. The three rows of the folds were measured again the same evening, after the last change of `setHiddenAreas`, load 6 to 8.
 
 | | 100 | 100000 | 100, wrapped | 100000, wrapped | 10000, Vietnamese, wrapped |
 |---|---:|---:|---:|---:|---:|
@@ -243,8 +243,9 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 | the data of 50 lines | 82, 1.63, 0.89 | 86, 1.64, 1.03 | 83, 1.90, 0.96 | 90, 1.81, 0.98 | 97, 2.15, 0.98 |
 | the guides of 50 lines | 539, 1.19, 1.04 | 112, 1.58, 1.03 | 310, 1.20, 1.15 | 95, 1.40, 1.03 | 97, 1.45, 1.01 |
 | 100 places there and back | 91, 1.67, 2.42 | 122, 1.62, 2.11 | 129, 1.89, 2.20 | 154, 2.03, 2.20 | 146, 1.89, 2.18 |
-| fold and unfold | 1673, 1.20, 1.21 | 772 µs, 0.01, 0.01 | 1791, 1.94, 1.33 | 971 µs, 0.01, 0.01 | 98.6 µs, 0.09, 0.05 |
-| fold and unfold many | 7618, 0.87, 1.17 | 2.35 ms, 1.11, 1.32 | 8381, 0.96, 1.15 | 2.79 ms, 1.57, 1.45 | 865 µs, 1.05, 1.27 |
+| fold and unfold | 1639, 1.35, 1.17 | 770 µs, 0.02, 0.01 | 1819, 2.05, 1.28 | 1.01 ms, 0.02, 0.01 | 101 µs, 0.09, 0.05 |
+| fold and unfold many | 8124, 0.95, 1.03 | 2.69 ms, 1.33, 1.14 | 8522, 1.06, 1.12 | 3.25 ms, 1.62, 1.28 | 1.07 ms, 0.89, 1.04 |
+| the same folds again | 804, 1.43, 1.03 | 160 µs, 1.40, 1.21 | 761, 1.49, 1.08 | 166 µs, 1.36, 1.22 | 80.4 µs, 1.30, 1.09 |
 | decorations of 50 lines, 0 in each: scroll | 364, 1.13, 0.97 | 376, 1.13, 1.01 | 441, 1.27, 1.17 | 455, 1.27, 1.22 | 470, 1.22, 1.18 |
 | decorations of 50 lines, 0 in each: after an edit | 553, 1.05, 1.14 | 557, 1.05, 1.14 | 724, 1.18, 1.27 | 737, 1.18, 1.37 | 773, 1.12, 1.31 |
 | decorations of 50 lines, 1 in each: scroll | 2232, 1.31, 1.46 | 2895, 1.10, 1.60 | 1388, 1.42, 1.56 | 1614, 1.27, 1.60 | 1652, 1.27, 1.56 |
@@ -254,7 +255,9 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 | decorations of 50 lines, 20 in each: scroll | 35.9 µs, 1.53, 1.51 | 49.7 µs, 1.35, 1.43 | 18.6 µs, 1.64, 1.83 | 24.2 µs, 1.43, 1.53 | 24.5 µs, 1.42, 1.50 |
 | decorations of 50 lines, 20 in each: after an edit | 204 µs, 1.07, 1.32 | 214 µs, 1.02, 1.30 | 109 µs, 1.39, 1.38 | 113 µs, 1.35, 1.28 | 113 µs, 1.31, 1.25 |
 
-What does not grow with the file any more is a new line and a fold: upstream adds up all lines behind it. Opening is faster, because the text is not copied for lines that are not wrapped, and lines that wrap take one way through the text. A letter in lines that are not wrapped takes up to 1.3 times as long, and 1.5 times on the web in 100000 lines: 80 to 150 ns. The other rows that are behind are under "Open".
+Folding sets its regions again after each edit, mostly the same. Then the port also looks whether the lines agree with them, which upstream does not. With 2000 regions in 100000 lines it took 3.4 times as long as upstream at first; now the blocks count their hidden lines, and what is in order already is not sorted.
+
+What does not grow with the file any more is a new line and a fold: upstream adds up all lines behind it. Opening is faster, because the text is not copied for lines that are not wrapped, and lines that wrap take one way through the text. A letter in lines that are not wrapped takes up to 1.1 times as long on the VM and 1.3 to 1.5 times on the web, which is up to 150 ns more. The other rows that are behind are under "Open".
 
 ### Text buffer, before the change of the change buffer
 

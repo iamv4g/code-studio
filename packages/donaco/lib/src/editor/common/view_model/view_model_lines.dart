@@ -194,7 +194,7 @@ class ViewModelLinesFromProjectedModel({
   List<({int from, int to})> get _hiddenLines =>
       _validModelVersionId == _model.versionId
       ? _lines.hiddenLines
-      : _toLines(_sortedHiddenAreas);
+      : _toLines(_joinLines(_sorted(getHiddenAreas())));
 
   /// The breaks of all lines, or null if each is shown as it is.
   List<ModelLineProjectionData?>? _computeLineBreaks() {
@@ -224,25 +224,30 @@ class ViewModelLinesFromProjectedModel({
     for (final id in _hiddenAreasDecorationIds) _model.getDecorationRange(id)!,
   ];
 
-  /// An edit can bring them out of order.
-  List<Range> get _sortedHiddenAreas =>
-      getHiddenAreas()..sort(Range.compareRangesUsingStarts);
+  /// An edit can bring them out of order, but they nearly always are in order,
+  /// which [List.sort] does not notice.
+  static List<Range> _sorted(List<Range> ranges) =>
+      ranges.isSorted(Range.compareRangesUsingStarts)
+      ? ranges
+      : (ranges..sort(Range.compareRangesUsingStarts));
 
   static List<({int from, int to})> _toLines(List<Range> ranges) => [
-    for (final Range(:startLineNumber, :endLineNumber) in _joinLines(ranges))
+    for (final Range(:startLineNumber, :endLineNumber) in ranges)
       (from: startLineNumber, to: endLineNumber),
   ];
 
   @override
   bool setHiddenAreas(List<Range> ranges) {
     final newRanges = _joinLines(
-      [for (final range in ranges) _model.validateRange(range)]
-        ..sort(Range.compareRangesUsingStarts),
+      _sorted([for (final range in ranges) _model.validateRange(range)]),
     );
     final hidden = _toLines(newRanges);
     // An edit and its undo can bring back the regions, but not the lines.
-    if (const ListEquality<Range>().equals(newRanges, _sortedHiddenAreas) &&
-        const ListEquality<Object>().equals(hidden, _lines.hiddenLines)) {
+    if (const ListEquality<Range>().equals(
+          newRanges,
+          _sorted(getHiddenAreas()),
+        ) &&
+        _lines.areHidden(hidden)) {
       return false;
     }
     _hiddenAreasDecorationIds = _model.deltaDecorations(

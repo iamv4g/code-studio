@@ -47,6 +47,7 @@ void _check(
         ],
     ],
   );
+  expect(lines.areHidden(lines.hiddenLines), isTrue);
 
   final all = Iterable.generate(expected.length, (i) => i + 1);
   for (final line in probes ?? all) {
@@ -141,6 +142,31 @@ void main() {
       ], everyElement(true));
       _check(lines, [for (var i = 1; i <= 900; i++) lines[i]]);
     }
+  });
+
+  test('knows whether just these lines are hidden', () {
+    final lines = LineProjections(1000, (_) => _line(1))
+      ..setHidden([
+        (from: 5, to: 5),
+        (from: 200, to: 600),
+        (from: 999, to: 1000),
+      ]);
+    bool areHidden(List<(int, int)> ranges) => lines.areHidden([
+      for (final (from, to) in ranges) (from: from, to: to),
+    ]);
+
+    expect(areHidden([(5, 5), (200, 600), (999, 1000)]), isTrue);
+    expect(areHidden([(5, 5), (200, 600)]), isFalse);
+    expect(areHidden([(200, 600), (999, 1000)]), isFalse);
+    expect(areHidden([(5, 5), (200, 599), (999, 1000)]), isFalse);
+    expect(areHidden([(5, 5), (199, 600), (999, 1000)]), isFalse);
+    // As many lines, but others
+    expect(areHidden([(6, 6), (200, 600), (999, 1000)]), isFalse);
+    expect(areHidden([(5, 5), (201, 601), (999, 1000)]), isFalse);
+    expect(areHidden([(5, 5), (200, 600), (1000, 1001)]), isFalse);
+    expect(areHidden([]), isFalse);
+    lines.setHidden([]);
+    expect(areHidden([]), isTrue);
   });
 
   test('a new line keeps the numbers of the others right', () {

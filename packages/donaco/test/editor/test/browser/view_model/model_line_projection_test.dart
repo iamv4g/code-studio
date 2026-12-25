@@ -93,7 +93,7 @@ _Line? _describe(ViewLineData? line) => line == null
         ],
       );
 
-const _text = [
+const _kText = [
   'class Nice {',
   '\tfunction hi() {',
   '\t\tconsole.log("Hello world");',
@@ -105,7 +105,7 @@ const _text = [
 ];
 
 /// The start and the color of each token of a line.
-const _tokens = [
+const _kTokens = [
   [(0, 1), (5, 2), (6, 3), (10, 4)],
   [(0, 5), (1, 6), (9, 7), (10, 8), (12, 9)],
   [(0, 10), (2, 11), (9, 12), (10, 13), (13, 14), (14, 15), (27, 16)],
@@ -116,7 +116,7 @@ const _tokens = [
   [(0, 31)],
 ];
 
-const _notWrapped = <_Line>[
+const _kNotWrapped = <_Line>[
   (
     content: 'class Nice {',
     minColumn: 1,
@@ -168,7 +168,7 @@ const _notWrapped = <_Line>[
   (content: '}', minColumn: 1, maxColumn: 2, tokens: [(1, 31)]),
 ];
 
-const _wrapped = <_Line>[
+const _kWrapped = <_Line>[
   (
     content: 'class Nice {',
     minColumn: 1,
@@ -228,7 +228,7 @@ const _wrapped = <_Line>[
   (content: '}', minColumn: 1, maxColumn: 2, tokens: [(1, 31)]),
 ];
 
-const _wrappedWithInjectedText = <_Line>[
+const _kWrappedWithInjectedText = <_Line>[
   (
     content: 'class Nivery very long ',
     minColumn: 1,
@@ -512,7 +512,7 @@ void main() {
         TestTokenizationSupport(
           (line, state) => (
             tokens: [
-              for (final (start, color) in _tokens[lineIndex++]) ...[
+              for (final (start, color) in _kTokens[lineIndex++]) ...[
                 start,
                 color << kForegroundOffset,
               ],
@@ -521,7 +521,7 @@ void main() {
           ),
         ),
       );
-      model = createTextModel(_text.join('\n'), languageId: 'modelModeTest1');
+      model = createTextModel(_kText.join('\n'), languageId: 'modelModeTest1');
       // force tokenization
       model.tokenization.forceTokenization(model.lineCount);
       addTearDown(() {
@@ -573,7 +573,7 @@ void main() {
       final lines = _createLines(model, wrappingIndent: .indent);
       expect(lines.viewLineCount, 8);
       expect(getVisible(lines), List.filled(8, true));
-      checkLines(lines, _notWrapped);
+      checkLines(lines, _kNotWrapped);
 
       lines.setHiddenAreas(const [Range(2, 1, 4, 1)]);
       expect(lines.viewLineCount, 5);
@@ -587,7 +587,7 @@ void main() {
         true,
         true,
       ]);
-      checkLines(lines, [_notWrapped.first, ..._notWrapped.skip(4)]);
+      checkLines(lines, [_kNotWrapped.first, ..._kNotWrapped.skip(4)]);
     });
 
     test('getViewLinesData - with wrapping', () {
@@ -598,7 +598,7 @@ void main() {
       );
       expect(lines.viewLineCount, 12);
       expect(getVisible(lines), List.filled(8, true));
-      checkLines(lines, _wrapped);
+      checkLines(lines, _kWrapped);
 
       lines.setHiddenAreas(const [Range(2, 1, 4, 1)]);
       expect(lines.viewLineCount, 8);
@@ -612,7 +612,7 @@ void main() {
         true,
         true,
       ]);
-      checkLines(lines, [_wrapped.first, ..._wrapped.skip(5)]);
+      checkLines(lines, [_kWrapped.first, ..._kWrapped.skip(5)]);
     });
 
     test('getViewLinesData - with wrapping and injected text', () {
@@ -636,7 +636,7 @@ void main() {
       );
       expect(lines.viewLineCount, 14);
       expect(lines.getViewLineMaxColumn(1), 24);
-      checkLines(lines, _wrappedWithInjectedText);
+      checkLines(lines, _kWrappedWithInjectedText);
 
       expect(
         [
