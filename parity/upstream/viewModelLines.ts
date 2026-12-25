@@ -1,0 +1,303 @@
+import { Event } from '../../upstream/src/vs/base/common/event.js';
+import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
+import { ICoordinatesConverter } from '../../upstream/src/vs/editor/common/coordinatesConverter.js';
+import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
+import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
+import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
+import { IModelDecoration, IModelDecorationOptions, MinimapPosition, PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
+import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent, RawContentChangedType } from '../../upstream/src/vs/editor/common/textModelEvents.js';
+import { ViewLinesChangedEvent, ViewLinesDeletedEvent, ViewLinesInsertedEvent } from '../../upstream/src/vs/editor/common/viewEvents.js';
+import { IViewModel } from '../../upstream/src/vs/editor/common/viewModel.js';
+import { IViewDecorationsCollection } from '../../upstream/src/vs/editor/common/viewModel/inlineDecorations.js';
+import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
+import { ViewModelDecorations } from '../../upstream/src/vs/editor/common/viewModel/viewModelDecorations.js';
+import { IViewModelLines, ViewModelLinesFromModelAsIs, ViewModelLinesFromProjectedModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelLines.js';
+import { computeOptions, createConfigurations, createModel, EditorOption, EditorOptions } from './cursorSetup.js';
+import { describeViewLine } from './lineProjection.js';
+import { getLinesBracketGuides } from './textModelBrackets.js';
+import { tokenizer } from './viewDecorations.js';
+
+interface Step {
+	kind: number;
+	numbers: number[];
+	texts: string[];
+	flags: number[];
+	probes: number[];
+}
+
+interface Input {
+	text: string;
+	asIs: boolean;
+	tabSize: number;
+	column: number;
+	indent: number;
+	options: Record<string, unknown>;
+	steps: Step[];
+}
+
+const affinities = [PositionAffinity.Left, PositionAffinity.Right, PositionAffinity.None, PositionAffinity.LeftOfInjectedText, PositionAffinity.RightOfInjectedText];
+
+export function viewModelLines(input: Input): unknown {
+	const registration = TokenizationRegistry.register('plaintext', tokenizer);
+	const model = createModel(input.text, createConfigurations({ brackets: [['{', '}'], ['(', ')']] }), { tabSize: input.tabSize });
+	useRuleOfLastLine(model);
+	const view = new View(model, input);
+	try {
+		return [view.describe([0, 1, 2, 3, 4, 5, 6, 7]), ...input.steps.map(step => view.perform(step))];
+	} finally {
+		view.dispose();
+		model.dispose();
+		registration.dispose();
+	}
+}
+
+/** The guide of a pair that ends below the last line that is asked for; `getLinesBracketGuides` explains it. */
+function useRuleOfLastLine(model: TextModel): void {
+	const { guides } = model;
+	const original = guides.getLinesBracketGuides.bind(guides);
+	const plain = { guides: { getLinesBracketGuides: original }, getLineCount: () => model.getLineCount() } as unknown as TextModel;
+	guides.getLinesBracketGuides = (start, end, position, options) => getLinesBracketGuides(plain, start, end, position as Position | null, options);
+}
+
+/** Applies the changes of the text as `viewModelImpl.ts` does. */
+class View {
+	private readonly factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
+	private readonly fontInfo = computeOptions({}).get(EditorOption.fontInfo);
+	private column: number;
+	private indent: number;
+	private events: unknown[] = [];
+	private decorationIds: string[] = [];
+	private readonly lines: IViewModelLines;
+	private readonly converter: ICoordinatesConverter;
+	private readonly decorations: ViewModelDecorations;
+
+	constructor(private readonly model: TextModel, private readonly input: Input) {
+		this.column = input.column;
+		this.indent = input.indent;
+		this.lines = input.asIs ? new ViewModelLinesFromModelAsIs(model) : new ViewModelLinesFromProjectedModel(
+			1, model, this.factory, this.factory, this.fontInfo, model.getOptions().tabSize,
+			this.indent % 2 === 0 ? 'simple' : 'advanced', this.column, this.indent, 'normal', false, true,
+		);
+		this.converter = this.lines.createCoordinatesConverter();
+		const configuration = { options: computeOptions(input.options), onDidChange: Event.None } as unknown as IEditorConfiguration;
+		this.decorations = new ViewModelDecorations(1, model, configuration, this.lines, this.converter);
+		model.registerViewModel(this as unknown as IViewModel);
+		model.onDidChangeDecorations(() => this.decorations.onModelDecorationsChanged());
+	}
+
+	dispose(): void {
+		this.model.unregisterViewModel(this as unknown as IViewModel);
+		this.lines.dispose();
+	}
+
+	emitContentChangeEvent(): void { }
+
+	onDidChangeContentOrInjectedText(e: InternalModelContentChangeEvent | ModelInjectedTextChangedEvent): void {
+		const isContent = e instanceof InternalModelContentChangeEvent;
+		const changes = isContent ? e.rawContentChangedEvent.changes : e.changes;
+		const versionId = isContent ? e.rawContentChangedEvent.versionId : null;
+		const computer = this.lines.createLineBreaksComputer();
+		for (const change of changes) {
+			if (change.changeType === RawContentChangedType.LinesInserted) {
+				for (let i = 0; i < change.count; i++) {
+					computer.addRequest(change.fromLineNumberPostEdit + i, null);
+				}
+			} else if (change.changeType === RawContentChangedType.LineChanged) {
+				computer.addRequest(change.lineNumberPostEdit, null);
+			}
+		}
+		const breaks = computer.finalize();
+		let next = 0;
+		for (const change of changes) {
+			switch (change.changeType) {
+				case RawContentChangedType.Flush:
+					this.lines.onModelFlushed();
+					this.decorations.reset();
+					this.events.push('flush');
+					break;
+				case RawContentChangedType.LinesDeleted:
+					this.log(this.lines.onModelLinesDeleted(versionId, change.fromLineNumber, change.toLineNumber));
+					break;
+				case RawContentChangedType.LinesInserted:
+					this.log(this.lines.onModelLinesInserted(versionId, change.fromLineNumber, change.toLineNumber, breaks.slice(next, next += change.count)));
+					break;
+				case RawContentChangedType.LineChanged: {
+					const [mappingChanged, changed, inserted, deleted] = this.lines.onModelLineChanged(versionId, change.lineNumber, breaks[next++]);
+					this.events.push(mappingChanged);
+					this.log(changed);
+					this.log(inserted);
+					this.log(deleted);
+					break;
+				}
+			}
+		}
+		if (versionId !== null) {
+			this.lines.acceptVersionId(versionId);
+		}
+		this.decorations.onLineMappingChanged();
+	}
+
+	private log(event: ViewLinesChangedEvent | ViewLinesInsertedEvent | ViewLinesDeletedEvent | null): void {
+		this.events.push(
+			event instanceof ViewLinesChangedEvent ? ['changed', event.fromLineNumber, event.count]
+				: event && [event instanceof ViewLinesInsertedEvent ? 'inserted' : 'deleted', event.fromLineNumber, event.toLineNumber]
+		);
+	}
+
+	perform({ kind, numbers, texts, flags, probes }: Step): unknown {
+		const { model, lines } = this;
+		this.events = [];
+		const pairs = Array.from({ length: numbers.length / 2 }, (_, i) => [numbers[2 * i], numbers[2 * i + 1]]);
+		const positionAt = (number: number) => model.getPositionAt(number % (model.getValueLength() + 1));
+		let changed: boolean | null = null;
+		if (kind < 5) {
+			const offsets = numbers.map(number => number % (model.getValueLength() + 1)).sort((a, b) => a - b);
+			model.pushEditOperations(null, pairs.map((_, i) => ({
+				range: Range.fromPositions(model.getPositionAt(offsets[2 * i]), model.getPositionAt(offsets[2 * i + 1])),
+				text: texts[i % texts.length],
+			})), () => null);
+		} else if (kind === 5) {
+			model.undo();
+		} else if (kind < 10) {
+			changed = lines.setHiddenAreas(pairs.map(([line, count]) => {
+				const from = 1 + line % model.getLineCount();
+				return new Range(from, 1, from + count % 4, 1);
+			}));
+			this.decorations.onLineMappingChanged();
+		} else if (kind < 13) {
+			this.decorationIds = model.deltaDecorations(this.decorationIds, pairs.map(([from, to], i) => ({
+				range: Range.fromPositions(positionAt(from), positionAt(to)),
+				options: createOptions(flags[i]),
+			})), flags[0] % 3);
+		} else if (kind === 13) {
+			this.normalizeHiddenAreas();
+			model.updateOptions({ tabSize: 1 + flags[0] % 4 });
+			changed = lines.setTabSize(model.getOptions().tabSize);
+			this.decorations.onLineMappingChanged();
+		} else if (kind === 14) {
+			this.normalizeHiddenAreas();
+			this.column = (flags[0] % 3 === 0 ? this.column : flags[0] % 14 - 1) || -1;
+			this.indent = flags[1] % 4;
+			changed = lines.setWrappingSettings(this.fontInfo, this.indent % 2 === 0 ? 'simple' : 'advanced', this.column, this.indent, 'normal', true);
+			this.decorations.onLineMappingChanged();
+		} else {
+			model.setValue(texts.join('\n'));
+		}
+		return [changed, this.events, this.describe(probes)];
+	}
+
+	private normalizeHiddenAreas(): void {
+		this.lines.setHiddenAreas(this.lines.getHiddenAreas());
+	}
+
+	describe(probes: number[]): unknown {
+		const { lines, decorations, input: { asIs } } = this;
+		const count = lines.getViewLineCount();
+		const lineAt = (probe: number) => 1 + probe % count;
+		const [from, to] = [lineAt(probes[0]), lineAt(probes[1])].sort((a, b) => a - b);
+		const needed = Array.from({ length: to - from + 1 }, (_, i) => ((probes[2] >> i % 8) & 3) !== 0);
+		const active = lineAt(probes[3]);
+		const linesRange = (from: number, to: number) => new Range(from, lines.getViewLineMinColumn(from), to, lines.getViewLineMaxColumn(to));
+		const range = linesRange(from, to);
+		const modelRange = lines.getDecorationsModelRange(range);
+		const guide = lines.getActiveIndentGuide(active, from, to);
+		const contents = [];
+		for (let line = asIs ? 1 : 0; line <= (asIs ? count : count + 1); line++) {
+			contents.push([
+				lines.getViewLineContent(line), lines.getViewLineLength(line), lines.getViewLineMinColumn(line), lines.getViewLineMaxColumn(line),
+				lines.getViewLineContinuesWithWrappedLine(line), lines.getLineIndentColumn(line),
+			]);
+		}
+		return [
+			lines.getHiddenAreas().map(String),
+			...contents,
+			lines.getViewLinesData(from, to, needed).map(data => data && describeViewLine(data)),
+			describeViewLine(lines.getViewLineData(active)),
+			lines.getViewLinesIndentGuides(from, to),
+			[guide.startLineNumber, guide.endLineNumber, guide.indent],
+			[null, new Position(active, 1 + probes[4] % lines.getViewLineMaxColumn(active))].flatMap(position => lines.getViewLinesBracketGuides(from, to, position, {
+				includeInactive: (probes[5] & 1) === 0, horizontalGuides: (probes[5] >> 1) % 3, highlightActive: (probes[5] & 8) === 0,
+			}).map(line => line.map(guide => [
+				guide.visibleColumn, guide.column, guide.className, guide.horizontalLine && [guide.horizontalLine.top, guide.horizontalLine.endColumn],
+			]))),
+			modelRange && String(modelRange),
+			[0, probes[6]].map(flags => describeModelDecorations(lines.getDecorationsInRange(
+				range, flags % 3, (flags & 4) !== 0, (flags & 8) !== 0, (flags & 48) === 16, modelRange !== null && (flags & 48) === 32,
+			))),
+			...[from, from + 1, from - 1, from + 3, from].map(first => Math.max(1, first)).map(first => [first, first + 2]).filter(([_, end]) => end <= count).map(([start, end]) =>
+				describeDecorations(decorations.getDecorationsViewportData(linesRange(start, end)))),
+			describeDecorations(decorations.getDecorationsOnLine(active)),
+			decorations.getMinimapDecorationsInRange(range).map(({ range }) => String(range)),
+			this.describeConverter(probes),
+		];
+	}
+
+	private describeConverter(probes: number[]): unknown {
+		const { model, lines, converter, input: { asIs } } = this;
+		const modelPositions = [
+			...probes.slice(0, 4).map(probe => model.getPositionAt(probe % (model.getValueLength() + 1))),
+			new Position(1, 1),
+			new Position(model.getLineCount() + 1, 3),
+		];
+		const viewPositions = probes.slice(3).map(probe => new Position(probe % (lines.getViewLineCount() + 2), Math.floor(probe / 7) % 20));
+		let lastVisible = 0;
+		for (let line = 1; line <= model.getLineCount(); line++) {
+			if (converter.modelPositionIsVisible(new Position(line, 1))) {
+				lastVisible = line;
+			}
+		}
+		return [
+			...modelPositions.map((position, index) => [
+				converter.modelPositionIsVisible(position),
+				converter.getModelLineViewLineCount(position.lineNumber),
+				...(position.lineNumber <= model.getLineCount() ? [converter.getViewLineNumberOfModelPosition(position.lineNumber, position.column)] : []),
+				...[undefined, ...affinities].map(affinity => [
+					String(converter.convertModelPositionToViewPosition(position, affinity, index % 2 === 0)),
+					...(position.lineNumber <= lastVisible ? [String(converter.convertModelPositionToViewPosition(position, affinity, false, true))] : []),
+					String(converter.convertModelRangeToViewRange(Range.fromPositions(position), affinity)),
+				]),
+				String(converter.convertModelRangeToViewRange(Range.fromPositions(modelPositions[0], position))),
+			]),
+			...viewPositions.map((position, index) => [
+				String(converter.convertViewPositionToModelPosition(position)),
+				String(converter.convertViewRangeToModelRange(Range.fromPositions(viewPositions[0], position))),
+				String(converter.validateViewPosition(position, modelPositions[index])),
+				String(converter.validateViewPosition(position, converter.convertViewPositionToModelPosition(position))),
+				String(converter.validateViewRange(Range.fromPositions(viewPositions[0], position), Range.fromPositions(modelPositions[0], modelPositions[index]))),
+				...(!asIs || model.isValidRange(Range.fromPositions(position)) ? [
+					lines.getInjectedTextAt(position)?.options.content ?? null,
+					...affinities.map(affinity => String(lines.normalizePosition(position, affinity))),
+				] : []),
+			]),
+		];
+	}
+}
+
+function createOptions(flags: number): IModelDecorationOptions {
+	const has = (bit: number) => (flags & bit) !== 0;
+	return {
+		description: String(flags),
+		isWholeLine: has(1),
+		inlineClassName: has(2) ? 'inline' : null,
+		className: has(4) ? 'squiggly-error' : null,
+		before: has(8) && has(16) ? { content: has(32) ? 'before' : 'x y', inlineClassName: has(64) ? 'injected' : null } : null,
+		after: has(8) && has(32) ? { content: 'after' } : null,
+		minimap: has(128) ? { color: '#ff0000', position: MinimapPosition.Inline } : null,
+		glyphMarginClassName: has(256) ? 'glyph' : null,
+		fontWeight: has(512) && has(1024) ? 'bold' : null,
+		beforeContentClassName: has(1024) ? 'content' : null,
+		showIfCollapsed: has(2048),
+	};
+}
+
+const describeModelDecorations = (decorations: IModelDecoration[]) =>
+	decorations.map(({ id, ownerId, range, options }) => [id.split(';').at(-1), ownerId, String(range), options.description]);
+
+function describeDecorations({ decorations, inlineDecorations, hasVariableFonts }: IViewDecorationsCollection): unknown {
+	return [
+		...decorations.map(({ range, options }) => [String(range), options.description]),
+		...inlineDecorations.map(line => line.map(({ range, inlineClassName, type }) => [String(range), inlineClassName, type])),
+		hasVariableFonts,
+	];
+}
