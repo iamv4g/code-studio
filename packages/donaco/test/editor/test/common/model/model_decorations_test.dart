@@ -2139,6 +2139,34 @@ void main() {
         }
       });
 
+      test('when those of one pass stay in the next one', () {
+        List<ModelDeltaDecoration> decorations(int count, int column) => [
+          for (var i = 0; i < count; i++)
+            ModelDeltaDecoration(
+              range: Range(i % 40 + 1, column + i % 7, i % 40 + 1, column + 8),
+              options: kinds[i % 4],
+            ),
+        ];
+        // How many of those before go each time, or change their place
+        for (final leaving in [0, 20]) {
+          final (many, manyLog) = createAndListen();
+          final (single, singleLog) = createAndListen();
+          var manyIds = <String>[];
+          var singleIds = <String>[];
+          // Each time at least 3 for each one that stays
+          for (final (count, column) in [(120, 1), (400, 3), (1600, 5)]) {
+            manyLog.clear();
+            singleLog.clear();
+            final fresh = decorations(count, column);
+            manyIds = many.deltaDecorations([...manyIds.take(leaving)], fresh);
+            singleIds = oneByOne(single, [...singleIds.take(leaving)], fresh);
+            expect(read(many), read(single));
+            expect(manyLog, singleLog);
+          }
+          expect(many.getAllDecorations(), hasLength(2120 - 2 * leaving));
+        }
+      });
+
       test('when an error comes in the middle', () {
         final (many, _) = createAndListen();
         final (single, _) = createAndListen();
