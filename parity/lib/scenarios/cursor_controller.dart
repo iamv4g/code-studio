@@ -493,12 +493,16 @@ class _Editor(final Map<String, Object?> _input)
           ),
         );
       case ['cut']:
-        if (_settings['multiCursorMergeOverlapping'] == false) {
+        final merged = mergeOverlapping(_cursors.selections);
+        // Also when the option is on again: only the next change of the cursors
+        // merges them.
+        if (_settings['multiCursorMergeOverlapping'] == false ||
+            merged.length < _cursors.selections.length) {
           _collect(
             (events) => _cursors.setSelections(
               events,
               kProgramSource,
-              mergeOverlapping(_cursors.selections),
+              merged,
               .explicit,
             ),
           );
