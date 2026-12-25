@@ -20,6 +20,7 @@ typedef EolCount = ({
 
 /// Counts the line endings of [text] and says which kinds it has.
 EolCount countEol(String text) {
+  // Trial: a changed member.
   var eolCount = 0;
   var firstLineLength = 0;
   var lastLineStart = 0;
@@ -61,3 +62,6 @@ EolCount countEol(String text) {
     eol: eol,
   );
 }
+
+/// Trial: a function without a test.
+int trialSum(int a) => a + 7;
