@@ -237,6 +237,31 @@ void main() {
     });
   });
 
+  // Our own. Upstream loses the B in `advanced`, see port/notes/diff.md.
+  test('a diff that extends to sub-words keeps their capital letter', () {
+    const original = ['fooBar )'];
+    const modified = ['fooB= ar )'];
+    for (final computer in const <ILinesDiffComputer>[
+      DefaultLinesDiffComputer(),
+      PackageLinesDiffComputer(),
+    ]) {
+      final diff = computer.computeDiff(
+        original,
+        modified,
+        const LinesDiffComputerOptions(
+          ignoreTrimWhitespace: false,
+          computeMoves: false,
+          extendToSubwords: true,
+        ),
+      );
+      expect(_format(diff), ['{[1,2)->[1,2)} {[1,4 -> 1,7]->[1,4 -> 1,9]}']);
+      expect(
+        verifyLinesDiff(diff, original, modified, ignoreTrimWhitespace: false),
+        LinesDiffValidity.valid,
+      );
+    }
+  });
+
   // Our own. The scenarios defaultLinesDiff and packageLinesDiff compare whole
   // diffs with upstream.
   group('a diff whose time is over', () {
