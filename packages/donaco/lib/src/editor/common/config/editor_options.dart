@@ -61,6 +61,32 @@ enum WrappingIndent {
   deepIndent,
 }
 
+/// How it is found out where lines are wrapped.
+enum WrappingStrategy {
+  /// Assumes that all characters are of the same width, which is fast.
+  simple,
+
+  /// Lets the view measure each line.
+  advanced,
+}
+
+/// How wide a full-width character is, as those of Chinese are.
+enum FullwidthCharacterWidth {
+  /// As in the font.
+  font,
+
+  /// Exactly two cells. A font that is not monospace has no cells.
+  twoCells,
+}
+
+/// Whether errors, warnings and the like are shown.
+enum RenderValidationDecorations {
+  /// Only while the text can be edited.
+  editable,
+  on,
+  off,
+}
+
 /// Where a line may be wrapped in a text in Chinese, Japanese or Korean.
 enum WordBreak {
   /// The default line break rule.
@@ -384,6 +410,13 @@ class const EnvironmentalOptions({
 /// of [EditorOptions] a parameter for it. Its name is the one in the settings.
 enum EditorOption<T> {
   accessibilitySupport<AccessibilitySupport>(_AccessibilitySupportOption()),
+  allowVariableLineHeights<bool>(_BoolOption(true)),
+
+  /// Takes the place of [allowVariableFonts] when a screen reader is attached.
+  allowVariableFontsInAccessibilityMode<bool>(_BoolOption(false)),
+
+  /// Whether decorations may change the font.
+  allowVariableFonts<bool>(_AllowVariableFontsOption()),
   autoClosingBrackets<EditorAutoClosingStrategy>(
     _EnumOption(.languageDefined, EditorAutoClosingStrategy.values),
   ),
@@ -407,6 +440,9 @@ enum EditorOption<T> {
   ),
   columnSelection<bool>(_BoolOption(false)),
   folding<bool>(_BoolOption(true)),
+  fullwidthCharacterWidth<FullwidthCharacterWidth>(
+    _FullwidthCharacterWidthOption(),
+  ),
   glyphMargin<bool>(_BoolOption(true)),
   lineDecorationsWidth<LineDecorationsWidth>(_LineDecorationsWidthOption()),
   lineNumbers<EditorLineNumbers>(_LineNumbersOption()),
@@ -437,6 +473,9 @@ enum EditorOption<T> {
     ),
   ),
   readOnly<bool>(_BoolOption(false)),
+  renderValidationDecorations<RenderValidationDecorations>(
+    _EnumOption(.editable, RenderValidationDecorations.values),
+  ),
   scrollbar<EditorScrollbarOptions>(
     _ObjectOption(
       EditorScrollbarOptions(),
@@ -501,6 +540,8 @@ enum EditorOption<T> {
   /// Whether a line is wrapped behind the characters `\n` inside of it, as they
   /// stand in a text between quotes.
   wrapOnEscapedLineFeeds<bool>(_BoolOption(false)),
+  wrappingIndent<WrappingIndent>(_WrappingIndentOption()),
+  wrappingStrategy<WrappingStrategy>(_WrappingStrategyOption()),
 
   // They come from the environment. One that also reads other options has to be
   // declared after them.
@@ -684,6 +725,56 @@ class const _AccessibilitySupportOption()
 }
 
 final _characters = RegExp(r'^(\d+(?:\.\d+)?)ch$');
+
+class const _AllowVariableFontsOption() extends _BoolOption {
+  this : super(true);
+
+  @override
+  bool compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    bool value,
+  ) => env.accessibilitySupport == .enabled
+      ? options.get(.allowVariableFontsInAccessibilityMode)
+      : value;
+}
+
+class const _FullwidthCharacterWidthOption()
+    extends _EnumOption<FullwidthCharacterWidth> {
+  this : super(.font, FullwidthCharacterWidth.values);
+
+  @override
+  FullwidthCharacterWidth compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    FullwidthCharacterWidth value,
+  ) => env.fontInfo.isMonospace ? value : .font;
+}
+
+// With a screen reader the lines have to be wrapped as in its text field, which
+// does it in its own way and indents nothing.
+
+class const _WrappingIndentOption() extends _EnumOption<WrappingIndent> {
+  this : super(.same, WrappingIndent.values);
+
+  @override
+  WrappingIndent compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    WrappingIndent value,
+  ) => options.get(.accessibilitySupport) == .enabled ? .none : value;
+}
+
+class const _WrappingStrategyOption() extends _EnumOption<WrappingStrategy> {
+  this : super(.simple, WrappingStrategy.values);
+
+  @override
+  WrappingStrategy compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    WrappingStrategy value,
+  ) => options.get(.accessibilitySupport) == .enabled ? .advanced : value;
+}
 
 class const _LineDecorationsWidthOption()
     extends _OptionDefinition<LineDecorationsWidth> {
