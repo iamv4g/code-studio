@@ -1006,6 +1006,35 @@ void main() {
       );
     });
 
+    test('there is no good place for a break before the first character', () {
+      // The injected text without characters fills the line, and `(` stands where
+      // a break would be good.
+      expect(
+        wrap(
+          factory('(', ''),
+          '(bc',
+          2,
+          injectedTexts: [injected(1, '', 2)],
+        )?.breakOffsets,
+        [1, 3],
+      );
+    });
+
+    test(
+      'a tab in fixed-width injected text ends at a multiple of the tab size',
+      () {
+        final data = wrap(
+          factory('', ''),
+          'xxyy',
+          5,
+          injectedTexts: [injected(3, 'a\tb', 1)],
+        );
+        // Columns: xx to 2, a to 3, the tab to 4, b to 5, y to 6 and 7
+        expect(data?.breakOffsets, [6, 7]);
+        expect(data?.breakOffsetsVisibleColumn, [6, 7]);
+      },
+    );
+
     test('a line that is not wrapped keeps its injected text', () {
       for (final (text, width) in [('abc', -1), ('', 5), ('abc', 80)]) {
         final data = wrap(

@@ -77,9 +77,9 @@ class LineBreaksScenario extends Scenario {
                 for (var i = rng.below(4); i > 0; i--)
                   [
                     _offset(rng, text),
-                    const ['', 'x', 'ab c', ' ', '\u00a0', '漢', '\t'][rng.below(
-                      7,
-                    )],
+                    const [
+                      ...['', 'x', 'ab c', ' ', '\u00a0', '漢', '\t', 'a\tb'],
+                    ][rng.below(8)],
                     const [null, 0, 0.5, 0.75, 1, 3][rng.below(6)],
                   ],
             ],

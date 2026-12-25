@@ -3,7 +3,6 @@ import '../core/range.dart';
 import '../model.dart';
 import '../model/text_model.dart';
 import '../model_line_projection_data.dart';
-import '../text_model_events.dart';
 import '../view_model.dart';
 import 'inline_decorations.dart';
 
@@ -128,6 +127,19 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
   String _getIndent(int outputLineIndex) =>
       ' ' * _data.getMinOutputOffset(outputLineIndex);
 
+  String _withInjectedText(String text) {
+    final result = StringBuffer();
+    var end = 0;
+    for (final LineInjection(:offset, :options) in _data.injections) {
+      result
+        ..write(text.substring(end, offset))
+        ..write(options.content);
+      end = offset;
+    }
+    result.write(text.substring(end));
+    return result.toString();
+  }
+
   @override
   String getViewLineContent(
     ITextModel model,
@@ -140,19 +152,8 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
         ? model.getValueInRange(
             Range(modelLineNumber, start + 1, modelLineNumber, end + 1),
           )
-        : LineInjectedText.applyInjectedText(
-            model.getLineContent(modelLineNumber),
-            [
-              for (final LineInjection(:offset, :options) in _data.injections)
-                LineInjectedText(
-                  ownerId: 0,
-                  lineNumber: modelLineNumber,
-                  column: offset + 1,
-                  options: options,
-                  order: 0,
-                ),
-            ],
-          ).substring(start, end);
+        : _withInjectedText(model.getLineContent(modelLineNumber))
+              .substring(start, end);
     return '${_getIndent(outputLineIndex)}$content';
   }
 
