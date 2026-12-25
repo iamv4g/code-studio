@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../../../base/common/char_code.dart';
 import '../../../base/common/platform.dart';
 import '../../../base/common/strings.dart';
@@ -661,10 +663,78 @@ const _kLettersWithTwoForms =
     'ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọ'
     'ỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ';
 
+/// Finds the first of some [characters], each of one code unit.
+///
+/// It keeps the next place of each, so that one that is rare is not searched
+/// for again after each place of a frequent one.
+class FirstOfCharacters(final List<String> characters) {
+  // No text is so long. A larger number is slower with dart2js.
+  static const _none = 0x3fffffff;
+
+  /// How far the first search in a text looks at first.
+  static const _nearLength = 1024;
+
+  String _text = '';
+  int _start = 0;
+
+  /// The next place of each of the [characters] in [_text], or [_none]. It is
+  /// not known if it is before the last start.
+  final List<int> _places = .filled(characters.length, _none);
+
+  /// The first place from [start] on, or null.
+  int? firstIndexIn(String text, int start) {
+    if (start > text.length) {
+      return null;
+    }
+    if (start < _start || text != _text) {
+      if (_beginWith(text, start) case final near?) {
+        return near;
+      }
+    }
+    _start = start;
+    var first = _none;
+    // With `indexed` and `min` a match takes 1.4 times as long with dart2js.
+    for (var i = 0; i < _places.length; i++) {
+      var place = _places[i];
+      if (place < start) {
+        place = text.indexOf(characters[i], start);
+        if (place < 0) {
+          place = _none;
+        }
+        _places[i] = place;
+      }
+      if (place < first) {
+        first = place;
+      }
+    }
+    return first == _none ? null : first;
+  }
+
+  /// Forgets the places, and looks for the first one near [start].
+  ///
+  /// Who only wants the next match does not wait until a character that is
+  /// missing was searched for in all of a long text.
+  int? _beginWith(String text, int start) {
+    _text = text;
+    _start = start;
+    _places.fillRange(0, _places.length, -1);
+    final end = start + _nearLength;
+    if (end >= text.length) {
+      return null;
+    }
+    final part = text.substring(start, end);
+    final near = [
+      for (final character in characters)
+        if (part.indexOf(character) case final place when place >= 0) place,
+    ].minOrNull;
+    return near == null ? null : start + near;
+  }
+}
+
 /// Finds a single character, or one of its other forms.
 ///
-/// On the VM a [RegExp] takes about ten times as long for it, and a find box
-/// searches for a single character after the first key.
+/// A [RegExp] takes about ten times as long for it on the VM, and longer on the
+/// web too. A find box searches for a single character after the first key.
 class _CharacterSearch(
   final int _form,
   final int _secondForm,
@@ -678,10 +748,6 @@ class _CharacterSearch(
   /// Returns null if [regex], which has this [pattern], is not a single
   /// character whose forms are known.
   static _CharacterSearch? of(RegExp regex, String pattern) {
-    // The expression is the faster way with dart2js.
-    if (kIsDart2js) {
-      return null;
-    }
     // Most patterns are longer, and this is asked for each search.
     final char = switch (pattern.length) {
       1 => pattern.codeUnitAt(0),
@@ -718,8 +784,21 @@ class _CharacterSearch(
     });
   }
 
+  /// With dart2js the loop of [firstIndexIn] takes up to 86 times as long as
+  /// this. On the VM `indexOf` is such a loop too, and would go through the text
+  /// once for each form.
+  final FirstOfCharacters? _forms = kIsDart2js
+      ? FirstOfCharacters([
+          for (final form in {_form, _secondForm, _thirdForm})
+            .fromCharCode(form),
+        ])
+      : null;
+
   /// The first place from [start] on, or null.
   int? firstIndexIn(String text, int start) {
+    if (_forms case final forms?) {
+      return forms.firstIndexIn(text, start);
+    }
     for (var i = start; i < text.length; i++) {
       final char = text.codeUnitAt(i);
       if (char == _form || char == _secondForm || char == _thirdForm) {
@@ -728,6 +807,31 @@ class _CharacterSearch(
     }
     return null;
   }
+}
+
+/// The match of a single character.
+class _CharacterMatch(@override final String input, @override final int start)
+    implements Match {
+  @override
+  int get end => start + 1;
+
+  @override
+  Pattern get pattern => input[start];
+
+  @override
+  int get groupCount => 0;
+
+  @override
+  String? group(int group) =>
+      group == 0 ? input[start] : throw RangeError.value(group);
+
+  @override
+  String? operator [](int group) => this.group(group);
+
+  @override
+  List<String?> groups(List<int> groupIndices) => [
+    for (final index in groupIndices) group(index),
+  ];
 }
 
 /// Finds one match after the other, only whole words if there are
@@ -768,12 +872,8 @@ class Searcher(
   }
 
   /// The matches in [text] from [start] on.
-  Iterable<Match> matchesIn(String text, [int start = 0]) sync* {
-    reset(start);
-    for (var match = next(text); match != null; match = next(text)) {
-      yield match;
-    }
-  }
+  Iterable<Match> matchesIn(String text, [int start = 0]) =>
+      _Matches(this, text, start);
 
   Match? next(String text) {
     final character = _character;
@@ -800,7 +900,7 @@ class Searcher(
       final wordSeparators = this.wordSeparators;
       if (wordSeparators == null ||
           isValidMatch(wordSeparators, text, start, 1)) {
-        return text[start].matchAsPrefix(text, start);
+        return _CharacterMatch(text, start);
       }
     }
     return null;
@@ -845,5 +945,40 @@ class Searcher(
       }
     }
     return null;
+  }
+}
+
+/// Not made with `sync*`, which takes a tenth of the time of a search for a
+/// letter with dart2js.
+class _Matches(final Searcher _searcher, final String _text, final int _start)
+    extends Iterable<Match> {
+  @override
+  Iterator<Match> get iterator {
+    _searcher.reset(_start);
+    return _MatchIterator(_searcher, _text);
+  }
+}
+
+class _MatchIterator(final Searcher _searcher, final String _text)
+    implements Iterator<Match> {
+  Match? _current;
+  bool _isAtEnd = false;
+
+  @override
+  Match get current => _current!;
+
+  @override
+  bool moveNext() {
+    // The searcher begins again after the last match.
+    if (_isAtEnd) {
+      return false;
+    }
+    final next = _searcher.next(_text);
+    _current = next;
+    if (next == null) {
+      _isAtEnd = true;
+      return false;
+    }
+    return true;
   }
 }
