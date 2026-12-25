@@ -450,7 +450,7 @@ src/vs/editor/common/languages.ts	FoldingContext	omitted		It has no members.
 src/vs/editor/common/languages.ts	FoldingRangeProvider	contract	IFoldingRangeProvider	All providers are contracts, as upstream has them for extensions. What is optional is in FoldingRangeProviderDefaults.
 src/vs/editor/common/languages.ts	FoldingRange	value	FoldingRange	
 src/vs/editor/common/languages.ts	Command	value	Command	
-src/vs/editor/common/languages.ts	CodeLens	value	CodeLens	Only data. The editor writes its two members, as upstream.
+src/vs/editor/common/languages.ts	CodeLens	value	CodeLens	Only data. The editor writes range and command, as upstream. The third member, id, has no reader in the editor and is left out.
 src/vs/editor/common/languages.ts	CodeLensList	value	CodeLensList	A value with a dispose that does nothing. A provider that has something to free extends it.
 src/vs/editor/common/languages.ts	CodeLensProvider	contract	ICodeLensProvider	All providers are contracts, as upstream has them for extensions. What is optional is in CodeLensProviderDefaults.
 src/vs/editor/common/languages.ts	InlayHintLabelPart	value	InlayHintLabelPart	
