@@ -42,6 +42,7 @@ import { path } from './path.js';
 import { pieceTree } from './pieceTree.js';
 import { pieceTreeSearch } from './pieceTreeSearch.js';
 import { position } from './position.js';
+import { projectionData } from './projectionData.js';
 import { range } from './range.js';
 import { rangeMapping } from './rangeMapping.js';
 import { rect } from './rect.js';
@@ -63,6 +64,8 @@ import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
 import { uri } from './uri.js';
+import { viewDecorations } from './viewDecorations.js';
+import { glyphLanes, overviewZones } from './viewMargins.js';
 import { words } from './words.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
@@ -101,6 +104,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	languageRegistry,
 	languageSupports,
 	lifecycle,
+	glyphLanes,
 	lineEdit,
 	lineRange,
 	lineTokens,
@@ -114,7 +118,9 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	path,
 	pieceTree,
 	pieceTreeSearch,
+	overviewZones,
 	position,
+	projectionData,
 	range,
 	rangeMapping,
 	rangePriorityQueue,
@@ -143,6 +149,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	undoRedo,
 	unicode,
 	uri,
+	viewDecorations,
 	words,
 };
 

@@ -301,3 +301,9 @@ To find the Dart form of an upstream call:
 | `CoreEditingCommands.DeleteLeft.runCoreEditingCommand(editor, viewModel, args)` | `CoreEditingCommands.deleteLeft.execute(editor, null)` |
 | `new ViewRevealRangeRequestEvent(source, minimal, range, selections, ...)` | `ViewRevealRangeRequestEvent`, or `ViewRevealSelectionsRequestEvent` for selections |
 | `helper.getInverseEditOperations()`, `command.insertsAutoWhitespace?` | `helper.inverseEditOperations`, `command.insertsAutoWhitespace`, never null |
+| `new LinePart(end, type, metadata, containsRTL)`, `LinePartMetadata.PSEUDO_AFTER` | `LinePart(end, type, metadata, containsRtl: ...)`, `LinePartMetadata.pseudoAfter` |
+| `isModelDecorationVisible(model, decoration)`, `isModelDecorationInComment`, `isModelDecorationInString` | `decoration.isVisibleIn(model)`, `isInComment`, `isInString` |
+| `LineDecorationsNormalizer.normalize(text, decorations)`, `LineDecoration.compare(a, b)` | `normalizeLineDecorations(text, decorations)`, `a.compareTo(b)` |
+| `new InjectedTextInlineDecorationsComputer(context).getInlineDecorations(line)` | `data.getInlineDecorations(baseViewLineNumber)` on `ModelLineProjectionData` |
+| `data.injectionOffsets`, `data.injectionOptions` | `data.injections`, a list of `LineInjection` |
+| `manager.setPixelRatio(ratio)`, `manager.getId2Color()[id]` | `manager.pixelRatio = ratio`, `manager.getColor(id)` |
