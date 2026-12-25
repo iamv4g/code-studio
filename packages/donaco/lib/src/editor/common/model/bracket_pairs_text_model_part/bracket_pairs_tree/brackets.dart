@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import '../../../../../base/common/char_code.dart';
 import '../../../languages/language_configuration_registry.dart';
 import '../../../languages/supports/language_brackets_configuration.dart';
 import 'ast.dart';
@@ -85,6 +88,31 @@ class BracketTokens._(final Map<String, BracketToken> _tokens) {
     return result;
   }
 
+  /// Has 1 for a line feed and for each sign of ASCII that starts a bracket,
+  /// and 0 for the others.
+  late final Uint8List _stops = () {
+    final tokensBySign = _tokensBySign!;
+    return Uint8List.fromList([
+      for (var sign = 0; sign < 128; sign++)
+        sign == CharCode.lineFeed || tokensBySign[sign] != null ? 1 : 0,
+    ]);
+  }();
+
+  /// The first offset in [text] from [start] on and before [end] with a line
+  /// feed or with a sign that may start a bracket, or [end] if there is none.
+  ///
+  /// Only for brackets that [hasOnlySigns].
+  int findStop(String text, int start, int end) {
+    final stops = _stops;
+    for (var i = start; i < end; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit < 128 && stops[unit] == 1) {
+        return i;
+      }
+    }
+    return end;
+  }
+
   /// Whether [getTokenAt] finds all that [regExp] finds, which is much faster.
   bool get hasOnlySigns => _tokensBySign != null;
 
@@ -96,7 +124,9 @@ class BracketTokens._(final Map<String, BracketToken> _tokens) {
     if (tokens == null) {
       return null;
     }
-    for (final token in tokens) {
+    // An index, because this runs for each bracket of a text.
+    for (var i = 0; i < tokens.length; i++) {
+      final token = tokens[i];
       final length = token.length.columnCount;
       if (length == 1 ||
           offset + length <= end &&

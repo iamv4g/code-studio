@@ -43,16 +43,60 @@ class _Parser(
       : NodeReader(oldNode);
   final _positionMapper = BeforeEditPositionMapper(edits);
 
+  /// The nodes of all lists around the current place, if there is no old tree.
+  ///
+  /// Those from [_itemCount] on are left from lists that have ended.
+  final _items = <AstNode>[];
+  int _itemCount = 0;
+
   /// [depth] is the number of brackets around the list.
-  AstNode? _parseList(SmallImmutableSet openedBracketIds, int depth) {
+  AstNode? _parseList(SmallImmutableSet openedBracketIds, int depth) =>
+      switch (_oldNodeReader) {
+        final reader? => _parseListWithCache(reader, openedBracketIds, depth),
+        null => _parseNewList(openedBracketIds, depth),
+      };
+
+  /// All items are created from scratch, so that they have the same height.
+  AstNode? _parseNewList(SmallImmutableSet openedBracketIds, int depth) {
+    final start = _itemCount;
+    while (!_isAtEndOfList(openedBracketIds)) {
+      final child = _parseChild(openedBracketIds, depth);
+      if (_itemCount == _items.length) {
+        _items.add(child);
+      } else {
+        _items[_itemCount] = child;
+      }
+      _itemCount++;
+    }
+    final result = concat23TreesOfSameHeight(
+      _items,
+      start: start,
+      end: _itemCount,
+      createImmutableLists: _createImmutableLists,
+    );
+    _itemCount = start;
+    return result;
+  }
+
+  bool _isAtEndOfList(SmallImmutableSet openedBracketIds) =>
+      switch (_tokenizer.peek()) {
+        null => true,
+        ClosingBracketToken(:final bracketIds) => bracketIds.intersects(
+          openedBracketIds,
+        ),
+        _ => false,
+      };
+
+  AstNode? _parseListWithCache(
+    NodeReader oldNodeReader,
+    SmallImmutableSet openedBracketIds,
+    int depth,
+  ) {
     final items = <AstNode>[];
     while (true) {
-      var child = _tryReadChildFromCache(openedBracketIds);
+      var child = _tryReadChildFromCache(oldNodeReader, openedBracketIds);
       if (child == null) {
-        final token = _tokenizer.peek();
-        if (token == null ||
-            (token is ClosingBracketToken &&
-                token.bracketIds.intersects(openedBracketIds))) {
+        if (_isAtEndOfList(openedBracketIds)) {
           break;
         }
         child = _parseChild(openedBracketIds, depth);
@@ -63,22 +107,13 @@ class _Parser(
       }
       items.add(child);
     }
-
-    // When there is no oldNodeReader, all items are created from scratch and
-    // must have the same height.
-    return _oldNodeReader != null
-        ? concat23Trees(items)
-        : concat23TreesOfSameHeight(
-            items,
-            createImmutableLists: _createImmutableLists,
-          );
+    return concat23Trees(items);
   }
 
-  AstNode? _tryReadChildFromCache(SmallImmutableSet openedBracketIds) {
-    final oldNodeReader = _oldNodeReader;
-    if (oldNodeReader == null) {
-      return null;
-    }
+  AstNode? _tryReadChildFromCache(
+    NodeReader oldNodeReader,
+    SmallImmutableSet openedBracketIds,
+  ) {
     final maxCacheableLength = _positionMapper.getDistanceToNextChange(
       _tokenizer.offset,
     );

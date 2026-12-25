@@ -152,6 +152,27 @@ void main() {
       expect(concat23TreesOfSameHeight([]), isNull);
     });
 
+    test('takes only the part of a list that it is given', () {
+      for (var count = 0; count <= 9; count++) {
+        final items = <AstNode>[
+          for (var i = 0; i < count + 4; i++) TextAstNode(Length(0, i + 1)),
+        ];
+        final result = concat23TreesOfSameHeight(
+          [...items],
+          start: 3,
+          end: 3 + count,
+        );
+        expect(result == null ? <int>[] : check(result), [
+          for (var i = 0; i < count; i++) i + 4,
+        ]);
+
+        final changed = [...items];
+        concat23TreesOfSameHeight(changed, start: 3, end: 3 + count);
+        expect(changed.take(3), items.take(3));
+        expect(changed.last, same(items.last));
+      }
+    });
+
     test('does not change immutable lists', () {
       TextAstNode text() => TextAstNode(const Length(0, 1));
       final tree =
