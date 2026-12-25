@@ -72,11 +72,77 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ## Measurements
 
-2026-12-24, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. Each table is from the state after the last change of its subject.
+2026-12-25, `506afdf`, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn, load 2.2 to 3.2, unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. All tables are from one session, one benchmark after the other.
+
+The runs of a row differ by up to 5%, with these exceptions. Upstream: up to 25% in the rows of `user_actions` with 100000 lines that type or show a page, and in 100000 lines of `brackets_and_guides` 83% for "type and delete a character" and 43% for "type, delete and read the brackets". On the web: up to 20% in single rows, and 34% in "down and up" with one cursor.
+
+### Whole actions
+
+`user_actions`: what a user does, from the key to all that a view of 50 lines reads afterwards. That are the tokens and the text of the line, or of all lines for a new page, the decorations with the colors of the brackets, the partner of the bracket at the cursor and the guides of the indentation. The painting is not part of it. A block of ten lines has four levels of brackets, comments and texts. The rows that type, paste, delete and replace take everything back at the end and show the text again. Opening starts from the text in chunks, and needs the tokens of the first page only; the tree of the brackets then comes from the whole text without tokens. "Get all tokens" has the time of the tokenizer of the benchmark in it.
+
+In a line of 100000 characters the tokenizer gives a single token, as VS Code does from 20000 on, so that it has no brackets to show. Of a line of 1000000 characters there is no row: Enter in it did not end within a minute, in upstream either.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: open and show the start | 120870.9 | 131517.7 | 182554.8 | 1.09 | 1.51 |
+| 100 lines: get all tokens and the brackets | 136174.8 | 158047.6 | 192465.0 | 1.16 | 1.41 |
+| 100 lines: type a letter | 52696.9 | 30120.0 | 69823.7 | 0.57 | 1.33 |
+| 100 lines: type a pair | 74458.8 | 40131.4 | 102492.6 | 0.54 | 1.38 |
+| 100 lines: Enter and a letter | 76304.1 | 42248.6 | 85922.6 | 0.55 | 1.13 |
+| 100 lines: delete a character | 41113.1 | 23805.6 | 61047.9 | 0.58 | 1.48 |
+| 100 lines: undo and redo a step | 41478.4 | 23811.9 | 60357.1 | 0.57 | 1.46 |
+| 100 lines: paste 100 lines and undo | 888533.6 | 244536.6 | 416771.4 | 0.28 | 0.47 |
+| 100 lines: delete 50 lines and undo | 674594.3 | 140629.1 | 263100.0 | 0.21 | 0.39 |
+| 100 lines: show another page | 27785.3 | 17977.7 | 42858.8 | 0.65 | 1.54 |
+| 100 lines: find the next match | 1418.3 | 1169.5 | 1094.1 | 0.82 | 0.77 |
+| 100 lines: find a text and mark the matches | 4467.8 | 11221.6 | 8654.6 | 2.51 | 1.94 |
+| 100 lines: type a letter beside marked matches | 53223.4 | 30830.6 | 70128.6 | 0.58 | 1.32 |
+| 100 lines: replace all matches and undo | 315743.5 | 169943.2 | 308568.4 | 0.54 | 0.98 |
+| 100000 lines: open and show the start | 55993333.0 | 74619000.0 | 85796000.0 | 1.33 | 1.53 |
+| 100000 lines: get all tokens and the brackets | 139557208.0 | 167545000.0 | 171607000.0 | 1.20 | 1.23 |
+| 100000 lines: type a letter | 77069.2 | 33983.0 | 78126.5 | 0.44 | 1.01 |
+| 100000 lines: type a pair | 105217.9 | 45843.1 | 113975.6 | 0.44 | 1.08 |
+| 100000 lines: Enter and a letter | 226678.5 | 47730.6 | 96878.4 | 0.21 | 0.43 |
+| 100000 lines: delete a character | 62031.1 | 28121.7 | 69638.1 | 0.45 | 1.12 |
+| 100000 lines: undo and redo a step | 98249.3 | 27480.5 | 67507.1 | 0.28 | 0.69 |
+| 100000 lines: paste 100 lines and undo | 1006421.1 | 255182.6 | 451492.3 | 0.25 | 0.45 |
+| 100000 lines: paste 10000 lines and undo | 19713146.0 | 20772000.0 | 32628000.0 | 1.05 | 1.66 |
+| 100000 lines: delete 50 lines and undo | 761185.1 | 154984.2 | 299373.7 | 0.20 | 0.39 |
+| 100000 lines: show another page | 53083.0 | 20589.4 | 50848.4 | 0.39 | 0.96 |
+| 100000 lines: find the next match | 1648.4 | 1346.0 | 1274.9 | 0.82 | 0.77 |
+| 100000 lines: find a text and mark the matches | 8767635.5 | 11422666.7 | 10389666.7 | 1.30 | 1.19 |
+| 100000 lines: type a letter beside marked matches | 80851.6 | 35385.7 | 81477.8 | 0.44 | 1.01 |
+| 100000 lines: replace all matches and undo | 312701167.0 | 382496000.0 | 632611000.0 | 1.22 | 2.02 |
+| 100000 lines with Vietnamese: open and show the start | 61259750.0 | 85642000.0 | 97157000.0 | 1.40 | 1.59 |
+| 100000 lines with Vietnamese: get all tokens and the brackets | 140163916.0 | 176151000.0 | 174367000.0 | 1.26 | 1.24 |
+| 100000 lines with Vietnamese: type a letter | 76753.6 | 37461.3 | 78509.4 | 0.49 | 1.02 |
+| 100000 lines with Vietnamese: type a pair | 106955.7 | 50584.7 | 116170.8 | 0.47 | 1.09 |
+| 100000 lines with Vietnamese: Enter and a letter | 229054.9 | 51774.3 | 98099.3 | 0.23 | 0.43 |
+| 100000 lines with Vietnamese: delete a character | 62540.8 | 31135.4 | 71221.4 | 0.50 | 1.14 |
+| 100000 lines with Vietnamese: undo and redo a step | 94124.7 | 30477.2 | 69378.6 | 0.32 | 0.74 |
+| 100000 lines with Vietnamese: paste 100 lines and undo | 988260.7 | 259097.3 | 457815.4 | 0.26 | 0.46 |
+| 100000 lines with Vietnamese: paste 10000 lines and undo | 19657125.0 | 20815000.0 | 33276000.0 | 1.06 | 1.69 |
+| 100000 lines with Vietnamese: delete 50 lines and undo | 970310.8 | 166494.4 | 306958.8 | 0.17 | 0.32 |
+| 100000 lines with Vietnamese: show another page | 41798.1 | 25187.0 | 54359.8 | 0.60 | 1.30 |
+| 100000 lines with Vietnamese: find the next match | 1725.4 | 1207.4 | 1276.5 | 0.70 | 0.74 |
+| 100000 lines with Vietnamese: find a text and mark the matches | 8528239.8 | 10001000.0 | 10614666.7 | 1.17 | 1.24 |
+| 100000 lines with Vietnamese: type a letter beside marked matches | 68237.5 | 38615.8 | 84225.0 | 0.57 | 1.23 |
+| 100000 lines with Vietnamese: replace all matches and undo | 316419167.0 | 396990000.0 | 639140000.0 | 1.25 | 2.02 |
+| a line of 100000 characters: open and show the start | 249490.2 | 185264.2 | 298645.2 | 0.74 | 1.20 |
+| a line of 100000 characters: get all tokens and the brackets | 1385.0 | 1532.8 | 3170.4 | 1.11 | 2.29 |
+| a line of 100000 characters: type a letter | 769844.9 | 2317625.0 | 401382.4 | 3.01 | 0.52 |
+| a line of 100000 characters: type a pair | 767651.0 | 2340071.4 | 401277.8 | 3.05 | 0.52 |
+| a line of 100000 characters: Enter and a letter | 74999573.0 | 176750000.0 | 37529250.0 | 2.36 | 0.50 |
+| a line of 100000 characters: delete a character | 13730.9 | 40300.0 | 17196.6 | 2.93 | 1.25 |
+| a line of 100000 characters: undo and redo a step | 18482.2 | 69145.5 | 14827.3 | 3.74 | 0.80 |
+| a line of 100000 characters: find the next match | 638.6 | 19570.2 | 784.4 | 30.65 | 1.23 |
+| a line of 100000 characters: find a text and mark the matches | 552870.4 | 1096714.3 | 876470.6 | 1.98 | 1.59 |
+| a line of 100000 characters: type a letter beside marked matches | 971535.2 | 2530083.3 | 759525.0 | 2.60 | 0.78 |
+| a line of 100000 characters: replace all matches and undo | 3405759.2 | 3665777.8 | 12342333.3 | 1.08 | 3.62 |
 
 ### Text buffer, before the change of the change buffer
 
-`text_buffer`, load 3.24 before and 3.15 after, spread up to 10%.
+2026-12-24, `text_buffer`, load 3.24 before and 3.15 after, spread up to 10%.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
@@ -104,274 +170,274 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 
 ### Text buffer
 
-`text_buffer`, 5 runs in turn, load 2.30 before and 3.14 after, spread up to 17%.
+`text_buffer`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| type 100000 characters and read | 2997.9 | 476.1 | 365.0 | 0.16 | 0.12 |
-| 100 lines: open, for each line | 92.5 | 86.9 | 95.0 | 0.94 | 1.03 |
-| 100 lines: type in one place | 277.9 | 293.2 | 232.2 | 1.06 | 0.84 |
-| 100 lines: type and read the line | 609.2 | 606.6 | 649.1 | 1.00 | 1.07 |
-| 100 lines: edit in scattered places | 623.3 | 679.3 | 577.6 | 1.09 | 0.93 |
-| 100 lines: read all lines | 79.9 | 307.0 | 145.1 | 3.84 | 1.82 |
-| 100 lines: read all characters | 222.6 | 352.9 | 286.0 | 1.59 | 1.28 |
-| 100 lines: read scattered lines | 112.4 | 311.3 | 150.7 | 2.77 | 1.34 |
-| 100 lines: read the edited lines | 116.4 | 319.7 | 156.6 | 2.75 | 1.35 |
-| 100 lines: read scattered characters | 253.6 | 348.6 | 283.3 | 1.37 | 1.12 |
-| 100 lines: offset to position and back | 92.3 | 94.9 | 92.1 | 1.03 | 1.00 |
-| 100000 lines: open, for each line | 119.5 | 91.1 | 128.6 | 0.76 | 1.08 |
-| 100000 lines: type in one place | 329.7 | 340.0 | 277.8 | 1.03 | 0.84 |
-| 100000 lines: type and read the line | 705.1 | 707.9 | 733.2 | 1.00 | 1.04 |
-| 100000 lines: edit in scattered places | 916.6 | 824.5 | 729.2 | 0.90 | 0.80 |
-| 100000 lines: read all lines | 33.3 | 52.5 | 41.0 | 1.58 | 1.23 |
-| 100000 lines: read all characters | 121.5 | 91.3 | 128.3 | 0.75 | 1.06 |
-| 100000 lines: read scattered lines | 187.7 | 122.0 | 108.5 | 0.65 | 0.58 |
-| 100000 lines: read the edited lines | 184.5 | 293.0 | 165.8 | 1.59 | 0.90 |
-| 100000 lines: read scattered characters | 278.1 | 163.8 | 196.9 | 0.59 | 0.71 |
-| 100000 lines: offset to position and back | 245.4 | 171.8 | 165.4 | 0.70 | 0.67 |
+| type 100000 characters and read | 2993.1 | 356.4 | 349.4 | 0.12 | 0.12 |
+| 100 lines: open, for each line | 91.9 | 86.6 | 95.5 | 0.94 | 1.04 |
+| 100 lines: type in one place | 277.7 | 179.4 | 196.5 | 0.65 | 0.71 |
+| 100 lines: type and read the line | 604.4 | 491.7 | 613.2 | 0.81 | 1.01 |
+| 100 lines: edit in scattered places | 616.1 | 553.8 | 544.9 | 0.90 | 0.88 |
+| 100 lines: read all lines | 79.4 | 306.6 | 150.6 | 3.86 | 1.90 |
+| 100 lines: read all characters | 222.7 | 355.4 | 289.4 | 1.60 | 1.30 |
+| 100 lines: read scattered lines | 110.8 | 312.4 | 153.4 | 2.82 | 1.38 |
+| 100 lines: read the edited lines | 114.8 | 319.8 | 159.4 | 2.79 | 1.39 |
+| 100 lines: read scattered characters | 250.8 | 350.2 | 285.8 | 1.40 | 1.14 |
+| 100 lines: offset to position and back | 97.1 | 95.3 | 93.7 | 0.98 | 0.96 |
+| 100000 lines: open, for each line | 119.2 | 90.8 | 128.1 | 0.76 | 1.07 |
+| 100000 lines: type in one place | 325.7 | 224.6 | 237.5 | 0.69 | 0.73 |
+| 100000 lines: type and read the line | 697.8 | 588.4 | 693.6 | 0.84 | 0.99 |
+| 100000 lines: edit in scattered places | 938.9 | 693.8 | 687.8 | 0.74 | 0.73 |
+| 100000 lines: read all lines | 33.3 | 52.4 | 39.5 | 1.57 | 1.19 |
+| 100000 lines: read all characters | 120.1 | 92.1 | 125.9 | 0.77 | 1.05 |
+| 100000 lines: read scattered lines | 184.6 | 121.9 | 106.5 | 0.66 | 0.58 |
+| 100000 lines: read the edited lines | 183.3 | 295.5 | 165.4 | 1.61 | 0.90 |
+| 100000 lines: read scattered characters | 273.9 | 163.4 | 196.1 | 0.60 | 0.72 |
+| 100000 lines: offset to position and back | 244.2 | 171.9 | 172.1 | 0.70 | 0.70 |
 
 ### Disposables and events
 
-`disposables`, 5 runs in turn, load 4.85 before and 8.16 after, spread up to 9%.
+`disposables`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| store with 2: add all and dispose | 37.0 | 41.7 | 35.7 | 1.13 | 0.96 |
-| store with 2: delete one and add it | 28.9 | 27.4 | 30.0 | 0.95 | 1.04 |
-| map with 2: set all and clear | 38.6 | 68.5 | 98.9 | 1.77 | 2.56 |
-| store with 100: add all and dispose | 31.0 | 47.0 | 38.0 | 1.52 | 1.23 |
-| store with 100: delete one and add it | 37.1 | 59.2 | 51.2 | 1.60 | 1.38 |
-| map with 100: set all and clear | 34.0 | 67.5 | 44.6 | 1.99 | 1.31 |
-| store with 10000: add all and dispose | 42.8 | 66.0 | 44.1 | 1.54 | 1.03 |
-| store with 10000: delete one and add it | 77.4 | 84.8 | 64.0 | 1.10 | 0.83 |
-| map with 10000: set all and clear | 64.6 | 88.2 | 41.5 | 1.37 | 0.64 |
-| emitter with 1: listen and dispose | 106.8 | 82.8 | 96.0 | 0.78 | 0.90 |
-| emitter with 1: fire, for each listener | 6.4 | 10.3 | 6.4 | 1.61 | 1.00 |
-| emitter with 3: listen and dispose | 96.8 | 62.5 | 76.2 | 0.65 | 0.79 |
-| emitter with 3: fire, for each listener | 8.1 | 13.0 | 6.6 | 1.60 | 0.81 |
-| emitter with 1000: listen and dispose | 124.6 | 78.7 | 74.0 | 0.63 | 0.59 |
-| emitter with 1000: fire, for each listener | 6.6 | 9.3 | 6.6 | 1.41 | 1.00 |
+| store with 2: add all and dispose | 35.1 | 40.3 | 34.5 | 1.15 | 0.98 |
+| store with 2: delete one and add it | 26.3 | 26.6 | 28.7 | 1.01 | 1.09 |
+| map with 2: set all and clear | 37.2 | 66.4 | 97.3 | 1.78 | 2.62 |
+| store with 100: add all and dispose | 29.6 | 45.7 | 36.4 | 1.54 | 1.23 |
+| store with 100: delete one and add it | 37.1 | 57.5 | 49.1 | 1.55 | 1.32 |
+| map with 100: set all and clear | 32.9 | 65.3 | 42.0 | 1.98 | 1.28 |
+| store with 10000: add all and dispose | 41.2 | 61.0 | 43.7 | 1.48 | 1.06 |
+| store with 10000: delete one and add it | 75.0 | 77.7 | 64.3 | 1.04 | 0.86 |
+| map with 10000: set all and clear | 61.9 | 81.5 | 41.2 | 1.32 | 0.67 |
+| emitter with 1: listen and dispose | 101.4 | 80.2 | 94.2 | 0.79 | 0.93 |
+| emitter with 1: fire, for each listener | 6.2 | 10.0 | 6.4 | 1.61 | 1.03 |
+| emitter with 3: listen and dispose | 93.2 | 60.0 | 74.9 | 0.64 | 0.80 |
+| emitter with 3: fire, for each listener | 7.8 | 12.5 | 6.5 | 1.60 | 0.83 |
+| emitter with 1000: listen and dispose | 119.2 | 75.5 | 72.8 | 0.63 | 0.61 |
+| emitter with 1000: fire, for each listener | 6.4 | 9.2 | 6.4 | 1.44 | 1.00 |
 
 ### Undo
 
-`undo`, 5 runs in turn, load 8.16 before and 2.28 after, spread up to 5%.
+`undo`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 10 elements: push | 40.7 | 69.5 | 59.6 | 1.71 | 1.46 |
-| 10 elements: undo all and redo all | 70.7 | 110.0 | 89.9 | 1.56 | 1.27 |
+| 10 elements: push | 40.7 | 69.6 | 58.4 | 1.71 | 1.43 |
+| 10 elements: undo all and redo all | 70.9 | 109.8 | 89.9 | 1.55 | 1.27 |
 | 10 elements: get the last one | 10.1 | 21.1 | 9.7 | 2.09 | 0.96 |
-| 1000 elements: push | 35.9 | 58.8 | 49.8 | 1.64 | 1.39 |
-| 1000 elements: undo all and redo all | 69.2 | 96.7 | 86.2 | 1.40 | 1.25 |
-| 1000 elements: get the last one | 10.7 | 21.2 | 9.6 | 1.98 | 0.90 |
-| type 10 characters into one change | 58.7 | 146.1 | 98.8 | 2.49 | 1.68 |
-| type 1000 characters into one change | 63.3 | 181.7 | 106.8 | 2.87 | 1.69 |
-| edit 10 scattered places in one element | 139.5 | 255.8 | 237.1 | 1.83 | 1.70 |
-| edit 1000 scattered places in one element | 13164.2 | 16900.5 | 17740.0 | 1.28 | 1.35 |
-| join 1000 changes with 1000 others | 57.2 | 69.4 | 75.9 | 1.21 | 1.33 |
-| write 1000 changes and read them | 234.2 | 99.4 | 339.2 | 0.42 | 1.45 |
+| 1000 elements: push | 35.8 | 57.9 | 49.2 | 1.62 | 1.37 |
+| 1000 elements: undo all and redo all | 69.3 | 96.6 | 85.8 | 1.39 | 1.24 |
+| 1000 elements: get the last one | 10.6 | 21.3 | 9.7 | 2.01 | 0.92 |
+| type 10 characters into one change | 58.9 | 146.3 | 98.9 | 2.48 | 1.68 |
+| type 1000 characters into one change | 63.8 | 181.6 | 107.1 | 2.85 | 1.68 |
+| edit 10 scattered places in one element | 139.3 | 255.2 | 238.2 | 1.83 | 1.71 |
+| edit 1000 scattered places in one element | 14648.5 | 16934.5 | 17683.5 | 1.16 | 1.21 |
+| join 1000 changes with 1000 others | 57.8 | 69.8 | 76.3 | 1.21 | 1.32 |
+| write 1000 changes and read them | 241.3 | 99.3 | 339.9 | 0.41 | 1.41 |
 
 ### Observables
 
-`observables`, 5 runs in turn, load 2.42 before and 2.30 after, spread up to 15%.
+`observables`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| deriveds of one source | 248.4 | 234.9 | 185.7 | 0.95 | 0.75 |
-| chain of deriveds | 184.8 | 185.4 | 207.6 | 1.00 | 1.12 |
-| sources in a transaction | 127.4 | 108.0 | 85.2 | 0.85 | 0.67 |
-| autoruns of one source | 152.6 | 107.2 | 110.2 | 0.70 | 0.72 |
-| deriveds observed and left | 256.8 | 262.4 | 265.9 | 1.02 | 1.04 |
-| reads of a known value | 8.3 | 4.1 | 5.1 | 0.49 | 0.61 |
+| deriveds of one source | 248.6 | 234.0 | 186.2 | 0.94 | 0.75 |
+| chain of deriveds | 181.0 | 187.7 | 203.6 | 1.04 | 1.12 |
+| sources in a transaction | 125.9 | 107.0 | 83.1 | 0.85 | 0.66 |
+| autoruns of one source | 151.5 | 106.3 | 108.7 | 0.70 | 0.72 |
+| deriveds observed and left | 259.1 | 263.5 | 264.9 | 1.02 | 1.02 |
+| reads of a known value | 8.3 | 4.1 | 5.0 | 0.49 | 0.60 |
 
 ### Tokens
 
-`tokens`, 3 runs in turn, load 2.75 before and 2.31 after, spread up to 7%. Breaking a line does not grow with the file any more: before the list with a gap, see [model.md](model.md), it took 13644 ns ahead of time and 6357 ns on the web in 10000 lines. To set the tokens and to type take up to 12 ns more than before it, since the lines are found through their numbers.
+`tokens`. Breaking a line does not grow with the file any more: before the list with a gap, see [model.md](model.md), it took 13644 ns ahead of time and 6357 ns on the web in 10000 lines. To set the tokens and to type take up to 12 ns more than before it, since the lines are found through their numbers.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: set the tokens | 65.2 | 37.5 | 57.0 | 0.58 | 0.87 |
-| 100 lines: get the tokens and read them | 56.5 | 48.2 | 51.5 | 0.85 | 0.91 |
+| 100 lines: set the tokens | 64.9 | 37.2 | 56.5 | 0.57 | 0.87 |
+| 100 lines: get the tokens and read them | 56.5 | 48.1 | 51.4 | 0.85 | 0.91 |
 | 100 lines: find the token of each character | 9.1 | 6.1 | 6.6 | 0.67 | 0.73 |
-| 100 lines: type and delete a character | 37.3 | 69.5 | 30.6 | 1.86 | 0.82 |
-| 100 lines: break and join a line | 141.6 | 35.5 | 39.8 | 0.25 | 0.28 |
-| 100 lines: write the tokens and read them | 72.9 | 74.4 | 127.7 | 1.02 | 1.75 |
-| 100 lines: add the semantic tokens | 221.5 | 116.7 | 176.4 | 0.53 | 0.80 |
+| 100 lines: type and delete a character | 37.1 | 69.4 | 30.6 | 1.87 | 0.82 |
+| 100 lines: break and join a line | 141.9 | 35.5 | 37.9 | 0.25 | 0.27 |
+| 100 lines: write the tokens and read them | 71.5 | 74.2 | 126.9 | 1.04 | 1.77 |
+| 100 lines: add the semantic tokens | 221.2 | 117.1 | 176.1 | 0.53 | 0.80 |
 | 100 lines: type among semantic tokens | 4.8 | 4.7 | 5.7 | 0.98 | 1.19 |
-| 10000 lines: set the tokens | 76.3 | 37.9 | 55.0 | 0.50 | 0.72 |
-| 10000 lines: get the tokens and read them | 51.5 | 48.0 | 51.4 | 0.93 | 1.00 |
+| 10000 lines: set the tokens | 75.0 | 37.4 | 54.7 | 0.50 | 0.73 |
+| 10000 lines: get the tokens and read them | 51.0 | 48.0 | 51.4 | 0.94 | 1.01 |
 | 10000 lines: find the token of each character | 10.4 | 6.1 | 6.6 | 0.59 | 0.63 |
-| 10000 lines: type and delete a character | 42.0 | 69.0 | 32.0 | 1.64 | 0.76 |
-| 10000 lines: break and join a line | 4802.9 | 34.5 | 41.9 | 0.01 | 0.01 |
-| 10000 lines: write the tokens and read them | 72.0 | 93.1 | 121.5 | 1.29 | 1.69 |
-| 10000 lines: add the semantic tokens | 274.9 | 142.7 | 189.2 | 0.52 | 0.69 |
+| 10000 lines: type and delete a character | 41.9 | 68.8 | 32.0 | 1.64 | 0.76 |
+| 10000 lines: break and join a line | 4789.5 | 34.5 | 41.3 | 0.01 | 0.01 |
+| 10000 lines: write the tokens and read them | 72.3 | 91.7 | 122.2 | 1.27 | 1.69 |
+| 10000 lines: add the semantic tokens | 273.8 | 142.3 | 188.8 | 0.52 | 0.69 |
 | 10000 lines: type among semantic tokens | 4.5 | 4.2 | 5.2 | 0.93 | 1.16 |
 
 ### Tokenization
 
-`tokenization`, 3 runs in turn, load 4.06 before and 2.75 after, spread up to 7%. The tokenizer of the benchmark gives each line the same 8 tokens and takes next to no time, so that the rows show the work around a tokenizer: the states of the lines, the store of the tokens and what of them has to be made again. Each change is followed by the tokenization of what it made invalid. "Many places" are 50 in 100 lines and 1000 in the others, changed one after the other before the tokenization.
+`tokenization`. The tokenizer of the benchmark gives each line the same 8 tokens and takes next to no time, so that the rows show the work around a tokenizer: the states of the lines, the store of the tokens and what of them has to be made again. Each change is followed by the tokenization of what it made invalid. "Many places" are 50 in 100 lines and 1000 in the others, changed one after the other before the tokenization.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: tokenize from the start, for each line | 200.7 | 99.2 | 144.8 | 0.49 | 0.72 |
-| 100 lines: type and delete a character | 340.6 | 304.8 | 330.2 | 0.89 | 0.97 |
-| 100 lines: break and join a line | 984.4 | 352.0 | 695.4 | 0.36 | 0.71 |
-| 100 lines: the same near the start and the end in turn | 991.4 | 382.5 | 772.3 | 0.39 | 0.78 |
-| 100 lines: type and delete in many places | 392.4 | 255.8 | 292.0 | 0.65 | 0.74 |
-| 100 lines: break and join in many places | 1059.0 | 419.0 | 817.1 | 0.40 | 0.77 |
-| 10000 lines: tokenize from the start, for each line | 241.3 | 99.2 | 132.5 | 0.41 | 0.55 |
-| 10000 lines: type and delete a character | 362.6 | 300.5 | 318.3 | 0.83 | 0.88 |
-| 10000 lines: break and join a line | 10909.6 | 350.2 | 699.5 | 0.03 | 0.06 |
-| 10000 lines: the same near the start and the end in turn | 10755.2 | 2395.4 | 2942.9 | 0.22 | 0.27 |
-| 10000 lines: type and delete in many places | 1898.9 | 248.4 | 304.9 | 0.13 | 0.16 |
-| 10000 lines: break and join in many places | 15411.6 | 1607.3 | 1633.4 | 0.10 | 0.11 |
-| 100000 lines: tokenize from the start, for each line | 377.7 | 158.6 | 261.8 | 0.42 | 0.69 |
-| 100000 lines: type and delete a character | 359.4 | 301.4 | 321.9 | 0.84 | 0.90 |
-| 100000 lines: break and join a line | 113613 | 354.2 | 734.0 | 0.00 | 0.01 |
-| 100000 lines: the same near the start and the end in turn | 167412 | 33894 | 35062 | 0.20 | 0.21 |
-| 100000 lines: type and delete in many places | 2053.7 | 269.8 | 320.1 | 0.13 | 0.16 |
-| 100000 lines: break and join in many places | 157908 | 1827.4 | 1871.8 | 0.01 | 0.01 |
+| 100 lines: tokenize from the start, for each line | 201.5 | 98.3 | 139.7 | 0.49 | 0.69 |
+| 100 lines: type and delete a character | 343.5 | 293.4 | 255.8 | 0.85 | 0.74 |
+| 100 lines: break and join a line | 985.6 | 343.6 | 607.3 | 0.35 | 0.62 |
+| 100 lines: the same near the start and the end in turn | 996.5 | 375.3 | 684.7 | 0.38 | 0.69 |
+| 100 lines: type and delete in many places | 394.0 | 237.4 | 242.8 | 0.60 | 0.62 |
+| 100 lines: break and join in many places | 1059.1 | 409.1 | 711.5 | 0.39 | 0.67 |
+| 10000 lines: tokenize from the start, for each line | 238.5 | 100.8 | 130.1 | 0.42 | 0.55 |
+| 10000 lines: type and delete a character | 368.6 | 287.0 | 260.7 | 0.78 | 0.71 |
+| 10000 lines: break and join a line | 10928.9 | 341.2 | 614.9 | 0.03 | 0.06 |
+| 10000 lines: the same near the start and the end in turn | 10768.1 | 2383.8 | 2851.8 | 0.22 | 0.26 |
+| 10000 lines: type and delete in many places | 1894.0 | 232.1 | 256.3 | 0.12 | 0.14 |
+| 10000 lines: break and join in many places | 15474.2 | 1598.0 | 1399.4 | 0.10 | 0.09 |
+| 100000 lines: tokenize from the start, for each line | 372.8 | 157.6 | 251.1 | 0.42 | 0.67 |
+| 100000 lines: type and delete a character | 365.4 | 292.0 | 262.8 | 0.80 | 0.72 |
+| 100000 lines: break and join a line | 113293.4 | 346.1 | 623.0 | 0.00 | 0.01 |
+| 100000 lines: the same near the start and the end in turn | 167051.9 | 33875.6 | 34924.4 | 0.20 | 0.21 |
+| 100000 lines: type and delete in many places | 2046.5 | 252.1 | 270.0 | 0.12 | 0.13 |
+| 100000 lines: break and join in many places | 158186.8 | 1815.0 | 1601.7 | 0.01 | 0.01 |
 
 ### Brackets
 
-`bracket_pairs`, 5 runs in turn, load 2.45 before and 3.35 after, spread up to 16%, except for the row "parse after typing" of 100 lines on the web, which went from 3859 to 4807 ns. Measured without the other rows, 9 runs, it takes 3556 ns, 1.01 times as long as upstream.
+`bracket_pairs`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: read the tokens | 77.8 | 92.2 | 57.4 | 1.19 | 0.74 |
-| 100 lines: parse tokens | 22.1 | 29.0 | 29.7 | 1.31 | 1.34 |
-| 100 lines: parse after typing | 3523.7 | 3728.4 | 4758.9 | 1.06 | 1.35 |
-| 10000 lines: read the tokens | 78.2 | 91.8 | 57.5 | 1.17 | 0.74 |
-| 10000 lines: parse tokens | 32.4 | 30.2 | 34.5 | 0.93 | 1.06 |
-| 10000 lines: parse after typing | 6229.0 | 5909.1 | 6668.8 | 0.95 | 1.07 |
+| 100 lines: read the tokens | 75.9 | 92.8 | 59.2 | 1.22 | 0.78 |
+| 100 lines: parse tokens | 22.1 | 28.9 | 28.6 | 1.31 | 1.29 |
+| 100 lines: parse after typing | 3586.7 | 3711.7 | 3785.0 | 1.03 | 1.06 |
+| 10000 lines: read the tokens | 76.8 | 91.9 | 59.7 | 1.20 | 0.78 |
+| 10000 lines: parse tokens | 30.7 | 30.0 | 34.6 | 0.98 | 1.13 |
+| 10000 lines: parse after typing | 6343.5 | 5884.2 | 6670.3 | 0.93 | 1.05 |
 
 ### Brackets and guides of a text model
 
-`brackets_and_guides`, 3 runs in turn, load 5.98 before and 2.45 after, spread up to 15%. The window has 50 lines.
+`brackets_and_guides`. The window has 50 lines.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: make the tree without tokens, for each line | 310.2 | 477.6 | 359.2 | 1.54 | 1.16 |
-| 100 lines: make the tree with tokens, for each line | 682.6 | 814.6 | 607.3 | 1.19 | 0.89 |
-| 100 lines: type and delete a character | 13156.1 | 1501.3 | 1771.1 | 0.11 | 0.13 |
-| 100 lines: type, delete and read the brackets | 35825.2 | 16400.5 | 23569.5 | 0.46 | 0.66 |
-| 100 lines: the brackets of 50 lines | 10575.4 | 8497.0 | 14427.5 | 0.80 | 1.36 |
-| 100 lines: the pairs of 50 lines | 8206.2 | 8655.0 | 14509.7 | 1.05 | 1.77 |
-| 100 lines: match a bracket | 1007.4 | 1239.8 | 1909.2 | 1.23 | 1.90 |
-| 100 lines: the brackets around a position | 1075.4 | 1017.7 | 1721.0 | 0.95 | 1.60 |
-| 100 lines: the next and the last bracket | 1127.4 | 1258.7 | 1451.4 | 1.12 | 1.29 |
-| 100 lines: the guides of the indentation of 50 lines | 2410.5 | 3138.5 | 3194.1 | 1.30 | 1.33 |
-| 100 lines: the active guide of the indentation | 427.0 | 659.3 | 634.5 | 1.54 | 1.49 |
-| 100 lines: the guides of the brackets of 50 lines | 25429.5 | 27138.8 | 30218.3 | 1.07 | 1.19 |
-| 100 lines: match a bracket without a tree, for each line | 185.8 | 668.4 | 236.8 | 3.60 | 1.27 |
-| 100 lines: the brackets around, without a tree | 721.4 | 3925.2 | 3824.3 | 5.44 | 5.30 |
-| 10000 lines: make the tree without tokens, for each line | 314.6 | 478.1 | 352.2 | 1.52 | 1.12 |
-| 10000 lines: make the tree with tokens, for each line | 747.7 | 812.5 | 636.6 | 1.09 | 0.85 |
-| 10000 lines: type and delete a character | 9301.0 | 1488.5 | 1995.3 | 0.16 | 0.21 |
-| 10000 lines: type, delete and read the brackets | 39423.2 | 18755.0 | 28315.4 | 0.48 | 0.72 |
-| 10000 lines: the brackets of 50 lines | 12395.2 | 8387.0 | 15095.5 | 0.68 | 1.22 |
-| 10000 lines: the pairs of 50 lines | 10564.7 | 8690.2 | 16060.5 | 0.82 | 1.52 |
-| 10000 lines: match a bracket | 1458.9 | 1337.6 | 2336.9 | 0.92 | 1.60 |
-| 10000 lines: the brackets around a position | 1533.1 | 1131.2 | 2059.6 | 0.74 | 1.34 |
-| 10000 lines: the next and the last bracket | 1668.7 | 1635.1 | 1889.0 | 0.98 | 1.13 |
-| 10000 lines: the guides of the indentation of 50 lines | 2670.4 | 3109.7 | 3205.9 | 1.16 | 1.20 |
-| 10000 lines: the active guide of the indentation | 455.4 | 658.7 | 644.1 | 1.45 | 1.41 |
-| 10000 lines: the guides of the brackets of 50 lines | 27814.9 | 27108.8 | 31337.6 | 0.97 | 1.13 |
-| 10000 lines: match a bracket without a tree, for each line | 212.3 | 684.4 | 241.6 | 3.22 | 1.14 |
-| 10000 lines: the brackets around, without a tree | 792.8 | 3911.3 | 3858.0 | 4.93 | 4.87 |
-| 100000 lines: make the tree without tokens, for each line | 407.0 | 583.2 | 451.7 | 1.43 | 1.11 |
-| 100000 lines: make the tree with tokens, for each line | 863.9 | 1027.2 | 758.5 | 1.19 | 0.88 |
-| 100000 lines: type and delete a character | 8271.0 | 1478.8 | 2023.8 | 0.18 | 0.24 |
-| 100000 lines: type, delete and read the brackets | 39795.2 | 18938.1 | 28588.5 | 0.48 | 0.72 |
-| 100000 lines: the brackets of 50 lines | 12439.0 | 8415.1 | 15103.0 | 0.68 | 1.21 |
-| 100000 lines: the pairs of 50 lines | 10908.8 | 8704.5 | 16288.0 | 0.80 | 1.49 |
-| 100000 lines: match a bracket | 1574.1 | 1436.2 | 2408.0 | 0.91 | 1.53 |
-| 100000 lines: the brackets around a position | 1643.9 | 1128.4 | 2135.5 | 0.69 | 1.30 |
-| 100000 lines: the next and the last bracket | 1823.8 | 1706.2 | 1997.0 | 0.94 | 1.09 |
-| 100000 lines: the guides of the indentation of 50 lines | 2668.5 | 3082.4 | 3218.8 | 1.16 | 1.21 |
-| 100000 lines: the active guide of the indentation | 454.4 | 651.7 | 635.9 | 1.43 | 1.40 |
-| 100000 lines: the guides of the brackets of 50 lines | 28148.3 | 27146.4 | 31550.3 | 0.96 | 1.12 |
-| 100000 lines: match a bracket without a tree, for each line | 207.1 | 684.5 | 248.9 | 3.31 | 1.20 |
-| 100000 lines: the brackets around, without a tree | 792.5 | 3897.9 | 3819.4 | 4.92 | 4.82 |
+| 100 lines: make the tree without tokens, for each line | 308.1 | 472.3 | 362.4 | 1.53 | 1.18 |
+| 100 lines: make the tree with tokens, for each line | 666.9 | 806.3 | 596.6 | 1.21 | 0.89 |
+| 100 lines: type and delete a character | 13120.4 | 1099.5 | 1173.3 | 0.08 | 0.09 |
+| 100 lines: type, delete and read the brackets | 35256.1 | 16575.3 | 26119.1 | 0.47 | 0.74 |
+| 100 lines: the brackets of 50 lines | 10369.5 | 9190.3 | 17693.5 | 0.89 | 1.71 |
+| 100 lines: the pairs of 50 lines | 8104.0 | 8677.5 | 14602.5 | 1.07 | 1.80 |
+| 100 lines: match a bracket | 993.4 | 1233.5 | 1874.1 | 1.24 | 1.89 |
+| 100 lines: the brackets around a position | 1064.1 | 1012.2 | 1698.8 | 0.95 | 1.60 |
+| 100 lines: the next and the last bracket | 1115.2 | 1258.2 | 1415.4 | 1.13 | 1.27 |
+| 100 lines: the guides of the indentation of 50 lines | 2375.2 | 3135.9 | 3263.1 | 1.32 | 1.37 |
+| 100 lines: the active guide of the indentation | 418.3 | 661.6 | 625.3 | 1.58 | 1.49 |
+| 100 lines: the guides of the brackets of 50 lines | 24905.0 | 27173.3 | 29992.8 | 1.09 | 1.20 |
+| 100 lines: match a bracket without a tree, for each line | 188.6 | 669.4 | 237.1 | 3.55 | 1.26 |
+| 100 lines: the brackets around, without a tree | 715.0 | 3907.7 | 3540.6 | 5.47 | 4.95 |
+| 10000 lines: make the tree without tokens, for each line | 312.2 | 465.8 | 347.6 | 1.49 | 1.11 |
+| 10000 lines: make the tree with tokens, for each line | 742.7 | 807.4 | 621.8 | 1.09 | 0.84 |
+| 10000 lines: type and delete a character | 11480.1 | 1077.1 | 1443.1 | 0.09 | 0.13 |
+| 10000 lines: type, delete and read the brackets | 39794.0 | 18991.1 | 30963.3 | 0.48 | 0.78 |
+| 10000 lines: the brackets of 50 lines | 12934.2 | 9168.4 | 18796.2 | 0.71 | 1.45 |
+| 10000 lines: the pairs of 50 lines | 10357.0 | 8734.0 | 16167.2 | 0.84 | 1.56 |
+| 10000 lines: match a bracket | 1428.4 | 1341.0 | 2311.7 | 0.94 | 1.62 |
+| 10000 lines: the brackets around a position | 1501.2 | 1129.8 | 2043.8 | 0.75 | 1.36 |
+| 10000 lines: the next and the last bracket | 1636.1 | 1628.4 | 1897.6 | 1.00 | 1.16 |
+| 10000 lines: the guides of the indentation of 50 lines | 2611.3 | 3103.5 | 3273.8 | 1.19 | 1.25 |
+| 10000 lines: the active guide of the indentation | 446.6 | 653.6 | 625.8 | 1.46 | 1.40 |
+| 10000 lines: the guides of the brackets of 50 lines | 27178.6 | 27161.6 | 30907.7 | 1.00 | 1.14 |
+| 10000 lines: match a bracket without a tree, for each line | 201.0 | 684.2 | 245.4 | 3.40 | 1.22 |
+| 10000 lines: the brackets around, without a tree | 773.4 | 3881.0 | 3564.1 | 5.02 | 4.61 |
+| 100000 lines: make the tree without tokens, for each line | 402.2 | 567.7 | 446.5 | 1.41 | 1.11 |
+| 100000 lines: make the tree with tokens, for each line | 854.4 | 1047.4 | 742.3 | 1.23 | 0.87 |
+| 100000 lines: type and delete a character | 6897.1 | 1080.6 | 1493.0 | 0.16 | 0.22 |
+| 100000 lines: type, delete and read the brackets | 28720.6 | 19224.4 | 31137.5 | 0.67 | 1.08 |
+| 100000 lines: the brackets of 50 lines | 12994.3 | 9162.0 | 18731.4 | 0.71 | 1.44 |
+| 100000 lines: the pairs of 50 lines | 10715.5 | 8718.7 | 16505.0 | 0.81 | 1.54 |
+| 100000 lines: match a bracket | 1541.0 | 1439.7 | 2405.6 | 0.93 | 1.56 |
+| 100000 lines: the brackets around a position | 1626.6 | 1135.9 | 2140.5 | 0.70 | 1.32 |
+| 100000 lines: the next and the last bracket | 1806.0 | 1695.6 | 2011.6 | 0.94 | 1.11 |
+| 100000 lines: the guides of the indentation of 50 lines | 2635.7 | 3136.8 | 3325.0 | 1.19 | 1.26 |
+| 100000 lines: the active guide of the indentation | 451.8 | 654.3 | 634.5 | 1.45 | 1.40 |
+| 100000 lines: the guides of the brackets of 50 lines | 27778.8 | 27159.1 | 31466.3 | 0.98 | 1.13 |
+| 100000 lines: match a bracket without a tree, for each line | 202.9 | 686.8 | 250.5 | 3.38 | 1.23 |
+| 100000 lines: the brackets around, without a tree | 784.0 | 3872.0 | 3563.4 | 4.94 | 4.55 |
 
-The colors of the brackets of 50 lines. A view asks for all that it shows at once; a hover, the light bulb and the inlay hints ask for a single line. 3 runs in turn, load 3.9 before and 8.1 after, spread up to 16% for upstream and 5% for the port:
+The colors of the brackets of 50 lines. A view asks for all that it shows at once; a hover, the light bulb and the inlay hints ask for a single line.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: at once | 21597.9 | 10516.9 | 23565.5 | 0.49 | 1.09 |
-| 100 lines: line by line | 57499.6 | 33831.4 | 72023.9 | 0.59 | 1.25 |
-| 10000 lines: at once | 22435.8 | 10485.7 | 24307.8 | 0.47 | 1.08 |
-| 10000 lines: line by line | 75317.2 | 36341.5 | 82942.0 | 0.48 | 1.10 |
-| 100000 lines: at once | 22487.4 | 10497.9 | 24867.0 | 0.47 | 1.11 |
-| 100000 lines: line by line | 79860.0 | 36750.3 | 87072.3 | 0.46 | 1.09 |
+| 100 lines: at once | 21292.9 | 10560.5 | 24718.5 | 0.50 | 1.16 |
+| 100 lines: line by line | 59947.6 | 34278.8 | 77696.9 | 0.57 | 1.30 |
+| 10000 lines: at once | 22655.3 | 10465.3 | 24893.0 | 0.46 | 1.10 |
+| 10000 lines: line by line | 77211.6 | 37061.7 | 86408.0 | 0.48 | 1.12 |
+| 100000 lines: at once | 22744.6 | 10496.8 | 25052.3 | 0.46 | 1.10 |
+| 100000 lines: line by line | 83280.3 | 37398.5 | 91407.4 | 0.45 | 1.10 |
 
 Before, each line asked three times whether the text is short enough for a tree, which reads the length of the whole text. Line by line that took 1.27 to 1.50 times as long as upstream on the web, and 0.60 to 0.78 on the VM. Now it asks once, and a second time only after the text has changed.
 
 ### Decorations
 
-`interval_tree`, 5 runs in turn, load 2.06 before and 3.04 after, spread up to 23%.
+`interval_tree`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 decorations: insert, resolve and delete | 53.5 | 65.8 | 65.6 | 1.23 | 1.23 |
-| 100 decorations: type and delete a character | 232.5 | 176.0 | 147.7 | 0.76 | 0.64 |
-| 100 decorations: search 1000 characters | 433.5 | 338.6 | 267.6 | 0.78 | 0.62 |
-| 100 decorations: get all | 9.4 | 7.3 | 6.3 | 0.78 | 0.67 |
-| 30000 decorations: insert, resolve and delete | 229.8 | 270.8 | 290.9 | 1.18 | 1.27 |
-| 30000 decorations: type and delete a character | 411.7 | 287.2 | 248.7 | 0.70 | 0.60 |
-| 30000 decorations: search 1000 characters | 853.1 | 514.0 | 436.1 | 0.60 | 0.51 |
-| 30000 decorations: get all | 11.1 | 12.3 | 8.3 | 1.11 | 0.75 |
+| 100 decorations: insert, resolve and delete | 52.9 | 64.5 | 65.4 | 1.22 | 1.24 |
+| 100 decorations: type and delete a character | 229.7 | 173.4 | 145.7 | 0.75 | 0.63 |
+| 100 decorations: search 1000 characters | 426.1 | 336.6 | 267.0 | 0.79 | 0.63 |
+| 100 decorations: get all | 9.2 | 7.2 | 6.2 | 0.78 | 0.67 |
+| 30000 decorations: insert, resolve and delete | 220.3 | 269.0 | 278.9 | 1.22 | 1.27 |
+| 30000 decorations: type and delete a character | 405.4 | 286.1 | 264.0 | 0.71 | 0.65 |
+| 30000 decorations: search 1000 characters | 844.3 | 506.4 | 426.5 | 0.60 | 0.51 |
+| 30000 decorations: get all | 10.9 | 11.9 | 8.0 | 1.09 | 0.73 |
 
 ### Text model
 
-From before the tokens followed each edit; what they add is under "Open". `text_model`, 5 runs in turn, load 5.1 before, just after a build, and 2.6 after, spread up to 7%. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. Upstream also has its parts for tokens and brackets, which do little for a text without a language. "Among Vietnamese" types ASCII in a file with Vietnamese comments. The input method puts every second character in the place of the one before, `ê` in that of `e`.
+`text_model`. What types starts with a new model after a fixed number of rounds, because upstream needs more for each character the more was typed before. Upstream also has its parts for tokens and brackets, which do little for a text without a language. "Among Vietnamese" types ASCII in a file with Vietnamese comments. The input method puts every second character in the place of the one before, `ê` in that of `e`.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines: type 100 characters and undo them | 1061.4 | 781.5 | 881.0 | 0.74 | 0.83 |
-| 100 lines: type 100 characters among Vietnamese and undo | 1058.2 | 771.4 | 865.5 | 0.73 | 0.82 |
-| 100 lines: type 100 Vietnamese characters and undo | 1304.7 | 797.4 | 894.7 | 0.61 | 0.69 |
-| 100 lines: type with an input method 100 times and undo | 2133.9 | 1510.8 | 1734.5 | 0.71 | 0.81 |
-| 100 lines: edit in 100 places at once | 1011.5 | 963.9 | 922.7 | 0.95 | 0.91 |
-| 100 lines: word at a position | 390.5 | 1222.1 | 402.2 | 3.13 | 1.03 |
-| 100 lines: find a text, for each line | 97.6 | 309.2 | 110.2 | 3.17 | 1.13 |
-| 100 lines: find a text, with the case, for each line | 121.7 | 307.9 | 122.1 | 2.53 | 1.00 |
-| 100 lines: find a text that is not there, for each line | 11.2 | 13.5 | 13.7 | 1.21 | 1.22 |
-| 100 lines: find a whole word, for each line | 139.2 | 242.1 | 127.0 | 1.74 | 0.91 |
-| 100 lines: find `\bvalue\d+\b`, for each line | 101.9 | 414.9 | 145.0 | 4.07 | 1.42 |
-| 100 lines: find `compute\(\d+`, for each line | 101.1 | 389.5 | 145.0 | 3.85 | 1.43 |
-| 100 lines: find `"[^"]*"`, for each line | 103.4 | 753.9 | 147.7 | 7.29 | 1.43 |
-| 100 lines: find `[a-z]+Q`, for each line | 278.4 | 3039.2 | 299.2 | 10.92 | 1.07 |
-| 100 lines: find `;\n\s+const`, for each line | 178.0 | 294.1 | 157.1 | 1.65 | 0.88 |
-| 100 lines: find the next match | 970.2 | 1043.8 | 730.1 | 1.08 | 0.75 |
-| 100 lines: replace all decorations | 208.1 | 285.5 | 247.9 | 1.37 | 1.19 |
-| 100 lines: type and replace all decorations | 227.5 | 299.0 | 244.8 | 1.31 | 1.08 |
-| 100 lines: decorations of a line | 428.6 | 157.9 | 218.9 | 0.37 | 0.51 |
-| 100 lines: type among 1000 decorations and read 50 lines | 9206.8 | 7975.3 | 6390.7 | 0.87 | 0.69 |
-| 10000 lines: type 100 characters and undo them | 1207.7 | 757.0 | 908.7 | 0.63 | 0.75 |
-| 10000 lines: type 100 characters among Vietnamese and undo | 1253.7 | 761.4 | 903.5 | 0.61 | 0.72 |
-| 10000 lines: type 100 Vietnamese characters and undo | 1505.0 | 786.0 | 936.4 | 0.52 | 0.62 |
-| 10000 lines: type with an input method 100 times and undo | 2406.9 | 1497.6 | 1796.7 | 0.62 | 0.75 |
-| 10000 lines: edit in 100 places at once | 1213.0 | 975.3 | 974.8 | 0.80 | 0.80 |
-| 10000 lines: word at a position | 403.4 | 1244.1 | 412.5 | 3.08 | 1.02 |
-| 10000 lines: find a text, for each line | 193.9 | 372.0 | 135.3 | 1.92 | 0.70 |
-| 10000 lines: find a text, with the case, for each line | 203.5 | 372.1 | 144.5 | 1.83 | 0.71 |
-| 10000 lines: find a text that is not there, for each line | 7.9 | 8.0 | 7.5 | 1.01 | 0.95 |
-| 10000 lines: find a whole word, for each line | 214.1 | 296.7 | 154.6 | 1.39 | 0.72 |
-| 10000 lines: find `\bvalue\d+\b`, for each line | 105.1 | 442.1 | 155.0 | 4.21 | 1.47 |
-| 10000 lines: find `compute\(\d+`, for each line | 103.3 | 426.8 | 153.9 | 4.13 | 1.49 |
-| 10000 lines: find `"[^"]*"`, for each line | 105.4 | 782.9 | 157.0 | 7.43 | 1.49 |
-| 10000 lines: find `[a-z]+Q`, for each line | 277.2 | 3094.2 | 297.7 | 11.16 | 1.07 |
-| 10000 lines: find `;\n\s+const`, for each line | 346.1 | 362.7 | 222.4 | 1.05 | 0.64 |
-| 10000 lines: find the next match | 1269.5 | 1225.5 | 813.6 | 0.97 | 0.64 |
-| 10000 lines: replace all decorations | 295.0 | 357.1 | 335.8 | 1.21 | 1.14 |
-| 10000 lines: type and replace all decorations | 309.0 | 370.6 | 346.4 | 1.20 | 1.12 |
-| 10000 lines: decorations of a line | 648.7 | 235.0 | 370.1 | 0.36 | 0.57 |
-| 10000 lines: type among 1000 decorations and read 50 lines | 16806.6 | 10978.9 | 9068.2 | 0.65 | 0.54 |
+| 100 lines: type 100 characters and undo them | 1059.5 | 768.2 | 910.2 | 0.73 | 0.86 |
+| 100 lines: type 100 characters among Vietnamese and undo | 1066.3 | 766.8 | 894.5 | 0.72 | 0.84 |
+| 100 lines: type 100 Vietnamese characters and undo | 1295.1 | 787.8 | 918.6 | 0.61 | 0.71 |
+| 100 lines: type with an input method 100 times and undo | 2124.3 | 1503.8 | 1775.6 | 0.71 | 0.84 |
+| 100 lines: edit in 100 places at once | 1021.3 | 948.2 | 914.0 | 0.93 | 0.89 |
+| 100 lines: word at a position | 392.3 | 1230.9 | 413.3 | 3.14 | 1.05 |
+| 100 lines: find a text, for each line | 102.3 | 307.8 | 110.1 | 3.01 | 1.08 |
+| 100 lines: find a text, with the case, for each line | 121.4 | 306.0 | 121.7 | 2.52 | 1.00 |
+| 100 lines: find a text that is not there, for each line | 11.2 | 13.5 | 14.0 | 1.21 | 1.25 |
+| 100 lines: find a whole word, for each line | 140.1 | 238.4 | 125.9 | 1.70 | 0.90 |
+| 100 lines: find `\bvalue\d+\b`, for each line | 101.0 | 417.0 | 147.6 | 4.13 | 1.46 |
+| 100 lines: find `compute\(\d+`, for each line | 99.7 | 389.7 | 146.4 | 3.91 | 1.47 |
+| 100 lines: find `"[^"]*"`, for each line | 103.2 | 760.5 | 150.6 | 7.37 | 1.46 |
+| 100 lines: find `[a-z]+Q`, for each line | 279.0 | 3026.6 | 305.5 | 10.85 | 1.09 |
+| 100 lines: find `;\n\s+const`, for each line | 176.7 | 295.7 | 156.3 | 1.67 | 0.88 |
+| 100 lines: find the next match | 966.4 | 1048.3 | 743.1 | 1.08 | 0.77 |
+| 100 lines: replace all decorations | 208.3 | 283.9 | 256.1 | 1.36 | 1.23 |
+| 100 lines: type and replace all decorations | 226.6 | 297.1 | 248.3 | 1.31 | 1.10 |
+| 100 lines: decorations of a line | 429.9 | 182.3 | 262.6 | 0.42 | 0.61 |
+| 100 lines: type among 1000 decorations and read 50 lines | 9238.0 | 8317.0 | 6821.2 | 0.90 | 0.74 |
+| 10000 lines: type 100 characters and undo them | 1197.8 | 748.5 | 906.1 | 0.62 | 0.76 |
+| 10000 lines: type 100 characters among Vietnamese and undo | 1249.8 | 748.0 | 916.3 | 0.60 | 0.73 |
+| 10000 lines: type 100 Vietnamese characters and undo | 1498.4 | 771.4 | 946.4 | 0.51 | 0.63 |
+| 10000 lines: type with an input method 100 times and undo | 2402.9 | 1489.7 | 1803.1 | 0.62 | 0.75 |
+| 10000 lines: edit in 100 places at once | 1202.7 | 964.2 | 996.7 | 0.80 | 0.83 |
+| 10000 lines: word at a position | 401.1 | 1254.4 | 435.5 | 3.13 | 1.09 |
+| 10000 lines: find a text, for each line | 193.7 | 374.3 | 137.7 | 1.93 | 0.71 |
+| 10000 lines: find a text, with the case, for each line | 204.6 | 372.8 | 148.0 | 1.82 | 0.72 |
+| 10000 lines: find a text that is not there, for each line | 7.8 | 8.0 | 7.5 | 1.03 | 0.96 |
+| 10000 lines: find a whole word, for each line | 213.9 | 296.9 | 155.2 | 1.39 | 0.73 |
+| 10000 lines: find `\bvalue\d+\b`, for each line | 104.7 | 440.6 | 156.8 | 4.21 | 1.50 |
+| 10000 lines: find `compute\(\d+`, for each line | 103.7 | 423.0 | 155.9 | 4.08 | 1.50 |
+| 10000 lines: find `"[^"]*"`, for each line | 105.8 | 774.5 | 158.3 | 7.32 | 1.50 |
+| 10000 lines: find `[a-z]+Q`, for each line | 277.4 | 3104.1 | 303.1 | 11.19 | 1.09 |
+| 10000 lines: find `;\n\s+const`, for each line | 345.8 | 362.1 | 222.7 | 1.05 | 0.64 |
+| 10000 lines: find the next match | 1271.7 | 1228.6 | 832.0 | 0.97 | 0.65 |
+| 10000 lines: replace all decorations | 293.4 | 356.1 | 341.2 | 1.21 | 1.16 |
+| 10000 lines: type and replace all decorations | 306.5 | 368.9 | 357.0 | 1.20 | 1.16 |
+| 10000 lines: decorations of a line | 635.0 | 259.7 | 413.4 | 0.41 | 0.65 |
+| 10000 lines: type among 1000 decorations and read 50 lines | 16757.4 | 11069.3 | 9285.9 | 0.66 | 0.55 |
 
 ### Search in the piece tree
 
-`piece_tree_search`, new code first and then that of `0b2bef0`, load 2.30 before, 3.40 between and 2.66 after, spread up to 11%. "Many pieces" are 1000 edits. A search without regard to case takes as long as one for a text, and for all matches 100 and 100000 lines give the same picture as 10000.
+2026-12-24, `piece_tree_search`, new code first and then that of `0b2bef0`, load 2.30 before, 3.40 between and 2.66 after, spread up to 11%. "Many pieces" are 1000 edits. A search without regard to case takes as long as one for a text, and for all matches 100 and 100000 lines give the same picture as 10000.
 
 | | Upstream | AOT before | AOT | Web before | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -408,31 +474,31 @@ The price is up to 5% for all matches, and more in one case: a text that is not 
 
 ### Cursors
 
-`cursor`, load 3.1 at the start, the median of 3 runs. The nanoseconds are for one cursor.
+`cursor`. The nanoseconds are for one cursor.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
 | read 4 options | 1.4 | 2.4 | 1.9 | 1.71 | 1.36 |
-| 2000 lines and 1 cursor: right and left | 703.8 | 661.6 | 570.5 | 0.94 | 0.81 |
-| 2000 lines and 1 cursor: select right and left | 702.4 | 869.6 | 677.4 | 1.24 | 0.96 |
-| 2000 lines and 1 cursor: down and up | 1181.9 | 1331.8 | 1109.5 | 1.13 | 0.94 |
-| 2000 lines and 1 cursor: a word right and left | 621.3 | 553.1 | 479.9 | 0.89 | 0.77 |
-| 2000 lines and 1000 cursors: right and left | 923.0 | 897.5 | 739.6 | 0.97 | 0.80 |
-| 2000 lines and 1000 cursors: select right and left | 913.2 | 1091.7 | 875.6 | 1.20 | 0.96 |
-| 2000 lines and 1000 cursors: down and up | 1313.8 | 1396.1 | 1215.4 | 1.06 | 0.93 |
-| 2000 lines and 1000 cursors: a word right and left | 752.7 | 783.0 | 667.3 | 1.04 | 0.89 |
-| 2000 lines and 1000 cursors: set and merge as many equal ones | 5493.8 | 1933.9 | 2236.2 | 0.35 | 0.41 |
-| 2000 lines and 1000 cursors: select columns in as many lines | 881.4 | 1012.1 | 978.6 | 1.15 | 1.11 |
-| 100000 lines and 1 cursor: right and left | 732.4 | 662.5 | 596.0 | 0.90 | 0.81 |
-| 100000 lines and 1 cursor: select right and left | 718.2 | 870.3 | 727.8 | 1.21 | 1.01 |
-| 100000 lines and 1 cursor: down and up | 1211.2 | 1328.7 | 1151.1 | 1.10 | 0.95 |
-| 100000 lines and 1 cursor: a word right and left | 633.2 | 550.6 | 509.6 | 0.87 | 0.80 |
-| 100000 lines and 1000 cursors: right and left | 914.3 | 907.8 | 758.5 | 0.99 | 0.83 |
-| 100000 lines and 1000 cursors: select right and left | 919.6 | 1094.2 | 893.6 | 1.19 | 0.97 |
-| 100000 lines and 1000 cursors: down and up | 1370.9 | 1479.7 | 1266.9 | 1.08 | 0.92 |
-| 100000 lines and 1000 cursors: a word right and left | 777.3 | 798.0 | 709.1 | 1.03 | 0.91 |
-| 100000 lines and 1000 cursors: set and merge as many equal ones | 5591.7 | 1929.5 | 2299.4 | 0.35 | 0.41 |
-| 100000 lines and 1000 cursors: select columns in as many lines | 881.0 | 1014.5 | 978.5 | 1.15 | 1.11 |
+| 2000 lines and 1 cursor: right and left | 696.7 | 656.4 | 564.1 | 0.94 | 0.81 |
+| 2000 lines and 1 cursor: select right and left | 694.9 | 860.5 | 667.9 | 1.24 | 0.96 |
+| 2000 lines and 1 cursor: down and up | 1163.5 | 1315.9 | 1091.0 | 1.13 | 0.94 |
+| 2000 lines and 1 cursor: a word right and left | 617.0 | 543.5 | 511.3 | 0.88 | 0.83 |
+| 2000 lines and 1000 cursors: right and left | 922.8 | 886.6 | 732.5 | 0.96 | 0.79 |
+| 2000 lines and 1000 cursors: select right and left | 914.5 | 1067.8 | 862.9 | 1.17 | 0.94 |
+| 2000 lines and 1000 cursors: down and up | 1301.2 | 1375.2 | 1194.0 | 1.06 | 0.92 |
+| 2000 lines and 1000 cursors: a word right and left | 756.7 | 769.9 | 661.5 | 1.02 | 0.87 |
+| 2000 lines and 1000 cursors: set and merge as many equal ones | 5459.4 | 1896.8 | 2270.1 | 0.35 | 0.42 |
+| 2000 lines and 1000 cursors: select columns in as many lines | 869.8 | 997.7 | 965.9 | 1.15 | 1.11 |
+| 100000 lines and 1 cursor: right and left | 727.0 | 650.9 | 593.0 | 0.90 | 0.82 |
+| 100000 lines and 1 cursor: select right and left | 711.5 | 853.2 | 717.4 | 1.20 | 1.01 |
+| 100000 lines and 1 cursor: down and up | 1200.6 | 1310.5 | 1129.8 | 1.09 | 0.94 |
+| 100000 lines and 1 cursor: a word right and left | 628.1 | 540.5 | 506.1 | 0.86 | 0.81 |
+| 100000 lines and 1000 cursors: right and left | 906.7 | 891.2 | 750.7 | 0.98 | 0.83 |
+| 100000 lines and 1000 cursors: select right and left | 905.7 | 1075.1 | 885.1 | 1.19 | 0.98 |
+| 100000 lines and 1000 cursors: down and up | 1344.2 | 1453.7 | 1260.7 | 1.08 | 0.94 |
+| 100000 lines and 1000 cursors: a word right and left | 767.8 | 787.7 | 701.6 | 1.03 | 0.91 |
+| 100000 lines and 1000 cursors: set and merge as many equal ones | 5544.7 | 1894.3 | 2408.0 | 0.34 | 0.43 |
+| 100000 lines and 1000 cursors: select columns in as many lines | 869.2 | 999.7 | 973.2 | 1.15 | 1.12 |
 
 Before, each key sorted the cursors to merge them, 75 ns for each of 1000. When they are in order and apart that is now seen in one pass, 4 ns. Upstream always sorts.
 
@@ -440,22 +506,22 @@ A cursor without a selection is now converted between the text and the view once
 
 ### Typing
 
-`typing`, load 5.5 before and 5.4 after, the rows of the long lines in a run of their own with 4.5 and 4.4, after the last change. Spread up to 18% in one row of upstream, 26% in one row ahead of time and 8% on the web. The nanoseconds are for one key and one cursor, with its new text, the new cursor, the tokens of its line, and its part of taking everything back.
+`typing`. The nanoseconds are for one key and one cursor, with its new text, the new cursor, the tokens of its line, and its part of taking everything back.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines, 1 cursor: type a letter | 13456.1 | 5507.2 | 7024.7 | 0.41 | 0.52 |
-| 100 lines, 1 cursor: type a bracket | 27753.9 | 14323.3 | 24629.9 | 0.52 | 0.89 |
-| 100 lines, 1 cursor: Enter and a letter | 61370.2 | 18074.9 | 16316.0 | 0.29 | 0.27 |
-| 100000 lines, 1 cursor: type a letter | 14429.1 | 5570.8 | 7163.4 | 0.39 | 0.50 |
-| 100000 lines, 1 cursor: type a bracket | 32065.9 | 17361.7 | 31938.3 | 0.54 | 1.00 |
-| 100000 lines, 1 cursor: Enter and a letter | 285009.1 | 18541.8 | 15968.0 | 0.07 | 0.06 |
-| 100000 lines, 1000 cursors: type a letter | 8866.0 | 4615.7 | 5338.6 | 0.52 | 0.60 |
-| 100000 lines, 1000 cursors: type a bracket | 16547.5 | 11493.7 | 14454.7 | 0.69 | 0.87 |
-| 100000 lines, 1000 cursors: Enter and a letter | 219195.7 | 14276.5 | 14349.0 | 0.07 | 0.07 |
-| lines of 2000 characters, 1 cursor: type a letter | 74615.7 | 71895.2 | 24519.8 | 0.96 | 0.33 |
-| lines of 2000 characters, 1 cursor: type a bracket | 147439.5 | 113883.7 | 63250.6 | 0.77 | 0.43 |
-| lines of 2000 characters, 1 cursor: Enter and a letter | 87967.6 | 216171.4 | 37130.8 | 2.46 | 0.42 |
+| 100 lines, 1 cursor: type a letter | 13289.7 | 5307.7 | 5791.9 | 0.40 | 0.44 |
+| 100 lines, 1 cursor: type a bracket | 27607.0 | 14042.7 | 22643.4 | 0.51 | 0.82 |
+| 100 lines, 1 cursor: Enter and a letter | 59194.2 | 15303.2 | 14020.4 | 0.26 | 0.24 |
+| 100000 lines, 1 cursor: type a letter | 13840.4 | 5399.4 | 5816.9 | 0.39 | 0.42 |
+| 100000 lines, 1 cursor: type a bracket | 32292.5 | 17041.2 | 29679.5 | 0.53 | 0.92 |
+| 100000 lines, 1 cursor: Enter and a letter | 277767.6 | 15510.4 | 14028.5 | 0.06 | 0.05 |
+| 100000 lines, 1000 cursors: type a letter | 8818.1 | 4168.3 | 5102.9 | 0.47 | 0.58 |
+| 100000 lines, 1000 cursors: type a bracket | 16704.9 | 10611.0 | 14241.0 | 0.64 | 0.85 |
+| 100000 lines, 1000 cursors: Enter and a letter | 204679.3 | 12026.3 | 14147.8 | 0.06 | 0.07 |
+| lines of 2000 characters, 1 cursor: type a letter | 78852.1 | 71395.2 | 23584.1 | 0.91 | 0.30 |
+| lines of 2000 characters, 1 cursor: type a bracket | 157247.4 | 112613.6 | 60188.1 | 0.72 | 0.38 |
+| lines of 2000 characters, 1 cursor: Enter and a letter | 85894.3 | 216200.0 | 35178.9 | 2.52 | 0.41 |
 
 With a language that has no rules for the indentation, the part of Enter that looks for an open bracket took 296 µs in a line of 18000 characters, and now takes 8: it looks from the end of the line and not with an expression from its start.
 
@@ -463,19 +529,19 @@ Before, each key made the expression that finds the brackets of the language aga
 
 ### Keys through the controller of the cursors
 
-`cursor_controller`, load 3.4 at the end, the median of 3 runs. A row is as in `typing`, with the events, the closing characters that the editor follows and the cursors after undo. A pair is `(` and `)`, of which the second is typed over.
+`cursor_controller`. A row is as in `typing`, with the events, the closing characters that the editor follows and the cursors after undo. A pair is `(` and `)`, of which the second is typed over.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines, 1 cursor: type a letter | 16966.6 | 6691.3 | 9890.4 | 0.39 | 0.58 |
-| 100 lines, 1 cursor: type a pair | 28179.1 | 12901.3 | 23948.3 | 0.46 | 0.85 |
-| 100 lines, 1 cursor: Enter and a letter | 63082.9 | 17591.8 | 19015.9 | 0.28 | 0.30 |
-| 100 lines, 1 cursor: delete a character | 8911.1 | 4297.4 | 8646.7 | 0.48 | 0.97 |
-| 100000 lines, 1 cursor: type a letter | 16941.5 | 6773.3 | 9311.3 | 0.40 | 0.55 |
-| 100000 lines, 1 cursor: type a pair | 30896.1 | 14614.0 | 27710.5 | 0.47 | 0.90 |
-| 100000 lines, 1 cursor: Enter and a letter | 275469.5 | 17750.6 | 19403.4 | 0.06 | 0.07 |
-| 100000 lines, 1 cursor: delete a character | 8372.0 | 4280.3 | 8757.8 | 0.51 | 1.05 |
-| 100000 lines, 1000 cursors: type a letter | 13409.4 | 6750.8 | 8959.5 | 0.50 | 0.67 |
-| 100000 lines, 1000 cursors: type a pair | 14140.8 | 8046.8 | 11340.0 | 0.57 | 0.80 |
-| 100000 lines, 1000 cursors: Enter and a letter | 207188.7 | 14789.3 | 17618.0 | 0.07 | 0.09 |
-| 100000 lines, 1000 cursors: delete a character | 8683.8 | 4971.8 | 6807.3 | 0.57 | 0.78 |
+| 100 lines, 1 cursor: type a letter | 16991.1 | 6591.5 | 9876.6 | 0.39 | 0.58 |
+| 100 lines, 1 cursor: type a pair | 28503.3 | 12722.1 | 24069.7 | 0.45 | 0.84 |
+| 100 lines, 1 cursor: Enter and a letter | 63168.9 | 17403.4 | 19386.8 | 0.28 | 0.31 |
+| 100 lines, 1 cursor: delete a character | 8791.7 | 4233.1 | 8676.0 | 0.48 | 0.99 |
+| 100000 lines, 1 cursor: type a letter | 17285.2 | 6670.1 | 9589.3 | 0.39 | 0.55 |
+| 100000 lines, 1 cursor: type a pair | 31436.2 | 14429.4 | 27290.8 | 0.46 | 0.87 |
+| 100000 lines, 1 cursor: Enter and a letter | 283103.0 | 17578.6 | 19502.0 | 0.06 | 0.07 |
+| 100000 lines, 1 cursor: delete a character | 8449.7 | 4219.7 | 8697.1 | 0.50 | 1.03 |
+| 100000 lines, 1000 cursors: type a letter | 13543.7 | 6656.7 | 8834.3 | 0.49 | 0.65 |
+| 100000 lines, 1000 cursors: type a pair | 14262.4 | 7916.3 | 11272.5 | 0.56 | 0.79 |
+| 100000 lines, 1000 cursors: Enter and a letter | 208992.9 | 14704.8 | 17428.0 | 0.07 | 0.08 |
+| 100000 lines, 1000 cursors: delete a character | 8748.8 | 4904.6 | 6747.6 | 0.56 | 0.77 |

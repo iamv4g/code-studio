@@ -1,6 +1,9 @@
 /** The part of the names to which `benchmark.dart` limits the operations. */
 declare const only: string;
 
+/** Whether some operation of `part` can be wanted, whose names start with it and a colon. A program asks before it prepares a large file. */
+export const isWanted = (part: string) => !only.includes(':') || only.startsWith(`${part}:`);
+
 /** Does the same as `measure.dart`. */
 export function measure(name: string, operations: number, body: (i: number) => void): void {
 	if (!name.includes(only)) {
@@ -13,7 +16,8 @@ export function measure(name: string, operations: number, body: (i: number) => v
 	}
 	const runs = Math.ceil(i / 14);
 	const rounds: number[] = [];
-	for (let round = 0; round < 15; round++) {
+	const total = performance.now();
+	while (rounds.length < 15 && (rounds.length < 3 || performance.now() - total < 3000)) {
 		const start = performance.now();
 		for (let run = 0; run < runs; run++) {
 			body(i++);
@@ -21,7 +25,7 @@ export function measure(name: string, operations: number, body: (i: number) => v
 		rounds.push((performance.now() - start) * 1e6 / runs);
 	}
 	rounds.sort((a, b) => a - b);
-	console.log(`${name}, ns\t${(rounds[7] / operations).toFixed(1)}`);
+	console.log(`${name}, ns\t${(rounds[rounds.length >> 1] / operations).toFixed(1)}`);
 }
 
 /** Prints what the work gave. It has to be the same for the port and upstream. */
