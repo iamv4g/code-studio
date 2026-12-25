@@ -308,3 +308,6 @@ To find the Dart form of an upstream call:
 | `data.injectionOffsets`, `data.injectionOptions` | `data.injections`, a list of `LineInjection` |
 | `createModelLineProjection(data, isVisible)`, `line.setVisible(isVisible)` | `ModelLineProjection.create(data, isVisible: isVisible)`, `line.copyWith(isVisible: isVisible)` |
 | `manager.setPixelRatio(ratio)`, `manager.getId2Color()[id]` | `manager.pixelRatio = ratio`, `manager.getColor(id)` |
+| `renderViewLine(input, sb)`, `renderViewLine2(input).html` | `input.render()..writeHtml(sink)`, `input.render().toHtml()` |
+| `output.containsForeignElements` | `line.hasForeignElementsBefore`, `line.hasForeignElementsAfter` |
+| `mapping.getDomPosition(column)`, a `DomPosition` | `mapping.getPartPosition(column)`, a `PartPosition` |

@@ -67,6 +67,21 @@ enum WordBreak {
   keepAll,
 }
 
+/// Where white space is shown by signs.
+enum RenderWhitespace {
+  none,
+
+  /// Everywhere except for single spaces between words.
+  boundary,
+
+  /// Only in the selected text.
+  selection,
+
+  /// Only at the end of a line.
+  trailing,
+  all,
+}
+
 /// The place and the size of the parts of an editor.
 @immutable
 class const EditorLayoutInfo({

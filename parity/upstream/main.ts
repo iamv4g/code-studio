@@ -67,6 +67,7 @@ import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
 import { uri } from './uri.js';
 import { viewDecorations } from './viewDecorations.js';
+import { viewLineRenderer } from './viewLineRenderer.js';
 import { glyphLanes, overviewZones } from './viewMargins.js';
 import { words } from './words.js';
 
@@ -154,6 +155,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	unicode,
 	uri,
 	viewDecorations,
+	viewLineRenderer,
 	words,
 };
 
