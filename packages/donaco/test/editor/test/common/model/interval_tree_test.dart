@@ -1,4 +1,6 @@
 // Upstream: src/vs/editor/test/common/model/intervalTree.test.ts
+import 'dart:math';
+
 import 'package:collection/collection.dart';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
@@ -159,6 +161,79 @@ void main() {
     final state = _TestState();
     operations.forEach(state.acceptOperation);
   }
+
+  test('takeApart and build give the same tree as single changes, '
+      'not in upstream', () {
+    final random = Random(1);
+    for (var size = 0; size <= 140; size++) {
+      final single = IntervalTree();
+      final many = IntervalTree();
+      IntervalNode create(int i) {
+        final start = random.nextInt(60);
+        return IntervalNode('$i', start, start + random.nextInt(8))
+          ..options = ModelDecorationOptions(description: 'test');
+      }
+
+      void insert(IntervalTree tree, IntervalNode node) => tree.insert(
+        IntervalNode(node.id, node.start, node.end)..options = node.options,
+      );
+      void expectSame() {
+        _expectTreeInvariants(many);
+        expect(
+          [
+            for (final node in many.getAllInOrder())
+              (node.id, node.cachedAbsoluteStart, node.cachedAbsoluteEnd),
+          ],
+          [
+            for (final node in single.getAllInOrder())
+              (node.id, node.cachedAbsoluteStart, node.cachedAbsoluteEnd),
+          ],
+        );
+      }
+
+      for (var i = 0; i < size; i++) {
+        final node = create(i);
+        insert(single, node);
+        insert(many, node);
+      }
+      // so that nodes have a delta
+      for (final tree in [single, many]) {
+        for (var offset = 50; offset > 0; offset -= 10) {
+          tree.acceptReplace(offset, 1, 4, forceMoveMarkers: false);
+        }
+      }
+      final leaving = {
+        for (var i = 0; i < size; i++)
+          if (random.nextInt(3) == 0) '$i',
+      };
+      for (final node in single.getAllInOrder()) {
+        if (leaving.contains(node.id)) {
+          single.delete(node);
+        }
+      }
+      many.build(many.takeApart((node) => leaving.contains(node.id)));
+      expectSame();
+
+      // It can be changed as any other one.
+      for (final tree in [single, many]) {
+        tree.acceptReplace(20, 2, 5, forceMoveMarkers: true);
+      }
+      expectSame();
+      final node = create(size);
+      insert(single, node);
+      insert(many, node);
+      expectSame();
+      for (final id in [for (final node in single.getAllInOrder()) node.id]) {
+        for (final tree in [single, many]) {
+          tree.delete(tree.getAllInOrder().firstWhere((node) => node.id == id));
+        }
+        if (size % 20 == 7) {
+          expectSame();
+        }
+      }
+      expect(many.root, same(kSentinel));
+    }
+  });
 
   group('IntervalTree 1', () {
     group('generated', () {
