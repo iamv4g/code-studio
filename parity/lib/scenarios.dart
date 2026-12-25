@@ -43,6 +43,7 @@ import 'scenarios/path.dart';
 import 'scenarios/piece_tree.dart';
 import 'scenarios/piece_tree_search.dart';
 import 'scenarios/position.dart';
+import 'scenarios/projection_data.dart';
 import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
@@ -64,6 +65,8 @@ import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
 import 'scenarios/unicode.dart';
 import 'scenarios/uri.dart';
+import 'scenarios/view_decorations.dart';
+import 'scenarios/view_margins.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
@@ -102,6 +105,7 @@ const scenarios = <Scenario>[
   LanguageRegistryScenario(),
   LanguageSupportsScenario(),
   LifecycleScenario(),
+  GlyphLanesScenario(),
   LineEditScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
@@ -115,7 +119,9 @@ const scenarios = <Scenario>[
   PathScenario(),
   PieceTreeScenario(),
   PieceTreeSearchScenario(),
+  OverviewZonesScenario(),
   PositionScenario(),
+  ProjectionDataScenario(),
   RangeMappingScenario(),
   RangePriorityQueueScenario(),
   RangeScenario(),
@@ -144,6 +150,7 @@ const scenarios = <Scenario>[
   UndoRedoScenario(),
   UnicodeScenario(),
   UriScenario(),
+  ViewDecorationsScenario(),
   WordsScenario(),
 ];
 

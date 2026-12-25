@@ -8,6 +8,7 @@ One file per area. Each entry says what was decided or found, why, and which ups
 - [core.md](core.md): `common/core`.
 - [model.md](model.md): `common/model`.
 - [cursor.md](cursor.md): `common/cursor`, `cursorCommon.ts` and the options of the editor.
+- [view_model.md](view_model.md): `common/viewModel`, `common/viewLayout` and `modelLineProjectionData.ts`.
 - [tokens.md](tokens.md): `common/tokens` and `encodedTokenAttributes.ts`.
 - [languages.md](languages.md): `common/languages`.
 - [platform.md](platform.md): `src/vs/platform` and `nls.ts`.
