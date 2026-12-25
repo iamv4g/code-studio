@@ -449,12 +449,12 @@ class ViewModelLinesFromProjectedModel({
   Iterable<({int from, int to})> _getVisibleRuns(int from, int to) sync* {
     int? start = from;
     while (true) {
-      start = _lines.findDownwards(start!, isVisible: true);
-      if (start == null || start > to) {
+      start = _lines.findDownwards(start!, isVisible: true, to: to);
+      if (start == null) {
         return;
       }
-      final hidden = _lines.findDownwards(start, isVisible: false);
-      if (hidden == null || hidden > to) {
+      final hidden = _lines.findDownwards(start, isVisible: false, to: to);
+      if (hidden == null) {
         yield (from: start, to: to);
         return;
       }
@@ -668,37 +668,48 @@ class ViewModelLinesFromProjectedModel({
       math.max(0, endLineNumber - startLineNumber + 1),
       null,
     );
+    if (result.isEmpty) {
+      return result;
+    }
+    var (:lineNumber, :outputLineIndex) = _lines.getViewLineInfo(
+      startLineNumber,
+    );
     var next = 0;
-    while (next < result.length) {
-      if (!needed[next]) {
-        next++;
-        continue;
-      }
-      final viewLineNumber = startLineNumber + next;
-      final (:lineNumber, :outputLineIndex) = _lines.getViewLineInfo(
-        viewLineNumber,
-      );
+    while (true) {
       final line = _getVisible(lineNumber);
-      // Together with the needed lines behind it that come from the same line
+      final baseViewLineNumber = startLineNumber + next - outputLineIndex;
       final limit = math.min(
         result.length,
         next + line.viewLineCount - outputLineIndex,
       );
-      var end = next + 1;
-      while (end < limit && needed[end]) {
-        end++;
-      }
-      result.setAll(
-        next,
-        line.getViewLinesData(
+      while (next < limit) {
+        if (!needed[next]) {
+          next++;
+          outputLineIndex++;
+          continue;
+        }
+        // Together with the needed lines behind it that come from the same line
+        var end = next + 1;
+        while (end < limit && needed[end]) {
+          end++;
+        }
+        line.getViewLinesDataInto(
+          result,
+          next,
           _model,
           lineNumber,
           outputLineIndex: outputLineIndex,
           count: end - next,
-          baseViewLineNumber: viewLineNumber - outputLineIndex,
-        ),
-      );
-      next = end;
+          baseViewLineNumber: baseViewLineNumber,
+        );
+        outputLineIndex += end - next;
+        next = end;
+      }
+      if (next == result.length) {
+        break;
+      }
+      lineNumber = _lines.findDownwards(lineNumber + 1, isVisible: true)!;
+      outputLineIndex = 0;
     }
     return result;
   }

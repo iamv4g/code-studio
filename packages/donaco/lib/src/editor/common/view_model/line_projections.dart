@@ -165,19 +165,26 @@ class LineProjections(
     }
   }
 
-  /// The first line that is visible, or hidden, from [lineNumber] on to the end
-  /// of the text. Null if there is none.
-  int? findDownwards(int lineNumber, {required bool isVisible}) {
-    if (lineNumber > _length) {
+  /// The first line that is visible, or hidden, from [lineNumber] on to the line
+  /// [to] or the end of the text. Null if there is none.
+  int? findDownwards(int lineNumber, {required bool isVisible, int? to}) {
+    final last = to == null || to > _length ? _length : to;
+    if (lineNumber > last) {
       return null;
     }
     var blockIndex = _findBlockOfLine(lineNumber);
     var index = lineNumber - 1 - _starts[blockIndex];
-    for (; blockIndex < _blocks.length; blockIndex++) {
+    for (
+      ;
+      blockIndex < _blocks.length && _starts[blockIndex] < last;
+      blockIndex++
+    ) {
       final block = _blocks[blockIndex];
       if (!(isVisible ? block.isHidden : block.isVisible)) {
-        for (; index < block.lines.length; index++) {
-          if (block.lines[index].isVisible == isVisible) {
+        final lines = block.lines;
+        final end = math.min(lines.length, last - _starts[blockIndex]);
+        for (; index < end; index++) {
+          if (lines[index].isVisible == isVisible) {
             return _starts[blockIndex] + index + 1;
           }
         }

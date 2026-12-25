@@ -92,6 +92,29 @@ sealed class const VisibleLineProjection(super.projectionData)
     required int outputLineIndex,
     required int count,
     required int baseViewLineNumber,
+  }) {
+    final result = List<ViewLineData?>.filled(count, null);
+    getViewLinesDataInto(
+      result,
+      0,
+      model,
+      modelLineNumber,
+      outputLineIndex: outputLineIndex,
+      count: count,
+      baseViewLineNumber: baseViewLineNumber,
+    );
+    return result.cast();
+  }
+
+  /// Like [getViewLinesData], but puts the lines into [result] from [index] on.
+  void getViewLinesDataInto(
+    List<ViewLineData?> result,
+    int index,
+    ITextModel model,
+    int modelLineNumber, {
+    required int outputLineIndex,
+    required int count,
+    required int baseViewLineNumber,
   });
 
   int getModelColumnOfViewPosition(int outputLineIndex, int outputColumn);
@@ -176,7 +199,9 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
       _data.getMinOutputOffset(outputLineIndex) + 1;
 
   @override
-  List<ViewLineData> getViewLinesData(
+  void getViewLinesDataInto(
+    List<ViewLineData?> result,
+    int index,
     ITextModel model,
     int modelLineNumber, {
     required int outputLineIndex,
@@ -193,14 +218,14 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
       );
     }
     final inlineDecorations = _data.getInlineDecorations(baseViewLineNumber);
-    return [
-      for (var i = outputLineIndex; i < outputLineIndex + count; i++)
-        _getViewLineData(
-          lineTokens,
-          inlineDecorations.isEmpty ? const [] : inlineDecorations[i],
-          outputLineIndex: i,
-        ),
-    ];
+    for (var i = 0; i < count; i++) {
+      final line = outputLineIndex + i;
+      result[index + i] = _getViewLineData(
+        lineTokens,
+        inlineDecorations.isEmpty ? const [] : inlineDecorations[line],
+        outputLineIndex: line,
+      );
+    }
   }
 
   ViewLineData _getViewLineData(
@@ -294,7 +319,9 @@ class const _IdentityLineProjection() extends VisibleLineProjection {
   int getViewLineMinColumn(int outputLineIndex) => 1;
 
   @override
-  List<ViewLineData> getViewLinesData(
+  void getViewLinesDataInto(
+    List<ViewLineData?> result,
+    int index,
     ITextModel model,
     int modelLineNumber, {
     required int outputLineIndex,
@@ -302,16 +329,14 @@ class const _IdentityLineProjection() extends VisibleLineProjection {
     required int baseViewLineNumber,
   }) {
     final tokens = model.tokenization.getLineTokens(modelLineNumber);
-    return [
-      ViewLineData(
-        content: tokens.lineContent,
-        continuesWithWrappedLine: false,
-        minColumn: 1,
-        startVisibleColumn: 0,
-        tokens: tokens.inflate(),
-        inlineDecorations: const [],
-      ),
-    ];
+    result[index] = ViewLineData(
+      content: tokens.lineContent,
+      continuesWithWrappedLine: false,
+      minColumn: 1,
+      startVisibleColumn: 0,
+      tokens: tokens.inflate(),
+      inlineDecorations: const [],
+    );
   }
 
   @override
