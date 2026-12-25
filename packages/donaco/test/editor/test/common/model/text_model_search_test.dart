@@ -1638,6 +1638,7 @@ void main() {
         final regex = RegExp('a', caseSensitive: false, unicode: true);
         expect(matches(regex, 'a-A-a', start: 1), [(2, 3), (4, 5)]);
         expect(matches(regex, 'a', start: 2), isEmpty);
+        expect(matches(regex, 'aaA'), [(0, 1), (1, 2), (2, 3)]);
         expect(matches(regex, 'a aa A-ba a', wholeWords: true), [
           (0, 1),
           (5, 6),

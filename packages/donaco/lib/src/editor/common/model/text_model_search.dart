@@ -655,6 +655,15 @@ const _kIsJavaScript = bool.fromEnvironment('dart.tool.dart2js');
 const _kKelvinSign = 0x212a;
 const _kLongS = 0x017f;
 
+/// Letters outside of ASCII that match only themselves and their capital: all of
+/// Vietnamese, and those of some other languages. `å` and `ß` have a third form.
+const _kLettersWithTwoForms =
+    'àáâãäæçèéêëìíîïñòóôõöøùúûüýÿœ'
+    'ąćęłńśźżčďěňřšťůž'
+    'ăđĩũơư'
+    'ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọ'
+    'ỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ';
+
 /// Finds a single character, or one of its other forms.
 ///
 /// On the VM a [RegExp] takes about 20 times as long for it, and a find box
@@ -695,21 +704,13 @@ class _CharacterSearch(
       return _CharacterSearch(char, char, char);
     }
     if (char > 0x7f) {
-      // Only blocks of Latin, with all of Vietnamese, and there only letters
-      // with a single other form
-      final hasOneOtherForm = switch (char) {
-        0xc5 || 0xdf || 0xe5 || 0x130 || 0x131 => false,
-        (>= 0xc0 && < 0x17f) ||
-        (>= 0x1a0 && < 0x1b1) ||
-        (>= 0x1ea0 && < 0x1f00) => true,
-        _ => false,
-      };
-      if (!hasOneOtherForm) {
+      final letter = String.fromCharCode(char);
+      final lower = letter.toLowerCase();
+      if (!_kLettersWithTwoForms.contains(lower)) {
         return null;
       }
-      final letter = String.fromCharCode(char);
-      final lower = letter.toLowerCase().codeUnitAt(0);
-      return _CharacterSearch(lower, letter.toUpperCase().codeUnitAt(0), lower);
+      final form = lower.codeUnitAt(0);
+      return _CharacterSearch(form, letter.toUpperCase().codeUnitAt(0), form);
     }
     final lower = char | 0x20;
     return _CharacterSearch(lower, lower - 0x20, switch (lower) {
