@@ -782,6 +782,31 @@ class _CharacterSearch(
   }
 }
 
+/// The match of a single character.
+class _CharacterMatch(@override final String input, @override final int start)
+    implements Match {
+  @override
+  int get end => start + 1;
+
+  @override
+  Pattern get pattern => input[start];
+
+  @override
+  int get groupCount => 0;
+
+  @override
+  String? group(int group) =>
+      group == 0 ? input[start] : throw RangeError.value(group);
+
+  @override
+  String? operator [](int group) => this.group(group);
+
+  @override
+  List<String?> groups(List<int> groupIndices) => [
+    for (final index in groupIndices) group(index),
+  ];
+}
+
 /// Finds one match after the other, only whole words if there are
 /// [wordSeparators].
 class Searcher(
@@ -848,7 +873,7 @@ class Searcher(
       final wordSeparators = this.wordSeparators;
       if (wordSeparators == null ||
           isValidMatch(wordSeparators, text, start, 1)) {
-        return text[start].matchAsPrefix(text, start);
+        return _CharacterMatch(text, start);
       }
     }
     return null;
