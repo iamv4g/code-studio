@@ -113,7 +113,8 @@ class _MyersDiff(
     final lower = -_bound(d, lengthY);
     final upper = math.min(last, _bound(d, lengthX));
 
-    var i = math.max(0, (math.max(first, _firstRelevant) - lower + 1) >> 1);
+    // Not below 0 before it is halved: `>>` has another result on the web then.
+    var i = math.max(0, math.max(first, _firstRelevant) - lower + 1) >> 1;
     var word = 0;
     for (var k = lower + 2 * i; k <= upper; k += 2, i++) {
       // We can use the X values of (d-1)-lines to compute X value of the longest
