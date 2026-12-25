@@ -1,5 +1,6 @@
 // Runs the original TypeScript. Usage: node upstream.mjs <cases.jsonl> <results.jsonl>
 import { runBatches } from '../batches.mjs';
+import './emptyTokenLists.js';
 import { annotations } from './annotations.js';
 import { arrays } from './arrays.js';
 import { arraysFind } from './arraysFind.js';
