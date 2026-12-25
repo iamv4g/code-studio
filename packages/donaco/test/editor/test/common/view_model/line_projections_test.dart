@@ -53,6 +53,9 @@ void _check(
   for (final line in probes ?? all) {
     expect(lines[line], same(expected[line - 1]), reason: 'line $line');
     expect(lines.getViewLineCountBefore(line), before[line - 1]);
+    final found = lines.find(line);
+    expect(found.line, same(expected[line - 1]));
+    expect(found.viewLinesBefore, before[line - 1]);
     final above = expected.lastIndexWhere((line) => line.isVisible, line - 1);
     expect(lines.findVisibleUpwards(line), above == -1 ? null : above + 1);
     for (final isVisible in [true, false]) {

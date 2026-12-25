@@ -168,7 +168,7 @@ class LineProjections(
   /// The first line that is visible, or hidden, from [lineNumber] on to the line
   /// [to] or the end of the text. Null if there is none.
   int? findDownwards(int lineNumber, {required bool isVisible, int? to}) {
-    final last = to == null || to > _length ? _length : to;
+    final last = math.min(to ?? _length, _length);
     if (lineNumber > last) {
       return null;
     }
