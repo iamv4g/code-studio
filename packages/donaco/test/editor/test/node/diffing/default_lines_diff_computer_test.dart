@@ -449,6 +449,19 @@ Map<String, List<String>> _readExcused(''';
     }
   });
 
+  test('a line that only differs in whitespace is nearly as good', () {
+    // With 0.98 in place of 0.99 for it, another way would win.
+    final diff = const PackageLinesDiffComputer().computeDiff(
+      ['abcdef', 'abc', 'a', ' a', ' abc'],
+      [' a', 'abc', 'b', 'a'],
+      _kUnlimited,
+    );
+    expect(diff.changes.map((change) => '$change'), [
+      '{[1,4)->[1,1)}',
+      '{[5,6)->[2,5)}',
+    ]);
+  });
+
   test('two texts without any line are equal', () {
     final diff = const DefaultLinesDiffComputer().computeDiff(
       [],
@@ -600,6 +613,17 @@ Map<String, List<String>> _readExcused(''';
               : '{[1,5)->[33,37)}',
         ], reason: '$length1 and $length2');
       }
+    });
+
+    test('count the characters of the second of two lines as long', () {
+      const spaces = 'abcdefg w x y z';
+      const letters = 'abcdefg12345678';
+      List<String> movesOf(String line1, String line2) => moves(
+        [...block, line1, ...between, 'end'],
+        ['new', ...between, 'other', ...block, line2, 'end'],
+      );
+      expect(movesOf(spaces, letters), ['{[1,4)->[33,36)}']);
+      expect(movesOf(letters, spaces), ['{[1,5)->[33,37)}']);
     });
 
     // The lines after the block are the same in both texts, and similar lines
