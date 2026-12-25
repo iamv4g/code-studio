@@ -495,6 +495,32 @@ void main() {
       );
     });
 
+    // The expression for no brackets finds the empty text, which ends a search.
+    test('is not searched in an empty part of a language without brackets', () {
+      store.add(
+        languages.register('inner', const LanguageConfiguration(brackets: [])),
+      );
+      final codec = TestLanguageIdCodec();
+      final outer = codec.encodeLanguageId('test').value;
+      final inner = codec.encodeLanguageId('inner').value;
+      store.add(
+        tokenizationRegistry.register(
+          'test',
+          TestTokenizationSupport(
+            (_, state) => (tokens: [0, outer, 1, inner], endState: state),
+          ),
+        ),
+      );
+      final model = create('}a', codec: codec);
+      model.tokenization.forceTokenization(1);
+      final brackets = createLimited(model);
+      expect(
+        brackets.findPrevBracket(const Position(1, 2))?.range,
+        const Range(1, 1, 1, 2),
+      );
+      expect(brackets.findPrevBracket(const Position(1, 3)), isNull);
+    });
+
     group('matches a bracket beside a string', () {
       /// The characters below which [types] has an `s` are in a string.
       BracketPairsTextModelPart createWithStrings(String text, String types) {
