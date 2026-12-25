@@ -2102,9 +2102,11 @@ extension on ModelDecorationOptions {
       : .other;
 }
 
-/// From how many decorations on that come or go a [_DecorationsBatch] is
-/// faster.
+/// How many decorations have to come and go for a [_DecorationsBatch], in all
+/// and for each one that stays. With fewer it is slower, see
+/// port/notes/speed.md.
 const _kMinBatch = 100;
+const _kMinBatchForEachOther = 3;
 
 /// Many decorations that go and come. The trees stay as they are up to [apply],
 /// which changes each of them in one pass.
@@ -2206,13 +2208,15 @@ class _DecorationsTrees(final TextModel _model) {
 
   void delete(IntervalNode node) => _treeOf(node).delete(node);
 
-  /// Returns a batch for the change of many decorations, or null if it is
-  /// faster to change the trees for each: that [leaving] of the [of] decorations
-  /// go and [coming] come.
-  _DecorationsBatch? batchFor(int leaving, int coming, {required int of}) =>
-      leaving + coming >= _kMinBatch && leaving + coming > of - leaving
-      ? _DecorationsBatch(this)
-      : null;
+  /// Returns a batch when [leaving] of the [of] decorations go and [coming]
+  /// come, or null if it is faster to change the trees for each of them.
+  _DecorationsBatch? batchFor(int leaving, int coming, {required int of}) {
+    final changes = leaving + coming;
+    return changes >= _kMinBatch &&
+            changes >= _kMinBatchForEachOther * (of - leaving)
+        ? _DecorationsBatch(this)
+        : null;
+  }
 
   Range rangeOf(IntervalNode node) {
     if (node.cachedVersionId != _model._versionId) {
