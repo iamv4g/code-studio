@@ -72,7 +72,7 @@ class ViewDecorationsCollector(
   Range viewRange, [
 
   /// The lines that are known already. Those that are inside of the range are
-  /// read from it, and it gets the others by [keepLines].
+  /// read from it.
   final KeptInlineDecorations? _kept,
 
   /// The first line that is not inside of the range, by default its last one.
@@ -88,6 +88,7 @@ class ViewDecorationsCollector(
     viewRange.endLineNumber - viewRange.startLineNumber + 1,
     const [],
   );
+  var _hasInlineDecorations = false;
   final _hasVariableFonts = List.filled(
     viewRange.endLineNumber - viewRange.startLineNumber + 1,
     false,
@@ -134,12 +135,14 @@ class ViewDecorationsCollector(
     );
   }
 
-  /// Has to be called after the last decoration.
-  void keepLines() {
-    final kept = _kept!;
+  /// Whether a line has an inline decoration that does not come from [_kept].
+  bool get hasInlineDecorations => _hasInlineDecorations;
+
+  /// Puts the lines into [kept], after the last decoration.
+  void keepLines(KeptInlineDecorations kept) {
     final (:first, :end, :delta) = _innerLines(kept);
     for (var i = first; i < end; i++) {
-      if (!_isKept![i]) {
+      if (_isOpen(i + _startLineNumber)) {
         kept._lines[i + delta] = _inlineDecorations[i];
         kept._hasVariableFonts[i + delta] = _hasVariableFonts[i];
       }
@@ -207,6 +210,7 @@ class ViewDecorationsCollector(
   }) {
     final index = lineNumber - _startLineNumber;
     _inlineDecorations.addAt(index, decoration);
+    _hasInlineDecorations = true;
     if (affectsFont) {
       _hasVariableFonts[index] = true;
     }

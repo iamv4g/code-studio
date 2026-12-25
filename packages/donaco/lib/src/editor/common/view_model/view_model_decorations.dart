@@ -5,7 +5,6 @@ import '../coordinates_converter.dart';
 import '../core/position.dart';
 import '../core/range.dart';
 import '../model.dart';
-import '../model/text_model.dart';
 import 'inline_decorations.dart';
 import 'view_model_decoration.dart';
 import 'view_model_lines.dart';
@@ -157,24 +156,20 @@ class _WiderRange(
   final ICoordinatesConverter _coordinatesConverter,
   Range viewRange,
   final Range _range,
-  List<ModelDecoration> decorations,
+  final List<ModelDecoration> _decorations,
   final _Filters _filters,
 ) {
   final int _versionId = _model.versionId;
 
-  final List<_WiderRangeDecoration> _decorations = [
-    for (final decoration in decorations) _WiderRangeDecoration(decoration),
-  ];
+  final int _firstLineNumber = viewRange.startLineNumber;
+  final int _lineCount =
+      viewRange.endLineNumber - viewRange.startLineNumber + 1;
 
-  /// Null if there are no inline decorations, or if a decoration depends on the tokens, which change without a reset.
-  final KeptInlineDecorations? _lines =
-      decorations.any((decoration) => decoration.options._isInline) &&
-          !decorations.any((decoration) => decoration.options._dependsOnTokens)
-      ? KeptInlineDecorations(
-          viewRange.startLineNumber,
-          viewRange.endLineNumber - viewRange.startLineNumber + 1,
-        )
-      : null;
+  /// The place of each decoration in the view, once a viewport has it.
+  final _inView = List<ViewModelDecoration?>.filled(_decorations.length, null);
+
+  /// Null until a viewport has an inline decoration.
+  KeptInlineDecorations? _lines;
 
   /// Whether these can tell the decorations of [range]: the model's text did not change since they were read
   /// (edits notify decoration changes only after the content change), they were read with the same [filters],
@@ -198,7 +193,7 @@ class _WiderRange(
       viewRange,
       _lines,
       // Such a range leaves out the decorations behind it in a wrapped line, but one of the whole line would be in all its parts.
-      endsInsideLine && _lines != null
+      endsInsideLine && _decorations.isNotEmpty
           ? _coordinatesConverter
                 .convertModelPositionToViewPosition(
                   Position(endLineNumber, 1),
@@ -207,7 +202,9 @@ class _WiderRange(
                 .lineNumber
           : null,
     );
-    for (final decoration in _decorations) {
+    var dependsOnTokens = false;
+    for (var i = 0; i < _decorations.length; i++) {
+      final decoration = _decorations[i];
       final Range(
         startLineNumber: firstLine,
         startColumn: firstColumn,
@@ -233,31 +230,24 @@ class _WiderRange(
         // Font token decorations leave out those that end exactly at the start of the range.
         return null;
       }
-      final model = decoration.model;
-      if (_lines != null || model.isVisibleIn(_model)) {
+      final options = decoration.options;
+      if (options.hideInCommentTokens || options.hideInStringTokens) {
+        dependsOnTokens = true;
+      }
+      if (decoration.isVisibleIn(_model)) {
         collector.add(
-          decoration.inView ??= _computer.getViewModelDecoration(model),
-          model.options,
+          _inView[i] ??= _computer.getViewModelDecoration(decoration),
+          options,
         );
       }
     }
-    if (_lines != null) {
-      collector.keepLines();
+    // The tokens change without a reset.
+    if (!dependsOnTokens &&
+        (_lines != null || collector.hasInlineDecorations)) {
+      collector.keepLines(
+        _lines ??= KeptInlineDecorations(_firstLineNumber, _lineCount),
+      );
     }
     return collector.collection;
   }
-}
-
-class _WiderRangeDecoration(final ModelDecoration model) {
-  final Range range = model.range;
-  ViewModelDecoration? inView;
-}
-
-extension on ModelDecorationOptions {
-  bool get _isInline =>
-      inlineClassName != null ||
-      beforeContentClassName != null ||
-      afterContentClassName != null;
-
-  bool get _dependsOnTokens => hideInCommentTokens || hideInStringTokens;
 }
