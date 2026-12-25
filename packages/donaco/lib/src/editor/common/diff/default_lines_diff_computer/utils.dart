@@ -8,6 +8,15 @@ import '../range_mapping.dart';
 bool isSpace(int charCode) =>
     charCode == CharCode.space || charCode == CharCode.tab;
 
+/// Whether `trim` of JavaScript removes [charCode]. `trim` of Dart also removes
+/// U+0085.
+bool isTrimmed(int charCode) => switch (charCode) {
+  < 0x80 => charCode == 0x20 || charCode >= 0x09 && charCode <= 0x0D,
+  0xA0 || 0x1680 || 0x2028 || 0x2029 || 0x202F || 0x205F || 0x3000 => true,
+  0xFEFF => true,
+  _ => charCode >= 0x2000 && charCode <= 0x200A,
+};
+
 /// Some lines of a text, to be compared by how often each character occurs.
 class LineRangeFragment._(
   final LineRange range,

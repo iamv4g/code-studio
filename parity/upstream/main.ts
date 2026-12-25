@@ -35,6 +35,7 @@ import { lineEdit } from './lineEdit.js';
 import { lineProjection } from './lineProjection.js';
 import { linesLayout } from './linesLayout.js';
 import { lineRangeMapping } from './lineRangeMapping.js';
+import { linesSliceCharSequence } from './linesSliceCharSequence.js';
 import { lineRange } from './lineRange.js';
 import { lineTokens } from './lineTokens.js';
 import { linkedList } from './linkedList.js';
@@ -125,6 +126,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	linesLayout,
 	lineRange,
 	lineRangeMapping,
+	linesSliceCharSequence,
 	lineTokens,
 	linkedList,
 	liveMap,
