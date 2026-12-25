@@ -4,6 +4,7 @@ import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { TextEdit, TextReplacement } from '../../upstream/src/vs/editor/common/core/edits/textEdit.js';
+import { StandardTokenType } from '../../upstream/src/vs/editor/common/encodedTokenAttributes.js';
 import { IBackgroundTokenizationStore, ITokenizationSupport, TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
 import { EndOfLinePreference, EndOfLineSequence, FindMatch, IAttachedView, IIdentifiedSingleEditOperation, IModelDecoration, IModelDecorationOptions, IValidEditOperation, MinimapPosition, OverviewRulerLane } from '../../upstream/src/vs/editor/common/model.js';
@@ -595,7 +596,19 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 			Array.from({ length: model.getLineCount() }, (_, i) => [model.tokenization.hasAccurateTokensForLine(i + 1), model.tokenization.isCheapToTokenize(i + 1)]),
 			readTokens(model),
 		];
-		case 46: return model.tokenization.getTokenTypeIfInsertingCharacter(lineNumber, 1 + (flags >> 2), has(1) ? '(' : 'x');
+		case 46: {
+			const position = model.validatePosition(new Position(lineNumber, 1 + (flags >> 2)));
+			try {
+				return model.tokenization.getTokenTypeIfInsertingCharacter(lineNumber, 1 + (flags >> 2), has(1) ? '(' : 'x');
+			} catch (error) {
+				if (model.isDisposed() || position.lineNumber > model.getLineCount()) {
+					// A listener of the tokens disposed of the model or took the line away. Upstream may throw then, and the
+					// port has an answer.
+					return StandardTokenType.Other;
+				}
+				throw error;
+			}
+		}
 		case 47: return model.tokenization.tokenizeLinesAt(lineNumber, texts.map(text => text ?? ''))?.map(showTokens);
 		case 48: return model.tokenization.setSemanticTokens(has(4) ? null : semantic, has(1));
 		case 49: return model.tokenization.setPartialSemanticTokens(Range.fromPositions(model.getPositionAt(offsets[0] ?? 0), model.getPositionAt(offsets.at(-1) ?? length)), semantic);
