@@ -102,6 +102,61 @@ void main() {
       expect(textsIn(model, model.fullModelRange), ['0 <>']);
     });
 
+    test('takes the new brackets of each of its languages', () {
+      final codec = TestLanguageIdCodec();
+      int metadata(String languageId) =>
+          codec.encodeLanguageId(languageId).value | kBalancedBracketsMask;
+      store
+        ..add(
+          languages.register(
+            'inner',
+            const LanguageConfiguration(brackets: [(open: '[', close: ']')]),
+          ),
+        )
+        ..add(
+          tokenizationRegistry.register(
+            'test',
+            TestTokenizationSupport(
+              (line, state) => (
+                // The 7 characters in the middle are in the other language.
+                tokens: [
+                  0,
+                  metadata('test'),
+                  2,
+                  metadata('inner'),
+                  9,
+                  metadata('test'),
+                ],
+                endState: state,
+              ),
+            ),
+          ),
+        );
+      final model = create('é{[](<é>)}ü', codec: codec)
+        ..tokenization.forceTokenization(1);
+      // Both languages before and after their configuration changes.
+      expect(textsIn(model, model.fullModelRange), ['0 {[](<é>)}', '1 []']);
+      store.add(
+        languages.register(
+          'inner',
+          const LanguageConfiguration(brackets: [(open: '(<', close: '>)')]),
+          priority: 1,
+        ),
+      );
+      expect(textsIn(model, model.fullModelRange), ['0 {[](<é>)}', '1 (<é>)']);
+      store.add(
+        languages.register(
+          'test',
+          const LanguageConfiguration(brackets: [(open: 'é', close: 'ü')]),
+          priority: 1,
+        ),
+      );
+      expect(textsIn(model, model.fullModelRange), [
+        '0 é{[](<é>)}ü',
+        '1 (<é>)',
+      ]);
+    });
+
     test('ignores strings as soon as all tokens are there', () {
       final codec = TestLanguageIdCodec();
       final other =
@@ -440,6 +495,32 @@ void main() {
       );
     });
 
+    // The expression for no brackets finds the empty text, which ends a search.
+    test('is not searched in an empty part of a language without brackets', () {
+      store.add(
+        languages.register('inner', const LanguageConfiguration(brackets: [])),
+      );
+      final codec = TestLanguageIdCodec();
+      final outer = codec.encodeLanguageId('test').value;
+      final inner = codec.encodeLanguageId('inner').value;
+      store.add(
+        tokenizationRegistry.register(
+          'test',
+          TestTokenizationSupport(
+            (_, state) => (tokens: [0, outer, 1, inner], endState: state),
+          ),
+        ),
+      );
+      final model = create('}a', codec: codec);
+      model.tokenization.forceTokenization(1);
+      final brackets = createLimited(model);
+      expect(
+        brackets.findPrevBracket(const Position(1, 2))?.range,
+        const Range(1, 1, 1, 2),
+      );
+      expect(brackets.findPrevBracket(const Position(1, 3)), isNull);
+    });
+
     group('matches a bracket beside a string', () {
       /// The characters below which [types] has an `s` are in a string.
       BracketPairsTextModelPart createWithStrings(String text, String types) {
@@ -500,9 +581,9 @@ void main() {
       });
     });
 
-    // A line whose tokens end before its text, until it is tokenized again. The
-    // text behind them belongs to the last token.
-    test('is searched backwards also behind the last token', () {
+    /// Each line gets a single token. If it does not fit to the text after an
+    /// edit, that is no error of the test.
+    TextModel createWithOneToken(String text) {
       // The tokens say that they do not fit to the text.
       final previous = errorHandler.unexpectedErrorHandler;
       errorHandler.unexpectedErrorHandler = (_, _) {};
@@ -518,7 +599,41 @@ void main() {
           ),
         ),
       );
-      final model = create('ab\n\nc', codec: codec);
+      return create(text, codec: codec);
+    }
+
+    // As in upstream, the text is cut where the longest bracket at the position
+    // would end, and a word that is cut there looks like a whole one.
+    test('at a position is only searched for as far as one can reach', () {
+      final model = create('beginning end');
+      final brackets = createLimited(model);
+      expect(brackets.matchBracket(const Position(1, 1)), const (
+        Range(1, 1, 1, 6),
+        Range(1, 11, 1, 14),
+      ));
+      expect(brackets.matchBracket(const Position(1, 2)), isNull);
+      expect(brackets.matchBracket(const Position(1, 6)), isNull);
+    });
+
+    // The next two have a line whose tokens end before its text, until it is
+    // tokenized again. The text behind them belongs to the last token.
+    test('at a position is found also over the end of the tokens', () {
+      final model = createWithOneToken('be\n\nend');
+      final brackets = createLimited(model);
+      model
+        ..tokenization.forceTokenization(3)
+        ..applyEdits(const [.new(range: Range(2, 1, 2, 1), text: 'gin')])
+        ..applyEdits(const [.new(range: Range(1, 3, 2, 1), text: '')]);
+      expect(model.getValue(), 'begin\nend');
+      expect(model.tokenization.getLineTokens(1).getEndOffset(0), 2);
+      expect(brackets.matchBracket(const Position(1, 1)), const (
+        Range(1, 1, 1, 6),
+        Range(2, 1, 2, 4),
+      ));
+    });
+
+    test('is searched backwards also behind the last token', () {
+      final model = createWithOneToken('ab\n\nc');
       final brackets = createLimited(model);
       model
         ..tokenization.forceTokenization(3)

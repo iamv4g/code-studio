@@ -80,6 +80,23 @@ void main() {
       );
     });
 
+    test('and stops only where one may start, or a line', () {
+      final tokens = _create(const [(open: '</', close: '~')]);
+      List<int> stops(String text, int start, int end) => [
+        for (
+          var i = tokens.findStop(text, start, end);
+          i < end;
+          i = tokens.findStop(text, i + 1, end)
+        )
+          i,
+      ];
+      const text = '<a/\x7f\x80é\u013c\n~<';
+      expect(stops(text, 0, text.length), [0, 7, 8, 9]);
+      expect(stops(text, 1, 8), [7]);
+      expect(tokens.findStop(text, 1, 7), 7);
+      expect(tokens.findStop(text, 3, 3), 3);
+    });
+
     test('up to the end that it is given', () {
       final tokens = _create(const [
         (open: '{', close: '}'),

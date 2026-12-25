@@ -4,6 +4,7 @@ import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart'
     show tokenizationRegistry;
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/brackets.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/length.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/parser.dart';
@@ -160,6 +161,110 @@ void main() {
       expect(skipping.read(), isA<ClosingBracketToken>());
       expect(skipping.read(), isNull);
       expect(skipping.peek(), isNull);
+    });
+
+    test('offset is where the next token starts', () {
+      final tokenizer = TextBufferTokenizer(document('a{\n\n  bc}'), brackets);
+      final offsets = <Length>[];
+      var end = Length.zero;
+      for (Token? token; (token = tokenizer.peek()) != null;) {
+        offsets.add(tokenizer.offset);
+        expect(tokenizer.offset, end);
+        end = end.add(token!.length);
+        tokenizer.read();
+        expect(tokenizer.offset, end);
+      }
+      expect(offsets, const [
+        Length.zero,
+        Length(0, 1),
+        Length(0, 2),
+        Length(2, 4),
+      ]);
+      expect(tokenizer.offset, const Length(2, 5));
+
+      // A token that was peeked does not count for what is skipped.
+      final skipping = TextBufferTokenizer(document('a{\n\n  bc}'), brackets)
+        ..read()
+        ..peek()
+        ..skip(const Length(1, 0));
+      expect(skipping.offset, const Length(1, 0));
+      skipping
+        ..peek()
+        ..skip(const Length(1, 4));
+      expect(skipping.offset, const Length(2, 4));
+      expect(skipping.read(), isA<ClosingBracketToken>());
+    });
+
+    test('texts of any length', () {
+      for (final lineCount in [0, 1, 2]) {
+        for (final columnCount in [1, 59, 60, 61]) {
+          final text = '\n' * lineCount + ' ' * columnCount;
+          final length = Length(lineCount, columnCount);
+          final single = brackets.getSingleLanguageBracketTokens(_kMode1);
+          final signs = BracketTokens.fromLanguage(
+            ResolvedLanguageConfiguration(
+              'signs',
+              const LanguageConfiguration(brackets: [(open: '{', close: '}')]),
+            ),
+            DenseKeyProvider(),
+          );
+          for (final tokenizer in [
+            TextBufferTokenizer(document('{$text}'), brackets),
+            FastTokenizer('{$text}', single),
+            FastTokenizer('{$text}', signs),
+          ]) {
+            expect(
+              [for (final token in _readAllTokens(tokenizer)) token.length],
+              [const Length(0, 1), length, const Length(0, 1)],
+            );
+          }
+        }
+      }
+    });
+
+    group('brackets of signs only', () {
+      late LanguageAgnosticBracketTokens signs;
+      setUp(() {
+        signs = LanguageAgnosticBracketTokens(
+          DenseKeyProvider(),
+          (languageId) => ResolvedLanguageConfiguration(
+            languageId,
+            const LanguageConfiguration(
+              brackets: [(open: '{', close: '}'), (open: '</', close: '/>')],
+            ),
+          ),
+        );
+      });
+      List<String> read(ITokenizer tokenizer) => [
+        for (final token in _readAllTokens(tokenizer, limit: 20))
+          switch (token) {
+            BracketToken(:final astNode) => astNode.text,
+            TextToken(:final length) => '${length.columnCount}',
+          },
+      ];
+
+      test('are found next to each other, and only in their token', () {
+        DocumentToken token(String text, StandardTokenType type) => (
+          text: text,
+          languageId: _kMode1,
+          tokenType: type,
+          hasBalancedBrackets: true,
+        );
+        final document = TokenizedDocument([
+          token('a{{b', .other), token('{}', .comment), //
+          token('é<<//>}', .other), token('</', .string),
+        ]);
+        expect(read(TextBufferTokenizer(document, signs)), [
+          '1', '{', '{', '5', '</', '/>', '}', '2', //
+        ]);
+      });
+
+      test('in a token that is longer than its line', () {
+        final tokens = _LineTokens('{a', ends: [6]);
+        expect(read(TextBufferTokenizer(_OneLine(tokens), signs)), [
+          '{', '5', //
+        ]);
+      });
     });
 
     test('nothing is behind the last line', () {

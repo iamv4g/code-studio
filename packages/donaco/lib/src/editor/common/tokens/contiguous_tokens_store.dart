@@ -31,12 +31,36 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
     return LineTokens(
       rawLineTokens != null && rawLineTokens.isNotEmpty
           ? rawLineTokens
-          : _defaultTokens(
+          : _sharedDefaultTokens(
               _languageIdCodec.encodeLanguageId(topLevelLanguageId),
               lineText.length,
             ),
       lineText,
       _languageIdCodec,
+    );
+  }
+
+  /// The tokens of [_sharedDefaultTokens] by the length of the line, or null
+  /// where nobody asked for them, and their language.
+  final _sharedTokens = List<Uint32List?>.filled(256, null);
+  LanguageId _sharedTokensLanguageId = .nullLanguage;
+
+  /// As [_defaultTokens], but the lines of one length share a list, which must
+  /// not change.
+  ///
+  /// A file that opens has no tokens yet, and the first tree of brackets asks
+  /// for those of all its lines. A new list for each takes long on the web.
+  Uint32List _sharedDefaultTokens(LanguageId languageId, int lineTextLength) {
+    if (lineTextLength >= _sharedTokens.length) {
+      return _defaultTokens(languageId, lineTextLength);
+    }
+    if (languageId != _sharedTokensLanguageId) {
+      _sharedTokens.fillRange(0, _sharedTokens.length, null);
+      _sharedTokensLanguageId = languageId;
+    }
+    return _sharedTokens[lineTextLength] ??= _defaultTokens(
+      languageId,
+      lineTextLength,
     );
   }
 
