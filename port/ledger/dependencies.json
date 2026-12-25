@@ -9106,6 +9106,11 @@
   "src/vs/platform/theme/common/colorRegistry.ts"
  ],
  "src/vs/nls.ts": [],
+ "src/vs/platform/accessibility/common/accessibility.ts": [
+  "src/vs/base/common/event.ts",
+  "src/vs/platform/contextkey/common/contextkey.ts",
+  "src/vs/platform/instantiation/common/instantiation.ts"
+ ],
  "src/vs/platform/dialogs/common/dialogs.ts": [
   "src/vs/base/common/cancellation.ts",
   "src/vs/base/common/event.ts",

@@ -1683,6 +1683,10 @@
   "INLSConfiguration": {"members":14,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "ILanguagePack": {"members":4,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/platform/accessibility/common/accessibility.ts": {
+  "IAccessibilityService": {"members":12,"methods":8,"anonymous":0,"implementers":["AccessibilityService"],"pair":{},"others":{}},
+  "IAccessibilityInformation": {"members":2,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}}
+ },
  "src/vs/platform/dialogs/common/dialogs.ts": {
   "IDialogArgs": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "IBaseDialogOptions": {"members":7,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},

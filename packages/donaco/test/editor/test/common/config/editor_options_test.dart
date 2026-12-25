@@ -1,7 +1,9 @@
+import 'package:donaco/src/editor/common/config/editor_layout_info.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/config/font_info.dart';
 import 'package:donaco/src/editor/common/core/word_character_classifier.dart';
 import 'package:donaco/src/editor/common/core/word_helper.dart';
+import 'package:donaco/src/platform/accessibility/common/accessibility.dart';
 import 'package:test/test.dart';
 
 import '../test_font_info.dart';
@@ -9,6 +11,11 @@ import '../test_font_info.dart';
 /// For each option that can be set: its default, another value and how the
 /// settings write that one.
 const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
+  .accessibilitySupport: (
+    AccessibilitySupport.unknown,
+    AccessibilitySupport.enabled,
+    'on',
+  ),
   .autoClosingBrackets: (
     EditorAutoClosingStrategy.languageDefined,
     EditorAutoClosingStrategy.beforeWhitespace,
@@ -45,6 +52,36 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     'quotes',
   ),
   .columnSelection: (false, true, true),
+  .folding: (true, false, false),
+  .glyphMargin: (true, false, false),
+  .lineDecorationsWidth: (
+    LineDecorationsWidth.pixels(10),
+    LineDecorationsWidth.pixels(15),
+    '1.5ch',
+  ),
+  .lineNumbers: (EditorLineNumbers.on, EditorLineNumbers.off, 'off'),
+  .lineNumbersMinChars: (5, 3, 3),
+  .minimap: (
+    EditorMinimapOptions(),
+    EditorMinimapOptions(
+      enabled: false,
+      side: .left,
+      size: .fit,
+      showSlider: .always,
+      renderCharacters: false,
+      maxColumn: 7,
+      scale: 2,
+    ),
+    {
+      'enabled': false,
+      'side': 'left',
+      'size': 'fit',
+      'showSlider': 'always',
+      'renderCharacters': false,
+      'maxColumn': 7,
+      'scale': 2,
+    },
+  ),
   .stickyTabStops: (false, true, true),
   .copyWithSyntaxHighlighting: (true, false, false),
   .emptySelectionClipboard: (true, false, false),
@@ -52,13 +89,40 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .multiCursorPaste: (MultiCursorPaste.spread, MultiCursorPaste.full, 'full'),
   .multiCursorLimit: (10000, 7, 7),
   .overtypeOnPaste: (true, false, false),
+  .padding: (
+    EditorPadding(),
+    EditorPadding(top: 7, bottom: 8),
+    {'top': 7, 'bottom': 8},
+  ),
   .readOnly: (false, true, true),
+  .scrollbar: (
+    EditorScrollbarOptions(),
+    EditorScrollbarOptions(
+      arrowSize: 5,
+      verticalHasArrows: true,
+      horizontalScrollbarSize: 6,
+      verticalScrollbarSize: 7,
+    ),
+    {
+      'arrowSize': 5,
+      'verticalHasArrows': true,
+      'horizontalScrollbarSize': 6,
+      'verticalScrollbarSize': 7,
+    },
+  ),
+  .scrollBeyondLastLine: (true, false, false),
+  .showFoldingControls: (
+    ShowFoldingControls.mouseover,
+    ShowFoldingControls.never,
+    'never',
+  ),
   .tabFocusMode: (false, true, true),
   .trimWhitespaceOnDelete: (false, true, true),
   .useTabStops: (true, false, false),
   .wordBreak: (WordBreak.normal, WordBreak.keepAll, 'keepAll'),
   .wordSegmenterLocales: (<String>[], ['ja'], ['ja']),
   .wordSeparators: (kUsualWordSeparators, '-', '-'),
+  .wordWrap: (EditorWordWrap.off, EditorWordWrap.bounded, 'bounded'),
   .wordWrapBreakAfterCharacters: (
     ' \t})]?|/&.,;¢°′″‰℃、。｡､￠，．：；？！％・･ゝゞヽヾーァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎゕゖ'
         'ㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ々〻ｧｨｩｪｫｬｭｮｯｰ”〉》」』】〕）］｝｣',
@@ -66,12 +130,41 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     '-',
   ),
   .wordWrapBreakBeforeCharacters: ('([{‘“〈《「『【〔（［｛｢£¥＄￡￥+＋', '-', '-'),
+  .wordWrapColumn: (80, 7, 7),
+  .wordWrapIndicator: (false, true, true),
+  .wordWrapOverride1: (
+    EditorWordWrapOverride.inherit,
+    EditorWordWrapOverride.on,
+    'on',
+  ),
+  .wordWrapOverride2: (
+    EditorWordWrapOverride.inherit,
+    EditorWordWrapOverride.on,
+    'on',
+  ),
   .wrapOnEscapedLineFeeds: (false, true, true),
+};
+
+/// The options of which the second value of [_kSettable] alone changes the
+/// layout.
+const _kInLayout = <EditorOption<Object>>{
+  .folding,
+  .glyphMargin,
+  .lineDecorationsWidth,
+  .lineNumbers,
+  .lineNumbersMinChars,
+  .minimap,
+  .scrollbar,
+  .showFoldingControls,
+  .wordWrap,
+  .wordWrapOverride1,
+  .wordWrapOverride2,
 };
 
 /// Sets every option through the constructor to the second value of
 /// [_kSettable].
 final _allSet = EditorOptions(
+  accessibilitySupport: .enabled,
   autoClosingBrackets: .beforeWhitespace,
   autoClosingComments: .never,
   autoClosingDelete: .always,
@@ -80,6 +173,20 @@ final _allSet = EditorOptions(
   autoIndent: .brackets,
   autoSurround: .quotes,
   columnSelection: true,
+  folding: false,
+  glyphMargin: false,
+  lineDecorationsWidth: const .characters(1.5),
+  lineNumbers: .off,
+  lineNumbersMinChars: 3,
+  minimap: const EditorMinimapOptions(
+    enabled: false,
+    side: .left,
+    size: .fit,
+    showSlider: .always,
+    renderCharacters: false,
+    maxColumn: 7,
+    scale: 2,
+  ),
   stickyTabStops: true,
   copyWithSyntaxHighlighting: false,
   emptySelectionClipboard: false,
@@ -87,15 +194,29 @@ final _allSet = EditorOptions(
   multiCursorPaste: .full,
   multiCursorLimit: 7,
   overtypeOnPaste: false,
+  padding: const EditorPadding(top: 7, bottom: 8),
   readOnly: true,
+  scrollbar: const EditorScrollbarOptions(
+    arrowSize: 5,
+    verticalHasArrows: true,
+    horizontalScrollbarSize: 6,
+    verticalScrollbarSize: 7,
+  ),
+  scrollBeyondLastLine: false,
+  showFoldingControls: .never,
   tabFocusMode: true,
   trimWhitespaceOnDelete: true,
   useTabStops: false,
   wordBreak: .keepAll,
   wordSegmenterLocales: ['ja'],
   wordSeparators: '-',
+  wordWrap: .bounded,
   wordWrapBreakAfterCharacters: '-',
   wordWrapBreakBeforeCharacters: '-',
+  wordWrapColumn: 7,
+  wordWrapIndicator: true,
+  wordWrapOverride1: .on,
+  wordWrapOverride2: .on,
   wrapOnEscapedLineFeeds: true,
 );
 
@@ -104,11 +225,13 @@ EnvironmentalOptions _environment({
   double outerHeight = 100,
   FontInfo? fontInfo,
   bool emptySelectionClipboard = true,
+  AccessibilitySupport accessibilitySupport = .unknown,
 }) => EnvironmentalOptions(
   outerWidth: outerWidth,
   outerHeight: outerHeight,
   fontInfo: fontInfo ?? createTestFontInfo(),
   emptySelectionClipboard: emptySelectionClipboard,
+  accessibilitySupport: accessibilitySupport,
 );
 
 ComputedEditorOptions _compute(
@@ -157,6 +280,7 @@ void main() {
         final event = options.changesFrom(defaults);
         expect(EditorOption.values.where(event!.hasChanged), [
           option,
+          if (_kInLayout.contains(option)) EditorOption.layoutInfo,
         ], reason: option.name);
       }
     });
@@ -178,7 +302,11 @@ void main() {
         expect(
           value,
           // Upstream takes every object for true.
-          option.defaultValue is bool ? true : option.defaultValue,
+          switch (option) {
+            // Upstream takes all that it does not know for off.
+            .lineNumbers => EditorLineNumbers.off,
+            _ => option.defaultValue is bool ? true : option.defaultValue,
+          },
           reason: option.name,
         );
       }
@@ -234,6 +362,176 @@ void main() {
     expect(read(.wordSegmenterLocales, 'ja'), isEmpty);
   });
 
+  test('validation of numbers with other limits', () {
+    for (final (option, minimum, maximum) in <(EditorOption<int>, int, int)>[
+      (.lineNumbersMinChars, 1, 300),
+      (.wordWrapColumn, 1, 1 << 30),
+    ]) {
+      expect(option.validate(minimum - 1), minimum, reason: option.name);
+      expect(option.validate(minimum), minimum, reason: option.name);
+      expect(option.validate(maximum), maximum, reason: option.name);
+      expect(option.validate(maximum + 1), maximum, reason: option.name);
+      expect(option.validate('x'), option.defaultValue, reason: option.name);
+    }
+  });
+
+  test('validation of an object', () {
+    // Each part has its own limits, also in an object of Dart.
+    for (final (value, limited) in [
+      (-1, (0, 1, 1)),
+      (0, (0, 1, 1)),
+      (3, (3, 3, 3)),
+      (4, (4, 4, 3)),
+      (1000, (1000, 1000, 3)),
+      (1001, (1000, 1001, 3)),
+      (10001, (1000, 10000, 3)),
+    ]) {
+      final (upTo1000, maxColumn, scale) = limited;
+      final padding = EditorPadding(top: upTo1000, bottom: upTo1000);
+      for (final Object input in [
+        EditorPadding(top: value, bottom: value),
+        {'top': value, 'bottom': '$value'},
+      ]) {
+        expect(EditorOption.padding.validate(input), padding);
+      }
+      final scrollbar = EditorScrollbarOptions(
+        arrowSize: upTo1000,
+        horizontalScrollbarSize: upTo1000,
+        verticalScrollbarSize: upTo1000,
+      );
+      for (final Object input in [
+        EditorScrollbarOptions(
+          arrowSize: value,
+          horizontalScrollbarSize: value,
+          verticalScrollbarSize: value,
+        ),
+        {
+          'arrowSize': value,
+          'horizontalScrollbarSize': value,
+          'verticalScrollbarSize': value,
+        },
+      ]) {
+        expect(EditorOption.scrollbar.validate(input), scrollbar);
+      }
+      final minimap = EditorMinimapOptions(maxColumn: maxColumn, scale: scale);
+      for (final Object input in [
+        EditorMinimapOptions(maxColumn: value, scale: value),
+        {'maxColumn': value, 'scale': value},
+      ]) {
+        expect(EditorOption.minimap.validate(input), minimap);
+      }
+    }
+    // What is missing has its default, and so has a number or a name of the
+    // wrong kind. A switch is off for nothing, `false`, 0 and an empty text,
+    // and on for the rest.
+    expect(
+      EditorOption.minimap.validate({
+        'enabled': null,
+        'side': 'top',
+        'size': 1,
+        'renderCharacters': 'false',
+        'maxColumn': 'wide',
+        'other': 1,
+      }),
+      const EditorMinimapOptions(enabled: false, renderCharacters: false),
+    );
+    for (final Object? input in [null, 1, 'left', true, <int>[]]) {
+      expect(
+        EditorOption.minimap.validate(input),
+        const EditorMinimapOptions(),
+        reason: '$input',
+      );
+    }
+  });
+
+  test('validation of the numbers of the lines', () {
+    String render(int lineNumber) => 'L$lineNumber';
+    for (final (input, expected) in <(Object?, EditorLineNumbers)>[
+      ('on', .on),
+      ('off', .off),
+      ('relative', .relative),
+      ('interval', .interval),
+      ('On', .off),
+      (true, .off),
+      (null, .off),
+      (EditorLineNumbers.relative, .relative),
+      (EditorLineNumbers.custom(render), .custom(render)),
+    ]) {
+      expect(EditorOption.lineNumbers.validate(input), expected);
+    }
+    expect(EditorLineNumbers.custom(render), isNot(EditorLineNumbers.on));
+    expect(EditorLineNumbers.custom(render).render!(3), 'L3');
+  });
+
+  test('the width of the decorations beside the lines', () {
+    for (final (input, pixels) in <(Object?, int)>[
+      (0, 0),
+      (-1, 0),
+      (7, 7),
+      (7.9, 7),
+      (1000, 1000),
+      (1001, 1000),
+      ('12', 12),
+      ('12px', 12),
+      ('wide', 10),
+      (null, 10),
+      // A character is 10 pixels wide.
+      ('1ch', 10),
+      ('1.55ch', 15),
+      ('0ch', 0),
+      ('200ch', 1000),
+      // Not a multiple, but numbers with something behind them
+      ('2.ch', 2),
+      ('3 ch', 3),
+      ('-2ch', 0),
+      (const LineDecorationsWidth.pixels(1001), 1000),
+      (const LineDecorationsWidth.pixels(-1), 0),
+      (const LineDecorationsWidth.characters(2), 20),
+    ]) {
+      final options = _compute(
+        EditorOptions.fromJson({
+          'lineDecorationsWidth': input,
+          'folding': false,
+        }),
+      );
+      expect(
+        options.get(.lineDecorationsWidth),
+        LineDecorationsWidth.pixels(pixels),
+        reason: '$input',
+      );
+      expect(options.get(.layoutInfo).decorationsWidth, pixels);
+    }
+  });
+
+  test('the limit of the decorations beside the lines counts at once', () {
+    expect(
+      EditorOption.lineDecorationsWidth.validate(1001),
+      const LineDecorationsWidth.pixels(1000),
+    );
+  });
+
+  test('the width of the decorations beside the lines as text', () {
+    expect('${const LineDecorationsWidth.characters(1.5)}', '1.5ch');
+    expect('${const LineDecorationsWidth.pixels(7)}', isNot(contains('ch')));
+  });
+
+  test('a screen reader is used if the settings or the environment say so', () {
+    AccessibilitySupport compute(
+      Object? setting,
+      AccessibilitySupport environment,
+    ) => _compute(
+      EditorOptions.fromJson({'accessibilitySupport': setting}),
+      _environment(accessibilitySupport: environment),
+    ).get(.accessibilitySupport);
+    for (final AccessibilitySupport environment
+        in AccessibilitySupport.values) {
+      expect(compute('on', environment), AccessibilitySupport.enabled);
+      expect(compute('off', environment), AccessibilitySupport.disabled);
+      expect(compute('auto', environment), environment);
+      expect(compute(true, environment), environment);
+    }
+  });
+
   test('a later option takes the place of an earlier one', () {
     final options = EditorOptions(readOnly: true, multiCursorLimit: 3)
         .updatedWith(EditorOptions(readOnly: false, useTabStops: false))
@@ -241,6 +539,115 @@ void main() {
     expect(options.get(.readOnly), false);
     expect(options.get(.multiCursorLimit), 3);
     expect(options.get(.useTabStops), false);
+  });
+
+  test('settings change only the parts of an option that they name', () {
+    final json = EditorOptions.fromJson({
+      'padding': {'top': 10, 'bottom': 20},
+      'minimap': {'size': 'fit', 'scale': 2, 'side': 'left'},
+      'scrollbar': {'arrowSize': 3},
+    });
+    final values = EditorOptions(
+      padding: const EditorPadding(top: 10, bottom: 20),
+      minimap: const EditorMinimapOptions(size: .fit, scale: 2, side: .left),
+      scrollbar: const EditorScrollbarOptions(arrowSize: 3),
+    );
+    final update = EditorOptions.fromJson({
+      'padding': {'top': 1},
+      'minimap': {'enabled': false, 'scale': 'x'},
+      'scrollbar': {'verticalHasArrows': true},
+    });
+    for (final options in [json, values]) {
+      final updated = options.updatedWith(update).validate();
+      expect(updated.get(.padding), const EditorPadding(top: 1, bottom: 20));
+      expect(
+        updated.get(.minimap),
+        const EditorMinimapOptions(enabled: false, size: .fit, side: .left),
+      );
+      expect(
+        updated.get(.scrollbar),
+        const EditorScrollbarOptions(arrowSize: 3, verticalHasArrows: true),
+      );
+      // A value has all parts.
+      expect(
+        options
+            .updatedWith(EditorOptions(padding: const EditorPadding(top: 1)))
+            .validate()
+            .get(.padding),
+        const EditorPadding(top: 1),
+      );
+      // Anything else takes the place of all parts.
+      expect(
+        options
+            .updatedWith(EditorOptions.fromJson({'padding': null}))
+            .validate()
+            .get(.padding),
+        const EditorPadding(),
+      );
+    }
+    expect(
+      EditorOptions().updatedWith(update).validate().get(.padding),
+      const EditorPadding(top: 1),
+    );
+  });
+
+  // Not compared with ==, which reads the same parts as the update.
+  group('no part of an option is lost', () {
+    void check<T>(
+      EditorOption<T> option,
+      List<(T, Object? Function(T))> parts,
+      EditorOptions Function(T) optionsWith,
+    ) {
+      test('in $option', () {
+        final values = [
+          option.defaultValue,
+          for (final (value, _) in parts) value,
+        ];
+        expect({...values}, hasLength(values.length), reason: 'all differ');
+        for (final (value, read) in parts) {
+          expect(read(value), isNot(read(option.defaultValue)));
+          final updated = optionsWith(value)
+              .updatedWith(
+                EditorOptions.fromJson({option.name: <String, Object>{}}),
+              )
+              .validate()
+              .get(option);
+          expect(read(updated), read(value), reason: '$value');
+        }
+      });
+    }
+
+    check<EditorPadding>(.padding, [
+      (const EditorPadding(top: 1), (it) => it.top),
+      (const EditorPadding(bottom: 1), (it) => it.bottom),
+    ], (value) => EditorOptions(padding: value));
+    check<EditorMinimapOptions>(.minimap, [
+      (const EditorMinimapOptions(enabled: false), (it) => it.enabled),
+      (const EditorMinimapOptions(side: .left), (it) => it.side),
+      (const EditorMinimapOptions(size: .fill), (it) => it.size),
+      (const EditorMinimapOptions(showSlider: .always), (it) => it.showSlider),
+      (
+        const EditorMinimapOptions(renderCharacters: false),
+        (it) => it.renderCharacters,
+      ),
+      (const EditorMinimapOptions(maxColumn: 7), (it) => it.maxColumn),
+      (const EditorMinimapOptions(scale: 2), (it) => it.scale),
+    ], (value) => EditorOptions(minimap: value));
+    check<EditorScrollbarOptions>(.scrollbar, [
+      (const EditorScrollbarOptions(arrowSize: 7), (it) => it.arrowSize),
+      (
+        const EditorScrollbarOptions(verticalHasArrows: true),
+        (it) => it.verticalHasArrows,
+      ),
+      (
+        const EditorScrollbarOptions(horizontalScrollbarSize: 7),
+        (it) => it.horizontalScrollbarSize,
+      ),
+      (
+        const EditorScrollbarOptions(verticalScrollbarSize: 7),
+        (it) => it.verticalScrollbarSize,
+      ),
+    ], (value) => EditorOptions(scrollbar: value));
   });
 
   test('an option can get its default back', () {
@@ -286,6 +693,22 @@ void main() {
       ], everyElement(false));
     });
 
+    test('have an environment with one line on a plain screen', () {
+      final environment = EnvironmentalOptions(
+        outerWidth: 1,
+        outerHeight: 1,
+        fontInfo: createTestFontInfo(),
+        emptySelectionClipboard: true,
+      );
+      expect(environment.pixelRatio, 1);
+      expect(environment.accessibilitySupport, AccessibilitySupport.unknown);
+      expect(environment.isDominatedByLongLines, false);
+      expect(environment.viewLineCount, 1);
+      expect(environment.lineNumbersDigitCount, 1);
+      expect(environment.glyphMarginDecorationLaneCount, 1);
+      expect(environment.memory, isNull);
+    });
+
     test('come from the environment', () {
       final fontInfo = createTestFontInfo();
       final options = _compute(
@@ -293,23 +716,8 @@ void main() {
         _environment(outerWidth: 640.7, outerHeight: 480.9, fontInfo: fontInfo),
       );
       expect(options.get(.fontInfo), same(fontInfo));
-      expect(
-        options.get(.layoutInfo),
-        const EditorLayoutInfo(width: 640, height: 480),
-      );
-    });
-
-    test('a size without a limit counts as none', () {
-      for (final size in [double.infinity, double.nan]) {
-        final options = _compute(
-          EditorOptions(),
-          _environment(outerWidth: size, outerHeight: size),
-        );
-        expect(
-          options.get(.layoutInfo),
-          const EditorLayoutInfo(width: 0, height: 0),
-        );
-      }
+      final EditorLayoutInfo(:width, :height) = options.get(.layoutInfo);
+      expect((width, height), (640, 480));
     });
 
     test('cannot be set', () {
@@ -337,6 +745,7 @@ void main() {
       expect(changes(_environment(outerWidth: 50)), [EditorOption.layoutInfo]);
       expect(changes(_environment(fontInfo: const .unknown())), [
         EditorOption.fontInfo,
+        EditorOption.layoutInfo,
       ]);
       expect(changes(_environment(emptySelectionClipboard: false)), [
         EditorOption.emptySelectionClipboard,

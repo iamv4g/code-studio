@@ -21,6 +21,7 @@ import 'scenarios/cursors.dart';
 import 'scenarios/debounce.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/edit_stack.dart';
+import 'scenarios/editor_layout.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
@@ -102,6 +103,7 @@ const scenarios = <Scenario>[
   DebounceScenario(),
   EditOperationScenario(),
   EditStackScenario(),
+  EditorLayoutScenario(),
   EolCounterScenario(),
   ErrorsScenario(),
   EventScenario(),
