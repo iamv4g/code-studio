@@ -83,6 +83,19 @@ void main() {
     );
   });
 
+  test('myers has room for a row that ends with the last word of the list', () {
+    // The list has 64 words at first. The row of 63 edits needs the last one,
+    // with all of its bits.
+    LineSequence numbers(int first, int length) => LineSequence(
+      Int32List.fromList([for (var i = 0; i < length; i++) first + i]),
+      const [],
+    );
+    expect(
+      computeMyersDiff(numbers(0, 2), numbers(100, 62)).diffs.join(' '),
+      '[0, 2) <-> [0, 62)',
+    );
+  });
+
   test('myers finds a shortest way for all short sequences', () {
     final sequences = [
       for (var length = 1; length <= 6; length++)

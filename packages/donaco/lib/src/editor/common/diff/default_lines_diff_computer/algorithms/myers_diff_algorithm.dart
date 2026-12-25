@@ -72,7 +72,7 @@ class _MyersDiff(
       if (!timeout.isValid) {
         return null;
       }
-      if (d == 1 && _maxX[_zero + end] == _elementsX.length) {
+      if (d == 1 && end == 0 && _maxX[_zero] == _elementsX.length) {
         return []; // Both are equal.
       }
       final before = d - 1;
@@ -124,7 +124,9 @@ class _MyersDiff(
       // We take a horizontal non-diagonal (+1 x) (delete a symbol in seqX)
       final left = maxX[zero + k - 1] + 1;
       var x = top;
-      if (left > top && top < lengthX) {
+      if (left > top) {
+        // To the right of the end is no way on. The point at the end was
+        // already reached from above, so that no shortest way comes here.
         x = math.min(left, lengthX);
         word |= 1 << (i & 31);
       }
@@ -151,7 +153,7 @@ class _MyersDiff(
   /// The last diagonal of the row of [d] on the side of a text with [length].
   /// Those after its end cannot influence the result.
   static int _bound(int d, int length) =>
-      d <= length ? d : length - (d - length) % 2;
+      math.min(d, length - (d - length) % 2);
 
   /// The length of the row of [d] in [_steps].
   int _wordCount(int d) =>
@@ -195,7 +197,7 @@ class _MyersDiff(
     var previous = diagonals.last;
     for (final k in diagonals.reversed) {
       if (k > previous) {
-        x = math.min(x + 1, _elementsX.length);
+        x++;
       }
       final snakeEnd = _getXAfterSnake(x, x - k);
       if (snakeEnd != x) {
