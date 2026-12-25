@@ -834,28 +834,30 @@ class PieceTreeBase {
   /// As [validateColumn], for the line that starts behind the last line ending
   /// of [node] and goes on after it, or is the last one.
   int _validateColumnFrom(TreeNode node, int column) {
-    var length = 0;
-    late int codeUnitBefore;
-    for (var x = node; x != kSentinel; x = x.next) {
-      final piece = x.piece;
-      final buffer = _bufferOf(x);
-      final index = x == node ? piece.lineFeedCount : 0;
-      final start = _lineEndIn(buffer, piece, index - 1);
-      final end = _lineEndIn(buffer, piece, index);
-      final offsetBefore = start + column - 2 - length;
-      if (offsetBefore >= start && offsetBefore < end) {
-        codeUnitBefore = buffer.codeUnitAt(offsetBefore);
+    final lineStart = _accumulatedValue(node, node.piece.lineFeedCount - 1);
+    var length = node.piece.length - lineStart;
+    // The place of the character before the column, once the length is enough
+    var nodeBefore = node;
+    var offsetBefore = lineStart + column - 2;
+    for (var x = node.next; column > length && x != kSentinel; x = x.next) {
+      if (column - 2 >= length) {
+        nodeBefore = x;
+        offsetBefore = column - 2 - length;
       }
-      length += end - start;
-      if (x != node && piece.lineFeedCount > 0) {
-        length -= _eol.length;
+      if (x.piece.lineFeedCount > 0) {
+        length += _accumulatedValue(x, 0) - _eol.length;
         break;
       }
-      if (column <= length) {
-        break;
-      }
+      length += x.piece.length;
     }
-    return column > length ? length + 1 : _beforePair(column, codeUnitBefore);
+    if (column > length) {
+      return length + 1;
+    }
+    final buffer = _bufferOf(nodeBefore);
+    return _beforePair(
+      column,
+      buffer.codeUnitAt(buffer.offsetAt(nodeBefore.piece.start) + offsetBefore),
+    );
   }
 
   static int _beforePair(int column, int codeUnitBefore) =>
