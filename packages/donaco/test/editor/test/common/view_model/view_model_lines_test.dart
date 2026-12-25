@@ -344,6 +344,27 @@ void main() {
     expect(lines.getHiddenAreas(), isEmpty);
   });
 
+  test('regions that an edit moves over each other stay hidden', () {
+    final model = _createModel([for (var i = 1; i <= 14; i++) '$i'].join('\n'));
+    final lines = _createLines(model)
+      ..setHiddenAreas(const [
+        Range(2, 1, 5, 1),
+        Range(7, 1, 8, 1),
+        Range(11, 1, 12, 1),
+      ]);
+    model.applyEdits(const [
+      SingleEditOperation(range: Range(3, 1, 8, 2), text: ''),
+    ]);
+    expect(lines.getHiddenAreas(), const [
+      Range(2, 1, 3, 1),
+      Range(3, 1, 3, 1),
+      Range(6, 1, 7, 1),
+    ]);
+    // Upstream shows 11 and 12 again.
+    expect(lines.setTabSize(1), isTrue);
+    expect(_contents(lines), ['1', '9', '10', '13', '14']);
+  });
+
   test('the strategy chooses who finds the breaks', () {
     final model = _createModel('ab cd');
     final advanced = _createFactory();
