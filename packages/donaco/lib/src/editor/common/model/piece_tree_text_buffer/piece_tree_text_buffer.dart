@@ -182,6 +182,10 @@ class PieceTreeTextBuffer implements ITextBuffer {
   int getLineLength(int lineNumber) => _pieceTree.getLineLength(lineNumber);
 
   @override
+  int validateColumn(int lineNumber, int column) =>
+      _pieceTree.validateColumn(lineNumber, column);
+
+  @override
   int getLineMinColumn(int lineNumber) => 1;
 
   @override

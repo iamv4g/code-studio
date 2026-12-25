@@ -506,6 +506,11 @@ abstract interface class IReadonlyTextBuffer {
   int getLineCharCode(int lineNumber, int index);
   int getCharCode(int offset);
   int getLineLength(int lineNumber);
+
+  /// Returns the column of a line that is nearest to [column], or the one before
+  /// if that is behind the first half of a surrogate pair. Not in upstream, where
+  /// the text model asks for the length and for the character.
+  int validateColumn(int lineNumber, int column);
   int getLineMinColumn(int lineNumber);
   int getLineMaxColumn(int lineNumber);
 
