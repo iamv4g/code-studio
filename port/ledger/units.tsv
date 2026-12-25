@@ -211,7 +211,7 @@ src/vs/editor/common/commands/trimTrailingWhitespaceCommand.ts	donaco	verified	1
 src/vs/editor/common/config/diffEditor.ts	donaco	todo	41			
 src/vs/editor/common/config/editorConfiguration.ts	donaco	todo	83			
 src/vs/editor/common/config/editorConfigurationSchema.ts	donaco	todo	438			
-src/vs/editor/common/config/editorOptions.ts	donaco	partial	7158	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only what the cursor reads; port/notes/cursor.md lists it. Open: the other options, for the units that read them, and the layout of the parts of the editor in layoutInfo, for the view
+src/vs/editor/common/config/editorOptions.ts	donaco	partial	7158	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only what the cursor reads, which port/notes/cursor.md lists, and the enums of wrappingIndent and wordBreak, which modelLineProjectionData.ts needs. Open: the other options, for the units that read them, and the layout of the parts of the editor in layoutInfo, for the view
 src/vs/editor/common/config/editorZoom.ts	donaco	todo	34			
 src/vs/editor/common/config/fontInfo.ts	donaco	partial	251	packages/donaco/lib/src/editor/common/config/font_info.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	Only the data. Open: what makes a font of the settings, and FontInfo.equals, for the unit that measures the fonts
 src/vs/editor/common/config/fontInfoFromSettings.ts	donaco	todo	37			
@@ -356,7 +356,7 @@ src/vs/editor/common/model/tokens/treeSitter/treeSitterSyntaxTokenBackend.ts	don
 src/vs/editor/common/model/tokens/treeSitter/treeSitterTokenizationImpl.ts	donaco	todo	815			
 src/vs/editor/common/model/tokens/treeSitter/treeSitterTree.ts	donaco	todo	460			
 src/vs/editor/common/model/utils.ts	donaco	verified	35	packages/donaco/lib/src/editor/common/model/utils.dart	packages/donaco/test/editor/test/common/model/model_line_test.dart;packages/donaco/test/editor/test/common/model/utils_test.dart	Its upstream test is among those of model.line.test.ts
-src/vs/editor/common/modelLineProjectionData.ts	donaco	todo	346			
+src/vs/editor/common/modelLineProjectionData.ts	donaco	verified	346	packages/donaco/lib/src/editor/common/model_line_projection_data.dart	packages/donaco/test/editor/test/common/view_model/line_break_data_test.dart	
 src/vs/editor/common/multiDiffEditor.ts	donaco	todo	28			
 src/vs/editor/common/services/completionsEnablement.ts	donaco	todo	78			
 src/vs/editor/common/services/diffTiming.ts	donaco	todo	175			
@@ -412,23 +412,23 @@ src/vs/editor/common/tokens/sparseTokensStore.ts	donaco	verified	260	packages/do
 src/vs/editor/common/tokens/tokenWithTextArray.ts	donaco	verified	109	packages/donaco/lib/src/editor/common/tokens/token_with_text_array.dart	packages/donaco/test/editor/test/common/tokens/token_with_text_array_test.dart	
 src/vs/editor/common/viewEventHandler.ts	donaco	todo	220			
 src/vs/editor/common/viewEvents.ts	donaco	partial	325	packages/donaco/lib/src/editor/common/view_events.dart	packages/donaco/test/editor/test/browser/controller/cursors_controller_test.dart	Only the events that the cursors send. Open: the rest, with the view model in stage 5
-src/vs/editor/common/viewLayout/lineDecorations.ts	donaco	todo	267			
+src/vs/editor/common/viewLayout/lineDecorations.ts	donaco	verified	267	packages/donaco/lib/src/editor/common/view_layout/line_decorations.dart	packages/donaco/test/editor/test/common/view_layout/line_decorations_test.dart	
 src/vs/editor/common/viewLayout/lineHeights.ts	donaco	todo	521			
-src/vs/editor/common/viewLayout/linePart.ts	donaco	todo	36			
+src/vs/editor/common/viewLayout/linePart.ts	donaco	verified	36	packages/donaco/lib/src/editor/common/view_layout/line_part.dart	packages/donaco/test/editor/test/common/view_layout/line_part_test.dart	
 src/vs/editor/common/viewLayout/linesLayout.ts	donaco	todo	920			
 src/vs/editor/common/viewLayout/viewLayout.ts	donaco	todo	493			
 src/vs/editor/common/viewLayout/viewLineRenderer.ts	donaco	todo	1267			
 src/vs/editor/common/viewLayout/viewLinesViewportData.ts	donaco	todo	87			
 src/vs/editor/common/viewModel.ts	donaco	todo	453	packages/donaco/lib/src/editor/common/view_model.dart		Only the two members of IViewModel that the text model calls are in the Dart file
-src/vs/editor/common/viewModel/glyphLanesModel.ts	donaco	todo	70			
-src/vs/editor/common/viewModel/inlineDecorations.ts	donaco	todo	296			
+src/vs/editor/common/viewModel/glyphLanesModel.ts	donaco	verified	70	packages/donaco/lib/src/editor/common/view_model/glyph_lanes_model.dart	packages/donaco/test/editor/test/common/view_model/glyph_lanes_model_test.dart	
+src/vs/editor/common/viewModel/inlineDecorations.ts	donaco	verified	296	packages/donaco/lib/src/editor/common/view_model/inline_decorations.dart	packages/donaco/test/editor/test/common/view_model/inline_decorations_test.dart	
 src/vs/editor/common/viewModel/minimapTokensColorTracker.ts	donaco	todo	75			
 src/vs/editor/common/viewModel/modelLineProjection.ts	donaco	todo	438			
 src/vs/editor/common/viewModel/monospaceLineBreaksComputer.ts	donaco	todo	643			
-src/vs/editor/common/viewModel/overviewZoneManager.ts	donaco	todo	247			
-src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	donaco	todo	17			
+src/vs/editor/common/viewModel/overviewZoneManager.ts	donaco	verified	247	packages/donaco/lib/src/editor/common/view_model/overview_zone_manager.dart	packages/donaco/test/editor/test/common/view/overview_zone_manager_test.dart	
+src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	donaco	partial	17	packages/donaco/lib/src/editor/common/view_model/screen_reader_simple_model.dart		The whole interface. Open: a test, with the view model, which is the first class that implements it
 src/vs/editor/common/viewModel/viewContext.ts	donaco	todo	37			
-src/vs/editor/common/viewModel/viewModelDecoration.ts	donaco	todo	79			
+src/vs/editor/common/viewModel/viewModelDecoration.ts	donaco	verified	79	packages/donaco/lib/src/editor/common/view_model/view_model_decoration.dart	packages/donaco/test/editor/test/common/view_model/view_model_decoration_test.dart	
 src/vs/editor/common/viewModel/viewModelDecorations.ts	donaco	todo	193			
 src/vs/editor/common/viewModel/viewModelImpl.ts	donaco	todo	1479			
 src/vs/editor/common/viewModel/viewModelLines.ts	donaco	todo	1306			
