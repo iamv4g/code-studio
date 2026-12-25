@@ -147,7 +147,7 @@ abstract interface class IViewModelLines implements IDisposable {
 
   /// The groups of lines without a hidden one between them, from the line
   /// [from] of the text to the line [to].
-  Iterable<({int from, int to})> getVisibleLines(int from, int to);
+  List<({int from, int to})> getVisibleLines(int from, int to);
 }
 
 /// Lines that can be wrapped and hidden.
@@ -467,21 +467,21 @@ class ViewModelLinesFromProjectedModel({
   }
 
   @override
-  Iterable<({int from, int to})> getVisibleLines(int from, int to) sync* {
-    int? start = from;
-    while (true) {
-      start = _lines.findDownwards(start!, isVisible: true, to: to);
-      if (start == null) {
-        return;
-      }
+  List<({int from, int to})> getVisibleLines(int from, int to) {
+    // Without `sync*`, which costs more than all else here: each time that the
+    // view scrolls, this is asked for, and nearly always for one group.
+    final result = <({int from, int to})>[];
+    var start = _lines.findDownwards(from, isVisible: true, to: to);
+    while (start != null) {
       final hidden = _lines.findDownwards(start, isVisible: false, to: to);
       if (hidden == null) {
-        yield (from: start, to: to);
-        return;
+        result.add((from: start, to: to));
+        break;
       }
-      yield (from: start, to: hidden - 1);
-      start = hidden;
+      result.add((from: start, to: hidden - 1));
+      start = _lines.findDownwards(hidden, isVisible: true, to: to);
     }
+    return result;
   }
 
   @override
