@@ -73,10 +73,14 @@ Future<void> main(List<String> arguments) async {
   final casesPath = '${build.path}/cases.jsonl';
   final expectedPath = '${build.path}/upstream.jsonl';
   final webPath = '${build.path}/web.jsonl';
-  final rng = Rng(seed);
+  // Outside of the rounds, so that each goes on where the one before ended.
+  final sequences = [
+    for (final scenario in scenarios)
+      (scenario, Rng.forScenario(seed, scenario.name)),
+  ];
 
   Future<void> runUpstream(int count, {bool withWeb = false}) async {
-    writeBatches(casesPath, generateBatches(scenarios, rng, count));
+    writeBatches(casesPath, generateBatches(sequences, count));
     await Future.wait([
       _run('node', ['${build.path}/upstream.mjs', casesPath, expectedPath]),
       if (withWeb)
