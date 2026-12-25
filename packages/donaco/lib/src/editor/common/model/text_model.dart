@@ -2112,7 +2112,7 @@ const _kMinBatchForEachOther = 3;
 /// which changes each of them in one pass.
 class _DecorationsBatch(final _DecorationsTrees _trees) {
   /// The version of a node that was taken. A text never has it.
-  static const _kTaken = -1;
+  static const _taken = -1;
 
   final _nodes = <IntervalNode>[];
   final _starts = <int>[];
@@ -2123,11 +2123,11 @@ class _DecorationsBatch(final _DecorationsTrees _trees) {
 
   /// Takes [node] out of its tree.
   void take(IntervalNode node) {
-    node.cachedVersionId = _kTaken;
+    node.cachedVersionId = _taken;
     _isChanged[node.options._kind.index] = true;
   }
 
-  bool hasTaken(IntervalNode node) => node.cachedVersionId == _kTaken;
+  bool hasTaken(IntervalNode node) => node.cachedVersionId == _taken;
 
   /// Puts [node], which is new or was taken, at its new place.
   void put(
