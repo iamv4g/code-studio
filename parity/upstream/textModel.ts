@@ -537,10 +537,12 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 		case 30:
 		case 31:
 		case 32: {
-			const old = decorations.ids.splice(0, decorations.ids.length ? flags % (decorations.ids.length + 1) : 0);
+			const all = decorations.ids.length;
+			const old = decorations.ids.splice(0, all >= 100 ? all - flags : flags % (all + 1));
+			const fresh = [...ranges, ...(all >= 100 && has(4) ? old.toReversed().map(id => model.getDecorationRange(id)!) : [])];
 			// An id can be there twice, and one can be gone.
 			const ids = [...old, ...(has(1) ? old.slice(0, 1) : []), ...(has(2) ? ['none'] : [])];
-			decorations.ids.push(...model.deltaDecorations(ids, ranges.map((range, i) => ({ range, options: optionsOf(codes[i % codes.length]) })), owner));
+			decorations.ids.push(...model.deltaDecorations(ids, fresh.map((range, i) => ({ range, options: optionsOf(codes[i % codes.length]) })), owner));
 			return;
 		}
 		case 33:
