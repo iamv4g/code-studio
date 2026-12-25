@@ -327,7 +327,7 @@ To find the Dart form of an upstream call:
 | `lineRangeMapping.toRangeMapping2(original, modified)` | `mapping.toValidRangeMapping(originalLines, modifiedLines)` |
 | `getLineRangeMapping(mapping, original, modified)` | `mapping.toLineRangeMapping(original, modified)` |
 | `lineRangeMappingFromRangeMappings(alignments, original, modified, true)` | `lineRangeMappingsFromRangeMappings(alignments, original, modified, dontAssertStartLine: true)` |
-| `IChange`, `lineRangeMappingFromChange(change)`, `lineRangeMappingToChange(mapping)` | `LineChange`, `LineRangeMapping.fromChange(change)`, `mapping.toChange()` |
+| `IChange`, `lineRangeMappingFromChange(change)`, `lineRangeMappingToChange(mapping)` | `ChangedLines`, `LineRangeMapping.fromChange(change)`, `mapping.toChange()` |
 | `LineRangeMapping.inverse(mappings, 5, 6)` | `LineRangeMapping.inverse(mappings, originalLineCount: 5, modifiedLineCount: 6)` |
 | `ILinesDiffComputerOptions`, `maxComputationTimeMs: 0` | `LinesDiffComputerOptions`, `maxComputationTime: null` |
 | `new MyersDiffAlgorithm().compute(a, b, timeout)`, `new DynamicProgrammingDiffing().compute(a, b, timeout, score)` | `computeMyersDiff(a, b, timeout: timeout)`, `computeDynamicProgrammingDiff(a, b, timeout: timeout, equalityScore: score)` |

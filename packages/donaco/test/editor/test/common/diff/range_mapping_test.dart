@@ -2,7 +2,7 @@ import 'package:donaco/donaco.dart';
 import 'package:test/test.dart';
 
 void main() {
-  // As in upstream's defaultLinesDiffComputer.test.ts. Its other tests are about
+  // As in upstream's defaultLinesDiffComputer.test.ts. Its other tests need
   // units that are not ported yet.
   group('lineRangeMapping', () {
     test('Simple', () {

@@ -66,7 +66,7 @@ class const LineRangeMapping(
   ];
 
   /// Creates the mapping that [toChange] turned into [change].
-  factory fromChange(LineChange change) {
+  factory fromChange(ChangedLines change) {
     // Without an end the change has no lines on that side, and the start is the
     // line before it.
     LineRange range(int start, int end) =>
@@ -79,14 +79,14 @@ class const LineRangeMapping(
   }
 
   /// The inverse of [LineRangeMapping.fromChange].
-  LineChange toChange() {
+  ChangedLines toChange() {
     (int, int) ends(LineRange range) => range.isEmpty
         ? (range.startLineNumber - 1, 0)
         : (range.startLineNumber, range.endLineNumberExclusive - 1);
 
     final (originalStart, originalEnd) = ends(original);
     final (modifiedStart, modifiedEnd) = ends(modified);
-    return LineChange(
+    return ChangedLines(
       originalStartLineNumber: originalStart,
       originalEndLineNumber: originalEnd,
       modifiedStartLineNumber: modifiedStart,
@@ -379,7 +379,7 @@ List<DetailedLineRangeMapping> lineRangeMappingsFromRangeMappings(
 ///
 /// The ends belong to the change. A side without lines has the end 0, and its
 /// start is the line before the change.
-class const LineChange({
+class const ChangedLines({
   required final int originalStartLineNumber,
   required final int originalEndLineNumber,
   required final int modifiedStartLineNumber,

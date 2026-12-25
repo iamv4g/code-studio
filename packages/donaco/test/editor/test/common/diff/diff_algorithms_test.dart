@@ -54,6 +54,20 @@ void main() {
     );
   });
 
+  test('myers finds its way when the arrays have to grow', () {
+    // They have room for 16 edits at first, and double.
+    for (final length in [8, 9, 16, 17, 40]) {
+      final first = letters('x${'a' * length}y${'a' * length}');
+      final second = letters('${'b' * length}y${'b' * length}z');
+      expect(
+        computeMyersDiff(first, second).diffs.join(' '),
+        '[0, ${length + 1}) <-> [0, $length) '
+        '[${length + 2}, ${2 * length + 2}) <-> '
+        '[${length + 1}, ${2 * length + 2})',
+      );
+    }
+  });
+
   test('pairs of offsets are equal by their values', () {
     // Not const, which would make them identical.
     final offsets = [1, 2];

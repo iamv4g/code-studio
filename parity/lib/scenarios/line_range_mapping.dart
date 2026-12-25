@@ -205,7 +205,7 @@ class LineRangeMappingScenario extends Scenario {
     mapping.innerChanges?.join(' '),
   ];
 
-  static Object _change(LineChange change) => [
+  static Object _change(ChangedLines change) => [
     change.originalStartLineNumber,
     change.originalEndLineNumber,
     change.modifiedStartLineNumber,
