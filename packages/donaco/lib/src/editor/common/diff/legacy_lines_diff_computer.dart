@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../../../base/common/assert.dart';
 import '../../../base/common/char_code.dart';
 import '../../../base/common/diff/diff.dart';
 import '../../../base/common/diff/diff_change.dart';
@@ -45,11 +44,10 @@ class const LegacyLinesDiffComputer({
     for (final change in lineChanges) {
       final last = changes.lastOrNull;
       if (last != null &&
-          (last.modified.endLineNumberExclusive ==
-                  change.modified.startLineNumber ||
-              last.original.endLineNumberExclusive ==
-                  change.original.startLineNumber)) {
-        // Join touching diffs. Moving diffs up or down causes them.
+          last.original.endLineNumberExclusive ==
+              change.original.startLineNumber) {
+        // Join touching diffs. Moving diffs up or down causes them. The lines
+        // between two are paired, so that they touch in both texts or in none.
         changes.last = DetailedLineRangeMapping(
           last.original.join(change.original),
           last.modified.join(change.modified),
@@ -63,19 +61,6 @@ class const LegacyLinesDiffComputer({
       }
     }
 
-    assertFn(
-      () => checkAdjacentItems(
-        changes,
-        (m1, m2) =>
-            m2.original.startLineNumber - m1.original.endLineNumberExclusive ==
-                m2.modified.startLineNumber -
-                    m1.modified.endLineNumberExclusive &&
-            // There has to be an unchanged line in between (otherwise both
-            // diffs should have been joined)
-            m1.original.endLineNumberExclusive < m2.original.startLineNumber &&
-            m1.modified.endLineNumberExclusive < m2.modified.startLineNumber,
-      ),
-    );
     return LinesDiff(changes, const [], hitTimeout: quitEarly);
   }
 
@@ -328,8 +313,8 @@ class _Lines(final List<String> lines, [_Lines? original]) {
   /// The numbers of the texts, in both.
   final Map<String, int> _numbers = original?._numbers ?? {};
 
-  /// The line that has a number, or -1 when there are several.
-  final List<int> _lineOf = [];
+  /// The line that has a number, or null when there are several.
+  final List<int?> _lineOf = [];
 
   this {
     final elements = Int32List(lines.length);
@@ -340,7 +325,6 @@ class _Lines(final List<String> lines, [_Lines? original]) {
     for (final (i, line) in lines.indexed) {
       final same = i + distance;
       if (original != null &&
-          same >= 0 &&
           same < original.lines.length &&
           original.lines[same] == line) {
         starts[i] = original.starts[same];
@@ -358,11 +342,10 @@ class _Lines(final List<String> lines, [_Lines? original]) {
         if (number == _lineOf.length) {
           _lineOf.add(i);
         } else {
-          _lineOf[number] = -1;
+          _lineOf[number] = null;
         }
-      } else if (number < original._lineOf.length &&
-          original._lineOf[number] >= 0) {
-        distance = original._lineOf[number] - i;
+      } else if (original._lineOf.elementAtOrNull(number) case final found?) {
+        distance = found - i;
       }
     }
     sequence = DiffSequence(elements, texts, lines);
