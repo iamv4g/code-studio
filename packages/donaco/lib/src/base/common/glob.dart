@@ -1,0 +1,566 @@
+import 'dart:typed_data';
+
+import 'char_code.dart';
+import 'extpath.dart';
+import 'path.dart';
+import 'platform.dart';
+import 'strings.dart';
+
+/// A pattern for paths. It supports a subset of glob patterns:
+/// * `*` to match zero or more characters in a path segment
+/// * `?` to match on one character in a path segment
+/// * `**` to match any number of path segments, including none
+/// * `{}` to group conditions (e.g. `*.{ts,js}` matches all TypeScript and
+///   JavaScript files)
+/// * `[]` to declare a range of characters to match in a path segment (e.g.,
+///   `example.[0-9]` to match on `example.0`, `example.1`, …)
+/// * `[!...]` to negate a range of characters to match in a path segment
+///   (e.g., `example.[!0-9]` to match on `example.a`, `example.b`, but not
+///   `example.0`)
+///
+/// A `/` in the pattern also stands for a `\` of the path. Only on Linux and
+/// macOS it does not in a plain path such as `folder/file.txt`, also with `**/`
+/// before it.
+///
+/// Keep an object that is used again: it keeps what it made of the pattern.
+class GlobPattern(
+  final String pattern, {
+
+  /// The folder in which [pattern] starts. Without one the pattern is for the
+  /// whole path.
+  ///
+  /// With `/home/work/folder`, the pattern `*.js` matches
+  /// `/home/work/folder/index.js`.
+  final String? base,
+}) {
+  late final _Matcher _matcher = _parse(pattern, ignoreCase: false);
+  late final _Matcher _matcherIgnoringCase = _parse(pattern, ignoreCase: true);
+
+  /// Whether the pattern matches the whole [path].
+  ///
+  /// Without [ignoreCase] the case matters in the pattern, and in [base] only
+  /// on Linux.
+  bool matches(String path, {bool? ignoreCase}) {
+    if (base case final base?) {
+      if (!isEqualOrParent(
+        path,
+        base,
+        ignoreCase: ignoreCase ?? operatingSystem != .linux,
+      )) {
+        return false;
+      }
+      // The base may end in a separator, or be longer than the path if it has
+      // a `..`.
+      path = path.length <= base.length
+          ? ''
+          : ltrim(path.substring(base.length), PathStyle.platform.separator);
+    }
+    final matcher = ignoreCase ?? false ? _matcherIgnoringCase : _matcher;
+    return matcher(path);
+  }
+
+  @override
+  String toString() => base == null ? pattern : '$base: $pattern';
+}
+
+typedef _Matcher = bool Function(String path);
+
+/// Splits [pattern] at each [separator] outside of braces and brackets. What
+/// is empty at the end is left out.
+List<String> splitGlobAware(String pattern, String separator) {
+  final segments = <String>[];
+  final separatorCode = separator.codeUnitAt(0);
+  var inBraces = false;
+  var inBrackets = false;
+  var start = 0;
+  for (var i = 0; i < pattern.length; i++) {
+    switch (pattern.codeUnitAt(i)) {
+      case final code when code == separatorCode && !inBraces && !inBrackets:
+        segments.add(pattern.substring(start, i));
+        start = i + 1;
+      case CharCode.openCurlyBrace:
+        inBraces = true;
+      case CharCode.closeCurlyBrace:
+        inBraces = false;
+      case CharCode.openSquareBracket:
+        inBrackets = true;
+      case CharCode.closeSquareBracket:
+        inBrackets = false;
+    }
+  }
+  if (start < pattern.length) {
+    segments.add(pattern.substring(start));
+  }
+  return segments;
+}
+
+// Patterns for which a comparison of texts is enough
+final _anyFileWithEnd = RegExp(r'^\*\*/\*\.[\w.-]+$'); // **/*.something
+final _anyWithName = RegExp(r'^\*\*/([\w.-]+)/?$'); // **/something
+final _severalOfThese = RegExp(
+  // {**/*.something,**/*.else} or {**/package.json,**/project.json}
+  r'^\{\*\*/\*?[\w.-]+/?(,\*\*/\*?[\w.-]+/?)*\}$',
+);
+final _anyWithPathEnd = RegExp(r'^\*\*((/[\w.-]+)+)/?$'); // **/something/else
+final _path = RegExp(r'^([\w.-]+(/[\w.-]+)*)/?$'); // something/else
+final _metacharacters = RegExp(r'[*?{}[\]]');
+
+_Matcher _parse(String pattern, {required bool ignoreCase}) {
+  pattern = pattern.trim();
+  if (pattern.isEmpty) {
+    return (path) => false;
+  }
+
+  bool endsWith(String path, String end) =>
+      ignoreCase ? endsWithIgnoreCase(path, end) : path.endsWith(end);
+
+  /// Whether [path] is [end] or ends with a separator and [end].
+  bool endsWithPath(
+    String path,
+    String end,
+    bool Function(int code) isSeparator,
+  ) =>
+      endsWith(path, end) &&
+      (path.length == end.length ||
+          isSeparator(path.codeUnitAt(path.length - end.length - 1)));
+
+  if (_anyFileWithEnd.hasMatch(pattern)) {
+    final end = pattern.substring('**/*'.length);
+    return (path) => endsWith(path, end);
+  }
+  if (_anyWithName.firstMatch(pattern) case final match?) {
+    final name = match[1]!;
+    return (path) => endsWithPath(path, name, _isSeparator);
+  }
+  if (_severalOfThese.hasMatch(pattern)) {
+    final matchers = [
+      for (final part in pattern.substring(1, pattern.length - 1).split(','))
+        _parse(part, ignoreCase: ignoreCase),
+    ];
+    return (path) => matchers.any((matches) => matches(path));
+  }
+  if (_anyWithPathEnd.firstMatch(pattern) case final match?) {
+    final end = match[1]!.substring(1);
+    final windowsEnd = end.replaceAll('/', r'\');
+    // The system is asked each time, because it can be set later.
+    return (path) =>
+        endsWithPath(path, end, (code) => code == CharCode.slash) ||
+        isWindows &&
+            endsWithPath(
+              path,
+              windowsEnd,
+              (code) => code == CharCode.backslash,
+            );
+  }
+  if (_path.firstMatch(pattern) case final match?) {
+    final target = match[1]!;
+    final windowsTarget = target.replaceAll('/', r'\');
+    return (path) =>
+        equals(path, target, ignoreCase: ignoreCase) ||
+        isWindows && equals(path, windowsTarget, ignoreCase: ignoreCase);
+  }
+  if (!pattern.contains(_metacharacters)) {
+    return _parseLiterals([pattern], ignoreCase: ignoreCase);
+  }
+  if (pattern.startsWith('{') &&
+      pattern.endsWith('}') &&
+      !pattern.substring(1, pattern.length - 1).contains(_metacharacters)) {
+    final choices = splitGlobAware(
+      pattern.substring(1, pattern.length - 1),
+      ',',
+    );
+    return _parseLiterals(
+      choices.isEmpty ? const [''] : choices,
+      ignoreCase: ignoreCase,
+    );
+  }
+  return _Program.compile(pattern, ignoreCase: ignoreCase)?.matches ??
+      (path) => false;
+}
+
+/// Matches one of the [literals]. A `/` in them also stands for a `\` of the
+/// path, but not the other way round, and one at their end does not count.
+_Matcher _parseLiterals(List<String> literals, {required bool ignoreCase}) {
+  /// The same for all texts that differ only in what does not matter, apart
+  /// from a `\` of the pattern.
+  String keyOf(String text) => ignoreCase
+      ? .fromCharCodes([
+          for (final code in text.codeUnits)
+            code == CharCode.backslash ? CharCode.slash : _foldCase(code),
+        ])
+      : text.replaceAll(r'\', '/');
+
+  final targets = <String, List<String>>{};
+  for (final literal in literals) {
+    final target = literal.endsWith('/')
+        ? literal.substring(0, literal.length - 1)
+        : literal;
+    (targets[keyOf(target)] ??= []).add(target);
+  }
+
+  return (path) =>
+      targets[keyOf(path)]?.any((target) => _hasBackslashesOf(target, path)) ??
+      false;
+}
+
+/// Whether [path], which has the length of [target], has a `\` wherever
+/// [target] has one.
+bool _hasBackslashesOf(String target, String path) {
+  for (var i = target.indexOf(r'\'); i != -1; i = target.indexOf(r'\', i + 1)) {
+    if (path.codeUnitAt(i) != CharCode.backslash) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _isSeparator(int code) =>
+    code == CharCode.slash || code == CharCode.backslash;
+
+/// Two characters are the same without regard to case if this gives the same
+/// for both, as in a regular expression of JavaScript with the flag `i`.
+int _foldCase(int code) {
+  if (code < 128) {
+    return isLowerAsciiLetter(code) ? code - 32 : code;
+  }
+  final upper = String.fromCharCode(code).toUpperCase();
+  return upper.length == 1 && upper.codeUnitAt(0) >= 128
+      ? upper.codeUnitAt(0)
+      : code;
+}
+
+/// What an instruction of a [_Program] does. Those that take a character go on
+/// with the next instruction if it fits.
+enum _Op {
+  /// Takes the character that is the argument.
+  character,
+
+  /// Takes a `/` or a `\`.
+  separator,
+
+  /// Takes all but a separator.
+  nameCharacter,
+
+  /// Takes all but the end of a line.
+  lineCharacter,
+  anyCharacter,
+
+  /// Takes a character of the class whose index is the argument.
+  characterClass,
+
+  /// Goes on with the next instruction and with the one at the argument.
+  split,
+
+  /// Goes on with the instruction at the argument.
+  jump,
+
+  /// The end of the pattern.
+  end,
+}
+
+/// A pattern as a list of instructions.
+///
+/// [matches] follows all ways through them at the same time, one character of
+/// the path after the other. So it takes at most as many steps as the path has
+/// characters times the instructions, where a regular expression that goes back
+/// and tries the next way can take a time that nobody waits for.
+class _Program._({required final bool _ignoreCase}) {
+  /// Upstream makes a regular expression of the pattern and gives up when it is
+  /// longer than this.
+  static const _maxLength = 8192;
+
+  /// The length of the expression that upstream would make.
+  int _length = 0;
+  bool _isValid = true;
+
+  final List<_Op> _ops = [];
+  final List<int> _arguments = [];
+  final List<_CharacterClass> _classes = [];
+
+  /// Returns null for a pattern that never matches, because it is too long or
+  /// has a range in the wrong order.
+  static _Program? compile(String pattern, {required bool ignoreCase}) {
+    if (pattern.length > _maxLength) {
+      return null;
+    }
+    final program = _Program._(ignoreCase: ignoreCase)
+      .._addPattern(pattern)
+      .._add(.end);
+    return program._isValid && program._length <= _maxLength ? program : null;
+  }
+
+  /// Returns the place of the instruction.
+  int _add(_Op op, [int argument = 0]) {
+    _ops.add(op);
+    _arguments.add(argument);
+    return _ops.length - 1;
+  }
+
+  void _addPattern(String pattern) {
+    // Split up into segments for each slash found
+    final segments = splitGlobAware(pattern, '/');
+    if (segments.isEmpty) {
+      return;
+    }
+
+    // Special case where we only have globstars
+    if (segments.every((segment) => segment == '**')) {
+      _addStar(.lineCharacter);
+      _length += '.*'.length;
+      return;
+    }
+
+    for (final (index, segment) in segments.indexed) {
+      if (segment == '**') {
+        // if we have more than one globstar after another, just ignore it
+        if (index == 0 || segments[index - 1] != '**') {
+          _addGlobstar(isLast: index == segments.length - 1);
+        }
+        continue;
+      }
+
+      _addSegment(segment);
+
+      // Tail: Add the slash we had split on if there is more to
+      // come and the remaining pattern is not a globstar
+      // For example if pattern: some/**/*.js we want the "/" after
+      // some to be included to prevent a folder called
+      // "something" to match as well.
+      if (index < segments.length - 1 &&
+          (segments[index + 1] != '**' || index + 2 < segments.length)) {
+        _add(.separator);
+        _length += r'[/\\]'.length;
+      }
+    }
+  }
+
+  /// Adds any number of characters that fit to [op].
+  void _addStar(_Op op) {
+    final start = _add(.split);
+    _add(op);
+    _arguments[start] = _add(.jump, start) + 1;
+  }
+
+  void _addGlobstar({required bool isLast}) {
+    final start = _add(.split);
+    if (isLast) {
+      // Any number of these: a separator with or without a name behind it, or
+      // a name with a separator behind it
+      final choice = _add(.split);
+      _add(.separator);
+      final behindSeparator = _add(.split, start);
+      _add(.nameCharacter);
+      _add(.jump, behindSeparator);
+      final name = _add(.nameCharacter);
+      _arguments[choice] = name;
+      _add(.split, name);
+      _add(.separator);
+      _arguments[start] = _add(.jump, start) + 1;
+      _length += r'(?:[/\\]|[^/\\]+[/\\]|[/\\][^/\\]+)*?'.length;
+    } else {
+      // Nothing, or anything that ends with a separator
+      _addStar(.anyCharacter);
+      _arguments[start] = _add(.separator) + 1;
+      _length += r'(?:[/\\]|[^/\\]+[/\\])*?'.length;
+    }
+  }
+
+  void _addSegment(String segment) {
+    // Where the text after an opening brace or bracket starts. What has no end
+    // is left out.
+    int? braceStart;
+    List<int>? bracket;
+    var isNegated = false;
+    var previousCharWasStar = false;
+
+    for (var i = 0; i < segment.length; i++) {
+      final code = segment.codeUnitAt(i);
+      if (braceStart != null && code != CharCode.closeCurlyBrace) {
+        continue;
+      }
+
+      if (bracket != null &&
+          // ] is literally only allowed as first character in brackets to
+          // match it
+          (code != CharCode.closeSquareBracket ||
+              bracket.isEmpty && !isNegated)) {
+        if ((code == CharCode.caret || code == CharCode.exclamationMark) &&
+            bracket.isEmpty &&
+            !isNegated) {
+          // negation operator (only valid on first index in bracket)
+          isNegated = true;
+        } else if (code != CharCode.slash) {
+          // glob split matching is not allowed within character ranges
+          // see http://man7.org/linux/man-pages/man7/glob.7.html
+          bracket.add(code);
+        }
+        continue;
+      }
+
+      if (code == CharCode.asterisk) {
+        if (!previousCharWasStar) {
+          _addStar(.nameCharacter);
+          _length += r'[^/\\]*?'.length;
+          previousCharWasStar = true;
+        }
+        continue;
+      }
+      previousCharWasStar = false;
+
+      switch (code) {
+        case CharCode.openCurlyBrace:
+          braceStart = i + 1;
+        case CharCode.openSquareBracket:
+          bracket = [];
+        case CharCode.closeCurlyBrace:
+          _addChoices(
+            splitGlobAware(segment.substring(braceStart ?? i, i), ','),
+          );
+          braceStart = null;
+        case CharCode.closeSquareBracket:
+          _addClass(bracket ?? const [], isNegated: isNegated);
+          bracket = null;
+          isNegated = false;
+        case CharCode.questionMark:
+          _add(.nameCharacter);
+          _length += r'[^/\\]'.length;
+        default:
+          _add(.character, _ignoreCase ? _foldCase(code) : code);
+          _length += _lengthOf(code);
+      }
+    }
+  }
+
+  void _addChoices(List<String> choices) {
+    _length += '(?:)'.length;
+    final jumps = <int>[];
+    for (final (index, choice) in choices.indexed) {
+      if (index == choices.length - 1) {
+        _addPattern(choice);
+      } else {
+        final split = _add(.split);
+        _addPattern(choice);
+        jumps.add(_add(.jump));
+        _arguments[split] = _ops.length;
+        _length += '|'.length;
+      }
+    }
+    for (final jump in jumps) {
+      _arguments[jump] = _ops.length;
+    }
+  }
+
+  void _addClass(List<int> codes, {required bool isNegated}) {
+    _length += (isNegated ? '[^]' : '[]').length;
+    final ranges = <({int from, int to})>[];
+    for (var i = 0; i < codes.length; i++) {
+      final from = codes[i];
+      _length += _lengthOf(from);
+      var to = from;
+      if (i + 2 < codes.length && codes[i + 1] == CharCode.dash) {
+        to = codes[i + 2];
+        _length += '-'.length + _lengthOf(to);
+        i += 2;
+      }
+      if (to < from) {
+        _isValid = false;
+      }
+      ranges.add((from: from, to: to));
+    }
+    _add(.characterClass, _classes.length);
+    _classes.add(
+      _CharacterClass(ranges, isNegated: isNegated, ignoreCase: _ignoreCase),
+    );
+  }
+
+  /// The length of a character in a regular expression.
+  static int _lengthOf(int code) =>
+      RegExp.escape(String.fromCharCode(code)).length;
+
+  bool matches(String path) {
+    final count = _ops.length;
+    // The instructions that wait for the next character, and for each
+    // instruction the last step in which it was reached
+    var waiting = Uint16List(count);
+    var next = Uint16List(count);
+    final reachedIn = Uint32List(count);
+
+    var step = 1;
+    var length = _reach(0, step, waiting, 0, reachedIn);
+    for (final code in path.codeUnits) {
+      step++;
+      final folded = _ignoreCase ? _foldCase(code) : code;
+      var nextLength = 0;
+      for (var i = 0; i < length; i++) {
+        final place = waiting[i];
+        final fits = switch (_ops[place]) {
+          .character => _arguments[place] == folded,
+          .separator => _isSeparator(code),
+          .nameCharacter => !_isSeparator(code),
+          .lineCharacter =>
+            code != CharCode.lineFeed &&
+                code != CharCode.carriageReturn &&
+                code != CharCode.lineSeparator &&
+                code != CharCode.paragraphSeparator,
+          .anyCharacter => true,
+          .characterClass => _classes[_arguments[place]].contains(folded),
+          .split || .jump || .end => false,
+        };
+        if (fits) {
+          nextLength = _reach(place + 1, step, next, nextLength, reachedIn);
+        }
+      }
+      if (nextLength == 0) {
+        return false;
+      }
+      (waiting, next) = (next, waiting);
+      length = nextLength;
+    }
+    return reachedIn[count - 1] == step;
+  }
+
+  /// Adds the instruction at [place] to those in [waiting], or if it takes no
+  /// character those that it leads to. Returns the new length.
+  int _reach(
+    int place,
+    int step,
+    Uint16List waiting,
+    int length,
+    Uint32List reachedIn,
+  ) {
+    while (reachedIn[place] != step) {
+      reachedIn[place] = step;
+      switch (_ops[place]) {
+        case .jump:
+          place = _arguments[place];
+        case .split:
+          length = _reach(place + 1, step, waiting, length, reachedIn);
+          place = _arguments[place];
+        default:
+          waiting[length] = place;
+          return length + 1;
+      }
+    }
+    return length;
+  }
+}
+
+/// The characters between `[` and `]`.
+class _CharacterClass(
+  final List<({int from, int to})> _ranges, {
+  required final bool isNegated,
+  required final bool _ignoreCase,
+}) {
+  /// All characters without regard to case.
+  late final Set<int> _folded = {
+    for (final (:from, :to) in _ranges)
+      for (var code = from; code <= to; code++) _foldCase(code),
+  };
+
+  /// [code] comes from [_foldCase] if the case does not matter.
+  bool contains(int code) =>
+      isNegated !=
+      (_ignoreCase
+          ? _folded.contains(code)
+          : _ranges.any((range) => range.from <= code && code <= range.to));
+}

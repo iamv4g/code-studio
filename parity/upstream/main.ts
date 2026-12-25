@@ -25,8 +25,10 @@ import { editorLayout } from './editorLayout.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
+import { glob } from './glob.js';
 import { indentation } from './indentation.js';
 import { intervalTree } from './intervalTree.js';
+import { languageFeatures } from './languageFeatures.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
 import { lifecycle } from './lifecycle.js';
@@ -113,8 +115,10 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	eolCounter,
 	errors,
 	event,
+	glob,
 	intervalTree,
 	languageBrackets,
+	languageFeatures,
 	languageRegistry,
 	languageSupports,
 	lifecycle,

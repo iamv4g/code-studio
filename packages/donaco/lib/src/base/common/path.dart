@@ -85,6 +85,12 @@ enum PathStyle {
   /// The style of the user's system.
   static PathStyle get platform => isWindows ? win32 : posix;
 
+  /// What stands between the parts of a path.
+  String get separator => switch (this) {
+    posix => '/',
+    win32 => r'\',
+  };
+
   /// Removes `.`, `..` and repeated separators. An empty path becomes `.`.
   String normalize(String path) => switch (this) {
     posix => _normalizePosix(path),
