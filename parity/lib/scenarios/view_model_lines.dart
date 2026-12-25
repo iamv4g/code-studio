@@ -320,8 +320,13 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
 
   /// When upstream makes its lines anew, it hides others if an edit has moved
   /// the hidden areas over each other or to lines that they do not hide.
-  void _normalizeHiddenAreas() =>
-      _lines.setHiddenAreas(_lines.getHiddenAreas());
+  void _normalizeHiddenAreas() {
+    final areas = _lines.getHiddenAreas();
+    // The same areas alone would change nothing.
+    _lines
+      ..setHiddenAreas(const [])
+      ..setHiddenAreas(areas);
+  }
 
   static ModelDecorationOptions _createOptions(int flags) {
     bool has(int bit) => flags & bit != 0;

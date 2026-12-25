@@ -190,7 +190,9 @@ class View {
 	}
 
 	private normalizeHiddenAreas(): void {
-		this.lines.setHiddenAreas(this.lines.getHiddenAreas());
+		const areas = this.lines.getHiddenAreas();
+		this.lines.setHiddenAreas([]);
+		this.lines.setHiddenAreas(areas);
 	}
 
 	describe(probes: number[]): unknown {
