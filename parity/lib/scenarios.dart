@@ -34,6 +34,7 @@ import 'scenarios/line_edit.dart';
 import 'scenarios/line_projection.dart';
 import 'scenarios/line_range.dart';
 import 'scenarios/line_tokens.dart';
+import 'scenarios/lines_layout.dart';
 import 'scenarios/linked_list.dart';
 import 'scenarios/live_map.dart';
 import 'scenarios/live_set.dart';
@@ -50,6 +51,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
+import 'scenarios/scrollable.dart';
 import 'scenarios/selection.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
@@ -68,6 +70,7 @@ import 'scenarios/undo_redo.dart';
 import 'scenarios/unicode.dart';
 import 'scenarios/uri.dart';
 import 'scenarios/view_decorations.dart';
+import 'scenarios/view_line_renderer.dart';
 import 'scenarios/view_margins.dart';
 import 'scenarios/words.dart';
 
@@ -111,6 +114,7 @@ const scenarios = <Scenario>[
   LineBreaksScenario(),
   LineEditScenario(),
   LineProjectionScenario(),
+  LinesLayoutScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
   LinkedListScenario(),
@@ -131,6 +135,7 @@ const scenarios = <Scenario>[
   RangeScenario(),
   RectScenario(),
   RgbaScenario(),
+  ScrollableScenario(),
   SelectionScenario(),
   SparseTokensScenario(),
   SparseTokensStoreScenario(),
@@ -155,6 +160,7 @@ const scenarios = <Scenario>[
   UnicodeScenario(),
   UriScenario(),
   ViewDecorationsScenario(),
+  ViewLineRendererScenario(),
   WordsScenario(),
 ];
 
