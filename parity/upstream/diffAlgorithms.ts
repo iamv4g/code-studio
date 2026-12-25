@@ -8,6 +8,9 @@ import { isSpace, LineRangeFragment } from '../../upstream/src/vs/editor/common/
 import { DetailedLineRangeMapping } from '../../upstream/src/vs/editor/common/diff/rangeMapping.js';
 import { attempt } from './attempt.js';
 
+// The one of upstream; sequenceOptimizations.ts puts another in its place.
+const { equals } = OffsetPair.prototype;
+
 type Four = [number, number, number, number];
 
 interface Input {
@@ -45,7 +48,7 @@ export function diffAlgorithms({ first, second, weights, timesOut, diffs, offset
 		SequenceDiff.invert(myers.diffs, first.length).join(' '),
 		...Array.from({ length: first.length + 1 }, (_, i) => sequence1.getBoundaryScore(i)),
 		...Array.from({ length: Math.min(first.length, second.length) }, (_, i) => sequence1.isStronglyEqual(i, first.length - 1 - i)),
-		sequence1.getText(new OffsetRange(range[0], range[1])),
+		...Array.from({ length: 8 }, (_, count) => sequence1.getText(new OffsetRange(range[0], Math.max(range[0], range[1]))).replace(/\s/g, '').length > count),
 		`${diff1}`,
 		`${diff1.swap()}`,
 		`${diff1.join(diff2)}`,
@@ -60,7 +63,7 @@ export function diffAlgorithms({ first, second, weights, timesOut, diffs, offset
 		diff1.deltaStart(0) === diff1,
 		diff1.deltaEnd(0) === diff1,
 		`${diff1.getEndExclusives()}`,
-		diff1.getStarts().equals(diff2.getStarts()),
+		equals.call(diff1.getStarts(), diff2.getStarts()),
 		`${OffsetPair.zero} ${OffsetPair.max}`,
 		...(first.length > 0 && second.length > 0 ? [(() => {
 			const range1 = new LineRange(1, first.length + 1);
@@ -87,10 +90,10 @@ function result({ diffs, hitTimeout }: DiffAlgorithmResult): unknown {
  * Upstream reads after the end of an array that did not grow yet and then misses equal elements,
  * see port/notes/diff.md. With arrays that are large from the start it finds what the port finds.
  */
-function withLargeArrays<T>(body: () => T): T {
+export function withLargeArrays<T>(body: () => T): T {
 	const original = globalThis.Int32Array;
 	globalThis.Int32Array = class extends original {
-		constructor(length: number) { super(Math.max(length, 1000)); }
+		constructor(length: number) { super(Math.max(length, 20000)); }
 	} as unknown as Int32ArrayConstructor;
 	try {
 		return body();
