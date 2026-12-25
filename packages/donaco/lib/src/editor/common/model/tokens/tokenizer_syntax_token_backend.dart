@@ -326,9 +326,12 @@ class TokenizerSyntaxTokenBackend(
     final Position(lineNumber: line, column: validColumn) = textModel
         .validatePosition(Position(lineNumber, column));
     forceTokenization(line);
-    // A listener can take the tokenizer away, or change the text.
+    // A listener can take the tokenizer away, dispose of the model, or change
+    // the text.
     final tokenizer = _tokenizer;
-    if (tokenizer == null || line > textModel.lineCount) {
+    if (tokenizer == null ||
+        textModel.isDisposed ||
+        line > textModel.lineCount) {
       return .other;
     }
     return tokenizer.getTokenTypeIfInsertingCharacter(
