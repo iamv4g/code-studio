@@ -297,6 +297,7 @@ src/vs/editor/common/viewModel/inlineDecorations.ts	IInlineModelDecorationsCompu
 src/vs/editor/common/viewModel/inlineDecorations.ts	IViewDecorationsCollection	value	ViewDecorationsCollection	
 src/vs/editor/common/viewModel/modelLineProjection.ts	IModelLineProjection	omitted		The sealed class ModelLineProjection takes its place. Only its class for lines that can be seen has the members that have no meaning for a hidden line, most of which throw there upstream.
 src/vs/editor/common/viewModel/modelLineProjection.ts	ISimpleModel	omitted		Only the text model is ever passed, so that ITextModel takes its place; the object of the tests is a text model here.
+src/vs/editor/common/viewModel/viewModelLines.ts	IViewModelLines	contract	IViewModelLines	The lines that can be wrapped and hidden, and those of a very large text, which are shown as they are.
 src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	ISimpleModel	contract	ISimpleModel	
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	merged	DeleteWordCommand	The constructor of the command.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	merged	MoveWordCommand	The constructor of the command.

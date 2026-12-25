@@ -424,15 +424,15 @@ src/vs/editor/common/viewModel.ts	donaco	partial	453	packages/donaco/lib/src/edi
 src/vs/editor/common/viewModel/glyphLanesModel.ts	donaco	verified	70	packages/donaco/lib/src/editor/common/view_model/glyph_lanes_model.dart	packages/donaco/test/editor/test/common/view_model/glyph_lanes_model_test.dart	
 src/vs/editor/common/viewModel/inlineDecorations.ts	donaco	verified	296	packages/donaco/lib/src/editor/common/view_model/inline_decorations.dart	packages/donaco/test/editor/test/common/view_model/inline_decorations_test.dart	
 src/vs/editor/common/viewModel/minimapTokensColorTracker.ts	donaco	todo	75			
-src/vs/editor/common/viewModel/modelLineProjection.ts	donaco	partial	438	packages/donaco/lib/src/editor/common/view_model/model_line_projection.dart	packages/donaco/test/editor/test/browser/view_model/model_line_projection_test.dart	All is ported; the scenario lineProjection compares it. Open: all but the first test of modelLineProjection.test.ts, which need viewModelLines.ts
+src/vs/editor/common/viewModel/modelLineProjection.ts	donaco	verified	438	packages/donaco/lib/src/editor/common/view_model/model_line_projection.dart	packages/donaco/test/editor/test/browser/view_model/model_line_projection_test.dart	
 src/vs/editor/common/viewModel/monospaceLineBreaksComputer.ts	donaco	verified	643	packages/donaco/lib/src/editor/common/view_model/monospace_line_breaks_computer.dart	packages/donaco/test/editor/test/common/view_model/monospace_line_breaks_computer_test.dart	
 src/vs/editor/common/viewModel/overviewZoneManager.ts	donaco	verified	247	packages/donaco/lib/src/editor/common/view_model/overview_zone_manager.dart	packages/donaco/test/editor/test/common/view/overview_zone_manager_test.dart	
 src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	donaco	partial	17	packages/donaco/lib/src/editor/common/view_model/screen_reader_simple_model.dart		The whole interface. Open: a test, with the view model, which is the first class that implements it
 src/vs/editor/common/viewModel/viewContext.ts	donaco	todo	37			
 src/vs/editor/common/viewModel/viewModelDecoration.ts	donaco	verified	79	packages/donaco/lib/src/editor/common/view_model/view_model_decoration.dart	packages/donaco/test/editor/test/common/view_model/view_model_decoration_test.dart	
-src/vs/editor/common/viewModel/viewModelDecorations.ts	donaco	todo	193			
+src/vs/editor/common/viewModel/viewModelDecorations.ts	donaco	partial	193	packages/donaco/lib/src/editor/common/view_model/view_model_decorations.dart	packages/donaco/test/editor/test/common/view_model/view_model_decorations_test.dart	All is ported; the scenario viewModelLines compares it. Open: viewModelDecorations.test.ts, which needs viewModelImpl.ts
 src/vs/editor/common/viewModel/viewModelImpl.ts	donaco	todo	1479			
-src/vs/editor/common/viewModel/viewModelLines.ts	donaco	todo	1306			
+src/vs/editor/common/viewModel/viewModelLines.ts	donaco	verified	1306	packages/donaco/lib/src/editor/common/view_model/view_model_lines.dart	packages/donaco/test/editor/test/common/view_model/view_model_lines_test.dart	The lines in blocks are in line_projections.dart
 src/vs/editor/common/viewModelEventDispatcher.ts	donaco	partial	591	packages/donaco/lib/src/editor/common/view_model_event_dispatcher.dart	packages/donaco/test/editor/test/browser/controller/cursors_controller_test.dart	Only the collector, the events of the cursors and their edits, and ContentSizeChangedEvent. Open: the dispatcher, merging events and the rest of them, with viewModelImpl.ts
 src/vs/editor/contrib/anchorSelect/browser/anchorSelect.ts	tbd	todo	179			
 src/vs/editor/contrib/bracketMatching/browser/bracketMatching.ts	tbd	todo	429			
