@@ -248,6 +248,21 @@ void main() {
       expect(ListAstNode([list(2), list23(2)]).listHeight, 2);
     });
 
+    test('knows its height and whether it is immutable, however high', () {
+      for (final immutable in [true, false]) {
+        AstNode node = text(.zero);
+        for (var height = 1; height <= 70; height++) {
+          final list = height.isEven
+              ? ListAstNode.create23(node, node, null, immutable: immutable)
+              : ListAstNode([node], immutable: immutable);
+          expect(list.listHeight, height);
+          expect(list.toMutable(), immutable ? isNot(same(list)) : same(list));
+          expect(list.toMutable().listHeight, height);
+          node = list;
+        }
+      }
+    });
+
     test('empty', () {
       for (final node in [ListAstNode([]), ListAstNode.empty()]) {
         expect(node.length, Length.zero);
