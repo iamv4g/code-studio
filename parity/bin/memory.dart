@@ -7,14 +7,19 @@
 /// a table with the megabytes in use after a full collection, without those that
 /// were in use before the file was opened.
 ///
+/// Ends with 1 when a large file takes more on the VM than `port/gates.json`
+/// allows, and warns when it takes more on the web than it did.
+///
 /// The numbers hardly depend on what else the machine does. The program on the
 /// VM is not compiled ahead of time, because only then the VM can be asked.
 /// Needs `upstream/` and `npm ci --prefix parity`.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_studio_parity/benchmarks.dart';
+import 'package:code_studio_parity/memory_limits.dart';
 
 const _short = 'Adds the values up for the line';
 
@@ -37,7 +42,14 @@ const _files = {
   ),
 };
 
+/// From this size on, two runs differ too little to pass a limit by chance.
+const _linesOfLargeFile = 100000;
+
 Future<void> main() async {
+  final gates = jsonDecode(File('port/gates.json').readAsStringSync());
+  final limits = MemoryLimits.fromJson(
+    (gates as Map<String, Object?>)['memory']! as Map<String, Object?>,
+  );
   const source = 'parity/benchmark/memory';
   const target = 'parity/build/benchmark/memory';
   Directory('parity/build/benchmark').createSync(recursive: true);
@@ -78,7 +90,10 @@ Future<void> main() async {
           ].wait.then((sides) => (file, sides)),
       ].wait,
   ];
+  final onVm = <String, double>{};
+  final onWeb = <String, double>{};
   for (final (file, [upstream, vm, web]) in results) {
+    final isLarge = int.parse(_files[file]!.$1) >= _linesOfLargeFile;
     for (final MapEntry(key: row, value: expected) in upstream.entries) {
       final values = [expected, vm[row], web[row]];
       if (row.startsWith('check ')) {
@@ -93,6 +108,10 @@ Future<void> main() async {
         continue;
       }
       final bytes = [for (final value in values) int.parse(value!)];
+      if (isLarge && row != 'closed') {
+        onVm['$file: $row'] = bytes[1] / bytes.first;
+        onWeb['$file: $row'] = bytes[2] / bytes.first;
+      }
       final cells = [
         for (final value in bytes)
           (value / 1000000).toStringAsFixed(bytes.first < 10000000 ? 2 : 1),
@@ -103,4 +122,15 @@ Future<void> main() async {
       stdout.writeln('| $file: $row | ${cells.join(' | ')} |');
     }
   }
+
+  final (:failures, :warnings) = limits.check(vm: onVm, web: onWeb);
+  // GitHub shows such a line on the page of the pull request.
+  final onGitHub = Platform.environment['GITHUB_ACTIONS'] == 'true';
+  for (final warning in warnings) {
+    stdout.writeln('${onGitHub ? '::warning::' : 'Warning: '}$warning');
+  }
+  if (failures.isEmpty) return;
+  stderr.writeln('More memory than port/gates.json allows, or not measured:');
+  failures.forEach(stderr.writeln);
+  exitCode = 1;
 }

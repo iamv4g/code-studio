@@ -57,6 +57,7 @@ The row of a unit in `units.tsv` names each test file that covers it: `tools/mut
 | All upstream tests | `dart run tools/check_tests.dart` | Each test that an upstream file registers, also in a loop, has passed in the port under the same name, or is excused |
 | Parity | `dart run parity/bin/parity.dart` | The Dart port, on the VM and as JavaScript, gives the results of the original TypeScript on generated inputs |
 | Mutation | `dart run tools/mutate.dart FILE` | Every small fault put into the port is noticed, or explained |
+| Memory | `dart run parity/bin/memory.dart` | With a large file open, the port on the VM takes no more memory than upstream. On the web more than 5% above the number in `gates.json` only warns, and the reason goes into [speed.md](notes/speed.md) |
 | Independent review | The `verify-module` skill, by the agent `port-reviewer` or another one that did not write the port | No open finding |
 | View comparison | Not built yet, starts with `fonaco` | The view places carets, lines and selections where Monaco does in Chrome |
 | Performance | Not built yet, starts with `fonaco` | Frame time and typing latency stay within `gates.json` |
