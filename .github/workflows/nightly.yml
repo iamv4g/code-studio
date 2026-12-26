@@ -49,8 +49,16 @@ jobs:
 
   # As the job `view` of ci.yml, which has fewer inputs and always the same seed.
   view:
+    name: view (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Four times what a part takes: each new part of the view makes the inputs slower.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # As for the faults: leave room for pull requests.
+      max-parallel: 2
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,8 +79,10 @@ jobs:
       - run: dart run tools/fetch_upstream.dart
       - name: The view is where that of upstream is
         env:
-          SEED: ${{ github.run_id }}
-        run: dart run parity/bin/view.dart "--seed=$SEED" --cases=3000
+          RUN: ${{ github.run_id }}
+          INDEX: ${{ strategy.job-index }}
+        # Each part has a seed of its own.
+        run: dart run parity/bin/view.dart "--seed=$((RUN + INDEX))" --cases=1000
 
   faults:
     name: faults (${{ matrix.part }})
