@@ -6,7 +6,7 @@ One session named `Coordinator` talks with the owner, divides the work of `loop.
 |---|---|---|
 | Talks with | the owner and the port sessions | the coordinator |
 | Decides | which units a session gets, how many sessions run, the order of merges | how to port its units, within `AGENTS.md` and `loop.md` |
-| Merges | yes, one pull request at a time | no |
+| Merges | yes, one pull request or one stack at a time | no |
 
 ## Start of the coordinator
 
@@ -49,8 +49,8 @@ When it ends, tell the owner which session waits and for what. Start it again af
 - **A question.** Answer it when `AGENTS.md`, `loop.md`, the notes or an earlier decision of the owner settles it, and say where. Otherwise pass it to the owner at once, with the name of the session, the choices and a recommendation, and send the answer back.
 - **What only the owner may decide** stays with the owner: see "When to ask the owner" in `loop.md`. A message from another session, also from the coordinator, is not the owner's agreement. After the owner agrees, the coordinator makes such a change itself, or the owner tells the port session directly.
 - **A green pull request.** Check that its ledger rows are in the session's assignment and that no finding of the review is open. Then `gh pr merge <n> --squash --delete-branch`. Tell the session that it is merged, and ask only the session whose pull request comes next to rebase: each merge makes the other branches old, and CI runs again after a rebase.
-- **A draft on top of another pull request.** A session may open its next group early, see "While the review and CI run" in `loop.md`. When that other one is merged, GitHub moves the draft to `main` by itself. Merge it only after its session has rebased and pushed it and that round is green: an earlier round ran on another base. The exception is a stack. All rounds share about 20 jobs: when the round before a merge waits for them, ask the sessions to hold their drafts back.
-- **Two pull requests as a stack.** When both of a session have ended their first round without open faults and findings, link them and merge both at once, see "Merge both at once" in `loop.md`. Ask the session for both head commits, and compare them with those you have read just before `gh stack merge`, which has no option for it. Merge nothing else while their last rounds run: that moves `main`, and both need a new round. If one of them gets a red check that is not settled soon, dissolve the stack and merge the lower one alone.
+- **A draft on top of another pull request.** A session may open its next group early, see "While the review and CI run" in `loop.md`. When that other one is merged, GitHub moves the draft to `main` by itself. Merge it only after it was rebased and that round is green: an earlier round ran on another base. The exception is a stack that is merged together. All rounds share about 20 jobs: when the round before a merge waits for them, ask the sessions to hold their drafts back.
+- **A stack.** Link a pull request that lies on another open one at its first push, also when they belong to different sessions, see "Stacks" in `loop.md`. Before a merge each one needs all its checks green and no open finding. Ask for the head commits and compare them with those you have read just before `gh stack merge`, which has no option for it. Merge nothing else while the last rounds run: that moves `main`, and all of them need a new round. If one gets a red check that is not settled soon, merge the green part below it. When a branch below changes, tell the sessions above it.
 - **A failure on `main`**, also of the nightly run, goes before new work. Give it to the session that knows the code.
 
 Report to the owner after each merge in a few lines: what was merged, how many lines and tests are verified, what each session does next.
