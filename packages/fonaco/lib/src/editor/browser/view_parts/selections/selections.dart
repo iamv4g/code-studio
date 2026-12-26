@@ -98,7 +98,9 @@ class SelectionsOverlay(super.context) extends ViewOverlay {
     return switch (event) {
       ViewCursorStateChangedEvent(:final selections) =>
         _hasSelection || selections.any((it) => !it.isEmpty),
-      // The characters may have other widths.
+      // The characters may have other widths and places.
+      // A letter brings a change of the decorations, but no selection.
+      ViewDecorationsChangedEvent() ||
       ViewLinesChangedEvent() ||
       ViewTokensChangedEvent() ||
       ViewTokensColorsChangedEvent() => _hasSelection,
@@ -155,17 +157,15 @@ class SelectionsOverlay(super.context) extends ViewOverlay {
       final HorizontalRange(:left, :right) = range;
       final HorizontalRange(left: otherLeft, right: otherRight) =
           beside.ranges.first;
+      _Corner cornerAt(int edge, int otherEdge) =>
+          (edge - otherEdge).abs() < tolerance
+          ? .flat
+          : otherLeft < edge && edge < otherRight
+          ? .intern
+          : .extern;
       return (
-        start: (left - otherLeft).abs() < tolerance
-            ? .flat
-            : otherLeft < left && left < otherRight
-            ? .intern
-            : .extern,
-        end: (right - otherRight).abs() < tolerance
-            ? .flat
-            : otherLeft < right && right < otherRight
-            ? .intern
-            : .extern,
+        start: cornerAt(left, otherLeft),
+        end: cornerAt(right, otherRight),
       );
     }
 

@@ -255,6 +255,8 @@ void main() {
       editor.viewModel.setSelections('test', const [Selection(2, 1, 2, 1)]);
       final before = await editor.draw();
       final color = before.colorAt(300, 24);
+      var paints = 0;
+      editor.view.backgroundLayer.addListener(() => paints++);
       expect(before.colorAt(300, 48), isNot(color));
       // The text is less high than the editor, so that nothing scrolls.
       editor.model.deltaDecorations([], [
@@ -265,6 +267,23 @@ void main() {
       ]);
       final after = await editor.draw();
       expect(after.colorAt(300, 71), color);
+      expect(paints, 1);
+      // A line can also get another place alone, or another height.
+      for (final (lineNumber, lineHeight) in const [(1, 1.5), (2, 1.5)]) {
+        editor.model.deltaDecorations([], [
+          ModelDeltaDecoration(
+            range: Range(lineNumber, 1, lineNumber, 1),
+            options: ModelDecorationOptions(
+              description: 'test',
+              lineHeight: lineHeight,
+            ),
+          ),
+        ]);
+      }
+      editor.view.render();
+      expect(paints, 2);
+      editor.view.render();
+      expect(paints, 2);
     });
 
     group('makes no more than has changed', () {

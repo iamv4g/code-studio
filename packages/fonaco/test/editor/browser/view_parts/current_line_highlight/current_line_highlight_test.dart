@@ -4,6 +4,7 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/current_line_highlight/current_line_highlight.dart';
 
@@ -94,6 +95,54 @@ void main() {
       await colors(1);
       expect(editor.viewModel.lineCount, 5);
       expect(highlight.lines, {1: true, 2: false, 3: false, 4: false});
+    });
+
+    test('is on the parts of the line where the cursor is now', () async {
+      create('${'x' * 40}\n${'x' * 40}', options: EditorOptions(wordWrap: .on));
+      await colors(1);
+      expect(highlight.lines, {1: true, 2: false});
+      select(const [Selection(2, 1, 2, 1)]);
+      await colors(1);
+      expect(highlight.lines, {3: true, 4: false});
+    });
+
+    test('is on all parts, however short they are', () async {
+      create(
+        'abc',
+        options: EditorOptions(wordWrap: .bounded, wordWrapColumn: 1),
+      );
+      expect(editor.viewModel.lineCount, 3);
+      select(const [Selection(1, 4, 1, 4)]);
+      await colors(1);
+      expect(highlight.lines, {1: false, 2: false, 3: true});
+    });
+
+    test('is prepared again when the lines are elsewhere', () {
+      create('a\nb\nc');
+      hasChanged();
+      for (final (event, expected) in const [
+        (ViewFlushedEvent(), true),
+        (ViewLinesInsertedEvent(fromLineNumber: 1, toLineNumber: 1), true),
+        (ViewLinesDeletedEvent(fromLineNumber: 1, toLineNumber: 1), true),
+        (ViewZonesChangedEvent(), true),
+        (ViewLinesChangedEvent(fromLineNumber: 1, count: 1), false),
+        (
+          ViewDecorationsChangedEvent(
+            affectsMinimap: false,
+            affectsOverviewRuler: false,
+            affectsGlyphMargin: false,
+            affectsLineNumber: false,
+          ),
+          false,
+        ),
+      ]) {
+        highlight.handleEvents([event]);
+        expect(hasChanged(), expected, reason: '$event');
+      }
+      editor.configuration.updateOptions(EditorOptions(folding: false));
+      expect(hasChanged(), isTrue);
+      editor.layout.setScrollPosition(.immediate, scrollTop: 10);
+      expect(hasChanged(), isTrue);
     });
 
     test('is on each line with a cursor', () async {

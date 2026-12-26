@@ -77,9 +77,9 @@ class EditorView(
   late final List<ViewPart> _scrollParts;
   late final List<ViewPart> _parts = [..._backgroundParts, ..._scrollParts];
 
-  /// The top and the height of each line in view for which the parts behind the
-  /// text were prepared.
-  List<(int, int)> _linePlaces = const [];
+  /// Where each line in view begins and how high it is, for which the parts behind
+  /// the text were prepared.
+  List<(int, int, int)> _linePlaces = const [];
 
   /// The parts that could not be prepared, and so are not painted.
   final Set<ViewPart> _failedParts = {};
@@ -238,7 +238,8 @@ class EditorView(
     final linePlaces = [
       for (final (i, offset) in lines.relativeVerticalOffset.indexed)
         (
-          lines.bigNumbersDelta + offset,
+          lines.bigNumbersDelta,
+          offset,
           viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
         ),
     ];

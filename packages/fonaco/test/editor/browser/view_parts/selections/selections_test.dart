@@ -4,8 +4,12 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/selections/selections.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 
 import '../../../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
 import '../../../../support/test_editor.dart';
@@ -34,18 +38,37 @@ void main() {
   void create(
     String text, {
     EditorOptions? options,
+    double width = 400,
     double height = 240,
     double pixelRatio = 2,
   }) {
     editor = TestEditor(
       text,
       options: options,
+      width: width,
       height: height,
       pixelRatio: pixelRatio,
+      styleOfDecoration: (className) => switch (className.split('-')) {
+        ['wide', final width] => PartStyle(emptyWidth: double.parse(width)),
+        _ => null,
+      },
       hasOnlyLines: true,
     );
     overlay = SelectionsOverlay(editor.context);
   }
+
+  /// Moves what is behind a column of a line to the right.
+  void widen(int lineNumber, int column, int width) =>
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: Range(lineNumber, column, lineNumber, column),
+          options: ModelDecorationOptions(
+            description: 'test',
+            beforeContentClassName: 'wide-$width',
+            showIfCollapsed: true,
+          ),
+        ),
+      ]);
 
   void select(List<Selection> selections) =>
       editor.viewModel.setSelections('test', selections);
@@ -155,12 +178,31 @@ void main() {
       );
       select(const [Selection(1, 1, 3, 3)]);
       expect(rowOf(await draw(), 0), isNotEmpty);
+      // Also at the end of one that has only two lines
+      select(const [Selection(1, 1, 2, 3), Selection(4, 1, 4, 3)]);
+      expect(rowOf(await draw(), 47), isEmpty);
     });
 
     test('has round corners where nothing is beside it', () async {
       create('abcdef');
       select(const [Selection(1, 2, 1, 5)]);
-      expect(cornersOf(await draw(), line(1, 12, 48)), '....');
+      final picture = await draw();
+      expect(cornersOf(picture, line(1, 12, 48)), '....');
+      // For 3 pixels
+      expect(picture.colorAt(left() + 12 + 2, 0).a, lessThan(0.5));
+      expect(picture.colorAt(left() + 12 + 3, 0).a, closeTo(0.5, 0.01));
+    });
+
+    test('has the shape of a corner in a filled angle', () async {
+      create('abc\nabcdef');
+      select(const [Selection(1, 1, 2, 7)]);
+      final picture = await draw();
+      bool isPainted(int x, int y) =>
+          picture.colorAt(left() + 48 + x, 24 - y).a > 0.2;
+      expect(isPainted(0, 1), isTrue);
+      // Its round side is towards the outside.
+      expect(isPainted(2, 1), isFalse);
+      expect(isPainted(1, 2), isFalse);
     });
 
     test('fills the angles towards a line that reaches further', () async {
@@ -188,6 +230,92 @@ void main() {
       final picture = await draw();
       expect(cornersOf(picture, line(1, 84, 120)), '....');
       expect(cornersOf(picture, line(2, 0, 24)), '....');
+      // Also where they touch
+      select(const [Selection(1, 3, 2, 3)]);
+      expect(cornersOf(await draw(), line(1, 24, 120)), '....');
+    });
+
+    group('beside a text from right to left', () {
+      // Its first characters are on its right side.
+      const hebrew = '\u05d0\u05d1\u05d2\u05d3\u05d4\u05d5\u05d6\u05d7';
+
+      Future<(int, int)> second() async => rowOf(await draw(), 24 + 12).single;
+
+      test('fills an angle at the start too', () async {
+        create('${'x' * 20}\n$hebrew');
+        select(const [Selection(1, 1, 2, 4)]);
+        final (from, to) = await second();
+        expect(from, greaterThan(12));
+        expect(
+          cornersOf(await draw(), line(2, from.toDouble(), to.toDouble())),
+          '++..',
+        );
+      });
+
+      test('goes on straight at the start', () async {
+        create('ab cd\n$hebrew');
+        select(const [Selection(1, 4, 2, 4)]);
+        final (from, to) = await second();
+        widen(1, 2, from - 36);
+        final picture = await draw();
+        expect(rowOf(picture, 12).single.$1, from);
+        expect(
+          cornersOf(picture, line(2, from.toDouble(), to.toDouble()))[0],
+          '#',
+        );
+      });
+
+      test('fills nothing where it only touches', () async {
+        create('ab\n$hebrew');
+        select(const [Selection(1, 1, 2, 4)]);
+        final (from, _) = await second();
+        widen(1, 2, from - 36);
+        final picture = await draw();
+        expect(rowOf(picture, 12), [(0, from)]);
+        expect(cornersOf(picture, line(1, 0, from.toDouble()))[3], '.');
+      });
+
+      test('is nothing where no character of a line is selected', () async {
+        create('${'x' * 20}\n$hebrew');
+        select(const [Selection(1, 1, 2, 1)]);
+        final picture = await draw();
+        expect([for (var y = 24; y < 48; y++) ...rowOf(picture, y)], isEmpty);
+      });
+    });
+
+    for (final (fontSize, width, corner) in const [
+      (20.0, 2, '#'),
+      (20.0, 3, '.'),
+      (30.0, 4, '#'),
+      (30.0, 5, '.'),
+    ]) {
+      test('is straight when $width pixels are missing of $fontSize', () async {
+        create('abc\nabc', options: EditorOptions(fontSize: fontSize));
+        widen(1, 1, width);
+        select(const [Selection(1, 1, 2, 4)]);
+        editor.model.applyEdits([
+          const SingleEditOperation(range: Range(2, 4, 2, 4), text: 'd'),
+        ]);
+        select(const [Selection(1, 1, 2, 5)]);
+        final picture = await draw();
+        final (_, right) = rowOf(picture, 12).single;
+        final (_, otherRight) = rowOf(picture, 24 + 12).single;
+        expect(right - otherRight, width);
+        expect(cornersOf(picture, line(1, 0, right.toDouble()))[3], corner);
+      });
+    }
+
+    test('goes with the characters that a decoration moves', () async {
+      create('abcdefgh');
+      select(const [Selection(1, 3, 1, 6)]);
+      expect(await rows(1), [
+        [(24, 60)],
+      ]);
+      widen(1, 2, 50);
+      expect(overlay.shouldRender, isTrue);
+      expect(await rows(1), [
+        [(74, 110)],
+      ]);
     });
 
     test('goes on straight out of the view, wherever one comes from', () async {
@@ -324,6 +452,26 @@ void main() {
       expect(hasChanged(), isTrue);
       select(const [Selection(2, 2, 2, 2)]);
       expect(hasChanged(), isFalse);
+
+      const events = [
+        ViewDecorationsChangedEvent(
+          affectsMinimap: false,
+          affectsOverviewRuler: false,
+          affectsGlyphMargin: false,
+          affectsLineNumber: false,
+        ),
+        ViewLinesChangedEvent(fromLineNumber: 1, count: 1),
+        ViewTokensChangedEvent([(fromLineNumber: 1, toLineNumber: 1)]),
+        ViewTokensColorsChangedEvent(),
+      ];
+      for (final isSelected in [false, true]) {
+        select([Selection(2, 1, 2, isSelected ? 2 : 1)]);
+        hasChanged();
+        for (final event in events) {
+          overlay.handleEvents([event]);
+          expect(hasChanged(), isSelected, reason: '$event');
+        }
+      }
     });
   });
 }

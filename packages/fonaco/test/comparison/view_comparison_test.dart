@@ -319,10 +319,10 @@ String? _textOf(TestEditor editor, int lineNumber) => editor.view.lines
 
 /// The color that is painted at a pixel as in CSS, or null for the background of
 /// the editor.
-typedef _ColorAt = String? Function(int x, int y);
+typedef _ColorAt = String? Function(int x, int y, {bool isExact});
 
 /// Paints what is behind the text. At a round corner a pixel counts as what it is
-/// more of.
+/// more of. With `isExact` it has to have the color itself.
 Future<_ColorAt> _paintBackground(TestEditor editor) async {
   final IColorTheme(:getColor) = editor.theme;
   final background = getColor(kEditorBackground)!.toUi();
@@ -340,15 +340,19 @@ Future<_ColorAt> _paintBackground(TestEditor editor) async {
   final picture = await editor.drawLayer(editor.view.backgroundLayer);
   double distance(Color a, Color b) =>
       (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
-  return (int x, int y) {
+  return (int x, int y, {bool isExact = false}) {
     final pixel = picture.colorAt(x, y);
     final color = colors.reduce(
       (a, b) => distance(pixel, b) < distance(pixel, a) ? b : a,
     );
     int part(double value) => (value * 255).round();
-    return color == background
+    String format(Color color) =>
+        'rgb(${part(color.r)}, ${part(color.g)}, ${part(color.b)})';
+    return isExact && format(pixel) != format(color)
+        ? 'mixed ${format(pixel)}'
+        : color == background
         ? null
-        : 'rgb(${part(color.r)}, ${part(color.g)}, ${part(color.b)})';
+        : format(color);
   };
 }
 
@@ -370,7 +374,7 @@ Object? _backgroundsOf(
   }
   final runs = <({String? color, int start, int end})>[];
   for (var x = contentLeft; x < contentLeft + contentWidth; x++) {
-    final color = colorAt(x, middle);
+    final color = colorAt(x, middle, isExact: true);
     if (runs.lastOrNull case (color: final last, :final start, end: _)
         when last == color) {
       runs.last = (color: color, start: start, end: x + 1);
