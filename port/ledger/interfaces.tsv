@@ -584,3 +584,6 @@ src/vs/base/browser/ui/scrollbar/scrollableElement.ts	IOverviewRulerLayoutInfo	o
 src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementCreationOptions	merged	EditorScrollbarOptions	Upstream has it because these elements also serve lists and widgets. Here the parts of the view read the options of the editor.
 src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementChangeOptions	merged	EditorScrollbarOptions	Upstream has it because these elements also serve lists and widgets. Here the parts of the view read the options of the editor.
 src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementResolvedOptions	merged	EditorScrollbarOptions	Upstream has it because these elements also serve lists and widgets. Here the parts of the view read the options of the editor.
+src/vs/base/browser/keyboardEvent.ts	IKeyboardEvent	omitted		The event of a page. The view gets the KeyEvent of Flutter, and meaningOf says what it is for the editor.
+src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts	ITextUpdateEvent	omitted		What the EditContext of a page tells of a change. Flutter has TextEditingDelta for it.
+src/vs/editor/browser/controller/editContext/native/nativeEditContextUtils.ts	ITypeData	omitted		The parameters of ViewModel.compositionType.

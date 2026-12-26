@@ -1,0 +1,188 @@
+import 'dart:async';
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import 'key_press.dart';
+
+/// Gives the keyboard to an editor while it has the focus: it goes around the
+/// widget that shows the editor.
+class const EditorInput({
+  required final ICommandEditor editor,
+
+  /// Nothing else may set its focus.
+  required final ViewModel viewModel,
+
+  /// The keys of the commands; see [findKeyBinding].
+  required final List<KeyBinding> keyBindings,
+
+  /// Gets each key before the editor, which only sees those that it ignores.
+  final FocusOnKeyEventCallback? onKeyEvent,
+
+  /// Its own [FocusNode.onKeyEvent] is not called; [onKeyEvent] is for that.
+  final FocusNode? focusNode,
+  final bool autofocus = false,
+  required final Widget child,
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<EditorInput> createState() => _EditorInputState();
+}
+
+/// The focus of one editor, which a second widget can show before the first one
+/// is gone.
+class _Focus(final ViewModel _viewModel) {
+  static final _all = Expando<_Focus>();
+
+  factory of(ViewModel viewModel) => _all[viewModel] ??= _Focus(viewModel);
+
+  /// The widget that has it.
+  _EditorInputState? owner;
+  bool _isTold = false;
+
+  void tell() {
+    final hasFocus = owner != null;
+    // The widget around may have disposed of it in the same frame.
+    if (hasFocus != _isTold && !_viewModel.isDisposed) {
+      _isTold = hasFocus;
+      _viewModel.hasFocus = hasFocus;
+    }
+  }
+}
+
+class _EditorInputState extends State<EditorInput> {
+  /// The one of the application, or one of our own.
+  late FocusNode _node;
+  bool _hasFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _node = widget.focusNode ?? FocusNode();
+    _node.addListener(_onFocusChanged);
+    // That of the application can have the focus from another widget.
+    if (_node.hasPrimaryFocus) {
+      _hasFocus = true;
+      _tellLater(widget.viewModel, hasFocus: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(EditorInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_hasFocus && oldWidget.viewModel != widget.viewModel) {
+      _tellLater(oldWidget.viewModel, hasFocus: false);
+      _tellLater(widget.viewModel, hasFocus: true);
+    }
+    if (oldWidget.focusNode != widget.focusNode) {
+      _leaveNode(oldWidget);
+      _node = widget.focusNode ?? FocusNode();
+      _node.addListener(_onFocusChanged);
+      if (_node.hasPrimaryFocus != _hasFocus) {
+        _hasFocus = !_hasFocus;
+        _tellLater(widget.viewModel, hasFocus: _hasFocus);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _leaveNode(widget);
+    if (_hasFocus) {
+      _tellLater(widget.viewModel, hasFocus: false);
+    }
+    super.dispose();
+  }
+
+  _Focus _setFocus(ViewModel viewModel, {required bool hasFocus}) {
+    final focus = _Focus.of(viewModel);
+    if (hasFocus) {
+      focus.owner = this;
+    } else if (focus.owner == this) {
+      focus.owner = null;
+    }
+    return focus;
+  }
+
+  /// Tells [viewModel] of the focus when Flutter has built all widgets: those that
+  /// hear of it may want to change.
+  void _tellLater(ViewModel viewModel, {required bool hasFocus}) =>
+      scheduleMicrotask(_setFocus(viewModel, hasFocus: hasFocus).tell);
+
+  void _leaveNode(EditorInput widget) {
+    _node.removeListener(_onFocusChanged);
+    if (widget.focusNode == null) {
+      _node.dispose();
+    }
+  }
+
+  /// The text has the focus only while no widget inside of the editor has it.
+  void _onFocusChanged() {
+    final hasFocus = _node.hasPrimaryFocus;
+    if (hasFocus != _hasFocus) {
+      _hasFocus = hasFocus;
+      _setFocus(widget.viewModel, hasFocus: hasFocus).tell();
+    }
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    // A key of a widget inside of the editor
+    if (!node.hasPrimaryFocus) {
+      return .ignored;
+    }
+    if (widget.onKeyEvent?.call(node, event) case final result?
+        when result != .ignored) {
+      return result;
+    }
+    if (event is KeyUpEvent) {
+      return .ignored;
+    }
+    switch (meaningOf(event, HardwareKeyboard.instance, isComposing: false)) {
+      case OtherKey():
+        // The application may know it.
+        return .ignored;
+      case TextKey():
+        // For the input method, and for no shortcut of the application: a space
+        // would press a button or scroll.
+        return .skipRemainingHandlers;
+      case CommandKey(:final press, :final typesText):
+        final binding = findKeyBinding(
+          widget.keyBindings,
+          press,
+          widget.editor,
+          hasScreenReader:
+              widget.viewModel.getEditorOption(.accessibilitySupport) ==
+              .enabled,
+        );
+        if (binding == null) {
+          return typesText ? .skipRemainingHandlers : .ignored;
+        }
+        _run(binding);
+        return .handled;
+    }
+  }
+
+  void _run(KeyBinding binding) {
+    try {
+      final (status: _, :completion) = binding.command.executeJson(
+        widget.editor,
+        binding.arguments,
+      );
+      completion?.then<void>((_) {}, onError: onUnexpectedError);
+    } catch (error, stackTrace) {
+      // Otherwise Flutter takes the key for one that nobody wanted, and the
+      // system types it.
+      onUnexpectedError(error, stackTrace);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: _node,
+    autofocus: widget.autofocus,
+    onKeyEvent: _onKeyEvent,
+    child: widget.child,
+  );
+}

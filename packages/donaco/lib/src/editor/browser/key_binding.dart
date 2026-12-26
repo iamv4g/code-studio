@@ -3,8 +3,10 @@ import 'package:meta/meta.dart';
 import '../../base/common/platform.dart';
 import 'editor_extensions.dart';
 
-/// The keys that the commands of the editor use. The view knows which event
-/// each one is.
+/// The keys that can have a command. The view knows which event each one is.
+///
+/// A letter is the key that types it in the layout of the user. The keys with
+/// other signs are missing: where they are depends on the layout.
 enum KeyCode {
   leftArrow,
   rightArrow,
@@ -16,19 +18,59 @@ enum KeyCode {
   pageDown,
   backspace,
   delete,
+  insert,
   tab,
   escape,
+  enter,
+  space,
   keyA,
   keyB,
+  keyC,
   keyD,
   keyE,
   keyF,
+  keyG,
   keyH,
+  keyI,
+  keyJ,
+  keyK,
+  keyL,
+  keyM,
   keyN,
   keyO,
   keyP,
+  keyQ,
+  keyR,
+  keyS,
+  keyT,
+  keyU,
+  keyV,
+  keyW,
+  keyX,
   keyY,
   keyZ,
+  digit0,
+  digit1,
+  digit2,
+  digit3,
+  digit4,
+  digit5,
+  digit6,
+  digit7,
+  digit8,
+  digit9,
+  f1,
+  f2,
+  f3,
+  f4,
+  f5,
+  f6,
+  f7,
+  f8,
+  f9,
+  f10,
+  f11,
+  f12,
 }
 
 /// A key with the modifiers that are held down.

@@ -541,6 +541,15 @@ void main() {
   });
 
   group('not in upstream', () {
+    test('tells that it is disposed', () {
+      late ViewModel disposed;
+      testViewModel(['a'], EditorOptions(), (viewModel, _, _) {
+        expect(viewModel.isDisposed, isFalse);
+        disposed = viewModel;
+      });
+      expect(disposed.isDisposed, isTrue);
+    });
+
     /// The names of all events and what the view sees of the text, for what
     /// [change] does.
     List<String> eventsOf(ViewModel viewModel, void Function() change) {
@@ -1804,6 +1813,33 @@ void main() {
         expect(viewModel.getLineLength(1), 2);
         expect(viewModel.getInjectedTextAt(const Position(1, 1)), isNull);
       });
+    });
+
+    test('reveals the end of the upper line where one wraps', () {
+      testViewModel(
+        ['one two three'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+        (viewModel, _, _) {
+          final revealed = <ViewEvent>[];
+          final handler = _Keeper(revealed);
+          viewModel.addViewEventHandler(handler);
+          // The cursor itself is before "three".
+          expect(
+            viewModel.coordinatesConverter.convertModelPositionToViewPosition(
+              const Position(1, 9),
+            ),
+            const Position(2, 1),
+          );
+          viewModel
+            ..revealPosition(const Position(1, 9))
+            ..removeViewEventHandler(handler);
+          handler.dispose();
+          expect(
+            (revealed.single as ViewRevealRangeRequestEvent).range,
+            const Range(1, 9, 1, 9),
+          );
+        },
+      );
     });
 
     test('reveals a place of the text', () {

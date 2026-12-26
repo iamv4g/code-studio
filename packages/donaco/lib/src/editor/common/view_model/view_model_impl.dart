@@ -177,6 +177,7 @@ class ViewModel({
 
   @override
   void dispose() {
+    _isDisposed = true;
     // First remove listeners, as disposing the lines might end up sending
     // model decoration changed events ... and we no longer care about them ...
     super.dispose();
@@ -235,6 +236,10 @@ class ViewModel({
   // endregion
 
   // region Focus and input
+
+  /// Whether nothing shows it any more. What is told later must not wake it up.
+  bool get isDisposed => _isDisposed;
+  bool _isDisposed = false;
 
   set hasFocus(bool value) {
     _hasFocus = value;
@@ -1327,10 +1332,10 @@ class ViewModel({
   @override
   void revealPosition(Position position, {bool smooth = true}) => revealRange(
     'api',
-    .fromPositions(
-      coordinatesConverter.convertModelPositionToViewPosition(
-        model.validatePosition(position),
-      ),
+    // Between two lines of one that wraps it is the end of the upper one, as for
+    // any empty range.
+    coordinatesConverter.convertModelRangeToViewRange(
+      .fromPositions(model.validatePosition(position)),
     ),
     scrollType: smooth ? .smooth : .immediate,
   );

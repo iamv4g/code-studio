@@ -43,6 +43,31 @@ const failed = ended.then(reason => {
 	throw new Error(`The browser ${executable} cannot be used: ${reason}\n${written}`);
 });
 
+const isMac = process.platform === 'darwin';
+// The numbers of the keys that the browser wants. A letter has that of its sign.
+const keyCodes = {
+	Backspace: 8, Tab: 9, Escape: 27, PageUp: 33, PageDown: 34, End: 35, Home: 36,
+	ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46,
+};
+
+/** Presses a key of `key_inputs.dart` in the browser. */
+async function pressKey(send, { code, modifiers }) {
+	const has = name => modifiers.includes(name);
+	const letter = /^Key(.)$/.exec(code)?.[1];
+	const event = {
+		code,
+		key: letter ? (has('shift') ? letter : letter.toLowerCase()) : code,
+		windowsVirtualKeyCode: letter ? letter.charCodeAt(0) : keyCodes[code],
+		modifiers: (has('alt') ? 1 : 0) + (has(isMac ? 'winCtrl' : 'ctrlCmd') ? 2 : 0) + (has(isMac ? 'ctrlCmd' : 'winCtrl') ? 4 : 0) + (has('shift') ? 8 : 0),
+	};
+	for (const type of ['rawKeyDown', 'keyUp']) {
+		const { exceptionDetails } = await send('Input.dispatchKeyEvent', { type, ...event });
+		if (exceptionDetails) {
+			throw new Error(JSON.stringify(exceptionDetails));
+		}
+	}
+}
+
 async function answerInputs() {
 	const browser = await new Promise(resolve => {
 		chrome.stderr.on('data', () => {
@@ -60,8 +85,9 @@ async function answerInputs() {
 	let onLoad;
 	const loaded = new Promise(resolve => onLoad = resolve);
 	socket.addEventListener('message', ({ data }) => {
-		const { id, method, result, error } = JSON.parse(data);
+		const { id, method, params, result, error } = JSON.parse(data);
 		if (method === 'Page.loadEventFired') { onLoad(); }
+		if (method === 'Runtime.bindingCalled') { onKeys(JSON.parse(params.payload)); }
 		waiting.get(id)?.(error ? { exceptionDetails: error } : result);
 		waiting.delete(id);
 	});
@@ -79,9 +105,18 @@ async function answerInputs() {
 		}
 		return result.value;
 	};
+	const onKeys = async keys => {
+		let failure = '';
+		for (const key of keys) {
+			await pressKey(send, key).catch(error => failure = String(error));
+		}
+		await evaluate(`keysArePressed(${JSON.stringify(failure)})`);
+	};
 	// Not as an argument of the program: a question could reach the empty page
 	// that is there before it.
 	await send('Page.enable');
+	await send('Runtime.enable');
+	await send('Runtime.addBinding', { name: 'sendKeys' });
 	// The page can have the focus without a window.
 	await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 	await send('Page.navigate', { url: pathToFileURL(join(folder, 'page.html')).href });
