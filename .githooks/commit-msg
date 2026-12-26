@@ -1,3 +1,9 @@
 #!/bin/sh
 # Enable with: git config core.hooksPath .githooks
+
+# In a worktree git sets these for a hook. `dart` of the Flutter SDK then takes our
+# commit for its own, believes that it is out of date and removes its version file,
+# so that the next command says that the Flutter SDK is not available.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
+
 exec dart run tools/check_attribution.dart --file "$1"

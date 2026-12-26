@@ -218,10 +218,16 @@ diff --git a/a.dart b/a.dart
       final workflow = File('../.github/workflows/nightly.yml');
       final parts = [
         for (final match in RegExp(r'\b\d+/\d+\b').allMatches(
-          workflow.readAsStringSync().split('part: [')[1].split(']')[0],
+          // The job before it has parts of another kind.
+          workflow
+              .readAsStringSync()
+              .split('\n  faults:\n')[1]
+              .split('part: [')[1]
+              .split(']')[0],
         ))
           match[0],
       ];
+      expect(parts, isNotEmpty);
       expect(parts, [
         for (var i = 1; i <= parts.length; i++) '$i/${parts.length}',
       ]);
