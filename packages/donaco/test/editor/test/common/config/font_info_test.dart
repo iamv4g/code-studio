@@ -158,4 +158,32 @@ void main() {
       expect(FontInfo.fromJson({...json}..remove(name)), isNull, reason: name);
     }
   });
+
+  test('a font that has to be measured again', () {
+    final font = createTestFontInfo();
+    // As small as a font can be drawn
+    final small = FontInfo.measured(
+      font.toBare(),
+      isMonospace: false,
+      typicalHalfwidthCharacterWidth: 0.5,
+      typicalFullwidthCharacterWidth: 6,
+      canUseHalfwidthRightwardsArrow: true,
+      spaceWidth: 0.25,
+      middotWidth: 0.125,
+      wsmiddotWidth: 0,
+      maxDigitWidth: 0.75,
+      isTrusted: true,
+    );
+    List<double> widthsOf(FontInfo font) => [
+      font.typicalHalfwidthCharacterWidth,
+      font.typicalFullwidthCharacterWidth,
+      font.spaceWidth,
+      font.middotWidth,
+      font.wsmiddotWidth,
+      font.maxDigitWidth,
+    ];
+    expect(small.untrusted().isTrusted, false);
+    expect(widthsOf(small.untrusted()), widthsOf(small));
+    expect(widthsOf(small.untrusted(minimumWidth: 5)), [5, 6, 5, 5, 5, 5]);
+  });
 }
