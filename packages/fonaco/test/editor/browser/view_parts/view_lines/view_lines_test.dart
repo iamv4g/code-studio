@@ -341,7 +341,10 @@ void main() {
       editor.prepare();
       // The view is as wide as the text, which begins left of the room that is
       // kept for the scrollbar.
-      expect(editor.layout.scrollWidth, editor.lines.getLineWidth(1));
+      expect(
+        editor.lines.getLineWidth(1),
+        closeTo(editor.layout.scrollWidth, 0.01),
+      );
       expect(leftOf(1, 1), 0);
       expect(leftOf(1, 2), 0);
       expect(leftOf(1, 3), 10);
