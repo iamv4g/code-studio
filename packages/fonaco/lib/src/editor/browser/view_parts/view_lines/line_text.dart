@@ -324,6 +324,12 @@ class LineText._(
       return _computeLeft(column);
     }
     final (:offset, :inGap) = _find(column);
+    final indent = _input.fauxIndentLength;
+    if (_input.isLtr && indent > 0 && column == indent + 1) {
+      // An accent whose letter is on the line above is one character with the
+      // indentation before it, but the text begins behind that.
+      return _leftAt(offset - 1, isBehind: true);
+    }
     if (_input.isLtr) {
       return _leftAt(offset) + (inGap ?? 0);
     }
@@ -443,7 +449,7 @@ class LineText._(
     }
     _place(index);
     final piece = pieces[index];
-    if (_input.isLtr && offset == piece.start) {
+    if (_input.isLtr && !isBehind && offset == piece.start) {
       return piece.left;
     }
     final isEnd = isBehind || offset >= piece.end;

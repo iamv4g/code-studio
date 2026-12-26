@@ -112,6 +112,7 @@ void main() {
     RenderWhitespace whitespace = .none,
     EditorTextDirection? direction,
     double? spaceWidth,
+    int indent = 0,
   }) => RenderLineInput(
     useMonospaceOptimizations: isMonospace,
     canUseHalfwidthRightwardsArrow: true,
@@ -119,7 +120,7 @@ void main() {
     continuesWithWrappedLine: false,
     isBasicAscii: text.codeUnits.every((c) => c < 127),
     containsRtl: containsRtl,
-    fauxIndentLength: 0,
+    fauxIndentLength: indent,
     lineTokens: _Tokens(tokens ?? [(text.length, 1)]),
     lineDecorations: decorations,
     tabSize: 4,
@@ -212,6 +213,30 @@ void main() {
     }
     expect(line.getLeft(text.length + 1), closeTo(line.width, 1e-3));
     expect(line.width, closeTo(paragraph.maxIntrinsicWidth, 1e-3));
+  });
+
+  test('begins behind its indentation, also with an accent', () {
+    List<Matcher> cells(List<int> counts) => [
+      for (final count in counts) closeTo(12.0 * count, 1e-3),
+    ];
+    // An accent whose letter is on the line above
+    const text = '  \u0301 x';
+    expect(
+      leftsOf(typeset(inputOf(text, indent: 2)), text.length),
+      cells([0, 1, 2, 2, 3, 4]),
+    );
+    expect(
+      leftsOf(typeset(inputOf(text.substring(1), indent: 1)), text.length - 1),
+      cells([0, 1, 1, 2, 3]),
+    );
+    expect(
+      leftsOf(typeset(inputOf(text)), text.length),
+      cells([0, 1, 1, 2, 3, 4]),
+    );
+    expect(
+      leftsOf(typeset(inputOf('  éx', indent: 2)), 4),
+      cells([0, 1, 2, 3, 4]),
+    );
   });
 
   test('divides a long line without a change of its places', () {
