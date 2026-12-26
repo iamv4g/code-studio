@@ -23,6 +23,13 @@ ScrollbarState _state({
 
 void main() {
   group('the slider', () {
+    test('has no room when the other scrollbar or the arrows take it', () {
+      final hidden = _state(visibleSize: 10, oppositeScrollbarSize: 14);
+      expect((hidden.size, hidden.sliderPosition), (0, 0));
+      expect(_state(arrowSize: 60, scrollSize: 100).sliderSize, 0);
+      expect(_state(visibleSize: 0, scrollSize: 0).isNeeded, isFalse);
+    });
+
     test('is as long as the part of the text in view', () {
       final state = _state(scrollPosition: 200);
       expect(
@@ -195,6 +202,17 @@ void main() {
       expect(MouseWheelClassifier().isPhysicalMouseWheel, isFalse);
     });
 
+    test('turns by whole notches, up to a hundredth', () {
+      bool isWheel(double deltaY) =>
+          (MouseWheelClassifier()..accept(0, deltaY)).isPhysicalMouseWheel;
+      expect(isWheel(1), isTrue);
+      expect(isWheel(1.01), isTrue);
+      expect(isWheel(0.99), isTrue);
+      expect(isWheel(1.0101), isFalse);
+      // The first number that is too far away.
+      expect(isWheel(0.01 + 2.220446049250313e-14), isFalse);
+    });
+
     ({double? scrollLeft, double? scrollTop})? scroll(
       double deltaX,
       double deltaY, {
@@ -228,6 +246,24 @@ void main() {
       expect(scroll(0, 1), (scrollLeft: null, scrollTop: 1050));
       expect(scroll(0, -2), (scrollLeft: null, scrollTop: 900));
       expect(scroll(1, 0), (scrollLeft: 1050, scrollTop: null));
+    });
+
+    test('scrolls down and at the usual speed without a key', () {
+      final configuration = TestConfiguration(EditorOptions());
+      addTearDown(configuration.dispose);
+      final state = ScrollState(
+        forceIntegerValues: true,
+        width: 100,
+        scrollWidth: 2100,
+        scrollLeft: 0,
+        height: 100,
+        scrollHeight: 2100,
+        scrollTop: 0,
+      );
+      expect(
+        computeWheelScroll(0, 1, state: state, options: configuration.options),
+        (scrollLeft: null, scrollTop: 50),
+      );
     });
 
     test('counts up to the pixel as upstream', () {

@@ -26,7 +26,7 @@ class const ScrollbarState({
 
   int get _sizeWithoutArrows => math.max(0, size - 2 * arrowSize);
 
-  bool get isNeeded => _scrollSize > 0 && _scrollSize > _visibleSize;
+  bool get isNeeded => _scrollSize > _visibleSize;
 
   int get sliderSize => isNeeded
       ? math.max(
