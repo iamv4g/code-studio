@@ -393,7 +393,7 @@ class LineText._(
     if (_all.pieces.isEmpty) {
       return 1;
     }
-    final (:start, :end) = _charactersAt(left);
+    final (:start, :end) = charactersAt(left);
     int columnAt(int offset) =>
         _firstColumn(lastColumn, (column) => _find(column).offset >= offset);
     // A tab is drawn as several characters, but is one column.
@@ -413,8 +413,10 @@ class LineText._(
     return nearest;
   }
 
-  /// From where to where the character nearest to [left] is in the shown text.
-  ({int start, int end}) _charactersAt(double left) {
+  /// From where to where the character nearest to [left] is in the shown text, or
+  /// all of its piece when the engine does not tell.
+  @visibleForTesting
+  ({int start, int end}) charactersAt(double left) {
     final pieces = _all.pieces;
     var index = 0;
     // Those behind it are not laid out.

@@ -504,6 +504,8 @@ void main() {
         final line = typeset(inputOf('ab\tc'), hasOtherFonts: hasOtherFonts);
         for (final (left, column) in const [
           (5.0, 1), (7.0, 2), (17.0, 2), (19.0, 3), //
+          // In the middle it is still in front of it.
+          (6.0, 1), (18.0, 2), (36.0, 3),
           // The tab is two characters wide.
           (35.0, 3), (37.0, 4), (53.0, 4), (55.0, 5),
         ]) {
@@ -529,6 +531,12 @@ void main() {
       final line = typeset(inputOf('xe\u0301x'));
       expect(line.getColumnAt(17, lastColumn: 5), 2);
       expect(line.getColumnAt(19, lastColumn: 5), 4);
+    });
+
+    test('behind a character that has no width', () {
+      final line = typeset(inputOf('é\u200Bab'));
+      expect(leftsOf(line, 4), [0, 12, 12, 24, 36]);
+      expect(line.getColumnAt(14, lastColumn: 5), 3);
     });
 
     test('in a text from right to left', () {
@@ -572,6 +580,25 @@ void main() {
       }
       expect(typeset(inputOf('é\t')).getColumnAt(13, lastColumn: 1), 1);
       expect(typeset(inputOf('abcdef')).getColumnAt(70, lastColumn: 3), 3);
+    });
+
+    test('and looks only at the character that is there', () {
+      final long = typeset(inputOf('é${'x' * 1000}'));
+      for (var i = 0; i < 1001; i++) {
+        expect(long.charactersAt(long.getLeft(i + 1) + 1), (
+          start: i,
+          end: i + 1,
+        ));
+      }
+      expect(long.charactersAt(0), (start: 0, end: 1));
+      expect(long.charactersAt(long.width), (start: 1000, end: 1001));
+      final hebrew = typeset(
+        inputOf('\u05D0' * 40, containsRtl: true, direction: .rtl, limit: 30),
+      );
+      for (var column = 2; column <= 31; column++) {
+        final (:start, :end) = hebrew.charactersAt(hebrew.getLeft(column) + 1);
+        expect(end - start, 1);
+      }
     });
 
     test('without a layout of what is behind it', () {
@@ -1158,6 +1185,18 @@ void main() {
       addTearDown(line.dispose);
       return line;
     }
+
+    test('the mouse finds the character in front of it', () {
+      final line = typesetSpaced(inputOf('éabc'), space: 10);
+      for (var i = 0; i < 4; i++) {
+        for (final place in [1, 21]) {
+          expect(line.charactersAt(line.getLeft(i + 1) + place), (
+            start: i,
+            end: i + 1,
+          ));
+        }
+      }
+    });
 
     test('it is behind them, as in a browser', () async {
       final line = typesetSpaced(inputOf('HHH'));
