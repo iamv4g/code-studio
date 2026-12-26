@@ -231,7 +231,8 @@ class const MouseTargetFinder(
       if (cursor.left <= textOffset &&
           textOffset <= cursor.left + cursor.width &&
           cursor.top <= verticalOffset &&
-          verticalOffset <= cursor.top + cursor.height) {
+          // The next row can belong to a cursor in the line below.
+          verticalOffset < cursor.top + cursor.height) {
         return _createText(cursor.position, null, null, mouseColumn);
       }
     }

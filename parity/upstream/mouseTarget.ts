@@ -114,10 +114,12 @@ export function mouseTarget(input: Input): unknown {
 		};
 		page.caretRangeFromPoint = (x: number, y: number) =>
 			({ startContainer: { nodeType: 3, TEXT_NODE: 3, ELEMENT_NODE: 1, parentNode: token }, startOffset: positionAt(x, y) });
+		// In the port the row of pixels below a cursor is not part of it, see
+		// port/notes/view.md.
 		const cursors = input.cursors.map(([line, column, width, height]) => {
 			const lineNumber = 1 + line % viewModel.getLineCount();
 			const position = new Position(lineNumber, 1 + column % viewModel.getLineMaxColumn(lineNumber));
-			return { domNode: {}, position, contentLeft: Math.round(placesOf(position.lineNumber)[position.column - 1]), width, height } as unknown as IViewCursorRenderData;
+			return { domNode: {}, position, contentLeft: Math.round(placesOf(position.lineNumber)[position.column - 1]), width, height: height - 0.001 } as unknown as IViewCursorRenderData;
 		});
 		const helper = {
 			viewDomNode: editor, viewLineHitTestProvider: undefined,
