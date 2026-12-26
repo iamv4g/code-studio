@@ -344,6 +344,69 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // The mouse on the first pixel of the button behind a line that is too long, where
+  // that is inside an injected text.
+  {
+    'text': 'one\n\ntwo',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'stopRenderingLineAfter': 21,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          for (var i = 0; i < 8; i++)
+            {
+              'at': [2, 1],
+              'text': 'Việt',
+            },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 150; x < 200; x++) [x, 22],
+    ],
+  },
+  // The mouse where a scrollbar was before it became narrower. Where the text also
+  // scrolls sideways, VS Code draws the scrollbar again at once.
+  {
+    'text': List.filled(40, 'one two three ' * 9).join('\n'),
+    'width': 400,
+    'height': 200,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'wordWrap': 'on',
+      'minimap': {'enabled': false},
+      'scrollbar': {'vertical': 'visible'},
+    },
+    'steps': [
+      {
+        'options': {
+          'scrollbar': {
+            'verticalScrollbarSize': 6,
+            'horizontalScrollbarSize': 6,
+            'vertical': 'visible',
+          },
+        },
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 376; x < 396; x++) [x, 90],
+    ],
+  },
   for (final lineHeight in const [19, 26, 34])
     for (final hasFocus in const [true, false])
       _createEdgeInput(lineHeight, hasFocus: hasFocus),
