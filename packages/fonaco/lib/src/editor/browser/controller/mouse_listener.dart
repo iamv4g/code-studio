@@ -20,8 +20,19 @@ class const MouseListener({
 class _MouseListenerState() extends State<MouseListener> {
   MouseCursor _cursor = MouseCursor.defer;
 
-  /// The mouse whose button is held on the text.
-  int? _pointer;
+  /// The press of the mouse whose button is held here. Until it is let go, no other
+  /// one counts.
+  PointerDownEvent? _held;
+
+  /// The buttons that are held. Flutter tells of the first one that is pressed and of
+  /// the last one that is let go, and in between only of moves.
+  Set<MouseButton> _buttons = const {};
+
+  /// Whether nobody hears of the button that is held: the scrollbar has taken it, or
+  /// the view on which it was pressed has gone.
+  late bool _isTaken;
+
+  /// Hears of the window while the mouse selects.
   AppLifecycleListener? _lifecycle;
 
   static final Set<LogicalKeyboardKey> _modifiers = {
@@ -50,6 +61,7 @@ class _MouseListenerState() extends State<MouseListener> {
     super.didUpdateWidget(oldWidget);
     if (widget.view != oldWidget.view) {
       _stop(oldWidget.view);
+      _isTaken = true;
     }
   }
 
@@ -62,13 +74,31 @@ class _MouseListenerState() extends State<MouseListener> {
   @override
   Widget build(BuildContext context) => MouseRegion(
     cursor: _cursor,
-    onEnter: (event) => _updateCursor(event.localPosition),
-    onHover: (event) => _updateCursor(event.localPosition),
+    onEnter: (event) {
+      _updateCursor(event.localPosition);
+      if (_counts(event)) {
+        widget.view.mouse?.onMouseEnter();
+      }
+    },
+    onHover: (event) {
+      _updateCursor(event.localPosition);
+      if (_counts(event)) {
+        // Another view can have come under the mouse meanwhile.
+        widget.view.mouse
+          ?..onMouseEnter()
+          ..onMouseMove(_read(event));
+      }
+    },
+    onExit: (event) {
+      if (_counts(event)) {
+        widget.view.mouse?.onMouseLeave(_read(event));
+      }
+    },
     child: Listener(
       onPointerDown: _onPointerDown,
       onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerEnd,
-      onPointerCancel: _onPointerEnd,
+      onPointerUp: _onPointerUp,
+      onPointerCancel: _onPointerCancel,
       child: RawGestureDetector(
         excludeFromSemantics: true,
         gestures: widget.view.mouse == null ? const {} : _gestures,
@@ -76,6 +106,13 @@ class _MouseListenerState() extends State<MouseListener> {
       ),
     ),
   );
+
+  /// Whether it comes from the mouse whose button is held, if there is one. Another
+  /// mouse, and a trackpad that scrolls, move without a button meanwhile.
+  bool _counts(PointerEvent event) => switch (_held) {
+    final held? => event.device == held.device,
+    null => true,
+  };
 
   void _updateCursor(Offset place) {
     final cursor = _isOnText(place)
@@ -94,7 +131,14 @@ class _MouseListenerState() extends State<MouseListener> {
         !view.scrollbar.contains(place);
   }
 
-  MouseInput _read(PointerEvent event) {
+  static Set<MouseButton> _buttonsOf(PointerEvent event) => {
+    if (event.buttons & kPrimaryMouseButton != 0) .left,
+    if (event.buttons & kMiddleMouseButton != 0) .middle,
+    if (event.buttons & kSecondaryMouseButton != 0) .right,
+  };
+
+  /// With [button], or the only one that is held.
+  MouseInput _read(PointerEvent event, [MouseButton? button]) {
     // While a button is held, the event counts from where the editor was when it
     // was pressed.
     final place = (context.findRenderObject()! as RenderBox).globalToLocal(
@@ -109,13 +153,7 @@ class _MouseListenerState() extends State<MouseListener> {
     return MouseInput(
       x: place.dx,
       y: place.dy,
-      button: switch (event.buttons) {
-        kPrimaryMouseButton => .left,
-        kMiddleMouseButton => .middle,
-        kSecondaryMouseButton => .right,
-        // None, or several
-        _ => null,
-      },
+      button: button ?? _buttonsOf(event).singleOrNull,
       altKey: isAltPressed,
       ctrlKey: isControlPressed,
       metaKey: isMetaPressed,
@@ -124,31 +162,81 @@ class _MouseListenerState() extends State<MouseListener> {
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    // Of two mice, the one that holds a button has it alone.
-    if (event.kind != .mouse || _pointer != null) {
+    if (event.kind != .mouse || _held != null) {
       return;
     }
-    final view = widget.view;
-    if (view.mouse case final mouse? when mouse.onMouseDown(_read(event))) {
-      Focus.maybeOf(context, createDependency: false)?.requestFocus();
-      _pointer = event.pointer;
-      HardwareKeyboard.instance.addHandler(_onKey);
-      _lifecycle ??= AppLifecycleListener(onInactive: () => _stop(view));
+    _held = event;
+    _buttons = _buttonsOf(event);
+    final MouseInput(:x, :y, :button) = _read(event);
+    _isTaken = button == .left && widget.view.scrollbar.contains(Offset(x, y));
+    if (!_isTaken) {
+      _pressAll(event, _buttons);
     }
   }
 
-  void _onPointerMove(PointerMoveEvent event) {
-    if (event.pointer == _pointer) {
-      final mouse = widget.view.mouse!..onMouseMove(_read(event));
-      if (!mouse.isActive) {
-        _stop(widget.view);
+  void _pressAll(PointerEvent event, Set<MouseButton> buttons) {
+    final view = widget.view;
+    for (final button in buttons) {
+      // With another button the selection does not go on.
+      _stop(view);
+      if (view.mouse case final mouse?
+          when mouse.onMouseDown(_read(event, button))) {
+        Focus.maybeOf(context, createDependency: false)?.requestFocus();
+        HardwareKeyboard.instance.addHandler(_onKey);
+        _lifecycle = AppLifecycleListener(onInactive: () => _stop(view));
       }
     }
   }
 
-  void _onPointerEnd(PointerEvent event) {
-    if (event.pointer == _pointer) {
+  void _onPointerMove(PointerMoveEvent event) {
+    // An editor that is gone still hears of a button that was pressed on it.
+    if (event.pointer != _held?.pointer || !mounted || _isTaken) {
+      return;
+    }
+    final before = _buttons;
+    final now = _buttons = _buttonsOf(event);
+    final pressed = now.difference(before);
+    final released = before.difference(now);
+    if (pressed.isEmpty && released.isEmpty) {
+      if (widget.view.mouse case final mouse?) {
+        mouse.onMouseMove(_read(event));
+        if (!mouse.isActive) {
+          _stop(widget.view);
+        }
+      }
+      return;
+    }
+    for (final button in released) {
+      _release(event, button);
+    }
+    _pressAll(event, pressed);
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    if (event.pointer != _held?.pointer) {
+      return;
+    }
+    // At first, as who hears of the button may fail.
+    _held = null;
+    if (mounted && !_isTaken) {
+      for (final button in _buttons) {
+        _release(event, button);
+      }
+    }
+  }
+
+  void _release(PointerEvent event, MouseButton button) {
+    widget.view.mouse?.onMouseUp(_read(event, button));
+    _stop(widget.view);
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    if (event.pointer == _held?.pointer) {
+      _held = null;
       _stop(widget.view);
+      if (mounted) {
+        widget.view.mouse?.onMouseCancel(_read(event));
+      }
     }
   }
 
@@ -162,10 +250,9 @@ class _MouseListenerState() extends State<MouseListener> {
 
   void _stop(EditorView view) {
     view.mouse?.stop();
-    if (_pointer != null) {
-      _pointer = null;
+    if (_lifecycle case final lifecycle?) {
       HardwareKeyboard.instance.removeHandler(_onKey);
-      _lifecycle?.dispose();
+      lifecycle.dispose();
       _lifecycle = null;
     }
   }

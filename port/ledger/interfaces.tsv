@@ -582,6 +582,7 @@ src/vs/editor/browser/view/viewLayer.ts	IVisibleLine	contract	IVisibleLine	Witho
 src/vs/editor/browser/view/viewLayer.ts	ILine	omitted		Its two members are one in IVisibleLine, invalidate. Upstream has a type of its own for the lines of the minimap, which are no elements of a page; here no line is one.
 src/vs/editor/browser/view/viewLayer.ts	ILineFactory	omitted		Has one method. VisibleLines takes a function.
 src/vs/editor/browser/view/viewLayer.ts	IRendererContext	omitted		What ViewLayerRenderer keeps while it changes the elements of a page. The port draws.
+src/vs/editor/browser/view/viewUserInputEvents.ts	EventCallback	omitted		The type of a function. EditorMouseEvents has an Event for each kind.
 src/vs/editor/browser/viewParts/viewLines/viewLines.ts	IEditorViewLineWidthProvider	omitted		Only for the GPU renderers, which are skipped.
 src/vs/editor/browser/viewParts/viewLines/viewLines.ts	IViewLinesTextRenderer	omitted		Only for the GPU renderers, which are skipped.
 src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	ISimplifiedPointerEvent	omitted		What a click on a scrollbar needs of the event of a page. EditorScrollbar takes only the place.

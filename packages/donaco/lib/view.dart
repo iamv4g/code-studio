@@ -18,6 +18,7 @@ export 'src/editor/browser/editor_extensions.dart';
 export 'src/editor/browser/key_binding.dart';
 export 'src/editor/browser/view/view_controller.dart';
 export 'src/editor/browser/view/view_layer.dart';
+export 'src/editor/browser/view/view_user_input_events.dart';
 export 'src/editor/browser/view_parts/view_lines/reveal.dart';
 export 'src/editor/common/editor_theme.dart';
 export 'src/editor/common/languages.dart' show tokenizationRegistry;
