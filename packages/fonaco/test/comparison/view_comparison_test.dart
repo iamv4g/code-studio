@@ -242,13 +242,18 @@ Future<_Json> _answer(
       case {'focus': final bool hasFocus}:
         editor.viewModel.hasFocus = hasFocus;
       case {'keys': final List<Object?> keys}:
+        final system = TestSystem(tester);
         await showInput(tester, editor);
         for (final key in keys.cast<_Json>()) {
-          await pressKey(
-            tester,
-            key['code']! as String,
-            (key['modifiers']! as List<Object?>).cast(),
-          );
+          if (key case {'text': final String text}) {
+            await system.type(text);
+          } else {
+            await pressKey(
+              tester,
+              key['code']! as String,
+              (key['modifiers']! as List<Object?>).cast(),
+            );
+          }
           await nextFrame();
         }
       case {'options': final _Json options}:

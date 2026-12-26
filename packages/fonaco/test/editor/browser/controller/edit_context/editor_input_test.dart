@@ -51,10 +51,12 @@ void main() {
     FocusNode? focusNode,
     bool autofocus = true,
     TestEditor? of,
+    ICommandDelegate? commands,
     Widget child = const SizedBox(),
   }) => EditorInput(
     editor: TestCommandEditor(of ?? editor),
     viewModel: (of ?? editor).viewModel,
+    commands: commands ?? TestCommands(of ?? editor),
     keyBindings: keyBindings,
     onKeyEvent: onKeyEvent,
     focusNode: focusNode,
@@ -346,6 +348,7 @@ void main() {
     });
 
     testWidgets('is told when the node has it already', (tester) async {
+      final system = TestSystem(tester);
       final node = FocusNode();
       addTearDown(node.dispose);
       await show(tester, input(focusNode: node));
@@ -364,6 +367,8 @@ void main() {
       await show(tester, input(focusNode: node, of: other));
       expect(focus.last, isFalse);
       expect(events, [true]);
+      expect(system.isConnected, isTrue);
+      expect(system.value.text, 'other');
     });
 
     testWidgets('is not taken without being asked for', (tester) async {
@@ -372,6 +377,7 @@ void main() {
         EditorInput(
           editor: TestCommandEditor(editor),
           viewModel: editor.viewModel,
+          commands: TestCommands(editor),
           keyBindings: kTestKeyBindings,
           child: const SizedBox(),
         ),
@@ -415,6 +421,63 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(events, isEmpty);
       expect(viewEvents.events, isEmpty);
+    });
+
+    testWidgets('has one connection to the system, which goes with it', (
+      tester,
+    ) async {
+      final system = TestSystem(tester);
+      final commands = TestCommands(editor);
+      await show(tester, input(commands: commands));
+      expect(system.value.text, 'one two');
+      system.calls.clear();
+      await show(tester, input(commands: commands));
+      expect(system.calls, isEmpty);
+
+      final other = TestEditor('other');
+      addTearDown(other.dispose);
+      await show(tester, input(of: other));
+      expect(system.value.text, 'other');
+      await system.type('x');
+      expect(other.model.getValue(), 'xother');
+      expect(editor.model.getValue(), isNot(contains('x')));
+
+      await show(tester, const SizedBox());
+      expect(system.isConnected, isFalse);
+    });
+
+    testWidgets('has the commands of the present widget', (tester) async {
+      final system = TestSystem(tester);
+      final [first, second] = [_Commands(editor), _Commands(editor)];
+      await show(tester, input(commands: first));
+      await show(tester, input(commands: second));
+      await system.type('x');
+      expect(first.typed, isEmpty);
+      expect(second.typed, ['x']);
+    });
+
+    testWidgets('of another node opens and closes the connection', (
+      tester,
+    ) async {
+      final system = TestSystem(tester);
+      final [first, second] = [FocusNode(), FocusNode()];
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      final commands = TestCommands(editor);
+      Widget page(FocusNode node, FocusNode button) => Column(
+        children: [
+          input(focusNode: node, commands: commands, autofocus: false),
+          Focus(focusNode: button, child: const SizedBox()),
+        ],
+      );
+      await show(tester, page(first, second));
+      second.requestFocus();
+      await tester.pump();
+      expect(system.isConnected, isFalse);
+      await show(tester, page(second, first));
+      expect(system.isConnected, isTrue);
+      await show(tester, page(first, second));
+      expect(system.isConnected, isFalse);
     });
 
     testWidgets('goes between two widgets of one editor', (tester) async {
@@ -506,6 +569,16 @@ void main() {
       expect(focus.last, isFalse);
     });
   });
+}
+
+class _Commands(super.editor) extends TestCommands {
+  final List<String> typed = [];
+
+  @override
+  void type(String text) {
+    typed.add(text);
+    super.type(text);
+  }
 }
 
 class _ViewEvents extends ViewEventHandler {

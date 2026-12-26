@@ -6,14 +6,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'key_press.dart';
+import 'system_text_input.dart';
 
-/// Gives the keyboard to an editor while it has the focus: it goes around the
-/// widget that shows the editor.
+/// Gives the keyboard and the text input of the system to an editor while it has
+/// the focus: it goes around the widget that shows the editor.
 class const EditorInput({
   required final ICommandEditor editor,
 
   /// Nothing else may set its focus.
   required final ViewModel viewModel,
+
+  /// Does what is typed. Another one opens a new connection to the system, so an
+  /// application keeps the one that it has.
+  required final ICommandDelegate commands,
 
   /// The keys of the commands; see [findKeyBinding].
   required final List<KeyBinding> keyBindings,
@@ -57,6 +62,9 @@ class _EditorInputState extends State<EditorInput> {
   late FocusNode _node;
   bool _hasFocus = false;
 
+  /// While the editor has the focus.
+  SystemTextInput? _textInput;
+
   @override
   void initState() {
     super.initState();
@@ -66,15 +74,32 @@ class _EditorInputState extends State<EditorInput> {
     if (_node.hasPrimaryFocus) {
       _hasFocus = true;
       _tellLater(widget.viewModel, hasFocus: true);
+      _wasFocused = true;
+    }
+  }
+
+  /// Whether the node had the focus when the widget was made.
+  bool _wasFocused = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_wasFocused) {
+      _wasFocused = false;
+      _openTextInput();
     }
   }
 
   @override
   void didUpdateWidget(EditorInput oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_hasFocus && oldWidget.viewModel != widget.viewModel) {
+    if (_hasFocus &&
+        (oldWidget.viewModel != widget.viewModel ||
+            oldWidget.commands != widget.commands)) {
       _tellLater(oldWidget.viewModel, hasFocus: false);
       _tellLater(widget.viewModel, hasFocus: true);
+      _closeTextInput();
+      _openTextInput();
     }
     if (oldWidget.focusNode != widget.focusNode) {
       _leaveNode(oldWidget);
@@ -83,6 +108,7 @@ class _EditorInputState extends State<EditorInput> {
       if (_node.hasPrimaryFocus != _hasFocus) {
         _hasFocus = !_hasFocus;
         _tellLater(widget.viewModel, hasFocus: _hasFocus);
+        _openOrClose();
       }
     }
   }
@@ -91,6 +117,7 @@ class _EditorInputState extends State<EditorInput> {
   void dispose() {
     _leaveNode(widget);
     if (_hasFocus) {
+      _closeTextInput();
       _tellLater(widget.viewModel, hasFocus: false);
     }
     super.dispose();
@@ -111,6 +138,20 @@ class _EditorInputState extends State<EditorInput> {
   void _tellLater(ViewModel viewModel, {required bool hasFocus}) =>
       scheduleMicrotask(_setFocus(viewModel, hasFocus: hasFocus).tell);
 
+  void _openOrClose() => _hasFocus ? _openTextInput() : _closeTextInput();
+
+  void _openTextInput() => _textInput = SystemTextInput(
+    widget.viewModel,
+    widget.commands,
+    viewId: View.of(context).viewId,
+    onClosed: _node.unfocus,
+  );
+
+  void _closeTextInput() {
+    _textInput?.dispose();
+    _textInput = null;
+  }
+
   void _leaveNode(EditorInput widget) {
     _node.removeListener(_onFocusChanged);
     if (widget.focusNode == null) {
@@ -124,6 +165,7 @@ class _EditorInputState extends State<EditorInput> {
     if (hasFocus != _hasFocus) {
       _hasFocus = hasFocus;
       _setFocus(widget.viewModel, hasFocus: hasFocus).tell();
+      _openOrClose();
     }
   }
 

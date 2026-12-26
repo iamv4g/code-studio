@@ -1,0 +1,1384 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/controller/edit_context/edit_context.dart';
+import 'package:donaco/src/editor/browser/view/view_controller.dart';
+import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:test/test.dart';
+
+import '../../test_code_editor.dart';
+
+/// Types into an editor, and writes down how.
+class _Delegate(final TestCodeEditor _editor) implements ICommandDelegate {
+  final List<Object> calls = [];
+
+  @override
+  void type(String text) {
+    calls.add(text);
+    _editor.viewModel.type(text, 'keyboard');
+  }
+
+  @override
+  void compositionType(
+    String text, {
+    required int replacePrevCharCount,
+    required int replaceNextCharCount,
+    required int positionDelta,
+  }) {
+    calls.add((
+      text,
+      replacePrevCharCount,
+      replaceNextCharCount,
+      positionDelta,
+    ));
+    _editor.viewModel.compositionType(
+      text,
+      replacePrevCharCount: replacePrevCharCount,
+      replaceNextCharCount: replaceNextCharCount,
+      positionDelta: positionDelta,
+      source: 'keyboard',
+    );
+  }
+
+  @override
+  Never noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+/// A system with a text of its own, which only learns of others by [send].
+class _System {
+  TextInputState state = (text: '', selectionStart: 0, selectionEnd: 0);
+  int sentCount = 0;
+  int sentLength = 0;
+
+  /// The time for the editor, in milliseconds.
+  int time = 0;
+
+  void send(TextInputState state) {
+    this.state = state;
+    sentCount++;
+    sentLength += state.text.length;
+  }
+
+  /// Moves the cursor and changes no text.
+  TextInputChange move(int cursor) {
+    state = (text: state.text, selectionStart: cursor, selectionEnd: cursor);
+    return .new(
+      oldText: state.text,
+      start: 0,
+      end: 0,
+      text: '',
+      selectionStart: cursor,
+      selectionEnd: cursor,
+    );
+  }
+
+  /// Puts [text] in the place of what is selected, or of what is between [start]
+  /// and [end].
+  TextInputChange type(String text, {int? start, int? end, int? cursor}) {
+    final old = state;
+    final from = start ?? old.selectionStart;
+    final to = end ?? start ?? old.selectionEnd;
+    final selection = cursor ?? from + text.length;
+    state = (
+      text: old.text.replaceRange(from, to, text),
+      selectionStart: selection,
+      selectionEnd: selection,
+    );
+    return .new(
+      oldText: old.text,
+      start: from,
+      end: to,
+      text: text,
+      selectionStart: selection,
+      selectionEnd: selection,
+    );
+  }
+}
+
+void main() {
+  void testInput(
+    String name,
+    String text,
+    void Function(
+      TestCodeEditor editor,
+      EditContext context,
+      _System system,
+      _Delegate delegate,
+    )
+    body, {
+    EditorOptions? options,
+    LanguageConfiguration? configuration,
+  }) => test(
+    name,
+    () => withTestCodeEditor(
+      text,
+      options: options,
+      configuration: configuration,
+      (editor) {
+        final system = _System();
+        final delegate = _Delegate(editor);
+        final context = EditContext(
+          editor.viewModel,
+          delegate,
+          send: system.send,
+          now: () => system.time,
+        )..update();
+        body(editor, context, system, delegate);
+      },
+    ),
+  );
+
+  group('the piece of text', () {
+    testInput('is the line of the cursor', 'one\ntwo\nthree', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      expect(system.state, (text: 'one', selectionStart: 0, selectionEnd: 0));
+      editor.position = const Position(2, 3);
+      context.update();
+      expect(system.state, (text: 'two', selectionStart: 2, selectionEnd: 2));
+    });
+
+    testInput('is all lines of a selection', 'one\r\ntwo\r\nthree\r\nfour', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(3, 3, 1, 2);
+      context.update();
+      expect(system.state, (
+        text: 'one\ntwo\nthree',
+        selectionStart: 1,
+        selectionEnd: 10,
+      ));
+    });
+
+    testInput('is that of the first cursor', 'one\ntwo', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selections = const [Selection(2, 2, 2, 2), Selection(1, 1, 1, 1)];
+      context.update();
+      expect(system.state.text, 'two');
+    });
+
+    testInput('is sent only if it is another', 'one', (_, context, system, _) {
+      context
+        ..update()
+        ..update();
+      expect(system.sentCount, 1);
+      context
+        ..reset()
+        ..update();
+      expect(system.sentCount, 2);
+    });
+
+    testInput('is a part of a long line', 'x' * 100000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 50001);
+      context.update();
+      expect(system.state, (
+        text: 'x' * 2048,
+        selectionStart: 1024,
+        selectionEnd: 1024,
+      ));
+    });
+
+    testInput('is only the ends of a long selection', 'x\n' * 100000, (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      editor.selection = Selection.fromRange(editor.model.fullModelRange, .ltr);
+      context.update();
+      expect(system.state, (
+        text: 'x\n' * 1024,
+        selectionStart: 0,
+        selectionEnd: 2048,
+      ));
+      context.apply(system.type('a'));
+      expect(editor.value, 'a');
+      expect(system.state, (text: 'a', selectionStart: 1, selectionEnd: 1));
+      expect(delegate.calls, ['a']);
+    });
+
+    testInput('does not cut a character', '😀' * 5000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      for (var column = 4001; column < 4009; column += 2) {
+        editor.position = Position(1, column);
+        context
+          ..reset()
+          ..update();
+        final (:text, :selectionStart, selectionEnd: _) = system.state;
+        expect(text.length.isEven && selectionStart.isEven, isTrue);
+        expect(text, '😀' * (text.length ~/ 2));
+      }
+    });
+  });
+
+  group('typing', () {
+    testInput('a letter sends nothing back', 'one', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      for (final letter in 'two '.split('')) {
+        context.apply(system.type(letter));
+      }
+      expect(editor.value, 'two one');
+      expect(delegate.calls, ['t', 'w', 'o', ' ']);
+      expect(system.sentCount, 1);
+    });
+
+    testInput('a long text in a long line sends little', 'x' * 100000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 50001);
+      context.update();
+      final before = system.sentLength;
+      for (var i = 0; i < 3000; i++) {
+        context.apply(system.type('a'));
+      }
+      expect(editor.value, '${'x' * 50000}${'a' * 3000}${'x' * 50000}');
+      expect(system.sentLength - before, lessThan(5000));
+    });
+
+    testInput('Enter begins a line', 'one two', (editor, context, system, _) {
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(system.type('\n'));
+      expect(editor.value, 'one\n two');
+      expect(system.state, (text: ' two', selectionStart: 0, selectionEnd: 0));
+    });
+
+    testInput(
+      'a bracket gets the second one',
+      'a',
+      (editor, context, system, _) {
+        editor.position = const Position(1, 2);
+        context
+          ..update()
+          ..apply(system.type('('));
+        expect(editor.value, 'a()');
+        expect(system.state, (text: 'a()', selectionStart: 2, selectionEnd: 2));
+        context.apply(system.type(')'));
+        expect(editor.value, 'a()');
+        expect(system.state, (text: 'a()', selectionStart: 3, selectionEnd: 3));
+      },
+      configuration: const LanguageConfiguration(
+        brackets: [(open: '(', close: ')')],
+      ),
+    );
+
+    testInput('all cursors type', 'one\ntwo', (editor, context, system, _) {
+      editor.selections = const [Selection(1, 1, 1, 2), Selection(2, 1, 2, 2)];
+      context
+        ..update()
+        ..apply(system.type('a'));
+      expect(editor.value, 'ane\nawo');
+    });
+
+    testInput('nothing changes in a read-only editor', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      context.apply(system.type('a'));
+      expect(editor.value, 'one');
+      expect(system.state, (text: 'one', selectionStart: 0, selectionEnd: 0));
+    }, options: EditorOptions(readOnly: true));
+  });
+
+  group('a replacement', () {
+    testInput('of the letter before the cursor', 'cafe x', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      // The menu of accents, after holding a key
+      editor.position = const Position(1, 5);
+      context
+        ..update()
+        ..apply(system.type('é', start: 3, end: 4));
+      expect(editor.value, 'café x');
+      expect(editor.position, const Position(1, 5));
+      expect(delegate.calls, [('é', 1, 0, 0)]);
+      expect(system.sentCount, 2);
+    });
+
+    testInput('around the cursor', 'abcdef', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(system.type('XYZ', start: 1, end: 5, cursor: 2));
+      expect(editor.value, 'aXYZf');
+      expect(editor.position, const Position(1, 3));
+      expect(delegate.calls, [('XYZ', 2, 2, -2)]);
+    });
+
+    testInput('of a part of the selection', 'abcdef', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 2, 1, 6);
+      context
+        ..update()
+        ..apply(system.type('X', start: 2, end: 4));
+      expect(editor.value, 'abXef');
+    });
+
+    for (final (column, start, end, text, cursor, expected, newColumn) in [
+      // Dictation and the list of accents replace a word that the cursor has left.
+      (8, 0, 3, 'ONE', 7, 'ONE two', 8),
+      (8, 0, 3, 'O', 1, 'O two', 2),
+      (8, 0, 4, '', 3, 'two', 4),
+      (1, 4, 7, 'TWO', 7, 'one TWO', 8),
+      (1, 4, 7, 'TWO', 0, 'one TWO', 1),
+      (1, 3, 7, '', 0, 'one', 1),
+      (4, 5, 6, 'ww', 7, 'one twwo', 8),
+      (4, 5, 5, 'x', 6, 'one txwo', 7),
+    ]) {
+      testInput(
+        'away from the cursor leaves what is between: $start to $end is "$text"',
+        'one two',
+        (editor, context, system, _) {
+          editor.position = Position(1, column);
+          context.update();
+          final count = system.sentCount;
+          context.apply(
+            system.type(text, start: start, end: end, cursor: cursor),
+          );
+          expect(editor.value, expected);
+          expect(editor.position, Position(1, newColumn));
+          expect(system.sentCount, count);
+        },
+      );
+    }
+
+    testInput('that Flutter shortens at the cursor', 'baaa a', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        // "ab" in the place of the last "a"
+        ..apply(system.type('b', start: 4));
+      expect(editor.value, 'baaab a');
+    });
+
+    testInput('of a letter that was typed over the same letter', 'cafe', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 4, 1, 5);
+      context.update();
+      system.type('e');
+      context
+        ..apply(
+          const TextInputChange(
+            oldText: 'cafe',
+            start: 4,
+            end: 4,
+            text: '',
+            selectionStart: 4,
+            selectionEnd: 4,
+          ),
+        )
+        ..apply(system.type('é', start: 3, end: 4));
+      expect(editor.value, 'café');
+    });
+
+    testInput('in the middle of a long selection changes nothing', 'x' * 9000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 9001);
+      context
+        ..update()
+        ..apply(system.type('y', start: 5, end: 6));
+      expect(editor.value, 'x' * 9000);
+      expect(system.state.text, 'x' * 2048);
+      context.apply(system.type('', start: 0, cursor: 2048));
+      expect(editor.value, 'x' * 9000);
+      expect(system.state.selectionEnd, 2048);
+      context.apply(system.type('y'));
+      expect(editor.value, 'y');
+    });
+
+    testInput('of nothing moves the cursor', 'abcdef', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(system.type('', start: 0, cursor: 1));
+      expect(editor.position, const Position(1, 2));
+      expect(editor.value, 'abcdef');
+      context.apply(system.type('', start: 1));
+      expect(delegate.calls, [('', 0, 0, -2)]);
+    });
+
+    testInput('of nothing types nothing that was selected before', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 2);
+      context.update();
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(system.type('', start: 0, cursor: 1));
+      expect(editor.value, 'abc');
+      expect(editor.position, const Position(1, 2));
+    });
+
+    testInput('deletes', 'abcdef', (editor, context, system, _) {
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(system.type('', start: 1, end: 3));
+      expect(editor.value, 'adef');
+      expect(editor.position, const Position(1, 2));
+      editor.selection = const Selection(1, 2, 1, 4);
+      context
+        ..update()
+        ..apply(system.type(''));
+      // As upstream, which types nothing here. The system hears that it stays.
+      expect(editor.value, 'adef');
+      expect(system.state, (text: 'adef', selectionStart: 1, selectionEnd: 3));
+    });
+  });
+
+  // Flutter leaves out what was selected already.
+  group('a shortened change', () {
+    TextInputChange shorten(TextInputChange change, String selected) => .new(
+      oldText: change.oldText,
+      start: change.start + selected.length,
+      end: change.start + selected.length,
+      text: change.text.substring(selected.length),
+      selectionStart: change.selectionStart,
+      selectionEnd: change.selectionEnd,
+    );
+
+    testInput('types all of the text at each cursor', 'one two', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      editor.selections = const [Selection(1, 1, 1, 2), Selection(1, 5, 1, 6)];
+      context
+        ..update()
+        ..apply(shorten(system.type('or'), 'o'));
+      expect(editor.value, 'orne orwo');
+      expect(delegate.calls, ['or']);
+    });
+
+    testInput('of the same text types it', 'one two', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      editor.selections = const [Selection(1, 1, 1, 2), Selection(1, 5, 1, 6)];
+      context
+        ..update()
+        ..apply(shorten(system.type('o'), 'o'));
+      expect(editor.value, 'one owo');
+      expect(delegate.calls, ['o']);
+      expect(editor.selection, const Selection(1, 2, 1, 2));
+    });
+
+    testInput('is also the same letter in the middle', 'cafe', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 4, 1, 5);
+      context.update();
+      context
+        ..apply(system.move(4))
+        ..apply(system.type('x'));
+      expect(editor.value, 'cafex');
+    });
+
+    testInput('that comes late too', 'one two', (editor, context, system, _) {
+      editor.selection = const Selection(1, 1, 1, 2);
+      context.update();
+      final change = shorten(system.type('or'), 'o');
+      editor.position = const Position(1, 8);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'one twoor');
+    });
+  });
+
+  // The engine does not say what it has done, and tells the whole new text.
+  group('a change on Linux', () {
+    setUp(() {
+      final previous = operatingSystem;
+      operatingSystem = .linux;
+      addTearDown(() => operatingSystem = previous);
+    });
+
+    TextInputChange tell(
+      _System system,
+      TextInputState state, [
+      int start = 0,
+    ]) {
+      final oldText = system.state.text;
+      system.state = state;
+      return .new(
+        oldText: oldText,
+        start: start,
+        end: start,
+        text: state.text,
+        selectionStart: state.selectionStart,
+        selectionEnd: state.selectionEnd,
+      );
+    }
+
+    testInput('deletes before the cursor', 'let tie b', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 8);
+      context
+        ..update()
+        ..apply(
+          tell(system, (text: 'let ti b', selectionStart: 6, selectionEnd: 6)),
+        )
+        ..apply(system.type('ê'));
+      expect(editor.value, 'let tiê b');
+      expect(editor.position, const Position(1, 8));
+    });
+
+    testInput('deletes late, when the cursor is further left', 'let tie b', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 8);
+      context.update();
+      final changes = [
+        tell(system, (text: 'let ti b', selectionStart: 6, selectionEnd: 6)),
+        system.type('ê'),
+      ];
+      editor.position = const Position(1, 3);
+      context.update();
+      changes.forEach(context.apply);
+      expect(editor.value, 'let tiê b');
+    });
+
+    testInput('deletes behind the cursor', 'abc', (editor, context, system, _) {
+      context.apply(
+        tell(system, (text: 'bc', selectionStart: 0, selectionEnd: 0)),
+      );
+      expect(editor.value, 'bc');
+    });
+
+    testInput('is Home or End, for which the editor has commands', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 3);
+      context.update();
+      for (final (cursor, start) in [(7, 2), (0, 2)]) {
+        context.apply(
+          tell(system, (
+            text: 'one two',
+            selectionStart: cursor,
+            selectionEnd: cursor,
+          ), start),
+        );
+        expect(editor.value, 'one two');
+        expect(editor.position, const Position(1, 3));
+        expect(system.state.selectionEnd, 2);
+      }
+    });
+
+    testInput('is End with a whole line selected', 'one\ntwo', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selections = const [Selection(2, 1, 2, 4), Selection(1, 1, 1, 4)];
+      context.update();
+      context.apply(system.move(3));
+      expect(editor.value, 'one\ntwo');
+      expect(system.state.selectionStart, 0);
+      expect(system.state.selectionEnd, 3);
+    });
+
+    for (final (name, text) in [('a', 'one'), ('a short', 'a')]) {
+      testInput('is Home with $name line selected', text, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        final selection = Selection(1, 1, 1, text.length + 1);
+        editor.selection = selection;
+        context
+          ..update()
+          ..apply(system.move(0));
+        expect(editor.value, text);
+        expect(editor.selection, selection);
+      });
+    }
+
+    testInput('is the only letter of a line typed over itself', 'a', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 2);
+      context
+        ..update()
+        ..apply(system.move(1))
+        ..apply(system.type('x'));
+      expect(editor.value, 'ax');
+    });
+
+    for (final line in ['abc def', 'a']) {
+      testInput('is a move to where the cursor is behind "$line"', line, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.position = Position(1, line.length + 1);
+        context
+          ..update()
+          // The engine sends it when a composition ends.
+          ..apply(system.move(line.length))
+          ..apply(system.type('x'));
+        expect(editor.value, '${line}x');
+      });
+    }
+
+    for (final (line, before, now, word, value) in const [
+      ('abc def', 8, 1, 'abc', 'abcabc def'),
+      ('abcd', 3, 1, 'ad', 'adabcd'),
+    ]) {
+      testInput('is the word "$word" at the begin of "$line"', line, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        for (final column in [before, now]) {
+          editor.position = Position(1, column);
+          context.update();
+        }
+        context.apply(system.type(word));
+        expect(editor.value, value);
+      });
+    }
+
+    testInput('deletes late, and not next to the cursor', 'abcde', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 2);
+      context.update();
+      final change = tell(system, (
+        text: 'abde',
+        selectionStart: 1,
+        selectionEnd: 1,
+      ));
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'abde');
+    });
+
+    testInput('is no deletion when nothing has changed', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      context.apply(system.move(0));
+      expect(editor.value, 'abc');
+    });
+
+    testInput('is typed late, though it looks like a deletion', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final change = system.type('ab');
+      editor.position = const Position(1, 2);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'aabbc');
+    });
+
+    testInput('is Home with the first word selected', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 4);
+      context.update();
+      // Home, of which Flutter leaves out the common begin
+      context.apply(system.type(' two', start: 3, cursor: 0));
+      expect(editor.value, 'one two');
+      expect(editor.selection, const Selection(1, 1, 1, 4));
+    });
+
+    testInput('deletes at the end of the line', 'let tie', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 8);
+      context
+        ..update()
+        ..apply(
+          tell(system, (text: 'let ti', selectionStart: 6, selectionEnd: 6)),
+        )
+        ..apply(system.type('ê'));
+      expect(editor.value, 'let tiê');
+    });
+
+    testInput('deletes the only letter of a line', 'a', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 2);
+      context.update();
+      context
+        ..apply(tell(system, (text: '', selectionStart: 0, selectionEnd: 0)))
+        ..apply(system.type('á'));
+      expect(editor.value, 'á');
+    });
+
+    for (final (letter, line) in [
+      ('/', '/'),
+      ('a', 'abc'),
+      (' ', ' '),
+      ('😀', '😀'),
+    ]) {
+      testInput('is "$letter" typed before "$line"', line, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        context.apply(system.type(letter));
+        expect(editor.value, '$letter$line');
+        expect(system.state.text, '$letter$line');
+      });
+    }
+
+    testInput('is End at the begin of a line', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      context.apply(system.type('one two'));
+      expect(editor.value, 'one two');
+      editor.selection = const Selection(1, 1, 1, 4);
+      context
+        ..update()
+        ..apply(system.type(' two', start: 3));
+      expect(editor.value, 'one two');
+      expect(editor.selection, const Selection(1, 1, 1, 4));
+    });
+
+    for (final (line, before, now, letter, value) in const [
+      ('()', Selection(1, 1, 1, 2), Selection(1, 2, 1, 2), ')', '()x)'),
+      ('abc', Selection(1, 1, 1, 3), Selection(1, 3, 1, 3), 'c', 'abcxc'),
+    ]) {
+      testInput('is "$letter" in "$line" and not End from before', line, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.selection = before;
+        context.update();
+        editor.selection = now;
+        context
+          ..update()
+          ..apply(system.type(letter))
+          ..apply(system.type('x'));
+        expect(editor.value, value);
+      });
+    }
+
+    testInput('is a letter over itself after more was selected', 'ab', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 3);
+      context.update();
+      editor.selection = const Selection(1, 2, 1, 3);
+      context
+        ..update()
+        ..apply(system.move(2))
+        ..apply(system.type('x'));
+      expect(editor.value, 'abx');
+    });
+
+    testInput('is a late End', 'one two', (editor, context, system, _) {
+      editor.position = const Position(1, 3);
+      context.update();
+      final change = system.type('one two', cursor: 7);
+      editor.position = const Position(1, 1);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'one two');
+      expect(system.state.text, 'one two');
+    });
+
+    testInput('is End for a text that has changed since', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 3);
+      context.update();
+      final change = system.type('one two', cursor: 7);
+      editor.model.setValue('other');
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'other');
+      expect(system.state.text, 'other');
+    });
+
+    testInput('is a letter that is typed late at the begin', 'abc def ghi', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final change = system.type('a');
+      editor.position = const Position(1, 5);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'abc adef ghi');
+    });
+
+    testInput('is a late move to the begin', 'abc def', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final change = system.move(0);
+      for (final column in [5, 8]) {
+        editor.position = Position(1, column);
+        context
+          ..update()
+          ..apply(change);
+        expect(editor.value, 'abc def');
+      }
+    });
+
+    testInput('is a move from the middle to the begin', 'abc def', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 5);
+      context.update();
+      system.time += 1001;
+      context.apply(system.move(0));
+      expect(editor.value, 'abc def');
+      expect(editor.position, const Position(1, 1));
+    });
+
+    testInput('is no deletion on another system', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      operatingSystem = .macintosh;
+      final change = system.type('ab');
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'abcab');
+    });
+
+    testInput('deletes behind the cursor, not next to it', 'abcde', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 2);
+      context
+        ..update()
+        ..apply(
+          tell(system, (text: 'abde', selectionStart: 1, selectionEnd: 1)),
+        );
+      expect(editor.value, 'abde');
+      expect(editor.position, const Position(1, 2));
+      expect(system.state.selectionEnd, 1);
+    });
+
+    testInput('deletes nothing in a text that is another one now', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 4);
+      context.update();
+      final change = tell(system, (
+        text: 'ab',
+        selectionStart: 2,
+        selectionEnd: 2,
+      ));
+      editor.model.setValue('other');
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'other');
+      // The state is not known any more, only its form is.
+      context.reset();
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'other');
+    });
+
+    testInput('is a text that is typed', 'one', (editor, context, system, _) {
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(system.type('one'))
+        ..apply(system.type('e'));
+      expect(editor.value, 'oneonee');
+    });
+  });
+
+  // The system has not heard yet of what a program or a key has changed.
+  group('a change that comes late', () {
+    testInput('is an accent for a letter that was selected before', 'cafe', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 4, 1, 5);
+      context.update();
+      editor.position = const Position(1, 5);
+      context
+        ..update()
+        ..apply(system.type('é', start: 3, end: 4));
+      expect(editor.value, 'café');
+    });
+
+    testInput('is typed over what was selected two states ago', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 4);
+      context.update();
+      final change = system.type('a');
+      for (final column in [4, 8]) {
+        editor.position = Position(1, column);
+        context.update();
+      }
+      context.apply(change);
+      expect(editor.value, 'one twoa');
+    });
+
+    testInput('is typed over what is selected now', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 4);
+      context.update();
+      final change = system.type('a');
+      editor.selection = const Selection(1, 4, 1, 8);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'onea');
+    });
+
+    for (final (wait, value) in [(1000, 'one twoa'), (1001, 'a two')]) {
+      testInput('comes $wait ms after another state', 'one two', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.selection = const Selection(1, 1, 1, 4);
+        context.update();
+        // How long the state was there says nothing.
+        system.time += 5000;
+        final change = system.type('a');
+        editor.position = const Position(1, 8);
+        context.update();
+        system.time += wait;
+        context.apply(change);
+        expect(editor.value, value);
+      });
+    }
+
+    testInput('is not late when nothing else came', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 4);
+      context.update();
+      system.time += 5000;
+      context
+        ..apply(system.move(3))
+        ..apply(system.type('x'));
+      expect(editor.value, 'onex two');
+    });
+
+    testInput('replaces what a program has moved', ' one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 2, 1, 5);
+      context.update();
+      system.time += 5000;
+      final change = system.type('a');
+      editor.model.applyEdits([
+        const SingleEditOperation(range: Range(1, 1, 1, 1), text: '// '),
+      ]);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, '//  a two');
+    });
+
+    testInput('is a line typed over itself, but on Linux', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
+      editor.selection = const Selection(1, 1, 1, 4);
+      context
+        ..update()
+        ..apply(system.move(3));
+      expect(editor.selection, const Selection(1, 4, 1, 4));
+    });
+
+    testInput('only moves the cursor in a long selection', 'x\n' * 9000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
+      const selection = Selection(1, 2, 9001, 1);
+      editor.selection = selection;
+      context.update();
+      context.apply(system.move(system.state.selectionEnd));
+      expect(editor.value, 'x\n' * 9000);
+      expect(editor.selection, selection);
+    });
+
+    testInput('is late for each state by its own time', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 4);
+      context.update();
+      final change = system.type('a');
+      for (final column in [8, 7]) {
+        editor.position = Position(1, column);
+        context.update();
+        system.time += 600;
+      }
+      context.apply(change);
+      // It is no typing any more, but a replacement as an input method makes it.
+      expect(editor.value, 'a two');
+    });
+
+    testInput(
+      'leaves a long selection alone when it is elsewhere',
+      'x\n' * 9000,
+      (editor, context, system, _) {
+        const selection = Selection(1, 2, 9001, 1);
+        editor.selection = selection;
+        context
+          ..update()
+          ..apply(system.type('a', start: 0));
+        expect(editor.value, 'x\n' * 9000);
+        expect(editor.selection, selection);
+      },
+    );
+
+    testInput('is followed by more, with the same letters', 'aa', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      // On Linux it can also be a deletion, which is more likely there.
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
+      final changes = [system.type('a'), system.type('b')];
+      editor.position = const Position(1, 3);
+      context.update();
+      changes.forEach(context.apply);
+      expect(editor.value, 'aaab');
+    });
+
+    testInput('types a letter where the cursor is now', 'one\ntwo', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final change = system.type('a');
+      editor.position = const Position(2, 4);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'one\ntwoa');
+      expect(system.state, (text: 'twoa', selectionStart: 4, selectionEnd: 4));
+    });
+
+    testInput('types also if only the cursor has moved', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final change = system.type('a');
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'onea');
+    });
+
+    testInput('types also after many moves of the cursor', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final change = system.type('a');
+      for (var column = 2; column <= 8; column++) {
+        editor.position = Position(1, column);
+        context.update();
+      }
+      context.apply(change);
+      expect(editor.value, 'one twoa');
+      expect(system.state.text, 'one twoa');
+    });
+
+    testInput('types also when its state is forgotten', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final change = system.type('a');
+      for (var i = 0; i < 20; i++) {
+        editor.model.applyEdits([
+          SingleEditOperation.insert(const Position(1, 1), '$i,'),
+        ]);
+        context.update();
+      }
+      final value = editor.value;
+      context.apply(change);
+      expect(editor.value, '${value.substring(0, value.length - 3)}aone');
+    });
+
+    testInput('types what begins what was selected', 'to be', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 3);
+      context.update();
+      system.type('t');
+      editor.position = const Position(1, 6);
+      context
+        ..update()
+        ..apply(
+          const TextInputChange(
+            oldText: 'to be',
+            start: 1,
+            end: 2,
+            text: '',
+            selectionStart: 1,
+            selectionEnd: 1,
+          ),
+        );
+      expect(editor.value, 'to bet');
+      expect(system.state.text, 'to bet');
+    });
+
+    testInput('gives the system its text again', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      // Another letter in the place of the one that the system has
+      final change = system.type('a');
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), 'b'),
+      ]);
+      editor.position = const Position(1, 1);
+      context
+        ..update()
+        ..apply(change);
+      expect(system.state.text, editor.value);
+      expect(system.state.selectionEnd, editor.position.column - 1);
+    });
+
+    testInput('types in the place of what was selected', 'one two', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 4);
+      context.update();
+      final change = system.type('a');
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), '// '),
+      ]);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, '// a two');
+    });
+
+    testInput('replaces nothing', 'cafe', (editor, context, system, delegate) {
+      editor.position = const Position(1, 5);
+      context.update();
+      final change = system.type('é', start: 3, end: 4);
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), 'the '),
+      ]);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'the cafe');
+      expect(delegate.calls, isEmpty);
+      expect(system.state, (
+        text: 'the cafe',
+        selectionStart: 8,
+        selectionEnd: 8,
+      ));
+    });
+
+    testInput('keeps the order of keys and letters', 'tie', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      // A program for Vietnamese: Backspace, which is a command, and then a text
+      editor.position = const Position(1, 4);
+      context.update();
+      for (final (backspaces, text) in [(1, 'ê'), (0, 'n'), (2, 'ến')]) {
+        for (var i = 0; i < backspaces; i++) {
+          final Position(:lineNumber, :column) = editor.position;
+          editor.model.applyEdits([
+            SingleEditOperation.replace(
+              Range(lineNumber, column - 1, lineNumber, column),
+              '',
+            ),
+          ]);
+          context.update();
+        }
+        context.apply(system.type(text));
+      }
+      expect(editor.value, 'tiến');
+      expect(editor.position, const Position(1, 5));
+    });
+  });
+}
