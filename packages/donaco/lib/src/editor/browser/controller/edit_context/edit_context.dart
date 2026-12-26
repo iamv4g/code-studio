@@ -1,6 +1,6 @@
-import 'dart:collection';
 import 'dart:math' as math;
 
+import '../../../../base/common/platform.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
@@ -21,7 +21,24 @@ class const TextInputChange({
   required final String text,
   required final int selectionStart,
   required final int selectionEnd,
-});
+}) {
+  /// The same new text and selection from another change.
+  TextInputChange _of(int start, int end, String text) => TextInputChange(
+    oldText: oldText,
+    start: start,
+    end: end,
+    text: text,
+    selectionStart: selectionStart,
+    selectionEnd: selectionEnd,
+  );
+
+  /// Whether only the selection has changed.
+  bool get isMove => start == end && text.isEmpty;
+
+  /// Whether the cursor stands at [offset] afterwards, and nothing is selected.
+  bool _endsAt(int offset) =>
+      selectionStart == offset && selectionEnd == offset;
+}
 
 /// How much of the text the system gets on each side of a selection, and at each
 /// end of a long one.
@@ -59,15 +76,16 @@ class EditContext(
   /// What the system has now, or null if that is not known.
   _Piece? _piece;
 
-  /// What the system had before, the newest at the end. Its changes to one of
-  /// these can still be on their way.
-  final Queue<TextInputState> _previousStates = Queue();
+  /// What the system may have, the newest at the end: its changes to a state before
+  /// the last one can still be on their way. A change to one of these tells that
+  /// it has none before that any more.
+  final List<TextInputState> _states = [];
 
   /// Called when nothing is left of what the system knew: it has a new connection
   /// or none.
   void reset() {
     _piece = null;
-    _previousStates.clear();
+    _states.clear();
   }
 
   /// Gives the system the text and the selection, unless it has them already.
@@ -83,19 +101,21 @@ class EditContext(
   /// Does what the system did. Afterwards the system has what became of it, which
   /// can be something else: a second bracket, or nothing in a read-only editor.
   void apply(TextInputChange change) {
+    final corrected = _correct(change);
     final piece = _piece;
-    final typed = _asTyped(change);
+    final typed = _findTyped(corrected);
     if (piece != null &&
         change.oldText == piece.state.text &&
         (typed == null || typed.state == piece.state) &&
-        _isKnown(piece, typed?.change ?? change)) {
-      final meant = typed?.change ?? change;
+        _isKnown(piece, typed?.change ?? corrected)) {
+      final meant = typed?.change ?? corrected;
       final TextInputChange(:oldText, :start, :end, :text) = meant;
       final state = (
         text: oldText.replaceRange(start, end, text),
         selectionStart: meant.selectionStart,
         selectionEnd: meant.selectionEnd,
       );
+      _states.clear();
       _remember(state);
       _piece = _Piece(
         state,
@@ -110,125 +130,137 @@ class EditContext(
       // The text or the cursor has changed since. What was typed is typed where
       // the cursor is now, but no other place is hit.
       _piece = null;
-      if (typed != null) {
-        _delegate.type(typed.change.text);
+      if (typed case (:final state, change: TextInputChange(:final text))) {
+        _states.removeRange(0, _states.indexOf(state));
+        _delegate.type(text);
+      } else if (change.oldText != piece?.state.text &&
+          corrected.start == corrected.end &&
+          corrected.text.isNotEmpty) {
+        // The state was one that it had long ago.
+        _delegate.type(corrected.text);
       }
     }
     update();
-  }
-
-  /// [change] if it puts a text in the place of the selection, as typing does, and
-  /// the state that had this selection. That is the present one or, when the
-  /// change comes late, one before.
-  ({TextInputState state, TextInputChange change})? _asTyped(
-    TextInputChange change,
-  ) {
-    for (final state in _previousStates.toList().reversed) {
-      if (state.text != change.oldText) {
-        continue;
-      }
-      if (change.text.isEmpty &&
-          change.start == change.end &&
-          state != _piece?.state) {
-        // The system may only have moved the cursor.
-        break;
-      }
-      final restored = _restore(change, state);
-      if (restored.text.isNotEmpty &&
-          restored.start == state.selectionStart &&
-          restored.end == state.selectionEnd) {
-        return (state: state, change: restored);
-      }
-    }
-    // The system types nowhere else. The state was one that it had long ago.
-    return change.text.isNotEmpty && change.start == change.end
-        ? (
-            state: (
-              text: change.oldText,
-              selectionStart: change.start,
-              selectionEnd: change.end,
-            ),
-            change: change,
-          )
-        : null;
   }
 
   /// Whether the editor can do [change]: of a long selection the system only has
   /// the ends, so that what it would leave of it is not known here.
   static bool _isKnown(_Piece piece, TextInputChange change) =>
       !piece.isShortened ||
-      change.start <= piece.state.selectionStart &&
+      !change.isMove &&
+          change.start <= piece.state.selectionStart &&
           piece.state.selectionEnd <= change.end;
 
-  /// [change] as the system made it to [state].
+  /// [change] as the system has made it.
   ///
-  /// Flutter leaves out what begins the text that was typed and was selected
-  /// already. A "to" in the place of a selected "t" is only an "o" behind it, and
-  /// a "t" only moves the cursor.
-  static TextInputChange _restore(
+  /// On Linux an input method can delete characters around the cursor. The engine
+  /// does not name them, and tells the whole new text as if it were typed at the
+  /// begin or at the cursor. It does the same when it moves the cursor itself, for
+  /// Home or End that nobody wanted. The cursor is not behind this text then.
+  static TextInputChange _correct(TextInputChange change) {
+    final TextInputChange(:oldText, :start, :end, :text, :selectionEnd) =
+        change;
+    if (operatingSystem != .linux ||
+        text.isEmpty ||
+        text.length > oldText.length ||
+        selectionEnd > text.length ||
+        change._endsAt(start + text.length) &&
+            // End at the begin of a line looks the same as typing this line there.
+            // That is less likely.
+            !(start == 0 && text == oldText) ||
+        !oldText.startsWith(text.substring(0, selectionEnd)) ||
+        !oldText.endsWith(text.substring(selectionEnd))) {
+      return change;
+    }
+    return change._of(
+      selectionEnd,
+      selectionEnd + oldText.length - text.length,
+      '',
+    );
+  }
+
+  /// [change] if it puts a text in the place of the selection, as typing does, and
+  /// the state that had this selection: the present one or, when the change comes
+  /// late, one before.
+  ({TextInputState state, TextInputChange change})? _findTyped(
+    TextInputChange change,
+  ) {
+    for (final state in _states.reversed) {
+      if (change.isMove &&
+          (state != _piece?.state || (_piece?.isShortened ?? true))) {
+        // It may be no more than that. A letter over the same letter is lost when it
+        // comes late, but none is typed that nobody has typed.
+        break;
+      }
+      if (_restore(change, state) case final change?) {
+        return (state: state, change: change);
+      }
+    }
+    return null;
+  }
+
+  /// [change] as the system made it if it was typed over what is selected in
+  /// [state], otherwise null.
+  ///
+  /// Flutter leaves out what the typed text and the selection have in common at
+  /// the begin. A "to" in the place of a selected "t" is only an "o" behind it, a
+  /// "t" in the place of "to" deletes an "o", and a "t" in the place of a "t" only
+  /// moves the cursor.
+  static TextInputChange? _restore(
     TextInputChange change,
     TextInputState state,
   ) {
-    final (text: _, :selectionStart, :selectionEnd) = state;
-    final isShortened =
-        selectionStart < selectionEnd &&
-        change.start == change.end &&
-        (change.text.isNotEmpty
-            ? change.start == selectionEnd
-            : change.selectionStart == selectionEnd &&
-                  change.selectionEnd == selectionEnd);
-    return isShortened
-        ? TextInputChange(
-            oldText: change.oldText,
-            start: selectionStart,
-            end: selectionEnd,
-            text:
-                change.oldText.substring(selectionStart, selectionEnd) +
-                change.text,
-            selectionStart: change.selectionStart,
-            selectionEnd: change.selectionEnd,
-          )
-        : change;
+    final (text: oldText, :selectionStart, :selectionEnd) = state;
+    final TextInputChange(:start, :end) = change;
+    if (oldText != change.oldText ||
+        start < selectionStart ||
+        selectionEnd < end) {
+      return null;
+    }
+    final text =
+        oldText.substring(selectionStart, start) +
+        change.text +
+        oldText.substring(end, selectionEnd);
+    return text.isNotEmpty && change._endsAt(selectionStart + text.length)
+        ? change._of(selectionStart, selectionEnd, text)
+        : null;
   }
 
   void _remember(TextInputState state) {
-    if (_previousStates.length == 8) {
-      _previousStates.removeFirst();
+    if (_states.length == 8) {
+      _states.removeAt(0);
     }
-    _previousStates.addLast(state);
+    _states.add(state);
   }
 
   void _type(TextInputState state, TextInputChange change) {
     final (text: _, :selectionStart, :selectionEnd) = state;
-    if (change.text.isEmpty && change.start == change.end) {
-      if (selectionStart == selectionEnd &&
-          change.selectionStart == change.selectionEnd &&
-          change.selectionStart != selectionStart) {
+    final hasSelection = selectionStart != selectionEnd;
+    if (change.isMove) {
+      if (!hasSelection && !change._endsAt(selectionStart)) {
         _delegate.compositionType(
           '',
           replacePrevCharCount: 0,
           replaceNextCharCount: 0,
-          positionDelta: change.selectionStart - selectionStart,
+          positionDelta: change.selectionEnd - selectionStart,
         );
       }
       return;
     }
     final TextInputChange(:oldText, :start, :end) = change;
+    // The editor replaces the selection as a whole, and all from there to the
+    // change.
     final text = [
-      // What stays of the selection, which the editor replaces as a whole
-      if (selectionStart < start)
-        oldText.substring(selectionStart, math.min(start, selectionEnd)),
+      if (selectionStart < start) oldText.substring(selectionStart, start),
       change.text,
-      if (end < selectionEnd)
-        oldText.substring(math.max(end, selectionStart), selectionEnd),
+      if (end < selectionEnd) oldText.substring(end, selectionEnd),
     ].join();
     final replacePrevCharCount = math.max(0, selectionStart - start);
     final replaceNextCharCount = math.max(0, end - selectionEnd);
     final positionDelta =
-        change.selectionStart == change.selectionEnd &&
-            selectionStart == selectionEnd
-        ? change.selectionStart - (start + change.text.length)
-        : 0;
+        hasSelection || change.selectionStart != change.selectionEnd
+        ? 0
+        : change.selectionEnd - (math.min(selectionStart, start) + text.length);
     if (replacePrevCharCount != 0 ||
         replaceNextCharCount != 0 ||
         positionDelta != 0) {
