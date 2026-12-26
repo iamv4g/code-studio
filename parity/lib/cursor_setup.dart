@@ -14,6 +14,9 @@ import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/view_model/monospace_line_breaks_computer.dart';
+import 'package:donaco/src/editor/common/view_model/view_context.dart';
+import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 
 /// The [selections] in the order of their starts, with one in place of those
 /// that overlap.
@@ -339,4 +342,66 @@ class WrappedView(
   int getViewLineNumberOfModelPosition(int modelLineNumber, int modelColumn) =>
       convertModelPositionToViewPosition(Position(modelLineNumber, modelColumn))
           .lineNumber;
+}
+
+/// An editor whose options do not change, and which nobody sees.
+ViewContext createViewContext(
+  TextModel model,
+  Map<String, Object?> settings,
+  ILanguageConfigurationService configurations,
+) {
+  final configuration = _Configuration(computeOptions(settings));
+  final lineBreaks = MonospaceLineBreaksComputerFactory.fromOptions(
+    configuration.options,
+  );
+  return ViewContext(
+    configuration,
+    const _Theme(),
+    ViewModel(
+      editorId: 1,
+      configuration: configuration,
+      model: model,
+      advancedLineBreaksComputerFactory: lineBreaks,
+      simpleLineBreaksComputerFactory: lineBreaks,
+      scheduleAtNextAnimationFrame: (_) => throw StateError('No animation'),
+      languageConfigurationService: configurations,
+      themeService: const _Theme(),
+      attachedView: const _AttachedView(),
+    ),
+  );
+}
+
+class const _Configuration(@override final ComputedEditorOptions options)
+    implements IEditorConfiguration {
+  @override
+  Event<ConfigurationChangedEvent> get onDidChangeFast => .none;
+  @override
+  Event<ConfigurationChangedEvent> get onDidChange => .none;
+  @override
+  set modelLineCount(int value) {}
+  @override
+  set viewLineCount(int value) {}
+  @override
+  void dispose() {}
+}
+
+class const _Theme() implements IColorTheme, IThemeService {
+  @override
+  EditorColorScheme get type => .dark;
+  @override
+  EditorColor? getColor(ThemeColor color, {bool useDefault = true}) => null;
+  @override
+  bool defines(ThemeColor color) => false;
+  @override
+  IColorTheme get colorTheme => this;
+  @override
+  Event<IColorTheme> get onDidColorThemeChange => .none;
+}
+
+class const _AttachedView() implements IAttachedView {
+  @override
+  void setVisibleLines(
+    List<({int startLineNumber, int endLineNumber})> visibleLines, {
+    required bool stabilized,
+  }) {}
 }

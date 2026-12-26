@@ -112,11 +112,16 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 
 See [input.md](input.md), also for how keys are compared with VS Code.
 
-## The mouse (`viewController.ts`)
+## The mouse (`viewController.ts`, `mouseTarget.ts`)
 
 - **What a click does is in `donaco`,** as `ViewController`: it needs no screen. The view says where the mouse is, in lines and columns of the view, and which button and keys are held.
 - **`ViewController` has only what the mouse does, and `setSelection` for the text input.** Upstream's also passes on what the keyboard types, to an `ICommandDelegate`, and the events for the application, to `ViewUserInputEvents`. Here the text input will have the `ICommandDelegate` itself.
 - **`multiCursorModifier` has the names of the settings,** and `ViewController` finds the key for the system at each click. Upstream computes the key when it reads the settings. Only the mouse reads this option, `doubleClickSelectsBlock`, `scrollOnMiddleClick` and `selectionClipboard`.
+- **What is under the mouse is computed from the layout.** Upstream begins with the element of the page under the mouse and finds its way from there to the text, and asks the browser for the character. Here the lines, the room between them and the margin have their places in the `ViewLayout`, and the view only tells which column is at a place of a line. What lies above the text says itself whether it is there.
+- **The targets have no element and no copy of the layout.** `glyphMarginLeft` and the widths beside it are in `layoutInfo`. `mightBeForeignElement` is true where there is an `injectedText`: nothing else stands in a line here.
+- **The last pixels of a line at the top edge belong to it.** VS Code asks the browser in the middle of the line, or one pixel below the edge if the middle is above it. Letters that are taller than their line reach over the one above, so that with one to three pixels of a line left a click on them finds the next line there, and the line itself here.
+- **A line from right to left knows where it begins.** Upstream compares the distance of the mouse from the left side with the width of the line, also when the text stands on the right. It then calls the text itself empty, and tells a distance to it that is not one. The position is the same, but for `stickyTabStops` in the spaces before such a line: upstream moves only a place in the text to the next stop, and there it takes the text for empty.
+- **An injected text that wraps belongs to the end of the line above.** With the mouse on its second line upstream looks for the nearest character in the line above, where the mouse is not, and finds one that has nothing to do with it. Here it stays at the place of the injected text. The scenario `mouseTarget` leaves this out.
 
 ## The comparison with VS Code
 

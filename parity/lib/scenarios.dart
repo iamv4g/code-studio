@@ -51,6 +51,7 @@ import 'scenarios/linked_list.dart';
 import 'scenarios/live_map.dart';
 import 'scenarios/live_set.dart';
 import 'scenarios/model_utils.dart';
+import 'scenarios/mouse_target.dart';
 import 'scenarios/multiline_tokens.dart';
 import 'scenarios/observables.dart';
 import 'scenarios/offset_range.dart';
@@ -197,6 +198,7 @@ const scenarios = <Scenario>[
   UnicodeScenario(),
   UriScenario(),
   ViewControllerScenario(),
+  MouseTargetScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),

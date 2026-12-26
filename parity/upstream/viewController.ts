@@ -1,22 +1,16 @@
 import './browserStandIns.js';
-import { Event } from '../../upstream/src/vs/base/common/event.js';
 import { NavigationCommandRevealType } from '../../upstream/src/vs/editor/browser/coreCommands.js';
 import { ViewController } from '../../upstream/src/vs/editor/browser/view/viewController.js';
 import { ViewUserInputEvents } from '../../upstream/src/vs/editor/browser/view/viewUserInputEvents.js';
-import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
-import { EditorOptions } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { EncodedTokenizationResult, ITokenizationSupport, TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { NullState } from '../../upstream/src/vs/editor/common/languages/nullTokenize.js';
 import { ViewEventHandler } from '../../upstream/src/vs/editor/common/viewEventHandler.js';
 import { ViewCursorStateChangedEvent, ViewRevealRangeRequestEvent } from '../../upstream/src/vs/editor/common/viewEvents.js';
-import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
-import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
-import { IThemeService } from '../../upstream/src/vs/platform/theme/common/themeService.js';
 import { OutgoingViewModelEventKind } from '../../upstream/src/vs/editor/common/viewModelEventDispatcher.js';
 import { describeSelection, describeState } from './cursors.js';
-import { computeOptions, createConfigurations, createModel } from './cursorSetup.js';
+import { createConfigurations, createModel, createViewModel } from './cursorSetup.js';
 
 interface Click {
 	position: [number, number];
@@ -71,14 +65,7 @@ export function viewController(input: Input): unknown {
 	const registration = TokenizationRegistry.register('plaintext', tokenizer);
 	const configurations = createConfigurations({ brackets: [['{', '}'], ['(', ')']] });
 	const model = createModel(input.text, configurations);
-	const configuration = {
-		options: computeOptions(input.settings), onDidChange: Event.None, onDidChangeFast: Event.None, setModelLineCount() { }, setViewLineCount() { },
-	} as unknown as IEditorConfiguration;
-	const factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
-	const viewModel = new ViewModel(
-		1, configuration, model, factory, factory, () => { throw new Error('No animation'); }, configurations,
-		{ onDidColorThemeChange: Event.None } as unknown as IThemeService, { setVisibleLines() { } }, { batchChanges: callback => callback() },
-	);
+	const { configuration, viewModel } = createViewModel(model, input.settings, configurations);
 	const log = new Log();
 	viewModel.addViewEventHandler(log);
 	const listener = viewModel.onEvent(event => {

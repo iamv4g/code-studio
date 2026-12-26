@@ -1,0 +1,441 @@
+import 'dart:math' as math;
+
+import 'package:collection/collection.dart';
+
+import '../../common/config/editor_layout_info.dart';
+import '../../common/core/cursor_columns.dart';
+import '../../common/core/position.dart';
+import '../../common/core/range.dart';
+import '../../common/cursor/cursor_atomic_move_operations.dart';
+import '../../common/model.dart';
+import '../../common/view_layout/lines_layout.dart';
+import '../../common/view_model/view_context.dart';
+
+/// What is under the mouse. All places are those of the view.
+sealed class const MouseTarget({
+  /// The column under the mouse if the line went on for ever: a line can be
+  /// shorter than where the mouse is.
+  required final int mouseColumn,
+}) {
+  /// The place of the text that is meant, if there is one.
+  Position? get position;
+
+  /// The characters that are meant, or an empty range at [position].
+  Range? get range => switch (position) {
+    final position? => .fromPositions(position),
+    null => null,
+  };
+}
+
+/// Nothing that the editor knows.
+class const UnknownTarget({required super.mouseColumn}) extends MouseTarget {
+  @override
+  Position? get position => null;
+}
+
+/// A character, or a cursor.
+class const TextTarget(
+  @override final Position position, {
+  required super.mouseColumn,
+  required final Range? _range,
+
+  /// The text under the mouse that is only shown and does not belong to the
+  /// model. Then [position] is beside it.
+  required final InjectedTextOptions? injectedText,
+}) extends MouseTarget {
+  @override
+  Range get range => _range ?? .fromPositions(position);
+}
+
+/// The room beside or below the text.
+class const EmptyTarget(
+  @override final Position position, {
+  required super.mouseColumn,
+
+  /// Whether it is above the first line or below the last one.
+  final bool isOutsideLines = false,
+
+  /// How far the text of the line is away, in pixels.
+  final double? distanceToText,
+}) extends MouseTarget;
+
+/// The room between two lines that belongs to neither.
+class const ViewZoneTarget(
+  @override final Position position, {
+  required super.mouseColumn,
+  required final ViewZonePlace zone,
+
+  /// Whether the mouse is in the margin, and not beside it.
+  required final bool isInMargin,
+}) extends MouseTarget;
+
+/// The parts of the margin, from the left.
+enum MarginPart { glyphMargin, lineNumbers, lineDecorations }
+
+/// The margin, on the left of the text.
+class const MarginTarget(
+  final MarginPart part, {
+  required super.mouseColumn,
+
+  /// The line beside it.
+  @override required final Range range,
+  required final bool isAfterLines,
+
+  /// How far the mouse is from the left side of the editor.
+  required final double offset,
+
+  /// Which of the signs of the line it is, in the glyph margin.
+  final GlyphMarginLane? lane,
+}) extends MouseTarget {
+  @override
+  Position get position => range.startPosition;
+}
+
+/// A scrollbar. The position is the end of the line beside it.
+class const ScrollbarTarget(
+  @override final Position position, {
+  required super.mouseColumn,
+}) extends MouseTarget;
+
+/// The room between two lines.
+class const ViewZonePlace._({
+  required final WhitespaceId id,
+  required final int afterLineNumber,
+
+  /// The end of the line above it.
+  required final Position? positionBefore,
+
+  /// The start of the line below it.
+  required final Position? positionAfter,
+
+  /// The nearer one of both.
+  required final Position position,
+}) {
+  /// The one at a place counted from the start of the first line, if there is
+  /// one.
+  static ViewZonePlace? at(ViewContext context, double verticalOffset) {
+    final ViewContext(:viewLayout, :viewModel) = context;
+    final whitespace = viewLayout.getWhitespaceAtVerticalOffset(verticalOffset);
+    if (whitespace == null) {
+      return null;
+    }
+    final (:id, :afterLineNumber, verticalOffset: top, :height) = whitespace;
+    final before = afterLineNumber > 0
+        ? Position(afterLineNumber, viewModel.getLineMaxColumn(afterLineNumber))
+        : null;
+    final after = afterLineNumber != viewModel.lineCount
+        ? Position(afterLineNumber + 1, 1)
+        : null;
+    final isInUpperHalf = verticalOffset < top + height / 2;
+    return ._(
+      id: id,
+      afterLineNumber: afterLineNumber,
+      positionBefore: before,
+      positionAfter: after,
+      // There is always a line.
+      position: (isInUpperHalf ? before ?? after : after ?? before)!,
+    );
+  }
+}
+
+/// A cursor on the screen, in pixels from the start of the text.
+typedef PaintedCursor = ({
+  Position position,
+  double left,
+  double top,
+  double width,
+  double height,
+});
+
+/// What [MouseTargetFinder] has to know of what is on the screen.
+///
+/// Lines that are not in view have no place.
+abstract interface class IPaintedText {
+  /// From where to where the text of a line reaches.
+  ({double left, double right})? getExtentOfLine(int lineNumber);
+
+  /// Where a cursor stands, in whole pixels, or null if nobody can type there, as
+  /// behind what is shown of a line that is too long.
+  int? getLeftOf(Position position);
+
+  /// The column whose cursor is nearest to a place in a line.
+  int? getColumnAt(int lineNumber, double left);
+
+  Iterable<PaintedCursor> get cursors;
+}
+
+/// Finds what is under the mouse.
+class const MouseTargetFinder(
+  final ViewContext _context,
+  final IPaintedText _text,
+) {
+  EditorLayoutInfo get _layoutInfo =>
+      _context.configuration.options.get(.layoutInfo);
+
+  /// The column at a place counted from the left side of the editor, as if all
+  /// characters were as wide.
+  int getMouseColumn(double x) => _mouseColumnAt(_toTextOffset(x));
+
+  double _toTextOffset(double x) =>
+      _context.viewLayout.currentScrollLeft + x - _layoutInfo.contentLeft;
+
+  int _mouseColumnAt(double textOffset) {
+    final width = _context.configuration.options
+        .get(.fontInfo)
+        .typicalHalfwidthCharacterWidth;
+    return math.max(1, (textOffset / width).round() + 1);
+  }
+
+  /// What is at a place counted from the corner of the editor.
+  ///
+  /// The parts that lie above the text say themselves whether they are there:
+  /// [isOnScrollbar] and, for a sign beside the line numbers,
+  /// [isOnLineDecoration].
+  MouseTarget find(
+    double x,
+    double y, {
+    bool isOnScrollbar = false,
+    bool isOnLineDecoration = false,
+  }) {
+    final ViewContext(:viewLayout, :viewModel) = _context;
+    final layoutInfo = _layoutInfo;
+    final verticalOffset = math.max(0.0, viewLayout.currentScrollTop + y);
+    final textOffset = _toTextOffset(x);
+    final mouseColumn = _mouseColumnAt(textOffset);
+
+    if (isOnScrollbar) {
+      final position = _endOf(
+        viewLayout.getLineNumberAtVerticalOffset(verticalOffset),
+      );
+      return ScrollbarTarget(position, mouseColumn: mouseColumn);
+    }
+    final isInMargin =
+        layoutInfo.glyphMarginLeft <= x && x < layoutInfo.contentLeft;
+    if (ViewZonePlace.at(_context, verticalOffset) case final zone?) {
+      return ViewZoneTarget(
+        zone.position,
+        mouseColumn: mouseColumn,
+        zone: zone,
+        isInMargin: isInMargin,
+      );
+    }
+    if (isInMargin) {
+      return _findInMargin(
+        x,
+        verticalOffset,
+        mouseColumn: mouseColumn,
+        isOnLineDecoration: isOnLineDecoration,
+      );
+    }
+    for (final cursor in _text.cursors) {
+      if (cursor.left <= textOffset &&
+          textOffset <= cursor.left + cursor.width &&
+          cursor.top <= verticalOffset &&
+          verticalOffset <= cursor.top + cursor.height) {
+        return _createText(cursor.position, null, null, mouseColumn);
+      }
+    }
+    if (viewLayout.isInTopPadding(verticalOffset)) {
+      return EmptyTarget(
+        const Position(1, 1),
+        mouseColumn: _columnOf(const Position(1, 1), mouseColumn),
+        isOutsideLines: true,
+      );
+    }
+    if (viewLayout.isAfterLines(verticalOffset) ||
+        viewLayout.isInBottomPadding(verticalOffset)) {
+      return EmptyTarget(
+        _endOf(viewModel.lineCount),
+        mouseColumn: mouseColumn,
+        isOutsideLines: true,
+      );
+    }
+    return _findInLine(
+      viewLayout.getLineNumberAtVerticalOffset(verticalOffset),
+      textOffset,
+      mouseColumn,
+    );
+  }
+
+  Position _endOf(int lineNumber) =>
+      Position(lineNumber, _context.viewModel.getLineMaxColumn(lineNumber));
+
+  /// The visible column of [position] if it is inside of its line, and else
+  /// [mouseColumn].
+  int _columnOf(Position position, int mouseColumn) {
+    final Position(:lineNumber, :column) = position;
+    final viewModel = _context.viewModel;
+    return column < viewModel.getLineMaxColumn(lineNumber)
+        ? visibleColumnFromColumn(
+                viewModel.getLineContent(lineNumber),
+                column,
+                viewModel.model.options.tabSize,
+              ) +
+              1
+        : mouseColumn;
+  }
+
+  MouseTarget _findInMargin(
+    double x,
+    double verticalOffset, {
+    required int mouseColumn,
+    required bool isOnLineDecoration,
+  }) {
+    final ViewContext(:viewLayout, :viewModel) = _context;
+    final EditorLayoutInfo(
+      :glyphMarginLeft,
+      :glyphMarginWidth,
+      :lineNumbersWidth,
+    ) = _layoutInfo;
+    final isAfterLines = viewLayout.isAfterLines(verticalOffset);
+    final end = _endOf(
+      isAfterLines
+          ? viewModel.lineCount
+          : viewLayout.getLineNumberAtVerticalOffset(verticalOffset),
+    );
+    final range = isAfterLines
+        ? Range.fromPositions(end)
+        : Range.fromPositions(Position(end.lineNumber, 1), end);
+    MarginTarget create(MarginPart part, [GlyphMarginLane? lane]) =>
+        MarginTarget(
+          part,
+          mouseColumn: _columnOf(range.startPosition, mouseColumn),
+          range: range,
+          isAfterLines: isAfterLines,
+          offset: x,
+          lane: lane,
+        );
+
+    final offset = x - glyphMarginLeft;
+    if (offset <= glyphMarginWidth) {
+      final line = viewModel.coordinatesConverter
+          .convertViewPositionToModelPosition(range.startPosition)
+          .lineNumber;
+      final lineHeight = _context.configuration.options.get(.lineHeight);
+      return create(
+        .glyphMargin,
+        viewModel.glyphLanes
+            .getLanesAtLine(line)
+            .elementAtOrNull(offset ~/ lineHeight),
+      );
+    }
+    if (offset <= glyphMarginWidth + lineNumbersWidth) {
+      return create(.lineNumbers);
+    }
+    if (isAfterLines || isOnLineDecoration) {
+      return create(.lineDecorations);
+    }
+    // As beside the text
+    final lineNumber = end.lineNumber;
+    final position = viewModel.getTextDirection(lineNumber) == .rtl
+        ? end
+        : Position(lineNumber, viewModel.getLineMinColumn(lineNumber));
+    return EmptyTarget(position, mouseColumn: _columnOf(position, mouseColumn));
+  }
+
+  MouseTarget _findInLine(int lineNumber, double textOffset, int mouseColumn) {
+    final viewModel = _context.viewModel;
+    final end = _endOf(lineNumber);
+    final extent = _text.getExtentOfLine(lineNumber);
+    final column = extent == null
+        ? null
+        : _text.getColumnAt(lineNumber, textOffset);
+    if (extent == null || column == null) {
+      return UnknownTarget(mouseColumn: mouseColumn);
+    }
+    final (:left, :right) = extent;
+    if (end.column == 1 || textOffset < left || right <= textOffset) {
+      final isRtl = viewModel.getTextDirection(lineNumber) == .rtl;
+      return EmptyTarget(
+        // On the right side a line from right to left begins.
+        isRtl && right <= textOffset
+            ? Position(lineNumber, viewModel.getLineMinColumn(lineNumber))
+            : end,
+        mouseColumn: mouseColumn,
+        distanceToText: math.max(left - textOffset, textOffset - right),
+      );
+    }
+
+    final hit = Position(
+      lineNumber,
+      // The indentation of a wrapped line has no places.
+      math.max(column, viewModel.getLineMinColumn(lineNumber)),
+    );
+    final injectedText = viewModel.getInjectedTextAt(hit);
+    final beside = viewModel.normalizePosition(hit, .none);
+    // An injected text that wraps can belong to the end of the line above, where
+    // the mouse is not.
+    final (position, range) = beside.lineNumber == lineNumber
+        ? _findNearest(beside, end.column, textOffset)
+        : (beside, null);
+    return _createText(position, range, injectedText, mouseColumn);
+  }
+
+  /// The one of the places around [position] that is nearest to the mouse, and
+  /// the character under it.
+  (Position, Range?) _findNearest(
+    Position position,
+    int maxColumn,
+    double textOffset,
+  ) {
+    final Position(:lineNumber, :column) = position;
+    final left = _text.getLeftOf(position);
+    if (left == null || (textOffset - left).abs() < 1) {
+      return (position, null);
+    }
+    final places = [
+      (column: column, left: left),
+      for (final other in [column - 1, column + 1])
+        if (1 <= other && other <= maxColumn)
+          if (_text.getLeftOf(Position(lineNumber, other)) case final left?)
+            (column: other, left: left),
+    ];
+    // Two of them can be at one place, as on both sides of an accent.
+    mergeSort(places, compare: (a, b) => a.left.compareTo(b.left));
+    for (final (i, next) in places.indexed.skip(1)) {
+      final previous = places[i - 1];
+      if (previous.left <= textOffset && textOffset <= next.left) {
+        final isNearPrevious =
+            textOffset - previous.left < next.left - textOffset;
+        return (
+          Position(lineNumber, isNearPrevious ? previous.column : next.column),
+          Range(lineNumber, previous.column, lineNumber, next.column),
+        );
+      }
+    }
+    return (position, null);
+  }
+
+  TextTarget _createText(
+    Position position,
+    Range? range,
+    InjectedTextOptions? injectedText,
+    int mouseColumn,
+  ) {
+    var place = position;
+    if (_context.configuration.options.get(.stickyTabStops)) {
+      place = _snapToSoftTab(position);
+      range = Range.fromPositions(place)
+          .plusRange(range ?? Range.fromPositions(position));
+    }
+    return TextTarget(
+      place,
+      mouseColumn: _columnOf(place, mouseColumn),
+      range: range,
+      injectedText: injectedText,
+    );
+  }
+
+  /// In the spaces before a line the cursor only stands where a tab would end.
+  Position _snapToSoftTab(Position position) {
+    final Position(:lineNumber, :column) = position;
+    final viewModel = _context.viewModel;
+    final offset = atomicTabPosition(
+      viewModel.getLineContent(lineNumber),
+      column - 1,
+      viewModel.model.options.tabSize,
+      .nearest,
+    );
+    return offset == null ? position : Position(lineNumber, offset + 1);
+  }
+}
