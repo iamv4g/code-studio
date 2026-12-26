@@ -16,8 +16,15 @@ env:
 
 jobs:
   gates:
+    name: gates (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each compares its share of the inputs of every scenario. The step below
+        # counts the parts itself, so that none can be missing.
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,8 +41,11 @@ jobs:
       - run: dart run tools/fetch_upstream.dart
       - name: Same results as upstream
         env:
+          # The same for all parts, which are parts of one run.
           SEED: ${{ github.run_id }}
-        run: dart run parity/bin/parity.dart "--seed=$SEED" --cases=200000
+          INDEX: ${{ strategy.job-index }}
+          TOTAL: ${{ strategy.job-total }}
+        run: dart run parity/bin/parity.dart "--seed=$SEED" --cases=200000 "--part=$((INDEX + 1))/$TOTAL"
 
   faults:
     name: faults (${{ matrix.part }})
