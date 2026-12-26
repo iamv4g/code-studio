@@ -12,7 +12,8 @@ const _kPixelsPerNotch = 40.0;
 /// Below this speed, in pixels per second, a movement does not go on.
 const _kMinimumSpeed = 50.0;
 
-/// Scrolls the text with the wheel and with two fingers on a trackpad.
+/// Scrolls the text with the wheel, with two fingers on a trackpad and with a finger
+/// on the screen.
 class WheelScroller(
   final ViewContext _context, {
   required final IDisposable Function(void Function() callback)
@@ -25,7 +26,14 @@ class WheelScroller(
   _Momentum? _momentum;
   IDisposable? _animationFrame;
 
+  /// The part of a pixel by which a finger is further than the text, which scrolls
+  /// by whole pixels.
+  Offset _rest = .zero;
+
   void dispose() => stop();
+
+  /// Whether the view is on the screen. Otherwise nothing goes on by itself.
+  bool isShown = false;
 
   /// Whether the text still moves after the fingers have left.
   bool get isGoingOn => _momentum != null;
@@ -87,6 +95,7 @@ class WheelScroller(
     bool isFast = false,
   }) {
     stop();
+    _rest = .zero;
     _moveBy(pixels, turnsSideways: turnsSideways, isFast: isFast);
   }
 
@@ -115,18 +124,70 @@ class WheelScroller(
     bool isFast = false,
   }) {
     stop();
+    _rest = .zero;
     final speed = pixelsPerSecond.distance;
     if (speed < _kMinimumSpeed ||
         defaultTargetPlatform == .linux && !_options.get(.inertialScroll)) {
       return;
     }
-    _momentum = _Momentum(
+    _goOnWith(
       // The numbers with which Flutter scrolls on macOS.
       FrictionSimulation(0.135, 0, speed, constantDeceleration: 1400),
       direction: pixelsPerSecond / speed,
+      move: (pixels) =>
+          _moveBy(pixels, turnsSideways: turnsSideways, isFast: isFast),
+    );
+  }
+
+  /// A finger on the screen has moved by [pixels]. The text stays under it, so that
+  /// the options for the wheel do not count.
+  void dragBy(Offset pixels) {
+    stop();
+    _dragBy(pixels);
+  }
+
+  void _dragBy(Offset pixels) {
+    final target = _position + _rest - pixels;
+    // Without what is past the end, by which the text would scroll later when it
+    // grows.
+    final ScrollState(:scrollLeft, :scrollTop) = _scrollable
+        .validateScrollPosition(scrollLeft: target.dx, scrollTop: target.dy);
+    _scrollable.setScrollPositionNow(
+      scrollLeft: scrollLeft,
+      scrollTop: scrollTop,
+    );
+    final rest = target - _position;
+    // At an end of the text more than that is left, and is lost.
+    double keep(double rest) => rest.floor() == 0 ? rest : 0;
+    _rest = Offset(keep(rest.dx), keep(rest.dy));
+  }
+
+  /// The finger has left the screen, and the text goes on for a while.
+  void releaseDrag(Offset pixelsPerSecond) {
+    stop();
+    final speed = pixelsPerSecond.distance;
+    if (speed >= _kMinimumSpeed) {
+      _goOnWith(
+        _Brake(speed),
+        direction: pixelsPerSecond / speed,
+        move: _dragBy,
+      );
+    }
+  }
+
+  void _goOnWith(
+    Simulation simulation, {
+    required Offset direction,
+    required void Function(Offset pixels) move,
+  }) {
+    if (!isShown) {
+      return;
+    }
+    _momentum = _Momentum(
+      simulation,
+      direction: direction,
       start: _now(),
-      turnsSideways: turnsSideways,
-      isFast: isFast,
+      move: move,
       position: _position,
     );
     _animationFrame = _scheduleAtNextAnimationFrame(_goOn);
@@ -153,14 +214,14 @@ class WheelScroller(
     }
     final seconds = (_now() - momentum.start) / 1000;
     final distance = momentum.simulation.x(seconds);
-    _moveBy(
-      momentum.direction * (distance - momentum.distance),
-      turnsSideways: momentum.turnsSideways,
-      isFast: momentum.isFast,
-    );
+    final rest = _rest;
+    momentum.move(momentum.direction * (distance - momentum.distance));
     final position = _position;
     final isAtEnd =
-        distance > momentum.distance && position == momentum.position;
+        distance > momentum.distance &&
+        position == momentum.position &&
+        // Else it has gone on by a part of a pixel.
+        _rest == rest;
     if (isAtEnd || momentum.simulation.isDone(seconds)) {
       _momentum = null;
       return;
@@ -190,12 +251,29 @@ class _Momentum(
   final Simulation simulation, {
   required final Offset direction,
   required final int start,
-  required final bool turnsSideways,
-  required final bool isFast,
+  required final void Function(Offset pixels) move,
 
   /// What the last step has left.
   required var Offset position,
 }) {
   /// How far it has gone, in pixels of the system.
   double distance = 0;
+}
+
+/// Slows a finger's movement down as upstream does, by 5000 pixels per second in
+/// each second.
+class _Brake(final double _speed) extends Simulation {
+  static const _slowing = 5000.0;
+
+  @override
+  double x(double time) {
+    final until = time.clamp(0, _speed / _slowing);
+    return (_speed - _slowing * until / 2) * until;
+  }
+
+  @override
+  double dx(double time) => isDone(time) ? 0 : _speed - _slowing * time;
+
+  @override
+  bool isDone(double time) => time >= _speed / _slowing;
 }

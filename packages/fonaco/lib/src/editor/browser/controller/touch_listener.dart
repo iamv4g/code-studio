@@ -1,0 +1,164 @@
+import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+
+import '../view.dart';
+
+/// Tells the [view] what a finger does on the screen: a tap puts the cursor there,
+/// two taps select the word, a drag scrolls, and a long press asks for the menu.
+/// A view without an editor for its commands only scrolls.
+class const TouchListener({
+  required final EditorView view,
+  required final Widget child,
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<TouchListener> createState() => _TouchListenerState();
+}
+
+class _TouchListenerState() extends State<TouchListener> {
+  /// Programs that help to use the device send gestures of an unknown kind.
+  static const Set<PointerDeviceKind> _devices = {.touch, .unknown};
+
+  /// The fingers on the screen. What the first one came down on counts for all.
+  final Set<int> _fingers = {};
+
+  /// Whether the first finger came down on a scrollbar, which then follows it.
+  late bool _isOnScrollbar;
+
+  /// How far a finger that was held long has moved, up to now.
+  Offset _held = .zero;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = MediaQuery.maybeGestureSettingsOf(context);
+    // Without a function for it a gesture is left to the widgets around.
+    final canSelect = widget.view.mouse != null;
+    return Listener(
+      onPointerDown: _onPointerDown,
+      onPointerUp: (event) => _fingers.remove(event.pointer),
+      onPointerCancel: (event) => _fingers.remove(event.pointer),
+      child: RawGestureDetector(
+        excludeFromSemantics: true,
+        gestures: {
+          SerialTapGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<SerialTapGestureRecognizer>(
+                () => SerialTapGestureRecognizer(
+                  debugOwner: this,
+                  supportedDevices: _devices,
+                ),
+                (recognizer) => recognizer
+                  ..onSerialTapUp = canSelect ? _onTap : null
+                  ..gestureSettings = settings,
+              ),
+          PanGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+                () => PanGestureRecognizer(
+                  debugOwner: this,
+                  supportedDevices: _devices,
+                ),
+                (recognizer) => recognizer
+                  // The first movement brings the way before it was known to be a
+                  // drag, so that the text is under the finger again.
+                  ..dragStartBehavior = .down
+                  ..onUpdate = _onDrag
+                  ..onEnd = _onDragEnd
+                  // In both directions it would wait for twice the way after which
+                  // a list around the editor takes the finger.
+                  ..gestureSettings = DeviceGestureSettings(
+                    touchSlop: (settings?.touchSlop ?? kTouchSlop) / 2,
+                  ),
+              ),
+          LongPressGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                () => LongPressGestureRecognizer(
+                  debugOwner: this,
+                  supportedDevices: _devices,
+                  duration: const Duration(milliseconds: 700),
+                ),
+                (recognizer) => recognizer
+                  ..onLongPressMoveUpdate = canSelect ? _onLongPressMove : null
+                  ..onLongPressEnd = canSelect ? _onLongPressEnd : null
+                  ..gestureSettings = settings,
+              ),
+        },
+        child: widget.child,
+      ),
+    );
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (!_devices.contains(event.kind)) {
+      return;
+    }
+    if (_fingers.isEmpty) {
+      _held = .zero;
+      _isOnScrollbar = widget.view.scrollbar.contains(event.localPosition);
+    }
+    _fingers.add(event.pointer);
+  }
+
+  /// On phones the second tap selects the word.
+  static bool get _selectsWords => switch (defaultTargetPlatform) {
+    .iOS || .android => true,
+    _ => false,
+  };
+
+  static MouseInput _read(Offset place) => MouseInput(x: place.dx, y: place.dy);
+
+  void _onTap(SerialTapUpDetails details) {
+    if (_isOnScrollbar) {
+      return;
+    }
+    final count = details.count;
+    final place = _read(details.localPosition);
+    if (widget.view.mouse case final mouse?
+        when mouse.onTap(place, count: _selectsWords ? count : 1)) {
+      Focus.maybeOf(context, createDependency: false)?.requestFocus();
+    }
+  }
+
+  // A second finger does not scroll beside one that rested first.
+  void _onDrag(DragUpdateDetails details) {
+    if (_held == .zero) {
+      _dragBy(details.delta);
+    }
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (_held == .zero) {
+      _release(details.velocity);
+    }
+  }
+
+  void _dragBy(Offset delta) {
+    if (!_isOnScrollbar) {
+      widget.view.wheel.dragBy(delta);
+    }
+  }
+
+  void _release(Velocity velocity) {
+    if (!_isOnScrollbar) {
+      widget.view.wheel.releaseDrag(velocity.pixelsPerSecond);
+    }
+  }
+
+  // A finger that rests before it drags still scrolls.
+  void _onLongPressMove(LongPressMoveUpdateDetails details) {
+    final moved = details.localOffsetFromOrigin;
+    if (_held != .zero || moved.distance > kTouchSlop) {
+      _dragBy(moved - _held);
+      _held = moved;
+    }
+  }
+
+  void _onLongPressEnd(LongPressEndDetails details) {
+    if (_held != .zero) {
+      _held = .zero;
+      _release(details.velocity);
+    } else if (!_isOnScrollbar) {
+      widget.view.mouse?.onLongPress(_read(details.localPosition));
+    }
+  }
+}

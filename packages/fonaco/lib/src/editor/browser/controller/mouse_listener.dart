@@ -4,10 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../view.dart';
+import 'touch_listener.dart';
 
-/// Tells the [view] what the mouse does on it, and shows the pointer that belongs
-/// to the place. A view without an editor for its commands leaves the mouse to what
-/// is around it.
+/// Tells the [view] what the mouse, a pen or a finger does on it, and shows the
+/// pointer that belongs to the place. A view without an editor for its commands
+/// leaves the mouse to what is around it.
 class const MouseListener({
   required final EditorView view,
   required final Widget child,
@@ -49,7 +50,7 @@ class _MouseListenerState() extends State<MouseListener> {
     EagerGestureRecognizer:
         GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
           () => EagerGestureRecognizer(
-            supportedDevices: const {.mouse},
+            supportedDevices: const {.mouse, .stylus, .invertedStylus},
             allowedButtonsFilter: (buttons) => buttons != kSecondaryMouseButton,
           ),
           (_) {},
@@ -102,7 +103,7 @@ class _MouseListenerState() extends State<MouseListener> {
       child: RawGestureDetector(
         excludeFromSemantics: true,
         gestures: widget.view.mouse == null ? const {} : _gestures,
-        child: widget.child,
+        child: TouchListener(view: widget.view, child: widget.child),
       ),
     ),
   );
@@ -131,11 +132,21 @@ class _MouseListenerState() extends State<MouseListener> {
         !view.scrollbar.contains(place);
   }
 
-  static Set<MouseButton> _buttonsOf(PointerEvent event) => {
-    if (event.buttons & kPrimaryMouseButton != 0) .left,
-    if (event.buttons & kMiddleMouseButton != 0) .middle,
-    if (event.buttons & kSecondaryMouseButton != 0) .right,
-  };
+  static Set<MouseButton> _buttonsOf(PointerEvent event) =>
+      switch (event.buttons) {
+        // On the screen. The button on a pen makes it the right one of a mouse.
+        final buttons when event.kind != .mouse => {
+          if (buttons & kPrimaryStylusButton != 0)
+            .right
+          else if (buttons & kStylusContact != 0)
+            .left,
+        },
+        final buttons => {
+          if (buttons & kPrimaryMouseButton != 0) .left,
+          if (buttons & kMiddleMouseButton != 0) .middle,
+          if (buttons & kSecondaryMouseButton != 0) .right,
+        },
+      };
 
   /// With [button], or the only one that is held.
   MouseInput _read(PointerEvent event, [MouseButton? button]) {
@@ -161,8 +172,14 @@ class _MouseListenerState() extends State<MouseListener> {
     );
   }
 
+  /// A pen does what the mouse does.
+  static bool _isMouse(PointerEvent event) => switch (event.kind) {
+    .mouse || .stylus || .invertedStylus => true,
+    _ => false,
+  };
+
   void _onPointerDown(PointerDownEvent event) {
-    if (event.kind != .mouse || _held != null) {
+    if (!_isMouse(event) || _held != null) {
       return;
     }
     _held = event;
@@ -222,6 +239,14 @@ class _MouseListenerState() extends State<MouseListener> {
       for (final button in _buttons) {
         _release(event, button);
       }
+      _leaveWithPen(event);
+    }
+  }
+
+  void _leaveWithPen(PointerEvent event) {
+    if (event.kind == .invertedStylus) {
+      // Flutter does not tell where it is above the screen.
+      widget.view.mouse?.onMouseLeave(_read(event));
     }
   }
 
@@ -236,6 +261,7 @@ class _MouseListenerState() extends State<MouseListener> {
       _stop(widget.view);
       if (mounted) {
         widget.view.mouse?.onMouseCancel(_read(event));
+        _leaveWithPen(event);
       }
     }
   }

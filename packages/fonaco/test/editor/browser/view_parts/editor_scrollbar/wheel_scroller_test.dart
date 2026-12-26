@@ -107,11 +107,88 @@ void main() {
       expect(steps.length * 16, inInclusiveRange(300, 700));
     });
 
+    test('keeps the text under a finger, also in parts of a pixel', () {
+      final wheel = create();
+      for (var i = 0; i < 10; i++) {
+        wheel.dragBy(const Offset(-0.5, -2.25));
+      }
+      expect(place(), (5, 22));
+      wheel.dragBy(const Offset(0, -0.5));
+      expect(place(), (5, 23));
+      // Past the start nothing is kept: the text turns back with the finger.
+      wheel
+        ..dragBy(const Offset(100, 100))
+        ..dragBy(const Offset(-3, -3));
+      expect(place(), (3, 3));
+    });
+
+    test('turns back at once with a finger that went a pixel past the end', () {
+      final wheel = create(EditorOptions(scrollBeyondLastLine: false), 100)
+        ..dragBy(const Offset(0, -100000));
+      final (_, end) = place();
+      for (final past in [1.0, 1.5]) {
+        wheel
+          ..dragBy(Offset(0, -past))
+          ..dragBy(const Offset(0, 1));
+        expect(place(), (0, end - 1));
+        wheel.dragBy(const Offset(0, -1));
+      }
+    });
+
+    test('does not remember how far a finger went past the end', () {
+      final wheel = create(EditorOptions(scrollBeyondLastLine: false), 2);
+      wheel.dragBy(const Offset(0, -100));
+      expect(place(), (0, 0));
+      editor.model.applyEdits([
+        SingleEditOperation(range: const Range(1, 1, 1, 1), text: '\n' * 100),
+      ]);
+      expect(place(), (0, 0));
+    });
+
+    test('goes on after a finger, with the brake of upstream', () {
+      final wheel = create()..releaseDrag(const Offset(0, -1000));
+      final start = editor.now;
+      while (wheel.isGoingOn) {
+        editor.nextFrame();
+      }
+      expect(editor.now - start, inInclusiveRange(200, 220));
+      expect(place(), (0, 100));
+      wheel.releaseDrag(const Offset(0, -49));
+      expect(wheel.isGoingOn, isFalse);
+    });
+
+    test('forgets the part of a pixel when a trackpad goes on', () {
+      final wheel = create()..dragBy(const Offset(0, -10.9));
+      expect(place(), (0, 10));
+      wheel.moveBy(const Offset(0, 8));
+      expect(place(), (0, 20));
+      wheel.dragBy(const Offset(0, -0.5));
+      expect(place(), (0, 20));
+    });
+
     test('does not go on after a slow movement', () {
       final wheel = create()..release(const Offset(0, 49.9));
       expect(wheel.isGoingOn, isFalse);
       wheel.release(const Offset(0, 50));
       expect(wheel.isGoingOn, isTrue);
+      wheel.releaseDrag(const Offset(0, -49.9));
+      expect(wheel.isGoingOn, isFalse);
+      wheel.releaseDrag(const Offset(0, -50));
+      expect(wheel.isGoingOn, isTrue);
+    });
+
+    test('ends at the end of the text, whatever part of a pixel is left', () {
+      final wheel = create(EditorOptions(scrollBeyondLastLine: false), 100)
+        ..dragBy(const Offset(-0.5, -100000))
+        ..releaseDrag(const Offset(0, -3000));
+      editor.nextFrame();
+      expect(wheel.isGoingOn, isFalse);
+    });
+
+    test('does not go on before the view is shown', () {
+      editor = TestEditor('x\n' * 1000, isShown: false);
+      editor.view.wheel.releaseDrag(const Offset(0, -1000));
+      expect(editor.view.wheel.isGoingOn, isFalse);
     });
 
     test('goes on on Linux only if the user wants it', () {

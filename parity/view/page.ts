@@ -26,15 +26,17 @@ import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/bro
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 
-/** What the mouse does at a place from the corner of the editor, or a frame. */
+/** What the mouse or a finger does at a place from the corner of the editor, or a frame. */
 interface MouseStep {
-	kind: 'down' | 'move' | 'up' | 'frame';
+	kind: 'down' | 'move' | 'up' | 'frame' | 'tap' | 'drag' | 'hold';
 	/** The milliseconds since the last one. */
 	after: number;
 	x: number;
 	y: number;
 	/** 0 is the left button, and 1 the middle one. */
 	button: number;
+	/** How far a finger drags with each movement. */
+	by?: [x: number, y: number][];
 	altKey?: boolean;
 	ctrlKey?: boolean;
 	metaKey?: boolean;
@@ -350,6 +352,9 @@ const surroundings = document.createElement('div');
 surroundings.style.cssText = 'position: fixed; inset: 0;';
 document.body.appendChild(surroundings);
 
+// VS Code only listens to touches where the browser has them.
+window.ontouchstart = null;
+
 // While the mouse does something, the time stands still and no frame comes by itself,
 // so that both sides scroll as far.
 const RealDate = Date;
@@ -390,13 +395,47 @@ function runFrame(): void {
 	callbacks.forEach(callback => callback(performance.now()));
 }
 
+/** Lets a finger tap, drag or hold, and returns where the menu then opens. */
+function useFinger(editor: IStandaloneCodeEditor, box: DOMRect, { kind, x, y, by = [] }: MouseStep): unknown {
+	if (!isCompared(editor, x, y) || x < editor.getOption(EditorOption.layoutInfo).contentLeft) {
+		return null;
+	}
+	let place = { clientX: box.left + x, clientY: box.top + y };
+	const target = document.elementFromPoint(place.clientX, place.clientY)!;
+	const send = (type: string, after: number) => {
+		stoppedTime! += after;
+		const touch = new Touch({ identifier: 1, target, ...place, pageX: place.clientX, pageY: place.clientY });
+		const touches = type === 'touchend' ? [] : [touch];
+		target.dispatchEvent(new TouchEvent(type, { touches, targetTouches: touches, changedTouches: [touch], bubbles: true, cancelable: true }));
+	};
+	let menu: unknown = null;
+	const listener = editor.onContextMenu(({ target: { position } }) => menu = position && [position.lineNumber, position.column]);
+	send('touchstart', 0);
+	for (const [dx, dy] of by) {
+		place = { clientX: place.clientX + dx, clientY: place.clientY + dy };
+		send('touchmove', 16);
+	}
+	if (kind === 'drag') {
+		// It rests before it leaves, so that the text does not go on.
+		for (let i = 0; i < 4; i++) {
+			send('touchmove', 1000);
+		}
+	}
+	send('touchend', kind === 'hold' ? 700 : 20);
+	listener.dispose();
+	// In VS Code a drag that ends near its start also counts as a hold, see port/notes/view.md.
+	return kind === 'hold' ? menu : null;
+}
+
 /** Lets the mouse do [steps], and tells after each what is selected and shown. */
 function useMouse(editor: IStandaloneCodeEditor, box: DOMRect, steps: MouseStep[]): unknown[] {
 	stoppedTime = now();
 	let clicks = 0;
 	let last: { x: number; y: number; button: number; time: number } | undefined;
-	const results = steps.map(({ kind, after, x, y, button, ...keys }) => {
+	const results = steps.map(step => {
+		const { kind, after, x, y, button, by: _, ...keys } = step;
 		stoppedTime! += after;
+		let menu: unknown = null;
 		const place = { clientX: box.left + x, clientY: box.top + y, bubbles: true, cancelable: true, view: window, pointerId: 99, ...keys };
 		const buttons = button === 1 ? 4 : 1;
 		switch (kind) {
@@ -428,11 +467,14 @@ function useMouse(editor: IStandaloneCodeEditor, box: DOMRect, steps: MouseStep[
 				break;
 			case 'frame':
 				runFrame();
+				break;
+			default:
+				menu = useFinger(editor, box, step);
 		}
 		editor.render(true);
 		return [
 			editor.getSelections()!.map(({ selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn }) => [selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn]),
-			editor.getScrollTop(), editor.getScrollLeft(),
+			editor.getScrollTop(), editor.getScrollLeft(), menu,
 		];
 	});
 	timeAhead = stoppedTime - RealDate.now();

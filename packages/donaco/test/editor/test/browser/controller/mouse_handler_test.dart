@@ -374,6 +374,82 @@ void main() {
       });
     });
 
+    test('puts the cursor where a finger taps, and selects a word', () {
+      _withMouse('one two\nthree', (mouse, editor) {
+        final handler = mouse.handler;
+        expect(handler.onTap(mouse.at(1, 6), count: 1), isTrue);
+        expect(editor.selection, const Selection(1, 6, 1, 6));
+        // More taps select nothing else.
+        for (final count in [2, 3, 4]) {
+          handler.onTap(mouse.at(1, 6), count: count);
+          expect(editor.selection, const Selection(1, 5, 1, 8));
+        }
+        expect(handler.isActive, isFalse);
+        // On the numbers it selects the line, as the mouse does.
+        final MouseInput(:y) = mouse.at(2, 1);
+        final EditorLayoutInfo(:lineNumbersLeft) = mouse.layout;
+        final number = MouseInput(x: lineNumbersLeft + 1.0, y: y);
+        expect(handler.onTap(number, count: 1), isTrue);
+        expect(editor.selection, const Selection(2, 1, 2, 6));
+        expect(handler.isActive, isFalse);
+      });
+    });
+
+    test('scrolls to the cursor that a finger has set', () {
+      _withMouse('one two\nthree', (mouse, editor) {
+        final reveals = _Reveals();
+        editor.viewModel.addViewEventHandler(reveals);
+        mouse.handler.onTap(mouse.at(1, 6), count: 1);
+        expect(reveals.count, 1);
+        editor.viewModel.removeViewEventHandler(reveals);
+        reveals.dispose();
+      });
+    });
+
+    test('leaves a finger beside the text to the mouse', () {
+      _withMouse('one two\nthree', (mouse, editor) {
+        final log = <String>[];
+        final EditorMouseEvents(:onDown, :onUp, :onLeave) =
+            mouse.handler.events;
+        mouse.listeners
+          ..add(onDown.listen((_) => log.add('down')))
+          ..add(onUp.listen((_) => log.add('up')))
+          ..add(onLeave.listen((_) => log.add('leave')));
+        final MouseInput(:y) = mouse.at(2, 1);
+        final EditorLayoutInfo(:lineNumbersLeft) = mouse.layout;
+        final number = MouseInput(x: lineNumbersLeft + 1.0, y: y);
+        mouse.handler.onTap(number, count: 1);
+        expect(log, ['down', 'up', 'leave']);
+        // The mouse is there and stays.
+        log.clear();
+        mouse.handler
+          ..onMouseEnter()
+          ..onTap(number, count: 1);
+        expect(log, ['down', 'up']);
+        // It does not disturb a selection by the mouse.
+        mouse.now += 1000;
+        mouse.handler
+          ..onMouseDown(mouse.at(1, 1))
+          ..onMouseMove(mouse.at(1, 4));
+        expect(mouse.handler.onTap(number, count: 1), isFalse);
+        expect(mouse.handler.isActive, isTrue);
+        expect(editor.selection, const Selection(1, 1, 1, 4));
+      });
+    });
+
+    test('puts the cursor beside room between two lines for a finger', () {
+      _withMouse('one two\nthree', (mouse, editor) {
+        editor.viewModel.changeWhitespace(
+          (accessor) =>
+              accessor.insertWhitespace(1, ordinal: 0, height: 60, minWidth: 0),
+        );
+        final MouseInput(:y) = mouse.at(2, 1);
+        final place = MouseInput(x: mouse.at(1, 3).x, y: y);
+        expect(mouse.handler.onTap(place, count: 1), isTrue);
+        expect(editor.selection, const Selection(1, 8, 1, 8));
+      });
+    });
+
     test('ends when the button is not held any more', () {
       _withMouse('one two', (mouse, editor) {
         mouse.handler

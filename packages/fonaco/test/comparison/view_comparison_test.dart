@@ -458,6 +458,7 @@ Future<Object> _useMouse(
     shiftKey: isHeld('shiftKey'),
   );
   final after = step['after']! as int;
+  Position? menu;
   if (step['kind'] == 'frame') {
     editor.nextFrame(after);
   } else {
@@ -474,6 +475,26 @@ Future<Object> _useMouse(
         }
       case 'up':
         mouse.stop();
+      case final String kind
+          when _isCompared(editor, number('x'), number('y')) &&
+              number('x') >= editor.view.layoutInfo.contentLeft:
+        switch (kind) {
+          case 'tap':
+            if (mouse.onTap(read(), count: 1)) {
+              editor.viewModel.hasFocus = true;
+            }
+          case 'drag':
+            for (final by in step['by']! as List<Object?>) {
+              final [dx as num, dy as num] = by! as List<Object?>;
+              editor.view.wheel.dragBy(Offset(dx.toDouble(), dy.toDouble()));
+            }
+          case 'hold':
+            final listener = mouse.events.onContextMenu.listen(
+              (event) => menu = event.target.position,
+            );
+            mouse.onLongPress(read());
+            listener.dispose();
+        }
     }
   }
   besides.stepCount++;
@@ -496,6 +517,10 @@ Future<Object> _useMouse(
     ],
     editor.layout.currentScrollTop,
     editor.layout.currentScrollLeft,
+    if (menu case Position(:final lineNumber, :final column))
+      [lineNumber, column]
+    else
+      null,
   ];
 }
 
