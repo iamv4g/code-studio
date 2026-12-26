@@ -1,12 +1,12 @@
 upstream	package	status	lines	dart	tests	note
-src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	fonaco	todo	310			
-src/vs/base/browser/ui/scrollbar/horizontalScrollbar.ts	fonaco	todo	116			
-src/vs/base/browser/ui/scrollbar/scrollableElement.ts	donaco	partial	832	packages/donaco/lib/src/base/browser/ui/scrollbar/mouse_wheel.dart	packages/donaco/test/base/test/browser/ui/scrollbar/scrollable_element_test.dart;packages/donaco/test/base/browser/ui/scrollbar/scrollbar_test.dart	The wheel. Without the correction for the zoomed page of a browser. Open: what the wheel does to the view, in fonaco; inertialScroll, for touchpads on Linux; and the elements for lists and widgets, for the first unit that uses them
-src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	donaco	partial	170	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	EditorScrollbarOptions takes their place. Open: inertialScroll, and for the elements of lists and widgets lazyRender, flipAxes, scrollYToX and consumeMouseWheelIfScrollbarIsNeeded. className and listenOnDomNode belong to a page
+src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	fonaco	partial	310	packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/editor_scrollbar.dart	packages/fonaco/test/editor/browser/view_parts/editor_scrollbar/editor_scrollbar_test.dart	Ported, waits for its review. The slider and the clicks beside it
+src/vs/base/browser/ui/scrollbar/horizontalScrollbar.ts	fonaco	partial	116	packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/editor_scrollbar.dart	packages/fonaco/test/editor/browser/view_parts/editor_scrollbar/editor_scrollbar_test.dart	One class has both directions. Open: the arrows at the ends, with the icons
+src/vs/base/browser/ui/scrollbar/scrollableElement.ts	donaco	partial	832	packages/donaco/lib/src/base/browser/ui/scrollbar/mouse_wheel.dart	packages/donaco/test/base/test/browser/ui/scrollbar/scrollable_element_test.dart;packages/donaco/test/base/browser/ui/scrollbar/scrollbar_test.dart	The wheel. Without the correction for the zoomed page of a browser. What it does to the view is in wheel_scroller.dart of fonaco. Open: the elements for lists and widgets, for the first unit that uses them
+src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	donaco	partial	170	packages/donaco/lib/src/editor/common/config/editor_options.dart	packages/donaco/test/editor/test/common/config/editor_options_test.dart	EditorScrollbarOptions takes their place. Open, for the elements of lists and widgets: lazyRender, flipAxes, scrollYToX and consumeMouseWheelIfScrollbarIsNeeded. className and listenOnDomNode belong to a page
 src/vs/base/browser/ui/scrollbar/scrollbarArrow.ts	fonaco	todo	115			
 src/vs/base/browser/ui/scrollbar/scrollbarState.ts	donaco	partial	243	packages/donaco/lib/src/base/browser/ui/scrollbar/scrollbar_state.dart	packages/donaco/test/base/test/browser/ui/scrollbar/scrollbar_state_test.dart;packages/donaco/test/base/browser/ui/scrollbar/scrollbar_test.dart	Ported, waits for its review
 src/vs/base/browser/ui/scrollbar/scrollbarVisibilityController.ts	donaco	partial	118	packages/donaco/lib/src/base/browser/ui/scrollbar/scrollbar_visibility.dart	packages/donaco/test/base/browser/ui/scrollbar/scrollbar_test.dart	Ported, waits for its review
-src/vs/base/browser/ui/scrollbar/verticalScrollbar.ts	fonaco	todo	152			
+src/vs/base/browser/ui/scrollbar/verticalScrollbar.ts	fonaco	partial	152	packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/editor_scrollbar.dart	packages/fonaco/test/editor/browser/view_parts/editor_scrollbar/editor_scrollbar_test.dart	One class has both directions. Open: the arrows at the ends, with the icons
 src/vs/base/common/arrays.ts	donaco	partial	956	packages/donaco/lib/src/base/common/arrays.dart	packages/donaco/test/base/test/common/arrays_test.dart	Only binarySearch2 and CallbackIterable, which the text model needs. Open: the rest with its tests, for the units that need it; port/notes/base.md lists what the SDK has
 src/vs/base/common/arraysFind.ts	donaco	verified	226	packages/donaco/lib/src/base/common/arrays_find.dart	packages/donaco/test/base/test/common/arrays_find_test.dart	Only what the SDK lacks; port/notes/base.md lists the rest
 src/vs/base/common/assert.ts	donaco	verified	89	packages/donaco/lib/src/base/common/assert.dart	packages/donaco/test/base/test/common/assert_test.dart	Only what the editor uses; port/notes/base.md lists the rest
@@ -122,20 +122,20 @@ src/vs/editor/browser/services/openerService.ts	fonaco	todo	316
 src/vs/editor/browser/services/renameSymbolTrackerService.ts	fonaco	todo	61			
 src/vs/editor/browser/stableEditorScroll.ts	fonaco	todo	106			
 src/vs/editor/browser/triggerInlineEditCommandsRegistry.ts	fonaco	todo	20			
-src/vs/editor/browser/view.ts	fonaco	todo	1172			
+src/vs/editor/browser/view.ts	fonaco	partial	1172	packages/fonaco/lib/src/editor/browser/view.dart	packages/fonaco/test/editor/browser/view_test.dart;packages/fonaco/test/editor/browser/editor_viewport_test.dart	The order of a frame, with the parts that are ported; EditorViewport in editor_viewport.dart is its widget. Open: the text and the other parts of the view, the pointer, the input and the focus, restoreState and the widgets, each with its unit
 src/vs/editor/browser/view/domLineBreaksComputer.ts	fonaco	todo	483			
 src/vs/editor/browser/view/dynamicViewOverlay.ts	fonaco	todo	15			
 src/vs/editor/browser/view/renderingContext.ts	fonaco	todo	248			
 src/vs/editor/browser/view/viewController.ts	fonaco	todo	441			
 src/vs/editor/browser/view/viewLayer.ts	donaco	partial	630	packages/donaco/lib/src/editor/browser/view/view_layer.dart	packages/donaco/test/editor/test/browser/view/view_layer_test.dart	Ported, waits for its review. The list of lines. ViewLayerRenderer changes the elements of a page and has no counterpart
 src/vs/editor/browser/view/viewOverlays.ts	fonaco	todo	301			
-src/vs/editor/browser/view/viewPart.ts	fonaco	todo	82			
+src/vs/editor/browser/view/viewPart.ts	fonaco	partial	82	packages/fonaco/lib/src/editor/browser/view/view_part.dart	packages/fonaco/test/editor/browser/view_test.dart	Ported, waits for its review. PartFingerprint finds the part of an element of the page; the pointer will ask the parts themselves
 src/vs/editor/browser/view/viewUserInputEvents.ts	fonaco	todo	119			
 src/vs/editor/browser/viewParts/blockDecorations/blockDecorations.ts	fonaco	todo	120			
 src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	fonaco	todo	643			
 src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.ts	fonaco	todo	264			
 src/vs/editor/browser/viewParts/decorations/decorations.ts	fonaco	todo	285			
-src/vs/editor/browser/viewParts/editorScrollbar/editorScrollbar.ts	fonaco	todo	189			
+src/vs/editor/browser/viewParts/editorScrollbar/editorScrollbar.ts	fonaco	partial	189	packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/editor_scrollbar.dart	packages/fonaco/test/editor/browser/view_parts/editor_scrollbar/editor_scrollbar_test.dart;packages/fonaco/test/editor/browser/view_parts/editor_scrollbar/wheel_scroller_test.dart;packages/fonaco/test/editor/browser/editor_viewport_test.dart	With base/browser/ui/scrollbar, whose logic is in donaco. Open: the arrows at the ends, which only an application can ask for and which need the icons; delegateVerticalScrollbarPointerDown, for the overview ruler
 src/vs/editor/browser/viewParts/editorViewGpu/editorViewDecorations.ts	-	skip	1110			WebGPU rendering; the views draw natively
 src/vs/editor/browser/viewParts/editorViewGpu/editorViewGpu.ts	-	skip	2324			WebGPU rendering; the views draw natively
 src/vs/editor/browser/viewParts/editorViewGpu/editorViewGuides.ts	-	skip	61			WebGPU rendering; the views draw natively
@@ -164,7 +164,7 @@ src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	fonaco
 src/vs/editor/browser/viewParts/overviewRuler/overviewRuler.ts	fonaco	todo	172			
 src/vs/editor/browser/viewParts/rulers/rulers.ts	fonaco	todo	99			
 src/vs/editor/browser/viewParts/rulersGpu/rulersGpu.ts	-	skip	80			WebGPU rendering; the views draw natively
-src/vs/editor/browser/viewParts/scrollDecoration/scrollDecoration.ts	fonaco	todo	88			
+src/vs/editor/browser/viewParts/scrollDecoration/scrollDecoration.ts	fonaco	partial	88	packages/fonaco/lib/src/editor/browser/view_parts/scroll_decoration/scroll_decoration.dart	packages/fonaco/test/editor/browser/view_parts/scroll_decoration/scroll_decoration_test.dart	Ported, waits for its review.
 src/vs/editor/browser/viewParts/selections/selections.ts	fonaco	todo	409			
 src/vs/editor/browser/viewParts/viewCursors/viewCursor.ts	fonaco	todo	283			
 src/vs/editor/browser/viewParts/viewCursors/viewCursors.ts	fonaco	todo	417			

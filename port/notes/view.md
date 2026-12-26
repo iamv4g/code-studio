@@ -36,14 +36,25 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **`AccessibilitySupport.of` says what the environment has** when the application has turned the support for screen readers off, although one was found.
 - **The menus and the backgrounds of `editorView` are not part of the configuration**, see above.
 
+## A frame (`view.ts`)
+
+- **The parts are prepared while Flutter lays out,** once for each picture, and painted after that. Upstream asks the browser for a frame of its own. So a new size, a step of a smooth scroll and a scroll to the cursor are in the next picture, and not in the one after it.
+- **When the lines scroll while they are prepared, the parts are prepared again in the same frame,** up to three times. That happens when the cursor has to be seen and it was not known how wide its line is. Upstream shows the old place for one picture.
+- **Layers that change alone are painted alone:** the text with its background, and the scrollbars with the shadow. On macOS the engine draws the whole window again for each picture, also where nothing has changed, but it need not record what has not changed.
+- **Nothing runs at rest.** No timer and no frame is asked for when nothing changes. The scrollbars stop asking when they have faded.
+- **There is no `EditorRenderingCoordinator`.** It lets all editors read from the page before one of them writes to it. There is no page here.
+
 ## Scrolling (`base/browser/ui/scrollbar`)
 
 - **The logic is in `donaco`:** the size and place of the slider, when a scrollbar is seen, what a turn of the wheel does. It needs no screen. `fonaco` has what draws and hears the mouse.
 - **A trackpad counts as in VS Code:** Chromium takes 40 pixels of macOS for a notch and the editor scrolls 50 for a notch, so that the text moves by 1.25 times the way that the system says.
+- **After the fingers have left, the text goes on by our own computation.** Flutter's engine for macOS drops the events with which the system does that. `WheelScroller` uses the numbers of Flutter's own lists on macOS. Nobody has compared how that feels with VS Code yet. It stops at the end of the text and when something else scrolls.
+- **One decision for each movement of two fingers:** whether it scrolls the editor or what is around it is decided when it begins.
 - **A turn of the wheel that scrolls smoothly leaves a smooth scroll in the other direction alone.** Upstream fills in the present place for the direction that did not turn, so that a turn downwards ends a smooth scroll to the side where it is.
 - **Without room for its slider a scrollbar cannot be dragged.** Upstream divides by zero there or scrolls the wrong way.
 - **The arrows at the ends of a scrollbar are not ported.** The settings of VS Code do not have them; an application can ask for them, and they need the icons.
 - **A line whose surrounding begins exactly one pixel above the text is revealed too.** Upstream takes -1 for "do not scroll", so that it does nothing there. The smallest case: 21 empty lines of 20 pixels, an editor 82 pixels high, `setScrollTop(5)` and then `revealPosition` of line 3. Upstream stays at 5. With a height of 84 it scrolls to 0, as the port does for both. That is seen only as a line above that is cut off.
+- **The shadow below the upper edge is a gradient,** where upstream has a `box-shadow` of the same color and height.
 
 ## `package:donaco/view.dart`
 

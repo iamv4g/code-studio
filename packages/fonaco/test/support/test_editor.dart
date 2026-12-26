@@ -1,0 +1,167 @@
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui';
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/view.dart';
+import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
+import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/view/view_part.dart';
+
+import '../../../donaco/test/editor/test/browser/view_model/test_view_model.dart';
+import '../../../donaco/test/editor/test/common/modes/test_language_configuration_service.dart';
+import '../../../donaco/test/editor/test/common/test_text_model.dart';
+import '../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
+import 'test_font.dart';
+
+/// An editor without a window, whose frames come when a test asks for them.
+///
+/// Its lines are 24 pixels high, and its characters 12 wide.
+class TestEditor(
+  String text, {
+  EditorOptions? options,
+  double width = 400,
+  double height = 240,
+  EditorColorScheme type = .dark,
+  CharWidthReader readWidths = readCharWidths,
+}) {
+  final TextModel model = createTextModel(text);
+  final FontMeasurements _fonts = FontMeasurements(readWidths);
+  final _languages = TestLanguageConfigurationService();
+  final _themes = TestThemeService(DefaultColorTheme(colorRegistry, type));
+  final List<void Function()> _frames = [];
+  late final EditorConfiguration configuration;
+  late final ViewModel viewModel;
+  late final ViewContext context;
+  late final EditorView view;
+
+  /// The time in milliseconds, as the view reads it.
+  int now = 0;
+
+  this {
+    configuration = EditorConfiguration(
+      EditorOptions(
+        fontFamily: kTestFontFamily,
+        fontSize: 20,
+        lineHeight: 24,
+      ).updatedWith(options ?? EditorOptions()),
+      fontMeasurements: _fonts,
+      environment: EditorEnvironment(
+        width: width,
+        height: height,
+        pixelRatio: 2,
+      ),
+    );
+    viewModel = createTestViewModel(
+      model,
+      configuration,
+      languageConfigurationService: _languages,
+      themeService: _themes,
+      frames: _frames,
+    );
+    context = ViewContext(configuration, _themes.colorTheme, viewModel);
+    view = EditorView(
+      configuration,
+      _themes.colorTheme,
+      viewModel,
+      scheduleAtNextAnimationFrame: (callback) {
+        _frames.add(callback);
+        return toDisposable(() => _frames.remove(callback));
+      },
+      now: () => now,
+    );
+    // The view does not show the text yet, which tells how wide it is.
+    layout.maxLineWidth =
+        12.0 * model.getLinesContent().map((line) => line.length).reduce(max);
+  }
+
+  ViewLayout get layout => viewModel.viewLayout;
+
+  Size get size {
+    final (top: _, left: _, :width, :height) = layout.currentViewport;
+    return Size(width.toDouble(), height.toDouble());
+  }
+
+  /// Whether something wants to be called before the next frame.
+  bool get isWaitingForFrame => _frames.isNotEmpty;
+
+  /// Calls what waits for a frame, [milliseconds] later.
+  void nextFrame([int milliseconds = 16]) {
+    now += milliseconds;
+    for (final callback in _frames.toList()) {
+      if (_frames.remove(callback)) {
+        callback();
+      }
+    }
+  }
+
+  void changeTheme(EditorColorScheme type) =>
+      _themes.setTheme(DefaultColorTheme(colorRegistry, type));
+
+  /// What the view looks like after a frame, one pixel for each
+  /// logical one.
+  Future<TestPicture> draw() {
+    view.render();
+    final EditorEnvironment(:width, :height) = configuration.environment;
+    final size = Size(width, height);
+    return _picture(size, (canvas) {
+      for (final layer in [view.textLayer, view.scrollLayer]) {
+        layer.paint(canvas, size);
+      }
+    });
+  }
+
+  /// What only [part] of a view paints.
+  Future<TestPicture> drawPart(ViewPart part) {
+    final EditorEnvironment(:width, :height) = configuration.environment;
+    final size = Size(width, height);
+    return _picture(size, (canvas) => part.paint(canvas, size));
+  }
+
+  static Future<TestPicture> _picture(
+    Size size,
+    void Function(Canvas canvas) paint,
+  ) async {
+    final recorder = PictureRecorder();
+    paint(Canvas(recorder));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(size.width.ceil(), size.height.ceil());
+    picture.dispose();
+    final bytes = await image.toByteData();
+    final result = TestPicture(image.width, image.height, bytes!);
+    image.dispose();
+    return result;
+  }
+
+  void dispose() {
+    view.dispose();
+    viewModel.dispose();
+    model.dispose();
+    configuration.dispose();
+    _languages.dispose();
+    _themes.dispose();
+    _fonts.dispose();
+  }
+}
+
+class TestPicture(final int width, final int height, final ByteData _bytes) {
+  Color colorAt(int x, int y) {
+    final value = _bytes.getUint32((y * width + x) * 4);
+    return Color((value & 0xFF) << 24 | value >> 8);
+  }
+
+  /// The smallest box with everything in [area] that is drawn, or null.
+  Rect? inkIn(Rect area) {
+    Rect? result;
+    for (var y = area.top.toInt(); y < area.bottom && y < height; y++) {
+      for (var x = area.left.toInt(); x < area.right && x < width; x++) {
+        if (_bytes.getUint8((y * width + x) * 4 + 3) > 0) {
+          final pixel = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
+          result = result?.expandToInclude(pixel) ?? pixel;
+        }
+      }
+    }
+    return result;
+  }
+}
