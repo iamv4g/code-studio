@@ -98,6 +98,18 @@ void main() {
     }
   });
 
+  testInput('a letter over the same letter puts the cursor behind it', 'cafe', (
+    tester,
+    editor,
+    system,
+  ) async {
+    editor.viewModel.setSelections('test', const [Selection(1, 4, 1, 5)]);
+    await tester.pump();
+    await system.type('e');
+    await system.type('x');
+    expect(editor.model.getValue(), 'cafex');
+  });
+
   testInput('deletes and moves the cursor', 'abcdef', (
     tester,
     editor,

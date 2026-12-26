@@ -446,6 +446,16 @@ void main() {
       expect(system.isConnected, isFalse);
     });
 
+    testWidgets('has the commands of the present widget', (tester) async {
+      final system = TestSystem(tester);
+      final [first, second] = [_Commands(editor), _Commands(editor)];
+      await show(tester, input(commands: first));
+      await show(tester, input(commands: second));
+      await system.type('x');
+      expect(first.typed, isEmpty);
+      expect(second.typed, ['x']);
+    });
+
     testWidgets('of another node opens and closes the connection', (
       tester,
     ) async {
@@ -559,6 +569,16 @@ void main() {
       expect(focus.last, isFalse);
     });
   });
+}
+
+class _Commands(super.editor) extends TestCommands {
+  final List<String> typed = [];
+
+  @override
+  void type(String text) {
+    typed.add(text);
+    super.type(text);
+  }
 }
 
 class _ViewEvents extends ViewEventHandler {
