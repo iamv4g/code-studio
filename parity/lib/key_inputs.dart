@@ -18,6 +18,13 @@ const _emacsKeys = [
   'KeyA', 'KeyB', 'KeyD', 'KeyE', 'KeyF', 'KeyH', 'KeyN', 'KeyO', 'KeyP', //
 ];
 
+/// What is typed: with one key, or as an input method gives a text. All of it is
+/// in the font of the comparison.
+const _texts = [
+  'a', 'b', ' ', '.', '(', ')', '[', '{', '}', '"', "'", '\n', '\n', //
+  'é', 'ß', 'tiếng Việt', 'ở ',
+];
+
 T _oneOf<T>(Rng rng, List<T> values) => values[rng.below(values.length)];
 
 /// `ctrlCmd` is Cmd on macOS and Ctrl elsewhere, `winCtrl` the other of the two.
@@ -94,8 +101,8 @@ Map<String, Object?> _key(Rng rng, {required bool isMac}) {
   }
 }
 
-/// An editor of [createViewInput] with the focus, some selections and keys that
-/// are pressed.
+/// An editor of [createViewInput] with the focus, some selections, and keys and
+/// texts that are typed.
 Map<String, Object?> createKeyInput(Rng rng, {required bool isMac}) {
   final input = createViewInput(rng);
   // No selection may end between a letter and its accent.
@@ -122,7 +129,11 @@ Map<String, Object?> createKeyInput(Rng rng, {required bool isMac}) {
       for (var i = 0; i < 8; i++)
         {
           'keys': [
-            for (var n = 1 + rng.below(3); n > 0; n--) _key(rng, isMac: isMac),
+            for (var n = 1 + rng.below(3); n > 0; n--)
+              if (rng.below(3) == 0)
+                {'text': _oneOf(rng, _texts)}
+              else
+                _key(rng, isMac: isMac),
           ],
         },
     ],
