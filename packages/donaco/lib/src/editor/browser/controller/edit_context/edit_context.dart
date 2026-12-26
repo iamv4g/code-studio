@@ -250,13 +250,19 @@ class EditContext(
     if (operatingSystem != .linux || start != 0 || end != 0 || length <= 0) {
       return null;
     }
-    final states = _statesOf(oldText).toList();
-    final present = states.firstOrNull;
+    final states = <TextInputState>[];
+    for (final state in _statesOf(oldText)) {
+      states.add(state);
+      if (_restore(change, state) != null) {
+        // It was typed there, so the states before say nothing about it.
+        break;
+      }
+    }
     if (change.isMove &&
-        // Only a cursor behind the text can have deleted all of it. Of a longer
-        // text it could also have been at the begin.
-        (present == null ||
-            present.selectionEnd != oldText.length ||
+        // Only a cursor behind the text can have deleted all of it, and is at the
+        // begin then. Of a longer text it could also have been there before.
+        (cursor != 0 ||
+            states.firstOrNull?.selectionEnd != oldText.length ||
             _isLong(oldText) &&
                 states.any((state) => state.selectionEnd == 0))) {
       return null;

@@ -687,6 +687,62 @@ void main() {
       expect(editor.value, 'ax');
     });
 
+    for (final line in ['abc def', 'a']) {
+      testInput('is a move to where the cursor is behind "$line"', line, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.position = Position(1, line.length + 1);
+        context
+          ..update()
+          // The engine sends it when a composition ends.
+          ..apply(system.move(line.length))
+          ..apply(system.type('x'));
+        expect(editor.value, '${line}x');
+      });
+    }
+
+    for (final (line, before, now, word, value) in const [
+      ('abc def', 8, 1, 'abc', 'abcabc def'),
+      ('abcd', 3, 1, 'ad', 'adabcd'),
+    ]) {
+      testInput('is the word "$word" at the begin of "$line"', line, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        for (final column in [before, now]) {
+          editor.position = Position(1, column);
+          context.update();
+        }
+        context.apply(system.type(word));
+        expect(editor.value, value);
+      });
+    }
+
+    testInput('deletes late, and not next to the cursor', 'abcde', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 2);
+      context.update();
+      final change = tell(system, (
+        text: 'abde',
+        selectionStart: 1,
+        selectionEnd: 1,
+      ));
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'abde');
+    });
+
     testInput('is no deletion when nothing has changed', 'abc', (
       editor,
       context,
