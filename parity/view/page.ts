@@ -198,6 +198,11 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 		// see port/notes/view.md.
 		return request.fulfillContentText(position, null, { mightBeForeignElement: true, injectedText });
 	}
+	if (request.mouseContentHorizontalOffset === context.getLineWidth(position.lineNumber)) {
+		// Exactly at the end of the text. VS Code calls it empty too, but for the row of
+		// pixels below the last line.
+		return request.fulfillContentEmpty(new Position(position.lineNumber, context._context.viewModel.getLineMaxColumn(position.lineNumber)));
+	}
 	return createFromHit.call(this, context, request, span, position, injectedText);
 };
 
