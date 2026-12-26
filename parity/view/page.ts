@@ -15,7 +15,9 @@ import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperatio
 import { IStandaloneCodeEditor } from '../../upstream/src/vs/editor/standalone/browser/standaloneCodeEditor.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
+import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
+import { deleteLines, recompute } from '../upstream/linesLayout.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 
 interface Step {
@@ -197,6 +199,29 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 		return request.fulfillContentText(position, null, { mightBeForeignElement: true, injectedText });
 	}
 	return createFromHit.call(this, context, request, span, position, injectedText);
+};
+
+// VS Code gives some lines a wrong height after a deletion or when they have several
+// decorations with one, see port/notes/view_model.md. The scenario linesLayout corrects
+// it in the same way.
+const { onLinesDeleted, changeLineHeights } = LinesLayout.prototype;
+let isDeleting = false;
+LinesLayout.prototype.onLinesDeleted = function (from, to) {
+	if (isDeleting) {
+		onLinesDeleted.call(this, from, to);
+		return;
+	}
+	isDeleting = true;
+	try {
+		deleteLines(this, from, to);
+	} finally {
+		isDeleting = false;
+	}
+};
+LinesLayout.prototype.changeLineHeights = function (callback) {
+	const hasChanged = changeLineHeights.call(this, callback);
+	recompute(this);
+	return hasChanged;
 };
 
 // VS Code counts the last line as high as the others. In the row of pixels at the end
