@@ -35,16 +35,19 @@ void main() {
   for (final unit in units) {
     counts[unit.status] = counts[unit.status]! + 1;
     void report(String problem) => problems.add('${unit.upstream}: $problem');
+    for (final path in unit.missingFiles((path) => File(path).existsSync())) {
+      report('no file "$path"');
+    }
     switch (unit.status) {
       case UnitStatus.todo:
         break;
       case UnitStatus.skip:
         if (unit.note.isEmpty) report('a skipped unit needs a reason');
       case UnitStatus.partial:
-        if (!File(unit.dart).existsSync()) report('no file "${unit.dart}"');
+        if (unit.dart.isEmpty) report('a partial unit needs its Dart file');
         if (unit.note.isEmpty) report('a partial unit must name what is open');
       case UnitStatus.verified:
-        if (!File(unit.dart).existsSync()) report('no file "${unit.dart}"');
+        if (unit.dart.isEmpty) report('a verified unit needs its Dart file');
         if (unit.testPaths.isEmpty) report('a verified unit needs a test');
         for (final path in unit.testPaths) {
           if (!tests.complete.contains(path)) report('$path is not complete');
