@@ -312,6 +312,49 @@ void main() {
       });
     });
 
+    test('tries again 5 seconds after the first font without a width', () {
+      withTime((elapse) {
+        final fontMeasurements = store.add(FontMeasurements(_reader({'n': 0})));
+        var changes = 0;
+        store.add(fontMeasurements.onDidChange.listen((_) => changes++));
+        fontMeasurements.readFontInfo(_font);
+        elapse(4000);
+        fontMeasurements.readFontInfo(_fontWith(fontSize: 15));
+        elapse(1000);
+        expect(changes, 1);
+      });
+    });
+
+    test('measures a restored font again, also one that was not saved', () {
+      withTime((elapse) {
+        final widths = <String, double>{};
+        final fontMeasurements = store.add(FontMeasurements(_reader(widths)));
+        final font = fontMeasurements.readFontInfo(_font);
+        expect(font.isTrusted, true);
+        fontMeasurements
+          ..clearAllFontInfos()
+          ..restoreFontInfos([font]);
+        expect(fontMeasurements.measuredFontInfos, isNull);
+        final restored = fontMeasurements.readFontInfo(_font);
+        expect(restored, font.untrusted());
+        expect(restored, isNot(font));
+
+        widths['n'] = 9;
+        elapse(5000);
+        expect(
+          fontMeasurements.readFontInfo(_font).typicalHalfwidthCharacterWidth,
+          9,
+        );
+      });
+    });
+
+    test('finds a font also by one that was measured', () {
+      final fontMeasurements = store.add(FontMeasurements(_reader()));
+      final font = fontMeasurements.readFontInfo(_font);
+      expect(fontMeasurements.readFontInfo(font), same(font));
+      expect(fontMeasurements.measuredFontInfos, [font]);
+    });
+
     test('measures a font once, until the fonts are cleared', () {
       var reads = 0;
       final fontMeasurements = store.add(

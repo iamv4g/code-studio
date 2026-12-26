@@ -70,20 +70,22 @@ class Configuration extends EditorConfiguration {
 
 	constructor(input: Input) {
 		enter(input.environment);
-		super(input.simple, undefined as any, input.settings, null, undefined, accessibility);
+		super(input.simple, undefined as any, { ...input.settings, dimension: input.environment }, null, undefined, accessibility);
 		this._environment = input.environment;
 	}
 
 	set environment(value: Environment) {
 		enter(value);
 		this._environment = value;
+		// Tells of the change itself if the size is another one.
+		this.observeContainer(value);
 		(this as any)._recomputeOptions();
 	}
 
 	protected override _readEnvConfiguration(): IEnvConfiguration {
 		const environment = this._environment ?? current;
 		return {
-			...super._readEnvConfiguration(), outerWidth: environment.width, outerHeight: environment.height,
+			...super._readEnvConfiguration(),
 			pixelRatio: environment.pixelRatio, emptySelectionClipboard: environment.clipboard,
 		};
 	}

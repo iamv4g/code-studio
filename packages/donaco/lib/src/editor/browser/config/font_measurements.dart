@@ -53,7 +53,7 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
   /// again later, since another font may have been installed.
   void restoreFontInfos(List<FontInfo> fonts) {
     for (final font in fonts) {
-      _cache[font.toBare()] = font;
+      _cache[font.toBare()] = font.untrusted();
       _hasRestored = true;
       _scheduleEviction();
     }
@@ -65,7 +65,10 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
     }
   }
 
-  FontInfo readFontInfo(BareFontInfo font) => _cache[font] ??= _read(font);
+  FontInfo readFontInfo(BareFontInfo font) {
+    final bare = font is FontInfo ? font.toBare() : font;
+    return _cache[bare] ??= _read(bare);
+  }
 
   FontInfo _read(BareFontInfo font) {
     _hasMeasured = true;
@@ -77,24 +80,7 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
       return measured;
     }
     _scheduleEviction();
-    return FontInfo.measured(
-      font,
-      isMonospace: measured.isMonospace,
-      typicalHalfwidthCharacterWidth: math.max(
-        measured.typicalHalfwidthCharacterWidth,
-        5,
-      ),
-      typicalFullwidthCharacterWidth: math.max(
-        measured.typicalFullwidthCharacterWidth,
-        5,
-      ),
-      canUseHalfwidthRightwardsArrow: measured.canUseHalfwidthRightwardsArrow,
-      spaceWidth: math.max(measured.spaceWidth, 5),
-      middotWidth: math.max(measured.middotWidth, 5),
-      wsmiddotWidth: math.max(measured.wsmiddotWidth, 5),
-      maxDigitWidth: math.max(measured.maxDigitWidth, 5),
-      isTrusted: false,
-    );
+    return measured.untrusted(minimumWidth: 5);
   }
 
   FontInfo _measure(BareFontInfo font) {

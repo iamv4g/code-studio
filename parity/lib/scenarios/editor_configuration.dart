@@ -201,7 +201,8 @@ double _width(Rng rng) =>
     rng.below(20) == 0 ? 1 / 16 : (1024 + rng.below(2048)) / 4096;
 
 Map<String, Object?> _environment(Rng rng) => {
-  'width': 200 + rng.below(3000) / 2,
+  // Upstream takes at least 5 pixels.
+  'width': rng.below(20) == 0 ? rng.below(12) / 2 : 200 + rng.below(3000) / 2,
   'height': 100 + rng.below(1500) / 2,
   'pixelRatio': const [1, 1.5, 2][rng.below(3)],
   'detected': rng.below(3),
@@ -235,17 +236,16 @@ const _wrong = <Object?>[
 Object? _oneOf(Rng rng, List<Object?> values) =>
     values[rng.below(values.length)];
 
-/// Settings that are never something else than an object here. For the first
-/// three upstream throws if it has to write a part into something else. For
-/// `true` of the hover it uses the same object each time, and the updates of one
-/// input change it for the next; `parameterHints` is left out for this reason. It
-/// throws if an update sets `unicodeHighlight` to null.
-const _keepsParts = {
-  'experimental',
-  'stickyScroll',
-  'minimap',
-  'hover',
-  'unicodeHighlight',
+/// Whether upstream does something wrong with [value], see `port/notes/view.md`.
+/// It throws if it has to write a part of the sticky scroll into something else
+/// than an object, and if an update sets `unicodeHighlight` to null. For a hover
+/// of `true` or `false` it uses the same object each time, and the updates of one
+/// input change it for the next; `parameterHints` is left out for this reason.
+bool _isFault(String name, Object? value) => switch ((name, value)) {
+  ('stickyScroll', _) ||
+  ('hover', bool()) ||
+  ('unicodeHighlight', null) => true,
+  _ => false,
 };
 
 /// Gives a value to [share] of eight settings.
@@ -325,9 +325,11 @@ Map<String, Object?> _settings(Rng rng, int share) {
   return {
     for (final MapEntry(key: name, :value) in values.entries)
       if (rng.below(8) < share)
-        name: !_keepsParts.contains(name) && rng.below(10) == 0
-            ? _oneOf(rng, _wrong)
-            : value(),
+        name: switch (_oneOf(rng, _wrong)) {
+          final wrong when rng.below(10) == 0 && !_isFault(name, wrong) =>
+            wrong,
+          _ => value(),
+        },
     // Upstream throws if it has to write into something else.
     if (rng.below(4) == 0) ...{
       'guides': parts({'indentation': boolean}),

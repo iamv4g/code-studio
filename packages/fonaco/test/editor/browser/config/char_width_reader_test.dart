@@ -77,10 +77,10 @@ void main() {
         family: 'A, "B C"',
         weight: '350',
         ligatures: const EditorFontLigatures(
-          "'ss01', \"calt\" off, 'cv02' 3 , 'liga' on, 'toolong', 'cv03' x",
+          "'ss01', \"calt\" OFF, 'cv02' 3 , 'liga' on,'cv03'+2",
         ),
         variations: const EditorFontVariations(
-          "'wght' 350, 'wdth' 87.5, 'slnt' -10, 'none'",
+          "'wght' 3.5e2, 'wdth' 87.5, 'slnt' -10,'opsz'.5",
         ),
         letterSpacing: 0.5,
       ).toTextStyle(color: const Color(0xff112233)),
@@ -97,12 +97,13 @@ void main() {
           FontFeature('calt', 0),
           FontFeature('cv02', 3),
           FontFeature('liga'),
-          FontFeature('cv03'),
+          FontFeature('cv03', 2),
         ],
         fontVariations: const [
           FontVariation('wght', 350),
           FontVariation('wdth', 87.5),
           FontVariation('slnt', -10),
+          FontVariation('opsz', 0.5),
         ],
       ),
     );
@@ -125,6 +126,35 @@ void main() {
           fontFeatures: const [FontFeature('liga', 0), FontFeature('calt', 0)],
           fontVariations: const [],
         ),
+      );
+    }
+  });
+
+  test('a list with something wrong in it counts as empty, as in CSS', () {
+    for (final settings in [
+      "'liga', 'toolong'",
+      "'liga', 'cv03' x",
+      "'liga' -1",
+      "'liga' 1.5",
+      "'liga',",
+      "'liga' 'calt'",
+      ", 'liga'",
+      "'liga\"",
+      'liga',
+      'normal',
+      '',
+    ]) {
+      expect(
+        _font(ligatures: EditorFontLigatures(settings)).toTextStyle(),
+        _font(ligatures: const EditorFontLigatures('normal')).toTextStyle(),
+        reason: settings,
+      );
+    }
+    for (final settings in ["'wght'", "'wght' on", "'wght' 1.", "'wght' 1e"]) {
+      expect(
+        _font(variations: EditorFontVariations(settings)).toTextStyle(),
+        _font().toTextStyle(),
+        reason: settings,
       );
     }
   });

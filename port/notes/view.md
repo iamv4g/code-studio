@@ -26,9 +26,11 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **Settings of earlier versions get their new names in `EditorOptions.fromJson`**, so that no caller can forget it. `migrateOptions` gives a new map. Upstream changes the one that it gets, and has three faults here that the port does not have:
   - For `hover: true` and `parameterHints: true` it puts the same object into the settings of every editor. `updateOptions({hover: {enabled: 'off'}})` in one of them then turns the hover off in each editor that gets `hover: true` later.
   - It throws if a new setting has to go into something that is no object, as in `{renderIndentGuides: true, guides: true}`.
-  - It throws if an update sets `unicodeHighlight` to null after it had a value.
+  - It throws if an update sets `unicodeHighlight` to null.
 - **`tabFocus` and `editorZoom` tell only of a change.** Upstream's `TabFocus` also tells of the same value again, after which nothing changes.
 - **`fontFamily` stays a text as in CSS**, as in the settings of VS Code. `BareFontInfo.fontFamilies` has its names for a view, followed by those of the default, as upstream adds them.
 - **`fontLigatures` and `fontVariations` have their own types**, since both are texts with some fixed values.
+- **A list of `fontLigatures` or `fontVariations` with something wrong in it counts as empty,** as a browser drops such a declaration.
+- **`IEditorConfiguration` has what the view model, the layout and the parts of the view need.** The rest of upstream's interface is in `EditorConfiguration`, for the editor and its view, which make it: `rawOptions`, `updateOptions`, `environment`, `isSimpleWidget`, `isDominatedByLongLines`, `reservedHeight` and `glyphMarginDecorationLaneCount`. Upstream's `view.ts` sets the last one through the context of the view.
 - **`AccessibilitySupport.of` says what the environment has** when the application has turned the support for screen readers off, although one was found.
 - **The menus and the backgrounds of `editorView` are not part of the configuration**, see above.

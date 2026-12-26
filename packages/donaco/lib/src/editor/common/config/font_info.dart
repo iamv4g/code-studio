@@ -176,6 +176,24 @@ class const FontInfo({
          isTrusted: isTrusted,
        );
 
+  /// This font for a short time, until it can be measured again. No character is
+  /// narrower than [minimumWidth].
+  FontInfo untrusted({double minimumWidth = 0}) {
+    double atLeast(double width) => math.max(width, minimumWidth);
+    return FontInfo.measured(
+      this,
+      isMonospace: isMonospace,
+      typicalHalfwidthCharacterWidth: atLeast(typicalHalfwidthCharacterWidth),
+      typicalFullwidthCharacterWidth: atLeast(typicalFullwidthCharacterWidth),
+      canUseHalfwidthRightwardsArrow: canUseHalfwidthRightwardsArrow,
+      spaceWidth: atLeast(spaceWidth),
+      middotWidth: atLeast(middotWidth),
+      wsmiddotWidth: atLeast(wsmiddotWidth),
+      maxDigitWidth: atLeast(maxDigitWidth),
+      isTrusted: false,
+    );
+  }
+
   /// Reads what [toJson] gave, or null if another version wrote it or something
   /// is missing. The font [isTrusted] no more, since another one may have been
   /// installed in the meantime.

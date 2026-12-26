@@ -32,8 +32,8 @@ extension FontStyleOf on BareFontInfo {
   };
 
   List<FontFeature> get _features => [
-    for (final match in _feature.allMatches(fontFeatureSettings))
-      FontFeature(match[2]!, switch (match[3]) {
+    for (final match in _readList(_feature, fontFeatureSettings))
+      FontFeature(match[2]!, switch (match[3]?.toLowerCase()) {
         null || 'on' => 1,
         'off' => 0,
         final value => int.parse(value),
@@ -41,15 +41,32 @@ extension FontStyleOf on BareFontInfo {
   ];
 
   List<FontVariation> get _variations => [
-    for (final match in _variation.allMatches(fontVariationSettings))
+    for (final match in _readList(_variation, fontVariationSettings))
       FontVariation(match[2]!, double.parse(match[3]!)),
   ];
 }
 
 // A name has four characters, which Flutter requires too.
 final _feature = RegExp(
-  r'''(["'])([\x20-\x7e]{4})\1(?:\s*(on|off|\d{1,9})\b)?''',
+  r'''\s*(["'])([\x20-\x7e]{4})\1(?:\s*(on|off|\+?\d{1,9}))?\s*(,|$)''',
+  caseSensitive: false,
 );
 final _variation = RegExp(
-  r'''(["'])([\x20-\x7e]{4})\1\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))''',
+  r'''\s*(["'])([\x20-\x7e]{4})\1\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)\s*(,|$)''',
+  caseSensitive: false,
 );
+
+/// The items of a list as in CSS, where one that is wrong makes all of it void.
+List<Match> _readList(RegExp item, String settings) {
+  final items = <Match>[];
+  var start = 0;
+  do {
+    final match = item.matchAsPrefix(settings, start);
+    if (match == null) {
+      return const [];
+    }
+    items.add(match);
+    start = match.end;
+  } while (items.last[4] == ',');
+  return items;
+}

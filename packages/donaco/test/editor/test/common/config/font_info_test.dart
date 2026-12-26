@@ -112,11 +112,14 @@ void main() {
       ('', []),
       (' , ""', []),
     ]) {
-      expect(create(options: EditorOptions(fontFamily: family)).fontFamilies, {
-        ...expected,
-        'Droid Sans Mono',
-        'monospace',
-      }, reason: family);
+      expect(
+        create(options: EditorOptions(fontFamily: family)).fontFamilies,
+        // Each once, in this order.
+        [
+          ...{...expected, 'Droid Sans Mono', 'monospace'},
+        ],
+        reason: family,
+      );
     }
     operatingSystem = .macintosh;
     expect(create().fontFamilies, [

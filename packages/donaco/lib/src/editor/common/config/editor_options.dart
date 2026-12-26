@@ -475,7 +475,8 @@ enum EditorHoverEnabled {
   on,
   off,
 
-  /// Only while the key is held that adds a cursor with a click.
+  /// Only while a key is held: Alt, or Ctrl or Command if a click with Alt adds a
+  /// cursor.
   onKeyboardModifier,
 }
 
@@ -495,7 +496,8 @@ class const EditorHoverOptions({
   /// Whether it is shown above the line, if there is room.
   final bool above = true,
 
-  /// Whether a line that is too long for its tokens has a hover that says so.
+  /// Whether a line that is too long for its tokens, or to be drawn to its end,
+  /// has a hover that says so.
   final bool showLongLineWarning = true,
 }) extends _Parts {
   static const _defaults = EditorHoverOptions();
@@ -832,10 +834,6 @@ enum EditorOption<T> {
     _EnumOption(.mouseover, ShowFoldingControls.values),
   ),
   smoothScrolling<bool>(_BoolOption(false)),
-
-  /// Whether Tab goes to the next part of the application instead of being
-  /// typed. Upstream also has a command for it, for all editors at once, which
-  /// here is left to the application.
 
   /// Whether the Tab key moves the focus and does not insert a tab. Without a
   /// setting it does what all editors do.

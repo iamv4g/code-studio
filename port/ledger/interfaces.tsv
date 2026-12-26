@@ -100,7 +100,7 @@ src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omi
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
 src/vs/editor/common/commands/shiftCommand.ts	IShiftCommandOpts	merged	ShiftCommand	Named parameters of the constructor.
-src/vs/editor/common/config/editorConfiguration.ts	IEditorConfiguration	contract	IEditorConfiguration	The view gives the one that measures its fonts and its size, and tests give another.
+src/vs/editor/common/config/editorConfiguration.ts	IEditorConfiguration	contract	IEditorConfiguration	The view gives the one that measures its fonts and its size, and tests give another. It has what the files in common need; the rest is in the class EditorConfiguration, see port/notes/view.md.
 src/vs/editor/common/config/editorConfiguration.ts	IEditorViewBackgrounds	omitted		Only for the experimental renderer editorView of the browser.
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfo	value	EditorLayoutInfo	
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfoComputerEnv	merged	EnvironmentalOptions	EditorLayoutInfo.compute takes the whole environment, of which upstream copies these members.
