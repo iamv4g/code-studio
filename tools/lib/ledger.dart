@@ -57,6 +57,13 @@ class Unit {
 
   List<String> get testPaths =>
       tests.split(';').where((path) => path.isNotEmpty).toList();
+
+  /// The files that this row names and [exists] does not find, whatever its
+  /// status: a wrong separator between two tests shows here too.
+  List<String> missingFiles(bool Function(String path) exists) => [
+    for (final path in [if (dart.isNotEmpty) dart, ...testPaths])
+      if (!exists(path)) path,
+  ];
 }
 
 const _header = 'upstream\tpackage\tstatus\tlines\tdart\ttests\tnote';

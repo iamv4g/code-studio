@@ -19,6 +19,25 @@ void main() {
     expect(formatUnits(units), content);
   });
 
+  test('names the files of a unit that do not exist', () {
+    Unit unit(String tests) => Unit(
+      upstream: 'a.ts',
+      package: 'donaco',
+      status: UnitStatus.partial,
+      dart: 'a.dart',
+      tests: tests,
+    );
+    const files = {'a.dart', 'a_test.dart', 'b_test.dart'};
+    expect(
+      unit('a_test.dart;b_test.dart').missingFiles(files.contains),
+      isEmpty,
+    );
+    expect(unit('a_test.dart,b_test.dart').missingFiles(files.contains), [
+      'a_test.dart,b_test.dart',
+    ]);
+    expect(unit('').missingFiles((_) => false), ['a.dart']);
+  });
+
   test('a new unit starts as todo unless it is out of scope', () {
     final model = defaultUnit('src/vs/editor/common/model/textModel.ts');
     expect(model.status, UnitStatus.todo);
