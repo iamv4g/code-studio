@@ -110,10 +110,10 @@ class TestSystem(final WidgetTester _tester) {
 
 /// Types into a [TestEditor].
 class TestCommands(final TestEditor _editor) implements ICommandDelegate {
-  static const _kSource = 'keyboard';
+  static const _source = 'keyboard';
 
   @override
-  void type(String text) => _editor.viewModel.type(text, _kSource);
+  void type(String text) => _editor.viewModel.type(text, _source);
 
   @override
   void compositionType(
@@ -126,14 +126,14 @@ class TestCommands(final TestEditor _editor) implements ICommandDelegate {
     replacePrevCharCount: replacePrevCharCount,
     replaceNextCharCount: replaceNextCharCount,
     positionDelta: positionDelta,
-    source: _kSource,
+    source: _source,
   );
 
   @override
   void startComposition() => _editor.viewModel.startComposition();
 
   @override
-  void endComposition() => _editor.viewModel.endComposition(_kSource);
+  void endComposition() => _editor.viewModel.endComposition(_source);
 
   @override
   void paste(
@@ -147,11 +147,11 @@ class TestCommands(final TestEditor _editor) implements ICommandDelegate {
     pasteOnNewLine: pasteOnNewLine,
     multicursorText: multicursorText,
     isBlock: isBlock,
-    source: _kSource,
+    source: _source,
   );
 
   @override
-  void cut() => _editor.viewModel.cut(_kSource);
+  void cut() => _editor.viewModel.cut(_source);
 }
 
 /// Gives the keyboard to [editor], which nothing else shows.
