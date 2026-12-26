@@ -723,7 +723,7 @@ Before, each line asked three times whether the text is short enough for a tree,
 | 10000 lines: type among 1000 decorations and read 50 lines | 0.70 | 0.69 | 0.54 | 0.52 |
 | 10000 lines: type among all decorations and read 50 lines | 0.68 | 0.68 | 0.53 | 0.52 |
 
-To type in the tree alone takes 4% longer on the web, 5 ns for each edit: a node near the edit has to go to its options. With 100 decorations it is the same.
+To type in the tree alone takes 4% longer on the web, 11 ns for each edit with 30000 decorations and 6 ns with 100: a node near the edit has to go to its options. Typing in the text model does not show it.
 
 **Many decorations in one pass.** Since 2026-12-26 `deltaDecorations` changes the trees at the end and in one pass, when at least 100 decorations go and come and at least 3 for each one that stays, see [model.md](model.md). One that is replaced counts twice. "Find a text and mark the matches" of `user_actions`, 3 runs on 2026-12-26, load 5 to 9, before and after in turn, as times of upstream:
 
