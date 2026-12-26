@@ -78,7 +78,8 @@ Future<void> main(List<String> arguments) async {
   ]);
   await _run(
     'flutter',
-    ['test', '--no-pub', 'test/comparison'],
+    // One test answers all inputs, and would have 10 minutes for any number.
+    ['test', '--no-pub', '--ignore-timeouts', 'test/comparison'],
     directory: 'packages/fonaco',
     environment: {
       'VIEW_INPUTS': inputsFile.absolute.path,
