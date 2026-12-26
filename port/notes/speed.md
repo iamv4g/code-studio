@@ -104,20 +104,20 @@ On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
 
 | | Upstream, Node | Port, VM | Port, web | VM | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 files of 1 line: all lines have tokens | 2.41 | 1.18 | 1.79 | 0.49 | 0.74 |
-| 100 files of 1 line: after typing | 4.03 | 2.58 | 3.72 | 0.64 | 0.92 |
-| 10 files of 100 lines: all lines have tokens | 1.13 | 0.57 | 0.89 | 0.50 | 0.79 |
-| 10 files of 100 lines: after typing | 2.06 | 1.17 | 1.63 | 0.57 | 0.79 |
-| 1000 lines: all lines have tokens | 0.57 | 0.36 | 0.46 | 0.63 | 0.80 |
-| 1000 lines: after typing | 1.08 | 0.94 | 1.01 | 0.87 | 0.94 |
-| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 19.7 | 22.8 | 0.72 | 0.84 |
-| 100000 lines, 3 MB: all lines have tokens | 45.3 | 29.5 | 34.8 | 0.65 | 0.77 |
-| 100000 lines, 3 MB: decorations | 47.9 | 32.3 | 37.7 | 0.68 | 0.79 |
-| 100000 lines, 3 MB: after typing | 49.5 | 34.3 | 39.9 | 0.69 | 0.81 |
-| 100000 lines with Vietnamese: all lines have tokens | 48.0 | 32.2 | 37.5 | 0.67 | 0.78 |
+| 100 files of 1 line: all lines have tokens | 2.41 | 1.17 | 1.79 | 0.49 | 0.74 |
+| 100 files of 1 line: after typing | 4.03 | 2.57 | 3.67 | 0.64 | 0.91 |
+| 10 files of 100 lines: all lines have tokens | 1.12 | 0.54 | 0.89 | 0.48 | 0.79 |
+| 10 files of 100 lines: after typing | 2.02 | 1.14 | 1.60 | 0.57 | 0.79 |
+| 1000 lines: all lines have tokens | 0.58 | 0.32 | 0.45 | 0.55 | 0.77 |
+| 1000 lines: after typing | 1.11 | 0.90 | 0.98 | 0.81 | 0.89 |
+| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 17.4 | 21.8 | 0.64 | 0.80 |
+| 100000 lines, 3 MB: all lines have tokens | 44.9 | 27.3 | 31.5 | 0.61 | 0.70 |
+| 100000 lines, 3 MB: decorations | 47.8 | 30.1 | 34.5 | 0.63 | 0.72 |
+| 100000 lines, 3 MB: after typing | 49.5 | 32.0 | 36.6 | 0.65 | 0.74 |
+| 100000 lines with Vietnamese: all lines have tokens | 47.6 | 30.0 | 34.2 | 0.63 | 0.72 |
 | 250000 lines, 10 MB: opened, with the start shown | 11.0 | 11.0 | 11.1 | 1.00 | 1.01 |
 | 250000 lines, 10 MB: all lines have tokens | 54.6 | 34.6 | 34.8 | 0.63 | 0.64 |
-| 250000 lines, 10 MB: after typing | 57.8 | 39.1 | 39.8 | 0.68 | 0.69 |
+| 250000 lines, 10 MB: after typing | 57.8 | 39.1 | 39.4 | 0.68 | 0.68 |
 
 **Why the port took more on the web until then.** With all tokens it took 54.9 MB for 100000 lines, 1.22 times as much as upstream, and 83.1 MB for the file of 10 MB, 1.52 times. Each line had a `Uint32List` with its tokens. V8 takes 104 bytes for such a list and 96 for the buffer behind it, also when the numbers need less than that; upstream keeps only the buffer. Now the tokens of all lines are in blocks, see [tokens.md](tokens.md). The tokens alone of 100000 lines, in MB, counted in snapshots of the heap and with the brackets left out:
 
@@ -127,7 +127,28 @@ On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
 | only a buffer for each line, as upstream | 17.7 | 14.6 | 19.2 |
 | blocks for all lines | 17.7 | 9.9 | 10.1 |
 
-The brackets alone take 23.9 MB in upstream, 16.4 on the VM and 19.6 on the web.
+The brackets alone took 23.9 MB in upstream, 16.4 on the VM and 19.6 on the web, before their nodes got lighter.
+
+**A list node of the brackets** takes 80 bytes on the web, as in upstream, and 64 on the VM, 88 and 80 before. A file of 100000 lines has 140000 of them, so that it takes 1.1 MB less on the web and 2.2 on the VM. A list that must not change has a class of its own, as in upstream, in place of a field in each. Do not put this mark and the height into one number instead: the bytes are the same, but on the VM "parse after typing" then took 11 to 13% longer.
+
+V8 keeps the length of a node as an object of 16 bytes when it is a number from 2^31 on, that is from 32 lines on, and once it has seen one in a class, in all new nodes of the class. In the rows with all tokens and after, the nodes of the first file were made before that, by chance: 2.1 MB of what the web takes less than upstream there with 100000 lines is not from the change of the nodes.
+
+**A step of undo** takes 104 bytes less on the web, 799 and not 903 with what an edit leaves in the text. A closed step keeps the buffer of its bytes, as upstream, and not the `Uint8Array` beside it. On the VM a `Uint8List` has its bytes inside.
+
+Both together, in times of upstream, 5 runs before and after in turn on an Apple M1, those of `bracket_pairs` 9:
+
+| | AOT before | AOT | Web before | Web |
+|---|---:|---:|---:|---:|
+| 100 lines: parse after typing | 0.82 | 0.83 | 0.87 | 0.86 |
+| 10000 lines: parse after typing | 0.77 | 0.78 | 0.90 | 0.95 |
+| 100000 lines: open and show the start | 0.73 | 0.73 | 0.90 | 0.92 |
+| 100000 lines: get all tokens and the brackets | 0.92 | 0.92 | 0.99 | 0.99 |
+| 100000 lines: type a letter | 0.34 | 0.34 | 0.62 | 0.62 |
+| 100000 lines: Enter and a letter | 0.13 | 0.13 | 0.21 | 0.21 |
+| 100000 lines: delete a character | 0.43 | 0.43 | 0.84 | 0.85 |
+| 100000 lines: undo and redo a step | 0.19 | 0.19 | 0.38 | 0.39 |
+
+On the web to delete a character takes 45.5 µs before and 46.0 after, and a step of undo 45.1 and 45.9. The runs do not overlap, so that this is no noise: 1 to 2% for less memory, which nobody feels. Which part comes from the nodes and which from the step of undo was not measured. The runs of "10000 lines: parse after typing" there lie from 6.0 to 6.6 µs on both sides.
 
 **A decoration** takes 293 bytes on the web, 514 before, and 281 on the VM, 314 before. Upstream takes 292 or 366: V8 keeps five numbers of a node as objects of their own in some runs, and in others none. On the VM only the fields of the node count, about 32 bytes at 11 sizes from 300 to 200000. On the web these were three things, counted for 10000 decorations in snapshots of the heap:
 
