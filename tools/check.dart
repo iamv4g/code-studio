@@ -1,9 +1,9 @@
 /// Runs the fast checks of CI. A change to a port also needs the gates in
 /// `port/README.md`.
 ///
-/// Usage: dart run tools/check.dart [static|vm|web]
+/// Usage: dart run tools/check.dart [static|vm|web|flutter]
 ///
-/// Without an argument it runs all three groups.
+/// Without an argument it runs all groups.
 library;
 
 import 'dart:io';
@@ -57,6 +57,18 @@ const _groups = <String, List<_Step>>{
       name: 'donaco on Chrome',
       directory: 'packages/donaco',
       command: ['dart', 'test', '--platform=chrome'],
+    ),
+  ],
+  'flutter': [
+    (
+      name: 'fonaco',
+      directory: 'packages/fonaco',
+      command: ['flutter', 'test', '--no-pub'],
+    ),
+    (
+      name: 'fonaco on Chrome',
+      directory: 'packages/fonaco',
+      command: ['flutter', 'test', '--no-pub', '--platform=chrome'],
     ),
   ],
 };

@@ -59,6 +59,72 @@ jobs:
       - run: dart run tools/fetch_upstream.dart
       - run: dart run tools/check.dart ${{ matrix.platform }}
 
+  fonaco:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart run tools/check.dart flutter
+
+  # Whether the change concerns what runs on macOS. There are few of these
+  # runners and they are slow, so that other changes do not wait for one. The
+  # change is the difference to the first parent of the merge commit, as in
+  # `fault-plan`. A push to `main` always runs it, so that each `main` has a
+  # result.
+  macos-plan:
+    name: macOS plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      wanted: ${{ steps.plan.outputs.wanted }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Plan
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          wanted=true
+          if [[ "$EVENT" == pull_request ]]; then
+            # Only a merge commit has a second parent.
+            git rev-parse --verify 'HEAD^2'
+            changed=$(git diff --name-only 'HEAD^1' HEAD -- \
+              packages/fonaco packages/donaco pubspec.yaml pubspec.lock \
+              tools/check.dart .github/workflows/ci.yml)
+            if [[ -z "$changed" ]]; then wanted=false; fi
+          fi
+          echo "wanted=$wanted" | tee -a "$GITHUB_OUTPUT"
+
+  # The tests that Linux runs too. The engine finds and measures fonts in another
+  # way here. No times are measured: they differ too much between two runs.
+  fonaco-macos:
+    name: fonaco (macOS)
+    needs: macos-plan
+    if: needs.macos-plan.outputs.wanted == 'true'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test --no-pub
+        working-directory: packages/fonaco
+
   # How many jobs the faults of this change need, none if it has none, and the
   # upstream results that all of them read. The results are made for each run and
   # not kept for the next one: the inputs come from scenarios that use `donaco`,
@@ -244,10 +310,11 @@ jobs:
         run: dart run tools/check_tests.dart
 
   # `main` requires this check. It must fail, not be skipped, when a part of
-  # `parity` or of the faults fails: GitHub takes a skipped check for a passed one.
-  # `tools/faults_gate.sh` tells the two apart.
+  # `parity`, of the faults or of the tests of `fonaco` fails: GitHub takes a
+  # skipped check for a passed one. `tools/faults_gate.sh` tells the two apart for
+  # the faults, and the last step for macOS.
   gates:
-    needs: [parity, fault-plan, faults]
+    needs: [parity, fault-plan, faults, fonaco, macos-plan, fonaco-macos]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -284,3 +351,19 @@ jobs:
         env:
           PARITY: ${{ needs.parity.result }}
         run: test "$PARITY" = success
+      - name: The Flutter view passes its tests
+        if: always()
+        env:
+          LINUX: ${{ needs.fonaco.result }}
+          PLAN: ${{ needs.macos-plan.result }}
+          WANTED: ${{ needs.macos-plan.outputs.wanted }}
+          MACOS: ${{ needs.fonaco-macos.result }}
+        run: |
+          test "$LINUX" = success
+          test "$PLAN" = success
+          # Skipped is right only when the plan says so.
+          case "$WANTED" in
+            true) test "$MACOS" = success ;;
+            false) test "$MACOS" = skipped ;;
+            *) exit 1 ;;
+          esac
