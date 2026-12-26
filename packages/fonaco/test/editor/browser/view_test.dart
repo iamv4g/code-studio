@@ -60,6 +60,14 @@ class _LinePart(super.context) extends ViewPart {
   void paint(Canvas canvas, Size size) {}
 }
 
+/// Keeps the rectangles that are painted.
+class _RectCanvas() extends TextCanvas {
+  final List<Rect> rects = [];
+
+  @override
+  void drawRect(Rect rect, Paint paint) => rects.add(rect);
+}
+
 void main() {
   setUpAll(loadTestFont);
 
@@ -126,7 +134,11 @@ void main() {
     });
 
     test('has no seam at the margin when something shines through', () async {
-      editor = TestEditor('', width: 800);
+      editor = TestEditor(
+        '',
+        width: 800,
+        options: EditorOptions(renderLineHighlight: .none),
+      );
       expect(
         editor.configuration.options.get(.layoutInfo).minimap.minimapWidth,
         greaterThan(0),
@@ -138,11 +150,32 @@ void main() {
       );
       final picture = await editor.draw();
       final color = picture.colorAt(contentLeft(), 100);
-      expect(picture.colorAt(contentLeft() - 1, 100), color);
-      // Below the minimap
-      expect(picture.colorAt(799, 100), color);
+      for (final y in [0, 100, 239]) {
+        for (final x in [contentLeft() - 1, contentLeft(), 799]) {
+          // The last is below the minimap.
+          expect(picture.colorAt(x, y), color, reason: '$x, $y');
+        }
+      }
       // Twice the color that lets half of it through
       expect(color.a, closeTo(0.75, 0.01));
+    });
+
+    test('paints its background once when nothing shines through', () {
+      create('', options: EditorOptions(renderLineHighlight: .none));
+      List<Rect> painted() {
+        editor.view.render();
+        final canvas = _RectCanvas();
+        editor.view.backgroundLayer.paint(canvas, editor.size);
+        return canvas.rects;
+      }
+
+      expect(painted(), [Offset.zero & editor.size]);
+      editor.setTheme(
+        DefaultColorTheme(colorRegistry, .dark, const {
+          'editor.background': '#102030fe',
+        }),
+      );
+      expect(painted(), hasLength(2));
     });
 
     test('draws nothing of the text over the margin', () async {
