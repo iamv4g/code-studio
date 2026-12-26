@@ -1169,6 +1169,44 @@ void main() {
       });
     });
 
+    test('a line shown again as high as the one before tells no height', () {
+      testLines(['a', 'b', 'c'], (viewModel, model) {
+        viewModel.setHiddenAreas(const [Range(1, 1, 2, 1)]);
+        model.deltaDecorations(const [], [
+          // The one of line 3 comes to line 2, which stays hidden and gives its
+          // height to the line that is shown.
+          for (final (line, height) in const [(1, 1.5), (3, 2.0)])
+            ModelDeltaDecoration(
+              range: Range(line, 1, line, 2),
+              options: ModelDecorationOptions(
+                description: 'high',
+                lineHeight: height,
+              ),
+            ),
+        ]);
+        final layout = viewModel.viewLayout;
+        final height = layout.contentHeight;
+        expect(contents(viewModel), ['c']);
+        expect(layout.getLineHeightForLineNumber(1), 38);
+
+        final events = eventsOf(
+          viewModel,
+          () => model.applyEdits([_edit(const Range(2, 2, 3, 1), null)]),
+        );
+        expect(contents(viewModel), ['a']);
+        expect(layout.getLineHeightForLineNumber(1), 38);
+        expect(layout.contentHeight, height);
+        expect(
+          events,
+          containsAllInOrder(['ViewLinesDeleted 1-1', 'ViewLinesInserted 1-1']),
+        );
+        expect(
+          events.where((it) => it.contains(RegExp('Scroll|Size'))),
+          isEmpty,
+        );
+      });
+    });
+
     test('no line has lanes for its glyphs before the view sets them', () {
       testLines(['a', 'b'], (viewModel, _) {
         final lanes = viewModel.glyphLanes

@@ -368,7 +368,8 @@ function correct(viewModel: ViewModel): void {
 			viewModel['_eventDispatcher'].beginEmitViewEvents().emitViewEvent(new view.ViewLinesInsertedEvent(1, count));
 			viewModel['_eventDispatcher'].endEmitViewEvents();
 			viewModel.viewLayout.onLinesInserted(1, count);
-			viewModel.viewLayout.changeSpecialLineHeights(accessor => {
+			// Not by the view layout, which would tell the height at once, before upstream has set those of the other lines.
+			layout.changeLineHeights(accessor => {
 				for (const { decorationId, startLineNumber, endLineNumber, lineHeight } of viewModel['_getCustomLineHeightsForLines'](1, 1)) {
 					accessor.insertOrChangeCustomLineHeight(decorationId, startLineNumber, endLineNumber, lineHeight);
 				}
