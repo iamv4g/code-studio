@@ -229,6 +229,25 @@ void main() {
       expect(await row(1), hasLength(3));
     });
 
+    test('is apart from another if one without a look is between', () async {
+      create('abcdefgh');
+      final frames = [
+        decoration(const Range(1, 2, 1, 4), 'framed'),
+        decoration(const Range(1, 4, 1, 6), 'framed', zIndex: 1),
+      ];
+      final ids = decorate(frames);
+      expect(await row(1), [(12, 13, _kGreen), (59, 60, _kGreen)]);
+      editor.model.deltaDecorations(ids, [
+        ...frames,
+        decoration(const Range(1, 7, 1, 8), 'unknown'),
+      ]);
+      expect(await row(1), [
+        (12, 13, _kGreen),
+        (35, 37, _kGreen),
+        (59, 60, _kGreen),
+      ]);
+    });
+
     test('fills a line if the first one wants that', () async {
       create('ab\nab\nab');
       Future<List<(int, int, Color)>> second(List<bool> fills) async {
@@ -313,6 +332,15 @@ void main() {
         decoration(const Range(1, 3, 1, 4), 'red', showIfCollapsed: true),
       ]);
       expect(await row(1), [(20, 40, _kRed)]);
+    });
+
+    test('is widened to whole pixels', () async {
+      // Whose characters are 8.4 pixels wide
+      create('abcd', options: EditorOptions(fontSize: 14));
+      decorate([
+        decoration(const Range(1, 3, 1, 3), 'red', showIfCollapsed: true),
+      ]);
+      expect(await row(1), [(13, 21, _kRed)]);
     });
 
     test('is not widened in several pieces', () async {
@@ -524,7 +552,8 @@ void main() {
       for (final (event, expected) in const [
         (decorations, true),
         (ViewLinesChangedEvent(fromLineNumber: 1, count: 1), true),
-        (ViewTokensChangedEvent([(fromLineNumber: 1, toLineNumber: 1)]), true),
+        // It has nothing that could move.
+        (ViewTokensChangedEvent([(fromLineNumber: 1, toLineNumber: 1)]), false),
         (ViewTokensColorsChangedEvent(), true),
         (ViewZonesChangedEvent(), true),
         (ViewFlushedEvent(), true),
@@ -536,6 +565,48 @@ void main() {
           ..handleEvents([event]);
         expect(overlay.shouldRender, expected, reason: '$event');
       }
+    });
+
+    test('hears of the tokens only in lines in view', () {
+      final alone = TestEditor(
+        List.filled(100, 'abcd').join('\n'),
+        hasOnlyLines: true,
+      );
+      addTearDown(alone.dispose);
+      final overlay = DecorationsOverlay(
+        alone.context,
+        styleOf: (_) => const DecorationStyle(background: _kRed),
+      );
+      addTearDown(overlay.dispose);
+      final ids = alone.model.deltaDecorations([], [
+        decoration(const Range(25, 1, 25, 3), 'red'),
+      ]);
+      // Lines 21 to 30
+      alone.layout.setScrollPosition(.immediate, scrollTop: 480);
+      for (final (from, to, expected) in [
+        (1, 20, false),
+        (1, 21, true),
+        (25, 25, true),
+        (30, 100, true),
+        (32, 100, false),
+      ]) {
+        alone
+          ..prepare()
+          ..prepareParts([overlay]);
+        overlay.handleEvents([
+          ViewTokensChangedEvent([(fromLineNumber: from, toLineNumber: to)]),
+        ]);
+        expect(overlay.shouldRender, expected, reason: '$from to $to');
+      }
+      // Nor when it has nothing there
+      alone.model.deltaDecorations(ids, []);
+      alone
+        ..prepare()
+        ..prepareParts([overlay]);
+      overlay.handleEvents([
+        const ViewTokensChangedEvent([(fromLineNumber: 25, toLineNumber: 25)]),
+      ]);
+      expect(overlay.shouldRender, isFalse);
     });
 
     test('goes with its line when the text moves by whole lines', () async {

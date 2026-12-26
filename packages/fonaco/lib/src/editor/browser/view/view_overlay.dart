@@ -79,6 +79,18 @@ abstract class ViewOverlay(super.context) extends ViewPart {
     }
   }
 
+  /// Whether one of the lines is in view, for which it was prepared.
+  @protected
+  bool isInView(ViewTokensChangedEvent event) => switch (_viewport) {
+    ViewportData(:final startLineNumber, :final endLineNumber) =>
+      event.ranges.any(
+        (range) =>
+            range.fromLineNumber <= endLineNumber &&
+            startLineNumber <= range.toLineNumber,
+      ),
+    null => false,
+  };
+
   @override
   void prepareRender(RenderingContext context) {
     final hasMoved = _hasMoved;
