@@ -4,7 +4,7 @@ import 'package:donaco/donaco.dart' show IDisposable;
 
 /// Calls a function by a message to this page. A browser makes a timer wait for
 /// 4 ms when timers start each other, a message does not wait.
-const IDisposable Function(void Function() callback) platformSetTimeout0 =
+const IDisposable Function(void Function() callback) kPlatformSetTimeout0 =
     _postCall;
 
 @JS('MessageChannel')

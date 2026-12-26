@@ -11,7 +11,7 @@ import 'set_timeout_native.dart'
 /// and keys follow the conventions of Linux.
 void initializePlatform() {
   donaco.operatingSystem = operatingSystemOf(defaultTargetPlatform);
-  if (platformSetTimeout0 case final setTimeout0?) {
+  if (kPlatformSetTimeout0 case final setTimeout0?) {
     donaco.setTimeout0 = setTimeout0;
   }
 }
