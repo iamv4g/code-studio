@@ -47,8 +47,7 @@ void main() {
           await _answer(
             tester,
             jsonDecode(line) as _Json,
-            ((jsonDecode(expected[i]) as _Json)['fullWidth']! as num)
-                .toDouble(),
+            jsonDecode(expected[i]) as _Json,
           ),
         ),
     ];
@@ -66,11 +65,9 @@ CharWidthReader _readWidths(double fullWidth) =>
         requests[i].text == '\uff4d' ? fullWidth + font.letterSpacing : width,
     ];
 
-Future<_Json> _answer(
-  WidgetTester tester,
-  _Json input,
-  double fullWidth,
-) async {
+Future<_Json> _answer(WidgetTester tester, _Json input, _Json upstream) async {
+  final fullWidth = (upstream['fullWidth']! as num).toDouble();
+  final expected = upstream['results']! as List<Object?>;
   final editor = TestEditor(
     input['text']! as String,
     width: (input['width']! as num).toDouble(),
@@ -193,8 +190,13 @@ Future<_Json> _answer(
             ),
       ],
       'targets': [
-        for (final point in (input['points']! as List<Object?>))
-          _targetAt(editor, point),
+        for (final (i, point) in (input['points']! as List<Object?>).indexed)
+          _targetLike(
+            ((expected[results.length]! as _Json)['targets']!
+                as List<Object?>)[i],
+            editor,
+            point,
+          ),
       ],
     });
   }
@@ -289,9 +291,36 @@ Future<_Json> _answer(
 Object _placeOf(TestEditor editor, Position position) =>
     editor.view.getOffsetForColumn(position) ?? -1;
 
-/// What is under the mouse, in lines and columns of the text.
-Object? _targetAt(TestEditor editor, Object? point) {
+/// How far a place in the text can be from that of Chrome, for each pixel in front
+/// of it. On Linux both take a character of 12 pixels for one of 11.99998, see
+/// port/notes/view.md, but not always both.
+final _inexactness = Platform.isLinux ? 1e-5 : 0.0;
+
+/// What is under the mouse. Exactly in the middle of a character or at the end of a
+/// line it depends on that inexactness, and [expected] counts if it is that near.
+Object? _targetLike(Object? expected, TestEditor editor, Object? point) {
   final [x as num, y as num] = point! as List<Object?>;
+  final EditorLayoutInfo(:contentLeft) = editor.configuration.options.get(
+    .layoutInfo,
+  );
+  final inText = x + editor.layout.currentScrollLeft - contentLeft;
+  final reach = math.max(0, inText) * _inexactness;
+  final targets = [
+    for (final beside in [
+      0.0,
+      if (reach > 0) ...[-reach, reach],
+    ])
+      _targetAt(editor, x + beside, y.toDouble()),
+  ];
+  final wanted = jsonEncode(expected);
+  return targets.firstWhere(
+    (it) => jsonEncode(it) == wanted,
+    orElse: () => targets.first,
+  );
+}
+
+/// What is under the mouse, in lines and columns of the text.
+Object? _targetAt(TestEditor editor, double x, double y) {
   final EditorLayoutInfo(
     :contentLeft,
     :contentWidth,
@@ -311,7 +340,7 @@ Object? _targetAt(TestEditor editor, Object? point) {
     // Not ported yet
     return null;
   }
-  final target = editor.view.getTargetAt(Offset(x.toDouble(), y.toDouble()));
+  final target = editor.view.getTargetAt(Offset(x, y));
   final converter = editor.viewModel.coordinatesConverter;
   final position = switch (target.position) {
     final position? => converter.convertViewPositionToModelPosition(position),
