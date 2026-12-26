@@ -61,6 +61,14 @@ class _LinePart(super.context) extends ViewPart {
   void paint(Canvas canvas, Size size) {}
 }
 
+/// Keeps the rectangles that are painted.
+class _RectCanvas() extends TextCanvas {
+  final List<Rect> rects = [];
+
+  @override
+  void drawRect(Rect rect, Paint paint) => rects.add(rect);
+}
+
 void main() {
   setUpAll(loadTestFont);
 
@@ -127,7 +135,11 @@ void main() {
     });
 
     test('has no seam at the margin when something shines through', () async {
-      editor = TestEditor('', width: 800);
+      editor = TestEditor(
+        '',
+        width: 800,
+        options: EditorOptions(renderLineHighlight: .none),
+      );
       expect(
         editor.configuration.options.get(.layoutInfo).minimap.minimapWidth,
         greaterThan(0),
@@ -139,11 +151,32 @@ void main() {
       );
       final picture = await editor.draw();
       final color = picture.colorAt(contentLeft(), 100);
-      expect(picture.colorAt(contentLeft() - 1, 100), color);
-      // Below the minimap
-      expect(picture.colorAt(799, 100), color);
+      for (final y in [0, 100, 239]) {
+        for (final x in [contentLeft() - 1, contentLeft(), 799]) {
+          // The last is below the minimap.
+          expect(picture.colorAt(x, y), color, reason: '$x, $y');
+        }
+      }
       // Twice the color that lets half of it through
       expect(color.a, closeTo(0.75, 0.01));
+    });
+
+    test('paints its background once when nothing shines through', () {
+      create('', options: EditorOptions(renderLineHighlight: .none));
+      List<Rect> painted() {
+        editor.view.render();
+        final canvas = _RectCanvas();
+        editor.view.backgroundLayer.paint(canvas, editor.size);
+        return canvas.rects;
+      }
+
+      expect(painted(), [Offset.zero & editor.size]);
+      editor.setTheme(
+        DefaultColorTheme(colorRegistry, .dark, const {
+          'editor.background': '#102030fe',
+        }),
+      );
+      expect(painted(), hasLength(2));
     });
 
     test('draws nothing of the text over the margin', () async {
@@ -570,6 +603,60 @@ void main() {
             },
           );
         }
+      }
+    });
+
+    test('looks the same behind a very high zone', () async {
+      editor =
+          TestEditor(
+              List.filled(60, 'ab').join('\n'),
+              options: EditorOptions(cursorBlinking: .solid),
+            )
+            ..viewModel.hasFocus = true
+            ..viewModel.setSelections('test', const [
+              Selection(14, 2, 14, 2),
+              Selection(16, 1, 16, 3),
+            ]);
+      editor.layout.setScrollPosition(.immediate, scrollTop: 250);
+
+      /// The colors of all but the scrollbars.
+      Future<List<List<Color>>> draw() async {
+        editor.view.render();
+        final result = <List<Color>>[];
+        for (final layer in editor.view.layers) {
+          if (layer != editor.view.scrollLayer) {
+            final picture = await editor.drawLayer(layer);
+            result.add([
+              for (var y = 0; y < picture.height; y++)
+                for (var x = 0; x < picture.width; x++) picture.colorAt(x, y),
+            ]);
+          }
+        }
+        return result;
+      }
+
+      final before = await draw();
+      final linesBefore = editor.layout.getLinesViewportData();
+      // So high that the places of the lines are counted from another one, but are
+      // the same numbers.
+      final lineHeight = editor.layout.getLineHeightForLineNumber(1);
+      final height = 500000 ~/ lineHeight * lineHeight;
+      editor.viewModel.changeWhitespace(
+        (accessor) => accessor.insertWhitespace(
+          2,
+          ordinal: 0,
+          height: height,
+          minWidth: 0,
+        ),
+      );
+      editor.layout.setScrollPosition(.immediate, scrollTop: height + 250);
+      final after = await draw();
+      final lines = editor.layout.getLinesViewportData();
+      expect(lines.startLineNumber, linesBefore.startLineNumber);
+      expect(lines.relativeVerticalOffset, linesBefore.relativeVerticalOffset);
+      expect(lines.bigNumbersDelta, isNot(linesBefore.bigNumbersDelta));
+      for (final (i, colors) in after.indexed) {
+        expect(listEquals(colors, before[i]), isTrue, reason: 'layer $i');
       }
     });
 
