@@ -1,0 +1,545 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
+
+import '../../view/rendering_context.dart';
+import 'line_text.dart';
+import 'token_styles.dart';
+import 'view_line.dart';
+
+/// The text of the editor: prepares and draws the lines in view, knows where
+/// their characters are, and scrolls to what has to be seen.
+class ViewLines(
+  final ViewContext _context, {
+
+  /// The look of the classes of decorations.
+  final PartStyle? Function(String className)? _styleOfDecoration,
+}) extends ViewEventHandler {
+  this {
+    _context.addEventHandler(this);
+  }
+
+  final VisibleLines<ViewLine> _lines = VisibleLines(ViewLine.new);
+  late _LineOptions _options = _LineOptions(_context);
+  LineTypesetter? _typesetter;
+
+  /// The lines of the last [prepare], and where they are.
+  ViewportData? _viewport;
+
+  /// The width of the widest line that was in view, or null if that has to be
+  /// found again.
+  double? _maxLineWidth;
+  late final RunOnceScheduler _updateWidthsLater = registerDisposable(
+    RunOnceScheduler(
+      () => _updateWidths(all: true),
+      const Duration(milliseconds: 200),
+    ),
+  );
+
+  _HorizontalReveal? _horizontalReveal;
+
+  ViewLayout get _layout => _context.viewLayout;
+  ComputedEditorOptions get _editorOptions => _context.configuration.options;
+
+  @override
+  void dispose() {
+    _context.removeEventHandler(this);
+    _lines.clear();
+    super.dispose();
+  }
+
+  // ---- What changes
+
+  @override
+  bool handleEvent(ViewEvent event) {
+    switch (event) {
+      case ViewConfigurationChangedEvent():
+        if (event.hasChanged(.layoutInfo)) {
+          _maxLineWidth = null;
+        }
+        if (event.hasChanged(.fontInfo)) {
+          _typesetter = null;
+        }
+        _options = _LineOptions(_context);
+        _invalidateAll();
+        return true;
+      case ViewCursorStateChangedEvent():
+        var needsRender = false;
+        for (final line in _lines.lines) {
+          if (_options.isHighContrast || line.showsSelection) {
+            line.invalidate();
+            needsRender = true;
+          }
+        }
+        return needsRender;
+      case ViewDecorationsChangedEvent():
+        _invalidateAll();
+        return true;
+      case ViewFlushedEvent():
+        _lines.clear();
+        _maxLineWidth = null;
+        return true;
+      case ViewLinesChangedEvent(:final fromLineNumber, :final count):
+        return _lines.invalidateLines(
+          fromLineNumber,
+          fromLineNumber + count - 1,
+        );
+      case ViewLinesDeletedEvent(:final fromLineNumber, :final toLineNumber):
+        _lines.deleteLines(fromLineNumber, toLineNumber);
+        return true;
+      case ViewLinesInsertedEvent(:final fromLineNumber, :final toLineNumber):
+        _lines.insertLines(fromLineNumber, toLineNumber);
+        return true;
+      case ViewTokensChangedEvent(:final ranges):
+        var needsRender = false;
+        for (final (:fromLineNumber, :toLineNumber) in ranges) {
+          if (_lines.invalidateLines(fromLineNumber, toLineNumber)) {
+            needsRender = true;
+          }
+        }
+        return needsRender;
+      case ViewThemeChangedEvent() || ViewTokensColorsChangedEvent():
+        _typesetter = null;
+        _options = _LineOptions(_context);
+        _invalidateAll();
+        return true;
+      case ViewZonesChangedEvent():
+        if (_maxLineWidth case final width?) {
+          _layout.maxLineWidth = width;
+        }
+        return true;
+      case ViewScrollChangedEvent(:final source):
+        return _onScrollChanged(source);
+      case ViewRevealEvent():
+        return _reveal(event);
+      case ViewCompositionStartEvent() ||
+          ViewCompositionEndEvent() ||
+          ViewFocusChangedEvent() ||
+          ViewLanguageConfigurationEvent() ||
+          ViewLineMappingChangedEvent():
+        return false;
+    }
+  }
+
+  /// Flutter has got other fonts, so that a line can look different although
+  /// nothing of it has changed.
+  void onFontsChanged() {
+    _typesetter = null;
+    _maxLineWidth = null;
+    _invalidateAll();
+    forceShouldRender();
+  }
+
+  /// Each line is compared with what is drawn of it, and made anew only if it
+  /// looks different.
+  void _invalidateAll() {
+    for (final line in _lines.lines) {
+      line.invalidate();
+    }
+  }
+
+  // ---- A frame
+
+  /// Makes the lines of [viewport] ready to be drawn. It may scroll sideways.
+  void prepare(ViewportData viewport) {
+    _viewport = viewport;
+    final typesetter = _typesetter ??= _createTypesetter();
+    final ViewportData(:startLineNumber, :endLineNumber) = viewport;
+    _lines.show(startLineNumber, endLineNumber);
+    for (var i = startLineNumber; i <= endLineNumber; i++) {
+      final line = _lines[i]!;
+      if (line.isInvalid) {
+        final data = viewport.getViewLineRenderingData(i);
+        line.update(
+          _options.inputOf(data, i, viewport.selections),
+          typesetter,
+          hasOtherFonts: data.hasVariableFonts,
+        );
+      }
+    }
+    onDidRender();
+
+    if (_horizontalReveal case final reveal?
+        when startLineNumber <= reveal.firstLine &&
+            reveal.lastLine <= endLineNumber) {
+      _horizontalReveal = null;
+      _revealHorizontally(reveal);
+    }
+
+    // Not so important, it is just so the horizontal scrollbar doesn't get too
+    // small.
+    if (_updateWidths(all: false)) {
+      _updateWidthsLater.cancel();
+    } else {
+      _updateWidthsLater.schedule();
+    }
+  }
+
+  /// Draws the lines of the last [prepare] into the box that shows the text.
+  void paint(Canvas canvas, Size size) {
+    final viewport = _viewport;
+    final typesetter = _typesetter;
+    if (viewport == null || typesetter == null) {
+      return;
+    }
+    final PartialViewLinesViewportData(
+      :startLineNumber,
+      :relativeVerticalOffset,
+      :bigNumbersDelta,
+    ) = viewport.lines;
+    final top = bigNumbersDelta - _layout.currentScrollTop;
+    final scrollLeft = _layout.currentScrollLeft;
+    final boxWidth = _layout.scrollWidth.toDouble();
+    for (final (i, offset) in relativeVerticalOffset.indexed) {
+      final lineNumber = startLineNumber + i;
+      final line = _lines[lineNumber];
+      if (line == null) {
+        continue;
+      }
+      final left = line.leftIn(boxWidth) - scrollLeft;
+      final height = _layout.getLineHeightForLineNumber(lineNumber);
+      line.paint(
+        canvas,
+        Offset(
+          left,
+          (top + offset).toDouble() + typesetter.baselineIn(height.toDouble()),
+        ),
+        from: -left,
+        to: size.width - left,
+      );
+    }
+  }
+
+  LineTypesetter _createTypesetter() {
+    final styles = TokenStyles(
+      _context.theme,
+      colorMap: tokenizationRegistry.colorMap,
+    );
+    return LineTypesetter(
+      font: _editorOptions.get(.fontInfo),
+      defaultStyle: styles.defaultStyle,
+      styleOf: (className) =>
+          styles[className] ?? _styleOfDecoration?.call(className),
+    );
+  }
+
+  // ---- Where the characters are
+
+  /// The width of a line in view, or null for one that is not.
+  double? getLineWidth(int lineNumber) => _lines[lineNumber]?.width;
+
+  /// Where a cursor stands, or null if its line is not in view.
+  HorizontalPosition? visibleRangeForPosition(Position position) {
+    final Position(:lineNumber, :column) = position;
+    final line = _lines[lineNumber];
+    final places = line?.getExtents(column, column);
+    if (line == null || places == null) {
+      return null;
+    }
+    return HorizontalPosition(
+      _leftOf(line) + places.extents.first.left,
+      isOutsideRenderedLine: places.isOutside,
+    );
+  }
+
+  /// The places of the characters of [range] in the lines in view. With
+  /// [includesNewLines] the end of a line of the text counts as a character.
+  List<LineVisibleRanges> linesVisibleRangesForRange(
+    Range range, {
+    required bool includesNewLines,
+  }) {
+    final visible = _viewport?.visibleRange.intersectRanges(range);
+    if (visible == null) {
+      return const [];
+    }
+    final result = <LineVisibleRanges>[];
+    for (var i = visible.startLineNumber; i <= visible.endLineNumber; i++) {
+      final continues = i != range.endLineNumber;
+      final line = _lines[i];
+      final places = line?.getExtents(
+        i == visible.startLineNumber ? visible.startColumn : 1,
+        continues ? _context.viewModel.getLineMaxColumn(i) : visible.endColumn,
+      );
+      if (line == null || places == null) {
+        continue;
+      }
+      final (:extents, :isOutside) = places;
+      if (includesNewLines && continues && _isEndOfTextLine(i)) {
+        final width = _editorOptions
+            .get(.fontInfo)
+            .typicalHalfwidthCharacterWidth;
+        final last = extents.last;
+        extents.last = (
+          left: line.isRtl ? last.left - width : last.left,
+          width: last.width + width,
+        );
+      }
+      final left = _leftOf(line);
+      result.add(
+        LineVisibleRanges(
+          i,
+          [
+            for (final extent in extents)
+              HorizontalRange.rounded(left + extent.left, extent.width),
+          ],
+          isOutsideRenderedLine: isOutside,
+          continuesOnNextLine: continues,
+        ),
+      );
+    }
+    return result;
+  }
+
+  double _leftOf(ViewLine line) => line.leftIn(_layout.scrollWidth.toDouble());
+
+  /// Whether the next line of the view belongs to another line of the text.
+  bool _isEndOfTextLine(int lineNumber) {
+    final converter = _context.viewModel.coordinatesConverter;
+    int textLineOf(int lineNumber) => converter
+        .convertViewPositionToModelPosition(Position(lineNumber, 1))
+        .lineNumber;
+    return textLineOf(lineNumber) != textLineOf(lineNumber + 1);
+  }
+
+  // ---- The width of the text
+
+  /// Returns whether it took all lines into account. Without [all] it leaves out
+  /// those that take long.
+  bool _updateWidths({required bool all}) {
+    var widest = 1.0;
+    var isComplete = true;
+    for (final line in _lines.lines) {
+      if (all || line.isWidthKnown) {
+        widest = math.max(widest, line.width);
+      } else {
+        isComplete = false;
+      }
+    }
+    if (isComplete &&
+        _lines.startLineNumber == 1 &&
+        _lines.endLineNumber == _context.viewModel.lineCount) {
+      // These are all lines of the text.
+      _maxLineWidth = null;
+    }
+    _ensureMaxLineWidth(widest);
+    return isComplete;
+  }
+
+  void _ensureMaxLineWidth(double width) {
+    final rounded = width.ceilToDouble();
+    final widest = math.max(rounded, _maxLineWidth ?? rounded);
+    if (widest != _maxLineWidth) {
+      _layout.maxLineWidth = _maxLineWidth = widest;
+    }
+  }
+
+  // ---- Scrolling to a place
+
+  bool _onScrollChanged(ScrollEvent event) {
+    if (_horizontalReveal case final reveal?) {
+      final top = event.state.scrollTop;
+      if (event.scrollLeftChanged ||
+          event.scrollTopChanged &&
+              (top < math.min(reveal.startTop, reveal.stopTop) ||
+                  top > math.max(reveal.startTop, reveal.stopTop))) {
+        // Someone else scrolls.
+        _horizontalReveal = null;
+      }
+    }
+    return true;
+  }
+
+  /// Scrolls to the lines at once, and sideways when they are in view: only then
+  /// it is known where the characters are.
+  bool _reveal(ViewRevealEvent event) {
+    final desiredTop = computeScrollTopToReveal(
+      event,
+      // Several requests can come before the view has scrolled.
+      _layout.futureViewport,
+      _editorOptions,
+      topOfLine: _layout.getVerticalOffsetForLineNumber,
+    );
+    if (desiredTop == null) {
+      return false;
+    }
+    final ScrollState(:scrollTop) = _layout.validateScrollPosition(
+      scrollTop: desiredTop,
+    );
+    final currentTop = _layout.currentScrollTop;
+    double? scrollLeft;
+    _horizontalReveal = null;
+    if (event.revealsHorizontally) {
+      final ranges = switch (event) {
+        ViewRevealRangeRequestEvent(:final range) => [range],
+        ViewRevealSelectionsRequestEvent(:final selections) => selections,
+      };
+      if (event is ViewRevealRangeRequestEvent &&
+          event.range.startLineNumber != event.range.endLineNumber) {
+        // Two or more lines? => scroll to base (That's how you see most of the
+        // two lines)
+        scrollLeft = 0;
+      } else {
+        _horizontalReveal = _HorizontalReveal(
+          event,
+          ranges,
+          startTop: currentTop.toDouble(),
+          stopTop: scrollTop,
+        );
+      }
+    }
+    _layout.setScrollPosition(
+      (currentTop - scrollTop).abs() <= _editorOptions.get(.lineHeight)
+          ? .immediate
+          : event.scrollType,
+      scrollTop: scrollTop,
+      scrollLeft: scrollLeft,
+    );
+    return true;
+  }
+
+  void _revealHorizontally(_HorizontalReveal reveal) {
+    final boxes = <({int left, int right})>[];
+    var hasRtl = false;
+    for (final range in reveal.ranges) {
+      final line = _lines[range.startLineNumber];
+      final places = line?.getExtents(range.startColumn, range.endColumn);
+      if (line == null || places == null || !range.isSingleLine) {
+        return;
+      }
+      final lineLeft = _leftOf(line);
+      for (final (:left, :width) in places.extents) {
+        boxes.add((
+          left: (lineLeft + left).round(),
+          right: (lineLeft + left + width).round(),
+        ));
+      }
+      hasRtl = hasRtl || line.isRtl;
+    }
+    final target = computeScrollLeftToReveal(
+      reveal.event,
+      boxes,
+      _layout.currentViewport,
+      _editorOptions,
+    );
+    if (target == null) {
+      return;
+    }
+    if (!_editorOptions.get(.layoutInfo).isViewportWrapping && !hasRtl) {
+      // The text has to be wide enough to scroll there.
+      _ensureMaxLineWidth(target.right.toDouble());
+    }
+    _layout.setScrollPosition(
+      reveal.event.scrollType,
+      scrollLeft: target.scrollLeft.toDouble(),
+    );
+  }
+}
+
+/// Characters that have to be seen as soon as their lines are in view.
+class _HorizontalReveal(
+  final ViewRevealEvent event,
+  final List<Range> ranges, {
+
+  /// Where the view scrolls from and to.
+  required final double startTop,
+  required final double stopTop,
+}) {
+  final ({int first, int last}) _lines = linesOfRanges(ranges);
+
+  int get firstLine => _lines.first;
+  int get lastLine => _lines.last;
+}
+
+/// The options that change what a line looks like.
+class _LineOptions(ViewContext context) {
+  final bool isHighContrast = context.theme.type.isHighContrast;
+  final FontInfo font = context.configuration.options.get(.fontInfo);
+  final RenderWhitespace renderWhitespace =
+      // Otherwise the signs are drawn by a part of their own.
+      context.configuration.options.get(.experimentalWhitespaceRendering) ==
+          .off
+      ? context.configuration.options.get(.renderWhitespace)
+      : .none;
+  final bool renderControlCharacters = context.configuration.options.get(
+    .renderControlCharacters,
+  );
+  final bool disablesMonospace = context.configuration.options.get(
+    .disableMonospaceOptimizations,
+  );
+  final int stopRenderingLineAfter = context.configuration.options.get(
+    .stopRenderingLineAfter,
+  );
+  final bool hasLigatures =
+      context.configuration.options.get(.fontLigatures) != .off;
+  final double verticalScrollbarSize = context.configuration.options
+      .get(.scrollbar)
+      .verticalScrollbarSize
+      .toDouble();
+  final bool usesTwoCells =
+      context.configuration.options.get(.fullwidthCharacterWidth) == .twoCells;
+
+  RenderLineInput inputOf(
+    ViewLineRenderingData data,
+    int lineNumber,
+    List<Selection> selections,
+  ) {
+    final ViewLineData(:content, :minColumn, :maxColumn, :tokens) = data.line;
+    final decorations = LineDecoration.filter(
+      data.inlineDecorations,
+      lineNumber: lineNumber,
+      minLineColumn: minColumn,
+      maxLineColumn: maxColumn,
+    );
+    final selected = <OffsetRange>[];
+    if (isHighContrast || renderWhitespace == .selection) {
+      for (final selection in selections) {
+        final Selection(:startLineNumber, :endLineNumber) = selection;
+        if (endLineNumber < lineNumber || startLineNumber > lineNumber) {
+          continue;
+        }
+        final start = startLineNumber == lineNumber
+            ? selection.startColumn
+            : minColumn;
+        final end = endLineNumber == lineNumber
+            ? selection.endColumn
+            : maxColumn;
+        if (start < end) {
+          if (renderWhitespace == .selection) {
+            selected.add(OffsetRange(start - 1, end - 1));
+          }
+          if (isHighContrast) {
+            decorations.add(
+              LineDecoration(start, end, 'inline-selected-text', .regular),
+            );
+          }
+        }
+      }
+    }
+    return RenderLineInput(
+      useMonospaceOptimizations: font.isMonospace && !disablesMonospace,
+      canUseHalfwidthRightwardsArrow: font.canUseHalfwidthRightwardsArrow,
+      lineContent: content,
+      continuesWithWrappedLine: data.line.continuesWithWrappedLine,
+      isBasicAscii: data.isBasicAscii,
+      containsRtl: data.containsRtl,
+      fauxIndentLength: minColumn - 1,
+      lineTokens: tokens,
+      lineDecorations: decorations,
+      tabSize: data.tabSize,
+      startVisibleColumn: data.line.startVisibleColumn,
+      spaceWidth: font.spaceWidth,
+      middotWidth: font.middotWidth,
+      wsmiddotWidth: font.wsmiddotWidth,
+      stopRenderingLineAfter: stopRenderingLineAfter,
+      renderWhitespace: renderWhitespace,
+      renderControlCharacters: renderControlCharacters,
+      fontLigatures: hasLigatures,
+      selectionsOnLine: selected.isEmpty ? null : selected,
+      textDirection: data.textDirection,
+      verticalScrollbarSize: verticalScrollbarSize,
+      useTwoCellFullwidthCharacters: usesTwoCells,
+    );
+  }
+}

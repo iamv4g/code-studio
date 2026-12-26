@@ -130,6 +130,13 @@ void main() {
     }
   });
 
+  test('the style has no space between letters if that is asked for', () {
+    expect(
+      _font(letterSpacing: 4).toTextStyle(hasLetterSpacing: false),
+      _font().toTextStyle(),
+    );
+  });
+
   test('measures a text in the style that is asked for', () {
     final font = _font();
     expect(const CharWidthRequest('m').styleIn(font), font.toTextStyle());

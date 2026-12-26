@@ -8,18 +8,23 @@ extension FontStyleOf on BareFontInfo {
   /// Without the height of a line, which is a matter of where it is drawn.
   TextStyle toTextStyle({
     Color? color,
+    Color? background,
     bool isBold = false,
     bool isItalic = false,
+    TextDecoration? decoration,
+    bool hasLetterSpacing = true,
   }) {
     final [family, ...fallback] = fontFamilies;
     return TextStyle(
       color: color,
+      background: background == null ? null : (Paint()..color = background),
       fontFamily: family,
       fontFamilyFallback: fallback,
       fontSize: fontSize,
       fontWeight: isBold ? .bold : _weight,
       fontStyle: isItalic ? .italic : .normal,
-      letterSpacing: letterSpacing,
+      letterSpacing: hasLetterSpacing ? letterSpacing : 0,
+      decoration: decoration,
       fontFeatures: _features,
       fontVariations: _variations,
     );

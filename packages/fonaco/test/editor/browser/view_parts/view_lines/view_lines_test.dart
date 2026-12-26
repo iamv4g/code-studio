@@ -1,0 +1,863 @@
+@TestOn('vm')
+library;
+
+import 'dart:ui';
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/view.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
+
+import '../../../../support/test_editor.dart';
+import '../../../../support/test_font.dart';
+
+const _kLineHeight = 24.0;
+
+/// The line at [index] of what the view shows.
+Rect _row(int index) =>
+    Rect.fromLTWH(0, index * _kLineHeight, 400, _kLineHeight);
+
+String _numbered(int count, [String Function(int line)? text]) =>
+    [for (var i = 1; i <= count; i++) text?.call(i) ?? 'line $i'].join('\n');
+
+void main() {
+  setUpAll(loadTestFont);
+
+  late TestEditor editor;
+  tearDown(() => editor.dispose());
+
+  int? leftOf(int line, int column) =>
+      editor.lines.visibleRangeForPosition(Position(line, column))?.left;
+
+  void replace(Range range, String text) =>
+      editor.model.applyEdits([SingleEditOperation(range: range, text: text)]);
+
+  group('ViewLines', () {
+    test('draws the lines in view, each at its place', () async {
+      editor = TestEditor('a\n\n  b', hasOnlyLines: true);
+      final picture = await editor.draw();
+      expect(picture.inkIn(_row(0))!.right, lessThanOrEqualTo(12));
+      expect(picture.inkIn(_row(1)), isNull);
+      final b = picture.inkIn(_row(2))!;
+      expect(b.left, greaterThanOrEqualTo(24));
+      expect(b.right, lessThanOrEqualTo(36));
+      expect(picture.inkIn(_row(3)), isNull);
+    });
+
+    test('draws what the view has scrolled to', () async {
+      editor = TestEditor(
+        _numbered(100, (i) => i == 51 ? 'x' * 60 : ''),
+        hasOnlyLines: true,
+      );
+      editor.layout.setScrollPosition(.immediate, scrollTop: 50 * _kLineHeight);
+      var picture = await editor.draw();
+      expect(picture.inkIn(_row(0))!.left, lessThan(3));
+      expect(picture.inkIn(_row(1)), isNull);
+
+      // Now its width is known, so that it can scroll sideways to its end.
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 9999);
+      picture = await editor.draw();
+      final left = editor.layout.currentScrollLeft;
+      expect(left, greaterThan(300));
+      final end = 60 * 12 - left;
+      expect(picture.inkIn(_row(0))!.right, inInclusiveRange(end - 3, end));
+    });
+
+    test('follows the changes of the text', () {
+      editor = TestEditor(_numbered(5), hasOnlyLines: true);
+      editor.prepare();
+      expect(editor.lines.getLineWidth(2), closeTo(6 * 12, 0.01));
+
+      replace(const Range(2, 1, 2, 1), 'more ');
+      editor.prepare();
+      expect(editor.lines.getLineWidth(2), closeTo(11 * 12, 0.01));
+
+      replace(const Range(1, 1, 1, 1), '\n');
+      editor.prepare();
+      expect(editor.lines.getLineWidth(1), 0);
+      expect(editor.lines.getLineWidth(3), closeTo(11 * 12, 0.01));
+
+      replace(const Range(1, 1, 3, 1), '');
+      editor.prepare();
+      expect(editor.lines.getLineWidth(1), closeTo(11 * 12, 0.01));
+      expect(editor.lines.getLineWidth(5), isNull);
+
+      editor.model.setValue('x');
+      editor.prepare();
+      expect(editor.lines.getLineWidth(1), closeTo(12, 0.01));
+      expect(editor.lines.getLineWidth(2), isNull);
+    });
+
+    test('knows the places of the characters in view', () {
+      editor = TestEditor(_numbered(50), hasOnlyLines: true);
+      editor.prepare();
+      expect(leftOf(1, 1), 0);
+      expect(leftOf(1, 4), 36);
+      expect(leftOf(1, 99), 72);
+      expect(leftOf(40, 1), isNull);
+
+      final ranges = editor.lines.linesVisibleRangesForRange(
+        const Range(1, 3, 3, 2),
+        includesNewLines: false,
+      );
+      expect(
+        [for (final line in ranges) (line.lineNumber, line.ranges.single)],
+        [
+          (1, const HorizontalRange(24, 48)),
+          (2, const HorizontalRange(0, 72)),
+          (3, const HorizontalRange(0, 12)),
+        ],
+      );
+      expect(
+        [for (final line in ranges) line.continuesOnNextLine],
+        [true, true, false],
+      );
+      expect(
+        editor.lines.linesVisibleRangesForRange(
+          const Range(40, 1, 41, 1),
+          includesNewLines: false,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('has a range for a part of a joined character', () {
+      editor = TestEditor('\u05D0\u05B0\nx', hasOnlyLines: true);
+      editor.prepare();
+      final ranges = editor.lines.linesVisibleRangesForRange(
+        const Range(1, 2, 2, 1),
+        includesNewLines: true,
+      );
+      expect(ranges.first.lineNumber, 1);
+      expect(ranges.first.ranges, hasLength(1));
+    });
+
+    test('counts the end of a line of the text, not that of a wrapped one', () {
+      editor = TestEditor(
+        'aaaa bbbb\ncc',
+        options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 5),
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      expect(editor.viewModel.lineCount, 3);
+      expect(
+        [
+          for (final line in editor.lines.linesVisibleRangesForRange(
+            const Range(1, 1, 3, 3),
+            includesNewLines: true,
+          ))
+            line.ranges.single,
+        ],
+        const [
+          HorizontalRange(0, 60),
+          HorizontalRange(0, 60),
+          HorizontalRange(0, 24),
+        ],
+      );
+    });
+
+    test('shows a line from right to left at the right side', () async {
+      editor = TestEditor('abc', hasOnlyLines: true);
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(1, 1, 1, 1),
+          options: ModelDecorationOptions(
+            description: 'test',
+            textDirection: .rtl,
+          ),
+        ),
+      ]);
+      final picture = await editor.draw();
+      final right =
+          editor.layout.scrollWidth -
+          editor.configuration.options.get(.scrollbar).verticalScrollbarSize;
+      expect(leftOf(1, 1), right - 36);
+      replace(const Range(1, 4, 1, 4), '\nd');
+      editor.prepare();
+      expect(
+        editor.lines
+            .linesVisibleRangesForRange(
+              const Range(1, 1, 2, 1),
+              includesNewLines: true,
+            )
+            .first
+            .ranges
+            .single,
+        // The end of the line is at its left side.
+        HorizontalRange(right - 48, 48),
+      );
+      expect(leftOf(1, 4), right);
+      expect(picture.inkIn(_row(0))!.right, inInclusiveRange(right - 4, right));
+    });
+
+    test('knows whether an event concerns the lines in view', () {
+      const range = Range(25, 1, 25, 1);
+      const cursor = Selection(1, 1, 1, 1);
+      final events = <ViewEvent, bool>{
+        const ViewLinesChangedEvent(fromLineNumber: 20, count: 1): false,
+        const ViewLinesChangedEvent(fromLineNumber: 20, count: 2): true,
+        const ViewLinesChangedEvent(fromLineNumber: 21, count: 1): true,
+        const ViewLinesChangedEvent(fromLineNumber: 30, count: 9): true,
+        const ViewLinesChangedEvent(fromLineNumber: 31, count: 9): false,
+        const ViewTokensChangedEvent([
+          (fromLineNumber: 1, toLineNumber: 20),
+          (fromLineNumber: 31, toLineNumber: 50),
+        ]): false,
+        const ViewTokensChangedEvent([
+          (fromLineNumber: 1, toLineNumber: 21),
+          (fromLineNumber: 31, toLineNumber: 50),
+        ]): true,
+        const ViewLinesInsertedEvent(fromLineNumber: 1, toLineNumber: 1): true,
+        const ViewLinesDeletedEvent(fromLineNumber: 1, toLineNumber: 1): true,
+        const ViewDecorationsChangedEvent.all(): true,
+        const ViewFlushedEvent(): true,
+        const ViewTokensColorsChangedEvent(): true,
+        const ViewZonesChangedEvent(): true,
+        const ViewCompositionStartEvent(): false,
+        const ViewCompositionEndEvent(): false,
+        const ViewFocusChangedEvent(isFocused: true): false,
+        const ViewLanguageConfigurationEvent(): false,
+        const ViewLineMappingChangedEvent(): false,
+        const ViewRevealRangeRequestEvent(
+          range,
+          source: 'api',
+          isMinimal: false,
+          verticalType: .simple,
+          revealsHorizontally: true,
+          scrollType: .immediate,
+        ): true,
+        // They do not fit into the view together.
+        const ViewRevealSelectionsRequestEvent(
+          [cursor, Selection(90, 1, 90, 1)],
+          source: 'api',
+          isMinimal: false,
+          verticalType: .simple,
+          revealsHorizontally: true,
+          scrollType: .immediate,
+        ): false,
+      };
+      editor = TestEditor(_numbered(100), hasOnlyLines: true);
+      for (final MapEntry(key: event, value: isConcerned) in events.entries) {
+        // The lines 21 to 30
+        editor.layout.setScrollPosition(.immediate, scrollTop: 20 * 24);
+        editor.prepare();
+        expect(editor.lines.shouldRender, isFalse);
+        editor.lines.handleEvents([event]);
+        expect(editor.lines.shouldRender, isConcerned, reason: '$event');
+      }
+      editor.prepare();
+      editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+      expect(editor.lines.shouldRender, isTrue);
+      editor.prepare();
+      editor.configuration.updateOptions(EditorOptions(fontSize: 10));
+      expect(editor.lines.shouldRender, isTrue);
+      editor.prepare();
+      expect(editor.lines.getLineWidth(1), 6 * 6);
+      editor.configuration.updateOptions(
+        EditorOptions(renderControlCharacters: false),
+      );
+      expect(editor.lines.shouldRender, isTrue);
+      editor.prepare();
+      editor.changeTheme(.light);
+      expect(editor.lines.shouldRender, isTrue);
+    });
+
+    test('hears of the cursor only where a selection is drawn', () {
+      for (final (type, whitespace, isConcerned)
+          in <(EditorColorScheme, RenderWhitespace, bool)>[
+            (.dark, .none, false),
+            (.dark, .selection, true),
+            (.highContrastDark, .none, true),
+          ]) {
+        editor = TestEditor(
+          'a b\nc d',
+          type: type,
+          options: EditorOptions(
+            renderWhitespace: whitespace,
+            experimentalWhitespaceRendering: .off,
+          ),
+          hasOnlyLines: true,
+        );
+        void select(Selection selection) {
+          editor.prepare();
+          editor.viewModel.setSelections('api', [selection]);
+        }
+
+        select(const Selection(1, 1, 1, 3));
+        editor.prepare();
+        select(const Selection(1, 2, 1, 2));
+        expect(editor.lines.shouldRender, isConcerned);
+        if (type != .highContrastDark) editor.dispose();
+      }
+    });
+
+    test('draws white space of a selected line in high contrast', () async {
+      Future<TestPicture> draw(Selection selection, RenderWhitespace shown) {
+        editor = TestEditor(
+          'a  b  ',
+          type: .highContrastDark,
+          options: EditorOptions(
+            renderWhitespace: shown,
+            experimentalWhitespaceRendering: .off,
+          ),
+          hasOnlyLines: true,
+        );
+        editor.viewModel.setSelections('api', [selection]);
+        return editor.draw();
+      }
+
+      bool hasInk(TestPicture picture, int cell) {
+        final colors = {
+          for (var y = 0; y < 24; y++)
+            for (var x = 12 * cell; x < 12 * (cell + 1); x++)
+              picture.colorAt(x, y),
+        };
+        return colors.length > 1;
+      }
+
+      const letter = Selection(1, 1, 1, 2);
+      for (final (shown, cells) in const [
+        (RenderWhitespace.all, [1, 2, 4, 5]),
+        (RenderWhitespace.boundary, [1, 2, 4, 5]),
+        (RenderWhitespace.trailing, [4, 5]),
+        (RenderWhitespace.selection, <int>[]),
+      ]) {
+        final picture = await draw(letter, shown);
+        expect(
+          [
+            for (final cell in [1, 2, 4, 5])
+              if (hasInk(picture, cell)) cell,
+          ],
+          cells,
+          reason: '$shown',
+        );
+        editor.dispose();
+      }
+      final picture = await draw(const Selection(1, 2, 1, 3), .selection);
+      expect(hasInk(picture, 1), isTrue);
+      expect(hasInk(picture, 2), isFalse);
+    });
+
+    test('does not divide a ligature at the cursor in high contrast', () async {
+      Future<TestPicture> draw(int column) {
+        editor = TestEditor(
+          'a=>b',
+          type: .highContrastDark,
+          options: EditorOptions(fontLigatures: .on),
+          hasOnlyLines: true,
+        );
+        editor.viewModel.setSelections('api', [
+          Selection(1, column, 1, column),
+        ]);
+        return editor.draw();
+      }
+
+      final expected = await draw(1);
+      editor.dispose();
+      final picture = await draw(3);
+      for (var y = 0; y < 24; y++) {
+        for (var x = 0; x < 48; x++) {
+          expect(picture.colorAt(x, y), expected.colorAt(x, y));
+        }
+      }
+    });
+
+    test('asks to be drawn when a place in view is to the side', () {
+      // The first time it learns how wide the text is.
+      editor = TestEditor('x' * 200, hasOnlyLines: true)
+        ..prepare()
+        ..prepare();
+      expect(editor.lines.shouldRender, isFalse);
+      editor.lines.handleEvents([
+        const ViewRevealRangeRequestEvent(
+          Range(1, 150, 1, 150),
+          source: 'api',
+          isMinimal: false,
+          verticalType: .simple,
+          revealsHorizontally: true,
+          scrollType: .immediate,
+        ),
+      ]);
+      expect(editor.lines.shouldRender, isTrue);
+    });
+
+    test('draws with the font that the user has changed to', () async {
+      TestEditor create(double size) => editor = TestEditor(
+        'abc',
+        options: EditorOptions(fontSize: size),
+        hasOnlyLines: true,
+      );
+      final expected = await create(10).draw();
+      editor.dispose();
+      await create(20).draw();
+      editor.configuration.updateOptions(EditorOptions(fontSize: 10));
+      final picture = await editor.draw();
+      for (var y = 0; y < 24; y++) {
+        for (var x = 0; x < 40; x++) {
+          expect(picture.colorAt(x, y), expected.colorAt(x, y));
+        }
+      }
+    });
+
+    test('says when a place is behind what is drawn of a long line', () {
+      editor = TestEditor(
+        'x' * 100,
+        options: EditorOptions(stopRenderingLineAfter: 10),
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      HorizontalPosition at(int column) =>
+          editor.lines.visibleRangeForPosition(Position(1, column))!;
+      expect(at(11).left, 120);
+      expect(at(11).isOutsideRenderedLine, isFalse);
+      expect(at(12).isOutsideRenderedLine, isTrue);
+      expect(
+        editor.lines
+            .linesVisibleRangesForRange(
+              const Range(1, 20, 1, 30),
+              includesNewLines: false,
+            )
+            .single
+            .isOutsideRenderedLine,
+        isTrue,
+      );
+    });
+  });
+
+  group('the width of the text', () {
+    test('is that of the widest line that was in view', () {
+      editor = TestEditor(
+        _numbered(100, (i) => i == 90 ? 'x' * 80 : 'x'),
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      final width = editor.size.width;
+      expect(editor.layout.scrollWidth, width);
+
+      editor.layout.setScrollPosition(.immediate, scrollTop: 85 * 24);
+      editor.prepare();
+      final widest = editor.layout.scrollWidth;
+      expect(widest, greaterThan(80 * 12));
+
+      editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+      editor.prepare();
+      expect(editor.layout.scrollWidth, widest);
+    });
+
+    test('is found again with another layout, and in another text', () {
+      editor = TestEditor(
+        _numbered(100, (i) => i == 90 ? 'x' * 80 : ''),
+        hasOnlyLines: true,
+      );
+      final width = editor.size.width;
+      void showWidest() {
+        editor.layout.setScrollPosition(.immediate, scrollTop: 85 * 24);
+        editor.prepare();
+        editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+        editor.prepare();
+        expect(editor.layout.scrollWidth, greaterThan(80 * 12));
+      }
+
+      showWidest();
+      editor.configuration.updateOptions(
+        EditorOptions(renderControlCharacters: false),
+      );
+      editor.prepare();
+      expect(editor.layout.scrollWidth, greaterThan(80 * 12));
+      editor.configuration.updateOptions(EditorOptions(glyphMargin: false));
+      editor.prepare();
+      expect(editor.layout.scrollWidth, editor.size.width);
+      expect(editor.size.width, greaterThan(width));
+
+      showWidest();
+      editor.model.setValue(_numbered(100, (_) => ''));
+      editor.prepare();
+      expect(editor.layout.scrollWidth, editor.size.width);
+    });
+
+    test('gets smaller when all lines are in view', () {
+      editor = TestEditor('${'x' * 80}\nx', hasOnlyLines: true);
+      editor.prepare();
+      expect(editor.layout.scrollWidth, greaterThan(80 * 12));
+      replace(const Range(1, 1, 1, 81), '');
+      editor.prepare();
+      expect(editor.layout.scrollWidth, editor.size.width);
+    });
+
+    testWidgets('waits for lines that take long', (tester) async {
+      editor = TestEditor('ă ' * 1000, hasOnlyLines: true);
+      editor.prepare();
+      expect(editor.layout.scrollWidth, lessThan(2000 * 12));
+      await tester.pump(const Duration(milliseconds: 199));
+      expect(editor.layout.scrollWidth, lessThan(2000 * 12));
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(editor.layout.scrollWidth, greaterThanOrEqualTo(2000 * 12));
+    });
+  });
+
+  group('scrolling to a place', () {
+    void select(int line, int column) => editor.viewModel
+      ..setSelections('api', [Selection(line, column, line, column)])
+      ..revealPrimaryCursor('api', horizontally: true);
+
+    /// Until the view is where it scrolls to, which takes real time.
+    void scrollToEnd() {
+      while (editor.layout.hasPendingScrollAnimation) {
+        editor.nextFrame();
+        editor.prepare();
+      }
+      editor.prepare();
+      while (editor.layout.hasPendingScrollAnimation) {
+        editor.nextFrame();
+      }
+    }
+
+    test('shows a line below and one above', () {
+      editor = TestEditor(_numbered(100), height: 480, hasOnlyLines: true);
+      editor.prepare();
+      select(50, 1);
+      final top = editor.layout.currentScrollTop;
+      expect(top, greaterThan(30 * _kLineHeight));
+      expect(top, lessThan(48 * _kLineHeight));
+      editor.prepare();
+      select(20, 1);
+      expect(editor.layout.currentScrollTop, lessThanOrEqualTo(18 * 24));
+    });
+
+    test('scrolls sideways when the line is ready', () {
+      editor = TestEditor(
+        _numbered(100, (_) => 'x' * 200),
+        height: 480,
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      select(50, 150);
+      expect(editor.layout.currentScrollLeft, 0);
+      editor.prepare();
+      final left = editor.layout.currentScrollLeft;
+      expect(149 * 12 - left, inInclusiveRange(200, editor.size.width));
+
+      select(50, 1);
+      editor.prepare();
+      expect(editor.layout.currentScrollLeft, 0);
+    });
+
+    test('scrolls sideways when the view has come there', () {
+      editor = TestEditor(
+        _numbered(100, (_) => 'x' * 200),
+        height: 480,
+        options: EditorOptions(smoothScrolling: true),
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      for (final line in [50, 20]) {
+        editor.layout.setScrollPosition(.immediate, scrollLeft: 0);
+        select(line, 150);
+        // It is on its way.
+        editor.prepare();
+        expect(editor.layout.currentScrollLeft, 0);
+        scrollToEnd();
+        expect(editor.layout.currentScrollLeft, greaterThan(1000));
+      }
+
+      // Someone scrolls farther than that meanwhile.
+      for (final (line, lines) in const [(50, 1), (20, -1)]) {
+        editor.layout.setScrollPosition(.immediate, scrollLeft: 0);
+        editor.prepare();
+        select(line, 150);
+        final target = editor.layout.futureViewport.top;
+        editor.layout.setScrollPosition(
+          .immediate,
+          scrollTop: target + lines * 24,
+        );
+        scrollToEnd();
+        expect(leftOf(line, 150), isNotNull);
+        expect(editor.layout.currentScrollLeft, 0);
+      }
+    });
+
+    test('goes to the next line at once, and farther in steps', () {
+      editor = TestEditor(
+        _numbered(100),
+        options: EditorOptions(
+          smoothScrolling: true,
+          stickyScroll: const EditorStickyScrollOptions(enabled: false),
+        ),
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      editor.layout.setScrollPosition(.immediate, scrollTop: 49 * 24);
+      for (final (line, isAtOnce) in const [(51, true), (53, false)]) {
+        editor.lines.handleEvents([
+          ViewRevealRangeRequestEvent(
+            Range(line, 1, line, 1),
+            source: 'api',
+            isMinimal: true,
+            verticalType: .top,
+            revealsHorizontally: false,
+            scrollType: .smooth,
+          ),
+        ]);
+        expect(editor.layout.hasPendingScrollAnimation, !isAtOnce);
+        expect(editor.layout.futureViewport.top, (line - 1) * 24);
+      }
+    });
+
+    test('makes room behind the end of a line that is not wrapped', () {
+      const column = 101;
+      // More than are in view, else the width is that of the lines.
+      final text = _numbered(100, (i) => i == 1 ? 'x' * 100 : '');
+      void reveal(int startColumn, int endColumn) {
+        editor.viewModel.revealRange(
+          'api',
+          Range(1, startColumn, 1, endColumn),
+          scrollType: .immediate,
+        );
+        editor.prepare();
+      }
+
+      editor = TestEditor(text, hasOnlyLines: true);
+      editor.prepare();
+      final before = editor.layout.scrollWidth;
+      reveal(column, column);
+      expect(editor.layout.scrollWidth, before + 15);
+
+      // All of a range is shown, also its end.
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 0);
+      reveal(50, 60);
+      final (top: _, :left, :width, height: _) = editor.layout.currentViewport;
+      expect(left, lessThanOrEqualTo(49 * 12));
+      expect(left + width, greaterThanOrEqualTo(59 * 12));
+      editor.dispose();
+
+      editor = TestEditor(
+        text,
+        options: EditorOptions(wordWrap: .on),
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      final wrapped = editor.layout.scrollWidth;
+      final end = editor.viewModel.getLineMaxColumn(1);
+      reveal(end, end);
+      expect(editor.layout.scrollWidth, wrapped);
+      editor.dispose();
+
+      editor = TestEditor(text, hasOnlyLines: true);
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(1, 1, 1, 1),
+          options: ModelDecorationOptions(
+            description: 'test',
+            textDirection: .rtl,
+          ),
+        ),
+      ]);
+      editor.prepare();
+      final fromRight = editor.layout.scrollWidth;
+      reveal(column, column);
+      expect(editor.layout.scrollWidth, fromRight);
+    });
+
+    test('scrolls sideways also in the first and the last line in view', () {
+      editor = TestEditor(
+        _numbered(100, (_) => 'x' * 200),
+        height: 480,
+        options: EditorOptions(
+          stickyScroll: const EditorStickyScrollOptions(enabled: false),
+          cursorSurroundingLines: 0,
+        ),
+        hasOnlyLines: true,
+      );
+      for (final (type, line) in const <(VerticalRevealType, int)>[
+        (.top, 50),
+        (.bottom, 80),
+      ]) {
+        editor.layout.setScrollPosition(.immediate, scrollLeft: 0);
+        editor.prepare();
+        editor.lines.handleEvents([
+          ViewRevealRangeRequestEvent(
+            Range(line, 150, line, 150),
+            source: 'api',
+            isMinimal: true,
+            verticalType: type,
+            revealsHorizontally: true,
+            scrollType: .immediate,
+          ),
+        ]);
+        final top = (type == .top ? line - 1 : line - 20) * 24;
+        expect(editor.layout.currentScrollTop, top);
+        editor.prepare();
+        expect(editor.layout.currentScrollLeft, greaterThan(1000));
+      }
+    });
+
+    test('leaves it when someone else scrolls meanwhile', () {
+      editor = TestEditor(
+        _numbered(100, (_) => 'x' * 200),
+        height: 480,
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      select(5, 150);
+      expect(editor.layout.currentScrollLeft, 0);
+      // It needs a picture, although it has not scrolled down.
+      expect(editor.lines.shouldRender, isTrue);
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 7);
+      editor.prepare();
+      expect(editor.layout.currentScrollLeft, 7);
+    });
+
+    test('leaves it only when someone scrolls away from the way there', () {
+      for (final (top, isReached) in [
+        (479.0, false),
+        (480.0, true),
+        (840.0, true),
+        (841.0, false),
+      ]) {
+        editor = TestEditor(
+          _numbered(200, (_) => 'x' * 200),
+          hasOnlyLines: true,
+        );
+        editor.layout.setScrollPosition(.immediate, scrollTop: 480);
+        editor.prepare();
+        // To the line 41, with five lines above it: 840
+        editor.lines.handleEvents([
+          const ViewRevealRangeRequestEvent(
+            Range(41, 150, 41, 150),
+            source: 'api',
+            isMinimal: false,
+            verticalType: .top,
+            revealsHorizontally: true,
+            scrollType: .smooth,
+          ),
+        ]);
+        editor.layout.setScrollPosition(.immediate, scrollTop: 700);
+        editor.layout.setScrollPosition(.immediate, scrollTop: top);
+        editor.layout.setScrollPosition(.immediate, scrollTop: 800);
+        editor.prepare();
+        expect(
+          editor.layout.futureViewport.left,
+          isReached ? greaterThan(0) : 0,
+          reason: '$top',
+        );
+        if (top != 841) editor.dispose();
+      }
+    });
+
+    test('goes to the start for a range of several lines', () {
+      editor = TestEditor(
+        _numbered(100, (_) => 'x' * 200),
+        height: 480,
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 70);
+      editor.viewModel.revealRange(
+        'api',
+        const Range(2, 100, 3, 100),
+        scrollType: .immediate,
+      );
+      editor.prepare();
+      expect(editor.layout.currentScrollLeft, 0);
+    });
+  });
+
+  group('the look', () {
+    test('gives the selected text its color in high contrast', () async {
+      editor = TestEditor('xx', type: .highContrastLight, hasOnlyLines: true);
+      const first = Rect.fromLTWH(0, 0, 12, _kLineHeight);
+      Color darkest(TestPicture picture) => [
+        for (var y = 0; y < 24; y++)
+          for (var x = 0; x < 12; x++) picture.colorAt(x, y),
+      ].reduce((a, b) => a.a >= b.a ? a : b);
+
+      final before = await editor.draw();
+      expect(before.inkIn(first), isNotNull);
+      editor.viewModel.setSelections('api', const [Selection(1, 1, 1, 2)]);
+      final after = await editor.draw();
+      expect(darkest(after), isNot(darkest(before)));
+    });
+
+    test('shows the selected white space if the user wants that', () async {
+      editor = TestEditor('x x x', hasOnlyLines: true);
+      const space = Rect.fromLTWH(12, 0, 12, _kLineHeight);
+      await editor.draw();
+      editor.viewModel.setSelections('api', const [Selection(1, 1, 1, 4)]);
+      expect(editor.lines.shouldRender, isFalse);
+
+      editor.configuration.updateOptions(
+        EditorOptions(
+          renderWhitespace: .selection,
+          experimentalWhitespaceRendering: .off,
+        ),
+      );
+      expect((await editor.draw()).inkIn(space), isNotNull);
+      editor.viewModel.setSelections('api', const [Selection(1, 1, 1, 2)]);
+      expect((await editor.draw()).inkIn(space), isNull);
+    });
+
+    test('shows the white space of a selection over several lines', () async {
+      editor = TestEditor(
+        List.filled(5, 'x x x').join('\n'),
+        options: EditorOptions(
+          renderWhitespace: .selection,
+          experimentalWhitespaceRendering: .off,
+        ),
+        hasOnlyLines: true,
+      );
+      editor.viewModel.setSelections('api', const [Selection(2, 3, 4, 3)]);
+      final picture = await editor.draw();
+      bool isShown(int row, int column) =>
+          picture.inkIn(
+            Rect.fromLTWH(column * 12, row * _kLineHeight, 12, _kLineHeight),
+          ) !=
+          null;
+      expect(
+        [for (var row = 0; row < 5; row++) (isShown(row, 1), isShown(row, 3))],
+        [
+          (false, false),
+          (false, true),
+          (true, true),
+          (true, false),
+          (false, false),
+        ],
+      );
+    });
+
+    test('asks the engine for places if the user does not trust the font', () {
+      // It says that its characters are as wide, but they are not that wide.
+      editor = TestEditor(
+        'xxx',
+        readWidths: (font, requests) => [
+          for (final request in requests) 10.0 * request.text.length,
+        ],
+        hasOnlyLines: true,
+      );
+      editor.prepare();
+      expect(leftOf(1, 4), 30);
+      editor.configuration.updateOptions(
+        EditorOptions(disableMonospaceOptimizations: true),
+      );
+      editor.prepare();
+      expect(leftOf(1, 4), 36);
+    });
+
+    test('gives a full-width character two cells if the user wants that', () {
+      editor = TestEditor('\uff4dx', hasOnlyLines: true);
+      editor.configuration.updateOptions(
+        EditorOptions(fullwidthCharacterWidth: .twoCells),
+      );
+      editor.prepare();
+      expect(leftOf(1, 2), 24);
+    });
+
+    test('marks a control character', () async {
+      editor = TestEditor('a\u0007b', hasOnlyLines: true);
+      final picture = await editor.draw();
+      expect(picture.colorAt(13, 12), const Color(0xFF960000));
+      expect(picture.colorAt(30, 1).a, 0);
+    });
+  });
+}

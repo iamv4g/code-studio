@@ -71,6 +71,7 @@ void main() {
           editor.configuration.environment;
       expect((width, height), (400, 240));
       expect(pixelRatio, tester.view.devicePixelRatio);
+      expect(editor.view.getLineWidth(1), 1200);
       expect(tester.binding.hasScheduledFrame, isFalse);
 
       await tester.pumpWidget(
@@ -96,11 +97,14 @@ void main() {
       editor.layout.setScrollPosition(.immediate, scrollTop: 100);
       expect(tester.binding.hasScheduledFrame, isTrue);
       await tester.pump();
-      expect(counts, [0, 1]);
+      expect(counts, [1, 1]);
+      expect(editor.view.getLineWidth(14), 1200);
 
-      editor.changeTheme(.light);
+      editor.model.applyEdits([
+        const SingleEditOperation(range: Range(5, 1, 5, 2), text: 'y'),
+      ]);
       await tester.pump();
-      expect(counts, [1, 2]);
+      expect(counts, [2, 1]);
       await tester.pump(const Duration(seconds: 2));
     });
 
@@ -373,6 +377,7 @@ void main() {
       final EditorEnvironment(:width, :height) =
           second.configuration.environment;
       expect((width, height), (300, 200));
+      expect(second.view.getLineWidth(1), 36);
       await expectLater(
         viewport,
         paints..rect(rect: const .fromLTWH(0, 0, 300, 200)),
@@ -382,7 +387,9 @@ void main() {
       final counts = countPaints();
       await showSecond();
       expect(counts, [0, 0]);
-      second.changeTheme(.light);
+      second.model.applyEdits([
+        const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'y'),
+      ]);
       expect(tester.binding.hasScheduledFrame, isTrue);
       await tester.pump(const Duration(seconds: 2));
       expect(counts.first, 1);
@@ -400,7 +407,6 @@ void main() {
       await show(tester);
       final first = editor;
       final second = TestEditor('abc');
-      second.changeTheme(.light);
       addTearDown(second.dispose);
       Future<List<int>> showAndRead(TestEditor editor) async {
         await tester.pumpWidget(
