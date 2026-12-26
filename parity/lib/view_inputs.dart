@@ -407,6 +407,76 @@ final List<Map<String, Object?>> knownViewInputs = [
       for (var x = 376; x < 396; x++) [x, 90],
     ],
   },
+  // The mouse in the middle of a tab beside an injected text, where on Linux the
+  // width of a character decides, which is not exact.
+  {
+    'text': '\tone\ntwo',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 27,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 2],
+            'text': ' → value ',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 60; x < 200; x++) [x, 13],
+    ],
+  },
+  // The same for both ends of a drag, which are beside injected texts.
+  {
+    'text': 'one two',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': {
+      'editor.selectionBackground': '#0000ff',
+      'editor.inactiveSelectionBackground': '#00ffff',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          for (var column = 1; column < 8; column++)
+            {
+              'at': [1, column],
+              'text': 'x',
+            },
+        ],
+      },
+      for (var x = 60; x < 84; x++)
+        {
+          'mouse': [
+            for (final (kind, x, after) in [
+              ('down', x, 1000),
+              ('move', x + 30, 0),
+              ('up', x + 30, 20),
+            ])
+              {'kind': kind, 'after': after, 'x': x, 'y': 7, 'button': 0},
+          ],
+        },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   for (final lineHeight in const [19, 26, 34])
     for (final hasFocus in const [true, false])
       _createEdgeInput(lineHeight, hasFocus: hasFocus),

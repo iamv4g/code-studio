@@ -67,29 +67,88 @@ CharWidthReader _readWidths(double fullWidth) =>
         requests[i].text == '\uff4d' ? fullWidth + font.letterSpacing : width,
     ];
 
-/// The answer to [input]. A click exactly in the middle of a character depends on the
-/// [_inexactness]. It cannot be asked again as in [_targetLike], for it changes the
-/// editor, so that all is done again with the mouse a little beside it.
+/// Where the mouse is taken a hair beside its place, by the [_inexactness]: only where
+/// the text has another place to the left of it than to the right.
+class _Besides([final List<double> _chosen = const []]) {
+  /// How many steps the mouse has done.
+  int stepCount = 0;
+
+  /// The steps at such a place, in their order.
+  final List<int> asked = [];
+
+  /// How often the answer of VS Code was that of a hair beside.
+  int count = 0;
+
+  /// By how much for each pixel in front of the mouse.
+  double next() {
+    final beside = _chosen.elementAtOrNull(asked.length) ?? 0;
+    asked.add(stepCount);
+    if (beside != 0) {
+      count++;
+    }
+    return beside;
+  }
+}
+
+/// The first step of the mouse after which something else is selected or painted
+/// than in VS Code, counted through all of them, or null.
+int? _findStepThatDiffers(_Json upstream, _Json answer) {
+  bool isEqual(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
+  final [expected, actual] = [
+    for (final it in [upstream, answer])
+      (it['results']! as List<Object?>).cast<_Json>(),
+  ];
+  var count = 0;
+  for (final (i, result) in expected.indexed) {
+    if (result['mouse'] case final List<Object?> steps) {
+      final others = actual[i]['mouse']! as List<Object?>;
+      for (final (j, step) in steps.indexed) {
+        if (!isEqual(step, others[j])) {
+          return count + j;
+        }
+      }
+      count += steps.length;
+      // Both sides of an injected text are one place in the text, but not here.
+      if (!isEqual(result['backgrounds'], actual[i]['backgrounds'])) {
+        return count - 1;
+      }
+    }
+  }
+  return null;
+}
+
+/// The answer to [input]. What the mouse does exactly in the middle of a character
+/// cannot be asked again as in [_targetLike], for it changes the editor. So all is
+/// done again, with the last such step that can be the cause a hair to the left and
+/// then to the right. What agrees with VS Code before it stays as it is.
 Future<_Json> _answerLike(
   _Json upstream,
   WidgetTester tester,
   _Json input,
 ) async {
-  String selected(_Json answer) => jsonEncode([
-    for (final result in (answer['results']! as List<Object?>).cast<_Json>())
-      if (result['mouse'] case final List<Object?> steps)
-        [for (final step in steps) (step! as List<Object?>).first],
-  ]);
-  final wanted = selected(upstream);
-  final first = await _answer(tester, input, upstream);
-  if (_inexactness == 0 || selected(first) == wanted) {
+  final first = await _answer(tester, input, upstream, _Besides());
+  if (_inexactness == 0) {
     return first;
   }
-  for (final beside in [-_inexactness, _inexactness]) {
-    final answer = await _answer(tester, input, upstream, beside: beside);
-    if (selected(answer) == wanted) {
+  var chosen = <double>[];
+  for (var tries = 0; tries < 64; tries++) {
+    final besides = _Besides(chosen);
+    final answer = await _answer(tester, input, upstream, besides);
+    final step = _findStepThatDiffers(upstream, answer);
+    if (step == null) {
       return answer;
     }
+    chosen = [
+      for (final (i, asked) in besides.asked.indexed)
+        if (asked <= step) chosen.elementAtOrNull(i) ?? 0,
+    ];
+    while (chosen.isNotEmpty && chosen.last > 0) {
+      chosen.removeLast();
+    }
+    if (chosen.isEmpty) {
+      return first;
+    }
+    chosen.last = chosen.last == 0 ? -_inexactness : _inexactness;
   }
   return first;
 }
@@ -97,9 +156,9 @@ Future<_Json> _answerLike(
 Future<_Json> _answer(
   WidgetTester tester,
   _Json input,
-  _Json upstream, {
-  double beside = 0,
-}) async {
+  _Json upstream,
+  _Besides besides,
+) async {
   final fullWidth = (upstream['fullWidth']! as num).toDouble();
   final expected = upstream['results']! as List<Object?>;
   final looks = {
@@ -252,6 +311,7 @@ Future<_Json> _answer(
                 as List<Object?>)[i],
             editor,
             point,
+            besides,
           ),
       ],
       'mouse': ?mouse,
@@ -308,7 +368,7 @@ Future<_Json> _answer(
       case {'mouse': final List<Object?> steps}:
         mouse = [
           for (final step in steps)
-            await _useMouse(tester, editor, step! as _Json, beside),
+            await _useMouse(tester, editor, step! as _Json, besides),
         ];
       case {'inject': final List<Object?> texts}:
         model.deltaDecorations(const [], [
@@ -351,6 +411,7 @@ Future<_Json> _answer(
     'fullWidth': font.typicalFullwidthCharacterWidth - font.letterSpacing,
     'isMonospace': font.isMonospace,
     'results': results,
+    'besides': besides.count,
   };
 }
 
@@ -374,13 +435,21 @@ Future<Object> _useMouse(
   WidgetTester tester,
   TestEditor editor,
   _Json step,
-  double beside,
+  _Besides besides,
 ) async {
   final mouse = editor.view.mouse!;
   double number(String name) => (step[name]! as num).toDouble();
   bool isHeld(String name) => step[name] == true;
+  double readX() {
+    final x = number('x');
+    final reach = _widthBefore(editor, x) * _inexactness;
+    return reach > 0 && _isAtBorder(editor, x, number('y'), reach)
+        ? x + _widthBefore(editor, x) * besides.next()
+        : x;
+  }
+
   MouseInput read() => MouseInput(
-    x: number('x') + _widthBefore(editor, number('x')) * beside,
+    x: readX(),
     y: number('y'),
     button: step['button'] == 1 ? .middle : .left,
     altKey: isHeld('altKey'),
@@ -407,6 +476,7 @@ Future<Object> _useMouse(
         mouse.stop();
     }
   }
+  besides.stepCount++;
   await _render(tester, editor);
   return [
     [
@@ -445,23 +515,57 @@ double _widthBefore(TestEditor editor, num x) {
   return math.max(0, inText.toDouble());
 }
 
+/// Whether the text has another place a hair to the left of [x] than to the right.
+/// Above and below the editor the nearest line in view counts.
+bool _isAtBorder(TestEditor editor, double x, double y, double reach) {
+  final top = editor.view.layoutInfo.height - 1.0;
+  (Position?, String?) at(double x) {
+    final target = editor.view.getTargetAt(Offset(x, y.clamp(0.0, top)));
+    return (
+      target.position,
+      target is TextTarget ? target.injectedText?.content : null,
+    );
+  }
+
+  return at(x - reach) != at(x + reach);
+}
+
 /// What is under the mouse. Exactly in the middle of a character or at the end of a
 /// line it depends on that inexactness, and [expected] counts if it is that near.
-Object? _targetLike(Object? expected, TestEditor editor, Object? point) {
+Object? _targetLike(
+  Object? expected,
+  TestEditor editor,
+  Object? point,
+  _Besides besides,
+) {
   final [x as num, y as num] = point! as List<Object?>;
-  final reach = _widthBefore(editor, x) * _inexactness;
-  final targets = [
-    for (final beside in [
-      0.0,
-      if (reach > 0) ...[-reach, reach],
-    ])
-      _targetAt(editor, x + beside, y.toDouble()),
-  ];
+  final target = _targetAt(editor, x.toDouble(), y.toDouble());
   final wanted = jsonEncode(expected);
-  return targets.firstWhere(
-    (it) => jsonEncode(it) == wanted,
-    orElse: () => targets.first,
-  );
+  if (jsonEncode(target) == wanted) {
+    return target;
+  }
+  final reach = _widthBefore(editor, x) * _inexactness;
+  for (final beside in [
+    if (reach > 0) ...[-reach, reach],
+  ]) {
+    final other = _targetAt(editor, x + beside, y.toDouble());
+    for (final it in [
+      other,
+      // The nearest place is found by whole pixels, the injected text under the
+      // mouse is not.
+      if ((target, other) case (
+        [...final place, _],
+        [_, _, _, _, final injectedText],
+      ))
+        [...place, injectedText],
+    ]) {
+      if (jsonEncode(it) == wanted) {
+        besides.count++;
+        return it;
+      }
+    }
+  }
+  return target;
 }
 
 /// Whether the mouse is in the first rows of a line whose middle is under the lower
