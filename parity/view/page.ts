@@ -199,6 +199,17 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 	return createFromHit.call(this, context, request, span, position, injectedText);
 };
 
+// VS Code counts the last line as high as the others. In the row of pixels at the end
+// of one that a decoration makes higher it finds the end of the line, the port what
+// is above the mouse.
+const caretHits = MouseTargetFactory as unknown as { _doHitTestWithCaretRangeFromPoint(context: any, request: any): unknown };
+const hitCaret = caretHits._doHitTestWithCaretRangeFromPoint;
+caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
+	const line = context.getLineNumberAtVerticalOffset(request.mouseVerticalOffset);
+	const lineHeight = context._context.viewLayout.getLineHeightForLineNumber(line);
+	return hitCaret.call(this, Object.create(context, { lineHeight: { value: lineHeight } }), request);
+};
+
 // Beside the element of a cursor VS Code takes the two pixels at its left side, from
 // the top of the line, also where no cursor is seen. In the port the whole cursor
 // takes the mouse, and only where it is; see port/notes/view.md.
@@ -206,7 +217,7 @@ const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
 MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, ...rest) {
 	const cursors = data.lastViewCursorsRenderData.flatMap(cursor => {
 		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
-		const isThere = getComputedStyle(cursor.domNode).visibility === 'visible' && top <= pos.y && pos.y <= bottom;
+		const isThere = getComputedStyle(cursor.domNode).visibility === 'visible' && top <= pos.y && pos.y < bottom;
 		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
 	});
 	return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, ...rest);
