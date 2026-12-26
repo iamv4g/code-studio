@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
-import 'package:flutter/foundation.dart' show listEquals, protected;
+import 'package:flutter/foundation.dart' show listEquals, mergeSort, protected;
 
 import '../../view/rendering_context.dart';
 import '../../view/view_overlay.dart';
@@ -40,8 +40,8 @@ class DecorationsOverlay(
           ViewDecorationsChangedEvent() ||
           // The characters may have other widths and places.
           ViewLinesChangedEvent() ||
-          ViewTokensChangedEvent() ||
           ViewTokensColorsChangedEvent() => true,
+          ViewTokensChangedEvent() => _boxes.isNotEmpty && isInView(event),
           _ => false,
         };
   }
@@ -60,30 +60,25 @@ class DecorationsOverlay(
   Map<int, List<_Box>> _findBoxes(RenderingContext context) {
     final styles = <String, DecorationStyle?>{};
     final decorations = [
-      for (final (i, decoration)
-          in context.viewport.getDecorationsInViewport().indexed)
+      for (final decoration in context.viewport.getDecorationsInViewport())
         if (decoration.options.className case final className?)
-          if (styles.putIfAbsent(className, () => _find(className))
-              case final style?)
-            (
-              index: i,
-              className: className,
-              range: decoration.range,
-              options: decoration.options,
-              style: style,
-            ),
+          (
+            className: className,
+            range: decoration.range,
+            options: decoration.options,
+            // One without a look still keeps those beside it apart.
+            style: styles.putIfAbsent(className, () => _find(className)),
+          ),
     ];
-    if (decorations.isEmpty) {
+    if (styles.values.nonNulls.isEmpty) {
       return const {};
     }
     // Those with the same look are together, in the order of their places.
-    decorations.sort(
-      (a, b) => switch (a.options.zIndex - b.options.zIndex) {
+    mergeSort(
+      decorations,
+      compare: (a, b) => switch (a.options.zIndex - b.options.zIndex) {
         0 => switch (a.className.compareTo(b.className)) {
-          0 => switch (Range.compareRangesUsingStarts(a.range, b.range)) {
-            0 => a.index - b.index,
-            final result => result,
-          },
+          0 => Range.compareRangesUsingStarts(a.range, b.range),
           final result => result,
         },
         final result => result,
@@ -93,9 +88,8 @@ class DecorationsOverlay(
     final boxes = <int, List<_Box>>{};
     // Those of whole lines are behind the others.
     final ViewportData(:startLineNumber, :endLineNumber) = context.viewport;
-    for (final (index: _, className: _, :range, :options, :style)
-        in decorations) {
-      if (options.isWholeLine) {
+    for (final (className: _, :range, :options, :style) in decorations) {
+      if (options.isWholeLine && style != null) {
         final last = math.min(range.endLineNumber, endLineNumber);
         for (
           var i = math.max(range.startLineNumber, startLineNumber);
@@ -107,8 +101,7 @@ class DecorationsOverlay(
       }
     }
     _Merged? merged;
-    for (final (index: _, :className, :range, :options, :style)
-        in decorations) {
+    for (final (:className, :range, :options, :style) in decorations) {
       if (options.isWholeLine) {
         continue;
       }
@@ -167,6 +160,9 @@ class DecorationsOverlay(
   ) {
     final _Merged(:className, :range, :style, :showsIfCollapsed, :fillsLine) =
         decoration;
+    if (style == null) {
+      return;
+    }
     final FontInfo(typicalHalfwidthCharacterWidth: cellWidth) = this
         .context
         .configuration
@@ -199,7 +195,7 @@ class DecorationsOverlay(
           width: fillsLine && continuesOnNextLine && isAlone
               ? null
               : isWidened
-              ? cellWidth
+              ? cellWidth.roundToDouble()
               : width.toDouble(),
           style: style,
         ));
@@ -232,7 +228,7 @@ class DecorationsOverlay(
 class _Merged(
   final String className,
   var Range range,
-  final DecorationStyle style, {
+  final DecorationStyle? style, {
   required final bool showsIfCollapsed,
 
   /// Taken from the first one.

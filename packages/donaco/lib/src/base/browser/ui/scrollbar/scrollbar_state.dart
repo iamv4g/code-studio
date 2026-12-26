@@ -1,14 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:meta/meta.dart';
-
 /// The least size of a slider, so that it can still be clicked.
 const _kMinimumSliderSize = 20;
 
 /// Where the slider of a scrollbar is, in whole pixels along the scrollbar.
 ///
 /// A place on the scrollbar counts from its start, with the arrow there.
-@immutable
 class const ScrollbarState({
   /// The size of the arrow at each end, 0 without arrows.
   required final int arrowSize,
@@ -45,12 +42,6 @@ class const ScrollbarState({
   /// Where the slider begins, behind the arrow.
   int get sliderPosition => (scrollPosition * _sliderRatio).round();
 
-  /// Whether [offset] is a place on the slider.
-  bool isOnSlider(double offset) {
-    final start = arrowSize + sliderPosition;
-    return start <= offset && offset <= start + sliderSize;
-  }
-
   /// The position with which the middle of the slider comes to [offset].
   int scrollPositionFromOffset(double offset) =>
       _scrollPositionOf(offset - arrowSize - sliderSize / 2);
@@ -77,22 +68,4 @@ class const ScrollbarState({
     final ratio = _sliderRatio;
     return ratio == 0 ? scrollPosition : (sliderPosition / ratio + 0.5).floor();
   }
-
-  @override
-  bool operator ==(Object other) =>
-      other is ScrollbarState &&
-      arrowSize == other.arrowSize &&
-      _oppositeScrollbarSize == other._oppositeScrollbarSize &&
-      _visibleSize == other._visibleSize &&
-      _scrollSize == other._scrollSize &&
-      scrollPosition == other.scrollPosition;
-
-  @override
-  int get hashCode => Object.hash(
-    arrowSize,
-    _oppositeScrollbarSize,
-    _visibleSize,
-    _scrollSize,
-    scrollPosition,
-  );
 }

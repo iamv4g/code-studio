@@ -399,6 +399,7 @@ void main() {
       .disableMonospaceOptimizations,
       .experimentalWhitespaceRendering,
       .renderControlCharacters,
+      .renderFinalNewline,
       .renderLineHighlight,
       .renderLineHighlightOnlyWhenFocus,
       .renderWhitespace,

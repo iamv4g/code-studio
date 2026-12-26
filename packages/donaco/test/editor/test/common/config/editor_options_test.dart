@@ -166,6 +166,11 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     'off',
   ),
   .renderControlCharacters: (true, false, false),
+  .renderFinalNewline: (
+    RenderFinalNewline.dimmed,
+    RenderFinalNewline.off,
+    'off',
+  ),
   .renderLineHighlight: (
     RenderLineHighlight.line,
     RenderLineHighlight.gutter,
@@ -402,6 +407,7 @@ final _allSet = EditorOptions(
   disableMonospaceOptimizations: true,
   experimentalWhitespaceRendering: .off,
   renderControlCharacters: false,
+  renderFinalNewline: .off,
   renderLineHighlight: .gutter,
   renderLineHighlightOnlyWhenFocus: true,
   renderWhitespace: .trailing,
@@ -848,6 +854,19 @@ void main() {
     }, hasLength(1));
     expect('${const EditorFontLigatures('a')}', 'a');
     expect('${const EditorFontVariations('a')}', 'a');
+  });
+
+  test('the number of an empty last line is dimmed on Linux alone', () {
+    final original = operatingSystem;
+    addTearDown(() => operatingSystem = original);
+    for (final (system, expected) in const [
+      (OperatingSystem.linux, RenderFinalNewline.dimmed),
+      (OperatingSystem.macintosh, RenderFinalNewline.on),
+      (OperatingSystem.windows, RenderFinalNewline.on),
+    ]) {
+      operatingSystem = system;
+      expect(EditorOption.renderFinalNewline.defaultValue, expected);
+    }
   });
 
   test('the font without settings is that of the system', () {

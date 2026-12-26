@@ -14,6 +14,10 @@ const _kStrengths = [0.5, 0.369, 0.252, 0.159, 0.091, 0.048, 0.023];
 
 /// The shadow at the top, as long as there are lines above.
 class ScrollDecoration(super.context) extends ViewPart {
+  this {
+    _update();
+  }
+
   bool _isShown = false;
 
   bool get isShown => _isShown;

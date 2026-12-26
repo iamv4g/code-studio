@@ -22,6 +22,7 @@ import 'package:fonaco/src/platform/colors.dart';
 import '../support/test_editor.dart';
 import '../support/test_font.dart';
 import '../support/test_input.dart';
+import '../support/text_canvas.dart';
 
 /// Answers the inputs of `parity/bin/view.dart`, which compares the answers with
 /// those of VS Code. It needs their files, and so does nothing by itself.
@@ -106,6 +107,11 @@ Future<_Json> _answer(
         in (input['looks'] as _Json? ?? const {}).entries)
       key: _lookOf(value! as _Json),
   };
+  final numberColors = {
+    for (final MapEntry(:key, :value)
+        in (input['numberLook'] as _Json? ?? const {}).entries)
+      key: _color(value),
+  };
   final editor = TestEditor(
     input['text']! as String,
     width: (input['width']! as num).toDouble(),
@@ -113,6 +119,12 @@ Future<_Json> _answer(
     options: EditorOptions.fromJson(input['options']! as _Json),
     readWidths: _readWidths(fullWidth),
     boxStyleOfDecoration: (className) => looks[className],
+    styleOfDecoration: (className) => className == 'n-mark'
+        ? PartStyle(
+            color: numberColors['color'],
+            background: numberColors['background'],
+          )
+        : null,
   );
   final model = editor.model;
   final layout = editor.layout;
@@ -131,7 +143,8 @@ Future<_Json> _answer(
     'hc-black' => .highContrastDark,
     _ => .highContrastLight,
   }, colors: colors);
-  final EditorView(:textLayer, :backgroundLayer, :cursorLayer) = editor.view;
+  final EditorView(:textLayer, :backgroundLayer, :marginLayer, :cursorLayer) =
+      editor.view;
   // As on a screen, where a picture stays until it is painted again.
   var isPainted = false;
   textLayer.addListener(() => isPainted = false);
@@ -139,6 +152,8 @@ Future<_Json> _answer(
   _Painted? colorAt;
   List<Object?>? decorated;
   backgroundLayer.addListener(() => colorAt = decorated = null);
+  _Json? margin;
+  marginLayer.addListener(() => margin = null);
   List<Object?>? cursors;
   cursorLayer.addListener(() => cursors = null);
 
@@ -156,6 +171,9 @@ Future<_Json> _answer(
       painted = canvas.places;
       isPainted = true;
     }
+    final marginNow = margin ??= (await tester.runAsync(
+      () => _marginOf(editor, numberColors['background']),
+    ))!;
     final cursorsNow = cursors ??= (await tester.runAsync(
       () => _cursorsOf(editor),
     ))!;
@@ -210,6 +228,7 @@ Future<_Json> _answer(
           ),
       ],
       'decorations': decoratedNow,
+      ...marginNow,
       'cursors': cursorsNow,
       // Painted where no line is
       if (rows.isNotEmpty) 'more': [for (final row in rows) row.key],
@@ -621,13 +640,13 @@ String? _textOf(TestEditor editor, int lineNumber) => editor.view.lines
 /// the editor.
 typedef _ColorAt = String? Function(int x, int y, {bool isExact});
 
+/// From `#rrggbb`.
+Color _color(Object? text) =>
+    Color(0xFF000000 | int.parse((text! as String).substring(1), radix: 16));
+
 DecorationStyle _lookOf(_Json look) {
-  Color? color(String name) => switch (look[name]) {
-    final String it => Color(
-      0xFF000000 | int.parse(it.substring(1), radix: 16),
-    ),
-    _ => null,
-  };
+  Color? color(String name) =>
+      look.containsKey(name) ? _color(look[name]) : null;
   double number(String name) => (look[name] as num? ?? 0).toDouble();
   final sides = look['sides'] as List<Object?>? ?? const [];
   DecorationLine? line(String side) => sides.contains(side)
@@ -652,23 +671,37 @@ ModelDeltaDecoration _decorationOf(_Json json) {
     range: Range(startLine, startColumn, endLine, endColumn),
     options: ModelDecorationOptions(
       description: 'compared',
+      lineNumberClassName: json['lineNumberClassName'] as String?,
       className: json['className']! as String,
       isWholeLine: json['isWholeLine'] == true,
       showIfCollapsed: json['showIfCollapsed'] == true,
       shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
       zIndex: json['zIndex'] as int? ?? 0,
+      lineHeight: (json['lineHeight'] as num?)?.toDouble(),
     ),
   );
 }
 
 /// See `decorationsOf` of `parity/view/page.ts`.
-List<Object?> _decorationsOf(_Painted painted, EditorLayoutInfo info) {
-  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = info;
+List<Object?> _decorationsOf(_Painted painted, EditorLayoutInfo info) =>
+    _rowsOf(
+      painted.decorationAt,
+      from: info.contentLeft,
+      to: info.contentLeft + info.contentWidth,
+      height: info.height,
+    );
+
+List<Object?> _rowsOf(
+  String? Function(int x, int y) colorAt, {
+  required int from,
+  required int to,
+  required int height,
+}) {
   final rows = <({int from, int to, List<(int, int, String)> runs})>[];
   for (var y = 0; y < height; y++) {
     final runs = <(int, int, String)>[];
-    for (var x = contentLeft; x < contentLeft + contentWidth; x++) {
-      final color = painted.decorationAt(x, y);
+    for (var x = from; x < to; x++) {
+      final color = colorAt(x, y);
       if (color == null) {
         continue;
       }
@@ -744,6 +777,108 @@ Future<_Painted> _paintBackground(
   }
 
   return (colorAt: colorAt, decorationAt: decorationAt);
+}
+
+/// What the layer of the margin paints: the numbers with their places and colors,
+/// and what is behind them. See `numbersOf` of `parity/view/page.ts`.
+Future<_Json> _marginOf(TestEditor editor, Color? numberBackground) async {
+  final EditorView(:marginLayer, :lineNumbers) = editor.view;
+  final options = editor.configuration.options;
+  final EditorLayoutInfo(:contentLeft, :height) = options.get(.layoutInfo);
+  final EditorEnvironment(width: fullWidth, height: fullHeight) =
+      editor.configuration.environment;
+  final size = Size(fullWidth, fullHeight);
+
+  final texts = textsOf(lineNumbers);
+  final canvas = TextCanvas();
+  marginLayer.paint(canvas, size);
+  final typesetter = LineTypesetter(
+    font: options.get(.fontInfo),
+    defaultStyle: const PartStyle(),
+    styleOf: (_) => null,
+  );
+  final lineTops = [
+    for (final offset
+        in editor.layout.getLinesViewportData().relativeVerticalOffset)
+      offset +
+          editor.layout.getLinesViewportData().bigNumbersDelta -
+          editor.layout.currentScrollTop,
+  ];
+  final startLineNumber = editor.layout.getLinesViewportData().startLineNumber;
+  final numbers = <Object?>[];
+  for (final (paragraph, offset) in canvas.paragraphs) {
+    final baseline = offset.dy + paragraph.alphabeticBaseline;
+    // The line in which it stands by its baseline
+    final line = lineTops.lastIndexWhere((top) => top <= baseline);
+    final lineHeight = editor.layout.getLineHeightForLineNumber(
+      startLineNumber + math.max(line, 0),
+    );
+    final start = paragraph
+        .getBoxesForRange(0, 1)
+        .map((box) => box.left)
+        .fold(double.infinity, math.min);
+    numbers.add([
+      texts[paragraph],
+      _rounded(offset.dx + start),
+      _rounded(baseline - typesetter.baselineIn(lineHeight.toDouble())),
+      await _colorOf(paragraph),
+    ]);
+  }
+
+  final IColorTheme(:getColor) = editor.theme;
+  final colors = {
+    for (final color in [
+      for (final id in const [
+        kEditorGutter,
+        kEditorLineHighlight,
+        kEditorInactiveLineHighlight,
+        kEditorLineHighlightBorder,
+      ])
+        getColor(id)?.toUi(),
+      numberBackground,
+    ])
+      if (color != null && color != getColor(kEditorBackground)?.toUi())
+        color.toARGB32(): _format(color),
+  };
+  final recorder = PictureRecorder();
+  marginLayer.paint(TextCanvas(Canvas(recorder)), size);
+  final picture = await TestPicture.of(recorder, size);
+  String? colorAt(int x, int y) {
+    final color = picture.colorAt(x, y);
+    return color.a == 0
+        ? null
+        : colors[color.toARGB32()] ??
+              (color == getColor(kEditorBackground)?.toUi()
+                  ? null
+                  : 'mixed ${_format(color)}');
+  }
+
+  return {
+    'numbers': numbers,
+    'margin': _rowsOf(colorAt, from: 0, to: contentLeft, height: height),
+  };
+}
+
+/// The color of a text, which one of its pixels has when it is large enough.
+Future<String> _colorOf(Paragraph paragraph) async {
+  const scale = 8.0;
+  final recorder = PictureRecorder();
+  Canvas(recorder)
+    ..scale(scale)
+    ..drawParagraph(paragraph, .zero);
+  final size = Size(paragraph.maxIntrinsicWidth, paragraph.height) * scale;
+  final picture = await TestPicture.of(recorder, size);
+  for (var y = 0; y < picture.height; y++) {
+    if (!picture.isRowEmpty(y)) {
+      for (var x = 0; x < picture.width; x++) {
+        final color = picture.colorAt(x, y);
+        if (color.a == 1) {
+          return _format(color);
+        }
+      }
+    }
+  }
+  return 'none';
 }
 
 /// See `cursorsOf` of `parity/view/page.ts`.

@@ -66,7 +66,8 @@ class TestEditor(
         height: height,
         pixelRatio: pixelRatio,
       ),
-    );
+      // As the widget does it when it gets a text
+    )..modelLineCount = model.lineCount;
     viewModel = createTestViewModel(
       model,
       configuration,
@@ -204,13 +205,7 @@ class TestEditor(
   ) async {
     final recorder = PictureRecorder();
     paint(Canvas(recorder));
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(size.width.ceil(), size.height.ceil());
-    picture.dispose();
-    final bytes = await image.toByteData();
-    final result = TestPicture(image.width, image.height, bytes!);
-    image.dispose();
-    return result;
+    return TestPicture.of(recorder, size);
   }
 
   /// Without [hasView] the test has ended the view itself.
@@ -230,6 +225,17 @@ class TestEditor(
 }
 
 class TestPicture(final int width, final int height, final ByteData _bytes) {
+  /// What was painted for [recorder].
+  static Future<TestPicture> of(PictureRecorder recorder, Size size) async {
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(size.width.ceil(), size.height.ceil());
+    picture.dispose();
+    final bytes = await image.toByteData();
+    final result = TestPicture(image.width, image.height, bytes!);
+    image.dispose();
+    return result;
+  }
+
   Color colorAt(int x, int y) {
     final value = _bytes.getUint32((y * width + x) * 4);
     return Color((value & 0xFF) << 24 | value >> 8);

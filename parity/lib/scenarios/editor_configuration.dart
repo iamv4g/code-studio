@@ -319,6 +319,7 @@ Map<String, Object?> _settings(Rng rng, int share) {
         'lineThin',
       ]),
     'cursorWidth': () => _oneOf(rng, [0, 3, -1]),
+    'renderFinalNewline': () => _oneOf(rng, ['off', 'on', 'dimmed', 'x']),
     'renderLineHighlight': () =>
         _oneOf(rng, ['none', 'gutter', 'line', 'all', 'x']),
     'renderLineHighlightOnlyWhenFocus': boolean,

@@ -8,14 +8,18 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view/view_part.dart';
+import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
+import 'package:fonaco/src/editor/browser/view_parts/line_numbers/line_numbers.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 
 import '../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
 import '../../support/test_editor.dart';
 import '../../support/test_font.dart';
+import '../../support/text_canvas.dart';
 
 class _BrokenTheme() extends DefaultColorTheme {
   this : super(colorRegistry);
@@ -55,6 +59,14 @@ class _LinePart(super.context) extends ViewPart {
 
   @override
   void paint(Canvas canvas, Size size) {}
+}
+
+/// Keeps the rectangles that are painted.
+class _RectCanvas() extends TextCanvas {
+  final List<Rect> rects = [];
+
+  @override
+  void drawRect(Rect rect, Paint paint) => rects.add(rect);
 }
 
 void main() {
@@ -101,7 +113,10 @@ void main() {
 
   group('EditorView', () {
     test('draws the text beside the margin, on its background', () async {
-      create('x', options: EditorOptions(renderLineHighlight: .none));
+      create(
+        'x',
+        options: EditorOptions(renderLineHighlight: .none, lineNumbers: .off),
+      );
       final picture = await editor.draw();
       final Rgba(:r, :g, :b) = editor.context.theme
           .getColor(kEditorBackground)!
@@ -119,8 +134,53 @@ void main() {
       expect(columns.last, lessThan(contentLeft() + 12));
     });
 
+    test('has no seam at the margin when something shines through', () async {
+      editor = TestEditor(
+        '',
+        width: 800,
+        options: EditorOptions(renderLineHighlight: .none),
+      );
+      expect(
+        editor.configuration.options.get(.layoutInfo).minimap.minimapWidth,
+        greaterThan(0),
+      );
+      editor.setTheme(
+        DefaultColorTheme(colorRegistry, .dark, const {
+          'editor.background': '#10203080',
+        }),
+      );
+      final picture = await editor.draw();
+      final color = picture.colorAt(contentLeft(), 100);
+      for (final y in [0, 100, 239]) {
+        for (final x in [contentLeft() - 1, contentLeft(), 799]) {
+          // The last is below the minimap.
+          expect(picture.colorAt(x, y), color, reason: '$x, $y');
+        }
+      }
+      // Twice the color that lets half of it through
+      expect(color.a, closeTo(0.75, 0.01));
+    });
+
+    test('paints its background once when nothing shines through', () {
+      create('', options: EditorOptions(renderLineHighlight: .none));
+      List<Rect> painted() {
+        editor.view.render();
+        final canvas = _RectCanvas();
+        editor.view.backgroundLayer.paint(canvas, editor.size);
+        return canvas.rects;
+      }
+
+      expect(painted(), [Offset.zero & editor.size]);
+      editor.setTheme(
+        DefaultColorTheme(colorRegistry, .dark, const {
+          'editor.background': '#102030fe',
+        }),
+      );
+      expect(painted(), hasLength(2));
+    });
+
     test('draws nothing of the text over the margin', () async {
-      create('x' * 100);
+      create('x' * 100, options: EditorOptions(lineNumbers: .off));
       editor.view.render();
       editor.layout.setScrollPosition(.immediate, scrollLeft: 100);
       final picture = await editor.draw();
@@ -153,6 +213,18 @@ void main() {
       count = 0;
       editor.changeTheme(.light);
       expect(count, 1);
+    });
+
+    test('has new numbers when another font has the same widths', () async {
+      create('abc');
+      editor.view.render();
+      final LineNumbersOverlay(:texts) = editor.view.lineNumbers;
+      await loadTestFont('Somewhere else');
+      await Future<void>.delayed(Duration.zero);
+      editor.view.render();
+      final after = editor.view.lineNumbers.texts;
+      expect(after.values, texts.values);
+      expect(after.keys.single, isNot(texts.keys.single));
     });
 
     test('is laid out anew when its font comes late', () async {
@@ -194,11 +266,16 @@ void main() {
       create(List.filled(200, 'x').join('\n'));
       final EditorView(:scrollbar, :layers, :wheel) = editor.view;
       editor.view.render();
+      final numbers = textsOf(editor.view.lineNumbers).keys.toList();
+      expect(numbers, isNotEmpty);
       wheel.release(const Offset(0, 1000));
       expect(editor.isWaitingForFrame, isTrue);
       editor.view.dispose();
       isDisposed = true;
       expect(editor.isWaitingForFrame, isFalse);
+      expect([
+        for (final number in numbers) number.debugDisposed,
+      ], everyElement(isTrue));
       editor.layout.setScrollPosition(.immediate, scrollTop: 100);
       expect(scrollbar.shouldRender, isFalse);
       for (final layer in layers) {
@@ -283,6 +360,87 @@ void main() {
       expect((rows.first, rows.last + 1), (ink.top, ink.bottom));
     });
 
+    test('draws nothing of the margin over the text', () async {
+      create(
+        '',
+        options: EditorOptions(
+          renderLineHighlight: .none,
+          lineNumbers: .custom((_) => 'x' * 30),
+        ),
+      );
+      final picture = await editor.draw();
+      final background = picture.colorAt(0, 100);
+      bool isEmpty(int from, int to) => ![
+        for (var x = from; x < to; x++)
+          for (var y = 0; y < 24; y++) picture.colorAt(x, y) == background,
+      ].contains(false);
+      final left = contentLeft();
+      expect(isEmpty(left - 12, left), isFalse);
+      expect(isEmpty(left, left + 100), isTrue);
+    });
+
+    test(
+      'has the numbers above the line of the cursor and the margin',
+      () async {
+        create('8\n8', options: EditorOptions(renderLineHighlight: .all));
+        editor.setTheme(
+          DefaultColorTheme(colorRegistry, .dark, const {
+            'editorGutter.background': '#0000ff',
+            'editor.inactiveLineHighlightBackground': '#00ff00',
+            'editorLineNumber.foreground': '#ffffff',
+            'editorLineNumber.activeForeground': '#ffff00',
+          }),
+        );
+        editor.view.render();
+        final picture = await editor.drawLayer(editor.view.marginLayer);
+        Set<Color> colorsIn(int from, int to) => {
+          for (var y = from; y < to; y++)
+            for (var x = 0; x < contentLeft(); x++) picture.colorAt(x, y),
+        };
+        expect(
+          colorsIn(3, 21),
+          containsAll(const [Color(0xFF00FF00), Color(0xFFFFFF00)]),
+        );
+        expect(
+          colorsIn(24, 48),
+          containsAll(const [Color(0xFF0000FF), Color(0xFFFFFFFF)]),
+        );
+        // Up to the edges
+        final bottom = editor.size.height.toInt() - 1;
+        for (final x in [0, contentLeft() - 1]) {
+          for (final y in [0, bottom]) {
+            expect(picture.colorAt(x, y).a, 1, reason: '$x $y');
+          }
+        }
+      },
+    );
+
+    test('puts a number where its line is', () async {
+      create('a\nb', options: EditorOptions(renderLineHighlight: .none));
+      Future<List<int>> rows() async {
+        editor.view.render();
+        final picture = await editor.drawLayer(editor.view.marginLayer);
+        return [
+          for (var y = 24; y < 100; y++)
+            if (!picture.isRowEmpty(y)) y,
+        ];
+      }
+
+      final before = await rows();
+      var paints = 0;
+      editor.view.marginLayer.addListener(() => paints++);
+      // No event says that the line is higher now.
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(1, 1, 1, 1),
+          options: ModelDecorationOptions(description: 'test', lineHeight: 2),
+        ),
+      ]);
+      final after = await rows();
+      expect(paints, 1);
+      expect(after.last, before.last + 24);
+    });
+
     test('puts what is behind a line where that is', () async {
       create('a\nb', options: EditorOptions(scrollBeyondLastLine: false));
       editor.viewModel.setSelections('test', const [Selection(2, 1, 2, 1)]);
@@ -319,10 +477,196 @@ void main() {
       expect(paints, 2);
     });
 
+    group('has everything where the lines are after', () {
+      /// Most by two lines, so that other lines stand where some stood before.
+      final changes = <String, void Function(TestEditor)>{
+        'a line above the view gets higher': (editor) =>
+            editor.model.deltaDecorations([], [
+              ModelDeltaDecoration(
+                range: const Range(2, 1, 2, 1),
+                options: ModelDecorationOptions(
+                  description: 'test',
+                  lineHeight: 3,
+                ),
+              ),
+            ]),
+        // So that the same lines stay in view
+        'a line above the view gets a little higher': (editor) =>
+            editor.model.deltaDecorations([], [
+              ModelDeltaDecoration(
+                range: const Range(2, 1, 2, 1),
+                options: ModelDecorationOptions(
+                  description: 'test',
+                  lineHeight: 1.125,
+                ),
+              ),
+            ]),
+        'a zone comes above the view': (editor) =>
+            editor.viewModel.changeWhitespace(
+              (accessor) => accessor.insertWhitespace(
+                2,
+                ordinal: 0,
+                height: 48,
+                minWidth: 0,
+              ),
+            ),
+        'all lines get another height': (editor) =>
+            editor.configuration.updateOptions(EditorOptions(lineHeight: 20)),
+      };
+      for (final MapEntry(key: name, value: change) in changes.entries) {
+        // A selection has all that is behind the text painted again.
+        for (final hasSelection in const [false, true]) {
+          test(
+            '$name, ${hasSelection ? 'with' : 'without'} selection',
+            () async {
+              TestEditor create() {
+                final result = TestEditor(
+                  [for (var i = 1; i <= 60; i++) ' ab $i'].join('\n'),
+                  options: EditorOptions(
+                    cursorBlinking: .solid,
+                    renderWhitespace: .all,
+                    renderLineHighlight: .all,
+                  ),
+                  boxStyleOfDecoration: (_) =>
+                      const DecorationStyle(background: Color(0xFFFF0000)),
+                );
+                result.viewModel
+                  ..hasFocus = true
+                  ..setSelections('test', [
+                    Selection(14, 2, 14, hasSelection ? 4 : 2),
+                    const Selection(16, 3, 16, 3),
+                  ]);
+                result.model.deltaDecorations([], [
+                  for (final lineNumber in const [15, 17])
+                    ModelDeltaDecoration(
+                      range: Range(lineNumber, 2, lineNumber, 4),
+                      options: ModelDecorationOptions(
+                        description: 'test',
+                        className: 'decorated',
+                      ),
+                    ),
+                ]);
+                return result;
+              }
+
+              /// All but the scrollbars, which come and go with time.
+              List<EditorLayer> layersOf(TestEditor editor) => [
+                for (final layer in editor.view.layers)
+                  if (layer != editor.view.scrollLayer) layer,
+              ];
+              List<Color> colorsOf(TestPicture picture) => [
+                for (var y = 0; y < picture.height; y++)
+                  for (var x = 0; x < picture.width; x++) picture.colorAt(x, y),
+              ];
+
+              final own = editor = create();
+              own.layout.setScrollPosition(.immediate, scrollTop: 250);
+              own.view.render();
+              // As on the screen, a picture stays until its layer asks for another.
+              final shown = <EditorLayer, TestPicture?>{
+                for (final layer in layersOf(own))
+                  layer: await own.drawLayer(layer),
+              };
+              for (final layer in shown.keys) {
+                layer.addListener(() => shown[layer] = null);
+              }
+              final before = [
+                for (final picture in shown.values) colorsOf(picture!),
+              ];
+              change(own);
+              own.view.render();
+
+              // This one has it all from the start.
+              final fresh = create();
+              addTearDown(fresh.dispose);
+              change(fresh);
+              fresh.layout.setScrollPosition(
+                .immediate,
+                scrollTop: own.layout.currentScrollTop.toDouble(),
+              );
+              fresh.view.render();
+              for (final (i, layer) in layersOf(fresh).indexed) {
+                final MapEntry(key: ownLayer, value: picture) = shown.entries
+                    .elementAt(i);
+                final now = colorsOf(picture ?? await own.drawLayer(ownLayer));
+                expect(
+                  listEquals(now, before[i]),
+                  isFalse,
+                  reason: 'layer $i has not changed',
+                );
+                expect(
+                  listEquals(now, colorsOf(await fresh.drawLayer(layer))),
+                  isTrue,
+                  reason: 'layer $i differs',
+                );
+              }
+            },
+          );
+        }
+      }
+    });
+
+    test('looks the same behind a very high zone', () async {
+      editor =
+          TestEditor(
+              List.filled(60, 'ab').join('\n'),
+              options: EditorOptions(cursorBlinking: .solid),
+            )
+            ..viewModel.hasFocus = true
+            ..viewModel.setSelections('test', const [
+              Selection(14, 2, 14, 2),
+              Selection(16, 1, 16, 3),
+            ]);
+      editor.layout.setScrollPosition(.immediate, scrollTop: 250);
+
+      /// The colors of all but the scrollbars.
+      Future<List<List<Color>>> draw() async {
+        editor.view.render();
+        final result = <List<Color>>[];
+        for (final layer in editor.view.layers) {
+          if (layer != editor.view.scrollLayer) {
+            final picture = await editor.drawLayer(layer);
+            result.add([
+              for (var y = 0; y < picture.height; y++)
+                for (var x = 0; x < picture.width; x++) picture.colorAt(x, y),
+            ]);
+          }
+        }
+        return result;
+      }
+
+      final before = await draw();
+      final linesBefore = editor.layout.getLinesViewportData();
+      // So high that the places of the lines are counted from another one, but are
+      // the same numbers.
+      final lineHeight = editor.layout.getLineHeightForLineNumber(1);
+      final height = 500000 ~/ lineHeight * lineHeight;
+      editor.viewModel.changeWhitespace(
+        (accessor) => accessor.insertWhitespace(
+          2,
+          ordinal: 0,
+          height: height,
+          minWidth: 0,
+        ),
+      );
+      editor.layout.setScrollPosition(.immediate, scrollTop: height + 250);
+      final after = await draw();
+      final lines = editor.layout.getLinesViewportData();
+      expect(lines.startLineNumber, linesBefore.startLineNumber);
+      expect(lines.relativeVerticalOffset, linesBefore.relativeVerticalOffset);
+      expect(lines.bigNumbersDelta, isNot(linesBefore.bigNumbersDelta));
+      for (final (i, colors) in after.indexed) {
+        expect(listEquals(colors, before[i]), isTrue, reason: 'layer $i');
+      }
+    });
+
     group('makes no more than has changed', () {
       const lineCount = 10;
+
+      /// Of what is behind the text, of the margin, the text, the cursors and the
+      /// scrollbars.
       late List<int> paints;
-      setUp(() => paints = [0, 0, 0, 0]);
+      setUp(() => paints = [0, 0, 0, 0, 0]);
 
       void createText({EditorOptions? options}) {
         create(List.filled(100, 'ab cd').join('\n'), options: options);
@@ -350,11 +694,11 @@ void main() {
         createText();
         editor.viewModel.setSelections('test', const [Selection(3, 2, 3, 2)]);
         editor.view.render();
-        paints.fillRange(0, 4, 0);
+        paints.fillRange(0, 5, 0);
         editor.viewModel.type('x', 'keyboard');
         expect(editor.model.getLineContent(3), 'axb cd');
         expect(madeLines(), [3]);
-        expect(paints, [0, 1, 0, 0]);
+        expect(paints, [0, 0, 1, 0, 0]);
         expect(editor.view.needsRender, isFalse);
       });
 
@@ -363,30 +707,34 @@ void main() {
         editor.viewModel.hasFocus = true;
         editor.viewModel.setSelections('test', const [Selection(3, 2, 3, 2)]);
         editor.view.render();
-        paints.fillRange(0, 4, 0);
+        paints.fillRange(0, 5, 0);
         editor.viewModel.type('x', 'keyboard');
         expect(madeLines(), [3]);
-        expect(paints, [0, 1, 1, 0]);
+        expect(paints, [0, 0, 1, 1, 0]);
       });
 
       test('for a scroll by a line', () {
         createText();
         editor.layout.setScrollPosition(.immediate, scrollTop: 24);
         expect(madeLines(), [lineCount + 1]);
-        expect(paints, [1, 1, 0, 1]);
+        expect(paints, [1, 1, 1, 0, 1]);
+        // The margin stays when the text goes to the side.
+        editor.layout.setScrollPosition(.immediate, scrollLeft: 1);
+        editor.view.render();
+        expect(paints[1], 1);
       });
 
       test('for a selection', () {
         createText();
         editor.viewModel.setSelections('test', const [Selection(2, 1, 4, 3)]);
         expect(madeLines(), isEmpty);
-        expect(paints, [1, 0, 0, 0]);
+        expect(paints, [1, 1, 0, 0, 0]);
         // The cursor alone, without its line
         editor.viewModel.setSelections('test', const [Selection(4, 3, 4, 3)]);
         editor.view.render();
         editor.viewModel.setSelections('test', const [Selection(4, 4, 4, 4)]);
         expect(madeLines(), isEmpty);
-        expect(paints, [2, 0, 0, 0]);
+        expect(paints, [2, 1, 0, 0, 0]);
       });
 
       test('for a selection with its white space', () {
@@ -400,7 +748,7 @@ void main() {
         expect(madeLines(), [2, 3, 4]);
         editor.viewModel.setSelections('test', const [Selection(2, 1, 5, 5)]);
         expect(madeLines(), [4, 5]);
-        expect(paints, [2, 2, 0, 0]);
+        expect(paints, [2, 2, 2, 0, 0]);
       });
 
       test('for a selection with a color of its own for the text', () {
@@ -410,21 +758,21 @@ void main() {
           colors: const {'editor.selectionForeground': '#ff0000'},
         );
         editor.view.render();
-        paints.fillRange(0, 4, 0);
+        paints.fillRange(0, 5, 0);
         editor.viewModel.setSelections('test', const [Selection(2, 1, 4, 5)]);
         expect(madeLines(), [2, 3, 4]);
-        expect(paints, [1, 1, 0, 0]);
+        expect(paints, [1, 1, 1, 0, 0]);
       });
 
       test('at rest', () {
         createText();
         editor.viewModel.hasFocus = true;
         editor.view.render();
-        paints.fillRange(0, 4, 0);
+        paints.fillRange(0, 5, 0);
         expect(editor.isWaitingForFrame, isFalse);
         expect(editor.view.needsRender, isFalse);
         expect(editor.view.render(), isFalse);
-        expect(paints, [0, 0, 0, 0]);
+        expect(paints, [0, 0, 0, 0, 0]);
       });
     });
 
@@ -450,9 +798,11 @@ void main() {
       }
 
       expect(await width(), greaterThan(40));
+      final number = editor.view.lineNumbers.texts.keys.single;
       await loadTestFont('Later than that');
       await Future<void>.delayed(Duration.zero);
       expect(await width(), 36);
+      expect(editor.view.lineNumbers.texts.keys.single, isNot(number));
     });
 
     test('takes the colors of another theme', () async {
