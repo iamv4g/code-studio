@@ -164,7 +164,7 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 
 /// Inputs that once differed and that chance finds too seldom. Each comparison has
 /// them, behind the others.
-const List<Map<String, Object?>> knownViewInputs = [
+final List<Map<String, Object?>> knownViewInputs = [
   // A line is wrapped between a letter and its accent.
   {
     'text': ' =>(); Tiếnge\u0301 │ ',
@@ -189,6 +189,7 @@ const List<Map<String, Object?>> knownViewInputs = [
       [1, 16],
       [1, 17],
     ],
+    'points': <Object?>[],
   },
   // What is around the revealed line begins one pixel above the text.
   {
@@ -209,6 +210,7 @@ const List<Map<String, Object?>> knownViewInputs = [
       },
     ],
     'places': <Object?>[],
+    'points': <Object?>[],
   },
   // VS Code keeps a line above the view that it made before the text scrolled
   // in the same frame.
@@ -304,8 +306,62 @@ const List<Map<String, Object?>> knownViewInputs = [
       [1, 77],
       [5, 38],
     ],
+    'points': <Object?>[],
   },
+  for (final lineHeight in const [19, 26, 34])
+    for (final hasFocus in const [true, false])
+      _createEdgeInput(lineHeight, hasFocus: hasFocus),
 ];
+
+/// The mouse in the rows of pixels where one line ends and the next begins, and
+/// where the last one ends, beside cursors in the first and in the last line. A
+/// random place is seldom there.
+Map<String, Object?> _createEdgeInput(
+  int lineHeight, {
+  required bool hasFocus,
+}) => {
+  'text': 'fi Việt\n\tone\nab',
+  'width': 500,
+  'height': 200,
+  'theme': 'vs',
+  'colors': {
+    for (final kind in const ['', '.primary', '.secondary'])
+      for (final part in const ['foreground', 'background'])
+        '${kind.isEmpty ? 'editorCursor' : 'editorMultiCursor'}$kind.$part':
+            '#ff00ff',
+  },
+  'options': {
+    'fontFamily': 'JetBrains Mono',
+    'fontSize': 15,
+    'lineHeight': lineHeight,
+    'cursorWidth': 2,
+  },
+  'steps': [
+    {'focus': hasFocus},
+    {
+      'select': [
+        [1, 1, 1, 1],
+        [3, 1, 3, 1],
+        [3, 3, 3, 3],
+      ],
+    },
+    {
+      'select': [
+        [2, 1, 2, 1],
+        [3, 2, 3, 2],
+      ],
+    },
+    {
+      'options': {'cursorStyle': 'block'},
+    },
+  ],
+  'places': <Object?>[],
+  'points': [
+    for (final line in const [1, 2, 3])
+      for (final y in const [-1, 0, 1])
+        for (var x = 60; x < 130; x += 3) [x, line * lineHeight + y],
+  ],
+};
 
 /// One editor with what happens to it, as JSON.
 Map<String, Object?> createViewInput(Rng rng) {
@@ -437,8 +493,7 @@ Map<String, Object?> createViewInput(Rng rng) {
     steps.add(decorate());
   }
   for (var i = 0; i < 6; i++) {
-    steps.add(switch (rng.below(isEdited ? 8 : 10)) {
-      7 => decorate(),
+    steps.add(switch (rng.below(isEdited ? 9 : 11)) {
       0 => {'scrollTop': rng.below(lines.length * 24 + 50)},
       1 => {'scrollLeft': rng.below(1200)},
       2 => {'reveal': place()},
@@ -449,10 +504,21 @@ Map<String, Object?> createViewInput(Rng rng) {
         ],
       },
       6 => {'focus': rng.below(3) > 0},
+      7 => decorate(),
+      8 => {
+        // Many, so that the mouse finds some of them
+        'inject': [
+          for (var i = 0; i < 40; i++)
+            {
+              'at': placeInText(),
+              'text': _oneOf(rng, const [': int', 'x', ' → value ', 'Việt']),
+            },
+        ],
+      },
       final kind => () {
         isEdited = true;
         final at = placeInText();
-        if (kind == 8) {
+        if (kind == 9) {
           final inserted = _oneOf(rng, ['x', '\n', _line(rng), 'a\nb\nc']);
           replace(at, at, inserted);
           return {
@@ -488,10 +554,12 @@ Map<String, Object?> createViewInput(Rng rng) {
       },
     ]);
   }
+  final width = 200 + rng.below(700);
+  final height = 100 + rng.below(500);
   final input = {
     'text': text,
-    'width': 200 + rng.below(700),
-    'height': 100 + rng.below(500),
+    'width': width,
+    'height': height,
     'theme': _oneOf(rng, const ['vs', 'vs-dark', 'hc-black', 'hc-light']),
     'colors': _colors(rng, hasCursorText: hasCursorText),
     'options': options,
@@ -499,11 +567,24 @@ Map<String, Object?> createViewInput(Rng rng) {
     'numberLook': numberLook,
     'steps': steps,
     'places': [for (var i = 0; i < 40; i++) place()],
+    // The events of a mouse have whole pixels in Chrome.
+    'points': [
+      for (var i = 0; i < 30; i++)
+        [
+          rng.below(rng.below(2) == 0 ? width : 200),
+          _createMouseTop(rng, height),
+        ],
+    ],
   };
   return _canPartAccents(options, steps)
       ? _withWholeLetters(input) as Map<String, Object?>
       : input;
 }
+
+/// Where the mouse is in an editor of this [height], in pixels. Not in the first
+/// rows: when only the last pixels of a line are left there, VS Code can find the
+/// next line, see port/notes/view.md.
+int _createMouseTop(Rng rng, int height) => 5 + rng.below(height - 5);
 
 /// Whether a line can be wrapped between a letter and its accent while there is
 /// space between letters. Then the accent stands on the indentation, and the two

@@ -194,6 +194,37 @@ void main() {
       expect(picture.inkIn(_row(0))!.right, inInclusiveRange(right - 4, right));
     });
 
+    test('tells where a line reaches and which column is at a place', () {
+      editor = TestEditor('abc\nabc\n\n${'\n' * 60}', hasOnlyLines: true);
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(2, 1, 2, 1),
+          options: ModelDecorationOptions(
+            description: 'test',
+            textDirection: .rtl,
+          ),
+        ),
+      ]);
+      editor.prepare();
+      final right =
+          editor.layout.scrollWidth -
+          editor.configuration.options.get(.scrollbar).verticalScrollbarSize;
+      for (final (line, start) in [(1, 0.0), (2, right - 36)]) {
+        final extent = editor.lines.getExtentOfLine(line)!;
+        expect(extent.left, closeTo(start, 0.01));
+        expect(extent.right, closeTo(start + 36, 0.01));
+        expect(
+          [
+            for (final left in const [1.0, 13.0, 25.0, 35.0])
+              editor.lines.getColumnAt(line, start + left),
+          ],
+          [1, 2, 3, 4],
+        );
+      }
+      expect(editor.lines.getExtentOfLine(60), isNull);
+      expect(editor.lines.getColumnAt(60, 1), isNull);
+    });
+
     test('makes a line with the options of the editor', () {
       RenderLineInput inputOf(
         int lineNumber, {
