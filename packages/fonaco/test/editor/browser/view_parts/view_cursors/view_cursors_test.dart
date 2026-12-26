@@ -171,6 +171,11 @@ void main() {
           picture.colorAt(left() + 16, 24 + 12).a,
           style == .block ? 1 : 0,
         );
+        // The outline is as thin as one pixel.
+        expect(
+          picture.colorAt(left() + 13, 24 + 12).a,
+          style == .block ? 1 : 0,
+        );
       });
     }
 
@@ -559,6 +564,15 @@ void main() {
       expect(bottom, greaterThan(0));
     });
 
+    test('is there while one row of its pixels is in view', () async {
+      create(List.filled(50, 'abc').join('\n'));
+      editor.view.render();
+      editor.layout.setScrollPosition(.immediate, scrollTop: 23);
+      expect(await ink(), box(0, 0, 2, 1));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 24);
+      expect(await ink(), isNull);
+    });
+
     test('ends where the room for the text ends', () async {
       create(
         'x' * 100,
@@ -727,6 +741,27 @@ void main() {
       await pass(tester, 5000);
       expect((paints, frames), (12, 0));
       editor.view.isShown = false;
+    });
+
+    testWidgets('does nothing before the first picture', (tester) async {
+      create('abc', options: EditorOptions(cursorBlinking: .blink));
+      paints = frames = 0;
+      editor.view.cursorLayer.addListener(() => paints++);
+      await pass(tester, 1500);
+      expect((paints, frames), (0, 0));
+    });
+
+    testWidgets('waits for the picture when the focus comes back', (
+      tester,
+    ) async {
+      start(.blink);
+      editor.viewModel.hasFocus = false;
+      editor.view.render();
+      await pass(tester, 100);
+      editor.viewModel.hasFocus = true;
+      paints = frames = 0;
+      await pass(tester, 1500);
+      expect((paints, frames), (0, 0));
     });
 
     testWidgets('begins again when it moves', (tester) async {

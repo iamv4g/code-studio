@@ -9,6 +9,7 @@ import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/view/view_part.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 
 import '../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
@@ -47,6 +48,14 @@ class _FragileTheme() extends DefaultColorTheme {
   final Map<String, EditorColor?> _colors = {};
 }
 
+/// A part that only says how wide its lines are.
+class _LinePart(super.context) extends ViewPart {
+  double widthOf(num width) => snapLine(width);
+
+  @override
+  void paint(Canvas canvas, Size size) {}
+}
+
 void main() {
   setUpAll(loadTestFont);
 
@@ -67,6 +76,27 @@ void main() {
 
   int contentLeft() =>
       editor.configuration.options.get(.layoutInfo).contentLeft;
+
+  test('ViewPart has lines of whole pixels of the screen', () {
+    for (final (ratio, width, pixels) in const [
+      (1.0, 0, 1),
+      (1.0, 1, 1),
+      (1.0, 3, 3),
+      (1.5, 1, 1),
+      (1.5, 3, 4),
+      (1.75, 1, 1),
+      (1.75, 2, 3),
+      (2.0, 1, 2),
+      (0.5, 1, 1),
+    ]) {
+      final own = TestEditor('', pixelRatio: ratio);
+      final part = _LinePart(own.context);
+      expect(part.widthOf(width), pixels / ratio, reason: '$width at $ratio');
+      part.dispose();
+      own.dispose();
+    }
+    create('');
+  });
 
   group('EditorView', () {
     test('draws the text beside the margin, on its background', () async {
