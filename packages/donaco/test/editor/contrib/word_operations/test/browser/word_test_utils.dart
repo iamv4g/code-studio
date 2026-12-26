@@ -1,6 +1,5 @@
 import 'package:collection/collection.dart';
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 
 import '../../../../test/browser/test_code_editor.dart';
 

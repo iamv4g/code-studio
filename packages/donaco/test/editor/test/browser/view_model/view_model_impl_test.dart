@@ -1,7 +1,5 @@
 // Upstream: src/vs/editor/test/browser/viewModel/viewModelImpl.test.ts
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
-import 'package:donaco/src/editor/common/config/font_info.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';

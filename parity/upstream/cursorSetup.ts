@@ -1,5 +1,6 @@
 /** What the scenarios of the cursor stand on. `parity/lib/cursor_setup.dart` has the same. */
 import { Event } from '../../upstream/src/vs/base/common/event.js';
+import { migrateOptions } from '../../upstream/src/vs/editor/browser/config/migrateOptions.js';
 import { EditorOption, editorOptionsRegistry, EditorOptions, IComputedEditorOptions } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { FontInfo } from '../../upstream/src/vs/editor/common/config/fontInfo.js';
 import { ICoordinatesConverter } from '../../upstream/src/vs/editor/common/coordinatesConverter.js';
@@ -77,6 +78,8 @@ const createFontInfo = (lineHeight: number) => new FontInfo({
 
 /** Validates and computes all options, as `EditorConfiguration` does, which needs a browser. */
 export function computeOptions(settings: Record<string, unknown>, { height = 100, lineHeight = 19, emptySelectionClipboard = true }: { height?: number; lineHeight?: number; emptySelectionClipboard?: boolean } = {}): IComputedEditorOptions {
+	settings = structuredClone(settings);
+	migrateOptions(settings);
 	const validated: unknown[] = [];
 	for (const option of editorOptionsRegistry) {
 		validated[option.id] = option.validate(option.name === '_never_' ? undefined : settings[option.name]);

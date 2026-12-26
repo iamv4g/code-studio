@@ -2,8 +2,6 @@ import 'dart:math' as math;
 
 import 'package:code_studio_parity/cursor_setup.dart';
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_configuration.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';

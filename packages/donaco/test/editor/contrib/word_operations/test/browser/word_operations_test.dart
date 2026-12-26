@@ -1,7 +1,6 @@
 // Upstream: src/vs/editor/contrib/wordOperations/test/browser/wordOperations.test.ts
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/contrib/word_operations/browser/word_operations.dart';

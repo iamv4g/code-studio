@@ -75,6 +75,11 @@ src/vs/base/common/themables.ts	ThemeColor	value	ThemeColor
 src/vs/base/common/themables.ts	ThemeIcon	value	ThemeIcon	Apart from unnamed types only IconContribution of iconRegistry.ts is used as it: registerIcon returns one that exists. Its port has to make a ThemeIcon of the id there.
 src/vs/base/common/uri.ts	UriComponents	omitted		The parts are named parameters of the constructor of ResourceUri, and the JSON of a URI is a Map. Where languages.ts and editorCommon.ts have it as the type of a field, the field is a ResourceUri, so that URI.revive has nothing to do.
 src/vs/base/common/uri.ts	UriState	omitted		The JSON of a URI with its caches, which the port does not write. See port/notes/base.md.
+src/vs/editor/browser/config/editorConfiguration.ts	IEditorConstructionOptions	omitted		Parameters of the constructor of EditorConfiguration. The size is part of EditorEnvironment, and where widgets go is left to the view.
+src/vs/editor/browser/config/editorConfiguration.ts	IEnvConfiguration	value	EditorEnvironment	
+src/vs/editor/browser/config/fontMeasurements.ts	ISerializedFontInfo	merged	FontInfo	FontInfo.toJson gives this data, and FontInfo.fromJson reads it.
+src/vs/editor/browser/config/migrateOptions.ts	ISettingsReader	omitted		The method read of the class that holds the settings.
+src/vs/editor/browser/config/migrateOptions.ts	ISettingsWriter	omitted		The method write of the class that holds the settings.
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.BaseCommandOptions	omitted		Only the source, which is a parameter of EditorCommand.execute.
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.ColumnSelectCommandOptions	value	ColumnSelectArguments	
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.CreateCursorCommandOptions	value	CreateCursorArguments	
@@ -95,7 +100,7 @@ src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omi
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
 src/vs/editor/common/commands/shiftCommand.ts	IShiftCommandOpts	merged	ShiftCommand	Named parameters of the constructor.
-src/vs/editor/common/config/editorConfiguration.ts	IEditorConfiguration	contract	IEditorConfiguration	The view gives the one that measures its fonts and its size, and tests give another.
+src/vs/editor/common/config/editorConfiguration.ts	IEditorConfiguration	contract	IEditorConfiguration	The view gives the one that measures its fonts and its size, and tests give another. It has what the files in common need; the rest is in the class EditorConfiguration, see port/notes/view.md.
 src/vs/editor/common/config/editorConfiguration.ts	IEditorViewBackgrounds	omitted		Only for the experimental renderer editorView of the browser.
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfo	value	EditorLayoutInfo	
 src/vs/editor/common/config/editorOptions.ts	EditorLayoutInfoComputerEnv	merged	EnvironmentalOptions	EditorLayoutInfo.compute takes the whole environment, of which upstream copies these members.
@@ -108,7 +113,7 @@ src/vs/editor/common/config/editorOptions.ts	IDiffEditorOptions	omitted		Belongs
 src/vs/editor/common/config/editorOptions.ts	IDropIntoEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorCommentsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorFindOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
-src/vs/editor/common/config/editorOptions.ts	IEditorHoverOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorHoverOptions	value	EditorHoverOptions	
 src/vs/editor/common/config/editorOptions.ts	IEditorInlayHintsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorLayoutComputerInput	omitted		Nothing uses it.
 src/vs/editor/common/config/editorOptions.ts	IEditorLightbulbOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
@@ -119,23 +124,24 @@ src/vs/editor/common/config/editorOptions.ts	IEditorOptions	value	EditorOptions
 src/vs/editor/common/config/editorOptions.ts	IEditorPaddingOptions	value	EditorPadding	
 src/vs/editor/common/config/editorOptions.ts	IEditorParameterHintOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorScrollbarOptions	value	EditorScrollbarOptions	
-src/vs/editor/common/config/editorOptions.ts	IEditorStickyScrollOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorStickyScrollOptions	value	EditorStickyScrollOptions	
 src/vs/editor/common/config/editorOptions.ts	IEnvironmentalOptions	value	EnvironmentalOptions	
 src/vs/editor/common/config/editorOptions.ts	IGotoLocationOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IGuidesOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IInlineSuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IMinimapLayoutInput	merged	_MinimapInput	Only what the function that computes the minimap reads.
 src/vs/editor/common/config/editorOptions.ts	IPasteAsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
-src/vs/editor/common/config/editorOptions.ts	IQuickSuggestionsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IQuickSuggestionsOptions	value	EditorQuickSuggestionsOptions	
 src/vs/editor/common/config/editorOptions.ts	IRulerOption	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	ISmartSelectOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	ISuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
-src/vs/editor/common/config/editorOptions.ts	IUnicodeHighlightOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IUnicodeHighlightOptions	value	EditorUnicodeHighlightOptions	
 src/vs/editor/common/config/editorOptions.ts	InternalEditorRenderLineNumbersOptions	merged	EditorLineNumbers	The kind and the function together, so that only the kind custom has a function.
 src/vs/editor/common/config/editorOptions.ts	InternalEditorScrollbarOptions	merged	EditorScrollbarOptions	The same options after their check. Here the class is the same before and after it.
 src/vs/editor/common/config/editorOptions.ts	InternalQuickSuggestionsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	OverviewRulerPosition	value	OverviewRulerPosition	
-src/vs/editor/common/config/fontInfo.ts	IValidatedEditorOptions	omitted		Belongs to a part of fontInfo.ts that is not ported yet: making a font of the settings.
+src/vs/editor/common/config/editorZoom.ts	IEditorZoom	merged	EditorZoom	Upstream has one object with it, whose class has no name.
+src/vs/editor/common/config/fontInfo.ts	IValidatedEditorOptions	merged	ValidatedEditorOptions	The class in config/editorConfiguration.ts is the only one with it, and lies in editor_options.dart here.
 src/vs/editor/common/coordinatesConverter.ts	ICoordinatesConverter	contract	ICoordinatesConverter	
 src/vs/editor/common/core/2d/dimension.ts	IDimension	value	Dimension	Only width and height, and upstream writes object literals of it. The scan also names IDimension itself, in 2 calls of diffEditor/utils.ts that pass a parameter on. The class Dimension of base/browser/dom.ts has the same two fields and can become this class.
 src/vs/editor/common/core/editOperation.ts	ISingleEditOperation	value	SingleEditOperation	Upstream writes object literals of it. The class ValidAnnotatedEditOperation can implement a concrete class, and the 2 places that pass a TextEdit can build one. Agreed with the owner on 2026-12-23.

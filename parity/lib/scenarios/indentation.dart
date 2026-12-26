@@ -4,7 +4,6 @@ import 'package:donaco/src/editor/common/commands/column_selection_paste_command
 import 'package:donaco/src/editor/common/commands/shift_command.dart';
 import 'package:donaco/src/editor/common/commands/surround_selection_command.dart';
 import 'package:donaco/src/editor/common/commands/trim_trailing_whitespace_command.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/cursor/command_executor.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';

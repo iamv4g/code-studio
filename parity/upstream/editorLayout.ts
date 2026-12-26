@@ -1,3 +1,4 @@
+import { migrateOptions } from '../../upstream/src/vs/editor/browser/config/migrateOptions.js';
 import { ComputeOptionsMemory, EditorOption, EditorOptions, FindComputedEditorOptionValueById, IComputedEditorOptions, IEnvironmentalOptions, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { FontInfo } from '../../upstream/src/vs/editor/common/config/fontInfo.js';
 
@@ -64,10 +65,15 @@ export function editorLayout(input: Input): unknown {
 	const memory = input.hasMemory ? new ComputeOptionsMemory() : null;
 	// As `EditorConfiguration.updateOptions`. It changes the objects of the settings.
 	const settings = structuredClone(input.settings);
+	migrateOptions(settings);
+	const update = structuredClone(input.update);
+	if (update) {
+		migrateOptions(update);
+	}
 	for (const option of editorOptions) {
-		if (input.update && option.name in input.update) {
+		if (update && option.name in update) {
 			const applyUpdate = option.applyUpdate as (value: unknown, update: unknown) => { newValue: unknown };
-			settings[option.name] = applyUpdate.call(option, settings[option.name], input.update[option.name]).newValue;
+			settings[option.name] = applyUpdate.call(option, settings[option.name], update[option.name]).newValue;
 		}
 	}
 	return input.environments.map(env => describe(new Options(settings, {

@@ -11,7 +11,7 @@
 - **`layoutInfo` and the options that it reads** are in [view_model.md](view_model.md).
 - **`wordSegmenterLocales` keeps a locale if `WordCharacterClassifier.createSegmenter` has something for it**, upstream if `Intl.Segmenter` does. Without the function the option is empty.
 - The option has no text for a settings page and no JSON schema. They are upstream's for `package.json` of VS Code.
-- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `columnSelection`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `tabFocusMode`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`. For the wrapping of lines there are `wordBreak`, `wordWrapBreakAfterCharacters`, `wordWrapBreakBeforeCharacters` and `wrapOnEscapedLineFeeds`; `wrappingIndent` has only its enum, because its value depends on whether a screen reader is attached.
+- **Ported so far** is what the cursor and its commands read, with `copyWithSyntaxHighlighting` for the clipboard: `autoClosing*`, `autoIndent`, `autoSurround`, `columnSelection`, `stickyTabStops`, `emptySelectionClipboard`, `multiCursor*` without `multiCursorModifier`, `overtypeOnPaste`, `readOnly`, `tabFocusMode`, `trimWhitespaceOnDelete`, `useTabStops`, `wordSegmenterLocales`, `wordSeparators`, `fontInfo` and `layoutInfo`. For the wrapping of lines there are `wordBreak`, `wordWrapBreakAfterCharacters`, `wordWrapBreakBeforeCharacters` and `wrapOnEscapedLineFeeds`; `wrappingIndent` has only its enum, because its value depends on whether a screen reader is attached. The options of the font, `roundedSelection`, `hover`, `quickSuggestions` and `unicodeHighlight` came with the configuration, see [view.md](view.md).
 
 ## Configuration (`cursorCommon.ts`)
 
@@ -83,7 +83,7 @@
 - **`ICursorViewModel` has what the commands ask of the view model.** `ViewModel` implements it.
 - **The scenario `cursorCommands` runs upstream's own commands**, which are loaded in Node with stand-ins for what they expect of a page, in `parity/upstream/browserStandIns.ts`. The keys in `core_commands_test.dart` are what upstream's registry has on each system.
 - **The commands that type and delete are `CoreEditingCommands`.** What a key types is no command; the view gives it to the controller.
-- **`tabFocusMode` is an option of the editor only.** Upstream also has a command that switches it for all editors at once, which here is left to the application.
+- **`tabFocusMode` is an option of an editor, and `tabFocus` sets it for all.** The command that switches the latter is left to the application.
 - **Left out:** the commands that scroll and `revealLine`, which come with the view.
 
 ## The controller (`cursor.ts`)

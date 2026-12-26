@@ -1,6 +1,5 @@
 // Upstream: src/vs/editor/test/browser/controller/columnSelectionPaste.test.ts
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
 import 'package:test/test.dart';
 
@@ -628,7 +627,7 @@ void main() {
         (.spread, ['leftA ', 'x   BC', '    D ']),
       ]) {
         editor
-          ..configuration.replaceOptions(EditorOptions(multiCursorPaste: mode))
+          ..configuration.rawOptions = EditorOptions(multiCursorPaste: mode)
           ..position = const Position(1, 5)
           ..paste();
         expect(editor.model.getLinesContent(), expected);
