@@ -102,6 +102,7 @@ src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted
 src/vs/editor/browser/view/renderingContext.ts	ILinesVisibleRangesRequest	omitted		Lets a GPU renderer measure several ranges in one call. The GPU renderers are skipped, and linesVisibleRangesForRange is called for each range.
 src/vs/editor/browser/view/renderingContext.ts	IViewLines	merged	ViewLines	Only ViewLines implements it when the GPU renderers are skipped (port/notes/view.md).
 src/vs/editor/browser/viewParts/selections/selections.ts	IVisibleRangeEndPointStyle	value	_Corners	Only the two corners on one side of a selected piece. A record.
+src/vs/editor/browser/viewParts/viewCursors/viewCursor.ts	IViewCursorRenderData	omitted		Only the pointer reads it, which is not ported yet: where each cursor is, to find the one under the mouse.
 src/vs/editor/browser/viewParts/viewLines/viewLine.ts	IRenderedViewLine	merged	LineText	Upstream has three classes for it: by the width of a character, by the elements of the page, and that for WebKit. LineText decides for each part of a line whether it can count or asks the engine.
 src/vs/editor/common/commands/shiftCommand.ts	IShiftCommandOpts	merged	ShiftCommand	Named parameters of the constructor.
 src/vs/editor/common/config/editorConfiguration.ts	IEditorConfiguration	contract	IEditorConfiguration	The view gives the one that measures its fonts and its size, and tests give another. It has what the files in common need; the rest is in the class EditorConfiguration, see port/notes/view.md.

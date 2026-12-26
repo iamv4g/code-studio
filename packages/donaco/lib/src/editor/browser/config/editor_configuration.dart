@@ -9,6 +9,7 @@ import '../../common/config/editor_configuration.dart';
 import '../../common/config/editor_layout_info.dart';
 import '../../common/config/editor_options.dart';
 import '../../common/config/editor_zoom.dart';
+import '../../common/input_mode.dart';
 import 'font_measurements.dart';
 import 'tab_focus.dart';
 
@@ -81,6 +82,7 @@ class EditorConfiguration(
     _options = _compute();
     registerDisposable(editorZoom.onDidChange.listen((_) => _recompute()));
     registerDisposable(tabFocus.onDidChange.listen((_) => _recompute()));
+    registerDisposable(globalInputMode.onDidChange.listen((_) => _recompute()));
     registerDisposable(
       _fontMeasurements.onDidChange.listen((_) => _recompute()),
     );
@@ -174,6 +176,7 @@ class EditorConfiguration(
       lineNumbersDigitCount: _lineNumbersDigitCount,
       glyphMarginDecorationLaneCount: _glyphMarginDecorationLaneCount,
       tabFocusMode: tabFocus.isEnabled,
+      inputMode: globalInputMode.mode,
       memory: _computeOptionsMemory,
     ),
   );

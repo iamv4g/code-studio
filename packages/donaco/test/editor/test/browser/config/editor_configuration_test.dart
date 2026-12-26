@@ -7,6 +7,7 @@ import 'package:donaco/src/editor/browser/config/tab_focus.dart';
 import 'package:donaco/src/editor/common/config/editor_layout_info.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/config/editor_zoom.dart';
+import 'package:donaco/src/editor/common/input_mode.dart';
 import 'package:donaco/src/platform/accessibility/common/accessibility.dart';
 import 'package:test/test.dart';
 
@@ -257,6 +258,28 @@ void main() {
           allowedLocales: {'_os', '_vscode'},
         ),
       );
+    });
+
+    test('has another cursor while typed text replaces what is there', () {
+      addTearDown(() => globalInputMode.mode = .insert);
+      final config = configure({
+        'cursorStyle': 'line-thin',
+        'overtypeCursorStyle': 'underline',
+      });
+      final events = <bool>[];
+      store.add(
+        config.onDidChange.listen(
+          (event) => events.add(event.hasChanged(.cursorStyle)),
+        ),
+      );
+      expect(config.options.get(.cursorStyle), CursorStyle.lineThin);
+      globalInputMode.mode = .overtype;
+      expect(config.options.get(.cursorStyle), CursorStyle.underline);
+      config.updateOptions(EditorOptions(cursorStyle: .block));
+      expect(config.options.get(.cursorStyle), CursorStyle.underline);
+      globalInputMode.mode = .insert;
+      expect(config.options.get(.cursorStyle), CursorStyle.block);
+      expect(events, [true, true]);
     });
 
     group('tabFocusMode', () {

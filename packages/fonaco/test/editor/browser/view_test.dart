@@ -31,6 +31,7 @@ class _FragileTheme() extends DefaultColorTheme {
   bool hasType = true;
   bool hasShadow = true;
   bool hasSelection = true;
+  bool hasCursor = true;
 
   @override
   EditorColorScheme get type => hasType ? super.type : throw 'No type';
@@ -40,6 +41,7 @@ class _FragileTheme() extends DefaultColorTheme {
       switch (color) {
         kScrollbarShadow when !hasShadow => throw 'No shadow',
         kEditorInactiveSelection when !hasSelection => throw 'No selection',
+        kEditorCursorForeground when !hasCursor => throw 'No cursor',
         _ => _colors[color.id] ??= super.getColor(color),
       };
   final Map<String, EditorColor?> _colors = {};
@@ -289,7 +291,7 @@ void main() {
     group('makes no more than has changed', () {
       const lineCount = 10;
       late List<int> paints;
-      setUp(() => paints = [0, 0, 0]);
+      setUp(() => paints = [0, 0, 0, 0]);
 
       void createText({EditorOptions? options}) {
         create(List.filled(100, 'ab cd').join('\n'), options: options);
@@ -317,32 +319,43 @@ void main() {
         createText();
         editor.viewModel.setSelections('test', const [Selection(3, 2, 3, 2)]);
         editor.view.render();
-        paints.fillRange(0, 3, 0);
+        paints.fillRange(0, 4, 0);
         editor.viewModel.type('x', 'keyboard');
         expect(editor.model.getLineContent(3), 'axb cd');
         expect(madeLines(), [3]);
-        expect(paints, [0, 1, 0]);
+        expect(paints, [0, 1, 0, 0]);
         expect(editor.view.needsRender, isFalse);
+      });
+
+      test('for a letter with the focus', () {
+        createText();
+        editor.viewModel.hasFocus = true;
+        editor.viewModel.setSelections('test', const [Selection(3, 2, 3, 2)]);
+        editor.view.render();
+        paints.fillRange(0, 4, 0);
+        editor.viewModel.type('x', 'keyboard');
+        expect(madeLines(), [3]);
+        expect(paints, [0, 1, 1, 0]);
       });
 
       test('for a scroll by a line', () {
         createText();
         editor.layout.setScrollPosition(.immediate, scrollTop: 24);
         expect(madeLines(), [lineCount + 1]);
-        expect(paints, [1, 1, 1]);
+        expect(paints, [1, 1, 0, 1]);
       });
 
       test('for a selection', () {
         createText();
         editor.viewModel.setSelections('test', const [Selection(2, 1, 4, 3)]);
         expect(madeLines(), isEmpty);
-        expect(paints, [1, 0, 0]);
+        expect(paints, [1, 0, 0, 0]);
         // The cursor alone, without its line
         editor.viewModel.setSelections('test', const [Selection(4, 3, 4, 3)]);
         editor.view.render();
         editor.viewModel.setSelections('test', const [Selection(4, 4, 4, 4)]);
         expect(madeLines(), isEmpty);
-        expect(paints, [2, 0, 0]);
+        expect(paints, [2, 0, 0, 0]);
       });
 
       test('for a selection with its white space', () {
@@ -356,7 +369,7 @@ void main() {
         expect(madeLines(), [2, 3, 4]);
         editor.viewModel.setSelections('test', const [Selection(2, 1, 5, 5)]);
         expect(madeLines(), [4, 5]);
-        expect(paints, [2, 2, 0]);
+        expect(paints, [2, 2, 0, 0]);
       });
 
       test('for a selection with a color of its own for the text', () {
@@ -366,21 +379,21 @@ void main() {
           colors: const {'editor.selectionForeground': '#ff0000'},
         );
         editor.view.render();
-        paints.fillRange(0, 3, 0);
+        paints.fillRange(0, 4, 0);
         editor.viewModel.setSelections('test', const [Selection(2, 1, 4, 5)]);
         expect(madeLines(), [2, 3, 4]);
-        expect(paints, [1, 1, 0]);
+        expect(paints, [1, 1, 0, 0]);
       });
 
       test('at rest', () {
         createText();
         editor.viewModel.hasFocus = true;
         editor.view.render();
-        paints.fillRange(0, 3, 0);
+        paints.fillRange(0, 4, 0);
         expect(editor.isWaitingForFrame, isFalse);
         expect(editor.view.needsRender, isFalse);
         expect(editor.view.render(), isFalse);
-        expect(paints, [0, 0, 0]);
+        expect(paints, [0, 0, 0, 0]);
       });
     });
 
@@ -516,6 +529,27 @@ void main() {
         expect(await look(), (shadow, selection));
         expect(errors, hasLength(2));
         expect(editor.view.needsRender, isFalse);
+      });
+
+      test('when the cursors cannot be prepared', () async {
+        editor.configuration.updateOptions(
+          EditorOptions(cursorBlinking: .solid),
+        );
+        editor.viewModel.hasFocus = true;
+        // At the start of the third line
+        Future<Color> cursor() async =>
+            (await editor.draw()).colorAt(contentLeft(), 60);
+        final before = await cursor();
+        theme.hasCursor = false;
+        editor.layout.setScrollPosition(.immediate, scrollTop: 1);
+        expect(await cursor(), isNot(before));
+        expect(errors, hasLength(1));
+        final (shadow, selection) = await look();
+        theme.hasCursor = true;
+        errors.clear();
+        expect(await cursor(), before);
+        expect(await look(), (shadow, selection));
+        expect(errors, isEmpty);
       });
 
       test('when one cannot be painted', () async {

@@ -82,6 +82,18 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **What is painted behind a line ends at whole pixels of the screen,** so that nothing shines through between two lines of a selection when the scale of the screen is 1.25 or 1.5.
 - **`renderLineHighlightOnlyWhenFocus` works at once.** Upstream hears of the focus only while it is on: switched on in an editor that has the focus, the line of the cursor is no longer highlighted, until the editor gets the focus again.
 
+## The cursors (`viewCursors`, `viewCursor`)
+
+- **The cursors are a layer of their own** above the text, so that blinking and moving paint nothing else. `EditorView.cursorLayer` alone decides that. Whether it costs less than one layer with the scrollbars is measured with the whole view.
+- **Being prepared is no reason to paint them.** Many events can move a cursor, and most do not. `ViewCursors` compares where the cursors are and how they look with what is painted, and asks for a picture only when something is different.
+- **At rest nothing runs.** A timer and frames are there only while a cursor is in view, the editor has the focus and is on the screen, and it is neither read-only nor `solid`. Then the cursor begins shown. `blink` needs a timer and no frame. `smooth`, `phase` and `expand` ask for frames only while something changes, not while the cursor stands or is gone, and end after 10 seconds, as upstream.
+- **Without the focus there is no cursor.** Upstream shows one that is new until something else changes: `setSelections` with two selections in an editor without the focus shows the second one.
+- **In high contrast something is always left of a cursor on a selection.** Upstream gives it a border on both sides then, which takes all of a cursor that is 2 pixels wide and stands at the start of a line, and of a thin one everywhere. Where the selection ends at the start of a line, that is as dark as the background. Here a cursor with these borders is at least 3 pixels wide.
+- **An input method does not hide the cursor.** Upstream hides it only when the browser has no `EditContext` and shows a cursor of its own.
+- **Only place and size glide with `cursorSmoothCaretAnimation`.** In upstream the colors and the blinking do too, as the transition is one of all CSS.
+- **`cursorStyle` is the one in effect,** as with the other options that depend on something else: upstream has `effectiveCursorStyle` beside it, for the mode in which typed text replaces what is there.
+- **`getLastRenderData` is open.** The pointer needs it, to find a cursor under the mouse.
+
 ## Scrolling (`base/browser/ui/scrollbar`)
 
 - **The logic is in `donaco`:** the size and place of the slider, when a scrollbar is seen, what a turn of the wheel does. It needs no screen. `fonaco` has what draws and hears the mouse.
@@ -108,12 +120,16 @@ What is called VS Code here is its editor, built from the sources in `upstream/`
 
 **What is behind a line** is read as colors of pixels: here from the picture, in the page from the boxes of its elements with their colors, borders and round corners. Compared are the colors in the middle of a line with where each begins and ends, how high each is, and for each end whether its corner is round, sharp or has a filled angle. The colors of the inputs let nothing shine through. Left out are the corners at the top of the first line in view and at the bottom of the last one, also where a selection ends there: VS Code takes them from the picture before in both cases, so that there is nothing firm to compare with. `selections_test.dart` has them.
 
-Three rules of the port are given to VS Code in the page, see above for each:
+**The cursors** are read as pixels of the screen, two for each logical one: which rows of the layer have which colors, from where to where. A character in a cursor has its color in the inputs, so that it is not seen; `view_cursors_test.dart` compares it with the text. Blinking is off, as it is a matter of time.
+
+Five rules of the port are given to VS Code in the page, see above for each:
 
 - **The button behind a line that is too long is always part of its width.** So these lines are compared like all others, with their width, how far the view scrolls and the places behind the button. What is not compared by it is that VS Code cannot scroll to some of these buttons; besides, the words on the button are left out.
 - **A line whose surrounding begins at -1 is revealed.** With that, no scroll position is left out. An input shows it only where the numbers meet: with a padding of 27 pixels, line 4 and five lines above it that sticky scroll keeps free, it takes a line of 14 pixels, the height without a setting on Linux for a font of 10. On macOS that is 15, and VS Code scrolls.
 
 - **The focus is always known,** also before `renderLineHighlightOnlyWhenFocus` is switched on.
+- **No cursor is shown without the focus.**
+- **A cursor with borders at its sides is at least 3 pixels wide.**
 
 VS Code is also asked in a way that hides two of its faults and one doing of the browser:
 
@@ -122,7 +138,7 @@ VS Code is also asked in a way that hides two of its faults and one doing of the
 
 - **The focus does not scroll.** A browser brings the element that gets the focus into view. In VS Code that is the one for the input, which stands at the cursor, so that `editor.focus()` can scroll by a part of a line. What a focus does to the view belongs to the input.
 
-Not compared are the colors of the text, the signs for white space, how high the characters stand in their line, where the text is cut off at the edge, the button behind a line that is too long, the scrollbars, the pointer, and a frame that has to go on in the next one. No input has a decoration, several tokens on a line, an emoji, or an editor that changes its size. The tests of `fonaco` have these, without VS Code beside them. A view zone, and a font whose characters are not all as wide, are in neither. Cursors come into the comparison with the part of the view that draws them.
+Not compared are the colors of the text, the signs for white space, how high the characters stand in their line, where the text is cut off at the edge, the button behind a line that is too long, the scrollbars, the pointer, and a frame that has to go on in the next one. No input has a decoration, several tokens on a line, an emoji, or an editor that changes its size. The tests of `fonaco` have these, without VS Code beside them. A view zone, and a font whose characters are not all as wide, are in neither.
 
 **The browser is pinned.** `port/chrome.json` names the version of chrome-headless-shell, the small Chrome without a window that Google builds for tests, with the SHA-256 of the archive for each platform. `tools/fetch_chrome.dart` fetches it into `parity/build/chrome`, compares the hash at each use, and unpacks it only when it is right. The program has no signature of Google, so that nothing but the hash vouches for it. The installed Chrome is never used: another version can place characters elsewhere, and then the comparison would fail without a change of the port. To change the version, write the new one, remove the hashes and run the program on each platform: it stops and prints the hash of what it got. Before that goes into the file, the MD5 of the same archive is compared with the header `x-goog-hash` that Google's storage gives for it.
 
