@@ -51,7 +51,7 @@ function open(lines: number, comment: string): TextModel {
 		part = '';
 	};
 	for (let i = 0; i < lines; i += 10) {
-		part += (i > 0 ? '\n' : '') + block(i, comment).join('\n');
+		part += (i > 0 ? '\n' : '') + block(i, comment).slice(0, lines).join('\n');
 		if (part.length > 65536) {
 			accept();
 		}
@@ -85,16 +85,16 @@ class Work {
 			this.tokenizer!.store.backgroundTokenizationFinished();
 			keep(readView(this.model!, new Position(1, 1), true));
 		}],
-		['10000 decorations', () => {
+		['decorations', () => {
 			const count = Math.min(10000, this.lines);
 			const step = Math.floor(this.lines / count);
 			this.ids = this.model!.deltaDecorations(this.ids, Array.from({ length: count }, (_, i) => ({ range: new Range(1 + i * step, 1, 1 + i * step, 5), options })));
 			this.results.set('decorations', this.ids.length);
 		}],
 		['without them again', () => { this.ids = this.model!.deltaDecorations(this.ids, []); }],
-		['14000 keys in 1000 places', () => {
+		['after typing', () => {
 			const editor = this.editor = new Editor(this.model!);
-			const places = Math.min(1000, Math.floor(this.lines / 10));
+			const places = Math.min(1000, Math.max(1, Math.floor(this.lines / 10)));
 			for (let i = 0; i < places; i++) {
 				editor.select(Selection.fromPositions(new Position(1 + i * Math.floor(this.lines / places), 1)));
 				for (const key of 'let x = f(1);\n') {
@@ -121,11 +121,13 @@ class Work {
 	];
 }
 
-async function measure(lines: number, comment: string, silent = false): Promise<void> {
+async function measure(lines: number, comment: string, models: number, silent = false): Promise<void> {
 	const before = await settle();
-	const work = new Work(lines, comment);
-	for (const [label, step] of work.steps) {
-		step();
+	const works = Array.from({ length: models }, () => new Work(lines, comment));
+	for (const [index, [label]] of works[0].steps.entries()) {
+		for (const work of works) {
+			work.steps[index][1]();
+		}
 		if (silent) {
 			continue;
 		}
@@ -133,10 +135,10 @@ async function measure(lines: number, comment: string, silent = false): Promise<
 		console.log(`${label}\t${bytes - before}`);
 	}
 	if (!silent) {
-		work.results.forEach((result, name) => check(name, result));
+		works[models - 1].results.forEach((result, name) => check(name, result));
 	}
 }
 
-const [lines, comment] = process.argv.slice(2);
-await measure(1000, comment, true);
-await measure(Number(lines), comment);
+const [lines, comment, models] = process.argv.slice(2);
+await measure(1000, comment, 1, true);
+await measure(Number(lines), comment, Number(models));
