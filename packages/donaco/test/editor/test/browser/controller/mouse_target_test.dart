@@ -289,6 +289,28 @@ void main() {
     });
   });
 
+  test('a cursor is hit up to its edges', () {
+    _withText(['abc'], (find, text, _, _) {
+      text.cursors = [
+        (
+          position: const Position(1, 1),
+          left: 10,
+          top: 4,
+          width: 10,
+          height: 9,
+        ),
+      ];
+      for (final (left, y) in const [(10.0, 4.0), (20.0, 13.0)]) {
+        expect(find(left, y).position, const Position(1, 1));
+      }
+      for (final (left, y) in const [
+        (9.9, 8.0), (20.1, 8.0), (15.0, 3.9), (15.0, 13.1), //
+      ]) {
+        expect(find(left, y).position, isNot(const Position(1, 1)));
+      }
+    });
+  });
+
   test('nothing is known of a line that is not on the screen', () {
     _withText(['abc'], isEmpty: true, (find, _, _, _) {
       final target = find(12);
