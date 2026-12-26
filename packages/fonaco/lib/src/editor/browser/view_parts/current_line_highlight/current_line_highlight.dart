@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
-import 'package:flutter/foundation.dart' show immutable, setEquals;
+import 'package:flutter/foundation.dart'
+    show immutable, setEquals, visibleForTesting;
 
 import '../../../../platform/colors.dart';
 import '../../view/rendering_context.dart';
@@ -13,21 +15,31 @@ class CurrentLineHighlight(super.context) extends ViewOverlay {
   /// What the lines were highlighted for the last time.
   _Cursors _cursors = _Cursors(const []);
 
-  /// The lines of the view that are highlighted, each with whether a cursor is in
-  /// it. The others are parts of the same line of the text.
+  /// The lines in view that are highlighted, each with whether a cursor is in it.
+  /// The others are parts of the same line of the text.
+  @visibleForTesting
+  Map<int, bool> get lines => _lines;
   Map<int, bool> _lines = const {};
 
+  /// The first and the last part of each wrapped line with a cursor. A scroll
+  /// does not change them, however many there are.
+  List<(int, int)>? _wrappedLines;
+
   @override
-  bool handleEvent(ViewEvent event) =>
-      super.handleEvent(event) ||
-      event is ViewCursorStateChangedEvent &&
-          _Cursors(event.selections) != _cursors;
+  bool handleEvent(ViewEvent event) {
+    if (event is! ViewScrollChangedEvent) {
+      _wrappedLines = null;
+    }
+    return super.handleEvent(event) ||
+        event is ViewCursorStateChangedEvent &&
+            _Cursors(event.selections) != _cursors;
+  }
 
   @override
   void prepareRender(RenderingContext context) {
     super.prepareRender(context);
     _cursors = _Cursors(context.viewport.selections);
-    _lines = _isShown ? _findLines() : const {};
+    _lines = _isShown ? _findLines(context.viewport) : const {};
   }
 
   bool get _isShown {
@@ -40,28 +52,47 @@ class CurrentLineHighlight(super.context) extends ViewOverlay {
         (isFocused || !options.get(.renderLineHighlightOnlyWhenFocus));
   }
 
-  Map<int, bool> _findLines() {
+  Map<int, bool> _findLines(ViewportData viewport) {
+    final ViewportData(:startLineNumber, :endLineNumber) = viewport;
     final result = <int, bool>{};
     if (context.configuration.options.get(.layoutInfo).isViewportWrapping) {
-      final ViewModel(:coordinatesConverter, :model) = context.viewModel;
-      for (final lineNumber in _cursors.lineNumbers) {
-        final Position(lineNumber: textLine) = coordinatesConverter
-            .convertViewPositionToModelPosition(Position(lineNumber, 1));
-        final [first, last] = [
-          for (final column in [1, model.getLineMaxColumn(textLine)])
-            coordinatesConverter
-                .convertModelPositionToViewPosition(Position(textLine, column))
-                .lineNumber,
-        ];
-        for (var i = first; i <= last; i++) {
+      for (final (first, last) in _wrappedLines ??= _findWrappedLines()) {
+        // A line of the text can have any number of parts.
+        for (
+          var i = math.max(first, startLineNumber);
+          i <= math.min(last, endLineNumber);
+          i++
+        ) {
           result[i] = false;
         }
       }
     }
     for (final lineNumber in _cursors.lineNumbers) {
-      result[lineNumber] = true;
+      if (startLineNumber <= lineNumber && lineNumber <= endLineNumber) {
+        result[lineNumber] = true;
+      }
     }
     return result;
+  }
+
+  List<(int, int)> _findWrappedLines() {
+    final ViewModel(:coordinatesConverter, :model) = context.viewModel;
+    final textLines = {
+      for (final lineNumber in _cursors.lineNumbers)
+        coordinatesConverter
+            .convertViewPositionToModelPosition(Position(lineNumber, 1))
+            .lineNumber,
+    };
+    int viewLineOf(int textLine, int column) => coordinatesConverter
+        .convertModelPositionToViewPosition(Position(textLine, column))
+        .lineNumber;
+    return [
+      for (final textLine in textLines)
+        (
+          viewLineOf(textLine, 1),
+          viewLineOf(textLine, model.getLineMaxColumn(textLine)),
+        ),
+    ];
   }
 
   @override

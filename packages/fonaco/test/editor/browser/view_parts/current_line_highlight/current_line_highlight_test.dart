@@ -67,6 +67,35 @@ void main() {
       editor.viewModel.setSelections('test', selections);
 
   group('CurrentLineHighlight', () {
+    test('keeps nothing of a long line that is not in view', () {
+      create('a\n${'x' * 20000}\nb', options: EditorOptions(wordWrap: .on));
+      expect(editor.viewModel.lineCount, greaterThan(500));
+      select(const [Selection(1, 1, 1, 1), Selection(2, 1, 2, 1)]);
+      for (final scrollTop in const [0.0, 200.0 * 24]) {
+        editor.layout.setScrollPosition(.immediate, scrollTop: scrollTop);
+        editor
+          ..prepare()
+          ..prepareParts([highlight]);
+        final first = scrollTop ~/ 24 + 1;
+        expect(
+          highlight.lines.keys,
+          unorderedEquals([for (var i = 0; i < 10; i++) first + i]),
+        );
+      }
+    });
+
+    test('is on all parts of a line that is wrapped again', () async {
+      create('${'x' * 40}\na', options: EditorOptions(wordWrap: .on));
+      await colors(1);
+      expect(highlight.lines, {1: true, 2: false});
+      editor.model.applyEdits([
+        SingleEditOperation(range: const Range(1, 41, 1, 41), text: 'x' * 30),
+      ]);
+      await colors(1);
+      expect(editor.viewModel.lineCount, 5);
+      expect(highlight.lines, {1: true, 2: false, 3: false, 4: false});
+    });
+
     test('is on each line with a cursor', () async {
       create('a\nb\nc\nd');
       expect(await colors(4), [_kInactive, _kNothing, _kNothing, _kNothing]);
