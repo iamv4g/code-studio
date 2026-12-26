@@ -347,6 +347,7 @@ void main() {
     });
 
     testWidgets('is told when the node has it already', (tester) async {
+      final system = TestSystem(tester);
       final node = FocusNode();
       addTearDown(node.dispose);
       await show(tester, input(focusNode: node));
@@ -365,6 +366,8 @@ void main() {
       await show(tester, input(focusNode: node, of: other));
       expect(focus.last, isFalse);
       expect(events, [true]);
+      expect(system.isConnected, isTrue);
+      expect(system.value.text, 'other');
     });
 
     testWidgets('is not taken without being asked for', (tester) async {

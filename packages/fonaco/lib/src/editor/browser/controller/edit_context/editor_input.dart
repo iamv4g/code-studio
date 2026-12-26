@@ -74,6 +74,19 @@ class _EditorInputState extends State<EditorInput> {
     if (_node.hasPrimaryFocus) {
       _hasFocus = true;
       _tellLater(widget.viewModel, hasFocus: true);
+      _wasFocused = true;
+    }
+  }
+
+  /// Whether the node had the focus when the widget was made.
+  bool _wasFocused = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_wasFocused) {
+      _wasFocused = false;
+      _openTextInput();
     }
   }
 
