@@ -168,6 +168,50 @@ void main() {
     expect(system.calls, hasLength(1));
   });
 
+  testInput('the system hears of a cursor and of a text alone', 'one two', (
+    tester,
+    editor,
+    system,
+  ) async {
+    editor.viewModel.setSelections('api', const [Selection(1, 1, 1, 4)]);
+    await tester.idle();
+    expect(system.value.selection.extentOffset, 3);
+    // The cursor stays where it is.
+    editor.model.applyEdits([
+      SingleEditOperation.insert(const Position(1, 8), ' three'),
+    ]);
+    await tester.idle();
+    expect(system.value.text, 'one two three');
+    editor.viewModel.setSelections('api', const [Selection(1, 1, 1, 1)]);
+    editor.model.setValue('other');
+    await tester.idle();
+    expect(system.value.text, 'other');
+    // The cursor is at the begin already.
+    editor.model.setValue('new');
+    await tester.idle();
+    expect(system.value.text, 'new');
+  });
+
+  testWidgets('what follows is dropped when typing takes the focus away', (
+    tester,
+  ) async {
+    final editor = TestEditor('one');
+    addTearDown(editor.dispose);
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    final system = TestSystem(tester);
+    await showInput(tester, editor);
+    final listener = editor.model.onDidChangeContent.listen(
+      (_) => FocusManager.instance
+        ..primaryFocus?.unfocus()
+        ..applyFocusChangesIfNeeded(),
+    );
+    addTearDown(listener.dispose);
+    await system.send([system.change('a'), system.change('b')]);
+    expect(system.isConnected, isFalse);
+    expect(editor.model.getValue(), 'aone');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testInput('the system gets nothing without the focus', 'one', (
     tester,
     editor,
