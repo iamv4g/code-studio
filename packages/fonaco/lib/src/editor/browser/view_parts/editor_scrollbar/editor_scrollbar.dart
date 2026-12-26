@@ -36,6 +36,7 @@ class EditorScrollbar(
   Offset? _mouse;
   _Drag? _drag;
   IDisposable? _animationFrame;
+  bool _isShown = false;
 
   this {
     _update();
@@ -88,6 +89,22 @@ class EditorScrollbar(
 
   // ---- When they are seen
 
+  /// Whether the editor is on the screen. Otherwise nothing asks for a frame, and
+  /// the mouse is not there.
+  set isShown(bool value) {
+    if (value == _isShown) {
+      return;
+    }
+    _isShown = value;
+    if (!value) {
+      _animationFrame?.dispose();
+      _animationFrame = null;
+      _drag = null;
+      onMouseLeave();
+    }
+    _update();
+  }
+
   void _update({bool? isWanted}) {
     final now = _now();
     for (final bar in _bars) {
@@ -98,7 +115,7 @@ class EditorScrollbar(
         isWanted: isWanted,
       );
     }
-    if (_isFading) {
+    if (_isShown && _isFading) {
       _animationFrame ??= _scheduleAtNextAnimationFrame(_fade);
     }
   }
@@ -165,11 +182,11 @@ class EditorScrollbar(
 
   /// The mouse or a finger comes down. Returns whether that was on a scrollbar.
   /// Beside the slider the text scrolls to that place; then the slider follows
-  /// the mouse until [onPointerUp].
-  bool onPointerDown(Offset position) {
+  /// this [pointer] until [onPointerUp], whatever others do.
+  bool onPointerDown(Offset position, {int pointer = 0}) {
     final bar = _barAt(position);
-    if (bar == null) {
-      return false;
+    if (bar == null || _drag != null) {
+      return bar != null;
     }
     if (!bar.isOnSlider(position)) {
       final offset = bar.along(position) - bar.along(bar.track.topLeft);
@@ -179,14 +196,24 @@ class EditorScrollbar(
             : bar.state.scrollPositionFromOffset(offset),
       );
     }
-    _drag = _Drag(bar, position, bar.state);
+    _drag = _Drag(pointer, bar, position, bar.state);
     _reveal();
     _onNeedsPaint();
     return true;
   }
 
-  void onPointerMove(Offset position) {
-    if (_drag case _Drag(:final bar, :final start, :final state)) {
+  void onPointerMove(Offset position, {int pointer = 0, bool isMouse = true}) {
+    if (_drag
+        case _Drag(
+          pointer: final dragging,
+          :final bar,
+          :final start,
+          :final state,
+        )
+        when dragging == pointer) {
+      if (isMouse && _mouse != null) {
+        _mouse = position;
+      }
       final distance = (bar.across(position) - bar.across(start)).abs();
       bar.scrollTo(
         operatingSystem == .windows && distance > _kDragResetDistance
@@ -198,8 +225,8 @@ class EditorScrollbar(
     }
   }
 
-  void onPointerUp() {
-    if (_drag != null) {
+  void onPointerUp({int pointer = 0}) {
+    if (_drag?.pointer == pointer) {
       _drag = null;
       _hide();
       _onNeedsPaint();
@@ -239,9 +266,10 @@ class EditorScrollbar(
   }
 }
 
-/// The mouse holds the slider of [bar] since it was at [start], where the
-/// scrollbar was in [state].
+/// The mouse or a finger holds the slider of [bar] since it was at [start], where
+/// the scrollbar was in [state].
 class const _Drag(
+  final int pointer,
   final _Bar bar,
   final Offset start,
   final ScrollbarState state,

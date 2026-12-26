@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/physics.dart';
 
 /// Chromium counts so many pixels of macOS as a notch of the wheel, also for a
@@ -104,7 +105,10 @@ class WheelScroller(
   }
 
   /// The fingers have left the trackpad at a speed of [pixelsPerSecond]: the text
-  /// goes on and becomes slower. macOS does not hand that part to Flutter.
+  /// goes on and becomes slower.
+  ///
+  /// macOS and Windows do that for each program, but Flutter drops what they send
+  /// then. On Linux nobody does it, so that the user has to ask for it.
   void release(
     Offset pixelsPerSecond, {
     bool turnsSideways = false,
@@ -112,7 +116,8 @@ class WheelScroller(
   }) {
     stop();
     final speed = pixelsPerSecond.distance;
-    if (speed < _kMinimumSpeed) {
+    if (speed < _kMinimumSpeed ||
+        defaultTargetPlatform == .linux && !_options.get(.inertialScroll)) {
       return;
     }
     _momentum = _Momentum(

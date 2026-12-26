@@ -18,6 +18,16 @@ const _kMaxRounds = 3;
 int _elapsedMilliseconds() => _clock.elapsedMilliseconds;
 final _clock = Stopwatch()..start();
 
+/// Asks for a picture when all parts have heard what changes.
+class _RenderRequest(final EditorView _view) extends ViewEventHandler {
+  @override
+  void handleEvents(List<ViewEvent> events) {
+    if (!_view._isRendering && _view.needsRender) {
+      _view.onNeedsRender?.call();
+    }
+  }
+}
+
 /// What of an editor is painted together, and again when it changes.
 class EditorLayer(final void Function(Canvas canvas, Size size) paint)
     extends ChangeNotifier {
@@ -59,6 +69,19 @@ class EditorView(
   /// Called when [render] has something to do before the next picture.
   void Function()? onNeedsRender;
   bool _isRendering = false;
+  late final _RenderRequest _renderRequest = _RenderRequest(this);
+
+  /// Whether it is on the screen. Otherwise nothing moves by itself in it, apart
+  /// from a smooth scroll that has begun, which goes to its end.
+  bool get isShown => _isShown;
+  bool _isShown = false;
+  set isShown(bool value) {
+    _isShown = value;
+    scrollbar.isShown = value;
+    if (!value) {
+      wheel.stop();
+    }
+  }
 
   this {
     // Before its parts, which find the new theme when they hear of it.
@@ -75,13 +98,17 @@ class EditorView(
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
       now: _now,
     );
+    _context.addEventHandler(_renderRequest);
   }
 
   @override
   void dispose() {
     onNeedsRender = null;
     wheel.dispose();
-    _context.removeEventHandler(this);
+    _context
+      ..removeEventHandler(this)
+      ..removeEventHandler(_renderRequest);
+    _renderRequest.dispose();
     for (final part in _parts) {
       part.dispose();
     }
@@ -98,14 +125,12 @@ class EditorView(
         textLayer.needsPaint();
       }
     }
-    if (!_isRendering) {
-      onNeedsRender?.call();
-    }
   }
 
   // ---- A frame
 
-  bool get _hasChanged => _parts.any((part) => part.shouldRender);
+  /// Whether [render] has something to do.
+  bool get needsRender => _parts.any((part) => part.shouldRender);
 
   /// Prepares what has changed since the last time, and has it painted.
   void render() {
@@ -114,7 +139,7 @@ class EditorView(
     }
     _isRendering = true;
     try {
-      for (var i = 0; i < _kMaxRounds && _hasChanged; i++) {
+      for (var i = 0; i < _kMaxRounds && needsRender; i++) {
         _prepare();
       }
     } finally {

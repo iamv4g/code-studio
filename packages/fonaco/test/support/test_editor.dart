@@ -25,6 +25,7 @@ class TestEditor(
   double height = 240,
   EditorColorScheme type = .dark,
   CharWidthReader readWidths = readCharWidths,
+  bool isShown = true,
 }) {
   final TextModel model = createTextModel(text);
   final FontMeasurements _fonts = FontMeasurements(readWidths);
@@ -71,6 +72,10 @@ class TestEditor(
       },
       now: () => now,
     );
+    // The tests give it their frames.
+    if (isShown) {
+      view.isShown = true;
+    }
     // The view does not show the text yet, which tells how wide it is.
     layout.maxLineWidth =
         12.0 * model.getLinesContent().map((line) => line.length).reduce(max);
@@ -96,8 +101,10 @@ class TestEditor(
     }
   }
 
-  void changeTheme(EditorColorScheme type) =>
-      _themes.setTheme(DefaultColorTheme(colorRegistry, type));
+  void changeTheme(
+    EditorColorScheme type, {
+    Map<String, String> colors = const {},
+  }) => _themes.setTheme(DefaultColorTheme(colorRegistry, type, colors));
 
   /// What the view looks like after a frame, one pixel for each
   /// logical one.
@@ -134,8 +141,11 @@ class TestEditor(
     return result;
   }
 
-  void dispose() {
-    view.dispose();
+  /// Without [hasView] the test has ended the view itself.
+  void dispose({bool hasView = true}) {
+    if (hasView) {
+      view.dispose();
+    }
     viewModel.dispose();
     model.dispose();
     configuration.dispose();

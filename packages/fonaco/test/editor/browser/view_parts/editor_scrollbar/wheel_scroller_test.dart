@@ -4,6 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/editor_scrollbar/wheel_scroller.dart';
 
@@ -110,6 +111,16 @@ void main() {
       final wheel = create()..release(const Offset(0, 49.9));
       expect(wheel.isGoingOn, isFalse);
       wheel.release(const Offset(0, 50));
+      expect(wheel.isGoingOn, isTrue);
+    });
+
+    test('goes on on Linux only if the user wants it', () {
+      debugDefaultTargetPlatformOverride = .linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final wheel = create()..release(const Offset(0, 1000));
+      expect(wheel.isGoingOn, isFalse);
+      editor.configuration.updateOptions(EditorOptions(inertialScroll: true));
+      wheel.release(const Offset(0, 1000));
       expect(wheel.isGoingOn, isTrue);
     });
 

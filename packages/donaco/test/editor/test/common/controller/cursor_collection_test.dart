@@ -415,6 +415,7 @@ void main() {
       .mouseWheelScrollSensitivity,
       .fastScrollSensitivity,
       .scrollPredominantAxis,
+      .inertialScroll,
       .stickyScroll,
       .unicodeHighlight,
       .wordWrap,

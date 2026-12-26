@@ -2,6 +2,7 @@ import 'package:donaco/donaco.dart' show EditorConfiguration, EditorEnvironment;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -10,7 +11,8 @@ import 'view.dart';
 /// Shows a [view], and scrolls it with the mouse and with a trackpad.
 ///
 /// It takes all the room that it gets, and tells it to the [configuration] of
-/// the view.
+/// the view. That happens while Flutter lays out, so that the first picture is
+/// right: who listens to the configuration must not rebuild a widget at once.
 class const EditorViewport({
   required final EditorView view,
   required final EditorConfiguration configuration,
@@ -20,11 +22,17 @@ class const EditorViewport({
   static bool get _isShiftPressed => HardwareKeyboard.instance.isShiftPressed;
 
   /// How many pixels Flutter tells of a notch of the wheel.
-  static double get _pixelsPerNotch => switch (defaultTargetPlatform) {
-    .macOS || .iOS => 40,
-    .linux => 53,
-    .windows || .android || .fuchsia => 100,
-  };
+  ///
+  /// The engine for Windows sends 100 pixels of the screen, if a notch scrolls
+  /// three lines in the settings of the system, and does not know the scale of
+  /// the screen.
+  static double _pixelsPerNotch(double pixelRatio) =>
+      switch (defaultTargetPlatform) {
+        .macOS || .iOS => 40,
+        .linux => 53,
+        .windows => 100 / pixelRatio,
+        .android || .fuchsia => 100,
+      };
 
   @override
   Widget build(BuildContext context) => RawGestureDetector(
@@ -41,18 +49,24 @@ class const EditorViewport({
       onExit: (_) => view.scrollbar.onMouseLeave(),
       child: Listener(
         behavior: .opaque,
-        onPointerSignal: _onPointerSignal,
+        onPointerSignal: (event) =>
+            _onPointerSignal(event, MediaQuery.devicePixelRatioOf(context)),
         onPointerDown: _onPointerDown,
-        onPointerMove: (event) =>
-            view.scrollbar.onPointerMove(event.localPosition),
-        onPointerUp: (_) => view.scrollbar.onPointerUp(),
-        onPointerCancel: (_) => view.scrollbar.onPointerUp(),
+        onPointerMove: _onPointerMove,
+        onPointerUp: (event) =>
+            view.scrollbar.onPointerUp(pointer: event.pointer),
+        onPointerCancel: (event) =>
+            view.scrollbar.onPointerUp(pointer: event.pointer),
         child: _EditorLayout(
           view: view,
+          // Not in a tab that is hidden or on a page below another one.
+          isVisible:
+              Visibility.of(context) && TickerMode.valuesOf(context).enabled,
           configuration: configuration,
           pixelRatio: MediaQuery.devicePixelRatioOf(context),
           child: Stack(
             fit: .expand,
+            alignment: .topLeft,
             children: [
               for (final layer in [view.textLayer, view.scrollLayer])
                 RepaintBoundary(
@@ -68,11 +82,25 @@ class const EditorViewport({
   void _onPointerDown(PointerDownEvent event) {
     view.wheel.stop();
     if (event.buttons == kPrimaryButton) {
-      view.scrollbar.onPointerDown(event.localPosition);
+      view.scrollbar.onPointerDown(event.localPosition, pointer: event.pointer);
     }
   }
 
-  void _onPointerSignal(PointerSignalEvent event) {
+  void _onPointerMove(PointerMoveEvent event) {
+    final PointerMoveEvent(:pointer, :buttons, :localPosition) = event;
+    if (buttons == kPrimaryButton) {
+      view.scrollbar.onPointerMove(
+        localPosition,
+        pointer: pointer,
+        isMouse: event.kind == .mouse,
+      );
+    } else {
+      // Another button ends it, as in upstream.
+      view.scrollbar.onPointerUp(pointer: pointer);
+    }
+  }
+
+  void _onPointerSignal(PointerSignalEvent event, double pixelRatio) {
     switch (event) {
       case PointerScrollEvent(:final scrollDelta)
           when view.wheel.accepts(
@@ -85,7 +113,7 @@ class const EditorViewport({
           event,
           (_) => view.wheel.turnWheel(
             scrollDelta,
-            pixelsPerNotch: _pixelsPerNotch,
+            pixelsPerNotch: _pixelsPerNotch(pixelRatio),
             turnsSideways: _isShiftPressed,
             isFast: _isAltPressed,
           ),
@@ -188,13 +216,14 @@ class _LayerPainter(final EditorLayer _layer) extends CustomPainter {
 /// Tells the view its size, and prepares it before it is painted.
 class const _EditorLayout({
   required final EditorView view,
+  required final bool isVisible,
   required final EditorConfiguration configuration,
   required final double pixelRatio,
   required super.child,
 }) extends SingleChildRenderObjectWidget {
   @override
   _RenderEditorLayout createRenderObject(BuildContext context) =>
-      _RenderEditorLayout(view, configuration, pixelRatio);
+      _RenderEditorLayout(view, isVisible, configuration, pixelRatio);
 
   @override
   void updateRenderObject(
@@ -202,23 +231,34 @@ class const _EditorLayout({
     _RenderEditorLayout renderObject,
   ) => renderObject
     ..view = view
+    ..isVisible = isVisible
     ..configuration = configuration
     ..pixelRatio = pixelRatio;
 }
 
 class _RenderEditorLayout(
   var EditorView _view,
+  var bool _isVisible,
   var EditorConfiguration _configuration,
   var double _pixelRatio,
 ) extends RenderProxyBox {
   set view(EditorView value) {
     if (value != _view) {
       if (attached) {
-        _view.onNeedsRender = null;
-        value.onNeedsRender = markNeedsLayout;
+        _hide();
+        _show(value);
       }
       _view = value;
       markNeedsLayout();
+    }
+  }
+
+  set isVisible(bool value) {
+    if (value != _isVisible) {
+      _isVisible = value;
+      if (_isOwner) {
+        _view.isShown = value;
+      }
     }
   }
 
@@ -239,14 +279,36 @@ class _RenderEditorLayout(
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _view.onNeedsRender = markNeedsLayout;
+    _show(_view);
     markNeedsLayout();
   }
 
   @override
   void detach() {
-    _view.onNeedsRender = null;
+    _hide();
     super.detach();
+  }
+
+  /// Whether this is the one that shows [_view]. When a view goes from one place
+  /// to another, the new one can take it before the old one is gone.
+  bool get _isOwner => _view.onNeedsRender == markNeedsLayout;
+
+  void _show(EditorView view) {
+    if (view.onNeedsRender != null) {
+      // The mouse is where it was before.
+      view.isShown = false;
+    }
+    view
+      ..onNeedsRender = markNeedsLayout
+      ..isShown = _isVisible;
+  }
+
+  void _hide() {
+    if (_isOwner) {
+      _view
+        ..onNeedsRender = null
+        ..isShown = false;
+    }
   }
 
   // Its size does not depend on what it shows, so that a change of the text lays
@@ -275,5 +337,13 @@ class _RenderEditorLayout(
       ..render()
       ..onNeedsRender = markNeedsLayout;
     child?.layout(BoxConstraints.tight(size));
+    if (_view.needsRender) {
+      // It scrolled again and again. The next picture has the rest.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (attached) {
+          markNeedsLayout();
+        }
+      });
+    }
   }
 }

@@ -147,9 +147,15 @@ void main() {
       scrollbar().onPointerMove(const Offset(100, 131));
       expect(editor.layout.currentScrollTop, 1308);
 
+      // It is where it was let go, also before it moves again.
       scrollbar().onPointerUp();
       scrollbar().onPointerMove(const Offset(100, 142));
       expect(editor.layout.currentScrollTop, 1308);
+      expect(
+        await colorAt(390, 131),
+        isColor(over(kScrollbarSliderBackground)),
+      );
+      scrollbar().onMouseOver(const Offset(390, 131));
       expect(
         await colorAt(390, 131),
         isColor(over(kScrollbarSliderHoverBackground)),
@@ -159,6 +165,70 @@ void main() {
         await colorAt(390, 131),
         isColor(over(kScrollbarSliderBackground)),
       );
+    });
+
+    test('is not under the mouse after a finger has moved it', () async {
+      create();
+      editor.layout.setScrollPosition(.immediate, scrollTop: 1308);
+      editor
+        ..nextFrame(100)
+        ..nextFrame();
+      expect(scrollbar().onPointerDown(const Offset(390, 131)), isTrue);
+      scrollbar().onPointerMove(const Offset(390, 132), isMouse: false);
+      scrollbar().onPointerUp();
+      expect(
+        await colorAt(390, 131),
+        isColor(over(kScrollbarSliderBackground)),
+      );
+      // Nor when the mouse rests beside it
+      scrollbar().onMouseOver(const Offset(100, 100));
+      scrollbar().onPointerDown(const Offset(390, 131));
+      scrollbar().onPointerMove(const Offset(390, 132), isMouse: false);
+      scrollbar().onPointerUp();
+      expect(
+        await colorAt(390, 131),
+        isColor(over(kScrollbarSliderBackground)),
+      );
+    });
+
+    test('follows the first of two fingers', () {
+      create();
+      scrollbar().onMouseOver(const Offset(390, 131));
+      scrollbar().onPointerDown(const Offset(390, 131), pointer: 1);
+      expect(
+        scrollbar().onPointerDown(const Offset(390, 50), pointer: 2),
+        isTrue,
+      );
+      scrollbar().onPointerMove(const Offset(200, 50), pointer: 2);
+      expect(editor.layout.currentScrollTop, 1308);
+      scrollbar().onPointerUp(pointer: 2);
+      scrollbar().onPointerMove(const Offset(390, 142), pointer: 1);
+      expect(editor.layout.currentScrollTop, 1428);
+      scrollbar().onPointerUp(pointer: 1);
+      scrollbar().onPointerMove(const Offset(390, 131), pointer: 1);
+      expect(editor.layout.currentScrollTop, 1428);
+    });
+
+    test('lets go of the mouse when the editor is not shown any more', () {
+      create();
+      scrollbar().onMouseOver(const Offset(390, 131));
+      scrollbar().onPointerDown(const Offset(390, 131));
+      editor.view.isShown = false;
+      editor.view.isShown = true;
+      scrollbar().onPointerMove(const Offset(390, 142));
+      expect(editor.layout.currentScrollTop, 1308);
+      expect(scrollbar().contains(const Offset(390, 131)), isFalse);
+    });
+
+    test('has a background if the theme says so', () async {
+      create();
+      editor.changeTheme(.dark, colors: {'scrollbar.background': '#ff0000'});
+      scrollbar().onMouseOver(const Offset(390, 200));
+      editor
+        ..nextFrame(100)
+        ..nextFrame();
+      expect(await colorAt(390, 200), isColor(const Color(0xFFFF0000)));
+      expect(await colorAt(380, 200), isColor(over(background)));
     });
 
     test('holds the slider where the mouse took it', () {

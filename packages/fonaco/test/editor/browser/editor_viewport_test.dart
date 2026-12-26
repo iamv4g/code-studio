@@ -130,7 +130,9 @@ void main() {
         final notch = switch (system) {
           .macOS || .iOS => 40.0,
           .linux => 53.0,
-          .windows || .android || .fuchsia => 100.0,
+          // Of the screen, which has another scale here.
+          .windows => 100.0 / tester.view.devicePixelRatio,
+          .android || .fuchsia => 100.0,
         };
         await tester.sendEventToBinding(pointer.scroll(Offset(0, 4 * notch)));
         debugDefaultTargetPlatformOverride = null;
@@ -216,7 +218,7 @@ void main() {
 
     testWidgets('turns the movement of two fingers to the side with shift, except on macOS, '
         'and takes the speed as the system does', (tester) async {
-      await show(tester);
+      await show(tester, options: EditorOptions(inertialScroll: true));
       final center = tester.getCenter(viewport);
       final isMac = defaultTargetPlatform == .macOS;
       final expected = isMac
@@ -253,6 +255,50 @@ void main() {
       expect(moved(), closeTo(180 + 1.25 * distance, 1));
       await tester.pump(const Duration(seconds: 2));
     }, variant: const TargetPlatformVariant({.macOS, .linux}));
+
+    testWidgets(
+      'goes on after the fingers where the system does, or the user wants it',
+      (tester) async {
+        await show(tester);
+        final center = tester.getCenter(viewport);
+        Future<bool> goesOn(TargetPlatform system) async {
+          debugDefaultTargetPlatformOverride = system;
+          final gesture = await tester.createGesture(kind: .trackpad);
+          await gesture.panZoomStart(center);
+          for (var i = 1; i <= 10; i++) {
+            await gesture.panZoomUpdate(
+              center,
+              pan: Offset(0, -8.0 * i),
+              timeStamp: Duration(milliseconds: 16 * i),
+            );
+          }
+          await gesture.panZoomEnd(
+            timeStamp: const Duration(milliseconds: 170),
+          );
+          debugDefaultTargetPlatformOverride = null;
+          return editor.view.wheel.isGoingOn;
+        }
+
+        expect(await goesOn(.macOS), isTrue);
+        expect(await goesOn(.windows), isTrue);
+        expect(await goesOn(.linux), isFalse);
+        editor.configuration.updateOptions(EditorOptions(inertialScroll: true));
+        expect(await goesOn(.linux), isTrue);
+
+        // A click holds the text, and so does a finger on the trackpad, of which
+        // the engine tells in its own way.
+        final mouse = TestPointer(1, .mouse);
+        await tester.sendEventToBinding(mouse.down(center));
+        expect(editor.view.wheel.isGoingOn, isFalse);
+        await tester.sendEventToBinding(mouse.up());
+        expect(await goesOn(.macOS), isTrue);
+        await tester.sendEventToBinding(
+          (TestPointer(3, .mouse)..hover(center)).scrollInertiaCancel(),
+        );
+        expect(editor.view.wheel.isGoingOn, isFalse);
+        await tester.pump(const Duration(seconds: 2));
+      },
+    );
 
     testWidgets('leaves a movement to others that it does not take', (
       tester,
@@ -416,6 +462,204 @@ void main() {
       await mouse.up();
       await mouse.moveTo(Offset.zero);
       expect(scrollbar.contains(place), isFalse);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('gives the slider only to the first button', (tester) async {
+      await show(tester);
+      final Rect(:topRight, :center) = tester.getRect(viewport);
+      final place = topRight + const Offset(-10, 120);
+      final mouse = TestPointer(1, .mouse);
+      await tester.sendEventToBinding(mouse.hover(center));
+      await tester.sendEventToBinding(
+        mouse.down(place, buttons: kSecondaryButton),
+      );
+      expect(top(), 0);
+      await tester.sendEventToBinding(mouse.up());
+
+      for (final end in <PointerEvent Function(TestPointer pointer)>[
+        // Another button too, as in upstream
+        (pointer) =>
+            pointer.move(place, buttons: kPrimaryButton | kSecondaryButton),
+        (pointer) => pointer.cancel(),
+        (pointer) => pointer.up(),
+      ]) {
+        final pointer = TestPointer(2, .mouse);
+        final event = pointer.down(place);
+        await tester.sendEventToBinding(event);
+        final clicked = top();
+        expect(clicked, greaterThan(10000));
+        await tester.sendEventToBinding(end(pointer));
+        // It holds the slider no more, wherever the mouse goes.
+        editor.view.scrollbar.onPointerMove(
+          const Offset(390, 160),
+          pointer: event.pointer,
+        );
+        expect(top(), clicked);
+        if (pointer.isDown) {
+          await tester.sendEventToBinding(pointer.up());
+        }
+      }
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('has the slider under the mouse, not under a finger', (
+      tester,
+    ) async {
+      await show(tester);
+      final Rect(:topLeft, :center) = tester.getRect(viewport);
+      const place = Offset(390, 120);
+      Future<Color> colorAfterDrag(PointerDeviceKind kind) async {
+        final pointer = TestPointer(kind == .mouse ? 1 : 2, kind);
+        await tester.sendEventToBinding(pointer.down(topLeft + place));
+        // To the side, so that the text stays where it is
+        await tester.sendEventToBinding(
+          pointer.move(topLeft + place - const Offset(1, 0)),
+        );
+        await tester.sendEventToBinding(pointer.up());
+        final picture = await tester.runAsync(() => editor.draw());
+        return picture!.colorAt(390, 120);
+      }
+
+      await tester.sendEventToBinding(TestPointer(1, .mouse).hover(center));
+      editor
+        ..nextFrame(200)
+        ..nextFrame();
+      final touched = await colorAfterDrag(.touch);
+      expect(await colorAfterDrag(.mouse), isNot(touched));
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('lets go of the mouse when it is gone', (tester) async {
+      await show(tester);
+      final place = tester.getRect(viewport).topRight + const Offset(-10, 120);
+      final mouse = await tester.createGesture(kind: .mouse);
+      await mouse.addPointer(location: place);
+      await mouse.down(place);
+      final clicked = top();
+      await tester.pumpWidget(const SizedBox());
+      expect(editor.view.isShown, isFalse);
+      await mouse.moveBy(const Offset(0, 40));
+      await mouse.up();
+      expect(top(), clicked);
+      await mouse.removePointer();
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('keeps a view that comes from another place', (tester) async {
+      await show(tester);
+      final a = editor;
+      final b = TestEditor('b', isShown: false);
+      addTearDown(b.dispose);
+      Future<void> place(TestEditor? left, TestEditor? right) =>
+          tester.pumpWidget(
+            Row(
+              textDirection: .ltr,
+              children: [
+                for (final (i, it) in [left, right].indexed)
+                  Expanded(
+                    key: ValueKey(i),
+                    child: it == null
+                        ? const SizedBox()
+                        : EditorViewport(
+                            view: it.view,
+                            configuration: it.configuration,
+                          ),
+                  ),
+              ],
+            ),
+          );
+      (bool, bool) areShown() => (a.view.isShown, b.view.isShown);
+
+      await place(null, a);
+      expect(areShown(), (true, false));
+      a.view.scrollbar.onMouseOver(const Offset(100, 100));
+      a.view.wheel.release(const Offset(0, 1000));
+      await place(a, null);
+      expect(areShown(), (true, false));
+      expect(a.view.wheel.isGoingOn, isFalse);
+      await place(a, b);
+      expect(areShown(), (true, true));
+      await place(b, a);
+      expect(areShown(), (true, true));
+      await place(null, a);
+      expect(areShown(), (true, false));
+      // It still hears of what changes.
+      a.layout.setScrollPosition(.immediate, scrollTop: 100);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('can go after its view', (tester) async {
+      await show(tester);
+      final other = TestEditor('other');
+      Widget viewportOf(TestEditor it) =>
+          EditorViewport(view: it.view, configuration: it.configuration);
+      await tester.pumpWidget(viewportOf(other));
+      final next = TestEditor('next');
+      addTearDown(next.dispose);
+      other.dispose();
+      await tester.pumpWidget(viewportOf(next));
+      expect(next.view.isShown, isTrue);
+      final last = TestEditor('last');
+      await tester.pumpWidget(viewportOf(last));
+      last.dispose();
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is not shown in a hidden tab or below another page', (
+      tester,
+    ) async {
+      await show(tester);
+      final viewport = EditorViewport(
+        view: editor.view,
+        configuration: editor.configuration,
+      );
+      Future<void> check(Widget Function({required bool isSeen}) build) async {
+        await tester.pumpWidget(build(isSeen: true));
+        expect(editor.view.isShown, isTrue);
+        editor.view.wheel.release(const Offset(0, 1000));
+        await tester.pumpWidget(build(isSeen: false));
+        expect(editor.view.isShown, isFalse);
+        expect(editor.view.wheel.isGoingOn, isFalse);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await tester.pumpWidget(build(isSeen: true));
+        expect(editor.view.isShown, isTrue);
+        await tester.pump(const Duration(seconds: 2));
+      }
+
+      await check(
+        ({required isSeen}) => Directionality(
+          textDirection: .ltr,
+          child: IndexedStack(
+            index: isSeen ? 0 : 1,
+            children: [viewport, const SizedBox()],
+          ),
+        ),
+      );
+      // As a page does it for those below it
+      await check(
+        ({required isSeen}) => TickerMode(enabled: isSeen, child: viewport),
+      );
+    });
+
+    testWidgets('leaves what is not done to the next picture', (tester) async {
+      await show(tester);
+      var paints = 0;
+      editor.view.scrollLayer.addListener(() {
+        if (++paints < 5) {
+          editor.layout.setScrollPosition(.immediate, scrollTop: paints * 24);
+        }
+      });
+      editor.layout.setScrollPosition(.immediate, scrollTop: 10);
+      await tester.pump();
+      expect((paints, editor.view.needsRender), (3, true));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump();
+      expect((paints, editor.view.needsRender), (5, false));
       await tester.pump(const Duration(seconds: 2));
     });
 
