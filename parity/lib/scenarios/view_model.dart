@@ -153,6 +153,11 @@ class ViewModelScenario extends Scenario {
       tabSize: input['tabSize']! as int,
     );
     final editor = _Editor(model, input);
+    // An undo can fail next to half of a surrogate pair, see
+    // port/notes/model.md.
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (_, _) =>
+        editor._log.add(['unexpected']);
     try {
       return [
         editor.describe(const [0, 1, 2, 3, 4, 5]),
@@ -164,6 +169,7 @@ class ViewModelScenario extends Scenario {
       editor.dispose();
       model.dispose();
       registration.dispose();
+      errorHandler.unexpectedErrorHandler = previous;
     }
   }
 }
