@@ -142,8 +142,10 @@ class LineTokens.inBlock(
     if (count != other.count) {
       return false;
     }
+    final sliceEnd = sliceFromTokenIndex + sliceTokenCount;
+    RangeError.checkValidRange(sliceFromTokenIndex, sliceEnd, count);
     final from = sliceFromTokenIndex << 1;
-    final to = from + (sliceTokenCount << 1);
+    final to = sliceEnd << 1;
     for (var i = from; i < to; i++) {
       if (_tokens[_start + i] != other._tokens[other._start + i]) {
         return false;
@@ -163,9 +165,15 @@ class LineTokens.inBlock(
   /// A line can be without tokens, and [findTokenIndexAtOffset] still returns 0
   /// for it.
   @override
-  TokenMetadata getMetadata(int tokenIndex) => TokenMetadata(
-    tokenIndex < count ? _tokens[_start + (tokenIndex << 1) + 1] : 0,
-  );
+  TokenMetadata getMetadata(int tokenIndex) {
+    if (tokenIndex >= count) {
+      return const TokenMetadata(0);
+    }
+    if (tokenIndex < 0) {
+      _throwNoToken(tokenIndex);
+    }
+    return TokenMetadata(_tokens[_start + (tokenIndex << 1) + 1]);
+  }
 
   @override
   String getLanguageId(int tokenIndex) =>
@@ -191,12 +199,19 @@ class LineTokens.inBlock(
 
   @override
   int getEndOffset(int tokenIndex) {
-    // The list goes on with the tokens of another line.
-    if (tokenIndex >= count) {
-      throw RangeError.index(tokenIndex, this, null, null, count);
+    if (tokenIndex < 0 || tokenIndex >= count) {
+      _throwNoToken(tokenIndex);
     }
     return _tokens[_start + (tokenIndex << 1)];
   }
+
+  /// The list also has the tokens of other lines, so that it would not notice
+  /// the wrong index.
+  ///
+  /// Not [RangeError.checkValidIndex], which costs the VM 27 ns for the 8 tokens
+  /// of a line.
+  Never _throwNoToken(int tokenIndex) =>
+      throw RangeError.index(tokenIndex, this, null, null, count);
 
   /// Find the token containing offset [offset].
   @override

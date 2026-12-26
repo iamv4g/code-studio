@@ -173,15 +173,34 @@ void main() {
     expect(get(1, 'abc'), [3, 9]);
   });
 
-  test('a line does not give the tokens of the next one', () {
+  test('a line does not give the tokens of its neighbors', () {
     set(0, 3, [1, 7, 3, 8]);
     set(1, 4, [4, 9]);
-    final tokens = store.getTokens('plaintext', 0, 'abc');
-    expect(tokens.count, 2);
-    expect(() => tokens.getEndOffset(2), throwsRangeError);
-    expect(() => tokens.getStartOffset(3), throwsRangeError);
-    expect(tokens.getMetadata(2), 0);
-    expect(tokens.findTokenIndexAtOffset(9), 1);
+    set(2, 3, [1, 7, 3, 8]);
+    for (final line in [0, 2]) {
+      final tokens = store.getTokens('plaintext', line, 'abc');
+      expect(tokens.count, 2);
+      expect(tokens.getEndOffset(1), 3);
+      expect(() => tokens.getEndOffset(2), throwsRangeError);
+      expect(() => tokens.getEndOffset(-1), throwsRangeError);
+      expect(() => tokens.getStartOffset(3), throwsRangeError);
+      expect(tokens.getMetadata(0), 7);
+      expect(tokens.getMetadata(2), 0);
+      expect(() => tokens.getMetadata(-1), throwsRangeError);
+      expect(tokens.findTokenIndexAtOffset(9), 1);
+    }
+
+    final first = store.getTokens('plaintext', 0, 'abc');
+    final third = store.getTokens('plaintext', 2, 'abc');
+    bool equal(int from, int count) => first.slicedEquals(
+      third,
+      sliceFromTokenIndex: from,
+      sliceTokenCount: count,
+    );
+    expect(equal(0, 2), isTrue);
+    expect(equal(2, 0), isTrue);
+    expect(() => equal(1, 2), throwsRangeError);
+    expect(() => equal(-1, 1), throwsRangeError);
   });
 
   test('tokens that were given out never change', () {

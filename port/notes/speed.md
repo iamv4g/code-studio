@@ -42,6 +42,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **To compress a character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more. The VM copies each part, and `+` is a call into the runtime. Typing, an input method and deleting backwards do not take this way any more, see [model.md](model.md); what is left are edits in other places of one undo element.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
 - **To write tokens and read them:** 1.7 times as long on the web, where each line needs a view, see above.
+- **To set the tokens of a line, on the web:** 1.05 to 1.15 times as long, 11 to 19 ns more than before the tokens came into blocks. They are copied once more, for a third of the memory, see "Tokens" and "Memory".
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in the brackets that have letters, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 - **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
 
@@ -545,6 +546,8 @@ The rows of `user_actions` that search, on 2026-12-26, 3 runs, load 3 to 7, `de1
 
 Measured on 2026-12-26, load 3.8 to 5.8, 2 runs in turn, together with "Tokenization", after the tokens of all lines came into blocks, see [tokens.md](tokens.md). In the same runs, before it, "set the tokens" took 0.58 to 0.61 times as long as upstream ahead of time and 0.86 to 0.88 on the web: each line is copied once more, 15 ns ahead of time and 11 to 19 ns on the web for 8 tokens. To type and delete a character took 1.64 to 1.88 times ahead of time before it. A whole action does not show the copy: a letter in 100000 lines takes 0.38 times as long as upstream ahead of time before and after, and 0.74 and 0.75 on the web. The first opening of 100000 lines in a new process took 57.2 and 57.3 ms on the web, the median of 25 runs, and to get all tokens after it 134.6 and 137.5.
 
+"10000 lines: get the tokens and read them" was measured once more alone, 5 runs in turn, load 7: the 1.18 on the web of the first time was noise. A list with the tokens of other lines does not notice a wrong index, so that `LineTokens` compares it itself, which does not show. `RangeError.checkValidIndex` for the same took the VM from 0.96 to 1.51 times as long as upstream.
+
 The longest single change in a store of 250000 lines with 10 tokens each, in µs, before and after the blocks, the second of two rounds in one run:
 
 | | Ahead of time | Web |
@@ -567,7 +570,7 @@ Ahead of time these are collections of garbage: in 3 runs with `--verbose_gc` on
 | 100 lines: add the semantic tokens | 231.9 | 137.3 | 192.7 | 0.59 | 0.83 |
 | 100 lines: type among semantic tokens | 5.0 | 4.8 | 5.8 | 0.97 | 1.18 |
 | 10000 lines: set the tokens | 64.9 | 55.0 | 68.3 | 0.85 | 1.05 |
-| 10000 lines: get the tokens and read them | 52.7 | 52.0 | 62.1 | 0.99 | 1.18 |
+| 10000 lines: get the tokens and read them | 53.8 | 53.5 | 53.8 | 0.99 | 1.00 |
 | 10000 lines: find the token of each character | 10.5 | 6.3 | 7.0 | 0.60 | 0.66 |
 | 10000 lines: type and delete a character | 43.0 | 38.0 | 36.9 | 0.88 | 0.86 |
 | 10000 lines: break and join a line | 4991.6 | 33.5 | 49.5 | 0.01 | 0.01 |
