@@ -6,7 +6,7 @@
 - **The decorations of injected text are a method of the projection data**, `getInlineDecorations(baseViewLineNumber)`. Upstream has a class `InjectedTextInlineDecorationsComputer` with a context of five functions, which gives it the fields of that object. The number of the first line in the view is all that is not in it.
 - **`getInjectedText` returns the options** of the text at a place, upstream an object `InjectedText` around them.
 - **An injected text can stand one behind the end of its line.** With `\r\n` an edit can leave the end of a decoration between the two characters, in upstream as here. The text of its `after` is then shown at the end of the line, as in upstream, where `substring` cuts what is too far. Its style begins and ends one character late, also in upstream. Neither shows the `before` of a decoration that begins there, nor the `after` of one that is empty: a line is only asked for the decorations up to its end. An edit that joins the line with the next brings the place back into the text.
-- **Two decorations that start in one place can come in another order than upstream when lines are hidden.** Both sort them by the id then, as a text, so that `b;10` comes before `b;9`. The ids differ because the port keeps fewer tracked ranges. The views sort them again by what is drawn.
+- **Two decorations that start in one place can come in another order than upstream when lines are hidden.** Both sort them by the id then, as a text, so that `b;10` comes before `b;9`. The ids can differ by one, because upstream tracks the start of the viewport before there is one, the port from the first one on. The views sort them again by what is drawn. Only the minimap does not when they have the same `zIndex`: it shows the color of the last one. That is the one made last, except where the ids get one more digit, in both editors. The scenario `viewModel` lets upstream begin as late as the port, and compares the ids.
 
 - **`ModelLineProjection` is a sealed class**, upstream an interface with a function that makes it. A line that is folded away, a `HiddenLineProjection`, only has its number of lines, which is 0. All else is in `VisibleLineProjection`, so that asking a hidden line does not compile. Upstream throws an error for most of it, and gives an answer without a meaning for the rest.
 - **A projection does not change.** `copyWith(isVisible: ...)` gives the line shown or hidden. Upstream has `setVisible`, which changes some objects and returns others.
@@ -72,7 +72,11 @@ Where it differs:
 
 ## The decorations of the view (`viewModelDecorations.ts`)
 
-- **All is as upstream,** also that a scroll reads one viewport more on both sides. `reset` stands for the three methods and `dispose` of upstream, which do the same.
+- **While the view scrolls, the inline decorations of a line are kept,** with the wider range that a scroll reads. Upstream finds them anew for each viewport. The lists are shared by the viewports, so nobody may change them. What is not kept, because it can be another in the next viewport:
+  - the first and the last line of a viewport: what they have depends on its columns and on hidden lines above it;
+  - all parts of the line of the text with which the viewport ends. What begins behind the viewport is not read, but can be in these parts: a decoration of the whole line, and one in hidden lines below, which the view has at the end of that line, before a text that is injected there;
+  - all new lines of a viewport with a decoration that is hidden in comments or strings: the tokens change without a reset.
+- **All else is as upstream,** also that a scroll reads one viewport more on both sides. `reset` stands for the three methods and `dispose` of upstream, which do the same.
 
 ## How a line is drawn (`viewLineRenderer.ts`)
 

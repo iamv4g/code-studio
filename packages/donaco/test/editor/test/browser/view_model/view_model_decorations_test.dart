@@ -327,6 +327,118 @@ void main() {
       });
     });
 
+    test('scrolling up in a wrapped line loses what decorates it from behind the viewport', () {
+      testViewModel(wrappedText, wrapped, (viewModel, model, _) {
+        expectWrapped(viewModel);
+        model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 46, 1, 48),
+            options: ModelDecorationOptions(
+              description: 'test',
+              isWholeLine: true,
+              inlineClassName: 'a',
+            ),
+          ),
+        ]);
+        List<int> read(int from, int to) => [
+          for (var line = from; line <= to; line++)
+            viewModel.inlineDecorations(from, to, line).length,
+        ];
+        expect(read(1, 4), [0, 0, 0, 0]);
+        expect(read(2, 5), [1, 1, 1, 1]);
+        expect(read(1, 4), [0, 0, 0, 0]);
+      });
+    });
+
+    test('the same in a line that begins with injected text', () {
+      testViewModel(['a', ...wrappedText], wrapped, (viewModel, model, _) {
+        model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(2, 1, 2, 2),
+            options: ModelDecorationOptions(
+              description: 'test',
+              before: InjectedTextOptions(content: 'x' * 39),
+            ),
+          ),
+          ModelDeltaDecoration(
+            range: const Range(2, 46, 2, 48),
+            options: ModelDecorationOptions(
+              description: 'test',
+              isWholeLine: true,
+              inlineClassName: 'a',
+            ),
+          ),
+        ]);
+        final count = viewModel.lineCount;
+        Set<int> read(int from, int to) => {
+          for (var line = math.max(2, from); line <= to; line++)
+            viewModel.inlineDecorations(from, to, line).length,
+        };
+        expect(viewModel.getLineContent(2), 'x' * 13);
+        expect(read(1, count - 1), {0});
+        expect(read(2, count), {1});
+        expect(read(1, count - 1), {0});
+      });
+    });
+
+    test('scrolling up loses the decorations of hidden lines below', () {
+      testViewModel(
+        ['1', '2', 'abc', 'hidden', '5', '6', '7', '8'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 10),
+        (viewModel, model, _) {
+          model.deltaDecorations(const [], [
+            ModelDeltaDecoration(
+              range: const Range(3, 3, 3, 4),
+              options: ModelDecorationOptions(
+                description: 'test',
+                after: InjectedTextOptions(content: 'x' * 30),
+              ),
+            ),
+            ModelDeltaDecoration(
+              range: const Range(4, 2, 4, 4),
+              options: ModelDecorationOptions(
+                description: 'test',
+                inlineClassName: 'a',
+              ),
+            ),
+          ]);
+          viewModel.setHiddenAreas(const [Range(4, 1, 4, 1)]);
+          List<int> read(int from, int to) => [
+            for (var line = from; line <= to; line++)
+              viewModel.inlineDecorations(from, to, line).length,
+          ];
+          final fresh = read(1, 6);
+          expect(viewModel.getLineContent(6), 'xxx');
+          read(2, 7);
+          expect(read(3, 8), contains(1));
+          expect(read(1, 6), fresh);
+        },
+      );
+    });
+
+    test('scrolling inside of a long injected text goes beyond the lines that were read', () {
+      testViewModel(['a'], wrapped, (viewModel, model, _) {
+        model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 1, 1, 2),
+            options: ModelDecorationOptions(
+              description: 'test',
+              isWholeLine: true,
+              inlineClassName: 'a',
+              after: InjectedTextOptions(content: 'x' * 200),
+            ),
+          ),
+        ]);
+        // All these lines are at the end of the same line of the text.
+        for (final from in const [1, 2, 6, 10, 3]) {
+          expect([
+            for (var line = from; line <= from + 3; line++)
+              viewModel.inlineDecorations(from, from + 3, line).length,
+          ], everyElement(1));
+        }
+      });
+    });
+
     test('the decorations of a viewport equal those read for exactly that viewport', () {
       for (var seed = 0; seed < 100; seed++) {
         _checkWhileScrolling(seed);

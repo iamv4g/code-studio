@@ -3,8 +3,11 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/config/editor_configuration.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
+import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/view_model/inline_decorations.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_decoration.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_decorations.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_lines.dart';
@@ -12,6 +15,7 @@ import 'package:test/test.dart';
 
 import '../test_font_info.dart';
 import '../test_text_model.dart';
+import '../test_tokenization_support.dart';
 
 /// Writes down for which ranges the decorations are read.
 class _Lines(super._model) extends ViewModelLinesFromModelAsIs {
@@ -136,6 +140,103 @@ void main() {
     // One line beyond them
     expect(read(viewport(30, 39)), isEmpty);
     expect(lines.reads.skip(1), [viewport(20, 49)]);
+  });
+
+  test('scrolling keeps the inline decorations of the lines inside', () {
+    ModelDecorationOptions inline(String name) =>
+        ModelDecorationOptions(description: name, inlineClassName: name);
+    for (var line = 1; line <= 100; line++) {
+      add(Range(line, 2, line, 4), inline('$line'));
+    }
+    List<List<InlineDecoration>> read(Range range) =>
+        decorations.getDecorationsViewportData(range).inlineDecorations;
+    List<String> names(List<List<InlineDecoration>> lines) => [
+      for (final line in lines)
+        line.map((decoration) => decoration.inlineClassName).join(),
+    ];
+
+    read(viewport(11, 20));
+    final before = read(viewport(12, 21));
+    final after = read(viewport(14, 23));
+    expect(names(before), [for (var i = 12; i <= 21; i++) '$i']);
+    expect(names(after), [for (var i = 14; i <= 23; i++) '$i']);
+    // The lines 15 to 20 are inside of both.
+    for (var line = 14; line <= 21; line++) {
+      expect(
+        after[line - 14],
+        line == 14 || line == 21
+            ? isNot(same(before[line - 12]))
+            : same(before[line - 12]),
+      );
+    }
+    // Also at the end of the lines that were read, which is line 31.
+    final atEnd = read(viewport(22, 31));
+    expect(lines.reads.last, viewport(2, 31));
+    expect(read(const Range(22, 1, 31, 5))[8], same(atEnd[8]));
+    // What the last line has depends on where the range ends.
+    expect(names(read(const Range(13, 1, 20, 1))).last, isEmpty);
+    expect(names(read(viewport(13, 20))).last, '20');
+    expect(names(read(const Range(13, 5, 20, 11))).first, isEmpty);
+  });
+
+  test('scrolling keeps the lines for each kind of inline decoration', () {
+    for (final (inline, before, after) in const [
+      ('a', null, null),
+      (null, 'a', null),
+      (null, null, 'a'),
+    ]) {
+      add(
+        const Range(5, 2, 5, 4),
+        ModelDecorationOptions(
+          description: 'a',
+          inlineClassName: inline,
+          beforeContentClassName: before,
+          afterContentClassName: after,
+        ),
+      );
+      List<InlineDecoration> read(int first) => decorations
+          .getDecorationsViewportData(viewport(first, first + 9))
+          .inlineDecorations[5 - first];
+      read(1);
+      final line = read(2);
+      expect(line.single.inlineClassName, 'a');
+      expect(read(3), same(line));
+      model.removeAllDecorationsWithOwnerId(0);
+    }
+  });
+
+  test('scrolling asks again whether a decoration is hidden by its token', () {
+    for (final (type, comment, string) in const [
+      (StandardTokenType.comment, true, false),
+      (StandardTokenType.string, false, true),
+    ]) {
+      add(
+        const Range(5, 2, 5, 4),
+        ModelDecorationOptions(
+          description: 'a',
+          inlineClassName: 'a',
+          hideInCommentTokens: comment,
+          hideInStringTokens: string,
+        ),
+      );
+      List<InlineDecoration> read(int first) => decorations
+          .getDecorationsViewportData(viewport(first, first + 9))
+          .inlineDecorations[5 - first];
+      read(1);
+      expect(read(2), hasLength(1));
+      final registration = tokenizationRegistry.register(
+        'plaintext',
+        TestTokenizationSupport(
+          (line, state) =>
+              (tokens: [0, type.index << kTokenTypeOffset], endState: state),
+        ),
+      );
+      model.tokenization.forceTokenization(100);
+      expect(read(3), isEmpty);
+      registration.dispose();
+      expect(read(2), hasLength(1));
+      model.removeAllDecorationsWithOwnerId(0);
+    }
   });
 
   test('scrolling reads no lines that do not exist', () {

@@ -111,14 +111,14 @@ class Editor extends ViewEventHandler {
 		this.configuration = new Configuration(input.settings, entry => this.log.push(entry));
 		const factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
 		const attached = Array.from({ length: input.editors }, () => model.onBeforeAttached());
-		this.viewModel = new ViewModel(
+		this.viewModel = withoutViewportStart(model, () => new ViewModel(
 			1, this.configuration as unknown as IEditorConfiguration, model, factory, factory,
 			() => { throw new Error('No animation'); },
 			createConfigurations({ brackets: [['{', '}'], ['(', ')']] }),
 			{ onDidColorThemeChange: this.themeChanged.event } as unknown as IThemeService,
 			{ setVisibleLines: (lines, stabilized) => this.log.push(['visible', lines.map(({ startLineNumber, endLineNumber }) => [startLineNumber, endLineNumber]), stabilized]) },
 			{ batchChanges: callback => callback() },
-		);
+		));
 		this.store.add({ dispose: () => attached.forEach(view => model.onBeforeDetached(view)) });
 		correct(this.viewModel);
 		this.viewModel.addViewEventHandler(this);
@@ -139,8 +139,9 @@ class Editor extends ViewEventHandler {
 
 	perform(step: Step): unknown {
 		this.log = [];
-		const result = this.run(step);
-		return [result ?? null, this.log, this.describe(step.probes)];
+		this.run(step);
+		// The ids decide about the order of decorations with the same range when lines are hidden.
+		return [this.decorationIds.map(id => id.split(';')[1]), this.log, this.describe(step.probes)];
 	}
 
 	private positionAt(number: number): Position {
@@ -295,7 +296,7 @@ class Editor extends ViewEventHandler {
 			[from, from + 1, to].filter(line => line <= to).map(line => describeRenderingData(viewModel.getViewportViewLineRenderingData(range, line))),
 			describeRenderingData(viewModel.getViewLineRenderingData(active)),
 			withoutTracked(viewModel.getDecorationsInViewport(range)).map(({ range, options }) => [String(range), options.description]),
-			withoutTracked(viewModel.getMinimapDecorationsInRange(range)).map(({ range }) => String(range)),
+			withoutTracked(viewModel.getMinimapDecorationsInRange(range)).map(({ range, options }) => [String(range), options.description]),
 			viewModel.getAllOverviewRulerDecorations(new EditorTheme(theme)).map(({ color, zIndex, data }) => [color, zIndex, data]),
 			viewModel.getFontSizeAtPosition(this.positionAt(probes[0])),
 			[EndOfLinePreference.TextDefined, EndOfLinePreference.LF, EndOfLinePreference.CRLF].map(eol => [viewModel.getValueInRange(range, eol), viewModel.getValueLengthInRange(range, eol)]),
@@ -307,9 +308,30 @@ class Editor extends ViewEventHandler {
 	}
 }
 
-/** Without the ranges that the cursors track. The port keeps fewer of them. */
+/**
+ * Without the ranges that the model tracks for the cursors and the viewport. They move without an event and show
+ * nothing, and upstream keeps old ones when it has read the decorations of more lines than the view shows.
+ */
 function withoutTracked<T extends { options: IModelDecorationOptions }>(decorations: T[]): T[] {
 	return decorations.filter(({ options }) => !options.description.startsWith('tracked-range'));
+}
+
+/**
+ * Upstream tracks the start of the viewport before there is one, the port from the first one on. With as late a start
+ * the decorations have the same ids on both sides.
+ */
+function withoutViewportStart(model: TextModel, create: () => ViewModel): ViewModel {
+	const setTrackedRange = model._setTrackedRange;
+	// Its range is the first one, before those of the cursors.
+	model._setTrackedRange = () => {
+		model._setTrackedRange = setTrackedRange;
+		return '' as never;
+	};
+	try {
+		return create();
+	} finally {
+		model._setTrackedRange = setTrackedRange;
+	}
 }
 
 const sources = [undefined, 'a', 'b'];

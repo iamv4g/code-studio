@@ -66,6 +66,7 @@ class ViewModelLinesScenario extends Scenario {
           'texts': [for (var i = 1 + rng.below(2); i > 0; i--) _text(rng, 8)],
           'flags': [for (var i = 0; i < 3; i++) rng.below(4096)],
           'probes': _numbers(rng, 8),
+          'fold': rng.below(4) == 0 ? rng.below(1000000) : null,
         },
     ],
   };
@@ -116,6 +117,7 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
   int _indent = _input['indent']! as int;
   final List<Object?> _events = [];
   List<String> _decorationIds = [];
+  List<String> _foldIds = [];
 
   late final IViewModelLines _lines = _input['asIs']! as bool
       ? ViewModelLinesFromModelAsIs(_model)
@@ -311,11 +313,44 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
       case _:
         _model.setValue(texts.join('\n'));
     }
+    if (step['fold'] case final int fold when _model.lineCount > 1) {
+      _foldBelowInjectedText(fold);
+    }
     return [
       changed,
       [..._events],
       describe((step['probes']! as List<Object?>).cast()),
     ];
+  }
+
+  /// Hides a line below one that ends with injected text. The view has the
+  /// decorations of the hidden line before that text.
+  void _foldBelowInjectedText(int number) {
+    final line = 1 + number % (_model.lineCount - 1);
+    final column = 1 + number ~/ 1000 % _model.getLineMaxColumn(line + 1);
+    _foldIds = _model.deltaDecorations(_foldIds, [
+      ModelDeltaDecoration(
+        range: Range(line, 1, line, _model.getLineMaxColumn(line)),
+        options: ModelDecorationOptions(
+          description: 'above',
+          after: InjectedTextOptions(content: 'injected' * (1 + number % 4)),
+        ),
+      ),
+      ModelDeltaDecoration(
+        range: Range(
+          line + 1,
+          column,
+          line + 1,
+          _model.getLineMaxColumn(line + 1),
+        ),
+        options: ModelDecorationOptions(
+          description: 'hidden',
+          inlineClassName: 'hidden',
+        ),
+      ),
+    ]);
+    _lines.setHiddenAreas([Range(line + 1, 1, line + 1, 1)]);
+    _decorations.reset();
   }
 
   /// When upstream makes its lines anew, it hides others if an edit has moved
@@ -439,13 +474,14 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
           ),
       ],
       // The view scrolls by some lines and back.
-      for (final first in [from, from + 1, from - 1, from + 3, from])
-        if (math.max(1, first) case final start when start + 2 <= count)
-          _describeDecorations(
-            _decorations.getDecorationsViewportData(
-              linesRange(start, start + 2),
+      for (final last in const [2, 6])
+        for (final first in [from, from + 1, from - 1, from + 3, from])
+          if (math.max(1, first) case final start when start + last <= count)
+            _describeDecorations(
+              _decorations.getDecorationsViewportData(
+                linesRange(start, start + last),
+              ),
             ),
-          ),
       _describeDecorations(_decorations.getDecorationsOnLine(active)),
       _decorations.getMinimapDecorationsInRange(range).map((decoration) {
         return '${decoration.range}';
