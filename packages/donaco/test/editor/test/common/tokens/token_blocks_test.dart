@@ -130,6 +130,24 @@ void main() {
     expect(lengths(), [0, 0, 256]);
   });
 
+  test('says whether somebody has got the tokens', () {
+    final first = add(2, 10);
+    final second = add(1, 20);
+    expect(blocks.canChange(first), isTrue);
+    blocks
+      ..giveOut(first)
+      ..giveOut(first);
+    expect(blocks.canChange(first), isFalse);
+    expect(blocks.canChange(second), isTrue);
+    // The mark changes neither the tokens nor their number.
+    expect(blocks.countOf(first), 2);
+    expect(read(first), [10, 11, 12, 13]);
+    // Nobody has got the copy.
+    final moved = blocks.move(first);
+    expect(blocks.canChange(moved), isTrue);
+    expect(read(moved), [10, 11, 12, 13]);
+  });
+
   test('says when there is too much waste, and in which blocks', () {
     // 12 blocks with 36 lines of 7 numbers. The last one is the current.
     final places = [
