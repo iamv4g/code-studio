@@ -38,12 +38,10 @@ abstract class ViewOverlay(super.context) extends ViewPart {
   @nonVirtual
   bool handleEvent(ViewEvent event) {
     if (event case ViewScrollChangedEvent(:final source)
-        when !source.scrollTopChanged && !source.scrollWidthChanged) {
+        when !source.scrollTopChanged &&
+            !(scrollsSideways && source.scrollWidthChanged)) {
       // The lines have the same, at another place.
-      if (source.scrollLeftChanged) {
-        _hasMoved = true;
-      }
-      return source.scrollLeftChanged;
+      return scrollsSideways && source.scrollLeftChanged && (_hasMoved = true);
     }
     final isConcerned = concerns(event);
     _isStale = _isStale || isConcerned;
@@ -81,6 +79,18 @@ abstract class ViewOverlay(super.context) extends ViewPart {
     }
   }
 
+  /// Whether one of the lines is in view. Only for an overlay that has something
+  /// for a line, and so has been prepared.
+  @protected
+  bool isInView(ViewTokensChangedEvent event) {
+    final ViewportData(:startLineNumber, :endLineNumber) = _viewport!;
+    return event.ranges.any(
+      (range) =>
+          range.fromLineNumber <= endLineNumber &&
+          startLineNumber <= range.toLineNumber,
+    );
+  }
+
   @override
   void prepareRender(RenderingContext context) {
     final hasMoved = _hasMoved;
@@ -96,8 +106,26 @@ abstract class ViewOverlay(super.context) extends ViewPart {
   @protected
   bool prepareLines(RenderingContext context);
 
-  /// Paints what it has for each line. The room of a line is as wide as the text
-  /// can be scrolled.
+  /// Where the room of a line begins, and how wide it is: as wide as the text can
+  /// be scrolled.
+  @protected
+  (double left, double width) get room {
+    final layout = context.viewLayout;
+    final EditorLayoutInfo(:contentLeft, :contentWidth) = context
+        .configuration
+        .options
+        .get(.layoutInfo);
+    return (
+      (contentLeft - layout.currentScrollLeft).toDouble(),
+      math.max(layout.scrollWidth, contentWidth).toDouble(),
+    );
+  }
+
+  /// Whether it goes with the text when that is scrolled sideways.
+  @protected
+  bool get scrollsSideways => true;
+
+  /// Paints what it has for each line.
   @override
   void paint(Canvas canvas, Size size) {
     final viewport = _viewport;
@@ -111,12 +139,7 @@ abstract class ViewOverlay(super.context) extends ViewPart {
       :bigNumbersDelta,
     ) = viewport.lines;
     final top = bigNumbersDelta - layout.currentScrollTop;
-    final EditorLayoutInfo(:contentLeft, :contentWidth) = context
-        .configuration
-        .options
-        .get(.layoutInfo);
-    final left = (contentLeft - layout.currentScrollLeft).toDouble();
-    final width = math.max(layout.scrollWidth, contentWidth).toDouble();
+    final (left, width) = room;
     for (final (i, offset) in relativeVerticalOffset.indexed) {
       final lineNumber = startLineNumber + i;
       paintLine(
@@ -138,4 +161,16 @@ abstract class ViewOverlay(super.context) extends ViewPart {
   /// [box].
   @protected
   void paintLine(Canvas canvas, int lineNumber, Rect box);
+}
+
+/// An overlay on the margin, left of the text.
+abstract class MarginOverlay(super.context) extends ViewOverlay {
+  @override
+  bool get scrollsSideways => false;
+
+  @override
+  (double left, double width) get room => (
+    0,
+    context.configuration.options.get(.layoutInfo).contentLeft.toDouble(),
+  );
 }

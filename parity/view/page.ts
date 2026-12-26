@@ -1,13 +1,15 @@
 // The editor of VS Code in a page, which answers the inputs of the comparison
 // of the view.
-import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
+import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
 import { IMouseTarget, MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
 import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOverlays.js';
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
+import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
+import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { IModelDecorationOptions } from '../../upstream/src/vs/editor/common/model.js';
 import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
 import { IStandaloneCodeEditor } from '../../upstream/src/vs/editor/standalone/browser/standaloneCodeEditor.js';
@@ -60,6 +62,8 @@ interface Input {
 	colors: Record<string, string>;
 	options: object;
 	looks?: Record<string, Look>;
+	/** Of the class for the number of a line. */
+	numberLook?: { color: string; background: string };
 	steps: Step[];
 	/** For each step the places whose distance from the left is asked. */
 	places: [line: number, column: number][];
@@ -126,6 +130,23 @@ const prepareOverlays = overlays.prepareRender;
 overlays.prepareRender = function (context) {
 	this._dynamicOverlays.forEach(overlay => overlay.forceShouldRender());
 	prepareOverlays.call(this, context);
+};
+
+// With `interval` VS Code shows the number of the last line only if the text has as
+// many lines as the view. In the port it is always there, see port/notes/view.md.
+interface Numbers {
+	_renderLineNumbers: RenderLineNumbersType;
+	_context: { viewModel: { model: { getLineCount(): number }; coordinatesConverter: { convertViewPositionToModelPosition(position: Position): Position } } };
+	_getLineRenderLineNumber(viewLineNumber: number): string;
+}
+const numbers = LineNumbersOverlay.prototype as unknown as Numbers;
+const getLineNumber = numbers._getLineRenderLineNumber;
+numbers._getLineRenderLineNumber = function (viewLineNumber) {
+	const { model, coordinatesConverter } = this._context.viewModel;
+	const { lineNumber, column } = coordinatesConverter.convertViewPositionToModelPosition(new Position(viewLineNumber, 1));
+	return this._renderLineNumbers === RenderLineNumbersType.Interval && column === 1 && lineNumber === model.getLineCount()
+		? String(lineNumber)
+		: getLineNumber.call(this, viewLineNumber);
 };
 
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
@@ -257,11 +278,11 @@ function styleOf(looks: Record<string, Look>): string {
 }
 
 /**
- * What the decorations paint: the rows of pixels in which there is something,
+ * What the boxes of decorations or of the margin paint: the rows of pixels in which there is something,
  * those that are the same together, each with where its colors begin and end.
  * `_decorationsOf` of view_comparison_test.dart does the same.
  */
-function decorationsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+function decorationsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: number; right: number; height: number }, editorBackground?: string): unknown {
 	const rows = Array.from({ length: view.height }, () => new Array<string | undefined>(view.right).fill(undefined));
 	const fill = (left: number, top: number, right: number, bottom: number, color: string) => {
 		if (color === 'rgba(0, 0, 0, 0)') {
@@ -269,7 +290,7 @@ function decorationsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: numb
 		}
 		for (let y = Math.max(0, Math.round(top)); y < Math.min(view.height, Math.round(bottom)); y++) {
 			for (let x = Math.max(view.left, Math.round(left)); x < Math.min(view.right, Math.round(right)); x++) {
-				rows[y][x] = color;
+				rows[y][x] = color === editorBackground ? undefined : color;
 			}
 		}
 	};
@@ -303,6 +324,23 @@ function decorationsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: numb
 		}
 	});
 	return result;
+}
+
+/** The numbers of the lines: the text of each, where it begins, and its color. */
+function numbersOf(boxes: HTMLElement[], origin: DOMRect): unknown {
+	const round = (value: number) => Math.round(value * 100) / 100;
+	return boxes
+		// Not that of a line above the view either, see `lines`
+		.filter(box => box.textContent && box.getBoundingClientRect().bottom > origin.top)
+		.map(box => {
+			const text = document.createRange();
+			text.selectNodeContents(box);
+			const first = document.createTreeWalker(box, NodeFilter.SHOW_TEXT).nextNode()!;
+			text.selectNodeContents(first);
+			const { top } = box.getBoundingClientRect();
+			return [box.textContent, round(text.getBoundingClientRect().left - origin.left), round(top - origin.top), getComputedStyle(box).color];
+		})
+		.sort((a, b) => (a[2] as number) - (b[2] as number));
 }
 
 /** The color that is painted at a pixel, or null for the background of the editor. */
@@ -436,7 +474,7 @@ async function answer(input: Input): Promise<unknown> {
 	element.style.height = `${input.height}px`;
 	document.body.appendChild(element);
 	const looks = document.createElement('style');
-	looks.textContent = styleOf(input.looks ?? {});
+	looks.textContent = styleOf(input.looks ?? {}) + (input.numberLook ? `.monaco-editor .line-numbers.n-mark { color: ${input.numberLook.color} !important; background: ${input.numberLook.background}; }` : '');
 	document.head.appendChild(looks);
 	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors: input.colors });
 	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, ...input.options });
@@ -480,6 +518,13 @@ async function answer(input: Input): Promise<unknown> {
 				[...element.querySelectorAll<HTMLElement>('.view-overlays .cdr')],
 				box,
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
+			),
+			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
+			margin: decorationsOf(
+				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays .current-line, .margin-view-overlays .line-numbers')],
+				box,
+				{ left: 0, right: layout.contentLeft, height: layout.height },
+				getComputedStyle(element.querySelector('.monaco-editor-background')!).backgroundColor,
 			),
 			cursors: cursorsOf(
 				[...element.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')],

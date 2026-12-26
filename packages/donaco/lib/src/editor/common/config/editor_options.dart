@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
+import '../../../base/common/platform.dart';
 import '../../../base/common/scrollable.dart';
 import '../../../base/common/uint.dart';
 import '../../../platform/accessibility/common/accessibility.dart';
@@ -97,6 +98,10 @@ enum RenderValidationDecorations {
   on,
   off,
 }
+
+/// How the number of the last line is shown when that line is empty, which is so
+/// when the text ends with a line break.
+enum RenderFinalNewline { off, on, dimmed }
 
 /// Where the line of the cursor is highlighted.
 enum RenderLineHighlight {
@@ -973,6 +978,7 @@ enum EditorOption<T> {
 
   /// Whether a sign is shown for a control character.
   renderControlCharacters<bool>(_BoolOption(true)),
+  renderFinalNewline<RenderFinalNewline>(_RenderFinalNewlineOption()),
   renderLineHighlight<RenderLineHighlight>(
     _EnumOption(.line, RenderLineHighlight.values),
   ),
@@ -1553,6 +1559,17 @@ class const _QuickSuggestionsOption()
   };
 }
 
+class const _RenderFinalNewlineOption()
+    extends _OptionBase<RenderFinalNewline> {
+  @override
+  RenderFinalNewline get defaultValue =>
+      operatingSystem == .linux ? .dimmed : .on;
+
+  @override
+  RenderFinalNewline validate(Object? input) =>
+      _EnumOption(defaultValue, RenderFinalNewline.values).validate(input);
+}
+
 class const _FontFamilyOption() extends _OptionBase<String> {
   @override
   String get defaultValue => defaultFontFamily;
@@ -1712,6 +1729,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? disableMonospaceOptimizations,
     ExperimentalWhitespaceRendering? experimentalWhitespaceRendering,
     bool? renderControlCharacters,
+    RenderFinalNewline? renderFinalNewline,
     RenderLineHighlight? renderLineHighlight,
     bool? renderLineHighlightOnlyWhenFocus,
     RenderWhitespace? renderWhitespace,
@@ -1800,6 +1818,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .disableMonospaceOptimizations: ?disableMonospaceOptimizations,
          .experimentalWhitespaceRendering: ?experimentalWhitespaceRendering,
          .renderControlCharacters: ?renderControlCharacters,
+         .renderFinalNewline: ?renderFinalNewline,
          .renderLineHighlight: ?renderLineHighlight,
          .renderLineHighlightOnlyWhenFocus: ?renderLineHighlightOnlyWhenFocus,
          .renderWhitespace: ?renderWhitespace,

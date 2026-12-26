@@ -1,3 +1,4 @@
+import { errorHandler } from '../../upstream/src/vs/base/common/errors.js';
 import { Emitter } from '../../upstream/src/vs/base/common/event.js';
 import { DisposableStore } from '../../upstream/src/vs/base/common/lifecycle.js';
 import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
@@ -88,12 +89,16 @@ export function viewModel(input: Input): unknown {
 	const model = createModel(input.text, createConfigurations({ brackets: [['{', '}'], ['(', ')']] }), { tabSize: input.tabSize });
 	useRuleOfLastLine(model);
 	const editor = new Editor(model, input);
+	// An undo can fail next to half of a surrogate pair, see port/notes/model.md.
+	const unexpectedErrorHandler = errorHandler.getUnexpectedErrorHandler();
+	errorHandler.setUnexpectedErrorHandler(() => editor['log'].push(['unexpected']));
 	try {
 		return [editor.describe([0, 1, 2, 3, 4, 5]), ...input.steps.map(step => editor.perform(step))];
 	} finally {
 		editor.dispose();
 		model.dispose();
 		registration.dispose();
+		errorHandler.setUnexpectedErrorHandler(unexpectedErrorHandler);
 	}
 }
 

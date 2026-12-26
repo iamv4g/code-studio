@@ -129,6 +129,9 @@ class _Services(final List<String> _languages)
   void requestRichLanguageFeatures(String languageId) {}
 
   @override
+  void error(Object error) {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

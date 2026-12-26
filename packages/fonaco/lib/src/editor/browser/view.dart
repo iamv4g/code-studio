@@ -16,6 +16,8 @@ import 'view_parts/decorations/decoration_style.dart';
 import 'view_parts/decorations/decorations.dart';
 import 'view_parts/editor_scrollbar/editor_scrollbar.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
+import 'view_parts/line_numbers/line_numbers.dart';
+import 'view_parts/margin/margin.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
 import 'view_parts/selections/selections.dart';
 import 'view_parts/view_cursors/view_cursors.dart';
@@ -78,7 +80,8 @@ class EditorView(
   IColorTheme theme,
   ViewModel viewModel, {
 
-  /// The look of the classes of decorations.
+  /// The look of the classes of decorations, in the text and in the numbers of
+  /// the lines.
   final PartStyle? Function(String className)? _styleOfDecoration,
 
   /// The look of the boxes of decorations, by their class.
@@ -103,16 +106,21 @@ class EditorView(
   // between the selections and the decorations, the signs for white space and for
   // wrapped lines in front of these.
   late final List<ViewOverlay> _backgroundParts;
+  late final LineNumbersOverlay _lineNumbers;
+  @visibleForTesting
+  LineNumbersOverlay get lineNumbers => _lineNumbers;
+  late final List<ViewPart> _marginParts;
   late final List<ViewPart> _scrollParts;
   late final ViewCursors _cursors;
   late final List<ViewPart> _parts = [
     ..._backgroundParts,
+    ..._marginParts,
     _cursors,
     ..._scrollParts,
   ];
 
-  /// Where each line in view begins and how high it is, for which the parts behind
-  /// the text and the cursors were prepared.
+  /// The lines in view, each with where it begins and how high it is, for which
+  /// the parts behind and beside the text and the cursors were prepared.
   List<(int, int, int)> _linePlaces = const [];
 
   /// The parts that could not be prepared, and so are not painted.
@@ -122,6 +130,10 @@ class EditorView(
   /// text, so that a selection does not paint that again.
   late final EditorLayer backgroundLayer = EditorLayer(_paintBackground);
   late final EditorLayer textLayer = EditorLayer(_paintText);
+
+  /// What lies left of the text: the numbers of the lines, on their background.
+  /// Neither a letter nor a selection changes it.
+  late final EditorLayer marginLayer = EditorLayer(_paintMargin);
 
   /// The cursors, which blink without anything else changing.
   late final EditorLayer cursorLayer = EditorLayer(
@@ -137,6 +149,7 @@ class EditorView(
   /// From the back to the front.
   late final List<EditorLayer> layers = [
     backgroundLayer,
+    marginLayer,
     textLayer,
     cursorLayer,
     scrollLayer,
@@ -169,6 +182,15 @@ class EditorView(
       SelectionsOverlay(_context),
       DecorationsOverlay(_context, styleOf: _boxStyleOfDecoration),
     ];
+    _lineNumbers = LineNumbersOverlay(
+      _context,
+      styleOfDecoration: _styleOfDecoration,
+    );
+    _marginParts = [
+      Margin(_context),
+      CurrentLineMarginHighlight(_context),
+      _lineNumbers,
+    ];
     _cursors = ViewCursors(
       _context,
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
@@ -181,7 +203,7 @@ class EditorView(
       now: _now,
       onNeedsPaint: scrollLayer.needsPaint,
     );
-    _scrollParts = [scrollbar, ScrollDecoration(_context)];
+    _scrollParts = [ScrollDecoration(_context), scrollbar];
     wheel = WheelScroller(
       _context,
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
@@ -225,6 +247,7 @@ class EditorView(
   void _onFontsChanged() {
     _hasFailed = false;
     _lines.onFontsChanged();
+    _lineNumbers.onFontsChanged();
     // They ask the lines where the characters are.
     for (final part in [..._backgroundParts, _cursors]) {
       part.forceShouldRender();
@@ -303,8 +326,9 @@ class EditorView(
     final linePlaces = [
       for (final (i, offset) in lines.relativeVerticalOffset.indexed)
         (
-          lines.bigNumbersDelta,
-          offset,
+          // Other lines can stand where some stood before.
+          lines.startLineNumber + i,
+          lines.bigNumbersDelta + offset,
           viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
         ),
     ];
@@ -314,14 +338,19 @@ class EditorView(
     // found no characters.
     if (hasMoved || hadFailed) {
       _linePlaces = linePlaces;
-      for (final part in [..._backgroundParts, _cursors]) {
+      for (final part in [..._backgroundParts, ..._marginParts, _cursors]) {
         part.forceShouldRender();
       }
     }
     final context = RenderingContext(viewLayout, viewport, _lines);
     // The lines may have scrolled, so that it concerns more parts now.
-    if (_prepareParts(_backgroundParts, context) || hasMoved) {
-      backgroundLayer.needsPaint();
+    for (final (parts, layer) in [
+      (_backgroundParts, backgroundLayer),
+      (_marginParts, marginLayer),
+    ]) {
+      if (_prepareParts(parts, context) || hasMoved) {
+        layer.needsPaint();
+      }
     }
     _prepareParts([_cursors], context);
     if (_failedParts.contains(_cursors)) {
@@ -371,29 +400,65 @@ class EditorView(
   }
 
   void _paintBackground(Canvas canvas, Size size) {
-    if (_context.theme.getColor(kEditorBackground)?.toUi()
-        case final background?) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = background);
+    final background = _context.theme.getColor(kEditorBackground)?.toUi();
+    void fill() {
+      if (background != null) {
+        canvas.drawRect(Offset.zero & size, Paint()..color = background);
+      }
+    }
+
+    fill();
+    if (background != null && background.a < 1) {
+      // As in the margin, whose color lies on that of the editor
+      final EditorLayoutInfo(:contentLeft) = _context.configuration.options.get(
+        .layoutInfo,
+      );
+      _clip(
+        canvas,
+        Rect.fromLTRB(contentLeft.toDouble(), 0, size.width, size.height),
+        fill,
+      );
     }
     _clipToContent(canvas, () => _paintParts(_backgroundParts, canvas, size));
   }
 
-  /// Leaves out what [paint] paints beside the text. What is cut off there ends
-  /// at a whole pixel of the screen.
+  void _paintMargin(Canvas canvas, Size size) {
+    final EditorLayoutInfo(:contentLeft, :height) = _context
+        .configuration
+        .options
+        .get(.layoutInfo);
+    _clip(
+      canvas,
+      Rect.fromLTWH(0, 0, contentLeft.toDouble(), height.toDouble()),
+      () => _paintParts(_marginParts, canvas, size),
+    );
+  }
+
+  /// Leaves out what [paint] paints beside the text.
   void _clipToContent(Canvas canvas, void Function() paint) {
-    final options = _context.configuration.options;
-    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = options.get(
-      .layoutInfo,
+    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _context
+        .configuration
+        .options
+        .get(.layoutInfo);
+    _clip(
+      canvas,
+      Rect.fromLTWH(
+        contentLeft.toDouble(),
+        0,
+        contentWidth.toDouble(),
+        height.toDouble(),
+      ),
+      paint,
     );
-    final box = Rect.fromLTWH(
-      contentLeft.toDouble(),
-      0,
-      contentWidth.toDouble(),
-      height.toDouble(),
-    );
+  }
+
+  /// Leaves out what [paint] paints outside of [box]. What is cut off ends at a
+  /// whole pixel of the screen.
+  void _clip(Canvas canvas, Rect box, void Function() paint) {
+    final FontInfo(:pixelRatio) = _context.configuration.options.get(.fontInfo);
     canvas
       ..save()
-      ..clipRect(snapToPixels(box, options.get(.fontInfo).pixelRatio));
+      ..clipRect(snapToPixels(box, pixelRatio));
     paint();
     canvas.restore();
   }
