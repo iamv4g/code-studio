@@ -68,7 +68,7 @@ class const OtherKey() extends KeyMeaning;
 KeyMeaning meaningOf(
   KeyEvent event,
   HardwareKeyboard keyboard, {
-  bool isComposing = false,
+  required bool isComposing,
 }) {
   if (isComposing) {
     return const TextKey();

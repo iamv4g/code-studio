@@ -44,7 +44,8 @@ class _Focus(final ViewModel _viewModel) {
 
   void tell() {
     final hasFocus = owner != null;
-    if (hasFocus != _isTold) {
+    // The widget around may have disposed of it in the same frame.
+    if (hasFocus != _isTold && !_viewModel.isDisposed) {
       _isTold = hasFocus;
       _viewModel.hasFocus = hasFocus;
     }
@@ -138,7 +139,7 @@ class _EditorInputState extends State<EditorInput> {
     if (event is KeyUpEvent) {
       return .ignored;
     }
-    switch (meaningOf(event, HardwareKeyboard.instance)) {
+    switch (meaningOf(event, HardwareKeyboard.instance, isComposing: false)) {
       case OtherKey():
         // The application may know it.
         return .ignored;

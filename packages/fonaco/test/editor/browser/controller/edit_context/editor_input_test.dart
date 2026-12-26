@@ -366,6 +366,57 @@ void main() {
       expect(events, [true]);
     });
 
+    testWidgets('is not taken without being asked for', (tester) async {
+      await show(
+        tester,
+        EditorInput(
+          editor: TestCommandEditor(editor),
+          viewModel: editor.viewModel,
+          keyBindings: kTestKeyBindings,
+          child: const SizedBox(),
+        ),
+      );
+      expect(focus, isEmpty);
+    });
+
+    testWidgets('of another editor is not told without it', (tester) async {
+      await show(tester, input(autofocus: false));
+      final other = TestEditor('other');
+      addTearDown(other.dispose);
+      final events = <Object>[];
+      final listener = other.viewModel.onEvent.listen(events.add);
+      addTearDown(listener.dispose);
+      await show(tester, input(autofocus: false, of: other));
+      expect(events.whereType<FocusChangedEvent>(), isEmpty);
+      expect(focus, isEmpty);
+    });
+
+    testWidgets('ends with an editor that ends with its widget', (
+      tester,
+    ) async {
+      final own = TestEditor('own');
+      final events = <Object>[];
+      final viewEvents = _ViewEvents();
+      own.viewModel
+        ..onEvent.listen(events.add)
+        ..addViewEventHandler(viewEvents);
+      await show(
+        tester,
+        _Owner(
+          onDispose: own.dispose,
+          child: input(of: own),
+        ),
+      );
+      expect(events.whereType<FocusChangedEvent>().single.hasFocus, isTrue);
+      events.clear();
+      viewEvents.events.clear();
+      await show(tester, const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(events, isEmpty);
+      expect(viewEvents.events, isEmpty);
+    });
+
     testWidgets('goes between two widgets of one editor', (tester) async {
       final [first, second] = [FocusNode(), FocusNode()];
       addTearDown(first.dispose);
@@ -455,4 +506,31 @@ void main() {
       expect(focus.last, isFalse);
     });
   });
+}
+
+class _ViewEvents extends ViewEventHandler {
+  final List<ViewEvent> events = [];
+
+  @override
+  void handleEvents(List<ViewEvent> events) => this.events.addAll(events);
+}
+
+/// A widget of an application that makes an editor and disposes of it.
+class const _Owner({
+  required final void Function() onDispose,
+  required final Widget child,
+}) extends StatefulWidget {
+  @override
+  State<_Owner> createState() => _OwnerState();
+}
+
+class _OwnerState extends State<_Owner> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

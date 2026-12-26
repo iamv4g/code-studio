@@ -81,6 +81,17 @@ void main() {
     });
   });
 
+  testOn('what is beside the letters and digits is none', all, () {
+    for (final id in [0x2f, 0x3a, 0x60, 0x7b, 0x7f, 0x110000]) {
+      expect(_press(LogicalKeyboardKey(id)), isA<OtherKey>(), reason: '$id');
+    }
+    // A letter that is not Latin is the key in its place, from the first one to
+    // the last.
+    for (final id in [0x80, 0x10ffff]) {
+      expect(_command(_press(LogicalKeyboardKey(id))), const KeyPress(.keyA));
+    }
+  });
+
   testOn('letters and digits have commands and are typed', all, () {
     for (final (key, character, code)
         in <(LogicalKeyboardKey, String, KeyCode)>[
