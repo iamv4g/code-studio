@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:donaco/src/editor/common/tokens/token_blocks.dart';
@@ -66,7 +67,9 @@ void main() {
     final all = lengths();
     // Each has room for some lines of 21 numbers: 3, 3, 3, 4, 6, 9 and so on.
     expect(all.take(8), [0, 64, 64, 64, 94, 136, 199, 294]);
-    expect(all.last, TokenBlocks.maxBlockLength);
+    // No more than 64 KB each.
+    expect(all.last, 16384);
+    expect(all.reduce(math.max), 16384);
     expect(all.reduce((a, b) => a + b), lessThan(105000 + 16384 + 21 * 20));
   });
 
