@@ -31,6 +31,8 @@ class const RenderingContext(
 class const HorizontalRange(final int left, final int width) {
   new rounded(double left, double width) : this(left.round(), width.round());
 
+  int get right => left + width;
+
   @override
   bool operator ==(Object other) =>
       other is HorizontalRange && left == other.left && width == other.width;

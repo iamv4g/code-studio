@@ -152,6 +152,12 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     'off',
   ),
   .renderControlCharacters: (true, false, false),
+  .renderLineHighlight: (
+    RenderLineHighlight.line,
+    RenderLineHighlight.gutter,
+    'gutter',
+  ),
+  .renderLineHighlightOnlyWhenFocus: (false, true, true),
   .renderWhitespace: (
     RenderWhitespace.selection,
     RenderWhitespace.trailing,
@@ -367,6 +373,8 @@ final _allSet = EditorOptions(
   disableMonospaceOptimizations: true,
   experimentalWhitespaceRendering: .off,
   renderControlCharacters: false,
+  renderLineHighlight: .gutter,
+  renderLineHighlightOnlyWhenFocus: true,
   renderWhitespace: .trailing,
   revealHorizontalRightPadding: 7,
   stopRenderingLineAfter: 7,

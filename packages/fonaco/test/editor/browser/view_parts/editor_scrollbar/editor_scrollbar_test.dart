@@ -441,6 +441,9 @@ void main() {
         scrollbar: const EditorScrollbarOptions(useShadows: false),
       );
       editor.layout.setScrollPosition(.immediate, scrollTop: 1);
+      editor.configuration.updateOptions(
+        EditorOptions(renderLineHighlight: .none),
+      );
       expect(await colorAt(100, 0), isColor(over(background)));
       editor.configuration.updateOptions(
         EditorOptions(scrollbar: const EditorScrollbarOptions()),

@@ -1,9 +1,11 @@
 // The editor of VS Code in a page, which answers the inputs of the comparison
 // of the view.
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
+import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
-import { create } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
+import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
+import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 
 interface Step {
 	scrollTop?: number;
@@ -12,12 +14,17 @@ interface Step {
 	insert?: { at: [line: number, column: number]; text: string };
 	remove?: [startLine: number, startColumn: number, endLine: number, endColumn: number];
 	options?: object;
+	/** Where each selection begins, and where its cursor is. */
+	select?: [startLine: number, startColumn: number, line: number, column: number][];
+	focus?: boolean;
 }
 
 interface Input {
 	text: string;
 	width: number;
 	height: number;
+	theme: BuiltinTheme;
+	colors: Record<string, string>;
 	options: object;
 	steps: Step[];
 	/** For each step the places whose distance from the left is asked. */
@@ -46,6 +53,17 @@ reveals._computeScrollTopToRevealRange = function (viewport, source, minimalReve
 	return top === -1 && range ? 0 : top;
 };
 
+// VS Code hears of the focus only while the line of the cursor is highlighted with
+// it alone, so that the highlight is gone when that is switched on later. The port
+// always knows of the focus, see port/notes/view.md.
+interface Highlights { _focused: boolean; onFocusChanged(event: { isFocused: boolean }): boolean }
+const highlights = AbstractLineHighlightOverlay.prototype as unknown as Highlights;
+const onFocusChanged = highlights.onFocusChanged;
+highlights.onFocusChanged = function (event) {
+	this._focused = event.isFocused;
+	return onFocusChanged.call(this, event);
+};
+
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
 // them. Until then it scrolls by the width that the text had before. Here it
 // measures at once, so that the answer does not depend on the time.
@@ -53,6 +71,13 @@ interface Widths { updateLineWidths(): void; _updateLineWidthsFast(): boolean }
 (ViewLines.prototype as unknown as Widths)._updateLineWidthsFast = function () {
 	this.updateLineWidths();
 	return true;
+};
+
+// A browser scrolls to the element that gets the focus. That of the input stands at
+// the cursor, and VS Code scrolls by as much.
+const focus = HTMLElement.prototype.focus;
+HTMLElement.prototype.focus = function () {
+	focus.call(this, { preventScroll: true });
 };
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -64,12 +89,97 @@ function textOf(line: HTMLElement): string {
 	return copy.textContent!.replace(/[\s·→‌]+/g, ' ');
 }
 
+/** The color that is painted at a pixel, or null for the background of the editor. */
+type ColorAt = (x: number, y: number) => string | null;
+
+/**
+ * What the boxes behind the text paint, none of which shines through. The angle
+ * beside a selection is a box of its color, with one in that of the editor on it,
+ * whose round corner leaves the angle free.
+ */
+function colorsOf(boxes: HTMLElement[], origin: DOMRect, editorBackground: string): ColorAt {
+	const painted = boxes.map(box => {
+		const { left, top, right, bottom } = box.getBoundingClientRect();
+		const style = getComputedStyle(box);
+		const numbers = (...names: string[]) => names.map(name => parseFloat(style.getPropertyValue(name)));
+		return {
+			left: left - origin.left, top: top - origin.top, right: right - origin.left, bottom: bottom - origin.top,
+			background: style.backgroundColor,
+			border: style.borderTopColor,
+			widths: numbers('border-left-width', 'border-top-width', 'border-right-width', 'border-bottom-width'),
+			radii: numbers('border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'),
+		};
+	}).reverse();
+	return (pixelX, pixelY) => {
+		const [x, y] = [pixelX + 0.5, pixelY + 0.5];
+		for (const { left, top, right, bottom, background, border, widths, radii } of painted) {
+			if (x < left || x > right || y < top || y > bottom) {
+				continue;
+			}
+			const isCutOff = ([[left, top, 1, 1], [right, top, -1, 1], [right, bottom, -1, -1], [left, bottom, 1, -1]]).some(([cornerX, cornerY, toX, toY], i) => {
+				const [dx, dy] = [radii[i] - (x - cornerX) * toX, radii[i] - (y - cornerY) * toY];
+				return dx > 0 && dy > 0 && Math.hypot(dx, dy) > radii[i];
+			});
+			if (isCutOff) {
+				continue;
+			}
+			if (x < left + widths[0] || y < top + widths[1] || x > right - widths[2] || y > bottom - widths[3]) {
+				return border;
+			}
+			if (background !== 'rgba(0, 0, 0, 0)') {
+				return background === editorBackground ? null : background;
+			}
+		}
+		return null;
+	};
+}
+
+/**
+ * What is painted behind a line from [top] to [bottom]: the colors of the row in
+ * its middle, each with where it ends, and for each color how high it is and
+ * how its corners are. `backgroundsOf` of view_comparison_test.dart does the same.
+ */
+function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; isFirst: boolean; isLast: boolean }, view: { left: number; right: number; height: number }): unknown {
+	const { top, bottom, isFirst, isLast } = line;
+	const middle = Math.floor((top + bottom) / 2);
+	if (middle < 0 || middle >= view.height) {
+		return null;
+	}
+	const runs: { color: string | null; start: number; end: number }[] = [];
+	for (let x = view.left; x < view.right; x++) {
+		const color = colorAt(x, middle);
+		const last = runs.at(-1);
+		if (last && last.color === color) {
+			last.end = x + 1;
+		} else {
+			runs.push({ color, start: x, end: x + 1 });
+		}
+	}
+	return runs.map(({ color, start, end }, i) => {
+		if (!color) {
+			return [end, null];
+		}
+		const x = Math.floor((start + end) / 2);
+		let [from, to] = [middle, middle];
+		while (from > Math.max(top, 0) && colorAt(x, from - 1) === color) { from--; }
+		while (to < Math.min(bottom, view.height) - 1 && colorAt(x, to + 1) === color) { to++; }
+		// Where nothing else is beside it: whether the pixel in the corner is painted,
+		// and the one beside that. What is out of view does not show how it ends.
+		const cornersAt = (y: number) => [
+			i > 0 && !runs[i - 1].color ? [colorAt(start, y) === color, colorAt(start - 1, y) === color] : null,
+			i + 1 < runs.length && !runs[i + 1].color ? [colorAt(end - 1, y) === color, colorAt(end, y) === color] : null,
+		];
+		return [end, color, from, to, isFirst || top < 0 ? null : cornersAt(from), isLast || bottom > view.height ? null : cornersAt(to)];
+	});
+}
+
 async function answer(input: Input): Promise<unknown> {
 	const element = document.createElement('div');
 	element.style.width = `${input.width}px`;
 	element.style.height = `${input.height}px`;
 	document.body.appendChild(element);
-	const editor = create(element, { value: input.text, language: 'plaintext', detectIndentation: false, ...input.options });
+	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors: input.colors });
+	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, ...input.options });
 	const model = editor.getModel()!;
 	const results: unknown[] = [];
 	const read = async () => {
@@ -86,6 +196,7 @@ async function answer(input: Input): Promise<unknown> {
 				return { top: Math.round(top - box.top), left: left - box.left, height, text: textOf(line) };
 			})
 			.sort((a, b) => a.top - b.top);
+		const colorAt = colorsOf([...element.querySelectorAll<HTMLElement>('.view-overlays .current-line, .view-overlays .cslr')], box, getComputedStyle(element.querySelector('.monaco-editor-background')!).backgroundColor);
 		results.push({
 			scrollTop: editor.getScrollTop(),
 			scrollLeft: editor.getScrollLeft(),
@@ -94,6 +205,11 @@ async function answer(input: Input): Promise<unknown> {
 			contentLeft: layout.contentLeft,
 			contentWidth: layout.contentWidth,
 			lines,
+			backgrounds: lines.map(({ top, height }, i) => backgroundsOf(
+				colorAt,
+				{ top, bottom: top + height, isFirst: i === 0, isLast: i === lines.length - 1 },
+				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
+			)),
 			places: input.places.map(([line, column]) => {
 				if (line > model.getLineCount()) {
 					return null;
@@ -121,6 +237,14 @@ async function answer(input: Input): Promise<unknown> {
 		if (step.remove) {
 			const [startLineNumber, startColumn, endLineNumber, endColumn] = step.remove;
 			model.applyEdits([{ range: { startLineNumber, startColumn, endLineNumber, endColumn }, text: '' }]);
+		}
+		if (step.select) {
+			editor.setSelections(step.select.map(([selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn]) => ({ selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn })));
+		}
+		if (step.focus) {
+			editor.focus();
+		} else if (step.focus === false) {
+			(document.activeElement as HTMLElement | null)?.blur();
 		}
 		if (step.options) {
 			editor.updateOptions(step.options);

@@ -415,8 +415,6 @@
   "IViewCursorRenderData": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/browser/viewParts/viewCursors/viewCursors.ts": {},
- "src/vs/editor/browser/viewParts/viewLines/domReadingContext.ts": {},
- "src/vs/editor/browser/viewParts/viewLines/rangeUtil.ts": {},
  "src/vs/editor/browser/viewParts/viewLines/viewLine.ts": {
   "IRenderedViewLine": {"members":7,"methods":5,"anonymous":0,"implementers":["FastRenderedViewLine","RenderedViewLine","WebKitRenderedViewLine"],"pair":{},"others":{}}
  },

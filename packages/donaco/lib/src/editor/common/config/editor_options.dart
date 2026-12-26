@@ -88,6 +88,18 @@ enum RenderValidationDecorations {
   off,
 }
 
+/// Where the line of the cursor is highlighted.
+enum RenderLineHighlight {
+  none,
+
+  /// Only in the margin.
+  gutter,
+
+  /// Only behind the text.
+  line,
+  all,
+}
+
 /// Where a line may be wrapped in a text in Chinese, Japanese or Korean.
 enum WordBreak {
   /// The default line break rule.
@@ -890,6 +902,13 @@ enum EditorOption<T> {
 
   /// Whether a sign is shown for a control character.
   renderControlCharacters<bool>(_BoolOption(true)),
+  renderLineHighlight<RenderLineHighlight>(
+    _EnumOption(.line, RenderLineHighlight.values),
+  ),
+
+  /// Whether the line of the cursor is highlighted only while the editor has the
+  /// focus.
+  renderLineHighlightOnlyWhenFocus<bool>(_BoolOption(false)),
   renderWhitespace<RenderWhitespace>(
     _EnumOption(.selection, RenderWhitespace.values),
   ),
@@ -1579,6 +1598,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? disableMonospaceOptimizations,
     ExperimentalWhitespaceRendering? experimentalWhitespaceRendering,
     bool? renderControlCharacters,
+    RenderLineHighlight? renderLineHighlight,
+    bool? renderLineHighlightOnlyWhenFocus,
     RenderWhitespace? renderWhitespace,
     int? revealHorizontalRightPadding,
     int? stopRenderingLineAfter,
@@ -1655,6 +1676,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .disableMonospaceOptimizations: ?disableMonospaceOptimizations,
          .experimentalWhitespaceRendering: ?experimentalWhitespaceRendering,
          .renderControlCharacters: ?renderControlCharacters,
+         .renderLineHighlight: ?renderLineHighlight,
+         .renderLineHighlightOnlyWhenFocus: ?renderLineHighlightOnlyWhenFocus,
          .renderWhitespace: ?renderWhitespace,
          .revealHorizontalRightPadding: ?revealHorizontalRightPadding,
          .stopRenderingLineAfter: ?stopRenderingLineAfter,

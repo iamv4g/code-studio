@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
+import 'package:fonaco/src/platform/colors.dart';
 
 import '../support/test_editor.dart';
 import '../support/test_font.dart';
@@ -78,11 +79,23 @@ Future<_Json> _answer(
     for (final place in input['places']! as List<Object?>) _position(place),
   ];
   final results = <_Json>[];
-  final EditorView(:textLayer) = editor.view;
+  final colors = {
+    for (final MapEntry(:key, :value) in (input['colors']! as _Json).entries)
+      key: value! as String,
+  };
+  editor.changeTheme(switch (input['theme']) {
+    'vs' => .light,
+    'vs-dark' => .dark,
+    'hc-black' => .highContrastDark,
+    _ => .highContrastLight,
+  }, colors: colors);
+  final EditorView(:textLayer, :backgroundLayer) = editor.view;
   // As on a screen, where a picture stays until it is painted again.
   var isPainted = false;
   textLayer.addListener(() => isPainted = false);
   var painted = const <double, Set<double>>{};
+  _ColorAt? colorAt;
+  backgroundLayer.addListener(() => colorAt = null);
 
   Future<void> read() async {
     editor.nextFrame();
@@ -103,6 +116,9 @@ Future<_Json> _answer(
       painted = canvas.places;
       isPainted = true;
     }
+    final colorOf = colorAt ??= (await tester.runAsync(
+      () => _paintBackground(editor),
+    ))!;
     final rows = painted.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
     final lines = layout.getLinesViewportData();
@@ -121,6 +137,19 @@ Future<_Json> _answer(
             lines.startLineNumber + i,
             top: top + lines.bigNumbersDelta - layout.currentScrollTop,
             rows: rows,
+          ),
+      ],
+      'backgrounds': [
+        for (final (i, top) in lines.relativeVerticalOffset.indexed)
+          _backgroundsOf(
+            colorOf,
+            top: top + lines.bigNumbersDelta - layout.currentScrollTop,
+            lineHeight: layout.getLineHeightForLineNumber(
+              lines.startLineNumber + i,
+            ),
+            isFirst: i == 0,
+            isLast: i == lines.relativeVerticalOffset.length - 1,
+            info: info,
           ),
       ],
       // Painted where no line is
@@ -176,6 +205,19 @@ Future<_Json> _answer(
             text: '',
           ),
         ]);
+      case {'select': final List<Object?> selections}:
+        editor.viewModel.setSelections('api', [
+          for (final it in selections.cast<List<Object?>>())
+            if (it.cast<int>() case [
+              final startLine,
+              final startColumn,
+              final line,
+              final column,
+            ])
+              Selection(startLine, startColumn, line, column),
+        ]);
+      case {'focus': final bool hasFocus}:
+        editor.viewModel.hasFocus = hasFocus;
       case {'options': final _Json options}:
         editor.configuration.updateOptions(EditorOptions.fromJson(options));
     }
@@ -274,6 +316,104 @@ String? _textOf(TestEditor editor, int lineNumber) => editor.view.lines
     .expand((piece) => piece)
     .join()
     .replaceAll(RegExp(r'[\s·→\u200c\ufffc]+'), ' ');
+
+/// The color that is painted at a pixel as in CSS, or null for the background of
+/// the editor.
+typedef _ColorAt = String? Function(int x, int y, {bool isExact});
+
+/// Paints what is behind the text. At a round corner a pixel counts as what it is
+/// more of. With `isExact` it has to have the color itself.
+Future<_ColorAt> _paintBackground(TestEditor editor) async {
+  final IColorTheme(:getColor) = editor.theme;
+  final background = getColor(kEditorBackground)!.toUi();
+  final colors = [
+    background,
+    for (final color in const [
+      kEditorSelectionBackground,
+      kEditorInactiveSelection,
+      kEditorLineHighlight,
+      kEditorInactiveLineHighlight,
+      kEditorLineHighlightBorder,
+    ])
+      ?getColor(color)?.toUi(),
+  ];
+  final picture = await editor.drawLayer(editor.view.backgroundLayer);
+  double distance(Color a, Color b) =>
+      (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+  return (int x, int y, {bool isExact = false}) {
+    final pixel = picture.colorAt(x, y);
+    final color = colors.reduce(
+      (a, b) => distance(pixel, b) < distance(pixel, a) ? b : a,
+    );
+    int part(double value) => (value * 255).round();
+    String format(Color color) =>
+        'rgb(${part(color.r)}, ${part(color.g)}, ${part(color.b)})';
+    return isExact && format(pixel) != format(color)
+        ? 'mixed ${format(pixel)}'
+        : color == background
+        ? null
+        : format(color);
+  };
+}
+
+/// See `backgroundsOf` of `parity/view/page.ts`.
+Object? _backgroundsOf(
+  _ColorAt colorAt, {
+  required int top,
+  required int lineHeight,
+  required bool isFirst,
+  required bool isLast,
+  required EditorLayoutInfo info,
+}) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = info;
+  final bottom = top + lineHeight;
+  // `~/` rounds towards 0.
+  final middle = ((top + bottom) / 2).floor();
+  if (middle < 0 || middle >= height) {
+    return null;
+  }
+  final runs = <({String? color, int start, int end})>[];
+  for (var x = contentLeft; x < contentLeft + contentWidth; x++) {
+    final color = colorAt(x, middle, isExact: true);
+    if (runs.lastOrNull case (color: final last, :final start, end: _)
+        when last == color) {
+      runs.last = (color: color, start: start, end: x + 1);
+    } else {
+      runs.add((color: color, start: x, end: x + 1));
+    }
+  }
+  Object? describe(int i) {
+    final (:color, :start, :end) = runs[i];
+    if (color == null) {
+      return [end, null];
+    }
+    final x = (start + end) ~/ 2;
+    var (from, to) = (middle, middle);
+    while (from > math.max(top, 0) && colorAt(x, from - 1) == color) {
+      from--;
+    }
+    while (to < math.min(bottom, height) - 1 && colorAt(x, to + 1) == color) {
+      to++;
+    }
+    List<Object?> cornersAt(int y) => [
+      if (i > 0 && runs[i - 1].color == null)
+        [colorAt(start, y) == color, colorAt(start - 1, y) == color]
+      else
+        null,
+      if (i + 1 < runs.length && runs[i + 1].color == null)
+        [colorAt(end - 1, y) == color, colorAt(end, y) == color]
+      else
+        null,
+    ];
+    return [
+      ...[end, color, from, to],
+      if (isFirst || top < 0) null else cornersAt(from),
+      if (isLast || bottom > height) null else cornersAt(to),
+    ];
+  }
+
+  return [for (var i = 0; i < runs.length; i++) describe(i)];
+}
 
 Position _position(Object? place) {
   final [line as int, column as int] = place! as List<Object?>;

@@ -68,7 +68,7 @@ class const EditorViewport({
             fit: .expand,
             alignment: .topLeft,
             children: [
-              for (final layer in [view.textLayer, view.scrollLayer])
+              for (final layer in view.layers)
                 RepaintBoundary(
                   child: CustomPaint(painter: _LayerPainter(layer)),
                 ),

@@ -387,6 +387,8 @@ void main() {
       .disableMonospaceOptimizations,
       .experimentalWhitespaceRendering,
       .renderControlCharacters,
+      .renderLineHighlight,
+      .renderLineHighlightOnlyWhenFocus,
       .renderWhitespace,
       .revealHorizontalRightPadding,
       .stopRenderingLineAfter,
