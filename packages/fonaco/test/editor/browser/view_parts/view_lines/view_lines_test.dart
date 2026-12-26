@@ -426,6 +426,44 @@ void main() {
     });
   });
 
+  test('has the other lines when some cannot be made', () {
+    final errors = <String>[];
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (error, _) => errors.add('$error');
+    addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+    var fails = true;
+    editor = TestEditor(
+      'aa\nbb\ncc\ndd',
+      hasOnlyLines: true,
+      styleOfDecoration: (className) => fails ? throw className : null,
+    );
+    double? widthOf(int line) => editor.lines.getLineWidth(line);
+    expect(editor.lines.hasFailed, false);
+    editor.prepare();
+    expect((widthOf(2), editor.lines.hasFailed), (24, false));
+    editor.model.deltaDecorations([], [
+      for (final line in [2, 3])
+        ModelDeltaDecoration(
+          range: Range(line, 1, line, 2),
+          options: ModelDecorationOptions(
+            description: 'test',
+            inlineClassName: 'line$line',
+          ),
+        ),
+    ]);
+    replace(const Range(4, 1, 4, 1), 'd');
+    editor.prepare();
+    expect(errors, ['line2']);
+    expect([for (var i = 1; i <= 4; i++) widthOf(i)], [24, 0, 0, 36]);
+    expect((editor.lines.hasFailed, editor.lines.shouldRender), (true, true));
+
+    fails = false;
+    editor.prepare();
+    expect(errors, ['line2']);
+    expect([for (var i = 1; i <= 4; i++) widthOf(i)], [24, 24, 24, 36]);
+    expect((editor.lines.hasFailed, editor.lines.shouldRender), (false, false));
+  });
+
   group('the width of the text', () {
     test('is that of the widest line that was in view', () {
       editor = TestEditor(

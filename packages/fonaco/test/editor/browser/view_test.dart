@@ -9,8 +9,17 @@ import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 
+import '../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
 import '../../support/test_editor.dart';
 import '../../support/test_font.dart';
+
+class _BrokenTheme() extends DefaultColorTheme {
+  this : super(colorRegistry);
+
+  @override
+  EditorColor? getColor(ThemeColor color, {bool useDefault = true}) =>
+      throw StateError('No colors');
+}
 
 void main() {
   setUpAll(loadTestFont);
@@ -220,6 +229,24 @@ void main() {
       editor.changeTheme(.light);
       final light = (await editor.draw()).colorAt(200, 100);
       expect(light.computeLuminance(), greaterThan(dark.computeLuminance()));
+    });
+
+    test('reports what fails besides the lines, and tries it again', () {
+      final errors = <Object>[];
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      create('abc');
+      editor.view.render();
+      editor.setTheme(_BrokenTheme());
+      errors.clear();
+      expect(editor.view.render(), isFalse);
+      expect(errors, hasLength(1));
+      expect(editor.view.needsRender, isTrue);
+      editor.changeTheme(.dark);
+      expect(editor.view.render(), isFalse);
+      expect(errors, hasLength(1));
+      expect(editor.view.needsRender, isFalse);
     });
 
     test('leaves a frame to the one that is being prepared', () {

@@ -142,24 +142,43 @@ class ViewLines(
 
   // ---- A frame
 
+  /// Whether a line could not be made the last time.
+  bool get hasFailed => _hasFailed;
+  bool _hasFailed = false;
+
   /// Makes the lines of [viewport] ready to be drawn. It may scroll sideways.
+  ///
+  /// One that fails does not keep the others from it, and is tried again the next
+  /// time.
   void prepare(ViewportData viewport) {
     _viewport = viewport;
     final typesetter = _typesetter ??= _createTypesetter();
     final ViewportData(:startLineNumber, :endLineNumber) = viewport;
     _lines.show(startLineNumber, endLineNumber);
+    _hasFailed = false;
     for (var i = startLineNumber; i <= endLineNumber; i++) {
       final line = _lines[i]!;
       if (line.isInvalid) {
-        final data = viewport.getViewLineRenderingData(i);
-        line.update(
-          _options.inputOf(data, i, viewport.selections),
-          typesetter,
-          hasOtherFonts: data.hasVariableFonts,
-        );
+        try {
+          final data = viewport.getViewLineRenderingData(i);
+          line.update(
+            _options.inputOf(data, i, viewport.selections),
+            typesetter,
+            hasOtherFonts: data.hasVariableFonts,
+          );
+        } catch (error, stackTrace) {
+          line.clear();
+          // The others most likely fail for the same reason.
+          if (!_hasFailed) {
+            onUnexpectedError(error, stackTrace);
+          }
+          _hasFailed = true;
+        }
       }
     }
-    onDidRender();
+    if (!_hasFailed) {
+      onDidRender();
+    }
 
     if (_horizontalReveal case final reveal?
         when startLineNumber <= reveal.firstLine &&

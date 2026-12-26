@@ -36,16 +36,20 @@ class ViewLine() implements IVisibleLine {
     required bool hasOtherFonts,
   }) {
     if (_input != input || _typesetter != typesetter) {
-      // If this fails, the line stays invalid and shows nothing: what it showed
-      // may be another text by now.
+      final text = typesetter.typeset(input, hasOtherFonts: hasOtherFonts);
       _text?.dispose();
-      _text = null;
-      _input = null;
-      _text = typesetter.typeset(input, hasOtherFonts: hasOtherFonts);
+      _text = text;
       _input = input;
       _typesetter = typesetter;
     }
     _isInvalid = false;
+  }
+
+  /// Shows nothing until the next [update].
+  void clear() {
+    _text?.dispose();
+    _text = null;
+    _input = null;
   }
 
   /// The start of the text in a box of the width [boxWidth]. A line from right
@@ -89,9 +93,5 @@ class ViewLine() implements IVisibleLine {
     ..release(from: from, to: to);
 
   @override
-  void dispose() {
-    _text?.dispose();
-    _text = null;
-    _input = null;
-  }
+  void dispose() => clear();
 }

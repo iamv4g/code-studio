@@ -153,9 +153,8 @@ class EditorView(
   /// Prepares what has changed since the last time, and has it painted. Returns
   /// whether the next picture has to go on with it.
   ///
-  /// It does not throw: an error is reported, and what comes after the lines waits
-  /// if they fail, as in upstream. They are tried again when something changes, and
-  /// not by themselves, as they could fail with each picture.
+  /// It does not throw: an error is reported. What failed is tried again when
+  /// something changes, and not by itself, as it could fail with each picture.
   bool render() {
     if (_isRendering) {
       return false;
@@ -164,6 +163,9 @@ class EditorView(
     try {
       for (var i = 0; i < _kMaxRounds && needsRender; i++) {
         _prepare();
+        if (_lines.hasFailed) {
+          return false;
+        }
       }
       return needsRender;
     } catch (error, stackTrace) {
@@ -187,12 +189,8 @@ class EditorView(
       viewModel: _viewModel,
     );
     if (_lines.shouldRender) {
-      try {
-        _lines.prepare(viewport);
-      } finally {
-        // Some of them are ready.
-        textLayer.needsPaint();
-      }
+      _lines.prepare(viewport);
+      textLayer.needsPaint();
     }
     // The lines may have scrolled, so that it concerns more parts now.
     final parts = [
