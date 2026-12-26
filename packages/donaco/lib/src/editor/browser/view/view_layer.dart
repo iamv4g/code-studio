@@ -48,9 +48,7 @@ class VisibleLines<T extends IVisibleLine>(final T Function() _createLine) {
     } else {
       final from = keptStart - _startLineNumber;
       final to = keptEnd + 1 - _startLineNumber;
-      if (from > 0) {
-        _disposeAll(_lines.getRange(0, from));
-      }
+      _disposeAll(_lines.getRange(0, from));
       _disposeAll(_lines.getRange(to, _lines.length));
       _lines = [
         for (var i = start; i < keptStart; i++) _createLine(),
@@ -72,9 +70,7 @@ class VisibleLines<T extends IVisibleLine>(final T Function() _createLine) {
         math.min(to, endLineNumber) + 1 - start,
       );
     }
-    if (from < start) {
-      _startLineNumber -= math.min(to + 1, start) - from;
-    }
+    _startLineNumber -= math.max(0, math.min(to + 1, start) - from);
   }
 
   /// Makes room for new lines. The view stays as large as it is, so that they

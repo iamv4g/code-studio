@@ -1,4 +1,6 @@
 file	fault	reason
+packages/donaco/lib/src/base/browser/ui/scrollbar/scrollbar_state.dart	_sliderRatio: 0 => 1 #2	This is for a slider that is not needed, when all is in view. Then sliderPosition multiplies it with a scroll position of 0, and _scrollPositionOf returns before it reads it.
+packages/donaco/lib/src/base/browser/ui/scrollbar/scrollbar_visibility.dart	_from: 0 => 1 #1	Read only while a change goes on. Until the first change its duration is 0, so that opacityAt gives the target, and a change sets it.
 packages/donaco/lib/src/base/common/color.dart	?: 1 => 2 #1	The constructor limits alpha to 1.
 packages/donaco/lib/src/base/common/color.dart	constructor.fromRgba: l <= 0.5 => l < 0.5 #1	With l = 0.5 both formulas divide by exactly 1.
 packages/donaco/lib/src/base/common/color.dart	constructor.fromRgba: 1 => 2 #1	The constructor limits s to 1.
@@ -107,6 +109,8 @@ packages/donaco/lib/src/base/common/uint.dart	toUint32: v < 0 => v <= 0 #1	For 0
 packages/donaco/lib/src/base/common/uint.dart	toUint8: 0 => 1 #1	The condition becomes v < 1; from 0 up to 1 cutting the fraction gives 0 as well.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: v < 0 => v <= 0 #1	For 0 both branches give 0.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: v > kMaxUint8 => v >= kMaxUint8 #1	For 255 both branches give 255.
+packages/donaco/lib/src/editor/browser/view_parts/view_lines/reveal.dart	_computeMinimumScrolling: boxStart < viewStart => boxStart <= viewStart #1	If both are the same, boxStart is what the last branch returns, viewStart. The box fits into the view, so that its end asks for no scrolling.
+packages/donaco/lib/src/editor/browser/view_parts/view_lines/reveal.dart	_computeMinimumScrolling: boxEnd > viewEnd => boxEnd >= viewEnd #1	If both are the same, atEnd is viewEnd - viewLength, which is viewStart, what the last branch returns.
 packages/donaco/lib/src/editor/common/coordinates_converter.dart	convertModelPositionToViewPosition: false => true #1	The method does not read this parameter, which only its interface needs.
 packages/donaco/lib/src/editor/common/coordinates_converter.dart	convertModelPositionToViewPosition: false => true #2	The method does not read this parameter, which only its interface needs.
 packages/donaco/lib/src/editor/browser/key_binding.dart	_comesBefore: a.weight > b.weight => a.weight >= b.weight #1	Only for weights that are not equal.

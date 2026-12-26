@@ -191,6 +191,10 @@ void main() {
   });
 
   group('the wheel', () {
+    test('is not one before its first turn', () {
+      expect(MouseWheelClassifier().isPhysicalMouseWheel, isFalse);
+    });
+
     ({double? scrollLeft, double? scrollTop})? scroll(
       double deltaX,
       double deltaY, {

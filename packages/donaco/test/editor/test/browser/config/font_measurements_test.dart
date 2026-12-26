@@ -328,6 +328,7 @@ void main() {
       // Upstream measures both for ever.
       for (final (widths, space) in [
         ([1.5, 1.5, 1.5], 1.5),
+        ([0.5, 0.5, 0.5], 0.5),
         ([1.5, 1.6, 1.6, 1.6], 1.6),
       ]) {
         withTime((elapse) {

@@ -14,8 +14,8 @@ class MouseWheelClassifier() {
   /// Of each turn between 0 for a wheel and 1 for a trackpad, the last one
   /// first.
   final List<double> _scores = [];
-  double _lastDeltaX = 0;
-  double _lastDeltaY = 0;
+  late double _lastDeltaX;
+  late double _lastDeltaY;
 
   bool get isPhysicalMouseWheel {
     if (_scores.isEmpty) {
@@ -129,4 +129,4 @@ class MouseWheelClassifier() {
 /// Turns 0.3 into 1 and -0.3 into -1. Otherwise a slow movement would never
 /// scroll.
 double _awayFromZero(double value) =>
-    value < 0 ? value.floorToDouble() : value.ceilToDouble();
+    value.isNegative ? value.floorToDouble() : value.ceilToDouble();

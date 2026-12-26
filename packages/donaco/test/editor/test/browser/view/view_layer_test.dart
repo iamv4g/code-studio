@@ -821,4 +821,17 @@ void main() {
       });
     });
   });
+
+  test('has no line before it shows one, and after it has let all go', () {
+    final lines = VisibleLines(() => _TestLine('', []));
+    void check() {
+      expect((lines.startLineNumber, lines.endLineNumber), (1, 0));
+      expect(lines[1], isNull);
+    }
+
+    check();
+    lines.show(6, 9);
+    lines.clear();
+    check();
+  });
 }
