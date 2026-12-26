@@ -180,7 +180,7 @@ class EditorView(
       now: _now,
       onNeedsPaint: scrollLayer.needsPaint,
     );
-    _scrollParts = [scrollbar, ScrollDecoration(_context)];
+    _scrollParts = [ScrollDecoration(_context), scrollbar];
     wheel = WheelScroller(
       _context,
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,

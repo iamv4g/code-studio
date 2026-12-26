@@ -136,7 +136,9 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **Without room for its slider a scrollbar cannot be dragged.** Upstream divides by zero there or scrolls the wrong way.
 - **The arrows at the ends of a scrollbar are not ported.** The settings of VS Code do not have them; an application can ask for them, and they need the icons.
 - **A line whose surrounding begins exactly one pixel above the text is revealed too.** Upstream takes -1 for "do not scroll", so that it does nothing there. The smallest case: 21 empty lines of 20 pixels, an editor 82 pixels high, `setScrollTop(5)` and then `revealPosition` of line 3. Upstream stays at 5. With a height of 84 it scrolls to 0, as the port does for both. That is seen only as a line above that is cut off.
-- **The shadow below the upper edge is a gradient,** where upstream has a `box-shadow` of the same color and height.
+- **The shadow below the upper edge is a gradient,** where upstream has a `box-shadow` of the same color and height. It is behind the scrollbar, as in upstream. There it comes to the front while the scrollbar fades out; here it stays behind. A new view of a text that was scrolled has it at once, in upstream after the next scroll. Without a minimap it reaches over the scrollbar, and a minimap 0 pixels wide counts as none.
+- **A slider keeps its own size when a setting changes.** Upstream gives it that of the scrollbar with each change of the settings of a scrollbar or of the wheel, so that a slider of 6 pixels becomes 20 wide, and a new size of the scrollbar itself is seen only in the slider.
+- **Scrollbars always fade.** Upstream turns that off where the application sets the class `disable-animations`, which nothing in its editor does.
 
 ## The keyboard and the input of text
 
