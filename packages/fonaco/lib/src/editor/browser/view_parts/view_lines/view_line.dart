@@ -20,6 +20,8 @@ class ViewLine() implements IVisibleLine {
   /// Whether the line looks different when the selection changes.
   bool get showsSelection => _input?.renderWhitespace == .selection;
 
+  LineText? get text => _text;
+
   /// Without a layout of its own the width of a line is 0.
   double get width => _text?.width ?? 0;
 

@@ -33,7 +33,7 @@ List<Mismatch> compareResults(
     var count = 0;
     for (var i = 0; i < inputs.length; i++) {
       final difference =
-          _difference(want[i], got[i], '') ??
+          findDifference(want[i], got[i], '') ??
           // The other results of this input would not be compared.
           (_threw(got[i]) ? 'both throw: catch it with attempt' : null);
       if (difference == null) continue;
@@ -95,14 +95,15 @@ List<Mismatch> mergeMismatches(Iterable<Mismatch> mismatches) {
 bool _threw(Object? result) =>
     result is Map<String, Object?> && result['threw'] == true;
 
-String? _difference(Object? want, Object? got, String path) {
+/// The first place where [got] is not [want], both as JSON, or null.
+String? findDifference(Object? want, Object? got, String path) {
   if (want is List<Object?> && got is List<Object?>) {
     if (want.length != got.length) {
       return 'at $path: upstream has ${want.length} items, '
           'the port ${got.length}';
     }
     for (var i = 0; i < want.length; i++) {
-      final difference = _difference(want[i], got[i], '$path[$i]');
+      final difference = findDifference(want[i], got[i], '$path[$i]');
       if (difference != null) return difference;
     }
     return null;
@@ -112,7 +113,7 @@ String? _difference(Object? want, Object? got, String path) {
       if (want.containsKey(key) != got.containsKey(key)) {
         return 'at $path: only one side has "$key"';
       }
-      final difference = _difference(want[key], got[key], '$path.$key');
+      final difference = findDifference(want[key], got[key], '$path.$key');
       if (difference != null) return difference;
     }
     return null;

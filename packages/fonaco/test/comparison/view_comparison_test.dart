@@ -1,0 +1,319 @@
+@TestOn('vm')
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
+import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
+
+import '../support/test_editor.dart';
+import '../support/test_font.dart';
+
+/// Answers the inputs of `parity/bin/view.dart`, which compares the answers with
+/// those of VS Code. It needs their files, and so does nothing by itself.
+void main() {
+  setUpAll(loadTestFont);
+
+  final inputs = Platform.environment['VIEW_INPUTS'];
+  final upstream = Platform.environment['VIEW_UPSTREAM'];
+  final outputs = Platform.environment['VIEW_OUTPUTS'];
+
+  // That of Chrome, on the same machine
+  setUp(() {
+    if (Platform.isMacOS) operatingSystem = .macintosh;
+  });
+  tearDown(() => operatingSystem = .linux);
+
+  testWidgets('answers the inputs of the comparison with VS Code', (
+    tester,
+  ) async {
+    final expected = File(upstream!).readAsLinesSync();
+    final answers = [
+      for (final (i, line) in File(inputs!).readAsLinesSync().indexed)
+        jsonEncode(
+          await _answer(
+            tester,
+            jsonDecode(line) as _Json,
+            ((jsonDecode(expected[i]) as _Json)['fullWidth']! as num)
+                .toDouble(),
+          ),
+        ),
+    ];
+    File(outputs!).writeAsStringSync(answers.map((it) => '$it\n').join());
+  }, skip: inputs == null || upstream == null || outputs == null);
+}
+
+typedef _Json = Map<String, Object?>;
+
+/// The font of the tests has no full-width character, so that each system takes
+/// one from another font. [fullWidth] is that of Chrome.
+CharWidthReader _readWidths(double fullWidth) =>
+    (font, requests) => [
+      for (final (i, width) in readCharWidths(font, requests).indexed)
+        requests[i].text == '\uff4d' ? fullWidth + font.letterSpacing : width,
+    ];
+
+Future<_Json> _answer(
+  WidgetTester tester,
+  _Json input,
+  double fullWidth,
+) async {
+  final editor = TestEditor(
+    input['text']! as String,
+    width: (input['width']! as num).toDouble(),
+    height: (input['height']! as num).toDouble(),
+    options: EditorOptions.fromJson(input['options']! as _Json),
+    readWidths: _readWidths(fullWidth),
+  );
+  final model = editor.model;
+  final layout = editor.layout;
+  final places = [
+    for (final place in input['places']! as List<Object?>) _position(place),
+  ];
+  final results = <_Json>[];
+  final EditorView(:textLayer) = editor.view;
+  // As on a screen, where a picture stays until it is painted again.
+  var isPainted = false;
+  textLayer.addListener(() => isPainted = false);
+  var painted = const <double, Set<double>>{};
+
+  Future<void> read() async {
+    editor.nextFrame();
+    editor.view.render();
+    if (layout.getLinesViewportData()
+        case PartialViewLinesViewportData(
+          :final startLineNumber,
+          :final endLineNumber,
+        )
+        when _areLong(editor, startLineNumber, endLineNumber)) {
+      // The width of such lines is known later.
+      await tester.pump(const Duration(milliseconds: 200));
+      editor.view.render();
+    }
+    if (!isPainted) {
+      final canvas = _TextPlaces();
+      textLayer.paint(canvas, editor.size);
+      painted = canvas.places;
+      isPainted = true;
+    }
+    final rows = painted.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final lines = layout.getLinesViewportData();
+    final info = editor.configuration.options.get(.layoutInfo);
+    results.add({
+      'scrollTop': layout.currentScrollTop,
+      'scrollLeft': layout.currentScrollLeft,
+      'scrollWidth': layout.scrollWidth,
+      'scrollHeight': layout.scrollHeight,
+      'contentLeft': info.contentLeft,
+      'contentWidth': info.contentWidth,
+      'lines': [
+        for (final (i, top) in lines.relativeVerticalOffset.indexed)
+          _lineOf(
+            editor,
+            lines.startLineNumber + i,
+            top: top + lines.bigNumbersDelta - layout.currentScrollTop,
+            rows: rows,
+          ),
+      ],
+      // Painted where no line is
+      if (rows.isNotEmpty) 'more': [for (final row in rows) row.key],
+      'places': [
+        for (final Position(:lineNumber, :column) in places)
+          if (lineNumber > model.lineCount)
+            null
+          else
+            _placeOf(
+              editor,
+              Position(
+                lineNumber,
+                math.min(column, model.getLineMaxColumn(lineNumber)),
+              ),
+            ),
+      ],
+    });
+  }
+
+  await read();
+  for (final step in input['steps']! as List<Object?>) {
+    switch (step) {
+      case {'scrollTop': final num top}:
+        layout.setScrollPosition(.immediate, scrollTop: top.toDouble());
+      case {'scrollLeft': final num left}:
+        layout.setScrollPosition(.immediate, scrollLeft: left.toDouble());
+      case {'reveal': final Object place}:
+        editor.viewModel.revealRange(
+          'api',
+          editor.viewModel.coordinatesConverter.convertModelRangeToViewRange(
+            Range.fromPositions(_position(place)),
+          ),
+        );
+      case {'insert': {'at': final Object place, 'text': final String text}}:
+        model.applyEdits([
+          SingleEditOperation(
+            range: Range.fromPositions(_position(place)),
+            text: text,
+          ),
+        ]);
+      case {
+        'remove': [
+          final int startLine,
+          final int startColumn,
+          final int endLine,
+          final int endColumn,
+        ],
+      }:
+        model.applyEdits([
+          SingleEditOperation(
+            range: Range(startLine, startColumn, endLine, endColumn),
+            text: '',
+          ),
+        ]);
+      case {'options': final _Json options}:
+        editor.configuration.updateOptions(EditorOptions.fromJson(options));
+    }
+    await read();
+  }
+  final font = editor.configuration.options.get(.fontInfo);
+  editor.dispose();
+  return {
+    'width': font.typicalHalfwidthCharacterWidth,
+    'fullWidth': font.typicalFullwidthCharacterWidth - font.letterSpacing,
+    'isMonospace': font.isMonospace,
+    'results': results,
+  };
+}
+
+/// How far to the right [position] is, or -1 if it is not in view.
+Object _placeOf(TestEditor editor, Position position) =>
+    editor.view.getOffsetForColumn(position) ?? -1;
+
+/// Whether the view measures one of these lines later: one that shows more than
+/// 200 characters, with up to 4 for a tab.
+bool _areLong(TestEditor editor, int from, int to) =>
+    [for (var i = from; i <= to; i++) editor.viewModel.getLineContent(i)]
+        .any((text) => text.replaceAll('\t', ' ' * 4).length > 200);
+
+/// The line at [lineNumber]. Where it is comes from the first of the [rows], which
+/// are what was painted and is not taken yet; nothing is painted of an empty one,
+/// which should be at [top].
+_Json _lineOf(
+  TestEditor editor,
+  int lineNumber, {
+  required num top,
+  required List<MapEntry<double, Set<double>>> rows,
+}) {
+  final height = editor.layout.getLineHeightForLineNumber(lineNumber);
+  final options = editor.configuration.options;
+  final EditorLayoutInfo(:contentLeft, :contentWidth) = options.get(
+    .layoutInfo,
+  );
+  final text = _textOf(editor, lineNumber);
+  final expectedLeft = contentLeft - editor.layout.currentScrollLeft;
+  var place = (left: expectedLeft.toDouble(), top: top.toDouble());
+  if (text != '') {
+    if (rows.isEmpty) {
+      return {'top': null, 'height': height, 'text': text};
+    }
+    final MapEntry(key: baseline, value: painted) = rows.removeAt(0);
+    final typesetter = LineTypesetter(
+      font: options.get(.fontInfo),
+      defaultStyle: const PartStyle(),
+      styleOf: (_) => null,
+    );
+    // The pieces that end left of the view are not painted, so it is not known
+    // which one was the first.
+    final pieces = editor.view.lines.getLineText(lineNumber)!.lefts.toList();
+    final first = painted.reduce(math.min);
+    final lefts = [for (final it in pieces) first - it]
+      ..sort(
+        (a, b) => (a - expectedLeft).abs().compareTo((b - expectedLeft).abs()),
+      );
+    for (final (i, it) in pieces.indexed) {
+      final left = expectedLeft + it;
+      final right = i + 1 < pieces.length
+          ? expectedLeft + pieces[i + 1]
+          : double.infinity;
+      final isInView = left < contentLeft + contentWidth && right > contentLeft;
+      if (isInView && !painted.any((it) => (it - left).abs() < 0.01)) {
+        return {'left': 'without the piece at $it', 'text': text};
+      }
+    }
+    place = (
+      left: lefts.first,
+      top: baseline - typesetter.baselineIn(height.toDouble()),
+    );
+  }
+  return {
+    'top': _rounded(place.top),
+    'left': _rounded(place.left),
+    'height': height,
+    'text': text,
+  };
+}
+
+/// To a 100th, as the engine adds up numbers with an error. A whole number has no
+/// fraction in JSON.
+num _rounded(double value) {
+  final rounded = (value * 100).roundToDouble() / 100;
+  return rounded == rounded.roundToDouble() ? rounded.toInt() : rounded;
+}
+
+/// What is drawn of a line, without the button behind a line that is too long. A
+/// tab is room without a text.
+String? _textOf(TestEditor editor, int lineNumber) => editor.view.lines
+    .getLineText(lineNumber)
+    ?.texts
+    .expand((piece) => piece)
+    .join()
+    .replaceAll(RegExp(r'[\s·→\u200c\ufffc]+'), ' ');
+
+Position _position(Object? place) {
+  final [line as int, column as int] = place! as List<Object?>;
+  return Position(line, column);
+}
+
+/// A canvas that only notes where the text of the lines is painted: for each
+/// baseline the places on the left.
+class _TextPlaces() implements Canvas {
+  final Map<double, Set<double>> places = {};
+  final List<Offset> _saved = [];
+  Offset _origin = .zero;
+
+  @override
+  void save() => _saved.add(_origin);
+
+  @override
+  void restore() => _origin = _saved.removeLast();
+
+  @override
+  void translate(double dx, double dy) => _origin += Offset(dx, dy);
+
+  @override
+  void drawPicture(Picture picture) => _add(_origin.dx);
+
+  @override
+  void drawParagraph(Paragraph paragraph, Offset offset) {
+    // The button behind a line that is too long is put where it is by its offset.
+    if ((offset.dy + paragraph.alphabeticBaseline).abs() < 1e-6) {
+      // The engine puts half of the space between letters before the first.
+      final start = paragraph
+          .getBoxesForRange(0, 1 << 30)
+          .map((box) => box.left)
+          .fold(double.infinity, math.min);
+      _add(_origin.dx + offset.dx + (start.isFinite ? start : 0));
+    }
+  }
+
+  void _add(double left) => places.putIfAbsent(_origin.dy, () => {}).add(left);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}

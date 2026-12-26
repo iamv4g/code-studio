@@ -337,6 +337,12 @@ void main() {
     LineText empty(List<LineDecoration> decorations) =>
         typeset(inputOf('', decorations: decorations));
     expect(empty([before]).getLeft(1), 40);
+    String textOf(String className) => typeset(
+      inputOf('a', decorations: [LineDecoration(1, 1, className, .before)]),
+    ).texts.single.join();
+    // Room is there for the engine, but not without a width.
+    expect(textOf('before'), '\uFFFCa');
+    expect(textOf('unknown'), 'a');
     expect(empty([before, before]).getLeft(1), 80);
     expect(empty([after]).getLeft(1), 0);
     expect(empty([before, after]).getLeft(1), 40);

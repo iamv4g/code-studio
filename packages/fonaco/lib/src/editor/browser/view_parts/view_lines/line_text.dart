@@ -247,7 +247,7 @@ class LineText._(
   double get _start => _direction == .rtl ? _overflow?.width ?? 0 : 0;
 
   /// The texts of the pieces, each divided where the look changes. Room without
-  /// a text is `\uFFFC`, as in the engine.
+  /// a text is `\uFFFC`, as in the engine, or empty if it has no width.
   @visibleForTesting
   List<List<String>> get texts => [
     for (final piece in _all.pieces)
@@ -255,6 +255,7 @@ class LineText._(
         for (final item in piece.items)
           switch (item) {
             _Run(:final text) => text,
+            _Gap(width: 0) => '',
             _Gap() => '\uFFFC',
           },
       ],
@@ -266,6 +267,11 @@ class LineText._(
     for (final (i, piece) in _all.pieces.indexed)
       if (piece._paragraph != null) i,
   ];
+
+  /// Where the pieces are whose place is known.
+  @visibleForTesting
+  Iterable<double> get lefts =>
+      _all.pieces.take(_placedCount).map((piece) => piece.left);
 
   /// Of which pieces there is a picture now.
   @visibleForTesting

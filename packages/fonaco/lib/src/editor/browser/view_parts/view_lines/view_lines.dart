@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../view/rendering_context.dart';
 import 'line_text.dart';
@@ -245,6 +246,10 @@ class ViewLines(
   }
 
   // ---- Where the characters are
+
+  /// What is drawn of a line in view, or null for one that is not.
+  @visibleForTesting
+  LineText? getLineText(int lineNumber) => _lines[lineNumber]?.text;
 
   /// The width of a line in view, or null for one that is not.
   double? getLineWidth(int lineNumber) => _lines[lineNumber]?.width;

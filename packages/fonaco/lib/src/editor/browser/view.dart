@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
-import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/foundation.dart' show ChangeNotifier, visibleForTesting;
 import 'package:flutter/painting.dart' show PaintingBinding;
 
 import '../../platform/colors.dart';
@@ -59,6 +59,10 @@ class EditorView(
 }) extends ViewEventHandler {
   final ViewContext _context = ViewContext(configuration, theme, viewModel);
   late final ViewLines _lines;
+
+  @visibleForTesting
+  ViewLines get lines => _lines;
+
   late final EditorScrollbar scrollbar;
   late final ScrollDecoration _scrollDecoration;
   late final WheelScroller wheel;

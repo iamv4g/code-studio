@@ -1,0 +1,128 @@
+/// Compares the view of `fonaco` with that of VS Code in Chrome: which lines are
+/// in view and where, how far the view has scrolled, and where characters are.
+/// Numbers are compared, not pictures.
+///
+/// Usage: dart run parity/bin/view.dart [--cases=N] [--seed=N]
+///
+/// The number of inputs defaults to `port/gates.json`. port/notes/view.md says what
+/// the inputs leave out and why.
+///
+/// Both use the font of the tests. Needs `upstream/` and `npm ci --prefix parity`.
+/// The browser is that of `port/chrome.json`, which opens no window; it is fetched
+/// when it is not there.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:code_studio_parity/compare.dart';
+import 'package:code_studio_parity/scenario.dart';
+import 'package:code_studio_parity/view_inputs.dart';
+
+typedef _Json = Map<String, Object?>;
+
+Future<void> main(List<String> arguments) async {
+  final gates = jsonDecode(File('port/gates.json').readAsStringSync()) as _Json;
+  var random = (gates['view']! as _Json)['cases']! as int;
+  var seed = 1;
+  for (final argument in arguments) {
+    switch (argument.split('=')) {
+      case ['--cases', final value]:
+        random = int.parse(value);
+      case ['--seed', final value]:
+        seed = int.parse(value);
+      default:
+        stderr.writeln('Unknown argument $argument');
+        exit(64);
+    }
+  }
+
+  final folder = Directory('parity/build/view/$seed')
+    ..createSync(recursive: true);
+  final rng = Rng.forScenario(seed, 'view');
+  final inputs = [
+    for (var i = 0; i < random; i++) createViewInput(rng),
+    ...knownViewInputs,
+  ];
+  final count = inputs.length;
+  final inputsFile = File(
+    '${folder.path}/inputs.jsonl',
+  )..writeAsStringSync([for (final it in inputs) '${jsonEncode(it)}\n'].join());
+  final upstream = File('${folder.path}/upstream.jsonl');
+  final port = File('${folder.path}/port.jsonl');
+
+  await _run('parity/node_modules/.bin/esbuild', [
+    'parity/view/page.ts',
+    '--bundle',
+    '--format=iife',
+    '--log-level=error',
+    '--loader:.ttf=dataurl',
+    '--loader:.svg=dataurl',
+    '--tsconfig-raw={"compilerOptions":{"experimentalDecorators":true,'
+        '"useDefineForClassFields":false}}',
+    '--outdir=${folder.path}',
+  ]);
+  final chrome = await _run('dart', ['run', 'tools/fetch_chrome.dart']);
+  await _run('node', [
+    'parity/view/chrome.mjs',
+    chrome.trim(),
+    folder.path,
+    'packages/fonaco/test/fonts/JetBrainsMono-Regular.ttf',
+    inputsFile.path,
+    upstream.path,
+  ]);
+  await _run(
+    'flutter',
+    ['test', '--no-pub', 'test/comparison'],
+    directory: 'packages/fonaco',
+    environment: {
+      'VIEW_INPUTS': inputsFile.absolute.path,
+      'VIEW_UPSTREAM': upstream.absolute.path,
+      'VIEW_OUTPUTS': port.absolute.path,
+    },
+  );
+
+  final [expected, actual] = [
+    for (final file in [upstream, port])
+      [for (final line in file.readAsLinesSync()) jsonDecode(line) as _Json],
+  ];
+  if (random < 1 || expected.length != count || actual.length != count) {
+    stderr.writeln('${expected.length} and ${actual.length} of $count answers');
+    exit(2);
+  }
+  final differences = [
+    for (var i = 0; i < count; i++)
+      if (findDifference(expected[i], actual[i], '') case final difference?)
+        (index: i, difference: difference, input: jsonEncode(inputs[i])),
+  ]..sort((a, b) => a.input.length.compareTo(b.input.length));
+  for (final (:index, :difference, input: _) in differences.take(10)) {
+    stdout.writeln('Input $index $difference');
+  }
+  if (differences.firstOrNull case final smallest?) {
+    stdout.writeln('The smallest is ${smallest.index}: ${smallest.input}');
+  }
+  stdout.writeln(
+    'view: $random inputs of seed $seed and ${knownViewInputs.length} known '
+    'ones compared, ${differences.length} differ',
+  );
+  if (differences.isNotEmpty) exit(1);
+}
+
+Future<String> _run(
+  String executable,
+  List<String> arguments, {
+  String? directory,
+  Map<String, String>? environment,
+}) async {
+  final result = await Process.run(
+    executable,
+    arguments,
+    workingDirectory: directory,
+    environment: environment,
+  );
+  if (result.exitCode != 0) {
+    stderr.writeln('$executable failed:\n${result.stdout}${result.stderr}');
+    exit(2);
+  }
+  return result.stdout as String;
+}
