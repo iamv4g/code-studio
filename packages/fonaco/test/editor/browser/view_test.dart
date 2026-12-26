@@ -4,6 +4,8 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 
@@ -218,6 +220,29 @@ void main() {
       editor.changeTheme(.light);
       final light = (await editor.draw()).colorAt(200, 100);
       expect(light.computeLuminance(), greaterThan(dark.computeLuminance()));
+    });
+
+    test('leaves a frame to the one that is being prepared', () {
+      final inner = <bool>[];
+      editor = TestEditor(
+        'abc',
+        styleOfDecoration: (_) {
+          inner.add(editor.view.render());
+          return null;
+        },
+      );
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(1, 1, 1, 3),
+          options: ModelDecorationOptions(
+            description: 'test',
+            inlineClassName: 'other',
+          ),
+        ),
+      ]);
+      expect(editor.view.render(), isFalse);
+      expect(inner, [false]);
+      expect(editor.view.needsRender, isFalse);
     });
 
     test('knows where a place of the text is', () {

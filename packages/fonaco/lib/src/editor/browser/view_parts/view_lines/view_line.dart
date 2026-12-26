@@ -35,14 +35,17 @@ class ViewLine() implements IVisibleLine {
     LineTypesetter typesetter, {
     required bool hasOtherFonts,
   }) {
-    _isInvalid = false;
-    if (_input == input && _typesetter == typesetter) {
-      return;
+    if (_input != input || _typesetter != typesetter) {
+      // If this fails, the line stays invalid and shows nothing: what it showed
+      // may be another text by now.
+      _text?.dispose();
+      _text = null;
+      _input = null;
+      _text = typesetter.typeset(input, hasOtherFonts: hasOtherFonts);
+      _input = input;
+      _typesetter = typesetter;
     }
-    _text?.dispose();
-    _input = input;
-    _typesetter = typesetter;
-    _text = typesetter.typeset(input, hasOtherFonts: hasOtherFonts);
+    _isInvalid = false;
   }
 
   /// The start of the text in a box of the width [boxWidth]. A line from right

@@ -150,16 +150,25 @@ class EditorView(
   bool get needsRender =>
       _lines.shouldRender || _parts.any((part) => part.shouldRender);
 
-  /// Prepares what has changed since the last time, and has it painted.
-  void render() {
+  /// Prepares what has changed since the last time, and has it painted. Returns
+  /// whether the next picture has to go on with it.
+  ///
+  /// It does not throw: an error is reported, and what comes after the lines waits
+  /// if they fail, as in upstream. They are tried again when something changes, and
+  /// not by themselves, as they could fail with each picture.
+  bool render() {
     if (_isRendering) {
-      return;
+      return false;
     }
     _isRendering = true;
     try {
       for (var i = 0; i < _kMaxRounds && needsRender; i++) {
         _prepare();
       }
+      return needsRender;
+    } catch (error, stackTrace) {
+      onUnexpectedError(error, stackTrace);
+      return false;
     } finally {
       _isRendering = false;
     }
@@ -178,8 +187,12 @@ class EditorView(
       viewModel: _viewModel,
     );
     if (_lines.shouldRender) {
-      _lines.prepare(viewport);
-      textLayer.needsPaint();
+      try {
+        _lines.prepare(viewport);
+      } finally {
+        // Some of them are ready.
+        textLayer.needsPaint();
+      }
     }
     // The lines may have scrolled, so that it concerns more parts now.
     final parts = [
