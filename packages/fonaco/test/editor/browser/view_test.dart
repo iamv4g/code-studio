@@ -605,6 +605,60 @@ void main() {
       }
     });
 
+    test('looks the same behind a very high zone', () async {
+      editor =
+          TestEditor(
+              List.filled(60, 'ab').join('\n'),
+              options: EditorOptions(cursorBlinking: .solid),
+            )
+            ..viewModel.hasFocus = true
+            ..viewModel.setSelections('test', const [
+              Selection(14, 2, 14, 2),
+              Selection(16, 1, 16, 3),
+            ]);
+      editor.layout.setScrollPosition(.immediate, scrollTop: 250);
+
+      /// The colors of all but the scrollbars.
+      Future<List<List<Color>>> draw() async {
+        editor.view.render();
+        final result = <List<Color>>[];
+        for (final layer in editor.view.layers) {
+          if (layer != editor.view.scrollLayer) {
+            final picture = await editor.drawLayer(layer);
+            result.add([
+              for (var y = 0; y < picture.height; y++)
+                for (var x = 0; x < picture.width; x++) picture.colorAt(x, y),
+            ]);
+          }
+        }
+        return result;
+      }
+
+      final before = await draw();
+      final linesBefore = editor.layout.getLinesViewportData();
+      // So high that the places of the lines are counted from another one, but are
+      // the same numbers.
+      final lineHeight = editor.layout.getLineHeightForLineNumber(1);
+      final height = 500000 ~/ lineHeight * lineHeight;
+      editor.viewModel.changeWhitespace(
+        (accessor) => accessor.insertWhitespace(
+          2,
+          ordinal: 0,
+          height: height,
+          minWidth: 0,
+        ),
+      );
+      editor.layout.setScrollPosition(.immediate, scrollTop: height + 250);
+      final after = await draw();
+      final lines = editor.layout.getLinesViewportData();
+      expect(lines.startLineNumber, linesBefore.startLineNumber);
+      expect(lines.relativeVerticalOffset, linesBefore.relativeVerticalOffset);
+      expect(lines.bigNumbersDelta, isNot(linesBefore.bigNumbersDelta));
+      for (final (i, colors) in after.indexed) {
+        expect(listEquals(colors, before[i]), isTrue, reason: 'layer $i');
+      }
+    });
+
     group('makes no more than has changed', () {
       const lineCount = 10;
 
