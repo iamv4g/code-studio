@@ -1,4 +1,15 @@
 {
+ "src/vs/base/test/browser/keyboardEvent.test.ts": {
+  "active": [
+   "reports the pressed key when no composition is in progress",
+   "normalizes the key code to KEY_IN_COMPOSITION while composing",
+   "normalizes modified keybindings while composing too",
+   "keeps matching KEY_IN_COMPOSITION while composing",
+   "resolves to a chord that matches no keybinding while composing"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/browser/ui/scrollbar/scrollableElement.test.ts": {
   "active": [
    "OSX - Apple Magic Mouse",

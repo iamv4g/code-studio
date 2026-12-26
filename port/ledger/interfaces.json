@@ -1,4 +1,7 @@
 {
+ "src/vs/base/browser/keyboardEvent.ts": {
+  "IKeyboardEvent": {"members":14,"methods":4,"anonymous":0,"implementers":["StandardKeyboardEvent"],"pair":{},"others":{}}
+ },
  "src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts": {
   "ISimplifiedPointerEvent": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{"PointerEvent":5}},
   "ScrollbarHost": {"members":4,"methods":4,"anonymous":1,"implementers":[],"pair":{},"others":{}},

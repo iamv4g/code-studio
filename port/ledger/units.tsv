@@ -1,4 +1,5 @@
 upstream	package	status	lines	dart	tests	note
+src/vs/base/browser/keyboardEvent.ts	fonaco	partial	228	packages/fonaco/lib/src/editor/browser/controller/edit_context/key_press.dart	packages/fonaco/test/editor/browser/controller/edit_context/key_press_test.dart	What a key is for a command. Open: the keys with other signs than letters and digits, for the commands of contributions that use them
 src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	fonaco	partial	310	packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/editor_scrollbar.dart	packages/fonaco/test/editor/browser/view_parts/editor_scrollbar/editor_scrollbar_test.dart	Ported, waits for its review. The slider and the clicks beside it
 src/vs/base/browser/ui/scrollbar/horizontalScrollbar.ts	fonaco	partial	116	packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/editor_scrollbar.dart	packages/fonaco/test/editor/browser/view_parts/editor_scrollbar/editor_scrollbar_test.dart	One class has both directions. Open: the arrows at the ends, with the icons
 src/vs/base/browser/ui/scrollbar/scrollableElement.ts	donaco	partial	832	packages/donaco/lib/src/base/browser/ui/scrollbar/mouse_wheel.dart	packages/donaco/test/base/test/browser/ui/scrollbar/scrollable_element_test.dart;packages/donaco/test/base/browser/ui/scrollbar/scrollbar_test.dart	The wheel. Without the correction for the zoomed page of a browser. What it does to the view is in wheel_scroller.dart of fonaco. Open: the elements for lists and widgets, for the first unit that uses them
@@ -65,14 +66,14 @@ src/vs/editor/browser/controller/editContext/clipboardUtils.ts	fonaco	todo	338
 src/vs/editor/browser/controller/editContext/editContext.ts	fonaco	todo	31			
 src/vs/editor/browser/controller/editContext/native/debugEditContext.ts	-	skip	245			Draws debug marks for the EditContext of the browser
 src/vs/editor/browser/controller/editContext/native/editContextFactory.ts	fonaco	todo	15			
-src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts	fonaco	todo	649			
+src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts	fonaco	partial	649	packages/fonaco/lib/src/editor/browser/controller/edit_context/editor_input.dart	packages/fonaco/test/editor/browser/controller/edit_context/editor_input_test.dart	The keys and the focus. Open: the text input of the system with composition, and copy, cut and paste
 src/vs/editor/browser/controller/editContext/native/nativeEditContextRegistry.ts	fonaco	todo	27			
-src/vs/editor/browser/controller/editContext/native/nativeEditContextUtils.ts	fonaco	todo	89			
-src/vs/editor/browser/controller/editContext/native/screenReaderContentRich.ts	fonaco	todo	398			
-src/vs/editor/browser/controller/editContext/native/screenReaderContentSimple.ts	fonaco	todo	214			
-src/vs/editor/browser/controller/editContext/native/screenReaderSupport.ts	fonaco	todo	192			
-src/vs/editor/browser/controller/editContext/native/screenReaderUtils.ts	fonaco	todo	42			
-src/vs/editor/browser/controller/editContext/screenReaderUtils.ts	fonaco	todo	149			
+src/vs/editor/browser/controller/editContext/native/nativeEditContextUtils.ts	fonaco	partial	89	packages/fonaco/lib/src/editor/browser/controller/edit_context/editor_input.dart	packages/fonaco/test/editor/browser/controller/edit_context/editor_input_test.dart	Ported, waits for its review. Flutter knows the focus, so that there is no FocusTracker
+src/vs/editor/browser/controller/editContext/native/screenReaderContentRich.ts	fonaco	todo	398			Open: waits for the accessibility of the view in stage 6b. Typing does not need it
+src/vs/editor/browser/controller/editContext/native/screenReaderContentSimple.ts	fonaco	todo	214			Open: waits for the accessibility of the view in stage 6b. Typing does not need it
+src/vs/editor/browser/controller/editContext/native/screenReaderSupport.ts	fonaco	todo	192			Open: waits for the accessibility of the view in stage 6b. Typing does not need it
+src/vs/editor/browser/controller/editContext/native/screenReaderUtils.ts	fonaco	todo	42			Open: waits for the accessibility of the view in stage 6b. Typing does not need it
+src/vs/editor/browser/controller/editContext/screenReaderUtils.ts	fonaco	todo	149			Open: waits for the accessibility of the view in stage 6b. Typing does not need it
 src/vs/editor/browser/controller/editContext/textArea/textAreaEditContext.ts	-	skip	923			Text input through a hidden textarea of the browser; fonaco uses Flutter's text input. Decide again for jonaco
 src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextInput.ts	-	skip	800			Text input through a hidden textarea of the browser; fonaco uses Flutter's text input. Decide again for jonaco
 src/vs/editor/browser/controller/editContext/textArea/textAreaEditContextRegistry.ts	-	skip	27			Text input through a hidden textarea of the browser; fonaco uses Flutter's text input. Decide again for jonaco

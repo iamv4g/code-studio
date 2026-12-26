@@ -6,6 +6,7 @@ import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOver
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
+import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 
@@ -19,7 +20,16 @@ interface Step {
 	/** Where each selection begins, and where its cursor is. */
 	select?: [startLine: number, startColumn: number, line: number, column: number][];
 	focus?: boolean;
+	/** `chrome.mjs` presses them in the browser. */
+	keys?: object[];
 }
+
+/** Has the browser press [keys], as a keyboard does. */
+const pressKeys = (keys: object[]) => new Promise<void>((resolve, reject) => {
+	const page = globalThis as unknown as { keysArePressed(failure: string): void; sendKeys(keys: string): void };
+	page.keysArePressed = failure => failure ? reject(new Error(failure)) : resolve();
+	page.sendKeys(JSON.stringify(keys));
+});
 
 interface Input {
 	text: string;
@@ -276,6 +286,8 @@ async function answer(input: Input): Promise<unknown> {
 			.sort((a, b) => a.top - b.top);
 		const colorAt = colorsOf([...element.querySelectorAll<HTMLElement>('.view-overlays .current-line, .view-overlays .cslr')], box, getComputedStyle(element.querySelector('.monaco-editor-background')!).backgroundColor);
 		results.push({
+			text: model.getValue(),
+			selections: editor.getSelections()!.map(it => [it.selectionStartLineNumber, it.selectionStartColumn, it.positionLineNumber, it.positionColumn]),
 			scrollTop: editor.getScrollTop(),
 			scrollLeft: editor.getScrollLeft(),
 			scrollWidth: editor.getScrollWidth(),
@@ -328,6 +340,14 @@ async function answer(input: Input): Promise<unknown> {
 			editor.focus();
 		} else if (step.focus === false) {
 			(document.activeElement as HTMLElement | null)?.blur();
+		}
+		if (step.keys) {
+			// With a frame after each, as at the speed of a person.
+			for (const key of step.keys) {
+				await pressKeys([key]);
+				await nextFrame();
+				editor.render(true);
+			}
 		}
 		if (step.options) {
 			editor.updateOptions(step.options);

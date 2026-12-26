@@ -1,4 +1,10 @@
 {
+ "src/vs/base/browser/keyboardEvent.ts": [
+  "src/vs/base/browser/browser.ts",
+  "src/vs/base/common/keyCodes.ts",
+  "src/vs/base/common/keybindings.ts",
+  "src/vs/base/common/platform.ts"
+ ],
  "src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts": [
   "src/vs/base/browser/dom.ts",
   "src/vs/base/browser/fastDomNode.ts",

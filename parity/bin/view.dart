@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_studio_parity/compare.dart';
+import 'package:code_studio_parity/key_inputs.dart';
 import 'package:code_studio_parity/scenario.dart';
 import 'package:code_studio_parity/view_inputs.dart';
 
@@ -40,8 +41,12 @@ Future<void> main(List<String> arguments) async {
   final folder = Directory('parity/build/view/$seed')
     ..createSync(recursive: true);
   final rng = Rng.forScenario(seed, 'view');
+  final keyRng = Rng.forScenario(seed, 'viewKeys');
+  final withKeys = (random + 1) ~/ 2;
   final inputs = [
     for (var i = 0; i < random; i++) createViewInput(rng),
+    for (var i = 0; i < withKeys; i++)
+      createKeyInput(keyRng, isMac: Platform.isMacOS),
     ...knownViewInputs,
   ];
   final count = inputs.length;
@@ -102,8 +107,8 @@ Future<void> main(List<String> arguments) async {
     stdout.writeln('The smallest is ${smallest.index}: ${smallest.input}');
   }
   stdout.writeln(
-    'view: $random inputs of seed $seed and ${knownViewInputs.length} known '
-    'ones compared, ${differences.length} differ',
+    'view: $random inputs of seed $seed, $withKeys with keys and '
+    '${knownViewInputs.length} known ones compared, ${differences.length} differ',
   );
   if (differences.isNotEmpty) exit(1);
 }

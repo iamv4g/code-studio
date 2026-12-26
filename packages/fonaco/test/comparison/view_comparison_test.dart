@@ -9,6 +9,7 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
@@ -17,6 +18,7 @@ import 'package:fonaco/src/platform/colors.dart';
 
 import '../support/test_editor.dart';
 import '../support/test_font.dart';
+import '../support/test_input.dart';
 
 /// Answers the inputs of `parity/bin/view.dart`, which compares the answers with
 /// those of VS Code. It needs their files, and so does nothing by itself.
@@ -100,7 +102,7 @@ Future<_Json> _answer(
   List<Object?>? cursors;
   cursorLayer.addListener(() => cursors = null);
 
-  Future<void> read() async {
+  Future<void> nextFrame() async {
     editor.nextFrame();
     editor.view.render();
     if (layout.getLinesViewportData()
@@ -113,6 +115,10 @@ Future<_Json> _answer(
       await tester.pump(const Duration(milliseconds: 200));
       editor.view.render();
     }
+  }
+
+  Future<void> read() async {
+    await nextFrame();
     if (!isPainted) {
       final canvas = _TextPlaces();
       textLayer.paint(canvas, editor.size);
@@ -130,6 +136,16 @@ Future<_Json> _answer(
     final lines = layout.getLinesViewportData();
     final info = editor.configuration.options.get(.layoutInfo);
     results.add({
+      'text': model.getValue(),
+      'selections': [
+        for (final it in editor.viewModel.selections)
+          [
+            it.selectionStartLineNumber,
+            it.selectionStartColumn,
+            it.positionLineNumber,
+            it.positionColumn,
+          ],
+      ],
       'scrollTop': layout.currentScrollTop,
       'scrollLeft': layout.currentScrollLeft,
       'scrollWidth': layout.scrollWidth,
@@ -225,12 +241,23 @@ Future<_Json> _answer(
         ]);
       case {'focus': final bool hasFocus}:
         editor.viewModel.hasFocus = hasFocus;
+      case {'keys': final List<Object?> keys}:
+        await showInput(tester, editor);
+        for (final key in keys.cast<_Json>()) {
+          await pressKey(
+            tester,
+            key['code']! as String,
+            (key['modifiers']! as List<Object?>).cast(),
+          );
+          await nextFrame();
+        }
       case {'options': final _Json options}:
         editor.configuration.updateOptions(EditorOptions.fromJson(options));
     }
     await read();
   }
   final font = editor.configuration.options.get(.fontInfo);
+  await tester.pumpWidget(const SizedBox());
   editor.dispose();
   return {
     'width': font.typicalHalfwidthCharacterWidth,
