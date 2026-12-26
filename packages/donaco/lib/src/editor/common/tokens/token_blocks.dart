@@ -15,19 +15,19 @@ import 'package:meta/meta.dart';
 class TokenBlocks({
   /// The numbers of the blocks end before this one, so that a place is no
   /// negative number of 32 bits.
-  @visibleForTesting final int _maxBlocks = 1 << (31 - _kIndexBits),
+  @visibleForTesting final int _maxBlocks = 1 << (31 - _indexBits),
 }) {
   /// The most numbers in a block that several lines share: 64 KB.
   @visibleForTesting
-  static const maxBlockLength = 1 << _kIndexBits;
+  static const maxBlockLength = 1 << _indexBits;
 
-  static const _kIndexBits = 14;
-  static const _kIndexMask = maxBlockLength - 1;
+  static const _indexBits = 14;
+  static const _indexMask = maxBlockLength - 1;
 
   /// The blocks by their numbers. The first is empty and never goes, so that
   /// each place is at least [maxBlockLength].
-  final _blocks = [_kNoBlock];
-  static final _kNoBlock = Uint32List(0);
+  final _blocks = [_noBlock];
+  static final _noBlock = Uint32List(0);
 
   /// How many numbers of each block are in use.
   final _used = [1];
@@ -51,20 +51,20 @@ class TokenBlocks({
 
   /// The list with the tokens at [place], the end offset and the metadata of
   /// each in turn from [startOf] on.
-  Uint32List blockOf(int place) => _blocks[place >>> _kIndexBits];
+  Uint32List blockOf(int place) => _blocks[place >>> _indexBits];
 
   /// Where in [blockOf] the tokens at [place] start.
-  int startOf(int place) => (place & _kIndexMask) + 1;
+  int startOf(int place) => (place & _indexMask) + 1;
 
   /// The number of tokens at [place].
   int countOf(int place) => _headerOf(place) >>> 1;
 
   /// Twice the number of tokens, and 1 more when somebody has got them.
-  int _headerOf(int place) => blockOf(place)[place & _kIndexMask];
+  int _headerOf(int place) => blockOf(place)[place & _indexMask];
 
   /// Says that somebody gets the tokens at [place], which must not change from
   /// now on.
-  void giveOut(int place) => blockOf(place)[place & _kIndexMask] |= 1;
+  void giveOut(int place) => blockOf(place)[place & _indexMask] |= 1;
 
   /// Whether nobody has got the tokens at [place], so that they can change.
   bool canChange(int place) => _headerOf(place) & 1 == 0;
@@ -118,7 +118,7 @@ class TokenBlocks({
     _blocks[number][index] = count << 1;
     _used[number] += length;
     _usedLength += length;
-    return number << _kIndexBits | index;
+    return number << _indexBits | index;
   }
 
   int _addBlock(int length) {
@@ -138,14 +138,14 @@ class TokenBlocks({
 
   /// Lets go of the tokens at [place].
   void free(int place) =>
-      _release(place >>> _kIndexBits, (countOf(place) << 1) + 1);
+      _release(place >>> _indexBits, (countOf(place) << 1) + 1);
 
   /// Lets go of the tokens at [place], which can change, after the first
   /// [count], of which there is at least one.
   void shorten(int place, int count) {
     final length = (countOf(place) - count) << 1;
-    blockOf(place)[place & _kIndexMask] = count << 1;
-    _release(place >>> _kIndexBits, length);
+    blockOf(place)[place & _indexMask] = count << 1;
+    _release(place >>> _indexBits, length);
   }
 
   void _release(int number, int length) {
@@ -160,7 +160,7 @@ class TokenBlocks({
   void _dropIfUnused(int number) {
     if (_used[number] == 0) {
       _waste -= _blocks[number].length;
-      _blocks[number] = _kNoBlock;
+      _blocks[number] = _noBlock;
       _free.add(number);
     }
   }
@@ -172,7 +172,7 @@ class TokenBlocks({
   ///
   /// When all tokens in such blocks were moved, [isWasteful] is false.
   bool isSparse(int place) {
-    final number = place >>> _kIndexBits;
+    final number = place >>> _indexBits;
     return number != _current &&
         _used[number] < _blocks[number].length - (_blocks[number].length >> 2);
   }

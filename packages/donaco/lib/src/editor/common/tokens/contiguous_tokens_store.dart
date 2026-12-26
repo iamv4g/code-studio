@@ -18,16 +18,16 @@ import 'token_blocks.dart';
 class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
   /// Where the tokens of each line are: their place in [_blocks], or one of
   ///
-  /// - [_kUnknown] when they are not known
-  /// - [_kEmptyLine] for an empty line
+  /// - [_unknown] when they are not known
+  /// - [_emptyLine] for an empty line
   /// - `-1 - length` for one default token of the [_languageId], which ends at
   ///   that length. It is less than that of [_sharedTokens].
   FixedInt32Array _places = FixedInt32Array();
   TokenBlocks _blocks = TokenBlocks();
   LanguageId _languageId = .nullLanguage;
 
-  static const _kUnknown = 0;
-  static const _kEmptyLine = 1;
+  static const _unknown = 0;
+  static const _emptyLine = 1;
 
   /// The next line that [_tidy] looks at, or null when it has nothing to do.
   int? _nextLineToTidy;
@@ -50,7 +50,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
     String lineText,
   ) {
     final place = _places[lineIndex];
-    if (place > _kEmptyLine) {
+    if (place > _emptyLine) {
       _blocks.giveOut(place);
       return LineTokens.inBlock(
         _blocks.blockOf(place),
@@ -139,7 +139,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
       return false;
     }
     final count = tokens.length >>> 1;
-    if (place > _kEmptyLine &&
+    if (place > _emptyLine &&
         count == _blocks.countOf(place) &&
         _blocks.canChange(place)) {
       _blocks.copy(place, 0, tokens, 0, count);
@@ -153,10 +153,10 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
 
   /// Whether the tokens at [place] are known and equal to [tokens].
   bool _isEqual(int place, Uint32List tokens) {
-    if (place <= _kEmptyLine) {
+    if (place <= _emptyLine) {
       return switch (place) {
-        _kUnknown => false,
-        _kEmptyLine => tokens.isEmpty,
+        _unknown => false,
+        _emptyLine => tokens.isEmpty,
         _ =>
           tokens.length == 2 &&
               tokens[0] == -1 - place &&
@@ -191,7 +191,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
   /// [tokens].
   int _store(Uint32List tokens, int start, int count) {
     if (count == 0) {
-      return _kEmptyLine;
+      return _emptyLine;
     }
     if (count == 1 &&
         tokens[start] < _sharedTokens.length &&
@@ -202,7 +202,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
   }
 
   void _free(int place) {
-    if (place > _kEmptyLine) {
+    if (place > _emptyLine) {
       _blocks.free(place);
     }
   }
@@ -221,17 +221,17 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
       }
       line = 0;
     }
-    final end = math.min(line + _kLinesToTidy, _places.length);
+    final end = math.min(line + _linesToTidy, _places.length);
     for (; line! < end; line++) {
       final place = _places[line];
-      if (place > _kEmptyLine && _blocks.isSparse(place)) {
+      if (place > _emptyLine && _blocks.isSparse(place)) {
         _places[line] = _blocks.move(place);
       }
     }
     _nextLineToTidy = end == _places.length ? null : end;
   }
 
-  static const _kLinesToTidy = 16;
+  static const _linesToTidy = 16;
 
   /// Moves the tokens as the replacement of [range] by a text does.
   void acceptEdit(
@@ -283,9 +283,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
   /// Deletes the characters from [fromChIndex] to [toChIndex] from the tokens at
   /// [place], and returns the place of the rest.
   int _delete(int place, int fromChIndex, int toChIndex) {
-    if (place == _kUnknown ||
-        place == _kEmptyLine ||
-        fromChIndex == toChIndex) {
+    if (place == _unknown || place == _emptyLine || fromChIndex == toChIndex) {
       return place;
     }
     if (place < 0) {
@@ -293,7 +291,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
       return toChIndex < length
           ? place + (toChIndex - fromChIndex)
           : fromChIndex == 0
-          ? _kEmptyLine
+          ? _emptyLine
           : _placeOfDefaultToken(fromChIndex);
     }
     place = _changeable(place);
@@ -307,7 +305,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
     );
     if (newCount == 0) {
       _blocks.free(place);
-      return _kEmptyLine;
+      return _emptyLine;
     }
     if (newCount < count) {
       _blocks.shorten(place, newCount);
@@ -321,7 +319,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
       _blocks.canChange(place) ? place : _blocks.move(place);
 
   int _deleteEnding(int place, int fromChIndex) {
-    if (place == _kUnknown || place == _kEmptyLine) {
+    if (place == _unknown || place == _emptyLine) {
       return place;
     }
     final (list, start, count) = _tokensAt(place);
@@ -331,17 +329,17 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
   /// Returns the place of the tokens of the line that those at [place] and
   /// [otherPlace] make together.
   int _join(int place, int otherPlace) {
-    if (otherPlace == _kEmptyLine) {
+    if (otherPlace == _emptyLine) {
       return place;
     }
-    if (place == _kEmptyLine) {
+    if (place == _emptyLine) {
       return otherPlace;
     }
-    if (place == _kUnknown || otherPlace == _kUnknown) {
+    if (place == _unknown || otherPlace == _unknown) {
       // cannot determine combined line length...
       _free(place);
       _free(otherPlace);
-      return _kUnknown;
+      return _unknown;
     }
 
     final (tokens, start, count) = _tokensAt(place);
@@ -380,7 +378,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
     }
     if (place < 0) {
       place = _placeOfDefaultToken(-1 - place + firstLineLength);
-    } else if (place > _kEmptyLine) {
+    } else if (place > _emptyLine) {
       place = _changeable(place);
       insertIntoTokens(
         _blocks.blockOf(place),

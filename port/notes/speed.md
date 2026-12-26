@@ -521,9 +521,9 @@ The rows of `user_actions` that search, on 2026-12-26, 3 runs, load 3 to 7, `de1
 
 `tokens`. Breaking a line does not grow with the file: before the list with a gap, see [model.md](model.md), it took 13644 ns ahead of time and 6357 ns on the web in 10000 lines.
 
-Measured on 2026-12-26, load 3.8 to 5.8, 2 runs in turn, together with "Tokenization", after the tokens of all lines came into blocks, see [tokens.md](tokens.md). In the same runs, before it, "set the tokens" took 0.58 to 0.61 times as long as upstream ahead of time and 0.86 to 0.88 on the web: each line is copied once more, 13 to 17 ns ahead of time and 11 to 19 ns on the web for 8 tokens. To type and delete a character took 1.64 to 1.88 times ahead of time before it. A whole action does not show the copy: a letter in 100000 lines takes 0.38 times as long as upstream ahead of time before and after, and 0.74 and 0.75 on the web. The first opening of 100000 lines in a new process took 57.2 and 57.3 ms on the web, the median of 25 runs, and to get all tokens after it 134.6 and 137.5.
+Measured on 2026-12-26, load 3.8 to 5.8, 2 runs in turn, together with "Tokenization", after the tokens of all lines came into blocks, see [tokens.md](tokens.md). In the same runs, before it, "set the tokens" took 0.58 to 0.61 times as long as upstream ahead of time and 0.86 to 0.88 on the web: each line is copied once more, 15 ns ahead of time and 11 to 19 ns on the web for 8 tokens. To type and delete a character took 1.64 to 1.88 times ahead of time before it. A whole action does not show the copy: a letter in 100000 lines takes 0.38 times as long as upstream ahead of time before and after, and 0.74 and 0.75 on the web. The first opening of 100000 lines in a new process took 57.2 and 57.3 ms on the web, the median of 25 runs, and to get all tokens after it 134.6 and 137.5.
 
-The longest single change in a store of 250000 lines with 10 tokens each, in µs, before and after the blocks, one run of 3 loops:
+The longest single change in a store of 250000 lines with 10 tokens each, in µs, before and after the blocks, the second of two rounds in one run:
 
 | | Ahead of time | Web |
 |---|---:|---:|
