@@ -167,10 +167,11 @@ void main() {
     );
     final before = selection();
     final finger = await tester.startGesture(at(3, 4));
-    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(places, isEmpty);
-    await finger.up();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(places, const [Position(3, 4)]);
+    await finger.up();
     expect(selection(), before);
   });
 
@@ -224,7 +225,7 @@ void main() {
   testWidgets('scrolls with a finger that rests before', (tester) async {
     await show(tester);
     final finger = await tester.startGesture(at(9, 10));
-    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 600));
     await finger.moveBy(const Offset(3, -4));
     // Just as far as a tap may go.
     await finger.moveBy(const Offset(-3, -14));
@@ -300,7 +301,7 @@ void main() {
     await show(tester);
     for (final expected in [50, 100]) {
       final finger = await tester.startGesture(at(9, 10));
-      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 600));
       await finger.moveBy(const Offset(0, -5));
       expect(place(), (0, expected - 50));
       await finger.moveBy(const Offset(0, -45));

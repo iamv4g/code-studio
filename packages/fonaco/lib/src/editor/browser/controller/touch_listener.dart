@@ -74,9 +74,9 @@ class _TouchListenerState() extends State<TouchListener> {
                 () => LongPressGestureRecognizer(
                   debugOwner: this,
                   supportedDevices: _devices,
-                  duration: const Duration(milliseconds: 700),
                 ),
                 (recognizer) => recognizer
+                  ..onLongPressStart = canSelect ? _onLongPress : null
                   ..onLongPressMoveUpdate = canSelect ? _onLongPressMove : null
                   ..onLongPressEnd = canSelect ? _onLongPressEnd : null
                   ..gestureSettings = settings,
@@ -137,6 +137,12 @@ class _TouchListenerState() extends State<TouchListener> {
     }
   }
 
+  void _onLongPress(LongPressStartDetails details) {
+    if (!_isOnScrollbar) {
+      widget.view.mouse?.onLongPress(_read(details.localPosition));
+    }
+  }
+
   // A finger that rests before it drags still scrolls.
   void _onLongPressMove(LongPressMoveUpdateDetails details) {
     final moved = details.localOffsetFromOrigin;
@@ -150,8 +156,6 @@ class _TouchListenerState() extends State<TouchListener> {
     if (_held != .zero) {
       _held = .zero;
       _release(details.velocity);
-    } else if (!_isOnScrollbar) {
-      widget.view.mouse?.onLongPress(_read(details.localPosition));
     }
   }
 }
