@@ -390,6 +390,26 @@ void main() {
     });
   });
 
+  test('a click of which nothing else is said holds no key and scrolls', () {
+    addTearDown(() => operatingSystem = .linux);
+    for (final modifier in MultiCursorModifier.values) {
+      for (final system in OperatingSystem.values) {
+        operatingSystem = system;
+        _withMouse(
+          'one two three',
+          options: EditorOptions(multiCursorModifier: modifier),
+          (controller, editor) {
+            controller.dispatchMouse(
+              const MouseDispatchData(position: Position(1, 3), mouseColumn: 3),
+            );
+            expect(editor.selections, const [Selection(1, 3, 1, 3)]);
+            expect(editor.viewModel.revealed, hasLength(1));
+          },
+        );
+      }
+    }
+  });
+
   test('the middle button selects columns, unless it pastes or scrolls', () {
     /// What is selected after a drag with the middle button from the first line
     /// to the third.
