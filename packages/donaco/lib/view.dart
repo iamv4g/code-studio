@@ -1,0 +1,29 @@
+/// What only a view of the editor needs of its core, beside `donaco.dart`.
+///
+/// It is for the packages that draw the editor, `fonaco` and `jonaco`, and may
+/// change without notice. An application imports `donaco.dart`.
+library;
+
+export 'src/base/browser/ui/scrollbar/mouse_wheel.dart';
+export 'src/base/browser/ui/scrollbar/scrollbar_state.dart';
+export 'src/base/browser/ui/scrollbar/scrollbar_visibility.dart';
+export 'src/base/common/char_code.dart';
+export 'src/base/common/scrollable.dart'
+    show ScrollEvent, ScrollState, Scrollable;
+export 'src/base/common/strings.dart' show isFullWidthCharacter;
+export 'src/editor/browser/view/view_layer.dart';
+export 'src/editor/browser/view_parts/view_lines/reveal.dart';
+export 'src/editor/common/editor_theme.dart';
+export 'src/editor/common/languages.dart' show tokenizationRegistry;
+export 'src/editor/common/model.dart' show EditorTextDirection;
+export 'src/editor/common/tokens/line_tokens.dart' show IViewLineTokens;
+export 'src/editor/common/view_event_handler.dart';
+export 'src/editor/common/view_events.dart';
+export 'src/editor/common/view_layout/line_decorations.dart';
+export 'src/editor/common/view_layout/lines_layout.dart';
+export 'src/editor/common/view_layout/view_layout.dart';
+export 'src/editor/common/view_layout/view_line_renderer.dart';
+export 'src/editor/common/view_layout/view_lines_viewport_data.dart';
+export 'src/editor/common/view_model.dart';
+export 'src/editor/common/view_model/view_context.dart';
+export 'src/editor/common/view_model/view_model_impl.dart';

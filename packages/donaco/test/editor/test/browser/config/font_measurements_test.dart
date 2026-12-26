@@ -324,6 +324,87 @@ void main() {
       });
     });
 
+    test('takes a font for so small if it is so three times', () {
+      // Upstream measures both for ever.
+      for (final (widths, space) in [
+        ([1.5, 1.5, 1.5], 1.5),
+        ([0.5, 0.5, 0.5], 0.5),
+        ([1.5, 1.6, 1.6, 1.6], 1.6),
+      ]) {
+        withTime((elapse) {
+          final others = <String, double>{};
+          final fontMeasurements = store.add(FontMeasurements(_reader(others)));
+          var changes = 0;
+          store.add(fontMeasurements.onDidChange.listen((_) => changes++));
+          late FontInfo font;
+          for (final width in widths) {
+            others[' '] = width;
+            elapse(5000);
+            font = fontMeasurements.readFontInfo(_font);
+          }
+          expect((font.spaceWidth, font.isTrusted), (space, true));
+          final before = changes;
+          elapse(60000);
+          expect(changes, before);
+          expect(fontMeasurements.readFontInfo(_font), same(font));
+
+          // It is measured anew when a font was installed.
+          fontMeasurements.clearAllFontInfos();
+          expect(fontMeasurements.readFontInfo(_font).spaceWidth, 5);
+        });
+      }
+    });
+
+    test('goes on measuring a font without a width', () {
+      withTime((elapse) {
+        final others = <String, double>{' ': 0};
+        final fontMeasurements = store.add(FontMeasurements(_reader(others)));
+        for (var i = 0; i < 5; i++) {
+          final font = fontMeasurements.readFontInfo(_font);
+          expect((font.spaceWidth, font.isTrusted), (5, false));
+          elapse(5000);
+        }
+        others[' '] = 8;
+        final font = fontMeasurements.readFontInfo(_font);
+        expect((font.spaceWidth, font.isTrusted), (8, true));
+      });
+    });
+
+    test('waits five seconds before it takes a font for so small', () {
+      withTime((elapse) {
+        final others = <String, double>{' ': 1};
+        final fontMeasurements = store.add(FontMeasurements(_reader(others)))
+          ..restoreFontInfos([_restored]);
+        elapse(4900);
+        fontMeasurements.readFontInfo(_font);
+        // Of the font that was restored.
+        elapse(100);
+        expect(fontMeasurements.readFontInfo(_font).isTrusted, false);
+        others[' '] = 8;
+        elapse(5000);
+        expect(fontMeasurements.readFontInfo(_font).spaceWidth, 8);
+      });
+    });
+
+    test('takes only readings one after the other for the truth', () {
+      withTime((elapse) {
+        final others = <String, double>{' ': 1};
+        final fontMeasurements = store.add(FontMeasurements(_reader(others)))
+          ..readFontInfo(_font);
+        elapse(5000);
+        expect(fontMeasurements.readFontInfo(_font).isTrusted, false);
+        elapse(5000);
+        others[' '] = 8;
+        fontMeasurements
+          ..readFontInfo(_font)
+          ..restoreFontInfos([_restored])
+          ..readFontInfo(_font);
+        elapse(5000);
+        others[' '] = 1;
+        expect(fontMeasurements.readFontInfo(_font).isTrusted, false);
+      });
+    });
+
     test('tries again 5 seconds after the first font without a width', () {
       withTime((elapse) {
         final fontMeasurements = store.add(FontMeasurements(_reader({'n': 0})));

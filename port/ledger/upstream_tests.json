@@ -1,4 +1,27 @@
 {
+ "src/vs/base/test/browser/ui/scrollbar/scrollableElement.test.ts": {
+  "active": [
+   "OSX - Apple Magic Mouse",
+   "OSX - Apple Touch Pad",
+   "OSX - Razer Physical Mouse Wheel",
+   "Windows - Microsoft Arc Touch",
+   "Windows - SurfaceBook TouchPad",
+   "Windows - Razer physical wheel",
+   "Windows - Logitech physical wheel",
+   "Windows - Microsoft basic v2 physical wheel",
+   "Linux Wayland - Logitech G Pro Wireless"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "src/vs/base/test/browser/ui/scrollbar/scrollbarState.test.ts": {
+  "active": [
+   "inflates slider size",
+   "inflates slider size with arrows"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/base/test/common/arrays.test.ts": {
   "active": [
    "removeFastWithoutKeepingOrder",

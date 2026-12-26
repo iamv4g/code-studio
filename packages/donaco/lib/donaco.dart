@@ -14,6 +14,7 @@ export 'src/base/common/html_content.dart';
 export 'src/base/common/lifecycle.dart';
 export 'src/base/common/observable.dart';
 export 'src/base/common/platform.dart';
+export 'src/base/common/scrollable.dart' show ScrollbarVisibility;
 export 'src/base/common/themables.dart';
 export 'src/base/common/uri.dart';
 export 'src/editor/browser/config/char_width_reader.dart';

@@ -466,6 +466,7 @@ const _kExpected = {
     '#6fc3dfff',
     '#0f4a85ff',
   ],
+  'scrollbar.background': [null, null, null, null],
   // quickpickColors.ts
   'quickInput.list.focusBackground': [null, null, null, null],
   'quickInputList.focusForeground': ['#ffffffff', '#ffffffff', null, null],

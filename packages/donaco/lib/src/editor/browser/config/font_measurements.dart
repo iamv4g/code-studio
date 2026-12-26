@@ -14,6 +14,10 @@ const _kTolerance = 0.005;
 class FontMeasurements(final CharWidthReader _readCharWidths)
     extends Disposable {
   final Map<BareFontInfo, FontInfo> _cache = {};
+
+  /// The last readings that looked wrong, and how often each came one after the
+  /// other.
+  final Map<BareFontInfo, ({FontInfo reading, int count})> _doubtful = {};
   bool _hasRestored = false;
   bool _hasMeasured = false;
 
@@ -33,6 +37,7 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
   /// Forgets all fonts, for example because one was installed.
   void clearAllFontInfos() {
     _cache.clear();
+    _doubtful.clear();
     _hasRestored = false;
     _hasMeasured = false;
     _evictUntrustedReadings.cancel();
@@ -73,12 +78,24 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
   FontInfo _read(BareFontInfo font) {
     _hasMeasured = true;
     final measured = _measure(font);
-    if (measured.typicalHalfwidthCharacterWidth > 2 &&
-        measured.typicalFullwidthCharacterWidth > 2 &&
-        measured.spaceWidth > 2 &&
-        measured.maxDigitWidth > 2) {
+    final last = _doubtful.remove(font);
+    final narrowest = [
+      measured.typicalHalfwidthCharacterWidth,
+      measured.typicalFullwidthCharacterWidth,
+      measured.spaceWidth,
+      measured.maxDigitWidth,
+    ].reduce(math.min);
+    if (narrowest > 2) {
       return measured;
     }
+    final count = measured == last?.reading ? last!.count + 1 : 1;
+    if (narrowest > 0 && count == 3) {
+      // The font is so small. Otherwise it would be measured for ever. The
+      // second reading can come soon after the first, by the timer of another
+      // font, and the third comes five seconds after that.
+      return measured;
+    }
+    _doubtful[font] = (reading: measured, count: count);
     _scheduleEviction();
     return measured.untrusted(minimumWidth: 5);
   }

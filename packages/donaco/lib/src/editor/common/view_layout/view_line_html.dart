@@ -1,6 +1,5 @@
 import '../../../base/common/char_code.dart';
 import '../../../base/common/js_number.dart';
-import '../../../nls.dart';
 import 'view_line_renderer.dart';
 
 /// Writes a drawn line as HTML, for a view that shows it in a web page.
@@ -53,27 +52,15 @@ extension RenderedLineHtml on RenderedLine {
         .._writeEscaped(text)
         ..write('</span>');
     }
-    if (overflowingCharCount > 0) {
+    if (overflowText case final overflowText?) {
       out
         ..write('<span class="mtkoverflow">')
-        ..write(
-          _kNls.localize('showMore', 'Show more ({0})', [
-            _formatCharCount(overflowingCharCount),
-          ]),
-        )
+        ..write(overflowText)
         ..write('</span>');
     }
     out.write('</span>');
   }
 }
-
-const _kNls = Nls('vs/editor/common/viewLayout/viewLineRenderer');
-
-String _formatCharCount(int count) => switch (count) {
-  < 1024 => _kNls.localize('overflow.chars', '{0} chars', [count]),
-  < 1024 * 1024 => '${(count / 1024).toStringAsFixed(1)} KB',
-  _ => '${(count / 1024 / 1024).toStringAsFixed(1)} MB',
-};
 
 extension on StringSink {
   void _writeEscaped(String text) {

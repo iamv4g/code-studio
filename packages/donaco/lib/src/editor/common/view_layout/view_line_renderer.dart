@@ -7,6 +7,7 @@ import 'package:meta/meta.dart';
 
 import '../../../base/common/char_code.dart';
 import '../../../base/common/strings.dart';
+import '../../../nls.dart';
 import '../config/editor_options.dart';
 import '../core/clamped_substring.dart';
 import '../core/ranges/offset_range.dart';
@@ -260,7 +261,22 @@ class const RenderedLine({
 
   /// Whether the line is empty and has a line break as its text.
   final bool isNewLine = false,
-});
+}) {
+  /// What stands behind a line that is too long, or null.
+  String? get overflowText => overflowingCharCount == 0
+      ? null
+      : _kNls.localize('showMore', 'Show more ({0})', [
+          _formatCharCount(overflowingCharCount),
+        ]);
+}
+
+const _kNls = Nls('vs/editor/common/viewLayout/viewLineRenderer');
+
+String _formatCharCount(int count) => switch (count) {
+  < 1024 => _kNls.localize('overflow.chars', '{0} chars', [count]),
+  < 1024 * 1024 => '${(count / 1024).toStringAsFixed(1)} KB',
+  _ => '${(count / 1024 / 1024).toStringAsFixed(1)} MB',
+};
 
 RenderedLine _renderEmptyLine(RenderLineInput input) {
   final parts = <RenderedPart>[];

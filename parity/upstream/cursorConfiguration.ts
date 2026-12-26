@@ -12,10 +12,13 @@ export const settable = [
 	'autoIndent', 'autoSurround', 'columnSelection', 'folding',
 	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'hover', 'letterSpacing',
 	'lineDecorationsWidth', 'lineHeight', 'lineNumbers',
-	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'cursorSurroundingLines', 'emptySelectionClipboard',
+	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'cursorSurroundingLines',
+	'cursorSurroundingLinesStyle', 'disableMonospaceOptimizations', 'experimentalWhitespaceRendering', 'renderControlCharacters', 'renderWhitespace', 'revealHorizontalRightPadding', 'stopRenderingLineAfter',
+	'emptySelectionClipboard',
 	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'quickSuggestions', 'readOnly',
 	'renderValidationDecorations', 'roundedSelection', 'scrollbar',
-	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling', 'tabFocusMode',
+	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling',
+	'mouseWheelScrollSensitivity', 'fastScrollSensitivity', 'scrollPredominantAxis', 'tabFocusMode',
 	'trimWhitespaceOnDelete', 'unicodeHighlighting', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
 	'wordWrap', 'wordWrapBreakAfterCharacters', 'wordWrapBreakBeforeCharacters', 'wordWrapColumn', 'wordWrapIndicator',
 	'wordWrapOverride1', 'wordWrapOverride2', 'wrapOnEscapedLineFeeds', 'wrappingIndent', 'wrappingStrategy',
@@ -43,8 +46,10 @@ export function describeOption(options: IComputedEditorOptions, name: typeof set
 		case 'padding': return pick('top', 'bottom');
 		case 'scrollbar': return [
 			// The values of the enum ScrollbarVisibility
-			['auto', 'hidden', 'visible'][options.get(EditorOption.scrollbar).horizontal - 1],
-			...pick('ignoreHorizontalScrollbarInContentHeight', 'arrowSize', 'verticalHasArrows', 'horizontalScrollbarSize', 'verticalScrollbarSize'),
+			...pick('vertical', 'horizontal').map(value => ['auto', 'hidden', 'visible'][value as number - 1]),
+			...pick('ignoreHorizontalScrollbarInContentHeight', 'arrowSize', 'verticalHasArrows', 'horizontalHasArrows',
+				'horizontalScrollbarSize', 'verticalScrollbarSize', 'horizontalSliderSize', 'verticalSliderSize',
+				'useShadows', 'handleMouseWheel', 'alwaysConsumeMouseWheel', 'scrollByPage'),
 		];
 		case 'stickyScroll': return pick('enabled', 'maxLineCount', 'defaultModel', 'scrollWithEditor');
 		case 'wrappingIndent': return ['none', 'same', 'indent', 'deepIndent'][value as number];
