@@ -1,5 +1,4 @@
 import 'package:donaco/view.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -99,12 +98,6 @@ class _TouchListenerState() extends State<TouchListener> {
     _fingers.add(event.pointer);
   }
 
-  /// On phones the second tap selects the word.
-  static bool get _selectsWords => switch (defaultTargetPlatform) {
-    .iOS || .android => true,
-    _ => false,
-  };
-
   static MouseInput _read(Offset place) => MouseInput(x: place.dx, y: place.dy);
 
   void _onTap(SerialTapUpDetails details) {
@@ -114,7 +107,7 @@ class _TouchListenerState() extends State<TouchListener> {
     final count = details.count;
     final place = _read(details.localPosition);
     if (widget.view.mouse case final mouse?
-        when mouse.onTap(place, count: _selectsWords ? count : 1)) {
+        when mouse.onTap(place, count: count)) {
       Focus.maybeOf(context, createDependency: false)?.requestFocus();
     }
   }

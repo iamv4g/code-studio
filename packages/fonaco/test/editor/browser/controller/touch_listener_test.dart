@@ -2,7 +2,6 @@
 library;
 
 import 'package:donaco/donaco.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,7 +92,6 @@ void main() {
   });
 
   testWidgets('puts the cursor where a finger taps', (tester) async {
-    debugDefaultTargetPlatformOverride = .linux;
     await show(tester);
     await tester.tapAt(at(2, 6));
     await tester.pump();
@@ -101,14 +99,7 @@ void main() {
     expect(focusNode.hasFocus, isTrue);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tapAt(at(2, 6));
-    expect(selection(), const Selection(2, 6, 2, 6));
-    await tester.pump(const Duration(seconds: 1));
-    debugDefaultTargetPlatformOverride = .iOS;
-    await tester.tapAt(at(2, 6));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tapAt(at(2, 6));
     expect(selection(), const Selection(2, 5, 2, 8));
-    debugDefaultTargetPlatformOverride = null;
     await tester.pump(const Duration(seconds: 1));
     await tester.tapAt(at(2, 6));
     expect(selection(), const Selection(2, 6, 2, 6));
