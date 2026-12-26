@@ -187,6 +187,26 @@ void main() {
     expect(blocks.isWasteful, isFalse);
   });
 
+  test('has too much waste from one number more on', () {
+    // A block of its own with 4001 numbers. 2016 are waste and 1985 in use.
+    blocks.shorten(blocks.allocate(2000), 2000 - 1008);
+    expect(blocks.isWasteful, isFalse);
+
+    // Of 4005 numbers, 2018 are waste and 1987 in use.
+    blocks = TokenBlocks();
+    blocks.shorten(blocks.allocate(2002), 2002 - 1009);
+    expect(blocks.isWasteful, isTrue);
+  });
+
+  test('a block is sparse from one number more on', () {
+    // Of 401 numbers, 100 may be waste.
+    final place = blocks.allocate(200);
+    blocks.shorten(place, 150);
+    expect(blocks.isSparse(place), isFalse);
+    blocks.shorten(place, 149);
+    expect(blocks.isSparse(place), isTrue);
+  });
+
   test('counts the waste of all blocks but the current', () {
     // Each keeps one line of 7 numbers in use and wastes the rest.
     final kept = <int>[];
@@ -222,6 +242,7 @@ void main() {
   });
 
   test('throws when a place would not fit into 32 bits', () {
+    expect(TokenBlocks.maxBlocks * TokenBlocks.maxBlockLength, 0x80000000);
     // The empty block has a number too.
     blocks = TokenBlocks(maxBlocks: 3);
     final place = blocks.allocate(100);

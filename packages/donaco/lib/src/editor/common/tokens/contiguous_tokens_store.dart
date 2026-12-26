@@ -41,6 +41,10 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
   @visibleForTesting
   TokenBlocks get debugBlocks => _blocks;
 
+  /// The place in [debugBlocks] of the tokens of a line, if it has any there.
+  @visibleForTesting
+  int debugPlaceOf(int lineIndex) => _places[lineIndex];
+
   bool get hasTokens => _places.length > 0;
 
   /// Returns the tokens of a line with the text [lineText].

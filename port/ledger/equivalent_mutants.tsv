@@ -537,3 +537,9 @@ packages/donaco/lib/src/editor/common/diff/default_lines_diff_computer/utils.dar
 packages/donaco/lib/src/editor/common/tokens/contiguous_tokens_store.dart	_delete: 0 => 1 #1	The branch above has returned for 0, the place of unknown tokens.
 packages/donaco/lib/src/editor/common/tokens/contiguous_tokens_store.dart	_delete: newCount < count => newCount <= count #1	With as many tokens as before, shorten releases no numbers and writes the header that is there already: tokens that can change have no mark.
 packages/donaco/lib/src/editor/common/tokens/contiguous_tokens_store.dart	_tokensAt: 0 => 1 #1	Only differs for the place 0 of unknown tokens. Both callers, _deleteEnding and _join, have returned for it.
+packages/donaco/lib/src/editor/common/tokens/contiguous_tokens_store.dart	_emptyLine: 1 => 2 #1	Only a mark. Every place in a block is at least 16384.
+packages/donaco/lib/src/editor/common/tokens/contiguous_tokens_store.dart	_store: tokens[start] < _sharedTokens.length => tokens[start] <= _sharedTokens.length #1	With 256 characters the length is stored instead of the token, and _sharedDefaultTokens makes the same token of it.
+packages/donaco/lib/src/editor/common/tokens/contiguous_tokens_store.dart	_tidy: place > _emptyLine => place >= _emptyLine #1	The place of an empty line would be in the first block, which has no room, so that isSparse is false for it.
+packages/donaco/lib/src/editor/common/tokens/contiguous_tokens_store.dart	_delete: place < 0 => place <= 0 #1	The branch above has returned for 0, the place of unknown tokens.
+packages/donaco/lib/src/editor/common/tokens/token_blocks.dart	_used: 1 => 2 #1	Of the first block, which never has tokens. Only isSparse could ask for it, for the place of an empty line, for which nobody calls it.
+packages/donaco/lib/src/editor/common/tokens/token_blocks.dart	_end: 0 => 1 #1	The first block has no room, so that the next tokens begin another one wherever this is.

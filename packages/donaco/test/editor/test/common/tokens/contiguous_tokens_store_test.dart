@@ -200,6 +200,14 @@ void main() {
     expect(equal(0, 2), isTrue);
     expect(equal(2, 0), isTrue);
     expect(() => equal(1, 2), throwsRangeError);
+    // Only the last token is another one.
+    set(1, 3, [1, 7, 3, 9]);
+    final second = store.getTokens('plaintext', 1, 'abc');
+    expect(first.equals(second), isFalse);
+    expect(
+      first.slicedEquals(second, sliceFromTokenIndex: 0, sliceTokenCount: 1),
+      isTrue,
+    );
     expect(() => equal(-1, 1), throwsRangeError);
   });
 
@@ -268,6 +276,50 @@ void main() {
 
     store.flush();
     expect(length(), 0);
+  });
+
+  test('looks at 16 lines with each change', () {
+    final tokens = [
+      for (var i = 1; i <= 10; i++) ...[i, 6 + i],
+    ];
+    // Each of the first 40 lines is in a block with many of the others, and
+    // none in the current one.
+    var next = 40;
+    void setOthers(int count) {
+      for (final end = next + count; next < end; next++) {
+        set(next, 10, tokens);
+      }
+    }
+
+    for (var line = 0; line < 40; line++) {
+      set(line, 10, tokens);
+      setOthers(50);
+    }
+    setOthers(1000);
+
+    var places = [for (var i = 0; i < 40; i++) store.debugPlaceOf(i)];
+    List<int> moved() {
+      final before = places;
+      places = [for (var i = 0; i < 40; i++) store.debugPlaceOf(i)];
+      return [
+        for (var i = 0; i < 40; i++)
+          if (places[i] != before[i]) i,
+      ];
+    }
+
+    // One edit deletes all the others.
+    store.acceptEdit(Range(41, 1, next, 11), eolCount: 0, firstLineLength: 0);
+    expect(moved(), [for (var i = 0; i < 16; i++) i]);
+    set(40, 10, [10, 7]);
+    expect(moved(), [for (var i = 16; i < 32; i++) i]);
+    set(40, 10, [10, 8]);
+    expect(moved(), [for (var i = 32; i < 40; i++) i]);
+    set(40, 10, [10, 9]);
+    expect(moved(), isEmpty);
+    expect(store.debugBlocks.isWasteful, isFalse);
+    for (var line = 0; line < 40; line++) {
+      expect(get(line, 'x' * 10), tokens);
+    }
   });
 
   test('is a list for each line for whoever uses it', () {

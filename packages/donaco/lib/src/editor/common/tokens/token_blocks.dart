@@ -13,11 +13,12 @@ import 'package:meta/meta.dart';
 /// its last picture with the new ones: see [giveOut]. The next tokens of such a
 /// line are written behind all others. What a line does not need any more stays
 /// as waste, until its block has no tokens in use or [move] has copied the rest.
-class TokenBlocks({
+class TokenBlocks({@visibleForTesting final int _maxBlocks = maxBlocks}) {
   /// The numbers of the blocks end before this one, so that a place is no
   /// negative number of 32 bits.
-  @visibleForTesting final int _maxBlocks = 1 << (31 - _indexBits),
-}) {
+  @visibleForTesting
+  static const maxBlocks = 1 << (31 - _indexBits);
+
   /// The most numbers in a block that several lines share: 64 KB.
   @visibleForTesting
   static const maxBlockLength = 1 << _indexBits;
