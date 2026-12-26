@@ -541,6 +541,15 @@ void main() {
   });
 
   group('not in upstream', () {
+    test('tells that it is disposed', () {
+      late ViewModel disposed;
+      testViewModel(['a'], EditorOptions(), (viewModel, _, _) {
+        expect(viewModel.isDisposed, isFalse);
+        disposed = viewModel;
+      });
+      expect(disposed.isDisposed, isTrue);
+    });
+
     /// The names of all events and what the view sees of the text, for what
     /// [change] does.
     List<String> eventsOf(ViewModel viewModel, void Function() change) {
