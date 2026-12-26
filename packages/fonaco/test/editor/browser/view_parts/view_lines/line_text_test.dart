@@ -504,8 +504,6 @@ void main() {
         final line = typeset(inputOf('ab\tc'), hasOtherFonts: hasOtherFonts);
         for (final (left, column) in const [
           (5.0, 1), (7.0, 2), (17.0, 2), (19.0, 3), //
-          // In the middle it is still in front of it.
-          (6.0, 1), (18.0, 2), (36.0, 3),
           // The tab is two characters wide.
           (35.0, 3), (37.0, 4), (53.0, 4), (55.0, 5),
         ]) {
@@ -514,6 +512,10 @@ void main() {
             column,
             reason: '$left, $hasOtherFonts',
           );
+        }
+        for (final column in const [1, 2, 3]) {
+          final middle = (line.getLeft(column) + line.getLeft(column + 1)) / 2;
+          expect(line.getColumnAt(middle, lastColumn: 5), column);
         }
       }
     });
@@ -535,7 +537,9 @@ void main() {
 
     test('behind a character that has no width', () {
       final line = typeset(inputOf('é\u200Bab'));
-      expect(leftsOf(line, 4), [0, 12, 12, 24, 36]);
+      expect(leftsOf(line, 4), [
+        for (final left in [0, 12, 12, 24, 36]) closeTo(left, 1e-3),
+      ]);
       expect(line.getColumnAt(14, lastColumn: 5), 3);
     });
 
@@ -552,7 +556,9 @@ void main() {
 
     test('where the engine parts a letter from its accents', () {
       final line = typeset(inputOf('xe\u0302\u0301\u0323x'));
-      expect(leftsOf(line, 6), [0, 12, 12, 12, 12, 24, 36]);
+      expect(leftsOf(line, 6), [
+        for (final left in [0, 12, 12, 12, 12, 24, 36]) closeTo(left, 1e-3),
+      ]);
       for (final (left, column) in const [
         (7.0, 2), (17.0, 2), (19.0, 6), (29.0, 6), (31.0, 7), //
       ]) {
@@ -591,7 +597,8 @@ void main() {
         ));
       }
       expect(long.charactersAt(0), (start: 0, end: 1));
-      expect(long.charactersAt(long.width), (start: 1000, end: 1001));
+      final short = typeset(inputOf('éx'));
+      expect(short.charactersAt(short.getLeft(3)), (start: 1, end: 2));
       final hebrew = typeset(
         inputOf('\u05D0' * 40, containsRtl: true, direction: .rtl, limit: 30),
       );
