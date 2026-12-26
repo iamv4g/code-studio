@@ -12,12 +12,14 @@ List<double> readCharWidths(
   BareFontInfo font,
   List<CharWidthRequest> requests,
 ) => [
-  for (final CharWidthRequest(:text, :type) in requests)
-    _widthOf(
-      text,
-      font.toTextStyle(isBold: type == .bold, isItalic: type == .italic),
-    ),
+  for (final request in requests) _widthOf(request.text, request.styleIn(font)),
 ];
+
+extension CharWidthRequestStyle on CharWidthRequest {
+  /// How the text is drawn in [font].
+  TextStyle styleIn(BareFontInfo font) =>
+      font.toTextStyle(isBold: type == .bold, isItalic: type == .italic);
+}
 
 double _widthOf(String text, TextStyle style) {
   final builder = ParagraphBuilder(ParagraphStyle())

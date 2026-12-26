@@ -3,6 +3,35 @@ library;
 
 import 'dart:convert';
 
+/// The paths of the files in which a test failed.
+Set<String> readFailedFiles(Iterable<String> report) {
+  final files = <int, String>{};
+  final running = <int, String>{};
+  final failed = <String>{};
+  for (final line in report) {
+    if (!line.startsWith('{')) continue;
+    switch (jsonDecode(line)) {
+      case {
+        'type': 'suite',
+        'suite': {'id': final int id, 'path': final String path},
+      }:
+        files[id] = path;
+      case {
+        'type': 'testStart',
+        'test': {'id': final int id, 'suiteID': final int file},
+      }:
+        running[id] = files[file]!;
+      case {
+        'type': 'testDone',
+        'testID': final int id,
+        'result': 'error' || 'failure',
+      }:
+        failed.add(running[id]!);
+    }
+  }
+  return failed;
+}
+
 /// The names of the tests that ran and passed, by the path of their file.
 ///
 /// The names come without those of the groups around them. A skipped test is not

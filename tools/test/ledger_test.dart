@@ -129,4 +129,31 @@ void main() {
       ],
     );
   });
+
+  test('a file of fonaco has the test beside it, or all of its folder', () {
+    const lib = 'packages/fonaco/lib/src/editor/browser';
+    const tests = 'packages/fonaco/test/editor/browser';
+    final units = ownUnits([], package: 'packages/fonaco/', [
+      '$lib/viewport.dart',
+      '$lib/parts/lines.dart',
+      '$lib/parts/styles.dart',
+      'packages/donaco/lib/src/base/common/data.dart',
+      '$tests/viewport_test.dart',
+      '$tests/parts/lines_test.dart',
+      '$tests/parts/bars_test.dart',
+      '$tests/parts/setup.dart',
+    ]);
+    expect(
+      [for (final unit in units) (unit.dart, unit.testPaths.join(' '))],
+      [
+        ('$lib/parts/lines.dart', '$tests/parts/lines_test.dart'),
+        (
+          '$lib/parts/styles.dart',
+          '$tests/parts/lines_test.dart $tests/parts/bars_test.dart',
+        ),
+        ('$lib/viewport.dart', '$tests/viewport_test.dart'),
+      ],
+    );
+    expect(units.map((unit) => unit.package).toSet(), {'fonaco'});
+  });
 }

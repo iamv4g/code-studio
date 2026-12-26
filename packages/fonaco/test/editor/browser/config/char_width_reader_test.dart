@@ -80,7 +80,7 @@ void main() {
           "'ss01', \"calt\" OFF, 'cv02' 3 , 'liga' on,'cv03'+2",
         ),
         variations: const EditorFontVariations(
-          "'wght' 3.5e2, 'wdth' 87.5, 'slnt' -10,'opsz'.5",
+          "'wght' 3.5e2, 'wdth' 8.75E1, 'slnt' -10,'opsz'.5",
         ),
         letterSpacing: 0.5,
       ).toTextStyle(color: const Color(0xff112233)),
@@ -128,6 +128,19 @@ void main() {
         ),
       );
     }
+  });
+
+  test('measures a text in the style that is asked for', () {
+    final font = _font();
+    expect(const CharWidthRequest('m').styleIn(font), font.toTextStyle());
+    expect(
+      const CharWidthRequest('m', .bold).styleIn(font),
+      font.toTextStyle(isBold: true),
+    );
+    expect(
+      const CharWidthRequest('m', .italic).styleIn(font),
+      font.toTextStyle(isItalic: true),
+    );
   });
 
   test('a list with something wrong in it counts as empty, as in CSS', () {

@@ -31,23 +31,36 @@ Future<void> main() async {
     packages.putIfAbsent('packages/$package', () => []).add(path.join('/'));
   }
 
+  Future<Map<String, List<String>>> runTests(String package) async {
+    final output = await _run(_testCommandOf(package), [
+      'test',
+      '--reporter=json',
+      ...packages[package]!,
+    ], directory: package);
+    // `flutter test` names the whole path of a file, `dart test` the given one.
+    final start = '${Directory.current.path}/$package/';
+    return readPassedTests(const LineSplitter().convert(output)).map(
+      (file, names) => MapEntry(
+        '$package/${file.startsWith(start) ? file.substring(start.length) : file}',
+        names,
+      ),
+    );
+  }
+
+  // Those with `flutter` come after the others, see `tools/check.dart`.
   final (upstream, reports) = await (
     _run('node', ['parity/upstream_tests.mjs', ...ports.keys]),
-    Future.wait([
-      for (final MapEntry(key: package, value: files) in packages.entries)
-        _run('dart', [
-          'test',
-          '--reporter=json',
-          ...files,
-        ], directory: package).then(
-          (output) =>
-              readPassedTests(const LineSplitter().convert(output))
-                  .map((file, names) => MapEntry('$package/$file', names)),
-        ),
-    ]),
+    [
+      for (final package in packages.keys)
+        if (_testCommandOf(package) == 'dart') runTests(package),
+    ].wait,
   ).wait;
   final registered = jsonDecode(upstream) as Map<String, Object?>;
-  final passed = {for (final report in reports) ...report};
+  final passed = {
+    for (final report in reports) ...report,
+    for (final package in packages.keys)
+      if (_testCommandOf(package) == 'flutter') ...await runTests(package),
+  };
 
   final problems = <String>[];
   // `tools/check_port.dart` reports what is wrong with the rows.
@@ -73,6 +86,12 @@ Future<void> main() async {
     'All $total tests of ${ports.length} upstream files are ported or excused.',
   );
 }
+
+/// The tests of a package that depends on Flutter need its engine.
+String _testCommandOf(String package) =>
+    File('$package/pubspec.yaml').readAsStringSync().contains('sdk: flutter')
+    ? 'flutter'
+    : 'dart';
 
 Future<String> _run(
   String executable,

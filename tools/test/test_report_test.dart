@@ -8,6 +8,20 @@ void main() {
   setUp(() => directory = Directory('.dart_tool').createTempSync('report'));
   tearDown(() => directory.deleteSync(recursive: true));
 
+  test('finds the files in which a test failed', () {
+    expect(
+      readFailedFiles([
+        'Waiting for another flutter command to release the startup lock...',
+        for (final (id, result) in ['success', 'failure', 'error'].indexed) ...[
+          '{"type":"suite","suite":{"id":$id,"path":"$id.dart"}}',
+          '{"type":"testStart","test":{"id":1$id,"suiteID":$id}}',
+          '{"type":"testDone","testID":1$id,"result":"$result"}',
+        ],
+      ]),
+      {'1.dart', '2.dart'},
+    );
+  });
+
   test('reads the tests that passed from a real report', () {
     final file = File('${directory.path}/some_test.dart')
       ..writeAsStringSync('''
