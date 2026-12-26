@@ -164,7 +164,7 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 
 /// Inputs that once differed and that chance finds too seldom. Each comparison has
 /// them, behind the others.
-const List<Map<String, Object?>> knownViewInputs = [
+final List<Map<String, Object?>> knownViewInputs = [
   // A line is wrapped between a letter and its accent.
   {
     'text': ' =>(); Tiếnge\u0301 │ ',
@@ -308,7 +308,60 @@ const List<Map<String, Object?>> knownViewInputs = [
     ],
     'points': <Object?>[],
   },
+  for (final lineHeight in const [19, 26, 34])
+    for (final hasFocus in const [true, false])
+      _createEdgeInput(lineHeight, hasFocus: hasFocus),
 ];
+
+/// The mouse in the rows of pixels where one line ends and the next begins, and
+/// where the last one ends, beside cursors in the first and in the last line. A
+/// random place is seldom there.
+Map<String, Object?> _createEdgeInput(
+  int lineHeight, {
+  required bool hasFocus,
+}) => {
+  'text': 'fi Việt\n\tone\nab',
+  'width': 500,
+  'height': 200,
+  'theme': 'vs',
+  'colors': {
+    for (final kind in const ['', '.primary', '.secondary'])
+      for (final part in const ['foreground', 'background'])
+        '${kind.isEmpty ? 'editorCursor' : 'editorMultiCursor'}$kind.$part':
+            '#ff00ff',
+  },
+  'options': {
+    'fontFamily': 'JetBrains Mono',
+    'fontSize': 15,
+    'lineHeight': lineHeight,
+    'cursorWidth': 2,
+  },
+  'steps': [
+    {'focus': hasFocus},
+    {
+      'select': [
+        [1, 1, 1, 1],
+        [3, 1, 3, 1],
+        [3, 3, 3, 3],
+      ],
+    },
+    {
+      'select': [
+        [2, 1, 2, 1],
+        [3, 2, 3, 2],
+      ],
+    },
+    {
+      'options': {'cursorStyle': 'block'},
+    },
+  ],
+  'places': <Object?>[],
+  'points': [
+    for (final line in const [1, 2, 3])
+      for (final y in const [-1, 0, 1])
+        for (var x = 60; x < 130; x += 3) [x, line * lineHeight + y],
+  ],
+};
 
 /// One editor with what happens to it, as JSON.
 Map<String, Object?> createViewInput(Rng rng) {

@@ -231,13 +231,20 @@ LinesLayout.prototype.changeLineHeights = function (callback) {
 
 // VS Code counts the last line as high as the others. In the row of pixels at the end
 // of one that a decoration makes higher it finds the end of the line, the port what
-// is above the mouse.
+// is above the mouse. The browser is then asked in the middle of the line, where a
+// cursor can lie that does not take the mouse here.
 const caretHits = MouseTargetFactory as unknown as { _doHitTestWithCaretRangeFromPoint(context: any, request: any): unknown };
 const hitCaret = caretHits._doHitTestWithCaretRangeFromPoint;
 caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 	const line = context.getLineNumberAtVerticalOffset(request.mouseVerticalOffset);
 	const lineHeight = context._context.viewLayout.getLineHeightForLineNumber(line);
-	return hitCaret.call(this, Object.create(context, { lineHeight: { value: lineHeight } }), request);
+	const cursors = [...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')];
+	cursors.forEach(cursor => cursor.style.pointerEvents = 'none');
+	try {
+		return hitCaret.call(this, Object.create(context, { lineHeight: { value: lineHeight } }), request);
+	} finally {
+		cursors.forEach(cursor => cursor.style.pointerEvents = '');
+	}
 };
 
 // Beside the element of a cursor VS Code takes the two pixels at its left side, from
