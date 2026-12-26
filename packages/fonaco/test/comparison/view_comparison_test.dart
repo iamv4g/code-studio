@@ -126,15 +126,15 @@ Future<_Json> _answerLike(
   WidgetTester tester,
   _Json input,
 ) async {
-  final first = await _answer(tester, input, upstream, _Besides());
-  if (_inexactness == 0) {
-    return first;
-  }
+  _Json? first;
   var chosen = <double>[];
   for (var tries = 0; tries < 64; tries++) {
     final besides = _Besides(chosen);
     final answer = await _answer(tester, input, upstream, besides);
-    final step = _findStepThatDiffers(upstream, answer);
+    first ??= answer;
+    final step = _inexactness == 0
+        ? null
+        : _findStepThatDiffers(upstream, answer);
     if (step == null) {
       return answer;
     }
@@ -150,7 +150,7 @@ Future<_Json> _answerLike(
     }
     chosen.last = chosen.last == 0 ? -_inexactness : _inexactness;
   }
-  return first;
+  return first!;
 }
 
 Future<_Json> _answer(
