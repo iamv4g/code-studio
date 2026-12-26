@@ -362,11 +362,21 @@ class EditorView(
   }
 
   void _paintBackground(Canvas canvas, Size size) {
-    if (_context.theme.getColor(kEditorBackground)?.toUi()
-        case final background?) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = background);
+    final background = _context.theme.getColor(kEditorBackground)?.toUi();
+    void fill() {
+      if (background != null) {
+        canvas.drawRect(Offset.zero & size, Paint()..color = background);
+      }
     }
-    _clipToContent(canvas, () => _paintParts(_backgroundParts, canvas, size));
+
+    fill();
+    _clipToContent(canvas, () {
+      if (background != null && background.a < 1) {
+        // As in the margin, whose color lies on that of the editor
+        fill();
+      }
+      _paintParts(_backgroundParts, canvas, size);
+    });
   }
 
   void _paintMargin(Canvas canvas, Size size) {

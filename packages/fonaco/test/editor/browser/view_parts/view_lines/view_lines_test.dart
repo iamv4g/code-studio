@@ -8,7 +8,9 @@ import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
 import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
@@ -196,6 +198,137 @@ void main() {
       );
       expect(leftOf(1, 4), right);
       expect(picture.inkIn(_row(0))!.right, inInclusiveRange(right - 4, right));
+    });
+
+    test('makes a line with the options of the editor', () {
+      RenderLineInput inputOf(
+        int lineNumber, {
+        EditorOptions? options,
+        Map<String, double> widths = const {},
+      }) {
+        final own = TestEditor(
+          '    ${'x' * 40}\ny',
+          options: EditorOptions(
+            wordWrap: .on,
+            wrappingIndent: .same,
+            minimap: const EditorMinimapOptions(enabled: false),
+          ).updatedWith(options ?? EditorOptions()),
+          readWidths: (font, requests) => [
+            for (final (i, width) in readCharWidths(font, requests).indexed)
+              widths[requests[i].text] ?? width,
+          ],
+          hasOnlyLines: true,
+        )..prepare();
+        final result = own.lines.getLineInput(lineNumber)!;
+        own.dispose();
+        return result;
+      }
+
+      editor = TestEditor('', hasOnlyLines: true);
+      final first = inputOf(1);
+      expect(first.fauxIndentLength, 0);
+      expect(first.startVisibleColumn, 0);
+      expect(first.continuesWithWrappedLine, isTrue);
+      final second = inputOf(2);
+      expect(second.fauxIndentLength, 4);
+      expect(second.startVisibleColumn, first.lineContent.length);
+      expect(second.lineContent, startsWith('    x'));
+
+      expect(first.verticalScrollbarSize, 14);
+      expect(
+        inputOf(
+          1,
+          options: EditorOptions(
+            scrollbar: const EditorScrollbarOptions(verticalScrollbarSize: 9),
+          ),
+        ).verticalScrollbarSize,
+        9,
+      );
+      expect(first.renderControlCharacters, isTrue);
+      expect(
+        inputOf(
+          1,
+          options: EditorOptions(renderControlCharacters: false),
+        ).renderControlCharacters,
+        isFalse,
+      );
+      expect(first.canUseHalfwidthRightwardsArrow, isTrue);
+      expect(
+        inputOf(1, widths: const {'\uFFEB': 20}).canUseHalfwidthRightwardsArrow,
+        isFalse,
+      );
+      // The sign for a space is that whose width is nearer to it.
+      final dot = inputOf(1, widths: const {'\u00B7': 11, '\u2E31': 15});
+      expect((dot.renderSpaceCharCode, dot.renderSpaceWidth), (0xB7, 11));
+      final separator = inputOf(1, widths: const {'\u00B7': 9, '\u2E31': 13});
+      expect(
+        (separator.renderSpaceCharCode, separator.renderSpaceWidth),
+        (0x2E31, 13),
+      );
+    });
+
+    test('has no box without a width where the direction changes', () {
+      // Behind the text from right to left is a bracket that has no partner.
+      editor = TestEditor('x \u05E9\u05DC\u05D5\u05DD) y', hasOnlyLines: true);
+      editor.prepare();
+      List<HorizontalRange> rangesOf(int startColumn, int endColumn) => editor
+          .lines
+          .linesVisibleRangesForRange(
+            Range(1, startColumn, 1, endColumn),
+            includesNewLines: false,
+          )
+          .single
+          .ranges;
+      // The first of these letters is the one at the right.
+      expect(rangesOf(3, 4), const [HorizontalRange(60, 12)]);
+      expect(rangesOf(4, 7), const [HorizontalRange(24, 36)]);
+      expect(rangesOf(3, 7), const [HorizontalRange(24, 48)]);
+      expect(rangesOf(4, 4), const [HorizontalRange(60, 0)]);
+      expect(rangesOf(1, 5), const [
+        HorizontalRange(0, 24),
+        HorizontalRange(48, 24),
+      ]);
+    });
+
+    test('has no place left of the view', () {
+      editor = TestEditor(
+        'x' * 26,
+        options: EditorOptions(
+          wordWrap: .on,
+          minimap: const EditorMinimapOptions(enabled: false),
+        ),
+        styleOfDecoration: (_) => const PartStyle(emptyWidth: 300),
+        hasOnlyLines: true,
+      );
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(1, 1, 1, 1),
+          options: ModelDecorationOptions(
+            description: 'test',
+            textDirection: .rtl,
+            beforeContentClassName: 'wide',
+          ),
+        ),
+      ]);
+      editor.prepare();
+      // The view is as wide as the text, which begins left of the room that is
+      // kept for the scrollbar.
+      expect(editor.layout.scrollWidth, editor.lines.getLineWidth(1));
+      expect(leftOf(1, 1), 0);
+      expect(leftOf(1, 2), 0);
+      expect(leftOf(1, 3), 10);
+      expect(
+        editor.lines
+            .linesVisibleRangesForRange(
+              const Range(1, 1, 1, 3),
+              includesNewLines: false,
+            )
+            .single
+            .ranges
+            .single
+            .left,
+        0,
+      );
     });
 
     test('knows whether an event concerns the lines in view', () {

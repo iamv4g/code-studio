@@ -125,6 +125,20 @@ void main() {
       expect(columns.last, lessThan(contentLeft() + 12));
     });
 
+    test('has no seam at the margin when something shines through', () async {
+      create('');
+      editor.setTheme(
+        DefaultColorTheme(colorRegistry, .dark, const {
+          'editor.background': '#10203080',
+        }),
+      );
+      final picture = await editor.draw();
+      final color = picture.colorAt(contentLeft(), 100);
+      expect(picture.colorAt(contentLeft() - 1, 100), color);
+      // Twice the color that lets half of it through
+      expect(color.a, closeTo(0.75, 0.01));
+    });
+
     test('draws nothing of the text over the margin', () async {
       create('x' * 100, options: EditorOptions(lineNumbers: .off));
       editor.view.render();

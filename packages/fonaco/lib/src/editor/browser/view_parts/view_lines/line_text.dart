@@ -465,7 +465,8 @@ class LineText._(
     final extents = joinExtents([
       if (from.inGap case final inGap?) _slice(from.offset, inGap),
       for (final TextBox(:left, :right) in boxes)
-        (left: start + left, width: right - left),
+        // It gives one without a width where the direction changes.
+        if (left < right) (left: start + left, width: right - left),
       if (to.inGap case final end? when end != 0) _slice(to.offset, 0, end),
     ]);
     // A part of a joined character has no box.
