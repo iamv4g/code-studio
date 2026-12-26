@@ -50,6 +50,12 @@ const _kLeast = 256;
 /// What there is at most.
 const _kMost = 2048;
 
+/// How long a change to an earlier state can be on its way, in milliseconds.
+const _kLongestWay = 1000;
+
+int _elapsedMilliseconds() => _clock.elapsedMilliseconds;
+final _clock = Stopwatch()..start();
+
 /// [state], and where it is in the text.
 class const _Piece(
   final TextInputState state, {
@@ -72,6 +78,9 @@ class EditContext(
 
   /// Gives the system a new state in place of the one that it has.
   required final void Function(TextInputState state) _send,
+
+  /// The time in milliseconds, from any start.
+  final int Function() _now = _elapsedMilliseconds,
 }) {
   /// What the system has now, or null if that is not known.
   _Piece? _piece;
@@ -79,7 +88,7 @@ class EditContext(
   /// What the system may have, the newest at the end: its changes to a state before
   /// the last one can still be on their way. A change to the last one tells that it
   /// has none before that any more.
-  final List<TextInputState> _states = [];
+  final List<({TextInputState state, int time})> _states = [];
 
   /// Called when nothing is left of what the system knew: it has a new connection
   /// or none.
@@ -101,14 +110,15 @@ class EditContext(
   /// Does what the system did. Afterwards the system has what became of it, which
   /// can be something else: a second bracket, or nothing in a read-only editor.
   void apply(TextInputChange change) {
-    if (_isHomeOrEnd(change)) {
+    final piece = _piece;
+    final deletion = _findDeletion(change);
+    final typed = deletion == null ? _findTyped(change) : null;
+    if (_isHomeOrEnd(change, typed?.change)) {
       _piece = null;
       update();
       return;
     }
-    final corrected = _correct(change);
-    final piece = _piece;
-    final typed = _findTyped(corrected);
+    final corrected = deletion ?? change;
     if (piece != null &&
         change.oldText == piece.state.text &&
         (typed == null || typed.state == piece.state) &&
@@ -135,6 +145,15 @@ class EditContext(
       // The text or the cursor has changed since. What was typed is typed where
       // the cursor is now, but no other place is hit.
       _piece = null;
+      _remember((
+        text: corrected.oldText.replaceRange(
+          corrected.start,
+          corrected.end,
+          corrected.text,
+        ),
+        selectionStart: corrected.selectionStart,
+        selectionEnd: corrected.selectionEnd,
+      ));
       if (typed != null) {
         _delegate.type(typed.change.text);
       } else if (change.oldText != piece?.state.text &&
@@ -155,40 +174,63 @@ class EditContext(
           change.start <= piece.state.selectionStart &&
           piece.state.selectionEnd <= change.end;
 
-  /// Whether the engine for Linux has moved the cursor itself, for Home or End that
-  /// nobody wanted. It tells the whole text as if it were typed. The editor has its
-  /// own commands for these keys.
+  /// Whether the engine for Linux has moved the cursor itself, for a Home or End
+  /// that no command took. It tells that as if the whole text were typed in the
+  /// place of the selection. [typed] is what was typed, if it can be that.
   ///
-  /// To type the text of a line at its begin looks the same as End there, and is less
-  /// likely.
-  static bool _isHomeOrEnd(TextInputChange change) =>
-      operatingSystem == .linux &&
-      change.text.isNotEmpty &&
-      change.text == change.oldText &&
-      (change.start == 0 || !change._endsAt(change.start + change.text.length));
+  /// At the begin of the text both look the same, and then it is typing. Only over
+  /// a selection nobody types several letters that are the same.
+  bool _isHomeOrEnd(TextInputChange change, TextInputChange? typed) {
+    final piece = _piece;
+    if (operatingSystem != .linux ||
+        piece == null ||
+        change.oldText != piece.state.text) {
+      return false;
+    }
+    final (text: oldText, :selectionStart, :selectionEnd) = piece.state;
+    if (change.isMove) {
+      return oldText.length > 1 &&
+          selectionStart == 0 &&
+          selectionEnd == oldText.length;
+    }
+    final TextInputChange(:start, :end, :text) = change;
+    return typed == null &&
+        selectionStart <= start &&
+        end <= selectionEnd &&
+        oldText.substring(selectionStart, start) +
+                text +
+                oldText.substring(end, selectionEnd) ==
+            oldText;
+  }
 
-  /// [change] as the system has made it.
+  /// The deletion that [change] stands for, or null.
   ///
   /// On Linux an input method can delete characters around the cursor. The engine
   /// does not name them, and tells the whole new text as if it were typed at the
-  /// begin or at the cursor. The cursor is not behind this text then.
-  static TextInputChange _correct(TextInputChange change) {
-    final TextInputChange(:oldText, :start, :end, :text, :selectionEnd) =
+  /// begin of the old one. Where the cursor was at the begin, that is typing.
+  TextInputChange? _findDeletion(TextInputChange change) {
+    final TextInputChange(:oldText, :start, :end, :text, selectionEnd: cursor) =
         change;
+    final deletedEnd = cursor + oldText.length - text.length;
     if (operatingSystem != .linux ||
-        text.isEmpty ||
-        text.length >= oldText.length ||
-        selectionEnd > text.length ||
-        change._endsAt(start + text.length) ||
-        !oldText.startsWith(text.substring(0, selectionEnd)) ||
-        !oldText.endsWith(text.substring(selectionEnd))) {
-      return change;
+        start != 0 ||
+        end != 0 ||
+        deletedEnd <= cursor ||
+        cursor > text.length ||
+        oldText.replaceRange(cursor, deletedEnd, '') != text) {
+      return null;
     }
-    return change._of(
-      selectionEnd,
-      selectionEnd + oldText.length - text.length,
-      '',
-    );
+    for (final (:state, time: _) in _states.reversed) {
+      if (state.text == oldText) {
+        if (state.selectionEnd < cursor ||
+            // Only the cursor has moved.
+            change.isMove && state.selectionEnd == 0) {
+          return null;
+        }
+        break;
+      }
+    }
+    return change._of(cursor, deletedEnd, '');
   }
 
   /// [change] if it puts a text in the place of the selection, as typing does, and
@@ -197,7 +239,11 @@ class EditContext(
   ({TextInputState state, TextInputChange change})? _findTyped(
     TextInputChange change,
   ) {
-    for (final state in _states.reversed) {
+    final now = _now();
+    for (final (:state, :time) in _states.reversed) {
+      if (state != _piece?.state && now - time > _kLongestWay) {
+        break;
+      }
       if (change.isMove &&
           (state != _piece?.state || (_piece?.isShortened ?? true))) {
         // It may be no more than that. A letter over the same letter is lost when it
@@ -225,14 +271,14 @@ class EditContext(
     final (text: oldText, :selectionStart, :selectionEnd) = state;
     final TextInputChange(:start, :end) = change;
     if (oldText != change.oldText ||
-        start < selectionStart ||
-        selectionEnd < end) {
+        !change.isMove && (start < selectionStart || selectionEnd < end)) {
       return null;
     }
-    final text =
-        oldText.substring(selectionStart, start) +
-        change.text +
-        oldText.substring(end, selectionEnd);
+    final text = change.isMove
+        ? oldText.substring(selectionStart, selectionEnd)
+        : oldText.substring(selectionStart, start) +
+              change.text +
+              oldText.substring(end, selectionEnd);
     return text.isNotEmpty && change._endsAt(selectionStart + text.length)
         ? change._of(selectionStart, selectionEnd, text)
         : null;
@@ -242,7 +288,7 @@ class EditContext(
     if (_states.length == 8) {
       _states.removeAt(0);
     }
-    _states.add(state);
+    _states.add((state: state, time: _now()));
   }
 
   void _type(TextInputState state, TextInputChange change) {
