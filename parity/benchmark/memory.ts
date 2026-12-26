@@ -1,0 +1,142 @@
+import { IDisposable } from '../../upstream/src/vs/base/common/lifecycle.js';
+import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
+import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
+import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
+import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
+import { PieceTreeTextBufferBuilder } from '../../upstream/src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBufferBuilder.js';
+import { ModelDecorationOptions, TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { createCodeModel, Editor, readView, Tokenizer } from './editor.js';
+import { check, keep } from './measure.js';
+
+/** Collects all garbage and returns the bytes that are still in use. */
+function collect(): number {
+	(globalThis as unknown as { gc(): void }).gc();
+	const { heapUsed, external } = process.memoryUsage();
+	return heapUsed + external;
+}
+
+/** Waits until the heap does not get smaller any more, as `memory.dart`. */
+async function settle(): Promise<number> {
+	let last = collect();
+	for (let same = 0; same < 4;) {
+		await new Promise(resolve => setTimeout(resolve, 400));
+		const now = collect();
+		same = now < last - 20000 ? 0 : same + 1;
+		last = now;
+	}
+	return last;
+}
+
+/** Ten lines with two functions of brackets inside each other. */
+const block = (i: number, comment: string) => [
+	`/** ${comment} ${i}. */`,
+	`function f${i}(a, b) {`,
+	`    if (a[0] > ${i}) {`,
+	`        const value${i} = compute(${i * 7919 % 10007}, "text");`,
+	`        call({ x: [1, value${i}], y: b }, 3); // ${comment}`,
+	'',
+	`        return value${i} * 2;`,
+	'    }',
+	'    return b(a);',
+	'}',
+];
+
+/** Gives the text in parts of about 64 KB, as a file is read. */
+function open(lines: number, comment: string): TextModel {
+	const builder = new PieceTreeTextBufferBuilder();
+	let part = '';
+	// Through a buffer: otherwise V8 keeps the parts of which it is made.
+	const accept = () => {
+		builder.acceptChunk(Buffer.from(part).toString());
+		part = '';
+	};
+	for (let i = 0; i < lines; i += 10) {
+		part += (i > 0 ? '\n' : '') + block(i, comment).join('\n');
+		if (part.length > 65536) {
+			accept();
+		}
+	}
+	accept();
+	return createCodeModel(builder.finish());
+}
+
+const options = ModelDecorationOptions.register({ description: 'match', className: 'match' });
+
+/** What a user does, and the model that it needs. */
+class Work {
+	private tokenizer: Tokenizer | null = null;
+	private registration: IDisposable | null = null;
+	private model: TextModel | null = null;
+	private editor: Editor | null = null;
+	private ids: string[] = [];
+	readonly results = new Map<string, unknown>();
+
+	constructor(private readonly lines: number, private readonly comment: string) { }
+
+	readonly steps: [string, () => void][] = [
+		['opened, with the start shown', () => {
+			this.tokenizer = new Tokenizer();
+			this.registration = TokenizationRegistry.register('code', this.tokenizer);
+			this.model = open(this.lines, this.comment);
+			keep(readView(this.model, new Position(1, 1), true));
+		}],
+		['all lines have tokens', () => {
+			this.model!.tokenization.forceTokenization(this.lines);
+			this.tokenizer!.store.backgroundTokenizationFinished();
+			keep(readView(this.model!, new Position(1, 1), true));
+		}],
+		['10000 decorations', () => {
+			const count = Math.min(10000, this.lines);
+			const step = Math.floor(this.lines / count);
+			this.ids = this.model!.deltaDecorations(this.ids, Array.from({ length: count }, (_, i) => ({ range: new Range(1 + i * step, 1, 1 + i * step, 5), options })));
+			this.results.set('decorations', this.ids.length);
+		}],
+		['without them again', () => { this.ids = this.model!.deltaDecorations(this.ids, []); }],
+		['14000 keys in 1000 places', () => {
+			const editor = this.editor = new Editor(this.model!);
+			const places = Math.min(1000, Math.floor(this.lines / 10));
+			for (let i = 0; i < places; i++) {
+				editor.select(Selection.fromPositions(new Position(1 + i * Math.floor(this.lines / places), 1)));
+				for (const key of 'let x = f(1);\n') {
+					editor.type(key);
+				}
+			}
+			keep(editor.show());
+		}],
+		['closed', () => {
+			const model = this.model!;
+			let tokens = 0;
+			for (let line = 1; line <= model.getLineCount(); line++) {
+				tokens += model.tokenization.getLineTokens(line).getCount();
+			}
+			this.results.set('lines', model.getLineCount());
+			this.results.set('characters', model.getValueLength());
+			this.results.set('tokens', tokens);
+			this.results.set('brackets', model.bracketPairs.getBracketPairsInRange(model.getFullModelRange()).toArray().length);
+			this.editor!.cursors.dispose();
+			model.dispose();
+			this.registration!.dispose();
+			this.editor = this.model = this.registration = this.tokenizer = null;
+		}],
+	];
+}
+
+async function measure(lines: number, comment: string, silent = false): Promise<void> {
+	const before = await settle();
+	const work = new Work(lines, comment);
+	for (const [label, step] of work.steps) {
+		step();
+		if (silent) {
+			continue;
+		}
+		const bytes = label === 'closed' ? await settle() : collect();
+		console.log(`${label}\t${bytes - before}`);
+	}
+	if (!silent) {
+		work.results.forEach((result, name) => check(name, result));
+	}
+}
+
+const [lines, comment] = process.argv.slice(2);
+await measure(1000, comment, true);
+await measure(Number(lines), comment);

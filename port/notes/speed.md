@@ -87,6 +87,30 @@ Not about the speed of the port: a fault in a red-black tree often makes a circl
 - **A file in which only the indentation changed, on the web:** the default diff takes 1.5 times as long as the wasm, 84 ms instead of 56 for 5000 lines, and ahead of time 1.2 times. Upstream's own `advanced` takes 183 ms. `legacy` takes 1.14 times as long as upstream there, 2 ms, and 1.21 times for one line of 13000 characters.
 - **`LcsDiff` with sequences that have little in common, on the web:** 1.2 times as long as upstream, 92 ms instead of 75 for 4000 characters of which each one was a candidate for a change. `legacy` gets there with some thousand lines that are all different. In a second measurement on another Mac it took 0.95 times as long. In all other rows it is faster.
 
+## Memory
+
+`dart run parity/bin/memory.dart` opens a file in upstream and in the port, does the same work in both, and prints the megabytes in use after a full collection, without those from before. Each file has a process of its own. It takes about a minute.
+
+- **It depends little on the load of the machine.** Two runs differed by 1 to 3% in the files from 100000 lines on. The rows of 1000 lines are less exact.
+- **The VM is asked in a program that is not compiled ahead of time,** because only such a one answers. The process of one that is compiled ahead of time grew by 26 and 31 MB for each further model of 100000 lines with its tokens, and with the JIT by 27 and 29 MB, so that the objects take the same room in both.
+- **Above 5 million characters a model has no colors for its brackets,** in upstream too. The file of 10 MB is without them.
+- It does not cover the view, the memory for graphics and what runs while nothing happens.
+
+On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
+
+| | Upstream, Node | Port, VM | Port, web | VM | Web |
+|---|---:|---:|---:|---:|---:|
+| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 19.7 | 23.4 | 0.72 | 0.85 |
+| 100000 lines, 3 MB: all lines have tokens | 45.7 | 32.7 | 55.1 | 0.71 | 1.21 |
+| 100000 lines, 3 MB: 10000 decorations | 48.1 | 35.8 | 60.0 | 0.74 | 1.25 |
+| 100000 lines, 3 MB: 14000 keys in 1000 places | 50.5 | 37.2 | 61.4 | 0.74 | 1.22 |
+| 100000 lines with Vietnamese: all lines have tokens | 48.4 | 35.3 | 57.7 | 0.73 | 1.19 |
+| 250000 lines, 10 MB: opened, with the start shown | 12.5 | 11.0 | 11.4 | 0.88 | 0.91 |
+| 250000 lines, 10 MB: all lines have tokens | 54.9 | 41.9 | 85.6 | 0.76 | 1.56 |
+| 250000 lines, 10 MB: 14000 keys in 1000 places | 58.3 | 46.3 | 89.2 | 0.79 | 1.53 |
+
+**Open: on the web the port takes more than upstream** as soon as all lines have their tokens. The cause is not known yet. In the file of 10 MB, which has no brackets, the tokens and what comes with them take 74 MB, and in upstream 42.
+
 ## Measurements
 
 2026-12-25, `506afdf`, Apple M1 Pro with 8 cores and 32 GB, macOS, 3 runs in turn, load 2.2 to 3.2, unless a table says otherwise. The load is the average of one minute. Nanoseconds for each operation; the last two columns are the port divided by upstream. All tables are from one session, one benchmark after the other, but for "Whole actions", "Brackets", "Brackets and guides of a text model" and "Cursors": they were measured again on the same day; the last two say when. "Brackets" is from after the work on the first tree of brackets, load 2.4 to 5.2. Before it, to open 100000 lines took 1.33 times as long as upstream ahead of time and 1.53 times on the web, and to get all its tokens and brackets 1.20 and 1.23. "Whole actions" was measured once more on that day, with `1c8368d` for "before" and with the walk through the tree of brackets that needs less work, load 2.5 to 7.0.
