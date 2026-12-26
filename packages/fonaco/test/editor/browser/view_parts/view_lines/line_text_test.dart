@@ -20,6 +20,11 @@ const _kRed = Color(0xFFFF0000);
 const _kGreen = Color(0xFF00FF00);
 const _kBlue = Color(0xFF0000FF);
 
+/// By how much a character that is drawn can be wider or less wide than in the
+/// font. On Linux the engine scales a font by a rounded factor, and one of 12
+/// pixels takes 11.99998. A place that is computed has no such error.
+const _kErrorOfCharacter = 1e-4;
+
 /// Tokens whose class is `mtk` with the number behind each end.
 class _Tokens(final List<(int, int)> _tokens) implements IViewLineTokens {
   @override
@@ -851,7 +856,7 @@ void main() {
     expect(line.laidOut, [0, 1]);
     expect(line.isWidthKnown, false);
     // Nor is what was only measured kept.
-    expect(line.width, closeTo(24000, 1e-2));
+    expect(line.width, closeTo(24000, 2000 * _kErrorOfCharacter));
     expect(line.laidOut, [0, 1]);
     expect(line.isWidthKnown, true);
     for (var i = 2; i < 5; i++) {
@@ -862,19 +867,20 @@ void main() {
     // Of two pieces too, but what is one piece is drawn anyway.
     final two = typeset(inputOf('x' * 500), hasOtherFonts: true);
     await drawLine(two, 100);
-    expect(two.width, closeTo(6000, 1e-2));
+    expect(two.width, closeTo(6000, 500 * _kErrorOfCharacter));
     expect(two.laidOut, [0]);
     final one = typeset(inputOf('abc'), hasOtherFonts: true);
     expect(one.width, closeTo(36, 1e-2));
     expect(one.laidOut, [0]);
 
     // It keeps what is as far away as the view is wide.
-    line.release(from: 5200, to: 5600);
+    final second = line.getLeft(401);
+    line.release(from: second + 400, to: second + 800);
     expect(line.laidOut, [0, 1]);
     line.getLeft(1999);
-    line.release(from: 5201, to: 5600);
+    line.release(from: second + 401, to: second + 800);
     expect(line.laidOut, [1]);
-    expect(line.width, closeTo(24000, 1e-2));
+    expect(line.width, closeTo(24000, 2000 * _kErrorOfCharacter));
     expect(line.laidOut, [1]);
 
     line = typeset(inputOf(text));
@@ -1109,7 +1115,7 @@ void main() {
     final line = typeset(inputOf('x' * 700, limit: 600));
     final label = paragraphOf('Show more (100 chars)');
     final width = label.maxIntrinsicWidth;
-    expect(width, 21 * 12);
+    expect(width, closeTo(21 * 12, 21 * _kErrorOfCharacter));
 
     /// Draws from 7190 to [to] of the line, whose characters stand on 35.
     Future<Uint32List> drawUntil(double to) async {
@@ -1135,12 +1141,13 @@ void main() {
       ],
       [0, red, green],
     );
-    expect(
-      [
-        for (final x in [270, 271, 272]) at(x, 30),
-      ],
-      [green, red, 0],
-    );
+    // This edge is where the text ends, which on Linux is a 3000th of a pixel
+    // before it: too little to be seen.
+    for (final (x, color) in [(270, green), (271, red), (272, 0)]) {
+      for (final shift in [0, 8, 16, 24]) {
+        expect(at(x, 30) >> shift & 0xFF, closeTo(color >> shift & 0xFF, 5));
+      }
+    }
     final rows = [
       for (var y = 0; y < 60; y++)
         if (at(140, y) == red) y,
@@ -1213,7 +1220,7 @@ void main() {
     final line = typeset(inputOf('x' * 1000), hasOtherFonts: true);
     final (:left, :width) = line.getExtents(1, 901).single;
     expect(left, 0);
-    expect(width, closeTo(10800, 1e-2));
+    expect(width, closeTo(10800, 900 * _kErrorOfCharacter));
   });
 
   test('has nothing behind the limit of a line from right to left', () {

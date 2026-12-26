@@ -446,6 +446,53 @@ void main() {
       expect(editor.layout.scrollWidth, widest);
     });
 
+    // On Linux the engine scales a font by a rounded factor, so that a character
+    // is a little wider or less wide than in the font. These sizes do the same.
+    // The engine takes a size that it has already seen for one so close to it, so
+    // that no other test here may use 15 or 25.
+    for (final (size, width) in [(15.0001, 9), (24.9999, 15)]) {
+      // The places of the second cannot be computed, so that it is measured.
+      for (final character in ['x', '\u1EC7']) {
+        test('is a whole number of $character with a font of $size', () {
+          editor = TestEditor(
+            character * 100,
+            hasOnlyLines: true,
+            options: EditorOptions(fontSize: size, scrollBeyondLastColumn: 0),
+          );
+          editor.prepare();
+          final EditorLayoutInfo(:verticalScrollbarWidth) = editor
+              .configuration
+              .options
+              .get(.layoutInfo);
+          expect(
+            editor.layout.scrollWidth,
+            100 * width + verticalScrollbarWidth,
+          );
+        });
+      }
+
+      test('has room for as many characters with a font of $size', () {
+        for (var total = 500; total < 530; total++) {
+          editor = TestEditor(
+            'x' * 200,
+            hasOnlyLines: true,
+            width: total.toDouble(),
+            options: EditorOptions(fontSize: size, wordWrap: .on),
+          );
+          final EditorLayoutInfo(:contentWidth, :verticalScrollbarWidth) =
+              editor.configuration.options.get(.layoutInfo);
+          expect(
+            editor.viewModel.getLineMaxColumn(1) - 1,
+            (contentWidth - verticalScrollbarWidth - 2) ~/ width,
+            reason: '$total',
+          );
+          if (total < 529) {
+            editor.dispose();
+          }
+        }
+      });
+    }
+
     test('is found again with another layout, and in another text', () {
       editor = TestEditor(
         _numbered(100, (i) => i == 90 ? 'x' * 80 : ''),

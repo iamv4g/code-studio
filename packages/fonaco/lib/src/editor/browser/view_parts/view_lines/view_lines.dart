@@ -328,7 +328,9 @@ class ViewLines(
   }
 
   void _ensureMaxLineWidth(double width) {
-    final rounded = width.ceilToDouble();
+    // On Linux the engine makes a text of 900 pixels 900.006 wide. That is not a
+    // reason to scroll in a view of 900.
+    final rounded = (width - 0.05).ceilToDouble();
     final widest = math.max(rounded, _maxLineWidth ?? rounded);
     if (widest != _maxLineWidth) {
       _layout.maxLineWidth = _maxLineWidth = widest;
