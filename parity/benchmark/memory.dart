@@ -11,13 +11,14 @@ import 'heap_vm.dart' if (dart.library.js_interop) 'heap_web.dart';
 import 'measure.dart';
 
 /// The same work as in `memory.ts`: the bytes that a text model holds after what
-/// a user does. The arguments are the number of lines and the text of the
-/// comments. `parity/bin/memory.dart` starts one process for each model.
+/// a user does. The arguments are the number of lines, the text of the comments
+/// and how many such models are open at once. `parity/bin/memory.dart` starts a
+/// process for each file.
 Future<void> main(List<String> arguments) async {
-  final [lines, comment] = arguments;
+  final [lines, comment, models] = arguments;
   // The VM counts the code too, which is compiled when it runs first.
-  await _measure(1000, comment, silent: true);
-  await _measure(int.parse(lines), comment);
+  await _measure(1000, comment, 1, silent: true);
+  await _measure(int.parse(lines), comment, int.parse(models));
   await close();
 }
 
@@ -54,7 +55,7 @@ TextModel _open(int lines, String comment) {
   final part = StringBuffer();
   for (var i = 0; i < lines; i += 10) {
     if (i > 0) part.write('\n');
-    part.write(_block(i, comment).join('\n'));
+    part.write(_block(i, comment).take(lines).join('\n'));
     if (part.length > 65536) {
       builder.acceptChunk(part.toString());
       part.clear();
@@ -69,49 +70,83 @@ final _options = ModelDecorationOptions(
   className: 'match',
 );
 
-Future<void> _measure(int lines, String comment, {bool silent = false}) async {
+Future<void> _measure(
+  int lines,
+  String comment,
+  int models, {
+  bool silent = false,
+}) async {
   final before = await _settle();
   // In an object, so that no variable of this function holds a part of it.
-  final work = _Work(lines, comment);
-  for (final (label, step) in work.steps) {
-    step();
+  final language = _Language();
+  final works = [
+    for (var i = 0; i < models; i++) _Work(language, lines, comment),
+  ];
+  for (final (index, (label, _)) in works.first.steps.indexed) {
+    for (final work in works) {
+      work.steps[index].$2();
+    }
+    if (label == 'closed') language.close();
     if (silent) continue;
     final bytes = label == 'closed' ? await _settle() : await collect();
     print('$label\t${bytes - before}');
   }
-  if (!silent) work.results.forEach(check);
+  if (silent) return;
+  for (final name in works.first.results.keys) {
+    check(name, works.fold<int>(0, (sum, work) => sum + work.results[name]!));
+  }
+}
+
+/// The language of all models. It is registered once, before the first of them,
+/// because each registration resets the tokens of the models that are open.
+class _Language() {
+  this {
+    _registration = tokenizationRegistry.register('code', _tokenizer!);
+  }
+
+  /// It holds the tokens of its last model.
+  Tokenizer? _tokenizer = Tokenizer();
+  IDisposable? _registration;
+
+  /// Opens a model with [open], and returns it with the store of its tokens.
+  (TextModel, IBackgroundTokenizationStore) use(TextModel Function() open) =>
+      (open(), _tokenizer!.store);
+
+  void close() {
+    _registration!.dispose();
+    _registration = _tokenizer = null;
+  }
 }
 
 /// What a user does, and the model that it needs.
-class _Work(final int lines, final String comment) {
-  /// It holds the tokens of its last model.
-  Tokenizer? _tokenizer;
-  IDisposable? _registration;
+class _Work(final _Language _language, final int lines, final String comment) {
+  /// Where the background says that the model has all its tokens.
+  IBackgroundTokenizationStore? _store;
   TextModel? _model;
   Editor? _editor;
   var _ids = const <String>[];
-  final results = <String, Object>{};
+  final results = <String, int>{};
 
   late final steps = [
     ('opened, with the start shown', _start),
     ('all lines have tokens', _tokenize),
-    ('10000 decorations', _decorate),
+    ('decorations', _decorate),
     ('without them again', _undecorate),
-    ('14000 keys in 1000 places', _type),
+    ('after typing', _type),
     ('closed', _close),
   ];
 
   void _start() {
-    final tokenizer = _tokenizer = Tokenizer();
-    _registration = tokenizationRegistry.register('code', tokenizer);
-    final model = _model = _open(lines, comment);
+    final (model, store) = _language.use(() => _open(lines, comment));
+    _model = model;
+    _store = store;
     keep(readView(model, const Position(1, 1), all: true));
   }
 
   void _tokenize() {
     final model = _model!;
     model.tokenization.forceTokenization(lines);
-    _tokenizer!.store.backgroundTokenizationFinished();
+    _store!.backgroundTokenizationFinished();
     keep(readView(model, const Position(1, 1), all: true));
   }
 
@@ -132,7 +167,7 @@ class _Work(final int lines, final String comment) {
 
   void _type() {
     final editor = _editor = Editor(_model!);
-    final places = math.min(1000, lines ~/ 10);
+    final places = (lines ~/ 10).clamp(1, 1000);
     for (var i = 0; i < places; i++) {
       final position = Position(1 + i * (lines ~/ places), 1);
       editor.select(Selection.fromPositions(position));
@@ -152,6 +187,8 @@ class _Work(final int lines, final String comment) {
       'lines': model.lineCount,
       'characters': model.getValueLength(),
       'tokens': tokens,
+      'models with all tokens':
+          model.tokenization.backgroundTokenizationState == .completed ? 1 : 0,
       'brackets': model.bracketPairs
           .getBracketPairsInRange(model.fullModelRange)
           .toList()
@@ -159,7 +196,6 @@ class _Work(final int lines, final String comment) {
     });
     _editor!.cursors.dispose();
     model.dispose();
-    _registration!.dispose();
-    _editor = _model = _registration = _tokenizer = null;
+    _editor = _model = _store = null;
   }
 }
