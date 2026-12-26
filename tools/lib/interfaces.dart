@@ -100,6 +100,15 @@ InterfaceUses parseInterfaceUses(Map<String, Object?> json) => {
     },
 };
 
+/// The classes that have the name of an interface of another upstream file, by
+/// their own file. `port/ledger/namesakes.json` has them.
+typedef Namesakes = Map<String, Set<String>>;
+
+Namesakes parseNamesakes(Map<String, Object?> json) => {
+  for (final MapEntry(key: path, value: names) in json.entries)
+    path: {...(names! as List<Object?>).cast<String>()},
+};
+
 /// One row of `port/ledger/interfaces.tsv`.
 class InterfaceRow {
   InterfaceRow({
@@ -185,6 +194,7 @@ List<String> checkInterfaces({
   required InterfaceUses uses,
   required List<InterfaceRow> rows,
   required Map<String, Map<String, DartKind>> declarations,
+  Namesakes namesakes = const {},
 }) {
   final problems = <String>[];
   final decided = <(String, String), InterfaceRow>{};
@@ -224,7 +234,7 @@ List<String> checkInterfaces({
       final row = decided[(unit.upstream, name)];
       final problem = row == null
           ? 'has no row in interfaces.tsv'
-          : _compare(unit, row, units, uses, declarations);
+          : _compare(unit, row, units, uses, namesakes, declarations);
       if (problem != null) problems.add('${unit.upstream} $name: $problem');
     }
   }
@@ -253,6 +263,7 @@ String? _compare(
   InterfaceRow row,
   List<Unit> units,
   InterfaceUses uses,
+  Namesakes namesakes,
   Map<String, Map<String, DartKind>> declarations,
 ) {
   final own = declarations[unit.dart]?[row.dart];
@@ -260,7 +271,7 @@ String? _compare(
   if (row.decision != InterfaceDecision.open && row.dart != name) {
     for (final MapEntry(key: path, value: types) in declarations.entries) {
       if (types.containsKey(name) &&
-          !_ownsName(path, name, unit, units, uses)) {
+          !_ownsName(path, name, unit, units, uses, namesakes)) {
         return '$path declares $name, but the decision is '
             '${row.decision.name}${row.dart.isEmpty ? '' : ' as ${row.dart}'}';
       }
@@ -295,18 +306,20 @@ String? _compare(
   }
 }
 
-/// Whether the Dart file [path] ports an interface called [name] of another
-/// upstream file than [current]: some names occur in several.
+/// Whether the Dart file [path] ports an interface or a class called [name] of
+/// another upstream file than [current]: some names occur in several.
 bool _ownsName(
   String path,
   String name,
   Unit current,
   List<Unit> units,
   InterfaceUses uses,
+  Namesakes namesakes,
 ) => units.any(
   (unit) =>
       unit.upstream != current.upstream &&
       unit.dart == path &&
-      (uses[unit.upstream]?.keys.any((key) => key.split('.').last == name) ??
-          false),
+      ((uses[unit.upstream]?.keys.any((key) => key.split('.').last == name) ??
+              false) ||
+          (namesakes[unit.upstream]?.contains(name) ?? false)),
 );

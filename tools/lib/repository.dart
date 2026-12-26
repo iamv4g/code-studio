@@ -108,6 +108,11 @@ InterfaceUses readInterfaceUses() => parseInterfaceUses(
       as Map<String, Object?>,
 );
 
+Namesakes readNamesakes() => parseNamesakes(
+  jsonDecode(File('port/ledger/namesakes.json').readAsStringSync())
+      as Map<String, Object?>,
+);
+
 /// The types that the packages declare, by file.
 Map<String, Map<String, DartKind>> readPackageDeclarations() => {
   for (final file in dartFiles('packages'))

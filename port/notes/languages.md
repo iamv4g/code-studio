@@ -50,6 +50,7 @@
 
   A member that comes later goes into the mixin, so that nothing changes for who uses it. A provider without optional members has no mixin.
 - **What is missing is null only where a reader does something else without it.** Otherwise it has a default: the trigger characters of `ISignatureHelpProvider` are empty lists, and `onDidChangeInlineValues` is an event that never fires.
+- **An empty text counts as missing for some readers,** which ask `if (text)` or `text ||` upstream: `CompletionItem.sortText` in `suggest.ts`, `DocumentSymbol.containerName` in `outlineModel.ts`, the `resultId` of semantic tokens in `documentSemanticTokens.ts` and `getSemanticTokens.ts`, `CodeAction.disabledReason` in `codeAction.ts`, and `Rejection.reason` in `rename.ts`. Their ports must ask for both, not only for null.
 - **A method that is optional upstream is a getter with a function or null**, not a method with an empty body: `suggestController.ts`, `codelensController.ts`, `rename.ts` and `format.ts` ask whether it is there before they do anything. This is not so for `createBackgroundTokenizer` of a tokenizer: there a missing method means the same as the answer null. Nor is it so for what the editor only tells a provider, for `getAdditionalMenuItems` and for `provideDocumentPasteEdits`: nothing happens without them, so they have a body that does nothing.
 - **A context with one member is a parameter.** `HoverContext` is `verbosityRequest` of `provideHover`, and `ReferenceContext` is `includeDeclaration` of `provideReferences`, which comes after the token here.
 - **A hover has no type parameter**, because no file in scope uses another type than `Hover`. `HoverVerbosityRequest.previousHover` is the object that the provider gave, so that a provider can extend `Hover` with data of its own.
@@ -64,7 +65,7 @@
 - **The label of a parameter is a `ParameterName` or `ParameterOffsets`**, upstream a string or two numbers. The offsets are an `OffsetRange`, which refuses an end before its start. Upstream then shows a part of the label twice.
 - **`SignatureHelpResult.dispose` does nothing.** A provider that has something to free extends the class.
 - **`DocumentSymbol.isDeprecated` stands for `tags`**, whose only value is `Deprecated`.
-- **`SymbolKind` has `label`, `icon` and `ariaLabel(name)`** for `symbolKindNames`, `SymbolKinds.toIcon` and `getAriaLabelForSymbol`. The icons are named by their id, because `codicons.ts` is not ported. Its `index` is the number of upstream. That of the other enums is not: `SignatureHelpTriggerKind` starts with 1 there.
+- **`SymbolKind` has `label`, `icon` and `ariaLabel(name)`** for `symbolKindNames`, `SymbolKinds.toIcon` and `getAriaLabelForSymbol`. The icons are named by their id, because `codicons.ts` is not ported. Its `index` is the number of upstream. That of `SignatureHelpTriggerKind`, `CodeActionTriggerType`, `InlayHintKind`, `InlineCompletionHintStyle` and `StructuralDiffClassification` is one less, because these start with 1 there. No file in scope uses their numbers.
 
 ## What a text shows
 
@@ -76,7 +77,7 @@
 - **`onDidChangeInlayHints` is null without an event**, unlike the events of the other providers: `inlayHints.ts` leaves out a provider that has neither hints for a text nor an event.
 - **`CodeLensModel.isDisposed` of `codelens.ts` depends on a missing `dispose` upstream:** it stays false if no list of a provider has one. Here each list has one, so that a disposed model says so. This is what upstream does for a list with `dispose`.
 - **A `Command` does not change.** `codeActionController.ts` writes into the arguments of one, that of `inlineChat.start`. Its port must make a new command, because the list can be `const`.
-- **`Command.is` is a type test.** `inlayHintsController.ts` asks it about a member that is a `Command` or null, and `inlineCompletionsSource.ts` to tell a command from one with an icon, which will have a type of its own.
+- **`Command.is` is a type test.** `inlayHintsController.ts` asks it about a member that is a `Command` or null, and `inlineCompletionsSource.ts` about each value in a completion that it writes into the log, where it puts only the id of a command.
 - **The events have no value.** Upstream's `Event<this>` of folding and code lenses gives the provider, which no reader takes.
 - **`SelectionRange` is a `Range`**, its only member, and `FoldingContext`, which is empty, is left out.
 - **What a provider changes is a `TextReplacement`** of `textEdit.ts`, the same range and text as the `TextEdit` of `languages.ts`. That one also has `eol`, which only the formatting of a text reads, and there the last one counts for the whole text.

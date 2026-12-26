@@ -2,9 +2,10 @@
 ///
 /// Usage: dart run tools/scan_interfaces.dart [NAME...]
 ///
-/// Writes `port/ledger/interfaces.json`. With names it only prints what is
-/// known about those interfaces, with every place where another type is used
-/// as one of them. Needs `upstream/` and `npm ci --prefix parity`.
+/// Writes `port/ledger/interfaces.json` and `port/ledger/namesakes.json`. With
+/// names it only prints what is known about those interfaces, with every place
+/// where another type is used as one of them. Needs `upstream/` and
+/// `npm ci --prefix parity`.
 library;
 
 import 'dart:convert';
@@ -36,9 +37,13 @@ Future<void> main(List<String> names) async {
     stderr.writeln(await errors);
     exit(1);
   }
-  final json = jsonDecode(await output) as Map<String, Object?>;
+  final result = jsonDecode(await output) as Map<String, Object?>;
+  final json = result['interfaces']! as Map<String, Object?>;
   if (names.isEmpty) {
     _write(parseInterfaceUses(json));
+    File('port/ledger/namesakes.json').writeAsStringSync(
+      '${const JsonEncoder.withIndent(' ').convert(result['namesakes'])}\n',
+    );
   } else {
     for (final name in names) {
       _print(json, name);
