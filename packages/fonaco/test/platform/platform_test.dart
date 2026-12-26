@@ -55,6 +55,36 @@ void main() {
     expect(calls, [1, 3, 4]);
   });
 
+  test('setTimeout0 calls in the zone of the caller', () async {
+    initializePlatform();
+    // The first call may open what all others use, so it is made elsewhere.
+    donaco.setTimeout0(() {});
+    final seen = Completer<Object?>();
+    runZoned(
+      () => donaco.setTimeout0(() => seen.complete(Zone.current[#name])),
+      zoneValues: {#name: 'inner'},
+    );
+    expect(await seen.future, 'inner');
+  });
+
+  test('an error in setTimeout0 goes to the zone of the caller', () async {
+    initializePlatform();
+    donaco.setTimeout0(() {});
+    final caught = Completer<Object>();
+    runZonedGuarded(
+      () => donaco.setTimeout0(() => throw const FormatException('test')),
+      (error, _) => caught.complete(error),
+    );
+    expect(
+      await caught.future.timeout(const Duration(seconds: 5)),
+      isFormatException,
+    );
+    // The calls after it still come.
+    final next = Completer<void>();
+    donaco.setTimeout0(next.complete);
+    await next.future;
+  });
+
   test('a chain of setTimeout0 does not wait in a browser', () async {
     initializePlatform();
     const count = 200;

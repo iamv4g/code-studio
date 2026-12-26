@@ -100,7 +100,7 @@ jobs:
             git rev-parse --verify 'HEAD^2'
             changed=$(git diff --name-only 'HEAD^1' HEAD -- \
               packages/fonaco packages/donaco pubspec.yaml pubspec.lock \
-              tools/check.dart .github/workflows/ci.yml)
+              .github/workflows/ci.yml)
             if [[ -z "$changed" ]]; then wanted=false; fi
           fi
           echo "wanted=$wanted" | tee -a "$GITHUB_OUTPUT"

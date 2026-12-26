@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:donaco/donaco.dart' show IDisposable;
@@ -38,7 +39,8 @@ extension type _MessageEvent._(JSObject _) implements JSObject {
 
 IDisposable _postCall(void Function() callback) {
   final id = ++_lastId;
-  _waiting[id] = callback;
+  // As a timer does: the message comes in a zone of its own.
+  _waiting[id] = Zone.current.bindCallbackGuarded(callback);
   _port.postMessage(id.toJS);
   return _PostedCall(id);
 }
