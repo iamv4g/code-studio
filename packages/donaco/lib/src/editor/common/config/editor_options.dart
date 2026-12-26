@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import '../../../base/common/scrollable.dart';
 import '../../../base/common/uint.dart';
 import '../../../platform/accessibility/common/accessibility.dart';
+import '../../browser/config/migrate_options.dart';
 import '../core/word_character_classifier.dart';
 import '../core/word_helper.dart';
 import 'editor_layout_info.dart';
@@ -200,6 +201,48 @@ class const LineDecorationsWidth._(
   String toString() => _isInCharacters ? '${_value}ch' : '$_value';
 }
 
+/// The features of the font that are used.
+@immutable
+class const EditorFontLigatures(
+  /// As `font-feature-settings` in CSS.
+  final String settings,
+) {
+  static const off = EditorFontLigatures('"liga" off, "calt" off');
+  static const on = EditorFontLigatures('"liga" on, "calt" on');
+
+  @override
+  bool operator ==(Object other) =>
+      other is EditorFontLigatures && settings == other.settings;
+
+  @override
+  int get hashCode => settings.hashCode;
+
+  @override
+  String toString() => settings;
+}
+
+/// The axes of a variable font.
+@immutable
+class const EditorFontVariations(
+  /// As `font-variation-settings` in CSS, but for [translate].
+  final String settings,
+) {
+  static const off = EditorFontVariations('normal');
+
+  /// Uses the axis `wght` for [EditorOption.fontWeight].
+  static const translate = EditorFontVariations('translate');
+
+  @override
+  bool operator ==(Object other) =>
+      other is EditorFontVariations && settings == other.settings;
+
+  @override
+  int get hashCode => settings.hashCode;
+
+  @override
+  String toString() => settings;
+}
+
 /// The value of an option with several parts.
 ///
 /// As a value it sets all of them. To change only some, read an
@@ -213,10 +256,12 @@ abstract class const _Parts() {
   bool operator ==(Object other) =>
       other is _Parts &&
       runtimeType == other.runtimeType &&
-      const MapEquality<String, Object>().equals(_parts, other._parts);
+      _equality.equals(_parts, other._parts);
 
   @override
-  int get hashCode => const MapEquality<String, Object>().hash(_parts);
+  int get hashCode => _equality.hash(_parts);
+
+  static const _equality = DeepCollectionEquality();
 
   @override
   String toString() => '$runtimeType$_parts';
@@ -425,6 +470,204 @@ class const EditorScrollbarOptions({
   };
 }
 
+/// When the hover is shown.
+enum EditorHoverEnabled {
+  on,
+  off,
+
+  /// Only while the key is held that adds a cursor with a click.
+  onKeyboardModifier,
+}
+
+/// What is shown for the text below the mouse.
+class const EditorHoverOptions({
+  final EditorHoverEnabled enabled = .on,
+
+  /// How long the mouse rests before the hover is shown, in milliseconds.
+  final int delay = 300,
+
+  /// How long the hover stays after the mouse has left it, in milliseconds.
+  final int hidingDelay = 300,
+
+  /// Whether the hover stays while the mouse is over it.
+  final bool sticky = true,
+
+  /// Whether it is shown above the line, if there is room.
+  final bool above = true,
+
+  /// Whether a line that is too long for its tokens has a hover that says so.
+  final bool showLongLineWarning = true,
+}) extends _Parts {
+  static const _defaults = EditorHoverOptions();
+
+  factory _fromSettings(_Settings settings) => EditorHoverOptions(
+    enabled: settings.getEnum(
+      'enabled',
+      EditorHoverEnabled.values,
+      _defaults.enabled,
+    ),
+    delay: settings.getInt('delay', _defaults.delay),
+    hidingDelay: settings.getInt('hidingDelay', _defaults.hidingDelay),
+    sticky: settings.getBool('sticky', _defaults.sticky),
+    above: settings.getBool('above', _defaults.above),
+    showLongLineWarning: settings.getBool(
+      'showLongLineWarning',
+      _defaults.showLongLineWarning,
+    ),
+  );
+
+  EditorHoverOptions _limited() => EditorHoverOptions(
+    enabled: enabled,
+    delay: delay.clamp(0, 10000),
+    hidingDelay: hidingDelay.clamp(0, 600000),
+    sticky: sticky,
+    above: above,
+    showLongLineWarning: showLongLineWarning,
+  );
+
+  @override
+  Map<String, Object> get _parts => {
+    'enabled': enabled,
+    'delay': delay,
+    'hidingDelay': hidingDelay,
+    'sticky': sticky,
+    'above': above,
+    'showLongLineWarning': showLongLineWarning,
+  };
+}
+
+/// Whether suggestions are shown while typing.
+enum QuickSuggestionsValue {
+  on,
+
+  /// As a text at the cursor instead of a list.
+  inline,
+  off,
+
+  /// Only where no inline completion is shown.
+  offWhenInlineCompletions,
+}
+
+/// Whether suggestions are shown while typing, by what is typed.
+class const EditorQuickSuggestionsOptions({
+  final QuickSuggestionsValue other = .offWhenInlineCompletions,
+  final QuickSuggestionsValue comments = .off,
+  final QuickSuggestionsValue strings = .off,
+}) extends _Parts {
+  const new all(QuickSuggestionsValue value)
+    : this(other: value, comments: value, strings: value);
+
+  factory _fromSettings(_Settings settings) => EditorQuickSuggestionsOptions(
+    other: _read(settings, 'other', .offWhenInlineCompletions),
+    comments: _read(settings, 'comments', .off),
+    strings: _read(settings, 'strings', .off),
+  );
+
+  static QuickSuggestionsValue _read(
+    _Settings settings,
+    String name,
+    QuickSuggestionsValue defaultValue,
+  ) => switch (settings._values[name]) {
+    true => .on,
+    false => .off,
+    _ => settings.getEnum(name, QuickSuggestionsValue.values, defaultValue),
+  };
+
+  @override
+  Map<String, Object> get _parts => {
+    'other': other,
+    'comments': comments,
+    'strings': strings,
+  };
+}
+
+/// Where the characters of a kind are highlighted.
+enum UnicodeHighlightScope {
+  always(true),
+  never(false),
+  inUntrustedWorkspace('inUntrustedWorkspace');
+
+  new(this._setting);
+
+  /// As it is written in the settings.
+  final Object _setting;
+}
+
+/// The highlighting of characters that are easily taken for others.
+class const EditorUnicodeHighlightOptions({
+  final UnicodeHighlightScope nonBasicAscii = .inUntrustedWorkspace,
+  final bool invisibleCharacters = true,
+  final bool ambiguousCharacters = true,
+  final UnicodeHighlightScope includeComments = .inUntrustedWorkspace,
+  final UnicodeHighlightScope includeStrings = .always,
+
+  /// The characters that are never highlighted.
+  final Set<String> allowedCharacters = const {},
+
+  /// The languages whose characters are never highlighted. `_os` stands for
+  /// that of the system and `_vscode` for that of the application.
+  final Set<String> allowedLocales = const {'_os', '_vscode'},
+}) extends _Parts {
+  static const _defaults = EditorUnicodeHighlightOptions();
+
+  factory _fromSettings(_Settings settings) => EditorUnicodeHighlightOptions(
+    nonBasicAscii: _readScope(settings, 'nonBasicASCII'),
+    invisibleCharacters: settings.getBool(
+      'invisibleCharacters',
+      _defaults.invisibleCharacters,
+    ),
+    ambiguousCharacters: settings.getBool(
+      'ambiguousCharacters',
+      _defaults.ambiguousCharacters,
+    ),
+    includeComments: _readScope(settings, 'includeComments'),
+    // Not the default of the option, as upstream.
+    includeStrings: _readScope(settings, 'includeStrings'),
+    allowedCharacters: _readSet(
+      settings,
+      'allowedCharacters',
+      _defaults.allowedCharacters,
+    ),
+    allowedLocales: _readSet(
+      settings,
+      'allowedLocales',
+      _defaults.allowedLocales,
+    ),
+  );
+
+  static UnicodeHighlightScope _readScope(_Settings settings, String name) {
+    final value = settings._values[name];
+    return UnicodeHighlightScope.values.firstWhere(
+      (scope) => value == scope || value == scope._setting,
+      orElse: () => .inUntrustedWorkspace,
+    );
+  }
+
+  static Set<String> _readSet(
+    _Settings settings,
+    String name,
+    Set<String> defaultValue,
+  ) => switch (settings._values[name]) {
+    final Set<String> value => value,
+    final Map<Object?, Object?> value => {
+      for (final MapEntry(:key, :value) in value.entries)
+        if (key is String && value == true) key,
+    },
+    _ => defaultValue,
+  };
+
+  @override
+  Map<String, Object> get _parts => {
+    'nonBasicASCII': nonBasicAscii,
+    'invisibleCharacters': invisibleCharacters,
+    'ambiguousCharacters': ambiguousCharacters,
+    'includeComments': includeComments,
+    'includeStrings': includeStrings,
+    'allowedCharacters': allowedCharacters,
+    'allowedLocales': allowedLocales,
+  };
+}
+
 /// What the view knows of its surroundings, from which options are computed.
 class const EnvironmentalOptions({
   required final double outerWidth,
@@ -445,6 +688,9 @@ class const EnvironmentalOptions({
   /// How many digits the number of the last line has.
   final int lineNumbersDigitCount = 1,
   final int glyphMarginDecorationLaneCount = 1,
+
+  /// Whether the Tab key moves the focus, in all editors.
+  final bool tabFocusMode = false,
 
   /// Kept from one computation to the next, or null to compute anew.
   final ComputeOptionsMemory? memory,
@@ -486,11 +732,38 @@ enum EditorOption<T> {
   ),
   columnSelection<bool>(_BoolOption(false)),
   folding<bool>(_BoolOption(true)),
+
+  /// The names of the fonts to look for, as in CSS.
+  fontFamily<String>(_FontFamilyOption()),
+  fontLigatures<EditorFontLigatures>(_FontLigaturesOption()),
+
+  /// In logical pixels, with the zoom of the editors.
+  fontSize<double>(_FontSizeOption()),
+  fontVariations<EditorFontVariations>(_FontVariationsOption()),
+
+  /// `normal`, `bold`, or a number from 1 to 1000.
+  fontWeight<String>(_FontWeightOption()),
   fullwidthCharacterWidth<FullwidthCharacterWidth>(
     _FullwidthCharacterWidthOption(),
   ),
   glyphMargin<bool>(_BoolOption(true)),
+
+  hover<EditorHoverOptions>(
+    _ObjectOption(
+      EditorHoverOptions(),
+      fromSettings: EditorHoverOptions._fromSettings,
+      limit: _limitHover,
+    ),
+  ),
+
+  /// In logical pixels.
+  letterSpacing<double>(_DoubleOption(0, minimum: -5, maximum: 20)),
   lineDecorationsWidth<LineDecorationsWidth>(_LineDecorationsWidthOption()),
+
+  /// In logical pixels, with the zoom of the editors. In the settings 0 stands
+  /// for the usual height of the font, and a number below [kMinimumLineHeight]
+  /// is multiplied by the size of the font.
+  lineHeight<double>(_LineHeightOption()),
   lineNumbers<EditorLineNumbers>(_LineNumbersOption()),
 
   /// The width of the numbers of the lines, in digits at the least.
@@ -530,10 +803,14 @@ enum EditorOption<T> {
       limit: _limitPadding,
     ),
   ),
+  quickSuggestions<EditorQuickSuggestionsOptions>(_QuickSuggestionsOption()),
   readOnly<bool>(_BoolOption(false)),
   renderValidationDecorations<RenderValidationDecorations>(
     _EnumOption(.editable, RenderValidationDecorations.values),
   ),
+
+  /// Whether the corners of a selection are round.
+  roundedSelection<bool>(_BoolOption(true)),
   scrollbar<EditorScrollbarOptions>(
     _ObjectOption(
       EditorScrollbarOptions(),
@@ -557,8 +834,17 @@ enum EditorOption<T> {
   /// Whether Tab goes to the next part of the application instead of being
   /// typed. Upstream also has a command for it, for all editors at once, which
   /// here is left to the application.
-  tabFocusMode<bool>(_BoolOption(false)),
+
+  /// Whether the Tab key moves the focus and does not insert a tab. Without a
+  /// setting it does what all editors do.
+  tabFocusMode<bool>(_TabFocusModeOption()),
   trimWhitespaceOnDelete<bool>(_BoolOption(false)),
+  unicodeHighlight<EditorUnicodeHighlightOptions>(
+    _ObjectOption(
+      EditorUnicodeHighlightOptions(),
+      fromSettings: EditorUnicodeHighlightOptions._fromSettings,
+    ),
+  ),
   useTabStops<bool>(_BoolOption(true)),
   wordBreak<WordBreak>(_EnumOption(.normal, WordBreak.values)),
   wordSegmenterLocales<List<String>>(_WordSegmenterLocales()),
@@ -694,20 +980,23 @@ class const _ObjectOption<T>(
   required final T Function(_Settings settings) _fromSettings,
 
   /// Brings the parts into their limits.
-  required final T Function(T value) _limit,
+  final T Function(T value)? _limit,
 }) extends _OptionDefinition<T> {
   @override
   T validate(Object? input) => switch (input) {
-    final T value => _limit(value),
-    final Map<Object?, Object?> settings => _limit(
+    final T value => _limited(value),
+    final Map<Object?, Object?> settings => _limited(
       _fromSettings(_Settings(settings)),
     ),
     _ => defaultValue,
   };
+
+  T _limited(T value) => _limit == null ? value : _limit(value);
 }
 
 EditorMinimapOptions _limitMinimap(EditorMinimapOptions value) =>
     value._limited();
+EditorHoverOptions _limitHover(EditorHoverOptions value) => value._limited();
 EditorPadding _limitPadding(EditorPadding value) => value._limited();
 EditorScrollbarOptions _limitScrollbar(EditorScrollbarOptions value) =>
     value._limited();
@@ -742,6 +1031,28 @@ class const _IntOption(
   @override
   int validate(Object? input) =>
       clampedInt(input, defaultValue, minimum: minimum, maximum: maximum);
+}
+
+final _numberPrefix = RegExp(
+  r'^\s*([+-]?(?:Infinity|(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?))',
+);
+
+/// A number with a fraction.
+class const _DoubleOption(
+  super.defaultValue, {
+  required final double minimum,
+  required final double maximum,
+}) extends _OptionDefinition<double> {
+  @override
+  double validate(Object? input) {
+    if (input is String) {
+      final digits = _numberPrefix.firstMatch(input)?[1];
+      input = digits == null ? null : double.parse(digits);
+    }
+    return input is num && !input.isNaN
+        ? input.clamp(minimum, maximum).toDouble()
+        : defaultValue;
+  }
 }
 
 class const _StringOption(super.defaultValue)
@@ -920,6 +1231,132 @@ class const _WordSegmenterLocales() extends _OptionDefinition<List<String>> {
       const ListEquality<String>().equals(a, b);
 }
 
+class const _TabFocusModeOption() extends _BoolOption {
+  this : super(false);
+
+  @override
+  bool compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    // Named as in the class above.
+    // ignore: avoid_positional_boolean_parameters
+    bool value,
+  ) => value || env.tabFocusMode;
+}
+
+class const _QuickSuggestionsOption()
+    extends _ObjectOption<EditorQuickSuggestionsOptions> {
+  this
+    : super(
+        const EditorQuickSuggestionsOptions(),
+        fromSettings: EditorQuickSuggestionsOptions._fromSettings,
+      );
+
+  @override
+  EditorQuickSuggestionsOptions validate(Object? input) => switch (input) {
+    true => const .all(.on),
+    false => const .all(.off),
+    final String _ => .all(
+      const _EnumOption(
+        QuickSuggestionsValue.offWhenInlineCompletions,
+        QuickSuggestionsValue.values,
+      ).validate(input),
+    ),
+    _ => super.validate(input),
+  };
+}
+
+class const _FontFamilyOption() extends _StringOption {
+  this : super('');
+
+  @override
+  String get defaultValue => defaultFontFamily;
+}
+
+class const _FontLigaturesOption()
+    extends _OptionDefinition<EditorFontLigatures> {
+  this : super(.off);
+
+  @override
+  EditorFontLigatures validate(Object? input) => switch (input) {
+    final EditorFontLigatures value => value,
+    'true' => .on,
+    'false' || '' => .off,
+    final String settings => .new(settings),
+    _ => _toBool(input) ? .on : .off,
+  };
+}
+
+class const _FontSizeOption() extends _DoubleOption {
+  this : super(0, minimum: 6, maximum: 100);
+
+  @override
+  double get defaultValue => defaultFontSize;
+
+  @override
+  double validate(Object? input) {
+    final value = const _DoubleOption(
+      0,
+      minimum: .negativeInfinity,
+      maximum: .infinity,
+    ).validate(input);
+    return value == 0 ? defaultValue : super.validate(value);
+  }
+
+  @override
+  double compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    double value,
+  ) => env.fontInfo.fontSize;
+}
+
+class const _FontVariationsOption()
+    extends _OptionDefinition<EditorFontVariations> {
+  this : super(.off);
+
+  @override
+  EditorFontVariations validate(Object? input) => switch (input) {
+    final EditorFontVariations value => value,
+    'true' => .translate,
+    'false' => .off,
+    final String settings => .new(settings),
+    _ => _toBool(input) ? .translate : .off,
+  };
+
+  @override
+  EditorFontVariations compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    EditorFontVariations value,
+  ) => .new(env.fontInfo.fontVariationSettings);
+}
+
+class const _FontWeightOption() extends _OptionDefinition<String> {
+  this : super('normal');
+
+  @override
+  String validate(Object? input) {
+    if (input case 'normal' || 'bold') {
+      return input! as String;
+    }
+    // No number gives 0, which is not in the limits.
+    final weight = clampedInt(input, 0, minimum: 1, maximum: 1000);
+    return weight == 0 ? defaultValue : '$weight';
+  }
+}
+
+class const _LineHeightOption() extends _DoubleOption {
+  this : super(0, minimum: 0, maximum: 150);
+
+  @override
+  double compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    double value,
+  ) => env.fontInfo.lineHeight.toDouble();
+}
+
 class const _FontInfoOption() extends _ComputedOption<FontInfo> {
   this : super(const FontInfo.unknown());
 
@@ -961,9 +1398,17 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorAutoSurroundStrategy? autoSurround,
     bool? columnSelection,
     bool? folding,
+    String? fontFamily,
+    EditorFontLigatures? fontLigatures,
+    double? fontSize,
+    EditorFontVariations? fontVariations,
+    String? fontWeight,
     FullwidthCharacterWidth? fullwidthCharacterWidth,
     bool? glyphMargin,
+    EditorHoverOptions? hover,
+    double? letterSpacing,
     LineDecorationsWidth? lineDecorationsWidth,
+    double? lineHeight,
     EditorLineNumbers? lineNumbers,
     int? lineNumbersMinChars,
     EditorMinimapOptions? minimap,
@@ -977,8 +1422,10 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     int? multiCursorLimit,
     bool? overtypeOnPaste,
     EditorPadding? padding,
+    EditorQuickSuggestionsOptions? quickSuggestions,
     bool? readOnly,
     RenderValidationDecorations? renderValidationDecorations,
+    bool? roundedSelection,
     EditorScrollbarOptions? scrollbar,
     bool? scrollBeyondLastLine,
     int? scrollBeyondLastColumn,
@@ -986,6 +1433,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? smoothScrolling,
     bool? tabFocusMode,
     bool? trimWhitespaceOnDelete,
+    EditorUnicodeHighlightOptions? unicodeHighlight,
     bool? useTabStops,
     WordBreak? wordBreak,
     List<String>? wordSegmenterLocales,
@@ -1015,9 +1463,17 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .autoSurround: ?autoSurround,
          .columnSelection: ?columnSelection,
          .folding: ?folding,
+         .fontFamily: ?fontFamily,
+         .fontLigatures: ?fontLigatures,
+         .fontSize: ?fontSize,
+         .fontVariations: ?fontVariations,
+         .fontWeight: ?fontWeight,
          .fullwidthCharacterWidth: ?fullwidthCharacterWidth,
          .glyphMargin: ?glyphMargin,
+         .hover: ?hover,
+         .letterSpacing: ?letterSpacing,
          .lineDecorationsWidth: ?lineDecorationsWidth,
+         .lineHeight: ?lineHeight,
          .lineNumbers: ?lineNumbers,
          .lineNumbersMinChars: ?lineNumbersMinChars,
          .minimap: ?minimap,
@@ -1031,8 +1487,10 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .multiCursorLimit: ?multiCursorLimit,
          .overtypeOnPaste: ?overtypeOnPaste,
          .padding: ?padding,
+         .quickSuggestions: ?quickSuggestions,
          .readOnly: ?readOnly,
          .renderValidationDecorations: ?renderValidationDecorations,
+         .roundedSelection: ?roundedSelection,
          .scrollbar: ?scrollbar,
          .scrollBeyondLastLine: ?scrollBeyondLastLine,
          .scrollBeyondLastColumn: ?scrollBeyondLastColumn,
@@ -1040,6 +1498,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .smoothScrolling: ?smoothScrolling,
          .tabFocusMode: ?tabFocusMode,
          .trimWhitespaceOnDelete: ?trimWhitespaceOnDelete,
+         .unicodeHighlight: ?unicodeHighlight,
          .useTabStops: ?useTabStops,
          .wordBreak: ?wordBreak,
          .wordSegmenterLocales: ?wordSegmenterLocales,
@@ -1057,13 +1516,15 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
        });
 
   /// Reads the options from settings, where they have the names of
-  /// [EditorOption]. Other names are ignored.
-  new fromJson(Map<String, Object?> json)
-    : this._({
-        for (final option in EditorOption.values)
-          if (!option.isComputed && json.containsKey(option.name))
-            option: json[option.name],
-      });
+  /// [EditorOption] or those of earlier versions. Other names are ignored.
+  factory fromJson(Map<String, Object?> json) {
+    final settings = migrateOptions(json);
+    return ._({
+      for (final option in EditorOption.values)
+        if (!option.isComputed && settings.containsKey(option.name))
+          option: settings[option.name],
+    });
+  }
 
   /// These options with those that [update] sets in their place. Of an option
   /// with several parts the settings change only those that they name.
@@ -1079,7 +1540,10 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
         ? {
             ...parts,
             for (final MapEntry(:key, :value) in update.entries)
-              key: _merge(parts[key], value),
+              // These sets are not merged but take the place of the ones before.
+              key: key == 'allowedCharacters' || key == 'allowedLocales'
+                  ? value
+                  : _merge(parts[key], value),
           }
         : update;
   }

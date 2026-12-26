@@ -1,3 +1,4 @@
+import 'package:donaco/src/base/common/platform.dart';
 import 'package:donaco/src/editor/common/config/editor_layout_info.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/config/font_info.dart';
@@ -56,12 +57,43 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   ),
   .columnSelection: (false, true, true),
   .folding: (true, false, false),
+  .fontFamily: ("'Droid Sans Mono', 'monospace', monospace", 'Menlo', 'Menlo'),
+  .fontLigatures: (EditorFontLigatures.off, EditorFontLigatures.on, true),
+  // These have the values of the font that was measured.
+  .fontSize: (14.0, 14.0, 20),
+  .fontVariations: (
+    EditorFontVariations.off,
+    EditorFontVariations.off,
+    "'wght' 300",
+  ),
+  .fontWeight: ('normal', '300', 300),
   .fullwidthCharacterWidth: (
     FullwidthCharacterWidth.font,
     FullwidthCharacterWidth.twoCells,
     'twoCells',
   ),
   .glyphMargin: (true, false, false),
+  .hover: (
+    EditorHoverOptions(),
+    EditorHoverOptions(
+      enabled: .onKeyboardModifier,
+      delay: 7,
+      hidingDelay: 8,
+      sticky: false,
+      above: false,
+      showLongLineWarning: false,
+    ),
+    {
+      'enabled': 'onKeyboardModifier',
+      'delay': 7,
+      'hidingDelay': 8,
+      'sticky': false,
+      'above': false,
+      'showLongLineWarning': false,
+    },
+  ),
+  .letterSpacing: (0.0, 1.5, 1.5),
+  .lineHeight: (0.0, 19.0, 30),
   .lineDecorationsWidth: (
     LineDecorationsWidth.pixels(10),
     LineDecorationsWidth.pixels(15),
@@ -118,12 +150,18 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     EditorPadding(top: 7, bottom: 8),
     {'top': 7, 'bottom': 8},
   ),
+  .quickSuggestions: (
+    EditorQuickSuggestionsOptions(),
+    EditorQuickSuggestionsOptions(other: .off, comments: .on, strings: .inline),
+    {'other': false, 'comments': true, 'strings': 'inline'},
+  ),
   .readOnly: (false, true, true),
   .renderValidationDecorations: (
     RenderValidationDecorations.editable,
     RenderValidationDecorations.off,
     'off',
   ),
+  .roundedSelection: (true, false, false),
   .scrollbar: (
     EditorScrollbarOptions(),
     EditorScrollbarOptions(
@@ -153,6 +191,27 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .smoothScrolling: (false, true, true),
   .tabFocusMode: (false, true, true),
   .trimWhitespaceOnDelete: (false, true, true),
+  .unicodeHighlight: (
+    EditorUnicodeHighlightOptions(),
+    EditorUnicodeHighlightOptions(
+      nonBasicAscii: .always,
+      invisibleCharacters: false,
+      ambiguousCharacters: false,
+      includeComments: .never,
+      includeStrings: .never,
+      allowedCharacters: {'x'},
+      allowedLocales: {'vi'},
+    ),
+    {
+      'nonBasicASCII': true,
+      'invisibleCharacters': false,
+      'ambiguousCharacters': false,
+      'includeComments': false,
+      'includeStrings': false,
+      'allowedCharacters': {'x': true, 'y': false},
+      'allowedLocales': {'vi': true},
+    },
+  ),
   .useTabStops: (true, false, false),
   .wordBreak: (WordBreak.normal, WordBreak.keepAll, 'keepAll'),
   .wordSegmenterLocales: (<String>[], ['ja'], ['ja']),
@@ -203,6 +262,14 @@ const _kInLayout = <EditorOption<Object>>{
   .wordWrapOverride2,
 };
 
+/// The options that take their value from the font in use, which here does not
+/// depend on them.
+const _kFromFont = <EditorOption<Object>>{
+  .fontSize,
+  .fontVariations,
+  .lineHeight,
+};
+
 /// Sets every option through the constructor to the second value of
 /// [_kSettable].
 final _allSet = EditorOptions(
@@ -219,8 +286,23 @@ final _allSet = EditorOptions(
   autoSurround: .quotes,
   columnSelection: true,
   folding: false,
+  fontFamily: 'Menlo',
+  fontLigatures: .on,
+  fontSize: 20,
+  fontVariations: const EditorFontVariations("'wght' 300"),
+  fontWeight: '300',
   fullwidthCharacterWidth: .twoCells,
   glyphMargin: false,
+  hover: const EditorHoverOptions(
+    enabled: .onKeyboardModifier,
+    delay: 7,
+    hidingDelay: 8,
+    sticky: false,
+    above: false,
+    showLongLineWarning: false,
+  ),
+  letterSpacing: 1.5,
+  lineHeight: 30,
   lineDecorationsWidth: const .characters(1.5),
   lineNumbers: .off,
   lineNumbersMinChars: 3,
@@ -248,8 +330,14 @@ final _allSet = EditorOptions(
   multiCursorLimit: 7,
   overtypeOnPaste: false,
   padding: const EditorPadding(top: 7, bottom: 8),
+  quickSuggestions: const EditorQuickSuggestionsOptions(
+    other: .off,
+    comments: .on,
+    strings: .inline,
+  ),
   readOnly: true,
   renderValidationDecorations: .off,
+  roundedSelection: false,
   scrollbar: const EditorScrollbarOptions(
     horizontal: .hidden,
     arrowSize: 5,
@@ -264,6 +352,15 @@ final _allSet = EditorOptions(
   smoothScrolling: true,
   tabFocusMode: true,
   trimWhitespaceOnDelete: true,
+  unicodeHighlight: const EditorUnicodeHighlightOptions(
+    nonBasicAscii: .always,
+    invisibleCharacters: false,
+    ambiguousCharacters: false,
+    includeComments: .never,
+    includeStrings: .never,
+    allowedCharacters: {'x'},
+    allowedLocales: {'vi'},
+  ),
   useTabStops: false,
   wordBreak: .keepAll,
   wordSegmenterLocales: ['ja'],
@@ -286,12 +383,14 @@ EnvironmentalOptions _environment({
   FontInfo? fontInfo,
   bool emptySelectionClipboard = true,
   AccessibilitySupport accessibilitySupport = .unknown,
+  bool tabFocusMode = false,
 }) => EnvironmentalOptions(
   outerWidth: outerWidth,
   outerHeight: outerHeight,
   fontInfo: fontInfo ?? createTestFontInfo(),
   emptySelectionClipboard: emptySelectionClipboard,
   accessibilitySupport: accessibilitySupport,
+  tabFocusMode: tabFocusMode,
 );
 
 ComputedEditorOptions _compute(
@@ -318,7 +417,9 @@ void main() {
       for (final MapEntry(key: option, value: (defaultValue, _, _))
           in _kSettable.entries) {
         expect(option.defaultValue, defaultValue, reason: option.name);
-        expect(options.get(option), defaultValue, reason: option.name);
+        if (option != .lineHeight) {
+          expect(options.get(option), defaultValue, reason: option.name);
+        }
       }
     });
 
@@ -338,6 +439,10 @@ void main() {
         expect(options.get(option), other, reason: option.name);
 
         final event = options.changesFrom(defaults);
+        if (_kFromFont.contains(option)) {
+          expect(event, isNull, reason: option.name);
+          continue;
+        }
         expect(EditorOption.values.where(event!.hasChanged), [
           option,
           if (option == .accessibilitySupport) ...[
@@ -369,6 +474,12 @@ void main() {
           switch (option) {
             // Upstream takes all that it does not know for off.
             .lineNumbers => EditorLineNumbers.off,
+            .fontLigatures => EditorFontLigatures.on,
+            .lineHeight => 19,
+            // An object without this part does not have its default.
+            .unicodeHighlight => const EditorUnicodeHighlightOptions(
+              includeStrings: .inUntrustedWorkspace,
+            ),
             _ => option.defaultValue is bool ? true : option.defaultValue,
           },
           reason: option.name,
@@ -507,6 +618,208 @@ void main() {
         reason: '$input',
       );
     }
+  });
+
+  test('validation of numbers with a fraction', () {
+    for (final (option, value, expected)
+        in <(EditorOption<double>, Object?, double)>[
+          (.letterSpacing, 1.5, 1.5),
+          (.letterSpacing, 2, 2),
+          (.letterSpacing, -5.1, -5),
+          (.letterSpacing, 20.1, 20),
+          (.letterSpacing, '1.5', 1.5),
+          (.letterSpacing, ' 1.5px', 1.5),
+          (.letterSpacing, '-.5', -0.5),
+          (.letterSpacing, '1e1', 10),
+          (.letterSpacing, '1.', 1),
+          (.letterSpacing, 'Infinity', 20),
+          (.letterSpacing, 'px', 0),
+          (.letterSpacing, '', 0),
+          (.letterSpacing, double.nan, 0),
+          (.letterSpacing, double.infinity, 20),
+          (.letterSpacing, true, 0),
+          (.letterSpacing, null, 0),
+          (.lineHeight, 1.5, 1.5),
+          (.lineHeight, -1, 0),
+          (.lineHeight, 151, 150),
+          (.fontSize, 5.9, 6),
+          (.fontSize, 6, 6),
+          (.fontSize, 13.5, 13.5),
+          (.fontSize, 100, 100),
+          (.fontSize, 100.1, 100),
+          // Nothing, as opposed to too little
+          (.fontSize, 0, 14),
+          (.fontSize, '0', 14),
+          (.fontSize, 'large', 14),
+          (.fontSize, -1, 6),
+        ]) {
+      expect(option.validate(value), expected, reason: '$option $value');
+    }
+  });
+
+  test('validation of the font', () {
+    for (final (value, expected) in <(Object?, String)>[
+      ('normal', 'normal'),
+      ('bold', 'bold'),
+      ('Bold', 'normal'),
+      (300, '300'),
+      ('300', '300'),
+      (300.7, '300'),
+      (0, '1'),
+      (1, '1'),
+      (1000, '1000'),
+      (1001, '1000'),
+      (null, 'normal'),
+      (true, 'normal'),
+    ]) {
+      expect(EditorOption.fontWeight.validate(value), expected);
+    }
+    for (final (value, expected) in <(Object?, EditorFontLigatures)>[
+      (true, .on),
+      ('true', .on),
+      (false, .off),
+      ('false', .off),
+      ('', .off),
+      (null, .off),
+      ("'ss01'", const .new("'ss01'")),
+      (const EditorFontLigatures("'ss01'"), const .new("'ss01'")),
+    ]) {
+      expect(EditorOption.fontLigatures.validate(value), expected);
+    }
+    for (final (value, expected) in <(Object?, EditorFontVariations)>[
+      (true, .translate),
+      ('true', .translate),
+      (false, .off),
+      ('false', .off),
+      (null, .off),
+      ("'wght' 1", const .new("'wght' 1")),
+      (const EditorFontVariations("'wght' 1"), const .new("'wght' 1")),
+    ]) {
+      expect(EditorOption.fontVariations.validate(value), expected);
+    }
+    expect(EditorOption.fontFamily.validate(''), '');
+    expect({
+      const EditorFontLigatures('a'),
+      EditorFontLigatures('a'.substring(0)),
+    }, hasLength(1));
+    expect({
+      const EditorFontVariations('a'),
+      EditorFontVariations('a'.substring(0)),
+    }, hasLength(1));
+    expect('${const EditorFontLigatures('a')}', 'a');
+    expect('${const EditorFontVariations('a')}', 'a');
+  });
+
+  test('the font without settings is that of the system', () {
+    addTearDown(() => operatingSystem = .linux);
+    for (final (system, family, size) in <(OperatingSystem, String, double)>[
+      (.macintosh, "Menlo, Monaco, 'Courier New', monospace", 12),
+      (.windows, "Consolas, 'Courier New', monospace", 14),
+      (.linux, "'Droid Sans Mono', 'monospace', monospace", 14),
+    ]) {
+      operatingSystem = system;
+      final options = EditorOptions().validate();
+      expect(options.get(.fontFamily), family);
+      expect(options.get(.fontSize), size);
+      expect(EditorOption.fontSize.validate(0), size);
+      expect(EditorOption.fontFamily.validate(1), family);
+    }
+  });
+
+  test('options about the font have what is used, with the zoom', () {
+    const font = FontInfo.unknown();
+    final options = _compute(
+      EditorOptions(fontSize: 20, lineHeight: 30, fontVariations: .translate),
+      _environment(fontInfo: font),
+    );
+    expect(options.get(.fontSize), 0);
+    expect(options.get(.lineHeight), 0);
+    expect(options.get(.fontVariations), const EditorFontVariations(''));
+  });
+
+  test('validation of the hover', () {
+    for (final (value, delay, hidingDelay) in [
+      (-1, 0, 0),
+      (10000, 10000, 10000),
+      (10001, 10000, 10001),
+      (600001, 10000, 600000),
+    ]) {
+      expect(
+        EditorOption.hover.validate({'delay': value, 'hidingDelay': value}),
+        EditorHoverOptions(delay: delay, hidingDelay: hidingDelay),
+      );
+    }
+  });
+
+  test('validation of the quick suggestions', () {
+    for (final (input, expected) in <(Object?, EditorQuickSuggestionsOptions)>[
+      (true, const .all(.on)),
+      (false, const .all(.off)),
+      ('inline', const .all(.inline)),
+      ('x', const .all(.offWhenInlineCompletions)),
+      (1, const EditorQuickSuggestionsOptions()),
+      (
+        {'other': true, 'comments': 'x', 'strings': 'on'},
+        const EditorQuickSuggestionsOptions(other: .on, strings: .on),
+      ),
+      (const EditorQuickSuggestionsOptions.all(.on), const .all(.on)),
+    ]) {
+      expect(EditorOption.quickSuggestions.validate(input), expected);
+    }
+  });
+
+  test('the allowed characters and languages are set as a whole', () {
+    for (final EditorOptions before in [
+      EditorOptions.fromJson({
+        'unicodeHighlight': {
+          'allowedCharacters': {'x': true, 'y': 1},
+          'allowedLocales': {'vi': true},
+          'includeStrings': false,
+        },
+      }),
+      EditorOptions(
+        unicodeHighlight: const EditorUnicodeHighlightOptions(
+          includeStrings: .never,
+          allowedCharacters: {'x'},
+          allowedLocales: {'vi'},
+        ),
+      ),
+    ]) {
+      EditorUnicodeHighlightOptions updated(Map<String, Object?> parts) =>
+          before
+              .updatedWith(EditorOptions.fromJson({'unicodeHighlight': parts}))
+              .validate()
+              .get(.unicodeHighlight);
+      expect(updated({}).allowedCharacters, {'x'});
+      expect(
+        updated({
+          'allowedCharacters': {'z': true},
+        }),
+        // The scopes that the settings name are read as from the settings.
+        const EditorUnicodeHighlightOptions(
+          includeStrings: .never,
+          allowedCharacters: {'z'},
+          allowedLocales: {'vi'},
+        ),
+      );
+      expect(
+        updated({'allowedLocales': <String, Object>{}}).allowedLocales,
+        isEmpty,
+      );
+    }
+  });
+
+  test('settings of earlier versions have the names of today', () {
+    final options = EditorOptions.fromJson({
+      'wordWrap': true,
+      'minimap': {'enabled': false},
+      'experimental': {
+        'stickyScroll': {'maxLineCount': 3},
+      },
+    }).validate();
+    expect(options.get(.wordWrap), EditorWordWrap.on);
+    expect(options.get(.minimap).enabled, false);
+    expect(options.get(.stickyScroll).maxLineCount, 3);
   });
 
   test('validation of the numbers of the lines', () {
@@ -779,6 +1092,55 @@ void main() {
         (it) => it.ignoreHorizontalScrollbarInContentHeight,
       ),
     ], (value) => EditorOptions(scrollbar: value));
+    check<EditorHoverOptions>(.hover, [
+      (const EditorHoverOptions(enabled: .off), (it) => it.enabled),
+      (const EditorHoverOptions(delay: 7), (it) => it.delay),
+      (const EditorHoverOptions(hidingDelay: 7), (it) => it.hidingDelay),
+      (const EditorHoverOptions(sticky: false), (it) => it.sticky),
+      (const EditorHoverOptions(above: false), (it) => it.above),
+      (
+        const EditorHoverOptions(showLongLineWarning: false),
+        (it) => it.showLongLineWarning,
+      ),
+    ], (value) => EditorOptions(hover: value));
+    check<EditorQuickSuggestionsOptions>(.quickSuggestions, [
+      (const EditorQuickSuggestionsOptions(other: .off), (it) => it.other),
+      (
+        const EditorQuickSuggestionsOptions(comments: .inline),
+        (it) => it.comments,
+      ),
+      (const EditorQuickSuggestionsOptions(strings: .on), (it) => it.strings),
+    ], (value) => EditorOptions(quickSuggestions: value));
+    check<EditorUnicodeHighlightOptions>(.unicodeHighlight, [
+      (
+        const EditorUnicodeHighlightOptions(nonBasicAscii: .never),
+        (it) => it.nonBasicAscii,
+      ),
+      (
+        const EditorUnicodeHighlightOptions(invisibleCharacters: false),
+        (it) => it.invisibleCharacters,
+      ),
+      (
+        const EditorUnicodeHighlightOptions(ambiguousCharacters: false),
+        (it) => it.ambiguousCharacters,
+      ),
+      (
+        const EditorUnicodeHighlightOptions(includeComments: .always),
+        (it) => it.includeComments,
+      ),
+      (
+        const EditorUnicodeHighlightOptions(includeStrings: .never),
+        (it) => it.includeStrings,
+      ),
+      (
+        const EditorUnicodeHighlightOptions(allowedCharacters: {'x'}),
+        (it) => it.allowedCharacters,
+      ),
+      (
+        const EditorUnicodeHighlightOptions(allowedLocales: {'vi'}),
+        (it) => it.allowedLocales,
+      ),
+    ], (value) => EditorOptions(unicodeHighlight: value));
   });
 
   test('an option can get its default back', () {
@@ -837,6 +1199,7 @@ void main() {
       expect(environment.viewLineCount, 1);
       expect(environment.lineNumbersDigitCount, 1);
       expect(environment.glyphMarginDecorationLaneCount, 1);
+      expect(environment.tabFocusMode, false);
       expect(environment.memory, isNull);
     });
 
@@ -875,11 +1238,17 @@ void main() {
       expect(changes(_environment(outerHeight: 50)), [EditorOption.layoutInfo]);
       expect(changes(_environment(outerWidth: 50)), [EditorOption.layoutInfo]);
       expect(changes(_environment(fontInfo: const .unknown())), [
+        EditorOption.fontSize,
+        EditorOption.fontVariations,
+        EditorOption.lineHeight,
         EditorOption.fontInfo,
         EditorOption.layoutInfo,
       ]);
       expect(changes(_environment(emptySelectionClipboard: false)), [
         EditorOption.emptySelectionClipboard,
+      ]);
+      expect(changes(_environment(tabFocusMode: true)), [
+        EditorOption.tabFocusMode,
       ]);
     });
   });

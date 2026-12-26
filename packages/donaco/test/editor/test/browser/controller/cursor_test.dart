@@ -4332,16 +4332,18 @@ void main() {
             autoClosingBrackets: .never,
           ),
           (editor, model) {
-            editor.configuration.replaceOptions(
-              EditorOptions(autoIndent: .keep, autoClosingBrackets: .never),
+            editor.configuration.rawOptions = EditorOptions(
+              autoIndent: .keep,
+              autoClosingBrackets: .never,
             );
             editor.moveTo(2, 3);
             editor.type('}');
             expect(model.getValue(), 'foo {\n  }');
 
             model.setValue('foo {\n  ');
-            editor.configuration.replaceOptions(
-              EditorOptions(autoIndent: .brackets, autoClosingBrackets: .never),
+            editor.configuration.rawOptions = EditorOptions(
+              autoIndent: .brackets,
+              autoClosingBrackets: .never,
             );
             editor.moveTo(2, 3);
             editor.type('}');

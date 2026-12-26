@@ -628,7 +628,7 @@ void main() {
         (.spread, ['leftA ', 'x   BC', '    D ']),
       ]) {
         editor
-          ..configuration.replaceOptions(EditorOptions(multiCursorPaste: mode))
+          ..configuration.rawOptions = EditorOptions(multiCursorPaste: mode)
           ..position = const Position(1, 5)
           ..paste();
         expect(editor.model.getLinesContent(), expected);
