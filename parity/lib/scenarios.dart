@@ -109,6 +109,7 @@ const scenarios = <Scenario>[
   CompletionItemKindsScenario(),
   ContiguousTokensScenario(),
   ContiguousTokensStoreScenario(),
+  ContiguousTokensLongRunScenario(),
   CursorCommandsScenario(),
   CursorConfigurationScenario(),
   CursorControllerScenario(),

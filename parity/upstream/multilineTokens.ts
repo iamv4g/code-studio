@@ -141,3 +141,45 @@ function storeStates(steps: StoreStep[]): unknown[] {
 		return [result, store.hasTokens, ...lengths.map((length, i) => tokensOf(store.getTokens('l1', i, 'a'.repeat(length))))];
 	});
 }
+
+type LongRunStep =
+	| [line: number, length: number, times: number, count: number, metadata: number]
+	| [range: [number, number, number, number], eolCount: number, firstLineLength: number, lengths: number[]];
+
+export function contiguousTokensLongRun({ lines, steps }: { lines: number; steps: LongRunStep[] }): unknown {
+	const store = new ContiguousTokensStore(codec);
+	let lengths = new Array<number>(lines).fill(0);
+	const previous = errorHandler.getUnexpectedErrorHandler();
+	setUnexpectedErrorHandler(() => { });
+	const get = (line: number) => tokensOf(store.getTokens('l1', line, 'a'.repeat(lengths[line])));
+	try {
+		const result: unknown[] = steps.map(step => {
+			let changes = 0;
+			if (step.length === 5) {
+				const [line, length, times, count, metadata] = step;
+				lengths[line] = length;
+				for (let time = 0; time < times; time++) {
+					const tokens = Array.from({ length: count }, (_, i) => [Math.floor(length * (i + 1) / count), metadata + ((i + 1 + time - Math.floor(time / 3)) % 5 << 8) + 1]);
+					if (store.setTokens('l1', line, length, new Uint32Array(tokens.flat()), true)) {
+						changes++;
+					}
+				}
+			} else {
+				const [range, eolCount, firstLineLength, newLengths] = step;
+				store.acceptEdit(new Range(...range), eolCount, firstLineLength);
+				lengths = [...newLengths];
+			}
+			let sum = 0;
+			for (let line = 0; line < lengths.length; line++) {
+				for (const number of get(line)) {
+					sum = (sum * 31 + number) % 1000003;
+				}
+			}
+			return [changes, sum];
+		});
+		// The last one says that the tokens which the port gave out did not change.
+		return [...result, ...lengths.map((_, line) => get(line)), true];
+	} finally {
+		setUnexpectedErrorHandler(previous);
+	}
+}

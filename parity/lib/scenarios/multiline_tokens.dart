@@ -504,6 +504,160 @@ class ContiguousTokensStoreScenario extends Scenario {
   }
 }
 
+/// Covers what `ContiguousTokensStore` keeps from one change to the next: the
+/// tokens of many lines in blocks, of which it copies the used ones together
+/// when much is waste.
+///
+/// Most steps give one line other tokens again and again, so that the blocks
+/// fill up while other lines still have a few tokens in each.
+class ContiguousTokensLongRunScenario extends Scenario {
+  const ContiguousTokensLongRunScenario();
+
+  @override
+  String get name => 'contiguousTokensLongRun';
+
+  @override
+  Object? generate(Rng rng) {
+    final lengths = [
+      for (var i = 10 + rng.below(20); i > 0; i--) 20 + rng.below(100),
+    ];
+    return {
+      'lines': lengths.length,
+      'steps': [
+        // Each line has tokens at first.
+        for (final (line, length) in lengths.indexed)
+          [line, length, 1, 1 + rng.below(18), rng.below(1000) << 8],
+        for (var i = 20 + rng.below(20); i > 0; i--)
+          if (rng.below(4) > 0)
+            () {
+              final line = rng.below(lengths.length);
+              return [
+                line,
+                lengths[line],
+                1 + rng.below(16),
+                // Now and then a line with one token, or a long one
+                switch (rng.below(12)) {
+                  0 => 1,
+                  1 => 40 + rng.below(80),
+                  _ => 6 + rng.below(14),
+                },
+                rng.below(1000) << 8,
+              ];
+            }()
+          else
+            () {
+              final line = rng.below(lengths.length);
+              final endLine = math.min(
+                line + (rng.below(2) == 0 ? 0 : rng.below(3)),
+                lengths.length - 1,
+              );
+              final start = rng.below(lengths[line] + 1);
+              final end = line == endLine
+                  ? start + rng.below(lengths[line] + 1 - start)
+                  : rng.below(lengths[endLine] + 1);
+              final eolCount = rng.below(2) == 0 ? rng.below(3) : 0;
+              final first = rng.below(4);
+              final rest = lengths[endLine] - end;
+              lengths.replaceRange(line, endLine + 1, [
+                start + first + (eolCount == 0 ? rest : 0),
+                for (var j = 1; j < eolCount; j++) 0,
+                if (eolCount > 0) rest,
+              ]);
+              return [
+                [line + 1, start + 1, endLine + 1, end + 1],
+                eolCount,
+                first,
+                [...lengths],
+              ];
+            }(),
+      ],
+    };
+  }
+
+  @override
+  Object? run(Object? input) {
+    input as Map<String, Object?>;
+    final store = ContiguousTokensStore(const _Codec());
+    var lengths = List.filled(input['lines']! as int, 0);
+    // An edit leaves tokens that do not fit the text, which is reported.
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (_, _) {};
+    LineTokens get(int line) =>
+        store.getTokens('l1', line, 'a' * lengths[line]);
+
+    // A view has the tokens of its last picture while the text changes. Those of
+    // upstream change with an edit in the line, so that only the port is asked.
+    final held = <(LineTokens, List<int>)>[];
+    try {
+      return [
+        for (final step in input['steps']! as List<Object?>)
+          () {
+            var changes = 0;
+            switch (step) {
+              case [
+                final int line,
+                final int length,
+                final int times,
+                final int count,
+                final int metadata,
+              ]:
+                lengths[line] = length;
+                for (var time = 0; time < times; time++) {
+                  final changed = store.setTokens(
+                    'l1',
+                    line,
+                    length,
+                    .fromList([
+                      for (var i = 1; i <= count; i++) ...[
+                        length * i ~/ count,
+                        // Every third time the same as before
+                        metadata + ((i + time - time ~/ 3) % 5 << 8) + 1,
+                      ],
+                    ]),
+                  );
+                  if (changed) changes++;
+                }
+              case [
+                [
+                  final int startLine,
+                  final int startColumn,
+                  final int endLine,
+                  final int endColumn,
+                ],
+                final int eolCount,
+                final int firstLineLength,
+                final List<Object?> newLengths,
+              ]:
+                store.acceptEdit(
+                  Range(startLine, startColumn, endLine, endColumn),
+                  eolCount: eolCount,
+                  firstLineLength: firstLineLength,
+                );
+                lengths = [...newLengths.cast()];
+              default:
+                throw FormatException('$step');
+            }
+            var sum = 0;
+            for (var line = 0; line < lengths.length; line++) {
+              final tokens = get(line);
+              final numbers = _tokensOf(tokens);
+              for (final number in numbers) {
+                sum = (sum * 31 + number) % 1000003;
+              }
+              held.add((tokens, numbers));
+            }
+            return [changes, sum];
+          }(),
+        for (var line = 0; line < lengths.length; line++) _tokensOf(get(line)),
+        // No tokens that were given out have changed.
+        held.every((entry) => '${_tokensOf(entry.$1)}' == '${entry.$2}'),
+      ];
+    } finally {
+      errorHandler.unexpectedErrorHandler = previous;
+    }
+  }
+}
+
 List<int> _tokensOf(LineTokens tokens) => [
   for (var i = 0; i < tokens.count; i++) ...[
     tokens.getEndOffset(i),

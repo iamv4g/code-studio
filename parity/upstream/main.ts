@@ -50,7 +50,7 @@ import { linkedList } from './linkedList.js';
 import { liveMap } from './liveMap.js';
 import { liveSet } from './liveSet.js';
 import { modelUtils } from './modelUtils.js';
-import { contiguousTokens, contiguousTokensStore, sparseTokens, sparseTokensStore } from './multilineTokens.js';
+import { contiguousTokens, contiguousTokensLongRun, contiguousTokensStore, sparseTokens, sparseTokensStore } from './multilineTokens.js';
 import { observables } from './observables.js';
 import { offsetRange } from './offsetRange.js';
 import { path } from './path.js';
@@ -108,6 +108,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	completionItemKinds,
 	contiguousTokens,
 	contiguousTokensStore,
+	contiguousTokensLongRun,
 	cursorCommands,
 	cursorConfiguration,
 	cursorController,

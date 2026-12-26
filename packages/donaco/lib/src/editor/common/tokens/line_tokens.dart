@@ -30,21 +30,27 @@ abstract interface class IViewLineTokens {
 
 /// The tokens of a line.
 ///
-/// For the token `i`, the list has its end offset at `2 * i` and its metadata
-/// at `2 * i + 1`.
-class LineTokens(
+/// For the token `i`, the list has its end offset at `_start + 2 * i` and its
+/// metadata behind it.
+class LineTokens.inBlock(
   final Uint32List _tokens,
+  final int _start,
+  @override final int count,
   final String _text,
   @override final ILanguageIdCodec languageIdCodec,
 ) implements IViewLineTokens {
   this {
-    final tokensLength = _tokens.length > 1 ? _tokens[_tokens.length - 2] : 0;
-    if (tokensLength != _text.length) {
+    if ((count > 0 ? getEndOffset(count - 1) : 0) != _text.length) {
       onUnexpectedError(
         StateError('Token length and text length do not match!'),
       );
     }
   }
+
+  /// Creates a line whose tokens are the whole list [tokens], the end offset and
+  /// the metadata of each in turn.
+  new(Uint32List tokens, String text, ILanguageIdCodec languageIdCodec)
+    : this.inBlock(tokens, 0, tokens.length >>> 1, text, languageIdCodec);
 
   /// Creates one token with the default metadata for the whole line.
   new empty(String lineContent, ILanguageIdCodec decoder)
@@ -83,15 +89,20 @@ class LineTokens(
     tokens[lastTokenIndex << 1] = lineTextLength;
   }
 
-  /// Returns the index of the token of [tokens] that contains the offset
-  /// [desiredIndex].
-  static int findIndexInTokensArray(Uint32List tokens, int desiredIndex) {
+  /// Returns the index of the token that contains the offset [desiredIndex],
+  /// among the [count] tokens that start at [start] in [tokens].
+  static int findIndexInTokensArray(
+    Uint32List tokens,
+    int start,
+    int count,
+    int desiredIndex,
+  ) {
     var low = 0;
-    var high = (tokens.length >>> 1) - 1;
+    var high = count - 1;
 
     while (low < high) {
       final mid = low + (high - low) ~/ 2;
-      final endOffset = tokens[mid << 1];
+      final endOffset = tokens[start + (mid << 1)];
 
       if (endOffset == desiredIndex) {
         return mid + 1;
@@ -134,7 +145,7 @@ class LineTokens(
     final from = sliceFromTokenIndex << 1;
     final to = from + (sliceTokenCount << 1);
     for (var i = from; i < to; i++) {
-      if (_tokens[i] != other._tokens[i]) {
+      if (_tokens[_start + i] != other._tokens[other._start + i]) {
         return false;
       }
     }
@@ -144,19 +155,17 @@ class LineTokens(
   @override
   String get lineContent => _text;
 
-  @override
-  int get count => _tokens.length >>> 1;
-
   int getStartOffset(int tokenIndex) =>
-      tokenIndex > 0 ? _tokens[(tokenIndex - 1) << 1] : 0;
+      tokenIndex > 0 ? getEndOffset(tokenIndex - 1) : 0;
 
   /// Returns the metadata of a token, or 0 after the last one.
   ///
   /// A line can be without tokens, and [findTokenIndexAtOffset] still returns 0
   /// for it.
   @override
-  TokenMetadata getMetadata(int tokenIndex) =>
-      TokenMetadata(tokenIndex < count ? _tokens[(tokenIndex << 1) + 1] : 0);
+  TokenMetadata getMetadata(int tokenIndex) => TokenMetadata(
+    tokenIndex < count ? _tokens[_start + (tokenIndex << 1) + 1] : 0,
+  );
 
   @override
   String getLanguageId(int tokenIndex) =>
@@ -181,12 +190,12 @@ class LineTokens(
       getMetadata(tokenIndex).presentation;
 
   @override
-  int getEndOffset(int tokenIndex) => _tokens[tokenIndex << 1];
+  int getEndOffset(int tokenIndex) => _tokens[_start + (tokenIndex << 1)];
 
   /// Find the token containing offset [offset].
   @override
   int findTokenIndexAtOffset(int offset) =>
-      findIndexInTokensArray(_tokens, offset);
+      findIndexInTokensArray(_tokens, _start, count, offset);
 
   IViewLineTokens inflate() => this;
 
@@ -218,7 +227,7 @@ class LineTokens(
     var originalEndOffset = 0;
     while (true) {
       final nextOriginalTokenEndOffset = nextOriginalTokenIdx < count
-          ? _tokens[nextOriginalTokenIdx << 1]
+          ? getEndOffset(nextOriginalTokenIdx)
           : null;
       final nextInsertToken = nextInsertTokenIdx < insertTokens.length
           ? insertTokens[nextInsertTokenIdx]

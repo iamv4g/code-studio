@@ -1,9 +1,11 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens.dart';
+import 'package:donaco/src/editor/common/tokens/contiguous_tokens_editing.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_tokens_store.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:test/test.dart';
@@ -169,6 +171,120 @@ void main() {
       [(fromLineNumber: 2, toLineNumber: 3)],
     );
     expect(get(1, 'abc'), [3, 9]);
+  });
+
+  test('tokens that were given out never change', () {
+    void edit(Range range, int length) =>
+        store.acceptEdit(range, eolCount: 0, firstLineLength: length);
+
+    set(0, 5, [2, 7, 5, 8]);
+    final tokens = store.getTokens('plaintext', 0, 'abcde');
+    edit(const Range(1, 2, 1, 2), 1);
+    expect(get(0, 'axbcde'), [3, 7, 6, 8]);
+    expect(render(tokens), [2, 7, 5, 8]);
+    edit(const Range(1, 1, 1, 5), 0);
+    expect(get(0, 'de'), [2, 8]);
+    expect(render(tokens), [2, 7, 5, 8]);
+    set(0, 5, [1, 9, 5, 8]);
+    expect(render(tokens), [2, 7, 5, 8]);
+  });
+
+  test('is a list for each line for whoever uses it', () {
+    // As upstream: the tokens of each line in a list of its own.
+    final random = Random(1);
+    for (var round = 0; round < 60; round++) {
+      final store = ContiguousTokensStore(TestLanguageIdCodec());
+      final lengths = [for (var i = 0; i < 40; i++) random.nextInt(300)];
+      final lines = List<Uint32List?>.filled(40, null, growable: true);
+      final held = <(LineTokens, List<int>)>[];
+
+      Uint32List tokensFor(int length) {
+        final count = 1 + random.nextInt(random.nextInt(9) == 0 ? 90 : 12);
+        final metadata = random.nextInt(4) == 0 ? defaults | 1 : 7;
+        return Uint32List.fromList([
+          for (var i = 1; i <= count; i++) ...[
+            length * i ~/ count,
+            metadata + i - 1,
+          ],
+        ]);
+      }
+
+      var hot = 0;
+      for (var step = 0; step < 1200; step++) {
+        // Mostly the same line again, so that blocks with others stay.
+        if (random.nextInt(12) == 0) hot = random.nextInt(lengths.length);
+        final length = lengths[hot];
+        if (random.nextInt(4) > 0) {
+          final tokens = tokensFor(length);
+          final isEmpty =
+              length == 0 && TokenMetadata(tokens[1]).languageId == 1;
+          final expected = isEmpty ? kEmptyLineTokens : tokens;
+          final before = lines[hot];
+          expect(
+            store.setTokens('plaintext', hot, length, .fromList(tokens)),
+            before == null || '$before' != '$expected',
+          );
+          lines[hot] = expected;
+        } else {
+          final end = min(hot + random.nextInt(3), lengths.length - 1);
+          final from = random.nextInt(length + 1);
+          final to = end == hot
+              ? from + random.nextInt(length + 1 - from)
+              : random.nextInt(lengths[end] + 1);
+          final eolCount = lengths.length > 40 ? 0 : random.nextInt(3);
+          final inserted = random.nextInt(4);
+          store.acceptEdit(
+            Range(hot + 1, from + 1, end + 1, to + 1),
+            eolCount: eolCount,
+            firstLineLength: inserted,
+          );
+          var first = end == hot
+              ? deleteLineTokens(lines[hot], from, to)
+              : joinLineTokens(
+                  deleteLineTokensEnding(lines[hot], from),
+                  deleteLineTokensBeginning(lines[end], to),
+                );
+          final rest = lengths[end] - to;
+          if (eolCount > 0) first = deleteLineTokensEnding(first, from);
+          if (inserted > 0 || eolCount > 0) {
+            first = insertIntoLineTokens(first, from, inserted);
+          }
+          lines.replaceRange(hot, end + 1, [
+            first,
+            for (var i = 0; i < eolCount; i++) null,
+          ]);
+          lengths.replaceRange(hot, end + 1, [
+            from + inserted + (eolCount == 0 ? rest : 0),
+            for (var i = 0; i < eolCount; i++) i == eolCount - 1 ? rest : 0,
+          ]);
+        }
+        hot = min(hot, lengths.length - 1);
+
+        if (step % 40 == 0) {
+          for (final (i, tokens) in lines.indexed) {
+            // Only a line whose tokens fit its text can be read quietly.
+            final end = tokens == null || tokens.isEmpty
+                ? lengths[i]
+                : tokens[tokens.length - 2];
+            final actual = store.getTokens('plaintext', i, 'x' * end);
+            final expected = tokens == null || tokens.isEmpty
+                ? [end, defaults | 1]
+                : tokens.toList();
+            expect(render(actual), expected);
+            if (i == hot) held.add((actual, expected));
+          }
+          for (final (tokens, expected) in held) {
+            expect(render(tokens), expected);
+          }
+          // It lets go of what no line needs.
+          final used = lines.fold(0, (sum, line) => sum + (line?.length ?? 0));
+          expect(
+            store.debugBlocks.debugLengths.reduce((a, b) => a + b),
+            lessThan(3 * used + 5000),
+          );
+        }
+      }
+    }
   });
 }
 
