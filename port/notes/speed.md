@@ -129,11 +129,11 @@ On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
 
 The brackets alone took 23.9 MB in upstream, 16.4 on the VM and 19.6 on the web, before their nodes got lighter.
 
-**A list node of the brackets** takes 80 bytes on the web, as in upstream, and 64 on the VM, 88 and 80 before. A file of 100000 lines has 140000 of them, so that it takes 1.1 MB less on the web and 2.2 on the VM. A list that must not change has a class of its own, as in upstream, in place of a field in each. Do not put this mark and the height into one number instead: the bytes are the same, but on the VM "parse after typing" then took 11 to 13% longer.
+**A list node of the brackets** takes 80 bytes on the web, as in upstream, and 64 on the VM, 88 and 80 before. A file of 100000 lines has 140000 of them, so that it takes 1.1 MB less on the web and 2.2 on the VM when it is opened. A list that must not change has a class of its own, as in upstream, in place of a field in each. Do not put this mark and the height into one number instead: the bytes are the same, but on the VM "parse after typing" then took 11 to 13% longer.
 
-V8 keeps the length of a node as an object of 16 bytes when it is a number from 2^31 on, that is from 32 lines on, and once it has seen one in a class, in all new nodes of the class. In the rows with all tokens and after, the nodes of the first file were made before that, by chance: 2.1 MB of what the web takes less than upstream there with 100000 lines is not from the change of the nodes.
+The two classes save more on the web once all lines have tokens, 2.1 MB with 100000 lines. The length of a node is a number from 2^31 on when it has 32 lines or more. Once V8 has seen one in a class, it keeps the length of each new node of the class as an object of 16 bytes. With a single class all 139991 list nodes had such an object. Now about 9100 have one, and in upstream about 9400: probably because the first tree has the nodes that must not change, so that the class of the others has not seen a long one when most of them are made. This holds for the first large file. With two of them open, 144920 of 279852 nodes have the object, in the port and in upstream.
 
-**A step of undo** takes 104 bytes less on the web, 799 and not 903 with what an edit leaves in the text. A closed step keeps the buffer of its bytes, as upstream, and not the `Uint8Array` beside it. On the VM a `Uint8List` has its bytes inside.
+**A step of undo** takes 104 bytes less on the web. With what the edit leaves in the text that is 799 and not 903 for a word of four letters, 10000 of them in 1000 lines. A closed step keeps the buffer of its bytes, as upstream, and not the `Uint8Array` beside it. On the VM a `Uint8List` has its bytes inside.
 
 Both together, in times of upstream, 5 runs before and after in turn on an Apple M1, those of `bracket_pairs` 9:
 
@@ -148,7 +148,7 @@ Both together, in times of upstream, 5 runs before and after in turn on an Apple
 | 100000 lines: delete a character | 0.43 | 0.43 | 0.84 | 0.85 |
 | 100000 lines: undo and redo a step | 0.19 | 0.19 | 0.38 | 0.39 |
 
-On the web to delete a character takes 45.5 µs before and 46.0 after, and a step of undo 45.1 and 45.9. The runs do not overlap, so that this is no noise: 1 to 2% for less memory, which nobody feels. Which part comes from the nodes and which from the step of undo was not measured. The runs of "10000 lines: parse after typing" there lie from 6.0 to 6.6 µs on both sides.
+On the web to delete a character takes 45.5 µs before and 46.0 after, and a step of undo 45.1 and 45.9. The runs do not overlap, so that this is no noise: 1 to 2% for less memory, which nobody feels. Which part comes from the nodes and which from the step of undo was not measured. To open the file takes 58.6 ms before and 59.9 after on the web; there the runs overlap. The runs of "10000 lines: parse after typing" there lie from 6.0 to 6.6 µs on both sides.
 
 **A decoration** takes 293 bytes on the web, 514 before, and 281 on the VM, 314 before. Upstream takes 292 or 366: V8 keeps five numbers of a node as objects of their own in some runs, and in others none. On the VM only the fields of the node count, about 32 bytes at 11 sizes from 300 to 200000. On the web these were three things, counted for 10000 decorations in snapshots of the heap:
 

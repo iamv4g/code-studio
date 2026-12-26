@@ -425,8 +425,10 @@ class _TwoThreeListAstNode(
   ListAstNode toMutable() => this;
 }
 
-/// There are so many of these nodes that a field in each for what this class
-/// says would show.
+/// A list whose children must stay the same.
+///
+/// It is a class and not a field, because there are so many of these nodes that
+/// a field in each would show in the memory.
 class _ImmutableTwoThreeListAstNode(
   super.length,
   super.listHeight,

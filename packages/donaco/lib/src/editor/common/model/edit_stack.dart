@@ -29,7 +29,7 @@ class _SerializedEditStackData(SingleModelEditStackData data)
     implements _EditStackData {
   static const _isWeb = bool.fromEnvironment('dart.library.js_interop');
 
-  /// What [SingleModelEditStackData.serialize] gave, as an [Uint8List] on the VM
+  /// What [SingleModelEditStackData.serialize] gave, as a [Uint8List] on the VM
   /// and as a [ByteBuffer] on the web. There a list is an object of its own of
   /// about 100 bytes beside its buffer. The list spans all of the buffer.
   final Object _kept = _isWeb ? data.serialize().buffer : data.serialize();
