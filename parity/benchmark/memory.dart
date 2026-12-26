@@ -17,8 +17,17 @@ import 'measure.dart';
 Future<void> main(List<String> arguments) async {
   final [lines, comment, models] = arguments;
   // The VM counts the code too, which is compiled when it runs first.
-  await _measure(1000, comment, 1, silent: true);
-  await _measure(int.parse(lines), comment, int.parse(models));
+  await _measure(1000, comment, 1);
+  final (:bytes, :results) = await _measure(
+    int.parse(lines),
+    comment,
+    int.parse(models),
+  );
+  // Only now, because what the first line needs to be printed would count too.
+  for (final (label, value) in bytes) {
+    print('$label\t$value');
+  }
+  results.forEach(check);
   await close();
 }
 
@@ -70,31 +79,34 @@ final _options = ModelDecorationOptions(
   className: 'match',
 );
 
-Future<void> _measure(
+/// Gives the bytes in use after each step, and what all models hold together.
+Future<({List<(String, int)> bytes, Map<String, int> results})> _measure(
   int lines,
   String comment,
-  int models, {
-  bool silent = false,
-}) async {
+  int models,
+) async {
   final before = await _settle();
   // In an object, so that no variable of this function holds a part of it.
   final language = _Language();
   final works = [
     for (var i = 0; i < models; i++) _Work(language, lines, comment),
   ];
+  final bytes = <(String, int)>[];
   for (final (index, (label, _)) in works.first.steps.indexed) {
     for (final work in works) {
       work.steps[index].$2();
     }
     if (label == 'closed') language.close();
-    if (silent) continue;
-    final bytes = label == 'closed' ? await _settle() : await collect();
-    print('$label\t${bytes - before}');
+    final now = label == 'closed' ? await _settle() : await collect();
+    bytes.add((label, now - before));
   }
-  if (silent) return;
-  for (final name in works.first.results.keys) {
-    check(name, works.fold<int>(0, (sum, work) => sum + work.results[name]!));
-  }
+  return (
+    bytes: bytes,
+    results: {
+      for (final name in works.first.results.keys)
+        name: works.fold<int>(0, (sum, work) => sum + work.results[name]!),
+    },
+  );
 }
 
 /// The language of all models. It is registered once, before the first of them,
