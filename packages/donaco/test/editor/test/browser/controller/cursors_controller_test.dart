@@ -1,6 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/cursor/cursor.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
@@ -505,7 +504,7 @@ void main() {
           editor
             ..selections = const [Selection(3, 2, 1, 2), Selection(2, 2, 2, 2)]
             // This merges them only with their next change.
-            ..configuration.replaceOptions(EditorOptions());
+            ..configuration.rawOptions = EditorOptions();
           expect(editor.selections, hasLength(2));
           editor.viewModel.cut();
           expect(editor.value, 'ohree\nfour');
@@ -687,7 +686,7 @@ void main() {
       final closed = <Range>[];
       withTestCodeEditor('\n' * (count - 1), configuration: _kPairs, (editor) {
         editor
-          ..configuration.replaceOptions(EditorOptions(multiCursorLimit: count))
+          ..configuration.rawOptions = EditorOptions(multiCursorLimit: count)
           ..selections = [for (var i = 1; i <= count; i++) _at(i, 1)]
           ..executeEdits(
             'suggest',

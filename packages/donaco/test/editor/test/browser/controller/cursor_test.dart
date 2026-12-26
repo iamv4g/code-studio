@@ -2,7 +2,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
@@ -4332,16 +4331,18 @@ void main() {
             autoClosingBrackets: .never,
           ),
           (editor, model) {
-            editor.configuration.replaceOptions(
-              EditorOptions(autoIndent: .keep, autoClosingBrackets: .never),
+            editor.configuration.rawOptions = EditorOptions(
+              autoIndent: .keep,
+              autoClosingBrackets: .never,
             );
             editor.moveTo(2, 3);
             editor.type('}');
             expect(model.getValue(), 'foo {\n  }');
 
             model.setValue('foo {\n  ');
-            editor.configuration.replaceOptions(
-              EditorOptions(autoIndent: .brackets, autoClosingBrackets: .never),
+            editor.configuration.rawOptions = EditorOptions(
+              autoIndent: .brackets,
+              autoClosingBrackets: .never,
             );
             editor.moveTo(2, 3);
             editor.type('}');

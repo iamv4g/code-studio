@@ -1,4 +1,5 @@
 // Runs the original TypeScript. Usage: node upstream.mjs <cases.jsonl> <results.jsonl>
+import './linux.js';
 import { runBatches } from '../batches.mjs';
 import './emptyTokenLists.js';
 import { annotations } from './annotations.js';
@@ -23,6 +24,7 @@ import { defaultLinesDiff, packageLinesDiff } from './defaultLinesDiff.js';
 import { diffAlgorithms } from './diffAlgorithms.js';
 import { editOperation } from './editOperation.js';
 import { editStack } from './editStack.js';
+import { editorConfiguration } from './editorConfiguration.js';
 import { editorLayout } from './editorLayout.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
@@ -120,6 +122,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	diffAlgorithms,
 	editOperation,
 	editStack,
+	editorConfiguration,
 	editorLayout,
 	eolCounter,
 	errors,

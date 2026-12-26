@@ -2,7 +2,6 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_move_commands.dart';
 import 'package:donaco/src/editor/common/cursor_events.dart';
 import 'package:test/test.dart';

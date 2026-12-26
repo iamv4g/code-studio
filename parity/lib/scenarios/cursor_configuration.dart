@@ -1,5 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 
@@ -166,7 +165,7 @@ class CursorConfigurationScenario extends Scenario {
       final result = [
         [
           for (final option in EditorOption.values)
-            if (!option.isComputed) _describeOption(options, option),
+            if (!option.isComputed) describeEditorOption(options, option),
         ],
         [layout.width, layout.height, font.lineHeight, font.fontFamily],
         [
@@ -235,38 +234,70 @@ class CursorConfigurationScenario extends Scenario {
     }
   }
 
-  static Object? _describeOption(
-    ComputedEditorOptions options,
-    EditorOption<Object?> option,
-  ) => switch (options.get(option)) {
-    final LineDecorationsWidth width => width.toPixels(options.get(.fontInfo)),
-    final EditorMinimapOptions minimap => [
-      minimap.enabled,
-      minimap.side.name,
-      minimap.size.name,
-      minimap.showSlider.name,
-      minimap.renderCharacters,
-      minimap.maxColumn,
-      minimap.scale,
-    ],
-    EditorPadding(:final top, :final bottom) => [top, bottom],
-    final EditorScrollbarOptions scrollbar => [
-      scrollbar.horizontal.name,
-      scrollbar.ignoreHorizontalScrollbarInContentHeight,
-      scrollbar.arrowSize,
-      scrollbar.verticalHasArrows,
-      scrollbar.horizontalScrollbarSize,
-      scrollbar.verticalScrollbarSize,
-    ],
-    final EditorStickyScrollOptions stickyScroll => [
-      stickyScroll.enabled,
-      stickyScroll.maxLineCount,
-      stickyScroll.defaultModel.name,
-      stickyScroll.scrollWithEditor,
-    ],
-    final EditorLineNumbers numbers => '$numbers'.split('.').last,
-    final value => _describe(value),
-  };
-
   static Object? _describe(Object? value) => value is Enum ? value.name : value;
 }
+
+/// The value of an option as JSON. Of an object it has these parts.
+Object? describeEditorOption(
+  ComputedEditorOptions options,
+  EditorOption<Object?> option,
+) => switch (options.get(option)) {
+  final LineDecorationsWidth width => width.toPixels(options.get(.fontInfo)),
+  final EditorMinimapOptions minimap => [
+    minimap.enabled,
+    minimap.side.name,
+    minimap.size.name,
+    minimap.showSlider.name,
+    minimap.renderCharacters,
+    minimap.maxColumn,
+    minimap.scale,
+  ],
+  final EditorHoverOptions hover => [
+    hover.enabled.name,
+    hover.delay,
+    hover.hidingDelay,
+    hover.sticky,
+    hover.above,
+    hover.showLongLineWarning,
+  ],
+  EditorQuickSuggestionsOptions(
+    :final other,
+    :final comments,
+    :final strings,
+  ) =>
+    [other.name, comments.name, strings.name],
+  final EditorUnicodeHighlightOptions unicode => [
+    _describeScope(unicode.nonBasicAscii),
+    unicode.invisibleCharacters,
+    unicode.ambiguousCharacters,
+    _describeScope(unicode.includeComments),
+    _describeScope(unicode.includeStrings),
+    unicode.allowedCharacters.toList(),
+    unicode.allowedLocales.toList(),
+  ],
+  EditorFontLigatures(:final settings) => settings,
+  EditorFontVariations(:final settings) => settings,
+  EditorPadding(:final top, :final bottom) => [top, bottom],
+  final EditorScrollbarOptions scrollbar => [
+    scrollbar.horizontal.name,
+    scrollbar.ignoreHorizontalScrollbarInContentHeight,
+    scrollbar.arrowSize,
+    scrollbar.verticalHasArrows,
+    scrollbar.horizontalScrollbarSize,
+    scrollbar.verticalScrollbarSize,
+  ],
+  final EditorStickyScrollOptions stickyScroll => [
+    stickyScroll.enabled,
+    stickyScroll.maxLineCount,
+    stickyScroll.defaultModel.name,
+    stickyScroll.scrollWithEditor,
+  ],
+  final EditorLineNumbers numbers => '$numbers'.split('.').last,
+  final value => value is Enum ? value.name : value,
+};
+
+Object _describeScope(UnicodeHighlightScope scope) => switch (scope) {
+  .always => true,
+  .never => false,
+  .inUntrustedWorkspace => 'inUntrustedWorkspace',
+};

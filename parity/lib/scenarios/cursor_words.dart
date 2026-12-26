@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/cursor/command_executor.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_delete_operations.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_word_operations.dart';

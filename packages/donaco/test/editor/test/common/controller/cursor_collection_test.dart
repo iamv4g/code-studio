@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_collection.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_column_selection.dart';
@@ -385,18 +384,29 @@ void main() {
       .accessibilitySupport,
       .cursorSurroundingLines,
       .folding,
+      .fontFamily,
+      .fontLigatures,
+      .fontSize,
+      .fontVariations,
+      .fontWeight,
       .glyphMargin,
+      .hover,
+      .letterSpacing,
+      .lineHeight,
       .lineDecorationsWidth,
       .lineNumbers,
       .lineNumbersMinChars,
       .minimap,
       .padding,
+      .quickSuggestions,
+      .roundedSelection,
       .scrollbar,
       .scrollBeyondLastLine,
       .scrollBeyondLastColumn,
       .showFoldingControls,
       .smoothScrolling,
       .stickyScroll,
+      .unicodeHighlight,
       .wordWrap,
       .wordWrapColumn,
       .wordWrapIndicator,
