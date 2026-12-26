@@ -8,7 +8,11 @@ library;
 
 import 'dart:io';
 
+import 'package:code_studio_tools/web_tests.dart';
+
 typedef _Step = ({String name, String directory, List<String> command});
+
+const _kFonacoOnChrome = 'fonaco on Chrome';
 
 const _groups = <String, List<_Step>>{
   'static': [
@@ -66,7 +70,8 @@ const _groups = <String, List<_Step>>{
       command: ['flutter', 'test', '--no-pub'],
     ),
     (
-      name: 'fonaco on Chrome',
+      // With the files that are for the web, see `webTestsOf`.
+      name: _kFonacoOnChrome,
       directory: 'packages/fonaco',
       command: ['flutter', 'test', '--no-pub', '--platform=chrome'],
     ),
@@ -107,11 +112,10 @@ Future<void> main(List<String> arguments) async {
 
 Future<({String name, bool passed})> _run(_Step step) async {
   final watch = Stopwatch()..start();
-  final result = await Process.run(
-    step.command.first,
-    step.command.sublist(1),
-    workingDirectory: step.directory,
-  );
+  final result = await Process.run(step.command.first, [
+    ...step.command.sublist(1),
+    if (step.name == _kFonacoOnChrome) ...webTestsOf(Directory(step.directory)),
+  ], workingDirectory: step.directory);
   final seconds = (watch.elapsedMilliseconds / 1000).toStringAsFixed(1);
   stdout.writeln(
     '\n== ${step.name} (${seconds}s)\n${result.stdout}${result.stderr}',

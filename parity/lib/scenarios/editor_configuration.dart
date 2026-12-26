@@ -303,6 +303,7 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'mouseWheelScrollSensitivity': () => _oneOf(rng, [0, -1, 0.5, '2x']),
     'fastScrollSensitivity': () => _oneOf(rng, [0, -1, 0.5, '2x']),
     'scrollPredominantAxis': boolean,
+    'inertialScroll': boolean,
     'scrollbar': () => parts({
       'vertical': () => _oneOf(rng, ['visible', 'hidden', 'x']),
       'horizontal': () => _oneOf(rng, ['visible', 'hidden', 'x']),

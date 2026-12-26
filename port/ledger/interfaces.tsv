@@ -560,6 +560,10 @@ src/vs/editor/common/languages.ts	ITokenizationRegistry	contract	ITokenizationRe
 src/vs/editor/common/languages.ts	DocumentDropEdit	value	DocumentDropEdit	Only data. Its members are in DropOrPasteEdit, which it shares with DocumentPasteEdit.
 src/vs/editor/common/languages.ts	DocumentDropEditsSession	value	DocumentDropEditsSession	A value with a dispose that does nothing. A provider that has something to free extends it.
 src/vs/editor/common/languages.ts	DocumentDropEditProvider	contract	IDocumentDropEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentDropEditProviderDefaults. No file in scope reads providedDropEditKinds or resolveDocumentDropEdit. dropIntoEditorController.ts writes id into its edits, and nobody reads it there.
+src/vs/editor/browser/view.ts	IContentWidgetData	omitted		Belongs to a part of view.ts that is not ported yet: the widgets in the text.
+src/vs/editor/browser/view.ts	IOverlayWidgetData	omitted		Belongs to a part of view.ts that is not ported yet: the widgets over the text.
+src/vs/editor/browser/view.ts	IGlyphMarginWidgetData	omitted		Belongs to a part of view.ts that is not ported yet: the widgets in the margin.
+src/vs/editor/browser/view.ts	ICoordinatedRendering	omitted		Lets all editors of a page read from the page before one of them writes to it, since each change between makes the browser compute the layout again. The port has no page; Flutter lays out all editors before it paints one.
 src/vs/editor/browser/view/viewLayer.ts	IVisibleLine	contract	IVisibleLine	Without the methods that write HTML and move the element of a line.
 src/vs/editor/browser/view/viewLayer.ts	ILine	omitted		Its two members are one in IVisibleLine, invalidate. Upstream has a type of its own for the lines of the minimap, which are no elements of a page; here no line is one.
 src/vs/editor/browser/view/viewLayer.ts	ILineFactory	omitted		Has one method. VisibleLines takes a function.

@@ -27,6 +27,7 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
   - **`hover: true` and `parameterHints: true`**, the old form of `hover.enabled` and `parameterHints.enabled`. Upstream puts the same object into the settings of every editor. When one of them is changed later to `{hover: {enabled: 'off'}}`, each editor that is opened after it with `hover: true` shows no hover, although its settings ask for it, until the program starts again. In the port it shows the hover.
   - **`guides: true` together with the old `renderIndentGuides`.** `guides` is a group of settings, and `true` is no value for it. Upstream throws "Cannot create property 'indentation' on boolean 'true'" when it makes the editor or changes its settings, so that the editor does not open or keeps its old settings. The port takes the group as empty and uses `renderIndentGuides`.
   - **`unicodeHighlight: null` in a change of the settings.** Upstream throws "Cannot read properties of null", and the change is lost, also that of the other settings in it. The port takes null for the default, as upstream itself does when the editor is made with it.
+- **Fonts can come late.** `SystemFontMeasurements` of `fonaco` measures again when Flutter says that it has got other fonts: those that the application loads, and on Windows those that the user installs. Upstream leaves that to the application, which has to call `remeasureFonts`.
 - **`tabFocus` and `editorZoom` tell only of a change.** Upstream's `TabFocus` also tells of the same value again, after which nothing changes.
 - **`fontFamily` stays a text as in CSS**, as in the settings of VS Code. `BareFontInfo.fontFamilies` has its names for a view, followed by those of the default, as upstream adds them.
 - **`fontLigatures` and `fontVariations` have their own types**, since both are texts with some fixed values.
@@ -36,14 +37,27 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **`AccessibilitySupport.of` says what the environment has** when the application has turned the support for screen readers off, although one was found.
 - **The menus and the backgrounds of `editorView` are not part of the configuration**, see above.
 
+## A frame (`view.ts`)
+
+- **The parts are prepared while Flutter lays out,** once for each picture, and painted after that. Upstream asks the browser for a frame of its own. So a new size, a step of a smooth scroll and a scroll to the cursor are in the next picture, and not in the one after it.
+- **When the lines scroll while they are prepared, the parts are prepared again in the same frame,** up to three times. That happens when the cursor has to be seen and it was not known how wide its line is. Upstream shows the old place for one picture.
+- **Layers that change alone are painted alone:** the text with its background, and the scrollbars with the shadow. On macOS the engine draws the whole window again for each picture, also where nothing has changed, but it need not record what has not changed.
+- **Nothing runs at rest.** No timer and no frame is asked for when nothing changes, nor by an event that concerns no part. The scrollbars stop asking when they have faded. An editor that is not on the screen lets go of the mouse and moves no more by itself: one that is out of the tree, in a hidden tab (`Visibility`, `IndexedStack`) or on a page below another one. Only a smooth scroll that has begun goes to its end.
+- **The configuration tells of a new size while Flutter lays out,** so that the first picture has it. Who listens to `onDidChange` must not rebuild a widget at once.
+- **There is no `EditorRenderingCoordinator`.** It lets all editors read from the page before one of them writes to it. There is no page here.
+
 ## Scrolling (`base/browser/ui/scrollbar`)
 
 - **The logic is in `donaco`:** the size and place of the slider, when a scrollbar is seen, what a turn of the wheel does. It needs no screen. `fonaco` has what draws and hears the mouse.
 - **A trackpad counts as in VS Code:** Chromium takes 40 pixels of macOS for a notch and the editor scrolls 50 for a notch, so that the text moves by 1.25 times the way that the system says.
+- **After the fingers have left, the text goes on by our own computation.** macOS and Windows do that for each program, and VS Code gets it from Chromium; Flutter's engine drops what they send then. On Linux the system does not do it, so there it depends on the option `inertialScroll`, which is off as in upstream. Not checked: whether Chromium does it by itself on Wayland. `WheelScroller` uses the numbers of Flutter's own lists on macOS. Nobody has compared how that feels with VS Code yet. It stops at the end of the text and when something else scrolls.
+- **A notch of the wheel on Windows** is 100 pixels of the screen for Flutter's engine, whatever the scale of the screen is, if the system is set to scroll three lines for a notch. With another number of lines the text scrolls by as much more or less. In VS Code it does not, and Flutter does not say the number. If the system is set to scroll by a whole screen, the engine's number means nothing.
+- **One decision for each movement of two fingers:** whether it scrolls the editor or what is around it is decided when it begins.
 - **A turn of the wheel that scrolls smoothly leaves a smooth scroll in the other direction alone.** Upstream fills in the present place for the direction that did not turn, so that a turn downwards ends a smooth scroll to the side where it is.
 - **Without room for its slider a scrollbar cannot be dragged.** Upstream divides by zero there or scrolls the wrong way.
 - **The arrows at the ends of a scrollbar are not ported.** The settings of VS Code do not have them; an application can ask for them, and they need the icons.
 - **A line whose surrounding begins exactly one pixel above the text is revealed too.** Upstream takes -1 for "do not scroll", so that it does nothing there. The smallest case: 21 empty lines of 20 pixels, an editor 82 pixels high, `setScrollTop(5)` and then `revealPosition` of line 3. Upstream stays at 5. With a height of 84 it scrolls to 0, as the port does for both. That is seen only as a line above that is cut off.
+- **The shadow below the upper edge is a gradient,** where upstream has a `box-shadow` of the same color and height.
 
 ## `package:donaco/view.dart`
 

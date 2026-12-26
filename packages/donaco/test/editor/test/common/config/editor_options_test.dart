@@ -227,6 +227,7 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .mouseWheelScrollSensitivity: (1.0, -0.5, -0.5),
   .fastScrollSensitivity: (5.0, 0.5, 0.5),
   .scrollPredominantAxis: (true, false, false),
+  .inertialScroll: (false, true, true),
   .tabFocusMode: (false, true, true),
   .trimWhitespaceOnDelete: (false, true, true),
   .unicodeHighlight: (
@@ -406,6 +407,7 @@ final _allSet = EditorOptions(
   mouseWheelScrollSensitivity: -0.5,
   fastScrollSensitivity: 0.5,
   scrollPredominantAxis: false,
+  inertialScroll: true,
   tabFocusMode: true,
   trimWhitespaceOnDelete: true,
   unicodeHighlight: const EditorUnicodeHighlightOptions(

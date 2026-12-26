@@ -957,6 +957,10 @@ enum EditorOption<T> {
   /// longer way. Otherwise a finger on a trackpad moves the lines sideways too.
   scrollPredominantAxis<bool>(_BoolOption(true)),
 
+  /// Whether the text goes on for a while after the fingers have left a
+  /// touchpad, also on Linux, where no system does that.
+  inertialScroll<bool>(_BoolOption(false)),
+
   /// Whether the Tab key moves the focus and does not insert a tab. Without a
   /// setting it does what all editors do.
   tabFocusMode<bool>(_TabFocusModeOption()),
@@ -1596,6 +1600,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     double? mouseWheelScrollSensitivity,
     double? fastScrollSensitivity,
     bool? scrollPredominantAxis,
+    bool? inertialScroll,
     bool? tabFocusMode,
     bool? trimWhitespaceOnDelete,
     EditorUnicodeHighlightOptions? unicodeHighlight,
@@ -1671,6 +1676,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .mouseWheelScrollSensitivity: ?mouseWheelScrollSensitivity,
          .fastScrollSensitivity: ?fastScrollSensitivity,
          .scrollPredominantAxis: ?scrollPredominantAxis,
+         .inertialScroll: ?inertialScroll,
          .tabFocusMode: ?tabFocusMode,
          .trimWhitespaceOnDelete: ?trimWhitespaceOnDelete,
          .unicodeHighlight: ?unicodeHighlight,
