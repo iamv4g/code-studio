@@ -56,6 +56,14 @@ void main() {
       expect(await editor.drawPart(shadow).then((it) => it.inkIn(_kAll)), null);
     });
 
+    test('is there at once in a view of a text that was scrolled', () {
+      create();
+      scrollTo(1);
+      final other = ScrollDecoration(editor.context);
+      addTearDown(other.dispose);
+      expect(other.isShown, isTrue);
+    });
+
     test('becomes weaker from the top', () async {
       create();
       scrollTo(1);

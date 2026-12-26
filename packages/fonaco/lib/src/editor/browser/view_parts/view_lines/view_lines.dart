@@ -265,6 +265,10 @@ class ViewLines(
   @visibleForTesting
   LineText? getLineText(int lineNumber) => _lines[lineNumber]?.text;
 
+  /// What a line in view is made of, or null for one that is not.
+  @visibleForTesting
+  RenderLineInput? getLineInput(int lineNumber) => _lines[lineNumber]?.input;
+
   /// The width of a line in view, or null for one that is not.
   double? getLineWidth(int lineNumber) => _lines[lineNumber]?.width;
 
@@ -277,7 +281,7 @@ class ViewLines(
       return null;
     }
     return HorizontalPosition(
-      _leftOf(line) + places.extents.first.left,
+      _placeIn(line, places.extents.first.left),
       isOutsideRenderedLine: places.isOutside,
     );
   }
@@ -308,19 +312,21 @@ class ViewLines(
         final width = _editorOptions
             .get(.fontInfo)
             .typicalHalfwidthCharacterWidth;
-        final last = extents.last;
-        extents.last = (
-          left: line.isRtl ? last.left - width : last.left,
-          width: last.width + width,
-        );
+        // They are in their order from the left.
+        if (line.isRtl) {
+          final (:left, width: old) = extents.first;
+          extents.first = (left: left - width, width: old + width);
+        } else {
+          final (:left, width: old) = extents.last;
+          extents.last = (left: left, width: old + width);
+        }
       }
-      final left = _leftOf(line);
       result.add(
         LineVisibleRanges(
           i,
           [
-            for (final extent in extents)
-              HorizontalRange.rounded(left + extent.left, extent.width),
+            for (final (:left, :width) in extents)
+              _rangeBetween(_placeIn(line, left), _placeIn(line, left + width)),
           ],
           isOutsideRenderedLine: isOutside,
           continuesOnNextLine: continues,
@@ -331,6 +337,14 @@ class ViewLines(
   }
 
   double _leftOf(ViewLine line) => line.leftIn(_layout.scrollWidth.toDouble());
+
+  /// Where [left] of the text of [line] is. A line from right to left can begin
+  /// left of the view, but nothing can be scrolled to there.
+  double _placeIn(ViewLine line, double left) =>
+      math.max(0, _leftOf(line) + left);
+
+  static HorizontalRange _rangeBetween(double left, double right) =>
+      .rounded(left, right - left);
 
   /// Whether the next line of the view belongs to another line of the text.
   bool _isEndOfTextLine(int lineNumber) {

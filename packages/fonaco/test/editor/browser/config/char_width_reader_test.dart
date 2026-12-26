@@ -167,6 +167,12 @@ void main() {
     }
   });
 
+  test('the style has digits of one width if that is asked for', () {
+    final style = _font().toTextStyle(hasTabularDigits: true);
+    expect(style, isNot(_font().toTextStyle()));
+    expect('$style', contains('tnum'));
+  });
+
   test('the style has no space between letters if that is asked for', () {
     expect(
       _font(letterSpacing: 4).toTextStyle(hasLetterSpacing: false),

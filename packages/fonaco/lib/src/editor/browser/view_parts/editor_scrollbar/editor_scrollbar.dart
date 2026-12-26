@@ -32,15 +32,11 @@ class EditorScrollbar(
     RunOnceScheduler(_hide, _kHideTimeout),
   );
 
-  bool _isMouseOver = false;
+  /// Where the mouse is in the editor, if it is there.
   Offset? _mouse;
   _Drag? _drag;
   IDisposable? _animationFrame;
   bool _isShown = false;
-
-  this {
-    _update();
-  }
 
   @override
   void dispose() {
@@ -101,6 +97,8 @@ class EditorScrollbar(
       _animationFrame = null;
       _drag = null;
       onMouseLeave();
+      // Nothing fades until it is shown again.
+      _onNeedsPaint();
     }
     _update();
   }
@@ -130,7 +128,7 @@ class EditorScrollbar(
     _onNeedsPaint();
   }
 
-  bool get _isUsed => _isMouseOver || _drag != null;
+  bool get _isUsed => _mouse != null || _drag != null;
 
   void _reveal() {
     _update(isWanted: true);
@@ -142,42 +140,53 @@ class EditorScrollbar(
   void _hide() {
     if (!_isUsed) {
       _update(isWanted: false);
-      _onNeedsPaint();
     }
   }
 
   // ---- The mouse
 
   /// The mouse is over the editor, at a place in it.
-  void onMouseOver(Offset position) {
-    final slider = _sliderAt(_mouse);
+  void onMouseOver(Offset position) => _change(() {
+    final wasOver = _mouse != null;
     _mouse = position;
-    if (!_isMouseOver) {
-      _isMouseOver = true;
+    if (!wasOver) {
       _reveal();
-      _onNeedsPaint();
-    } else if (_sliderAt(position) != slider) {
+    }
+  });
+
+  void onMouseLeave() => _change(() {
+    _mouse = null;
+    _hide();
+  });
+
+  /// Has the sliders painted if [change] gives one of them another color. When a
+  /// scrollbar comes or goes, [_fade] does it.
+  void _change(void Function() change) {
+    final before = (_hovered, _drag?.bar);
+    change();
+    if ((_hovered, _drag?.bar) != before) {
       _onNeedsPaint();
     }
   }
 
-  void onMouseLeave() {
-    _isMouseOver = false;
-    _mouse = null;
-    _hide();
-    _onNeedsPaint();
-  }
-
-  _Bar? _sliderAt(Offset? position) => position == null
-      ? null
-      : _bars.where((bar) => bar.isOnSlider(position)).firstOrNull;
+  /// The scrollbar with the mouse on its slider. While one is held, the mouse is
+  /// on no other.
+  _Bar? get _hovered => switch (_mouse) {
+    final mouse? when _drag == null =>
+      _bars.where((bar) => bar.isOnSlider(mouse)).firstOrNull,
+    _ => null,
+  };
 
   /// Whether a scrollbar is seen at [position], so that a click there is not one
   /// on the text.
   bool contains(Offset position) => _barAt(position) != null;
 
   _Bar? _barAt(Offset position) => _bars
-      .where((bar) => bar.visibility.isVisible && bar.track.contains(position))
+      .where(
+        (bar) =>
+            bar.visibility.isVisible && bar.track.contains(position) ||
+            bar.isOnSlider(position),
+      )
       .firstOrNull;
 
   /// The mouse or a finger comes down. Returns whether that was on a scrollbar.
@@ -196,9 +205,10 @@ class EditorScrollbar(
             : bar.state.scrollPositionFromOffset(offset),
       );
     }
-    _drag = _Drag(pointer, bar, position, bar.state);
-    _reveal();
-    _onNeedsPaint();
+    _change(() {
+      _drag = _Drag(pointer, bar, position, bar.state);
+      _reveal();
+    });
     return true;
   }
 
@@ -227,9 +237,10 @@ class EditorScrollbar(
 
   void onPointerUp({int pointer = 0}) {
     if (_drag?.pointer == pointer) {
-      _drag = null;
-      _hide();
-      _onNeedsPaint();
+      _change(() {
+        _drag = null;
+        _hide();
+      });
     }
   }
 
@@ -238,7 +249,7 @@ class EditorScrollbar(
   @override
   void paint(Canvas canvas, Size size) {
     final now = _now();
-    final hovered = _sliderAt(_mouse);
+    final hovered = _hovered;
     for (final bar in [_horizontal, _vertical]) {
       final opacity = bar.visibility.opacityAt(now);
       if (opacity == 0) {
@@ -255,7 +266,7 @@ class EditorScrollbar(
 
       paintBox(bar.track, kScrollbarBackground);
       paintBox(
-        bar.slider.intersect(bar.track),
+        bar.slider,
         bar == _drag?.bar
             ? kScrollbarSliderActiveBackground
             : bar == hovered
@@ -328,15 +339,18 @@ class _Bar(final EditorScrollbar _parent, final _Axis _axis) {
           );
   }
 
+  /// The slider, as much of it as there is room for. It can be thicker than the
+  /// scrollbar.
   Rect get slider {
     final ScrollbarState(:sliderPosition, :sliderSize) = state;
     final inset = ((_size - _sliderSize) / 2).floorToDouble();
     final Rect(:topLeft) = track;
-    return _isVertical
+    final box = _isVertical
         ? topLeft + Offset(inset, sliderPosition.toDouble()) &
               Size(_sliderSize.toDouble(), sliderSize.toDouble())
         : topLeft + Offset(sliderPosition.toDouble(), inset) &
               Size(sliderSize.toDouble(), _sliderSize.toDouble());
+    return box.intersect(_parent._bounds);
   }
 
   bool isOnSlider(Offset position) =>

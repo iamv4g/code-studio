@@ -92,6 +92,9 @@ class LineTypesetter({
 
   /// What a class adds to it, or null if it does not change the characters.
   required final PartStyle? Function(String className) _styleOf,
+
+  /// Whether all digits are as wide, also in a font that can have others.
+  final bool hasTabularDigits = false,
 }) {
   final Map<String, PartStyle> _styles = {};
   final Map<({PartStyle style, bool isMark}), TextStyle> _textStyles = {};
@@ -134,18 +137,41 @@ class LineTypesetter({
     required String classNames,
     required Color color,
     required double lineHeight,
-  }) {
-    final style = _getStyle(classNames).merge(PartStyle(color: color));
-    final paragraph = _layout([_Run(text, style)], .ltr);
-    canvas.drawParagraph(
-      paragraph,
-      origin.translate(
-        -_indent,
-        baselineIn(lineHeight) - paragraph.alphabeticBaseline,
+  }) =>
+      LineLabel._(
+          this,
+          text,
+          _getStyle(classNames).merge(PartStyle(color: color)),
+        )
+        ..paint(canvas, origin, lineHeight: lineHeight)
+        ..dispose();
+
+  /// A text that stands apart from the lines and is drawn more than once.
+  LineLabel createLabel(String text, {required String classNames}) {
+    final PartStyle(
+      :color,
+      :isBold,
+      :isItalic,
+      :isUnderlined,
+      :isStruckThrough,
+    ) = _getStyle(
+      classNames,
+    );
+    return LineLabel._(
+      this,
+      text,
+      PartStyle(
+        color: color,
+        isBold: isBold,
+        isItalic: isItalic,
+        isUnderlined: isUnderlined,
+        isStruckThrough: isStruckThrough,
       ),
     );
-    paragraph.dispose();
   }
+
+  /// The background of what has these classes.
+  Color? backgroundOf(String classNames) => _getStyle(classNames).background;
 
   PartStyle _getStyle(String classNames) => _styles[classNames] ??= () {
     final added = classNames.split(' ').map(_styleOf).nonNulls.toList();
@@ -169,6 +195,7 @@ class LineTypesetter({
               ])
             : null,
         hasLetterSpacing: !isMark,
+        hasTabularDigits: hasTabularDigits,
       );
 
   void _addRun(ParagraphBuilder builder, _Run run) {
@@ -438,7 +465,8 @@ class LineText._(
     final extents = joinExtents([
       if (from.inGap case final inGap?) _slice(from.offset, inGap),
       for (final TextBox(:left, :right) in boxes)
-        (left: start + left, width: right - left),
+        // It gives one without a width where the direction changes.
+        if (left < right) (left: start + left, width: right - left),
       if (to.inGap case final end? when end != 0) _slice(to.offset, 0, end),
     ]);
     // A part of a joined character has no box.
@@ -749,6 +777,30 @@ class _OverflowButton(
       ),
     );
   }
+
+  void dispose() => _paragraph.dispose();
+}
+
+/// A text apart from the lines, such as the number of one.
+class LineLabel._(
+  final LineTypesetter _typesetter,
+  String text,
+  PartStyle style,
+) {
+  final Paragraph _paragraph = _typesetter._layout([_Run(text, style)], .ltr);
+
+  /// With the space behind the last letter, as in a browser.
+  double get width => _paragraph.maxIntrinsicWidth;
+
+  /// Draws it into a line whose upper left corner is [origin].
+  void paint(Canvas canvas, Offset origin, {required double lineHeight}) =>
+      canvas.drawParagraph(
+        _paragraph,
+        origin.translate(
+          -_typesetter._indent,
+          _typesetter.baselineIn(lineHeight) - _paragraph.alphabeticBaseline,
+        ),
+      );
 
   void dispose() => _paragraph.dispose();
 }

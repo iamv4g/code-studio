@@ -296,12 +296,98 @@ void main() {
         return paints;
       }
 
-      expect(paintsAt(100, 100), 1);
+      // It comes with the next frame, and is not painted for the mouse alone.
+      expect(paintsAt(100, 100), 0);
+      editor.nextFrame();
+      expect(paints, 1);
       expect(paintsAt(110, 100), 0);
       expect(paintsAt(390, 100), 0);
       expect(paintsAt(390, 5), 1);
       expect(paintsAt(390, 6), 0);
       expect(paintsAt(390, 100), 1);
+      paints = 0;
+      scrollbar().onMouseLeave();
+      expect(paints, 0);
+      editor.nextFrame();
+      expect(paints, 1);
+    });
+
+    test('is not painted for the mouse if there is nothing to scroll', () {
+      create(text: 'x', scrollbar: const EditorScrollbarOptions());
+      editor.configuration.updateOptions(
+        EditorOptions(scrollBeyondLastLine: false),
+      );
+      editor.view.render();
+      var paints = 0;
+      editor.view.scrollLayer.addListener(() => paints++);
+      scrollbar()
+        ..onMouseOver(const Offset(390, 5))
+        ..onMouseOver(const Offset(100, 100))
+        ..onMouseLeave();
+      expect(paints, 0);
+      expect(editor.isWaitingForFrame, isFalse);
+    });
+
+    test('is gone when the editor is shown again', () async {
+      create();
+      scrollbar().onMouseOver(const Offset(100, 100));
+      editor.nextFrame(100);
+      var paints = 0;
+      editor.view.scrollLayer.addListener(() => paints++);
+      editor.view.isShown = false;
+      expect(paints, 1);
+      editor.now += 1000;
+      expect(await colorAt(390, 10), isColor(over(background)));
+    });
+
+    testWidgets('stays when the mouse leaves while it holds the slider', (
+      tester,
+    ) async {
+      create();
+      scrollbar().onMouseOver(const Offset(390, 5));
+      scrollbar().onPointerDown(const Offset(390, 5));
+      scrollbar().onMouseLeave();
+      await tester.pump(const Duration(seconds: 1));
+      expect(scrollbar().contains(const Offset(390, 200)), isTrue);
+      scrollbar().onPointerUp();
+      expect(scrollbar().contains(const Offset(390, 200)), isFalse);
+    });
+
+    test('gives the other slider no color while one is held', () async {
+      create(text: _lines(100));
+      scrollbar().onMouseOver(const Offset(390, 5));
+      editor
+        ..nextFrame(100)
+        ..nextFrame();
+      scrollbar().onPointerDown(const Offset(390, 5));
+      final left = editor.configuration.options
+          .get(.layoutInfo)
+          .contentLeft
+          .toDouble();
+      scrollbar().onPointerMove(Offset(left + 2, 235));
+      expect(
+        await colorAt(left + 2, 235),
+        isColor(over(kScrollbarSliderBackground)),
+      );
+      scrollbar().onPointerUp();
+      expect(
+        await colorAt(left + 2, 235),
+        isColor(over(kScrollbarSliderHoverBackground)),
+      );
+    });
+
+    test('can have a slider that is thicker than it', () async {
+      create(scrollbar: const EditorScrollbarOptions(verticalSliderSize: 30));
+      scrollbar().onMouseOver(const Offset(100, 100));
+      editor
+        ..nextFrame(100)
+        ..nextFrame();
+      expect(await colorAt(377, 5), isColor(over(background)));
+      expect(await colorAt(378, 5), isColor(over(kScrollbarSliderBackground)));
+      expect(scrollbar().contains(const Offset(378, 5)), isTrue);
+      expect(scrollbar().contains(const Offset(377, 5)), isFalse);
+      expect(scrollbar().contains(const Offset(378, 100)), isFalse);
+      expect(scrollbar().contains(const Offset(400, 5)), isFalse);
     });
 
     test('goes back on Windows if the mouse is far away', () {
@@ -435,6 +521,27 @@ void main() {
   });
 
   group('ScrollDecoration', () {
+    test('is behind the scrollbar', () async {
+      create(scrollbar: const EditorScrollbarOptions(vertical: .visible));
+      editor
+        ..changeTheme(
+          .dark,
+          colors: {
+            'scrollbar.shadow': '#ff0000',
+            'scrollbarSlider.background': '#0000ff',
+          },
+        )
+        ..configuration.updateOptions(
+          EditorOptions(minimap: const EditorMinimapOptions(enabled: false)),
+        );
+      editor.layout.setScrollPosition(.immediate, scrollTop: 1);
+      editor
+        ..nextFrame(100)
+        ..nextFrame();
+      expect((await colorAt(100, 0)).r, greaterThan(0.3));
+      expect(await colorAt(395, 0), isColor(const Color(0xFF0000FF)));
+    });
+
     test('is not there if the user does not want it', () async {
       create(
         text: List.filled(100, '').join('\n'),

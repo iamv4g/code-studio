@@ -13,6 +13,7 @@ extension FontStyleOf on BareFontInfo {
     bool isItalic = false,
     TextDecoration? decoration,
     bool hasLetterSpacing = true,
+    bool hasTabularDigits = false,
   }) {
     final [family, ...fallback] = fontFamilies;
     return TextStyle(
@@ -25,7 +26,10 @@ extension FontStyleOf on BareFontInfo {
       fontStyle: isItalic ? .italic : .normal,
       letterSpacing: hasLetterSpacing ? letterSpacing : 0,
       decoration: decoration,
-      fontFeatures: _features,
+      fontFeatures: [
+        if (hasTabularDigits) const .tabularFigures(),
+        ..._features,
+      ],
       fontVariations: _variations,
     );
   }

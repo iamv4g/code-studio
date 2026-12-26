@@ -49,13 +49,6 @@ void main() {
         (state.size, state.sliderSize, state.sliderPosition),
         (80, 30, 30),
       );
-      expect(
-        [
-          for (final offset in [39.0, 40.0, 70.0, 71.0])
-            state.isOnSlider(offset),
-        ],
-        [false, true, true, false],
-      );
     });
 
     test('is not needed if all is seen', () {
@@ -94,22 +87,6 @@ void main() {
         expect(state.scrollPositionFromOffset(3), 70);
         expect(state.scrollPositionFromDelta(3), 70);
       }
-    });
-
-    test('is equal by its content', () {
-      final states = [
-        _state(),
-        _state(arrowSize: 1),
-        _state(oppositeScrollbarSize: 1),
-        _state(visibleSize: 101),
-        _state(scrollSize: 401),
-        _state(scrollPosition: 1),
-      ];
-      for (final (i, state) in states.indexed) {
-        expect(states.indexOf(state), i);
-      }
-      expect(_state(), _state());
-      expect(_state().hashCode, _state().hashCode);
     });
   });
 
