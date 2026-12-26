@@ -4,5 +4,29 @@
   },
   "mutation": {
     "maximumUnexplainedSurvivors": 0
+  },
+  "memory": {
+    "vm": 1.0,
+    "vmRows": {
+      "250000 lines, 10 MB: opened, with the start shown": 1.05
+    },
+    "webTolerance": 1.05,
+    "webRows": {
+      "100000 lines, 3 MB: opened, with the start shown": 0.85,
+      "100000 lines, 3 MB: all lines have tokens": 0.78,
+      "100000 lines, 3 MB: decorations": 0.82,
+      "100000 lines, 3 MB: without them again": 0.78,
+      "100000 lines, 3 MB: after typing": 0.81,
+      "100000 lines with Vietnamese: opened, with the start shown": 0.87,
+      "100000 lines with Vietnamese: all lines have tokens": 0.79,
+      "100000 lines with Vietnamese: decorations": 0.83,
+      "100000 lines with Vietnamese: without them again": 0.8,
+      "100000 lines with Vietnamese: after typing": 0.82,
+      "250000 lines, 10 MB: opened, with the start shown": 1.02,
+      "250000 lines, 10 MB: all lines have tokens": 0.64,
+      "250000 lines, 10 MB: decorations": 0.68,
+      "250000 lines, 10 MB: without them again": 0.64,
+      "250000 lines, 10 MB: after typing": 0.68
+    }
   }
 }

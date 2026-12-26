@@ -309,12 +309,34 @@ jobs:
         if: ${{ !cancelled() && strategy.job-index == 0 }}
         run: dart run tools/check_tests.dart
 
+  # On the VM a large file must not take more memory than in upstream. On the web
+  # this only warns.
+  memory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: flutter pub get --enforce-lockfile
+      - run: npm ci --prefix parity --no-audit --no-fund
+      - run: dart run tools/fetch_upstream.dart
+      - name: No more memory than upstream
+        run: dart run parity/bin/memory.dart
+
   # `main` requires this check. It must fail, not be skipped, when a part of
-  # `parity`, of the faults or of the tests of `fonaco` fails: GitHub takes a
-  # skipped check for a passed one. `tools/faults_gate.sh` tells the two apart for
-  # the faults, and the last step for macOS.
+  # `parity`, of the faults or of the tests of `fonaco` fails, or `memory`: GitHub
+  # takes a skipped check for a passed one. `tools/faults_gate.sh` tells the two
+  # apart for the faults, and the last step for macOS.
   gates:
-    needs: [parity, fault-plan, faults, fonaco, macos-plan, fonaco-macos]
+    needs: [parity, memory, fault-plan, faults, fonaco, macos-plan, fonaco-macos]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -351,6 +373,11 @@ jobs:
         env:
           PARITY: ${{ needs.parity.result }}
         run: test "$PARITY" = success
+      - name: No more memory than upstream
+        if: always()
+        env:
+          MEMORY: ${{ needs.memory.result }}
+        run: test "$MEMORY" = success
       - name: The Flutter view passes its tests
         if: always()
         env:

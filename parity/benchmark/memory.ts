@@ -147,10 +147,12 @@ class Work {
 	];
 }
 
-async function measure(lines: number, comment: string, models: number, silent = false): Promise<void> {
+/** Gives the bytes in use after each step, and what all models hold together. */
+async function measure(lines: number, comment: string, models: number): Promise<{ bytes: [string, number][]; results: [string, number][] }> {
 	const before = await settle();
 	const language = new Language();
 	const works = Array.from({ length: models }, () => new Work(language, lines, comment));
+	const bytes: [string, number][] = [];
 	for (const [index, [label]] of works[0].steps.entries()) {
 		for (const work of works) {
 			work.steps[index][1]();
@@ -158,19 +160,20 @@ async function measure(lines: number, comment: string, models: number, silent = 
 		if (label === 'closed') {
 			language.close();
 		}
-		if (silent) {
-			continue;
-		}
-		const bytes = label === 'closed' ? await settle() : await collect();
-		console.log(`${label}\t${bytes - before}`);
+		const now = label === 'closed' ? await settle() : await collect();
+		bytes.push([label, now - before]);
 	}
-	if (!silent) {
-		for (const name of works[0].results.keys()) {
-			check(name, works.reduce((sum, work) => sum + work.results.get(name)!, 0));
-		}
-	}
+	const sum = (name: string) => works.reduce((sum, work) => sum + work.results.get(name)!, 0);
+	return { bytes, results: [...works[0].results.keys()].map(name => [name, sum(name)]) };
 }
 
 const [lines, comment, models] = process.argv.slice(2);
-await measure(1000, comment, 1, true);
-await measure(Number(lines), comment, Number(models));
+await measure(1000, comment, 1);
+const { bytes, results } = await measure(Number(lines), comment, Number(models));
+// Only now, because what the first line needs to be printed would count too.
+for (const [label, value] of bytes) {
+	console.log(`${label}\t${value}`);
+}
+for (const [name, value] of results) {
+	check(name, value);
+}

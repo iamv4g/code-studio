@@ -67,7 +67,7 @@ The 1500 inputs are the first ones that CI compares. When CI finds a difference,
 
 Several sessions can port at the same time when a session named `Coordinator` divides the work, see `coordinator.md`. A session that it started, or that it gave work to, differs in these points:
 
-- Work in your own worktree, never in the directory of another session. Before the first gate, link `upstream` and `parity/node_modules` to those of the main directory as shown above and run `flutter pub get --enforce-lockfile`. Do not commit the links.
+- Work in your own worktree, never in the directory of another session. Before the first gate, link `upstream` and `parity/node_modules` to those of the main directory as shown above and run `flutter pub get --enforce-lockfile`. Do not commit the links. Never `cd` through one of them: the session is then outside of its worktree, and its guard can refuse every command. Name paths from the root of the worktree.
 - Port only the units you were given. If you need another one, ask for it.
 - Send every question to `Coordinator` by message, at once, also one that the owner must answer. Never wait for an answer in your own window, where nobody reads it. Say what you need, the choices and what you recommend, and go on with work that does not depend on the answer.
 - When CI is green and no finding of the review is open, mark the pull request as ready, send its number to `Coordinator` and do not merge. Rebase when it asks for it.
