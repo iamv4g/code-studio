@@ -422,7 +422,11 @@ jobs:
           test "$PLAN" = success
           # Skipped is right only when the plan says so.
           case "$WANTED" in
-            true) test "$MACOS" = success ;;
+            true)
+              if [[ "$MACOS" == cancelled ]]; then
+                echo "::error title=fonaco (macOS) was cancelled::Read the annotation of that job first. If GitHub had no runner (\"not acquired by Runner\"), nothing is wrong with the change: start the failed jobs again."
+              fi
+              test "$MACOS" = success ;;
             false) test "$MACOS" = skipped ;;
             *) exit 1 ;;
           esac
