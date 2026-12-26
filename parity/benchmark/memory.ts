@@ -9,19 +9,26 @@ import { BackgroundTokenizationState } from '../../upstream/src/vs/editor/common
 import { createCodeModel, Editor, readView, Tokenizer } from './editor.js';
 import { check, keep } from './measure.js';
 
-/** Collects all garbage and returns the bytes that are still in use. */
-function collect(): number {
-	(globalThis as unknown as { gc(): void }).gc();
+/**
+ * Collects all garbage and returns the bytes that are still in use. V8 frees what
+ * lies behind a typed array beside the program, and counts it as gone only in the
+ * next collection. So this collects twice.
+ */
+async function collect(): Promise<number> {
+	const { gc } = globalThis as unknown as { gc(): void };
+	gc();
+	await new Promise(resolve => setTimeout(resolve, 50));
+	gc();
 	const { heapUsed, external } = process.memoryUsage();
 	return heapUsed + external;
 }
 
 /** Waits until the heap does not get smaller any more, as `memory.dart`. */
 async function settle(): Promise<number> {
-	let last = collect();
+	let last = await collect();
 	for (let same = 0; same < 4;) {
 		await new Promise(resolve => setTimeout(resolve, 400));
-		const now = collect();
+		const now = await collect();
 		same = now < last - 20000 ? 0 : same + 1;
 		last = now;
 	}
@@ -154,7 +161,7 @@ async function measure(lines: number, comment: string, models: number, silent = 
 		if (silent) {
 			continue;
 		}
-		const bytes = label === 'closed' ? await settle() : collect();
+		const bytes = label === 'closed' ? await settle() : await collect();
 		console.log(`${label}\t${bytes - before}`);
 	}
 	if (!silent) {
