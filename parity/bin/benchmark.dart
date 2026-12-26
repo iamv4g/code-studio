@@ -15,8 +15,9 @@
 /// depend on the machine and on what else it does.
 library;
 
-import 'dart:convert';
 import 'dart:io';
+
+import 'package:code_studio_parity/benchmarks.dart';
 
 Future<void> main(List<String> arguments) async {
   final (name, runs, only) = switch (arguments) {
@@ -31,20 +32,8 @@ Future<void> main(List<String> arguments) async {
   final target = '${build.path}/$name';
 
   await [
-    _run('parity/node_modules/.bin/esbuild', [
-      '$source.ts',
-      '--bundle',
-      '--platform=node',
-      '--format=esm',
-      // It finds its wasm beside itself.
-      '--external:@vscode/diff',
-      '--log-level=warning',
-      '--tsconfig-raw={"compilerOptions":{"experimentalDecorators":true,'
-          '"useDefineForClassFields":false}}',
-      '--define:only=${jsonEncode(only)}',
-      '--outfile=$target.mjs',
-    ]),
-    _run('dart', [
+    bundle('$source.ts', '$target.mjs', only: only),
+    runProgram('dart', [
       'compile',
       'exe',
       '-Donly=$only',
@@ -52,21 +41,8 @@ Future<void> main(List<String> arguments) async {
       '$target.exe',
       '$source.dart',
     ]),
-    // -O4 as a release build of Flutter does it
-    _run('dart', [
-      'compile',
-      'js',
-      '-O4',
-      '-Donly=$only',
-      '-o',
-      '$target.js',
-      '$source.dart',
-    ]),
+    compileForNode('$source.dart', target, only: only),
   ].wait;
-  // The clock of Dart has steps of 1 ms where it finds no `window`.
-  File('$target.cjs').writeAsStringSync(
-    'globalThis.self = globalThis.window = globalThis; require("./$name.js");',
-  );
 
   final programs = [
     ('node', ['$target.mjs']),
@@ -77,7 +53,7 @@ Future<void> main(List<String> arguments) async {
   final columns = [for (final _ in programs) <String, List<String>>{}];
   for (var run = 0; run < runs; run++) {
     for (final (i, (executable, arguments)) in programs.indexed) {
-      _parse(await _run(executable, arguments)).forEach(
+      parseRows(await runProgram(executable, arguments)).forEach(
         (operation, value) => (columns[i][operation] ??= []).add(value),
       );
     }
@@ -109,18 +85,4 @@ Future<void> main(List<String> arguments) async {
     ];
     stdout.writeln('| $operation | ${cells.join(' | ')} |');
   }
-}
-
-Map<String, String> _parse(String output) => {
-  for (final line in const LineSplitter().convert(output))
-    if (line.split('\t') case [final operation, final value]) operation: value,
-};
-
-Future<String> _run(String executable, List<String> arguments) async {
-  final result = await Process.run(executable, arguments);
-  if (result.exitCode != 0) {
-    stderr.writeln('$executable failed:\n${result.stdout}${result.stderr}');
-    exit(2);
-  }
-  return result.stdout as String;
 }

@@ -1,0 +1,165 @@
+import 'dart:math' as math;
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/languages.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+
+import 'editor.dart';
+import 'heap_vm.dart' if (dart.library.js_interop) 'heap_web.dart';
+import 'measure.dart';
+
+/// The same work as in `memory.ts`: the bytes that a text model holds after what
+/// a user does. The arguments are the number of lines and the text of the
+/// comments. `parity/bin/memory.dart` starts one process for each model.
+Future<void> main(List<String> arguments) async {
+  final [lines, comment] = arguments;
+  // The VM counts the code too, which is compiled when it runs first.
+  await _measure(1000, comment, silent: true);
+  await _measure(int.parse(lines), comment);
+  await close();
+}
+
+/// Waits until the heap does not get smaller any more: a timer can hold a model
+/// for a while after it was closed.
+Future<int> _settle() async {
+  var last = await collect();
+  for (var same = 0; same < 4;) {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final now = await collect();
+    same = now < last - 20000 ? 0 : same + 1;
+    last = now;
+  }
+  return last;
+}
+
+/// Ten lines with two functions of brackets inside each other.
+List<String> _block(int i, String comment) => [
+  '/** $comment $i. */',
+  'function f$i(a, b) {',
+  '    if (a[0] > $i) {',
+  '        const value$i = compute(${i * 7919 % 10007}, "text");',
+  '        call({ x: [1, value$i], y: b }, 3); // $comment',
+  '',
+  '        return value$i * 2;',
+  '    }',
+  '    return b(a);',
+  '}',
+];
+
+/// Gives the text in parts of about 64 KB, as a file is read.
+TextModel _open(int lines, String comment) {
+  final builder = PieceTreeTextBufferBuilder();
+  final part = StringBuffer();
+  for (var i = 0; i < lines; i += 10) {
+    if (i > 0) part.write('\n');
+    part.write(_block(i, comment).join('\n'));
+    if (part.length > 65536) {
+      builder.acceptChunk(part.toString());
+      part.clear();
+    }
+  }
+  builder.acceptChunk(part.toString());
+  return createCodeModel(builder.finish());
+}
+
+final _options = ModelDecorationOptions(
+  description: 'match',
+  className: 'match',
+);
+
+Future<void> _measure(int lines, String comment, {bool silent = false}) async {
+  final before = await _settle();
+  // In an object, so that no variable of this function holds a part of it.
+  final work = _Work(lines, comment);
+  for (final (label, step) in work.steps) {
+    step();
+    if (silent) continue;
+    final bytes = label == 'closed' ? await _settle() : await collect();
+    print('$label\t${bytes - before}');
+  }
+  if (!silent) work.results.forEach(check);
+}
+
+/// What a user does, and the model that it needs.
+class _Work(final int lines, final String comment) {
+  /// It holds the tokens of its last model.
+  Tokenizer? _tokenizer;
+  IDisposable? _registration;
+  TextModel? _model;
+  Editor? _editor;
+  var _ids = const <String>[];
+  final results = <String, Object>{};
+
+  late final steps = [
+    ('opened, with the start shown', _start),
+    ('all lines have tokens', _tokenize),
+    ('10000 decorations', _decorate),
+    ('without them again', _undecorate),
+    ('14000 keys in 1000 places', _type),
+    ('closed', _close),
+  ];
+
+  void _start() {
+    final tokenizer = _tokenizer = Tokenizer();
+    _registration = tokenizationRegistry.register('code', tokenizer);
+    final model = _model = _open(lines, comment);
+    keep(readView(model, const Position(1, 1), all: true));
+  }
+
+  void _tokenize() {
+    final model = _model!;
+    model.tokenization.forceTokenization(lines);
+    _tokenizer!.store.backgroundTokenizationFinished();
+    keep(readView(model, const Position(1, 1), all: true));
+  }
+
+  void _decorate() {
+    final count = math.min(10000, lines);
+    _ids = _model!.deltaDecorations(_ids, [
+      for (var i = 0; i < count; i++)
+        if (1 + i * (lines ~/ count) case final line)
+          ModelDeltaDecoration(
+            range: Range(line, 1, line, 5),
+            options: _options,
+          ),
+    ]);
+    results['decorations'] = _ids.length;
+  }
+
+  void _undecorate() => _ids = _model!.deltaDecorations(_ids, const []);
+
+  void _type() {
+    final editor = _editor = Editor(_model!);
+    final places = math.min(1000, lines ~/ 10);
+    for (var i = 0; i < places; i++) {
+      final position = Position(1 + i * (lines ~/ places), 1);
+      editor.select(Selection.fromPositions(position));
+      'let x = f(1);\n'.split('').forEach(editor.type);
+    }
+    keep(editor.show());
+  }
+
+  void _close() {
+    final model = _model!;
+    // Here, because to ask for them may leave something in the model.
+    var tokens = 0;
+    for (var line = 1; line <= model.lineCount; line++) {
+      tokens += model.tokenization.getLineTokens(line).count;
+    }
+    results.addAll({
+      'lines': model.lineCount,
+      'characters': model.getValueLength(),
+      'tokens': tokens,
+      'brackets': model.bracketPairs
+          .getBracketPairsInRange(model.fullModelRange)
+          .toList()
+          .length,
+    });
+    _editor!.cursors.dispose();
+    model.dispose();
+    _registration!.dispose();
+    _editor = _model = _registration = _tokenizer = null;
+  }
+}
