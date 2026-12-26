@@ -229,6 +229,26 @@ void main() {
       expect(await row(1), hasLength(3));
     });
 
+    test('is one also with those that come after in the model', () async {
+      create('abcdefgh');
+      // Those with a mark in the overview ruler come behind all others.
+      editor.model.deltaDecorations([], [
+        decoration(const Range(1, 1, 1, 3), 'framed'),
+        decoration(const Range(1, 5, 1, 7), 'framed'),
+        ModelDeltaDecoration(
+          range: const Range(1, 3, 1, 5),
+          options: ModelDecorationOptions(
+            description: 'test',
+            className: 'framed',
+            overviewRuler: ModelDecorationOverviewRulerOptions(
+              color: FixedDecorationColor(.fromHex('#ff0000')),
+            ),
+          ),
+        ),
+      ]);
+      expect(await row(1), [(0, 1, _kGreen), (71, 72, _kGreen)]);
+    });
+
     test('is apart from another if one without a look is between', () async {
       create('abcdefgh');
       final frames = [
