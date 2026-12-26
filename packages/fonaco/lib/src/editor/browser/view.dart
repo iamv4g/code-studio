@@ -96,8 +96,8 @@ class EditorView(
     ..._scrollParts,
   ];
 
-  /// Where each line in view begins and how high it is, for which the parts behind
-  /// and beside the text and the cursors were prepared.
+  /// The lines in view, each with where it begins and how high it is, for which
+  /// the parts behind and beside the text and the cursors were prepared.
   List<(int, int, int)> _linePlaces = const [];
 
   /// The parts that could not be prepared, and so are not painted.
@@ -288,8 +288,9 @@ class EditorView(
     final linePlaces = [
       for (final (i, offset) in lines.relativeVerticalOffset.indexed)
         (
-          lines.bigNumbersDelta,
-          offset,
+          // Other lines can stand where some stood before.
+          lines.startLineNumber + i,
+          lines.bigNumbersDelta + offset,
           viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
         ),
     ];

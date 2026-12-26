@@ -538,6 +538,28 @@ void main() {
       }
     });
 
+    test('goes with its line when the text moves by whole lines', () async {
+      create(List.filled(60, 'abcd').join('\n'));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 240);
+      decorate([
+        decoration(const Range(14, 2, 14, 4), 'red'),
+        decoration(const Range(15, 2, 15, 4), 'red'),
+      ]);
+      expect(await row(14), [(12, 36, _kRed)]);
+      // Above the view, and no event says that the lines have moved.
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(2, 1, 2, 1),
+          options: ModelDecorationOptions(description: 'test', lineHeight: 3),
+        ),
+      ]);
+      expect(editor.layout.getVerticalOffsetForLineNumber(14), 15 * 24);
+      expect(await row(12), isEmpty);
+      expect(await row(13), isEmpty);
+      expect(await row(14), [(12, 36, _kRed)]);
+      expect(await row(15), [(12, 36, _kRed)]);
+    });
+
     test('finds its boxes only when they can be others', () async {
       create(List.filled(20, 'ab ' * 40).join('\n'));
       decorate([

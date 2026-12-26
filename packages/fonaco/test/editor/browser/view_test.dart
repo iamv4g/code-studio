@@ -7,9 +7,11 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view/view_part.dart';
+import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/view_parts/line_numbers/line_numbers.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 
@@ -419,6 +421,124 @@ void main() {
       expect(paints, 2);
       editor.view.render();
       expect(paints, 2);
+    });
+
+    group('has everything where the lines are after', () {
+      /// By two lines each, so that other lines stand where some stood before.
+      final changes = <String, void Function(TestEditor)>{
+        'a line above the view gets higher': (editor) =>
+            editor.model.deltaDecorations([], [
+              ModelDeltaDecoration(
+                range: const Range(2, 1, 2, 1),
+                options: ModelDecorationOptions(
+                  description: 'test',
+                  lineHeight: 3,
+                ),
+              ),
+            ]),
+        'a zone comes above the view': (editor) =>
+            editor.viewModel.changeWhitespace(
+              (accessor) => accessor.insertWhitespace(
+                2,
+                ordinal: 0,
+                height: 48,
+                minWidth: 0,
+              ),
+            ),
+        'all lines get another height': (editor) =>
+            editor.configuration.updateOptions(EditorOptions(lineHeight: 20)),
+      };
+      for (final MapEntry(key: name, value: change) in changes.entries) {
+        // A selection has all that is behind the text painted again.
+        for (final hasSelection in const [false, true]) {
+          test(
+            '$name, ${hasSelection ? 'with' : 'without'} selection',
+            () async {
+              TestEditor create() {
+                final result = TestEditor(
+                  [for (var i = 1; i <= 60; i++) ' ab $i'].join('\n'),
+                  options: EditorOptions(
+                    cursorBlinking: .solid,
+                    renderWhitespace: .all,
+                    renderLineHighlight: .all,
+                  ),
+                  boxStyleOfDecoration: (_) =>
+                      const DecorationStyle(background: Color(0xFFFF0000)),
+                );
+                result.viewModel
+                  ..hasFocus = true
+                  ..setSelections('test', [
+                    Selection(14, 2, 14, hasSelection ? 4 : 2),
+                    const Selection(16, 3, 16, 3),
+                  ]);
+                result.model.deltaDecorations([], [
+                  for (final lineNumber in const [15, 17])
+                    ModelDeltaDecoration(
+                      range: Range(lineNumber, 2, lineNumber, 4),
+                      options: ModelDecorationOptions(
+                        description: 'test',
+                        className: 'decorated',
+                      ),
+                    ),
+                ]);
+                return result;
+              }
+
+              /// All but the scrollbars, which come and go with time.
+              List<EditorLayer> layersOf(TestEditor editor) => [
+                for (final layer in editor.view.layers)
+                  if (layer != editor.view.scrollLayer) layer,
+              ];
+              List<Color> colorsOf(TestPicture picture) => [
+                for (var y = 0; y < picture.height; y++)
+                  for (var x = 0; x < picture.width; x++) picture.colorAt(x, y),
+              ];
+
+              final own = editor = create();
+              own.layout.setScrollPosition(.immediate, scrollTop: 240);
+              own.view.render();
+              // As on the screen, a picture stays until its layer asks for another.
+              final shown = <EditorLayer, TestPicture?>{
+                for (final layer in layersOf(own))
+                  layer: await own.drawLayer(layer),
+              };
+              for (final layer in shown.keys) {
+                layer.addListener(() => shown[layer] = null);
+              }
+              final before = [
+                for (final picture in shown.values) colorsOf(picture!),
+              ];
+              change(own);
+              own.view.render();
+
+              // This one has it all from the start.
+              final fresh = create();
+              addTearDown(fresh.dispose);
+              change(fresh);
+              fresh.layout.setScrollPosition(
+                .immediate,
+                scrollTop: own.layout.currentScrollTop.toDouble(),
+              );
+              fresh.view.render();
+              for (final (i, layer) in layersOf(fresh).indexed) {
+                final MapEntry(key: ownLayer, value: picture) = shown.entries
+                    .elementAt(i);
+                final now = colorsOf(picture ?? await own.drawLayer(ownLayer));
+                expect(
+                  listEquals(now, before[i]),
+                  isFalse,
+                  reason: 'layer $i has not changed',
+                );
+                expect(
+                  listEquals(now, colorsOf(await fresh.drawLayer(layer))),
+                  isTrue,
+                  reason: 'layer $i differs',
+                );
+              }
+            },
+          );
+        }
+      }
     });
 
     group('makes no more than has changed', () {
