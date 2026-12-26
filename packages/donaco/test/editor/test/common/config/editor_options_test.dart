@@ -191,6 +191,7 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .doubleClickSelectsBlock: (true, false, false),
   .scrollOnMiddleClick: (false, true, true),
   .selectionClipboard: (true, false, false),
+  .selectOnLineNumbers: (true, false, false),
   .overtypeOnPaste: (true, false, false),
   .padding: (
     EditorPadding(),
@@ -414,6 +415,7 @@ final _allSet = EditorOptions(
   doubleClickSelectsBlock: false,
   scrollOnMiddleClick: true,
   selectionClipboard: false,
+  selectOnLineNumbers: false,
   overtypeOnPaste: false,
   padding: const EditorPadding(top: 7, bottom: 8),
   quickSuggestions: const EditorQuickSuggestionsOptions(

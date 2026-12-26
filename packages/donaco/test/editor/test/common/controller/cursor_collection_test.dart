@@ -384,6 +384,7 @@ void main() {
       .doubleClickSelectsBlock,
       .multiCursorModifier,
       .scrollOnMiddleClick,
+      .selectOnLineNumbers,
       .selectionClipboard,
       // Only the view reads these.
       .accessibilitySupport,

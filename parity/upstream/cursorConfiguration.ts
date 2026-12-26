@@ -16,7 +16,7 @@ export const settable = [
 	'cursorBlinking', 'cursorHeight', 'cursorSmoothCaretAnimation', 'overtypeCursorStyle', 'effectiveCursorStyle', 'cursorSurroundingLines',
 	'cursorSurroundingLinesStyle', 'cursorWidth', 'disableMonospaceOptimizations', 'experimentalWhitespaceRendering', 'renderControlCharacters', 'renderLineHighlight', 'renderLineHighlightOnlyWhenFocus', 'renderWhitespace', 'revealHorizontalRightPadding', 'stopRenderingLineAfter',
 	'emptySelectionClipboard',
-	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'overtypeOnPaste', 'padding', 'quickSuggestions', 'readOnly',
+	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'selectOnLineNumbers', 'overtypeOnPaste', 'padding', 'quickSuggestions', 'readOnly',
 	'renderValidationDecorations', 'roundedSelection', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling',
 	'mouseWheelScrollSensitivity', 'fastScrollSensitivity', 'scrollPredominantAxis', 'inertialScroll', 'tabFocusMode',

@@ -1,0 +1,389 @@
+import 'dart:math' as math;
+
+import 'package:collection/collection.dart';
+
+import '../../../base/common/lifecycle.dart';
+import '../../../base/common/platform.dart';
+import '../../common/core/position.dart';
+import '../../common/core/selection.dart';
+import '../../common/view_event_handler.dart';
+import '../../common/view_events.dart';
+import '../../common/view_model/view_context.dart';
+import '../view/view_controller.dart';
+import 'mouse_target.dart';
+
+/// Two clicks that are further apart are two single ones, in milliseconds.
+const _kMaxTimeBetweenClicks = 400;
+
+/// The same for how far they are apart, in pixels to each side.
+const _kMaxDistanceBetweenClicks = 4;
+
+/// Where the mouse is, counted from the corner of the editor, with the buttons and
+/// keys that are held.
+class const MouseInput({
+  required final double x,
+  required final double y,
+  final MouseButton? button,
+  final bool altKey = false,
+  final bool ctrlKey = false,
+  final bool metaKey = false,
+  final bool shiftKey = false,
+});
+
+enum MouseButton { left, middle, right }
+
+/// Selects with the mouse, from the press of a button until it is let go.
+class MouseHandler(
+  final ViewContext _context,
+  final ViewController _controller, {
+  required final MouseTargetFinder _targets,
+
+  /// What is at a place of the editor as it is now. Prepares the text for it if it
+  /// has changed.
+  required final MouseTarget Function(double x, double y) _getTargetAt,
+  required final IDisposable Function(void Function() callback)
+  _scheduleAtNextAnimationFrame,
+
+  /// The time in milliseconds, from any start.
+  required final int Function() _now,
+}) extends ViewEventHandler {
+  final _ClickCounter _clicks = _ClickCounter();
+  _Drag? _drag;
+  late double _height = _layoutHeight;
+
+  this {
+    _context.addEventHandler(this);
+  }
+
+  @override
+  void dispose() {
+    stop();
+    _context.removeEventHandler(this);
+    super.dispose();
+  }
+
+  /// Whether a button is held that was pressed on the text.
+  bool get isActive => _drag != null;
+
+  double get _layoutHeight =>
+      _context.configuration.options.get(.layoutInfo).height.toDouble();
+
+  Position get _selectionStart =>
+      _context.viewModel.cursorStates.first.viewState.selection.selectionStart;
+
+  @override
+  void handleEvents(List<ViewEvent> events) {
+    if (_layoutHeight case final height when height != _height) {
+      _height = height;
+      stop();
+    }
+    _drag?.scrolling?.wake();
+  }
+
+  /// A button is pressed. Returns whether it is one for the text, which then gets
+  /// the focus.
+  bool onMouseDown(MouseInput input) {
+    final button = input.button;
+    if (button == null ||
+        button == .right ||
+        // It opens the menu.
+        operatingSystem == .macintosh && button == .left && input.ctrlKey) {
+      return false;
+    }
+    final target = _getTargetAt(input.x, input.y);
+    final isOnLineNumbers = switch (target) {
+      MarginTarget(part: .lineNumbers) => true,
+      _ => false,
+    };
+    if (!switch (target) {
+      TextTarget() || EmptyTarget() => true,
+      _ =>
+        isOnLineNumbers &&
+            _context.configuration.options.get(.selectOnLineNumbers),
+    }) {
+      return false;
+    }
+    final place =
+        _targets.findOutside(input.x, input.y, _selectionStart) ?? target;
+    final drag = _Drag(
+      button: button,
+      startedOnLineNumbers: isOnLineNumbers,
+      count: _clicks.add(input, place.position!, _now()),
+      input: input,
+    );
+    _drag?.scrolling?.dispose();
+    _drag = drag;
+    _dispatch(drag, place, inSelectionMode: input.shiftKey, reveals: true);
+    return true;
+  }
+
+  /// The mouse has moved. Without a button that is held on the text nothing
+  /// happens.
+  void onMouseMove(MouseInput input) {
+    final drag = _drag;
+    if (drag == null) {
+      return;
+    }
+    if (input.button != drag.button) {
+      stop();
+      return;
+    }
+    drag.input = input;
+    final outside = _targets.findOutside(input.x, input.y, _selectionStart);
+    if (outside == null) {
+      drag.scrolling?.dispose();
+      drag.scrolling = null;
+      final target = _getTargetAt(input.x, input.y);
+      final position = switch (target) {
+        ViewZoneTarget(:final zone) => zone.towards(_selectionStart),
+        _ => null,
+      };
+      _dispatch(
+        drag,
+        target,
+        position: position,
+        inSelectionMode: true,
+        reveals: true,
+      );
+    } else if (drag.scrolling case final scrolling?
+        when scrolling.target.side.isVertical == outside.side.isVertical) {
+      scrolling
+        ..target = outside
+        ..wake();
+    } else {
+      drag.scrolling?.dispose();
+      drag.scrolling = _DragScrolling(this, drag, outside);
+    }
+  }
+
+  /// The button is let go, or something else ends it: another key, a view that is
+  /// not shown any more, or a window that has lost the focus.
+  void stop() {
+    _drag?.scrolling?.dispose();
+    _drag = null;
+  }
+
+  void _dispatch(
+    _Drag drag,
+    MouseTarget target, {
+    Position? position,
+    required bool inSelectionMode,
+    required bool reveals,
+  }) {
+    final place = position ?? target.position;
+    if (place == null) {
+      return;
+    }
+    final MouseInput(:altKey, :ctrlKey, :metaKey, :shiftKey) = drag.input;
+    _controller.dispatchMouse(
+      MouseDispatchData(
+        position: place,
+        mouseColumn: target.mouseColumn,
+        reveals: reveals,
+        startedOnLineNumbers: drag.startedOnLineNumbers,
+        inSelectionMode: inSelectionMode,
+        mouseDownCount: drag.count,
+        altKey: altKey,
+        ctrlKey: ctrlKey,
+        metaKey: metaKey,
+        shiftKey: shiftKey,
+        middleButton: drag.button == .middle,
+        onInjectedText: target is TextTarget && target.injectedText != null,
+      ),
+    );
+  }
+}
+
+/// What holds from the press of a button until it is let go.
+class _Drag({
+  required final MouseButton button,
+  required final bool startedOnLineNumbers,
+
+  /// 1 for a click, 2 for a double click, and so on.
+  required final int count,
+
+  /// Where the mouse was the last time.
+  required var MouseInput input,
+}) {
+  _DragScrolling? scrolling;
+}
+
+/// Counts the clicks at one place.
+class _ClickCounter() {
+  int _count = 0;
+  int _time = 0;
+  Position? _position;
+  MouseInput? _input;
+
+  int add(MouseInput input, Position position, int now) {
+    final last = _input;
+    final belongsToLast =
+        last != null &&
+        last.button == input.button &&
+        now - _time <= _kMaxTimeBetweenClicks &&
+        (input.x - last.x).abs() <= _kMaxDistanceBetweenClicks &&
+        (input.y - last.y).abs() <= _kMaxDistanceBetweenClicks &&
+        // The text can have changed below the mouse.
+        position == _position;
+    _input = input;
+    _time = now;
+    _position = position;
+    return _count = belongsToLast ? _count + 1 : 1;
+  }
+}
+
+/// Scrolls and selects as long as the mouse is held outside of the text.
+///
+/// When there is nothing left to scroll or to select it waits for a change, without a frame.
+class _DragScrolling(
+  final MouseHandler _handler,
+  final _Drag _drag,
+  var OutsideTarget target,
+) {
+  IDisposable? _frame;
+  late int _time;
+
+  this {
+    wake();
+  }
+
+  ViewContext get _context => _handler._context;
+
+  void dispose() => _frame?.dispose();
+
+  /// Goes on with the next picture if it waits.
+  void wake() {
+    if (_frame == null) {
+      _time = _handler._now();
+      _schedule();
+    }
+  }
+
+  void _schedule() => _frame = _handler._scheduleAtNextAnimationFrame(_scroll);
+
+  void _scroll() {
+    // It stays, so that nothing wakes this before it is through.
+    _frame?.dispose();
+    final now = _handler._now();
+    final seconds = (now - _time) / 1000;
+    _time = now;
+
+    final OutsideTarget(:side, :distance) = target;
+    final options = _context.configuration.options;
+    final layoutInfo = options.get(.layoutInfo);
+    final viewLayout = _context.viewLayout;
+    // Lines, or characters of the widest kind.
+    final unit = side.isVertical
+        ? options.get(.lineHeight).toDouble()
+        : options.get(.fontInfo).typicalFullwidthCharacterWidth;
+    final room = side.isVertical ? layoutInfo.height : layoutInfo.contentWidth;
+    final pixels =
+        _speedAt(distance / unit, room / unit) *
+        seconds *
+        unit *
+        (side.isVertical ? 1 : 0.5);
+    final delta = side.isBackwards ? -pixels : pixels;
+    final place = viewLayout.validateScrollPosition(
+      scrollLeft: viewLayout.currentScrollLeft + (side.isVertical ? 0 : delta),
+      scrollTop: viewLayout.currentScrollTop + (side.isVertical ? delta : 0),
+    );
+    viewLayout.setScrollPosition(
+      .immediate,
+      scrollLeft: place.scrollLeft,
+      scrollTop: place.scrollTop,
+    );
+
+    final before = _selections;
+    _handler._dispatch(
+      _drag,
+      side.isVertical ? _findVertically() : _findSideways(),
+      inSelectionMode: true,
+      reveals: false,
+    );
+    if (_handler._drag != _drag || _drag.scrolling != this) {
+      // Something that heard of the selection has ended it.
+      return;
+    }
+    // Some commands select something else when they are repeated.
+    if (_canGoOn ||
+        !const ListEquality<Selection>().equals(before, _selections)) {
+      _schedule();
+    } else {
+      _frame = null;
+    }
+  }
+
+  /// How many lines or characters a second the text moves, by how far away the
+  /// mouse is and how many of them the view shows.
+  static double _speedAt(double distance, double shown) => switch (distance) {
+    <= 1.5 => math.max(30, shown * (1 + distance)),
+    <= 3 => math.max(60, shown * (2 + distance)),
+    _ => math.max(200, shown * (7 + distance)),
+  };
+
+  List<Selection> get _selections => [
+    for (final state in _context.viewModel.cursorStates)
+      state.viewState.selection,
+  ];
+
+  bool get _canGoOn {
+    final state = _context.viewLayout.scrollable.state;
+    return switch (target.side) {
+      .above => state.scrollTop > 0,
+      .below => state.scrollTop < state.scrollHeight - state.height,
+      .left => state.scrollLeft > 0,
+      .right => state.scrollLeft < state.scrollWidth - state.width,
+    };
+  }
+
+  /// The place in the first or last line in view.
+  MouseTarget _findVertically() {
+    final OutsideTarget(:mouseColumn, :side, :distance) = target;
+    final ViewContext(:viewLayout, :viewModel) = _context;
+    final lines = viewLayout.getLinesViewportData();
+    if (side == .above) {
+      return OutsideTarget(
+        Position(lines.startLineNumber, 1),
+        mouseColumn: mouseColumn,
+        side: side,
+        distance: distance,
+      );
+    }
+    final last = lines.endLineNumber;
+    final layoutInfo = _context.configuration.options.get(.layoutInfo);
+    final MouseInput(:x) = _drag.input;
+    // Beside the editor there is no text above the mouse.
+    if (last < viewModel.lineCount && x >= 0 && x < layoutInfo.width) {
+      final below = _handler._getTargetAt(
+        x,
+        layoutInfo.height - layoutInfo.horizontalScrollbarHeight - 0.1,
+      );
+      if (below.position?.lineNumber == last) {
+        return below;
+      }
+    }
+    return OutsideTarget(
+      Position(last, viewModel.getLineMaxColumn(last)),
+      mouseColumn: mouseColumn,
+      side: side,
+      distance: distance,
+    );
+  }
+
+  /// The start or the end of the line.
+  MouseTarget _findSideways() {
+    final OutsideTarget(position: Position(:lineNumber), :side, :distance) =
+        target;
+    final viewModel = _context.viewModel;
+    final isRtl = viewModel.getTextDirection(lineNumber) == .rtl;
+    final column = side == (isRtl ? EditorSide.left : EditorSide.right)
+        ? viewModel.getLineMaxColumn(lineNumber)
+        : 1;
+    return OutsideTarget(
+      Position(lineNumber, column),
+      mouseColumn: column,
+      side: side,
+      distance: distance,
+    );
+  }
+}

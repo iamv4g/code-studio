@@ -91,6 +91,10 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
       'horizontal': _oneOf(rng, const ['auto', 'visible', 'hidden']),
     },
   if (rng.below(4) == 0) 'cursorSurroundingLines': rng.below(6),
+  if (rng.below(6) == 0) 'columnSelection': rng.below(2) == 0,
+  if (rng.below(4) == 0)
+    'multiCursorModifier': _oneOf(rng, const ['alt', 'ctrlCmd']),
+  if (rng.below(6) == 0) 'selectOnLineNumbers': rng.below(2) == 0,
   if (rng.below(4) == 0) 'roundedSelection': rng.below(2) == 0,
   if (rng.below(3) == 0)
     'renderLineHighlight': _oneOf(rng, const ['none', 'gutter', 'line', 'all']),
@@ -154,7 +158,7 @@ const decorationLooks = <String, Map<String, Object?>>{
 
 /// Inputs that once differed and that chance finds too seldom. Each comparison has
 /// them, behind the others.
-const List<Map<String, Object?>> knownViewInputs = [
+final List<Map<String, Object?>> knownViewInputs = [
   // A line is wrapped between a letter and its accent.
   {
     'text': ' =>(); Tiếnge\u0301 │ ',
@@ -298,6 +302,38 @@ const List<Map<String, Object?>> knownViewInputs = [
     ],
     'points': <Object?>[],
   },
+  // The mouse is dragged below the editor and beside it.
+  {
+    'text': List.filled(40, 'one two three ' * 9).join('\n'),
+    'width': 400,
+    'height': 200,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 27,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {'scrollLeft': 500},
+      for (final x in [450, -30])
+        {
+          'mouse': [
+            for (final (kind, x, y, after) in [
+              ('down', 200, 50, 1000),
+              ('move', x, 230, 0),
+              ('frame', x, 230, 16),
+              ('frame', x, 230, 16),
+              ('up', x, 230, 20),
+            ])
+              {'kind': kind, 'after': after, 'x': x, 'y': y, 'button': 0},
+          ],
+        },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// One editor with what happens to it, as JSON.
@@ -336,6 +372,8 @@ Map<String, Object?> createViewInput(Rng rng) {
     'cursorBlinking': 'solid',
     ..._options(rng, hasCursorText: hasCursorText),
   };
+  final width = 200 + rng.below(700);
+  final height = 100 + rng.below(500);
   final steps = <Map<String, Object?>>[
     if (rng.below(3) > 0) {'focus': true},
   ];
@@ -425,7 +463,7 @@ Map<String, Object?> createViewInput(Rng rng) {
     steps.add(decorate());
   }
   for (var i = 0; i < 6; i++) {
-    steps.add(switch (rng.below(isEdited ? 9 : 11)) {
+    steps.add(switch (rng.below(isEdited ? 11 : 13)) {
       0 => {'scrollTop': rng.below(lines.length * 24 + 50)},
       1 => {'scrollLeft': rng.below(1200)},
       2 => {'reveal': place()},
@@ -447,10 +485,11 @@ Map<String, Object?> createViewInput(Rng rng) {
             },
         ],
       },
+      9 || 10 => {'mouse': _createMouseSteps(rng, width, height)},
       final kind => () {
         isEdited = true;
         final at = placeInText();
-        if (kind == 9) {
+        if (kind == 11) {
           final inserted = _oneOf(rng, ['x', '\n', _line(rng), 'a\nb\nc']);
           replace(at, at, inserted);
           return {
@@ -467,8 +506,6 @@ Map<String, Object?> createViewInput(Rng rng) {
       }(),
     });
   }
-  final width = 200 + rng.below(700);
-  final height = 100 + rng.below(500);
   final input = {
     'text': text,
     'width': width,
@@ -497,6 +534,58 @@ Map<String, Object?> createViewInput(Rng rng) {
 /// rows: when only the last pixels of a line are left there, VS Code can find the
 /// next line, see port/notes/view.md.
 int _createMouseTop(Rng rng, int height) => 5 + rng.below(height - 5);
+
+/// Some clicks and drags in an editor of this size, with the frames that come
+/// meanwhile.
+List<Map<String, Object?>> _createMouseSteps(Rng rng, int width, int height) {
+  final steps = <Map<String, Object?>>[];
+  var place = (0, 0);
+  for (var i = 1 + rng.below(4); i > 0; i--) {
+    if (steps.isEmpty || rng.below(3) == 0) {
+      place = (
+        rng.below(rng.below(2) == 0 ? width : 200),
+        _createMouseTop(rng, height),
+      );
+    }
+    final held = {
+      'button': rng.below(8) == 0 ? 1 : 0,
+      for (final key in const ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])
+        if (rng.below(8) == 0) key: true,
+    };
+    void add(String kind, (int, int) place, int after) => steps.add({
+      'kind': kind,
+      'after': after,
+      'x': place.$1,
+      'y': place.$2,
+      ...held,
+    });
+
+    // Most are double clicks. The button was let go 20 milliseconds before, so that
+    // the last two are at the limit and past it.
+    add('down', place, _oneOf(rng, const [50, 50, 200, 380, 381]));
+    for (var i = _oneOf(rng, const [0, 0, 1, 2, 3]); i > 0; i--) {
+      final to = rng.below(3) == 0
+          ? (rng.below(width), _createMouseTop(rng, height))
+          // Past one of the edges, or two
+          : (
+              rng.below(width + 200) - 100,
+              _oneOf(rng, [
+                -1 - rng.below(100),
+                height + rng.below(100),
+                _createMouseTop(rng, height),
+              ]),
+            );
+      // At once: the port begins to count the time for the scrolling with it, VS
+      // Code perhaps with the picture before.
+      add('move', to, 0);
+      for (var i = rng.below(4); i > 0; i--) {
+        add('frame', to, _oneOf(rng, const [8, 16, 17, 100]));
+      }
+    }
+    add('up', place, 20);
+  }
+  return steps;
+}
 
 /// Whether a line can be wrapped between a letter and its accent while there is
 /// space between letters. Then the accent stands on the indentation, and the two

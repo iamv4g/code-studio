@@ -340,6 +340,7 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'doubleClickSelectsBlock': boolean,
     'scrollOnMiddleClick': boolean,
     'selectionClipboard': boolean,
+    'selectOnLineNumbers': boolean,
     'minimap': () => parts({
       'enabled': boolean,
       'size': () => _oneOf(rng, ['fill', 'fit']),

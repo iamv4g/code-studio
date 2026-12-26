@@ -1006,6 +1006,9 @@ enum EditorOption<T> {
   /// it and the other one.
   doubleClickSelectsBlock<bool>(_BoolOption(true)),
 
+  /// Whether a click on the number of a line selects the line.
+  selectOnLineNumbers<bool>(_BoolOption(true)),
+
   /// Whether the middle button scrolls and does not select columns.
   scrollOnMiddleClick<bool>(_BoolOption(false)),
 
@@ -1725,6 +1728,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? doubleClickSelectsBlock,
     bool? scrollOnMiddleClick,
     bool? selectionClipboard,
+    bool? selectOnLineNumbers,
     bool? overtypeOnPaste,
     EditorPadding? padding,
     EditorQuickSuggestionsOptions? quickSuggestions,
@@ -1813,6 +1817,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .doubleClickSelectsBlock: ?doubleClickSelectsBlock,
          .scrollOnMiddleClick: ?scrollOnMiddleClick,
          .selectionClipboard: ?selectionClipboard,
+         .selectOnLineNumbers: ?selectOnLineNumbers,
          .overtypeOnPaste: ?overtypeOnPaste,
          .padding: ?padding,
          .quickSuggestions: ?quickSuggestions,

@@ -6,9 +6,11 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'controller/mouse_listener.dart';
 import 'view.dart';
 
-/// Shows a [view], and scrolls it with the mouse and with a trackpad.
+/// Shows a [view], scrolls it with the mouse and with a trackpad, and selects with
+/// the mouse.
 ///
 /// It takes all the room that it gets, and tells it to the [configuration] of
 /// the view. That happens while Flutter lays out, so that the first picture is
@@ -57,22 +59,25 @@ class const EditorViewport({
             view.scrollbar.onPointerUp(pointer: event.pointer),
         onPointerCancel: (event) =>
             view.scrollbar.onPointerUp(pointer: event.pointer),
-        child: _EditorLayout(
+        child: MouseListener(
           view: view,
-          // Not in a tab that is hidden or on a page below another one.
-          isVisible:
-              Visibility.of(context) && TickerMode.valuesOf(context).enabled,
-          configuration: configuration,
-          pixelRatio: MediaQuery.devicePixelRatioOf(context),
-          child: Stack(
-            fit: .expand,
-            alignment: .topLeft,
-            children: [
-              for (final layer in view.layers)
-                RepaintBoundary(
-                  child: CustomPaint(painter: _LayerPainter(layer)),
-                ),
-            ],
+          child: _EditorLayout(
+            view: view,
+            // Not in a tab that is hidden or on a page below another one.
+            isVisible:
+                Visibility.of(context) && TickerMode.valuesOf(context).enabled,
+            configuration: configuration,
+            pixelRatio: MediaQuery.devicePixelRatioOf(context),
+            child: Stack(
+              fit: .expand,
+              alignment: .topLeft,
+              children: [
+                for (final layer in view.layers)
+                  RepaintBoundary(
+                    child: CustomPaint(painter: _LayerPainter(layer)),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

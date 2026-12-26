@@ -97,6 +97,29 @@ class const ScrollbarTarget(
   required super.mouseColumn,
 }) extends MouseTarget;
 
+enum EditorSide {
+  above,
+  below,
+  left,
+  right;
+
+  bool get isVertical => this == above || this == below;
+
+  /// Whether the start of the text is on this side.
+  bool get isBackwards => this == above || this == left;
+}
+
+/// A place outside of the text, to which the mouse was dragged.
+class const OutsideTarget(
+  /// The place at the edge that is nearest.
+  @override final Position position, {
+  required super.mouseColumn,
+  required final EditorSide side,
+
+  /// How far away the text is, in pixels.
+  required final double distance,
+}) extends MouseTarget;
+
 /// The room between two lines.
 class const ViewZonePlace._({
   required final WhitespaceId id,
@@ -111,6 +134,15 @@ class const ViewZonePlace._({
   /// The nearer one of both.
   required final Position position,
 }) {
+  /// The one of both on the side of [selectionStart], so that a selection does not
+  /// jump over the room, or null if there is only one.
+  Position? towards(Position selectionStart) =>
+      switch ((positionBefore, positionAfter)) {
+        (final before?, final after?) =>
+          before.isBefore(selectionStart) ? before : after,
+        _ => null,
+      };
+
   /// The one at a place counted from the start of the first line, if there is
   /// one.
   static ViewZonePlace? at(ViewContext context, double verticalOffset) {
@@ -184,6 +216,49 @@ class const MouseTargetFinder(
         .get(.fontInfo)
         .typicalHalfwidthCharacterWidth;
     return math.max(1, (textOffset / width).round() + 1);
+  }
+
+  /// The place at the edge of the text that is nearest to one outside of it, or
+  /// null for one inside. [selectionStart] is where the selection began.
+  OutsideTarget? findOutside(double x, double y, Position selectionStart) {
+    final ViewContext(:viewLayout, :viewModel) = _context;
+    final EditorLayoutInfo(
+      :width,
+      :height,
+      :contentLeft,
+      :verticalScrollbarWidth,
+      minimap: EditorMinimapLayoutInfo(:minimapLeft),
+    ) = _layoutInfo;
+    OutsideTarget create(EditorSide side, double distance, Position position) =>
+        OutsideTarget(
+          position,
+          mouseColumn: getMouseColumn(x),
+          side: side,
+          distance: distance,
+        );
+    final verticalOffset = math.max(0.0, viewLayout.currentScrollTop + y);
+    final lineNumber = viewLayout.getLineNumberAtVerticalOffset(verticalOffset);
+    final start = Position(lineNumber, 1);
+    if (y < 0 || y > height) {
+      final beside = ViewZonePlace.at(
+        _context,
+        verticalOffset,
+      )?.towards(selectionStart);
+      return y < 0
+          ? create(.above, -y, beside ?? start)
+          : create(.below, y - height, beside ?? _endOf(lineNumber));
+    }
+    final isRtl = viewModel.getTextDirection(lineNumber) == .rtl;
+    if (x <= contentLeft) {
+      return create(.left, contentLeft - x, isRtl ? _endOf(lineNumber) : start);
+    }
+    final right = minimapLeft == 0
+        // There is no minimap, or it is on the left side.
+        ? width - verticalScrollbarWidth
+        : minimapLeft;
+    return x < right
+        ? null
+        : create(.right, x - right, isRtl ? start : _endOf(lineNumber));
   }
 
   /// What is at a place counted from the corner of the editor.

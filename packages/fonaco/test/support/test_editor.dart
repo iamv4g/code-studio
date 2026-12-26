@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:fonaco/src/editor/browser/config/system_font_measurements.dart';
@@ -34,7 +35,7 @@ class TestEditor(
   final bool hasOnlyLines = false,
   CharWidthReader? readWidths,
   bool isShown = true,
-}) {
+}) implements ICommandEditor {
   final TextModel model = createTextModel(text);
   final FontMeasurements _fonts = readWidths == null
       ? SystemFontMeasurements()
@@ -43,6 +44,7 @@ class TestEditor(
   final _themes = TestThemeService(DefaultColorTheme(colorRegistry, type));
   final List<void Function()> _frames = [];
   late final EditorConfiguration configuration;
+  @override
   late final ViewModel viewModel;
   late final ViewContext context;
   late final ViewLines lines;
@@ -80,6 +82,7 @@ class TestEditor(
         configuration,
         _themes.colorTheme,
         viewModel,
+        editor: this,
         styleOfDecoration: styleOfDecoration,
         boxStyleOfDecoration: boxStyleOfDecoration,
         scheduleAtNextAnimationFrame: (callback) {
@@ -94,6 +97,16 @@ class TestEditor(
       }
     }
   }
+
+  @override
+  void pushUndoStop() => model.pushStackElement();
+
+  @override
+  void executeCommands(String source, List<ICommand?> commands) =>
+      viewModel.executeCommands(commands, source);
+
+  @override
+  void announce(String message) {}
 
   ViewLayout get layout => viewModel.viewLayout;
 
