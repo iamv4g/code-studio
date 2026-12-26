@@ -140,6 +140,25 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .stickyTabStops: (false, true, true),
   .copyWithSyntaxHighlighting: (true, false, false),
   .cursorSurroundingLines: (0, 7, 7),
+  .cursorSurroundingLinesStyle: (
+    CursorSurroundingLinesStyle.exceptMouse,
+    CursorSurroundingLinesStyle.all,
+    'all',
+  ),
+  .disableMonospaceOptimizations: (false, true, true),
+  .experimentalWhitespaceRendering: (
+    ExperimentalWhitespaceRendering.svg,
+    ExperimentalWhitespaceRendering.off,
+    'off',
+  ),
+  .renderControlCharacters: (true, false, false),
+  .renderWhitespace: (
+    RenderWhitespace.selection,
+    RenderWhitespace.trailing,
+    'trailing',
+  ),
+  .revealHorizontalRightPadding: (15, 7, 7),
+  .stopRenderingLineAfter: (10000, 7, 7),
   .emptySelectionClipboard: (true, false, false),
   .multiCursorMergeOverlapping: (true, false, false),
   .multiCursorPaste: (MultiCursorPaste.spread, MultiCursorPaste.full, 'full'),
@@ -165,11 +184,19 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .scrollbar: (
     EditorScrollbarOptions(),
     EditorScrollbarOptions(
+      vertical: .visible,
       horizontal: .hidden,
+      useShadows: false,
       arrowSize: 5,
       verticalHasArrows: true,
+      horizontalHasArrows: true,
       horizontalScrollbarSize: 6,
       verticalScrollbarSize: 7,
+      horizontalSliderSize: 8,
+      verticalSliderSize: 9,
+      handleMouseWheel: false,
+      alwaysConsumeMouseWheel: false,
+      scrollByPage: true,
       ignoreHorizontalScrollbarInContentHeight: true,
     ),
     {
@@ -179,6 +206,14 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
       'verticalHasArrows': true,
       'horizontalScrollbarSize': 6,
       'verticalScrollbarSize': 7,
+      'vertical': 'visible',
+      'useShadows': false,
+      'horizontalHasArrows': true,
+      'horizontalSliderSize': 8,
+      'verticalSliderSize': 9,
+      'handleMouseWheel': false,
+      'alwaysConsumeMouseWheel': false,
+      'scrollByPage': true,
     },
   ),
   .scrollBeyondLastLine: (true, false, false),
@@ -189,6 +224,9 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     'never',
   ),
   .smoothScrolling: (false, true, true),
+  .mouseWheelScrollSensitivity: (1.0, -0.5, -0.5),
+  .fastScrollSensitivity: (5.0, 0.5, 0.5),
+  .scrollPredominantAxis: (true, false, false),
   .tabFocusMode: (false, true, true),
   .trimWhitespaceOnDelete: (false, true, true),
   .unicodeHighlight: (
@@ -324,6 +362,13 @@ final _allSet = EditorOptions(
   stickyTabStops: true,
   copyWithSyntaxHighlighting: false,
   cursorSurroundingLines: 7,
+  cursorSurroundingLinesStyle: .all,
+  disableMonospaceOptimizations: true,
+  experimentalWhitespaceRendering: .off,
+  renderControlCharacters: false,
+  renderWhitespace: .trailing,
+  revealHorizontalRightPadding: 7,
+  stopRenderingLineAfter: 7,
   emptySelectionClipboard: false,
   multiCursorMergeOverlapping: false,
   multiCursorPaste: .full,
@@ -339,17 +384,28 @@ final _allSet = EditorOptions(
   renderValidationDecorations: .off,
   roundedSelection: false,
   scrollbar: const EditorScrollbarOptions(
+    vertical: .visible,
     horizontal: .hidden,
+    useShadows: false,
     arrowSize: 5,
     verticalHasArrows: true,
+    horizontalHasArrows: true,
     horizontalScrollbarSize: 6,
     verticalScrollbarSize: 7,
+    horizontalSliderSize: 8,
+    verticalSliderSize: 9,
+    handleMouseWheel: false,
+    alwaysConsumeMouseWheel: false,
+    scrollByPage: true,
     ignoreHorizontalScrollbarInContentHeight: true,
   ),
   scrollBeyondLastLine: false,
   scrollBeyondLastColumn: 7,
   showFoldingControls: .never,
   smoothScrolling: true,
+  mouseWheelScrollSensitivity: -0.5,
+  fastScrollSensitivity: 0.5,
+  scrollPredominantAxis: false,
   tabFocusMode: true,
   trimWhitespaceOnDelete: true,
   unicodeHighlight: const EditorUnicodeHighlightOptions(
@@ -542,12 +598,39 @@ void main() {
       (.lineNumbersMinChars, 1, 300),
       (.wordWrapColumn, 1, 1 << 30),
       (.scrollBeyondLastColumn, 0, 1 << 30),
+      (.revealHorizontalRightPadding, 0, 1000),
+      (.stopRenderingLineAfter, -1, 1 << 30),
     ]) {
       expect(option.validate(minimum - 1), minimum, reason: option.name);
       expect(option.validate(minimum), minimum, reason: option.name);
       expect(option.validate(maximum), maximum, reason: option.name);
       expect(option.validate(maximum + 1), maximum, reason: option.name);
       expect(option.validate('x'), option.defaultValue, reason: option.name);
+    }
+  });
+
+  test('validation of how far a turn of the wheel scrolls', () {
+    for (final (input, sensitivity, fast) in <(Object?, double, double)>[
+      (3, 3, 3),
+      (0.25, 0.25, 0.25),
+      ('0.5x', 0.5, 0.5),
+      (-2, -2, 5),
+      (0, 1, 5),
+      (-0.0, 1, 5),
+      (double.nan, 1, 5),
+      (double.infinity, 1, 5),
+      ('-Infinity', 1, 5),
+      ('x', 1, 5),
+      (null, 1, 5),
+    ]) {
+      expect(
+        (
+          EditorOption.mouseWheelScrollSensitivity.validate(input),
+          EditorOption.fastScrollSensitivity.validate(input),
+        ),
+        (sensitivity, fast),
+        reason: '$input',
+      );
     }
   });
 
@@ -574,17 +657,30 @@ void main() {
         arrowSize: upTo1000,
         horizontalScrollbarSize: upTo1000,
         verticalScrollbarSize: upTo1000,
+        horizontalSliderSize: upTo1000,
+        verticalSliderSize: upTo1000,
       );
       for (final Object input in [
         EditorScrollbarOptions(
           arrowSize: value,
           horizontalScrollbarSize: value,
           verticalScrollbarSize: value,
+          horizontalSliderSize: value,
+          verticalSliderSize: value,
         ),
         {
           'arrowSize': value,
           'horizontalScrollbarSize': value,
           'verticalScrollbarSize': value,
+          'horizontalSliderSize': value,
+          'verticalSliderSize': value,
+        },
+        // A slider without a size of its own is as thick as its scrollbar.
+        {
+          'arrowSize': value,
+          'horizontalScrollbarSize': value,
+          'verticalScrollbarSize': value,
+          'horizontalSliderSize': 'x',
         },
       ]) {
         expect(EditorOption.scrollbar.validate(input), scrollbar);
@@ -1099,6 +1195,32 @@ void main() {
       (
         const EditorScrollbarOptions(horizontal: .hidden),
         (it) => it.horizontal,
+      ),
+      (const EditorScrollbarOptions(vertical: .hidden), (it) => it.vertical),
+      (const EditorScrollbarOptions(useShadows: false), (it) => it.useShadows),
+      (
+        const EditorScrollbarOptions(horizontalHasArrows: true),
+        (it) => it.horizontalHasArrows,
+      ),
+      (
+        const EditorScrollbarOptions(horizontalSliderSize: 7),
+        (it) => it.horizontalSliderSize,
+      ),
+      (
+        const EditorScrollbarOptions(verticalSliderSize: 7),
+        (it) => it.verticalSliderSize,
+      ),
+      (
+        const EditorScrollbarOptions(handleMouseWheel: false),
+        (it) => it.handleMouseWheel,
+      ),
+      (
+        const EditorScrollbarOptions(alwaysConsumeMouseWheel: false),
+        (it) => it.alwaysConsumeMouseWheel,
+      ),
+      (
+        const EditorScrollbarOptions(scrollByPage: true),
+        (it) => it.scrollByPage,
       ),
       (
         const EditorScrollbarOptions(

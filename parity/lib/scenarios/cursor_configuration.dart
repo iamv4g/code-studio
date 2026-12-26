@@ -38,9 +38,14 @@ class CursorConfigurationScenario extends Scenario {
       {'maxLineCount': 21, 'scrollWithEditor': false},
       {'maxLineCount': 0, 'defaultModel': 'foldingProviderModel'},
       {'top': 'x', 'bottom': -1, 'verticalHasArrows': 'true', 'arrowSize': 4},
+      {'vertical': 'visible', 'verticalSliderSize': 3, 'useShadows': false},
+      {'horizontalSliderSize': 'x', 'horizontalScrollbarSize': 1001},
+      {'handleMouseWheel': 0, 'alwaysConsumeMouseWheel': '', 'scrollByPage': 1},
+      {'horizontalHasArrows': true, 'horizontalSliderSize': -1},
     ],
     ...['wordWrapColumn', 'bounded', 'inherit', 'off', 'on', 'relative', '2ch'],
     ...['editable', 'twoCells', 'same', 'indent', 'deepIndent'],
+    ...['all', 'font', 'svg', 'boundary', 'selection', 'trailing', 'default'],
   ];
 
   static const _pairs = [
@@ -279,12 +284,20 @@ Object? describeEditorOption(
   EditorFontVariations(:final settings) => settings,
   EditorPadding(:final top, :final bottom) => [top, bottom],
   final EditorScrollbarOptions scrollbar => [
+    scrollbar.vertical.name,
     scrollbar.horizontal.name,
     scrollbar.ignoreHorizontalScrollbarInContentHeight,
     scrollbar.arrowSize,
     scrollbar.verticalHasArrows,
+    scrollbar.horizontalHasArrows,
     scrollbar.horizontalScrollbarSize,
     scrollbar.verticalScrollbarSize,
+    scrollbar.horizontalSliderSize,
+    scrollbar.verticalSliderSize,
+    scrollbar.useShadows,
+    scrollbar.handleMouseWheel,
+    scrollbar.alwaysConsumeMouseWheel,
+    scrollbar.scrollByPage,
   ],
   final EditorStickyScrollOptions stickyScroll => [
     stickyScroll.enabled,
@@ -292,6 +305,7 @@ Object? describeEditorOption(
     stickyScroll.defaultModel.name,
     stickyScroll.scrollWithEditor,
   ],
+  CursorSurroundingLinesStyle.exceptMouse => 'default',
   final EditorLineNumbers numbers => '$numbers'.split('.').last,
   final value => value is Enum ? value.name : value,
 };

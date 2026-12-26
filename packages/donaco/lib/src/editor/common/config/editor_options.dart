@@ -98,6 +98,25 @@ enum WordBreak {
   keepAll,
 }
 
+/// When lines around the cursor have to stay visible.
+enum CursorSurroundingLinesStyle {
+  /// Not when the mouse has moved it. In the settings this is `default`.
+  exceptMouse,
+  all,
+}
+
+/// How the signs for white space are drawn.
+enum ExperimentalWhitespaceRendering {
+  /// As shapes above the text.
+  svg,
+
+  /// As characters above the text.
+  font,
+
+  /// As characters of the text itself.
+  off,
+}
+
 /// Where white space is shown by signs.
 enum RenderWhitespace {
   none,
@@ -405,34 +424,72 @@ class const EditorMinimapOptions({
 }
 
 /// The scrollbars of the editor, with their sizes in pixels.
-///
-/// Only what the layout needs. The rest comes with their drawing.
 class const EditorScrollbarOptions({
+  final ScrollbarVisibility vertical = .auto,
   final ScrollbarVisibility horizontal = .auto,
+
+  /// Whether a shadow lies above the lines when they are scrolled down.
+  final bool useShadows = true,
 
   /// The size of the arrows, if there are any.
   final int arrowSize = 11,
 
   /// Whether the vertical scrollbar has arrows at its ends.
   final bool verticalHasArrows = false,
+
+  /// Whether the horizontal scrollbar has arrows at its ends.
+  final bool horizontalHasArrows = false,
   final int horizontalScrollbarSize = 12,
   final int verticalScrollbarSize = 14,
+
+  /// The height of the slider in the horizontal scrollbar. Without it that of
+  /// the scrollbar.
+  final int? _horizontalSliderSize,
+
+  /// The width of the slider in the vertical scrollbar. Without it that of the
+  /// scrollbar.
+  final int? _verticalSliderSize,
+
+  /// Whether the wheel of the mouse scrolls the editor.
+  final bool handleMouseWheel = true,
+
+  /// Whether the editor keeps a turn of the wheel for itself also when it
+  /// cannot be scrolled further. Otherwise what is around it is scrolled then.
+  final bool alwaysConsumeMouseWheel = true,
+
+  /// Whether a click beside the slider scrolls by a page, and not to the place
+  /// of the click.
+  final bool scrollByPage = false,
 
   /// Whether the horizontal scrollbar takes no room behind the last line.
   final bool ignoreHorizontalScrollbarInContentHeight = false,
 }) extends _Parts {
   static const _defaults = EditorScrollbarOptions();
 
+  int get horizontalSliderSize =>
+      _horizontalSliderSize ?? horizontalScrollbarSize;
+  int get verticalSliderSize => _verticalSliderSize ?? verticalScrollbarSize;
+
   factory _fromSettings(_Settings settings) => EditorScrollbarOptions(
+    vertical: settings.getEnum(
+      'vertical',
+      ScrollbarVisibility.values,
+      _defaults.vertical,
+    ),
     horizontal: settings.getEnum(
       'horizontal',
       ScrollbarVisibility.values,
       _defaults.horizontal,
     ),
+    useShadows: settings.getBool('useShadows', _defaults.useShadows),
     arrowSize: settings.getInt('arrowSize', _defaults.arrowSize),
     verticalHasArrows: settings.getBool(
       'verticalHasArrows',
       _defaults.verticalHasArrows,
+    ),
+    horizontalHasArrows: settings.getBool(
+      'horizontalHasArrows',
+      _defaults.horizontalHasArrows,
     ),
     horizontalScrollbarSize: settings.getInt(
       'horizontalScrollbarSize',
@@ -442,6 +499,17 @@ class const EditorScrollbarOptions({
       'verticalScrollbarSize',
       _defaults.verticalScrollbarSize,
     ),
+    horizontalSliderSize: settings.getIntOrNull('horizontalSliderSize'),
+    verticalSliderSize: settings.getIntOrNull('verticalSliderSize'),
+    handleMouseWheel: settings.getBool(
+      'handleMouseWheel',
+      _defaults.handleMouseWheel,
+    ),
+    alwaysConsumeMouseWheel: settings.getBool(
+      'alwaysConsumeMouseWheel',
+      _defaults.alwaysConsumeMouseWheel,
+    ),
+    scrollByPage: settings.getBool('scrollByPage', _defaults.scrollByPage),
     ignoreHorizontalScrollbarInContentHeight: settings.getBool(
       'ignoreHorizontalScrollbarInContentHeight',
       _defaults.ignoreHorizontalScrollbarInContentHeight,
@@ -449,22 +517,38 @@ class const EditorScrollbarOptions({
   );
 
   EditorScrollbarOptions _limited() => EditorScrollbarOptions(
+    vertical: vertical,
     horizontal: horizontal,
+    useShadows: useShadows,
     arrowSize: arrowSize.clamp(0, 1000),
     verticalHasArrows: verticalHasArrows,
+    horizontalHasArrows: horizontalHasArrows,
     horizontalScrollbarSize: horizontalScrollbarSize.clamp(0, 1000),
     verticalScrollbarSize: verticalScrollbarSize.clamp(0, 1000),
+    horizontalSliderSize: _horizontalSliderSize?.clamp(0, 1000),
+    verticalSliderSize: _verticalSliderSize?.clamp(0, 1000),
+    handleMouseWheel: handleMouseWheel,
+    alwaysConsumeMouseWheel: alwaysConsumeMouseWheel,
+    scrollByPage: scrollByPage,
     ignoreHorizontalScrollbarInContentHeight:
         ignoreHorizontalScrollbarInContentHeight,
   );
 
   @override
   Map<String, Object> get _parts => {
+    'vertical': vertical,
     'horizontal': horizontal,
+    'useShadows': useShadows,
     'arrowSize': arrowSize,
     'verticalHasArrows': verticalHasArrows,
+    'horizontalHasArrows': horizontalHasArrows,
     'horizontalScrollbarSize': horizontalScrollbarSize,
     'verticalScrollbarSize': verticalScrollbarSize,
+    'horizontalSliderSize': horizontalSliderSize,
+    'verticalSliderSize': verticalSliderSize,
+    'handleMouseWheel': handleMouseWheel,
+    'alwaysConsumeMouseWheel': alwaysConsumeMouseWheel,
+    'scrollByPage': scrollByPage,
     'ignoreHorizontalScrollbarInContentHeight':
         ignoreHorizontalScrollbarInContentHeight,
   };
@@ -793,6 +877,31 @@ enum EditorOption<T> {
   cursorSurroundingLines<int>(
     _IntOption(0, minimum: 0, maximum: kMaxSafeSmallInteger),
   ),
+  cursorSurroundingLinesStyle<CursorSurroundingLinesStyle>(
+    _EnumOption(.exceptMouse, CursorSurroundingLinesStyle.values),
+  ),
+
+  /// Whether the places of characters are measured also in a font in which all
+  /// are as wide.
+  disableMonospaceOptimizations<bool>(_BoolOption(false)),
+  experimentalWhitespaceRendering<ExperimentalWhitespaceRendering>(
+    _EnumOption(.svg, ExperimentalWhitespaceRendering.values),
+  ),
+
+  /// Whether a sign is shown for a control character.
+  renderControlCharacters<bool>(_BoolOption(true)),
+  renderWhitespace<RenderWhitespace>(
+    _EnumOption(.selection, RenderWhitespace.values),
+  ),
+
+  /// How far behind a place the view scrolls to the right to show it, in
+  /// logical pixels.
+  revealHorizontalRightPadding<int>(_IntOption(15, minimum: 0, maximum: 1000)),
+
+  /// How many characters of a line are drawn. -1 for all.
+  stopRenderingLineAfter<int>(
+    _IntOption(10000, minimum: -1, maximum: kMaxSafeSmallInteger),
+  ),
   emptySelectionClipboard<bool>(_EmptySelectionClipboard()),
   multiCursorMergeOverlapping<bool>(_BoolOption(true)),
   multiCursorPaste<MultiCursorPaste>(
@@ -834,6 +943,19 @@ enum EditorOption<T> {
     _EnumOption(.mouseover, ShowFoldingControls.values),
   ),
   smoothScrolling<bool>(_BoolOption(false)),
+
+  /// By how much a turn of the wheel is multiplied. A negative number scrolls
+  /// the other way.
+  mouseWheelScrollSensitivity<double>(
+    _SensitivityOption(1, allowsNegative: true),
+  ),
+
+  /// By how much it is multiplied beside that while Alt is held.
+  fastScrollSensitivity<double>(_SensitivityOption(5, allowsNegative: false)),
+
+  /// Whether a scroll in both directions at once goes only in that of the
+  /// longer way. Otherwise a finger on a trackpad moves the lines sideways too.
+  scrollPredominantAxis<bool>(_BoolOption(true)),
 
   /// Whether the Tab key moves the focus and does not insert a tab. Without a
   /// setting it does what all editors do.
@@ -969,9 +1091,11 @@ extension type const _Settings(Map<Object?, Object?> _values) {
       _values.containsKey(name) ? _toBool(_values[name]) : defaultValue;
 
   /// A whole number, which still has to be brought into its limits.
-  int getInt(String name, int defaultValue) => clampedInt(
+  int getInt(String name, int defaultValue) =>
+      getIntOrNull(name) ?? defaultValue;
+
+  int? getIntOrNull(String name) => _clampedIntOrNull(
     _values[name],
-    defaultValue,
     minimum: -kMaxSafeSmallInteger,
     maximum: kMaxSafeSmallInteger,
   );
@@ -1020,13 +1144,21 @@ int clampedInt(
   int defaultValue, {
   required int minimum,
   required int maximum,
+}) =>
+    _clampedIntOrNull(value, minimum: minimum, maximum: maximum) ??
+    defaultValue;
+
+int? _clampedIntOrNull(
+  Object? value, {
+  required int minimum,
+  required int maximum,
 }) {
   if (value is String) {
     final digits = _integerPrefix.firstMatch(value)?[1];
     value = digits == null ? null : double.parse(digits);
   }
   if (value is! num || value.isNaN) {
-    return defaultValue;
+    return null;
   }
   return math.min(maximum, math.max(minimum, value)).toInt();
 }
@@ -1059,6 +1191,22 @@ class const _DoubleOption(
     }
     return input is num && !input.isNaN
         ? input.clamp(minimum, maximum).toDouble()
+        : defaultValue;
+  }
+}
+
+/// By how much a turn of the wheel is multiplied.
+class const _SensitivityOption(
+  super.defaultValue, {
+  required final bool _allowsNegative,
+}) extends _DoubleOption {
+  this : super(minimum: .negativeInfinity, maximum: .infinity);
+
+  @override
+  double validate(Object? input) {
+    final value = super.validate(input);
+    return value.isFinite && (value > 0 || value < 0 && _allowsNegative)
+        ? value
         : defaultValue;
   }
 }
@@ -1423,6 +1571,13 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? stickyTabStops,
     bool? copyWithSyntaxHighlighting,
     int? cursorSurroundingLines,
+    CursorSurroundingLinesStyle? cursorSurroundingLinesStyle,
+    bool? disableMonospaceOptimizations,
+    ExperimentalWhitespaceRendering? experimentalWhitespaceRendering,
+    bool? renderControlCharacters,
+    RenderWhitespace? renderWhitespace,
+    int? revealHorizontalRightPadding,
+    int? stopRenderingLineAfter,
     bool? emptySelectionClipboard,
     bool? multiCursorMergeOverlapping,
     MultiCursorPaste? multiCursorPaste,
@@ -1438,6 +1593,9 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     int? scrollBeyondLastColumn,
     ShowFoldingControls? showFoldingControls,
     bool? smoothScrolling,
+    double? mouseWheelScrollSensitivity,
+    double? fastScrollSensitivity,
+    bool? scrollPredominantAxis,
     bool? tabFocusMode,
     bool? trimWhitespaceOnDelete,
     EditorUnicodeHighlightOptions? unicodeHighlight,
@@ -1488,6 +1646,13 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .stickyTabStops: ?stickyTabStops,
          .copyWithSyntaxHighlighting: ?copyWithSyntaxHighlighting,
          .cursorSurroundingLines: ?cursorSurroundingLines,
+         .cursorSurroundingLinesStyle: ?cursorSurroundingLinesStyle,
+         .disableMonospaceOptimizations: ?disableMonospaceOptimizations,
+         .experimentalWhitespaceRendering: ?experimentalWhitespaceRendering,
+         .renderControlCharacters: ?renderControlCharacters,
+         .renderWhitespace: ?renderWhitespace,
+         .revealHorizontalRightPadding: ?revealHorizontalRightPadding,
+         .stopRenderingLineAfter: ?stopRenderingLineAfter,
          .emptySelectionClipboard: ?emptySelectionClipboard,
          .multiCursorMergeOverlapping: ?multiCursorMergeOverlapping,
          .multiCursorPaste: ?multiCursorPaste,
@@ -1503,6 +1668,9 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .scrollBeyondLastColumn: ?scrollBeyondLastColumn,
          .showFoldingControls: ?showFoldingControls,
          .smoothScrolling: ?smoothScrolling,
+         .mouseWheelScrollSensitivity: ?mouseWheelScrollSensitivity,
+         .fastScrollSensitivity: ?fastScrollSensitivity,
+         .scrollPredominantAxis: ?scrollPredominantAxis,
          .tabFocusMode: ?tabFocusMode,
          .trimWhitespaceOnDelete: ?trimWhitespaceOnDelete,
          .unicodeHighlight: ?unicodeHighlight,

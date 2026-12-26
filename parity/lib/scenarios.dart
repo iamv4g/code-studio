@@ -64,6 +64,7 @@ import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
 import 'scenarios/scrollable.dart';
+import 'scenarios/scrollbar.dart';
 import 'scenarios/selection.dart';
 import 'scenarios/sequence_optimizations.dart';
 import 'scenarios/string_edit.dart';
@@ -86,6 +87,7 @@ import 'scenarios/uri.dart';
 import 'scenarios/view_decorations.dart';
 import 'scenarios/view_layout.dart';
 import 'scenarios/view_line_renderer.dart';
+import 'scenarios/view_lines.dart';
 import 'scenarios/view_margins.dart';
 import 'scenarios/view_model.dart';
 import 'scenarios/view_model_events.dart';
@@ -195,6 +197,8 @@ const scenarios = <Scenario>[
   UriScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
+  ViewLinesScenario(),
+  ScrollbarScenario(),
   ViewModelEventsScenario(),
   ViewModelScenario(),
   ViewModelLinesScenario(),

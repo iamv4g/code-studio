@@ -324,6 +324,54 @@ void main() {
       });
     });
 
+    test('takes a font for so small if it is so twice', () {
+      for (final (widths, space, isTrusted) in [
+        ([1.5, 1.5], 1.5, true),
+        ([1.5, 1.6, 1.6], 1.6, true),
+        // Upstream measures all of these for ever.
+        ([0.0, 0.0], 5.0, false),
+      ]) {
+        withTime((elapse) {
+          final others = <String, double>{};
+          final fontMeasurements = store.add(FontMeasurements(_reader(others)));
+          var changes = 0;
+          store.add(fontMeasurements.onDidChange.listen((_) => changes++));
+          late FontInfo font;
+          for (final width in widths) {
+            others[' '] = width;
+            elapse(5000);
+            font = fontMeasurements.readFontInfo(_font);
+          }
+          expect((font.spaceWidth, font.isTrusted), (space, isTrusted));
+          final before = changes;
+          elapse(60000);
+          expect(changes, before);
+          expect(fontMeasurements.readFontInfo(_font), same(font));
+
+          // It is measured anew when a font was installed.
+          fontMeasurements.clearAllFontInfos();
+          expect(fontMeasurements.readFontInfo(_font).spaceWidth, 5);
+        });
+      }
+    });
+
+    test('takes only two readings one after the other for the truth', () {
+      withTime((elapse) {
+        final others = <String, double>{' ': 1};
+        final fontMeasurements = store.add(FontMeasurements(_reader(others)))
+          ..readFontInfo(_font);
+        elapse(5000);
+        others[' '] = 8;
+        fontMeasurements
+          ..readFontInfo(_font)
+          ..restoreFontInfos([_restored])
+          ..readFontInfo(_font);
+        elapse(5000);
+        others[' '] = 1;
+        expect(fontMeasurements.readFontInfo(_font).isTrusted, false);
+      });
+    });
+
     test('tries again 5 seconds after the first font without a width', () {
       withTime((elapse) {
         final fontMeasurements = store.add(FontMeasurements(_reader({'n': 0})));

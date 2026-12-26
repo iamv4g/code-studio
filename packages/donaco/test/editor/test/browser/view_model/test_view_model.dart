@@ -64,7 +64,7 @@ void testViewModelOfModel(
 /// A view model whose frames do not come by themselves.
 ViewModel createTestViewModel(
   TextModel model,
-  TestConfiguration configuration, {
+  IEditorConfiguration configuration, {
   required ILanguageConfigurationService languageConfigurationService,
   required IThemeService themeService,
   int editorId = 1,

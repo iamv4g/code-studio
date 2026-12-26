@@ -31,6 +31,20 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **`fontFamily` stays a text as in CSS**, as in the settings of VS Code. `BareFontInfo.fontFamilies` has its names for a view, followed by those of the default, as upstream adds them.
 - **`fontLigatures` and `fontVariations` have their own types**, since both are texts with some fixed values.
 - **A list of `fontLigatures` or `fontVariations` with something wrong in it counts as empty,** as a browser drops such a declaration.
+- **A font that looks too small is measured twice, and not for ever.** Upstream doubts a font with a width of 2 pixels or less, uses 5 pixels in its place and measures it again every 5 seconds, as long as the editor is open. That helps when a font was not loaded yet. A font that really is so narrow would keep a timer running and never get its own widths. Here a second reading that says the same is believed, so that nothing runs at rest and the text has its real width.
 - **`IEditorConfiguration` has what the view model, the layout and the parts of the view need.** The rest of upstream's interface is in `EditorConfiguration`, for the editor and its view, which make it: `rawOptions`, `updateOptions`, `environment`, `isSimpleWidget`, `isDominatedByLongLines`, `reservedHeight` and `glyphMarginDecorationLaneCount`. Upstream's `view.ts` sets the last one through the context of the view.
 - **`AccessibilitySupport.of` says what the environment has** when the application has turned the support for screen readers off, although one was found.
 - **The menus and the backgrounds of `editorView` are not part of the configuration**, see above.
+
+## Scrolling (`base/browser/ui/scrollbar`)
+
+- **The logic is in `donaco`:** the size and place of the slider, when a scrollbar is seen, what a turn of the wheel does. It needs no screen. `fonaco` has what draws and hears the mouse.
+- **A trackpad counts as in VS Code:** Chromium takes 40 pixels of macOS for a notch and the editor scrolls 50 for a notch, so that the text moves by 1.25 times the way that the system says.
+- **A turn of the wheel leaves a smooth scroll in the other direction alone.** Upstream fills in the present place for the direction that did not turn, so that a turn downwards ends a smooth scroll to the side where it is.
+- **Without room for its slider a scrollbar cannot be drawn with the mouse.** Upstream divides by zero there or scrolls the wrong way.
+- **The arrows at the ends of a scrollbar are not ported.** The settings of VS Code do not have them; an application can ask for them, and they need the icons.
+- **A line whose surrounding begins exactly one pixel above the text is revealed too.** Upstream takes -1 for "do not scroll", so that it does nothing there. The smallest case: 21 empty lines of 20 pixels, an editor 82 pixels high, `setScrollTop(5)` and then `revealPosition` of line 3. Upstream stays at 5. With a height of 84 it scrolls to 0, as the port does for both. That is seen only as a line above that is cut off.
+
+## `package:donaco/view.dart`
+
+It has what only a view of the editor needs of the core. It is for `fonaco` and `jonaco`, and may change without notice; `donaco.dart` is for applications. Nothing is exported by both.

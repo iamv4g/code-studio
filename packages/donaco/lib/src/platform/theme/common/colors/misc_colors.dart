@@ -51,6 +51,15 @@ const kScrollbarSliderActiveBackground = ColorContribution(
   hcLight: kContrastBorder,
 );
 
+/// Scrollbar track background color.
+const kScrollbarBackground = ColorContribution(
+  'scrollbar.background',
+  dark: null,
+  light: null,
+  hcDark: null,
+  hcLight: null,
+);
+
 /// The colors of this file, for the registry.
 const List<ColorContribution> kMiscColors = [
   kBadgeBackground,
@@ -58,4 +67,5 @@ const List<ColorContribution> kMiscColors = [
   kScrollbarSliderBackground,
   kScrollbarSliderHoverBackground,
   kScrollbarSliderActiveBackground,
+  kScrollbarBackground,
 ];
