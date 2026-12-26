@@ -54,7 +54,7 @@ export function createModel(text: string, configurations: ILanguageConfiguration
 		isForSimpleWidget: false,
 		largeFileOptimizations: true,
 		bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
-	}, null, new UndoRedoService({} as any, {} as any), languageService, configurations, instantiationService);
+	}, null, new UndoRedoService({} as any, { error: () => { } } as any), languageService, configurations, instantiationService);
 }
 
 const createFontInfo = (lineHeight: number) => new FontInfo({
