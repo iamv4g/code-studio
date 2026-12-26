@@ -290,6 +290,34 @@ void main() {
       ]);
     });
 
+    test('has a selected line break where a line of several pieces ends', () {
+      editor = TestEditor('abc \u05D0\u05D1\u05D2\nx', hasOnlyLines: true);
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(1, 1, 1, 1),
+          options: ModelDecorationOptions(
+            description: 'test',
+            textDirection: .rtl,
+          ),
+        ),
+      ]);
+      editor.prepare();
+      List<HorizontalRange> ranges({required bool includesNewLines}) => editor
+          .lines
+          .linesVisibleRangesForRange(
+            const Range(1, 2, 2, 1),
+            includesNewLines: includesNewLines,
+          )
+          .first
+          .ranges;
+      final [end, start] = ranges(includesNewLines: false);
+      expect(end.right, lessThan(start.left));
+      expect(ranges(includesNewLines: true), [
+        HorizontalRange(end.left - 12, end.width + 12),
+        start,
+      ]);
+    });
+
     test('has no place left of the view', () {
       editor = TestEditor(
         'x' * 26,
@@ -325,9 +353,9 @@ void main() {
             )
             .single
             .ranges
-            .single
-            .left,
-        0,
+            .single,
+        // Not wider by what is left of the view
+        const HorizontalRange(0, 10),
       );
     });
 

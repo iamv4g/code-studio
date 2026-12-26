@@ -370,13 +370,18 @@ class EditorView(
     }
 
     fill();
-    _clipToContent(canvas, () {
-      if (background != null && background.a < 1) {
-        // As in the margin, whose color lies on that of the editor
-        fill();
-      }
-      _paintParts(_backgroundParts, canvas, size);
-    });
+    if (background != null && background.a < 1) {
+      // As in the margin, whose color lies on that of the editor
+      final EditorLayoutInfo(:contentLeft) = _context.configuration.options.get(
+        .layoutInfo,
+      );
+      _clip(
+        canvas,
+        Rect.fromLTRB(contentLeft.toDouble(), 0, size.width, size.height),
+        fill,
+      );
+    }
+    _clipToContent(canvas, () => _paintParts(_backgroundParts, canvas, size));
   }
 
   void _paintMargin(Canvas canvas, Size size) {

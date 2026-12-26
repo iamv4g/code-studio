@@ -312,21 +312,21 @@ class ViewLines(
         final width = _editorOptions
             .get(.fontInfo)
             .typicalHalfwidthCharacterWidth;
-        final last = extents.last;
-        extents.last = (
-          left: line.isRtl ? last.left - width : last.left,
-          width: last.width + width,
-        );
+        // They are in their order from the left.
+        if (line.isRtl) {
+          final (:left, width: old) = extents.first;
+          extents.first = (left: left - width, width: old + width);
+        } else {
+          final (:left, width: old) = extents.last;
+          extents.last = (left: left, width: old + width);
+        }
       }
       result.add(
         LineVisibleRanges(
           i,
           [
-            for (final extent in extents)
-              HorizontalRange.rounded(
-                _placeIn(line, extent.left),
-                extent.width,
-              ),
+            for (final (:left, :width) in extents)
+              _rangeBetween(_placeIn(line, left), _placeIn(line, left + width)),
           ],
           isOutsideRenderedLine: isOutside,
           continuesOnNextLine: continues,
@@ -342,6 +342,9 @@ class ViewLines(
   /// left of the view, but nothing can be scrolled to there.
   double _placeIn(ViewLine line, double left) =>
       math.max(0, _leftOf(line) + left);
+
+  static HorizontalRange _rangeBetween(double left, double right) =>
+      .rounded(left, right - left);
 
   /// Whether the next line of the view belongs to another line of the text.
   bool _isEndOfTextLine(int lineNumber) {

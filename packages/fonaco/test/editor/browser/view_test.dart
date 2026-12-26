@@ -126,7 +126,11 @@ void main() {
     });
 
     test('has no seam at the margin when something shines through', () async {
-      create('');
+      editor = TestEditor('', width: 800);
+      expect(
+        editor.configuration.options.get(.layoutInfo).minimap.minimapWidth,
+        greaterThan(0),
+      );
       editor.setTheme(
         DefaultColorTheme(colorRegistry, .dark, const {
           'editor.background': '#10203080',
@@ -135,6 +139,8 @@ void main() {
       final picture = await editor.draw();
       final color = picture.colorAt(contentLeft(), 100);
       expect(picture.colorAt(contentLeft() - 1, 100), color);
+      // Below the minimap
+      expect(picture.colorAt(799, 100), color);
       // Twice the color that lets half of it through
       expect(color.a, closeTo(0.75, 0.01));
     });
@@ -438,7 +444,7 @@ void main() {
     });
 
     group('has everything where the lines are after', () {
-      /// By two lines each, so that other lines stand where some stood before.
+      /// Most by two lines, so that other lines stand where some stood before.
       final changes = <String, void Function(TestEditor)>{
         'a line above the view gets higher': (editor) =>
             editor.model.deltaDecorations([], [
@@ -447,6 +453,17 @@ void main() {
                 options: ModelDecorationOptions(
                   description: 'test',
                   lineHeight: 3,
+                ),
+              ),
+            ]),
+        // So that the same lines stay in view
+        'a line above the view gets a little higher': (editor) =>
+            editor.model.deltaDecorations([], [
+              ModelDeltaDecoration(
+                range: const Range(2, 1, 2, 1),
+                options: ModelDecorationOptions(
+                  description: 'test',
+                  lineHeight: 1.125,
                 ),
               ),
             ]),
@@ -509,7 +526,7 @@ void main() {
               ];
 
               final own = editor = create();
-              own.layout.setScrollPosition(.immediate, scrollTop: 240);
+              own.layout.setScrollPosition(.immediate, scrollTop: 250);
               own.view.render();
               // As on the screen, a picture stays until its layer asks for another.
               final shown = <EditorLayer, TestPicture?>{

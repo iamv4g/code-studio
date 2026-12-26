@@ -470,8 +470,8 @@ Map<String, Object?> createViewInput(Rng rng) {
     });
   }
   if (rng.below(3) == 0) {
-    // The text moves by whole lines, and nothing else changes: a line above the
-    // view gets higher.
+    // A line above the view gets higher, so that the text moves by whole lines
+    // and nothing else changes. Not if it is too short to scroll that far.
     final same = decorate();
     steps.addAll([
       same,
