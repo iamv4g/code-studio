@@ -202,8 +202,6 @@ class _EditorInputState extends State<EditorInput> {
           return typesText ? .skipRemainingHandlers : .ignored;
         }
         _run(binding);
-        // The next key can be a letter, and is on its way.
-        _textInput?.update();
         return .handled;
     }
   }

@@ -77,8 +77,8 @@ class EditContext(
   _Piece? _piece;
 
   /// What the system may have, the newest at the end: its changes to a state before
-  /// the last one can still be on their way. A change to one of these tells that
-  /// it has none before that any more.
+  /// the last one can still be on their way. A change to the last one tells that it
+  /// has none before that any more.
   final List<TextInputState> _states = [];
 
   /// Called when nothing is left of what the system knew: it has a new connection
@@ -130,9 +130,8 @@ class EditContext(
       // The text or the cursor has changed since. What was typed is typed where
       // the cursor is now, but no other place is hit.
       _piece = null;
-      if (typed case (:final state, change: TextInputChange(:final text))) {
-        _states.removeRange(0, _states.indexOf(state));
-        _delegate.type(text);
+      if (typed != null) {
+        _delegate.type(typed.change.text);
       } else if (change.oldText != piece?.state.text &&
           corrected.start == corrected.end &&
           corrected.text.isNotEmpty) {
