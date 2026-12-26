@@ -9,6 +9,7 @@
 /// before the others.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,7 +17,13 @@ import 'package:code_studio_parity/batches.dart';
 import 'package:code_studio_parity/compare.dart';
 import 'package:code_studio_parity/scenarios.dart';
 
-Future<void> main(List<String> arguments) async {
+/// The port logs some mistakes of an extension. They would stand before the name.
+Future<void> main(List<String> arguments) => runZoned(
+  () => _replay(arguments),
+  zoneSpecification: ZoneSpecification(print: (_, _, _, _) {}),
+);
+
+Future<void> _replay(List<String> arguments) async {
   final batches = readLines(arguments.sublist(0, 2));
   if (arguments.length == 2) {
     await for (final batch in batches) {
