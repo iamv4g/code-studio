@@ -464,6 +464,93 @@ void main() {
     expect((editor.lines.hasFailed, editor.lines.shouldRender), (false, false));
   });
 
+  test('keeps its place and what it has to reveal when a line fails', () {
+    final previous = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (_, _) {};
+    addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+    var fails = true;
+    editor = TestEditor(
+      'short\n${'word ' * 60}',
+      hasOnlyLines: true,
+      styleOfDecoration: (className) => fails ? throw className : null,
+    );
+    int left() => editor.layout.currentScrollLeft.toInt();
+    editor.prepare();
+    editor.layout.setScrollPosition(.immediate, scrollLeft: 1500);
+    editor.model.deltaDecorations([], [
+      ModelDeltaDecoration(
+        range: const Range(2, 1, 2, 3),
+        options: ModelDecorationOptions(
+          description: 'test',
+          inlineClassName: 'broken',
+        ),
+      ),
+    ]);
+    editor.prepare();
+    expect((editor.lines.hasFailed, left()), (true, 1500));
+
+    editor.viewModel.revealRange('api', const Range(2, 280, 2, 280));
+    editor.prepare();
+    expect((editor.lines.hasFailed, left()), (true, 1500));
+    fails = false;
+    editor.prepare();
+    expect((editor.lines.hasFailed, left()), (false, 3116));
+  });
+
+  group('does not scroll later to a place in a line that has failed', () {
+    void check(
+      String name,
+      void Function() change, {
+      required bool isForgotten,
+    }) => test(name, () {
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (_, _) {};
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      var fails = false;
+      final long = 'word ' * 60;
+      editor = TestEditor(
+        'short\n$long\n$long\nlast',
+        hasOnlyLines: true,
+        styleOfDecoration: (className) => fails ? throw className : null,
+      );
+      editor.prepare();
+      fails = true;
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(2, 1, 3, 3),
+          options: ModelDecorationOptions(
+            description: 'test',
+            inlineClassName: 'broken',
+          ),
+        ),
+      ]);
+      editor.viewModel.revealRange('api', const Range(2, 280, 2, 280));
+      editor.prepare();
+      expect(editor.lines.hasFailed, true);
+      change();
+      fails = false;
+      editor.prepare();
+      expect(editor.lines.hasFailed, false);
+      expect(editor.layout.currentScrollLeft, isForgotten ? 0 : 3116);
+    });
+
+    check('after a new text', isForgotten: true, () {
+      editor.model.setValue('new\n${'text ' * 60}');
+    });
+    check('after the cursor has moved', isForgotten: true, () {
+      editor.viewModel.setSelections('api', [const Selection(4, 1, 4, 1)]);
+    });
+    check('after a line was inserted', isForgotten: true, () {
+      replace(const Range(1, 1, 1, 1), 'new\n');
+    });
+    check('after a line was deleted', isForgotten: true, () {
+      replace(const Range(3, 280, 4, 1), '');
+    });
+    check('but after an edit beside it', isForgotten: false, () {
+      replace(const Range(4, 1, 4, 1), 'x');
+    });
+  });
+
   group('the width of the text', () {
     test('is that of the widest line that was in view', () {
       editor = TestEditor(

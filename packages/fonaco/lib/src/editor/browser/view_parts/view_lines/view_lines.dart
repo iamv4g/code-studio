@@ -55,6 +55,15 @@ class ViewLines(
 
   @override
   bool handleEvent(ViewEvent event) {
+    if (_hasFailed &&
+        (event is ViewFlushedEvent ||
+            event is ViewCursorStateChangedEvent ||
+            event is ViewLinesInsertedEvent ||
+            event is ViewLinesDeletedEvent)) {
+      // The place may be in a line that could not be made, and nobody expects to
+      // get there any more, or it is another line by now.
+      _horizontalReveal = null;
+    }
     switch (event) {
       case ViewConfigurationChangedEvent():
         if (event.hasChanged(.layoutInfo)) {
@@ -183,7 +192,9 @@ class ViewLines(
 
     if (_horizontalReveal case final reveal?
         when startLineNumber <= reveal.firstLine &&
-            reveal.lastLine <= endLineNumber) {
+            reveal.lastLine <= endLineNumber &&
+            // One that has failed may be there the next time.
+            !reveal.ranges.any((it) => _lines[it.startLineNumber]!.isInvalid)) {
       _horizontalReveal = null;
       _revealHorizontally(reveal);
     }
@@ -334,14 +345,19 @@ class ViewLines(
   bool _updateWidths({required bool all}) {
     var widest = 1.0;
     var isComplete = true;
+    var isAnyInvalid = false;
     for (final line in _lines.lines) {
-      if (all || line.isWidthKnown) {
+      if (line.isInvalid) {
+        // Nobody knows how wide it is.
+        isAnyInvalid = true;
+      } else if (all || line.isWidthKnown) {
         widest = math.max(widest, line.width);
       } else {
         isComplete = false;
       }
     }
     if (isComplete &&
+        !isAnyInvalid &&
         _lines.startLineNumber == 1 &&
         _lines.endLineNumber == _context.viewModel.lineCount) {
       // These are all lines of the text.
