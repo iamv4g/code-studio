@@ -462,6 +462,129 @@ void main() {
     ]);
   });
 
+  group('the column at a place is the one', () {
+    /// The column whose cursor is nearest, the first of two as near.
+    int nearestTo(double left, List<double> lefts) {
+      var nearest = 0;
+      for (var i = 1; i < lefts.length; i++) {
+        if ((lefts[i] - left).abs() < (lefts[nearest] - left).abs()) {
+          nearest = i;
+        }
+      }
+      return nearest + 1;
+    }
+
+    test('whose cursor is nearest', () {
+      for (final (text, hasOtherFonts) in [
+        for (final text in [
+          'a',
+          'if (a) {',
+          '\ta \t b\t',
+          '\t\t',
+          'const value = [1, 2]; ' * 30,
+        ])
+          for (final hasOtherFonts in [false, true]) (text, hasOtherFonts),
+        ('Việt ở \u{1F600} x', false),
+        ('é, const value = [1, 2]; ' * 30, false),
+      ]) {
+        final line = typeset(inputOf(text), hasOtherFonts: hasOtherFonts);
+        final lefts = leftsOf(line, text.length);
+        for (var left = -20.5; left < line.width + 30; left += 7) {
+          expect(
+            line.getColumnAt(left, lastColumn: text.length + 1),
+            nearestTo(left, lefts),
+            reason: '$left of ${text.length} $hasOtherFonts',
+          );
+        }
+      }
+    });
+
+    test('in front of the half of a character on which the mouse is', () {
+      for (final hasOtherFonts in [false, true]) {
+        final line = typeset(inputOf('ab\tc'), hasOtherFonts: hasOtherFonts);
+        for (final (left, column) in const [
+          (5.0, 1), (7.0, 2), (17.0, 2), (19.0, 3), //
+          // The tab is two characters wide.
+          (35.0, 3), (37.0, 4), (53.0, 4), (55.0, 5),
+        ]) {
+          expect(
+            line.getColumnAt(left, lastColumn: 5),
+            column,
+            reason: '$left, $hasOtherFonts',
+          );
+        }
+      }
+    });
+
+    test('in front of or behind a full-width character by its half', () {
+      final line = typeset(inputOf('\uff4dx', usesTwoCells: true));
+      for (final (left, column) in const [
+        (11.0, 1), (13.0, 2), (29.0, 2), (31.0, 3), //
+      ]) {
+        expect(line.getColumnAt(left, lastColumn: 3), column, reason: '$left');
+      }
+    });
+
+    test('in front of or behind a letter with its accent', () {
+      final line = typeset(inputOf('xe\u0301x'));
+      expect(line.getColumnAt(17, lastColumn: 5), 2);
+      expect(line.getColumnAt(19, lastColumn: 5), 4);
+    });
+
+    test('in a text from right to left', () {
+      final line = typeset(
+        inputOf('\u05D0\u05D1\u05D2', containsRtl: true, direction: .rtl),
+      );
+      for (final (left, column) in const [
+        (-9.0, 4), (5.0, 4), (7.0, 3), (17.0, 3), (31.0, 1), (50.0, 1), //
+      ]) {
+        expect(line.getColumnAt(left, lastColumn: 4), column, reason: '$left');
+      }
+    });
+
+    test('where the engine parts a letter from its accents', () {
+      final line = typeset(inputOf('xe\u0302\u0301\u0323x'));
+      expect(leftsOf(line, 6), [0, 12, 12, 12, 12, 24, 36]);
+      for (final (left, column) in const [
+        (7.0, 2), (17.0, 2), (19.0, 6), (29.0, 6), (31.0, 7), //
+      ]) {
+        expect(line.getColumnAt(left, lastColumn: 7), column, reason: '$left');
+      }
+    });
+
+    test('in a line from right to left with a button behind it', () {
+      final line = typeset(
+        inputOf('\u05D0' * 40, containsRtl: true, direction: .rtl, limit: 30),
+      );
+      for (var column = 1; column <= 31; column++) {
+        expect(
+          line.getColumnAt(line.getLeft(column) + 2, lastColumn: 31),
+          column,
+          reason: '$column',
+        );
+      }
+    });
+
+    test('in an empty line, and up to the last one', () {
+      for (final isMonospace in [false, true]) {
+        final line = typeset(inputOf('', isMonospace: isMonospace));
+        expect(line.getColumnAt(30, lastColumn: 1), 1);
+      }
+      expect(typeset(inputOf('é\t')).getColumnAt(13, lastColumn: 1), 1);
+      expect(typeset(inputOf('abcdef')).getColumnAt(70, lastColumn: 3), 3);
+    });
+
+    test('without a layout of what is behind it', () {
+      final text = 'x' * 2000;
+      final computed = typeset(inputOf(text));
+      expect(computed.getColumnAt(23000, lastColumn: 2001), 1918);
+      expect(computed.laidOut, isEmpty);
+      final measured = typeset(inputOf(text), hasOtherFonts: true);
+      expect(measured.getColumnAt(5000, lastColumn: 2001), 418);
+      expect(measured.laidOut, [0, 1]);
+    });
+  });
+
   test('keeps a picture of what is drawn a second time', () async {
     final line = typeset(inputOf('x' * 1100));
     final first = await drawLine(line, 400);
@@ -1395,6 +1518,17 @@ void main() {
         expect(extents, [(left: line.width, width: 0.0)]);
         expect(isOutside, isTrue);
       }
+    });
+
+    test('has a column at each place, up to the limit', () {
+      expect(line.getColumnAt(5), isNull);
+      update('abcdefghij', createCounting());
+      expect(line.getColumnAt(500), 11);
+      update('abcdefghij', createCounting(), limit: 5);
+      expect(line.getColumnAt(47), 5);
+      expect(line.getColumnAt(500), 6);
+      update('abc', createCounting(), limit: 5);
+      expect(line.getColumnAt(500), 4);
     });
   });
 }

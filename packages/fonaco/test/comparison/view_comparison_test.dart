@@ -7,6 +7,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show SizedBox;
@@ -190,6 +192,10 @@ Future<_Json> _answer(
               ),
             ),
       ],
+      'targets': [
+        for (final point in (input['points']! as List<Object?>))
+          _targetAt(editor, point),
+      ],
     });
   }
 
@@ -239,6 +245,18 @@ Future<_Json> _answer(
             ])
               Selection(startLine, startColumn, line, column),
         ]);
+      case {'inject': final List<Object?> texts}:
+        model.deltaDecorations(const [], [
+          for (final text in texts.cast<Map<String, Object?>>())
+            ModelDeltaDecoration(
+              range: .fromPositions(_position(text['at'])),
+              options: ModelDecorationOptions(
+                description: 'injected',
+                after: InjectedTextOptions(content: text['text']! as String),
+                showIfCollapsed: true,
+              ),
+            ),
+        ]);
       case {'focus': final bool hasFocus}:
         editor.viewModel.hasFocus = hasFocus;
       case {'keys': final List<Object?> keys}:
@@ -270,6 +288,66 @@ Future<_Json> _answer(
 /// How far to the right [position] is, or -1 if it is not in view.
 Object _placeOf(TestEditor editor, Position position) =>
     editor.view.getOffsetForColumn(position) ?? -1;
+
+/// What is under the mouse, in lines and columns of the text.
+Object? _targetAt(TestEditor editor, Object? point) {
+  final [x as num, y as num] = point! as List<Object?>;
+  final EditorLayoutInfo(
+    :contentLeft,
+    :contentWidth,
+    :height,
+    :verticalScrollbarWidth,
+    :horizontalScrollbarHeight,
+    minimap: EditorMinimapLayoutInfo(:minimapLeft, :minimapWidth),
+  ) = editor.configuration.options.get(
+    .layoutInfo,
+  );
+  if (x >= contentLeft + contentWidth - verticalScrollbarWidth ||
+      y >= height - horizontalScrollbarHeight) {
+    // Whether a scrollbar is seen there depends on the time.
+    return null;
+  }
+  if (minimapLeft <= x && x < minimapLeft + minimapWidth) {
+    // Not ported yet
+    return null;
+  }
+  final target = editor.view.getTargetAt(Offset(x.toDouble(), y.toDouble()));
+  final converter = editor.viewModel.coordinatesConverter;
+  final position = switch (target.position) {
+    final position? => converter.convertViewPositionToModelPosition(position),
+    null => null,
+  };
+  final range = switch (target.range) {
+    final range? => converter.convertViewRangeToModelRange(range),
+    null => null,
+  };
+  return [
+    switch (target) {
+      UnknownTarget() => 'unknown',
+      MarginTarget(:final part) => part.name,
+      TextTarget() => 'text',
+      EmptyTarget() => 'empty',
+      ViewZoneTarget() || ScrollbarTarget() => '$target',
+    },
+    target.mouseColumn,
+    if (position == null) null else [position.lineNumber, position.column],
+    if (range case Range(
+      :final startLineNumber,
+      :final startColumn,
+      :final endLineNumber,
+      :final endColumn,
+    ))
+      [startLineNumber, startColumn, endLineNumber, endColumn]
+    else
+      null,
+    // In a tab VS Code finds its middle by the characters with which it is drawn.
+    if (target case TextTarget(:final injectedText?)
+        when range == null || editor.model.getValueInRange(range) != '\t')
+      injectedText.content
+    else
+      null,
+  ];
+}
 
 /// Whether the view measures one of these lines later: one that shows more than
 /// 200 characters, with up to 4 for a tab.
