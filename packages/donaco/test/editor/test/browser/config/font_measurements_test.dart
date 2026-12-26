@@ -77,27 +77,87 @@ void main() {
   }
 
   group('FontMeasurements', () {
-    for (final ligature in ['fi', '<=', '=>', '===']) {
-      test('classifies width-preserving $ligature ligatures as monospace', () {
-        checkLigature(ligature, 0, isMonospace: true);
-      });
-      test('classifies $ligature ligatures narrower just inside the tolerance '
-          'as monospace', () {
-        checkLigature(ligature, -0.004, isMonospace: true);
-      });
-      test('classifies $ligature ligatures wider just inside the tolerance as '
-          'monospace', () {
-        checkLigature(ligature, 0.004, isMonospace: true);
-      });
-      test('classifies $ligature ligatures narrower just outside the tolerance '
-          'as non-monospace', () {
-        checkLigature(ligature, -0.006, isMonospace: false);
-      });
-      test('classifies $ligature ligatures wider just outside the tolerance as '
-          'non-monospace', () {
-        checkLigature(ligature, 0.006, isMonospace: false);
-      });
-    }
+    test('classifies width-preserving fi ligatures as monospace', () {
+      checkLigature('fi', 0, isMonospace: true);
+    });
+    test(
+      'classifies fi ligatures narrower just inside the tolerance as monospace',
+      () {
+        checkLigature('fi', -0.004, isMonospace: true);
+      },
+    );
+    test(
+      'classifies fi ligatures wider just inside the tolerance as monospace',
+      () {
+        checkLigature('fi', 0.004, isMonospace: true);
+      },
+    );
+    test('classifies fi ligatures narrower just outside the tolerance as non-monospace', () {
+      checkLigature('fi', -0.006, isMonospace: false);
+    });
+    test('classifies fi ligatures wider just outside the tolerance as non-monospace', () {
+      checkLigature('fi', 0.006, isMonospace: false);
+    });
+    test('classifies width-preserving <= ligatures as monospace', () {
+      checkLigature('<=', 0, isMonospace: true);
+    });
+    test(
+      'classifies <= ligatures narrower just inside the tolerance as monospace',
+      () {
+        checkLigature('<=', -0.004, isMonospace: true);
+      },
+    );
+    test(
+      'classifies <= ligatures wider just inside the tolerance as monospace',
+      () {
+        checkLigature('<=', 0.004, isMonospace: true);
+      },
+    );
+    test('classifies <= ligatures narrower just outside the tolerance as non-monospace', () {
+      checkLigature('<=', -0.006, isMonospace: false);
+    });
+    test('classifies <= ligatures wider just outside the tolerance as non-monospace', () {
+      checkLigature('<=', 0.006, isMonospace: false);
+    });
+    test('classifies width-preserving => ligatures as monospace', () {
+      checkLigature('=>', 0, isMonospace: true);
+    });
+    test(
+      'classifies => ligatures narrower just inside the tolerance as monospace',
+      () {
+        checkLigature('=>', -0.004, isMonospace: true);
+      },
+    );
+    test(
+      'classifies => ligatures wider just inside the tolerance as monospace',
+      () {
+        checkLigature('=>', 0.004, isMonospace: true);
+      },
+    );
+    test('classifies => ligatures narrower just outside the tolerance as non-monospace', () {
+      checkLigature('=>', -0.006, isMonospace: false);
+    });
+    test('classifies => ligatures wider just outside the tolerance as non-monospace', () {
+      checkLigature('=>', 0.006, isMonospace: false);
+    });
+    test('classifies width-preserving === ligatures as monospace', () {
+      checkLigature('===', 0, isMonospace: true);
+    });
+    test('classifies === ligatures narrower just inside the tolerance as monospace', () {
+      checkLigature('===', -0.004, isMonospace: true);
+    });
+    test(
+      'classifies === ligatures wider just inside the tolerance as monospace',
+      () {
+        checkLigature('===', 0.004, isMonospace: true);
+      },
+    );
+    test('classifies === ligatures narrower just outside the tolerance as non-monospace', () {
+      checkLigature('===', -0.006, isMonospace: false);
+    });
+    test('classifies === ligatures wider just outside the tolerance as non-monospace', () {
+      checkLigature('===', 0.006, isMonospace: false);
+    });
 
     test('preserves restored untrusted font information through eviction', () {
       withTime((elapse) {
@@ -201,8 +261,8 @@ void main() {
       const wide = {'→': 12.0};
       for (final (width, expected) in [
         (11.0, true),
-        (12.004, true),
-        (12.006, false),
+        (12.0, true),
+        (12.004, false),
       ]) {
         expect(
           measure({...wide, '￫': width}).canUseHalfwidthRightwardsArrow,

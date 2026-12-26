@@ -12,6 +12,9 @@ import '../../common/config/editor_zoom.dart';
 import 'font_measurements.dart';
 import 'tab_focus.dart';
 
+/// The least width and height with which an editor computes, in logical pixels.
+const _kMinimumSize = 5.0;
+
 /// What an editor cannot know by itself: the room that it has, and the screen
 /// and the system on which it runs.
 @immutable
@@ -153,8 +156,9 @@ class EditorConfiguration(
 
   ComputedEditorOptions _compute() => _validatedOptions.compute(
     EnvironmentalOptions(
-      outerWidth: _environment.width,
-      outerHeight: _environment.height - _reservedHeight,
+      outerWidth: math.max(_kMinimumSize, _environment.width),
+      outerHeight:
+          math.max(_kMinimumSize, _environment.height) - _reservedHeight,
       fontInfo: _fontMeasurements.readFontInfo(
         .fromOptions(
           _validatedOptions,

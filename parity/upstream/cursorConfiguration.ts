@@ -6,29 +6,38 @@ import { equals } from '../../upstream/src/vs/base/common/objects.js';
 import { computeOptions, createConfigurations, createModel, EditorOption } from './cursorSetup.js';
 
 /** The options that the port has, in its order. It has the effective ones in place of those of the settings. */
-const settable = [
+export const settable = [
 	'accessibilitySupport', 'allowVariableLineHeights', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
-	'autoIndent', 'autoSurround', 'columnSelection', 'folding', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'lineDecorationsWidth', 'lineNumbers',
+	'autoIndent', 'autoSurround', 'columnSelection', 'folding',
+	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'hover', 'letterSpacing',
+	'lineDecorationsWidth', 'lineHeight', 'lineNumbers',
 	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'cursorSurroundingLines', 'emptySelectionClipboard',
-	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'readOnly', 'renderValidationDecorations', 'scrollbar',
+	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'quickSuggestions', 'readOnly',
+	'renderValidationDecorations', 'roundedSelection', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling', 'tabFocusMode',
-	'trimWhitespaceOnDelete', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
+	'trimWhitespaceOnDelete', 'unicodeHighlighting', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
 	'wordWrap', 'wordWrapBreakAfterCharacters', 'wordWrapBreakBeforeCharacters', 'wordWrapColumn', 'wordWrapIndicator',
 	'wordWrapOverride1', 'wordWrapOverride2', 'wrapOnEscapedLineFeeds', 'wrappingIndent', 'wrappingStrategy',
 ] as const;
-const ported = [...settable, 'fontInfo', 'layoutInfo'] as const;
+export const ported = [...settable, 'fontInfo', 'layoutInfo'] as const;
 
 /** The names of `EditorAutoIndentStrategy`, which upstream computes from the names. */
 const autoIndents = ['none', 'keep', 'brackets', 'advanced', 'full'];
 
 /** The value of an option as the port gives it. Of an object it has these parts. */
-function describe(options: IComputedEditorOptions, name: typeof settable[number]): unknown {
+export function describeOption(options: IComputedEditorOptions, name: typeof settable[number]): unknown {
 	const value = options.get(EditorOption[name]);
 	const pick = (...parts: string[]) => parts.map(part => (value as unknown as Record<string, unknown>)[part]);
 	switch (name) {
 		case 'accessibilitySupport': return ['unknown', 'disabled', 'enabled'][value as number];
 		case 'autoIndent': return autoIndents[value as number];
+		case 'hover': return pick('enabled', 'delay', 'hidingDelay', 'sticky', 'above', 'showLongLineWarning');
+		case 'quickSuggestions': return pick('other', 'comments', 'strings');
+		case 'unicodeHighlighting': return [
+			...pick('nonBasicASCII', 'invisibleCharacters', 'ambiguousCharacters', 'includeComments', 'includeStrings'),
+			...pick('allowedCharacters', 'allowedLocales').map(part => Object.keys(part as object)),
+		];
 		case 'lineNumbers': return ['off', 'on', 'relative', 'interval'][options.get(EditorOption.lineNumbers).renderType];
 		case 'minimap': return pick('enabled', 'side', 'size', 'showSlider', 'renderCharacters', 'maxColumn', 'scale');
 		case 'padding': return pick('top', 'bottom');
@@ -91,7 +100,7 @@ export function cursorConfiguration(input: Input): unknown {
 	const font = options.get(EditorOption.fontInfo);
 	const columns = Array.from({ length: model.getLineMaxColumn(1) }, (_, i) => i + 1);
 	const result = [
-		settable.map(name => describe(options, name)),
+		settable.map(name => describeOption(options, name)),
 		[layout.width, layout.height, font.lineHeight, font.fontFamily],
 		ported.map(name => event !== null && event.hasChanged(EditorOption[name])),
 		// Upstream leaves stickyTabStops out, which the port does not; see port/notes/cursor.md.

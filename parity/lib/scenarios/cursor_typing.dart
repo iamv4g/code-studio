@@ -1,5 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/cursor/command_executor.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_type_edit_operations.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_type_operations.dart';

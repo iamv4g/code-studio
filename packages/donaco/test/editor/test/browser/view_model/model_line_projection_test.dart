@@ -1,6 +1,5 @@
 // Upstream: src/vs/editor/test/browser/viewModel/modelLineProjection.test.ts
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/model.dart';

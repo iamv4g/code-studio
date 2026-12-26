@@ -653,6 +653,8 @@ class const EditorUnicodeHighlightOptions({
       for (final MapEntry(:key, :value) in value.entries)
         if (key is String && value == true) key,
     },
+    // An object without parts, as for the options themselves.
+    List() => const {},
     _ => defaultValue,
   };
 
@@ -988,6 +990,8 @@ class const _ObjectOption<T>(
     final Map<Object?, Object?> settings => _limited(
       _fromSettings(_Settings(settings)),
     ),
+    // An object without any of the parts, as in upstream.
+    List<Object?>() => _limited(_fromSettings(const _Settings({}))),
     _ => defaultValue,
   };
 

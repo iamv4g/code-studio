@@ -17,3 +17,18 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **`testWidgets` does not control this message:** in Chrome `tester.pump` does not bring the function, on the VM it does. Tests keep the `setTimeout0` of `donaco` unless they test the other one, and set it back.
 - **The tests measure with JetBrains Mono 2.304** in `test/fonts`, so that each machine gets the same widths. It is not part of the package. Its characters are 600/1000 em wide, apart from combining marks, and it has ligatures and the letters of Vietnamese, but no Chinese: a test must not depend on the width of a character that it lacks.
 - **`package:test` has to fit the version of `test_api` that the Flutter SDK pins,** because one workspace has one version of each package. With Flutter 3.50.3 that is `test` 1.32.0. A newer Flutter allows a newer one.
+
+## Options and fonts (`browser/config`)
+
+- **All of it but the width of a text is in `donaco`**: `EditorConfiguration`, `FontMeasurements`, the zoom, the Tab mode and the settings of earlier versions need no page, so they run and are tested without Flutter. `FontMeasurements` gets the function that measures.
+- **`EditorEnvironment` is what the view tells**: size, scale of the screen, screen reader, clipboard. Upstream asks the page and watches an element for its size (`elementSizeObserver.ts`), at most once for each frame. In Flutter the layout runs once for each frame and knows the size, so it sets `environment` and nothing is watched. The smallest size of 5 pixels stays.
+- **The fonts are not kept for each window.** The scale of the screen is part of a font, so two windows with other scales have two entries.
+- **Settings of earlier versions get their new names in `EditorOptions.fromJson`**, so that no caller can forget it. `migrateOptions` gives a new map. Upstream changes the one that it gets, and has three faults here that the port does not have:
+  - For `hover: true` and `parameterHints: true` it puts the same object into the settings of every editor. `updateOptions({hover: {enabled: 'off'}})` in one of them then turns the hover off in each editor that gets `hover: true` later.
+  - It throws if a new setting has to go into something that is no object, as in `{renderIndentGuides: true, guides: true}`.
+  - It throws if an update sets `unicodeHighlight` to null after it had a value.
+- **`tabFocus` and `editorZoom` tell only of a change.** Upstream's `TabFocus` also tells of the same value again, after which nothing changes.
+- **`fontFamily` stays a text as in CSS**, as in the settings of VS Code. `BareFontInfo.fontFamilies` has its names for a view, followed by those of the default, as upstream adds them.
+- **`fontLigatures` and `fontVariations` have their own types**, since both are texts with some fixed values.
+- **`AccessibilitySupport.of` says what the environment has** when the application has turned the support for screen readers off, although one was found.
+- **The menus and the backgrounds of `editorView` are not part of the configuration**, see above.

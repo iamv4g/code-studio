@@ -8,7 +8,7 @@ import '../../common/config/font_info.dart';
 import 'char_width_reader.dart';
 
 /// How far a width may be from another one that counts as the same.
-const _tolerance = 0.005;
+const _kTolerance = 0.005;
 
 /// Measures fonts, each once.
 class FontMeasurements(final CharWidthReader _readCharWidths)
@@ -136,7 +136,7 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
     final arrowWidth = widths[halfwidthRightwardsArrow]!;
     final isMonospace = monospace.every(
       (request) =>
-          (width * request.text.length - widths[request]!).abs() <= _tolerance,
+          (width * request.text.length - widths[request]!).abs() <= _kTolerance,
     );
     return FontInfo.measured(
       font,
@@ -145,10 +145,10 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
       typicalFullwidthCharacterWidth: widths[typicalFullwidthCharacter]!,
       canUseHalfwidthRightwardsArrow:
           // using a halfwidth rightwards arrow would break monospace...
-          (!isMonospace || (arrowWidth - width).abs() <= _tolerance) &&
+          (!isMonospace || arrowWidth == width) &&
           // using a halfwidth rightwards arrow would paint a larger arrow than
           // a regular rightwards arrow
-          arrowWidth <= widths[rightwardsArrow]! + _tolerance,
+          arrowWidth <= widths[rightwardsArrow]!,
       spaceWidth: widths[space]!,
       middotWidth: widths[middot]!,
       wsmiddotWidth: widths[wordSeparatorMiddleDot]!,

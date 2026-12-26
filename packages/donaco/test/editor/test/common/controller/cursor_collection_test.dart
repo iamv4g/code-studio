@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_collection.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_column_selection.dart';

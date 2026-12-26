@@ -1,6 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/cursor/cursor.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';

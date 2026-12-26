@@ -176,19 +176,21 @@ void main() {
       );
     });
 
-    test("issue #53152: Cannot assign to read only property 'enabled' of "
-        'object', () {
-      final config = configure(const <String, Object?>{
-        'hover': <String, Object?>{'enabled': 'on'},
-      });
-      expect(config.options.get(.hover).enabled, EditorHoverEnabled.on);
-      config.updateOptions(
-        EditorOptions.fromJson({
-          'hover': {'enabled': 'off'},
-        }),
-      );
-      expect(config.options.get(.hover).enabled, EditorHoverEnabled.off);
-    });
+    test(
+      "issue #53152: Cannot assign to read only property 'enabled' of object",
+      () {
+        final config = configure(const <String, Object?>{
+          'hover': <String, Object?>{'enabled': 'on'},
+        });
+        expect(config.options.get(.hover).enabled, EditorHoverEnabled.on);
+        config.updateOptions(
+          EditorOptions.fromJson({
+            'hover': {'enabled': 'off'},
+          }),
+        );
+        expect(config.options.get(.hover).enabled, EditorHoverEnabled.off);
+      },
+    );
 
     test('does not emit event when nothing changes', () {
       final config = configure({
@@ -314,8 +316,7 @@ void main() {
       });
     });
 
-    test('accessibilitySupport on auto honors a detected screen reader that is '
-        'turned off', () {
+    test('accessibilitySupport on auto honors a detected screen reader that is turned off', () {
       AccessibilitySupport read(
         AccessibilitySupport detected, {
         required bool isScreenReaderOptimized,
@@ -930,8 +931,11 @@ void main() {
       config.environment = const EditorEnvironment(width: 500, height: 50);
       expect((layout().width, layout().height), (500, 50));
 
+      config.environment = const EditorEnvironment(width: 0, height: 4.9);
+      expect((layout().width, layout().height), (5, 5));
+
       expect(changes, everyElement({EditorOption.layoutInfo}));
-      expect(changes, hasLength(7));
+      expect(changes, hasLength(8));
     });
 
     test('knows the number of lines of the view, for the minimap', () {

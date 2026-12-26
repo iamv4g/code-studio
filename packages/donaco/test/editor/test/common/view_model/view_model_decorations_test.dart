@@ -1,8 +1,6 @@
 // Upstream tests this class in viewModelDecorations.test.ts, with a whole view
 // model.
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_configuration.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/model.dart';

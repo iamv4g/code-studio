@@ -14,7 +14,7 @@ const kMinimumLineHeight = 8;
 String get defaultFontFamily => switch (operatingSystem) {
   .macintosh => "Menlo, Monaco, 'Courier New', monospace",
   .windows => "Consolas, 'Courier New', monospace",
-  .linux => "'Droid Sans Mono', 'monospace', monospace",
+  .linux => "'Droid Sans Mono', monospace",
 };
 
 /// The size that [EditorOption.fontSize] has without a setting.

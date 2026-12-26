@@ -1,6 +1,5 @@
 // Upstream: src/vs/editor/test/browser/controller/columnSelectionPaste.test.ts
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
 import 'package:test/test.dart';
 

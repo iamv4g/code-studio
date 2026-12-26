@@ -4,7 +4,7 @@
 /// Null stands for an old name that has a new one now.
 Map<String, Object?> migrateOptions(Map<String, Object?> settings) {
   final migration = _Migration(settings);
-  for (final MapEntry(key: name, value: values) in _newValues.entries) {
+  for (final MapEntry(key: name, value: values) in _kNewValues.entries) {
     final value = migration.read(name);
     if (values.containsKey(value)) {
       migration.write(name, values[value]);
@@ -74,7 +74,7 @@ class _Migration(Map<String, Object?> settings) {
 }
 
 /// Values that are written differently now.
-const _newValues = <String, Map<Object?, Object?>>{
+const _kNewValues = <String, Map<Object?, Object?>>{
   'wordWrap': {true: 'on', false: 'off'},
   'lineNumbers': {true: 'on', false: 'off'},
   'cursorBlinking': {'visible': 'solid'},
@@ -129,7 +129,7 @@ final _others = <String, void Function(_Migration settings, Object? value)>{
   ),
   'suggest.filteredTypes': (settings, value) {
     if (value is Map<Object?, Object?>) {
-      _filteredTypes.forEach((type, name) {
+      _kFilteredTypes.forEach((type, name) {
         if (value[type] == false) {
           settings.writeIfUnset('suggest.$name', false);
         }
@@ -218,7 +218,7 @@ final _others = <String, void Function(_Migration settings, Object? value)>{
   },
 };
 
-const _filteredTypes = {
+const _kFilteredTypes = {
   'method': 'showMethods',
   'function': 'showFunctions',
   'constructor': 'showConstructors',

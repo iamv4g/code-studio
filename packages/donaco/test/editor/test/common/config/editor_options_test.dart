@@ -57,7 +57,7 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   ),
   .columnSelection: (false, true, true),
   .folding: (true, false, false),
-  .fontFamily: ("'Droid Sans Mono', 'monospace', monospace", 'Menlo', 'Menlo'),
+  .fontFamily: ("'Droid Sans Mono', monospace", 'Menlo', 'Menlo'),
   .fontLigatures: (EditorFontLigatures.off, EditorFontLigatures.on, true),
   // These have the values of the font that was measured.
   .fontSize: (14.0, 14.0, 20),
@@ -715,7 +715,7 @@ void main() {
     for (final (system, family, size) in <(OperatingSystem, String, double)>[
       (.macintosh, "Menlo, Monaco, 'Courier New', monospace", 12),
       (.windows, "Consolas, 'Courier New', monospace", 14),
-      (.linux, "'Droid Sans Mono', 'monospace', monospace", 14),
+      (.linux, "'Droid Sans Mono', monospace", 14),
     ]) {
       operatingSystem = system;
       final options = EditorOptions().validate();
@@ -807,6 +807,21 @@ void main() {
         isEmpty,
       );
     }
+  });
+
+  test('a list is an object without parts', () {
+    expect(
+      EditorOption.unicodeHighlight.validate(const ['x']),
+      const EditorUnicodeHighlightOptions(
+        includeStrings: .inUntrustedWorkspace,
+      ),
+    );
+    final parts = EditorOption.unicodeHighlight.validate(const {
+      'allowedLocales': <Object?>[],
+      'allowedCharacters': 1,
+    });
+    expect(parts.allowedLocales, isEmpty);
+    expect(parts.allowedCharacters, isEmpty);
   });
 
   test('settings of earlier versions have the names of today', () {

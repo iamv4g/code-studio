@@ -24,6 +24,7 @@ import 'scenarios/default_lines_diff.dart';
 import 'scenarios/diff_algorithms.dart';
 import 'scenarios/edit_operation.dart';
 import 'scenarios/edit_stack.dart';
+import 'scenarios/editor_configuration.dart';
 import 'scenarios/editor_layout.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
@@ -121,6 +122,7 @@ const scenarios = <Scenario>[
   DiffAlgorithmsScenario(),
   EditOperationScenario(),
   EditStackScenario(),
+  EditorConfigurationScenario(),
   EditorLayoutScenario(),
   EolCounterScenario(),
   ErrorsScenario(),
