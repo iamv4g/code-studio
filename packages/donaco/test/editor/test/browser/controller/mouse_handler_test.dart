@@ -303,6 +303,32 @@ void main() {
       });
     });
 
+    test('selects no word with a double click on an injected text', () {
+      _withMouse('one two', (mouse, editor) {
+        editor.model.changeDecorations((accessor) {
+          accessor.addDecoration(
+            const Range(1, 5, 1, 5),
+            ModelDecorationOptions(
+              description: 'test',
+              after: const InjectedTextOptions(content: 'xxx'),
+              showIfCollapsed: true,
+            ),
+          );
+        });
+        final place = mouse.at(1, 6);
+        mouse
+          ..click(place)
+          ..click(place);
+        expect(editor.selection, const Selection(1, 5, 1, 5));
+        // Beside it a word is selected as always.
+        final word = mouse.at(1, 10);
+        mouse
+          ..click(word)
+          ..click(word);
+        expect(editor.model.getValueInRange(editor.selection), 'two');
+      });
+    });
+
     test('leaves other buttons and the menu of macOS alone', () {
       _withMouse('one', (mouse, editor) {
         bool press(MouseInput input) {

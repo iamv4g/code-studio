@@ -27,12 +27,14 @@ void main() {
     TestEditor editor, {
     Alignment alignment = .center,
     void Function()? onTap,
+    void Function()? onSecondaryTap,
   }) => tester.pumpWidget(
     Directionality(
       textDirection: .ltr,
       child: GestureDetector(
         behavior: .opaque,
         onTap: onTap ?? () {},
+        onSecondaryTap: onSecondaryTap,
         child: Align(
           alignment: alignment,
           child: SizedBox(
@@ -94,6 +96,12 @@ void main() {
 
   Selection selection() => editor.viewModel.selections.first;
 
+  void setSystem(OperatingSystem system) {
+    final before = operatingSystem;
+    addTearDown(() => operatingSystem = before);
+    operatingSystem = system;
+  }
+
   testWidgets('selects while the button is held', (tester) async {
     await show(tester, 'one two\nthree');
     final mouse = await tester.startGesture(
@@ -143,6 +151,43 @@ void main() {
     await click(corner(tester) + const Offset(1, 5));
     await tester.pump();
     expect(focusNode.hasFocus, isFalse);
+  });
+
+  for (final (system, key) in [
+    (OperatingSystem.linux, LogicalKeyboardKey.controlLeft),
+    (OperatingSystem.macintosh, LogicalKeyboardKey.metaLeft),
+  ]) {
+    testWidgets('adds a cursor with ${key.debugName}', (tester) async {
+      setSystem(system);
+      await show(
+        tester,
+        'one two',
+        options: EditorOptions(multiCursorModifier: .ctrlCmd),
+      );
+      await tester.tapAt(at(tester, 1, 2), kind: .mouse);
+      editor.now += 1000;
+      await tester.sendKeyDownEvent(key);
+      await tester.tapAt(at(tester, 1, 5), kind: .mouse);
+      await tester.sendKeyUpEvent(key);
+      expect(editor.viewModel.selections, hasLength(2));
+    });
+  }
+
+  testWidgets('selects columns with the middle button', (tester) async {
+    // Linux pastes with it.
+    setSystem(.macintosh);
+    await show(tester, 'one two\nthree');
+    final mouse = await tester.startGesture(
+      at(tester, 1, 2),
+      kind: .mouse,
+      buttons: kMiddleMouseButton,
+    );
+    await mouse.moveTo(at(tester, 2, 4));
+    await mouse.up();
+    expect(editor.viewModel.selections, const [
+      Selection(1, 2, 1, 4),
+      Selection(2, 2, 2, 4),
+    ]);
   });
 
   testWidgets('counts the clicks', (tester) async {
@@ -239,8 +284,16 @@ void main() {
       tester,
     ) async {
       await expectEnd(tester, (_) async {
-        await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
-        expect(editor.view.mouse!.isActive, isTrue);
+        for (final key in [
+          LogicalKeyboardKey.shiftLeft,
+          LogicalKeyboardKey.controlLeft,
+          LogicalKeyboardKey.altLeft,
+          LogicalKeyboardKey.metaLeft,
+          LogicalKeyboardKey.fn,
+        ]) {
+          await tester.sendKeyEvent(key);
+          expect(editor.view.mouse!.isActive, isTrue, reason: key.debugName);
+        }
         // Others get it too.
         final isTaken = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         expect(isTaken, isFalse);
@@ -261,6 +314,34 @@ void main() {
         (_) => tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyA),
       );
       await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+    });
+
+    testWidgets('when a key is pressed again that was held before', (
+      tester,
+    ) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+      await expectEnd(tester, (_) async {
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+        expect(editor.view.mouse!.isActive, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      });
+    });
+
+    testWidgets('when the button is let go, whatever a second mouse did', (
+      tester,
+    ) async {
+      await expectEnd(tester, (mouse) async {
+        final last = selection();
+        final second = await tester.startGesture(
+          at(tester, 5, 5),
+          kind: .mouse,
+          pointer: 8,
+        );
+        await second.up();
+        expect(selection(), last);
+        expect(editor.view.mouse!.isActive, isTrue);
+        await mouse.up();
+      });
     });
 
     testWidgets('when another button is pressed too', (tester) async {
@@ -318,6 +399,8 @@ void main() {
     final rebuilt = <Widget>[];
     debugOnRebuildDirtyWidget = (element, _) => rebuilt.add(element.widget);
     focusNode.unfocus();
+    // The first one only lets the focus go.
+    await tester.pump();
     await tester.pump();
     debugOnRebuildDirtyWidget = null;
     expect(rebuilt.whereType<MouseListener>(), isEmpty);
@@ -325,9 +408,43 @@ void main() {
 
   testWidgets('leaves the text to a finger', (tester) async {
     await show(tester, 'one two');
+    var clicks = 0;
+    await showView(tester, editor, onTap: () => clicks++);
     final before = selection();
     await tester.tapAt(at(tester, 1, 3));
     expect(selection(), before);
+    expect(clicks, 1);
+  });
+
+  testWidgets('leaves the right button to what is around it', (tester) async {
+    await show(tester, 'one two');
+    var menus = 0;
+    await showView(tester, editor, onSecondaryTap: () => menus++);
+    await tester.tapAt(
+      at(tester, 1, 3),
+      kind: .mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    expect(menus, 1);
+  });
+
+  testWidgets('leaves the mouse alone on a view without an editor', (
+    tester,
+  ) async {
+    editor = TestEditor('one two', hasEditor: false);
+    addTearDown(editor.dispose);
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    var clicks = 0;
+    await showView(tester, editor, onTap: () => clicks++);
+    await tester.tapAt(at(tester, 1, 3), kind: .mouse);
+    expect(clicks, 1);
+    final mouse = await tester.createGesture(kind: .mouse, pointer: 9);
+    await mouse.moveTo(at(tester, 1, 4));
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.basic,
+    );
   });
 
   testWidgets('leaves nothing behind when the view is taken away', (

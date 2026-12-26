@@ -1,4 +1,3 @@
-import 'package:donaco/donaco.dart' show EditorLayoutInfo;
 import 'package:donaco/view.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -87,16 +86,12 @@ class _MouseListenerState() extends State<MouseListener> {
     }
   }
 
-  /// Whether a click there puts the cursor into the text, also from the margin.
+  /// Whether a click there puts the cursor into the text.
   bool _isOnText(Offset place) {
     final view = widget.view;
-    if (view.mouse == null) {
-      return false;
-    }
-    final EditorLayoutInfo(:contentLeft) = view.layoutInfo;
-    return place.dx >= contentLeft
-        ? !view.scrollbar.contains(place)
-        : view.getTargetAt(place) is EmptyTarget;
+    return view.mouse != null &&
+        place.dx >= view.layoutInfo.contentLeft &&
+        !view.scrollbar.contains(place);
   }
 
   MouseInput _read(PointerEvent event) {

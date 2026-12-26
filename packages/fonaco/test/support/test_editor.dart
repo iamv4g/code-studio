@@ -33,6 +33,7 @@ class TestEditor(
   PartStyle? Function(String className)? styleOfDecoration,
   DecorationStyle? Function(String className)? boxStyleOfDecoration,
   final bool hasOnlyLines = false,
+  bool hasEditor = true,
   CharWidthReader? readWidths,
   bool isShown = true,
 }) implements ICommandEditor {
@@ -83,7 +84,7 @@ class TestEditor(
         configuration,
         _themes.colorTheme,
         viewModel,
-        editor: this,
+        editor: hasEditor ? this : null,
         styleOfDecoration: styleOfDecoration,
         boxStyleOfDecoration: boxStyleOfDecoration,
         scheduleAtNextAnimationFrame: (callback) {
