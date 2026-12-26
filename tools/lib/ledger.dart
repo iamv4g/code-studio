@@ -206,14 +206,19 @@ List<Unit> oncePerFile(List<Unit> units) {
   return [...files.values];
 }
 
-/// Returns a unit for each source file among [paths] of `donaco` that no unit
+/// Returns a unit for each source file among [paths] of [package] that no unit
 /// of [ported] names, with the test at the same place if there is one.
 ///
 /// These are files that upstream does not have. They have no row in the ledger,
-/// but must be tested as well.
-List<Unit> ownUnits(List<Unit> ported, List<String> paths) {
-  const sources = 'packages/donaco/lib/src/';
-  const tests = 'packages/donaco/test/';
+/// but must be tested as well. No scenario reaches a file of `fonaco`, so that
+/// one without such a test gets all tests of its folder.
+List<Unit> ownUnits(
+  List<Unit> ported,
+  List<String> paths, {
+  String package = 'packages/donaco/',
+}) {
+  final sources = '${package}lib/src/';
+  final tests = '${package}test/';
   final known = {for (final unit in ported) unit.dart};
   final existing = paths.toSet();
   return [
@@ -223,15 +228,31 @@ List<Unit> ownUnits(List<Unit> ported, List<String> paths) {
           !known.contains(path))
         Unit(
           upstream: '',
-          package: 'donaco',
+          package: package.split('/')[1],
           status: UnitStatus.partial,
           dart: path,
-          tests: switch (_testOf(path.substring(sources.length))) {
-            final test when existing.contains('$tests$test') => '$tests$test',
+          tests: switch (path.substring(sources.length)) {
+            final source when existing.contains('$tests${_testOf(source)}') =>
+              '$tests${_testOf(source)}',
+            final source when package == 'packages/fonaco/' => _ownTestsOf(
+              '$tests$source',
+              existing,
+            ).join(';'),
             _ => '',
           },
         ),
   ];
+}
+
+/// The test of our own for a source file whose place among the tests is [path],
+/// or if there is none all tests beside it.
+Iterable<String> _ownTestsOf(String path, Set<String> existing) {
+  final test = path.replaceFirst(RegExp(r'\.dart$'), '_test.dart');
+  if (existing.contains(test)) return [test];
+  final folder = path.substring(0, path.lastIndexOf('/') + 1);
+  return existing.where(
+    (path) => path.startsWith(folder) && path.endsWith('_test.dart'),
+  );
 }
 
 /// Upstream puts `test/` before `common/` and `browser/`: `base/common/uri.ts`

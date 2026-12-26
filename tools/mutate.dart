@@ -3,18 +3,19 @@
 /// Each fault is tried against stored upstream results, first a few and then,
 /// if those agree, all of them after the tests of the file's ledger row. The
 /// order is by cost. A file of our own, which has no row, is tried with the test
-/// at the same place under `test/`. A fault nothing notices is a survivor: add a
-/// test, or explain in `port/ledger/equivalent_mutants.tsv` why it cannot change
-/// the behavior.
+/// at the same place under `test/`. A file of `fonaco` is tried with its tests
+/// alone, by `flutter test`, because no scenario reaches it. A fault nothing
+/// notices is a survivor: add a test, or explain in
+/// `port/ledger/equivalent_mutants.tsv` why it cannot change the behavior.
 ///
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
 ///     [--caught=DIRECTORY [--round=NAME]] [--earlier=DIRECTORY]
 ///     [--changed=GIT_REF | --only=FILE | FILE...]
 ///
-/// Without a file it tries every file of `donaco`. With `--part` it tries only
-/// one of N pieces of the list of faults, which take about the same time, for
-/// CI, which tries the parts side by side. Run `dart run parity/bin/parity.dart`
-/// first; it stores the upstream results.
+/// Without a file it tries every file of `donaco` and `fonaco`. With `--part` it
+/// tries only one of N pieces of the list of faults, which take about the same
+/// time, for CI, which tries the parts side by side. Run
+/// `dart run parity/bin/parity.dart` first; it stores the upstream results.
 ///
 /// With `--plan` it tries nothing and prints the parts that the faults need, as
 /// a JSON list for the matrix of a workflow: `["1/2","2/2"]`.
@@ -43,6 +44,7 @@
 /// for it: together they would only make each other slow.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -50,6 +52,8 @@ import 'dart:math';
 import 'package:code_studio_tools/caught.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/mutants.dart';
+import 'package:code_studio_tools/process_tree.dart';
+import 'package:code_studio_tools/test_report.dart';
 
 enum _Outcome { tests, parity, timeout, invalid, survived }
 
@@ -78,6 +82,14 @@ const _minimumLimit = Duration(seconds: 20);
 /// limit it takes more than a gigabyte each second, until the machine has none
 /// left. The unchanged files need about 400.
 const _heapLimit = 1024;
+
+/// Where the files are whose faults are tried.
+const _packages = ['packages/donaco/', _flutterPackage];
+
+/// Its tests need the engine of Flutter.
+const _flutterPackage = 'packages/fonaco/';
+
+bool _needsFlutter(Unit unit) => unit.dart.startsWith(_flutterPackage);
 
 /// A pair of files with inputs and their upstream results.
 typedef _Stored = ({String cases, String results});
@@ -131,16 +143,15 @@ Future<void> main(List<String> allArguments) async {
     for (final unit in parseUnits(
       File('port/ledger/units.tsv').readAsStringSync(),
     ))
-      if (unit.dart.startsWith('packages/donaco/')) unit,
+      if (_packages.any(unit.dart.startsWith)) unit,
   ]);
   final units = [
     ...ported,
-    ...ownUnits(ported, [
-      for (final entity in Directory(
-        'packages/donaco',
-      ).listSync(recursive: true))
-        if (entity is File) entity.path,
-    ]),
+    for (final package in _packages)
+      ...ownUnits(ported, [
+        for (final entity in Directory(package).listSync(recursive: true))
+          if (entity is File) entity.path,
+      ], package: package),
   ];
   final selected = switch (arguments) {
     _ when change != null => units.where(change.concerns).toList(),
@@ -149,7 +160,8 @@ Future<void> main(List<String> allArguments) async {
       for (final path in arguments)
         units.firstWhere(
           (unit) => unit.dart == path,
-          orElse: () => throw ArgumentError('$path is not a file of donaco'),
+          orElse: () =>
+              throw ArgumentError('$path is no file with a row or a test'),
         ),
     ],
   };
@@ -217,7 +229,7 @@ Future<void> main(List<String> allArguments) async {
         _Worker('${temp.path}/$i', quick, all),
     ];
     // Once for all files: without a fault it is the same program for each.
-    final allInputsTime = chosen.isEmpty
+    final allInputsTime = chosen.every((fault) => _needsFlutter(fault.$1))
         ? Duration.zero
         : await _timeAllInputs(workers);
     for (final unit in selected) {
@@ -507,12 +519,21 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
     '${count(_Outcome.timeout)} timed out, ${count(_Outcome.invalid)} did not '
     'compile, ${survivors.length} survived (${open.length} unexplained).',
   );
+  if (_needsFlutter(unit)) {
+    stdout.writeln('  Tried by its tests alone, not compared with upstream.');
+  }
   return (open: open.length, tried: outcomes.keys);
 }
 
 /// The names of the steps that are no test file.
 const _firstInputs = 'first inputs of each scenario';
 const _allInputs = 'all stored inputs';
+
+const _flutterTests = 'tests with Flutter';
+
+/// The memory that one process of `flutter test` may take, in kilobytes, for the
+/// same reason as [_heapLimit].
+const _flutterMemoryLimit = 2 * 1024 * 1024;
 
 /// What tests read from `upstream/`. Without it the tests that need it fail, also
 /// before the first fault, which stops the run.
@@ -523,6 +544,7 @@ class _Worker {
   _Worker(this.root, this.quick, this.all) {
     for (final directory in [
       'packages/donaco',
+      'packages/fonaco',
       'parity/lib',
       'parity/bin',
       if (Directory(_fixtures).existsSync()) _fixtures,
@@ -536,8 +558,10 @@ class _Worker {
       }
     }
     Directory('$root/.dart_tool').createSync();
-    File('.dart_tool/package_config.json')
-        .copySync('$root/.dart_tool/package_config.json');
+    // `flutter test` reads the second one.
+    for (final name in ['package_config.json', 'package_graph.json']) {
+      File('.dart_tool/$name').copySync('$root/.dart_tool/$name');
+    }
   }
 
   final String root;
@@ -566,7 +590,7 @@ class _Worker {
   }) async {
     caughtBy = null;
     return await tryFirstSteps(unit, source, limits: limits) ??
-        await _replay(_allInputs, all) ??
+        (_needsFlutter(unit) ? null : await _replay(_allInputs, all)) ??
         _Outcome.survived;
   }
 
@@ -586,6 +610,9 @@ class _Worker {
     _limits = limits;
     durations.clear();
     restore(unit, source);
+    if (_needsFlutter(unit)) {
+      return await _runFlutter(unit.testPaths);
+    }
     final early = await _replay(
       _firstInputs,
       quick,
@@ -608,6 +635,80 @@ class _Worker {
         stored.results,
         ?first,
       ], _Outcome.parity);
+
+  /// Runs all of [tests] together: to start `flutter test` takes longer than most
+  /// of them.
+  Future<_Outcome?> _runFlutter(List<String> tests) async {
+    final watch = Stopwatch()..start();
+    // It leaves about 90 MB there when it is killed.
+    final temporary = Directory('$root/tmp')..createSync();
+    final process = await Process.start(
+      'flutter',
+      [
+        'test',
+        '--no-pub',
+        '--reporter=json',
+        for (final test in tests) test.substring(_flutterPackage.length),
+      ],
+      workingDirectory: '$root/$_flutterPackage',
+      environment: {'TMPDIR': temporary.absolute.path},
+    );
+    final output = process.stdout.transform(utf8.decoder).join();
+    final errors = process.stderr.transform(utf8.decoder).join();
+    var timedOut = false;
+    var isEnded = false;
+    Future<void> kill() async {
+      timedOut = true;
+      (await ProcessTree.read(process.pid)).kill();
+    }
+
+    // The engine of Flutter takes no limit for its memory as the VM does.
+    unawaited(() async {
+      while (!isEnded) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        if (isEnded) return;
+        final tree = await ProcessTree.read(process.pid);
+        if (tree.largest > _flutterMemoryLimit) return await kill();
+      }
+    }());
+    final code = await process.exitCode.timeout(
+      _limits[_flutterTests] ?? _baselineLimit,
+      onTimeout: () async {
+        await kill();
+        return await process.exitCode;
+      },
+    );
+    isEnded = true;
+    final printed = '${await output}${await errors}';
+    durations[_flutterTests] = watch.elapsed;
+    temporary.deleteSync(recursive: true);
+    // The last line can be cut off when it was killed.
+    final (:failed, :unfinished) = readFailedFiles([
+      for (final line in const LineSplitter().convert(printed))
+        if (line.endsWith('}')) line,
+    ]);
+    String firstOf(Set<String> files) =>
+        tests.firstWhere((test) => files.any((file) => file.endsWith(test)));
+    if (timedOut) {
+      // None had begun when Flutter itself took so long.
+      caughtBy = Catchers.test(
+        unfinished.isEmpty ? tests.first : firstOf(unfinished),
+      );
+      return _Outcome.timeout;
+    }
+    if (code == 0) return null;
+    if (printed.contains('Compilation failed')) {
+      caughtBy = Catchers.compiler;
+      return _Outcome.invalid;
+    }
+    // A run that ended without a test that failed says nothing about the fault.
+    if (failed.isEmpty) {
+      stderr.writeln(printed);
+      throw StateError('`flutter test` ended with $code and no failed test');
+    }
+    caughtBy = Catchers.test(firstOf(failed));
+    return _Outcome.tests;
+  }
 
   Future<_Outcome?> _run(
     String step,
