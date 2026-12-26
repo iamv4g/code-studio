@@ -1022,6 +1022,27 @@ void main() {
       expect(simpleChanges, isEmpty);
     });
 
+    test('is not a small one unless it is told so', () {
+      final config = store.add(
+        EditorConfiguration(
+          EditorOptions(),
+          fontMeasurements: store.add(_createFonts()),
+          environment: const EditorEnvironment(width: 1000, height: 100),
+        ),
+      );
+      expect(config.isSimpleWidget, false);
+    });
+
+    test('has room for the number of one line before it knows the text', () {
+      final config = create(options: EditorOptions(lineNumbersMinChars: 1));
+      num width() => config.options.get(.layoutInfo).lineNumbersWidth;
+      expect(width(), 10);
+      config.modelLineCount = 10;
+      expect(width(), 20);
+      config.modelLineCount = 9;
+      expect(width(), 10);
+    });
+
     test('reads the font again when the fonts change', () {
       var width = 10.0;
       final fonts = store.add(

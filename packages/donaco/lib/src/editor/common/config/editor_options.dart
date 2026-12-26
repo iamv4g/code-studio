@@ -894,7 +894,7 @@ enum EditorOption<T> {
 
   const new(this._definition);
 
-  final _OptionDefinition<T> _definition;
+  final _OptionBase<T> _definition;
 
   T get defaultValue => _definition.defaultValue;
 
@@ -924,7 +924,9 @@ enum EditorOption<T> {
 }
 
 /// The default of an option, and what turns the input into its value.
-abstract class const _OptionDefinition<T>(final T defaultValue) {
+abstract class const _OptionBase<T>() {
+  T get defaultValue;
+
   T validate(Object? input);
 
   /// The value to use in [env]. [options] has the values of the options that
@@ -936,6 +938,10 @@ abstract class const _OptionDefinition<T>(final T defaultValue) {
   /// its content.
   bool areEqual(T a, T b) => a == b;
 }
+
+/// An option whose default is the same on all systems.
+abstract class const _OptionDefinition<T>(@override final T defaultValue)
+    extends _OptionBase<T>;
 
 abstract class const _ComputedOption<T>(super.defaultValue)
     extends _OptionDefinition<T> {
@@ -1268,11 +1274,12 @@ class const _QuickSuggestionsOption()
   };
 }
 
-class const _FontFamilyOption() extends _StringOption {
-  this : super('');
-
+class const _FontFamilyOption() extends _OptionBase<String> {
   @override
   String get defaultValue => defaultFontFamily;
+
+  @override
+  String validate(Object? input) => input is String ? input : defaultValue;
 }
 
 class const _FontLigaturesOption()
@@ -1289,9 +1296,7 @@ class const _FontLigaturesOption()
   };
 }
 
-class const _FontSizeOption() extends _DoubleOption {
-  this : super(0, minimum: 6, maximum: 100);
-
+class const _FontSizeOption() extends _OptionBase<double> {
   @override
   double get defaultValue => defaultFontSize;
 
@@ -1302,7 +1307,7 @@ class const _FontSizeOption() extends _DoubleOption {
       minimum: .negativeInfinity,
       maximum: .infinity,
     ).validate(input);
-    return value == 0 ? defaultValue : super.validate(value);
+    return value == 0 ? defaultValue : value.clamp(6, 100).toDouble();
   }
 
   @override

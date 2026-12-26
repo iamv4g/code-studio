@@ -123,7 +123,7 @@ class EditorConfiguration(
 
   @override
   set modelLineCount(int value) {
-    final digitCount = '${math.max(0, value)}'.length;
+    final digitCount = '$value'.length;
     if (digitCount != _lineNumbersDigitCount) {
       _lineNumbersDigitCount = digitCount;
       _recompute();

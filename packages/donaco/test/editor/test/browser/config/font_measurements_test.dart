@@ -248,6 +248,18 @@ void main() {
       }
     });
 
+    test('takes widths that differ by exactly the tolerance for the same', () {
+      // Only beside a width of 0 is the difference exactly this number.
+      final fontMeasurements = store.add(
+        FontMeasurements(
+          (_, requests) => [
+            for (final request in requests) request.text == 'n' ? 0.005 : 0,
+          ],
+        ),
+      );
+      expect(fontMeasurements.readFontInfo(_font).isMonospace, true);
+    });
+
     test('reads ligatures only of a font that has them', () {
       expect(measure({'fi': 9}).isMonospace, true);
       expect(measure({'fi': 9}, .on).isMonospace, false);
