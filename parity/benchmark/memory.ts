@@ -2,9 +2,10 @@ import { IDisposable } from '../../upstream/src/vs/base/common/lifecycle.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
-import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
+import { IBackgroundTokenizationStore, TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { PieceTreeTextBufferBuilder } from '../../upstream/src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBufferBuilder.js';
 import { ModelDecorationOptions, TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { BackgroundTokenizationState } from '../../upstream/src/vs/editor/common/tokenizationTextModelPart.js';
 import { createCodeModel, Editor, readView, Tokenizer } from './editor.js';
 import { check, keep } from './measure.js';
 
@@ -62,27 +63,45 @@ function open(lines: number, comment: string): TextModel {
 
 const options = ModelDecorationOptions.register({ description: 'match', className: 'match' });
 
+/**
+ * The language of all models. It is registered once, before the first of them,
+ * because each registration resets the tokens of the models that are open.
+ */
+class Language {
+	/** It holds the tokens of its last model. */
+	private tokenizer: Tokenizer | null = new Tokenizer();
+	private registration: IDisposable | null = TokenizationRegistry.register('code', this.tokenizer!);
+
+	/** Opens a model with `open`, and returns it with the store of its tokens. */
+	use(open: () => TextModel): [TextModel, IBackgroundTokenizationStore] {
+		return [open(), this.tokenizer!.store];
+	}
+
+	close(): void {
+		this.registration!.dispose();
+		this.registration = this.tokenizer = null;
+	}
+}
+
 /** What a user does, and the model that it needs. */
 class Work {
-	private tokenizer: Tokenizer | null = null;
-	private registration: IDisposable | null = null;
+	/** Where the background says that the model has all its tokens. */
+	private store: IBackgroundTokenizationStore | null = null;
 	private model: TextModel | null = null;
 	private editor: Editor | null = null;
 	private ids: string[] = [];
-	readonly results = new Map<string, unknown>();
+	readonly results = new Map<string, number>();
 
-	constructor(private readonly lines: number, private readonly comment: string) { }
+	constructor(private readonly language: Language, private readonly lines: number, private readonly comment: string) { }
 
 	readonly steps: [string, () => void][] = [
 		['opened, with the start shown', () => {
-			this.tokenizer = new Tokenizer();
-			this.registration = TokenizationRegistry.register('code', this.tokenizer);
-			this.model = open(this.lines, this.comment);
+			[this.model, this.store] = this.language.use(() => open(this.lines, this.comment));
 			keep(readView(this.model, new Position(1, 1), true));
 		}],
 		['all lines have tokens', () => {
 			this.model!.tokenization.forceTokenization(this.lines);
-			this.tokenizer!.store.backgroundTokenizationFinished();
+			this.store!.backgroundTokenizationFinished();
 			keep(readView(this.model!, new Position(1, 1), true));
 		}],
 		['decorations', () => {
@@ -112,21 +131,25 @@ class Work {
 			this.results.set('lines', model.getLineCount());
 			this.results.set('characters', model.getValueLength());
 			this.results.set('tokens', tokens);
+			this.results.set('models with all tokens', model.tokenization.backgroundTokenizationState === BackgroundTokenizationState.Completed ? 1 : 0);
 			this.results.set('brackets', model.bracketPairs.getBracketPairsInRange(model.getFullModelRange()).toArray().length);
 			this.editor!.cursors.dispose();
 			model.dispose();
-			this.registration!.dispose();
-			this.editor = this.model = this.registration = this.tokenizer = null;
+			this.editor = this.model = this.store = null;
 		}],
 	];
 }
 
 async function measure(lines: number, comment: string, models: number, silent = false): Promise<void> {
 	const before = await settle();
-	const works = Array.from({ length: models }, () => new Work(lines, comment));
+	const language = new Language();
+	const works = Array.from({ length: models }, () => new Work(language, lines, comment));
 	for (const [index, [label]] of works[0].steps.entries()) {
 		for (const work of works) {
 			work.steps[index][1]();
+		}
+		if (label === 'closed') {
+			language.close();
 		}
 		if (silent) {
 			continue;
@@ -135,7 +158,9 @@ async function measure(lines: number, comment: string, models: number, silent = 
 		console.log(`${label}\t${bytes - before}`);
 	}
 	if (!silent) {
-		works[models - 1].results.forEach((result, name) => check(name, result));
+		for (const name of works[0].results.keys()) {
+			check(name, works.reduce((sum, work) => sum + work.results.get(name)!, 0));
+		}
 	}
 }
 

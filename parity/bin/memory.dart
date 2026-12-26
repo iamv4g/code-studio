@@ -82,8 +82,12 @@ Future<void> main() async {
     for (final MapEntry(key: row, value: expected) in upstream.entries) {
       final values = [expected, vm[row], web[row]];
       if (row.startsWith('check ')) {
-        if (values.any((value) => value != expected)) {
-          stderr.writeln('$file: $row differs: $values');
+        // Without all tokens the rows would not be what they are called.
+        final wanted = row == 'check models with all tokens'
+            ? _files[file]!.$3
+            : expected;
+        if (values.any((value) => value != wanted)) {
+          stderr.writeln('$file: $row is $values, not $wanted');
           exitCode = 1;
         }
         continue;

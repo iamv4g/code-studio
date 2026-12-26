@@ -78,27 +78,54 @@ Future<void> _measure(
 }) async {
   final before = await _settle();
   // In an object, so that no variable of this function holds a part of it.
-  final works = [for (var i = 0; i < models; i++) _Work(lines, comment)];
+  final language = _Language();
+  final works = [
+    for (var i = 0; i < models; i++) _Work(language, lines, comment),
+  ];
   for (final (index, (label, _)) in works.first.steps.indexed) {
     for (final work in works) {
       work.steps[index].$2();
     }
+    if (label == 'closed') language.close();
     if (silent) continue;
     final bytes = label == 'closed' ? await _settle() : await collect();
     print('$label\t${bytes - before}');
   }
-  if (!silent) works.last.results.forEach(check);
+  if (silent) return;
+  for (final name in works.first.results.keys) {
+    check(name, works.fold<int>(0, (sum, work) => sum + work.results[name]!));
+  }
+}
+
+/// The language of all models. It is registered once, before the first of them,
+/// because each registration resets the tokens of the models that are open.
+class _Language() {
+  this {
+    _registration = tokenizationRegistry.register('code', _tokenizer!);
+  }
+
+  /// It holds the tokens of its last model.
+  Tokenizer? _tokenizer = Tokenizer();
+  IDisposable? _registration;
+
+  /// Opens a model with [open], and returns it with the store of its tokens.
+  (TextModel, IBackgroundTokenizationStore) use(TextModel Function() open) =>
+      (open(), _tokenizer!.store);
+
+  void close() {
+    _registration!.dispose();
+    _registration = _tokenizer = null;
+  }
 }
 
 /// What a user does, and the model that it needs.
-class _Work(final int lines, final String comment) {
-  /// It holds the tokens of its last model.
-  Tokenizer? _tokenizer;
-  IDisposable? _registration;
+class _Work(final _Language _language, final int lines, final String comment) {
+  /// Where the background says that the model has all its tokens.
+  IBackgroundTokenizationStore? _store;
   TextModel? _model;
   Editor? _editor;
   var _ids = const <String>[];
-  final results = <String, Object>{};
+  final results = <String, int>{};
 
   late final steps = [
     ('opened, with the start shown', _start),
@@ -110,16 +137,16 @@ class _Work(final int lines, final String comment) {
   ];
 
   void _start() {
-    final tokenizer = _tokenizer = Tokenizer();
-    _registration = tokenizationRegistry.register('code', tokenizer);
-    final model = _model = _open(lines, comment);
+    final (model, store) = _language.use(() => _open(lines, comment));
+    _model = model;
+    _store = store;
     keep(readView(model, const Position(1, 1), all: true));
   }
 
   void _tokenize() {
     final model = _model!;
     model.tokenization.forceTokenization(lines);
-    _tokenizer!.store.backgroundTokenizationFinished();
+    _store!.backgroundTokenizationFinished();
     keep(readView(model, const Position(1, 1), all: true));
   }
 
@@ -160,6 +187,8 @@ class _Work(final int lines, final String comment) {
       'lines': model.lineCount,
       'characters': model.getValueLength(),
       'tokens': tokens,
+      'models with all tokens':
+          model.tokenization.backgroundTokenizationState == .completed ? 1 : 0,
       'brackets': model.bracketPairs
           .getBracketPairsInRange(model.fullModelRange)
           .toList()
@@ -167,7 +196,6 @@ class _Work(final int lines, final String comment) {
     });
     _editor!.cursors.dispose();
     model.dispose();
-    _registration!.dispose();
-    _editor = _model = _registration = _tokenizer = null;
+    _editor = _model = _store = null;
   }
 }
