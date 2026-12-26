@@ -286,22 +286,32 @@ void main() {
     );
   });
 
-  test('a single quote is not both ends of a string', () {
+  test('a double click beside a quote alone selects the quote', () {
+    for (final (text, column) in const [
+      ('x = "', 5), ('x = "', 6), ('foo"', 4), ('foo"', 5), ('"', 2), //
+    ]) {
+      final tokens = <_TokenSpan>[
+        if (text.length > 1) (startIndex: 0, type: .other),
+        (startIndex: text.length - 1, type: .string),
+      ];
+      _withMouse(text, tokens: tokens, (controller, editor) {
+        controller.dispatchMouse(
+          MouseDispatchData(
+            position: Position(1, column),
+            mouseColumn: column,
+            mouseDownCount: 2,
+          ),
+        );
+        // From the right to the left, as in upstream
+        expect(editor.selections, [
+          Selection(1, text.length + 1, 1, text.length),
+        ], reason: '$text, $column');
+      });
+    }
     const tokens = <_TokenSpan>[
       (startIndex: 0, type: .other),
       (startIndex: 4, type: .string),
     ];
-    _withMouse('x = "', tokens: tokens, (controller, editor) {
-      controller.dispatchMouse(
-        const MouseDispatchData(
-          position: Position(1, 5),
-          mouseColumn: 5,
-          mouseDownCount: 2,
-        ),
-      );
-      // As a word. Upstream selects it backwards.
-      expect(editor.selections, const [Selection(1, 5, 1, 6)]);
-    });
     // The smallest string that is one
     expect(
       _doubleClick('x = ""', const Position(1, 6), tokens: tokens),
@@ -419,7 +429,8 @@ void main() {
   });
 
   test('the mouse and the keyboard say who they are', () {
-    _withMouse('one two', (controller, editor) {
+    // A double click behind the bracket selects a block.
+    _withMouse('one two (x)', (controller, editor) {
       controller.moveTo(const Position(1, 3));
       expect(editor.selection, const Selection(1, 3, 1, 3));
       expect(editor.viewModel.lastChange, (
@@ -431,6 +442,22 @@ void main() {
       controller.moveTo(const Position(1, 4), reveals: false);
       expect(editor.selection, const Selection(1, 4, 1, 4));
       expect(editor.viewModel.revealed, hasLength(1));
+
+      for (final (altKey, mouseDownCount) in const [(true, 1), (false, 2)]) {
+        controller.dispatchMouse(
+          MouseDispatchData(
+            position: const Position(1, 10),
+            mouseColumn: 10,
+            altKey: altKey,
+            mouseDownCount: mouseDownCount,
+          ),
+        );
+        expect(editor.viewModel.lastChange, (
+          'mouse',
+          CursorChangeReason.explicit,
+        ));
+        controller.setSelection(const Selection(1, 1, 1, 1));
+      }
 
       controller.setSelection(const Selection(1, 5, 1, 2));
       expect(editor.selection, const Selection(1, 5, 1, 2));

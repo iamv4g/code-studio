@@ -13,6 +13,7 @@ import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model/monospace_line_breaks_computer.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
+import 'package:donaco/src/editor/common/view_model_event_dispatcher.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';
@@ -116,6 +117,11 @@ class ViewControllerScenario extends Scenario {
     );
     final log = _Log();
     viewModel.addViewEventHandler(log);
+    final listener = viewModel.onEvent.listen((event) {
+      if (event case CursorStateChangedEvent(:final source)) {
+        log.entries.add(['source', source]);
+      }
+    });
     final controller = ViewController(_Editor(viewModel));
     try {
       return [
@@ -123,6 +129,7 @@ class ViewControllerScenario extends Scenario {
           _run(controller, viewModel, log, step),
       ];
     } finally {
+      listener.dispose();
       viewModel.dispose();
       log.dispose();
       model.dispose();

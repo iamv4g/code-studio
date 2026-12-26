@@ -283,8 +283,6 @@ class ViewController(final ICommandEditor _editor) {
     }
 
     final tokens = tokenization.getLineTokens(lineNumber);
-    // An empty line can have no tokens.
-    if (tokens.count == 0) return null;
     var first = tokens.findTokenIndexAtOffset(column - 1);
     var last = first;
     while (first > 0 && tokens.getStandardTokenType(first - 1) == .string) {
@@ -301,12 +299,12 @@ class ViewController(final ICommandEditor _editor) {
     // Some themes and languages have the quotes in tokens of their own, or
     // divide the text.
     final line = _editor.viewModel.model.getLineContent(lineNumber);
-    if (end - start < 2 ||
-        !const ['"', "'", '`'].contains(line[start]) ||
+    if (!const ['"', "'", '`'].contains(line[start]) ||
         line[end - 1] != line[start] ||
-        containsRtl(line.substring(start + 1, end - 1))) {
+        containsRtl(line.substring(start, end))) {
       return null;
     }
+    // A quote alone is both ends, and is selected from the right to the left.
     return Selection(lineNumber, start + 2, lineNumber, end);
   }
 }

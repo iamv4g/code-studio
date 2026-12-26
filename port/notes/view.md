@@ -98,9 +98,8 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 ## The mouse (`viewController.ts`)
 
 - **What a click does is in `donaco`,** as `ViewController`: it needs no screen. The view says where the mouse is, in lines and columns of the view, and which button and keys are held.
-- **`ViewController` has only what the mouse does, and `setSelection` for the text input.** Upstream's also passes on what the keyboard types, to an `ICommandDelegate`, and the events for the application, to `ViewUserInputEvents`. Here the text input has the `ICommandDelegate` itself.
-- **`multiCursorModifier` has the names of the settings,** and `ViewController` finds the key for the system at each click. Upstream computes the key when it reads the settings.
-- **A quote alone is not a string.** For a double click beside a quote upstream looks whether the string begins and ends with the same one, and finds the same character twice when the quote stands alone, for example behind the first `"` that the user has typed. It selects this quote from the right to the left, so that the cursor is before it. Here the double click selects the word there, as anywhere else: the same quote, with the cursor behind it. The scenario `viewController` gives this rule to upstream.
+- **`ViewController` has only what the mouse does, and `setSelection` for the text input.** Upstream's also passes on what the keyboard types, to an `ICommandDelegate`, and the events for the application, to `ViewUserInputEvents`. Here the text input will have the `ICommandDelegate` itself.
+- **`multiCursorModifier` has the names of the settings,** and `ViewController` finds the key for the system at each click. Upstream computes the key when it reads the settings. Only the mouse reads this option, `doubleClickSelectsBlock`, `scrollOnMiddleClick` and `selectionClipboard`.
 
 ## The comparison with VS Code
 

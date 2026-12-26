@@ -14,6 +14,7 @@ import { ViewCursorStateChangedEvent, ViewRevealRangeRequestEvent } from '../../
 import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import { IThemeService } from '../../upstream/src/vs/platform/theme/common/themeService.js';
+import { OutgoingViewModelEventKind } from '../../upstream/src/vs/editor/common/viewModelEventDispatcher.js';
 import { describeSelection, describeState } from './cursors.js';
 import { computeOptions, createConfigurations, createModel } from './cursorSetup.js';
 
@@ -66,14 +67,6 @@ class Log extends ViewEventHandler {
 	}
 }
 
-// A single quote is both ends of the string for upstream, which then selects it backwards; see port/notes/view.md.
-const statics = ViewController as unknown as { _trySelectStringContent(...args: unknown[]): Selection | undefined };
-const trySelectStringContent = statics._trySelectStringContent;
-statics._trySelectStringContent = (...args) => {
-	const selection = trySelectStringContent(...args);
-	return selection && selection.selectionStartColumn > selection.positionColumn ? undefined : selection;
-};
-
 export function viewController(input: Input): unknown {
 	const registration = TokenizationRegistry.register('plaintext', tokenizer);
 	const configurations = createConfigurations({ brackets: [['{', '}'], ['(', ')']] });
@@ -88,6 +81,11 @@ export function viewController(input: Input): unknown {
 	);
 	const log = new Log();
 	viewModel.addViewEventHandler(log);
+	const listener = viewModel.onEvent(event => {
+		if (event.kind === OutgoingViewModelEventKind.CursorStateChanged) {
+			log.entries.push(['source', event.source]);
+		}
+	});
 	const controller = new ViewController(configuration, viewModel, new ViewUserInputEvents(viewModel.coordinatesConverter), undefined!);
 	try {
 		return input.steps.map(step => {
@@ -111,6 +109,7 @@ export function viewController(input: Input): unknown {
 			];
 		});
 	} finally {
+		listener.dispose();
 		viewModel.dispose();
 		log.dispose();
 		model.dispose();
