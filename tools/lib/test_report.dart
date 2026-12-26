@@ -3,9 +3,13 @@ library;
 
 import 'dart:convert';
 
-/// The paths of the files in which a test failed.
-Set<String> readFailedFiles(Iterable<String> report) {
+/// The paths of the files in which a test failed, and of those whose tests had
+/// not ended when the report did.
+({Set<String> failed, Set<String> unfinished}) readFailedFiles(
+  Iterable<String> report,
+) {
   final files = <int, String>{};
+  final started = <int, String>{};
   final running = <int, String>{};
   final failed = <String>{};
   for (final line in report) {
@@ -20,16 +24,15 @@ Set<String> readFailedFiles(Iterable<String> report) {
         'type': 'testStart',
         'test': {'id': final int id, 'suiteID': final int file},
       }:
-        running[id] = files[file]!;
-      case {
-        'type': 'testDone',
-        'testID': final int id,
-        'result': 'error' || 'failure',
-      }:
-        failed.add(running[id]!);
+        started[id] = running[id] = files[file]!;
+      case {'type': 'testDone', 'testID': final int id}:
+        running.remove(id);
+      // An error can come when its test has ended already.
+      case {'type': 'error', 'testID': final int id}:
+        failed.add(started[id]!);
     }
   }
-  return failed;
+  return (failed: failed, unfinished: running.values.toSet());
 }
 
 /// The names of the tests that ran and passed, by the path of their file.

@@ -218,6 +218,7 @@ const _environment = [
   'tools/mutate.dart',
   'tools/lib/caught.dart',
   'tools/lib/mutants.dart',
+  'tools/lib/process_tree.dart',
   'tools/lib/test_report.dart',
   'parity/bin/replay.dart',
   'parity/lib/batches.dart',

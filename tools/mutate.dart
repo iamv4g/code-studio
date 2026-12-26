@@ -640,12 +640,19 @@ class _Worker {
   /// of them.
   Future<_Outcome?> _runFlutter(List<String> tests) async {
     final watch = Stopwatch()..start();
-    final process = await Process.start('flutter', [
-      'test',
-      '--no-pub',
-      '--reporter=json',
-      for (final test in tests) test.substring(_flutterPackage.length),
-    ], workingDirectory: '$root/$_flutterPackage');
+    // It leaves about 90 MB there when it is killed.
+    final temporary = Directory('$root/tmp')..createSync();
+    final process = await Process.start(
+      'flutter',
+      [
+        'test',
+        '--no-pub',
+        '--reporter=json',
+        for (final test in tests) test.substring(_flutterPackage.length),
+      ],
+      workingDirectory: '$root/$_flutterPackage',
+      environment: {'TMPDIR': temporary.absolute.path},
+    );
     final output = process.stdout.transform(utf8.decoder).join();
     final errors = process.stderr.transform(utf8.decoder).join();
     var timedOut = false;
@@ -674,8 +681,19 @@ class _Worker {
     isEnded = true;
     final printed = '${await output}${await errors}';
     durations[_flutterTests] = watch.elapsed;
+    temporary.deleteSync(recursive: true);
+    // The last line can be cut off when it was killed.
+    final (:failed, :unfinished) = readFailedFiles([
+      for (final line in const LineSplitter().convert(printed))
+        if (line.endsWith('}')) line,
+    ]);
+    String firstOf(Set<String> files) =>
+        tests.firstWhere((test) => files.any((file) => file.endsWith(test)));
     if (timedOut) {
-      caughtBy = Catchers.test(tests.first);
+      // None had begun when Flutter itself took so long.
+      caughtBy = Catchers.test(
+        unfinished.isEmpty ? tests.first : firstOf(unfinished),
+      );
       return _Outcome.timeout;
     }
     if (code == 0) return null;
@@ -684,14 +702,11 @@ class _Worker {
       return _Outcome.invalid;
     }
     // A run that ended without a test that failed says nothing about the fault.
-    final failed = readFailedFiles(const LineSplitter().convert(printed));
     if (failed.isEmpty) {
       stderr.writeln(printed);
       throw StateError('`flutter test` ended with $code and no failed test');
     }
-    caughtBy = Catchers.test(
-      tests.firstWhere((test) => failed.any((file) => file.endsWith(test))),
-    );
+    caughtBy = Catchers.test(firstOf(failed));
     return _Outcome.tests;
   }
 

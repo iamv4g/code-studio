@@ -12,14 +12,41 @@ void main() {
     expect(
       readFailedFiles([
         'Waiting for another flutter command to release the startup lock...',
-        for (final (id, result) in ['success', 'failure', 'error'].indexed) ...[
+        for (final id in [0, 1, 2, 3]) ...[
           '{"type":"suite","suite":{"id":$id,"path":"$id.dart"}}',
           '{"type":"testStart","test":{"id":1$id,"suiteID":$id}}',
-          '{"type":"testDone","testID":1$id,"result":"$result"}',
+          if (id == 1) '{"type":"error","testID":1$id}',
+          if (id < 3) '{"type":"testDone","testID":1$id}',
+          // Something that the test had started failed later.
+          if (id == 2) '{"type":"error","testID":1$id}',
         ],
       ]),
-      {'1.dart', '2.dart'},
+      isA<({Set<String> failed, Set<String> unfinished})>()
+          .having((it) => it.failed, 'failed', {'1.dart', '2.dart'})
+          .having((it) => it.unfinished, 'unfinished', {'3.dart'}),
     );
+  });
+
+  test('finds the failures in a real report', () {
+    final file = File('${directory.path}/failing_test.dart')
+      ..writeAsStringSync('''
+import 'package:test/test.dart';
+
+void main() {
+  test('passes', () {});
+  test('fails', () => fail(''));
+}
+''');
+    final result = Process.runSync('dart', [
+      'test',
+      '--reporter=json',
+      file.path,
+    ]);
+    final (:failed, :unfinished) = readFailedFiles(
+      (result.stdout as String).split('\n'),
+    );
+    expect(failed.single, endsWith('failing_test.dart'));
+    expect(unfinished, isEmpty);
   });
 
   test('reads the tests that passed from a real report', () {
