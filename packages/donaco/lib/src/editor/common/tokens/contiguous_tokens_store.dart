@@ -74,8 +74,11 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
 
   /// The tokens of [_sharedDefaultTokens] by the length of the line, or null
   /// where nobody asked for them, and their language.
-  final _sharedTokens = List<Uint32List?>.filled(256, null);
-  LanguageId _sharedTokensLanguageId = .nullLanguage;
+  ///
+  /// All stores share them, because they take more than the tokens of a small
+  /// file.
+  static final _sharedTokens = List<Uint32List?>.filled(256, null);
+  static LanguageId _sharedTokensLanguageId = .nullLanguage;
 
   /// As [_defaultTokens], but the lines of one length share a list, which must
   /// not change.

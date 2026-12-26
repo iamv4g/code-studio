@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -98,10 +99,10 @@ class TokenBlocks({
     if (index + length <= _blocks[number].length) {
       _end += length;
     } else {
-      // About as much as there is already, so that a small file stays small.
-      final blockLength = _usedLength.clamp(256, maxBlockLength);
+      // Half as much as there is already, so that a small file stays small.
+      final blockLength = (_usedLength >> 1).clamp(64, maxBlockLength);
       index = 0;
-      if (length > blockLength >> 3) {
+      if (length > math.max(32, blockLength >> 3)) {
         // A block of its own, so that little room is left at the end of others.
         number = _addBlock(length);
       } else {
