@@ -82,6 +82,22 @@ void main() {
     );
   });
 
+  testInput('a text in the place of its beginning is typed whole', 'to', (
+    tester,
+    editor,
+    system,
+  ) async {
+    for (final (text, expected) in [('t', 'to'), ('tiếng', 'tiếngo')]) {
+      await pressKey(tester, 'Home');
+      await pressKey(tester, 'ArrowRight', ['shift']);
+      await system.type(text);
+      expect(editor.model.getValue(), expected);
+      expect(editor.viewModel.selections, [
+        Selection(1, text.length + 1, 1, text.length + 1),
+      ]);
+    }
+  });
+
   testInput('deletes and moves the cursor', 'abcdef', (
     tester,
     editor,

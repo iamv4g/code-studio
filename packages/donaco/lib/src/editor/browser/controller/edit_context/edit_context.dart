@@ -84,12 +84,17 @@ class EditContext(
   /// can be something else: a second bracket, or nothing in a read-only editor.
   void apply(TextInputChange change) {
     final piece = _piece;
-    if (piece != null && _isMeantFor(piece, change)) {
-      final TextInputChange(:text, :start, :end) = change;
+    final typed = _asTyped(change);
+    if (piece != null &&
+        change.oldText == piece.state.text &&
+        (typed == null || typed.state == piece.state) &&
+        _isKnown(piece, typed?.change ?? change)) {
+      final meant = typed?.change ?? change;
+      final TextInputChange(:oldText, :start, :end, :text) = meant;
       final state = (
-        text: change.oldText.replaceRange(start, end, text),
-        selectionStart: change.selectionStart,
-        selectionEnd: change.selectionEnd,
+        text: oldText.replaceRange(start, end, text),
+        selectionStart: meant.selectionStart,
+        selectionEnd: meant.selectionEnd,
       );
       _remember(state);
       _piece = _Piece(
@@ -100,16 +105,90 @@ class EditContext(
         hiddenLength: piece.hiddenLength,
         isShortened: false,
       );
-      _type(piece.state, change);
+      _type(piece.state, meant);
     } else {
       // The text or the cursor has changed since. What was typed is typed where
       // the cursor is now, but no other place is hit.
       _piece = null;
-      if (change.text.isNotEmpty && _isTyped(change)) {
-        _delegate.type(change.text);
+      if (typed != null) {
+        _delegate.type(typed.change.text);
       }
     }
     update();
+  }
+
+  /// [change] if it puts a text in the place of the selection, as typing does, and
+  /// the state that had this selection. That is the present one or, when the
+  /// change comes late, one before.
+  ({TextInputState state, TextInputChange change})? _asTyped(
+    TextInputChange change,
+  ) {
+    for (final state in _previousStates.toList().reversed) {
+      if (state.text != change.oldText) {
+        continue;
+      }
+      if (change.text.isEmpty &&
+          change.start == change.end &&
+          state != _piece?.state) {
+        // The system may only have moved the cursor.
+        break;
+      }
+      final restored = _restore(change, state);
+      if (restored.text.isNotEmpty &&
+          restored.start == state.selectionStart &&
+          restored.end == state.selectionEnd) {
+        return (state: state, change: restored);
+      }
+    }
+    // The system types nowhere else. The state was one that it had long ago.
+    return change.text.isNotEmpty && change.start == change.end
+        ? (
+            state: (
+              text: change.oldText,
+              selectionStart: change.start,
+              selectionEnd: change.end,
+            ),
+            change: change,
+          )
+        : null;
+  }
+
+  /// Whether the editor can do [change]: of a long selection the system only has
+  /// the ends, so that what it would leave of it is not known here.
+  static bool _isKnown(_Piece piece, TextInputChange change) =>
+      !piece.isShortened ||
+      change.start <= piece.state.selectionStart &&
+          piece.state.selectionEnd <= change.end;
+
+  /// [change] as the system made it to [state].
+  ///
+  /// Flutter leaves out what begins the text that was typed and was selected
+  /// already. A "to" in the place of a selected "t" is only an "o" behind it, and
+  /// a "t" only moves the cursor.
+  static TextInputChange _restore(
+    TextInputChange change,
+    TextInputState state,
+  ) {
+    final (text: _, :selectionStart, :selectionEnd) = state;
+    final isShortened =
+        selectionStart < selectionEnd &&
+        change.start == change.end &&
+        (change.text.isNotEmpty
+            ? change.start == selectionEnd
+            : change.selectionStart == selectionEnd &&
+                  change.selectionEnd == selectionEnd);
+    return isShortened
+        ? TextInputChange(
+            oldText: change.oldText,
+            start: selectionStart,
+            end: selectionEnd,
+            text:
+                change.oldText.substring(selectionStart, selectionEnd) +
+                change.text,
+            selectionStart: change.selectionStart,
+            selectionEnd: change.selectionEnd,
+          )
+        : change;
   }
 
   void _remember(TextInputState state) {
@@ -118,31 +197,6 @@ class EditContext(
     }
     _previousStates.addLast(state);
   }
-
-  /// Whether [change] is one to what the system has now.
-  bool _isMeantFor(_Piece piece, TextInputChange change) {
-    final (:text, :selectionStart, :selectionEnd) = piece.state;
-    final TextInputChange(:start, :end) = change;
-    if (change.oldText != text) {
-      return false;
-    }
-    if (piece.isShortened) {
-      // What it would leave of the selection is not known here.
-      return start <= selectionStart && selectionEnd <= end;
-    }
-    // The system types at the cursor. When it replaces, it can be elsewhere.
-    return start < end || change.text.isEmpty || start == selectionStart;
-  }
-
-  /// Whether [change] put its text in the place of what was selected.
-  bool _isTyped(TextInputChange change) =>
-      change.start == change.end ||
-      _previousStates.any(
-        (state) =>
-            state.text == change.oldText &&
-            state.selectionStart == change.start &&
-            state.selectionEnd == change.end,
-      );
 
   void _type(TextInputState state, TextInputChange change) {
     final (text: _, :selectionStart, :selectionEnd) = state;

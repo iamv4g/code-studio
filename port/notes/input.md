@@ -27,6 +27,7 @@ The letters come through the text input of the system, and with them what an inp
 - **A letter sends nothing back.** The system has the text already, as it has made the change itself. It gets a state only when the editor did something else: a second bracket, an indented line, a command, or nothing in a read-only editor.
 - **After a command the system gets the state at once,** before the next key. Some programs for Vietnamese send Backspace, which is a command here, and then the new letters, without a pause. Changes by a program are told once, when all of them are made.
 - **A change that comes late hits no other place.** The system can change a text that a program or a command has changed meanwhile. What was typed then is typed where the cursor is now. A replacement of other characters does nothing, because they are not there any more, and the system gets the text as it is. Upstream takes the numbers as they are.
+- **What Flutter leaves out of a change is put back.** When the typed text begins with what was selected, Flutter tells only the rest, and nothing at all when both are the same. The editor needs the whole text: for the other cursors, and to indent after Enter.
 - **No help with writing:** no corrections, no suggestions, no other quotes or dashes, as in upstream.
 - **Enter is a text,** `\n`, on all systems. The action that comes with it is not used.
 - **Two halves of a character that come one after the other** are joined by upstream, for a browser that sends them so. The engines of Flutter send them together.

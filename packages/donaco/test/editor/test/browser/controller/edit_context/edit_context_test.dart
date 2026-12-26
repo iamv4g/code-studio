@@ -352,6 +352,22 @@ void main() {
       expect(delegate.calls, [('', 0, 0, -2)]);
     });
 
+    testInput('of nothing types nothing that was selected before', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 1, 1, 2);
+      context.update();
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(system.type('', start: 0, cursor: 1));
+      expect(editor.value, 'abc');
+      expect(editor.position, const Position(1, 2));
+    });
+
     testInput('deletes', 'abcdef', (editor, context, system, _) {
       editor.position = const Position(1, 4);
       context
@@ -366,6 +382,58 @@ void main() {
       // As upstream, which types nothing here. The system hears that it stays.
       expect(editor.value, 'adef');
       expect(system.state, (text: 'adef', selectionStart: 1, selectionEnd: 3));
+    });
+  });
+
+  // Flutter leaves out what was selected already.
+  group('a shortened change', () {
+    TextInputChange shorten(TextInputChange change, String selected) => .new(
+      oldText: change.oldText,
+      start: change.start + selected.length,
+      end: change.start + selected.length,
+      text: change.text.substring(selected.length),
+      selectionStart: change.selectionStart,
+      selectionEnd: change.selectionEnd,
+    );
+
+    testInput('types all of the text at each cursor', 'one two', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      editor.selections = const [Selection(1, 1, 1, 2), Selection(1, 5, 1, 6)];
+      context
+        ..update()
+        ..apply(shorten(system.type('or'), 'o'));
+      expect(editor.value, 'orne orwo');
+      expect(delegate.calls, ['or']);
+    });
+
+    testInput('of the same text types it', 'one two', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      editor.selections = const [Selection(1, 1, 1, 2), Selection(1, 5, 1, 6)];
+      context
+        ..update()
+        ..apply(shorten(system.type('o'), 'o'));
+      expect(editor.value, 'one owo');
+      expect(delegate.calls, ['o']);
+      expect(editor.selection, const Selection(1, 2, 1, 2));
+    });
+
+    testInput('that comes late too', 'one two', (editor, context, system, _) {
+      editor.selection = const Selection(1, 1, 1, 2);
+      context.update();
+      final change = shorten(system.type('or'), 'o');
+      editor.position = const Position(1, 8);
+      context
+        ..update()
+        ..apply(change);
+      expect(editor.value, 'one twoor');
     });
   });
 
