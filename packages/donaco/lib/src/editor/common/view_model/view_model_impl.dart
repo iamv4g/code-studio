@@ -1332,10 +1332,10 @@ class ViewModel({
   @override
   void revealPosition(Position position, {bool smooth = true}) => revealRange(
     'api',
-    .fromPositions(
-      coordinatesConverter.convertModelPositionToViewPosition(
-        model.validatePosition(position),
-      ),
+    // Between two lines of one that wraps it is the end of the upper one, as for
+    // any empty range.
+    coordinatesConverter.convertModelRangeToViewRange(
+      .fromPositions(model.validatePosition(position)),
     ),
     scrollType: smooth ? .smooth : .immediate,
   );

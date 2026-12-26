@@ -1806,6 +1806,33 @@ void main() {
       });
     });
 
+    test('reveals the end of the upper line where one wraps', () {
+      testViewModel(
+        ['one two three'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+        (viewModel, _, _) {
+          final revealed = <ViewEvent>[];
+          final handler = _Keeper(revealed);
+          viewModel.addViewEventHandler(handler);
+          // The cursor itself is before "three".
+          expect(
+            viewModel.coordinatesConverter.convertModelPositionToViewPosition(
+              const Position(1, 9),
+            ),
+            const Position(2, 1),
+          );
+          viewModel
+            ..revealPosition(const Position(1, 9))
+            ..removeViewEventHandler(handler);
+          handler.dispose();
+          expect(
+            (revealed.single as ViewRevealRangeRequestEvent).range,
+            const Range(1, 9, 1, 9),
+          );
+        },
+      );
+    });
+
     test('reveals a place of the text', () {
       testLines(['ab', 'cd', 'ef'], (viewModel, _) {
         viewModel.setHiddenAreas(const [Range(1, 1, 1, 1)]);
