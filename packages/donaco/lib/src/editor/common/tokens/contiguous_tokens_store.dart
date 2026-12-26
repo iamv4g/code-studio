@@ -143,10 +143,10 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
         count == _blocks.countOf(place) &&
         _blocks.canChange(place)) {
       _blocks.copy(place, 0, tokens, 0, count);
-      return true;
+    } else {
+      _free(place);
+      _places[lineIndex] = _store(tokens, 0, count);
     }
-    _free(place);
-    _places[lineIndex] = _store(tokens, 0, count);
     _tidy();
     return true;
   }

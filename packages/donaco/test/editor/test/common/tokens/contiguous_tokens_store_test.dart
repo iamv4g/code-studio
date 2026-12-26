@@ -219,6 +219,57 @@ void main() {
     expect(render(tokens), [2, 7, 5, 8]);
   });
 
+  test('a default token keeps its language', () {
+    // One default token is stored without its language, that of the first call.
+    expect(store.setTokens('plaintext', 0, 3, null), isTrue);
+    expect(store.setTokens('a', 1, 3, null), isTrue);
+    expect(get(0, 'abc'), [3, defaults | 1]);
+    expect(get(1, 'abc'), [3, defaults | 2]);
+    expect(store.setTokens('plaintext', 0, 3, null), isFalse);
+    expect(store.setTokens('a', 1, 3, null), isFalse);
+
+    // After a flush it can be another one.
+    store.flush();
+    expect(store.setTokens('a', 0, 3, null), isTrue);
+    expect(store.setTokens('plaintext', 1, 3, null), isTrue);
+    expect(get(0, 'abc'), [3, defaults | 2]);
+    expect(get(1, 'abc'), [3, defaults | 1]);
+  });
+
+  test('takes the lines that are left out of blocks with much waste', () {
+    int length() => store.debugBlocks.debugLengths.reduce((a, b) => a + b);
+    final tokens = [
+      for (var i = 1; i <= 10; i++) ...[i, 6 + i],
+    ];
+    // The second time shows that it begins again after it has ended.
+    for (final _ in [1, 2]) {
+      for (var line = 0; line < 8000; line++) {
+        set(line, 10, tokens);
+      }
+      final full = length();
+      // 21 numbers for each line, and a block that is not full.
+      expect(full, greaterThan(8000 * 21));
+      for (var line = 0; line < 8000; line++) {
+        if (line % 40 > 0) set(line, 10, null);
+      }
+      // Each change looks at 16 lines, so that 1000 look at all of them twice.
+      for (var i = 0; i < 1000 && store.debugBlocks.isWasteful; i++) {
+        set(1, 10, i.isEven ? [10, 7] : null);
+      }
+      expect(store.debugBlocks.isWasteful, isFalse);
+      // Every block had some of the 200 lines that are left. They need 4200
+      // numbers. Half as many and 1024 may be waste, and the current block has
+      // up to 16384.
+      expect(length(), lessThan(4203 + 2102 + 1024 + 16384));
+      for (var line = 0; line < 8000; line += 40) {
+        expect(get(line, 'x' * 10), tokens);
+      }
+    }
+
+    store.flush();
+    expect(length(), 0);
+  });
+
   test('is a list for each line for whoever uses it', () {
     // As upstream: the tokens of each line in a list of its own.
     final random = Random(1);

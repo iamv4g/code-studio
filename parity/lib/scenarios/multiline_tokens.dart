@@ -519,31 +519,43 @@ class ContiguousTokensLongRunScenario extends Scenario {
   @override
   Object? generate(Rng rng) {
     final lengths = [
-      for (var i = 10 + rng.below(20); i > 0; i--) 20 + rng.below(100),
+      for (var i = 10 + rng.below(20); i > 0; i--)
+        // Around 256 the port stores a line with one token in another way.
+        rng.below(8) == 0 ? 250 + rng.below(12) : 20 + rng.below(100),
+    ];
+    List<Object?> set(int line, int times, int count) => [
+      line,
+      lengths[line],
+      times,
+      count,
+      // How much longer the line gets each time, before it is short again
+      if (count > 0) rng.below(3) else 0,
+      rng.below(1000) << 8 | 1 + rng.below(2),
+      // Mostly the language of the text, or another one
+      if (rng.below(5) > 0) 1 else 2,
     ];
     return {
       'lines': lengths.length,
+      // Tokens that somebody has read are not changed in place. So the lines
+      // are not read after each step.
+      'readEvery': 1 + rng.below(12),
       'steps': [
         // Each line has tokens at first.
-        for (final (line, length) in lengths.indexed)
-          [line, length, 1, 1 + rng.below(18), rng.below(1000) << 8],
+        for (var line = 0; line < lengths.length; line++)
+          set(line, 1, 1 + rng.below(18)),
         for (var i = 20 + rng.below(20); i > 0; i--)
           if (rng.below(4) > 0)
-            () {
-              final line = rng.below(lengths.length);
-              return [
-                line,
-                lengths[line],
-                1 + rng.below(16),
-                // Now and then a line with one token, or a long one
-                switch (rng.below(12)) {
-                  0 => 1,
-                  1 => 40 + rng.below(80),
-                  _ => 6 + rng.below(14),
-                },
-                rng.below(1000) << 8,
-              ];
-            }()
+            set(
+              rng.below(lengths.length),
+              1 + rng.below(16),
+              // Now and then a line without tokens, with one, or a long one
+              switch (rng.below(14)) {
+                0 => 0,
+                1 => 1,
+                2 => 40 + rng.below(80),
+                _ => 6 + rng.below(14),
+              },
+            )
           else
             () {
               final line = rng.below(lengths.length);
@@ -582,15 +594,16 @@ class ContiguousTokensLongRunScenario extends Scenario {
     // An edit leaves tokens that do not fit the text, which is reported.
     final previous = errorHandler.unexpectedErrorHandler;
     errorHandler.unexpectedErrorHandler = (_, _) {};
+    var language = 'l1';
     LineTokens get(int line) =>
-        store.getTokens('l1', line, 'a' * lengths[line]);
+        store.getTokens(language, line, 'a' * lengths[line]);
 
     // A view has the tokens of its last picture while the text changes. Those of
     // upstream change with an edit in the line, so that only the port is asked.
     final held = <(LineTokens, List<int>)>[];
     try {
       return [
-        for (final step in input['steps']! as List<Object?>)
+        for (final (index, step) in (input['steps']! as List<Object?>).indexed)
           () {
             var changes = 0;
             switch (step) {
@@ -598,22 +611,28 @@ class ContiguousTokensLongRunScenario extends Scenario {
                 final int line,
                 final int length,
                 final int times,
-                final int count,
+                final int firstCount,
+                final int growth,
                 final int metadata,
+                final int languageId,
               ]:
                 lengths[line] = length;
+                language = 'l$languageId';
                 for (var time = 0; time < times; time++) {
+                  final count = firstCount + growth * (time % 4);
                   final changed = store.setTokens(
-                    'l1',
+                    language,
                     line,
                     length,
-                    .fromList([
-                      for (var i = 1; i <= count; i++) ...[
-                        length * i ~/ count,
-                        // Every third time the same as before
-                        metadata + ((i + time - time ~/ 3) % 5 << 8) + 1,
-                      ],
-                    ]),
+                    count == 0
+                        ? null
+                        : .fromList([
+                            for (var i = 1; i <= count; i++) ...[
+                              length * i ~/ count,
+                              // Every third time the same as before
+                              metadata + ((i + time - time ~/ 3) % 5 << 8),
+                            ],
+                          ]),
                   );
                   if (changed) changes++;
                 }
@@ -636,6 +655,9 @@ class ContiguousTokensLongRunScenario extends Scenario {
                 lengths = [...newLengths.cast()];
               default:
                 throw FormatException('$step');
+            }
+            if (index % (input['readEvery']! as int) > 0) {
+              return changes;
             }
             var sum = 0;
             for (var line = 0; line < lengths.length; line++) {

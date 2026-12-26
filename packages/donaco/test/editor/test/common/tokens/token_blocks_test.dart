@@ -175,9 +175,10 @@ void main() {
     while (!blocks.isWasteful) {
       final before = lengths().length;
       kept.add(add(3));
-      while (lengths().length == before) {
+      for (var i = 0; i < 40 && lengths().length == before; i++) {
         blocks.free(add(3));
       }
+      expect(lengths().length, before + 1);
       wasted = lengths().fold(0, (a, b) => a + b) - lengths().last;
       expect(kept.length, lessThan(100));
     }
