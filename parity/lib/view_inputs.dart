@@ -149,6 +149,7 @@ const List<Map<String, Object?>> knownViewInputs = [
       [1, 16],
       [1, 17],
     ],
+    'points': <Object?>[],
   },
   // What is around the revealed line begins one pixel above the text.
   {
@@ -169,6 +170,7 @@ const List<Map<String, Object?>> knownViewInputs = [
       },
     ],
     'places': <Object?>[],
+    'points': <Object?>[],
   },
 ];
 
@@ -253,7 +255,7 @@ Map<String, Object?> createViewInput(Rng rng) {
   }
 
   for (var i = 0; i < 6; i++) {
-    steps.add(switch (rng.below(isEdited ? 7 : 9)) {
+    steps.add(switch (rng.below(isEdited ? 8 : 10)) {
       0 => {'scrollTop': rng.below(lines.length * 24 + 50)},
       1 => {'scrollLeft': rng.below(1200)},
       2 => {'reveal': place()},
@@ -264,10 +266,20 @@ Map<String, Object?> createViewInput(Rng rng) {
         ],
       },
       6 => {'focus': rng.below(3) > 0},
+      7 => {
+        // Many, so that the mouse finds some of them
+        'inject': [
+          for (var i = 0; i < 40; i++)
+            {
+              'at': placeInText(),
+              'text': _oneOf(rng, const [': int', 'x', ' → value ', 'Việt']),
+            },
+        ],
+      },
       final kind => () {
         isEdited = true;
         final at = placeInText();
-        if (kind == 7) {
+        if (kind == 8) {
           final inserted = _oneOf(rng, ['x', '\n', _line(rng), 'a\nb\nc']);
           replace(at, at, inserted);
           return {
@@ -284,20 +296,35 @@ Map<String, Object?> createViewInput(Rng rng) {
       }(),
     });
   }
+  final width = 200 + rng.below(700);
+  final height = 100 + rng.below(500);
   final input = {
     'text': text,
-    'width': 200 + rng.below(700),
-    'height': 100 + rng.below(500),
+    'width': width,
+    'height': height,
     'theme': _oneOf(rng, const ['vs', 'vs-dark', 'hc-black', 'hc-light']),
     'colors': _colors(rng, hasCursorText: hasCursorText),
     'options': options,
     'steps': steps,
     'places': [for (var i = 0; i < 40; i++) place()],
+    // The events of a mouse have whole pixels in Chrome.
+    'points': [
+      for (var i = 0; i < 30; i++)
+        [
+          rng.below(rng.below(2) == 0 ? width : 200),
+          _createMouseTop(rng, height),
+        ],
+    ],
   };
   return _canPartAccents(options, steps)
       ? _withWholeLetters(input) as Map<String, Object?>
       : input;
 }
+
+/// Where the mouse is in an editor of this [height], in pixels. Not in the first
+/// rows: when only the last pixels of a line are left there, VS Code can find the
+/// next line, see port/notes/view.md.
+int _createMouseTop(Rng rng, int height) => 5 + rng.below(height - 5);
 
 /// Whether a line can be wrapped between a letter and its accent while there is
 /// space between letters. Then the accent stands on the indentation, and the two

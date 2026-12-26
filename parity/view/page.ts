@@ -1,12 +1,17 @@
 // The editor of VS Code in a page, which answers the inputs of the comparison
 // of the view.
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
+import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
+import { IMouseTarget, MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
 import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOverlays.js';
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
+import { IStandaloneCodeEditor } from '../../upstream/src/vs/editor/standalone/browser/standaloneCodeEditor.js';
+import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
+import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 
@@ -22,6 +27,8 @@ interface Step {
 	focus?: boolean;
 	/** `chrome.mjs` presses them in the browser. */
 	keys?: object[];
+	/** Texts that are only shown, each in front of a character. */
+	inject?: { at: [line: number, column: number]; text: string }[];
 }
 
 /** Has the browser press [keys], as a keyboard does. */
@@ -41,6 +48,8 @@ interface Input {
 	steps: Step[];
 	/** For each step the places whose distance from the left is asked. */
 	places: [line: number, column: number][];
+	/** For each step the places from the corner of the editor whose target is asked. */
+	points: [x: number, y: number][];
 }
 
 // The button behind a line that is too long is part of its width. VS Code leaves
@@ -118,6 +127,53 @@ interface Widths { updateLineWidths(): void; _updateLineWidthsFast(): boolean }
 const focus = HTMLElement.prototype.focus;
 HTMLElement.prototype.focus = function () {
 	focus.call(this, { preventScroll: true });
+};
+
+// In VS Code the shadow above a text that has been scrolled takes the mouse, so
+// that a click on its six pixels does nothing. In the port it hits the line, see
+// port/notes/view.md.
+const style = document.createElement('style');
+style.textContent = '.monaco-editor .scroll-decoration { pointer-events: none; }';
+document.head.appendChild(style);
+
+// On the button behind a line that is too long VS Code finds the place in front of
+// or behind the last character that is shown, the port always the one behind it,
+// see port/notes/view.md.
+interface Hits { createMouseTargetFromHitTestPosition(context: any, request: any, span: HTMLElement, position: Position, injectedText: unknown): IMouseTarget }
+const hits = MouseTargetFactory as unknown as Hits;
+const createFromHit = hits.createMouseTargetFromHitTestPosition;
+hits.createMouseTargetFromHitTestPosition = function (context, request, span, position, injectedText) {
+	if (span.classList.contains('mtkoverflow')) {
+		const { configuration, viewModel } = context._context;
+		const { lineNumber } = position;
+		if (request.mouseContentHorizontalOffset > context.getLineWidth(lineNumber)) {
+			// The first row of pixels below the last line still belongs to it. There the
+			// browser gives the end of the button, also when the mouse is far beside it.
+			return request.fulfillContentEmpty(new Position(lineNumber, viewModel.getLineMaxColumn(lineNumber)));
+		}
+		const end = new Position(lineNumber, configuration.options.get(EditorOption.stopRenderingLineAfter) + 1);
+		const injectedText = viewModel.getInjectedTextAt(end);
+		return request.fulfillContentText(viewModel.normalizePosition(end, PositionAffinity.None), null, { mightBeForeignElement: !!injectedText, injectedText });
+	}
+	if (position.lineNumber !== context.getLineNumberAtVerticalOffset(request.mouseVerticalOffset)) {
+		// An injected text that wraps. VS Code looks for the mouse in the line above,
+		// see port/notes/view.md.
+		return request.fulfillContentText(position, null, { mightBeForeignElement: true, injectedText });
+	}
+	return createFromHit.call(this, context, request, span, position, injectedText);
+};
+
+// Beside the element of a cursor VS Code takes the two pixels at its left side, from
+// the top of the line, also where no cursor is seen. In the port the whole cursor
+// takes the mouse, and only where it is; see port/notes/view.md.
+const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
+MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, ...rest) {
+	const cursors = data.lastViewCursorsRenderData.flatMap(cursor => {
+		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
+		const isThere = getComputedStyle(cursor.domNode).visibility === 'visible' && top <= pos.y && pos.y <= bottom;
+		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
+	});
+	return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, ...rest);
 };
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -261,6 +317,41 @@ function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; is
 	});
 }
 
+const targetNames = new Map([
+	[MouseTargetType.UNKNOWN, 'unknown'], [MouseTargetType.GUTTER_GLYPH_MARGIN, 'glyphMargin'], [MouseTargetType.GUTTER_LINE_NUMBERS, 'lineNumbers'],
+	[MouseTargetType.GUTTER_LINE_DECORATIONS, 'lineDecorations'], [MouseTargetType.CONTENT_TEXT, 'text'], [MouseTargetType.CONTENT_EMPTY, 'empty'],
+]);
+
+/** What VS Code finds under the mouse when it is moved to a place. */
+function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number, number][]): unknown[] {
+	let target: IMouseTarget | undefined;
+	const listener = editor.onMouseMove(event => target = event.target);
+	const { contentLeft, contentWidth, height, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
+	const results = points.map(([x, y]) => {
+		if (x >= contentLeft + contentWidth - verticalScrollbarWidth || y >= height - horizontalScrollbarHeight) {
+			// Whether a scrollbar is seen there depends on the time.
+			return null;
+		}
+		if (minimapLeft <= x && x < minimapLeft + minimapWidth) {
+			// Not ported yet
+			return null;
+		}
+		const place = { clientX: box.left + x, clientY: box.top + y };
+		target = undefined;
+		document.elementFromPoint(place.clientX, place.clientY)!.dispatchEvent(new MouseEvent('mousemove', { ...place, bubbles: true }));
+		if (!target) {
+			return 'no event';
+		}
+		const { type, mouseColumn, position, range } = target;
+		// In a tab VS Code finds its middle by the characters with which it is drawn.
+		const isInTab = !!range && editor.getModel()!.getValueInRange(range) === '\t';
+		const injected = type === MouseTargetType.CONTENT_TEXT && !isInTab ? target.detail.injectedText?.options.content ?? null : null;
+		return [targetNames.get(type) ?? type, mouseColumn, position && [position.lineNumber, position.column], range && [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn], injected];
+	});
+	listener.dispose();
+	return results;
+}
+
 async function answer(input: Input): Promise<unknown> {
 	const element = document.createElement('div');
 	element.style.width = `${input.width}px`;
@@ -312,6 +403,7 @@ async function answer(input: Input): Promise<unknown> {
 				const lastColumn = Math.min(column, model.getLineMaxColumn(line));
 				return editor.getOffsetForColumn(line, lastColumn);
 			}),
+			targets: targetsOf(editor, box, input.points),
 		});
 	};
 	await read();
@@ -335,6 +427,12 @@ async function answer(input: Input): Promise<unknown> {
 		}
 		if (step.select) {
 			editor.setSelections(step.select.map(([selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn]) => ({ selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn })));
+		}
+		if (step.inject) {
+			model.deltaDecorations([], step.inject.map(({ at: [lineNumber, column], text }) => ({
+				range: { startLineNumber: lineNumber, startColumn: column, endLineNumber: lineNumber, endColumn: column },
+				options: { description: 'injected', after: { content: text }, showIfCollapsed: true },
+			})));
 		}
 		if (step.focus) {
 			editor.focus();

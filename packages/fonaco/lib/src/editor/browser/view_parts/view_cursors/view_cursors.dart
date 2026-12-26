@@ -18,7 +18,7 @@ const _kGlideDuration = 80;
 /// A cursor in view, at a place of the text that does not depend on the scroll.
 typedef _Cursor = ({
   int index,
-  int lineNumber,
+  Position position,
   Rect box,
 
   /// The character that is seen again in the cursor, and where it begins.
@@ -127,8 +127,8 @@ class ViewCursors(
         return _cursors.any(
           (cursor) => ranges.any(
             (range) =>
-                range.fromLineNumber <= cursor.lineNumber &&
-                cursor.lineNumber <= range.toLineNumber,
+                range.fromLineNumber <= cursor.position.lineNumber &&
+                cursor.position.lineNumber <= range.toLineNumber,
           ),
         );
       case ViewDecorationsChangedEvent() ||
@@ -230,7 +230,7 @@ class ViewCursors(
       final tokens = viewModel.getViewLineData(lineNumber).tokens;
       return (
         index: index,
-        lineNumber: lineNumber,
+        position: position,
         box: box,
         text: textLeft == null || character.trim().isEmpty
             ? null
@@ -345,6 +345,22 @@ class ViewCursors(
     );
   }
 
+  /// Those in view, also while they are not seen for a moment. One that glides is
+  /// where it goes to.
+  Iterable<PaintedCursor> get painted sync* {
+    if (_look case final look?) {
+      for (final (:position, :box, index: _, text: _) in _cursors) {
+        yield (
+          position: position,
+          left: box.left,
+          top: box.top,
+          width: _widthOnScreen(box.width, look),
+          height: box.height,
+        );
+      }
+    }
+  }
+
   // ---- Gliding
 
   Rect _boxNow(_Cursor cursor) => switch (_gliding[cursor.index]) {
@@ -399,11 +415,13 @@ class ViewCursors(
   Rect _boxOnScreen(Rect box, _Look look) {
     final onScreen = snap(box.shift(look.origin));
     final Rect(:left, :top, :width, :height) = onScreen;
-    return look.hasSideBorders
-        // So that the borders leave something of a line between them.
-        ? Rect.fromLTWH(left, top, math.max(snapLine(3), width), height)
-        : onScreen;
+    return Rect.fromLTWH(left, top, _widthOnScreen(width, look), height);
   }
+
+  double _widthOnScreen(double width, _Look look) => look.hasSideBorders
+      // So that the borders leave something of a line between them.
+      ? math.max(snapLine(3), width)
+      : width;
 
   @override
   void paint(Canvas canvas, Size size) {

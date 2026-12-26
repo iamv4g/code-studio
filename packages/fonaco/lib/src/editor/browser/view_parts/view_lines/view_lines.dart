@@ -268,6 +268,24 @@ class ViewLines(
   /// The width of a line in view, or null for one that is not.
   double? getLineWidth(int lineNumber) => _lines[lineNumber]?.width;
 
+  /// From where to where the text of a line in view reaches, or null for one that
+  /// is not.
+  ({double left, double right})? getExtentOfLine(int lineNumber) {
+    final line = _lines[lineNumber];
+    if (line == null || line.text == null) {
+      return null;
+    }
+    final left = _leftOf(line);
+    return (left: left, right: left + line.width);
+  }
+
+  /// The column whose cursor is nearest to [left], or null if the line is not in
+  /// view.
+  int? getColumnAt(int lineNumber, double left) => switch (_lines[lineNumber]) {
+    final line? => line.getColumnAt(left - _leftOf(line)),
+    null => null,
+  };
+
   /// Where a cursor stands, or null if its line is not in view.
   HorizontalPosition? visibleRangeForPosition(Position position) {
     final Position(:lineNumber, :column) = position;

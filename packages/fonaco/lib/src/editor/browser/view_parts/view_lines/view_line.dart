@@ -84,6 +84,21 @@ class ViewLine() implements IVisibleLine {
     return (extents: text.getExtents(start, end), isOutside: false);
   }
 
+  /// The column whose cursor is nearest to [left], counted from the start of the
+  /// text.
+  int? getColumnAt(double left) {
+    final (input, text) = (_input, _text);
+    if (input == null || text == null) {
+      return null;
+    }
+    final last = input.lineContent.length + 1;
+    final limit = input.stopRenderingLineAfter;
+    return text.getColumnAt(
+      left,
+      lastColumn: limit == -1 ? last : math.min(last, limit + 1),
+    );
+  }
+
   /// See [LineText.paint].
   void paint(
     Canvas canvas,

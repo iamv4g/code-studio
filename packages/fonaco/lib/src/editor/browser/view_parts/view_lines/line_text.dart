@@ -377,6 +377,86 @@ class LineText._(
     return math.min(behind, _leftAt(offset));
   }
 
+  /// The column up to [lastColumn] whose cursor is nearest to [left].
+  int getColumnAt(double left, {required int lastColumn}) {
+    if (_isGrid) {
+      // None has to be laid out.
+      final behind = _firstColumn(
+        lastColumn,
+        (column) => _computeLeft(column) >= left,
+      );
+      return behind > 1 &&
+              left - _computeLeft(behind - 1) <= _computeLeft(behind) - left
+          ? behind - 1
+          : behind;
+    }
+    if (_all.pieces.isEmpty) {
+      return 1;
+    }
+    final (:start, :end) = _charactersAt(left);
+    int columnAt(int offset) =>
+        _firstColumn(lastColumn, (column) => _find(column).offset >= offset);
+    // A tab is drawn as several characters, but is one column.
+    final first = math.max(
+      math.min(columnAt(start), columnAt(start + 1) - 1),
+      1,
+    );
+    final last = columnAt(end);
+    var nearest = first;
+    var distance = (getLeft(first) - left).abs();
+    for (var column = first + 1; column <= last; column++) {
+      if ((getLeft(column) - left).abs() case final it when it < distance) {
+        nearest = column;
+        distance = it;
+      }
+    }
+    return nearest;
+  }
+
+  /// From where to where the character nearest to [left] is in the shown text.
+  ({int start, int end}) _charactersAt(double left) {
+    final pieces = _all.pieces;
+    var index = 0;
+    // Those behind it are not laid out.
+    while (index + 1 < pieces.length) {
+      _place(index + 1);
+      if (pieces[index + 1].left > left) {
+        break;
+      }
+      index++;
+    }
+    final piece = pieces[index];
+    final place = left - _start - piece.left + piece.indentWith(this);
+    final glyph = piece
+        .paragraphWith(this)
+        .getClosestGlyphInfoForOffset(Offset(place, 0));
+    // The engine parts some characters with several accents, and then gives the one
+    // in front of them.
+    if (glyph == null ||
+        place < glyph.graphemeClusterLayoutBounds.left ||
+        place > glyph.graphemeClusterLayoutBounds.right) {
+      return (start: piece.start, end: piece.end);
+    }
+    final TextRange(:start, :end) = glyph.graphemeClusterCodeUnitRange;
+    return (start: piece.start + start, end: piece.start + end);
+  }
+
+  /// The first column for which [isBehind] is true, as for all that follow it, or
+  /// [lastColumn].
+  static int _firstColumn(int lastColumn, bool Function(int column) isBehind) {
+    var first = 1;
+    var last = lastColumn;
+    while (first < last) {
+      final middle = (first + last) >> 1;
+      if (isBehind(middle)) {
+        last = middle;
+      } else {
+        first = middle + 1;
+      }
+    }
+    return first;
+  }
+
   /// Where the character at [column] is in the shown text. A gap is one place of
   /// it, but can be several columns wide: then it is that far into the gap.
   ({int offset, double? inGap}) _find(int column) {

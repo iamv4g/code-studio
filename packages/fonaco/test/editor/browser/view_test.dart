@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view/view_part.dart';
@@ -514,9 +515,21 @@ void main() {
       expect(editor.view.render(), isFalse);
       expect(errors, hasLength(1));
       expect(editor.view.needsRender, isTrue);
+      // A mouse that moves does not report the same again.
+      editor.view
+        ..getTargetAt(const Offset(100, 5))
+        ..getTargetAt(const Offset(110, 5));
+      expect(errors, hasLength(1));
       editor.changeTheme(.dark);
       expect(editor.view.render(), isFalse);
       expect(errors, hasLength(1));
+      expect(editor.view.needsRender, isFalse);
+
+      // After a change a question is enough.
+      editor.setTheme(_BrokenTheme());
+      editor.view.render();
+      editor.changeTheme(.dark);
+      editor.view.getTargetAt(const Offset(100, 5));
       expect(editor.view.needsRender, isFalse);
     });
 
@@ -549,6 +562,9 @@ void main() {
         expect(editor.view.render(), isFalse);
         expect(errors, hasLength(1));
         expect(editor.view.needsRender, isTrue);
+        // A question about what is in view does not try it again.
+        editor.view.getTargetAt(const Offset(100, 5));
+        expect(errors, hasLength(1));
         final (shadow, nothing) = await look();
         expect(shadow, isNot(noShadow));
         expect(nothing, isNot(selection));
@@ -640,6 +656,139 @@ void main() {
       create(List.filled(100, 'x').join('\n'));
       expect(editor.view.getOffsetForColumn(const Position(90, 1)), isNull);
       expect(editor.view.getLineWidth(90), isNull);
+    });
+
+    group('knows what is at a place', () {
+      /// At a place counted from the start of the text.
+      MouseTarget targetAt(double left, double top) =>
+          editor.view.getTargetAt(Offset(contentLeft() + left, top));
+
+      Matcher isText(int line, int column) => isA<TextTarget>().having(
+        (it) => it.position,
+        'position',
+        Position(line, column),
+      );
+
+      Matcher isEmptyAt(int line, int column, {bool isOutsideLines = false}) =>
+          isA<EmptyTarget>()
+              .having((it) => it.position, 'position', Position(line, column))
+              .having((it) => it.isOutsideLines, 'outside', isOutsideLines);
+
+      test('in the text, beside it and below it', () {
+        create('abc\n\nx');
+        expect(targetAt(13, 5), isText(1, 2));
+        expect(targetAt(23, 5), isText(1, 3));
+        expect(targetAt(100, 5), isEmptyAt(1, 4));
+        expect(targetAt(5, 30), isEmptyAt(2, 1));
+        expect(targetAt(5, 100), isEmptyAt(3, 2, isOutsideLines: true));
+      });
+
+      test('at once after a change', () {
+        create('abc');
+        editor.view.render();
+        editor.model.applyEdits([
+          const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'x\nyy'),
+        ]);
+        expect(targetAt(50, 30), isText(2, 5));
+      });
+
+      test('where the view has scrolled to', () {
+        create(List.filled(100, 'x' * 100).join('\n'));
+        editor.view.render();
+        editor.layout.setScrollPosition(
+          .immediate,
+          scrollTop: 24 * 10 + 12,
+          scrollLeft: 120,
+        );
+        expect(targetAt(1, 5), isText(11, 11));
+        expect(targetAt(1, 13), isText(12, 11));
+      });
+
+      test('on the button behind a line that is too long', () {
+        create('x' * 30, options: EditorOptions(stopRenderingLineAfter: 10));
+        final target = targetAt(125, 5);
+        expect(target, isText(1, 11));
+        expect((target as TextTarget).range, const Range(1, 11, 1, 11));
+      });
+
+      test('in a line from right to left, which stands on the right', () {
+        create('\u05D0\u05D1\u05D2');
+        editor.model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 1, 1, 1),
+            options: ModelDecorationOptions(
+              description: 'test',
+              textDirection: .rtl,
+            ),
+          ),
+        ]);
+        double leftOf(int column) =>
+            editor.view.getOffsetForColumn(Position(1, column))!.toDouble();
+        expect(leftOf(4), greaterThan(50));
+        expect(leftOf(1), greaterThan(leftOf(4)));
+        for (var column = 2; column <= 3; column++) {
+          expect(targetAt(leftOf(column), 5), isText(1, column));
+        }
+        // At its left side it ends, and at the right side it begins.
+        expect(targetAt(leftOf(4) - 5, 5), isEmptyAt(1, 4));
+        expect(targetAt(leftOf(1) + 5, 5), isEmptyAt(1, 1));
+      });
+
+      test('on a cursor, if one is seen', () {
+        /// Without the character that is there.
+        Matcher isCursor(int line, int column) => allOf(
+          isText(line, column),
+          isA<TextTarget>().having((it) => it.range.isEmpty, 'isEmpty', isTrue),
+        );
+        create('abc\nxyz', options: EditorOptions(cursorStyle: .block));
+        editor.viewModel.setSelections('test', const [Selection(1, 2, 1, 2)]);
+        expect(targetAt(23, 5), isText(1, 3));
+        expect(targetAt(23, 5), isNot(isCursor(1, 2)));
+
+        // The whole of it, also where the place behind it is nearer.
+        editor.viewModel.hasFocus = true;
+        expect(targetAt(13, 5), isCursor(1, 2));
+        expect(targetAt(23, 5), isCursor(1, 2));
+        expect(targetAt(25, 5), isNot(isCursor(1, 2)));
+        expect(targetAt(13, 30), isNot(isCursor(1, 2)));
+
+        // At once after it has moved
+        editor.viewModel.setSelections('test', const [Selection(2, 1, 2, 1)]);
+        expect(targetAt(11, 30), isCursor(2, 1));
+
+        editor.configuration.updateOptions(EditorOptions(cursorStyle: .line));
+        expect(targetAt(1, 30), isCursor(2, 1));
+        expect(targetAt(5, 30), isNot(isCursor(2, 1)));
+        editor.viewModel.setSelections('test', const [Selection(2, 2, 2, 3)]);
+        expect(targetAt(25, 30), isCursor(2, 3));
+      });
+
+      test('on a scrollbar and in the margin', () {
+        create(
+          List.filled(100, 'x').join('\n'),
+          options: EditorOptions(
+            scrollbar: const EditorScrollbarOptions(vertical: .visible),
+          ),
+        );
+        final EditorEnvironment(:width) = editor.configuration.environment;
+        expect(
+          editor.view.getTargetAt(Offset(width - 3, 5)),
+          isA<ScrollbarTarget>(),
+        );
+        expect(targetAt(-30, 30), isA<MarginTarget>());
+      });
+
+      test('without a frame or a new line for each move', () {
+        create('abc\nxyz');
+        editor.view.render();
+        final text = editor.view.lines.getLineText(1);
+        for (var x = 0.0; x < 390; x += 13) {
+          editor.view.getTargetAt(Offset(x, x / 2));
+        }
+        expect(editor.isWaitingForFrame, isFalse);
+        expect(editor.view.needsRender, isFalse);
+        expect(editor.view.lines.getLineText(1), same(text));
+      });
     });
   });
 }

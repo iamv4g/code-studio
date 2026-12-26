@@ -37,6 +37,29 @@ class _RenderRequest(final EditorView _view) extends ViewEventHandler {
   }
 }
 
+/// What the mouse asks of the lines.
+class const _PaintedText(final ViewLines _lines, final ViewCursors _cursors)
+    implements IPaintedText {
+  @override
+  ({double left, double right})? getExtentOfLine(int lineNumber) =>
+      _lines.getExtentOfLine(lineNumber);
+
+  @override
+  int? getLeftOf(Position position) =>
+      switch (_lines.visibleRangeForPosition(position)) {
+        // On the button behind a line that is too long nobody can type.
+        HorizontalPosition(isOutsideRenderedLine: false, :final left) => left,
+        _ => null,
+      };
+
+  @override
+  int? getColumnAt(int lineNumber, double left) =>
+      _lines.getColumnAt(lineNumber, left);
+
+  @override
+  Iterable<PaintedCursor> get cursors => _cursors.painted;
+}
+
 /// What of an editor is painted together, and again when it changes.
 class EditorLayer(final void Function(Canvas canvas, Size size) paint)
     extends ChangeNotifier {
@@ -185,6 +208,7 @@ class EditorView(
 
   @override
   void handleEvents(List<ViewEvent> events) {
+    _hasFailed = false;
     for (final event in events) {
       if (event case ViewThemeChangedEvent(:final theme)) {
         _context.theme.value = theme;
@@ -193,6 +217,7 @@ class EditorView(
   }
 
   void _onFontsChanged() {
+    _hasFailed = false;
     _lines.onFontsChanged();
     // They ask the lines where the characters are.
     for (final part in [..._backgroundParts, _cursors]) {
@@ -231,10 +256,23 @@ class EditorView(
       }
       return goesOn();
     } catch (error, stackTrace) {
+      _hasFailed = true;
       onUnexpectedError(error, stackTrace);
       return false;
     } finally {
+      _hasFailed = _hasFailed || _lines.hasFailed || _failedParts.isNotEmpty;
       _isRendering = false;
+    }
+  }
+
+  /// Whether something could not be prepared, and nothing has changed since.
+  bool _hasFailed = false;
+
+  /// Before a question about what is in view: the text may have changed since the
+  /// last picture.
+  void _prepareAnswer() {
+    if (!_hasFailed) {
+      render();
     }
   }
 
@@ -366,12 +404,27 @@ class EditorView(
 
   // ---- For the editor
 
+  late final MouseTargetFinder _targets = MouseTargetFinder(
+    _context,
+    _PaintedText(_lines, _cursors),
+  );
+
+  /// What is at a place of the editor, in lines and columns of the view.
+  MouseTarget getTargetAt(Offset place) {
+    _prepareAnswer();
+    return _targets.find(
+      place.dx,
+      place.dy,
+      isOnScrollbar: scrollbar.contains(place),
+    );
+  }
+
   /// Where a place of the text is from the left, or null if it is not in view.
   int? getOffsetForColumn(Position position) {
     final ViewModel(:model, :coordinatesConverter) = _viewModel;
     final viewPosition = coordinatesConverter
         .convertModelPositionToViewPosition(model.validatePosition(position));
-    render();
+    _prepareAnswer();
     return _lines.visibleRangeForPosition(viewPosition)?.left;
   }
 
@@ -383,7 +436,7 @@ class EditorView(
         .convertModelPositionToViewPosition(
           Position(lineNumber, model.getLineMaxColumn(lineNumber)),
         );
-    render();
+    _prepareAnswer();
     return _lines.getLineWidth(viewLineNumber);
   }
 }
