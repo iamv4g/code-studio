@@ -96,9 +96,10 @@ class EditorView(
     ..._scrollParts,
   ];
 
-  /// The lines in view, each with where it begins and how high it is, for which
-  /// the parts behind and beside the text and the cursors were prepared.
-  List<(int, int, int)> _linePlaces = const [];
+  /// The number of the first line in view, and for each line where it begins and
+  /// how high it is, for which the parts behind and beside the text and the cursors
+  /// were prepared.
+  List<int> _linePlaces = const [];
 
   /// The parts that could not be prepared, and so are not painted.
   final Set<ViewPart> _failedParts = {};
@@ -286,13 +287,12 @@ class EditorView(
     }
     // No event tells that a decoration has made a line higher.
     final linePlaces = [
-      for (final (i, offset) in lines.relativeVerticalOffset.indexed)
-        (
-          // Other lines can stand where some stood before.
-          lines.startLineNumber + i,
-          lines.bigNumbersDelta + offset,
-          viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
-        ),
+      // Other lines can stand where some stood before.
+      lines.startLineNumber,
+      for (final (i, offset) in lines.relativeVerticalOffset.indexed) ...[
+        offset,
+        viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
+      ],
     ];
     final hasMoved = !listEquals(linePlaces, _linePlaces);
     // The lines may have scrolled while they were prepared, and the parts were

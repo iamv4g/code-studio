@@ -297,6 +297,11 @@ void main() {
     }
   });
 
+  test('leaves the digits as the font has them', () {
+    // Only the numbers of the lines ask for some of one width.
+    expect(typesetter.hasTabularDigits, isFalse);
+  });
+
   test('draws a character alone where it stands in a line', () async {
     final line = typeset(inputOf('gH'));
     final baseline = typesetter.baselineIn(30);
@@ -716,6 +721,22 @@ void main() {
     expect(line.getExtents(1, 6), [(left: 0.0, width: line.width)]);
     expect(line.getExtents(1, 3), hasLength(2));
     expect(line.getExtents(2, 2), [(left: first, width: 0.0)]);
+  });
+
+  test('has no place without a width where the direction changes', () {
+    // The bracket behind the text from right to left is a part of its own.
+    final line = typeset(
+      inputOf(
+        'x \u05E9\u05DC\u05D5\u05DD) y',
+        containsRtl: true,
+        tokens: [(6, 1), (7, 2), (9, 1)],
+      ),
+    );
+    for (final column in [4, 5, 6]) {
+      final (:left, :width) = line.getExtents(column, 7).single;
+      expect(left, closeTo(24, 1e-3));
+      expect(left + width, closeTo(line.getLeft(column), 1e-3));
+    }
   });
 
   group('PartStyle', () {
