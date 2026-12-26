@@ -47,6 +47,33 @@ jobs:
           TOTAL: ${{ strategy.job-total }}
         run: dart run parity/bin/parity.dart "--seed=$SEED" --cases=200000 "--part=$((INDEX + 1))/$TOTAL"
 
+  # As the job `view` of ci.yml, which has fewer inputs and always the same seed.
+  view:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: parity/build/chrome/*.zip
+          key: chrome-${{ runner.os }}-${{ hashFiles('port/chrome.json') }}
+      - run: flutter pub get --enforce-lockfile
+      - run: npm ci --prefix parity --no-audit --no-fund
+      - run: dart run tools/fetch_upstream.dart
+      - name: The view is where that of upstream is
+        env:
+          SEED: ${{ github.run_id }}
+        run: dart run parity/bin/view.dart "--seed=$SEED" --cases=3000
+
   faults:
     name: faults (${{ matrix.part }})
     runs-on: ubuntu-24.04
