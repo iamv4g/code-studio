@@ -209,6 +209,14 @@ void main() {
       expect(editor.layout.currentScrollTop, 1428);
     });
 
+    test('asks for no frame before the editor is shown', () {
+      editor = TestEditor(List.filled(200, 'x').join('\n'), isShown: false);
+      editor.layout.setScrollPosition(.immediate, scrollTop: 100);
+      expect(editor.isWaitingForFrame, isFalse);
+      editor.view.isShown = true;
+      expect(editor.isWaitingForFrame, isTrue);
+    });
+
     test('lets go of the mouse when the editor is not shown any more', () {
       create();
       scrollbar().onMouseOver(const Offset(390, 131));
