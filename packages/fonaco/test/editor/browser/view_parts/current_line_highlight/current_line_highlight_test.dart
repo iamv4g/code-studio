@@ -263,6 +263,22 @@ void main() {
       );
     });
 
+    test('is painted again only when it is elsewhere', () {
+      create('ab\nab');
+      bool isPaintedAgain() => hasChanged() && highlight.hasChanged;
+      hasChanged();
+      select(const [Selection(1, 2, 1, 2)]);
+      expect(isPaintedAgain(), isFalse);
+      select(const [Selection(2, 2, 2, 2)]);
+      expect(isPaintedAgain(), isTrue);
+      // A decoration that makes no line higher
+      highlight.forceShouldRender();
+      expect(isPaintedAgain(), isFalse);
+      // Its right end
+      editor.layout.maxLineWidth = 5000;
+      expect(isPaintedAgain(), isTrue);
+    });
+
     test('reaches to the end of the widest line', () async {
       create('a\n${'x' * 100}');
       editor.prepare();

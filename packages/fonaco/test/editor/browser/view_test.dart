@@ -561,6 +561,18 @@ void main() {
         expect(editor.view.needsRender, isFalse);
       });
 
+      test('when one cannot be prepared, although nothing else moves', () {
+        editor.view.render();
+        var paints = 0;
+        editor.view.backgroundLayer.addListener(() => paints++);
+        theme.hasType = false;
+        editor.viewModel.setSelections('test', const [Selection(1, 1, 3, 2)]);
+        editor.view.render();
+        expect(errors, hasLength(1));
+        // What it had before is not to be seen.
+        expect(paints, 1);
+      });
+
       test('when the cursors cannot be prepared', () async {
         editor.configuration.updateOptions(
           EditorOptions(cursorBlinking: .solid),

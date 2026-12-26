@@ -7,12 +7,15 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/platform/colors.dart';
 
@@ -69,12 +72,18 @@ Future<_Json> _answer(
   _Json input,
   double fullWidth,
 ) async {
+  final looks = {
+    for (final MapEntry(:key, :value)
+        in (input['looks'] as _Json? ?? const {}).entries)
+      key: _lookOf(value! as _Json),
+  };
   final editor = TestEditor(
     input['text']! as String,
     width: (input['width']! as num).toDouble(),
     height: (input['height']! as num).toDouble(),
     options: EditorOptions.fromJson(input['options']! as _Json),
     readWidths: _readWidths(fullWidth),
+    boxStyleOfDecoration: (className) => looks[className],
   );
   final model = editor.model;
   final layout = editor.layout;
@@ -82,6 +91,7 @@ Future<_Json> _answer(
     for (final place in input['places']! as List<Object?>) _position(place),
   ];
   final results = <_Json>[];
+  var decorations = <String>[];
   final colors = {
     for (final MapEntry(:key, :value) in (input['colors']! as _Json).entries)
       key: value! as String,
@@ -97,8 +107,9 @@ Future<_Json> _answer(
   var isPainted = false;
   textLayer.addListener(() => isPainted = false);
   var painted = const <double, Set<double>>{};
-  _ColorAt? colorAt;
-  backgroundLayer.addListener(() => colorAt = null);
+  _Painted? colorAt;
+  List<Object?>? decorated;
+  backgroundLayer.addListener(() => colorAt = decorated = null);
   List<Object?>? cursors;
   cursorLayer.addListener(() => cursors = null);
 
@@ -129,8 +140,12 @@ Future<_Json> _answer(
       () => _cursorsOf(editor),
     ))!;
     final colorOf = colorAt ??= (await tester.runAsync(
-      () => _paintBackground(editor),
+      () => _paintBackground(editor, looks.values),
     ))!;
+    final decoratedNow = decorated ??= _decorationsOf(
+      colorOf,
+      editor.configuration.options.get(.layoutInfo),
+    );
     final rows = painted.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
     final lines = layout.getLinesViewportData();
@@ -164,7 +179,7 @@ Future<_Json> _answer(
       'backgrounds': [
         for (final (i, top) in lines.relativeVerticalOffset.indexed)
           _backgroundsOf(
-            colorOf,
+            colorOf.colorAt,
             top: top + lines.bigNumbersDelta - layout.currentScrollTop,
             lineHeight: layout.getLineHeightForLineNumber(
               lines.startLineNumber + i,
@@ -174,6 +189,7 @@ Future<_Json> _answer(
             info: info,
           ),
       ],
+      'decorations': decoratedNow,
       'cursors': cursorsNow,
       // Painted where no line is
       if (rows.isNotEmpty) 'more': [for (final row in rows) row.key],
@@ -238,6 +254,10 @@ Future<_Json> _answer(
               final column,
             ])
               Selection(startLine, startColumn, line, column),
+        ]);
+      case {'decorate': final List<Object?> added}:
+        decorations = model.deltaDecorations(decorations, [
+          for (final it in added.cast<_Json>()) _decorationOf(it),
         ]);
       case {'focus': final bool hasFocus}:
         editor.viewModel.hasFocus = hasFocus;
@@ -355,9 +375,90 @@ String? _textOf(TestEditor editor, int lineNumber) => editor.view.lines
 /// the editor.
 typedef _ColorAt = String? Function(int x, int y, {bool isExact});
 
+DecorationStyle _lookOf(_Json look) {
+  Color? color(String name) => switch (look[name]) {
+    final String it => Color(
+      0xFF000000 | int.parse(it.substring(1), radix: 16),
+    ),
+    _ => null,
+  };
+  double number(String name) => (look[name] as num? ?? 0).toDouble();
+  final sides = look['sides'] as List<Object?>? ?? const [];
+  DecorationLine? line(String side) => sides.contains(side)
+      ? DecorationLine(color('line')!, width: number('lineWidth'))
+      : null;
+  return DecorationStyle(
+    background: color('background'),
+    left: line('left'),
+    top: line('top'),
+    right: line('right'),
+    bottom: line('bottom'),
+    hasLinesOutside: look['hasLinesOutside'] == true,
+    minWidth: number('minWidth'),
+    width: look.containsKey('width') ? number('width') : null,
+  );
+}
+
+ModelDeltaDecoration _decorationOf(_Json json) {
+  final [startLine, startColumn, endLine, endColumn] =
+      (json['range']! as List<Object?>).cast<int>();
+  return ModelDeltaDecoration(
+    range: Range(startLine, startColumn, endLine, endColumn),
+    options: ModelDecorationOptions(
+      description: 'compared',
+      className: json['className']! as String,
+      isWholeLine: json['isWholeLine'] == true,
+      showIfCollapsed: json['showIfCollapsed'] == true,
+      shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
+      zIndex: json['zIndex'] as int? ?? 0,
+    ),
+  );
+}
+
+/// See `decorationsOf` of `parity/view/page.ts`.
+List<Object?> _decorationsOf(_Painted painted, EditorLayoutInfo info) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = info;
+  final rows = <({int from, int to, List<(int, int, String)> runs})>[];
+  for (var y = 0; y < height; y++) {
+    final runs = <(int, int, String)>[];
+    for (var x = contentLeft; x < contentLeft + contentWidth; x++) {
+      final color = painted.decorationAt(x, y);
+      if (color == null) {
+        continue;
+      }
+      if (runs.lastOrNull case (final from, final to, final last)
+          when to == x && last == color) {
+        runs.last = (from, x + 1, color);
+      } else {
+        runs.add((x, x + 1, color));
+      }
+    }
+    if (rows.lastOrNull case (:final from, :final to, runs: final last)
+        when to == y && listEquals(last, runs)) {
+      rows.last = (from: from, to: y + 1, runs: runs);
+    } else if (runs.isNotEmpty) {
+      rows.add((from: y, to: y + 1, runs: runs));
+    }
+  }
+  return [
+    for (final (:from, :to, :runs) in rows)
+      [
+        from,
+        to,
+        [
+          for (final (start, end, color) in runs) [start, end, color],
+        ],
+      ],
+  ];
+}
+
 /// Paints what is behind the text. At a round corner a pixel counts as what it is
-/// more of. With `isExact` it has to have the color itself.
-Future<_ColorAt> _paintBackground(TestEditor editor) async {
+/// more of, but for the colors of the decorations, which have no such corners. With
+/// `isExact` it has to have the color itself.
+Future<_Painted> _paintBackground(
+  TestEditor editor,
+  Iterable<DecorationStyle> looks,
+) async {
   final IColorTheme(:getColor) = editor.theme;
   final background = getColor(kEditorBackground)!.toUi();
   final colors = [
@@ -372,9 +473,19 @@ Future<_ColorAt> _paintBackground(TestEditor editor) async {
       ?getColor(color)?.toUi(),
   ];
   final picture = await editor.drawLayer(editor.view.backgroundLayer);
+  final ofDecorations = {
+    for (final DecorationStyle(:background, :left, :bottom) in looks)
+      for (final color in [background, left?.color, bottom?.color])
+        if (color != null) color.toARGB32(): _format(color),
+  };
+  String? decorationAt(int x, int y) =>
+      ofDecorations[picture.colorAt(x, y).toARGB32()];
   double distance(Color a, Color b) =>
       (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
-  return (int x, int y, {bool isExact = false}) {
+  String? colorAt(int x, int y, {bool isExact = false}) {
+    if (decorationAt(x, y) case final color?) {
+      return color;
+    }
     final pixel = picture.colorAt(x, y);
     final color = colors.reduce(
       (a, b) => distance(pixel, b) < distance(pixel, a) ? b : a,
@@ -384,7 +495,9 @@ Future<_ColorAt> _paintBackground(TestEditor editor) async {
         : color == background
         ? null
         : _format(color);
-  };
+  }
+
+  return (colorAt: colorAt, decorationAt: decorationAt);
 }
 
 /// See `cursorsOf` of `parity/view/page.ts`.
@@ -439,6 +552,12 @@ String _format(Color color) {
       ? '$color'
       : 'rgb(${part(color.r)}, ${part(color.g)}, ${part(color.b)})';
 }
+
+/// What is painted behind the text, and what of it are decorations.
+typedef _Painted = ({
+  _ColorAt colorAt,
+  String? Function(int x, int y) decorationAt,
+});
 
 /// See `backgroundsOf` of `parity/view/page.ts`.
 Object? _backgroundsOf(

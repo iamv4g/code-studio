@@ -24,6 +24,10 @@ abstract class ViewPart(final ViewContext context) extends ViewEventHandler {
   /// before one is painted.
   void prepareRender(RenderingContext context) {}
 
+  /// Whether it looks different than before it was prepared. Otherwise it is not
+  /// painted again.
+  bool get hasChanged => true;
+
   /// Paints this part into the room of the editor.
   void paint(Canvas canvas, Size size);
 
@@ -38,15 +42,21 @@ abstract class ViewPart(final ViewContext context) extends ViewEventHandler {
   /// The nearest box whose edges are whole pixels of the screen, so that nothing
   /// is seen between two that touch each other.
   @protected
-  Rect snap(Rect box) {
-    final FontInfo(:pixelRatio) = context.configuration.options.get(.fontInfo);
-    double snapped(double value) =>
-        (value * pixelRatio).roundToDouble() / pixelRatio;
-    return Rect.fromLTRB(
-      snapped(box.left),
-      snapped(box.top),
-      snapped(box.right),
-      snapped(box.bottom),
-    );
-  }
+  Rect snap(Rect box) => snapToPixels(
+    box,
+    context.configuration.options.get(.fontInfo).pixelRatio,
+  );
+}
+
+/// The box nearest to [box] whose edges are whole pixels of a screen that has
+/// [pixelRatio] of them for each of ours.
+Rect snapToPixels(Rect box, double pixelRatio) {
+  double snapped(double value) =>
+      (value * pixelRatio).roundToDouble() / pixelRatio;
+  return Rect.fromLTRB(
+    snapped(box.left),
+    snapped(box.top),
+    snapped(box.right),
+    snapped(box.bottom),
+  );
 }

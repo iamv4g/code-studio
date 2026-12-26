@@ -103,6 +103,7 @@ src/vs/editor/browser/view/renderingContext.ts	ILinesVisibleRangesRequest	omitte
 src/vs/editor/browser/view/renderingContext.ts	IViewLines	merged	ViewLines	Only ViewLines implements it when the GPU renderers are skipped (port/notes/view.md).
 src/vs/editor/browser/view/viewController.ts	ICommandDelegate	contract	ICommandDelegate	The editor will implement it, and the text input call it.
 src/vs/editor/browser/view/viewController.ts	IMouseDispatchData	value	MouseDispatchData	
+src/vs/editor/browser/viewParts/decorations/decorations.ts	INormalDecoration	value	_Merged	One or more decorations of one class that touch each other. Its range grows while they are joined.
 src/vs/editor/browser/viewParts/selections/selections.ts	IVisibleRangeEndPointStyle	value	_Corners	Only the two corners on one side of a selected piece. A record.
 src/vs/editor/browser/viewParts/viewCursors/viewCursor.ts	IViewCursorRenderData	omitted		Only the pointer reads it, which is not ported yet: where each cursor is, to find the one under the mouse.
 src/vs/editor/browser/viewParts/viewLines/viewLine.ts	IRenderedViewLine	merged	LineText	Upstream has three classes for it: by the width of a character, by the elements of the page, and that for WebKit. LineText decides for each part of a line whether it can count or asks the engine.
