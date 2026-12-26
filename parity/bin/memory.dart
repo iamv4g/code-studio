@@ -45,6 +45,11 @@ const _files = {
 /// From this size on, two runs differ too little to pass a limit by chance.
 const _linesOfLargeFile = 100000;
 
+/// The file whose decorations have a row of their own: beside the text and the
+/// tokens they are too small to move the row of the whole file past its limit.
+const _fileOfDecorations = '100000 lines, 3 MB';
+const _decorationsAlone = 'the decorations alone';
+
 Future<void> main() async {
   final gates = jsonDecode(File('port/gates.json').readAsStringSync());
   final limits = MemoryLimits.fromJson(
@@ -112,14 +117,17 @@ Future<void> main() async {
         onVm['$file: $row'] = bytes[1] / bytes.first;
         onWeb['$file: $row'] = bytes[2] / bytes.first;
       }
-      final cells = [
-        for (final value in bytes)
-          (value / 1000000).toStringAsFixed(bytes.first < 10000000 ? 2 : 1),
-        // What is left of a closed file is too little for a ratio.
-        for (final value in bytes.skip(1))
-          row == 'closed' ? '' : (value / bytes.first).toStringAsFixed(2),
+      // What is left of a closed file is too little for a ratio.
+      _writeRow('$file: $row', bytes, withShares: row != 'closed');
+    }
+    if (file == _fileOfDecorations) {
+      final bytes = [
+        for (final side in [upstream, vm, web])
+          int.parse(side['decorations']!) -
+              int.parse(side['without them again']!),
       ];
-      stdout.writeln('| $file: $row | ${cells.join(' | ')} |');
+      onWeb['$file: $_decorationsAlone'] = bytes[2] / bytes.first;
+      _writeRow('$file: $_decorationsAlone', bytes);
     }
   }
 
@@ -133,4 +141,16 @@ Future<void> main() async {
   stderr.writeln('More memory than port/gates.json allows, or not measured:');
   failures.forEach(stderr.writeln);
   exitCode = 1;
+}
+
+/// Writes the megabytes of upstream, the VM and the web, and what the last two
+/// take as a share of the first.
+void _writeRow(String name, List<int> bytes, {bool withShares = true}) {
+  final cells = [
+    for (final value in bytes)
+      (value / 1000000).toStringAsFixed(bytes.first < 10000000 ? 2 : 1),
+    for (final value in bytes.skip(1))
+      withShares ? (value / bytes.first).toStringAsFixed(2) : '',
+  ];
+  stdout.writeln('| $name | ${cells.join(' | ')} |');
 }

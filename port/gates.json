@@ -16,6 +16,7 @@
       "100000 lines, 3 MB: all lines have tokens": 0.78,
       "100000 lines, 3 MB: decorations": 0.82,
       "100000 lines, 3 MB: without them again": 0.78,
+      "100000 lines, 3 MB: the decorations alone": 1.0,
       "100000 lines, 3 MB: after typing": 0.81,
       "100000 lines with Vietnamese: opened, with the start shown": 0.87,
       "100000 lines with Vietnamese: all lines have tokens": 0.79,
