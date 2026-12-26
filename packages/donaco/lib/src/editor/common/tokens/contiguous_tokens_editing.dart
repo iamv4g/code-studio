@@ -8,6 +8,9 @@ import 'line_tokens.dart';
 //
 // They change the list they are given, also when they return a shorter one:
 // only the result is of use afterwards.
+//
+// `deleteTokens` and `insertIntoTokens` do the same for tokens that are a part
+// of a longer list.
 
 /// The tokens of an empty line.
 final kEmptyLineTokens = Uint32List(0);
@@ -36,58 +39,77 @@ Uint32List? deleteLineTokens(
     return tokens;
   }
 
-  final tokensCount = tokens.length >>> 1;
+  final count = deleteTokens(
+    tokens,
+    0,
+    tokens.length >>> 1,
+    fromChIndex,
+    toChIndex,
+  );
+  return switch (count << 1) {
+    0 => kEmptyLineTokens,
+    final length when length == tokens.length => tokens,
+    final length => tokens.sublist(0, length),
+  };
+}
+
+/// Deletes the characters from [fromChIndex] to [toChIndex] from the [count]
+/// tokens that start at [start] in [tokens], and returns how many are left.
+///
+/// There is at least one token.
+int deleteTokens(
+  Uint32List tokens,
+  int start,
+  int count,
+  int fromChIndex,
+  int toChIndex,
+) {
+  final end = start + (count << 1);
 
   // special case: deleting everything
-  if (fromChIndex == 0 && tokens[tokens.length - 2] == toChIndex) {
-    return kEmptyLineTokens;
+  if (fromChIndex == 0 && tokens[end - 2] == toChIndex) {
+    return 0;
   }
 
-  final fromTokenIndex = LineTokens.findIndexInTokensArray(tokens, fromChIndex);
-  final fromTokenStartOffset = fromTokenIndex > 0
-      ? tokens[(fromTokenIndex - 1) << 1]
-      : 0;
-  final fromTokenEndOffset = tokens[fromTokenIndex << 1];
+  final fromTokenIndex = LineTokens.findIndexInTokensArray(
+    tokens,
+    start,
+    count,
+    fromChIndex,
+  );
+  final from = start + (fromTokenIndex << 1);
+  final fromTokenStartOffset = fromTokenIndex > 0 ? tokens[from - 2] : 0;
+  final fromTokenEndOffset = tokens[from];
   final delta = toChIndex - fromChIndex;
 
   if (toChIndex < fromTokenEndOffset) {
     // the delete range is inside a single token
-    for (var i = fromTokenIndex; i < tokensCount; i++) {
-      tokens[i << 1] -= delta;
+    for (var i = from; i < end; i += 2) {
+      tokens[i] -= delta;
     }
-    return tokens;
+    return count;
   }
 
   int dest;
   int lastEnd;
   if (fromTokenStartOffset != fromChIndex) {
-    tokens[fromTokenIndex << 1] = fromChIndex;
-    dest = (fromTokenIndex + 1) << 1;
+    tokens[from] = fromChIndex;
+    dest = from + 2;
     lastEnd = fromChIndex;
   } else {
-    dest = fromTokenIndex << 1;
+    dest = from;
     lastEnd = fromTokenStartOffset;
   }
 
-  for (
-    var tokenIndex = fromTokenIndex + 1;
-    tokenIndex < tokensCount;
-    tokenIndex++
-  ) {
-    final tokenEndOffset = tokens[tokenIndex << 1] - delta;
+  for (var i = from + 2; i < end; i += 2) {
+    final tokenEndOffset = tokens[i] - delta;
     if (tokenEndOffset > lastEnd) {
       tokens[dest++] = tokenEndOffset;
-      tokens[dest++] = tokens[(tokenIndex << 1) + 1];
+      tokens[dest++] = tokens[i + 1];
       lastEnd = tokenEndOffset;
     }
   }
-
-  if (dest == tokens.length) {
-    // nothing to trim
-    return tokens;
-  }
-
-  return tokens.sublist(0, dest);
+  return (dest - start) >>> 1;
 }
 
 /// Returns the tokens of the line that [lineTokens] and [otherTokens] make
@@ -125,21 +147,31 @@ Uint32List? insertIntoLineTokens(
     return tokens;
   }
 
-  final tokensCount = tokens.length >>> 1;
-
-  var fromTokenIndex = LineTokens.findIndexInTokensArray(tokens, chIndex);
-  if (fromTokenIndex > 0) {
-    final fromTokenStartOffset = tokens[(fromTokenIndex - 1) << 1];
-    if (fromTokenStartOffset == chIndex) {
-      fromTokenIndex--;
-    }
-  }
-  for (
-    var tokenIndex = fromTokenIndex;
-    tokenIndex < tokensCount;
-    tokenIndex++
-  ) {
-    tokens[tokenIndex << 1] += textLength;
-  }
+  insertIntoTokens(tokens, 0, tokens.length >>> 1, chIndex, textLength);
   return tokens;
+}
+
+/// Inserts [textLength] characters at [chIndex] into the [count] tokens that
+/// start at [start] in [tokens].
+void insertIntoTokens(
+  Uint32List tokens,
+  int start,
+  int count,
+  int chIndex,
+  int textLength,
+) {
+  final index = LineTokens.findIndexInTokensArray(
+    tokens,
+    start,
+    count,
+    chIndex,
+  );
+  var from = start + (index << 1);
+  if (index > 0 && tokens[from - 2] == chIndex) {
+    from -= 2;
+  }
+  final end = start + (count << 1);
+  for (var i = from; i < end; i += 2) {
+    tokens[i] += textLength;
+  }
 }

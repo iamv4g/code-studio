@@ -82,6 +82,8 @@ class TokenizerSyntaxTokenBackend(
   void dispose() {
     _backgroundStore = null;
     _debugStore = null;
+    // Release the tokens, in case someone leaks a reference to the model.
+    _tokens.flush();
     super.dispose();
   }
 

@@ -405,6 +405,22 @@ void main() {
       expect(tokens.getMetadata(0), 0x02008000);
     });
 
+    test('has no tokens of the lines beside it in the list', () {
+      final list = Uint32List.fromList([1, 7, 2, 8, 3, 9, 4, 10]);
+      final tokens = LineTokens.inBlock(
+        list,
+        2,
+        2,
+        'abc',
+        TestLanguageIdCodec(),
+      );
+      expect([tokens.getEndOffset(0), tokens.getEndOffset(1)], [2, 3]);
+      expect(() => tokens.getEndOffset(-1), throwsRangeError);
+      expect(() => tokens.getEndOffset(2), throwsRangeError);
+      expect([for (var i = 0; i < 3; i++) tokens.getMetadata(i)], [8, 9, 0]);
+      expect(() => tokens.getMetadata(-1), throwsRangeError);
+    });
+
     test('convertToEndOffset', () {
       final tokens = Uint32List.fromList([0, 1, 4, 2, 6, 3]);
       LineTokens.convertToEndOffset(tokens, 9);

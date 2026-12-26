@@ -250,6 +250,13 @@ void main() {
       subscription.dispose();
     });
 
+    test('go with the model, also when somebody keeps it', () {
+      final model = create('a\nb')..tokenization.forceTokenization(2);
+      expect(model.tokenization.hasTokens, isTrue);
+      model.dispose();
+      expect(model.tokenization.hasTokens, isFalse);
+    });
+
     test('refuse a line that is not there', () {
       final tokens = create('a').tokenization;
       for (final ask in <void Function(int)>[
