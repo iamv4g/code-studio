@@ -25,6 +25,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **An iteration with `sync*` is slow on both.** An iterator class of its own for `LiveMap` took the row "map with 2" from 132 to 69 ns on the VM and from 139 to 99 ns on the web.
 - **A view of a typed list is slow to make on the web.** To write and read a text change made six of them, and took 571 ns; with fewer it takes 339 ns.
 - **A number from 2^31 on is an object on the web,** also in a field. A `Length` from line 32 on is one. The tokenizer of the brackets added up the offset of each token; now it is only made where someone asks for it. Together with a record for each line that was read, which went away too, this took 20% of the time to open 100000 lines.
+- **A result of numbers from 2^31 on can stay a floating-point number, also when it is 1.** A difference and `%` do that, `&` and `~/` do not. The first one that comes into a field makes V8 keep this field as an object of 16 bytes in every object of the class from then on. One such column did it for all ranges, see "Memory". `%IsSmi` in Node with `--allow-natives-syntax` tells the two apart, and `--trace-generalization` names the line that changed a field.
 - **A small typed list is costly on the web too.** The tokens of a line without tokens are such a list with two numbers. Lines of the same length now share it. In V8 each one takes 200 bytes beside its numbers, 104 for the list and 96 for the buffer that always comes with it. So many small ones belong into a large one, see `TokenBlocks` in [tokens.md](tokens.md).
 - **A closure costs where it is not reached,** if it holds a variable of the function around it: the VM makes room for it at the start. In a function that runs for each token, the part with the closure goes into a function of its own.
 - **V8 counts the memory behind a dead typed array only with the next collection** as free. Collect twice before you read `external`.
@@ -103,20 +104,20 @@ On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
 
 | | Upstream, Node | Port, VM | Port, web | VM | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 files of 1 line: all lines have tokens | 2.41 | 1.17 | 1.79 | 0.49 | 0.74 |
-| 100 files of 1 line: after typing | 3.95 | 2.57 | 3.75 | 0.65 | 0.95 |
-| 10 files of 100 lines: all lines have tokens | 1.11 | 0.57 | 0.89 | 0.51 | 0.80 |
-| 10 files of 100 lines: after typing | 1.99 | 1.18 | 1.69 | 0.59 | 0.85 |
-| 1000 lines: all lines have tokens | 0.59 | 0.34 | 0.49 | 0.58 | 0.83 |
-| 1000 lines: after typing | 1.09 | 0.94 | 1.04 | 0.86 | 0.95 |
-| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 19.7 | 23.2 | 0.72 | 0.85 |
-| 100000 lines, 3 MB: all lines have tokens | 44.9 | 29.5 | 35.1 | 0.66 | 0.78 |
-| 100000 lines, 3 MB: decorations | 47.9 | 32.7 | 39.1 | 0.68 | 0.82 |
-| 100000 lines, 3 MB: after typing | 49.5 | 34.3 | 40.2 | 0.69 | 0.81 |
-| 100000 lines with Vietnamese: all lines have tokens | 47.6 | 32.2 | 37.8 | 0.68 | 0.79 |
-| 250000 lines, 10 MB: opened, with the start shown | 11.0 | 11.0 | 11.1 | 1.00 | 1.01 |
+| 100 files of 1 line: all lines have tokens | 2.41 | 1.20 | 1.79 | 0.50 | 0.74 |
+| 100 files of 1 line: after typing | 4.04 | 2.59 | 3.71 | 0.64 | 0.92 |
+| 10 files of 100 lines: all lines have tokens | 1.13 | 0.59 | 0.89 | 0.52 | 0.79 |
+| 10 files of 100 lines: after typing | 2.04 | 1.18 | 1.65 | 0.58 | 0.81 |
+| 1000 lines: all lines have tokens | 0.57 | 0.33 | 0.47 | 0.58 | 0.82 |
+| 1000 lines: after typing | 1.06 | 0.94 | 1.03 | 0.88 | 0.97 |
+| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 19.7 | 22.9 | 0.72 | 0.84 |
+| 100000 lines, 3 MB: all lines have tokens | 44.9 | 29.5 | 34.8 | 0.66 | 0.77 |
+| 100000 lines, 3 MB: decorations | 47.9 | 32.6 | 37.7 | 0.68 | 0.79 |
+| 100000 lines, 3 MB: after typing | 49.5 | 34.0 | 39.9 | 0.69 | 0.81 |
+| 100000 lines with Vietnamese: all lines have tokens | 48.1 | 32.2 | 37.5 | 0.67 | 0.78 |
+| 250000 lines, 10 MB: opened, with the start shown | 11.0 | 11.0 | 11.2 | 0.99 | 1.01 |
 | 250000 lines, 10 MB: all lines have tokens | 54.6 | 34.6 | 34.8 | 0.63 | 0.64 |
-| 250000 lines, 10 MB: after typing | 57.8 | 39.1 | 39.8 | 0.68 | 0.69 |
+| 250000 lines, 10 MB: after typing | 57.7 | 38.8 | 39.7 | 0.67 | 0.69 |
 
 **Why the port took more on the web until then.** With all tokens it took 54.9 MB for 100000 lines, 1.22 times as much as upstream, and 83.1 MB for the file of 10 MB, 1.52 times. Each line had a `Uint32List` with its tokens. V8 takes 104 bytes for such a list and 96 for the buffer behind it, also when the numbers need less than that; upstream keeps only the buffer. Now the tokens of all lines are in blocks, see [tokens.md](tokens.md). The tokens alone of 100000 lines, in MB, counted in snapshots of the heap and with the brackets left out:
 
@@ -127,6 +128,14 @@ On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
 | blocks for all lines | 17.7 | 9.9 | 10.1 |
 
 The brackets alone take 23.9 MB in upstream, 16.4 on the VM and 19.6 on the web.
+
+**A decoration** takes 293 bytes on the web, 514 before, and 303 on the VM, 314 before. Upstream takes 292 or 366: V8 keeps five numbers of a node as objects of their own in some runs, and in others none. For 10000 of them these were three things, each counted in a snapshot of the heap:
+
+- *The numbers, 1.1 MB.* `Length.columnCount` was a difference of two numbers from 2^31 on, see "What is known of the platforms". Its result made V8 keep two fields of each `Range` as objects, and from them three of each node of the interval tree.
+- *The fields of the node, 0.5 MB.* An object of a class of Dart has room for 10 fields in V8, whatever their order. The node had 21, and 11 were in a second object of 112 bytes. Now it has 16, and that object takes 64: what the options of the decoration say is read there.
+- *The map of the ids, 0.6 MB.* `HashMap` in place of `LinkedHashMap`, which has an entry of 56 bytes for each key. On the VM it is the other way round, 22 bytes more, less than the node saves.
+
+24 bytes are left in the second object of the node. Color and flags in the bits of one number, as upstream has them, would save no more here, and to replace all decorations took 4 to 7% longer on the VM.
 
 Other shapes of files, the tokens and what comes with them, in KB, before and after the blocks:
 
@@ -701,6 +710,20 @@ Before, each line asked three times whether the text is short enough for a tree,
 | 30000 decorations: type and delete a character | 405.4 | 286.1 | 264.0 | 0.71 | 0.65 |
 | 30000 decorations: search 1000 characters | 844.3 | 506.4 | 426.5 | 0.60 | 0.51 |
 | 30000 decorations: get all | 10.9 | 11.9 | 8.0 | 1.09 | 0.73 |
+
+**With less memory for each decoration,** see "Memory", on 2026-12-26 on another Mac, an M1, so not to compare with the table above. 7 runs before and after in turn, the last row 21, in times of upstream:
+
+| | AOT, before | AOT, now | Web, before | Web, now |
+|---|---:|---:|---:|---:|
+| 30000 decorations: insert, resolve and delete | 1.13 | 1.12 | 1.19 | 1.17 |
+| 30000 decorations: type and delete a character | 0.71 | 0.71 | 0.60 | 0.62 |
+| 30000 decorations: search 1000 characters | 0.68 | 0.67 | 0.57 | 0.56 |
+| 30000 decorations: search with filters | 0.65 | 0.65 | 0.58 | 0.58 |
+| 10000 lines: replace all decorations | 0.53 | 0.53 | 0.40 | 0.38 |
+| 10000 lines: type among 1000 decorations and read 50 lines | 0.70 | 0.69 | 0.54 | 0.52 |
+| 10000 lines: type among all decorations and read 50 lines | 0.68 | 0.68 | 0.53 | 0.52 |
+
+To type in the tree alone takes 4% longer on the web, 5 ns for each edit: a node near the edit has to go to its options. With 100 decorations it is the same.
 
 **Many decorations in one pass.** Since 2026-12-26 `deltaDecorations` changes the trees at the end and in one pass, when at least 100 decorations go and come and at least 3 for each one that stays, see [model.md](model.md). One that is replaced counts twice. "Find a text and mark the matches" of `user_actions`, 3 runs on 2026-12-26, load 5 to 9, before and after in turn, as times of upstream:
 
