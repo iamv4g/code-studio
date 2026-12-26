@@ -297,6 +297,31 @@ void main() {
     }
   });
 
+  test('draws a character alone where it stands in a line', () async {
+    final line = typeset(inputOf('gH'));
+    final baseline = typesetter.baselineIn(30);
+    final expected = await draw(
+      24,
+      (canvas) => line.paint(canvas, Offset(0, baseline), from: 0, to: 24),
+    );
+    expect(expected.any((color) => color != 0), isTrue);
+    expect(
+      await draw(24, (canvas) {
+        for (final (i, text) in ['g', 'H'].indexed) {
+          typesetter.paintAlone(
+            canvas,
+            Offset(i * 12, 0),
+            text,
+            classNames: 'mtk2',
+            color: _kWhite,
+            lineHeight: 30,
+          );
+        }
+      }),
+      expected,
+    );
+  });
+
   test('gives each part its color', () async {
     // The white space takes the color of what is beside it.
     final line = typeset(

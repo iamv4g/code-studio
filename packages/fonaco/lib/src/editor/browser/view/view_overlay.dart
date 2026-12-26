@@ -85,21 +85,6 @@ abstract class ViewOverlay(super.context) extends ViewPart {
     }
   }
 
-  /// The nearest box whose edges are whole pixels of the screen, so that nothing
-  /// is seen between two that touch each other.
-  @protected
-  Rect snap(Rect box) {
-    final FontInfo(:pixelRatio) = context.configuration.options.get(.fontInfo);
-    double snapped(double value) =>
-        (value * pixelRatio).roundToDouble() / pixelRatio;
-    return Rect.fromLTRB(
-      snapped(box.left),
-      snapped(box.top),
-      snapped(box.right),
-      snapped(box.bottom),
-    );
-  }
-
   /// Paints what it has for the line at [lineNumber], which takes the room of
   /// [box].
   @protected

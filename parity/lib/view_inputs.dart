@@ -34,7 +34,22 @@ String _line(Rng rng) {
   return '$result';
 }
 
-Map<String, Object?> _options(Rng rng) => {
+/// Without [hasCursorText] no cursor shows the character under it, which would be
+/// seen in its color.
+Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
+  if (rng.below(2) == 0)
+    'cursorStyle': _oneOf(rng, [
+      ...['line', 'line-thin', 'block-outline', 'underline', 'underline-thin'],
+      if (hasCursorText) ...['block', 'block'],
+    ]),
+  if (rng.below(3) == 0)
+    'cursorWidth': _oneOf(rng, [
+      0,
+      1,
+      2,
+      if (hasCursorText) ...[3, 7, 100],
+    ]),
+  if (rng.below(3) == 0) 'cursorHeight': _oneOf(rng, const [0, 1, 9, 100]),
   if (rng.below(3) == 0)
     'wordWrap': _oneOf(rng, const ['off', 'on', 'wordWrapColumn', 'bounded']),
   if (rng.below(4) == 0) 'wordWrapColumn': 10 + rng.below(80),
@@ -84,7 +99,22 @@ Map<String, Object?> _options(Rng rng) => {
 };
 
 /// Colors that nothing shines through, each far from the others.
-Map<String, String> _colors(Rng rng) => {
+///
+/// With [hasCursorText] a character has the color of the cursor over it, so that
+/// it is not seen.
+Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
+  for (final (name, color) in const [
+    ('editorCursor', '#ff00ff'),
+    ('editorMultiCursor.primary', '#800000'),
+    ('editorMultiCursor.secondary', '#008000'),
+  ])
+    if (hasCursorText || rng.below(2) == 0) ...{
+      '$name.foreground': color,
+      if (hasCursorText)
+        '$name.background': color
+      else if (rng.below(2) == 0)
+        '$name.background': '#808000',
+    },
   'editor.selectionBackground': '#0000ff',
   'editor.inactiveSelectionBackground': '#00ffff',
   if (rng.below(2) == 0) 'editor.lineHighlightBackground': '#ff0000',
@@ -168,14 +198,19 @@ Map<String, Object?> createViewInput(Rng rng) {
     ];
   }
 
+  final hasCursorText = rng.below(2) == 0;
   final options = {
     'fontFamily': 'JetBrains Mono',
     'fontSize': _oneOf(rng, _fontSizes),
     // 0 takes that of the font.
     'lineHeight': rng.below(2) == 0 ? 0 : 26 + rng.below(8),
-    ..._options(rng),
+    // Blinking is a matter of time.
+    'cursorBlinking': 'solid',
+    ..._options(rng, hasCursorText: hasCursorText),
   };
-  final steps = <Map<String, Object?>>[];
+  final steps = <Map<String, Object?>>[
+    if (rng.below(3) > 0) {'focus': true},
+  ];
   var isEdited = false;
 
   /// Puts [text] between two places of [lines].
@@ -192,11 +227,16 @@ Map<String, Object?> createViewInput(Rng rng) {
   }
 
   List<int> selection() {
-    final [line, column] = place();
-    final [startLine, startColumn, endLine, endColumn] = switch (rng.below(4)) {
-      0 => [line, column, line, column],
+    // Half of them near the top, where most of a view is.
+    final [line, column] = rng.below(2) == 0
+        ? place()
+        : [1 + rng.below(math.min(lines.length, 12)), 1 + rng.below(30)];
+    if (rng.below(3) == 0) {
+      return [line, column, line, column];
+    }
+    final [startLine, startColumn, endLine, endColumn] = switch (rng.below(3)) {
       // Mostly of a few lines, so that both ends are in view
-      1 => [...place(), line, column],
+      0 => [...place(), line, column],
       _ => [
         line,
         column,
@@ -217,7 +257,7 @@ Map<String, Object?> createViewInput(Rng rng) {
       0 => {'scrollTop': rng.below(lines.length * 24 + 50)},
       1 => {'scrollLeft': rng.below(1200)},
       2 => {'reveal': place()},
-      3 => {'options': _options(rng)},
+      3 => {'options': _options(rng, hasCursorText: hasCursorText)},
       4 || 5 => {
         'select': [
           for (var n = _oneOf(rng, const [1, 1, 2, 5]); n > 0; n--) selection(),
@@ -249,7 +289,7 @@ Map<String, Object?> createViewInput(Rng rng) {
     'width': 200 + rng.below(700),
     'height': 100 + rng.below(500),
     'theme': _oneOf(rng, const ['vs', 'vs-dark', 'hc-black', 'hc-light']),
-    'colors': _colors(rng),
+    'colors': _colors(rng, hasCursorText: hasCursorText),
     'options': options,
     'steps': steps,
     'places': [for (var i = 0; i < 40; i++) place()],

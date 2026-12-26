@@ -16,6 +16,7 @@ import 'view_parts/editor_scrollbar/editor_scrollbar.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
 import 'view_parts/selections/selections.dart';
+import 'view_parts/view_cursors/view_cursors.dart';
 import 'view_parts/view_lines/line_text.dart';
 import 'view_parts/view_lines/view_lines.dart';
 
@@ -75,10 +76,15 @@ class EditorView(
   // wrapped lines behind these.
   late final List<ViewOverlay> _backgroundParts;
   late final List<ViewPart> _scrollParts;
-  late final List<ViewPart> _parts = [..._backgroundParts, ..._scrollParts];
+  late final ViewCursors _cursors;
+  late final List<ViewPart> _parts = [
+    ..._backgroundParts,
+    _cursors,
+    ..._scrollParts,
+  ];
 
   /// Where each line in view begins and how high it is, for which the parts behind
-  /// the text were prepared.
+  /// the text and the cursors were prepared.
   List<(int, int, int)> _linePlaces = const [];
 
   /// The parts that could not be prepared, and so are not painted.
@@ -89,6 +95,12 @@ class EditorView(
   late final EditorLayer backgroundLayer = EditorLayer(_paintBackground);
   late final EditorLayer textLayer = EditorLayer(_paintText);
 
+  /// The cursors, which blink without anything else changing.
+  late final EditorLayer cursorLayer = EditorLayer(
+    (canvas, size) =>
+        _clipToContent(canvas, () => _paintParts([_cursors], canvas, size)),
+  );
+
   /// What lies above all, and is painted more often than it changes the text.
   late final EditorLayer scrollLayer = EditorLayer(
     (canvas, size) => _paintParts(_scrollParts, canvas, size),
@@ -98,6 +110,7 @@ class EditorView(
   late final List<EditorLayer> layers = [
     backgroundLayer,
     textLayer,
+    cursorLayer,
     scrollLayer,
   ];
 
@@ -113,6 +126,7 @@ class EditorView(
   set isShown(bool value) {
     _isShown = value;
     scrollbar.isShown = value;
+    _cursors.isShown = value;
     if (!value) {
       wheel.stop();
     }
@@ -126,6 +140,12 @@ class EditorView(
       CurrentLineHighlight(_context),
       SelectionsOverlay(_context),
     ];
+    _cursors = ViewCursors(
+      _context,
+      scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
+      now: _now,
+      onNeedsPaint: cursorLayer.needsPaint,
+    );
     scrollbar = EditorScrollbar(
       _context,
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
@@ -175,7 +195,7 @@ class EditorView(
   void _onFontsChanged() {
     _lines.onFontsChanged();
     // They ask the lines where the characters are.
-    for (final part in _backgroundParts) {
+    for (final part in [..._backgroundParts, _cursors]) {
       part.forceShouldRender();
     }
     onNeedsRender?.call();
@@ -245,7 +265,9 @@ class EditorView(
     ];
     if (!listEquals(linePlaces, _linePlaces)) {
       _linePlaces = linePlaces;
-      for (final part in _backgroundParts) {
+      // The lines may have scrolled while they were prepared, and the parts were
+      // prepared for those that were in view before.
+      for (final part in [..._backgroundParts, _cursors]) {
         part.forceShouldRender();
       }
     }
@@ -253,6 +275,10 @@ class EditorView(
     // The lines may have scrolled, so that it concerns more parts now.
     if (_prepareParts(_backgroundParts, context)) {
       backgroundLayer.needsPaint();
+    }
+    _prepareParts([_cursors], context);
+    if (_failedParts.contains(_cursors)) {
+      cursorLayer.needsPaint();
     }
     if (_prepareParts(_scrollParts, context)) {
       scrollLayer.needsPaint();
@@ -301,6 +327,11 @@ class EditorView(
         case final background?) {
       canvas.drawRect(Offset.zero & size, Paint()..color = background);
     }
+    _clipToContent(canvas, () => _paintParts(_backgroundParts, canvas, size));
+  }
+
+  /// Leaves out what [paint] paints beside the text.
+  void _clipToContent(Canvas canvas, void Function() paint) {
     final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _context
         .configuration
         .options
@@ -315,7 +346,7 @@ class EditorView(
           height.toDouble(),
         ),
       );
-    _paintParts(_backgroundParts, canvas, size);
+    paint();
     canvas.restore();
   }
 

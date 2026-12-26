@@ -9,6 +9,7 @@ import '../../../platform/accessibility/common/accessibility.dart';
 import '../../browser/config/migrate_options.dart';
 import '../core/word_character_classifier.dart';
 import '../core/word_helper.dart';
+import '../input_mode.dart';
 import 'editor_layout_info.dart';
 import 'font_info.dart';
 
@@ -124,6 +125,47 @@ enum CursorSurroundingLinesStyle {
   /// Not when the mouse has moved it. In the settings this is `default`.
   exceptMouse,
   all,
+}
+
+/// How the cursor is animated while the editor has the focus.
+enum CursorBlinking {
+  /// It is there and gone in turns.
+  blink,
+  smooth,
+  phase,
+
+  /// It gets lower and higher in turns.
+  expand,
+
+  /// Not at all.
+  solid,
+}
+
+/// When the cursor glides to where it goes.
+enum CursorSmoothCaretAnimation {
+  off,
+
+  /// Only when the user moves it.
+  explicit,
+  on,
+}
+
+/// The shape of the cursor.
+enum CursorStyle(
+  /// What it is called in the settings.
+  final String id,
+) {
+  /// A vertical line between two characters.
+  line('line'),
+
+  /// A box over a character.
+  block('block'),
+
+  /// A line under a character.
+  underline('underline'),
+  lineThin('line-thin'),
+  blockOutline('block-outline'),
+  underlineThin('underline-thin'),
 }
 
 /// How the signs for white space are drawn.
@@ -801,6 +843,9 @@ class const EnvironmentalOptions({
   /// Whether the Tab key moves the focus, in all editors.
   final bool tabFocusMode = false,
 
+  /// Whether typed text replaces what is there, in all editors.
+  final InputMode inputMode = .insert,
+
   /// Kept from one computation to the next, or null to compute anew.
   final ComputeOptionsMemory? memory,
 });
@@ -894,6 +939,19 @@ enum EditorOption<T> {
   stickyTabStops<bool>(_BoolOption(false)),
   copyWithSyntaxHighlighting<bool>(_BoolOption(true)),
 
+  cursorBlinking<CursorBlinking>(_EnumOption(.blink, CursorBlinking.values)),
+
+  /// The height of a cursor that is a line, in logical pixels, at most that of
+  /// the line of the text. 0 for all of it.
+  cursorHeight<int>(_IntOption(0, minimum: 0, maximum: kMaxSafeSmallInteger)),
+  cursorSmoothCaretAnimation<CursorSmoothCaretAnimation>(
+    _EnumOption(.off, CursorSmoothCaretAnimation.values),
+  ),
+
+  /// Takes the place of [cursorStyle] while typed text replaces what is there.
+  overtypeCursorStyle<CursorStyle>(_CursorStyleOption(.block)),
+  cursorStyle<CursorStyle>(_EffectiveCursorStyleOption()),
+
   /// How many lines stay visible above and below the cursor, below at least one.
   cursorSurroundingLines<int>(
     _IntOption(0, minimum: 0, maximum: kMaxSafeSmallInteger),
@@ -901,6 +959,10 @@ enum EditorOption<T> {
   cursorSurroundingLinesStyle<CursorSurroundingLinesStyle>(
     _EnumOption(.exceptMouse, CursorSurroundingLinesStyle.values),
   ),
+
+  /// The width of a cursor that is a line, in logical pixels, at most that of a
+  /// character. 0 for the usual one.
+  cursorWidth<int>(_IntOption(0, minimum: 0, maximum: kMaxSafeSmallInteger)),
 
   /// Whether the places of characters are measured also in a font in which all
   /// are as wide.
@@ -1277,6 +1339,29 @@ class const _EnumOption<T extends Enum>(
   };
 }
 
+class const _CursorStyleOption(super.defaultValue)
+    extends _OptionDefinition<CursorStyle> {
+  @override
+  CursorStyle validate(Object? input) => switch (input) {
+    final CursorStyle value => value,
+    final String id =>
+      CursorStyle.values.firstWhereOrNull((value) => value.id == id) ??
+          defaultValue,
+    _ => defaultValue,
+  };
+}
+
+class const _EffectiveCursorStyleOption() extends _CursorStyleOption {
+  this : super(.line);
+
+  @override
+  CursorStyle compute(
+    EnvironmentalOptions env,
+    ComputedEditorOptions options,
+    CursorStyle value,
+  ) => env.inputMode == .overtype ? options.get(.overtypeCursorStyle) : value;
+}
+
 class const _AccessibilitySupportOption()
     extends _OptionDefinition<AccessibilitySupport> {
   this : super(.unknown);
@@ -1616,8 +1701,14 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorStickyScrollOptions? stickyScroll,
     bool? stickyTabStops,
     bool? copyWithSyntaxHighlighting,
+    CursorBlinking? cursorBlinking,
+    int? cursorHeight,
+    CursorSmoothCaretAnimation? cursorSmoothCaretAnimation,
+    CursorStyle? overtypeCursorStyle,
+    CursorStyle? cursorStyle,
     int? cursorSurroundingLines,
     CursorSurroundingLinesStyle? cursorSurroundingLinesStyle,
+    int? cursorWidth,
     bool? disableMonospaceOptimizations,
     ExperimentalWhitespaceRendering? experimentalWhitespaceRendering,
     bool? renderControlCharacters,
@@ -1698,8 +1789,14 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .stickyScroll: ?stickyScroll,
          .stickyTabStops: ?stickyTabStops,
          .copyWithSyntaxHighlighting: ?copyWithSyntaxHighlighting,
+         .cursorBlinking: ?cursorBlinking,
+         .cursorHeight: ?cursorHeight,
+         .cursorSmoothCaretAnimation: ?cursorSmoothCaretAnimation,
+         .overtypeCursorStyle: ?overtypeCursorStyle,
+         .cursorStyle: ?cursorStyle,
          .cursorSurroundingLines: ?cursorSurroundingLines,
          .cursorSurroundingLinesStyle: ?cursorSurroundingLinesStyle,
+         .cursorWidth: ?cursorWidth,
          .disableMonospaceOptimizations: ?disableMonospaceOptimizations,
          .experimentalWhitespaceRendering: ?experimentalWhitespaceRendering,
          .renderControlCharacters: ?renderControlCharacters,

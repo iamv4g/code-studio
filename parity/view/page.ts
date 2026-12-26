@@ -2,6 +2,8 @@
 // of the view.
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
+import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOverlays.js';
+import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
@@ -64,6 +66,34 @@ highlights.onFocusChanged = function (event) {
 	return onFocusChanged.call(this, event);
 };
 
+// VS Code shows a cursor that is new also without the focus, until something else
+// changes. In the port none is there without the focus.
+interface Cursors { _onCursorPositionChanged(...args: unknown[]): void; _updateBlinking(): void }
+const cursors = ViewCursors.prototype as unknown as Cursors;
+const onCursorPositionChanged = cursors._onCursorPositionChanged;
+cursors._onCursorPositionChanged = function (...args) {
+	onCursorPositionChanged.apply(this, args);
+	this._updateBlinking();
+};
+
+// In high contrast a cursor has borders at its sides while something is selected.
+// They leave nothing of one that is 2 pixels wide; in the port there is always a
+// pixel between them.
+const wideEnough = document.createElement('style');
+wideEnough.textContent = '.monaco-editor.hc-black .has-selection .cursor, .monaco-editor.hc-light .has-selection .cursor { min-width: 3px; }';
+document.head.appendChild(wideEnough);
+
+// When the text scrolls while VS Code makes a frame, what is behind the lines was
+// prepared for those in view before, and is painted at others. The port prepares
+// it again, see port/notes/view.md.
+interface Overlays { _dynamicOverlays: { forceShouldRender(): void }[]; prepareRender(context: unknown): void }
+const overlays = ViewOverlays.prototype as unknown as Overlays;
+const prepareOverlays = overlays.prepareRender;
+overlays.prepareRender = function (context) {
+	this._dynamicOverlays.forEach(overlay => overlay.forceShouldRender());
+	prepareOverlays.call(this, context);
+};
+
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
 // them. Until then it scrolls by the width that the text had before. Here it
 // measures at once, so that the answer does not depend on the time.
@@ -89,6 +119,48 @@ function textOf(line: HTMLElement): string {
 	return copy.textContent!.replace(/[\s·→‌]+/g, ' ');
 }
 
+/**
+ * Where the boxes of the cursors have which color, in pixels of the screen: the
+ * rows that are not empty, those that are the same together, each with where its
+ * colors begin and end. `_cursorsOf` of view_comparison_test.dart does the same.
+ */
+function cursorsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	const shown = boxes.filter(box => box.checkVisibility({ visibilityProperty: true }));
+	const colorAt = colorsOf(shown, origin, '');
+	const scale = window.devicePixelRatio;
+	const rects = shown.map(box => box.getBoundingClientRect());
+	const columns = new Set(rects.flatMap(({ left, right }) => {
+		const [from, to] = [Math.max(left - origin.left, view.left) * scale, Math.min(right - origin.left, view.right) * scale].map(Math.round);
+		return Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
+	}));
+	const rows = new Set(rects.flatMap(({ top, bottom }) => {
+		const [from, to] = [Math.max(top - origin.top, 0) * scale, Math.min(bottom - origin.top, view.height) * scale].map(Math.round);
+		return Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
+	}));
+	const byNumber = (a: number, b: number) => a - b;
+	const sortedColumns = [...columns].sort(byNumber);
+	const result: { from: number; to: number; runs: [number, number, string][] }[] = [];
+	for (const y of [...rows].sort(byNumber)) {
+		const runs: [number, number, string][] = [];
+		for (const x of sortedColumns) {
+			const color = colorAt((x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5);
+			const last = runs.at(-1);
+			if (color && last && last[1] === x && last[2] === color) {
+				last[1] = x + 1;
+			} else if (color) {
+				runs.push([x, x + 1, color]);
+			}
+		}
+		const last = result.at(-1);
+		if (last && last.to === y && JSON.stringify(last.runs) === JSON.stringify(runs)) {
+			last.to = y + 1;
+		} else if (runs.length > 0) {
+			result.push({ from: y, to: y + 1, runs });
+		}
+	}
+	return result.map(({ from, to, runs }) => [from, to, runs]);
+}
+
 /** The color that is painted at a pixel, or null for the background of the editor. */
 type ColorAt = (x: number, y: number) => string | null;
 
@@ -105,14 +177,14 @@ function colorsOf(boxes: HTMLElement[], origin: DOMRect, editorBackground: strin
 		return {
 			left: left - origin.left, top: top - origin.top, right: right - origin.left, bottom: bottom - origin.top,
 			background: style.backgroundColor,
-			border: style.borderTopColor,
+			borders: [style.borderLeftColor, style.borderTopColor, style.borderRightColor, style.borderBottomColor],
 			widths: numbers('border-left-width', 'border-top-width', 'border-right-width', 'border-bottom-width'),
 			radii: numbers('border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'),
 		};
 	}).reverse();
 	return (pixelX, pixelY) => {
 		const [x, y] = [pixelX + 0.5, pixelY + 0.5];
-		for (const { left, top, right, bottom, background, border, widths, radii } of painted) {
+		for (const { left, top, right, bottom, background, borders, widths, radii } of painted) {
 			if (x < left || x > right || y < top || y > bottom) {
 				continue;
 			}
@@ -123,8 +195,10 @@ function colorsOf(boxes: HTMLElement[], origin: DOMRect, editorBackground: strin
 			if (isCutOff) {
 				continue;
 			}
-			if (x < left + widths[0] || y < top + widths[1] || x > right - widths[2] || y > bottom - widths[3]) {
-				return border;
+			// Those at the sides are above the others.
+			const side = [0, 2, 1, 3].find(i => [x - left, y - top, right - x, bottom - y][i] < widths[i]);
+			if (side !== undefined) {
+				return borders[side];
 			}
 			if (background !== 'rgba(0, 0, 0, 0)') {
 				return background === editorBackground ? null : background;
@@ -169,7 +243,11 @@ function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; is
 			i > 0 && !runs[i - 1].color ? [colorAt(start, y) === color, colorAt(start - 1, y) === color] : null,
 			i + 1 < runs.length && !runs[i + 1].color ? [colorAt(end - 1, y) === color, colorAt(end, y) === color] : null,
 		];
-		return [end, color, from, to, isFirst || top < 0 ? null : cornersAt(from), isLast || bottom > view.height ? null : cornersAt(to)];
+		// The middle of so narrow a piece lies in its corners.
+		const isNarrow = end - start < 6;
+		const hasTop = !isFirst && top >= 0;
+		const hasBottom = !isLast && bottom <= view.height;
+		return [end, color, hasTop || !isNarrow ? from : null, hasBottom || !isNarrow ? to : null, hasTop ? cornersAt(from) : null, hasBottom ? cornersAt(to) : null];
 	});
 }
 
@@ -210,6 +288,11 @@ async function answer(input: Input): Promise<unknown> {
 				{ top, bottom: top + height, isFirst: i === 0, isLast: i === lines.length - 1 },
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			)),
+			cursors: cursorsOf(
+				[...element.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')],
+				box,
+				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
+			),
 			places: input.places.map(([line, column]) => {
 				if (line > model.getLineCount()) {
 					return null;

@@ -125,6 +125,28 @@ class LineTypesetter({
   LineText typeset(RenderLineInput input, {required bool hasOtherFonts}) =>
       LineText._(this, input, input.render(), hasOtherFonts: hasOtherFonts);
 
+  /// Draws [text] apart from its line, in another color. [origin] is the upper
+  /// left corner of the box, which is [lineHeight] high.
+  void paintAlone(
+    Canvas canvas,
+    Offset origin,
+    String text, {
+    required String classNames,
+    required Color color,
+    required double lineHeight,
+  }) {
+    final style = _getStyle(classNames).merge(PartStyle(color: color));
+    final paragraph = _layout([_Run(text, style)], .ltr);
+    canvas.drawParagraph(
+      paragraph,
+      origin.translate(
+        -_indent,
+        baselineIn(lineHeight) - paragraph.alphabeticBaseline,
+      ),
+    );
+    paragraph.dispose();
+  }
+
   PartStyle _getStyle(String classNames) => _styles[classNames] ??= () {
     final added = classNames.split(' ').map(_styleOf).nonNulls.toList();
     return [

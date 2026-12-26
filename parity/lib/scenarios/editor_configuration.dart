@@ -1,5 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/config/migrate_options.dart';
+import 'package:donaco/src/editor/common/input_mode.dart';
 
 import '../scenario.dart';
 import 'cursor_configuration.dart';
@@ -36,6 +37,7 @@ class EditorConfigurationScenario extends Scenario {
     input as Map<String, Object?>;
     editorZoom.level = 0;
     tabFocus.isEnabled = false;
+    globalInputMode.mode = .insert;
     var width = (input['width']! as num).toDouble();
     final widths = (input['widths']! as Map<String, Object?>)
         .cast<String, num>();
@@ -84,6 +86,8 @@ class EditorConfigurationScenario extends Scenario {
             editorZoom.level = level.toDouble();
           case ['tabFocus', final bool value]:
             tabFocus.isEnabled = value;
+          case ['overtype', final bool value]:
+            globalInputMode.mode = value ? .overtype : .insert;
           case ['environment', final environment]:
             configuration.environment = _readEnvironment(environment);
           case ['longLines', final bool value]:
@@ -115,6 +119,7 @@ class EditorConfigurationScenario extends Scenario {
       fonts.dispose();
       editorZoom.level = 0;
       tabFocus.isEnabled = false;
+      globalInputMode.mode = .insert;
     }
   }
 
@@ -124,6 +129,7 @@ class EditorConfigurationScenario extends Scenario {
         // Upstream has another name for these in its code.
         switch (option) {
           .allowVariableFonts => 'effectiveAllowVariableFonts',
+          .cursorStyle => 'effectiveCursorStyle',
           .fullwidthCharacterWidth => 'effectiveFullwidthCharacterWidth',
           .unicodeHighlight => 'unicodeHighlighting',
           _ => option.name,
@@ -210,7 +216,7 @@ Map<String, Object?> _environment(Rng rng) => {
   'clipboard': rng.below(3) > 0,
 };
 
-List<Object?> _call(Rng rng) => switch (rng.below(12)) {
+List<Object?> _call(Rng rng) => switch (rng.below(13)) {
   0 => ['zoom', rng.below(70) / 2 - 10],
   1 => ['tabFocus', rng.below(2) == 0],
   2 => ['environment', _environment(rng)],
@@ -223,6 +229,7 @@ List<Object?> _call(Rng rng) => switch (rng.below(12)) {
   6 => ['reserved', rng.below(4) * 10],
   7 => ['lanes', 1 + rng.below(3)],
   8 => ['fonts', _width(rng)],
+  9 => ['overtype', rng.below(2) == 0],
   _ => ['update', _settings(rng, 1)],
 };
 
@@ -298,6 +305,20 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'tabFocusMode': boolean,
     'disableMonospaceOptimizations': boolean,
     'renderControlCharacters': boolean,
+    // `visible` is of an earlier version.
+    'cursorBlinking': () => _oneOf(rng, [
+      ...['blink', 'smooth', 'phase', 'expand', 'solid'],
+      ...['visible', 'hidden'],
+    ]),
+    'cursorHeight': () => _oneOf(rng, [0, 7, -1]),
+    'cursorSmoothCaretAnimation': () =>
+        _oneOf(rng, ['off', 'explicit', 'on', true, false]),
+    for (final name in const ['cursorStyle', 'overtypeCursorStyle'])
+      name: () => _oneOf(rng, [
+        for (final style in CursorStyle.values) style.id,
+        'lineThin',
+      ]),
+    'cursorWidth': () => _oneOf(rng, [0, 3, -1]),
     'renderLineHighlight': () =>
         _oneOf(rng, ['none', 'gutter', 'line', 'all', 'x']),
     'renderLineHighlightOnlyWhenFocus': boolean,
@@ -330,7 +351,6 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'autoClosingBrackets': boolean,
     'autoSurround': () => 'quotes',
     'autoIndent': boolean,
-    'cursorBlinking': () => _oneOf(rng, ['visible', 'blink']),
     'renderIndentGuides': boolean,
     'highlightActiveIndentGuide': boolean,
     'experimental': () => {

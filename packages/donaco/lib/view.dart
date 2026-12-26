@@ -10,7 +10,8 @@ export 'src/base/browser/ui/scrollbar/scrollbar_visibility.dart';
 export 'src/base/common/char_code.dart';
 export 'src/base/common/scrollable.dart'
     show ScrollEvent, ScrollState, Scrollable;
-export 'src/base/common/strings.dart' show isFullWidthCharacter;
+export 'src/base/common/strings.dart'
+    show getCharContainingOffset, isFullWidthCharacter;
 export 'src/editor/browser/editor_extensions.dart';
 export 'src/editor/browser/view/view_controller.dart';
 export 'src/editor/browser/view/view_layer.dart';

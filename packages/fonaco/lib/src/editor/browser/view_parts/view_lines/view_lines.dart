@@ -162,7 +162,7 @@ class ViewLines(
   /// time.
   void prepare(ViewportData viewport) {
     _viewport = viewport;
-    final typesetter = _typesetter ??= _createTypesetter();
+    final typesetter = this.typesetter;
     final ViewportData(:startLineNumber, :endLineNumber) = viewport;
     _lines.show(startLineNumber, endLineNumber);
     _hasFailed = false;
@@ -242,6 +242,9 @@ class ViewLines(
       );
     }
   }
+
+  /// What draws the characters. Another one after a change of how they look.
+  LineTypesetter get typesetter => _typesetter ??= _createTypesetter();
 
   LineTypesetter _createTypesetter() {
     final styles = TokenStyles(
