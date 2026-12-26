@@ -89,6 +89,10 @@ double? computeScrollTopToReveal(
 /// Where the view has to scroll sideways to show the characters of [event],
 /// which are in [boxes], and how far to the right that reaches. It is null if
 /// they do not fit into it.
+///
+/// Give no boxes when one of the ranges has several lines or its line is not in
+/// view. The text has to be made as wide as the result says before the view
+/// scrolls, unless one of the lines goes from right to left.
 ({int scrollLeft, int right})? computeScrollLeftToReveal(
   ViewRevealEvent event,
   List<({int left, int right})> boxes,

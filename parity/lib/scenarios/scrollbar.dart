@@ -56,8 +56,8 @@ class ScrollbarScenario extends Scenario {
           }(),
       ],
       'view': [...side(), ...side()],
-      'sensitivity': const [1, 1, 2, 0.5, -1, 0.3][rng.below(6)],
-      'fastSensitivity': const [5, 5, 0.5, 2.5][rng.below(4)],
+      'sensitivity': const [1, 1, 2, 0.5, -1, 0.3, 1.5, 1.1, 0.7][rng.below(9)],
+      'fastSensitivity': const [5, 5, 0.5, 2.5, 1.1][rng.below(5)],
       'predominantAxis': rng.below(3) > 0,
     };
   }

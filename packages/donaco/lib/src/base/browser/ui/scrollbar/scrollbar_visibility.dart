@@ -1,6 +1,7 @@
 import '../../../common/scrollable.dart';
 
-/// How long a scrollbar takes to come and to go, in milliseconds.
+/// How long a scrollbar takes to come and to go, in milliseconds. One that turns
+/// round on the way takes as much less.
 const _kFadeInTime = 100;
 const _kFadeOutTime = 800;
 
@@ -13,7 +14,7 @@ class ScrollbarVisibilityController(var ScrollbarVisibility _visibility) {
   /// The opacity when the last change began, and how that goes on.
   double _from = 0;
   int _start = 0;
-  int _duration = 0;
+  double _duration = 0;
 
   /// Whether the scrollbar is there for the mouse. One that goes is not.
   bool get isVisible => _isVisible;
@@ -40,12 +41,13 @@ class ScrollbarVisibilityController(var ScrollbarVisibility _visibility) {
     if (isVisible != _isVisible) {
       _from = opacityAt(now);
       _start = now;
-      _duration = isVisible ? _kFadeInTime : _kFadeOutTime;
+      _duration = switch (isVisible) {
+        true => _kFadeInTime * (1 - _from),
+        // Without anything to scroll it goes at once.
+        false when !_isNeeded => 0,
+        false => _kFadeOutTime * _from,
+      };
       _isVisible = isVisible;
-    }
-    if (!_isNeeded) {
-      // Without anything to scroll it goes at once.
-      _duration = 0;
     }
   }
 

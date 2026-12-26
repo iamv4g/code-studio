@@ -90,6 +90,10 @@ class MouseWheelClassifier() {
   bool turnsSideways = false,
   bool isFast = false,
 }) {
+  // In the order of upstream, on which the last digit depends and so the pixel.
+  final sensitivity = options.get(.mouseWheelScrollSensitivity);
+  deltaX *= sensitivity;
+  deltaY *= sensitivity;
   if (options.get(.scrollPredominantAxis)) {
     if (deltaY.abs() >= deltaX.abs()) {
       deltaX = 0;
@@ -100,13 +104,16 @@ class MouseWheelClassifier() {
   if (turnsSideways && deltaX == 0) {
     (deltaX, deltaY) = (deltaY, 0);
   }
-  final sensitivity =
-      _kScrollWheelSensitivity *
-      options.get(.mouseWheelScrollSensitivity) *
-      (isFast ? options.get(.fastScrollSensitivity) : 1);
+  if (isFast) {
+    final fastSensitivity = options.get(.fastScrollSensitivity);
+    deltaX *= fastSensitivity;
+    deltaY *= fastSensitivity;
+  }
   final target = state.withScrollPosition(
-    scrollLeft: state.scrollLeft + _awayFromZero(deltaX * sensitivity),
-    scrollTop: state.scrollTop + _awayFromZero(deltaY * sensitivity),
+    scrollLeft:
+        state.scrollLeft + _awayFromZero(deltaX * _kScrollWheelSensitivity),
+    scrollTop:
+        state.scrollTop + _awayFromZero(deltaY * _kScrollWheelSensitivity),
   );
   final scrollLeft = target.scrollLeft == state.scrollLeft
       ? null

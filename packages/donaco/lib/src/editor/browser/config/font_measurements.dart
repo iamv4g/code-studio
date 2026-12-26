@@ -15,8 +15,9 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
     extends Disposable {
   final Map<BareFontInfo, FontInfo> _cache = {};
 
-  /// The last readings that looked wrong.
-  final Map<BareFontInfo, FontInfo> _doubtful = {};
+  /// The last readings that looked wrong, and how often each came one after the
+  /// other.
+  final Map<BareFontInfo, ({FontInfo reading, int count})> _doubtful = {};
   bool _hasRestored = false;
   bool _hasMeasured = false;
 
@@ -87,11 +88,14 @@ class FontMeasurements(final CharWidthReader _readCharWidths)
     if (narrowest > 2) {
       return measured;
     }
-    if (measured == last) {
-      // The font is so small. Otherwise it would be measured for ever.
-      return narrowest > 0 ? measured : measured.untrusted(minimumWidth: 5);
+    final count = measured == last?.reading ? last!.count + 1 : 1;
+    if (narrowest > 0 && count == 3) {
+      // The font is so small. Otherwise it would be measured for ever. The
+      // second reading can come soon after the first, by the timer of another
+      // font, and the third comes five seconds after that.
+      return measured;
     }
-    _doubtful[font] = measured;
+    _doubtful[font] = (reading: measured, count: count);
     _scheduleEviction();
     return measured.untrusted(minimumWidth: 5);
   }

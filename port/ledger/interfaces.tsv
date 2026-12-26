@@ -561,9 +561,11 @@ src/vs/editor/common/languages.ts	DocumentDropEdit	value	DocumentDropEdit	Only d
 src/vs/editor/common/languages.ts	DocumentDropEditsSession	value	DocumentDropEditsSession	A value with a dispose that does nothing. A provider that has something to free extends it.
 src/vs/editor/common/languages.ts	DocumentDropEditProvider	contract	IDocumentDropEditProvider	All providers are contracts, as upstream has them for extensions. What is optional is in DocumentDropEditProviderDefaults. No file in scope reads providedDropEditKinds or resolveDocumentDropEdit. dropIntoEditorController.ts writes id into its edits, and nobody reads it there.
 src/vs/editor/browser/view/viewLayer.ts	IVisibleLine	contract	IVisibleLine	Without the methods that write HTML and move the element of a line.
-src/vs/editor/browser/view/viewLayer.ts	ILine	omitted		IVisibleLine has its two members. Upstream has a type of its own for the lines of the minimap, which are no elements of a page; here no line is one.
+src/vs/editor/browser/view/viewLayer.ts	ILine	omitted		Its two members are one in IVisibleLine, invalidate. Upstream has a type of its own for the lines of the minimap, which are no elements of a page; here no line is one.
 src/vs/editor/browser/view/viewLayer.ts	ILineFactory	omitted		Has one method. VisibleLines takes a function.
 src/vs/editor/browser/view/viewLayer.ts	IRendererContext	omitted		What ViewLayerRenderer keeps while it changes the elements of a page. The port draws.
+src/vs/editor/browser/viewParts/viewLines/viewLines.ts	IEditorViewLineWidthProvider	omitted		Only for the GPU renderers, which are skipped.
+src/vs/editor/browser/viewParts/viewLines/viewLines.ts	IViewLinesTextRenderer	omitted		Only for the GPU renderers, which are skipped.
 src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	ISimplifiedPointerEvent	omitted		What a click on a scrollbar needs of the event of a page. EditorScrollbar takes only the place.
 src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	ScrollbarHost	omitted		What a scrollbar tells the element around it. EditorScrollbar has both scrollbars itself.
 src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	AbstractScrollbarOptions	omitted		The parameters of one constructor.

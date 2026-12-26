@@ -142,10 +142,19 @@ void main() {
         ..update(100, isWanted: false)
         ..update(500, isWanted: true)
         // This changes nothing.
-        ..update(550, isWanted: true);
+        ..update(525, isWanted: true);
       expect(scrollbar.opacityAt(500), 0.5);
-      expect(scrollbar.opacityAt(550), 0.75);
-      expect(scrollbar.opacityAt(600), 1);
+      // Half of the way takes half of the time, as in a browser.
+      expect(scrollbar.opacityAt(525), 0.75);
+      expect(scrollbar.isFadingAt(549), isTrue);
+      expect(scrollbar.isFadingAt(550), isFalse);
+
+      scrollbar
+        ..update(1000, isWanted: false)
+        ..update(1200, isWanted: true)
+        ..update(1210, isWanted: false);
+      expect(scrollbar.opacityAt(1210), closeTo(0.85, 1e-9));
+      expect(scrollbar.opacityAt(1290), closeTo(0.75, 1e-9));
     });
 
     test('goes at once if it is not needed', () {
@@ -159,12 +168,13 @@ void main() {
       expect(scrollbar.opacityAt(200), 0);
       expect(scrollbar.isFadingAt(200), isFalse);
 
-      // Also while it goes slowly.
+      // One that goes already goes on.
       scrollbar
         ..update(1000, isNeeded: true)
         ..update(1200, isWanted: false)
         ..update(1300, isNeeded: false);
-      expect(scrollbar.opacityAt(1300), 0);
+      expect(scrollbar.opacityAt(1300), 0.875);
+      expect(scrollbar.opacityAt(2000), 0);
     });
 
     test('is always or never there if the user says so', () {
@@ -214,6 +224,13 @@ void main() {
       expect(scroll(0, 1), (scrollLeft: null, scrollTop: 1050));
       expect(scroll(0, -2), (scrollLeft: null, scrollTop: 900));
       expect(scroll(1, 0), (scrollLeft: 1050, scrollTop: null));
+    });
+
+    test('counts up to the pixel as upstream', () {
+      EditorOptions sensitivity(double value) =>
+          EditorOptions(mouseWheelScrollSensitivity: value);
+      expect(scroll(0, 0.2, options: sensitivity(1.5))!.scrollTop, 1016);
+      expect(scroll(0, -3, options: sensitivity(1.1))!.scrollTop, 835);
     });
 
     test('scrolls by a pixel at the least', () {

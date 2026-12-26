@@ -5,9 +5,6 @@ import 'package:test/test.dart';
 /// Hands the turns of a wheel to the classifier, each as up and down and to the
 /// side, and checks what it says after each one. Upstream has their times too,
 /// which nothing reads.
-///
-/// Its first test is about how Chromium counts the turns of a zoomed page on
-/// Linux, and runs only there.
 void _check(
   List<(double, double)> turns, {
   required bool isPhysicalMouseWheel,
