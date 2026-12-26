@@ -337,10 +337,7 @@ class const MouseTargetFinder(
     final viewModel = _context.viewModel;
     final end = _endOf(lineNumber);
     final extent = _text.getExtentOfLine(lineNumber);
-    final column = extent == null
-        ? null
-        : _text.getColumnAt(lineNumber, textOffset);
-    if (extent == null || column == null) {
+    if (extent == null) {
       return UnknownTarget(mouseColumn: mouseColumn);
     }
     final (:left, :right) = extent;
@@ -356,6 +353,11 @@ class const MouseTargetFinder(
       );
     }
 
+    // Only here, as it is the most work and the mouse is often beside the text.
+    final column = _text.getColumnAt(lineNumber, textOffset);
+    if (column == null) {
+      return UnknownTarget(mouseColumn: mouseColumn);
+    }
     final hit = Position(
       lineNumber,
       // The indentation of a wrapped line has no places.
