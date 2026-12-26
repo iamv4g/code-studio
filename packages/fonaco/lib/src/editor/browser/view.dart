@@ -12,6 +12,8 @@ import 'view/rendering_context.dart';
 import 'view/view_overlay.dart';
 import 'view/view_part.dart';
 import 'view_parts/current_line_highlight/current_line_highlight.dart';
+import 'view_parts/decorations/decoration_style.dart';
+import 'view_parts/decorations/decorations.dart';
 import 'view_parts/editor_scrollbar/editor_scrollbar.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
@@ -55,6 +57,9 @@ class EditorView(
 
   /// The look of the classes of decorations.
   final PartStyle? Function(String className)? _styleOfDecoration,
+
+  /// The look of the boxes of decorations, by their class.
+  final DecorationStyle? Function(String className)? _boxStyleOfDecoration,
   final IDisposable Function(void Function() callback)
       scheduleAtNextAnimationFrame =
       scheduleAtNextFrame,
@@ -73,7 +78,7 @@ class EditorView(
 
   // The parts of each layer from the back to the front. The indent guides come
   // between the selections and the decorations, the signs for white space and for
-  // wrapped lines behind these.
+  // wrapped lines in front of these.
   late final List<ViewOverlay> _backgroundParts;
   late final List<ViewPart> _scrollParts;
   late final ViewCursors _cursors;
@@ -139,6 +144,7 @@ class EditorView(
     _backgroundParts = [
       CurrentLineHighlight(_context),
       SelectionsOverlay(_context),
+      DecorationsOverlay(_context, styleOf: _boxStyleOfDecoration),
     ];
     _cursors = ViewCursors(
       _context,
@@ -250,6 +256,7 @@ class EditorView(
       whitespaces: viewLayout.getWhitespaceViewportData(),
       viewModel: _viewModel,
     );
+    final hadFailed = _lines.hasFailed;
     if (_lines.shouldRender) {
       _lines.prepare(viewport);
       textLayer.needsPaint();
@@ -263,17 +270,19 @@ class EditorView(
           viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
         ),
     ];
-    if (!listEquals(linePlaces, _linePlaces)) {
+    final hasMoved = !listEquals(linePlaces, _linePlaces);
+    // The lines may have scrolled while they were prepared, and the parts were
+    // prepared for those that were in view before. On a line that has failed they
+    // found no characters.
+    if (hasMoved || hadFailed) {
       _linePlaces = linePlaces;
-      // The lines may have scrolled while they were prepared, and the parts were
-      // prepared for those that were in view before.
       for (final part in [..._backgroundParts, _cursors]) {
         part.forceShouldRender();
       }
     }
     final context = RenderingContext(viewLayout, viewport, _lines);
     // The lines may have scrolled, so that it concerns more parts now.
-    if (_prepareParts(_backgroundParts, context)) {
+    if (_prepareParts(_backgroundParts, context) || hasMoved) {
       backgroundLayer.needsPaint();
     }
     _prepareParts([_cursors], context);
@@ -293,11 +302,12 @@ class EditorView(
       if (!part.shouldRender || _failedParts.contains(part)) {
         continue;
       }
-      needsPaint = true;
       try {
         part.prepareRender(context);
         part.onDidRender();
+        needsPaint = needsPaint || part.hasChanged;
       } catch (error, stackTrace) {
+        needsPaint = true;
         _failedParts.add(part);
         onUnexpectedError(error, stackTrace);
       }
@@ -330,22 +340,22 @@ class EditorView(
     _clipToContent(canvas, () => _paintParts(_backgroundParts, canvas, size));
   }
 
-  /// Leaves out what [paint] paints beside the text.
+  /// Leaves out what [paint] paints beside the text. What is cut off there ends
+  /// at a whole pixel of the screen.
   void _clipToContent(Canvas canvas, void Function() paint) {
-    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _context
-        .configuration
-        .options
-        .get(.layoutInfo);
+    final options = _context.configuration.options;
+    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = options.get(
+      .layoutInfo,
+    );
+    final box = Rect.fromLTWH(
+      contentLeft.toDouble(),
+      0,
+      contentWidth.toDouble(),
+      height.toDouble(),
+    );
     canvas
       ..save()
-      ..clipRect(
-        Rect.fromLTWH(
-          contentLeft.toDouble(),
-          0,
-          contentWidth.toDouble(),
-          height.toDouble(),
-        ),
-      );
+      ..clipRect(snapToPixels(box, options.get(.fontInfo).pixelRatio));
     paint();
     canvas.restore();
   }
@@ -355,13 +365,10 @@ class EditorView(
         .configuration
         .options
         .get(.layoutInfo);
-    final content = Size(contentWidth.toDouble(), height.toDouble());
-    canvas
-      ..save()
-      ..translate(contentLeft.toDouble(), 0)
-      ..clipRect(Offset.zero & content);
-    _lines.paint(canvas, content);
-    canvas.restore();
+    _clipToContent(canvas, () {
+      canvas.translate(contentLeft.toDouble(), 0);
+      _lines.paint(canvas, Size(contentWidth.toDouble(), height.toDouble()));
+    });
   }
 
   // ---- For the editor

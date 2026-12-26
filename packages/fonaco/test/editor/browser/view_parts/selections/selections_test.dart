@@ -423,6 +423,24 @@ void main() {
       expect(rowOf(picture, 38), isEmpty);
     });
 
+    test('is painted again when it goes, and not without one', () {
+      create('ab');
+      bool isPaintedAgain() {
+        editor
+          ..prepare()
+          ..prepareParts([overlay..forceShouldRender()]);
+        return overlay.hasChanged;
+      }
+
+      isPaintedAgain();
+      expect(isPaintedAgain(), isFalse);
+      select(const [Selection(1, 1, 1, 2)]);
+      expect(isPaintedAgain(), isTrue);
+      select(const [Selection(1, 1, 1, 1)]);
+      expect(isPaintedAgain(), isTrue);
+      expect(isPaintedAgain(), isFalse);
+    });
+
     test('knows what concerns it', () {
       create('abc\nabc\nabc');
       bool hasChanged() {

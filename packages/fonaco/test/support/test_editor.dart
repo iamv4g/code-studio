@@ -8,6 +8,7 @@ import 'package:fonaco/src/editor/browser/config/system_font_measurements.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
 import 'package:fonaco/src/editor/browser/view/view_part.dart';
+import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_lines.dart';
 
@@ -29,6 +30,7 @@ class TestEditor(
   double pixelRatio = 2,
   EditorColorScheme type = .dark,
   PartStyle? Function(String className)? styleOfDecoration,
+  DecorationStyle? Function(String className)? boxStyleOfDecoration,
   final bool hasOnlyLines = false,
   CharWidthReader? readWidths,
   bool isShown = true,
@@ -79,6 +81,7 @@ class TestEditor(
         _themes.colorTheme,
         viewModel,
         styleOfDecoration: styleOfDecoration,
+        boxStyleOfDecoration: boxStyleOfDecoration,
         scheduleAtNextAnimationFrame: (callback) {
           _frames.add(callback);
           return toDisposable(() => _frames.remove(callback));
