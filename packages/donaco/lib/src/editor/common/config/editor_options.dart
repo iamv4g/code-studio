@@ -48,6 +48,15 @@ enum MultiCursorPaste {
   full,
 }
 
+/// The key that adds a cursor when it is held during a click.
+enum MultiCursorModifier {
+  /// Command on macOS, Control on the other systems.
+  ctrlCmd,
+
+  /// Alt, which is Option on macOS.
+  alt,
+}
+
 /// Describes how to indent wrapped lines.
 enum WrappingIndent {
   /// No indentation => wrapped lines begin at column 1.
@@ -989,6 +998,20 @@ enum EditorOption<T> {
     _EnumOption(.spread, MultiCursorPaste.values),
   ),
   multiCursorLimit<int>(_IntOption(10000, minimum: 1, maximum: 100000)),
+  multiCursorModifier<MultiCursorModifier>(
+    _EnumOption(.alt, MultiCursorModifier.values),
+  ),
+
+  /// Whether a double click beside a bracket or a quote selects what is between
+  /// it and the other one.
+  doubleClickSelectsBlock<bool>(_BoolOption(true)),
+
+  /// Whether the middle button scrolls and does not select columns.
+  scrollOnMiddleClick<bool>(_BoolOption(false)),
+
+  /// Whether the middle button pastes what is selected, as usual on Linux. The
+  /// other systems have no such clipboard.
+  selectionClipboard<bool>(_BoolOption(true)),
   overtypeOnPaste<bool>(_BoolOption(true)),
   padding<EditorPadding>(
     _ObjectOption(
@@ -1698,6 +1721,10 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? multiCursorMergeOverlapping,
     MultiCursorPaste? multiCursorPaste,
     int? multiCursorLimit,
+    MultiCursorModifier? multiCursorModifier,
+    bool? doubleClickSelectsBlock,
+    bool? scrollOnMiddleClick,
+    bool? selectionClipboard,
     bool? overtypeOnPaste,
     EditorPadding? padding,
     EditorQuickSuggestionsOptions? quickSuggestions,
@@ -1782,6 +1809,10 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .multiCursorMergeOverlapping: ?multiCursorMergeOverlapping,
          .multiCursorPaste: ?multiCursorPaste,
          .multiCursorLimit: ?multiCursorLimit,
+         .multiCursorModifier: ?multiCursorModifier,
+         .doubleClickSelectsBlock: ?doubleClickSelectsBlock,
+         .scrollOnMiddleClick: ?scrollOnMiddleClick,
+         .selectionClipboard: ?selectionClipboard,
          .overtypeOnPaste: ?overtypeOnPaste,
          .padding: ?padding,
          .quickSuggestions: ?quickSuggestions,
