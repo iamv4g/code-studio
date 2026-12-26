@@ -82,6 +82,8 @@ async function answerInputs() {
 	// Not as an argument of the program: a question could reach the empty page
 	// that is there before it.
 	await send('Page.enable');
+	// The page can have the focus without a window.
+	await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 	await send('Page.navigate', { url: pathToFileURL(join(folder, 'page.html')).href });
 	await loaded;
 	await evaluate(`document.fonts.load("20px 'JetBrains Mono'").then(() => undefined)`);

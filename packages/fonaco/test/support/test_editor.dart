@@ -6,6 +6,7 @@ import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:fonaco/src/editor/browser/config/system_font_measurements.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
 import 'package:fonaco/src/editor/browser/view/view_part.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_lines.dart';
@@ -25,6 +26,7 @@ class TestEditor(
   EditorOptions? options,
   double width = 400,
   double height = 240,
+  double pixelRatio = 2,
   EditorColorScheme type = .dark,
   PartStyle? Function(String className)? styleOfDecoration,
   final bool hasOnlyLines = false,
@@ -58,7 +60,7 @@ class TestEditor(
       environment: EditorEnvironment(
         width: width,
         height: height,
-        pixelRatio: 2,
+        pixelRatio: pixelRatio,
       ),
     );
     viewModel = createTestViewModel(
@@ -115,17 +117,33 @@ class TestEditor(
     Map<String, String> colors = const {},
   }) => setTheme(DefaultColorTheme(colorRegistry, type, colors));
 
+  IColorTheme get theme => _themes.colorTheme;
+
   void setTheme(IColorTheme theme) => _themes.setTheme(theme);
 
-  /// Prepares the lines in view, as a frame does.
-  void prepare() => lines.prepare(
-    ViewportData(
-      selections: viewModel.selections,
-      lines: layout.getLinesViewportData(),
-      whitespaces: layout.getWhitespaceViewportData(),
-      viewModel: viewModel,
-    ),
+  /// The selections in the lines of the view.
+  List<Selection> get viewSelections => [
+    for (final state in viewModel.cursorStates) state.viewState.selection,
+  ];
+
+  ViewportData get _viewport => ViewportData(
+    selections: viewSelections,
+    lines: layout.getLinesViewportData(),
+    whitespaces: layout.getWhitespaceViewportData(),
+    viewModel: viewModel,
   );
+
+  /// Prepares the lines in view, as a frame does.
+  void prepare() => lines.prepare(_viewport);
+
+  /// Prepares [parts] beside the [lines], after these.
+  void prepareParts(List<ViewPart> parts) {
+    for (final part in parts) {
+      part
+        ..prepareRender(RenderingContext(layout, _viewport, lines))
+        ..onDidRender();
+    }
+  }
 
   /// What the lines or the view look like after a frame, one pixel for each
   /// logical one.
@@ -138,17 +156,27 @@ class TestEditor(
     final EditorEnvironment(:width, :height) = configuration.environment;
     final size = Size(width, height);
     return _picture(size, (canvas) {
-      for (final layer in [view.textLayer, view.scrollLayer]) {
+      for (final layer in view.layers) {
         layer.paint(canvas, size);
       }
     });
   }
 
-  /// What only [part] of a view paints.
-  Future<TestPicture> drawPart(ViewPart part) {
+  /// What only [layer] of the view paints.
+  Future<TestPicture> drawLayer(EditorLayer layer) {
     final EditorEnvironment(:width, :height) = configuration.environment;
     final size = Size(width, height);
-    return _picture(size, (canvas) => part.paint(canvas, size));
+    return _picture(size, (canvas) => layer.paint(canvas, size));
+  }
+
+  /// What only [part] of a view paints, with [scale] pixels for a logical one.
+  Future<TestPicture> drawPart(ViewPart part, {double scale = 1}) {
+    final EditorEnvironment(:width, :height) = configuration.environment;
+    final size = Size(width, height);
+    return _picture(size * scale, (canvas) {
+      canvas.scale(scale);
+      part.paint(canvas, size);
+    });
   }
 
   static Future<TestPicture> _picture(

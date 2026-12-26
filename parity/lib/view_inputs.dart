@@ -1,6 +1,8 @@
 /// The inputs with which the view is compared with that of VS Code.
 library;
 
+import 'dart:math' as math;
+
 import 'scenario.dart';
 
 const _words = [
@@ -74,7 +76,20 @@ Map<String, Object?> _options(Rng rng) => {
       'horizontal': _oneOf(rng, const ['auto', 'visible', 'hidden']),
     },
   if (rng.below(4) == 0) 'cursorSurroundingLines': rng.below(6),
+  if (rng.below(4) == 0) 'roundedSelection': rng.below(2) == 0,
+  if (rng.below(3) == 0)
+    'renderLineHighlight': _oneOf(rng, const ['none', 'gutter', 'line', 'all']),
+  if (rng.below(4) == 0) 'renderLineHighlightOnlyWhenFocus': rng.below(2) == 0,
   if (rng.below(4) == 0) 'disableMonospaceOptimizations': rng.below(2) == 0,
+};
+
+/// Colors that nothing shines through, each far from the others.
+Map<String, String> _colors(Rng rng) => {
+  'editor.selectionBackground': '#0000ff',
+  'editor.inactiveSelectionBackground': '#00ffff',
+  if (rng.below(2) == 0) 'editor.lineHighlightBackground': '#ff0000',
+  if (rng.below(2) == 0) 'editor.inactiveLineHighlightBackground': '#ffff00',
+  if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
 };
 
 /// Inputs that once differed and that chance finds too seldom. Each comparison has
@@ -85,6 +100,8 @@ const List<Map<String, Object?>> knownViewInputs = [
     'text': ' =>(); Tiếnge\u0301 │ ',
     'width': 504,
     'height': 417,
+    'theme': 'vs',
+    'colors': <String, String>{},
     'options': {
       'fontFamily': 'JetBrains Mono',
       'fontSize': 25,
@@ -108,6 +125,8 @@ const List<Map<String, Object?>> knownViewInputs = [
     'text': '\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n',
     'width': 400,
     'height': 82,
+    'theme': 'vs',
+    'colors': <String, String>{},
     'options': {
       'fontFamily': 'JetBrains Mono',
       'fontSize': 15,
@@ -125,20 +144,27 @@ const List<Map<String, Object?>> knownViewInputs = [
 
 /// One editor with what happens to it, as JSON.
 Map<String, Object?> createViewInput(Rng rng) {
-  final lines = [
+  var lines = [
     for (var i = 0, n = _oneOf(rng, const [1, 5, 40, 120]); i < n; i++)
       _line(rng),
   ];
+  final text = lines.join('\n');
   List<int> place() => [1 + rng.below(lines.length), 1 + rng.below(80)];
   // Those that an edit names have to be there. None is between a letter and its
   // accent, where no cursor stands: an accent that comes to stand on another
   // character is as wide as the engine wants it.
+  int pastAccent(int line, int column) {
+    final text = lines.elementAtOrNull(line - 1) ?? '';
+    return column <= text.length && text.startsWith('\u0301', column - 1)
+        ? column + 1
+        : column;
+  }
+
   List<int> placeInText() {
     final line = rng.below(lines.length);
-    final offset = rng.below(lines[line].length + 1);
     return [
       line + 1,
-      1 + offset + (lines[line].startsWith('\u0301', offset) ? 1 : 0),
+      pastAccent(line + 1, 1 + rng.below(lines[line].length + 1)),
     ];
   }
 
@@ -151,36 +177,79 @@ Map<String, Object?> createViewInput(Rng rng) {
   };
   final steps = <Map<String, Object?>>[];
   var isEdited = false;
-  for (var i = 0; i < 5; i++) {
-    steps.add(switch (rng.below(isEdited ? 4 : 6)) {
+
+  /// Puts [text] between two places of [lines].
+  void replace(List<int> from, List<int> to, String text) {
+    final [startLine, startColumn] = from;
+    final [endLine, endColumn] = to;
+    final start = lines[startLine - 1].substring(0, startColumn - 1);
+    final end = lines[endLine - 1].substring(endColumn - 1);
+    lines = [
+      ...lines.take(startLine - 1),
+      ...'$start$text$end'.split('\n'),
+      ...lines.skip(endLine),
+    ];
+  }
+
+  List<int> selection() {
+    final [line, column] = place();
+    final [startLine, startColumn, endLine, endColumn] = switch (rng.below(4)) {
+      0 => [line, column, line, column],
+      // Mostly of a few lines, so that both ends are in view
+      1 => [...place(), line, column],
+      _ => [
+        line,
+        column,
+        math.min(line + rng.below(4), lines.length),
+        1 + rng.below(40),
+      ],
+    };
+    return [
+      startLine,
+      pastAccent(startLine, startColumn),
+      endLine,
+      pastAccent(endLine, endColumn),
+    ];
+  }
+
+  for (var i = 0; i < 6; i++) {
+    steps.add(switch (rng.below(isEdited ? 7 : 9)) {
       0 => {'scrollTop': rng.below(lines.length * 24 + 50)},
       1 => {'scrollLeft': rng.below(1200)},
       2 => {'reveal': place()},
       3 => {'options': _options(rng)},
+      4 || 5 => {
+        'select': [
+          for (var n = _oneOf(rng, const [1, 1, 2, 5]); n > 0; n--) selection(),
+        ],
+      },
+      6 => {'focus': rng.below(3) > 0},
       final kind => () {
-        // One edit, after which the lines are not known here any more.
         isEdited = true;
         final at = placeInText();
-        if (kind == 4) {
+        if (kind == 7) {
+          final inserted = _oneOf(rng, ['x', '\n', _line(rng), 'a\nb\nc']);
+          replace(at, at, inserted);
           return {
-            'insert': {
-              'at': at,
-              'text': _oneOf(rng, ['x', '\n', _line(rng), 'a\nb\nc']),
-            },
+            'insert': {'at': at, 'text': inserted},
           };
         }
         final to = placeInText();
         final isBefore = at[0] < to[0] || at[0] == to[0] && at[1] <= to[1];
+        final (start, end) = isBefore ? (at, to) : (to, at);
+        replace(start, end, '');
         return {
-          'remove': isBefore ? [...at, ...to] : [...to, ...at],
+          'remove': [...start, ...end],
         };
       }(),
     });
   }
   final input = {
-    'text': lines.join('\n'),
+    'text': text,
     'width': 200 + rng.below(700),
     'height': 100 + rng.below(500),
+    'theme': _oneOf(rng, const ['vs', 'vs-dark', 'hc-black', 'hc-light']),
+    'colors': _colors(rng),
     'options': options,
     'steps': steps,
     'places': [for (var i = 0; i < 40; i++) place()],

@@ -2,16 +2,20 @@ import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
-import 'package:flutter/foundation.dart' show ChangeNotifier, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, listEquals, visibleForTesting;
 import 'package:flutter/painting.dart' show PaintingBinding;
 
 import '../../platform/colors.dart';
 import '../../platform/frames.dart';
 import 'view/rendering_context.dart';
+import 'view/view_overlay.dart';
 import 'view/view_part.dart';
+import 'view_parts/current_line_highlight/current_line_highlight.dart';
 import 'view_parts/editor_scrollbar/editor_scrollbar.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
+import 'view_parts/selections/selections.dart';
 import 'view_parts/view_lines/line_text.dart';
 import 'view_parts/view_lines/view_lines.dart';
 
@@ -64,18 +68,38 @@ class EditorView(
   ViewLines get lines => _lines;
 
   late final EditorScrollbar scrollbar;
-  late final ScrollDecoration _scrollDecoration;
   late final WheelScroller wheel;
-  late final List<ViewPart> _parts = [scrollbar, _scrollDecoration];
 
-  /// The background and the text.
+  // The parts of each layer from the back to the front. The indent guides come
+  // between the selections and the decorations, the signs for white space and for
+  // wrapped lines behind these.
+  late final List<ViewOverlay> _backgroundParts;
+  late final List<ViewPart> _scrollParts;
+  late final List<ViewPart> _parts = [..._backgroundParts, ..._scrollParts];
+
+  /// The top and the height of each line in view for which the parts behind the
+  /// text were prepared.
+  List<(int, int)> _linePlaces = const [];
+
+  /// The parts that could not be prepared, and so are not painted.
+  final Set<ViewPart> _failedParts = {};
+
+  /// The background with what lies on it behind the text. It is apart from the
+  /// text, so that a selection does not paint that again.
+  late final EditorLayer backgroundLayer = EditorLayer(_paintBackground);
   late final EditorLayer textLayer = EditorLayer(_paintText);
 
   /// What lies above all, and is painted more often than it changes the text.
-  late final EditorLayer scrollLayer = EditorLayer((canvas, size) {
-    scrollbar.paint(canvas, size);
-    _scrollDecoration.paint(canvas, size);
-  });
+  late final EditorLayer scrollLayer = EditorLayer(
+    (canvas, size) => _paintParts(_scrollParts, canvas, size),
+  );
+
+  /// From the back to the front.
+  late final List<EditorLayer> layers = [
+    backgroundLayer,
+    textLayer,
+    scrollLayer,
+  ];
 
   /// Called when [render] has something to do before the next picture.
   void Function()? onNeedsRender;
@@ -98,13 +122,17 @@ class EditorView(
     // Before its parts, which find the new theme when they hear of it.
     _context.addEventHandler(this);
     _lines = ViewLines(_context, styleOfDecoration: _styleOfDecoration);
+    _backgroundParts = [
+      CurrentLineHighlight(_context),
+      SelectionsOverlay(_context),
+    ];
     scrollbar = EditorScrollbar(
       _context,
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
       now: _now,
       onNeedsPaint: scrollLayer.needsPaint,
     );
-    _scrollDecoration = ScrollDecoration(_context);
+    _scrollParts = [scrollbar, ScrollDecoration(_context)];
     wheel = WheelScroller(
       _context,
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
@@ -127,8 +155,9 @@ class EditorView(
     for (final part in _parts) {
       part.dispose();
     }
-    textLayer.dispose();
-    scrollLayer.dispose();
+    for (final layer in layers) {
+      layer.dispose();
+    }
     super.dispose();
   }
 
@@ -145,6 +174,10 @@ class EditorView(
 
   void _onFontsChanged() {
     _lines.onFontsChanged();
+    // They ask the lines where the characters are.
+    for (final part in _backgroundParts) {
+      part.forceShouldRender();
+    }
     onNeedsRender?.call();
   }
 
@@ -164,14 +197,19 @@ class EditorView(
       return false;
     }
     _isRendering = true;
+    _failedParts.clear();
+    // What has failed is not tried again for this picture.
+    bool goesOn() =>
+        _lines.shouldRender ||
+        _parts.any((it) => it.shouldRender && !_failedParts.contains(it));
     try {
-      for (var i = 0; i < _kMaxRounds && needsRender; i++) {
+      for (var i = 0; i < _kMaxRounds && goesOn(); i++) {
         _prepare();
         if (_lines.hasFailed) {
           return false;
         }
       }
-      return needsRender;
+      return goesOn();
     } catch (error, stackTrace) {
       onUnexpectedError(error, stackTrace);
       return false;
@@ -196,26 +234,91 @@ class EditorView(
       _lines.prepare(viewport);
       textLayer.needsPaint();
     }
-    // The lines may have scrolled, so that it concerns more parts now.
-    final parts = [
-      for (final part in _parts)
-        if (part.shouldRender) part,
+    // No event tells that a decoration has made a line higher.
+    final linePlaces = [
+      for (final (i, offset) in lines.relativeVerticalOffset.indexed)
+        (
+          lines.bigNumbersDelta + offset,
+          viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
+        ),
     ];
-    final context = RenderingContext(viewLayout, viewport, _lines);
-    for (final part in parts) {
-      part.prepareRender(context);
-      part.onDidRender();
+    if (!listEquals(linePlaces, _linePlaces)) {
+      _linePlaces = linePlaces;
+      for (final part in _backgroundParts) {
+        part.forceShouldRender();
+      }
     }
-    if (parts.isNotEmpty) {
+    final context = RenderingContext(viewLayout, viewport, _lines);
+    // The lines may have scrolled, so that it concerns more parts now.
+    if (_prepareParts(_backgroundParts, context)) {
+      backgroundLayer.needsPaint();
+    }
+    if (_prepareParts(_scrollParts, context)) {
       scrollLayer.needsPaint();
     }
   }
 
-  void _paintText(Canvas canvas, Size size) {
+  /// Returns whether one of [parts] has to be painted. One that fails does not
+  /// keep the others from it.
+  bool _prepareParts(List<ViewPart> parts, RenderingContext context) {
+    var needsPaint = false;
+    for (final part in parts) {
+      if (!part.shouldRender || _failedParts.contains(part)) {
+        continue;
+      }
+      needsPaint = true;
+      try {
+        part.prepareRender(context);
+        part.onDidRender();
+      } catch (error, stackTrace) {
+        _failedParts.add(part);
+        onUnexpectedError(error, stackTrace);
+      }
+    }
+    return needsPaint;
+  }
+
+  /// Paints [parts] one above the other. One that fails does not keep the others
+  /// from it.
+  void _paintParts(List<ViewPart> parts, Canvas canvas, Size size) {
+    for (final part in parts) {
+      if (_failedParts.contains(part)) {
+        continue;
+      }
+      final count = canvas.getSaveCount();
+      try {
+        part.paint(canvas, size);
+      } catch (error, stackTrace) {
+        canvas.restoreToCount(count);
+        onUnexpectedError(error, stackTrace);
+      }
+    }
+  }
+
+  void _paintBackground(Canvas canvas, Size size) {
     if (_context.theme.getColor(kEditorBackground)?.toUi()
         case final background?) {
       canvas.drawRect(Offset.zero & size, Paint()..color = background);
     }
+    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _context
+        .configuration
+        .options
+        .get(.layoutInfo);
+    canvas
+      ..save()
+      ..clipRect(
+        Rect.fromLTWH(
+          contentLeft.toDouble(),
+          0,
+          contentWidth.toDouble(),
+          height.toDouble(),
+        ),
+      );
+    _paintParts(_backgroundParts, canvas, size);
+    canvas.restore();
+  }
+
+  void _paintText(Canvas canvas, Size size) {
     final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _context
         .configuration
         .options

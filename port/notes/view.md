@@ -70,6 +70,17 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **Nothing checks later whether the characters are really as wide as measured.** Upstream does so on Linux, 2 seconds after a line is drawn, where the zoom of a page changes the widths. Here the engine that draws also measures, and gives parts of a pixel. Nobody has looked at it on Linux with a display yet.
 - **The border of the button is sharp:** the height of its text is rounded to whole pixels, as Chrome does it.
 
+## Behind the text (`viewOverlays`, `selections`, `currentLineHighlight`)
+
+- **What lies behind the text is a layer of its own,** below that of the text: the background, the line of the cursor and the selections. A selection makes no line anew and does not record the text again, except with `renderWhitespace: selection` or a color for selected text, which change the text itself. A letter does not paint this layer. The order from the back is that of upstream: the line of the cursor, the selections, the indent guides, the decorations, the signs for white space and those for wrapped lines. What is missing takes its place there.
+- **There is no class like `ViewOverlays`, which keeps an element for each line of the view.** That saves changes of a page. A `ViewOverlay` keeps what it has for each line and paints it where the line is. As in upstream each says whether an event concerns it. The selections do not count a cursor that moves when nothing is selected, before and after.
+- **The frame sees by itself when the lines stand elsewhere.** A decoration can make a line higher without a scroll, and the only event then is one of the decorations, which also comes with each letter.
+- **A part that fails keeps nothing else from the picture,** when it is prepared and when it is painted. It is reported and not painted. What could not be prepared is tried again with the next change.
+- **The corners of a selection depend only on what is selected and in view.** At the edge of the view upstream takes them from the picture before, "to save on repaints", or rounds them, so that the same selection looks different by the way one scrolled there. Here it goes on straight where it goes on out of view. A selection that ends in the first or last line in view has round corners there.
+- **The angle between two lines of a selection is painted as what it is.** Upstream paints a box in the color of the selection and one in that of the editor on it, which hides what is below.
+- **What is painted behind a line ends at whole pixels of the screen,** so that nothing shines through between two lines of a selection when the scale of the screen is 1.25 or 1.5.
+- **`renderLineHighlightOnlyWhenFocus` works at once.** Upstream hears of the focus only while it is on: switched on in an editor that has the focus, the line of the cursor is no longer highlighted, until the editor gets the focus again.
+
 ## Scrolling (`base/browser/ui/scrollbar`)
 
 - **The logic is in `donaco`:** the size and place of the slider, when a scrollbar is seen, what a turn of the wheel does. It needs no screen. `fonaco` has what draws and hears the mouse.
@@ -87,24 +98,30 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 
 What is called VS Code here is its editor, built from the sources in `upstream/`, not the installed application.
 
-`dart run parity/bin/view.dart` makes random texts, options and actions and gives them to the editor of VS Code in a browser without a window and to `fonaco` in a test. It compares no pictures but where each line is painted and with which text, how wide and high the text is, how far the view has scrolled, the layout, and the places of characters. Both use the font of the tests. Besides the random inputs there are some that once differed and that chance finds too seldom. Its inputs keep away from what is not a matter of the port:
+`dart run parity/bin/view.dart` makes random texts, options and actions and gives them to the editor of VS Code in a browser without a window and to `fonaco` in a test. It compares no pictures but where each line is painted and with which text, what is painted behind it, how wide and high the text is, how far the view has scrolled, the layout, and the places of characters. Both use the font of the tests. Besides the random inputs there are some that once differed and that chance finds too seldom. Its inputs keep away from what is not a matter of the port:
 
 - **Chrome keeps places in 64ths of a pixel.** The sizes of the font are those with which a character has such a width.
 - **The font has no full-width character,** and each system takes one from another font. So the port takes the width that Chrome measured, on which wrapping depends.
 - **There is no text from right to left.** The font has no letters for it either, and their width decides where everything else in the line is. The tests of `LineText` have such lines, with places that were measured in Chrome.
-- **An edit does not separate a letter from its accent.** An accent on a character for which the font has no glyph has another width in the two engines, by the space between letters. For the same reason a text that is wrapped has no such accents when there is space between letters: the end of a line can part them.
+- **An edit does not separate a letter from its accent, and no selection ends between them,** where no key puts a cursor: Chrome paints the whole letter then, `fonaco` ends before it. An accent on a character for which the font has no glyph has another width in the two engines, by the space between letters. For the same reason a text that is wrapped has no such accents when there is space between letters: the end of a line can part them.
 
-Two rules of the port are given to VS Code in the page, see above for both:
+**What is behind a line** is read as colors of pixels: here from the picture, in the page from the boxes of its elements with their colors, borders and round corners. Compared are the colors in the middle of a line with where each begins and ends, how high each is, and for each end whether its corner is round, sharp or has a filled angle. The colors of the inputs let nothing shine through. Left out are the corners at the top of the first line in view and at the bottom of the last one, see above.
+
+Three rules of the port are given to VS Code in the page, see above for each:
 
 - **The button behind a line that is too long is always part of its width.** So these lines are compared like all others, with their width, how far the view scrolls and the places behind the button. What is not compared by it is that VS Code cannot scroll to some of these buttons; besides, the words on the button are left out.
 - **A line whose surrounding begins at -1 is revealed.** With that, no scroll position is left out. An input shows it only where the numbers meet: with a padding of 27 pixels, line 4 and five lines above it that sticky scroll keeps free, it takes a line of 14 pixels, the height without a setting on Linux for a font of 10. On macOS that is 15, and VS Code scrolls.
 
-VS Code is also asked in a way that hides two of its faults:
+- **The focus is always known,** also before `renderLineHighlightOnlyWhenFocus` is switched on.
+
+VS Code is also asked in a way that hides two of its faults and one doing of the browser:
 
 - **VS Code measures the lines at once.** By itself it leaves a line that it cannot compute for 200 ms after it was drawn, in a page on Linux every line. Until then it scrolls by the width that the text had before: when the only line has been emptied, it still scrolls sideways by the width of a character. `fonaco` knows it in the same frame, except when a line of more than 200 characters needs a layout; the comparison waits only for such lines. What is not compared by it are these 200 ms.
 - **VS Code renders everything again before it is asked.** When the scroll position changes while it renders, for example because the text turns out to be less high, it forgets that change at the end. A line that came into view by it is missing until the next scroll: after wrapping is switched on at the end of a text, half a line at the top stays empty. `fonaco` shows that line.
 
-Not compared are colors, the signs for white space, how high the characters stand in their line, where the text is cut off at the edge, the button behind a line that is too long, the scrollbars, the pointer, and a frame that has to go on in the next one. No input has a selection, a decoration, several tokens on a line, an emoji, or an editor that changes its size. The tests of `fonaco` have these, without VS Code beside them. A view zone, and a font whose characters are not all as wide, are in neither. Selections and cursors come into the comparison with the parts of the view that draw them.
+- **The focus does not scroll.** A browser brings the element that gets the focus into view. In VS Code that is the one for the input, which stands at the cursor, so that `editor.focus()` can scroll by a part of a line. What a focus does to the view belongs to the input.
+
+Not compared are the colors of the text, the signs for white space, how high the characters stand in their line, where the text is cut off at the edge, the button behind a line that is too long, the scrollbars, the pointer, and a frame that has to go on in the next one. No input has a decoration, several tokens on a line, an emoji, or an editor that changes its size. The tests of `fonaco` have these, without VS Code beside them. A view zone, and a font whose characters are not all as wide, are in neither. Cursors come into the comparison with the part of the view that draws them.
 
 **The browser is pinned.** `port/chrome.json` names the version of chrome-headless-shell, the small Chrome without a window that Google builds for tests, with the SHA-256 of the archive for each platform. `tools/fetch_chrome.dart` fetches it into `parity/build/chrome`, compares the hash at each use, and unpacks it only when it is right. The program has no signature of Google, so that nothing but the hash vouches for it. The installed Chrome is never used: another version can place characters elsewhere, and then the comparison would fail without a change of the port. To change the version, write the new one, remove the hashes and run the program on each platform: it stops and prints the hash of what it got. Before that goes into the file, the MD5 of the same archive is compared with the header `x-goog-hash` that Google's storage gives for it.
 

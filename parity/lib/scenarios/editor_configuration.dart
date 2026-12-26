@@ -298,6 +298,9 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'tabFocusMode': boolean,
     'disableMonospaceOptimizations': boolean,
     'renderControlCharacters': boolean,
+    'renderLineHighlight': () =>
+        _oneOf(rng, ['none', 'gutter', 'line', 'all', 'x']),
+    'renderLineHighlightOnlyWhenFocus': boolean,
     'renderWhitespace': () => _oneOf(rng, ['none', 'boundary', true, false]),
     'stopRenderingLineAfter': () => _oneOf(rng, [-1, -2, 0, 500]),
     'mouseWheelScrollSensitivity': () => _oneOf(rng, [0, -1, 0.5, '2x']),
