@@ -8,10 +8,10 @@ import 'package:meta/meta.dart';
 /// buffer and 104 more for the list on it, which is more than the tokens of most
 /// lines need. Here a line only needs its place, a number.
 ///
-/// Whoever gives out the tokens of a line writes the next ones behind all others
-/// and never over them, because a view compares those of its last picture with
-/// the new ones. What a line does not need any more stays as waste, until its
-/// block has no tokens in use or [move] has copied the rest.
+/// Tokens that somebody has got never change, because a view compares those of
+/// its last picture with the new ones: see [giveOut]. The next tokens of such a
+/// line are written behind all others. What a line does not need any more stays
+/// as waste, until its block has no tokens in use or [move] has copied the rest.
 class TokenBlocks({
   /// The numbers of the blocks end before this one, so that a place is no
   /// negative number of 32 bits.
@@ -57,7 +57,17 @@ class TokenBlocks({
   int startOf(int place) => (place & _kIndexMask) + 1;
 
   /// The number of tokens at [place].
-  int countOf(int place) => blockOf(place)[place & _kIndexMask];
+  int countOf(int place) => _headerOf(place) >>> 1;
+
+  /// Twice the number of tokens, and 1 more when somebody has got them.
+  int _headerOf(int place) => blockOf(place)[place & _kIndexMask];
+
+  /// Says that somebody gets the tokens at [place], which must not change from
+  /// now on.
+  void giveOut(int place) => blockOf(place)[place & _kIndexMask] |= 1;
+
+  /// Whether nobody has got the tokens at [place], so that they can change.
+  bool canChange(int place) => _headerOf(place) & 1 == 0;
 
   /// Copies the [count] tokens that start at [start] in [tokens] behind all
   /// others, and returns their place.
@@ -105,7 +115,7 @@ class TokenBlocks({
         }
       }
     }
-    _blocks[number][index] = count;
+    _blocks[number][index] = count << 1;
     _used[number] += length;
     _usedLength += length;
     return number << _kIndexBits | index;
@@ -130,11 +140,11 @@ class TokenBlocks({
   void free(int place) =>
       _release(place >>> _kIndexBits, (countOf(place) << 1) + 1);
 
-  /// Lets go of the tokens at [place] after the first [count], of which there is
-  /// at least one.
+  /// Lets go of the tokens at [place], which can change, after the first
+  /// [count], of which there is at least one.
   void shorten(int place, int count) {
     final length = (countOf(place) - count) << 1;
-    blockOf(place)[place & _kIndexMask] = count;
+    blockOf(place)[place & _kIndexMask] = count << 1;
     _release(place >>> _kIndexBits, length);
   }
 

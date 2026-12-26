@@ -51,6 +51,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
   ) {
     final place = _places[lineIndex];
     if (place > _kEmptyLine) {
+      _blocks.giveOut(place);
       return LineTokens.inBlock(
         _blocks.blockOf(place),
         _blocks.startOf(place),
@@ -137,8 +138,15 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
     if (_isEqual(place, tokens)) {
       return false;
     }
+    final count = tokens.length >>> 1;
+    if (place > _kEmptyLine &&
+        count == _blocks.countOf(place) &&
+        _blocks.canChange(place)) {
+      _blocks.copy(place, 0, tokens, 0, count);
+      return true;
+    }
     _free(place);
-    _places[lineIndex] = _store(tokens, 0, tokens.length >>> 1);
+    _places[lineIndex] = _store(tokens, 0, count);
     _tidy();
     return true;
   }
@@ -288,8 +296,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
           ? _kEmptyLine
           : _placeOfDefaultToken(fromChIndex);
     }
-    // An edit changes a copy, because a view may still have these tokens.
-    place = _blocks.move(place);
+    place = _changeable(place);
     final count = _blocks.countOf(place);
     final newCount = deleteTokens(
       _blocks.blockOf(place),
@@ -307,6 +314,11 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
     }
     return place;
   }
+
+  /// Returns the place of the tokens at [place], or of a copy when somebody has
+  /// got them.
+  int _changeable(int place) =>
+      _blocks.canChange(place) ? place : _blocks.move(place);
 
   int _deleteEnding(int place, int fromChIndex) {
     if (place == _kUnknown || place == _kEmptyLine) {
@@ -369,7 +381,7 @@ class ContiguousTokensStore(final ILanguageIdCodec _languageIdCodec) {
     if (place < 0) {
       place = _placeOfDefaultToken(-1 - place + firstLineLength);
     } else if (place > _kEmptyLine) {
-      place = _blocks.move(place);
+      place = _changeable(place);
       insertIntoTokens(
         _blocks.blockOf(place),
         _blocks.startOf(place),
