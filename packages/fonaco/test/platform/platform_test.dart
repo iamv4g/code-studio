@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/fonaco.dart';
 
 void main() {
+  final setTimeout0 = donaco.setTimeout0;
+
   tearDown(() {
+    donaco.setTimeout0 = setTimeout0;
     debugDefaultTargetPlatformOverride = null;
     donaco.operatingSystem = .linux;
   });

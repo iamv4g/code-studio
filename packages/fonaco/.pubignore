@@ -1,1 +1,2 @@
-test/fonts/
+# With the font in test/fonts, which only the tests use.
+test/

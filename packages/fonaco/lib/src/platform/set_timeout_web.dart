@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:js_interop';
 
 import 'package:donaco/donaco.dart' show IDisposable;
@@ -20,34 +21,31 @@ extension type _MessagePort._(JSObject _) implements JSObject {
   external void postMessage(JSAny? message);
 }
 
-int _lastId = 0;
-final Map<int, void Function()> _waiting = {};
+/// One for each message that is on its way. Messages come in the order in which
+/// they were sent.
+final Queue<_PostedCall> _calls = Queue();
 
 final _MessagePort _port = _openPort();
 
 _MessagePort _openPort() {
   final channel = _MessageChannel();
-  channel.port1.onmessage = ((_MessageEvent event) {
-    _waiting.remove(event.data.toDartInt)?.call();
-  }).toJS;
+  channel.port1.onmessage = ((JSAny? _) => _calls.removeFirst().run()).toJS;
   return channel.port2;
 }
 
-extension type _MessageEvent._(JSObject _) implements JSObject {
-  external JSNumber get data;
-}
-
 IDisposable _postCall(void Function() callback) {
-  final id = ++_lastId;
   // As a timer does: the message comes in a zone of its own.
-  _waiting[id] = Zone.current.bindCallbackGuarded(callback);
-  _port.postMessage(id.toJS);
-  return _PostedCall(id);
+  final call = _PostedCall(Zone.current.bindCallbackGuarded(callback));
+  _calls.add(call);
+  _port.postMessage(null);
+  return call;
 }
 
 /// Like the timer of `donaco` it does not count as a leak: the message comes in
 /// any case.
-class _PostedCall(final int _id) implements IDisposable {
+class _PostedCall(var void Function()? _callback) implements IDisposable {
+  void run() => _callback?.call();
+
   @override
-  void dispose() => _waiting.remove(_id);
+  void dispose() => _callback = null;
 }
