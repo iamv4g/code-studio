@@ -469,11 +469,11 @@ void main() {
           height: 9,
         ),
       ];
-      for (final (left, y) in const [(10.0, 4.0), (20.0, 13.0)]) {
+      for (final (left, y) in const [(10.0, 4.0), (20.0, 12.9)]) {
         expect(find(left, y).position, const Position(1, 1));
       }
       for (final (left, y) in const [
-        (9.9, 8.0), (20.1, 8.0), (15.0, 3.9), (15.0, 13.1), //
+        (9.9, 8.0), (20.1, 8.0), (15.0, 3.9), (15.0, 13.0), //
       ]) {
         expect(find(left, y).position, isNot(const Position(1, 1)));
       }

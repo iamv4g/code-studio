@@ -239,12 +239,13 @@ class const MouseTargetFinder(
     final verticalOffset = math.max(0.0, viewLayout.currentScrollTop + y);
     final lineNumber = viewLayout.getLineNumberAtVerticalOffset(verticalOffset);
     final start = Position(lineNumber, 1);
-    if (y < 0 || y > height) {
+    final isAbove = y < 0;
+    if (isAbove || y > height) {
       final beside = ViewZonePlace.at(
         _context,
         verticalOffset,
       )?.towards(selectionStart);
-      return y < 0
+      return isAbove
           ? create(.above, -y, beside ?? start)
           : create(.below, y - height, beside ?? _endOf(lineNumber));
     }
@@ -306,7 +307,8 @@ class const MouseTargetFinder(
       if (cursor.left <= textOffset &&
           textOffset <= cursor.left + cursor.width &&
           cursor.top <= verticalOffset &&
-          verticalOffset <= cursor.top + cursor.height) {
+          // The next row can belong to a cursor in the line below.
+          verticalOffset < cursor.top + cursor.height) {
         return _createText(cursor.position, null, null, mouseColumn);
       }
     }

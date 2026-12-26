@@ -217,7 +217,7 @@ const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
 MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, ...rest) {
 	const cursors = data.lastViewCursorsRenderData.flatMap(cursor => {
 		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
-		const isThere = getComputedStyle(cursor.domNode).visibility === 'visible' && top <= pos.y && pos.y <= bottom;
+		const isThere = getComputedStyle(cursor.domNode).visibility === 'visible' && top <= pos.y && pos.y < bottom;
 		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
 	});
 	return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, ...rest);

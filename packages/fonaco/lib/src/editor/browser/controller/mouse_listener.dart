@@ -129,7 +129,7 @@ class _MouseListenerState() extends State<MouseListener> {
       return;
     }
     final view = widget.view;
-    if (view.mouse?.onMouseDown(_read(event)) ?? false) {
+    if (view.mouse case final mouse? when mouse.onMouseDown(_read(event))) {
       Focus.maybeOf(context, createDependency: false)?.requestFocus();
       _pointer = event.pointer;
       HardwareKeyboard.instance.addHandler(_onKey);
