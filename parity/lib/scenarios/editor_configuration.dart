@@ -336,6 +336,10 @@ Map<String, Object?> _settings(Rng rng, int share) {
       'verticalSliderSize': () => _oneOf(rng, [0, 10, 14]),
     }),
     'readOnly': boolean,
+    'multiCursorModifier': () => _oneOf(rng, ['alt', 'ctrlCmd']),
+    'doubleClickSelectsBlock': boolean,
+    'scrollOnMiddleClick': boolean,
+    'selectionClipboard': boolean,
     'minimap': () => parts({
       'enabled': boolean,
       'size': () => _oneOf(rng, ['fill', 'fit']),

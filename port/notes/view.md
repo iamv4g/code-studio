@@ -108,6 +108,12 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **A line whose surrounding begins exactly one pixel above the text is revealed too.** Upstream takes -1 for "do not scroll", so that it does nothing there. The smallest case: 21 empty lines of 20 pixels, an editor 82 pixels high, `setScrollTop(5)` and then `revealPosition` of line 3. Upstream stays at 5. With a height of 84 it scrolls to 0, as the port does for both. That is seen only as a line above that is cut off.
 - **The shadow below the upper edge is a gradient,** where upstream has a `box-shadow` of the same color and height.
 
+## The mouse (`viewController.ts`)
+
+- **What a click does is in `donaco`,** as `ViewController`: it needs no screen. The view says where the mouse is, in lines and columns of the view, and which button and keys are held.
+- **`ViewController` has only what the mouse does, and `setSelection` for the text input.** Upstream's also passes on what the keyboard types, to an `ICommandDelegate`, and the events for the application, to `ViewUserInputEvents`. Here the text input will have the `ICommandDelegate` itself.
+- **`multiCursorModifier` has the names of the settings,** and `ViewController` finds the key for the system at each click. Upstream computes the key when it reads the settings. Only the mouse reads this option, `doubleClickSelectsBlock`, `scrollOnMiddleClick` and `selectionClipboard`.
+
 ## The comparison with VS Code
 
 What is called VS Code here is its editor, built from the sources in `upstream/`, not the installed application.

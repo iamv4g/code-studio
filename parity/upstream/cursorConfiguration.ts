@@ -16,7 +16,7 @@ export const settable = [
 	'cursorBlinking', 'cursorHeight', 'cursorSmoothCaretAnimation', 'overtypeCursorStyle', 'effectiveCursorStyle', 'cursorSurroundingLines',
 	'cursorSurroundingLinesStyle', 'cursorWidth', 'disableMonospaceOptimizations', 'experimentalWhitespaceRendering', 'renderControlCharacters', 'renderLineHighlight', 'renderLineHighlightOnlyWhenFocus', 'renderWhitespace', 'revealHorizontalRightPadding', 'stopRenderingLineAfter',
 	'emptySelectionClipboard',
-	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'quickSuggestions', 'readOnly',
+	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'overtypeOnPaste', 'padding', 'quickSuggestions', 'readOnly',
 	'renderValidationDecorations', 'roundedSelection', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling',
 	'mouseWheelScrollSensitivity', 'fastScrollSensitivity', 'scrollPredominantAxis', 'inertialScroll', 'tabFocusMode',
@@ -51,6 +51,8 @@ export function describeOption(options: IComputedEditorOptions, name: typeof set
 		];
 		case 'lineNumbers': return ['off', 'on', 'relative', 'interval'][options.get(EditorOption.lineNumbers).renderType];
 		case 'minimap': return pick('enabled', 'side', 'size', 'showSlider', 'renderCharacters', 'maxColumn', 'scale');
+		// The settings are read as on Linux.
+		case 'multiCursorModifier': return value === 'altKey' ? 'alt' : 'ctrlCmd';
 		case 'padding': return pick('top', 'bottom');
 		case 'scrollbar': return [
 			// The values of the enum ScrollbarVisibility

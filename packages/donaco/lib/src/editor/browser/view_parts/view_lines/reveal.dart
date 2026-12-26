@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../../common/config/editor_options.dart';
 import '../../../common/core/range.dart';
+import '../../../common/editor_common.dart';
 import '../../../common/view_events.dart';
 import '../../../common/view_model.dart';
 
@@ -36,7 +37,7 @@ double? computeScrollTopToReveal(
   var boxTop = topOfLine(first).toDouble();
   var boxBottom = topOfLine(last) + lineHeight;
 
-  if ((event.source == 'mouse' || event.isMinimal) &&
+  if ((event.source == kMouseSource || event.isMinimal) &&
       options.get(.cursorSurroundingLinesStyle) == .exceptMouse) {
     if (!event.isMinimal) {
       // Reveal one more line above (this case is hit when dragging)

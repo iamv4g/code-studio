@@ -183,6 +183,14 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .multiCursorMergeOverlapping: (true, false, false),
   .multiCursorPaste: (MultiCursorPaste.spread, MultiCursorPaste.full, 'full'),
   .multiCursorLimit: (10000, 7, 7),
+  .multiCursorModifier: (
+    MultiCursorModifier.alt,
+    MultiCursorModifier.ctrlCmd,
+    'ctrlCmd',
+  ),
+  .doubleClickSelectsBlock: (true, false, false),
+  .scrollOnMiddleClick: (false, true, true),
+  .selectionClipboard: (true, false, false),
   .overtypeOnPaste: (true, false, false),
   .padding: (
     EditorPadding(),
@@ -402,6 +410,10 @@ final _allSet = EditorOptions(
   multiCursorMergeOverlapping: false,
   multiCursorPaste: .full,
   multiCursorLimit: 7,
+  multiCursorModifier: .ctrlCmd,
+  doubleClickSelectsBlock: false,
+  scrollOnMiddleClick: true,
+  selectionClipboard: false,
   overtypeOnPaste: false,
   padding: const EditorPadding(top: 7, bottom: 8),
   quickSuggestions: const EditorQuickSuggestionsOptions(

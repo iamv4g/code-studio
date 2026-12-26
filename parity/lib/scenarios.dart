@@ -84,6 +84,7 @@ import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
 import 'scenarios/unicode.dart';
 import 'scenarios/uri.dart';
+import 'scenarios/view_controller.dart';
 import 'scenarios/view_decorations.dart';
 import 'scenarios/view_layout.dart';
 import 'scenarios/view_line_renderer.dart';
@@ -195,6 +196,7 @@ const scenarios = <Scenario>[
   UndoRedoScenario(),
   UnicodeScenario(),
   UriScenario(),
+  ViewControllerScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),
