@@ -96,9 +96,10 @@ class EditorView(
     ..._scrollParts,
   ];
 
-  /// Where each line in view begins and how high it is, for which the parts behind
-  /// and beside the text and the cursors were prepared.
-  List<(int, int, int)> _linePlaces = const [];
+  /// The number of the first line in view, and for each line where it begins and
+  /// how high it is, for which the parts behind and beside the text and the cursors
+  /// were prepared.
+  List<int> _linePlaces = const [];
 
   /// The parts that could not be prepared, and so are not painted.
   final Set<ViewPart> _failedParts = {};
@@ -180,7 +181,7 @@ class EditorView(
       now: _now,
       onNeedsPaint: scrollLayer.needsPaint,
     );
-    _scrollParts = [scrollbar, ScrollDecoration(_context)];
+    _scrollParts = [ScrollDecoration(_context), scrollbar];
     wheel = WheelScroller(
       _context,
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
@@ -286,12 +287,12 @@ class EditorView(
     }
     // No event tells that a decoration has made a line higher.
     final linePlaces = [
-      for (final (i, offset) in lines.relativeVerticalOffset.indexed)
-        (
-          lines.bigNumbersDelta,
-          offset,
-          viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
-        ),
+      // Other lines can stand where some stood before.
+      lines.startLineNumber,
+      for (final (i, offset) in lines.relativeVerticalOffset.indexed) ...[
+        offset,
+        viewLayout.getLineHeightForLineNumber(lines.startLineNumber + i),
+      ],
     ];
     final hasMoved = !listEquals(linePlaces, _linePlaces);
     // The lines may have scrolled while they were prepared, and the parts were
@@ -361,9 +362,24 @@ class EditorView(
   }
 
   void _paintBackground(Canvas canvas, Size size) {
-    if (_context.theme.getColor(kEditorBackground)?.toUi()
-        case final background?) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = background);
+    final background = _context.theme.getColor(kEditorBackground)?.toUi();
+    void fill() {
+      if (background != null) {
+        canvas.drawRect(Offset.zero & size, Paint()..color = background);
+      }
+    }
+
+    fill();
+    if (background != null && background.a < 1) {
+      // As in the margin, whose color lies on that of the editor
+      final EditorLayoutInfo(:contentLeft) = _context.configuration.options.get(
+        .layoutInfo,
+      );
+      _clip(
+        canvas,
+        Rect.fromLTRB(contentLeft.toDouble(), 0, size.width, size.height),
+        fill,
+      );
     }
     _clipToContent(canvas, () => _paintParts(_backgroundParts, canvas, size));
   }

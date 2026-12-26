@@ -420,6 +420,8 @@ Map<String, Object?> createViewInput(Rng rng) {
       if (rng.below(3) == 0) 'showIfCollapsed': true,
       if (rng.below(3) == 0) 'shouldFillLineOnLineBreak': true,
       if (rng.below(4) == 0) 'zIndex': rng.below(3),
+      // Of so many lines, so that the text above others can move by whole ones
+      if (rng.below(6) == 0) 'lineHeight': 2 + rng.below(2),
       if (rng.below(4) == 0) 'lineNumberClassName': 'n-mark',
     };
   }
@@ -466,6 +468,25 @@ Map<String, Object?> createViewInput(Rng rng) {
         };
       }(),
     });
+  }
+  if (rng.below(3) == 0) {
+    // A line above the view gets higher, so that the text moves by whole lines
+    // and nothing else changes. Not if it is too short to scroll that far.
+    final same = decorate();
+    steps.addAll([
+      same,
+      {'scrollTop': 100 + rng.below(300)},
+      {
+        'decorate': [
+          ...same['decorate']! as List<Object?>,
+          {
+            'range': [1, 1, 1, 1],
+            'className': 'd-fill',
+            'lineHeight': 2 + rng.below(2),
+          },
+        ],
+      },
+    ]);
   }
   final input = {
     'text': text,

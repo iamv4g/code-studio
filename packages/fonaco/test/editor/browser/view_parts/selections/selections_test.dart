@@ -489,6 +489,12 @@ void main() {
           overlay.handleEvents([event]);
           expect(hasChanged(), isSelected, reason: '$event');
         }
+        overlay.handleEvents([
+          const ViewTokensChangedEvent([
+            (fromLineNumber: 99, toLineNumber: 99),
+          ]),
+        ]);
+        expect(hasChanged(), isFalse);
       }
     });
   });

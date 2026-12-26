@@ -431,6 +431,7 @@ ModelDeltaDecoration _decorationOf(_Json json) {
       showIfCollapsed: json['showIfCollapsed'] == true,
       shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
       zIndex: json['zIndex'] as int? ?? 0,
+      lineHeight: (json['lineHeight'] as num?)?.toDouble(),
     ),
   );
 }

@@ -101,10 +101,10 @@ class SelectionsOverlay(super.context) extends ViewOverlay {
       ViewCursorStateChangedEvent(:final selections) =>
         _hasSelection || selections.any((it) => !it.isEmpty),
       // The characters may have other widths and places.
+      ViewTokensChangedEvent() => _hasSelection && isInView(event),
       // A letter brings a change of the decorations, but no selection.
       ViewDecorationsChangedEvent() ||
       ViewLinesChangedEvent() ||
-      ViewTokensChangedEvent() ||
       ViewTokensColorsChangedEvent() => _hasSelection,
       _ => concernsAll,
     };
@@ -178,35 +178,34 @@ class SelectionsOverlay(super.context) extends ViewOverlay {
       // Several selections can touch each other.
       final top = !isAlone && i == 0 ? 1.0 : 0.0;
       final bottom = !isAlone && i > 0 && i == lines.length - 1 ? 1.0 : 0.0;
-      final above = cornersTowards(
-        ranges.first,
-        i == 0 ? null : lines[i - 1],
-        goesOn: selection.startLineNumber < lineNumber,
-      );
-      final below = cornersTowards(
-        ranges.first,
-        i == lines.length - 1 ? null : lines[i + 1],
-        goesOn: selection.endLineNumber > lineNumber,
-      );
+      var start = _Piece._sharp;
+      var end = _Piece._sharp;
+      if (isRounded) {
+        final range = ranges.first;
+        final above = cornersTowards(
+          range,
+          i == 0 ? null : lines[i - 1],
+          goesOn: selection.startLineNumber < lineNumber,
+        );
+        final below = cornersTowards(
+          range,
+          i == lines.length - 1 ? null : lines[i + 1],
+          goesOn: selection.endLineNumber > lineNumber,
+        );
+        start = (top: above.start, bottom: below.start);
+        end = (top: above.end, bottom: below.end);
+      }
       (pieces[lineNumber] ??= []).addAll([
         for (final HorizontalRange(:left, :right) in ranges)
           if (left < right)
-            if (isRounded)
-              _Piece(
-                left.toDouble(),
-                right.toDouble(),
-                top: top,
-                bottom: bottom,
-                start: (top: above.start, bottom: below.start),
-                end: (top: above.end, bottom: below.end),
-              )
-            else
-              _Piece(
-                left.toDouble(),
-                right.toDouble(),
-                top: top,
-                bottom: bottom,
-              ),
+            _Piece(
+              left.toDouble(),
+              right.toDouble(),
+              top: top,
+              bottom: bottom,
+              start: start,
+              end: end,
+            ),
       ]);
     }
   }
