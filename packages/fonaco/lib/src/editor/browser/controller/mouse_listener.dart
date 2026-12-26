@@ -7,7 +7,8 @@ import 'package:flutter/widgets.dart';
 import '../view.dart';
 
 /// Tells the [view] what the mouse does on it, and shows the pointer that belongs
-/// to the place.
+/// to the place. A view without an editor for its commands leaves the mouse to what
+/// is around it.
 class const MouseListener({
   required final EditorView view,
   required final Widget child,
@@ -71,7 +72,7 @@ class _MouseListenerState() extends State<MouseListener> {
       onPointerCancel: _onPointerEnd,
       child: RawGestureDetector(
         excludeFromSemantics: true,
-        gestures: _gestures,
+        gestures: widget.view.mouse == null ? const {} : _gestures,
         child: widget.child,
       ),
     ),
@@ -89,6 +90,9 @@ class _MouseListenerState() extends State<MouseListener> {
   /// Whether a click there puts the cursor into the text, also from the margin.
   bool _isOnText(Offset place) {
     final view = widget.view;
+    if (view.mouse == null) {
+      return false;
+    }
     final EditorLayoutInfo(:contentLeft) = view.layoutInfo;
     return place.dx >= contentLeft
         ? !view.scrollbar.contains(place)
@@ -125,7 +129,8 @@ class _MouseListenerState() extends State<MouseListener> {
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    if (event.kind != .mouse) {
+    // Of two mice, the one that holds a button has it alone.
+    if (event.kind != .mouse || _pointer != null) {
       return;
     }
     final view = widget.view;

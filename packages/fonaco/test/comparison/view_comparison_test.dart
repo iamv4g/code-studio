@@ -510,7 +510,7 @@ bool _isDragCompared(TestEditor editor, num x, num y) {
   final isOnLowerScrollbar =
       height - horizontalScrollbarHeight <= y && y <= height;
   return !isOnLowerScrollbar &&
-      !isOnMinimap &&
+      !(isOnMinimap && y >= 0) &&
       !(isOnRightScrollbar && y > height) &&
       !_isAtHiddenLine(editor, y);
 }

@@ -2,7 +2,8 @@
 // of the view.
 import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
-import { IMouseTarget, MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
+import { IMouseTarget, IMouseTargetOutsideEditor, MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
+import { TopBottomDragScrollingOperation } from '../../upstream/src/vs/editor/browser/controller/dragScrolling.js';
 import { isMacintosh } from '../../upstream/src/vs/base/common/platform.js';
 import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
 import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOverlays.js';
@@ -14,10 +15,10 @@ import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { IModelDecorationOptions } from '../../upstream/src/vs/editor/common/model.js';
 import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
 import { IStandaloneCodeEditor } from '../../upstream/src/vs/editor/standalone/browser/standaloneCodeEditor.js';
-import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
+import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewContext.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
@@ -290,6 +291,34 @@ MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos,
 		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
 	});
 	return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, ...rest);
+};
+
+// While the mouse is held above or below the editor, the port looks at the text only
+// straight above the mouse, and when there is more of it below. VS Code draws the lines
+// each time, and this page would then measure long ones that nobody gets to see.
+interface VerticalDrag {
+	_execute(): void;
+	readonly _context: ViewContext;
+	readonly _position: IMouseTargetOutsideEditor;
+	readonly _mouseEvent: { readonly relativePos: { readonly x: number } };
+	_viewHelper: { renderNow(): void };
+	_mouseTargetFactory: { createMouseTarget(...args: unknown[]): unknown };
+}
+const verticalDrag = TopBottomDragScrollingOperation.prototype as unknown as VerticalDrag;
+const executeDrag = verticalDrag._execute;
+verticalDrag._execute = function () {
+	const { x } = this._mouseEvent.relativePos;
+	const isStraightBelow = this._position.outsidePosition === 'below' && x >= 0 && x < this._context.configuration.options.get(EditorOption.layoutInfo).width;
+	const { _viewHelper, _mouseTargetFactory } = this;
+	if (!isStraightBelow) {
+		this._viewHelper = Object.create(_viewHelper, { renderNow: { value: () => { } } });
+		this._mouseTargetFactory = { createMouseTarget: () => ({ position: null, element: null }) };
+	}
+	try {
+		executeDrag.call(this);
+	} finally {
+		Object.assign(this, { _viewHelper, _mouseTargetFactory });
+	}
 };
 
 // Something stands beside the editor, as in an application. In an empty page the
@@ -644,7 +673,7 @@ function isDragCompared(editor: IStandaloneCodeEditor, x: number, y: number): bo
 	const isOnMinimap = minimapLeft <= x && x < minimapLeft + minimapWidth;
 	const isOnRightScrollbar = width - verticalScrollbarWidth <= x && x <= width;
 	const isOnLowerScrollbar = height - horizontalScrollbarHeight <= y && y <= height;
-	return !isOnLowerScrollbar && !isOnMinimap && !(isOnRightScrollbar && y > height) && !isAtHiddenLine(editor, y);
+	return !isOnLowerScrollbar && !(isOnMinimap && y >= 0) && !(isOnRightScrollbar && y > height) && !isAtHiddenLine(editor, y);
 }
 
 /** What VS Code finds under the mouse when it is moved to a place. */
