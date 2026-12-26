@@ -33,6 +33,8 @@ The letters come through the text input of the system, and with them what an inp
   - An "a" that can have been typed late at the begin is that, and no deletion of all that follows it. So an input method that deletes the end of a line but for its first character writes that one instead, if the cursor was at the begin less than a second before.
   - A text of several characters that is dictated or chosen before a line that has only the same text is lost, and so is one over a whole line that is the same, or over its first part when the line comes out the same.
   - Such a text that comes late, when the line begins with it and the cursor has moved to the right within that second, is taken for the deletion of all that follows it. Undo brings that back.
+  - The other way round, a deletion that comes late and leaves one character is taken for that character when the cursor had been at the begin, and a late End for typing when a newer selection explains it so.
+  - A late move to the begin deletes the character of a line that has only that one.
 
   Known from its sources, not tried on Linux.
 - **A replacement away from the cursor leaves what is between,** as in upstream, and the cursor goes where the system has it. Upstream counts from the end of what it replaces.
