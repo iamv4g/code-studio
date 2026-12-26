@@ -4,6 +4,7 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/physics.dart';
+import 'package:flutter/widgets.dart' show ClampingScrollSimulation;
 
 /// Chromium counts so many pixels of macOS as a notch of the wheel, also for a
 /// trackpad.
@@ -162,13 +163,23 @@ class WheelScroller(
     _rest = Offset(keep(rest.dx), keep(rest.dy));
   }
 
-  /// The finger has left the screen, and the text goes on for a while.
+  /// The finger has left the screen: the text goes on as anywhere on this system.
   void releaseDrag(Offset pixelsPerSecond) {
     stop();
     final speed = pixelsPerSecond.distance;
     if (speed >= _kMinimumSpeed) {
+      final FontInfo(:pixelRatio) = _options.get(.fontInfo);
       _goOnWith(
-        _Brake(speed),
+        switch (defaultTargetPlatform) {
+          .iOS => FrictionSimulation(
+            0.135,
+            0,
+            speed,
+            // It ends when nobody sees it move any more.
+            tolerance: Tolerance(velocity: 20 / pixelRatio),
+          ),
+          _ => ClampingScrollSimulation(position: 0, velocity: speed),
+        },
         direction: pixelsPerSecond / speed,
         move: _dragBy,
       );
@@ -258,22 +269,4 @@ class _Momentum(
 }) {
   /// How far it has gone, in pixels of the system.
   double distance = 0;
-}
-
-/// Slows a finger's movement down as upstream does, by 5000 pixels per second in
-/// each second.
-class _Brake(final double _speed) extends Simulation {
-  static const _slowing = 5000.0;
-
-  @override
-  double x(double time) {
-    final until = time.clamp(0, _speed / _slowing);
-    return (_speed - _slowing * until / 2) * until;
-  }
-
-  @override
-  double dx(double time) => isDone(time) ? 0 : _speed - _slowing * time;
-
-  @override
-  bool isDone(double time) => time >= _speed / _slowing;
 }

@@ -126,9 +126,13 @@ void main() {
     await tester.flingFrom(at(8, 10), const Offset(0, -100), 1000);
     expect(editor.view.wheel.isGoingOn, isTrue);
     editor.nextFrame();
+    final before = selection();
     await tester.tapAt(at(2, 6));
     expect(editor.view.wheel.isGoingOn, isFalse);
-    expect(selection().positionColumn, 6);
+    expect(selection(), before, reason: 'the tap only stops it');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tapAt(at(2, 6));
+    expect(selection(), isNot(before));
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -239,6 +243,21 @@ void main() {
     expect(editor.view.wheel.isGoingOn, isFalse);
   });
 
+  testWidgets('does not count the tap that stops the text', (tester) async {
+    await show(tester);
+    await tester.flingFrom(at(8, 10), const Offset(0, -100), 1000);
+    editor.nextFrame();
+    await tester.tapAt(at(2, 6));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(at(2, 6));
+    expect(selection().isEmpty, isTrue);
+    expect(selection().positionColumn, 6);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(at(2, 6));
+    expect(selection().isEmpty, isFalse);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('does not go on when the view is hidden', (tester) async {
     await show(tester);
     final finger = await tester.startGesture(at(9, 10));
@@ -295,6 +314,19 @@ void main() {
     final places = await drag(.touch);
     expect(places.last.$2, greaterThan(100));
     expect(places, await drag(.mouse));
+  });
+
+  testWidgets('begins anew after a tap that stopped the text', (tester) async {
+    await show(tester);
+    await tester.flingFrom(at(8, 10), const Offset(0, -100), 1000);
+    editor.nextFrame();
+    await tester.tapAt(at(2, 6));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tapAt(at(2, 6));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(at(2, 6));
+    expect(selection().isEmpty, isFalse);
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('begins anew with each finger that rests', (tester) async {

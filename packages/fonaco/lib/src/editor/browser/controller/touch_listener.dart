@@ -26,6 +26,13 @@ class _TouchListenerState() extends State<TouchListener> {
   /// Whether the first finger came down on a scrollbar, which then follows it.
   late bool _isOnScrollbar;
 
+  /// Whether the text was still moving when the finger came down. Then a tap only
+  /// stops it.
+  late bool _hasStopped;
+
+  /// How many of the taps at this place did nothing.
+  late int _lostTaps;
+
   /// How far a finger that was held long has moved, up to now.
   Offset _held = .zero;
 
@@ -92,8 +99,10 @@ class _TouchListenerState() extends State<TouchListener> {
       return;
     }
     if (_fingers.isEmpty) {
+      final EditorView(:scrollbar, :wheel) = widget.view;
       _held = .zero;
-      _isOnScrollbar = widget.view.scrollbar.contains(event.localPosition);
+      _isOnScrollbar = scrollbar.contains(event.localPosition);
+      _hasStopped = wheel.isGoingOn;
     }
     _fingers.add(event.pointer);
   }
@@ -101,10 +110,14 @@ class _TouchListenerState() extends State<TouchListener> {
   static MouseInput _read(Offset place) => MouseInput(x: place.dx, y: place.dy);
 
   void _onTap(SerialTapUpDetails details) {
-    if (_isOnScrollbar) {
+    if (details.count == 1) {
+      _lostTaps = 0;
+    }
+    if (_isOnScrollbar || _hasStopped) {
+      _lostTaps = details.count;
       return;
     }
-    final count = details.count;
+    final count = details.count - _lostTaps;
     final place = _read(details.localPosition);
     if (widget.view.mouse case final mouse?
         when mouse.onTap(place, count: count)) {

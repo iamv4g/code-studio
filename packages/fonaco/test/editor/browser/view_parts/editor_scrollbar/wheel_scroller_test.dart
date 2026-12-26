@@ -5,6 +5,8 @@ import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/physics.dart' show FrictionSimulation;
+import 'package:flutter/widgets.dart' show ClampingScrollSimulation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/editor_scrollbar/wheel_scroller.dart';
 
@@ -145,16 +147,49 @@ void main() {
       expect(place(), (0, 0));
     });
 
-    test('goes on after a finger, with the brake of upstream', () {
+    test('goes on after a finger as other lists of the system', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      create();
+      int distance(TargetPlatform platform, double speed) {
+        debugDefaultTargetPlatformOverride = platform;
+        editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+        final wheel = editor.view.wheel..releaseDrag(Offset(0, -speed));
+        for (var i = 0; wheel.isGoingOn; i++) {
+          expect(i, lessThan(1000));
+          editor.nextFrame();
+        }
+        return place().$2;
+      }
+
+      final simulation = ClampingScrollSimulation(position: 0, velocity: 1000);
+      expect(distance(.android, 1000), closeTo(simulation.x(10), 2));
+      // Also where two fingers on a trackpad would need the option.
+      expect(distance(.linux, 1000), closeTo(simulation.x(10), 2));
+      expect(
+        distance(.iOS, 1000),
+        closeTo(FrictionSimulation(0.135, 0, 1000).finalX, 6),
+      );
+      expect(distance(.android, 49), 0);
+    });
+
+    test('ends after a finger when nobody sees it move any more', () {
+      debugDefaultTargetPlatformOverride = .iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final wheel = create()..releaseDrag(const Offset(0, -1000));
       final start = editor.now;
+      var last = start;
       while (wheel.isGoingOn) {
+        final before = place();
         editor.nextFrame();
+        if (place() != before) {
+          last = editor.now;
+        }
       }
-      expect(editor.now - start, inInclusiveRange(200, 220));
-      expect(place(), (0, 100));
-      wheel.releaseDrag(const Offset(0, -49));
-      expect(wheel.isGoingOn, isFalse);
+      expect(editor.now - last, lessThan(150));
+      // A list of Flutter ends at 10 pixels per second on a screen with two pixels
+      // for each logical one: after 2.3 seconds.
+      // The first picture after that comes with 2304.
+      expect(editor.now - start, 2304);
     });
 
     test('forgets the part of a pixel when a trackpad goes on', () {
@@ -190,6 +225,22 @@ void main() {
       editor.view.wheel.releaseDrag(const Offset(0, -1000));
       expect(editor.view.wheel.isGoingOn, isFalse);
     });
+
+    for (final (platform, simulation) in [
+      (TargetPlatform.iOS, FrictionSimulation(0.135, 0, 1000)),
+      (
+        TargetPlatform.android,
+        ClampingScrollSimulation(position: 0, velocity: 1000),
+      ),
+    ]) {
+      test('begins on ${platform.name} where the finger has left', () {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        create().releaseDrag(const Offset(0, -1000));
+        editor.nextFrame();
+        expect(place(), (0, simulation.x(0.016).floor()));
+      });
+    }
 
     test('goes on on Linux only if the user wants it', () {
       debugDefaultTargetPlatformOverride = .linux;

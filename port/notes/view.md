@@ -182,6 +182,7 @@ See [input.md](input.md), also for how keys are compared with VS Code.
 - **The text stays under the finger in parts of a pixel.** It scrolls by whole pixels, and upstream drops the rest at each movement, so that the text falls behind a slow finger. Until the finger has moved as far as a drag needs nothing scrolls, and then the text makes up for it; upstream scrolls from the first movement.
 - **A long press opens the menu after half a second, while the finger is still down,** as Flutter has it. In upstream it does so after 0.7 seconds, when the finger is let go.
 - **A drag is never a tap or a long press.** In upstream a finger that scrolls and is let go within 30 pixels of where it came down also puts the cursor there, or opens the menu if that took 0.7 seconds.
+- **After a finger has left the screen, the text goes on as other lists of the system do.** Upstream has its own brake for all systems, 5000 pixels per second in each second; the numbers here are those of Flutter for iOS, and those for Android on the others, also on macOS, which has no touch screens. A tap that stops a moving text does nothing else; in upstream it also puts the cursor there.
 - **A pen is a mouse**, also on phones, where upstream hears it as a finger and as a mouse at the same time. A finger on the margin does what a click there does, and a drag that begins there scrolls; in a browser the first comes from the events of the mouse that it makes from a tap, and the second does nothing.
 
 ## The comparison with VS Code
