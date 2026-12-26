@@ -1012,15 +1012,16 @@ enum EditorOption<T> {
   /// it and the other one.
   doubleClickSelectsBlock<bool>(_BoolOption(true)),
 
-  /// Whether a click on the number of a line selects the line.
-  selectOnLineNumbers<bool>(_BoolOption(true)),
-
   /// Whether the middle button scrolls and does not select columns.
   scrollOnMiddleClick<bool>(_BoolOption(false)),
 
   /// Whether the middle button pastes what is selected, as usual on Linux. The
   /// other systems have no such clipboard.
   selectionClipboard<bool>(_BoolOption(true)),
+
+  /// Whether a click on the number of a line selects the line.
+  selectOnLineNumbers<bool>(_BoolOption(true)),
+
   overtypeOnPaste<bool>(_BoolOption(true)),
   padding<EditorPadding>(
     _ObjectOption(
