@@ -1,6 +1,7 @@
 /** What the scenarios of the cursor stand on. `parity/lib/cursor_setup.dart` has the same. */
 import { Event } from '../../upstream/src/vs/base/common/event.js';
 import { migrateOptions } from '../../upstream/src/vs/editor/browser/config/migrateOptions.js';
+import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
 import { EditorOption, editorOptionsRegistry, EditorOptions, IComputedEditorOptions } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { FontInfo } from '../../upstream/src/vs/editor/common/config/fontInfo.js';
 import { ICoordinatesConverter } from '../../upstream/src/vs/editor/common/coordinatesConverter.js';
@@ -13,7 +14,10 @@ import { LanguageConfiguration } from '../../upstream/src/vs/editor/common/langu
 import { ILanguageConfigurationService, ResolvedLanguageConfiguration } from '../../upstream/src/vs/editor/common/languages/languageConfigurationRegistry.js';
 import { ITextModel, PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
+import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
+import { IThemeService } from '../../upstream/src/vs/platform/theme/common/themeService.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
 
 /**
@@ -104,6 +108,19 @@ export { EditorOption, EditorOptions };
 export function createConfigurations(configuration: LanguageConfiguration): ILanguageConfigurationService {
 	const resolved = new ResolvedLanguageConfiguration('plaintext', configuration);
 	return { onDidChange: Event.None, getLanguageConfiguration: () => resolved } as unknown as ILanguageConfigurationService;
+}
+
+/** The view model of an editor whose options do not change, and which nobody sees. */
+export function createViewModel(model: TextModel, settings: Record<string, unknown>, configurations: ILanguageConfigurationService): { configuration: IEditorConfiguration; viewModel: ViewModel } {
+	const configuration = {
+		options: computeOptions(settings), onDidChange: Event.None, onDidChangeFast: Event.None, setModelLineCount() { }, setViewLineCount() { },
+	} as unknown as IEditorConfiguration;
+	const factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
+	const viewModel = new ViewModel(
+		1, configuration, model, factory, factory, () => { throw new Error('No animation'); }, configurations,
+		{ onDidColorThemeChange: Event.None } as unknown as IThemeService, { setVisibleLines() { } }, { batchChanges: callback => callback() },
+	);
+	return { configuration, viewModel };
 }
 
 /**

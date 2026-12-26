@@ -99,6 +99,8 @@ src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		B
 src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omitted		Belongs to the contributions of a diff editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/controller/mouseTarget.ts	OffsetColumn	omitted		A column and its place while one is chosen, in one function. A record without a name.
+src/vs/editor/browser/controller/mouseTarget.ts	ResolvedHitTestRequest	omitted		A request that has an element of the page. There are none here, see port/notes/view.md.
 src/vs/editor/browser/view/renderingContext.ts	ILinesVisibleRangesRequest	omitted		Lets a GPU renderer measure several ranges in one call. The GPU renderers are skipped, and linesVisibleRangesForRange is called for each range.
 src/vs/editor/browser/view/renderingContext.ts	IViewLines	merged	ViewLines	Only ViewLines implements it when the GPU renderers are skipped (port/notes/view.md).
 src/vs/editor/browser/view/viewController.ts	ICommandDelegate	contract	ICommandDelegate	The editor will implement it, and the text input call it.

@@ -11,7 +11,7 @@ import 'package:donaco/src/editor/common/languages/null_tokenize.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
-import 'package:donaco/src/editor/common/view_model/monospace_line_breaks_computer.dart';
+import 'package:donaco/src/editor/common/view_model/view_context.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 import 'package:donaco/src/editor/common/view_model_event_dispatcher.dart';
 
@@ -98,22 +98,10 @@ class ViewControllerScenario extends Scenario {
       ),
     );
     final model = createModel(input['text']! as String, configurations);
-    final configuration = _Configuration(
-      computeOptions(input['settings']! as Map<String, Object?>),
-    );
-    final lineBreaks = MonospaceLineBreaksComputerFactory.fromOptions(
-      configuration.options,
-    );
-    final viewModel = ViewModel(
-      editorId: 1,
-      configuration: configuration,
-      model: model,
-      advancedLineBreaksComputerFactory: lineBreaks,
-      simpleLineBreaksComputerFactory: lineBreaks,
-      scheduleAtNextAnimationFrame: (_) => throw StateError('No animation'),
-      languageConfigurationService: configurations,
-      themeService: const _Theme(),
-      attachedView: const _AttachedView(),
+    final ViewContext(:viewModel) = createViewContext(
+      model,
+      input['settings']! as Map<String, Object?>,
+      configurations,
     );
     final log = _Log();
     viewModel.addViewEventHandler(log);
@@ -238,41 +226,6 @@ class const _QuoteTokenizer() implements ITokenizationSupport {
     const [],
     state,
   );
-}
-
-class const _Configuration(@override final ComputedEditorOptions options)
-    implements IEditorConfiguration {
-  @override
-  Event<ConfigurationChangedEvent> get onDidChangeFast => .none;
-  @override
-  Event<ConfigurationChangedEvent> get onDidChange => .none;
-  @override
-  set modelLineCount(int value) {}
-  @override
-  set viewLineCount(int value) {}
-  @override
-  void dispose() {}
-}
-
-class const _Theme() implements IColorTheme, IThemeService {
-  @override
-  EditorColorScheme get type => .dark;
-  @override
-  EditorColor? getColor(ThemeColor color, {bool useDefault = true}) => null;
-  @override
-  bool defines(ThemeColor color) => false;
-  @override
-  IColorTheme get colorTheme => this;
-  @override
-  Event<IColorTheme> get onDidColorThemeChange => .none;
-}
-
-class const _AttachedView() implements IAttachedView {
-  @override
-  void setVisibleLines(
-    List<({int startLineNumber, int endLineNumber})> visibleLines, {
-    required bool stabilized,
-  }) {}
 }
 
 class _Editor(@override final ViewModel viewModel) implements ICommandEditor {
