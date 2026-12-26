@@ -53,27 +53,42 @@ void main() {
     expect(widthOf('a ', type: .italic), closeTo(24, 1e-4));
   });
 
-  test('the width of the font where the engine scales it by a rounded factor', () {
-    for (final (measured, width) in [
-      (9.00006, 9.0),
-      (11.999984741210938, 12.0),
-      (7.200047, 7.2),
-      (0.0, 0.0),
-      (8.4281, 8.428),
-      // Not close to a thousandth
-      (0.0002, 0.0002),
-      (8.4283, 8.4283),
-      (8.4287, 8.4287),
-      (8.4289, 8.429),
-    ]) {
-      expect(withoutScaleError(measured), width);
-    }
-    // Sizes that make characters of 9 and 15 pixels wider and less wide as well.
-    // No other test here may use 15 or 25: the engine takes a size that it has
-    // already seen for one so close to it.
-    expect(widthOf('n', font: _font(size: 15.0001)), 9);
-    expect(widthOf('n', font: _font(size: 24.9999)), 15);
-  });
+  test(
+    'the width of the font where the engine scales it by a rounded factor',
+    () {
+      for (final (measured, width) in [
+        (9.00006, 9.0),
+        (11.999984741210938, 12.0),
+        (7.200047, 7.2),
+        (0.0, 0.0),
+        (8.4281, 8.428),
+        // Not close to a thousandth
+        (0.0002, 0.0002),
+        (8.4283, 8.4283),
+        (8.4287, 8.4287),
+        (8.4289, 8.429),
+      ]) {
+        expect(withoutScaleError(measured), width);
+      }
+      final [wider, lessWide] = [
+        for (final (:size, :width) in kInexactSizes)
+          () {
+            final font = _font(size: size);
+            final builder = ParagraphBuilder(ParagraphStyle())
+              ..pushStyle(font.toTextStyle())
+              ..addText('n');
+            final paragraph = builder.build()
+              ..layout(const ParagraphConstraints(width: .infinity));
+            final measured = paragraph.maxIntrinsicWidth;
+            paragraph.dispose();
+            expect(widthOf('n', font: font), width);
+            return measured - width;
+          }(),
+      ];
+      expect(wider, inExclusiveRange(0, 1e-4));
+      expect(lessWide, inExclusiveRange(-1e-4, 0));
+    },
+  );
 
   test('the font of the tests is monospace, also with its ligatures', () {
     final fonts = FontMeasurements(readCharWidths);

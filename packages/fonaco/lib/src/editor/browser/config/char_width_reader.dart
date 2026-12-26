@@ -36,10 +36,11 @@ double _widthOf(String text, TextStyle style) {
 
 /// [width] as the font has it.
 ///
-/// On Linux the engine scales a font by a rounded factor: a character of 9 pixels
-/// is 9.00006 wide, and one of 12 is 11.99998. With the first a line of 100
-/// characters would be wrapped in a view that is exactly as wide. The error is
-/// below 0.0002, and a width that is not close to a thousandth stays as it is.
+/// On Linux the engine measures 11.99998 for a character of 12 pixels, probably
+/// because it scales a font by a rounded factor, see port/notes/view.md. One that
+/// comes out wider would wrap a line in a view that is exactly as wide. Such an
+/// error is below 0.0002, and a width that is not close to a thousandth stays as
+/// it is.
 /// Between two pieces of a line, which begin at their cells, it does not add up
 /// to anything that can be seen.
 @visibleForTesting

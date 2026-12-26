@@ -446,11 +446,8 @@ void main() {
       expect(editor.layout.scrollWidth, widest);
     });
 
-    // On Linux the engine scales a font by a rounded factor, so that a character
-    // is a little wider or less wide than in the font. These sizes do the same.
-    // The engine takes a size that it has already seen for one so close to it, so
-    // that no other test here may use 15 or 25.
-    for (final (size, width) in [(15.0001, 9), (24.9999, 15)]) {
+    // A character is a little wider or less wide than in the font.
+    for (final (:size, :width) in kInexactSizes) {
       // The places of the second cannot be computed, so that it is measured.
       for (final character in ['x', '\u1EC7']) {
         test('is a whole number of $character with a font of $size', () {
