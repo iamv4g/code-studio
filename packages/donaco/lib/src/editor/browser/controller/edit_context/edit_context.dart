@@ -216,19 +216,26 @@ class EditContext(
     }
     final TextInputChange(:oldText, :start, :end, :text, :isMove) = change;
     final isLong = _isLong(oldText);
-    return _statesOf(oldText).any((state) {
+    for (final state in _statesOf(oldText)) {
       final (text: _, :selectionStart, :selectionEnd) = state;
-      if (isMove) {
-        return isLong && selectionStart == 0 && selectionEnd == oldText.length;
+      final typed = _restore(change, state);
+      final isWholeText = isMove
+          ? isLong && selectionStart == 0 && selectionEnd == oldText.length
+          : selectionStart <= start &&
+                end <= selectionEnd &&
+                oldText.substring(selectionStart, start) +
+                        text +
+                        oldText.substring(end, selectionEnd) ==
+                    oldText;
+      if (isWholeText && (isLong && selectionStart == 0 || typed == null)) {
+        return true;
       }
-      return selectionStart <= start &&
-          end <= selectionEnd &&
-          oldText.substring(selectionStart, start) +
-                  text +
-                  oldText.substring(end, selectionEnd) ==
-              oldText &&
-          (isLong && selectionStart == 0 || _restore(change, state) == null);
-    });
+      if (typed != null) {
+        // The newest state that explains it is the one that it was.
+        return false;
+      }
+    }
+    return false;
   }
 
   /// The deletion that [change] can stand for, or null.
@@ -243,23 +250,29 @@ class EditContext(
     if (operatingSystem != .linux || start != 0 || end != 0 || length <= 0) {
       return null;
     }
-    final states = _statesOf(oldText);
-    final oldCursor = states.firstOrNull?.selectionEnd;
+    final states = _statesOf(oldText).toList();
+    final present = states.firstOrNull;
     if (change.isMove &&
-        // Only a cursor behind the text can have deleted all of it.
-        (oldCursor != oldText.length ||
-            states.any((state) => state.selectionEnd == 0))) {
+        // Only a cursor behind the text can have deleted all of it. Of a longer
+        // text it could also have been at the begin.
+        (present == null ||
+            present.selectionEnd != oldText.length ||
+            _isLong(oldText) &&
+                states.any((state) => state.selectionEnd == 0))) {
       return null;
     }
     bool isWithout(int start) =>
         start <= text.length &&
         oldText.replaceRange(start, start + length, '') == text;
-    if ((oldCursor == null || cursor <= oldCursor) && isWithout(cursor)) {
+    if ((states.isEmpty ||
+            states.any((state) => cursor <= state.selectionEnd)) &&
+        isWithout(cursor)) {
       return change._of(cursor, cursor + length, '');
     }
     // Behind the cursor, and not next to it
     final common = commonPrefixLength(oldText, text);
-    return cursor == oldCursor && isWithout(common)
+    return states.any((state) => cursor == state.selectionEnd) &&
+            isWithout(common)
         ? change._of(common, common + length, '')
         : null;
   }
@@ -281,7 +294,9 @@ class EditContext(
       if (_restore(change, state) case final change?) {
         return (state: state, change: change);
       }
-      if (isPresent && change.end == state.selectionStart) {
+      if (isPresent &&
+          state.selectionStart == state.selectionEnd &&
+          change.end == state.selectionStart) {
         // An accent for the letter before the cursor, though that was selected too.
         break;
       }
