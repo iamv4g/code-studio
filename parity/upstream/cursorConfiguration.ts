@@ -12,8 +12,9 @@ export const settable = [
 	'autoIndent', 'autoSurround', 'columnSelection', 'folding',
 	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'hover', 'letterSpacing',
 	'lineDecorationsWidth', 'lineHeight', 'lineNumbers',
-	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting', 'cursorSurroundingLines',
-	'cursorSurroundingLinesStyle', 'disableMonospaceOptimizations', 'experimentalWhitespaceRendering', 'renderControlCharacters', 'renderLineHighlight', 'renderLineHighlightOnlyWhenFocus', 'renderWhitespace', 'revealHorizontalRightPadding', 'stopRenderingLineAfter',
+	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting',
+	'cursorBlinking', 'cursorHeight', 'cursorSmoothCaretAnimation', 'overtypeCursorStyle', 'effectiveCursorStyle', 'cursorSurroundingLines',
+	'cursorSurroundingLinesStyle', 'cursorWidth', 'disableMonospaceOptimizations', 'experimentalWhitespaceRendering', 'renderControlCharacters', 'renderLineHighlight', 'renderLineHighlightOnlyWhenFocus', 'renderWhitespace', 'revealHorizontalRightPadding', 'stopRenderingLineAfter',
 	'emptySelectionClipboard',
 	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'overtypeOnPaste', 'padding', 'quickSuggestions', 'readOnly',
 	'renderValidationDecorations', 'roundedSelection', 'scrollbar',
@@ -28,12 +29,19 @@ export const ported = [...settable, 'fontInfo', 'layoutInfo'] as const;
 /** The names of `EditorAutoIndentStrategy`, which upstream computes from the names. */
 const autoIndents = ['none', 'keep', 'brackets', 'advanced', 'full'];
 
+/** The names in the port of `TextEditorCursorBlinkingStyle` and `TextEditorCursorStyle`. */
+const cursorBlinkings = ['hidden', 'blink', 'smooth', 'phase', 'expand', 'solid'];
+const cursorStyles = ['', 'line', 'block', 'underline', 'lineThin', 'blockOutline', 'underlineThin'];
+
 /** The value of an option as the port gives it. Of an object it has these parts. */
 export function describeOption(options: IComputedEditorOptions, name: typeof settable[number]): unknown {
 	const value = options.get(EditorOption[name]);
 	const pick = (...parts: string[]) => parts.map(part => (value as unknown as Record<string, unknown>)[part]);
 	switch (name) {
 		case 'accessibilitySupport': return ['unknown', 'disabled', 'enabled'][value as number];
+		case 'cursorBlinking': return cursorBlinkings[value as number];
+		case 'effectiveCursorStyle':
+		case 'overtypeCursorStyle': return cursorStyles[value as number];
 		case 'autoIndent': return autoIndents[value as number];
 		case 'hover': return pick('enabled', 'delay', 'hidingDelay', 'sticky', 'above', 'showLongLineWarning');
 		case 'quickSuggestions': return pick('other', 'comments', 'strings');

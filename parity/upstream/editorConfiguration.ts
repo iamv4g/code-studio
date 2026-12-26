@@ -6,6 +6,7 @@ import { migrateOptions } from '../../upstream/src/vs/editor/browser/config/migr
 import { TabFocus } from '../../upstream/src/vs/editor/browser/config/tabFocus.js';
 import { ConfigurationChangedEvent } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { EditorZoom } from '../../upstream/src/vs/editor/common/config/editorZoom.js';
+import { InputMode } from '../../upstream/src/vs/editor/common/inputMode.js';
 import { BareFontInfo, FontInfo } from '../../upstream/src/vs/editor/common/config/fontInfo.js';
 import { AccessibilitySupport, IAccessibilityService } from '../../upstream/src/vs/platform/accessibility/common/accessibility.js';
 import { describeOption, ported, settable } from './cursorConfiguration.js';
@@ -148,6 +149,7 @@ export function editorConfiguration(input: Input): unknown {
 	Object.assign(globalThis, { document: page });
 	EditorZoom.setZoomLevel(0);
 	TabFocus.setTabFocusMode(false);
+	InputMode.setInputMode('insert');
 	const configuration = new Configuration(input);
 	const migrated = structuredClone(input.settings);
 	migrateOptions(migrated);
@@ -174,6 +176,7 @@ export function editorConfiguration(input: Input): unknown {
 			case 'update': configuration.updateOptions(value); break;
 			case 'zoom': EditorZoom.setZoomLevel(value); break;
 			case 'tabFocus': TabFocus.setTabFocusMode(value); break;
+			case 'overtype': InputMode.setInputMode(value ? 'overtype' : 'insert'); break;
 			case 'environment': configuration.environment = value; break;
 			case 'longLines': configuration.setIsDominatedByLongLines(value); break;
 			case 'modelLines': configuration.setModelLineCount(value); break;
@@ -189,5 +192,7 @@ export function editorConfiguration(input: Input): unknown {
 	results.push(saved.map(font => [font.fontSize, font.maxDigitWidth]));
 	configuration.dispose();
 	FontMeasurements.clearAllFontInfos();
+	// For the scenarios that type and do not ask for a mode.
+	InputMode.setInputMode('insert');
 	return results;
 }

@@ -162,11 +162,14 @@ class TestEditor(
     });
   }
 
-  /// What only [layer] of the view paints.
-  Future<TestPicture> drawLayer(EditorLayer layer) {
+  /// What only [layer] of the view paints, with [scale] pixels for a logical one.
+  Future<TestPicture> drawLayer(EditorLayer layer, {double scale = 1}) {
     final EditorEnvironment(:width, :height) = configuration.environment;
     final size = Size(width, height);
-    return _picture(size, (canvas) => layer.paint(canvas, size));
+    return _picture(size * scale, (canvas) {
+      canvas.scale(scale);
+      layer.paint(canvas, size);
+    });
   }
 
   /// What only [part] of a view paints, with [scale] pixels for a logical one.
@@ -214,6 +217,20 @@ class TestPicture(final int width, final int height, final ByteData _bytes) {
   Color colorAt(int x, int y) {
     final value = _bytes.getUint32((y * width + x) * 4);
     return Color((value & 0xFF) << 24 | value >> 8);
+  }
+
+  late final Uint32List _pixels = _bytes.buffer.asUint32List(
+    _bytes.offsetInBytes,
+    width * height,
+  );
+
+  bool isRowEmpty(int y) {
+    for (var i = y * width; i < (y + 1) * width; i++) {
+      if (_pixels[i] != 0) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// The smallest box with everything in [area] that is drawn, or null.

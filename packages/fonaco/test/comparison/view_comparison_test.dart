@@ -8,6 +8,7 @@ import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
@@ -89,13 +90,15 @@ Future<_Json> _answer(
     'hc-black' => .highContrastDark,
     _ => .highContrastLight,
   }, colors: colors);
-  final EditorView(:textLayer, :backgroundLayer) = editor.view;
+  final EditorView(:textLayer, :backgroundLayer, :cursorLayer) = editor.view;
   // As on a screen, where a picture stays until it is painted again.
   var isPainted = false;
   textLayer.addListener(() => isPainted = false);
   var painted = const <double, Set<double>>{};
   _ColorAt? colorAt;
   backgroundLayer.addListener(() => colorAt = null);
+  List<Object?>? cursors;
+  cursorLayer.addListener(() => cursors = null);
 
   Future<void> read() async {
     editor.nextFrame();
@@ -116,6 +119,9 @@ Future<_Json> _answer(
       painted = canvas.places;
       isPainted = true;
     }
+    final cursorsNow = cursors ??= (await tester.runAsync(
+      () => _cursorsOf(editor),
+    ))!;
     final colorOf = colorAt ??= (await tester.runAsync(
       () => _paintBackground(editor),
     ))!;
@@ -152,6 +158,7 @@ Future<_Json> _answer(
             info: info,
           ),
       ],
+      'cursors': cursorsNow,
       // Painted where no line is
       if (rows.isNotEmpty) 'more': [for (final row in rows) row.key],
       'places': [
@@ -345,15 +352,65 @@ Future<_ColorAt> _paintBackground(TestEditor editor) async {
     final color = colors.reduce(
       (a, b) => distance(pixel, b) < distance(pixel, a) ? b : a,
     );
-    int part(double value) => (value * 255).round();
-    String format(Color color) =>
-        'rgb(${part(color.r)}, ${part(color.g)}, ${part(color.b)})';
-    return isExact && format(pixel) != format(color)
-        ? 'mixed ${format(pixel)}'
+    return isExact && _format(pixel) != _format(color)
+        ? 'mixed ${_format(pixel)}'
         : color == background
         ? null
-        : format(color);
+        : _format(color);
   };
+}
+
+/// See `cursorsOf` of `parity/view/page.ts`.
+Future<List<Object?>> _cursorsOf(TestEditor editor) async {
+  final EditorEnvironment(:pixelRatio) = editor.configuration.environment;
+  final picture = await editor.drawLayer(
+    editor.view.cursorLayer,
+    scale: pixelRatio,
+  );
+  final rows = <({int from, int to, List<Object?> runs})>[];
+  for (var y = 0; y < picture.height; y++) {
+    final runs = <(int, int, String)>[];
+    if (!picture.isRowEmpty(y)) {
+      for (var x = 0; x < picture.width; x++) {
+        final color = picture.colorAt(x, y);
+        if (color.a == 0) {
+          continue;
+        }
+        final text = _format(color);
+        if (runs.lastOrNull case (final from, final to, final last)
+            when to == x && last == text) {
+          runs.last = (from, x + 1, text);
+        } else {
+          runs.add((x, x + 1, text));
+        }
+      }
+    }
+    if (rows.lastOrNull case (:final from, :final to, runs: final last)
+        when to == y && listEquals(last, runs)) {
+      rows.last = (from: from, to: y + 1, runs: runs);
+    } else if (runs.isNotEmpty) {
+      rows.add((from: y, to: y + 1, runs: runs));
+    }
+  }
+  return [
+    for (final (:from, :to, :runs) in rows)
+      [
+        from,
+        to,
+        [
+          for (final (start, end, color) in runs.cast<(int, int, String)>())
+            [start, end, color],
+        ],
+      ],
+  ];
+}
+
+/// As a browser writes a color.
+String _format(Color color) {
+  int part(double value) => (value * 255).round();
+  return color.a < 1
+      ? '$color'
+      : 'rgb(${part(color.r)}, ${part(color.g)}, ${part(color.b)})';
 }
 
 /// See `backgroundsOf` of `parity/view/page.ts`.
@@ -405,10 +462,16 @@ Object? _backgroundsOf(
       else
         null,
     ];
+    // The middle of so narrow a piece lies in its corners.
+    final isNarrow = end - start < 6;
+    final hasTop = !isFirst && top >= 0;
+    final hasBottom = !isLast && bottom <= height;
     return [
-      ...[end, color, from, to],
-      if (isFirst || top < 0) null else cornersAt(from),
-      if (isLast || bottom > height) null else cornersAt(to),
+      ...[end, color],
+      if (hasTop || !isNarrow) from else null,
+      if (hasBottom || !isNarrow) to else null,
+      if (hasTop) cornersAt(from) else null,
+      if (hasBottom) cornersAt(to) else null,
     ];
   }
 
