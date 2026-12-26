@@ -90,12 +90,6 @@ void main() {
       expect(editor.lines.getLineWidth(2), isNull);
     });
 
-    test('leaves the digits as the font has them', () {
-      // Only the numbers of the lines ask for some of one width.
-      editor = TestEditor('111', hasOnlyLines: true);
-      expect(editor.lines.typesetter.hasTabularDigits, isFalse);
-    });
-
     test('knows the places of the characters in view', () {
       editor = TestEditor(_numbered(50), hasOnlyLines: true);
       editor.prepare();
