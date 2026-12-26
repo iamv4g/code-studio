@@ -492,20 +492,26 @@ class _Editor(final Map<String, Object?> _input)
           ),
         );
       case ['cut']:
-        final merged = mergeOverlapping(_cursors.selections);
+        void merge() => _collect(
+          (events) => _cursors.setSelections(
+            events,
+            kProgramSource,
+            mergeOverlapping(_cursors.selections),
+            .explicit,
+          ),
+        );
+        bool overlap() =>
+            mergeOverlapping(_cursors.selections).length <
+            _cursors.selections.length;
+
         // Also when the option is on again: only the next change of the cursors
         // merges them.
-        if (_settings['multiCursorMergeOverlapping'] == false ||
-            merged.length < _cursors.selections.length) {
-          _collect(
-            (events) => _cursors.setSelections(
-              events,
-              kProgramSource,
-              merged,
-              .explicit,
-            ),
-          );
+        if (_settings['multiCursorMergeOverlapping'] == false || overlap()) {
+          merge();
         }
+        // A selection that ran backward begins one character earlier now when half
+        // of a surrogate pair is before it.
+        if (overlap()) merge();
         _edit((events) => _cursors.cut(events, kKeyboardSource));
       case [
         'compose',

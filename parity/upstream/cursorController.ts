@@ -212,6 +212,10 @@ class Editor {
 				if (this.settings.multiCursorMergeOverlapping === false || mergeOverlapping(cursors.getSelections()).length < cursors.getSelections().length) {
 					this.collect(events => cursors.setSelections(events, 'api', mergeOverlapping(cursors.getSelections()), CursorChangeReason.Explicit));
 				}
+				// A selection that ran backward begins one character earlier now when half of a surrogate pair is before it.
+				if (mergeOverlapping(cursors.getSelections()).length < cursors.getSelections().length) {
+					this.collect(events => cursors.setSelections(events, 'api', mergeOverlapping(cursors.getSelections()), CursorChangeReason.Explicit));
+				}
 				this.edit(events => cursors.cut(events, 'keyboard'));
 				break;
 			case 'compose': this.compose(args[0], args[1], args[2]); break;
