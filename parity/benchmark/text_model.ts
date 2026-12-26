@@ -143,18 +143,20 @@ for (const lines of [100, 10000]) {
 	});
 	check(`${name}: decorations`, model.getDecorationRange(ids[ids.length - 1]));
 	const some = decorations.slice(Math.max(0, middle - 500)).slice(0, 1000);
-	measure(`${name}: type among 1000 decorations and read 50 lines`, 100, i => {
-		if (i % 100 === 0) {
-			model = create();
-			model.deltaDecorations([], some);
-		}
-		for (let i = 0; i < 100; i++) {
-			type(1);
-			sum += model.getLinesDecorations(middle - 25, middle + 24).length;
-		}
-		model.pushStackElement();
-		model.undo();
-	});
+	for (const [amount, among] of [['1000', some], ['all', decorations]] as const) {
+		measure(`${name}: type among ${amount} decorations and read 50 lines`, 100, i => {
+			if (i % 100 === 0) {
+				model = create();
+				model.deltaDecorations([], among);
+			}
+			for (let i = 0; i < 100; i++) {
+				type(1);
+				sum += model.getLinesDecorations(middle - 25, middle + 24).length;
+			}
+			model.pushStackElement();
+			model.undo();
+		});
+	}
 	check(`${name}: text`, model.getValue().length);
 	keep(sum);
 }

@@ -40,11 +40,17 @@ function measureDecorations(count: number): void {
 			tree.acceptReplace(middle, 1, 0, false);
 		}
 	});
-	const search = (start: number) => tree.intervalSearch(start, start + 1000, 0, false, false, version, false);
+	const search = (start: number, isFiltered = false) => tree.intervalSearch(start, start + 1000, 0, isFiltered, isFiltered, version, false);
 	measure(`${count} decorations: search 1000 characters`, 100, () => {
 		version++;
 		for (let i = 0; i < 100; i++) {
 			sum += search(i * 7919 % count * 20).length;
+		}
+	});
+	measure(`${count} decorations: search with filters`, 100, () => {
+		version++;
+		for (let i = 0; i < 100; i++) {
+			sum += search(i * 7919 % count * 20, true).length;
 		}
 	});
 	measure(`${count} decorations: get all`, count, () => {

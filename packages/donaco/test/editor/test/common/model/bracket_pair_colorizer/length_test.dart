@@ -73,6 +73,18 @@ void main() {
       );
     });
 
+    test('gives the line and the column of each length', () {
+      // From line 32 on a length has more than 31 bits, and more than the 32 of
+      // the operators for bits on the web from line 64 on.
+      for (final line in [0, 1, 31, 32, 33, 63, 64, 65, 1 << 25, max]) {
+        for (final column in [0, 1, 1 << 25, max - 1, max]) {
+          final length = Length(line, column);
+          expect(length.columnCount, column, reason: '$line,$column');
+          expect(length.lineCount, line, reason: '$line,$column');
+        }
+      }
+    });
+
     test('between', () {
       Length between(int startLine, int startColumn, int endLine, int end) =>
           Length.between(

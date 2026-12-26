@@ -516,7 +516,12 @@ void main() {
       required (int, int) expected,
     }) {
       final node = IntervalNode('', nodeStart, nodeEnd)
-        ..stickiness = stickiness
+        // Upstream sets the stickiness of the node, which has none of its own
+        // here.
+        ..options = ModelDecorationOptions(
+          description: 'test',
+          stickiness: stickiness,
+        )
         ..acceptEdit(
           start,
           end,
@@ -2941,6 +2946,26 @@ void main() {
         expect(filter(margin: true), isEmpty);
       },
     );
+
+    test('only errors, warnings and information are for validation', () {
+      bool isForValidation(String? className) => ModelDecorationOptions(
+        description: 'test',
+        className: className,
+      ).isForValidation;
+      expect(isForValidation(ClassName.editorErrorDecoration), isTrue);
+      expect(isForValidation(ClassName.editorWarningDecoration), isTrue);
+      expect(isForValidation(ClassName.editorInfoDecoration), isTrue);
+      for (final className in [
+        ClassName.editorHintDecoration,
+        ClassName.editorUnnecessaryDecoration,
+        ClassName.editorUnnecessaryInlineDecoration,
+        ClassName.editorDeprecatedInlineDecoration,
+        'squiggly_error',
+        null,
+      ]) {
+        expect(isForValidation(className), isFalse, reason: className);
+      }
+    });
 
     test('has all nodes in order, whatever they are', () {
       add('b', 2, 2, ownerId: 2);

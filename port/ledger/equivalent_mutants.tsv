@@ -427,6 +427,7 @@ packages/donaco/lib/src/base/common/scrollable.dart	constructor: height < 0 => h
 packages/donaco/lib/src/base/common/scrollable.dart	_limit: position > max => position >= max #1	With both equal the fault sets one to the other. 0.0 and -0.0, which only a caller without whole numbers can give, are equal too.
 packages/donaco/lib/src/base/common/scrollable.dart	_limit: position < 0 => position <= 0 #1	With 0 the fault returns 0. A -0.0, which only a caller without whole numbers can give, is equal to it.
 packages/donaco/lib/src/editor/common/model/text_model.dart	_lastNumber: 0 => 1 #1	The number only has to differ from model to model.
+packages/donaco/lib/src/editor/common/model/text_model.dart	_decorations: _isWeb => !(_isWeb) #1	Only which of two kinds of map holds the decorations. They differ in the order in which one goes through them, and nothing does: the file only asks for an id or the length, adds, removes and clears.
 packages/donaco/lib/src/editor/common/model/text_model.dart	dispose: false => true #1	Only an edit and the reset of the tokens read it. After dispose an edit throws and the emitters have no listeners.
 packages/donaco/lib/src/editor/common/model/text_model.dart	removeUnusualLineTerminators: false => true #1	matchCase: the pattern has no letters.
 packages/donaco/lib/src/editor/common/model/text_model.dart	removeUnusualLineTerminators: false => true #2	captureMatches: only the ranges of the matches are read.
