@@ -571,34 +571,26 @@ void main() {
       expect(editor.value, 'bc');
     });
 
-    testInput('moves to the end and to the begin', 'one two', (
+    testInput('is Home or End, for which the editor has commands', 'one two', (
       editor,
       context,
       system,
       _,
     ) {
       editor.position = const Position(1, 3);
-      context
-        ..update()
-        ..apply(
+      context.update();
+      for (final (cursor, start) in [(7, 2), (0, 2), (7, 0)]) {
+        context.apply(
           tell(system, (
             text: 'one two',
-            selectionStart: 7,
-            selectionEnd: 7,
-          ), 2),
+            selectionStart: cursor,
+            selectionEnd: cursor,
+          ), start),
         );
-      expect(editor.value, 'one two');
-      expect(editor.position, const Position(1, 8));
-      context.apply(
-        tell(system, (text: 'one two', selectionStart: 0, selectionEnd: 0), 7),
-      );
-      expect(editor.value, 'one two');
-      expect(editor.position, const Position(1, 1));
-      context.apply(
-        tell(system, (text: 'one two', selectionStart: 7, selectionEnd: 7)),
-      );
-      expect(editor.value, 'one two');
-      expect(editor.position, const Position(1, 8));
+        expect(editor.value, 'one two');
+        expect(editor.position, const Position(1, 3));
+        expect(system.state.selectionEnd, 2);
+      }
     });
 
     testInput('is a text that is typed', 'one', (editor, context, system, _) {

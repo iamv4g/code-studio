@@ -101,6 +101,11 @@ class EditContext(
   /// Does what the system did. Afterwards the system has what became of it, which
   /// can be something else: a second bracket, or nothing in a read-only editor.
   void apply(TextInputChange change) {
+    if (_isHomeOrEnd(change)) {
+      _piece = null;
+      update();
+      return;
+    }
     final corrected = _correct(change);
     final piece = _piece;
     final typed = _findTyped(corrected);
@@ -150,23 +155,31 @@ class EditContext(
           change.start <= piece.state.selectionStart &&
           piece.state.selectionEnd <= change.end;
 
+  /// Whether the engine for Linux has moved the cursor itself, for Home or End that
+  /// nobody wanted. It tells the whole text as if it were typed. The editor has its
+  /// own commands for these keys.
+  ///
+  /// To type the text of a line at its begin looks the same as End there, and is less
+  /// likely.
+  static bool _isHomeOrEnd(TextInputChange change) =>
+      operatingSystem == .linux &&
+      change.text.isNotEmpty &&
+      change.text == change.oldText &&
+      (change.start == 0 || !change._endsAt(change.start + change.text.length));
+
   /// [change] as the system has made it.
   ///
   /// On Linux an input method can delete characters around the cursor. The engine
   /// does not name them, and tells the whole new text as if it were typed at the
-  /// begin or at the cursor. It does the same when it moves the cursor itself, for
-  /// Home or End that nobody wanted. The cursor is not behind this text then.
+  /// begin or at the cursor. The cursor is not behind this text then.
   static TextInputChange _correct(TextInputChange change) {
     final TextInputChange(:oldText, :start, :end, :text, :selectionEnd) =
         change;
     if (operatingSystem != .linux ||
         text.isEmpty ||
-        text.length > oldText.length ||
+        text.length >= oldText.length ||
         selectionEnd > text.length ||
-        change._endsAt(start + text.length) &&
-            // End at the begin of a line looks the same as typing this line there.
-            // That is less likely.
-            !(start == 0 && text == oldText) ||
+        change._endsAt(start + text.length) ||
         !oldText.startsWith(text.substring(0, selectionEnd)) ||
         !oldText.endsWith(text.substring(selectionEnd))) {
       return change;
