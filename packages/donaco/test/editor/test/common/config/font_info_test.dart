@@ -81,6 +81,11 @@ void main() {
     expect(create(options: options).fontSize, closeTo(15.4, 1e-9));
     // Not rounded up
     expect(create(options: options).lineHeight, 20);
+    // Also if nothing is said about it
+    expect(
+      BareFontInfo.fromOptions(options.validate(), pixelRatio: 1).fontSize,
+      closeTo(15.4, 1e-9),
+    );
     final font = create(options: options, ignoreEditorZoom: true);
     expect((font.fontSize, font.lineHeight), (14, 19));
     editorZoom.level = -5;
