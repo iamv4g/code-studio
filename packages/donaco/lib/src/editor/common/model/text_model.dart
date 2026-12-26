@@ -315,9 +315,13 @@ class TextModel({
 
   int _lastDecorationId = 0;
 
-  /// The decorations by their ids. Nothing goes through them all, so that they
-  /// need no order; the trees have one.
-  final _decorations = HashMap<String, IntervalNode>();
+  static const _isWeb = bool.fromEnvironment('dart.library.js_interop');
+
+  /// The decorations by their ids.
+  ///
+  /// Nothing goes through them all, so that they need no order; the trees have
+  /// one. A map without an order takes less on the web, and more on the VM.
+  final Map<String, IntervalNode> _decorations = _isWeb ? HashMap() : {};
   late _DecorationsTrees _decorationsTrees = _DecorationsTrees(this);
   int _deltaDecorationsCalls = 0;
 

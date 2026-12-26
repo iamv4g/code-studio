@@ -2947,6 +2947,26 @@ void main() {
       },
     );
 
+    test('only errors, warnings and information are for validation', () {
+      bool isForValidation(String? className) => ModelDecorationOptions(
+        description: 'test',
+        className: className,
+      ).isForValidation;
+      expect(isForValidation(ClassName.editorErrorDecoration), isTrue);
+      expect(isForValidation(ClassName.editorWarningDecoration), isTrue);
+      expect(isForValidation(ClassName.editorInfoDecoration), isTrue);
+      for (final className in [
+        ClassName.editorHintDecoration,
+        ClassName.editorUnnecessaryDecoration,
+        ClassName.editorUnnecessaryInlineDecoration,
+        ClassName.editorDeprecatedInlineDecoration,
+        'squiggly_error',
+        null,
+      ]) {
+        expect(isForValidation(className), isFalse, reason: className);
+      }
+    });
+
     test('has all nodes in order, whatever they are', () {
       add('b', 2, 2, ownerId: 2);
       add(

@@ -796,6 +796,8 @@ void main() {
           const Range(1, 1, 1, 2),
         );
       }
+      // This fails in Node, where a Stopwatch counts whole milliseconds and the
+      // search ends before the first one. Chrome has a finer clock.
       expect(brackets.findMatchingBracketUp('}', beforeEnd, .zero), isNull);
       expect(brackets.matchBracket(start, .zero), isNull);
       expect(brackets.matchBracket(end, .zero), isNull);
