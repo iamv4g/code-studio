@@ -10,8 +10,8 @@ import '../../../../platform/colors.dart';
 import '../../view/rendering_context.dart';
 import '../../view/view_overlay.dart';
 
-/// Emphasizes the lines with a cursor, behind the text.
-class CurrentLineHighlight(super.context) extends ViewOverlay {
+/// Emphasizes the lines with a cursor.
+base mixin _LineHighlight on ViewOverlay {
   /// What the lines were highlighted for the last time.
   _Cursors _cursors = _Cursors(const []);
 
@@ -38,21 +38,36 @@ class CurrentLineHighlight(super.context) extends ViewOverlay {
 
   @override
   bool prepareLines(RenderingContext context) {
-    final before = _lines;
+    final before = (_lines, _isShownBehindText);
     _cursors = _Cursors(context.viewport.selections);
+    _isShownBehindText = _isToBeShownBehindText;
     _lines = _isShown ? _findLines(context.viewport) : const {};
-    return !mapEquals(before, _lines);
+    return !mapEquals(before.$1, _lines) ||
+        _lines.isNotEmpty && before.$2 != _isShownBehindText;
   }
 
-  bool get _isShown {
-    final options = context.configuration.options;
-    return switch (options.get(.renderLineHighlight)) {
-          .line || .all => true,
-          .none || .gutter => false,
-        } &&
-        !_cursors.hasSelection &&
-        (isFocused || !options.get(.renderLineHighlightOnlyWhenFocus));
-  }
+  bool get _isShown;
+
+  bool _isShownBehindText = false;
+  bool get _isToBeShownBehindText =>
+      switch (_options.get(.renderLineHighlight)) {
+        .line || .all => true,
+        .none || .gutter => false,
+      } &&
+      !_cursors.hasSelection &&
+      _isShownWithFocus;
+
+  bool get _isShownInMargin =>
+      switch (_options.get(.renderLineHighlight)) {
+        .gutter || .all => true,
+        .none || .line => false,
+      } &&
+      _isShownWithFocus;
+
+  bool get _isShownWithFocus =>
+      isFocused || !_options.get(.renderLineHighlightOnlyWhenFocus);
+
+  ComputedEditorOptions get _options => context.configuration.options;
 
   Map<int, bool> _findLines(ViewportData viewport) {
     final ViewportData(:startLineNumber, :endLineNumber) = viewport;
@@ -114,17 +129,67 @@ class CurrentLineHighlight(super.context) extends ViewOverlay {
             active.isTransparent ||
             theme.value.defines(kEditorLineHighlightBorder))) {
       if (theme.getColor(kEditorLineHighlightBorder) case final color?) {
-        final width = theme.type.isHighContrast ? 1.0 : 2.0;
-        canvas.drawRect(
-          box.deflate(width / 2),
-          Paint()
-            ..style = .stroke
-            ..strokeWidth = width
-            ..color = color.toUi(),
-        );
+        if (_hasBorder) {
+          _paintBorder(
+            canvas,
+            box,
+            color.toUi(),
+            width: snapLine(theme.type.isHighContrast ? 1 : 2),
+          );
+        }
       }
     }
   }
+
+  bool get _hasBorder => true;
+
+  /// Whether nothing goes on right of it.
+  bool get _hasEnd => true;
+
+  /// Paints lines along the sides of [box], inside of it.
+  void _paintBorder(
+    Canvas canvas,
+    Rect box,
+    Color color, {
+    required double width,
+  }) {
+    final Rect(:left, :top, :right, :bottom) = box;
+    // One shape, so that a color that shines through is painted once.
+    final path = Path()
+      ..addRect(.fromLTRB(left, top, right, top + width))
+      ..addRect(.fromLTRB(left, bottom - width, right, bottom))
+      ..addRect(.fromLTRB(left, top, left + width, bottom));
+    if (_hasEnd) {
+      path.addRect(.fromLTRB(right - width, top, right, bottom));
+    }
+    canvas.drawPath(path, Paint()..color = color);
+  }
+}
+
+/// Emphasizes the lines with a cursor, behind the text.
+final class CurrentLineHighlight(super.context)
+    extends ViewOverlay
+    with _LineHighlight {
+  @override
+  bool get _isShown => _isShownBehindText;
+}
+
+/// Emphasizes the lines with a cursor in the margin, also while something is
+/// selected.
+final class CurrentLineMarginHighlight(super.context)
+    extends MarginOverlay
+    with _LineHighlight {
+  @override
+  bool get _isShown => _isShownInMargin;
+
+  /// With the focus there is none if the line has a color.
+  @override
+  bool get _hasBorder =>
+      !isFocused || context.theme.getColor(kEditorLineHighlight) == null;
+
+  /// Behind the text it goes on, with nothing between them.
+  @override
+  bool get _hasEnd => !_isShownBehindText;
 }
 
 /// What of the cursors decides which lines are highlighted.

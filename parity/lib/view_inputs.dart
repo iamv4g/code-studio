@@ -71,6 +71,9 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(3) == 0) 'fontLigatures': rng.below(2) == 0,
   if (rng.below(3) == 0)
     'lineNumbers': _oneOf(rng, const ['on', 'off', 'relative', 'interval']),
+  if (rng.below(3) == 0)
+    'renderFinalNewline': _oneOf(rng, const ['on', 'off', 'dimmed']),
+  if (rng.below(4) == 0) 'lineNumbersMinChars': 1 + rng.below(8),
   if (rng.below(4) == 0) 'glyphMargin': rng.below(2) == 0,
   if (rng.below(4) == 0) 'folding': rng.below(2) == 0,
   if (rng.below(4) == 0) 'scrollBeyondLastLine': rng.below(2) == 0,
@@ -120,6 +123,10 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(2) == 0) 'editor.lineHighlightBackground': '#ff0000',
   if (rng.below(2) == 0) 'editor.inactiveLineHighlightBackground': '#ffff00',
   if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
+  if (rng.below(2) == 0) 'editorGutter.background': '#404080',
+  'editorLineNumber.foreground': '#c06000',
+  'editorLineNumber.activeForeground': '#00c060',
+  'editorLineNumber.dimmedForeground': '#6000c0',
 };
 
 /// How the decorations of each class look, for both sides. Their colors appear
@@ -151,6 +158,9 @@ const decorationLooks = <String, Map<String, Object?>>{
   'd-min': {'background': '#5c3a1b', 'minWidth': 20},
   'd-narrow': {'background': '#3a5c8c', 'width': 3},
 };
+
+/// The look of the class of decorations for the number of a line.
+const numberLook = {'color': '#c000c0', 'background': '#408040'};
 
 /// Inputs that once differed and that chance finds too seldom. Each comparison has
 /// them, behind the others.
@@ -302,6 +312,8 @@ Map<String, Object?> createViewInput(Rng rng) {
   var lines = [
     for (var i = 0, n = _oneOf(rng, const [1, 5, 40, 120]); i < n; i++)
       _line(rng),
+    // Whose number is shown as `renderFinalNewline` wants it
+    if (rng.below(3) == 0) '',
   ];
   final text = lines.join('\n');
   List<int> place() => [1 + rng.below(lines.length), 1 + rng.below(80)];
@@ -408,6 +420,7 @@ Map<String, Object?> createViewInput(Rng rng) {
       if (rng.below(3) == 0) 'showIfCollapsed': true,
       if (rng.below(3) == 0) 'shouldFillLineOnLineBreak': true,
       if (rng.below(4) == 0) 'zIndex': rng.below(3),
+      if (rng.below(4) == 0) 'lineNumberClassName': 'n-mark',
     };
   }
 
@@ -462,6 +475,7 @@ Map<String, Object?> createViewInput(Rng rng) {
     'colors': _colors(rng, hasCursorText: hasCursorText),
     'options': options,
     'looks': decorationLooks,
+    'numberLook': numberLook,
     'steps': steps,
     'places': [for (var i = 0; i < 40; i++) place()],
   };

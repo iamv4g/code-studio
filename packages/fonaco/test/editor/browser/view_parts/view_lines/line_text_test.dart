@@ -297,6 +297,11 @@ void main() {
     }
   });
 
+  test('leaves the digits as the font has them', () {
+    // Only the numbers of the lines ask for some of one width.
+    expect(typesetter.hasTabularDigits, isFalse);
+  });
+
   test('draws a character alone where it stands in a line', () async {
     final line = typeset(inputOf('gH'));
     final baseline = typesetter.baselineIn(30);

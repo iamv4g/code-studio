@@ -61,7 +61,7 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **The button behind a line that is too long is always part of its width.** Upstream leaves it out for plain ASCII below 300 characters, so that the view cannot be scrolled far enough to show it. The smallest case: 299 times `x`, `stopRenderingLineAfter: 20`, a font of 20 pixels, an editor of 300 pixels without a minimap. The button goes from 240 to 502, and upstream scrolls only until 302 is at the right edge: the user reads "Show", but neither the rest nor how many characters are left out. With `é` for the last `x`, upstream too scrolls to all of it.
 - **Space between letters stands behind each letter,** as in a browser. The engine puts half of it on each side, and `LineText` moves the text to the left by that half. The engine also makes it behind characters that are never seen, such as U+200B and the marks of the direction; `LineTypesetter` gives those a style without it. A mark on a letter stays with its letter. Where the font has no sign for both, as for `x` with U+0301 or a Hebrew letter with a point, the space is there twice, and in a browser once.
 - **A cursor in front of a U+200C that the text has itself stands before the character in front of it,** because the engine counts both as one. In a browser it stands behind that character. Nothing is seen of a U+200C, and the arrow keys stop at both places.
-- **The button of a line from right to left is on the left of its text,** where the line goes on. In a browser it stands in the same order as the text: behind a Latin word it is on the right side, and in mixed text it can come between the words.
+- **The button of a line from right to left is on the left of its text,** where the line goes on. In a browser it stands in the same order as the text. Measured in the pinned Chrome with the elements of upstream: behind a Latin word it is on the right side, where the line begins, behind a Hebrew one on the left, and behind a Hebrew and a Latin word between the two.
 - **What stands behind a line from right to left does not move the cursor.** At the end of the text it stands between the text and an `after` decoration. Upstream has it on the far side of the decoration. A range that ends behind a decoration without a text also has a place in a line with text from right to left, where upstream finds none.
 - **Fonts that come late make the lines anew,** also when the width of the characters stays the same. A paragraph keeps the font that it was laid out with.
 - **What is only measured is not kept.** The width of a long line needs each of its pieces once; those out of view are let go again.
@@ -99,6 +99,18 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **An overlay that has failed is painted again when it goes well,** also when it has the same as before the error, and one on a line whose text could not be made is prepared again with that text.
 - **Scrolling sideways prepares no overlay,** as each line keeps what it has. Upstream does the same, only that here the layer is painted again.
 - **`shouldRenderDecoration` is left out.** Only the renderer on the graphics processor uses it, which is not ported.
+
+## The margin (`margin`, `lineNumbers`)
+
+- **The margin is a layer of its own.** A letter does not paint it, nor does scrolling sideways. It is painted when a line comes into view, when the cursor goes to another line, when the numbers themselves change, and with the line of the cursor: its border at the text depends on whether something is selected and on the focus.
+- **A number is laid out once,** for its text and its classes, and kept as long as it is in view. A scroll by a line makes that of the new line, a move of the cursor those of two lines. Upstream makes the HTML of all lines in view each time.
+- **The margin is painted only where it differs from the editor.** With the default colors it has the same one, and nothing is painted for it.
+- **With `interval` the last line always has its number.** That is what upstream means, but it compares the number of the line with how many lines the view has, so that the number is missing as soon as a line is wrapped or folded, and with folded lines another one has a number instead: of 13 lines with 2 and 3 folded away, 1, 10, 11 and 13 are shown, here 1, 10 and 13.
+- **What a function for the numbers returns is a text.** Upstream puts it into the page as HTML. Spaces count as there, one between two words and none beside them, but a text that is too wide goes on to the right in one line, where the browser begins another one. The width that upstream leaves for it, `lineNumbersMinChars`, is the same.
+- **The digits have the same width,** as `font-variant-numeric: tabular-nums` gives them in upstream, also in a font whose digits have not.
+- **The border of the line of the cursor is made of areas, not of a stroke,** so that it has whole pixels of the screen, in the margin as behind the text.
+- **`decoratedLinesOnly` is left out.** Upstream uses it only beside the renderer on the graphics processor, which is not ported.
+- **The number of lines comes from the widget.** `modelLineCount` of the configuration decides how wide the numbers are. The view model sets it with each change of the text; the first time `codeEditorWidget.ts` does it, which is not ported. The tests do it in its place.
 
 ## The cursors (`viewCursors`, `viewCursor`)
 
@@ -151,9 +163,11 @@ What is called VS Code here is its editor, built from the sources in `upstream/`
 
 **The decorations** are read as pixels, too, besides what is said above: which rows have which of their colors, from where to where. The classes are made up, one for each kind of look, and both sides make them from the same table, `decorationLooks`. Not in the table are lines at the top or the bottom that make a box higher than its line, as chance decides in VS Code which of two lines of the text is in front there, and outlines, dashed, dotted, double and wavy lines. `decoration_style_test.dart` has these, with what was seen in Chrome. In the page the colors come from the boxes of the elements and not from a picture, so that the comparison cannot see how sharp a line is. Two classes in one name are in the order of the table.
 
+**The margin** is read in two ways. For each number the text, where it begins, where its line does and its color are compared; here they come from the calls that paint them, and the color from the largest pixels of the text. What is behind the numbers is read as pixels, like the decorations: the color of the margin, the line of the cursor with its borders, and the background that a decoration gives to a number. Not in the inputs are numbers from a function, which a setting cannot name, and the dimmed color that is computed when the theme has none. `line_numbers_test.dart` has both.
+
 **The cursors** are read as pixels of the screen, two for each logical one: which rows of the layer have which colors, from where to where. A character in a cursor has its color in the inputs, so that it is not seen; `view_cursors_test.dart` compares it with the text. Blinking is off, as it is a matter of time.
 
-Five rules of the port are given to VS Code in the page, see above for each:
+Six rules of the port are given to VS Code in the page, see above for each:
 
 - **The button behind a line that is too long is always part of its width.** So these lines are compared like all others, with their width, how far the view scrolls and the places behind the button. What is not compared by it is that VS Code cannot scroll to some of these buttons; besides, the words on the button are left out.
 - **A line whose surrounding begins at -1 is revealed.** With that, no scroll position is left out. An input shows it only where the numbers meet: with a padding of 27 pixels, line 4 and five lines above it that sticky scroll keeps free, it takes a line of 14 pixels, the height without a setting on Linux for a font of 10. On macOS that is 15, and VS Code scrolls.
@@ -161,6 +175,7 @@ Five rules of the port are given to VS Code in the page, see above for each:
 - **The focus is always known,** also before `renderLineHighlightOnlyWhenFocus` is switched on.
 - **No cursor is shown without the focus.**
 - **A cursor with borders at its sides is at least 3 pixels wide.**
+- **With `interval` the last line has its number,** also when the view has more lines than the text.
 
 VS Code is also asked in a way that hides two of its faults and one doing of the browser:
 
@@ -168,7 +183,7 @@ VS Code is also asked in a way that hides two of its faults and one doing of the
 - **VS Code renders everything again before it is asked.** When the scroll position changes while it renders, for example because the text turns out to be less high, it forgets that change at the end. A line that came into view by it is missing until the next scroll: after wrapping is switched on at the end of a text, half a line at the top stays empty. `fonaco` shows that line. The parts behind the text are prepared again for each picture, see "The parts are prepared for the lines that are painted".
 - **The focus does not scroll.** A browser brings the element that gets the focus into view. In VS Code that is the one for the input, which stands at the cursor, so that `editor.focus()` can scroll by a part of a line. What a focus does to the view belongs to the input.
 
-A line of VS Code that lies wholly above the view is left out. It can keep one there for a step, which it made before the text scrolled in the same frame, and nobody sees it. `fonaco` has none.
+A line of VS Code that lies wholly above the view is left out, and so is its number. It can keep one there for a step, which it made before the text scrolled in the same frame, and nobody sees it. `fonaco` has none.
 
 Not compared are the colors of the text, the signs for white space, how high the characters stand in their line, where the text is cut off at the edge, the button behind a line that is too long, the scrollbars, the pointer, and a frame that has to go on in the next one. No input has a decoration that changes the text or its place, several tokens on a line, an emoji, or an editor that changes its size. The tests of `fonaco` have these, without VS Code beside them. A view zone, and a font whose characters are not all as wide, are in neither.
 
