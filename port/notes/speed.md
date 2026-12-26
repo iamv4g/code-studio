@@ -104,20 +104,20 @@ On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
 
 | | Upstream, Node | Port, VM | Port, web | VM | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 files of 1 line: all lines have tokens | 2.41 | 1.20 | 1.79 | 0.50 | 0.74 |
-| 100 files of 1 line: after typing | 4.04 | 2.59 | 3.71 | 0.64 | 0.92 |
-| 10 files of 100 lines: all lines have tokens | 1.13 | 0.59 | 0.89 | 0.52 | 0.79 |
-| 10 files of 100 lines: after typing | 2.04 | 1.18 | 1.65 | 0.58 | 0.81 |
-| 1000 lines: all lines have tokens | 0.57 | 0.33 | 0.47 | 0.58 | 0.82 |
-| 1000 lines: after typing | 1.06 | 0.94 | 1.03 | 0.88 | 0.97 |
-| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 19.7 | 22.9 | 0.72 | 0.84 |
-| 100000 lines, 3 MB: all lines have tokens | 44.9 | 29.5 | 34.8 | 0.66 | 0.77 |
-| 100000 lines, 3 MB: decorations | 47.9 | 32.6 | 37.7 | 0.68 | 0.79 |
-| 100000 lines, 3 MB: after typing | 49.5 | 34.0 | 39.9 | 0.69 | 0.81 |
-| 100000 lines with Vietnamese: all lines have tokens | 48.1 | 32.2 | 37.5 | 0.67 | 0.78 |
-| 250000 lines, 10 MB: opened, with the start shown | 11.0 | 11.0 | 11.2 | 0.99 | 1.01 |
+| 100 files of 1 line: all lines have tokens | 2.41 | 1.18 | 1.79 | 0.49 | 0.74 |
+| 100 files of 1 line: after typing | 4.03 | 2.58 | 3.72 | 0.64 | 0.92 |
+| 10 files of 100 lines: all lines have tokens | 1.13 | 0.57 | 0.89 | 0.50 | 0.79 |
+| 10 files of 100 lines: after typing | 2.06 | 1.17 | 1.63 | 0.57 | 0.79 |
+| 1000 lines: all lines have tokens | 0.57 | 0.36 | 0.46 | 0.63 | 0.80 |
+| 1000 lines: after typing | 1.08 | 0.94 | 1.01 | 0.87 | 0.94 |
+| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 19.7 | 22.8 | 0.72 | 0.84 |
+| 100000 lines, 3 MB: all lines have tokens | 45.3 | 29.5 | 34.8 | 0.65 | 0.77 |
+| 100000 lines, 3 MB: decorations | 47.9 | 32.3 | 37.7 | 0.68 | 0.79 |
+| 100000 lines, 3 MB: after typing | 49.5 | 34.3 | 39.9 | 0.69 | 0.81 |
+| 100000 lines with Vietnamese: all lines have tokens | 48.0 | 32.2 | 37.5 | 0.67 | 0.78 |
+| 250000 lines, 10 MB: opened, with the start shown | 11.0 | 11.0 | 11.1 | 1.00 | 1.01 |
 | 250000 lines, 10 MB: all lines have tokens | 54.6 | 34.6 | 34.8 | 0.63 | 0.64 |
-| 250000 lines, 10 MB: after typing | 57.7 | 38.8 | 39.7 | 0.67 | 0.69 |
+| 250000 lines, 10 MB: after typing | 57.8 | 39.1 | 39.8 | 0.68 | 0.69 |
 
 **Why the port took more on the web until then.** With all tokens it took 54.9 MB for 100000 lines, 1.22 times as much as upstream, and 83.1 MB for the file of 10 MB, 1.52 times. Each line had a `Uint32List` with its tokens. V8 takes 104 bytes for such a list and 96 for the buffer behind it, also when the numbers need less than that; upstream keeps only the buffer. Now the tokens of all lines are in blocks, see [tokens.md](tokens.md). The tokens alone of 100000 lines, in MB, counted in snapshots of the heap and with the brackets left out:
 
@@ -129,13 +129,13 @@ On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
 
 The brackets alone take 23.9 MB in upstream, 16.4 on the VM and 19.6 on the web.
 
-**A decoration** takes 293 bytes on the web, 514 before, and 303 on the VM, 314 before. Upstream takes 292 or 366: V8 keeps five numbers of a node as objects of their own in some runs, and in others none. For 10000 of them these were three things, each counted in a snapshot of the heap:
+**A decoration** takes 293 bytes on the web, 514 before, and 281 on the VM, 314 before. Upstream takes 292 or 366: V8 keeps five numbers of a node as objects of their own in some runs, and in others none. On the VM only the fields of the node count, about 32 bytes at 11 sizes from 300 to 200000. On the web these were three things, counted for 10000 decorations in snapshots of the heap:
 
-- *The numbers, 1.1 MB.* `Length.columnCount` was a difference of two numbers from 2^31 on, see "What is known of the platforms". Its result made V8 keep two fields of each `Range` as objects, and from them three of each node of the interval tree.
+- *The numbers, 1.1 MB.* `Length.columnCount` was a difference of two numbers from 2^31 on, see "What is known of the platforms". Its result made V8 keep two fields of each `Range` as objects, and from them five of each node of the interval tree.
 - *The fields of the node, 0.5 MB.* An object of a class of Dart has room for 10 fields in V8, whatever their order. The node had 21, and 11 were in a second object of 112 bytes. Now it has 16, and that object takes 64: what the options of the decoration say is read there.
-- *The map of the ids, 0.6 MB.* `HashMap` in place of `LinkedHashMap`, which has an entry of 56 bytes for each key. On the VM it is the other way round, 22 bytes more, less than the node saves.
+- *The map of the ids, 0.6 MB.* `HashMap` in place of `LinkedHashMap`, which has an entry of 56 bytes for each key. The VM keeps the map that it had. `HashMap` takes more there at most sizes, 69 bytes for each key and not 31 with 200000, and with it a decoration was heavier than before at 7 of the 10 sizes from 1000 on. At 10000, the size of the table, it was not.
 
-24 bytes are left in the second object of the node. Color and flags in the bits of one number, as upstream has them, would save no more here, and to replace all decorations took 4 to 7% longer on the VM.
+The node still takes 168 bytes on the web, and the one of upstream 144. Color and flags in the bits of one number, as upstream has them, would save no more here, and to replace all decorations took 4 to 7% longer on the VM.
 
 Other shapes of files, the tokens and what comes with them, in KB, before and after the blocks:
 
