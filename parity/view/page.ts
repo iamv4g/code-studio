@@ -4,6 +4,8 @@ import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/edito
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
 import { IMouseTarget, IMouseTargetOutsideEditor, MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { TopBottomDragScrollingOperation } from '../../upstream/src/vs/editor/browser/controller/dragScrolling.js';
+import { HorizontalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/horizontalScrollbar.js';
+import { VerticalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/verticalScrollbar.js';
 import { isMacintosh } from '../../upstream/src/vs/base/common/platform.js';
 import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
 import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOverlays.js';
@@ -211,7 +213,12 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 		}
 		const end = new Position(lineNumber, configuration.options.get(EditorOption.stopRenderingLineAfter) + 1);
 		const injectedText = viewModel.getInjectedTextAt(end);
-		return request.fulfillContentText(viewModel.normalizePosition(end, PositionAffinity.None), null, { mightBeForeignElement: !!injectedText, injectedText });
+		const shown = viewModel.normalizePosition(end, PositionAffinity.None);
+		if (request.mouseContentHorizontalOffset === context.visibleRangeForPosition(lineNumber, end.column)?.left) {
+			// In the first pixel of the button both the button and the character are right.
+			return createFromHit.call(this, context, request, span, shown, injectedText);
+		}
+		return request.fulfillContentText(shown, null, { mightBeForeignElement: !!injectedText, injectedText });
 	}
 	if (position.lineNumber !== context.getLineNumberAtVerticalOffset(request.mouseVerticalOffset)) {
 		// An injected text that wraps. VS Code looks for the mouse in the line above,
@@ -292,6 +299,22 @@ MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos,
 	});
 	return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, ...rest);
 };
+
+// VS Code gives a scrollbar whose size was changed that size only when it scrolls, and
+// it takes the mouse in its old one until then, see port/notes/view.md.
+interface Bar { _updateScrollbarSize(size: number): void; domNode: { setWidth(size: number): void; setHeight(size: number): void } }
+for (const { prototype, isVertical } of [{ prototype: VerticalScrollbar.prototype, isVertical: true }, { prototype: HorizontalScrollbar.prototype, isVertical: false }]) {
+	const bar = prototype as unknown as Bar;
+	const updateSize = bar._updateScrollbarSize;
+	bar._updateScrollbarSize = function (size) {
+		updateSize.call(this, size);
+		if (isVertical) {
+			this.domNode.setWidth(size);
+		} else {
+			this.domNode.setHeight(size);
+		}
+	};
+}
 
 // While the mouse is held above or below the editor, the port looks at the text only
 // straight above the mouse, and when there is more of it below. VS Code draws the lines
