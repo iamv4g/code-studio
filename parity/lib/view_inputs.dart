@@ -122,6 +122,36 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
 };
 
+/// How the decorations of each class look, for both sides. Their colors appear
+/// nowhere else, and none is the mixture of two others at a round corner.
+///
+/// Lines at the top or at the bottom of a box with `hasLinesOutside` would lie on
+/// the line beside it, and in VS Code chance decides which one is in front.
+const decorationLooks = <String, Map<String, Object?>>{
+  'd-fill': {'background': '#a01b2c'},
+  // This class alone has the ends of the lines.
+  'findMatch': {'background': '#1ba02c'},
+  'd-frame': {
+    'line': '#2c1ba0',
+    'sides': ['left', 'top', 'right', 'bottom'],
+    'lineWidth': 1,
+  },
+  'd-under': {
+    'line': '#a08c1b',
+    'sides': ['bottom'],
+    'lineWidth': 3,
+  },
+  'd-outside': {
+    'background': '#1b8ca0',
+    'line': '#8c1ba0',
+    'sides': ['left', 'right'],
+    'lineWidth': 2,
+    'hasLinesOutside': true,
+  },
+  'd-min': {'background': '#5c3a1b', 'minWidth': 20},
+  'd-narrow': {'background': '#3a5c8c', 'width': 3},
+};
+
 /// Inputs that once differed and that chance finds too seldom. Each comparison has
 /// them, behind the others.
 const List<Map<String, Object?>> knownViewInputs = [
@@ -169,6 +199,101 @@ const List<Map<String, Object?>> knownViewInputs = [
       },
     ],
     'places': <Object?>[],
+  },
+  // VS Code keeps a line above the view that it made before the text scrolled
+  // in the same frame.
+  {
+    'text': '\t\t();\tßß\t←\t!= }\t-> const ←\t->=>\nViệt  fi \n    \n} ();{ \n\t\t} }  ',
+    'width': 885,
+    'height': 134,
+    'theme': 'vs',
+    'colors': {
+      'editor.selectionBackground': '#0000ff',
+      'editor.inactiveSelectionBackground': '#00ffff',
+      'editor.lineHighlightBackground': '#ff0000',
+      'editor.inactiveLineHighlightBackground': '#ffff00',
+      'editor.lineHighlightBorder': '#00ff00',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 25,
+      'lineHeight': 26,
+      'wrappingIndent': 'none',
+      'lineNumbers': 'on',
+      'minimap': {'enabled': true, 'side': 'left'},
+    },
+    'steps': [
+      {'scrollTop': 161},
+      {
+        'insert': {
+          'at': [2, 10],
+          'text': 'x',
+        },
+      },
+      {'scrollTop': 126},
+      {
+        'options': {
+          'renderWhitespace': 'selection',
+          'fontLigatures': true,
+          'lineNumbers': 'on',
+          'scrollBeyondLastLine': false,
+          'padding': {'top': 0, 'bottom': 26},
+          'scrollbar': {
+            'verticalScrollbarSize': 12,
+            'horizontalScrollbarSize': 15,
+            'horizontal': 'visible',
+          },
+        },
+      },
+      {
+        'select': [
+          [2, 6, 1, 42],
+        ],
+      },
+      {'focus': true},
+    ],
+    'places': [
+      [1, 38],
+      [4, 41],
+      [1, 56],
+      [4, 33],
+      [3, 47],
+      [3, 56],
+      [3, 53],
+      [2, 16],
+      [2, 5],
+      [5, 57],
+      [1, 32],
+      [4, 54],
+      [5, 24],
+      [1, 3],
+      [5, 5],
+      [4, 30],
+      [1, 36],
+      [3, 51],
+      [3, 66],
+      [2, 27],
+      [4, 73],
+      [3, 49],
+      [3, 28],
+      [2, 17],
+      [4, 65],
+      [2, 36],
+      [3, 37],
+      [4, 71],
+      [4, 56],
+      [4, 33],
+      [4, 30],
+      [3, 45],
+      [2, 63],
+      [2, 6],
+      [2, 79],
+      [1, 54],
+      [1, 68],
+      [3, 44],
+      [1, 77],
+      [5, 38],
+    ],
   },
 ];
 
@@ -252,8 +377,53 @@ Map<String, Object?> createViewInput(Rng rng) {
     ];
   }
 
+  Map<String, Object?> decoration() {
+    final [startLine, startColumn, endLine, endColumn] = selection();
+    final isInOrder =
+        startLine < endLine || startLine == endLine && startColumn <= endColumn;
+    final range = isInOrder
+        ? [startLine, startColumn, endLine, endColumn]
+        : [endLine, endColumn, startLine, startColumn];
+    if (range[0] < range[2] && rng.below(4) == 0) {
+      // One that is shown when it is empty ends with the line before then.
+      range[3] = 1;
+    }
+    final classes = decorationLooks.keys.toList();
+    return {
+      'range': range,
+      'className': switch (rng.below(8)) {
+        // Half of them of the same class, so that some touch each other
+        0 || 1 || 2 => 'd-frame',
+        3 => 'd-fill',
+        // In the order of the table: in CSS the later rule counts, and in the port
+        // the later class.
+        4 =>
+          (classes..removeAt(rng.below(classes.length)))
+              .skip(rng.below(classes.length - 1))
+              .take(2)
+              .join(' '),
+        _ => _oneOf(rng, classes),
+      },
+      if (rng.below(6) == 0) 'isWholeLine': true,
+      if (rng.below(3) == 0) 'showIfCollapsed': true,
+      if (rng.below(3) == 0) 'shouldFillLineOnLineBreak': true,
+      if (rng.below(4) == 0) 'zIndex': rng.below(3),
+    };
+  }
+
+  Map<String, Object?> decorate() => {
+    'decorate': [
+      for (var n = _oneOf(rng, const [0, 1, 4, 4, 12, 12]); n > 0; n--)
+        decoration(),
+    ],
+  };
+
+  if (rng.below(2) == 0) {
+    steps.add(decorate());
+  }
   for (var i = 0; i < 6; i++) {
-    steps.add(switch (rng.below(isEdited ? 7 : 9)) {
+    steps.add(switch (rng.below(isEdited ? 8 : 10)) {
+      7 => decorate(),
       0 => {'scrollTop': rng.below(lines.length * 24 + 50)},
       1 => {'scrollLeft': rng.below(1200)},
       2 => {'reveal': place()},
@@ -267,7 +437,7 @@ Map<String, Object?> createViewInput(Rng rng) {
       final kind => () {
         isEdited = true;
         final at = placeInText();
-        if (kind == 7) {
+        if (kind == 8) {
           final inserted = _oneOf(rng, ['x', '\n', _line(rng), 'a\nb\nc']);
           replace(at, at, inserted);
           return {
@@ -291,6 +461,7 @@ Map<String, Object?> createViewInput(Rng rng) {
     'theme': _oneOf(rng, const ['vs', 'vs-dark', 'hc-black', 'hc-light']),
     'colors': _colors(rng, hasCursorText: hasCursorText),
     'options': options,
+    'looks': decorationLooks,
     'steps': steps,
     'places': [for (var i = 0; i < 40; i++) place()],
   };

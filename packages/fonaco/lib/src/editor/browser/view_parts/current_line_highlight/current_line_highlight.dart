@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart'
-    show immutable, setEquals, visibleForTesting;
+    show immutable, mapEquals, protected, setEquals, visibleForTesting;
 
 import '../../../../platform/colors.dart';
 import '../../view/rendering_context.dart';
@@ -26,20 +26,22 @@ class CurrentLineHighlight(super.context) extends ViewOverlay {
   List<(int, int)>? _wrappedLines;
 
   @override
-  bool handleEvent(ViewEvent event) {
+  @protected
+  bool concerns(ViewEvent event) {
     if (event is! ViewScrollChangedEvent) {
       _wrappedLines = null;
     }
-    return super.handleEvent(event) ||
+    return super.concerns(event) ||
         event is ViewCursorStateChangedEvent &&
             _Cursors(event.selections) != _cursors;
   }
 
   @override
-  void prepareRender(RenderingContext context) {
-    super.prepareRender(context);
+  bool prepareLines(RenderingContext context) {
+    final before = _lines;
     _cursors = _Cursors(context.viewport.selections);
     _lines = _isShown ? _findLines(context.viewport) : const {};
+    return !mapEquals(before, _lines);
   }
 
   bool get _isShown {

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show protected;
 
 import '../../../../platform/colors.dart';
 import '../../view/rendering_context.dart';
@@ -92,9 +93,10 @@ class SelectionsOverlay(super.context) extends ViewOverlay {
   bool _hasSelection = false;
 
   @override
-  bool handleEvent(ViewEvent event) {
+  @protected
+  bool concerns(ViewEvent event) {
     // Without a selection there was nothing before and is nothing now.
-    final concernsAll = super.handleEvent(event);
+    final concernsAll = super.concerns(event);
     return switch (event) {
       ViewCursorStateChangedEvent(:final selections) =>
         _hasSelection || selections.any((it) => !it.isEmpty),
@@ -109,10 +111,10 @@ class SelectionsOverlay(super.context) extends ViewOverlay {
   }
 
   @override
-  void prepareRender(RenderingContext context) {
-    super.prepareRender(context);
+  bool prepareLines(RenderingContext context) {
     final ViewportData(:selections) = context.viewport;
     final pieces = <int, List<_Piece>>{};
+    final hadSelection = _hasSelection;
     _hasSelection = false;
     for (final selection in selections) {
       if (!selection.isEmpty) {
@@ -121,6 +123,8 @@ class SelectionsOverlay(super.context) extends ViewOverlay {
       }
     }
     _pieces = pieces;
+    // Hardly an event that it asks for leaves all as it was.
+    return hadSelection || _hasSelection;
   }
 
   void _addPieces(

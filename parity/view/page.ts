@@ -6,6 +6,7 @@ import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOver
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
+import { IModelDecorationOptions } from '../../upstream/src/vs/editor/common/model.js';
 import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
@@ -22,6 +23,19 @@ interface Step {
 	focus?: boolean;
 	/** `chrome.mjs` presses them in the browser. */
 	keys?: object[];
+	/** All decorations from now on. */
+	decorate?: ({ range: [startLine: number, startColumn: number, endLine: number, endColumn: number] } & Omit<IModelDecorationOptions, 'description'>)[];
+}
+
+/** How the decorations of a class look. */
+interface Look {
+	background?: string;
+	line?: string;
+	lineWidth?: number;
+	sides?: string[];
+	hasLinesOutside?: boolean;
+	minWidth?: number;
+	width?: number;
 }
 
 /** Has the browser press [keys], as a keyboard does. */
@@ -38,6 +52,7 @@ interface Input {
 	theme: BuiltinTheme;
 	colors: Record<string, string>;
 	options: object;
+	looks?: Record<string, Look>;
 	steps: Step[];
 	/** For each step the places whose distance from the left is asked. */
 	places: [line: number, column: number][];
@@ -171,6 +186,69 @@ function cursorsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: number; 
 	return result.map(({ from, to, runs }) => [from, to, runs]);
 }
 
+/** A class for each look, stronger than what VS Code has for it. */
+function styleOf(looks: Record<string, Look>): string {
+	return Object.entries(looks).map(([name, look]) => {
+		const rules = [
+			look.background && `background: ${look.background}`,
+			...(look.sides ?? []).map(side => `border-${side}: ${look.lineWidth}px solid ${look.line}`),
+			look.line && !look.hasLinesOutside && 'box-sizing: border-box',
+			look.minWidth && `min-width: ${look.minWidth}px`,
+			look.width && `width: ${look.width}px`,
+		];
+		return `.monaco-editor .cdr.${name} { ${rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ')} }`;
+	}).join('\n');
+}
+
+/**
+ * What the decorations paint: the rows of pixels in which there is something,
+ * those that are the same together, each with where its colors begin and end.
+ * `_decorationsOf` of view_comparison_test.dart does the same.
+ */
+function decorationsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	const rows = Array.from({ length: view.height }, () => new Array<string | undefined>(view.right).fill(undefined));
+	const fill = (left: number, top: number, right: number, bottom: number, color: string) => {
+		if (color === 'rgba(0, 0, 0, 0)') {
+			return;
+		}
+		for (let y = Math.max(0, Math.round(top)); y < Math.min(view.height, Math.round(bottom)); y++) {
+			for (let x = Math.max(view.left, Math.round(left)); x < Math.min(view.right, Math.round(right)); x++) {
+				rows[y][x] = color;
+			}
+		}
+	};
+	for (const box of boxes) {
+		const rect = box.getBoundingClientRect();
+		const [left, top, right, bottom] = [rect.left - origin.left, rect.top - origin.top, rect.right - origin.left, rect.bottom - origin.top];
+		const style = getComputedStyle(box);
+		fill(left, top, right, bottom, style.backgroundColor);
+		fill(left, top, right, top + parseFloat(style.borderTopWidth), style.borderTopColor);
+		fill(left, bottom - parseFloat(style.borderBottomWidth), right, bottom, style.borderBottomColor);
+		fill(left, top, left + parseFloat(style.borderLeftWidth), bottom, style.borderLeftColor);
+		fill(right - parseFloat(style.borderRightWidth), top, right, bottom, style.borderRightColor);
+	}
+	const result: [number, number, [number, number, string][]][] = [];
+	rows.forEach((row, y) => {
+		const runs: [number, number, string][] = [];
+		for (let x = view.left; x < view.right; x++) {
+			const color = row[x];
+			const last = runs.at(-1);
+			if (color && last && last[1] === x && last[2] === color) {
+				last[1] = x + 1;
+			} else if (color) {
+				runs.push([x, x + 1, color]);
+			}
+		}
+		const last = result.at(-1);
+		if (last && last[1] === y && JSON.stringify(last[2]) === JSON.stringify(runs)) {
+			last[1] = y + 1;
+		} else if (runs.length > 0) {
+			result.push([y, y + 1, runs]);
+		}
+	});
+	return result;
+}
+
 /** The color that is painted at a pixel, or null for the background of the editor. */
 type ColorAt = (x: number, y: number) => string | null;
 
@@ -266,10 +344,14 @@ async function answer(input: Input): Promise<unknown> {
 	element.style.width = `${input.width}px`;
 	element.style.height = `${input.height}px`;
 	document.body.appendChild(element);
+	const looks = document.createElement('style');
+	looks.textContent = styleOf(input.looks ?? {});
+	document.head.appendChild(looks);
 	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors: input.colors });
 	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, ...input.options });
 	const model = editor.getModel()!;
 	const results: unknown[] = [];
+	let decorations: string[] = [];
 	const read = async () => {
 		await nextFrame();
 		// Everything again: a change of the scroll position while VS Code renders is
@@ -279,12 +361,15 @@ async function answer(input: Input): Promise<unknown> {
 		const layout = editor.getLayoutInfo();
 		const box = element.getBoundingClientRect();
 		const lines = [...element.querySelectorAll<HTMLElement>('.view-lines > .view-line')]
+			// VS Code can keep one above the view that it made before the text
+			// scrolled in the same frame. Nobody sees it.
+			.filter(line => line.getBoundingClientRect().bottom > box.top)
 			.map(line => {
 				const { top, left, height } = line.getBoundingClientRect();
 				return { top: Math.round(top - box.top), left: left - box.left, height, text: textOf(line) };
 			})
 			.sort((a, b) => a.top - b.top);
-		const colorAt = colorsOf([...element.querySelectorAll<HTMLElement>('.view-overlays .current-line, .view-overlays .cslr')], box, getComputedStyle(element.querySelector('.monaco-editor-background')!).backgroundColor);
+		const colorAt = colorsOf([...element.querySelectorAll<HTMLElement>('.view-overlays .current-line, .view-overlays .cslr, .view-overlays .cdr')], box, getComputedStyle(element.querySelector('.monaco-editor-background')!).backgroundColor);
 		results.push({
 			text: model.getValue(),
 			selections: editor.getSelections()!.map(it => [it.selectionStartLineNumber, it.selectionStartColumn, it.positionLineNumber, it.positionColumn]),
@@ -300,6 +385,11 @@ async function answer(input: Input): Promise<unknown> {
 				{ top, bottom: top + height, isFirst: i === 0, isLast: i === lines.length - 1 },
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			)),
+			decorations: decorationsOf(
+				[...element.querySelectorAll<HTMLElement>('.view-overlays .cdr')],
+				box,
+				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
+			),
 			cursors: cursorsOf(
 				[...element.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')],
 				box,
@@ -336,6 +426,12 @@ async function answer(input: Input): Promise<unknown> {
 		if (step.select) {
 			editor.setSelections(step.select.map(([selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn]) => ({ selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn })));
 		}
+		if (step.decorate) {
+			decorations = model.deltaDecorations(decorations, step.decorate.map(({ range: [startLineNumber, startColumn, endLineNumber, endColumn], ...options }) => ({
+				range: { startLineNumber, startColumn, endLineNumber, endColumn },
+				options: { description: 'compared', ...options },
+			})));
+		}
 		if (step.focus) {
 			editor.focus();
 		} else if (step.focus === false) {
@@ -358,6 +454,7 @@ async function answer(input: Input): Promise<unknown> {
 	editor.dispose();
 	model.dispose();
 	element.remove();
+	looks.remove();
 	return {
 		width: font.typicalHalfwidthCharacterWidth,
 		fullWidth: font.typicalFullwidthCharacterWidth - font.letterSpacing,
