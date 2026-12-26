@@ -286,8 +286,8 @@ class ViewController(final ICommandEditor _editor) {
     while (first > 0 && tokens.getStandardTokenType(first - 1) == .string) {
       first--;
     }
-    while (last + 1 < tokens.count &&
-        tokens.getStandardTokenType(last + 1) == .string) {
+    // Behind the last token the type is .other.
+    while (tokens.getStandardTokenType(last + 1) == .string) {
       last++;
     }
     final start = tokens.getStartOffset(first);
