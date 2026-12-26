@@ -173,6 +173,17 @@ void main() {
     expect(get(1, 'abc'), [3, 9]);
   });
 
+  test('a line does not give the tokens of the next one', () {
+    set(0, 3, [1, 7, 3, 8]);
+    set(1, 4, [4, 9]);
+    final tokens = store.getTokens('plaintext', 0, 'abc');
+    expect(tokens.count, 2);
+    expect(() => tokens.getEndOffset(2), throwsRangeError);
+    expect(() => tokens.getStartOffset(3), throwsRangeError);
+    expect(tokens.getMetadata(2), 0);
+    expect(tokens.findTokenIndexAtOffset(9), 1);
+  });
+
   test('tokens that were given out never change', () {
     void edit(Range range, int length) =>
         store.acceptEdit(range, eolCount: 0, firstLineLength: length);

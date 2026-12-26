@@ -190,7 +190,13 @@ class LineTokens.inBlock(
       getMetadata(tokenIndex).presentation;
 
   @override
-  int getEndOffset(int tokenIndex) => _tokens[_start + (tokenIndex << 1)];
+  int getEndOffset(int tokenIndex) {
+    // The list goes on with the tokens of another line.
+    if (tokenIndex >= count) {
+      throw RangeError.index(tokenIndex, this, null, null, count);
+    }
+    return _tokens[_start + (tokenIndex << 1)];
+  }
 
   /// Find the token containing offset [offset].
   @override
