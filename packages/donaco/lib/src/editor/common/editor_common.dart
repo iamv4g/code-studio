@@ -2,8 +2,10 @@ import 'core/range.dart';
 import 'core/selection.dart';
 import 'model.dart';
 
-/// Who asks for something when nobody says otherwise. The mouse is `'mouse'`.
+/// Who asks for something when nobody says otherwise.
 const kKeyboardSource = 'keyboard';
+
+const kMouseSource = 'mouse';
 
 /// The application or another program asks for it.
 const kProgramSource = 'api';

@@ -380,6 +380,11 @@ void main() {
       .columnSelection,
       .copyWithSyntaxHighlighting,
       .tabFocusMode,
+      // Only the mouse reads these.
+      .doubleClickSelectsBlock,
+      .multiCursorModifier,
+      .scrollOnMiddleClick,
+      .selectionClipboard,
       // Only the view reads these.
       .accessibilitySupport,
       .cursorSurroundingLines,
