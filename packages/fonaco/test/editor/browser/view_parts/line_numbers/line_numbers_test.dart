@@ -85,7 +85,8 @@ void main() {
       for (final (paragraph, offset) in canvas.paragraphs)
         (
           texts[paragraph]!,
-          offset.dx,
+          // On Linux a character of 12 pixels is 11.99998 wide.
+          (offset.dx * 1000).round() / 1000,
           // On the baseline of the text beside it
           offset.dy +
               paragraph.alphabeticBaseline -
