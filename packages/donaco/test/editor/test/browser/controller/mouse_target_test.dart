@@ -36,9 +36,14 @@ class _Text(
   int? getLeftOf(Position position) =>
       _isEmpty ? null : _left.round() + (position.column - 1) * 10;
 
+  /// How often a column was asked for.
+  int columnCount = 0;
+
   @override
-  int? getColumnAt(int lineNumber, double left) =>
-      _isEmpty ? null : ((left - _left) / 10).round() + 1;
+  int? getColumnAt(int lineNumber, double left) {
+    columnCount++;
+    return _isEmpty ? null : ((left - _left) / 10).round() + 1;
+  }
 }
 
 /// Finds targets at places counted from the start of the text.
@@ -118,6 +123,22 @@ void main() {
       expect(find(34).mouseColumn, 4);
       expect(find(300).mouseColumn, 31);
       expect(find(12, 25), _isEmpty(const Position(2, 1), distance: 12));
+    });
+  });
+
+  test('beside the text no character is looked for', () {
+    _withText(['abc', ''], left: 50, (find, text, _, _) {
+      for (final (left, y) in [
+        (30.0, 5.0),
+        (80.0, 5.0),
+        (300.0, 5.0),
+        (50.0, 25.0),
+      ]) {
+        expect(find(left, y), isA<EmptyTarget>());
+      }
+      expect(text.columnCount, 0);
+      find(60);
+      expect(text.columnCount, 1);
     });
   });
 
