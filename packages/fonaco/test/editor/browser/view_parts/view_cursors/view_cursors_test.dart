@@ -30,6 +30,9 @@ void main() {
 
   late TestEditor editor;
 
+  /// Ends only the view of [editor].
+  late void Function() endView;
+
   /// What is on the screen, until the layer asks for another picture.
   TestPicture? shown;
 
@@ -39,6 +42,7 @@ void main() {
     EditorColorScheme type = .dark,
     Map<String, String> colors = _kColors,
     double pixelRatio = 2,
+    double height = 240,
     bool? hasFocus = true,
     bool isShown = true,
     PartStyle? Function(String className)? styleOfDecoration,
@@ -48,6 +52,7 @@ void main() {
       options: EditorOptions(cursorBlinking: .solid)
           .updatedWith(options ?? EditorOptions()),
       pixelRatio: pixelRatio,
+      height: height,
       isShown: isShown,
       styleOfDecoration: styleOfDecoration,
     );
@@ -55,7 +60,12 @@ void main() {
     if (hasFocus != null) {
       editor.viewModel.hasFocus = hasFocus;
     }
-    addTearDown(own.dispose);
+    var hasView = true;
+    endView = () {
+      hasView = false;
+      own.view.dispose();
+    };
+    addTearDown(() => own.dispose(hasView: hasView));
     shown = null;
     editor.view.cursorLayer.addListener(() => shown = null);
   }
@@ -74,6 +84,16 @@ void main() {
             const Rect.fromLTWH(0, 0, 1000, 1000),
       )
       ?.translate(-left().toDouble(), 0);
+
+  /// How many pixels have the color of what is inside a cursor.
+  Future<int> inkInside() async {
+    final picture = await draw();
+    return [
+      for (var y = 0; y < picture.height; y++)
+        for (var x = 0; x < picture.width; x++)
+          if (picture.colorAt(x, y).b > 0.5) (x, y),
+    ].length;
+  }
 
   void select(List<Selection> selections, {CursorChangeReason? reason}) =>
       editor.viewModel.setSelections('test', selections, reason ?? .notSet);
@@ -227,6 +247,31 @@ void main() {
       );
     });
 
+    test('has the character where it is in the text', () async {
+      create(
+        'xMx',
+        options: EditorOptions(cursorWidth: 12, cursorHeight: 16),
+        colors: const {..._kColors, 'editor.foreground': '#0000ff'},
+      );
+      moveTo(1, 2);
+      final picture = await draw();
+      // It begins a pixel before the character, which stands in its middle.
+      expect(await ink(), box(11, 4, 12, 16));
+      final text = await editor.drawLayer(editor.view.textLayer);
+      for (var y = 4; y < 20; y++) {
+        for (var x = left() + 11; x < left() + 23; x++) {
+          expect(
+            picture.colorAt(x, y).b,
+            closeTo(text.colorAt(x, y).a, 0.02),
+            reason: '$x, $y',
+          );
+        }
+      }
+      // It is cut off where the cursor ends.
+      editor.configuration.updateOptions(EditorOptions(cursorWidth: 5));
+      expect(await ink(), box(11, 4, 5, 16));
+    });
+
     test('shows the character in its style', () async {
       create('a c', options: EditorOptions(cursorStyle: .block));
       moveTo(1, 3);
@@ -238,6 +283,22 @@ void main() {
         SparseMultilineTokens(1, .fromList([0, 2, 3, underlined])),
       ], isComplete: true);
       expect(await under(), greaterThan(0.5));
+    });
+
+    test('has the style of the start of a character', () async {
+      create(
+        'a\u{1F1FB}\u{1F1F3}',
+        options: EditorOptions(cursorStyle: .block),
+      );
+      const underlined = 4 | 4 << 11;
+      editor.model.tokenization.setSemanticTokens([
+        SparseMultilineTokens(1, .fromList([0, 1, 3, underlined])),
+      ], isComplete: true);
+      moveTo(1, 2);
+      final before = await inkInside();
+      // In the middle of the flag another token begins.
+      moveTo(1, 4);
+      expect(await inkInside(), before);
     });
 
     test('has at least one pixel of the screen', () async {
@@ -337,6 +398,22 @@ void main() {
       expect((await draw()).colorAt(left(), 12), _kCursor);
     });
 
+    test('has another color when one comes that is out of view', () async {
+      create(
+        List.filled(100, 'abc').join('\n'),
+        colors: const {
+          ..._kColors,
+          'editorMultiCursor.primary.foreground': '#00ff00',
+        },
+      );
+      Future<Color> color() async => (await draw()).colorAt(left(), 12);
+      expect(await color(), _kCursor);
+      select(const [Selection(1, 1, 1, 1), Selection(90, 1, 90, 1)]);
+      expect(await color(), const Color(0xFF00FF00));
+      moveTo(1, 1);
+      expect(await color(), _kCursor);
+    });
+
     test('has the colors of several in a view that comes later', () async {
       create(
         'abc',
@@ -380,6 +457,51 @@ void main() {
       );
     });
 
+    test('has a border only if the first selection has text', () async {
+      create('abc\nabc', type: .highContrastLight);
+      const empty = Selection(1, 2, 1, 2);
+      const full = Selection(2, 1, 2, 3);
+      select(const [empty, full]);
+      expect((await ink(box(0, 0, 300, 24)))!.width, 2);
+      select(const [full, empty]);
+      expect((await ink(box(0, 0, 300, 24)))!.width, 3);
+    });
+
+    for (final ratio in const [1.0, 1.25, 1.5, 1.75, 2.0]) {
+      test('has sharp edges with $ratio pixels', () async {
+        for (final style in CursorStyle.values) {
+          for (final isSelected in [false, true]) {
+            create(
+              'abc',
+              type: .highContrastDark,
+              pixelRatio: ratio,
+              options: EditorOptions(cursorStyle: style),
+            );
+            select([Selection(1, isSelected ? 1 : 3, 1, 3)]);
+            editor.view.render();
+            final picture = await editor.drawLayer(
+              editor.view.cursorLayer,
+              scale: ratio,
+            );
+            final colors = <Color>{};
+            for (var y = 0; y < picture.height; y++) {
+              for (var x = 0; x < picture.width; x++) {
+                colors.add(picture.colorAt(x, y));
+              }
+            }
+            colors.remove(const Color(0x00000000));
+            // The character in a block has other colors.
+            if (style == .block) {
+              expect(colors, contains(_kCursor));
+              expect(colors.every((color) => color.a == 1), isTrue);
+            } else {
+              expect(colors, {_kCursor, if (isSelected) _kInside});
+            }
+          }
+        }
+      });
+    }
+
     test('ends at whole pixels of the screen', () async {
       create('abc', pixelRatio: 1.25);
       moveTo(1, 2);
@@ -409,6 +531,55 @@ void main() {
       expect(await ink(), isNull);
       editor.layout.setScrollPosition(.immediate, scrollTop: 0, scrollLeft: 0);
       expect(await ink(), isNull);
+    });
+
+    test('is there when the text scrolls while it is prepared', () async {
+      create(
+        ['x' * 40, ...List.filled(39, 'abc')].join('\n'),
+        height: 245,
+        options: EditorOptions(
+          scrollBeyondLastLine: false,
+          minimap: const EditorMinimapOptions(enabled: false),
+        ),
+      );
+      editor.view.render();
+      editor.layout.setScrollPosition(.immediate, scrollTop: 100000);
+      editor.view.render();
+      final first = editor.layout.getLinesViewportData().startLineNumber;
+      moveTo(first - 1, 2);
+      expect(await ink(), isNull);
+      final before = editor.layout.currentScrollTop;
+      // With more room for the text the scrollbar at the bottom goes, so that the
+      // view reaches further up.
+      editor.configuration.updateOptions(EditorOptions(lineNumbers: .off));
+      final bottom = (await ink())?.bottom;
+      final top = editor.layout.currentScrollTop;
+      expect(top, lessThan(before));
+      expect(bottom, editor.layout.getVerticalOffsetForLineNumber(first) - top);
+      expect(bottom, greaterThan(0));
+    });
+
+    test('ends where the room for the text ends', () async {
+      create(
+        'x' * 100,
+        options: EditorOptions(
+          cursorStyle: .block,
+          minimap: const EditorMinimapOptions(enabled: false),
+        ),
+      );
+      int width() => editor.configuration.options.get(.layoutInfo).contentWidth;
+      moveTo(1, width() ~/ 12 - 1);
+      final before = (await ink())!;
+      expect(before.width, 12);
+      // Now the room for the text ends in the cursor.
+      editor.configuration.environment = EditorEnvironment(
+        width: 400 - (width() - before.right) - 5,
+        height: 240,
+        pixelRatio: 2,
+      );
+      final right = width();
+      expect(right, before.right - 5);
+      expect(await ink(), box(before.left, 0, 7, 24));
     });
 
     test('is not painted again when nothing of it changes', () {
@@ -620,6 +791,20 @@ void main() {
         },
       ),
       (
+        'beside the view',
+        () {
+          editor.model.applyEdits([
+            SingleEditOperation(
+              range: const Range(2, 1, 2, 1),
+              text: 'x' * 200,
+            ),
+          ]);
+          editor.view.render();
+          editor.layout.setScrollPosition(.immediate, scrollLeft: 600);
+        },
+      ),
+      ('when the editor has ended', () => endView()),
+      (
         'when nothing can be typed',
         () => editor.configuration.updateOptions(EditorOptions(readOnly: true)),
       ),
@@ -770,6 +955,39 @@ void main() {
       expect(await top(), 0);
       editor.nextFrame(0);
       expect(editor.isWaitingForFrame, isFalse);
+    });
+
+    testWidgets('stops to glide', (tester) async {
+      for (final (what, act) in [
+        ('out of view', () => moveTo(90, 1)),
+        ('without the focus', () => editor.viewModel.hasFocus = false),
+        ('at the end', () => endView()),
+      ]) {
+        create(
+          List.filled(100, 'abc').join('\n'),
+          options: EditorOptions(cursorSmoothCaretAnimation: .on),
+        );
+        editor.view.render();
+        moveTo(3, 1);
+        editor.view.render();
+        expect(editor.isWaitingForFrame, isTrue);
+        act();
+        editor.view.render();
+        expect(editor.isWaitingForFrame, isFalse, reason: what);
+      }
+    });
+
+    testWidgets('does not glide when that is switched off', (tester) async {
+      create('abc', options: EditorOptions(cursorSmoothCaretAnimation: .on));
+      moveTo(1, 3);
+      editor.view.render();
+      editor.nextFrame(100);
+      editor.configuration.updateOptions(
+        EditorOptions(cursorSmoothCaretAnimation: .off),
+      );
+      editor.view.render();
+      editor.configuration.updateOptions(EditorOptions(fontSize: 40));
+      expect((await tester.runAsync(ink))!.left, 47);
     });
 
     testWidgets('does not glide out of view', (tester) async {

@@ -84,7 +84,7 @@ class EditorView(
   ];
 
   /// Where each line in view begins and how high it is, for which the parts behind
-  /// the text were prepared.
+  /// the text and the cursors were prepared.
   List<(int, int, int)> _linePlaces = const [];
 
   /// The parts that could not be prepared, and so are not painted.
@@ -265,7 +265,9 @@ class EditorView(
     ];
     if (!listEquals(linePlaces, _linePlaces)) {
       _linePlaces = linePlaces;
-      for (final part in _backgroundParts) {
+      // The lines may have scrolled while they were prepared, and the parts were
+      // prepared for those that were in view before.
+      for (final part in [..._backgroundParts, _cursors]) {
         part.forceShouldRender();
       }
     }

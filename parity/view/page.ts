@@ -2,6 +2,7 @@
 // of the view.
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
+import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOverlays.js';
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
@@ -81,6 +82,17 @@ cursors._onCursorPositionChanged = function (...args) {
 const wideEnough = document.createElement('style');
 wideEnough.textContent = '.monaco-editor.hc-black .has-selection .cursor, .monaco-editor.hc-light .has-selection .cursor { min-width: 3px; }';
 document.head.appendChild(wideEnough);
+
+// When the text scrolls while VS Code makes a frame, what is behind the lines was
+// prepared for those in view before, and is painted at others. The port prepares
+// it again, see port/notes/view.md.
+interface Overlays { _dynamicOverlays: { forceShouldRender(): void }[]; prepareRender(context: unknown): void }
+const overlays = ViewOverlays.prototype as unknown as Overlays;
+const prepareOverlays = overlays.prepareRender;
+overlays.prepareRender = function (context) {
+	this._dynamicOverlays.forEach(overlay => overlay.forceShouldRender());
+	prepareOverlays.call(this, context);
+};
 
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
 // them. Until then it scrolls by the width that the text had before. Here it

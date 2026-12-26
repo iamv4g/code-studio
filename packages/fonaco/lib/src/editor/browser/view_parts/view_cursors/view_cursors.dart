@@ -31,6 +31,9 @@ typedef _Look = ({
 
   /// How far the text is scrolled, with the margin on its left.
   Offset origin,
+
+  /// The room of the text. Nothing is painted beside it.
+  Rect room,
   bool hasSideBorders,
   _Colors firstColors,
   _Colors otherColors,
@@ -66,6 +69,9 @@ class ViewCursors(
   bool _glides = false;
 
   List<_Cursor> _cursors = const [];
+
+  /// Whether one of them is in view, also sideways.
+  bool _isInView = false;
   _Look? _look;
   LineTypesetter? _typesetter;
 
@@ -105,6 +111,7 @@ class ViewCursors(
         _restartBlinking();
         return isFocused;
       case ViewConfigurationChangedEvent():
+        _glides = _glides && _options.get(.cursorSmoothCaretAnimation) != .off;
         _restartBlinking();
       case ViewCursorStateChangedEvent(:final selections, :final reason):
         _glides =
@@ -143,13 +150,14 @@ class ViewCursors(
   void _clear() {
     if (_cursors.isNotEmpty) {
       _cursors = const [];
+      _isInView = false;
       _onNeedsPaint();
     }
     _stopGliding();
   }
 
   void _restartBlinking() => _blink.restart(
-    _isFocused && _isShown && _cursors.isNotEmpty && !_options.get(.readOnly)
+    _isFocused && _isShown && _isInView && !_options.get(.readOnly)
         ? _options.get(.cursorBlinking)
         : .solid,
   );
@@ -181,7 +189,11 @@ class ViewCursors(
     _cursors = cursors;
     _look = look;
     _typesetter = context.typesetter;
-    if (before.isEmpty != cursors.isEmpty) {
+    final isInView = cursors.any(
+      (cursor) => _boxOnScreen(cursor.box, look).overlaps(look.room),
+    );
+    if (isInView != _isInView) {
+      _isInView = isInView;
       _restartBlinking();
     }
     if (!listEquals(before, cursors) ||
@@ -207,8 +219,9 @@ class ViewCursors(
     );
     final start = Position(lineNumber, startOffset + 1);
     final style = options.get(.cursorStyle);
-    final FontInfo(:pixelRatio, typicalHalfwidthCharacterWidth: cellWidth) =
-        options.get(.fontInfo);
+    final FontInfo(typicalHalfwidthCharacterWidth: cellWidth) = options.get(
+      .fontInfo,
+    );
     final layout = context.viewLayout;
     final lineHeight = layout.getLineHeightForLineNumber(lineNumber).toDouble();
     final top = layout.getVerticalOffsetForLineNumber(lineNumber).toDouble();
@@ -237,11 +250,8 @@ class ViewCursors(
         if (place == null || place.isOutsideRenderedLine) {
           return null;
         }
-        // Whole pixels of the screen
-        double onScreen(num width) =>
-            math.max(1, (width * pixelRatio).floor()) / pixelRatio;
         final wanted = math.min(options.get(.cursorWidth), cellWidth);
-        final width = onScreen(
+        final width = snapLine(
           style == .lineThin
               ? 1
               : wanted > 0
@@ -306,12 +316,20 @@ class ViewCursors(
     }
 
     final layout = context.viewLayout;
+    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _options.get(
+      .layoutInfo,
+    );
     return (
       style: _options.get(.cursorStyle),
       origin: Offset(
-        (_options.get(.layoutInfo).contentLeft - layout.currentScrollLeft)
-            .toDouble(),
+        (contentLeft - layout.currentScrollLeft).toDouble(),
         -layout.currentScrollTop.toDouble(),
+      ),
+      room: Rect.fromLTWH(
+        contentLeft.toDouble(),
+        0,
+        contentWidth.toDouble(),
+        height.toDouble(),
       ),
       hasSideBorders: type.isHighContrast && !selections.first.isEmpty,
       firstColors: selections.length == 1
@@ -353,7 +371,9 @@ class ViewCursors(
         _gliding[cursor.index] = (from: _boxNow(cursor), start: _now());
       }
     }
-    if (_gliding.isNotEmpty) {
+    if (_gliding.isEmpty) {
+      _stopGliding();
+    } else {
       _animationFrame ??= _scheduleAtNextAnimationFrame(_glide);
     }
   }
@@ -375,6 +395,16 @@ class ViewCursors(
 
   // ---- How they look
 
+  /// Where a cursor in [box] of the text is painted.
+  Rect _boxOnScreen(Rect box, _Look look) {
+    final onScreen = snap(box.shift(look.origin));
+    final Rect(:left, :top, :width, :height) = onScreen;
+    return look.hasSideBorders
+        // So that the borders leave something of a line between them.
+        ? Rect.fromLTWH(left, top, math.max(snapLine(3), width), height)
+        : onScreen;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final look = _look;
@@ -384,17 +414,8 @@ class ViewCursors(
     }
     final expands = _options.get(.cursorBlinking) == .expand;
     for (final cursor in _cursors) {
-      var box = snap(_boxNow(cursor).shift(look.origin));
-      if (look.hasSideBorders) {
-        // So that the borders leave something of a line between them.
-        box = Rect.fromLTWH(
-          box.left,
-          box.top,
-          math.max(3, box.width),
-          box.height,
-        );
-      }
-      if (!box.overlaps(Offset.zero & size)) {
+      final box = _boxOnScreen(_boxNow(cursor), look);
+      if (!box.overlaps(look.room)) {
         continue;
       }
       if (expands) {
@@ -449,14 +470,15 @@ class ViewCursors(
           canvas.restore();
         }
       case .blockOutline:
+        final width = snapLine(1);
         canvas.drawRect(
-          box.deflate(0.5),
+          box.deflate(width / 2),
           paint
             ..style = .stroke
-            ..strokeWidth = 1,
+            ..strokeWidth = width,
         );
       case .underline || .underlineThin:
-        final height = look.style == .underline ? 2.0 : 1.0;
+        final height = snapLine(look.style == .underline ? 2 : 1);
         canvas.drawRect(
           Rect.fromLTRB(box.left, box.bottom - height, box.right, box.bottom),
           paint,
@@ -464,9 +486,10 @@ class ViewCursors(
     }
     if (look.hasSideBorders) {
       final paint = Paint()..color = background;
-      canvas
-        ..drawRect(Rect.fromLTWH(box.left, box.top, 1, box.height), paint)
-        ..drawRect(Rect.fromLTWH(box.right - 1, box.top, 1, box.height), paint);
+      final width = snapLine(1);
+      for (final left in [box.left, box.right - width]) {
+        canvas.drawRect(Rect.fromLTWH(left, box.top, width, box.height), paint);
+      }
     }
   }
 }
