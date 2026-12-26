@@ -92,6 +92,22 @@ void main() {
       blink.dispose();
     });
 
+    testWidgets('tells that it is there again', (tester) async {
+      for (final style in CursorBlinking.values.where((it) => it != .solid)) {
+        create(style);
+        blink.restart(style);
+        expect(changes, 0);
+        await pass(tester, 500);
+        await pass(tester, 100);
+        await pass(tester, 375);
+        expect(blink.visibility, 0, reason: style.name);
+        changes = 0;
+        blink.restart(style);
+        expect((blink.visibility, changes), (1, 1), reason: style.name);
+        blink.dispose();
+      }
+    });
+
     testWidgets('can be late', (tester) async {
       create(.smooth);
       await pass(tester, 500 + 100);

@@ -11,6 +11,7 @@ import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/tokens/sparse_multiline_tokens.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_cursors/view_cursors.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 
@@ -28,6 +29,9 @@ void main() {
   setUpAll(loadTestFont);
 
   late TestEditor editor;
+
+  /// What is on the screen, until the layer asks for another picture.
+  TestPicture? shown;
 
   void create(
     String text, {
@@ -52,13 +56,15 @@ void main() {
       editor.viewModel.hasFocus = hasFocus;
     }
     addTearDown(own.dispose);
+    shown = null;
+    editor.view.cursorLayer.addListener(() => shown = null);
   }
 
   int left() => editor.configuration.options.get(.layoutInfo).contentLeft;
 
-  Future<TestPicture> draw() {
+  Future<TestPicture> draw() async {
     editor.view.render();
-    return editor.drawLayer(editor.view.cursorLayer);
+    return shown ??= await editor.drawLayer(editor.view.cursorLayer);
   }
 
   /// The box of all cursors, from the start of the text.
@@ -172,7 +178,12 @@ void main() {
     });
 
     test('shows the character that is under it', () async {
-      create('xMx', options: EditorOptions(cursorStyle: .block));
+      create(
+        'xMx',
+        options: EditorOptions(cursorStyle: .block),
+        // Linux draws letters of another color thinner or thicker.
+        colors: const {..._kColors, 'editor.foreground': '#0000ff'},
+      );
       moveTo(1, 2);
       final picture = await draw();
       final text = await editor.drawLayer(editor.view.textLayer);
@@ -181,7 +192,7 @@ void main() {
         for (var x = left() + 12; x < left() + 24; x++) {
           // As much of it as in the text
           final covered = text.colorAt(x, y).a;
-          expect(picture.colorAt(x, y).b, closeTo(covered, 0.25));
+          expect(picture.colorAt(x, y).b, closeTo(covered, 0.02));
           if (picture.colorAt(x, y) == _kInside) {
             count++;
           }
@@ -324,6 +335,26 @@ void main() {
       expect(picture.colorAt(left(), 12), const Color(0xFFFFFFFF));
       moveTo(1, 1);
       expect((await draw()).colorAt(left(), 12), _kCursor);
+    });
+
+    test('has the colors of several in a view that comes later', () async {
+      create(
+        'abc',
+        colors: const {'editorMultiCursor.primary.foreground': '#00ff00'},
+      );
+      select(const [Selection(1, 3, 1, 3), Selection(1, 1, 1, 1)]);
+      final view = EditorView(
+        editor.configuration,
+        editor.theme,
+        editor.viewModel,
+        scheduleAtNextAnimationFrame: (_) => toDisposable(() {}),
+        now: () => 0,
+      );
+      addTearDown(view.dispose);
+      editor.viewModel.hasFocus = true;
+      view.render();
+      final picture = await editor.drawLayer(view.cursorLayer);
+      expect(picture.colorAt(left() + 24, 12), const Color(0xFF00FF00));
     });
 
     test('has a border on a selection in high contrast', () async {
@@ -555,6 +586,29 @@ void main() {
       expect(await alpha(tester), 0);
       editor.view.isShown = false;
     });
+
+    for (final (what, act) in [
+      ('gives up a selection', () => moveTo(1, 1)),
+      (
+        'gets another option',
+        () => editor.configuration.updateOptions(EditorOptions(folding: false)),
+      ),
+    ]) {
+      testWidgets('is there at once when the user $what', (tester) async {
+        start(.blink);
+        select(const [Selection(1, 2, 1, 1)]);
+        await pass(tester, 510);
+        expect(await alpha(tester), 0);
+        // The cursor itself stays where it is.
+        act();
+        expect(await alpha(tester), 1);
+        await pass(tester, 490);
+        expect(await alpha(tester), 1);
+        await pass(tester, 20);
+        expect(await alpha(tester), 0);
+        editor.view.isShown = false;
+      });
+    }
 
     for (final (what, act) in [
       ('without the focus', () => editor.viewModel.hasFocus = false),

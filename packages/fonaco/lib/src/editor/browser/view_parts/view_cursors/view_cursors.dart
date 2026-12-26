@@ -15,9 +15,6 @@ import 'cursor_blink.dart';
 /// How long a cursor glides to its new place, in milliseconds.
 const _kGlideDuration = 80;
 
-/// Which of the cursors it is, for its colors.
-enum _Role { only, first, other }
-
 /// A cursor in view, at a place of the text that does not depend on the scroll.
 typedef _Cursor = ({
   int index,
@@ -35,8 +32,10 @@ typedef _Look = ({
   /// How far the text is scrolled, with the margin on its left.
   Offset origin,
   bool hasSideBorders,
-  List<({Color? foreground, Color? background})> colors,
+  _Colors firstColors,
+  _Colors otherColors,
 });
+typedef _Colors = ({Color? foreground, Color? background});
 
 /// Shows where the user types, while the editor has the focus.
 class ViewCursors(
@@ -187,8 +186,7 @@ class ViewCursors(
     }
     if (!listEquals(before, cursors) ||
         cursors.isNotEmpty &&
-            (!_looksSame(look, lookBefore) ||
-                _typesetter != typesetterBefore)) {
+            (look != lookBefore || _typesetter != typesetterBefore)) {
       _onNeedsPaint();
     }
   }
@@ -296,7 +294,7 @@ class ViewCursors(
 
   _Look _createLook(List<Selection> selections) {
     final EditorTheme(:getColor, :type) = context.theme;
-    ({Color? foreground, Color? background}) colorsOf(
+    _Colors colorsOf(
       ColorContribution foreground,
       ColorContribution background,
     ) {
@@ -316,27 +314,18 @@ class ViewCursors(
         -layout.currentScrollTop.toDouble(),
       ),
       hasSideBorders: type.isHighContrast && !selections.first.isEmpty,
-      // As [_Role] has them
-      colors: [
-        colorsOf(kEditorCursorForeground, kEditorCursorBackground),
-        colorsOf(
-          kEditorMultiCursorPrimaryForeground,
-          kEditorMultiCursorPrimaryBackground,
-        ),
-        colorsOf(
-          kEditorMultiCursorSecondaryForeground,
-          kEditorMultiCursorSecondaryBackground,
-        ),
-      ],
+      firstColors: selections.length == 1
+          ? colorsOf(kEditorCursorForeground, kEditorCursorBackground)
+          : colorsOf(
+              kEditorMultiCursorPrimaryForeground,
+              kEditorMultiCursorPrimaryBackground,
+            ),
+      otherColors: colorsOf(
+        kEditorMultiCursorSecondaryForeground,
+        kEditorMultiCursorSecondaryBackground,
+      ),
     );
   }
-
-  static bool _looksSame(_Look a, _Look? b) =>
-      b != null &&
-      a.style == b.style &&
-      a.origin == b.origin &&
-      a.hasSideBorders == b.hasSideBorders &&
-      listEquals(a.colors, b.colors);
 
   // ---- Gliding
 
@@ -431,12 +420,9 @@ class ViewCursors(
   }
 
   void _paintCursor(Canvas canvas, _Cursor cursor, Rect box, _Look look) {
-    final role = _count == 1
-        ? _Role.only
-        : cursor.index == 0
-        ? _Role.first
-        : _Role.other;
-    final (:foreground, :background) = look.colors[role.index];
+    final (:foreground, :background) = cursor.index == 0
+        ? look.firstColors
+        : look.otherColors;
     if (foreground == null || background == null) {
       return;
     }

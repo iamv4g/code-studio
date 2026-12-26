@@ -192,5 +192,7 @@ export function editorConfiguration(input: Input): unknown {
 	results.push(saved.map(font => [font.fontSize, font.maxDigitWidth]));
 	configuration.dispose();
 	FontMeasurements.clearAllFontInfos();
+	// For the scenarios that type and do not ask for a mode.
+	InputMode.setInputMode('insert');
 	return results;
 }

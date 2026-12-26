@@ -462,10 +462,16 @@ Object? _backgroundsOf(
       else
         null,
     ];
+    // The middle of so narrow a piece lies in its corners.
+    final isNarrow = end - start < 6;
+    final hasTop = !isFirst && top >= 0;
+    final hasBottom = !isLast && bottom <= height;
     return [
-      ...[end, color, from, to],
-      if (isFirst || top < 0) null else cornersAt(from),
-      if (isLast || bottom > height) null else cornersAt(to),
+      ...[end, color],
+      if (hasTop || !isNarrow) from else null,
+      if (hasBottom || !isNarrow) to else null,
+      if (hasTop) cornersAt(from) else null,
+      if (hasBottom) cornersAt(to) else null,
     ];
   }
 

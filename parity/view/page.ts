@@ -231,7 +231,11 @@ function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; is
 			i > 0 && !runs[i - 1].color ? [colorAt(start, y) === color, colorAt(start - 1, y) === color] : null,
 			i + 1 < runs.length && !runs[i + 1].color ? [colorAt(end - 1, y) === color, colorAt(end, y) === color] : null,
 		];
-		return [end, color, from, to, isFirst || top < 0 ? null : cornersAt(from), isLast || bottom > view.height ? null : cornersAt(to)];
+		// The middle of so narrow a piece lies in its corners.
+		const isNarrow = end - start < 6;
+		const hasTop = !isFirst && top >= 0;
+		const hasBottom = !isLast && bottom <= view.height;
+		return [end, color, hasTop || !isNarrow ? from : null, hasBottom || !isNarrow ? to : null, hasTop ? cornersAt(from) : null, hasBottom ? cornersAt(to) : null];
 	});
 }
 

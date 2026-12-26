@@ -21,7 +21,7 @@ class CursorBlink({
   /// The time in milliseconds, from any start.
   required final int Function() _now,
 
-  /// Called when [visibility] has changed by itself.
+  /// Called when [visibility] has changed.
   required final void Function() _onChange,
 }) implements IDisposable {
   CursorBlinking _style = .solid;
@@ -47,7 +47,7 @@ class CursorBlink({
   void restart(CursorBlinking style) {
     dispose();
     _style = style;
-    _visibility = 1;
+    _show(1);
     switch (style) {
       case .solid:
         break;
