@@ -210,6 +210,28 @@ void main() {
       );
     });
 
+    test('a string at the end of its line, in one token or more', () {
+      for (final tokens in const <List<_TokenSpan>>[
+        [(startIndex: 0, type: .other), (startIndex: 8, type: .string)],
+        [
+          (startIndex: 0, type: .other),
+          (startIndex: 8, type: .string),
+          (startIndex: 12, type: .string),
+        ],
+      ]) {
+        for (final column in const [10, 15]) {
+          expect(
+            _doubleClick(
+              'var x = "hello"',
+              Position(1, column),
+              tokens: tokens,
+            ),
+            'hello',
+          );
+        }
+      }
+    });
+
     // -- Click in middle of string should NOT select the whole string --
 
     test('Click in middle of string does not select whole string', () {
