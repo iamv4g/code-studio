@@ -18,9 +18,22 @@ What `fonaco` does with a key and with a typed text: `src/vs/editor/browser/cont
 - **A text that comes with the key of a command is typed.** Some programs type for the user, such as input methods for Vietnamese, and send a text with any key.
 - **A command that fails is reported, and its key counts as used.** Otherwise the system would type it.
 
+## Typing (`edit_context.dart`, `system_text_input.dart`)
+
+The letters come through the text input of the system, and with them what an input method makes of them, a text that is dictated, and an accent that is chosen after holding a key. Flutter gives them as changes to a text that the editor has told the system before.
+
+- **What a change means is in `donaco`,** as `EditContext`, which needs no Flutter. `SystemTextInput` in `fonaco` is the connection.
+- **The system gets a piece of the text,** the line of the first cursor or all lines of its selection, as from upstream. **Of a long line it is only what is near,** at most 2048 characters on each side, and of a long selection only its two ends. Upstream sends all of it: after Select All that is the whole file, at each change. The piece stays where it was in the line while the cursor stays well inside of it, so that a letter in the middle of a long line sends nothing.
+- **A letter sends nothing back.** The system has the text already, as it has made the change itself. It gets a state only when the editor did something else: a second bracket, an indented line, a command, or nothing in a read-only editor.
+- **After a command the system gets the state at once,** before the next key. Some programs for Vietnamese send Backspace, which is a command here, and then the new letters, without a pause. Changes by a program are told once, when all of them are made.
+- **A change that comes late hits no other place.** The system can change a text that a program or a command has changed meanwhile. What was typed then is typed where the cursor is now. A replacement of other characters does nothing, because they are not there any more, and the system gets the text as it is. Upstream takes the numbers as they are.
+- **No help with writing:** no corrections, no suggestions, no other quotes or dashes, as in upstream.
+- **Enter is a text,** `\n`, on all systems. The action that comes with it is not used.
+- **Two halves of a character that come one after the other** are joined by upstream, for a browser that sends them so. The engines of Flutter send them together.
+
 ## The comparison with VS Code
 
-`parity/bin/view.dart` has inputs with keys, `parity/lib/key_inputs.dart`. The browser presses them as a keyboard does, over its interface for tools; the test of `fonaco` sends the same ones as Flutter's engine does. After each step the text, the selections and all that is compared for the view have to be the same. A picture is drawn after each key.
+`parity/bin/view.dart` has inputs with keys, `parity/lib/key_inputs.dart`. The browser presses them as a keyboard does, over its interface for tools; the test of `fonaco` sends the same ones as Flutter's engine does. Texts are typed in between, a letter with its key and others as an input method gives them. After each step the text, the selections and all that is compared for the view have to be the same. A picture is drawn after each key.
 
 Faults that were put in on purpose, with the inputs that noticed them, of 92 with 30 that have keys: Shift is lost 30, Alt is lost 24, Cmd and Ctrl are swapped 29, Page Up is taken for Page Down 12, Escape is not known 9, letters are moved by one 27.
 
