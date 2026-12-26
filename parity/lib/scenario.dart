@@ -19,8 +19,19 @@ abstract class Scenario {
 }
 
 /// A generator that gives the same sequence on the VM and on the web.
+///
+/// It combines two simple ones, as P. L'Ecuyer described it in 1988, and starts
+/// to repeat itself after 2.3 * 10^18 numbers. A seed only chooses a place in
+/// this circle. One simple generator has a circle of 2 * 10^9, of which a run
+/// takes some millions for each scenario: after a few hundred seeds a third of
+/// the inputs of some scenarios were not new.
 class Rng {
-  Rng(int seed) : _state = seed % _modulus == 0 ? 1 : seed % _modulus;
+  Rng(int seed) : this._(seed, seed);
+
+  /// Neither of the two states may be 0, which would stay 0.
+  Rng._(int first, int second)
+    : _first = 1 + first % (_firstModulus - 1),
+      _second = 1 + second % (_secondModulus - 1);
 
   /// The sequence of the scenario [name] in a run with [seed].
   ///
@@ -28,22 +39,27 @@ class Rng {
   /// others as they are. Not with `hashCode`, which another version of Dart may
   /// compute in another way.
   factory Rng.forScenario(int seed, String name) {
-    final rng = Rng(seed);
+    var Rng(_first: first, _second: second) = Rng(seed);
     for (final unit in name.codeUnits) {
-      rng._state = (rng._state * _multiplier + unit) % _modulus;
+      first = (first * _firstMultiplier + unit) % _firstModulus;
+      second = (second * _secondMultiplier + unit) % _secondModulus;
     }
-    return Rng(rng._state);
+    return Rng._(first, second);
   }
 
-  static const _modulus = 2147483647;
-  static const _multiplier = 48271;
-  int _state;
+  static const _firstModulus = 2147483563;
+  static const _firstMultiplier = 40014;
+  static const _secondModulus = 2147483399;
+  static const _secondMultiplier = 40692;
+  int _first;
+  int _second;
 
   /// Returns an integer from 0 up to, but not including, [max].
   int below(int max) {
-    // The product stays below 2^53, which the web needs.
-    _state = _state * _multiplier % _modulus;
-    return _state % max;
+    // The products stay below 2^53, which the web needs.
+    _first = _first * _firstMultiplier % _firstModulus;
+    _second = _second * _secondMultiplier % _secondModulus;
+    return (_first - _second) % (_firstModulus - 1) % max;
   }
 }
 

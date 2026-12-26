@@ -142,6 +142,25 @@ void main() {
     expect(values.toSet().length, greaterThan(5));
   });
 
+  test('the sequences of two seeds do not meet', () {
+    // About what a run takes for a scenario. With other seeds the test could
+    // fail by chance, once in 70 times: two pairs of numbers can be the same.
+    const length = 2000000;
+    Iterable<int> pairs(int seed) sync* {
+      final rng = Rng.forScenario(seed, 'observables');
+      var last = rng.below(1 << 24);
+      for (var i = 1; i < length; i++) {
+        final next = rng.below(1 << 24);
+        yield last << 24 | next;
+        last = next;
+      }
+    }
+
+    // These two gave the same input when the sequence was a short one.
+    final seen = pairs(1000113).toSet();
+    expect(pairs(1000166).where(seen.contains), isEmpty);
+  });
+
   test('each scenario has its own sequence for each seed', () {
     String start(int seed, String name) {
       final rng = Rng.forScenario(seed, name);
@@ -149,7 +168,7 @@ void main() {
     }
 
     // Written down, so that another version of Dart gives the same inputs.
-    expect(start(1, 'range'), '169422,119774,262325,602586');
+    expect(start(1, 'range'), '553533,285003,858852,432483');
     expect({
       for (final seed in [1, 2, 51660273434])
         for (final scenario in scenarios) start(seed, scenario.name),
