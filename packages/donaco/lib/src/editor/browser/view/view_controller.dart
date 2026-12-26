@@ -258,13 +258,11 @@ class ViewController(final ICommandEditor _editor) {
 
   Selection? _findBracketContent(Position position) {
     final brackets = _editor.viewModel.model.bracketPairs;
-    if (position.column > 1) {
-      // Behind an opening bracket
-      final before = position.copyWith(column: position.column - 1);
-      if (brackets.matchBracket(before) case (final open, final close)
-          when open.endPosition == position) {
-        return .fromPositions(position, close.startPosition);
-      }
+    // Behind an opening bracket. In front of the first column is none.
+    final before = position.copyWith(column: position.column - 1);
+    if (brackets.matchBracket(before) case (final open, final close)
+        when open.endPosition == position) {
+      return .fromPositions(position, close.startPosition);
     }
     // Before a closing bracket
     if (brackets.matchBracket(position) case (final open, final close)

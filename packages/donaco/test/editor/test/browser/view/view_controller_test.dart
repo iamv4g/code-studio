@@ -145,6 +145,12 @@ void main() {
       );
     });
 
+    test('nothing is in front of the first column', () {
+      // Once with a bracket there, once between two that are on other lines
+      testBracketSelection('{ one }', const Position(1, 1), '{');
+      testBracketSelection('{\none\n}', const Position(2, 1), 'one');
+    });
+
     test('Empty brackets create empty selection', () {
       testBracketSelection('var x = {};', const Position(1, 10), '');
     });
@@ -207,6 +213,21 @@ void main() {
       expect(
         _doubleClick(text, const Position(1, 22), tokens: tokens),
         r'hello\"world',
+      );
+    });
+
+    test('a string at the start of its line, from its last token', () {
+      expect(
+        _doubleClick(
+          '"hello";',
+          const Position(1, 7),
+          tokens: const [
+            (startIndex: 0, type: .string),
+            (startIndex: 6, type: .string),
+            (startIndex: 7, type: .other),
+          ],
+        ),
+        'hello',
       );
     });
 
