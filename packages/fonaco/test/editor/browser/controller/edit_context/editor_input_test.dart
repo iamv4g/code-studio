@@ -55,6 +55,7 @@ void main() {
   }) => EditorInput(
     editor: TestCommandEditor(of ?? editor),
     viewModel: (of ?? editor).viewModel,
+    commands: TestCommands(of ?? editor),
     keyBindings: keyBindings,
     onKeyEvent: onKeyEvent,
     focusNode: focusNode,
