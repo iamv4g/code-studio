@@ -7,6 +7,7 @@ import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model_line_projection_data.dart';
 import 'package:donaco/src/editor/common/view_model/inline_decorations.dart';
+import 'package:donaco/src/editor/common/view_model/view_model_decoration.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
@@ -733,5 +734,77 @@ void main() {
         );
       },
     );
+  });
+
+  group('ViewDecorationsCollector', () {
+    final options = ModelDecorationOptions(
+      description: 'test',
+      inlineClassName: 'a',
+      affectsFont: true,
+    );
+
+    /// Lines [from] to [to] of a view in which each line has a decoration.
+    ViewDecorationsCollector collect(
+      int from,
+      int to,
+      KeptInlineDecorations kept,
+    ) {
+      final collector = ViewDecorationsCollector(Range(from, 1, to, 9), kept);
+      for (var line = from; line <= to; line++) {
+        collector.add(
+          ViewModelDecoration(Range(line, 2, line, 4), options),
+          options,
+        );
+      }
+      return collector;
+    }
+
+    test('keeps the lines inside of the range', () {
+      final kept = KeptInlineDecorations(10, 10);
+      // Each range with the lines that it takes from those before
+      final known = <int, List<InlineDecoration>>{};
+      for (final (from, to, expected) in [
+        (8, 17, <int>[]),
+        (12, 21, [13, 14, 15, 16]),
+        (14, 23, [15, 16, 17, 18, 19]),
+        (9, 18, [10, 11, 12, 13, 14, 15, 16, 17]),
+      ]) {
+        final collector = collect(from, to, kept);
+        final collection = collector.collection;
+        expect(
+          [
+            for (var line = from; line <= to; line++)
+              if (identical(
+                collection.inlineDecorations[line - from],
+                known[line],
+              ))
+                line,
+          ],
+          expected,
+          reason: '$from to $to',
+        );
+        for (final (i, line) in collection.inlineDecorations.indexed) {
+          expect(line.single.range, Range(from + i, 2, from + i, 4));
+          // The first and the last line are not kept, nor those outside.
+          if (i > 0 && from + i < to && from + i >= 10 && from + i < 20) {
+            known[from + i] = line;
+          }
+        }
+        expect(collection.hasVariableFonts, everyElement(isTrue));
+        collector.keepLines(kept);
+      }
+    });
+
+    test('tells whether a line has a decoration that was not kept', () {
+      final kept = KeptInlineDecorations(1, 9);
+      final collector = collect(1, 9, kept);
+      expect(collector.hasInlineDecorations, isTrue);
+      collector.keepLines(kept);
+      final next = ViewDecorationsCollector(const Range(1, 1, 9, 9), kept);
+      expect(next.collection.inlineDecorations[4], hasLength(1));
+      next.add(ViewModelDecoration(const Range(5, 2, 5, 4), options), options);
+      expect(next.collection.inlineDecorations[4], hasLength(1));
+      expect(next.hasInlineDecorations, isFalse);
+    });
   });
 }

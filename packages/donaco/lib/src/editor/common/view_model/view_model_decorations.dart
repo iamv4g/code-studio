@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../config/editor_configuration.dart';
 import '../coordinates_converter.dart';
+import '../core/position.dart';
 import '../core/range.dart';
 import '../model.dart';
 import 'inline_decorations.dart';
@@ -83,10 +84,12 @@ class ViewModelDecorations({
         when cached == viewRange) {
       return decorations;
     }
-    final decorations = _computer.getDecorationsFromModelDecorations(
-      viewRange,
-      _readWiderRange(viewRange) ?? _getModelDecorations(viewRange),
-    );
+    final decorations =
+        _readWiderRange(viewRange) ??
+        _computer.getDecorationsFromModelDecorations(
+          viewRange,
+          _getModelDecorations(viewRange),
+        );
     _viewport = (viewRange: viewRange, decorations: decorations);
     return decorations;
   }
@@ -94,9 +97,9 @@ class ViewModelDecorations({
   /// Scrolling asks for the decorations of a different viewport on every frame. So when only the viewport moved
   /// since the last query, this reads the model decorations of a range one viewport height beyond each side of it,
   /// and answers the next viewports inside that range from them, without querying the model again.
-  /// Returns the model decorations of [viewRange], or null to read them from the model for exactly [viewRange]:
+  /// Returns the decorations of [viewRange], or null to read them from the model for exactly [viewRange]:
   /// after decorations or the line mapping changed (typing), so that changes don't pay for the wider range.
-  List<ModelDecoration>? _readWiderRange(Range viewRange) {
+  ViewDecorationsCollection? _readWiderRange(Range viewRange) {
     final modelRange = _lines.getDecorationsModelRange(viewRange);
     if (modelRange == null) {
       return null;
@@ -107,7 +110,7 @@ class ViewModelDecorations({
     );
     if (_widerRange case final widerRange?
         when widerRange.covers(modelRange, filters)) {
-      return widerRange.getDecorationsInRange(modelRange);
+      return widerRange.getDecorationsInRange(viewRange, modelRange);
     }
     final Range(:startLineNumber, :endLineNumber) = viewRange;
     final previous = _viewport?.viewRange;
@@ -129,11 +132,14 @@ class ViewModelDecorations({
     }
     final widerRange = _widerRange = _WiderRange(
       _model,
+      _computer,
+      _coordinatesConverter,
+      widerViewRange,
       widerModelRange,
       _getModelDecorations(widerViewRange),
       filters,
     );
-    return widerRange.getDecorationsInRange(modelRange);
+    return widerRange.getDecorationsInRange(viewRange, modelRange);
   }
 }
 
@@ -142,13 +148,28 @@ typedef _Filters = ({bool validation, bool fonts});
 /// The model decorations of a model range, from which those of the model ranges inside it are read without querying the model.
 /// Like the decorations of the last viewport, these are not refreshed when the model moves its tracked ranges, which it does
 /// without notifying, and which render nothing.
+///
+/// The inline decorations of a line are kept too, so that a scroll only finds those of the lines that come into the view.
 class _WiderRange(
   final ITextModel _model,
+  final InlineModelDecorationsComputer _computer,
+  final ICoordinatesConverter _coordinatesConverter,
+  Range viewRange,
   final Range _range,
   final List<ModelDecoration> _decorations,
   final _Filters _filters,
 ) {
   final int _versionId = _model.versionId;
+
+  final int _firstLineNumber = viewRange.startLineNumber;
+  final int _lineCount =
+      viewRange.endLineNumber - viewRange.startLineNumber + 1;
+
+  /// The place of each decoration in the view, once a viewport has it.
+  final _inView = List<ViewModelDecoration?>.filled(_decorations.length, null);
+
+  /// Null until a viewport has an inline decoration.
+  KeptInlineDecorations? _lines;
 
   /// Whether these can tell the decorations of [range]: the model's text did not change since they were read
   /// (edits notify decoration changes only after the content change), they were read with the same [filters],
@@ -159,29 +180,76 @@ class _WiderRange(
       _range.containsRange(range);
 
   /// The decorations that the model returns for [range], a range this [covers], in the same order:
-  /// those that intersect or touch it. Null when the model's sources of decorations could disagree on it.
-  List<ModelDecoration>? getDecorationsInRange(Range range) {
-    final start = range.startPosition;
-    final end = range.endPosition;
-    final endsInsideLine = end.column < _model.getLineMaxColumn(end.lineNumber);
-    final result = <ModelDecoration>[];
-    for (final decoration in _decorations) {
-      final decorationStart = decoration.range.startPosition;
-      final decorationEnd = decoration.range.endPosition;
-      if (end.isBefore(decorationStart) || decorationEnd.isBefore(start)) {
+  /// those that intersect or touch it, with their places in [viewRange], which has the text of [range].
+  /// Null when the model's sources of decorations could disagree on it.
+  ViewDecorationsCollection? getDecorationsInRange(
+    Range viewRange,
+    Range range,
+  ) {
+    final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
+        range;
+    final endsInsideLine = endColumn < _model.getLineMaxColumn(endLineNumber);
+    final collector = ViewDecorationsCollector(
+      viewRange,
+      _lines,
+      // A decoration that begins behind the range is not in it, but would be in the parts of the last line before it if
+      // it is one of the whole line, or if it is in hidden lines below: these are at the end of that line, before a text
+      // that is injected there.
+      _decorations.isNotEmpty
+          ? _coordinatesConverter
+                .convertModelPositionToViewPosition(
+                  Position(endLineNumber, 1),
+                  affinity: .left,
+                )
+                .lineNumber
+          : null,
+    );
+    var dependsOnTokens = false;
+    for (var i = 0; i < _decorations.length; i++) {
+      final decoration = _decorations[i];
+      final Range(
+        startLineNumber: firstLine,
+        startColumn: firstColumn,
+        endLineNumber: lastLine,
+        endColumn: lastColumn,
+      ) = decoration.range;
+      if (firstLine > endLineNumber ||
+          firstLine == endLineNumber && firstColumn > endColumn ||
+          lastLine < startLineNumber ||
+          lastLine == startLineNumber && lastColumn < startColumn) {
         continue;
       }
-      if (endsInsideLine && decorationStart == end) {
+      if (endsInsideLine &&
+          firstLine == endLineNumber &&
+          firstColumn == endColumn) {
         // Bracket pair colorization stops at the first node that reaches the end of the range,
         // so it may leave out a bracket that starts exactly there (at a wrapped line's end).
         return null;
       }
-      if (decorationEnd == start && !decoration.range.isEmpty) {
+      if (lastLine == startLineNumber &&
+          lastColumn == startColumn &&
+          !decoration.range.isEmpty) {
         // Font token decorations leave out those that end exactly at the start of the range.
         return null;
       }
-      result.add(decoration);
+      final options = decoration.options;
+      if (options.hideInCommentTokens || options.hideInStringTokens) {
+        dependsOnTokens = true;
+      }
+      if (decoration.isVisibleIn(_model)) {
+        collector.add(
+          _inView[i] ??= _computer.getViewModelDecoration(decoration),
+          options,
+        );
+      }
     }
-    return result;
+    // The tokens change without a reset.
+    if (!dependsOnTokens &&
+        (_lines != null || collector.hasInlineDecorations)) {
+      collector.keepLines(
+        _lines ??= KeptInlineDecorations(_firstLineNumber, _lineCount),
+      );
+    }
+    return collector.collection;
   }
 }

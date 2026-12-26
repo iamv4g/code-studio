@@ -72,7 +72,11 @@ Where it differs:
 
 ## The decorations of the view (`viewModelDecorations.ts`)
 
-- **All is as upstream,** also that a scroll reads one viewport more on both sides. `reset` stands for the three methods and `dispose` of upstream, which do the same.
+- **While the view scrolls, the inline decorations of a line are kept,** with the wider range that a scroll reads. Upstream finds them anew for each viewport. The lists are shared by the viewports, so nobody may change them. What is not kept, because it can be another in the next viewport:
+  - the first and the last line of a viewport: what they have depends on its columns and on hidden lines above it;
+  - all parts of the line of the text with which the viewport ends. What begins behind the viewport is not read, but can be in these parts: a decoration of the whole line, and one in hidden lines below, which the view has at the end of that line, before a text that is injected there;
+  - all new lines of a viewport with a decoration that is hidden in comments or strings: the tokens change without a reset.
+- **All else is as upstream,** also that a scroll reads one viewport more on both sides. `reset` stands for the three methods and `dispose` of upstream, which do the same.
 
 ## How a line is drawn (`viewLineRenderer.ts`)
 
