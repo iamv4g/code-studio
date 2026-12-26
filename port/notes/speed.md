@@ -102,16 +102,22 @@ On 2026-12-26, Apple M1 Pro, Dart 3.14.3 and Node 26.5, in MB:
 
 | | Upstream, Node | Port, VM | Port, web | VM | Web |
 |---|---:|---:|---:|---:|---:|
-| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 19.7 | 23.3 | 0.72 | 0.85 |
-| 100000 lines, 3 MB: all lines have tokens | 45.6 | 29.6 | 42.1 | 0.65 | 0.92 |
-| 100000 lines, 3 MB: 10000 decorations | 49.0 | 32.7 | 41.0 | 0.67 | 0.84 |
-| 100000 lines, 3 MB: 14000 keys in 1000 places | 50.7 | 34.3 | 42.4 | 0.68 | 0.84 |
-| 100000 lines with Vietnamese: all lines have tokens | 48.3 | 32.2 | 44.8 | 0.67 | 0.93 |
-| 250000 lines, 10 MB: opened, with the start shown | 12.8 | 11.0 | 11.7 | 0.86 | 0.91 |
-| 250000 lines, 10 MB: all lines have tokens | 54.9 | 34.5 | 55.0 | 0.63 | 1.00 |
-| 250000 lines, 10 MB: 14000 keys in 1000 places | 58.3 | 39.1 | 41.6 | 0.67 | 0.71 |
+| 100 files of 1 line: all lines have tokens | 2.64 | 1.19 | 2.43 | 0.45 | 0.92 |
+| 100 files of 1 line: after typing | 4.18 | 2.58 | 4.38 | 0.62 | 1.05 |
+| 10 files of 100 lines: all lines have tokens | 1.37 | 0.59 | 1.52 | 0.43 | 1.11 |
+| 10 files of 100 lines: after typing | 2.12 | 1.19 | 2.24 | 0.56 | 1.05 |
+| 1000 lines: all lines have tokens | 0.85 | 0.36 | 1.11 | 0.43 | 1.31 |
+| 1000 lines: after typing | 1.36 | 0.96 | 1.72 | 0.70 | 1.26 |
+| 100000 lines, 3 MB: opened, with the start shown | 27.3 | 19.7 | 23.2 | 0.72 | 0.85 |
+| 100000 lines, 3 MB: all lines have tokens | 45.1 | 29.6 | 35.8 | 0.66 | 0.79 |
+| 100000 lines, 3 MB: decorations | 48.8 | 32.7 | 40.9 | 0.67 | 0.84 |
+| 100000 lines, 3 MB: after typing | 50.1 | 34.3 | 41.3 | 0.68 | 0.83 |
+| 100000 lines with Vietnamese: all lines have tokens | 48.3 | 32.2 | 38.4 | 0.67 | 0.80 |
+| 250000 lines, 10 MB: opened, with the start shown | 11.0 | 11.0 | 11.2 | 1.00 | 1.01 |
+| 250000 lines, 10 MB: all lines have tokens | 54.8 | 34.6 | 35.4 | 0.63 | 0.65 |
+| 250000 lines, 10 MB: after typing | 58.2 | 39.1 | 40.8 | 0.67 | 0.70 |
 
-**Why the port took more on the web until then.** With all tokens it took 55.1 MB for 100000 lines, 1.21 times as much as upstream, and 85.6 MB for the file of 10 MB, 1.56 times. Each line had a `Uint32List` with its tokens. V8 takes 104 bytes for such a list and 96 for the buffer behind it, also when the numbers need less than that; upstream keeps only the buffer. Now the tokens of all lines are in blocks, see [tokens.md](tokens.md). The tokens alone of 100000 lines, in MB, counted in snapshots of the heap and with the brackets left out:
+**Why the port took more on the web until then.** With all tokens it took 54.9 MB for 100000 lines, 1.22 times as much as upstream, and 83.1 MB for the file of 10 MB, 1.52 times. Each line had a `Uint32List` with its tokens. V8 takes 104 bytes for such a list and 96 for the buffer behind it, also when the numbers need less than that; upstream keeps only the buffer. Now the tokens of all lines are in blocks, see [tokens.md](tokens.md). The tokens alone of 100000 lines, in MB, counted in snapshots of the heap and with the brackets left out:
 
 | | Upstream, Node | Port, VM | Port, web |
 |---|---:|---:|---:|
@@ -125,15 +131,14 @@ Other shapes of files, the tokens and what comes with them, in KB, before and af
 
 | | Upstream, Node | Port, VM | Port, web |
 |---|---:|---:|---:|
-| 100 empty files | 1642 | 1135 → 1148 | 1357 → 1370 |
-| 100 files of 10 lines | 1910 | 1347 → 1363 | 1639 → 1576 |
-| 100 files of 100 lines | 3764 | 2680 → 2545 | 4319 → 2871 |
-| 100000 lines with only the default token | 11317 | 4804 → 555 | 23925 → 563 |
-| 100000 lines with 10 tokens | 18518 | 12804 → 9016 | 29502 → 9037 |
-| 10 lines with 20000 tokens each | 1602 | 1603 → 1604 | 1605 → 1605 |
+| 100 empty files | 1642 | 1135 → 957 | 1357 → 1148 |
+| 100 files of 10 lines | 1909 | 1347 → 1141 | 1639 → 1378 |
+| 100 files of 100 lines | 3760 | 2680 → 2269 | 4319 → 2670 |
+| 100000 lines with only the default token | 11317 | 4804 → 553 | 23925 → 567 |
+| 100000 lines with 10 tokens | 18518 | 12804 → 9020 | 29502 → 9042 |
+| 10 lines with 20000 tokens each | 1601 | 1603 → 1601 | 1605 → 1603 |
 
-- **"All lines have tokens" on the web still counts garbage.** The program collects once for each row, and V8 gives back the memory behind dead typed lists only with the collection after that. With a second one the row is 35.8 MB for 100000 lines and 35.4 for 10 MB. The rows after it do not have this.
-- **A file of 1000 lines takes 1.2 MB on the web with all tokens, and 0.9 in upstream.** The cause is not known. After it is closed, 0.8 MB stay on the web and 0.3 in upstream, so that part of it does not belong to the file.
+**Open: small files take more on the web than in upstream** as soon as all lines have their tokens: 1.31 times for one file of 1000 lines and 1.11 times for ten of 100. It was 1.57 and 1.28 before the blocks. The cause is not known. A part does not belong to the file: when it is closed, 0.8 MB stay on the web and 0.3 in upstream.
 
 ## Measurements
 
