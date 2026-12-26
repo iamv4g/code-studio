@@ -5,15 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/key_press.dart';
 
 /// A keyboard on which [logicalKeysPressed] are held down.
-class _Keyboard(
-  @override final Set<LogicalKeyboardKey> logicalKeysPressed, {
-  bool hasNumLock = true,
-}) extends HardwareKeyboard {
-  @override
-  final Set<KeyboardLockMode> lockModesEnabled = {
-    if (hasNumLock) KeyboardLockMode.numLock,
-  };
-
+class _Keyboard(@override final Set<LogicalKeyboardKey> logicalKeysPressed)
+    extends HardwareKeyboard {
   @override
   bool isLogicalKeyPressed(LogicalKeyboardKey key) =>
       logicalKeysPressed.contains(key);
@@ -24,7 +17,6 @@ KeyMeaning _press(
   String? character,
   Set<LogicalKeyboardKey> held = const {},
   PhysicalKeyboardKey physicalKey = .keyA,
-  bool hasNumLock = true,
   bool isComposing = false,
 }) => meaningOf(
   KeyDownEvent(
@@ -33,7 +25,7 @@ KeyMeaning _press(
     character: character,
     timeStamp: .zero,
   ),
-  _Keyboard(held, hasNumLock: hasNumLock),
+  _Keyboard(held),
   isComposing: isComposing,
 );
 
@@ -206,45 +198,31 @@ void main() {
 
   testOn('the number pad moves when it types nothing', others, () {
     for (final (key, code) in numpad) {
-      for (final hasNumLock in [true, false]) {
-        expect(_command(_press(key, hasNumLock: hasNumLock)), KeyPress(code));
-        expect(
-          _press(key, character: '4', hasNumLock: hasNumLock),
-          isA<TextKey>(),
-        );
-      }
+      expect(_command(_press(key)), KeyPress(code));
+      expect(_press(key, character: '4'), isA<TextKey>());
     }
   });
 
-  testOn('the number pad with Ctrl or Alt goes by Num Lock', {.linux}, () {
+  testOn('the number pad with Ctrl or Alt moves too', {.linux}, () {
     for (final (key, code) in numpad) {
-      expect(_press(key, held: {.controlLeft}), isA<OtherKey>());
-      expect(_press(key, held: {.altLeft}), isA<OtherKey>());
       expect(
-        _command(_press(key, held: {.controlLeft}, hasNumLock: false)),
+        _command(_press(key, held: {.controlLeft})),
         KeyPress(code, ctrlCmd: true),
       );
-      // Shift turns it around.
+      // The engine names the character also with Ctrl.
       expect(
-        _command(_press(key, held: {.controlLeft, .shiftLeft})),
-        KeyPress(code, ctrlCmd: true, shift: true),
-      );
-      expect(
-        _press(key, held: {.controlLeft, .shiftLeft}, hasNumLock: false),
+        _press(key, character: '4', held: {.controlLeft}),
         isA<OtherKey>(),
       );
+      expect(_press(key, character: '4', held: {.altLeft}), isA<OtherKey>());
     }
   });
 
-  testOn('Windows does not say what Num Lock is', {.windows}, () {
+  testOn('Windows does not say what the number pad does', {.windows}, () {
     // Otherwise Ctrl and the decimal point could delete a word.
     for (final (key, _) in numpad) {
-      for (final hasNumLock in [true, false]) {
-        expect(
-          _press(key, held: {.controlLeft}, hasNumLock: hasNumLock),
-          isA<OtherKey>(),
-        );
-      }
+      expect(_press(key, held: {.controlLeft}), isA<OtherKey>());
+      expect(_press(key, held: {.altLeft}), isA<OtherKey>());
     }
   });
 
@@ -256,7 +234,7 @@ void main() {
   });
 
   testOn('the number pad of a Mac always types', {.macintosh}, () {
-    expect(_press(.numpad4, character: '4', hasNumLock: false), isA<TextKey>());
+    expect(_press(.numpad4, character: '4'), isA<TextKey>());
   });
 
   testOn('a letter that is not Latin counts by its place', all, () {

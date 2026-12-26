@@ -93,7 +93,7 @@ KeyMeaning meaningOf(
   final typesText = hasCharacter && !isHeld;
   final named =
       _keys[logicalKey] ??
-      (_isNumpadForMoving(event, keyboard, isHeld: isHeld)
+      (_isNumpadForMoving(event, isHeld: isHeld)
           ? _numpadKeys[logicalKey]
           : null);
   // Programs that type for the user, such as some input methods for Vietnamese,
@@ -122,23 +122,13 @@ bool _isPrintable(String text) =>
 
 /// Whether a key of the number pad moves the cursor. Flutter gives it the same
 /// name as when it types a number.
-bool _isNumpadForMoving(
-  KeyEvent event,
-  HardwareKeyboard keyboard, {
-  required bool isHeld,
-}) => switch (operatingSystem) {
-  // A Mac has no such mode.
-  .macintosh => false,
-  // It types what it can.
-  _ when !isHeld => event.character == null,
-  // Flutter does not know on Windows whether Num Lock is on: only the changes
-  // since the start are told.
-  .windows => false,
-  // Shift turns the mode around.
-  .linux =>
-    keyboard.lockModesEnabled.contains(KeyboardLockMode.numLock) ==
-        keyboard.isShiftPressed,
-};
+bool _isNumpadForMoving(KeyEvent event, {required bool isHeld}) =>
+    // It types what it can. A Mac has no mode in which it moves.
+    operatingSystem != .macintosh &&
+    event.character == null &&
+    // Windows names no character with Ctrl or Alt, and Flutter does not know there
+    // whether Num Lock is on: only the changes since the start are told.
+    !(isWindows && isHeld);
 
 KeyCode? _letterOrDigit(KeyEvent event) {
   // The engines give the Latin letter of a key also in a layout that has none.

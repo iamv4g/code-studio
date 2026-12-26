@@ -11,6 +11,8 @@ import 'key_press.dart';
 /// widget that shows the editor.
 class const EditorInput({
   required final ICommandEditor editor,
+
+  /// Nothing else may set its focus.
   required final ViewModel viewModel,
 
   /// The keys of the commands; see [findKeyBinding].
@@ -59,6 +61,11 @@ class _EditorInputState extends State<EditorInput> {
     super.initState();
     _node = widget.focusNode ?? FocusNode();
     _node.addListener(_onFocusChanged);
+    // That of the application can have the focus from another widget.
+    if (_node.hasPrimaryFocus) {
+      _hasFocus = true;
+      _tellLater(widget.viewModel, hasFocus: true);
+    }
   }
 
   @override

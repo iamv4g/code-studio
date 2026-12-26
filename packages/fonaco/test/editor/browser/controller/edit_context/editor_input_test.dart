@@ -345,6 +345,56 @@ void main() {
       expect(await tester.sendKeyEvent(.arrowRight), isTrue);
     });
 
+    testWidgets('is told when the node has it already', (tester) async {
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await show(tester, input(focusNode: node));
+      await show(tester, Center(child: input(focusNode: node)));
+      expect(node.hasPrimaryFocus, isTrue);
+      expect(focus.last, isTrue);
+      final other = TestEditor('other');
+      addTearDown(other.dispose);
+      final events = <bool>[];
+      final listener = other.viewModel.onEvent.listen((event) {
+        if (event case FocusChangedEvent(:final hasFocus)) {
+          events.add(hasFocus);
+        }
+      });
+      addTearDown(listener.dispose);
+      await show(tester, input(focusNode: node, of: other));
+      expect(focus.last, isFalse);
+      expect(events, [true]);
+    });
+
+    testWidgets('goes between two widgets of one editor', (tester) async {
+      final [first, second] = [FocusNode(), FocusNode()];
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      Widget page({bool hasFirst = true}) => Column(
+        children: [
+          if (hasFirst)
+            input(focusNode: first, autofocus: false)
+          else
+            const SizedBox(),
+          input(focusNode: second, autofocus: false),
+        ],
+      );
+      await show(tester, page());
+      first.requestFocus();
+      await tester.pump();
+      // The second one hears of it first when it goes to the first one again.
+      for (final node in [second, first, second]) {
+        node.requestFocus();
+        await tester.pump();
+        expect(focus.last, isTrue);
+      }
+      await show(tester, page(hasFirst: false));
+      expect(focus.last, isTrue);
+      second.unfocus();
+      await tester.pump();
+      expect(focus.last, isFalse);
+    });
+
     testWidgets('can change a widget that listens', (tester) async {
       final other = TestEditor('other');
       addTearDown(other.dispose);
