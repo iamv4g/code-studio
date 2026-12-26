@@ -7,4 +7,4 @@ resolution: workspace
 dependencies:
   donaco: any
 dev_dependencies:
-  test: ^1.34.0
+  test: ^1.32.0

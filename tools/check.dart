@@ -1,9 +1,9 @@
 /// Runs the fast checks of CI. A change to a port also needs the gates in
 /// `port/README.md`.
 ///
-/// Usage: dart run tools/check.dart [static|vm|web]
+/// Usage: dart run tools/check.dart [static|vm|web|flutter]
 ///
-/// Without an argument it runs all three groups.
+/// Without an argument it runs all groups.
 library;
 
 import 'dart:io';
@@ -59,6 +59,18 @@ const _groups = <String, List<_Step>>{
       command: ['dart', 'test', '--platform=chrome'],
     ),
   ],
+  'flutter': [
+    (
+      name: 'fonaco',
+      directory: 'packages/fonaco',
+      command: ['flutter', 'test', '--no-pub'],
+    ),
+    (
+      name: 'fonaco on Chrome',
+      directory: 'packages/fonaco',
+      command: ['flutter', 'test', '--no-pub', '--platform=chrome'],
+    ),
+  ],
 };
 
 Future<void> main(List<String> arguments) async {
@@ -70,11 +82,17 @@ Future<void> main(List<String> arguments) async {
     }
   }
   // The steps do not depend on each other. Each prints its output at the end,
-  // so that parallel steps do not mix.
-  final results = await Future.wait([
-    for (final group in selected)
-      for (final step in _groups[group]!) _run(step),
-  ]);
+  // so that parallel steps do not mix. Those with `flutter` come after the
+  // others: the tool now and then deletes the file with its version and writes it
+  // again, and a `dart` that starts in that moment does not find the Flutter SDK.
+  final steps = [for (final group in selected) ..._groups[group]!];
+  final results = [
+    for (final withFlutter in [false, true])
+      ...await [
+        for (final step in steps)
+          if ((step.command.first == 'flutter') == withFlutter) _run(step),
+      ].wait,
+  ];
   final failed = [
     for (final (:name, :passed) in results)
       if (!passed) name,

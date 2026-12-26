@@ -7,7 +7,7 @@ A port of the VS Code editor (Monaco) from TypeScript to Dart, and a native code
 | Package | What it is | State |
 |---|---|---|
 | [`donaco`](packages/donaco) | The editor core in pure Dart: text model, cursors, view model, logic of editor features | Started |
-| [`fonaco`](packages/fonaco) | The Flutter view: painting, text input, mouse, scrolling | Placeholder |
+| [`fonaco`](packages/fonaco) | The Flutter view: painting, text input, mouse, scrolling | Started, no view yet |
 | [`jonaco`](packages/jonaco) | The [Jaspr](https://jaspr.site) view, drawing with the DOM | Placeholder, after `fonaco` |
 | `code_studio` | The desktop app | Planned |
 

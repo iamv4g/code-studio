@@ -1,0 +1,15 @@
+name: fonaco
+description: The Flutter view of the VS Code editor (Monaco), built on donaco.
+version: 0.0.1
+publish_to: none
+repository: https://github.com/iamv4g/code-studio
+environment:
+  sdk: ^3.14.0
+resolution: workspace
+dependencies:
+  donaco: ^0.0.1
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
