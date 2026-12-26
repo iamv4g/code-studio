@@ -25,7 +25,20 @@ const _kNls = Nls('vs/editor/common/model/editStack');
 sealed class _EditStackData;
 
 /// The bytes take less memory than the changes.
-class _SerializedEditStackData(final Uint8List bytes) implements _EditStackData;
+class _SerializedEditStackData(SingleModelEditStackData data)
+    implements _EditStackData {
+  static const _isWeb = bool.fromEnvironment('dart.library.js_interop');
+
+  /// What [SingleModelEditStackData.serialize] gave, as an [Uint8List] on the VM
+  /// and as a [ByteBuffer] on the web. There a list is an object of its own of
+  /// about 100 bytes beside its buffer. The list spans all of the buffer.
+  final Object _kept = _isWeb ? data.serialize().buffer : data.serialize();
+
+  Uint8List get bytes => switch (_kept) {
+    final ByteBuffer buffer => buffer.asUint8List(),
+    final kept => kept as Uint8List,
+  };
+}
 
 /// The changes of one model between two versions, with the state of the cursors
 /// before and after them.
@@ -351,12 +364,12 @@ class SingleModelEditStackElement._(
 
   /// Closes this element and returns its bytes.
   Uint8List _close() {
-    final bytes = switch (_data) {
-      final SingleModelEditStackData data => data.serialize(),
-      _SerializedEditStackData(:final bytes) => bytes,
+    final data = switch (_data) {
+      final SingleModelEditStackData data => _SerializedEditStackData(data),
+      final _SerializedEditStackData data => data,
     };
-    _data = _SerializedEditStackData(bytes);
-    return bytes;
+    _data = data;
+    return data.bytes;
   }
 
   @override

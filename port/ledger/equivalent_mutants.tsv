@@ -366,6 +366,7 @@ packages/donaco/lib/src/editor/common/model/bracket_pairs_text_model_part/bracke
 packages/donaco/lib/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/tokenizer.dart	_peekedLineIdx: 0 => 1 #1	peek sets it before it says that a token was peeked, and offset only reads it after that.
 packages/donaco/lib/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/tokenizer.dart	_peekedColumn: 0 => 1 #1	peek sets it before it says that a token was peeked, and offset only reads it after that.
 packages/donaco/lib/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/tokenizer.dart	_tokenize: 0 => 1 #2	The first value of lineStart. Only a text over several lines reads it, and each line after the first one sets it.
+packages/donaco/lib/src/editor/common/model/edit_stack.dart	_kept: _isWeb => !(_isWeb) #1	Only whether the list of bytes or its buffer is kept. The getter bytes gives the same bytes from both, because serialize makes a list that spans all of its buffer.
 packages/donaco/lib/src/editor/common/model/edit_stack.dart	_typedLength: 0 => 1 #1	Read only while _typed is set, and _appendTyped sets both.
 packages/donaco/lib/src/editor/common/model/edit_stack.dart	_kCutLength: 256 => 257 #1	Only how long the part is of which characters are deleted; the text is the same.
 packages/donaco/lib/src/editor/common/model/edit_stack.dart	_appendTyped: _changes.length > 1 => _changes.length >= 1 #1	A single change that was not compressed yet then goes through the compressor, with the same result.

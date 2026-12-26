@@ -133,10 +133,10 @@ sealed class ListAstNode._(
   super.length,
   @override final int listHeight,
   SmallImmutableSet missingOpeningBracketIds,
-
-  /// Whether the children of this node must stay the same.
-  final bool _immutable,
 ) extends AstNode {
+  /// Whether the children of this node must stay the same.
+  bool get _immutable;
+
   factory(List<AstNode> items, {bool immutable = false}) {
     if (items.isEmpty) {
       return ListAstNode.empty();
@@ -165,15 +165,23 @@ sealed class ListAstNode._(
         item3 != null && item1.listHeight != item3.listHeight) {
       throw ArgumentError('Invalid list heights');
     }
-    return _TwoThreeListAstNode(
-      _TwoThreeListAstNode._sumLengths(item1, item2, item3),
-      item1.listHeight + 1,
+    final length = _TwoThreeListAstNode._sumLengths(item1, item2, item3);
+    final height = item1.listHeight + 1;
+    final missingIds = _TwoThreeListAstNode._mergeMissingIds(
       item1,
       item2,
       item3,
-      _TwoThreeListAstNode._mergeMissingIds(item1, item2, item3),
-      immutable,
     );
+    return immutable
+        ? _ImmutableTwoThreeListAstNode(
+            length,
+            height,
+            item1,
+            item2,
+            item3,
+            missingIds,
+          )
+        : _TwoThreeListAstNode(length, height, item1, item2, item3, missingIds);
   }
 
   SmallImmutableSet _missingOpeningBracketIds = missingOpeningBracketIds;
@@ -300,9 +308,11 @@ class _TwoThreeListAstNode(
   var AstNode _item2,
   var AstNode? _item3,
   super.missingOpeningBracketIds,
-  super._immutable,
 ) extends ListAstNode {
   this : super._();
+
+  @override
+  bool get _immutable => false;
 
   static Length _sumLengths(AstNode item1, AstNode item2, AstNode? item3) {
     final length = item1.length.add(item2.length);
@@ -360,7 +370,6 @@ class _TwoThreeListAstNode(
     _item2.deepClone(),
     _item3?.deepClone(),
     missingOpeningBracketIds,
-    false,
   );
 
   @override
@@ -413,17 +422,31 @@ class _TwoThreeListAstNode(
       (throw StateError('Cannot remove from a non-full (2,3) tree node'));
 
   @override
-  ListAstNode toMutable() => _immutable
-      ? _TwoThreeListAstNode(
-          length,
-          listHeight,
-          _item1,
-          _item2,
-          _item3,
-          missingOpeningBracketIds,
-          false,
-        )
-      : this;
+  ListAstNode toMutable() => this;
+}
+
+/// There are so many of these nodes that a field in each for what this class
+/// says would show.
+class _ImmutableTwoThreeListAstNode(
+  super.length,
+  super.listHeight,
+  super._item1,
+  super._item2,
+  super._item3,
+  super.missingOpeningBracketIds,
+) extends _TwoThreeListAstNode {
+  @override
+  bool get _immutable => true;
+
+  @override
+  ListAstNode toMutable() => _TwoThreeListAstNode(
+    length,
+    listHeight,
+    _item1,
+    _item2,
+    _item3,
+    missingOpeningBracketIds,
+  );
 }
 
 /// For debugging, and for the empty list.
@@ -432,7 +455,7 @@ class _ArrayListAstNode(
   super.listHeight,
   @override final List<AstNode> children,
   super.missingOpeningBracketIds,
-  super._immutable,
+  @override final bool _immutable,
 ) extends ListAstNode {
   this : super._();
 
