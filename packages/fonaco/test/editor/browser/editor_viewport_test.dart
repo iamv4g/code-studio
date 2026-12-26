@@ -694,6 +694,13 @@ void main() {
             inlineClassName: 'broken',
           ),
         ),
+        ModelDeltaDecoration(
+          range: const Range(3, 1, 3, 3),
+          options: ModelDecorationOptions(
+            description: 'test',
+            inlineClassName: 'broken too',
+          ),
+        ),
       ]);
       final counts = countPaints();
       await tester.pump();
@@ -711,12 +718,21 @@ void main() {
       await tester.pump();
       expect(errors, hasLength(2));
       expect(tester.binding.hasScheduledFrame, isFalse);
+      // The lines below are as new as ever, and the scrollbars follow.
+      expect(editor.view.getLineWidth(2), 0);
+      expect(editor.view.getLineWidth(5), closeTo(1212, 0.1));
+      final scrolls = counts.last;
+      errors.clear();
+      editor.layout.setScrollPosition(.immediate, scrollTop: 10);
+      await tester.pump();
+      expect(counts.last, scrolls + 1);
+      expect(errors, hasLength(1));
 
       fails = false;
       change('y');
       expect(tester.binding.hasScheduledFrame, isTrue);
       await tester.pump();
-      expect(errors, hasLength(2));
+      expect(errors, hasLength(1));
       // Also the line that failed, which has not changed since.
       expect(editor.view.getLineWidth(2), closeTo(1200, 0.1));
       expect(editor.view.getLineWidth(5), closeTo(1224, 0.1));

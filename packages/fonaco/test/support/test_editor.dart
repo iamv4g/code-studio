@@ -113,7 +113,9 @@ class TestEditor(
   void changeTheme(
     EditorColorScheme type, {
     Map<String, String> colors = const {},
-  }) => _themes.setTheme(DefaultColorTheme(colorRegistry, type, colors));
+  }) => setTheme(DefaultColorTheme(colorRegistry, type, colors));
+
+  void setTheme(IColorTheme theme) => _themes.setTheme(theme);
 
   /// Prepares the lines in view, as a frame does.
   void prepare() => lines.prepare(

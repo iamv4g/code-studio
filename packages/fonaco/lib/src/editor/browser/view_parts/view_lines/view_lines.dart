@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../view/rendering_context.dart';
 import 'line_text.dart';
@@ -54,6 +55,15 @@ class ViewLines(
 
   @override
   bool handleEvent(ViewEvent event) {
+    if (_hasFailed &&
+        (event is ViewFlushedEvent ||
+            event is ViewCursorStateChangedEvent ||
+            event is ViewLinesInsertedEvent ||
+            event is ViewLinesDeletedEvent)) {
+      // The place may be in a line that could not be made, and nobody expects to
+      // get there any more, or it is another line by now.
+      _horizontalReveal = null;
+    }
     switch (event) {
       case ViewConfigurationChangedEvent():
         if (event.hasChanged(.layoutInfo)) {
@@ -142,28 +152,49 @@ class ViewLines(
 
   // ---- A frame
 
+  /// Whether a line could not be made the last time.
+  bool get hasFailed => _hasFailed;
+  bool _hasFailed = false;
+
   /// Makes the lines of [viewport] ready to be drawn. It may scroll sideways.
+  ///
+  /// One that fails does not keep the others from it, and is tried again the next
+  /// time.
   void prepare(ViewportData viewport) {
     _viewport = viewport;
     final typesetter = _typesetter ??= _createTypesetter();
     final ViewportData(:startLineNumber, :endLineNumber) = viewport;
     _lines.show(startLineNumber, endLineNumber);
+    _hasFailed = false;
     for (var i = startLineNumber; i <= endLineNumber; i++) {
       final line = _lines[i]!;
       if (line.isInvalid) {
-        final data = viewport.getViewLineRenderingData(i);
-        line.update(
-          _options.inputOf(data, i, viewport.selections),
-          typesetter,
-          hasOtherFonts: data.hasVariableFonts,
-        );
+        try {
+          final data = viewport.getViewLineRenderingData(i);
+          line.update(
+            _options.inputOf(data, i, viewport.selections),
+            typesetter,
+            hasOtherFonts: data.hasVariableFonts,
+          );
+        } catch (error, stackTrace) {
+          line.clear();
+          // The others most likely fail for the same reason.
+          if (!_hasFailed) {
+            onUnexpectedError(error, stackTrace);
+          }
+          _hasFailed = true;
+        }
       }
     }
-    onDidRender();
+    if (!_hasFailed) {
+      onDidRender();
+    }
 
     if (_horizontalReveal case final reveal?
         when startLineNumber <= reveal.firstLine &&
-            reveal.lastLine <= endLineNumber) {
+            reveal.lastLine <= endLineNumber &&
+            // One that has failed may be there the next time.
+            !reveal.ranges.any((it) => _lines[it.startLineNumber]!.isInvalid)) {
       _horizontalReveal = null;
       _revealHorizontally(reveal);
     }
@@ -226,6 +257,10 @@ class ViewLines(
   }
 
   // ---- Where the characters are
+
+  /// What is drawn of a line in view, or null for one that is not.
+  @visibleForTesting
+  LineText? getLineText(int lineNumber) => _lines[lineNumber]?.text;
 
   /// The width of a line in view, or null for one that is not.
   double? getLineWidth(int lineNumber) => _lines[lineNumber]?.width;
@@ -310,14 +345,19 @@ class ViewLines(
   bool _updateWidths({required bool all}) {
     var widest = 1.0;
     var isComplete = true;
+    var isAnyInvalid = false;
     for (final line in _lines.lines) {
-      if (all || line.isWidthKnown) {
+      if (line.isInvalid) {
+        // Nobody knows how wide it is.
+        isAnyInvalid = true;
+      } else if (all || line.isWidthKnown) {
         widest = math.max(widest, line.width);
       } else {
         isComplete = false;
       }
     }
     if (isComplete &&
+        !isAnyInvalid &&
         _lines.startLineNumber == 1 &&
         _lines.endLineNumber == _context.viewModel.lineCount) {
       // These are all lines of the text.

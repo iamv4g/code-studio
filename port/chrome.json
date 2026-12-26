@@ -1,0 +1,10 @@
+{
+  "name": "chrome-headless-shell",
+  "version": "159.0.8154.112",
+  "source": "https://storage.googleapis.com/chrome-for-testing-public",
+  "checked": "The MD5 of each archive is the one in the header x-goog-hash of its address, 2026-12-26",
+  "sha256": {
+    "mac-arm64": "8f64b835cbc04ab0a6f6cf014fcf5b1acd97bc386045e96d5e3d8fddc9714a54",
+    "linux64": "698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802"
+  }
+}

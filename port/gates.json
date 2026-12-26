@@ -2,6 +2,9 @@
   "parity": {
     "casesPerScenario": 20000
   },
+  "view": {
+    "cases": 300
+  },
   "mutation": {
     "maximumUnexplainedSurvivors": 0
   },

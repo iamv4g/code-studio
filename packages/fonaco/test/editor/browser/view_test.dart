@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
@@ -9,8 +10,17 @@ import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 
+import '../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
 import '../../support/test_editor.dart';
 import '../../support/test_font.dart';
+
+class _BrokenTheme() extends DefaultColorTheme {
+  this : super(colorRegistry);
+
+  @override
+  EditorColor? getColor(ThemeColor color, {bool useDefault = true}) =>
+      throw StateError('No colors');
+}
 
 void main() {
   setUpAll(loadTestFont);
@@ -220,6 +230,64 @@ void main() {
       editor.changeTheme(.light);
       final light = (await editor.draw()).colorAt(200, 100);
       expect(light.computeLuminance(), greaterThan(dark.computeLuminance()));
+    });
+
+    test('fills the room of the text with it, and nothing else', () async {
+      create(List.filled(30, 'x' * 100).join('\n'));
+      editor.configuration.updateOptions(
+        EditorOptions.fromJson({
+          'lineNumbers': 'off',
+          'minimap': {'enabled': false},
+          'scrollbar': {'vertical': 'hidden', 'horizontal': 'hidden'},
+        }),
+      );
+      final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = editor
+          .configuration
+          .options
+          .get(.layoutInfo);
+      final picture = await editor.draw();
+      final background = picture.colorAt(0, 0);
+      // The first and the last column and row of the picture with text
+      var (left, top, right, bottom) = (picture.width, picture.height, 0, 0);
+      for (var y = 0; y < picture.height; y++) {
+        for (var x = 0; x < picture.width; x++) {
+          if (picture.colorAt(x, y) != background) {
+            left = math.min(left, x);
+            top = math.min(top, y);
+            right = math.max(right, x);
+            bottom = math.max(bottom, y);
+          }
+        }
+      }
+      // A character is 12 wide, a line 24 high.
+      expect(left, inInclusiveRange(contentLeft, contentLeft + 12));
+      expect(top, inInclusiveRange(0, 24));
+      expect(
+        right,
+        inInclusiveRange(
+          contentLeft + contentWidth - 12,
+          contentLeft + contentWidth - 1,
+        ),
+      );
+      expect(bottom, inInclusiveRange(height - 24, height - 1));
+    });
+
+    test('reports what fails besides the lines, and tries it again', () {
+      final errors = <Object>[];
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      create('abc');
+      editor.view.render();
+      editor.setTheme(_BrokenTheme());
+      errors.clear();
+      expect(editor.view.render(), isFalse);
+      expect(errors, hasLength(1));
+      expect(editor.view.needsRender, isTrue);
+      editor.changeTheme(.dark);
+      expect(editor.view.render(), isFalse);
+      expect(errors, hasLength(1));
+      expect(editor.view.needsRender, isFalse);
     });
 
     test('leaves a frame to the one that is being prepared', () {
