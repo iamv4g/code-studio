@@ -210,25 +210,23 @@ class _Drag({
 
 /// Counts the clicks at one place.
 class _ClickCounter() {
-  int _count = 0;
-  int _time = 0;
-  Position? _position;
-  MouseInput? _input;
+  /// The last one, and how many belong together up to it.
+  ({MouseInput input, Position position, int time, int count})? _last;
 
   int add(MouseInput input, Position position, int now) {
-    final last = _input;
-    final belongsToLast =
-        last != null &&
-        last.button == input.button &&
-        now - _time <= _kMaxTimeBetweenClicks &&
-        (input.x - last.x).abs() <= _kMaxDistanceBetweenClicks &&
-        (input.y - last.y).abs() <= _kMaxDistanceBetweenClicks &&
-        // The text can have changed below the mouse.
-        position == _position;
-    _input = input;
-    _time = now;
-    _position = position;
-    return _count = belongsToLast ? _count + 1 : 1;
+    final count = switch (_last) {
+      final last?
+          when last.input.button == input.button &&
+              now - last.time <= _kMaxTimeBetweenClicks &&
+              (input.x - last.input.x).abs() <= _kMaxDistanceBetweenClicks &&
+              (input.y - last.input.y).abs() <= _kMaxDistanceBetweenClicks &&
+              // The text can have changed below the mouse.
+              position == last.position =>
+        last.count + 1,
+      _ => 1,
+    };
+    _last = (input: input, position: position, time: now, count: count);
+    return count;
   }
 }
 

@@ -241,7 +241,9 @@ void main() {
       await expectEnd(tester, (_) async {
         await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
         expect(editor.view.mouse!.isActive, isTrue);
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        // Others get it too.
+        final isTaken = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        expect(isTaken, isFalse);
       });
     });
 
@@ -358,6 +360,12 @@ void main() {
       SystemMouseCursors.basic,
     );
     expect(await cursorAt(at(tester, 1, 20)), SystemMouseCursors.text);
+    // The first pixel of the text
+    final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+    expect(
+      await cursorAt(corner(tester) + Offset(contentLeft + 0.0, 5)),
+      SystemMouseCursors.text,
+    );
     // The scrollbar is there as soon as the mouse is on it.
     expect(
       await cursorAt(corner(tester) + const Offset(395, 5)),

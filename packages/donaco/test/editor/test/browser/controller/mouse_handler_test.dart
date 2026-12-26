@@ -233,6 +233,29 @@ void main() {
       });
     });
 
+    test('leaves one cursor when no key is held', () {
+      for (final (system, modifier) in const [
+        (OperatingSystem.linux, MultiCursorModifier.alt),
+        (OperatingSystem.linux, MultiCursorModifier.ctrlCmd),
+        (OperatingSystem.macintosh, MultiCursorModifier.ctrlCmd),
+      ]) {
+        operatingSystem = system;
+        _withMouse(
+          options: EditorOptions(multiCursorModifier: modifier),
+          'one two',
+          (mouse, editor) {
+            for (final column in [2, 6]) {
+              final MouseInput(:x, :y) = mouse.at(1, column);
+              mouse.click(MouseInput(x: x, y: y, button: .left));
+              expect(editor.viewModel.selections, [
+                Selection(1, column, 1, column),
+              ]);
+            }
+          },
+        );
+      }
+    });
+
     test('begins to count anew after a while, and at another place', () {
       _withMouse('one two', (mouse, editor) {
         final place = mouse.at(1, 2);
@@ -584,8 +607,8 @@ void main() {
           (2.0, max(60, shown * 4)),
           (4.0, max(200, shown * 11)),
         ]) {
+          expect(scrollFor(away, 1000, 1), closeTo(speed, 0.1));
           final expected = speed / 10;
-          expect(scrollFor(away, 100, 1), closeTo(expected, 0.1));
           // As far with ten pictures, each up to a whole pixel.
           expect(
             scrollFor(away, 10, 10),
@@ -669,6 +692,7 @@ void main() {
         final EditorLayoutInfo(:contentLeft, :width, :height) = mouse.layout;
         for (final (x, isBeside) in [
           (-1.0, true),
+          (0.0, false),
           (contentLeft + 100.0, false),
           (width + 0.0, true),
         ]) {
@@ -680,6 +704,83 @@ void main() {
           mouse.nextFrame();
           expect(editor.selection.positionColumn == 301, isBeside);
           mouse.handler.stop();
+        }
+      });
+    });
+
+    test('to the place above the mouse, also when a line ends there', () {
+      final options = EditorOptions(
+        scrollbar: const EditorScrollbarOptions(horizontalScrollbarSize: 0),
+      );
+      _withMouse(options: options, text, (mouse, editor) {
+        final lineHeight = editor.configuration.options.get(.lineHeight);
+        var count = 0;
+        for (var time = 1; time <= 100; time++) {
+          mouse.now += 1000;
+          press(mouse, editor);
+          mouse.handler.onMouseMove(mouse.outside(below: 5));
+          mouse.nextFrame(time);
+          if ((top(editor) + mouse.layout.height) % lineHeight == 0) {
+            count++;
+            expect(editor.selection.positionColumn, isNot(301));
+          }
+        }
+        expect(count, greaterThan(0));
+      });
+    });
+
+    test('as far when the mouse moves between two pictures', () {
+      _withMouse(text, (mouse, editor) {
+        double scroll({required bool moves}) {
+          mouse.now += 1000;
+          press(mouse, editor);
+          mouse.handler.onMouseMove(mouse.outside(below: 5));
+          mouse
+            ..nextFrame()
+            ..now += 60;
+          if (moves) {
+            mouse.handler.onMouseMove(mouse.outside(below: 5));
+          }
+          mouse.nextFrame(40);
+          return top(editor);
+        }
+
+        expect(scroll(moves: true), scroll(moves: false));
+      });
+    });
+
+    test('to the last pixel, and then without a frame', () {
+      _withMouse(text, (mouse, editor) {
+        void scrollFrom(MouseInput place, {double? x, double? y}) {
+          mouse.now += 1000;
+          press(mouse, editor);
+          editor.viewModel.viewLayout.setScrollPosition(
+            .immediate,
+            scrollLeft: x,
+            scrollTop: y,
+          );
+          mouse.handler.onMouseMove(place);
+          mouse.frameCount = 0;
+          while (mouse.frames.isNotEmpty) {
+            expect(mouse.frameCount, lessThan(100));
+            mouse.nextFrame();
+          }
+        }
+
+        press(mouse, editor);
+        final end = editor.viewModel.viewLayout.validateScrollPosition(
+          scrollLeft: 100000,
+          scrollTop: 100000,
+        );
+        for (var rest = 0.0; rest < 60; rest++) {
+          scrollFrom(mouse.outside(above: 5), y: rest);
+          expect(top(editor), 0);
+          scrollFrom(mouse.outside(left: 5), x: rest);
+          expect(left(editor), 0);
+          scrollFrom(mouse.outside(below: 5), y: end.scrollTop - rest);
+          expect(top(editor), end.scrollTop);
+          scrollFrom(mouse.outside(right: 5), x: end.scrollLeft - rest);
+          expect(left(editor), end.scrollLeft);
         }
       });
     });

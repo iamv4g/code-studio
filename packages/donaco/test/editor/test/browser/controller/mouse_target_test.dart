@@ -235,6 +235,175 @@ void main() {
     });
   });
 
+  group('the place at the edge that is nearest to one outside', () {
+    /// Runs [body] with 40 lines of which the first in view is the eleventh, and
+    /// the fourteenth is from right to left.
+    void withLines(
+      void Function(
+        OutsideTarget? Function(double x, double y, [Position start]) find,
+        EditorLayoutInfo layoutInfo,
+        ViewModel viewModel,
+      )
+      body, {
+      EditorOptions? options,
+    }) => testViewModel(
+      [for (var i = 1; i <= 40; i++) 'x' * i],
+      options ?? EditorOptions(),
+      (viewModel, model, configuration) {
+        configuration.environment = const EditorEnvironment(
+          width: 600,
+          height: 200,
+        );
+        model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(14, 1, 14, 1),
+            options: ModelDecorationOptions(
+              description: 'test',
+              textDirection: .rtl,
+            ),
+          ),
+        ]);
+        viewModel.viewLayout.setScrollPosition(
+          .immediate,
+          scrollTop: viewModel.viewLayout
+              .getVerticalOffsetForLineNumber(11)
+              .toDouble(),
+        );
+        final layoutInfo = configuration.options.get(.layoutInfo);
+        final finder = MouseTargetFinder(
+          ViewContext(configuration, TestColorTheme(), viewModel),
+          _Text(viewModel, layoutInfo),
+        );
+        body(
+          (x, y, [start = const Position(1, 1)]) =>
+              finder.findOutside(x, y, start),
+          layoutInfo,
+          viewModel,
+        );
+      },
+    );
+
+    Matcher isOutside(EditorSide side, double distance, Position position) =>
+        isA<OutsideTarget>()
+            .having((it) => it.side, 'side', side)
+            .having((it) => it.distance, 'distance', closeTo(distance, 1e-9))
+            .having((it) => it.position, 'position', position);
+
+    test('is none for the text itself', () {
+      withLines((find, layoutInfo, _) {
+        final EditorLayoutInfo(:contentLeft, :height) = layoutInfo;
+        for (final y in [0.0, 0.5, 90.0, height + 0.0]) {
+          expect(find(contentLeft + 0.5, y), isNull);
+        }
+      });
+    });
+
+    test('above and below is a line that is not in view yet', () {
+      withLines((find, layoutInfo, viewModel) {
+        final EditorLayoutInfo(:contentLeft, :height, :width) = layoutInfo;
+        for (final x in [-5.0, contentLeft + 50.0, width + 5.0]) {
+          expect(find(x, -1), isOutside(.above, 1, const Position(10, 1)));
+          final last = viewModel.viewLayout.getLineNumberAtVerticalOffset(
+            viewModel.viewLayout.currentScrollTop + height + 30,
+          );
+          expect(last, inExclusiveRange(12, 40));
+          expect(
+            find(x, height + 30),
+            isOutside(.below, 30, Position(last, last + 1)),
+          );
+        }
+        // Not above the first line
+        expect(find(300, -9999), isOutside(.above, 9999, const Position(1, 1)));
+      });
+    });
+
+    test('beside a line is its start or its end', () {
+      for (final minimap in [
+        const EditorMinimapOptions(enabled: false),
+        const EditorMinimapOptions(side: .left),
+        const EditorMinimapOptions(side: .right),
+      ]) {
+        withLines(options: EditorOptions(minimap: minimap), (
+          find,
+          layoutInfo,
+          viewModel,
+        ) {
+          final EditorLayoutInfo(
+            :contentLeft,
+            :contentWidth,
+            :verticalScrollbarWidth,
+          ) = layoutInfo;
+          final right = contentLeft + contentWidth - verticalScrollbarWidth;
+          double rowOf(int line) =>
+              viewModel.viewLayout.getVerticalOffsetForLineNumber(line) -
+              viewModel.viewLayout.currentScrollTop +
+              5;
+          for (final (line, start, end) in const [(12, 1, 13), (14, 15, 1)]) {
+            final y = rowOf(line);
+            for (final distance in [0.0, 7.0]) {
+              expect(
+                find(contentLeft - distance, y),
+                isOutside(.left, distance, Position(line, start)),
+              );
+              expect(
+                find(right + distance, y),
+                isOutside(.right, distance, Position(line, end)),
+              );
+            }
+            expect(find(right - 0.5, y), isNull);
+          }
+        });
+      }
+    });
+
+    test('is the side of the room between two lines that is selected', () {
+      withLines((find, _, viewModel) {
+        viewModel.changeWhitespace(
+          (accessor) => accessor.insertWhitespace(
+            10,
+            ordinal: 0,
+            height: 60,
+            minWidth: 0,
+          ),
+        );
+        viewModel.viewLayout.setScrollPosition(
+          .immediate,
+          scrollTop: viewModel.viewLayout
+              .getVerticalOffsetForLineNumber(11)
+              .toDouble(),
+        );
+        // It is nearer to the line below.
+        for (final (start, position) in const [
+          (Position(12, 1), Position(10, 11)),
+          (Position(5, 1), Position(11, 1)),
+        ]) {
+          expect(find(300, -10, start), isOutside(.above, 10, position));
+        }
+      });
+    });
+
+    test('knows its side', () {
+      expect(
+        {for (final side in EditorSide.values) side: side.isVertical},
+        {
+          EditorSide.above: true,
+          EditorSide.below: true,
+          EditorSide.left: false,
+          EditorSide.right: false,
+        },
+      );
+      expect(
+        {for (final side in EditorSide.values) side: side.isBackwards},
+        {
+          EditorSide.above: true,
+          EditorSide.below: false,
+          EditorSide.left: true,
+          EditorSide.right: false,
+        },
+      );
+    });
+  });
+
   test('an injected text that wraps belongs to the end of the line above', () {
     _withText(
       ['abc'],
