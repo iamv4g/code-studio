@@ -12,8 +12,8 @@ const _kFactor = 0x4000000;
 /// that it does not allocate.
 ///
 /// The upper 26 bits store the line and the lower 26 bits the column, which is
-/// what a number of JavaScript can hold. The operators for bits are not used:
-/// on the web they only know 32 bits.
+/// what a number of JavaScript can hold. The operators for bits do not give
+/// the line: on the web they only know 32 bits.
 extension type const Length._(int _value) {
   const new(int lineCount, int columnCount)
     : this._(lineCount * _kFactor + columnCount);
@@ -55,9 +55,11 @@ extension type const Length._(int _value) {
 
   /// The number of columns in the last line.
   ///
-  /// `%` gives the same but takes more than twice as long on the web for numbers
-  /// from 2^31 on, which are those from line 32 on.
-  int get columnCount => _value - _value ~/ _kFactor * _kFactor;
+  /// On the web `&` only looks at the lower 32 bits, which have the whole column.
+  /// `%` and a difference give the same, but as a floating-point number where the
+  /// length is one, from line 32 on. In a field of a [Range] V8 would then keep
+  /// that field as an object of its own, for all ranges.
+  int get columnCount => _value & (_kFactor - 1);
 
   TextLength toTextLength() => TextLength(lineCount, columnCount);
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart' show IterableExtension, mergeSort;
@@ -313,7 +314,10 @@ class TextModel({
   List<int>? _trimAutoWhitespaceLines;
 
   int _lastDecorationId = 0;
-  final _decorations = <String, IntervalNode>{};
+
+  /// The decorations by their ids. Nothing goes through them all, so that they
+  /// need no order; the trees have one.
+  final _decorations = HashMap<String, IntervalNode>();
   late _DecorationsTrees _decorationsTrees = _DecorationsTrees(this);
   int _deltaDecorationsCalls = 0;
 
@@ -2617,6 +2621,12 @@ class ModelDecorationOptions({
 }) {
   /// CSS class name describing the decoration.
   final String? className = _cleanClassName(className);
+
+  /// Whether this marks an error, a warning or an information.
+  final bool isForValidation =
+      className == ClassName.editorErrorDecoration ||
+      className == ClassName.editorWarningDecoration ||
+      className == ClassName.editorInfoDecoration;
 
   final String? blockClassName = _cleanClassName(blockClassName);
 

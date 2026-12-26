@@ -516,7 +516,12 @@ void main() {
       required (int, int) expected,
     }) {
       final node = IntervalNode('', nodeStart, nodeEnd)
-        ..stickiness = stickiness
+        // Upstream sets the stickiness of the node, which has none of its own
+        // here.
+        ..options = ModelDecorationOptions(
+          description: 'test',
+          stickiness: stickiness,
+        )
         ..acceptEdit(
           start,
           end,

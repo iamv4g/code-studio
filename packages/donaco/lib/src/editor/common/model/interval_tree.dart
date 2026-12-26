@@ -55,12 +55,6 @@ class IntervalNode(final String id, var int start, var int end) {
   /// The editor that the interval belongs to, or 0.
   int ownerId = 0;
 
-  TrackedRangeStickiness stickiness = .neverGrowsWhenTypingAtEdges;
-  bool _isForValidation = false;
-  bool _isInGlyphMargin = false;
-  bool _affectsFont = false;
-  bool _collapseOnReplaceEdit = false;
-
   /// Whether the node goes or comes with changes that its tree does not have
   /// yet.
   bool isInChanges = false;
@@ -72,20 +66,18 @@ class IntervalNode(final String id, var int start, var int end) {
   /// The range of the cached offsets, once someone has asked for it.
   Range? range;
 
-  ModelDecorationOptions get options => _options;
-  late ModelDecorationOptions _options;
-  set options(ModelDecorationOptions options) {
-    _options = options;
-    final className = options.className;
-    _isForValidation =
-        className == ClassName.editorErrorDecoration ||
-        className == ClassName.editorWarningDecoration ||
-        className == ClassName.editorInfoDecoration;
-    _isInGlyphMargin = options.glyphMarginClassName != null;
-    stickiness = options.stickiness;
-    _collapseOnReplaceEdit = options.collapseOnReplaceEdit;
-    _affectsFont = options.affectsFont;
-  }
+  /// The options of the decoration.
+  ///
+  /// What the tree asks of them is not copied here, because each field takes
+  /// memory in every decoration, see `port/notes/model.md`.
+  ModelDecorationOptions options = _noOptions;
+
+  static final _noOptions = ModelDecorationOptions(
+    description: 'none',
+    stickiness: .neverGrowsWhenTypingAtEdges,
+  );
+
+  TrackedRangeStickiness get stickiness => options.stickiness;
 
   void reset(
     int start,
@@ -126,6 +118,7 @@ class IntervalNode(final String id, var int start, var int end) {
     int textLength, {
     required bool forceMoveMarkers,
   }) {
+    final ModelDecorationOptions(:stickiness, :collapseOnReplaceEdit) = options;
     final startSticksToPreviousCharacter =
         stickiness == .alwaysGrowsWhenTypingAtEdges ||
         stickiness == .growsOnlyWhenTypingBefore;
@@ -142,9 +135,7 @@ class IntervalNode(final String id, var int start, var int end) {
     final nodeEnd = end;
     var endDone = false;
 
-    if (editStart <= nodeStart &&
-        nodeEnd <= editEnd &&
-        _collapseOnReplaceEdit) {
+    if (editStart <= nodeStart && nodeEnd <= editEnd && collapseOnReplaceEdit) {
       // This edit encompasses the entire decoration range
       // and the decoration has asked to become collapsed
       start = editStart;
@@ -419,9 +410,9 @@ class IntervalTree {
       (filterOwnerId == 0 ||
           node.ownerId == 0 ||
           node.ownerId == filterOwnerId) &&
-      !(filterOutValidation && node._isForValidation) &&
-      !(filterFontDecorations && node._affectsFont) &&
-      !(onlyMarginDecorations && !node._isInGlyphMargin);
+      !(filterOutValidation && node.options.isForValidation) &&
+      !(filterFontDecorations && node.options.affectsFont) &&
+      !(onlyMarginDecorations && node.options.glyphMarginClassName == null);
 
   /// Will not set `cachedAbsoluteStart` nor `cachedAbsoluteEnd` on the returned
   /// nodes!

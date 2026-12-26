@@ -53,19 +53,26 @@ void _measureDecorations(int count) {
         ..acceptReplace(middle, 1, 0, forceMoveMarkers: false);
     }
   });
-  List<IntervalNode> search(int start) => tree.intervalSearch(
-    start,
-    start + 1000,
-    filterOwnerId: 0,
-    filterOutValidation: false,
-    filterFontDecorations: false,
-    cachedVersionId: version,
-    onlyMarginDecorations: false,
-  );
+  List<IntervalNode> search(int start, {bool isFiltered = false}) =>
+      tree.intervalSearch(
+        start,
+        start + 1000,
+        filterOwnerId: 0,
+        filterOutValidation: isFiltered,
+        filterFontDecorations: isFiltered,
+        cachedVersionId: version,
+        onlyMarginDecorations: false,
+      );
   measure('$count decorations: search 1000 characters', 100, (_) {
     version++;
     for (var i = 0; i < 100; i++) {
       sum += search(i * 7919 % count * 20).length;
+    }
+  });
+  measure('$count decorations: search with filters', 100, (_) {
+    version++;
+    for (var i = 0; i < 100; i++) {
+      sum += search(i * 7919 % count * 20, isFiltered: true).length;
     }
   });
   measure('$count decorations: get all', count, (_) {
