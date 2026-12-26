@@ -1,0 +1,1344 @@
+@TestOn('vm')
+library;
+
+import 'dart:typed_data';
+import 'dart:ui';
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
+import 'package:fonaco/src/editor/browser/config/font_style.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_line.dart';
+
+import '../../../../support/test_font.dart';
+
+const _kWhite = Color(0xFFFFFFFF);
+const _kRed = Color(0xFFFF0000);
+const _kGreen = Color(0xFF00FF00);
+const _kBlue = Color(0xFF0000FF);
+
+/// By how much a character that is drawn can be wider or less wide than in the
+/// font. On Linux the engine scales a font by a rounded factor, and one of 12
+/// pixels takes 11.99998. A place that is computed has no such error.
+const _kErrorOfCharacter = 1e-4;
+
+/// Tokens whose class is `mtk` with the number behind each end.
+class _Tokens(final List<(int, int)> _tokens) implements IViewLineTokens {
+  @override
+  bool equals(IViewLineTokens other) =>
+      other is _Tokens && listEquals(other._tokens, _tokens);
+
+  @override
+  int get count => _tokens.length;
+
+  @override
+  int getEndOffset(int tokenIndex) => _tokens[tokenIndex].$1;
+
+  @override
+  String getClassName(int tokenIndex) => 'mtk${_tokens[tokenIndex].$2}';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+PartStyle? _styleOf(String className) => switch (className) {
+  'mtk2' => const PartStyle(color: _kRed),
+  'mtk3' => const PartStyle(color: _kGreen),
+  'mtk5' => const PartStyle(isUnderlined: true),
+  'mtk6' => const PartStyle(isBold: true),
+  'mtk7' => const PartStyle(isItalic: true),
+  'mtk8' => const PartStyle(isStruckThrough: true),
+  'mtk9' => const PartStyle(background: _kBlue),
+  'mtk10' => const PartStyle(
+    color: _kRed,
+    background: _kBlue,
+    isImportant: true,
+  ),
+  'mtkoverflow' => const PartStyle(background: _kGreen, border: _kRed),
+  'before' => const PartStyle(emptyWidth: 40),
+  'after' => const PartStyle(emptyWidth: 30),
+  _ => null,
+};
+
+/// Counts the lines that it makes.
+class _CountingTypesetter({
+  required super.font,
+  required super.defaultStyle,
+  required super.styleOf,
+}) extends LineTypesetter {
+  int count = 0;
+
+  @override
+  LineText typeset(RenderLineInput line, {required bool hasOtherFonts}) {
+    count++;
+    return super.typeset(line, hasOtherFonts: hasOtherFonts);
+  }
+}
+
+void main() {
+  late FontInfo font;
+  late LineTypesetter typesetter;
+
+  setUpAll(() async {
+    await loadTestFont();
+    final fonts = FontMeasurements(readCharWidths);
+    font = fonts.readFontInfo(
+      BareFontInfo.fromOptions(
+        EditorOptions(fontFamily: kTestFontFamily, fontSize: 20).validate(),
+        pixelRatio: 2,
+      ),
+    );
+    fonts.dispose();
+    typesetter = LineTypesetter(
+      font: font,
+      defaultStyle: const PartStyle(color: _kWhite),
+      styleOf: _styleOf,
+    );
+  });
+
+  RenderLineInput inputOf(
+    String text, {
+    List<(int, int)>? tokens,
+    List<LineDecoration> decorations = const [],
+    bool isMonospace = true,
+    bool hasLigatures = false,
+    bool containsRtl = false,
+    bool usesTwoCells = false,
+    bool showsControls = true,
+    int limit = -1,
+    RenderWhitespace whitespace = .none,
+    EditorTextDirection? direction,
+    double? spaceWidth,
+  }) => RenderLineInput(
+    useMonospaceOptimizations: isMonospace,
+    canUseHalfwidthRightwardsArrow: true,
+    lineContent: text,
+    continuesWithWrappedLine: false,
+    isBasicAscii: text.codeUnits.every((c) => c < 127),
+    containsRtl: containsRtl,
+    fauxIndentLength: 0,
+    lineTokens: _Tokens(tokens ?? [(text.length, 1)]),
+    lineDecorations: decorations,
+    tabSize: 4,
+    startVisibleColumn: 0,
+    spaceWidth: spaceWidth ?? font.spaceWidth,
+    middotWidth: font.middotWidth,
+    wsmiddotWidth: font.wsmiddotWidth,
+    stopRenderingLineAfter: limit,
+    renderWhitespace: whitespace,
+    renderControlCharacters: showsControls,
+    fontLigatures: hasLigatures,
+    selectionsOnLine: null,
+    textDirection: direction,
+    verticalScrollbarSize: 14,
+    useTwoCellFullwidthCharacters: usesTwoCells,
+  );
+
+  LineText typeset(RenderLineInput input, {bool hasOtherFonts = false}) {
+    final line = typesetter.typeset(input, hasOtherFonts: hasOtherFonts);
+    addTearDown(line.dispose);
+    return line;
+  }
+
+  List<double> leftsOf(LineText line, int length) => [
+    for (var column = 1; column <= length + 1; column++) line.getLeft(column),
+  ];
+
+  /// The colors of a picture of [width] by 30 pixels.
+  Future<Uint32List> draw(int width, void Function(Canvas) paint) async {
+    final recorder = PictureRecorder();
+    paint(Canvas(recorder));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width, 30);
+    final data = await image.toByteData();
+    image.dispose();
+    picture.dispose();
+    return data!.buffer.asUint32List();
+  }
+
+  Future<Uint32List> drawLine(LineText line, int width, {double from = 0}) =>
+      draw(
+        width,
+        (canvas) =>
+            line.paint(canvas, Offset(-from, 22), from: from, to: from + width),
+      );
+
+  /// The same text as one paragraph.
+  Paragraph paragraphOf(String text) {
+    final builder = ParagraphBuilder(ParagraphStyle())
+      ..pushStyle(font.toTextStyle(color: _kWhite))
+      ..addText(text);
+    final paragraph = builder.build()
+      ..layout(const ParagraphConstraints(width: .infinity));
+    addTearDown(paragraph.dispose);
+    return paragraph;
+  }
+
+  test('computes the places in plain text as the engine has them', () {
+    for (final text in ['', 'a', 'if (a) {', '\ta \t b\t', '  \u0001x']) {
+      final input = inputOf(text);
+      final computed = typeset(input);
+      final measured = typeset(input, hasOtherFonts: true);
+      expect(computed.isWidthKnown, true);
+      expect(
+        leftsOf(measured, text.length),
+        leftsOf(computed, text.length).map((left) => closeTo(left, 1e-3)),
+        reason: text,
+      );
+      expect(measured.width, closeTo(computed.width, 1e-3));
+    }
+    expect(leftsOf(typeset(inputOf('\ta \tb')), 5), [
+      for (final cells in [0, 4, 5, 6, 8, 9]) closeTo(12.0 * cells, 1e-3),
+    ]);
+  });
+
+  test('has the places of marks, emoji and Vietnamese from the engine', () {
+    // The last letter is one of two code units with a mark behind it.
+    const text = 'Việt \u{1F600}e\u0301x';
+    final line = typeset(inputOf(text));
+    final paragraph = paragraphOf(text);
+    for (final offset in [0, 1, 2, 3, 4, 5, 7, 9]) {
+      expect(
+        line.getLeft(offset + 1),
+        closeTo(
+          paragraph.getGlyphInfoAt(offset)!.graphemeClusterLayoutBounds.left,
+          1e-3,
+        ),
+        reason: '$offset',
+      );
+    }
+    expect(line.getLeft(text.length + 1), closeTo(line.width, 1e-3));
+    expect(line.width, closeTo(paragraph.maxIntrinsicWidth, 1e-3));
+  });
+
+  test('divides a long line without a change of its places', () {
+    for (final text in [
+      'const value = [1, 2, 3]; ' * 60,
+      'Tiếng Việt có dấu ' * 60,
+      'x' * 1500,
+      '漢字' * 400,
+      'é' * 900,
+    ]) {
+      final line = typeset(inputOf(text), hasOtherFonts: true);
+      // What cannot be divided is laid out to be drawn anyway.
+      expect(line.isWidthKnown, text.startsWith('é'));
+      final paragraph = paragraphOf(text.replaceAll(' ', '\u00A0'));
+      expect(line.width, closeTo(paragraph.maxIntrinsicWidth, 0.1));
+      expect(line.isWidthKnown, true);
+      for (var offset = 0; offset < text.length; offset += 7) {
+        expect(
+          line.getLeft(offset + 1),
+          closeTo(
+            paragraph.getGlyphInfoAt(offset)!.graphemeClusterLayoutBounds.left,
+            0.1,
+          ),
+          reason: '$offset of ${text.substring(0, 5)}',
+        );
+      }
+    }
+  });
+
+  test('draws a long line in pieces as in one', () async {
+    for (final text in ['const value = [1, 2]; ' * 50, 'x' * 1100]) {
+      final paragraph = paragraphOf(text.replaceAll(' ', '\u00A0'));
+      for (final (hasOtherFonts, hasLigatures) in [
+        (false, false),
+        // Then a word is not divided into parts.
+        (false, true),
+        (true, false),
+      ]) {
+        final line = typeset(
+          inputOf(text, hasLigatures: hasLigatures),
+          hasOtherFonts: hasOtherFonts,
+        );
+        for (final from in [0.0, 2300.0, 4700.0, 12900.0, 2300.0]) {
+          expect(
+            await drawLine(line, 400, from: from),
+            await draw(
+              400,
+              (canvas) => canvas.drawParagraph(
+                paragraph,
+                Offset(-from, 22 - paragraph.alphabeticBaseline),
+              ),
+            ),
+            reason: '$from, $hasOtherFonts, $hasLigatures',
+          );
+          line.release(from: from, to: from + 400);
+        }
+      }
+    }
+  });
+
+  test('gives each part its color', () async {
+    // The white space takes the color of what is beside it.
+    final line = typeset(
+      inputOf('HH HH HH', tokens: [(2, 2), (3, 1), (5, 2), (6, 1), (8, 3)]),
+    );
+    final colors = await drawLine(line, 96);
+    Set<int> colorsBetween(int from, int to) => {
+      for (var y = 0; y < 30; y++)
+        for (var x = from; x < to; x++)
+          // Red, green and blue, without the edges of the characters
+          if (colors[96 * y + x] >>> 24 == 0xFF) colors[96 * y + x] & 0xFFFFFF,
+    };
+    expect(colorsBetween(0, 24), {0x0000FF});
+    expect(colorsBetween(24, 36), isEmpty);
+    expect(colorsBetween(36, 60), {0x0000FF});
+    expect(colorsBetween(72, 96), {0x00FF00});
+  });
+
+  test('draws a line below underlined white space only', () async {
+    Future<bool> hasInk(int token) async {
+      final line = typeset(
+        inputOf('a  b', tokens: [(1, 1), (3, token), (4, 1)]),
+      );
+      final colors = await drawLine(line, 48);
+      return [
+        for (var y = 0; y < 30; y++)
+          for (var x = 14; x < 34; x++) colors[48 * y + x],
+      ].any((color) => color != 0);
+    }
+
+    expect(await hasInk(5), true);
+    expect(await hasInk(2), false);
+  });
+
+  test('has room for what stands before and behind the text', () {
+    const before = LineDecoration(1, 1, 'before', .before);
+    const after = LineDecoration(1, 1, 'after', .after);
+    LineText empty(List<LineDecoration> decorations) =>
+        typeset(inputOf('', decorations: decorations));
+    expect(empty([before]).getLeft(1), 40);
+    expect(empty([before, before]).getLeft(1), 80);
+    expect(empty([after]).getLeft(1), 0);
+    expect(empty([before, after]).getLeft(1), 40);
+    expect(empty([before, after]).width, 70);
+    final line = typeset(inputOf('ab', decorations: const [before]));
+    expect(leftsOf(line, 2), [40, closeTo(52, 1e-3), closeTo(64, 1e-3)]);
+  });
+
+  test('puts a full-width character into the middle of two cells', () async {
+    final line = typeset(inputOf('a漢b', usesTwoCells: true));
+    expect(leftsOf(line, 3), [
+      for (final cells in [0, 1, 3, 4]) closeTo(12.0 * cells, 1e-3),
+    ]);
+    final colors = await drawLine(line, 48);
+    final inked = [
+      for (var x = 12; x < 36; x++)
+        if ([for (var y = 0; y < 30; y++) colors[48 * y + x]]
+            .any((c) => c != 0))
+          x,
+    ];
+    expect((inked.first - 12) - (35 - inked.last), inInclusiveRange(-1, 1));
+  });
+
+  test('has the places in white space that is shown in another font', () {
+    final line = typeset(inputOf(' \ta', isMonospace: false, whitespace: .all));
+    expect(leftsOf(line, 3), [
+      for (final cells in [0, 1, 4, 5]) closeTo(12.0 * cells, 1e-3),
+    ]);
+  });
+
+  test('has the places in a tab at which it is divided', () async {
+    for (final (count, spaces) in [(200, 4), (201, 3), (398, 2), (399, 1)]) {
+      final text = '${'x' * count}\t${'y' * 10}';
+      final paragraph = paragraphOf(
+        '${'x' * count}${'\u00A0' * spaces}yyyyyyyyyy',
+      );
+      for (final hasTokenOfItsOwn in [false, true]) {
+        final line = typeset(
+          inputOf(
+            text,
+            tokens: [
+              if (hasTokenOfItsOwn) ...[(count, 1), (count + 1, 2)],
+              (text.length, 1),
+            ],
+          ),
+        );
+        final left = 12.0 * (count + spaces);
+        expect(line.getLeft(count + 2), left);
+        expect(
+          await drawLine(line, 200, from: left - 60),
+          await draw(
+            200,
+            (canvas) => canvas.drawParagraph(
+              paragraph,
+              Offset(60 - left, 22 - paragraph.alphabeticBaseline),
+            ),
+          ),
+          reason: '$count, $hasTokenOfItsOwn',
+        );
+      }
+    }
+  });
+
+  test('has the end of a text from right to left on its left side', () {
+    final line = typeset(
+      inputOf(
+        'ab \u05D0\u05D1\u05D2',
+        tokens: [(3, 1), (6, 2)],
+        containsRtl: true,
+      ),
+    );
+    expect(leftsOf(line, 6), [
+      for (final left in [0, 12, 24, 72, 60, 48, 36]) closeTo(left, 1e-3),
+    ]);
+    // Of one character
+    final short = typeset(
+      inputOf('a\u05D0', tokens: [(1, 1), (2, 2)], containsRtl: true),
+    );
+    expect(leftsOf(short, 2), [
+      for (final left in [0, 24, 12]) closeTo(left, 1e-3),
+    ]);
+    // In front of what stands behind it
+    final decorated = typeset(
+      inputOf(
+        '\u05D0\u05D1',
+        containsRtl: true,
+        decorations: const [LineDecoration(3, 3, 'after', .after)],
+      ),
+    );
+    expect(leftsOf(decorated, 2), [
+      for (final left in [24, 12, 24]) closeTo(left, 1e-3),
+    ]);
+  });
+
+  test('keeps a picture of what is drawn a second time', () async {
+    final line = typeset(inputOf('x' * 1100));
+    final first = await drawLine(line, 400);
+    expect(line.recorded, isEmpty);
+    expect(await drawLine(line, 400), first);
+    expect(line.recorded, [0]);
+    expect(await drawLine(line, 400), first);
+
+    // Another place of the same piece, and then another piece
+    expect(await drawLine(line, 400, from: 6), isNot(first));
+    expect(line.recorded, [0]);
+    await drawLine(line, 400, from: 12000);
+    expect(line.recorded, [0]);
+
+    line.release(from: 12000, to: 12400);
+    expect(line.recorded, isEmpty);
+    expect(await drawLine(line, 400), first);
+    expect(line.recorded, isEmpty);
+  });
+
+  test('draws the same again with other kinds of parts', () async {
+    for (final input in [
+      inputOf('\u6F22a\u6F22', usesTwoCells: true),
+      inputOf(
+        'a  \u05D0',
+        tokens: [(1, 1), (3, 2), (4, 1)],
+        isMonospace: false,
+        containsRtl: true,
+        whitespace: .all,
+        decorations: const [LineDecoration(1, 1, 'before', .before)],
+      ),
+    ]) {
+      final line = typeset(input);
+      final first = await drawLine(line, 200);
+      expect(first.any((color) => color != 0), true);
+      expect(await drawLine(line, 200), first);
+      expect(line.recorded, [0]);
+      expect(await drawLine(line, 200), first);
+    }
+  });
+
+  test('draws every piece of a line at its cells', () async {
+    Future<void> expectEnd(RenderLineInput input) async {
+      final line = typeset(input);
+      expect(line.texts.length, greaterThan(1));
+      final cells = input.lineContent.length;
+      expect(line.getLeft(cells + 1), closeTo(12.0 * cells, 1e-3));
+      final width = 12 * cells + 60;
+      final colors = await drawLine(line, width);
+      final last = [
+        for (var i = 0; i < colors.length; i++)
+          if (colors[i] >> 24 > 0x80) i % width,
+      ].reduce((a, b) => a > b ? a : b);
+      expect(last, inInclusiveRange(12 * cells - 6, 12 * cells));
+    }
+
+    // White space that is shown is a sign and a character without a width.
+    await expectEnd(inputOf('${'ab cd ' * 60}x', whitespace: .all));
+    // A decoration of nothing is a part without a character.
+    await expectEnd(
+      inputOf(
+        '${'ab cd ' * 60}x',
+        decorations: const [LineDecoration(1, 1, 'mtk5', .regular)],
+      ),
+    );
+  });
+
+  test('has places in an empty line with a decoration', () {
+    for (final direction in <EditorTextDirection?>[null, .rtl]) {
+      final line = typeset(
+        inputOf(
+          '',
+          containsRtl: true,
+          direction: direction,
+          decorations: const [LineDecoration(1, 1, 'before', .before)],
+        ),
+      );
+      expect(line.getLeft(1), closeTo(direction == null ? 40 : 0, 1e-3));
+    }
+  });
+
+  test('has all of a joined character for a part of it', () {
+    // The second letter has a mark.
+    final line = typeset(
+      inputOf('\u05D2\u05D1\u05B8\u05D0', containsRtl: true),
+    );
+    void expectPlace(int from, int to, double left, double width) {
+      final extent = line.getExtents(from, to).single;
+      expect(extent.left, closeTo(left, 1e-3), reason: '$from to $to');
+      expect(extent.width, closeTo(width, 1e-3), reason: '$from to $to');
+    }
+
+    expectPlace(2, 3, 12, 12);
+    expectPlace(3, 4, 12, 12);
+    expectPlace(2, 4, 12, 12);
+    expectPlace(1, 3, 12, 24);
+    expectPlace(3, 5, 0, 24);
+    expectPlace(1, 5, 0, 36);
+    // As in a browser, a place inside is that of its left side.
+    expect(line.getLeft(3), closeTo(12, 1e-3));
+  });
+
+  test('has the left one of two places where the direction changes', () {
+    // As Chrome has them.
+    final first = typeset(inputOf('(\u05D1', containsRtl: true));
+    expect(first.getLeft(2), closeTo(12, 1e-3));
+    final second = typeset(inputOf('\u05D1a', containsRtl: true));
+    expect(second.getLeft(2), closeTo(0, 1e-3));
+
+    // In a line from right to left, where the end has only one place
+    final third = typeset(inputOf('a\u05D1', direction: .rtl));
+    expect(third.getLeft(2), closeTo(12, 1e-3));
+    final fourth = typeset(
+      inputOf('\u05D1a', containsRtl: true, direction: .rtl),
+    );
+    expect(fourth.getLeft(3), closeTo(12, 1e-3));
+  });
+
+  test('has the text behind white space of which a part is in a range', () {
+    final line = typeset(
+      inputOf(
+        '\u05D0  ab',
+        tokens: [(1, 1), (3, 2), (5, 1)],
+        isMonospace: false,
+        containsRtl: true,
+        whitespace: .all,
+      ),
+    );
+    final (:left, :width) = line.getExtents(3, 5).single;
+    expect(left, closeTo(24, 1e-3));
+    expect(width, closeTo(24, 1e-3));
+  });
+
+  test('has the end in front of what stands behind it, also turned', () {
+    final line = typeset(
+      inputOf(
+        'ab',
+        direction: .rtl,
+        decorations: const [LineDecoration(3, 3, 'after', .after)],
+      ),
+    );
+    // What stands behind the text is on its left, 30 wide.
+    expect(leftsOf(line, 2), [
+      for (final left in [30, 42, 30]) closeTo(left, 1e-3),
+    ]);
+  });
+
+  test('has the places in white space beside text from right to left', () {
+    LineText create(String text, {EditorTextDirection? direction}) => typeset(
+      inputOf(
+        text,
+        // White space has a width of its own in a token of its own.
+        tokens: [
+          for (final match in RegExp(r' +|[^ ]+').allMatches(text))
+            (match.end, text[match.start] == ' ' ? 2 : 1),
+        ],
+        isMonospace: false,
+        containsRtl: true,
+        whitespace: .all,
+        direction: direction,
+      ),
+    );
+    final line = create('    \u05D0\u05D1\u05D2');
+    expect(leftsOf(line, 4), [
+      for (final left in [0, 12, 24, 36, 84]) closeTo(left, 1e-3),
+    ]);
+    Matcher places(double left, double width) => isA<List<HorizontalExtent>>()
+        .having((it) => it.single.left, 'left', closeTo(left, 1e-3))
+        .having((it) => it.single.width, 'width', closeTo(width, 1e-3));
+    expect(line.getExtents(1, 3), places(0, 24));
+    expect(line.getExtents(2, 4), places(12, 24));
+    expect(line.getExtents(1, 5), places(0, 48));
+    expect(line.getExtents(3, 8), places(24, 60));
+    expect(line.getExtents(2, 5), places(12, 36));
+
+    // It runs to the left like its line.
+    final turned = create('\u05D0\u05D1    \u05D2', direction: .rtl);
+    expect(leftsOf(turned, 7), [
+      for (final left in [84, 72, 60, 48, 36, 24, 12, 0]) closeTo(left, 1e-3),
+    ]);
+    expect(turned.getExtents(4, 6), places(24, 24));
+    expect(turned.getExtents(1, 5), places(36, 48));
+    expect(turned.getExtents(5, 8), places(0, 36));
+    expect(turned.getExtents(3, 7), places(12, 48));
+    // Not the place where the white space begins, which is on the other side.
+    final mixed = create('ab  \u05D0', direction: .rtl);
+    expect(mixed.getExtents(2, 3), places(48, 12));
+    expect(mixed.getExtents(2, 4), hasLength(2));
+  });
+
+  test('has the button on the left of a line from right to left', () async {
+    final line = typeset(
+      inputOf(
+        '\u05D0\u05D1\u05D2\u05D3\u05D4',
+        containsRtl: true,
+        direction: .rtl,
+        limit: 2,
+      ),
+    );
+    final button = paragraphOf('Show more (3 chars)').maxIntrinsicWidth + 10;
+    expect(line.width, closeTo(button + 24, 1e-3));
+    expect(leftsOf(line, 2), [
+      for (final left in [24, 12, 0]) closeTo(button + left, 1e-3),
+    ]);
+    final (:left, :width) = line.getExtents(1, 3).single;
+    expect(left, closeTo(button, 1e-3));
+    expect(width, closeTo(24, 1e-3));
+    final colors = await drawLine(line, button.ceil() + 24);
+    int at(int x) => colors[(button.ceil() + 24) * 20 + x];
+    expect([at(0), at(2)], [0xFF0000FF, 0xFF00FF00]);
+    expect(at(button.ceil() + 1), isNot(0xFF00FF00));
+  });
+
+  test('has the color of a class that wins against all others', () async {
+    Future<Uint32List> look(List<LineDecoration> decorations) => drawLine(
+      typeset(inputOf('HH', tokens: [(2, 10)], decorations: decorations)),
+      24,
+    );
+    final plain = await look(const []);
+    expect(plain, contains(0xFFFF0000));
+    expect(
+      await look(const [
+        LineDecoration(1, 3, 'mtk3', .regular),
+        LineDecoration(1, 3, 'mtk9', .regular),
+      ]),
+      plain,
+    );
+  });
+
+  test('stops at the limit and says how much is left out', () {
+    final text = 'x' * 700;
+    final line = typeset(inputOf(text, limit: 600));
+    final note = paragraphOf('Show more (100 chars)').maxIntrinsicWidth;
+    expect(line.getLeft(601), closeTo(7200, 1e-3));
+    // With a margin of 4 pixels and a border of 1
+    expect(line.width, closeTo(7200 + note + 10, 0.1));
+  });
+
+  test('has several places where the direction changes', () {
+    // Three letters from right to left between two from left to right
+    final line = typeset(
+      inputOf(
+        'a\u05D0\u05D1\u05D2b',
+        containsRtl: true,
+        tokens: [(1, 1), (4, 2), (5, 1)],
+      ),
+    );
+    final [start, first, _, _, end, last] = leftsOf(line, 5);
+    expect(start, 0);
+    expect(first, greaterThan(end - 1e-3));
+    expect(last, closeTo(line.width, 1e-3));
+    expect(line.getExtents(1, 6), [(left: 0.0, width: line.width)]);
+    expect(line.getExtents(1, 3), hasLength(2));
+    expect(line.getExtents(2, 2), [(left: first, width: 0.0)]);
+  });
+
+  group('PartStyle', () {
+    // Each has something else
+    const styles = [
+      PartStyle(),
+      PartStyle(color: _kRed),
+      PartStyle(background: _kRed),
+      PartStyle(border: _kRed),
+      PartStyle(isBold: true),
+      PartStyle(isItalic: true),
+      PartStyle(isUnderlined: true),
+      PartStyle(isStruckThrough: true),
+      PartStyle(emptyWidth: 5),
+    ];
+
+    test('has no width by itself', () {
+      expect(const PartStyle().emptyWidth, 0);
+    });
+
+    test('is the same when all of it is the same', () {
+      for (final (i, a) in styles.indexed) {
+        for (final (j, b) in styles.indexed) {
+          final copy = b.merge(const PartStyle());
+          expect(a == copy, i == j, reason: '$i, $j');
+          expect(a.hashCode == copy.hashCode, i == j, reason: '$i, $j');
+        }
+      }
+    });
+
+    test('has what is added, and else what it had', () {
+      const all = PartStyle(
+        color: _kGreen,
+        background: _kGreen,
+        border: _kGreen,
+        isBold: true,
+        isItalic: true,
+        isUnderlined: true,
+        isStruckThrough: true,
+        emptyWidth: 7,
+      );
+      for (final style in styles) {
+        expect(const PartStyle().merge(style), style);
+        expect(style.merge(all), all);
+      }
+      expect(
+        styles.fold(all, (style, added) => style.merge(added)),
+        const PartStyle(
+          color: _kRed,
+          background: _kRed,
+          border: _kRed,
+          isBold: true,
+          isItalic: true,
+          isUnderlined: true,
+          isStruckThrough: true,
+          emptyWidth: 7,
+        ),
+      );
+    });
+  });
+
+  test('puts parts together that look the same', () {
+    String runs(String text, List<(int, int)> tokens) =>
+        typeset(inputOf(text, tokens: tokens)).texts.single.join('|');
+
+    const space = '\u00A0';
+    expect(runs('abcd', [(1, 1), (2, 4), (4, 1)]), 'abcd');
+    expect(runs('abcd', [(1, 1), (2, 2), (4, 3)]), 'a|b|cd');
+    // Nobody sees the color of white space.
+    expect(runs('a b', [(1, 2), (2, 1), (3, 2)]), 'a${space}b');
+    expect(runs('a b', [(1, 2), (2, 1), (3, 3)]), 'a$space|b');
+    expect(runs('  b', [(1, 1), (2, 2), (3, 3)]), '$space${space}b');
+    expect(runs('  bc', [(1, 1), (2, 2), (3, 3), (4, 1)]), '$space${space}b|c');
+    expect(runs('b  c', [(1, 1), (2, 2), (3, 3), (4, 3)]), 'b$space$space|c');
+    // But a line below it, or how wide it is
+    for (final token in [5, 6, 7, 8, 9]) {
+      expect(runs('a b', [(1, 1), (2, token), (3, 1)]), 'a|$space|b');
+      expect(runs(' b', [(1, 1), (2, token)]), '$space|b', reason: '$token');
+      expect(
+        runs('a b', [(1, token), (2, token), (3, 1)]),
+        'a$space|b',
+        reason: '$token',
+      );
+    }
+  });
+
+  group('divides a line', () {
+    List<int> lengths(RenderLineInput input) => [
+      for (final texts in typeset(input).texts) texts.join().length,
+    ];
+
+    void check(String text, List<int> expected) =>
+        expect(lengths(inputOf(text)), expected, reason: text.substring(190));
+
+    test('from 200 characters on behind white space', () {
+      check('${'a' * 199} bb', [200, 2]);
+      check('${'a' * 198} bbb', [202]);
+      check('${'a' * 200} b b', [201, 3]);
+      check('a ' * 300, [200, 200, 200]);
+      // Not in front of a mark that joins it
+      check('${'a' * 199} \u02FF', [200, 1]);
+      check('${'a' * 199} \u0300', [201]);
+      check('${'a' * 199} 漢', [200, 1]);
+      check('${'a' * 199} \u3099', [201]);
+    });
+
+    test('from 200 characters on between full-width characters', () {
+      check('漢' * 200, [200]);
+      check('漢' * 401, [200, 200, 1]);
+      check('${'漢' * 200}a漢漢', [202, 1]);
+      check('${'漢' * 199}a漢漢', [201, 1]);
+      for (final mark in ['\u302A', '\u302F', '\u3099', '\u309A']) {
+        check('${'漢' * 200}$mark', [201]);
+      }
+      for (final sign in ['\u3029', '\u3030', '\u3098', '\u309B']) {
+        check('${'漢' * 200}$sign', [200, 1]);
+      }
+    });
+
+    test('from 400 characters on beside letters and digits', () {
+      check('x' * 400, [400]);
+      check('x' * 801, [400, 400, 1]);
+      // With ligatures it is one part, which is divided several times.
+      expect(lengths(inputOf('x' * 801, hasLigatures: true)), [400, 400, 1]);
+      check('-' * 500, [500]);
+      for (final char in '09AZaz'.split('')) {
+        check('${'-' * 400}$char-', [400, 2]);
+        check('${'-' * 399}$char-', [400, 1]);
+        check('${'-' * 398}$char--', [401]);
+      }
+      for (final char in '/:@[`{'.split('')) {
+        check('${'-' * 399}$char$char-', [402]);
+      }
+      check('${'-' * 399}éa', [401]);
+      check('${'-' * 399}aé', [401]);
+      for (final text in ['\u007Fa', 'a\u007F']) {
+        expect(lengths(inputOf('${'-' * 399}$text', showsControls: false)), [
+          401,
+        ]);
+      }
+    });
+
+    test('also where a part of it begins', () {
+      List<int> parts(String text, int end) =>
+          lengths(inputOf(text, tokens: [(end, 1), (text.length, 2)]));
+      expect(parts('${'a' * 199} bb', 200), [200, 2]);
+      expect(parts('${'a' * 200} b', 200), [201, 1]);
+      expect(parts('${'a' * 300}bb', 300), [302]);
+      expect(parts('x' * 402, 400), [400, 2]);
+      expect(parts('x' * 402, 399), [400, 2]);
+    });
+
+    test('in front of what has a width of its own', () {
+      List<int> cells(String text, {bool containsRtl = false}) =>
+          lengths(inputOf(text, usesTwoCells: true, containsRtl: containsRtl));
+      expect(cells('${'a' * 199}漢b'), [200, 1]);
+      expect(cells('${'a' * 198}漢bb'), [201]);
+      expect(cells('${'a' * 200}漢b'), [200, 2]);
+      expect(cells('漢' * 401), [200, 200, 1]);
+      expect(cells('${'a' * 200}漢b', containsRtl: true), [202]);
+    });
+
+    test('but not one with characters from right to left', () {
+      expect(lengths(inputOf('x' * 900, containsRtl: true)), [900]);
+    });
+  });
+
+  test('lays out only what is drawn', () async {
+    // Five pieces of 4800 pixels
+    final text = 'x' * 2000;
+    LineText line = typeset(inputOf(text));
+    Future<void> draw(double from, double to) =>
+        drawLine(line, (to - from).round(), from: from);
+
+    for (final (from, to, expected) in [
+      (0.0, 100.0, [0]),
+      (4000.0, 4800.0, [0]),
+      (4000.0, 4801.0, [0, 1]),
+      (4799.0, 5000.0, [0, 1]),
+      (4800.0, 5000.0, [1]),
+      (23000.0, 23900.0, [4]),
+    ]) {
+      line = typeset(inputOf(text));
+      await draw(from, to);
+      expect(line.laidOut, expected, reason: '$from, $to');
+    }
+    // What is before has to be measured in other fonts, and what is behind it
+    // does not.
+    line = typeset(inputOf(text), hasOtherFonts: true);
+    await draw(0, 100);
+    expect(line.laidOut, [0]);
+    expect(line.isWidthKnown, false);
+    await draw(5000, 5100);
+    expect(line.laidOut, [0, 1]);
+    expect(line.isWidthKnown, false);
+    // Nor is what was only measured kept.
+    expect(line.width, closeTo(24000, 2000 * _kErrorOfCharacter));
+    expect(line.laidOut, [0, 1]);
+    expect(line.isWidthKnown, true);
+    for (var i = 2; i < 5; i++) {
+      await draw(4800.0 * i, 4800.0 * i + 10);
+    }
+    expect(line.laidOut, [0, 1, 2, 3, 4]);
+
+    // Of two pieces too, but what is one piece is drawn anyway.
+    final two = typeset(inputOf('x' * 500), hasOtherFonts: true);
+    await drawLine(two, 100);
+    expect(two.width, closeTo(6000, 500 * _kErrorOfCharacter));
+    expect(two.laidOut, [0]);
+    final one = typeset(inputOf('abc'), hasOtherFonts: true);
+    expect(one.width, closeTo(36, 1e-2));
+    expect(one.laidOut, [0]);
+
+    // It keeps what is as far away as the view is wide.
+    final second = line.getLeft(401);
+    line.release(from: second + 400, to: second + 800);
+    expect(line.laidOut, [0, 1]);
+    line.getLeft(1999);
+    line.release(from: second + 401, to: second + 800);
+    expect(line.laidOut, [1]);
+    expect(line.width, closeTo(24000, 2000 * _kErrorOfCharacter));
+    expect(line.laidOut, [1]);
+
+    line = typeset(inputOf(text));
+    for (var i = 0; i < 5; i++) {
+      await draw(4800.0 * i, 4800.0 * i + 10);
+    }
+    line.release(from: 4400, to: 4600);
+    expect(line.laidOut, [0, 1]);
+    line.release(from: 4400, to: 4599);
+    expect(line.laidOut, [0]);
+    line.release(from: 23990, to: 24000);
+    expect(line.laidOut, isEmpty);
+    for (var i = 0; i < 5; i++) {
+      await draw(4800.0 * i, 4800.0 * i + 10);
+    }
+    line.release(from: 23990, to: 24000);
+    expect(line.laidOut, [4]);
+
+    // Also one of two pieces
+    line = typeset(inputOf('x' * 500));
+    await draw(0, 6000);
+    line.release(from: 5900, to: 6000);
+    expect(line.laidOut, [1]);
+
+    // A short one stays.
+    line = typeset(inputOf('abc'));
+    await draw(0, 50);
+    line.release(from: 5000, to: 5010);
+    expect(line.laidOut, [0]);
+  });
+
+  test('draws the looks of characters and of white space', () async {
+    final size = 48 * 30;
+    Future<Uint32List> look(int token) =>
+        drawLine(typeset(inputOf('H  H', tokens: [(4, token)])), 48);
+    final plain = await look(1);
+    Set<int> rowsIn(Uint32List colors, int from, int to) => {
+      for (var y = 0; y < 30; y++)
+        for (var x = from; x < to; x++)
+          if (colors[48 * y + x] != 0) y,
+    };
+    expect(plain, hasLength(size));
+    expect(rowsIn(plain, 14, 34), isEmpty);
+    for (final token in [5, 6, 7, 8, 9]) {
+      expect(await look(token), isNot(plain), reason: '$token');
+    }
+    // The characters stand on 22, and are about 15 pixels high.
+    expect(rowsIn(await look(5), 14, 34), everyElement(greaterThan(22)));
+    expect(rowsIn(await look(5), 14, 34), isNotEmpty);
+    expect(
+      rowsIn(await look(8), 14, 34),
+      everyElement(inInclusiveRange(10, 20)),
+    );
+    expect(rowsIn(await look(8), 14, 34), isNotEmpty);
+    final colors = await look(9);
+    expect(colors[48 * 15 + 24], 0xFFFF0000);
+    // Both lines at once
+    final both = await drawLine(
+      typeset(
+        inputOf(
+          'H  H',
+          tokens: [(4, 5)],
+          decorations: const [LineDecoration(1, 5, 'mtk8', .regular)],
+        ),
+      ),
+      48,
+    );
+    expect(rowsIn(both, 14, 34), {
+      ...rowsIn(await look(5), 14, 34),
+      ...rowsIn(await look(8), 14, 34),
+    });
+  });
+
+  group('with space between the letters', () {
+    LineTypesetter spacedBy(double space) {
+      final fonts = FontMeasurements(readCharWidths);
+      addTearDown(fonts.dispose);
+      return LineTypesetter(
+        font: fonts.readFontInfo(
+          BareFontInfo.fromOptions(
+            EditorOptions(
+              fontFamily: kTestFontFamily,
+              fontSize: 20,
+              letterSpacing: space,
+            ).validate(),
+            pixelRatio: 2,
+          ),
+        ),
+        defaultStyle: const PartStyle(color: _kWhite),
+        styleOf: _styleOf,
+      );
+    }
+
+    LineText typesetSpaced(RenderLineInput input, {double space = 4}) {
+      final line = spacedBy(space).typeset(input, hasOtherFonts: true);
+      addTearDown(line.dispose);
+      return line;
+    }
+
+    test('it is behind them, as in a browser', () async {
+      final line = typesetSpaced(inputOf('HHH'));
+      expect(leftsOf(line, 3), [
+        for (final cells in [0, 1, 2, 3]) closeTo(16.0 * cells, 1e-3),
+      ]);
+      final colors = await drawLine(line, 48);
+      final plain = await drawLine(typeset(inputOf('H')), 16);
+      for (var x = 0; x < 48; x++) {
+        for (var y = 0; y < 30; y++) {
+          expect(colors[48 * y + x], plain[16 * y + x % 16]);
+        }
+      }
+    });
+
+    test('characters from right to left have their places', () {
+      final line = typesetSpaced(inputOf('\u05D0\u05D1,', containsRtl: true));
+      // The comma stands behind both letters; the cursor in front of it is at the
+      // left one of its two places.
+      expect(leftsOf(line, 3), [
+        for (final left in [32, 16, 0, 48]) closeTo(left, 1e-3),
+      ]);
+      final (:left, :width) = line.getExtents(1, 4).single;
+      expect(left, closeTo(line.getLeft(2) - 16, 1e-3));
+      expect(left + width, closeTo(line.getLeft(4), 1e-3));
+    });
+
+    test('is not behind characters without a width', () async {
+      for (final text in ['a b  c', 'a b  \u00E9']) {
+        final line = typesetSpaced(
+          inputOf(
+            text,
+            whitespace: .all,
+            decorations: const [LineDecoration(1, 7, 'mtk9', .regular)],
+          ),
+        );
+        expect(line.width, closeTo(16 * 6, 1e-3));
+        expect(leftsOf(line, 6), [
+          for (var i = 0; i <= 6; i++) closeTo(16.0 * i, 1e-3),
+        ]);
+        final colors = await drawLine(line, 140);
+        // The background is as wide as what is drawn.
+        final last = [
+          for (var i = 0; i < colors.length; i++)
+            if (colors[i] >> 24 > 0x80) i % 140,
+        ].reduce((a, b) => a > b ? a : b);
+        expect(last, 95);
+      }
+      for (final mark in ['\u200B', '\u00AD', '\u200F', '\u2060']) {
+        final line = typesetSpaced(inputOf('x${mark}y', showsControls: false));
+        expect(line.width, closeTo(32, 1e-3), reason: mark);
+        expect(line.getLeft(3), closeTo(16, 1e-3), reason: mark);
+      }
+      for (final space in [1.0, -2.0, 4.0]) {
+        final turned = typesetSpaced(
+          inputOf('\u05D0\u05D1', containsRtl: true),
+          space: space,
+        );
+        expect(turned.width, closeTo(24 + 2 * space, 1e-3));
+        expect(turned.getLeft(1), closeTo(24 + 2 * space, 1e-3));
+      }
+    });
+
+    test('text in front of text from right to left has its places', () {
+      final line = typesetSpaced(
+        inputOf(
+          'a \u05D0',
+          tokens: [(1, 1), (2, 2), (3, 1)],
+          isMonospace: false,
+          containsRtl: true,
+          whitespace: .all,
+          spaceWidth: 16,
+        ),
+      );
+      for (var column = 1; column <= 3; column++) {
+        final (:left, :width) = line.getExtents(column, column + 1).single;
+        expect(left, closeTo(16.0 * (column - 1), 1e-3), reason: '$column');
+        expect(width, closeTo(16, 1e-3), reason: '$column');
+      }
+    });
+
+    test('white space in a line from right to left has its places', () {
+      final line = typesetSpaced(
+        inputOf(
+          '\u05D0  \u05D1',
+          tokens: [(1, 1), (3, 2), (4, 1)],
+          isMonospace: false,
+          containsRtl: true,
+          whitespace: .all,
+          direction: .rtl,
+          spaceWidth: 16,
+        ),
+      );
+      final (left: first, width: _) = line.getExtents(1, 2).single;
+      expect(line.getLeft(2), closeTo(first, 1e-3));
+      expect(line.getLeft(3), closeTo(first - 16, 1e-3));
+      final (:left, :width) = line.getExtents(3, 4).single;
+      expect(left, closeTo(first - 32, 1e-3));
+      expect(width, closeTo(16, 1e-3));
+    });
+
+    test('the label of the button behind it has its margin', () async {
+      final line = typesetSpaced(inputOf('x' * 30, limit: 20));
+      final colors = await drawLine(line, 60, from: 310);
+      final label = typesetSpaced(inputOf('Show'));
+      final plain = await drawLine(label, 40);
+      // The first column of the S, behind 10 pixels, a margin of 4 and a border
+      int firstInk(Uint32List colors, int width, int from, int background) => [
+        for (var x = from; x < width; x++)
+          if ([for (var y = 8; y < 20; y++) colors[width * y + x]]
+              .any((color) => color != background))
+            x,
+      ].first;
+      expect(
+        firstInk(colors, 60, 12, 0xFF00FF00) - 15,
+        firstInk(plain, 40, 0, 0),
+      );
+    });
+
+    test('a full-width character is in the middle of its cells', () async {
+      final line = typesetSpaced(inputOf('H漢H', usesTwoCells: true));
+      final colors = await drawLine(line, 72);
+      bool hasInk(int x) =>
+          [for (var y = 0; y < 30; y++) colors[72 * y + x]].any((c) => c != 0);
+      final inked = [
+        for (var x = 16; x < 40; x++)
+          if (hasInk(x)) x,
+      ];
+      expect((inked.first - 16) - (39 - inked.last), inInclusiveRange(-5, 1));
+    });
+  });
+
+  test('draws a button behind a line that is too long', () async {
+    final line = typeset(inputOf('x' * 700, limit: 600));
+    final label = paragraphOf('Show more (100 chars)');
+    final width = label.maxIntrinsicWidth;
+    expect(width, closeTo(21 * 12, 21 * _kErrorOfCharacter));
+
+    /// Draws from 7190 to [to] of the line, whose characters stand on 35.
+    Future<Uint32List> drawUntil(double to) async {
+      final recorder = PictureRecorder();
+      line.paint(Canvas(recorder), const Offset(-7190, 35), from: 7190, to: to);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(300, 60);
+      final data = await image.toByteData();
+      image.dispose();
+      picture.dispose();
+      return data!.buffer.asUint32List();
+    }
+
+    bool hasButton(Uint32List colors) => colors[300 * 30 + 10] != 0;
+    expect(hasButton(await drawUntil(7200)), isFalse);
+    final colors = await drawUntil(7201);
+    int at(int x, int y) => colors[300 * y + x];
+    const red = 0xFF0000FF, green = 0xFF00FF00;
+    // The border is one pixel wide, and four from the text.
+    expect(
+      [
+        for (final x in [9, 10, 11]) at(x, 30),
+      ],
+      [0, red, green],
+    );
+    // This edge is where the text ends, which on Linux is a 3000th of a pixel
+    // before it: too little to be seen.
+    for (final (x, color) in [(270, green), (271, red), (272, 0)]) {
+      for (final shift in [0, 8, 16, 24]) {
+        expect(at(x, 30) >> shift & 0xFF, closeTo(color >> shift & 0xFF, 5));
+      }
+    }
+    final rows = [
+      for (var y = 0; y < 60; y++)
+        if (at(140, y) == red) y,
+    ];
+    // The font is 20 pixels high above and 6 below.
+    expect(rows, [10, 45]);
+    expect(
+      [at(140, 9), at(140, 11), at(140, 44), at(140, 46)],
+      [0, green, green, 0],
+    );
+    // Its corners are round, with a radius of 2 outside and 1 inside.
+    final outline = await draw(262, (canvas) {
+      const box = Rect.fromLTWH(0, 0, 262, 26);
+      canvas
+        ..drawRRect(
+          .fromRectAndRadius(box, const .circular(2)),
+          Paint()..color = _kGreen,
+        )
+        ..drawDRRect(
+          .fromRectAndRadius(box, const .circular(2)),
+          .fromRectAndRadius(box.deflate(1), const .circular(1)),
+          Paint()..color = _kRed,
+        );
+    });
+    for (var y = 0; y < 4; y++) {
+      for (var x = 0; x < 4; x++) {
+        expect(at(x + 10, y + 10), outline[262 * y + x], reason: '$x, $y');
+      }
+    }
+    // The text
+    final expected = await draw(260, (canvas) {
+      canvas
+        ..drawPaint(Paint()..color = _kGreen)
+        ..drawParagraph(label, Offset(5, 22 - label.alphabeticBaseline));
+    });
+    for (var y = 4; y < 27; y++) {
+      for (var x = 3; x < 259; x++) {
+        expect(at(x + 10, y + 13), expected[260 * y + x], reason: '$x, $y');
+      }
+    }
+
+    // It has no place yet as long as the text before it is not measured.
+    final measured = typeset(
+      inputOf('x' * 2000, limit: 1900),
+      hasOtherFonts: true,
+    );
+    await drawLine(measured, 100);
+    expect(measured.laidOut, [0]);
+  });
+
+  test('joins places with less than a pixel between them', () {
+    final join = LineText.joinExtents;
+    expect(join([]), isEmpty);
+    expect(join([(left: 11.0, width: 9.0), (left: 1.0, width: 10.0)]), [
+      (left: 1.0, width: 19.0),
+    ]);
+    expect(join([(left: 0.0, width: 10.0), (left: 10.9, width: 1.0)]), [
+      (left: 0.0, width: 11.9),
+    ]);
+    expect(
+      join([(left: 0.0, width: 10.0), (left: 11.0, width: 1.0)]),
+      hasLength(2),
+    );
+    expect(join([(left: 2.0, width: 10.0), (left: 3.0, width: 1.0)]), [
+      (left: 2.0, width: 10.0),
+    ]);
+  });
+
+  test('has the places of a long line across its pieces', () {
+    final line = typeset(inputOf('x' * 1000), hasOtherFonts: true);
+    final (:left, :width) = line.getExtents(1, 901).single;
+    expect(left, 0);
+    expect(width, closeTo(10800, 900 * _kErrorOfCharacter));
+  });
+
+  test('has nothing behind the limit of a line from right to left', () {
+    final line = typeset(
+      inputOf(
+        '\u05D0\u05D1\u05D2\u05D3\u05D4',
+        containsRtl: true,
+        direction: .rtl,
+        limit: 2,
+      ),
+    );
+    expect(line.getExtents(4, 5), [(left: line.getLeft(4), width: 0.0)]);
+  });
+
+  test('has the end of a line from right to left on its left side', () {
+    final line = typeset(
+      inputOf(
+        '\u05D0\u05D1cd',
+        tokens: [(2, 1), (4, 2)],
+        containsRtl: true,
+        direction: .rtl,
+      ),
+    );
+    expect(leftsOf(line, 4), [
+      for (final left in [48, 36, 0, 12, 24]) closeTo(left, 1e-3),
+    ]);
+  });
+
+  test('draws what stands behind a form feed', () async {
+    for (final text in ['a\u000Bb', 'a\u000Cb']) {
+      final input = inputOf(text, showsControls: false);
+      for (final hasOtherFonts in [false, true]) {
+        final line = typeset(input, hasOtherFonts: hasOtherFonts);
+        expect(leftsOf(line, 3), [
+          for (final left in [0, 12, 24, 36]) closeTo(left, 1e-3),
+        ]);
+        final colors = await drawLine(line, 36);
+        expect([
+          for (var y = 0; y < 30; y++)
+            for (var x = 24; x < 36; x++) colors[36 * y + x],
+        ], contains(isNot(0)));
+      }
+    }
+  });
+
+  test('puts the characters on a whole pixel of the screen', () {
+    for (final height in [20.0, 25.0, 27.0, 40.0]) {
+      final baseline = typesetter.baselineIn(height);
+      expect(baseline * 2, (baseline * 2).roundToDouble());
+      // The font is 1020/1000 em high above and 300/1000 em below.
+      expect(baseline, closeTo((height + 20.4 - 6) / 2, 0.26));
+    }
+  });
+
+  late ViewLine line;
+
+  /// Another one with the same look.
+  _CountingTypesetter createCounting() => _CountingTypesetter(
+    font: font,
+    defaultStyle: const PartStyle(color: _kWhite),
+    styleOf: _styleOf,
+  );
+
+  void update(String text, LineTypesetter typesetter, {int limit = -1}) => line
+      .update(inputOf(text, limit: limit), typesetter, hasOtherFonts: false);
+
+  group('ViewLine', () {
+    setUp(() => line = ViewLine());
+    tearDown(() => line.dispose());
+
+    test('has no width as long as it has no text', () {
+      expect(line.width, 0);
+      expect(line.isWidthKnown, isTrue);
+      expect(line.getExtents(1, 2), isNull);
+      expect(line.isInvalid, isTrue);
+    });
+
+    test('is made again only when it looks different', () {
+      final typesetter = createCounting();
+      update('abc', typesetter);
+      expect((line.isInvalid, line.width), (false, 36));
+      // No limit
+      final (:extents, :isOutside) = line.getExtents(2, 4)!;
+      expect(extents, [(left: 12.0, width: 24.0)]);
+      expect(isOutside, isFalse);
+      line.invalidate();
+      expect(line.isInvalid, isTrue);
+      update('abc', typesetter);
+      expect((line.isInvalid, typesetter.count), (false, 1));
+      update('abcd', typesetter);
+      expect((line.width, typesetter.count), (48, 2));
+      final other = createCounting();
+      update('abcd', other);
+      expect((typesetter.count, other.count), (2, 1));
+    });
+
+    test('has the places up to the limit, and one behind it', () {
+      update('abcdefghij', createCounting(), limit: 5);
+      for (final (start, end, left, width) in const [
+        (0, 0, 0.0, 0.0),
+        (1, 1, 0.0, 0.0),
+        (2, 4, 12.0, 24.0),
+        (3, 6, 24.0, 36.0),
+        (3, 9, 24.0, 36.0),
+        (6, 6, 60.0, 0.0),
+        (6, 7, 60.0, 0.0),
+        (6, 9, 60.0, 0.0),
+      ]) {
+        final (:extents, :isOutside) = line.getExtents(start, end)!;
+        expect(extents, [(left: left, width: width)], reason: '$start, $end');
+        expect(isOutside, isFalse);
+      }
+      expect(line.width, greaterThan(60));
+      for (final (start, end) in const [(7, 7), (7, 9), (20, 30)]) {
+        final (:extents, :isOutside) = line.getExtents(start, end)!;
+        expect(extents, [(left: line.width, width: 0.0)]);
+        expect(isOutside, isTrue);
+      }
+    });
+  });
+}

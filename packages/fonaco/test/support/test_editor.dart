@@ -1,13 +1,14 @@
-import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
-import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
+import 'package:fonaco/src/editor/browser/config/system_font_measurements.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view/view_part.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_lines.dart';
 
 import '../../../donaco/test/editor/test/browser/view_model/test_view_model.dart';
 import '../../../donaco/test/editor/test/common/modes/test_language_configuration_service.dart';
@@ -17,24 +18,30 @@ import 'test_font.dart';
 
 /// An editor without a window, whose frames come when a test asks for them.
 ///
-/// Its lines are 24 pixels high, and its characters 12 wide.
+/// Its lines are 24 pixels high, and its characters 12 wide. It has the whole
+/// [view], or with [hasOnlyLines] only its [lines].
 class TestEditor(
   String text, {
   EditorOptions? options,
   double width = 400,
   double height = 240,
   EditorColorScheme type = .dark,
-  CharWidthReader readWidths = readCharWidths,
+  PartStyle? Function(String className)? styleOfDecoration,
+  final bool hasOnlyLines = false,
+  CharWidthReader? readWidths,
   bool isShown = true,
 }) {
   final TextModel model = createTextModel(text);
-  final FontMeasurements _fonts = FontMeasurements(readWidths);
+  final FontMeasurements _fonts = readWidths == null
+      ? SystemFontMeasurements()
+      : FontMeasurements(readWidths);
   final _languages = TestLanguageConfigurationService();
   final _themes = TestThemeService(DefaultColorTheme(colorRegistry, type));
   final List<void Function()> _frames = [];
   late final EditorConfiguration configuration;
   late final ViewModel viewModel;
   late final ViewContext context;
+  late final ViewLines lines;
   late final EditorView view;
 
   /// The time in milliseconds, as the view reads it.
@@ -62,23 +69,25 @@ class TestEditor(
       frames: _frames,
     );
     context = ViewContext(configuration, _themes.colorTheme, viewModel);
-    view = EditorView(
-      configuration,
-      _themes.colorTheme,
-      viewModel,
-      scheduleAtNextAnimationFrame: (callback) {
-        _frames.add(callback);
-        return toDisposable(() => _frames.remove(callback));
-      },
-      now: () => now,
-    );
-    // The tests give it their frames.
-    if (isShown) {
-      view.isShown = true;
+    if (hasOnlyLines) {
+      lines = ViewLines(context, styleOfDecoration: styleOfDecoration);
+    } else {
+      view = EditorView(
+        configuration,
+        _themes.colorTheme,
+        viewModel,
+        styleOfDecoration: styleOfDecoration,
+        scheduleAtNextAnimationFrame: (callback) {
+          _frames.add(callback);
+          return toDisposable(() => _frames.remove(callback));
+        },
+        now: () => now,
+      );
+      if (isShown) {
+        // The tests give it their frames.
+        view.isShown = true;
+      }
     }
-    // The view does not show the text yet, which tells how wide it is.
-    layout.maxLineWidth =
-        12.0 * model.getLinesContent().map((line) => line.length).reduce(max);
   }
 
   ViewLayout get layout => viewModel.viewLayout;
@@ -106,9 +115,23 @@ class TestEditor(
     Map<String, String> colors = const {},
   }) => _themes.setTheme(DefaultColorTheme(colorRegistry, type, colors));
 
-  /// What the view looks like after a frame, one pixel for each
+  /// Prepares the lines in view, as a frame does.
+  void prepare() => lines.prepare(
+    ViewportData(
+      selections: viewModel.selections,
+      lines: layout.getLinesViewportData(),
+      whitespaces: layout.getWhitespaceViewportData(),
+      viewModel: viewModel,
+    ),
+  );
+
+  /// What the lines or the view look like after a frame, one pixel for each
   /// logical one.
   Future<TestPicture> draw() {
+    if (hasOnlyLines) {
+      prepare();
+      return _picture(this.size, (canvas) => lines.paint(canvas, this.size));
+    }
     view.render();
     final EditorEnvironment(:width, :height) = configuration.environment;
     final size = Size(width, height);
@@ -143,7 +166,9 @@ class TestEditor(
 
   /// Without [hasView] the test has ended the view itself.
   void dispose({bool hasView = true}) {
-    if (hasView) {
+    if (hasOnlyLines) {
+      lines.dispose();
+    } else if (hasView) {
       view.dispose();
     }
     viewModel.dispose();

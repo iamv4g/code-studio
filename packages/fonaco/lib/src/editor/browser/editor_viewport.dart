@@ -323,21 +323,25 @@ class _RenderEditorLayout(
   void performLayout() {
     final EditorEnvironment(:accessibilitySupport, :emptySelectionClipboard) =
         _configuration.environment;
+    child?.layout(BoxConstraints.tight(size));
     // The view hears of the new size, and is prepared for it at once: with the
     // next picture it would show the old one for a moment.
     _view.onNeedsRender = null;
-    _configuration.environment = EditorEnvironment(
-      width: size.width,
-      height: size.height,
-      pixelRatio: _pixelRatio,
-      accessibilitySupport: accessibilitySupport,
-      emptySelectionClipboard: emptySelectionClipboard,
-    );
-    _view
-      ..render()
-      ..onNeedsRender = markNeedsLayout;
-    child?.layout(BoxConstraints.tight(size));
-    if (_view.needsRender) {
+    final bool goesOn;
+    try {
+      _configuration.environment = EditorEnvironment(
+        width: size.width,
+        height: size.height,
+        pixelRatio: _pixelRatio,
+        accessibilitySupport: accessibilitySupport,
+        emptySelectionClipboard: emptySelectionClipboard,
+      );
+      goesOn = _view.render();
+    } finally {
+      // Else it would never ask for a picture again.
+      _view.onNeedsRender = markNeedsLayout;
+    }
+    if (goesOn) {
       // It scrolled again and again. The next picture has the rest.
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (attached) {

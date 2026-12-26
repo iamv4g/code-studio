@@ -48,11 +48,13 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
+- **A letter in the view, on macOS:** the work for its frame is 1.2 to 2.2 times that of VS Code, the most with many colors in a line. The engine draws the whole window for each picture, see "The view of `fonaco`". From the key to the end of the drawing the port is ahead.
 
 ## Open
 
 For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
+- **7 to 8 MB more after scrolling, in the view,** since there is a picture for each line, in the code file and not with many colors. See "The view of `fonaco`". The pictures are let go with their lines, and nothing grows at rest.
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text of more than one character.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
 - **A letter, a pair and Enter in one very long line, on the VM,** take 2.3 to 3.2 times as long in 100000 characters: 2.3 ms for a letter and 179 for Enter. 93% of a letter is one expression of the language, `decreaseIndentPattern`. Enter has no profile there; see its entry for 2000 characters. This waits for the regular expressions of the syntax coloring.
@@ -373,6 +375,71 @@ Before the heights moved with the lines, but were computed anew after each edit,
 | 100000 lines: a longer line | 106 | 111 | 145 |
 
 Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longer line, by 0.02 µs on the VM and 0.05 µs on the web. Why was not looked into further: they are asked for once in a picture of 16 ms or once for a line that is measured. The longer line took 0.21 µs on the web before the option was read without a check of its type; a list of three numbers that went away before gained little.
+
+### The view of `fonaco`
+
+The view itself, in a window, beside VS Code 1.151.0 with the same files. On 2026-12-26, Apple M1, 1920x1080 at 60 Hz, one pixel for each point, in profile mode, 1200x840 of text, 100000 lines; several series of one day, in each of which the port and VS Code ran in turn. In ms: the work for one frame, which is the median of 140 (VS Code: about 100), then the median of the rounds with all of them behind it. The program that measured is not in this repository.
+
+**The code file,** with about ten colors in a line:
+
+| | Port | VS Code |
+|---|---:|---:|
+| a letter | 5.0 (5.0 5.0 5.2) | 4.3 (4.1 4.7 4.3) |
+| a letter, from the key to the end of the drawing | 13.9 (13.2 13.9 14.1) | 19.3 (19.3 18.8 19.6) |
+| Enter | 3.8 (5.5 3.8 3.8 3.5 3.7) | 4.1 (4.2 4.1 4.1 4.1 4.1) |
+| Enter, from the key to the end of the drawing | 12.7 | 12.6 |
+| a scroll by one line | 3.4 (4.6 3.3 3.4) | 4.4 (4.4 4.8 3.5) |
+| a turn of the wheel | 4.7 (4.7 5.2 3.6) | 5.3 (5.3 4.5 5.9) |
+| a scroll by a page | 7.6 (7.6 7.6 7.7 7.6 7.7) | 6.6 (6.6 17.4 6.5 6.3 12.6) |
+| a scroll by a page, the slowest of 100 | 15.6 | 21.2 |
+
+From the start to the first picture it took 327 ms, 307 of them for the text model. Enter and the pages are from before there was a picture for each line. Afterwards a page took 7.6 (7.8 7.6 7.6).
+
+**The hard files.** "Long" has lines of 10000 characters, "colors" about 80 colors in a line of 140 characters, "Chinese" needs a second font. 3 rounds.
+
+| | Port | VS Code |
+|---|---:|---:|
+| long: a letter | 8.6 (8.6 8.6 8.6) | 6.8 (6.7 6.8 6.8) |
+| long: a letter, to the end of the drawing | 16.1 | 20.0 |
+| long: one line | 7.3 (7.8 7.3 7.3) | 18.4 (18.4 18.6 18.4) |
+| long: the wheel | 5.8 (5.8 6.0 5.5) | 18.1 (18.1 17.8 18.4) |
+| colors: a letter | 7.8 (7.8 7.8 7.9) | 3.5 (3.8 3.4 3.5) |
+| colors: a letter, to the end of the drawing | 15.7 | 18.3 |
+| colors: one line | 4.1 (8.1 4.1 4.0) | 7.0 (8.3 7.0 5.1) |
+| colors: the wheel | 8.0 (8.0 8.1 5.1) | 8.8 (8.7 8.8 17.7) |
+| Chinese: a letter | 6.5 (6.5 6.6 6.3) | 4.4 (4.2 4.4 4.8) |
+| Chinese: a letter, to the end of the drawing | 15.0 | 20.2 |
+| Chinese: one line | 3.9 (6.0 3.9 3.9) | 6.0 (18.1 6.0 5.4) |
+| Chinese: the wheel | 6.2 (6.2 6.6 4.1) | 6.0 (5.9 18.6 6.0) |
+
+**The clock of the machine moves these numbers.** The same scroll by one line with many colors took 4.1 ms in this series and 8.2 in another, where other work came before it. Compare only what ran in turn, and look at the instructions too.
+
+- **A letter is behind VS Code for the work of a frame, and ahead from the key to the end of the drawing.** On macOS the engine draws the whole window for each picture, while Chrome draws only what has changed. What the port does itself is one line: all others keep their paragraph and their picture.
+- **A picture for each line** took a letter from 5.9 to 5.0 ms in the code file, from 8.5 to 7.8 with many colors, from 7.2 to 6.5 in Chinese and from 9.3 to 8.6 in long lines, in every round. Before, each frame recorded all runs of all lines again: 2.3 ms for 40 lines with 100 colors each, and 0.08 with pictures. A line gets one when it is drawn for the second time, so that scrolling by pages makes none.
+- **What is left of a letter with many colors:** 2.5 ms to build and 5.5 to draw. With ten colors in a line it is 1.9 and 3.0. The changed line itself takes about 0.24 ms, to lay out and to record. Most of the rest is the engine, which draws all runs of the window again. That is why a letter stays behind VS Code. Tried against it: joined parts of the same look, which drew 20 to 25% faster and are in; a picture for each line, which helps to build and not to draw, and is in; and one image of all other lines, which is the next entry.
+- **One image of all lines that stay the same, while someone types, was tried and left out.** For a letter in Chinese it took 4.7 ms instead of 7.7, in long lines 8.5 instead of 9.2, and with many colors 8.7 as before. It needs a rule for when it comes and goes, and one of nine rounds ended with "Model is disposed!", for which nobody has looked for the reason.
+
+**Memory and processor,** in the code file. VS Code is counted twice: the processes of the window and of the graphics, and all of them, with the extensions and the server for TypeScript. It does much that the view does not have yet, so this does not say that the port is lighter.
+
+| MB, 3 rounds (port 2) | Port | VS Code, window and graphics | VS Code, all |
+|---|---:|---:|---:|
+| opened | 104 | 806 | 2490 |
+| after 2500 pages | 127 | 1194 | 3049 |
+| 8 seconds later | 109 | 525 | 2379 |
+| after 30 seconds with the cursor blinking | 121 | 524 | 2281 |
+
+| ms of the processor for 100 actions | Port | VS Code, window and graphics | VS Code, all |
+|---|---:|---:|---:|
+| the wheel | 651 | 1887 | 2025 |
+| one line | 671 | 1265 | 1351 |
+| a page | 926 | 1193 | 1284 |
+| a letter | 826 | 2093 | 3976 |
+| Enter | 667 | 1680 | 3448 |
+| 30 seconds at rest | 358 | 842 | 1407 |
+
+The pictures of the lines: without them the code file takes 120 MB after the pages and 101 a little later, which is 7 or 8 less; with many colors there is no difference. Where they come from is open. They are let go with their lines: 7500 frames of scrolling left as much memory with them as without. With many colors a letter takes 32% fewer instructions and 46% less energy with them, and a scroll by a line 25% and 35% less, although its time was not always shorter: 8.2 ms with them and 7.9 without when it was measured once more.
+
+- **At rest only the cursor blinks.** The memory grows then by a second image of the window, which the engine lets go when nothing is drawn, and by what Dart has not collected yet. With 50 changes of the cursor in a second in place of 2, it stayed between 120 and 129 MB over three and a half minutes, so nothing is kept. The cursor of this measurement stood for the one that comes with the next group.
 
 ### The lines of the view
 

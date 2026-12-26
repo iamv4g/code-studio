@@ -1,7 +1,11 @@
 @TestOn('vm')
 library;
 
+import 'dart:ui';
+
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 
@@ -26,7 +30,40 @@ void main() {
         ),
       );
 
+  int contentLeft() =>
+      editor.configuration.options.get(.layoutInfo).contentLeft;
+
   group('EditorView', () {
+    test('draws the text beside the margin, on its background', () async {
+      create('x');
+      final picture = await editor.draw();
+      final Rgba(:r, :g, :b) = editor.context.theme
+          .getColor(kEditorBackground)!
+          .rgba;
+      final background = Color.fromRGBO(r, g, b, 1);
+      expect(picture.colorAt(0, 100), background);
+      expect(picture.colorAt(399, 239), background);
+      final columns = [
+        for (var x = 0; x < 380; x++)
+          if ([for (var y = 0; y < 24; y++) picture.colorAt(x, y)]
+              .any((color) => color != background))
+            x,
+      ];
+      expect(columns.first, greaterThanOrEqualTo(contentLeft()));
+      expect(columns.last, lessThan(contentLeft() + 12));
+    });
+
+    test('draws nothing of the text over the margin', () async {
+      create('x' * 100);
+      editor.view.render();
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 100);
+      final picture = await editor.draw();
+      final background = picture.colorAt(0, 100);
+      for (var x = 0; x < contentLeft(); x++) {
+        expect(picture.colorAt(x, 12), background);
+      }
+    });
+
     test('asks for a picture only when something changes', () {
       create('a\nb');
       var count = 0;
@@ -37,9 +74,38 @@ void main() {
       editor.model.applyEdits([
         const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'x'),
       ]);
+      expect(count, greaterThan(0));
+      editor.view.render();
+
+      // A cursor that moves concerns no part yet.
+      count = 0;
+      editor.viewModel.setSelections('test', const [Selection(2, 1, 2, 1)]);
       expect(count, 0);
       editor.changeTheme(.light);
       expect(count, 1);
+    });
+
+    test('is laid out anew when its font comes late', () async {
+      create('abc', options: EditorOptions(fontFamily: 'Later'));
+      final before = editor.view.getLineWidth(1)!;
+      expect(before, isNot(closeTo(36, 1e-3)));
+      final squares = await editor.draw();
+      var count = 0;
+      editor.view.onNeedsRender = () => count++;
+
+      await loadTestFont('Later');
+      await Future<void>.delayed(Duration.zero);
+      expect(count, greaterThan(0));
+      expect(editor.view.getLineWidth(1), closeTo(36, 1e-3));
+      final letters = await editor.draw();
+      create('abc');
+      final expected = await editor.draw();
+      bool isSame(TestPicture a, TestPicture b) => [
+        for (var x = 0; x < 380; x++)
+          for (var y = 0; y < 24; y++) a.colorAt(x, y) == b.colorAt(x, y),
+      ].every((it) => it);
+      expect(isSame(letters, expected), isTrue);
+      expect(isSame(squares, expected), isFalse);
     });
 
     test('goes on to show the same lines when they are wrapped', () {
@@ -102,6 +168,19 @@ void main() {
       expect(editor.isWaitingForFrame, isTrue);
     });
 
+    test('scrolls to a place in one picture', () {
+      create(List.filled(200, 'x' * 100).join('\n'));
+      editor.view.render();
+      var paints = 0;
+      editor.view.scrollLayer.addListener(() => paints++);
+      editor.viewModel.revealRange('keyboard', const Range(150, 90, 150, 90));
+      editor.view.render();
+      expect(editor.layout.currentScrollTop, greaterThan(140 * 24 - 240));
+      expect(editor.layout.currentScrollLeft, greaterThan(500));
+      expect(editor.view.scrollbar.shouldRender, isFalse);
+      expect(paints, greaterThan(0));
+    });
+
     test('does not go on for ever when each picture changes something', () {
       create(List.filled(200, 'x').join('\n'));
       editor.view.render();
@@ -118,12 +197,73 @@ void main() {
       expect((paints, count), (3, 0));
     });
 
+    test('draws the text as high as its lines are', () async {
+      create('x');
+      final picture = await editor.draw();
+      final background = picture.colorAt(0, 100);
+      final left = contentLeft();
+      final rows = [
+        for (var y = 0; y < 24; y++)
+          if ([for (var x = left; x < left + 12; x++) picture.colorAt(x, y)]
+              .any((color) => color != background))
+            y,
+      ];
+      final alone = TestEditor('x', hasOnlyLines: true);
+      addTearDown(alone.dispose);
+      final ink = (await alone.draw()).inkIn(const .fromLTWH(0, 0, 12, 24))!;
+      expect((rows.first, rows.last + 1), (ink.top, ink.bottom));
+    });
+
     test('takes the colors of another theme', () async {
       create('');
       final dark = (await editor.draw()).colorAt(200, 100);
       editor.changeTheme(.light);
       final light = (await editor.draw()).colorAt(200, 100);
       expect(light.computeLuminance(), greaterThan(dark.computeLuminance()));
+    });
+
+    test('leaves a frame to the one that is being prepared', () {
+      final inner = <bool>[];
+      editor = TestEditor(
+        'abc',
+        styleOfDecoration: (_) {
+          inner.add(editor.view.render());
+          return null;
+        },
+      );
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(1, 1, 1, 3),
+          options: ModelDecorationOptions(
+            description: 'test',
+            inlineClassName: 'other',
+          ),
+        ),
+      ]);
+      expect(editor.view.render(), isFalse);
+      expect(inner, [false]);
+      expect(editor.view.needsRender, isFalse);
+    });
+
+    test('knows where a place of the text is', () {
+      create('abc\n${'x' * 80}', options: EditorOptions(wordWrap: .on));
+      expect(editor.view.getOffsetForColumn(const Position(1, 3)), 24);
+      // At once, also after a change.
+      editor.model.applyEdits([
+        const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'yy'),
+      ]);
+      expect(editor.view.getOffsetForColumn(const Position(1, 5)), 48);
+      expect(editor.view.getLineWidth(1), 60);
+      // The last part of a wrapped line.
+      final width = editor.view.getLineWidth(2)!;
+      expect(width, lessThan(80 * 12));
+      expect(width, greaterThan(0));
+    });
+
+    test('knows nothing of a place that is not in view', () {
+      create(List.filled(100, 'x').join('\n'));
+      expect(editor.view.getOffsetForColumn(const Position(90, 1)), isNull);
+      expect(editor.view.getLineWidth(90), isNull);
     });
   });
 }

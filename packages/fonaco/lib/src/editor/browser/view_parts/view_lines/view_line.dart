@@ -1,0 +1,97 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:donaco/view.dart';
+
+import 'line_text.dart';
+
+/// A line that the view shows.
+class ViewLine() implements IVisibleLine {
+  bool _isInvalid = true;
+  RenderLineInput? _input;
+  LineTypesetter? _typesetter;
+  LineText? _text;
+
+  /// Whether the line has to be compared with what is drawn of it.
+  bool get isInvalid => _isInvalid;
+
+  bool get isRtl => _input?.textDirection == .rtl;
+
+  /// Whether the line looks different when the selection changes.
+  bool get showsSelection => _input?.renderWhitespace == .selection;
+
+  /// Without a layout of its own the width of a line is 0.
+  double get width => _text?.width ?? 0;
+
+  bool get isWidthKnown => _text?.isWidthKnown ?? true;
+
+  @override
+  void invalidate() => _isInvalid = true;
+
+  /// Takes over what the line looks like now. It is made anew only when that is
+  /// something else than before.
+  void update(
+    RenderLineInput input,
+    LineTypesetter typesetter, {
+    required bool hasOtherFonts,
+  }) {
+    if (_input != input || _typesetter != typesetter) {
+      // If this fails, the line stays invalid and shows nothing: what it showed
+      // may be another text by now.
+      _text?.dispose();
+      _text = null;
+      _input = null;
+      _text = typesetter.typeset(input, hasOtherFonts: hasOtherFonts);
+      _input = input;
+      _typesetter = typesetter;
+    }
+    _isInvalid = false;
+  }
+
+  /// The start of the text in a box of the width [boxWidth]. A line from right
+  /// to left is at its right side.
+  double leftIn(double boxWidth) => switch (_input) {
+    RenderLineInput(textDirection: .rtl, :final verticalScrollbarSize) =>
+      boxWidth - verticalScrollbarSize - width,
+    _ => 0,
+  };
+
+  /// The places of the characters from [startColumn] to [endColumn], counted
+  /// from the start of the text.
+  ({List<HorizontalExtent> extents, bool isOutside})? getExtents(
+    int startColumn,
+    int endColumn,
+  ) {
+    final (input, text) = (_input, _text);
+    if (input == null || text == null) {
+      return null;
+    }
+    final last = input.lineContent.length + 1;
+    final start = startColumn.clamp(1, last);
+    var end = endColumn.clamp(1, last);
+    if (input.stopRenderingLineAfter case final limit when limit != -1) {
+      if (start > limit + 1) {
+        return (extents: [(left: width, width: 0)], isOutside: true);
+      }
+      end = math.min(end, limit + 1);
+    }
+    return (extents: text.getExtents(start, end), isOutside: false);
+  }
+
+  /// See [LineText.paint].
+  void paint(
+    Canvas canvas,
+    Offset origin, {
+    required double from,
+    required double to,
+  }) => _text
+    ?..paint(canvas, origin, from: from, to: to)
+    ..release(from: from, to: to);
+
+  @override
+  void dispose() {
+    _text?.dispose();
+    _text = null;
+    _input = null;
+  }
+}

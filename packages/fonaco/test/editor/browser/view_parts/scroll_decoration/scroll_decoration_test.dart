@@ -24,6 +24,7 @@ void main() {
     editor = TestEditor(
       List.filled(100, '').join('\n'),
       options: EditorOptions(minimap: minimap),
+      hasOnlyLines: true,
     );
     shadow = ScrollDecoration(editor.context)..onDidRender();
   }
