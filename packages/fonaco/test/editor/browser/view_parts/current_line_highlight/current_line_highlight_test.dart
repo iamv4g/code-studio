@@ -32,8 +32,14 @@ void main() {
       'editor.inactiveLineHighlightBackground': '#00ff00',
       'editor.lineHighlightBorder': '#ff0000',
     },
+    double pixelRatio = 2,
   }) {
-    editor = TestEditor(text, options: options, hasOnlyLines: true);
+    editor = TestEditor(
+      text,
+      options: options,
+      pixelRatio: pixelRatio,
+      hasOnlyLines: true,
+    );
     highlight = CurrentLineHighlight(editor.context);
     editor.context.theme.value = DefaultColorTheme(colorRegistry, type, colors);
     final (ownHighlight, ownEditor) = (highlight, editor);
@@ -362,6 +368,179 @@ void main() {
       expect(hasChanged(), isTrue);
       editor.changeTheme(.light);
       expect(hasChanged(), isTrue);
+    });
+  });
+
+  group('CurrentLineMarginHighlight', () {
+    late CurrentLineMarginHighlight margin;
+    void createInMargin(
+      String text, {
+      RenderLineHighlight shown = .all,
+      EditorColorScheme type = .dark,
+      Map<String, String> colors = const {
+        'editor.inactiveLineHighlightBackground': '#00ff00',
+        'editor.lineHighlightBorder': '#ff0000',
+      },
+      double pixelRatio = 2,
+    }) {
+      create(
+        text,
+        options: EditorOptions(renderLineHighlight: shown),
+        type: type,
+        colors: colors,
+        pixelRatio: pixelRatio,
+      );
+      final own = margin = CurrentLineMarginHighlight(editor.context);
+      addTearDown(own.dispose);
+    }
+
+    Future<TestPicture> drawMargin({double scale = 1}) {
+      editor.prepare();
+      editor.prepareParts([margin]);
+      return editor.drawPart(margin, scale: scale);
+    }
+
+    int right() => editor.configuration.options.get(.layoutInfo).contentLeft;
+
+    /// The colors at the start, in the middle and at the end of a row.
+    Future<List<Color>> row(int y) async {
+      final picture = await drawMargin();
+      return [
+        for (final x in [0, 1, 2, right() ~/ 2, right() - 1, right()])
+          picture.colorAt(x, y),
+      ];
+    }
+
+    test('has no border at the text, where the line goes on', () async {
+      createInMargin('a\nb');
+      expect(await row(12), [
+        ...[_kBorder, _kBorder, _kInactive, _kInactive, _kInactive, _kNothing],
+      ]);
+      for (final y in const [0, 1, 22, 23]) {
+        expect(await row(y), [for (var i = 0; i < 5; i++) _kBorder, _kNothing]);
+      }
+      expect(await row(24), List.filled(6, _kNothing));
+    });
+
+    test('has a border around it when it is only there', () async {
+      createInMargin('a', shown: .gutter);
+      expect(await row(12), [
+        ...[_kBorder, _kBorder, _kInactive, _kInactive, _kBorder, _kNothing],
+      ]);
+      // Behind the text there is nothing while something is selected.
+      createInMargin('ab');
+      select(const [Selection(1, 1, 1, 2)]);
+      expect((await row(12))[4], _kBorder);
+      select(const [Selection(1, 1, 1, 1)]);
+      expect((await row(12))[4], _kInactive);
+      expect(margin.hasChanged, isTrue);
+    });
+
+    test('is there with two of the settings', () async {
+      for (final (shown, color) in const [
+        (RenderLineHighlight.none, _kNothing),
+        (RenderLineHighlight.line, _kNothing),
+        (RenderLineHighlight.gutter, _kInactive),
+        (RenderLineHighlight.all, _kInactive),
+      ]) {
+        createInMargin('a', shown: shown);
+        expect((await row(12))[3], color, reason: '$shown');
+      }
+      // Without a line in the margin its border is no matter.
+      createInMargin('ab', shown: .line);
+      await drawMargin();
+      select(const [Selection(1, 1, 1, 2)]);
+      await drawMargin();
+      expect(margin.hasChanged, isFalse);
+    });
+
+    test('has no border with the focus if the line has a color', () async {
+      const colors = {
+        'editor.lineHighlightBackground': '#0000ff',
+        'editor.inactiveLineHighlightBackground': '#00ff00',
+        'editor.lineHighlightBorder': '#ff0000',
+      };
+      createInMargin('a', colors: colors);
+      expect((await row(12)).take(3), [_kBorder, _kBorder, _kInactive]);
+      editor.viewModel.hasFocus = true;
+      expect((await row(12)).take(3), [_kActive, _kActive, _kActive]);
+      createInMargin(
+        'a',
+        colors: const {'editor.lineHighlightBorder': '#ff0000'},
+      );
+      editor.viewModel.hasFocus = true;
+      expect((await row(12)).take(3), [_kBorder, _kBorder, _kNothing]);
+    });
+
+    test('is only there with the focus if the user wants that', () async {
+      createInMargin('a');
+      editor.configuration.updateOptions(
+        EditorOptions(renderLineHighlightOnlyWhenFocus: true),
+      );
+      expect((await row(12))[3], _kNothing);
+      editor.viewModel.hasFocus = true;
+      expect((await row(12)).first, _kBorder);
+    });
+
+    test('has a border that shines through as one', () async {
+      createInMargin(
+        'a',
+        shown: .gutter,
+        colors: const {'editor.lineHighlightBorder': '#ff000080'},
+      );
+      for (final (part, left) in [(margin, 0), (highlight, right())]) {
+        editor.configuration.updateOptions(
+          EditorOptions(renderLineHighlight: part == margin ? .gutter : .line),
+        );
+        editor
+          ..prepare()
+          ..prepareParts([part]);
+        final picture = await editor.drawPart(part);
+        final side = picture.colorAt(left, 12);
+        expect(side.a, closeTo(0.5, 0.01));
+        expect(picture.colorAt(left, 0), side);
+        expect(picture.colorAt(left + 30, 0), side);
+        expect(picture.colorAt(left + 1, 23), side);
+      }
+    });
+
+    test('does not go to the side with the text', () async {
+      createInMargin('x' * 100);
+      final before = await row(12);
+      margin.onDidRender();
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 50);
+      expect(margin.shouldRender, isFalse);
+      editor.layout.maxLineWidth = 5000;
+      expect(margin.shouldRender, isFalse);
+      expect(await row(12), before);
+    });
+
+    test('has sharp borders on each screen', () async {
+      for (final pixelRatio in const [1.0, 1.25, 1.5, 1.75, 2.0]) {
+        for (final type in const <EditorColorScheme>[
+          .dark,
+          .highContrastDark,
+        ]) {
+          createInMargin('a', shown: .all, type: type, pixelRatio: pixelRatio);
+          final width = ((type == .dark ? 2 : 1) * pixelRatio).floor();
+          for (final (part, x) in [(margin, 40), (highlight, 300)]) {
+            editor
+              ..prepare()
+              ..prepareParts([part]);
+            final picture = await editor.drawPart(part, scale: pixelRatio);
+            final column = [
+              for (var y = 0; y < picture.height; y++)
+                picture.colorAt((x * pixelRatio).round(), y),
+            ];
+            final end = column.indexOf(_kNothing);
+            expect(end, (24 * pixelRatio).round());
+            expect(column.sublist(0, end), [
+              for (var i = 0; i < end; i++)
+                i < width || i >= end - width ? _kBorder : _kInactive,
+            ], reason: '$pixelRatio $type');
+          }
+        }
+      }
     });
   });
 }
