@@ -199,8 +199,18 @@ class _TrackpadRecognizer({super.debugOwner})
         : VelocityTracker.withKind(event.kind);
   }
 
-  _TrackpadUse? _useOf(PointerPanZoomUpdateEvent event) {
-    final PointerPanZoomUpdateEvent(:pan, :localPanDelta, :scale) = event;
+  /// The way that counts for the text.
+  Offset get _countedWay {
+    if (defaultTargetPlatform != .windows) {
+      return _way;
+    }
+    // Chromium counts whole pixels there. A sum can be a little too small.
+    double cut(double value) => (value + value.sign * 1e-6).truncateToDouble();
+    return Offset(cut(_way.dx), cut(_way.dy));
+  }
+
+  _TrackpadUse? _useOf(PointerPanZoomUpdateEvent event, Offset movement) {
+    final PointerPanZoomUpdateEvent(:pan, :scale) = event;
     if (pan == Offset.zero && scale == 1) {
       return null;
     }
@@ -217,10 +227,10 @@ class _TrackpadRecognizer({super.debugOwner})
     // Slow fingers belong to the editor too, although each of their movements may be
     // too small to scroll.
     final isTooLittle =
-        view.wheel.isTooLittle(_way) && view.wheel.isTooLittle(localPanDelta);
+        view.wheel.isTooLittle(_countedWay) && view.wheel.isTooLittle(movement);
     return !isTooLittle &&
             view.wheel.accepts(
-              -localPanDelta,
+              -movement,
               turnsSideways: _turnsSideways,
               isFast: EditorViewport._isAltPressed,
             )
@@ -241,10 +251,14 @@ class _TrackpadRecognizer({super.debugOwner})
         :final timeStamp,
       ):
         _velocity?.addPosition(timeStamp, localPan);
+        final before = _countedWay;
         _way += localPanDelta;
+        final movement = defaultTargetPlatform == .windows
+            ? _countedWay - before
+            : localPanDelta;
         if (_use == null) {
-          _use = _useOf(event);
-          if (_use == null && view.wheel.isTooLittle(localPanDelta)) {
+          _use = _useOf(event, movement);
+          if (_use == null && view.wheel.isTooLittle(movement)) {
             // They have only turned, or pinched for nothing, or hardly moved, and may
             // still scroll.
             return;
@@ -255,10 +269,10 @@ class _TrackpadRecognizer({super.debugOwner})
           case null:
             stopTrackingPointer(event.pointer);
           case .scroll:
-            if (localPanDelta != Offset.zero) {
+            if (movement != Offset.zero) {
               view.wheel.moveBy(
                 // The text follows the fingers.
-                -localPanDelta,
+                -movement,
                 turnsSideways: _turnsSideways,
                 isFast: EditorViewport._isAltPressed,
               );

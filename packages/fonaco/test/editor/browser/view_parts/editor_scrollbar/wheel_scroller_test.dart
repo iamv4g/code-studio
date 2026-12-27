@@ -117,6 +117,13 @@ void main() {
       expect(place(), (0, 1000));
     });
 
+    test('counts 120 pixels on Windows for a notch', () {
+      debugDefaultTargetPlatformOverride = .windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      create().moveBy(const Offset(0, 20 * 120));
+      expect(place(), (0, 1000));
+    });
+
     test('says what is too little to scroll', () {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final wheel = create();

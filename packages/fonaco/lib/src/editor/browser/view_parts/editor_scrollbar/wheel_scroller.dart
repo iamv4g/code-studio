@@ -11,8 +11,11 @@ const _kPixelsPerNotch = 40.0;
 
 /// How many pixels Flutter tells of two fingers on a trackpad for a notch of the
 /// wheel.
-double get pixelsPerTrackpadNotch =>
-    defaultTargetPlatform == .linux ? 53 : _kPixelsPerNotch;
+double get pixelsPerTrackpadNotch => switch (defaultTargetPlatform) {
+  .linux => 53,
+  .windows => 120,
+  _ => _kPixelsPerNotch,
+};
 
 /// Below this speed, in pixels per second, a movement does not go on.
 const _kMinimumSpeed = 50.0;
