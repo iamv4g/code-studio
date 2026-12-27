@@ -38,7 +38,6 @@ class WheelZoom(
   /// Where the zoom stood when the gesture began, and how far it has gone since. It
   /// is null if the gesture does not zoom.
   ({double startLevel, double notches})? _gesture;
-  late double _scale;
 
   void dispose() => stop();
 
@@ -90,7 +89,6 @@ class WheelZoom(
   /// whether the whole gesture zooms, which is returned.
   bool begin(WheelKeys keys) {
     final zooms = _isOn && _areForZoom(keys);
-    _scale = 1;
     _gesture = zooms ? (startLevel: _level, notches: 0) : null;
     return zooms;
   }
@@ -112,12 +110,11 @@ class WheelZoom(
     }
   }
 
-  /// The two fingers are now [scale] times as far apart as at the start. Each
-  /// movement zooms by one level, however far it goes.
+  /// The two fingers are now [scale] times as far apart as at the start, and the
+  /// text becomes as much larger. Each level is a tenth of its size at level 0.
   void pinchTo(double scale) {
-    if (_gesture != null && scale != _scale) {
-      _zoomSoon(_level + (scale - _scale).sign);
-      _scale = scale;
+    if (_gesture case (:final startLevel, notches: _)?) {
+      _zoomSoon((startLevel + 10) * scale - 10);
     }
   }
 

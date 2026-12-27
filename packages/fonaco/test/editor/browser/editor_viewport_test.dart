@@ -449,11 +449,13 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
       });
 
-      testWidgets('with a pinch, by a level for each movement', (tester) async {
+      testWidgets('with a pinch, as far as the fingers go apart', (
+        tester,
+      ) async {
         await showInPage(tester);
         final center = tester.getCenter(viewport);
         final gesture = await tester.createGesture(kind: .trackpad);
-        for (final (scale, size) in [(1.5, 24.0), (0.5, 20.0)]) {
+        for (final (scale, size) in [(1.5, 30.0), (0.5, 15.0)]) {
           await gesture.panZoomStart(center);
           await gesture.panZoomUpdate(
             center,
@@ -495,7 +497,7 @@ void main() {
             scale: scale,
           );
           editor.nextFrame();
-          expect(fontSize(), closeTo(zooms ? 22 : 20, 1e-9), reason: '$pan');
+          expect(fontSize(), closeTo(zooms ? 24 : 20, 1e-9), reason: '$pan');
           // The fingers come back to where they were.
           await gesture.panZoomUpdate(center, pan: Offset(0, pan));
           await gesture.panZoomEnd();
@@ -519,7 +521,7 @@ void main() {
         await gesture.panZoomEnd();
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         editor.nextFrame();
-        expect(fontSize(), closeTo(22, 1e-9));
+        expect(fontSize(), closeTo(30, 1e-9));
         await tester.pump(const Duration(seconds: 2));
       });
 
@@ -597,7 +599,7 @@ void main() {
         await gesture.panZoomEnd();
         debugDefaultTargetPlatformOverride = null;
         editor.nextFrame();
-        expect(fontSize(), closeTo(24, 1e-9));
+        expect(fontSize(), closeTo(30, 1e-9));
         expect((top(), editor.layout.currentScrollLeft), (0, 0));
         await tester.pump(const Duration(seconds: 2));
       });
@@ -699,7 +701,7 @@ void main() {
           ..begin((alt: false, ctrl: true, meta: false, shift: false))
           ..pinchTo(1.2);
         second.nextFrame();
-        expect(editorZoom.level, 1);
+        expect(editorZoom.level, closeTo(2, 1e-9));
         await tester.pumpWidget(
           Directionality(
             textDirection: .ltr,
@@ -729,14 +731,14 @@ void main() {
         await gesture.panZoomUpdate(center, pan: const Offset(0, -80));
         await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 9));
         second.nextFrame();
-        expect(editorZoom.level, 1);
+        expect(editorZoom.level, closeTo(2, 1e-9));
         expect(second.view.wheel.isGoingOn, isFalse);
         // The next gesture is one for it.
         await gesture.panZoomStart(center);
         await pinch(1.5);
         await gesture.panZoomEnd();
         second.nextFrame();
-        expect(editorZoom.level, 2);
+        expect(editorZoom.level, closeTo(8, 1e-9));
         await tester.pump(const Duration(seconds: 2));
       });
 

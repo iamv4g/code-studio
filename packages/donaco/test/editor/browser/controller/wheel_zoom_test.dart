@@ -144,25 +144,19 @@ void main() {
     });
   });
 
-  test('each movement of a pinch zooms by one level', () {
-    withZoom((zoom, _) {
+  test('a pinch makes the text as much larger as the fingers go apart', () {
+    withZoom((zoom, editor) {
       editorZoom.level = 2;
+      final before = editorZoom.factor;
       zoom
         ..begin(kCtrl)
-        ..pinchTo(1.1)
         ..pinchTo(1.1)
         ..pinchTo(1.5);
       nextFrame();
-      expect(editorZoom.level, 4);
-      zoom.pinchTo(1.4);
+      expect(editorZoom.factor, closeTo(before * 1.5, 1e-9));
+      zoom.pinchTo(1);
       nextFrame();
-      expect(editorZoom.level, 3);
-      // The next one begins anew.
-      zoom
-        ..begin(kCtrl)
-        ..pinchTo(1.1);
-      nextFrame();
-      expect(editorZoom.level, 4);
+      expect(editorZoom.factor, closeTo(before, 1e-9));
     });
   });
 
