@@ -1024,6 +1024,27 @@ void main() {
       expect(editor.layout.scrollWidth, fromRight);
     });
 
+    test('forgets with the next reveal what was scrolled past the end', () {
+      editor = TestEditor('x' * 100, hasOnlyLines: true)..prepare();
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 9999);
+      final end = editor.layout.currentScrollLeft;
+      expect(end, inExclusiveRange(0, 9999));
+      editor.lines.handleEvents([
+        const ViewRevealRangeRequestEvent(
+          Range(1, 1, 1, 1),
+          source: 'api',
+          isMinimal: false,
+          verticalType: .simple,
+          revealsHorizontally: false,
+          scrollType: .immediate,
+        ),
+      ]);
+      replace(const Range(1, 1, 1, 1), 'x' * 100);
+      editor.prepare();
+      expect(editor.layout.scrollWidth, greaterThan(200 * 12));
+      expect(editor.layout.currentScrollLeft, end);
+    });
+
     test('scrolls sideways also in the first and the last line in view', () {
       editor = TestEditor(
         _numbered(100, (_) => 'x' * 200),

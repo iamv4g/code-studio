@@ -204,6 +204,7 @@ class MouseTargetScenario extends Scenario {
           isInMargin ? 'zoneInMargin' : 'zone',
         TextTarget() => 'text',
         EmptyTarget() => 'empty',
+        OutsideTarget() => throw StateError('$target'),
         ScrollbarTarget() => 'scrollbar',
       },
       target.mouseColumn,

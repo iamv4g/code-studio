@@ -283,6 +283,20 @@ void main() {
       }
     });
 
+    test('ends a drag that scrolls', () {
+      create(List.filled(200, 'x').join('\n'));
+      editor.view.render();
+      final mouse = editor.view.mouse!
+        ..onMouseDown(const MouseInput(x: 200, y: 50, button: .left))
+        ..onMouseMove(const MouseInput(x: 200, y: 300, button: .left));
+      editor.nextFrame();
+      expect(editor.isWaitingForFrame, isTrue);
+      editor.view.dispose();
+      isDisposed = true;
+      expect(mouse.isActive, isFalse);
+      expect(editor.isWaitingForFrame, isFalse);
+    });
+
     test('asks for no frame before it is shown', () {
       editor = TestEditor(List.filled(200, 'x').join('\n'), isShown: false);
       expect(editor.view.isShown, isFalse);

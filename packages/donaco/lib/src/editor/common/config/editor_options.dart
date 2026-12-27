@@ -1018,6 +1018,10 @@ enum EditorOption<T> {
   /// Whether the middle button pastes what is selected, as usual on Linux. The
   /// other systems have no such clipboard.
   selectionClipboard<bool>(_BoolOption(true)),
+
+  /// Whether a click on the number of a line selects the line.
+  selectOnLineNumbers<bool>(_BoolOption(true)),
+
   overtypeOnPaste<bool>(_BoolOption(true)),
   padding<EditorPadding>(
     _ObjectOption(
@@ -1743,6 +1747,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? doubleClickSelectsBlock,
     bool? scrollOnMiddleClick,
     bool? selectionClipboard,
+    bool? selectOnLineNumbers,
     bool? overtypeOnPaste,
     EditorPadding? padding,
     EditorQuickSuggestionsOptions? quickSuggestions,
@@ -1832,6 +1837,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .doubleClickSelectsBlock: ?doubleClickSelectsBlock,
          .scrollOnMiddleClick: ?scrollOnMiddleClick,
          .selectionClipboard: ?selectionClipboard,
+         .selectOnLineNumbers: ?selectOnLineNumbers,
          .overtypeOnPaste: ?overtypeOnPaste,
          .padding: ?padding,
          .quickSuggestions: ?quickSuggestions,

@@ -92,6 +92,11 @@ Future<void> main(List<String> arguments) async {
     for (final file in [upstream, port])
       [for (final line in file.readAsLinesSync()) jsonDecode(line) as _Json],
   ];
+  // How often the mouse was exactly between two places, and a hair decided.
+  final besides = actual.fold(
+    0,
+    (sum, it) => sum + (it.remove('besides')! as int),
+  );
   if (random < 1 || expected.length != count || actual.length != count) {
     stderr.writeln('${expected.length} and ${actual.length} of $count answers');
     exit(2);
@@ -109,7 +114,8 @@ Future<void> main(List<String> arguments) async {
   }
   stdout.writeln(
     'view: $random inputs of seed $seed, $withKeys with keys and '
-    '${knownViewInputs.length} known ones compared, ${differences.length} differ',
+    '${knownViewInputs.length} known ones compared, ${differences.length} differ'
+    '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',
   );
   if (differences.isNotEmpty) exit(1);
 }

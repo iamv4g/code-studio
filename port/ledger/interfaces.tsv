@@ -101,6 +101,10 @@ src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitte
 src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
 src/vs/editor/browser/controller/mouseTarget.ts	OffsetColumn	omitted		A column and its place while one is chosen, in one function. A record without a name.
 src/vs/editor/browser/controller/mouseTarget.ts	ResolvedHitTestRequest	omitted		A request that has an element of the page. There are none here, see port/notes/view.md.
+src/vs/editor/browser/controller/mouseHandler.ts	IPointerHandlerHelper	omitted		The elements of the page and what the view tells about them. MouseHandler gets functions, and MouseTargetFinder has IPaintedText.
+src/vs/editor/browser/controller/mouseHandler.ts	IViewLineHitTestProvider	omitted		Lets the GPU renderer find a character without the page. IPaintedText always does, see port/notes/view.md.
+src/vs/editor/browser/editorDom.ts	ClassNameReference	omitted		A class name that belongs to a rule of CSS made by a program. Comes with DynamicCssRules, which is not ported yet.
+src/vs/editor/browser/editorDom.ts	CssProperties	omitted		The properties of such a rule.
 src/vs/editor/browser/view/renderingContext.ts	ILinesVisibleRangesRequest	omitted		Lets a GPU renderer measure several ranges in one call. The GPU renderers are skipped, and linesVisibleRangesForRange is called for each range.
 src/vs/editor/browser/view/renderingContext.ts	IViewLines	merged	ViewLines	Only ViewLines implements it when the GPU renderers are skipped (port/notes/view.md).
 src/vs/editor/browser/view/viewController.ts	ICommandDelegate	contract	ICommandDelegate	The editor will implement it, and the text input call it.

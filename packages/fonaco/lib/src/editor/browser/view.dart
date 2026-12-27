@@ -80,6 +80,9 @@ class EditorView(
   IColorTheme theme,
   ViewModel viewModel, {
 
+  /// Carries out what the mouse does. Without it nothing can be selected.
+  ICommandEditor? editor,
+
   /// The look of the classes of decorations, in the text and in the numbers of
   /// the lines.
   final PartStyle? Function(String className)? _styleOfDecoration,
@@ -101,6 +104,9 @@ class EditorView(
 
   late final EditorScrollbar scrollbar;
   late final WheelScroller wheel;
+
+  /// Selects with the mouse.
+  late final MouseHandler? mouse;
 
   // The parts of each layer from the back to the front. The indent guides come
   // between the selections and the decorations, the signs for white space and for
@@ -171,6 +177,7 @@ class EditorView(
     _cursors.isShown = value;
     if (!value) {
       wheel.stop();
+      mouse?.stop();
     }
   }
 
@@ -210,6 +217,16 @@ class EditorView(
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
       now: _now,
     );
+    mouse = editor == null
+        ? null
+        : MouseHandler(
+            _context,
+            ViewController(editor),
+            targets: _targets,
+            getTargetAt: (x, y) => getTargetAt(Offset(x, y)),
+            scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
+            now: _now,
+          );
     _context.addEventHandler(_renderRequest);
     PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
   }
@@ -219,6 +236,7 @@ class EditorView(
     onNeedsRender = null;
     PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
     wheel.dispose();
+    mouse?.dispose();
     _context
       ..removeEventHandler(this)
       ..removeEventHandler(_renderRequest);
@@ -480,6 +498,9 @@ class EditorView(
     _context,
     _PaintedText(_lines, _cursors),
   );
+
+  EditorLayoutInfo get layoutInfo =>
+      _context.configuration.options.get(.layoutInfo);
 
   /// What is at a place of the editor, in lines and columns of the view.
   MouseTarget getTargetAt(Offset place) {

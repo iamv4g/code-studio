@@ -441,11 +441,11 @@ class ViewLines(
     if (desiredTop == null) {
       return false;
     }
-    final ScrollState(:scrollTop) = _layout.validateScrollPosition(
+    // Both directions, so that what was scrolled past the end is forgotten.
+    var ScrollState(:scrollLeft, :scrollTop) = _layout.validateScrollPosition(
       scrollTop: desiredTop,
     );
     final currentTop = _layout.currentScrollTop;
-    double? scrollLeft;
     _horizontalReveal = null;
     if (event.revealsHorizontally) {
       final ranges = switch (event) {

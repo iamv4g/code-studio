@@ -46,10 +46,10 @@ void main() {
     final answers = [
       for (final (i, line) in File(inputs!).readAsLinesSync().indexed)
         jsonEncode(
-          await _answer(
+          await _answerLike(
+            jsonDecode(expected[i]) as _Json,
             tester,
             jsonDecode(line) as _Json,
-            jsonDecode(expected[i]) as _Json,
           ),
         ),
     ];
@@ -67,7 +67,98 @@ CharWidthReader _readWidths(double fullWidth) =>
         requests[i].text == '\uff4d' ? fullWidth + font.letterSpacing : width,
     ];
 
-Future<_Json> _answer(WidgetTester tester, _Json input, _Json upstream) async {
+/// Where the mouse is taken a hair beside its place, by the [_inexactness]: only where
+/// the text has another place to the left of it than to the right.
+class _Besides([final List<double> _chosen = const []]) {
+  /// How many steps the mouse has done.
+  int stepCount = 0;
+
+  /// The steps at such a place, in their order.
+  final List<int> asked = [];
+
+  /// How often the answer of VS Code was that of a hair beside.
+  int count = 0;
+
+  /// By how much for each pixel in front of the mouse.
+  double next() {
+    final beside = _chosen.elementAtOrNull(asked.length) ?? 0;
+    asked.add(stepCount);
+    if (beside != 0) {
+      count++;
+    }
+    return beside;
+  }
+}
+
+/// The first step of the mouse after which something else is selected or painted
+/// than in VS Code, counted through all of them, or null.
+int? _findStepThatDiffers(_Json upstream, _Json answer) {
+  bool isEqual(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
+  final [expected, actual] = [
+    for (final it in [upstream, answer])
+      (it['results']! as List<Object?>).cast<_Json>(),
+  ];
+  var count = 0;
+  for (final (i, result) in expected.indexed) {
+    if (result['mouse'] case final List<Object?> steps) {
+      final others = actual[i]['mouse']! as List<Object?>;
+      for (final (j, step) in steps.indexed) {
+        if (!isEqual(step, others[j])) {
+          return count + j;
+        }
+      }
+      count += steps.length;
+      // Both sides of an injected text are one place in the text, but not here.
+      if (!isEqual(result['backgrounds'], actual[i]['backgrounds'])) {
+        return count - 1;
+      }
+    }
+  }
+  return null;
+}
+
+/// The answer to [input]. What the mouse does exactly in the middle of a character
+/// cannot be asked again as in [_targetLike], for it changes the editor. So all is
+/// done again, with the last such step that can be the cause a hair to the left and
+/// then to the right. What agrees with VS Code before it stays as it is.
+Future<_Json> _answerLike(
+  _Json upstream,
+  WidgetTester tester,
+  _Json input,
+) async {
+  _Json? first;
+  var chosen = <double>[];
+  for (var tries = 0; tries < 64; tries++) {
+    final besides = _Besides(chosen);
+    final answer = await _answer(tester, input, upstream, besides);
+    first ??= answer;
+    final step = _inexactness == 0
+        ? null
+        : _findStepThatDiffers(upstream, answer);
+    if (step == null) {
+      return answer;
+    }
+    chosen = [
+      for (final (i, asked) in besides.asked.indexed)
+        if (asked <= step) chosen.elementAtOrNull(i) ?? 0,
+    ];
+    while (chosen.isNotEmpty && chosen.last > 0) {
+      chosen.removeLast();
+    }
+    if (chosen.isEmpty) {
+      return first;
+    }
+    chosen.last = chosen.last == 0 ? -_inexactness : _inexactness;
+  }
+  return first!;
+}
+
+Future<_Json> _answer(
+  WidgetTester tester,
+  _Json input,
+  _Json upstream,
+  _Besides besides,
+) async {
   final fullWidth = (upstream['fullWidth']! as num).toDouble();
   final expected = upstream['results']! as List<Object?>;
   final looks = {
@@ -127,19 +218,10 @@ Future<_Json> _answer(WidgetTester tester, _Json input, _Json upstream) async {
 
   Future<void> nextFrame() async {
     editor.nextFrame();
-    editor.view.render();
-    if (layout.getLinesViewportData()
-        case PartialViewLinesViewportData(
-          :final startLineNumber,
-          :final endLineNumber,
-        )
-        when _areLong(editor, startLineNumber, endLineNumber)) {
-      // The width of such lines is known later.
-      await tester.pump(const Duration(milliseconds: 200));
-      editor.view.render();
-    }
+    await _render(tester, editor);
   }
 
+  List<Object?>? mouse;
   Future<void> read() async {
     await nextFrame();
     if (!isPainted) {
@@ -229,13 +311,16 @@ Future<_Json> _answer(WidgetTester tester, _Json input, _Json upstream) async {
                 as List<Object?>)[i],
             editor,
             point,
+            besides,
           ),
       ],
+      'mouse': ?mouse,
     });
   }
 
   await read();
   for (final step in input['steps']! as List<Object?>) {
+    mouse = null;
     switch (step) {
       case {'scrollTop': final num top}:
         layout.setScrollPosition(.immediate, scrollTop: top.toDouble());
@@ -280,6 +365,11 @@ Future<_Json> _answer(WidgetTester tester, _Json input, _Json upstream) async {
             ])
               Selection(startLine, startColumn, line, column),
         ]);
+      case {'mouse': final List<Object?> steps}:
+        mouse = [
+          for (final step in steps)
+            await _useMouse(tester, editor, step! as _Json, besides),
+        ];
       case {'inject': final List<Object?> texts}:
         model.deltaDecorations(const [], [
           for (final text in texts.cast<Map<String, Object?>>())
@@ -321,7 +411,92 @@ Future<_Json> _answer(WidgetTester tester, _Json input, _Json upstream) async {
     'fullWidth': font.typicalFullwidthCharacterWidth - font.letterSpacing,
     'isMonospace': font.isMonospace,
     'results': results,
+    'besides': besides.count,
   };
+}
+
+/// Prepares the view, and measures its lines at once.
+Future<void> _render(WidgetTester tester, TestEditor editor) async {
+  editor.view.render();
+  if (editor.layout.getLinesViewportData()
+      case PartialViewLinesViewportData(
+        :final startLineNumber,
+        :final endLineNumber,
+      )
+      when _areLong(editor, startLineNumber, endLineNumber)) {
+    // The width of such lines is known later.
+    await tester.pump(const Duration(milliseconds: 200));
+    editor.view.render();
+  }
+}
+
+/// Lets the mouse do a step, and tells what is selected and shown then.
+Future<Object> _useMouse(
+  WidgetTester tester,
+  TestEditor editor,
+  _Json step,
+  _Besides besides,
+) async {
+  final mouse = editor.view.mouse!;
+  double number(String name) => (step[name]! as num).toDouble();
+  bool isHeld(String name) => step[name] == true;
+  double readX() {
+    final x = number('x');
+    final reach = _widthBefore(editor, x) * _inexactness;
+    return reach > 0 && _isAtBorder(editor, x, number('y'), reach)
+        ? x + _widthBefore(editor, x) * besides.next()
+        : x;
+  }
+
+  MouseInput read() => MouseInput(
+    x: readX(),
+    y: number('y'),
+    button: step['button'] == 1 ? .middle : .left,
+    altKey: isHeld('altKey'),
+    ctrlKey: isHeld('ctrlKey'),
+    metaKey: isHeld('metaKey'),
+    shiftKey: isHeld('shiftKey'),
+  );
+  final after = step['after']! as int;
+  if (step['kind'] == 'frame') {
+    editor.nextFrame(after);
+  } else {
+    editor.now += after;
+    switch (step['kind']) {
+      case 'down':
+        if (_isCompared(editor, number('x'), number('y')) &&
+            mouse.onMouseDown(read())) {
+          editor.viewModel.hasFocus = true;
+        }
+      case 'move':
+        if (_isDragCompared(editor, number('x'), number('y'))) {
+          mouse.onMouseMove(read());
+        }
+      case 'up':
+        mouse.stop();
+    }
+  }
+  besides.stepCount++;
+  await _render(tester, editor);
+  return [
+    [
+      for (final Selection(
+            :selectionStartLineNumber,
+            :selectionStartColumn,
+            :positionLineNumber,
+            :positionColumn,
+          )
+          in editor.viewModel.selections)
+        [
+          selectionStartLineNumber,
+          selectionStartColumn,
+          positionLineNumber,
+          positionColumn,
+        ],
+    ],
+    editor.layout.currentScrollTop,
+    editor.layout.currentScrollLeft,
+  ];
 }
 
 /// How far to the right [position] is, or -1 if it is not in view.
@@ -333,48 +508,120 @@ Object _placeOf(TestEditor editor, Position position) =>
 /// port/notes/view.md, but not always both.
 final _inexactness = Platform.isLinux ? 1e-5 : 0.0;
 
-/// What is under the mouse. Exactly in the middle of a character or at the end of a
-/// line it depends on that inexactness, and [expected] counts if it is that near.
-Object? _targetLike(Object? expected, TestEditor editor, Object? point) {
-  final [x as num, y as num] = point! as List<Object?>;
-  final EditorLayoutInfo(:contentLeft) = editor.configuration.options.get(
-    .layoutInfo,
-  );
-  final inText = x + editor.layout.currentScrollLeft - contentLeft;
-  final reach = math.max(0, inText) * _inexactness;
-  final targets = [
-    for (final beside in [
-      0.0,
-      if (reach > 0) ...[-reach, reach],
-    ])
-      _targetAt(editor, x + beside, y.toDouble()),
-  ];
-  final wanted = jsonEncode(expected);
-  return targets.firstWhere(
-    (it) => jsonEncode(it) == wanted,
-    orElse: () => targets.first,
-  );
+/// How much of a line lies in front of the mouse at [x].
+double _widthBefore(TestEditor editor, num x) {
+  final inText =
+      x + editor.layout.currentScrollLeft - editor.view.layoutInfo.contentLeft;
+  return math.max(0, inText.toDouble());
 }
 
-/// What is under the mouse, in lines and columns of the text.
-Object? _targetAt(TestEditor editor, double x, double y) {
+/// Whether the text has another place a hair to the left of [x] than to the right.
+/// Above and below the editor the nearest line in view counts.
+bool _isAtBorder(TestEditor editor, double x, double y, double reach) {
+  final top = editor.view.layoutInfo.height - 1.0;
+  (Position?, String?) at(double x) {
+    final target = editor.view.getTargetAt(Offset(x, y.clamp(0.0, top)));
+    return (
+      target.position,
+      target is TextTarget ? target.injectedText?.content : null,
+    );
+  }
+
+  return at(x - reach) != at(x + reach);
+}
+
+/// What is under the mouse. Exactly in the middle of a character or at the end of a
+/// line it depends on that inexactness, and [expected] counts if it is that near.
+Object? _targetLike(
+  Object? expected,
+  TestEditor editor,
+  Object? point,
+  _Besides besides,
+) {
+  final [x as num, y as num] = point! as List<Object?>;
+  final target = _targetAt(editor, x.toDouble(), y.toDouble());
+  final wanted = jsonEncode(expected);
+  if (jsonEncode(target) == wanted) {
+    return target;
+  }
+  final reach = _widthBefore(editor, x) * _inexactness;
+  for (final beside in [
+    if (reach > 0) ...[-reach, reach],
+  ]) {
+    final other = _targetAt(editor, x + beside, y.toDouble());
+    for (final it in [
+      other,
+      // The nearest place is found by whole pixels, the injected text under the
+      // mouse is not.
+      if ((target, other) case (
+        [...final place, _],
+        [_, _, _, _, final injectedText],
+      ))
+        [...place, injectedText],
+    ]) {
+      if (jsonEncode(it) == wanted) {
+        besides.count++;
+        return it;
+      }
+    }
+  }
+  return target;
+}
+
+/// Whether the mouse is in the first rows of a line whose middle is under the lower
+/// scrollbar. VS Code can find the line above there, see port/notes/view.md.
+bool _isAtHiddenLine(TestEditor editor, num y) {
+  final EditorLayoutInfo(:height, :horizontalScrollbarHeight) =
+      editor.view.layoutInfo;
+  final layout = editor.layout;
+  final offset = layout.currentScrollTop + y.toDouble();
+  final line = layout.getLineNumberAtVerticalOffset(offset);
+  final rowInLine = offset - layout.getVerticalOffsetForLineNumber(line);
+  final middle = y - rowInLine + layout.getLineHeightForLineNumber(line) ~/ 2;
+  return rowInLine < 5 &&
+      y < height &&
+      middle >= height - horizontalScrollbarHeight;
+}
+
+/// Whether both sides can tell what is under the mouse.
+bool _isCompared(TestEditor editor, num x, num y) {
   final EditorLayoutInfo(
-    :contentLeft,
-    :contentWidth,
+    :width,
     :height,
     :verticalScrollbarWidth,
     :horizontalScrollbarHeight,
     minimap: EditorMinimapLayoutInfo(:minimapLeft, :minimapWidth),
-  ) = editor.configuration.options.get(
-    .layoutInfo,
-  );
-  if (x >= contentLeft + contentWidth - verticalScrollbarWidth ||
-      y >= height - horizontalScrollbarHeight) {
-    // Whether a scrollbar is seen there depends on the time.
-    return null;
-  }
-  if (minimapLeft <= x && x < minimapLeft + minimapWidth) {
-    // Not ported yet
+  ) = editor.view.layoutInfo;
+  // Whether a scrollbar is seen depends on the time, and the minimap is not ported.
+  return x < width - verticalScrollbarWidth &&
+      y < height - horizontalScrollbarHeight &&
+      !(minimapLeft <= x && x < minimapLeft + minimapWidth) &&
+      !_isAtHiddenLine(editor, y);
+}
+
+/// The same for a drag. Past an edge it is only asked where the mouse is to the
+/// side of it: below the text VS Code looks at what is straight above the mouse.
+bool _isDragCompared(TestEditor editor, num x, num y) {
+  final EditorLayoutInfo(
+    :width,
+    :height,
+    :verticalScrollbarWidth,
+    :horizontalScrollbarHeight,
+    minimap: EditorMinimapLayoutInfo(:minimapLeft, :minimapWidth),
+  ) = editor.view.layoutInfo;
+  final isOnMinimap = minimapLeft <= x && x < minimapLeft + minimapWidth;
+  final isOnRightScrollbar = width - verticalScrollbarWidth <= x && x <= width;
+  final isOnLowerScrollbar =
+      height - horizontalScrollbarHeight <= y && y <= height;
+  return !isOnLowerScrollbar &&
+      !(isOnMinimap && y >= 0) &&
+      !(isOnRightScrollbar && y > height) &&
+      !_isAtHiddenLine(editor, y);
+}
+
+/// What is under the mouse, in lines and columns of the text.
+Object? _targetAt(TestEditor editor, double x, double y) {
+  if (!_isCompared(editor, x, y)) {
     return null;
   }
   final target = editor.view.getTargetAt(Offset(x, y));
@@ -393,7 +640,7 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       MarginTarget(:final part) => part.name,
       TextTarget() => 'text',
       EmptyTarget() => 'empty',
-      ViewZoneTarget() || ScrollbarTarget() => '$target',
+      ViewZoneTarget() || ScrollbarTarget() || OutsideTarget() => '$target',
     },
     target.mouseColumn,
     if (position == null) null else [position.lineNumber, position.column],
@@ -406,9 +653,7 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       [startLineNumber, startColumn, endLineNumber, endColumn]
     else
       null,
-    // In a tab VS Code finds its middle by the characters with which it is drawn.
-    if (target case TextTarget(:final injectedText?)
-        when range == null || editor.model.getValueInRange(range) != '\t')
+    if (target case TextTarget(:final injectedText?))
       injectedText.content
     else
       null,
