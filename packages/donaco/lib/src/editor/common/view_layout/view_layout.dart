@@ -306,8 +306,11 @@ class ViewLayout(
   bool changeWhitespace(
     void Function(IWhitespaceChangeAccessor accessor) callback,
   ) {
+    final minWidth = _lines.whitespaceMinWidth;
     final hasChanged = _lines.changeWhitespace(callback);
-    if (hasChanged) {
+    if (_lines.whitespaceMinWidth != minWidth) {
+      _updateContentWidth();
+    } else if (hasChanged) {
       onHeightMaybeChanged();
     }
     return hasChanged;

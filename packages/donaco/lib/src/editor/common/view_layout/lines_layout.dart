@@ -12,9 +12,9 @@ extension type const WhitespaceId(int value);
 class EditorWhitespace(
   final WhitespaceId id,
   var int _afterLineNumber,
-  final int _ordinal,
+  var int _ordinal,
   var int _height,
-  final int _minWidth,
+  var int _minWidth,
 ) {
   /// The line in front of it, 0 at the start of the text.
   int get afterLineNumber => _afterLineNumber;
@@ -71,10 +71,14 @@ abstract interface class IWhitespaceChangeAccessor {
     required int minWidth,
   });
 
+  /// The order among those behind the same line and the least width stay as they
+  /// are without [ordinal] and [minWidth].
   void changeOneWhitespace(
     WhitespaceId id, {
     required int afterLineNumber,
     required int height,
+    int? ordinal,
+    int? minWidth,
   });
 
   void removeWhitespace(WhitespaceId id);
@@ -204,7 +208,9 @@ class LinesLayout(
       return;
     }
     _lastViewport = null;
-    if (inserts.isNotEmpty || removes.isNotEmpty) {
+    if (inserts.isNotEmpty ||
+        removes.isNotEmpty ||
+        moves.values.any((it) => it.minWidth != null)) {
       _whitespaceMinWidth = null;
     }
     if (count == 1) {
@@ -224,10 +230,12 @@ class LinesLayout(
     ];
     if (moves.isNotEmpty) {
       for (final whitespace in whitespaces) {
-        if (moves[whitespace.id] case (:final afterLineNumber, :final height)) {
+        if (moves[whitespace.id] case final change?) {
           whitespace
-            .._afterLineNumber = afterLineNumber
-            .._height = height;
+            .._afterLineNumber = change.afterLineNumber
+            .._height = change.height
+            .._ordinal = change.ordinal ?? whitespace._ordinal
+            .._minWidth = change.minWidth ?? whitespace._minWidth;
         }
       }
     }
@@ -257,11 +265,18 @@ class LinesLayout(
     if (index == -1) {
       return;
     }
-    final whitespace = _whitespaces[index].._height = change.height;
+    final whitespace = _whitespaces[index];
+    final ordinal = change.ordinal ?? whitespace._ordinal;
+    whitespace
+      .._height = change.height
+      .._minWidth = change.minWidth ?? whitespace._minWidth;
     _accumulatedCount = math.min(_accumulatedCount, index);
-    if (whitespace._afterLineNumber != change.afterLineNumber) {
+    if (whitespace._afterLineNumber != change.afterLineNumber ||
+        whitespace._ordinal != ordinal) {
       _whitespaces.removeAt(index);
-      whitespace._afterLineNumber = change.afterLineNumber;
+      whitespace
+        .._afterLineNumber = change.afterLineNumber
+        .._ordinal = ordinal;
       _insertWhitespace(whitespace);
     }
   }
@@ -599,7 +614,12 @@ class LinesLayout(
   }
 }
 
-typedef _WhitespaceChange = ({int afterLineNumber, int height});
+typedef _WhitespaceChange = ({
+  int afterLineNumber,
+  int height,
+  int? ordinal,
+  int? minWidth,
+});
 
 /// The changes of whitespaces that wait for their end.
 class _WhitespaceChanges() implements IWhitespaceChangeAccessor {
@@ -630,9 +650,16 @@ class _WhitespaceChanges() implements IWhitespaceChangeAccessor {
     WhitespaceId id, {
     required int afterLineNumber,
     required int height,
+    int? ordinal,
+    int? minWidth,
   }) {
     count++;
-    changes[id] = (afterLineNumber: afterLineNumber, height: height);
+    changes[id] = (
+      afterLineNumber: afterLineNumber,
+      height: height,
+      ordinal: ordinal,
+      minWidth: minWidth,
+    );
   }
 
   @override

@@ -214,9 +214,9 @@ class const ViewZonePlace._({
     );
   }
 
-  /// The one of both on the side of [selectionStart], so that a selection does not
-  /// jump over the room, or null if there is only one.
-  Position? towards(Position selectionStart) =>
+  /// The one of both that is farther from [selectionStart], so that a selection goes
+  /// over the room, or null if there is only one.
+  Position? awayFrom(Position selectionStart) =>
       switch ((positionBefore, positionAfter)) {
         (final before?, final after?) =>
           before.isBefore(selectionStart) ? before : after,
@@ -324,7 +324,7 @@ class const MouseTargetFinder(
       final beside = ViewZonePlace.at(
         _context,
         verticalOffset,
-      )?.towards(selectionStart);
+      )?.awayFrom(selectionStart);
       return isAbove
           ? create(.above, -y, beside ?? start)
           : create(.below, y - height, beside ?? _endOf(lineNumber));

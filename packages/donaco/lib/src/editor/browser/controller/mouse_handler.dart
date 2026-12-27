@@ -11,6 +11,7 @@ import '../../common/view_events.dart';
 import '../../common/view_model/view_context.dart';
 import '../view/view_controller.dart';
 import '../view/view_user_input_events.dart';
+import '../view_parts/view_zones/view_zones.dart';
 import 'mouse_target.dart';
 
 /// Two clicks that are further apart are two single ones, in milliseconds.
@@ -38,6 +39,7 @@ class MouseHandler(
   final ViewContext _context,
   final ViewController _controller, {
   required final MouseTargetFinder _targets,
+  required final ViewZones _zones,
 
   /// What is at a place of the editor as it is now. Prepares the text for it if it
   /// has changed.
@@ -170,6 +172,8 @@ class MouseHandler(
     };
     if (!switch (target) {
       TextTarget() || EmptyTarget() => true,
+      ViewZoneTarget(:final zone) =>
+        _zones[zone.id]?.sendsClicksToText ?? false,
       _ =>
         isOnLineNumbers &&
             _context.configuration.options.get(.selectOnLineNumbers),
@@ -178,17 +182,32 @@ class MouseHandler(
     }
     final place =
         _targets.findOutside(input.x, input.y, _selectionStart) ?? target;
+    final position = _positionOf(place)!;
     final drag = _Drag(
       button: button,
       startedOnLineNumbers: isOnLineNumbers,
-      count: _clicks.add(input, place.position!, _now()),
+      count: _clicks.add(input, position, _now()),
       input: input,
     );
     _drag?.scrolling?.dispose();
     _drag = drag;
-    _dispatch(drag, place, inSelectionMode: input.shiftKey, reveals: true);
+    _dispatch(
+      drag,
+      place,
+      position: position,
+      inSelectionMode: input.shiftKey,
+      reveals: true,
+    );
     return true;
   }
+
+  /// Where [target] is in the text, for a selection.
+  Position? _positionOf(MouseTarget target) =>
+      switch (target) {
+        ViewZoneTarget(:final zone) => zone.awayFrom(_selectionStart),
+        _ => null,
+      } ??
+      target.position;
 
   /// The mouse has moved.
   void onMouseMove(MouseInput input) {
@@ -210,14 +229,10 @@ class MouseHandler(
       drag.scrolling?.dispose();
       drag.scrolling = null;
       final target = _getTargetAt(input.x, input.y);
-      final position = switch (target) {
-        ViewZoneTarget(:final zone) => zone.towards(_selectionStart),
-        _ => null,
-      };
       _dispatch(
         drag,
         target,
-        position: position,
+        position: _positionOf(target),
         inSelectionMode: true,
         reveals: true,
       );
@@ -242,18 +257,17 @@ class MouseHandler(
   void _dispatch(
     _Drag drag,
     MouseTarget target, {
-    Position? position,
+    required Position? position,
     required bool inSelectionMode,
     required bool reveals,
   }) {
-    final place = position ?? target.position;
-    if (place == null) {
+    if (position == null) {
       return;
     }
     final MouseInput(:altKey, :ctrlKey, :metaKey, :shiftKey) = drag.input;
     _controller.dispatchMouse(
       MouseDispatchData(
-        position: place,
+        position: position,
         mouseColumn: target.mouseColumn,
         reveals: reveals,
         startedOnLineNumbers: drag.startedOnLineNumbers,
@@ -368,9 +382,11 @@ class _DragScrolling(
     );
 
     final before = _selections;
+    final edge = side.isVertical ? _findVertically() : _findSideways();
     _handler._dispatch(
       _drag,
-      side.isVertical ? _findVertically() : _findSideways(),
+      edge,
+      position: edge.position,
       inSelectionMode: true,
       reveals: false,
     );

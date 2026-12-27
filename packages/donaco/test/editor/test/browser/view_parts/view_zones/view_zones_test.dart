@@ -1,0 +1,477 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/view_parts/view_zones/view_zones.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/view_events.dart';
+import 'package:donaco/src/editor/common/view_model/view_context.dart';
+import 'package:test/test.dart';
+
+import '../../../../../base/test/common/utils.dart';
+import '../../../../../platform/theme/test/common/test_theme_service.dart';
+import '../../test_code_editor.dart';
+
+/// An editor with zones between its lines.
+class _Zones(final TestCodeEditor editor) {
+  late final ViewZones zones = ViewZones(
+    ViewContext(editor.configuration, TestColorTheme(), editor.viewModel),
+  );
+
+  /// The lines of the view with the heights of the zones between them.
+  List<Object> get picture {
+    final viewModel = editor.viewModel;
+    final whitespaces = viewModel.viewLayout.whitespaces;
+    return [
+      for (var line = 0; line <= viewModel.lineCount; line++) ...[
+        if (line > 0) viewModel.getLineContent(line),
+        for (final it in whitespaces)
+          if (it.afterLineNumber == line) it.height,
+      ],
+    ];
+  }
+
+  ViewZone add(ViewZone zone) {
+    zones.changeZones((change) => change.add(zone));
+    return zone;
+  }
+
+  void edit(Range range, String text) => editor.executeEdits('test', [
+    SingleEditOperation(range: range, text: text),
+  ]);
+
+  /// How many events of zones [action] makes.
+  int countEvents(void Function() action) {
+    final events = editor.viewModel.viewEvents;
+    final before = events.length;
+    action();
+    return events.skip(before).whereType<ViewZonesChangedEvent>().length;
+  }
+}
+
+void _withZones(
+  String text,
+  void Function(_Zones zones) callback, {
+  EditorOptions? options,
+}) => withTestCodeEditor(text, options: options, (editor) {
+  final zones = _Zones(editor);
+  try {
+    callback(zones);
+  } finally {
+    zones.zones.dispose();
+  }
+});
+
+/// Wraps lines after five characters.
+final _wrapped = EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 5);
+
+void main() {
+  ensureNoDisposablesAreLeakedInTestSuite();
+
+  group('a zone', () {
+    test('stands behind its line, or in front of the first one', () {
+      _withZones('one\ntwo\nthree', (it) {
+        it
+          ..add(ViewZone(afterLineNumber: 0, height: const .pixels(3)))
+          ..add(ViewZone(afterLineNumber: 2, height: const .pixels(20)));
+        expect(it.picture, [3, 'one', 'two', 20, 'three']);
+        // Behind the last one if there are not that many
+        it.add(ViewZone(afterLineNumber: 99, height: const .pixels(7)));
+        expect(it.picture, [3, 'one', 'two', 20, 'three', 7]);
+      });
+    });
+
+    test('is as high as one line, or as many as it says', () {
+      _withZones('one', (it) {
+        final lineHeight = it.editor.configuration.options
+            .get(.lineHeight)
+            .toInt();
+        it
+          ..add(ViewZone(afterLineNumber: 1))
+          ..add(ViewZone(afterLineNumber: 1, height: const .lines(2.5)));
+        expect(it.picture, ['one', lineHeight, (2.5 * lineHeight).toInt()]);
+        it.editor.configuration.lineHeight = 40;
+        expect(it.picture, ['one', 40, 100]);
+      });
+    });
+
+    test('makes the text as wide as it needs', () {
+      _withZones('one', (it) {
+        final layout = it.editor.viewModel.viewLayout;
+        final zone = it.add(ViewZone(afterLineNumber: 1, minWidth: 5000));
+        expect(layout.scrollWidth, 5000);
+        it.zones.changeZones((change) => change.update(zone, minWidth: 6000));
+        expect(layout.scrollWidth, 6000);
+        it.zones.changeZones((change) => change.update(zone, minWidth: 0));
+        expect(layout.scrollWidth, lessThan(5000));
+      });
+    });
+
+    test('of a column stands in the line where that is shown', () {
+      _withZones('abcdefghijklm\nnext', options: _wrapped, (it) {
+        expect(it.picture, ['abcde', 'fghij', 'klm', 'next']);
+        for (final (column, affinity, height) in const [
+          (3, null, 1),
+          (6, PositionAffinity.left, 2),
+          (6, PositionAffinity.right, 3),
+          (12, null, 4),
+          (null, null, 5),
+        ]) {
+          it.add(
+            ViewZone(
+              afterLineNumber: 1,
+              afterColumn: column,
+              affinity: affinity,
+              height: .pixels(height.toDouble()),
+            ),
+          );
+        }
+        expect(it.picture, ['abcde', 1, 2, 'fghij', 3, 'klm', 4, 5, 'next']);
+      });
+    });
+
+    test('comes in the order of the ordinal, then of the column', () {
+      _withZones('abcdef', (it) {
+        for (final (column, ordinal, height) in const [
+          (null, null, 1.0),
+          (4, null, 2.0),
+          (2, null, 3.0),
+          (null, 3, 4.0),
+          (null, 20000, 5.0),
+        ]) {
+          it.add(
+            ViewZone(
+              afterLineNumber: 1,
+              afterColumn: column,
+              ordinal: ordinal,
+              height: .pixels(height),
+            ),
+          );
+        }
+        expect(it.picture, ['abcdef', 3, 4, 2, 1, 5]);
+      });
+    });
+
+    test('goes with its line when that is folded away, unless it stays', () {
+      _withZones('one\ntwo\nthree\nfour', (it) {
+        final hidden = it.add(
+          ViewZone(afterLineNumber: 2, height: const .pixels(20)),
+        );
+        final kept = it.add(
+          ViewZone(
+            afterLineNumber: 2,
+            height: const .pixels(30),
+            showsInHiddenArea: true,
+          ),
+        );
+        it.editor.viewModel.setHiddenAreas(const [Range(2, 1, 3, 1)]);
+        expect(it.picture, ['one', 0, 30, 'four']);
+        expect([hidden.isHidden, kept.isHidden], [true, false]);
+        it.editor.viewModel.setHiddenAreas(const []);
+        expect(it.picture, ['one', 'two', 20, 30, 'three', 'four']);
+        expect(hidden.isHidden, isFalse);
+      });
+    });
+  });
+
+  group('a change of the zones', () {
+    test('is one event, and none if there is nothing to do', () {
+      _withZones('one\ntwo', (it) {
+        final first = ViewZone(afterLineNumber: 1);
+        late final ViewZone second;
+        expect(
+          it.countEvents(() {
+            final hasChanged = it.zones.changeZones((change) {
+              change.add(first);
+              second = change.add(ViewZone(afterLineNumber: 2));
+              change.remove(first);
+              change.update(second, height: const .pixels(5));
+            });
+            expect(hasChanged, isTrue);
+          }),
+          1,
+        );
+        expect(it.picture, ['one', 'two', 5]);
+        expect(
+          it.countEvents(() {
+            // Those that are not in the editor
+            final hasChanged = it.zones.changeZones(
+              (change) => change
+                ..remove(first)
+                ..update(first, minWidth: 5)
+                ..move(first, afterLineNumber: 2),
+            );
+            expect(hasChanged, isFalse);
+          }),
+          0,
+        );
+        expect(first.afterLineNumber, 1);
+        expect(first.minWidth, 0);
+      });
+    });
+
+    test('can give a zone another place, height and order', () {
+      _withZones('one\ntwo', (it) {
+        final zone = it.add(
+          ViewZone(afterLineNumber: 1, height: const .pixels(1)),
+        );
+        it.add(ViewZone(afterLineNumber: 1, height: const .pixels(2)));
+        void change(void Function(ViewZoneChanges change) callback) =>
+            it.zones.changeZones(callback);
+
+        change((it) => it.update(zone, ordinal: 20000));
+        expect(it.picture, ['one', 2, 1, 'two']);
+        change((it) => it.update(zone, height: const .pixels(9)));
+        expect(it.picture, ['one', 2, 9, 'two']);
+        change((it) => it.move(zone, afterLineNumber: 2));
+        expect(it.picture, ['one', 2, 'two', 9]);
+        change((it) => it.move(zone, afterLineNumber: 0));
+        expect(it.picture, [9, 'one', 2, 'two']);
+        expect(zone.ordinal, 20000);
+      });
+    });
+
+    test('gives a zone the order of its new column', () {
+      _withZones('abcdef', (it) {
+        final zone = it.add(
+          ViewZone(
+            afterLineNumber: 1,
+            afterColumn: 2,
+            height: const .pixels(1),
+          ),
+        );
+        it.add(
+          ViewZone(
+            afterLineNumber: 1,
+            afterColumn: 4,
+            height: const .pixels(2),
+          ),
+        );
+        expect(it.picture, ['abcdef', 1, 2]);
+        it.zones.changeZones(
+          (change) => change.move(zone, afterLineNumber: 1, afterColumn: 5),
+        );
+        expect(it.picture, ['abcdef', 2, 1]);
+      });
+    });
+
+    test('changes the order also together with other changes', () {
+      _withZones('one', (it) {
+        final [first, second] = [
+          for (final height in const [1.0, 2.0])
+            it.add(ViewZone(afterLineNumber: 1, height: .pixels(height))),
+        ];
+        it.zones.changeZones(
+          (change) => change
+            ..update(first, ordinal: 20000, minWidth: 5000)
+            ..update(second, height: const .pixels(3)),
+        );
+        expect(it.picture, ['one', 3, 1]);
+        expect(it.editor.viewModel.viewLayout.scrollWidth, 5000);
+      });
+    });
+
+    test('that fails is reported, and what it did before holds', () {
+      _withZones('one', (it) {
+        final errors = <Object>[];
+        final previous = errorHandler.unexpectedErrorHandler;
+        errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+        addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+        final zone = ViewZone(afterLineNumber: 1, height: const .pixels(4));
+        late final ViewZoneChanges kept;
+        final hasChanged = it.zones.changeZones((change) {
+          kept = change;
+          change.add(zone);
+          // The same one again
+          change.add(zone);
+        });
+        expect(hasChanged, isTrue);
+        expect(errors, [isA<StateError>()]);
+        expect(it.picture, ['one', 4]);
+
+        for (final action in [
+          () => kept.add(ViewZone(afterLineNumber: 1)),
+          () => kept.remove(zone),
+          () => kept.move(zone, afterLineNumber: 0),
+          () => kept.update(zone),
+        ]) {
+          expect(action, throwsStateError, reason: 'after the callback');
+        }
+        expect(it.picture, ['one', 4]);
+      });
+    });
+
+    test('can put a zone back that was taken away, where it was', () {
+      _withZones('one\ntwo', (it) {
+        final zone = it.add(
+          ViewZone(afterLineNumber: 1, height: const .pixels(4)),
+        );
+        it.edit(const Range(1, 1, 1, 1), 'new\n');
+        it.zones.changeZones((change) => change.remove(zone));
+        expect(it.picture, ['new', 'one', 'two']);
+        expect(zone.afterLineNumber, 2);
+        // It does not follow the text meanwhile.
+        it.edit(const Range(1, 1, 2, 1), '');
+        expect(zone.afterLineNumber, 2);
+        it.add(zone);
+        expect(it.picture, ['one', 'two', 4]);
+      });
+    });
+  });
+
+  group('follows its text', () {
+    void check(
+      String name,
+      String text,
+      ViewZone zone,
+      Range range,
+      String newText,
+      List<Object> expected, {
+      EditorOptions? options,
+    }) => test(name, () {
+      _withZones(text, options: options, (it) {
+        it
+          ..add(zone)
+          ..edit(range, newText);
+        expect(it.picture, expected);
+        // Nor does it jump when all zones are placed anew.
+        it.editor.configuration.lineHeight = 40;
+        expect(it.picture, expected);
+      });
+    });
+
+    ViewZone behind(int line, [int? column]) => ViewZone(
+      afterLineNumber: line,
+      afterColumn: column,
+      height: const .pixels(9),
+    );
+
+    check(
+      'when a line comes above it',
+      'one\ntwo\nthree',
+      behind(2),
+      const Range(1, 4, 1, 4),
+      '\nnew',
+      ['one', 'new', 'two', 9, 'three'],
+    );
+    check(
+      'when its line is pushed down',
+      'one\ntwo\nthree',
+      behind(2),
+      const Range(2, 1, 2, 1),
+      '\n',
+      ['one', '', 'two', 9, 'three'],
+    );
+    check(
+      'when its line is parted',
+      'one\ntwo\nthree',
+      behind(2),
+      const Range(2, 2, 2, 2),
+      '\n',
+      ['one', 't', 'wo', 9, 'three'],
+    );
+    check(
+      'and stays with it when a line comes behind it',
+      'one\ntwo\nthree',
+      behind(2),
+      const Range(2, 4, 2, 4),
+      '\n',
+      ['one', 'two', 9, '', 'three'],
+    );
+    check(
+      'and goes to the line above when its own is deleted',
+      'one\ntwo\nthree',
+      behind(2),
+      const Range(1, 4, 2, 4),
+      '',
+      ['one', 9, 'three'],
+    );
+    check(
+      'and goes behind a line that takes the next one in',
+      'one\ntwo\nthree',
+      behind(2),
+      const Range(2, 4, 3, 1),
+      '',
+      ['one', 'twothree', 9],
+    );
+    check(
+      'and stays in front of the first line',
+      'one\ntwo',
+      behind(0),
+      const Range(1, 1, 1, 1),
+      'new\n',
+      [9, 'new', 'one', 'two'],
+    );
+    check(
+      'also by its column',
+      'abcdefgh\nnext',
+      behind(1, 3),
+      const Range(1, 1, 1, 1),
+      '12345',
+      ['12345', 'abcde', 9, 'fgh', 'next'],
+      options: _wrapped,
+    );
+    check(
+      'when a new line above and the wrapping of its own come together',
+      'one\nabcdefgh\nnext',
+      behind(2),
+      const Range(1, 4, 2, 1),
+      '\n12345',
+      ['one', '12345', 'abcde', 'fgh', 9, 'next'],
+      options: _wrapped,
+    );
+
+    test('also while it is typed behind its end', () {
+      _withZones('one\ntwo\nthree', (it) {
+        final zone = it.add(behind(1));
+        for (final (column, text) in const [(4, 'a'), (5, 'b'), (6, '\n')]) {
+          it.edit(Range(1, column, 1, column), text);
+        }
+        expect(it.picture, ['oneab', 9, '', 'two', 'three']);
+        // From there on it is the end of the line again.
+        it.edit(const Range(1, 5, 1, 5), '\n');
+        expect(it.picture, ['onea', 'b', 9, '', 'two', 'three']);
+        expect(zone.afterLineNumber, 2);
+      });
+    });
+
+    test('and says where it is', () {
+      _withZones('one\ntwo', (it) {
+        final zone = it.add(behind(2, 3));
+        it.edit(const Range(2, 1, 2, 1), 'new\nab');
+        expect((zone.afterLineNumber, zone.afterColumn), (3, 5));
+        expect(it.add(behind(1)).afterColumn, isNull);
+      });
+    });
+
+    test('and keeps its number when all of the text is new', () {
+      _withZones('one\ntwo\nthree\nfour', (it) {
+        it.add(behind(3));
+        it.editor.model.setValue('1\n2\n3\n4\n5');
+        expect(it.picture, ['1', '2', '3', 9, '4', '5']);
+        it.edit(const Range(1, 1, 1, 1), 'new\n');
+        expect(it.picture, ['new', '1', '2', '3', 9, '4', '5']);
+        it.editor.model.setValue('1');
+        expect(it.picture, ['1', 9]);
+      });
+    });
+  });
+
+  test('zones cost nothing while a line is typed', () {
+    _withZones('one\ntwo', (it) {
+      it.add(ViewZone(afterLineNumber: 1));
+      expect(it.countEvents(() => it.edit(const Range(1, 1, 1, 1), 'x')), 0);
+      // The room has moved along by itself.
+      expect(it.countEvents(() => it.edit(const Range(2, 4, 2, 4), '\n')), 0);
+      expect(it.countEvents(() => it.edit(const Range(1, 5, 1, 5), '\n')), 0);
+    });
+  });
+
+  test('zones that are thrown away leave nothing in the text', () {
+    withTestCodeEditor('one\ntwo', (editor) {
+      final it = _Zones(editor);
+      final zone = it.add(ViewZone(afterLineNumber: 1));
+      it.zones.dispose();
+      it.edit(const Range(1, 1, 1, 1), 'new\n');
+      expect(zone.afterLineNumber, 1);
+      expect(it.zones[editor.viewModel.viewLayout.whitespaces.single.id], null);
+    });
+  });
+}

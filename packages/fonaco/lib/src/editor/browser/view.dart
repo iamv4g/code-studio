@@ -140,6 +140,9 @@ class EditorView(
   /// Selects with the mouse.
   late final MouseHandler? mouse;
 
+  /// The room between the lines for something else.
+  late final ViewZones zones;
+
   // The parts of each layer from the back to the front. The indent guides come
   // between the selections and the decorations, the signs for white space and for
   // wrapped lines in front of these.
@@ -291,12 +294,14 @@ class EditorView(
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
       now: _now,
     );
+    zones = ViewZones(_context);
     mouse = editor == null
         ? null
         : MouseHandler(
             _context,
             ViewController(editor),
             targets: _targets,
+            zones: zones,
             getTargetAt: (x, y) => getTargetAt(Offset(x, y)),
             scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
             now: _now,
@@ -312,6 +317,7 @@ class EditorView(
     wheel.dispose();
     zoom.dispose();
     mouse?.dispose();
+    zones.dispose();
     _mouseStyle.dispose();
     _context
       ..removeEventHandler(this)
