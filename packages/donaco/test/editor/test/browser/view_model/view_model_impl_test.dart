@@ -8,6 +8,7 @@ import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model_line_projection_data.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
+import 'package:donaco/src/editor/common/view_model.dart';
 import 'package:donaco/src/editor/common/view_model/monospace_line_breaks_computer.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 import 'package:donaco/src/editor/common/view_model_event_dispatcher.dart';
@@ -1758,6 +1759,57 @@ void main() {
           isNull,
         ),
       );
+    });
+
+    test('the conditions of a line follow its decorations', () {
+      testLines(['a', 'bcd', 'bcd', 'e'], (viewModel, model) {
+        var ids = <String>[];
+        void decorate(int lineNumber, ModelDecorationOptions options) {
+          ids = model.deltaDecorations(ids, [
+            ModelDeltaDecoration(
+              range: Range(lineNumber, 1, lineNumber, 3),
+              options: options,
+            ),
+          ]);
+        }
+
+        // The lines in view do not begin with the first one.
+        ViewLineConditions of(int lineNumber) => viewModel
+            .getViewportLineConditions(const Range(2, 1, 4, 2), lineNumber);
+        ModelDecorationOptions inline(String name) =>
+            ModelDecorationOptions(description: 'test', inlineClassName: name);
+
+        final plain = of(2);
+        expect([of(3), of(4)], [plain, plain]);
+
+        decorate(3, inline('one'));
+        final one = of(3);
+        expect([of(2), of(4)], [plain, plain]);
+        expect(one, isNot(plain));
+        decorate(3, inline('one'));
+        expect((of(3), of(3).hashCode), (one, one.hashCode));
+        decorate(3, inline('two'));
+        expect(of(3), isNot(one));
+
+        // Neither has a class of its own.
+        decorate(
+          3,
+          ModelDecorationOptions(description: 'test', textDirection: .rtl),
+        );
+        expect([of(2), of(4)], [plain, plain]);
+        expect(of(3), isNot(plain));
+
+        ModelDecorationOptions large(String? fontSize) =>
+            ModelDecorationOptions(
+              description: 'test',
+              inlineClassName: 'large',
+              fontSize: fontSize,
+            );
+        decorate(3, large(null));
+        final usual = of(3);
+        decorate(3, large('30px'));
+        expect(of(3), isNot(usual));
+      });
     });
 
     test('the direction in which most decorations say', () {

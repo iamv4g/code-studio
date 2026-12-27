@@ -35,6 +35,7 @@ import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
 import 'scenarios/language_registry.dart';
+import 'scenarios/language_service.dart';
 import 'scenarios/language_supports.dart';
 import 'scenarios/lcs_diff.dart';
 import 'scenarios/legacy_lines_diff.dart';
@@ -140,6 +141,7 @@ const scenarios = <Scenario>[
   LanguageBracketsScenario(),
   LanguageFeaturesScenario(),
   LanguageRegistryScenario(),
+  LanguageServiceScenario(),
   LanguageSupportsScenario(),
   LcsDiffScenario(),
   LegacyLinesDiffScenario(),

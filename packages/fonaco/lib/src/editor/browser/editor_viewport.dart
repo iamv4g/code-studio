@@ -180,9 +180,8 @@ class _TrackpadRecognizer({super.debugOwner})
   /// Null before the first movement that the editor takes.
   _TrackpadUse? _use;
 
-  /// How many pixels Flutter tells of a notch.
-  static double get _pixelsPerNotch =>
-      defaultTargetPlatform == .linux ? 53 : kPixelsPerNotch;
+  /// How far the fingers have moved since they began.
+  late Offset _way;
 
   /// macOS turns it to the side itself.
   bool get _turnsSideways =>
@@ -193,14 +192,25 @@ class _TrackpadRecognizer({super.debugOwner})
     view.wheel.stop();
     startTrackingPointer(event.pointer, event.transform);
     _use = null;
+    _way = .zero;
     _startView = view;
     _velocity = defaultTargetPlatform == .macOS
         ? MacOSScrollViewFlingVelocityTracker(event.kind)
         : VelocityTracker.withKind(event.kind);
   }
 
-  _TrackpadUse? _useOf(PointerPanZoomUpdateEvent event) {
-    final PointerPanZoomUpdateEvent(:pan, :localPanDelta, :scale) = event;
+  /// The way that counts for the text.
+  Offset get _countedWay {
+    if (defaultTargetPlatform != .windows) {
+      return _way;
+    }
+    // Chromium counts whole pixels there. A sum can be a little too small.
+    double cut(double value) => (value + value.sign * 1e-6).truncateToDouble();
+    return Offset(cut(_way.dx), cut(_way.dy));
+  }
+
+  _TrackpadUse? _useOf(PointerPanZoomUpdateEvent event, Offset movement) {
+    final PointerPanZoomUpdateEvent(:pan, :scale) = event;
     if (pan == Offset.zero && scale == 1) {
       return null;
     }
@@ -214,9 +224,13 @@ class _TrackpadRecognizer({super.debugOwner})
     if (view.zoom.begin(EditorViewport._keys(isPinch: isPinch))) {
       return isPinch ? .pinch : .zoom;
     }
-    return localPanDelta != Offset.zero &&
+    // Slow fingers belong to the editor too, although each of their movements may be
+    // too small to scroll.
+    final isTooLittle =
+        view.wheel.isTooLittle(_countedWay) && view.wheel.isTooLittle(movement);
+    return !isTooLittle &&
             view.wheel.accepts(
-              -localPanDelta,
+              -movement,
               turnsSideways: _turnsSideways,
               isFast: EditorViewport._isAltPressed,
             )
@@ -237,10 +251,16 @@ class _TrackpadRecognizer({super.debugOwner})
         :final timeStamp,
       ):
         _velocity?.addPosition(timeStamp, localPan);
+        final before = _countedWay;
+        _way += localPanDelta;
+        final movement = defaultTargetPlatform == .windows
+            ? _countedWay - before
+            : localPanDelta;
         if (_use == null) {
-          _use = _useOf(event);
-          if (_use == null && localPanDelta == Offset.zero) {
-            // They have only turned, or pinched for nothing, and may still scroll.
+          _use = _useOf(event, movement);
+          if (_use == null && view.wheel.isTooLittle(movement)) {
+            // They have only turned, or pinched for nothing, or hardly moved, and may
+            // still scroll.
             return;
           }
           resolve(_use == null ? .rejected : .accepted);
@@ -249,16 +269,16 @@ class _TrackpadRecognizer({super.debugOwner})
           case null:
             stopTrackingPointer(event.pointer);
           case .scroll:
-            if (localPanDelta != Offset.zero) {
+            if (movement != Offset.zero) {
               view.wheel.moveBy(
                 // The text follows the fingers.
-                -localPanDelta,
+                -movement,
                 turnsSideways: _turnsSideways,
                 isFast: EditorViewport._isAltPressed,
               );
             }
           case .zoom:
-            view.zoom.moveBy(panDelta.dy / _pixelsPerNotch);
+            view.zoom.moveBy(panDelta.dy / pixelsPerTrackpadNotch);
           case .pinch:
             view.zoom.pinchTo(scale);
         }
@@ -273,6 +293,10 @@ class _TrackpadRecognizer({super.debugOwner})
         stopTrackingPointer(event.pointer);
     }
   }
+
+  /// Another one has taken the gesture before there was anything to decide.
+  @override
+  void rejectGesture(int pointer) => stopTrackingPointer(pointer);
 
   @override
   void didStopTrackingLastPointer(int pointer) {

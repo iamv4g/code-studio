@@ -963,6 +963,24 @@ class ViewModel({
     lineNumber - visibleRange.startLineNumber,
   );
 
+  /// The part of [getViewportViewLineRenderingData] that can change without an
+  /// event that names the line. It does not read the text.
+  ViewLineConditions getViewportLineConditions(
+    Range visibleRange,
+    int lineNumber,
+  ) {
+    final collection = _decorations.getDecorationsViewportData(visibleRange);
+    final index = lineNumber - visibleRange.startLineNumber;
+    return ViewLineConditions(
+      lineNumber: lineNumber,
+      inlineDecorations: collection.inlineDecorations[index],
+      textDirection: _getTextDirection(lineNumber, collection.decorations),
+      hasVariableFonts: collection.hasVariableFonts[index],
+      tabSize: model.options.tabSize,
+      mightContainRtl: model.mightContainRtl,
+    );
+  }
+
   /// What is drawn of a line that may be anywhere.
   ViewLineRenderingData getViewLineRenderingData(int lineNumber) =>
       _getViewLineRenderingData(

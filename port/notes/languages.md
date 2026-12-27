@@ -23,6 +23,25 @@
 - **A line comment that is an empty text is no line comment.** Upstream takes a text or an object, and leaves an empty text out, but not an object with an empty `comment`. Dart only has the object, `LineCommentConfig`, so that the code which reads a configuration from a file has to turn an empty text into null.
 - **`modesRegistry.registerLanguage` ends each registration once.** Upstream removes the definition again with each `dispose`, so that a second call ends another registration of the same definition. Two `const` definitions with the same members are one object in Dart: of these, the first in the list goes, which only changes the order.
 
+## The languages of an application (`services/language*.ts`)
+
+- **`LanguageService` is a `LanguagesRegistry`,** which upstream has as a member and passes each question on to.
+- **The files of the languages belong to their registry.** Upstream has one global list, so that a second registry clears what the first has. `configuredAssociations` of the registry takes what the user has set, in place of functions for the global list, and tells of the change by itself.
+- **What the user has set wins also for a first line.** Upstream has this rule for names only; its settings cannot say a first line.
+- **`guessLanguageIdByFilepathOrFirstLine` gives null for a file that it does not know,** where upstream has `'unknown'`. Whoever ports `getIconClasses.ts`, `textResourceConfigurationService.ts` or `goToDefinitionAtPosition.ts` has to know it: the last two pass the word on as if it were a language. `getMimeTypes` is left out: only the tests of upstream call it.
+- **The languages are put together when somebody asks for them.** An application registers one after the other, and upstream goes through all of them each time.
+- **A codec has room for 254 languages,** which is what a token can hold. A language beyond that counts as unknown in a token. In upstream its number runs over into the kind of the token: number 258 has the brackets of number 2, and its text counts as a comment.
+- **Names and endings are compared in the lower case of the SDK.** Upstream compares them without regard to case after it has put the path into lower case. It differs only for letters whose lower case is another one here, see "Lower case" in [base.md](base.md): the port finds a name with `İ`, which upstream misses, and on the VM a name with a capital sigma at the end of a word misses a file that has `ς` there.
+- **An ending is looked up by its length,** only for the lengths that are registered, the longest first, so that it takes as long with a thousand languages as with a few. Upstream compares the name with all of them.
+- **`warnsOnOverwrite` warns when a file gets another type (`mimetypes`) than before,** which is mostly another language. Upstream compares with everything that wanted the file until then, so that the same type can warn several times, and does not see that `.x` and `.X` are the same files. The warnings come when somebody asks for a language.
+- **What an application cannot mean is not registered:** an empty type of file is left out, which upstream has as one of the language. The lists that the registry gives cannot be changed; upstream gives its own.
+- **A registry without `modesRegistry` has only its own languages.** Upstream uses it in tests, and takes in those of the global one as soon as dynamic languages are set.
+- **The languages are in the order in which they came.** In upstream ids that are whole numbers come first, as in any object of JavaScript.
+- **The warning for two equal expressions for a first line is left out.** Upstream compares the objects, which are never the same.
+- **A file without an address is plain text, also if its first line says more,** as upstream.
+- **A language that has gone stays until the next change,** as upstream: `modesRegistry` tells of new ones only.
+- **`instanceCount` is left out.** Upstream counts for its tests, which look for leaks.
+
 ## Selectors and the registry of the providers
 
 - **A `LanguageSelector` is a `LanguageFilter` or several of them as `LanguageFilters`.** A plain language id of upstream is `LanguageFilter(language: id)`. An empty text counts as not given, as in a filter of upstream. For texts whose language is itself empty or `*` a plain string of upstream gives something else: `''` fits an empty language, and `'*'` has the score 5 for the language `*`, where the filter has 10. No language has such an id. `score`, `isExclusive`, `isBuiltin` and `languageIds`, which stands for `selectLanguageIds`, are members of the selector. The address and the type of a notebook come together as a `NotebookInfo`, because one without the other has no meaning.
