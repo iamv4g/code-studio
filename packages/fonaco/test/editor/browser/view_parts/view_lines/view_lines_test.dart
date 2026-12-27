@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
@@ -90,6 +92,228 @@ void main() {
       editor.prepare();
       expect(editor.lines.getLineWidth(1), closeTo(12, 0.01));
       expect(editor.lines.getLineWidth(2), isNull);
+    });
+
+    test('reads only the lines that can look different', () {
+      editor = TestEditor(_numbered(30), hasOnlyLines: true);
+      editor.prepare();
+      int read(void Function() change) {
+        final before = editor.lines.readLineCount;
+        change();
+        editor.prepare();
+        return editor.lines.readLineCount - before;
+      }
+
+      final ViewportData(:startLineNumber, :endLineNumber) = editor.viewport;
+      expect(startLineNumber, 1);
+      expect(editor.lines.readLineCount, endLineNumber);
+      expect(read(() => replace(const Range(2, 1, 2, 1), 'x')), 1);
+      expect(read(() => replace(const Range(2, 1, 2, 2), '')), 1);
+      expect(read(() => replace(const Range(2, 1, 3, 1), 'x')), 2);
+
+      List<String> decorate(List<String> old, List<ModelDeltaDecoration> own) =>
+          editor.model.deltaDecorations(old, own);
+      ModelDeltaDecoration bold(Range range) => ModelDeltaDecoration(
+        range: range,
+        options: ModelDecorationOptions(
+          description: 'test',
+          inlineClassName: 'mtkb',
+        ),
+      );
+      var ids = <String>[];
+      expect(
+        read(() => ids = decorate(ids, [bold(const Range(2, 1, 4, 3))])),
+        3,
+      );
+      // The other lines of the decoration keep their part of it.
+      expect(read(() => replace(const Range(3, 1, 3, 1), 'x')), 1);
+      // It is compared as a whole when it is another one.
+      expect(
+        read(() => ids = decorate(ids, [bold(const Range(2, 1, 4, 2))])),
+        3,
+      );
+      expect(read(() => decorate(ids, [])), 3);
+      // One that cannot be seen in the text
+      expect(
+        read(
+          () => decorate([], [
+            ModelDeltaDecoration(
+              range: const Range(1, 1, 5, 1),
+              options: ModelDecorationOptions(
+                description: 'test',
+                className: 'line',
+              ),
+            ),
+          ]),
+        ),
+        0,
+      );
+    });
+
+    group('sees that a decoration', () {
+      PartStyle? styleOf(String className) => switch (className) {
+        'red' => const PartStyle(color: Color(0xFFFF0000)),
+        'green' => const PartStyle(color: Color(0xFF00FF00)),
+        'bold' => const PartStyle(isBold: true),
+        'room' => const PartStyle(emptyWidth: 30),
+        _ => null,
+      };
+
+      ModelDeltaDecoration decoration(
+        Range range,
+        String className, {
+        bool isBefore = false,
+      }) => ModelDeltaDecoration(
+        range: range,
+        options: ModelDecorationOptions(
+          description: 'test',
+          inlineClassName: isBefore ? null : className,
+          beforeContentClassName: isBefore ? className : null,
+        ),
+      );
+
+      void create() => editor = TestEditor(
+        _numbered(30),
+        hasOnlyLines: true,
+        styleOfDecoration: styleOf,
+      );
+
+      /// Draws the lines, and once more with all of them made anew.
+      Future<TestPicture> draw(String reason) async {
+        final picture = await editor.draw();
+        editor.lines.onFontsChanged();
+        expect(picture.isSameAs(await editor.draw()), true, reason: reason);
+        return picture;
+      }
+
+      Future<void> check(
+        List<ModelDeltaDecoration> before,
+        List<ModelDeltaDecoration> after,
+      ) async {
+        create();
+        final ids = editor.model.deltaDecorations([], before);
+        final picture = await draw('before');
+        editor.model.deltaDecorations(ids, after);
+        expect(picture.isSameAs(await draw('after')), false);
+      }
+
+      const range = Range(2, 1, 2, 5), behind = Range(2, 5, 2, 7);
+
+      test('has another look at the same place', () async {
+        await check([decoration(range, 'red')], [decoration(range, 'green')]);
+        await check([decoration(range, 'red')], [decoration(range, 'bold')]);
+      });
+
+      test('has changed places with another one', () async {
+        await check(
+          [decoration(range, 'red'), decoration(behind, 'green')],
+          [decoration(range, 'green'), decoration(behind, 'red')],
+        );
+      });
+
+      test('makes room, or no more', () async {
+        final room = [decoration(range, 'room', isBefore: true)];
+        await check(room, []);
+        editor.dispose();
+        await check([], room);
+      });
+
+      test('changes the direction of the text, or its font', () {
+        create();
+        var ids = <String>[];
+        for (final options in [
+          ModelDecorationOptions(description: 'test', textDirection: .rtl),
+          ModelDecorationOptions(
+            description: 'test',
+            inlineClassName: 'bold',
+            affectsFont: true,
+          ),
+          // The same class with a font that is that of the editor
+          ModelDecorationOptions(description: 'test', inlineClassName: 'bold'),
+        ]) {
+          editor.prepare();
+          final read = editor.lines.readLineCount;
+          ids = editor.model.deltaDecorations(ids, [
+            ModelDeltaDecoration(range: range, options: options),
+          ]);
+          editor.prepare();
+          expect(editor.lines.readLineCount - read, 1);
+        }
+      });
+
+      test('that made the line fail has gone', () async {
+        editor = TestEditor(
+          _numbered(30),
+          hasOnlyLines: true,
+          styleOfDecoration: (className) => throw className,
+        );
+        final before = await editor.draw();
+        final ids = editor.model.deltaDecorations([], [
+          decoration(range, 'fails'),
+        ]);
+        final errors = <Object>[];
+        await runZonedGuarded(() async {
+          expect(before.isSameAs(await editor.draw()), false);
+        }, (error, _) => errors.add(error));
+        await pumpEventQueue();
+        expect(errors, ['fails']);
+        editor.model.deltaDecorations(ids, []);
+        expect(before.isSameAs(await editor.draw()), true);
+      });
+
+      test('is in a line that has another number', () async {
+        create();
+        editor.model.deltaDecorations([], [decoration(range, 'red')]);
+        await draw('before');
+        final read = editor.lines.readLineCount;
+        replace(const Range(1, 1, 1, 1), '\n');
+        editor.prepare();
+        // The first line, the new one, and that of the decoration
+        expect(editor.lines.readLineCount - read, 3);
+        await draw('below');
+        replace(const Range(1, 1, 2, 1), '');
+        await draw('back');
+      });
+
+      test('has changed in any other way', () async {
+        create();
+        final random = math.Random(1);
+        int next(int count) => random.nextInt(count);
+        Position place() {
+          final line = 1 + next(12).clamp(0, editor.model.lineCount - 1);
+          return Position(line, 1 + next(editor.model.getLineMaxColumn(line)));
+        }
+
+        Range somewhere() => Range.fromPositions(place(), place());
+        var ids = <String>[];
+        for (var i = 0; i < 150; i++) {
+          for (var j = next(3); j >= 0; j--) {
+            switch (next(4)) {
+              case 0:
+                replace(somewhere(), ['', 'x', '\n', 'é\nb'][next(4)]);
+              case 1:
+                final at = place();
+                replace(Range.fromPositions(at, at), 'ab');
+              case _:
+                ids = editor.model.deltaDecorations(
+                  ids.take(next(4)).toList(),
+                  [
+                    for (var n = next(4); n > 0; n--)
+                      decoration(
+                        somewhere(),
+                        ['red', 'green', 'bold', 'room'][next(4)],
+                        isBefore: next(3) == 0,
+                      ),
+                  ],
+                );
+            }
+          }
+          await draw('step $i');
+          if (editor.model.lineCount < 15) {
+            replace(const Range(1, 1, 1, 1), 'more\n' * 10);
+          }
+        }
+      });
     });
 
     test('knows the places of the characters in view', () {

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 import '../coordinates_converter.dart';
@@ -46,6 +47,29 @@ class const InlineDecoration(
 
   @override
   String toString() => '$range $inlineClassName ${type.name}';
+}
+
+/// All that decorations do to the text of one line of the view, apart from the
+/// texts that they add.
+@immutable
+class const ViewLineDecorations(
+  final List<InlineDecoration> _inline, {
+  required final EditorTextDirection _textDirection,
+  required final bool _hasVariableFonts,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      other is ViewLineDecorations &&
+      _textDirection == other._textDirection &&
+      _hasVariableFonts == other._hasVariableFonts &&
+      const ListEquality<InlineDecoration>().equals(_inline, other._inline);
+
+  @override
+  int get hashCode => Object.hash(
+    _textDirection,
+    _hasVariableFonts,
+    const ListEquality<InlineDecoration>().hash(_inline),
+  );
 }
 
 /// The decorations in a range of lines of the view.

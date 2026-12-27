@@ -963,6 +963,21 @@ class ViewModel({
     lineNumber - visibleRange.startLineNumber,
   );
 
+  /// The part of [getViewportViewLineRenderingData] that a change of the
+  /// decorations can change. It does not read the text.
+  ViewLineDecorations getViewportLineDecorations(
+    Range visibleRange,
+    int lineNumber,
+  ) {
+    final collection = _decorations.getDecorationsViewportData(visibleRange);
+    final index = lineNumber - visibleRange.startLineNumber;
+    return ViewLineDecorations(
+      collection.inlineDecorations[index],
+      textDirection: _getTextDirection(lineNumber, collection.decorations),
+      hasVariableFonts: collection.hasVariableFonts[index],
+    );
+  }
+
   /// What is drawn of a line that may be anywhere.
   ViewLineRenderingData getViewLineRenderingData(int lineNumber) =>
       _getViewLineRenderingData(

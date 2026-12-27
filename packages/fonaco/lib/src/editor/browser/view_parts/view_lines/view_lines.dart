@@ -88,7 +88,11 @@ class ViewLines(
         }
         return needsRender;
       case ViewDecorationsChangedEvent():
-        _invalidateAll();
+        // Comes with each change of the text. Lines with another text hear of
+        // that by an event of its own.
+        for (final line in _lines.lines) {
+          line.invalidateDecorations();
+        }
         return true;
       case ViewFlushedEvent():
         _lines.clear();
@@ -159,6 +163,10 @@ class ViewLines(
   bool get hasFailed => _hasFailed;
   bool _hasFailed = false;
 
+  /// How often the text and the colors of a line were read.
+  @visibleForTesting
+  int readLineCount = 0;
+
   /// Makes the lines of [viewport] ready to be drawn. It may scroll sideways.
   ///
   /// One that fails does not keep the others from it, and is tried again the next
@@ -173,10 +181,16 @@ class ViewLines(
       final line = _lines[i]!;
       if (line.isInvalid) {
         try {
+          final decorations = viewport.getLineDecorations(i);
+          if (line.keepsWith(decorations)) {
+            continue;
+          }
+          readLineCount++;
           final data = viewport.getViewLineRenderingData(i);
           line.update(
             _options.inputOf(data, i, viewport.selections),
             typesetter,
+            decorations: decorations,
             hasOtherFonts: data.hasVariableFonts,
           );
         } catch (error, stackTrace) {

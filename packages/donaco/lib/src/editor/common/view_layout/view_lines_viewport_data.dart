@@ -1,6 +1,7 @@
 import '../core/range.dart';
 import '../core/selection.dart';
 import '../view_model.dart';
+import '../view_model/inline_decorations.dart';
 import '../view_model/view_model_decoration.dart';
 import '../view_model/view_model_impl.dart';
 import 'lines_layout.dart';
@@ -34,6 +35,10 @@ class ViewportData({
 
   ViewLineRenderingData getViewLineRenderingData(int lineNumber) =>
       _viewModel.getViewportViewLineRenderingData(visibleRange, lineNumber);
+
+  /// What the decorations do to a line, without its text.
+  ViewLineDecorations getLineDecorations(int lineNumber) =>
+      _viewModel.getViewportLineDecorations(visibleRange, lineNumber);
 
   bool getViewLineContinuesWithWrappedLine(int lineNumber) =>
       _viewModel.getViewLineContinuesWithWrappedLine(lineNumber);
