@@ -180,6 +180,9 @@ class _TrackpadRecognizer({super.debugOwner})
   /// Null before the first movement that the editor takes.
   _TrackpadUse? _use;
 
+  /// How far the fingers have moved since they began.
+  late Offset _way;
+
   /// macOS turns it to the side itself.
   bool get _turnsSideways =>
       defaultTargetPlatform != .macOS && EditorViewport._isShiftPressed;
@@ -189,6 +192,7 @@ class _TrackpadRecognizer({super.debugOwner})
     view.wheel.stop();
     startTrackingPointer(event.pointer, event.transform);
     _use = null;
+    _way = .zero;
     _startView = view;
     _velocity = defaultTargetPlatform == .macOS
         ? MacOSScrollViewFlingVelocityTracker(event.kind)
@@ -210,7 +214,11 @@ class _TrackpadRecognizer({super.debugOwner})
     if (view.zoom.begin(EditorViewport._keys(isPinch: isPinch))) {
       return isPinch ? .pinch : .zoom;
     }
-    return !view.wheel.isTooLittle(localPanDelta) &&
+    // Slow fingers belong to the editor too, although each of their movements may be
+    // too small to scroll.
+    final isTooLittle =
+        view.wheel.isTooLittle(_way) && view.wheel.isTooLittle(localPanDelta);
+    return !isTooLittle &&
             view.wheel.accepts(
               -localPanDelta,
               turnsSideways: _turnsSideways,
@@ -233,6 +241,7 @@ class _TrackpadRecognizer({super.debugOwner})
         :final timeStamp,
       ):
         _velocity?.addPosition(timeStamp, localPan);
+        _way += localPanDelta;
         if (_use == null) {
           _use = _useOf(event);
           if (_use == null && view.wheel.isTooLittle(localPanDelta)) {
@@ -270,6 +279,10 @@ class _TrackpadRecognizer({super.debugOwner})
         stopTrackingPointer(event.pointer);
     }
   }
+
+  /// Another one has taken the gesture before there was anything to decide.
+  @override
+  void rejectGesture(int pointer) => stopTrackingPointer(pointer);
 
   @override
   void didStopTrackingLastPointer(int pointer) {
