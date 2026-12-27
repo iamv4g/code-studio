@@ -156,10 +156,12 @@ class const ViewLineRenderingData(
   required final bool hasVariableFonts,
 });
 
-/// What goes into the look of a line beside its text and its tokens.
+/// All that goes into the look of a line and changes without an event that names
+/// the line, or that says that all lines have changed.
 ///
-/// No event names the lines for which it has changed. Both are equal if a line
-/// with the same text and tokens looks the same with them.
+/// A view draws a line anew only for such an event or for other conditions. So
+/// what is added to [ViewLineRenderingData] and has no such event belongs here
+/// too: else a line keeps an old look.
 @immutable
 class const ViewLineConditions({
   required final int _lineNumber,
