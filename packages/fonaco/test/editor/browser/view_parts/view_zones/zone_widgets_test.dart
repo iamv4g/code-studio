@@ -30,6 +30,19 @@ class const _Probe(
   State<_Probe> createState() => _ProbeState();
 }
 
+/// One that is kept, and counts how often somebody asks for that.
+class _CountingZone() extends ViewZone {
+  this : super(afterLineNumber: 1);
+
+  int count = 0;
+
+  @override
+  bool get keepsWidget {
+    count++;
+    return true;
+  }
+}
+
 class _ProbeState() extends State<_Probe> {
   void _count(String what) => widget.counts.update(
     '${widget.name} $what',
@@ -235,6 +248,32 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('a frame does not look at those that are kept out of view', (
+    tester,
+  ) async {
+    await show(tester, builder: (_, _) => const SizedBox());
+    final zone = _CountingZone();
+    add([zone, ViewZone(afterLineNumber: 60)]);
+    await tester.pump();
+    scrollTo(1000);
+    await tester.pump();
+    zone.count = 0;
+    for (var i = 1; i <= 5; i++) {
+      scrollTo(1000.0 + i);
+      await tester.pump();
+    }
+    expect(zone.count, 0);
+    // But it is there again, and goes when it is taken away.
+    scrollTo(0);
+    await tester.pump();
+    scrollTo(1000);
+    await tester.pump();
+    final before = tester.allElements.length;
+    editor.view.zones.changeZones((change) => change.remove(zone));
+    await tester.pump();
+    expect(tester.allElements.length, lessThan(before));
   });
 
   testWidgets('scrolling only moves what is in view', (tester) async {
