@@ -421,8 +421,21 @@ void main() {
       numbers.onFontsChanged();
       final third = paragraphs();
       expect(areDisposed(second), everyElement(isTrue));
-      numbers.dispose();
+      // That of a line which has the cursor now, until the line goes.
+      select(5);
+      paragraphs();
+      expect(areDisposed(third), everyElement(isFalse));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 24 * 20);
+      paragraphs();
       expect(areDisposed(third), everyElement(isTrue));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+      final last = paragraphs();
+      select(6);
+      paragraphs();
+      // Only that of line 5 with the cursor
+      expect(areDisposed(last).where((it) => it), hasLength(1));
+      numbers.dispose();
+      expect(areDisposed(last), everyElement(isTrue));
     });
 
     test('makes only the numbers that are new', () {
@@ -458,7 +471,7 @@ void main() {
       expect(numbers.texts.keys.any(font.containsKey), isFalse);
     });
 
-    test('makes one number when the cursor goes to another line', () {
+    test('keeps the number of the line of the cursor as it is without', () {
       create(List.filled(100, 'a').join('\n'));
       select(5);
       places();

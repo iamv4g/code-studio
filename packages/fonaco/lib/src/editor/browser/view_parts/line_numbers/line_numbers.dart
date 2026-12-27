@@ -43,8 +43,8 @@ class LineNumbersOverlay(
 
   /// Those in view. A scroll by a line makes only that of the new one.
   ///
-  /// Here is also what the line of the cursor has without the cursor, so that
-  /// only the number of the new line is made when the cursor goes on.
+  /// If the line of the cursor was in view without the cursor, here is also what it
+  /// had then, for when the cursor goes on.
   Map<_LabelKey, LineLabel> _labels = {};
 
   /// What is kept for the lines in view, for each label its text.

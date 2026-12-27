@@ -7,6 +7,7 @@ import 'package:donaco/src/editor/browser/config/tab_focus.dart';
 import 'package:donaco/src/editor/common/config/editor_layout_info.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
 import 'package:donaco/src/editor/common/config/editor_zoom.dart';
+import 'package:donaco/src/editor/common/config/font_info.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
 import 'package:donaco/src/platform/accessibility/common/accessibility.dart';
 import 'package:test/test.dart';
@@ -18,6 +19,25 @@ import 'test_configuration.dart';
 FontMeasurements _createFonts() => FontMeasurements(
   (_, requests) => [for (final request in requests) 10.0 * request.text.length],
 );
+
+/// Counts how often a configuration computes its options, for each of which it asks
+/// for the font once.
+class _CountingFonts() extends FontMeasurements {
+  int count = 0;
+
+  this
+    : super(
+        (_, requests) => [
+          for (final request in requests) 10.0 * request.text.length,
+        ],
+      );
+
+  @override
+  FontInfo readFontInfo(BareFontInfo font) {
+    count++;
+    return super.readFontInfo(font);
+  }
+}
 
 void main() {
   final store = ensureNoDisposablesAreLeakedInTestSuite();
@@ -975,7 +995,7 @@ void main() {
     });
 
     test('computes nothing for a new line that no minimap needs', () {
-      final fonts = _createFonts();
+      final fonts = _CountingFonts();
       addTearDown(fonts.dispose);
       for (final (minimap, isComputed) in const [
         (EditorMinimapOptions(size: .proportional), false),
@@ -987,9 +1007,9 @@ void main() {
           options: EditorOptions(minimap: minimap),
           fonts: fonts,
         );
-        final changes = listen(config);
+        final before = fonts.count;
         config.viewLineCount = 1000;
-        expect(changes, isComputed ? hasLength(1) : isEmpty);
+        expect(fonts.count - before, isComputed ? 1 : 0, reason: '$minimap');
         // It is known when another option asks for it later.
         config.updateOptions(
           EditorOptions(
