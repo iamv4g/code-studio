@@ -9224,6 +9224,9 @@
   "src/vs/platform/instantiation/common/instantiation.ts",
   "src/vs/platform/telemetry/common/telemetry.ts"
  ],
+ "src/vs/platform/notification/common/notificationMessage.ts": [
+  "src/vs/base/common/linkedText.ts"
+ ],
  "src/vs/platform/notification/common/notification.ts": [
   "src/vs/base/common/actions.ts",
   "src/vs/base/common/event.ts",

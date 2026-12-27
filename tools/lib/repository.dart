@@ -22,7 +22,8 @@ class PortedTests {
   final Set<String> complete;
   final int matched;
 
-  /// Upstream tests in scope that have a literal name and are not excused.
+  /// Upstream tests in scope that have a literal name, without those that can
+  /// never apply.
   final int total;
   final List<String> problems;
 }
@@ -32,7 +33,13 @@ PortedTests readPortedTests() {
   final upstreamTests = jsonDecode(
     File('port/ledger/upstream_tests.json').readAsStringSync(),
   ) as Map<String, Object?>;
-  final excused = readExcusedTests(problems, upstreamTests.keys.toSet());
+  final rows = readExcusedTests(problems);
+  for (final row in rows) {
+    if (!upstreamTests.containsKey(row.file)) {
+      problems.add('excused_tests.tsv: unknown upstream test ${row.file}');
+    }
+  }
+  final excused = excusedNames(rows);
   final complete = <String>{};
   var matched = 0;
   for (final file in dartFiles('packages')) {
@@ -58,12 +65,14 @@ PortedTests readPortedTests() {
       problems.add('${file.path}: missing upstream test "$name"');
     }
   }
+  // One that waits for a port is work that is left.
+  final never = excusedNames(rows.where((row) => row.waitsFor == null));
   var total = 0;
   for (final MapEntry(key: path, value: entry) in upstreamTests.entries) {
     if (defaultUnit(path).status == UnitStatus.skip) continue;
     final names = ((entry! as Map<String, Object?>)['active']! as List<Object?>)
         .cast<String>();
-    total += missingTests(names, const [], excused[path] ?? const []).length;
+    total += missingTests(names, const [], never[path] ?? const []).length;
   }
   return PortedTests(
     complete: complete,
@@ -120,25 +129,18 @@ Map<String, Map<String, DartKind>> readPackageDeclarations() => {
       file.path: readDeclarations(file.readAsStringSync()),
 };
 
-/// The names in `excused_tests.tsv` by upstream test file. What is wrong with
-/// the rows goes to [problems], also a file that is not one of [upstreamTests].
-Map<String, List<String>> readExcusedTests(
-  List<String> problems,
-  Set<String> upstreamTests,
-) {
+/// The rows of `excused_tests.tsv`. What is wrong with them goes to [problems].
+List<ExcusedTest> readExcusedTests(List<String> problems) => parseExcusedTests(
+  File('port/ledger/excused_tests.tsv').readAsStringSync(),
+  parseUnits(File('port/ledger/units.tsv').readAsStringSync()),
+  problems,
+);
+
+/// The names of [tests] by upstream test file.
+Map<String, List<String>> excusedNames(Iterable<ExcusedTest> tests) {
   final result = <String, List<String>>{};
-  final lines = File('port/ledger/excused_tests.tsv').readAsLinesSync();
-  for (final line in lines.skip(1)) {
-    if (line.isEmpty) continue;
-    final cells = line.split('\t');
-    if (cells.length != 3 || cells.any((cell) => cell.trim().isEmpty)) {
-      problems.add('excused_tests.tsv: expected file, name and reason: $line');
-      continue;
-    }
-    if (!upstreamTests.contains(cells[0])) {
-      problems.add('excused_tests.tsv: unknown upstream test ${cells[0]}');
-    }
-    result.putIfAbsent(cells[0], () => []).add(cells[1]);
+  for (final test in tests) {
+    result.putIfAbsent(test.file, () => []).add(test.name);
   }
   return result;
 }

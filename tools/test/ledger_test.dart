@@ -19,6 +19,42 @@ void main() {
     expect(formatUnits(units), content);
   });
 
+  group('an excused test that waits for a file', () {
+    List<String> problems(String waitsFor) {
+      final problems = <String>[];
+      parseExcusedTests(
+        'upstream\tname\treason\twaits for\na.test.ts\tname\treason$waitsFor\n',
+        [
+          for (final status in UnitStatus.values)
+            Unit(
+              upstream: '${status.name}.ts',
+              package: 'donaco',
+              status: status,
+            ),
+        ],
+        problems,
+      );
+      return problems;
+    }
+
+    test('is fine until the port of the file is complete', () {
+      expect(problems(''), isEmpty);
+      expect(problems('\ttodo.ts'), isEmpty);
+      expect(problems('\tpartial.ts'), isEmpty);
+      expect(problems('\tverified.ts'), [
+        'excused_tests.tsv: "name" waits for verified.ts, which is verified: '
+            'port the test',
+      ]);
+    });
+
+    test('needs a file that is ported some day', () {
+      expect(problems('\tskip.ts').single, contains('is never ported'));
+      expect(problems('\tother.ts').single, contains('has no row'));
+      expect(problems('\t').single, contains('expected file, name, reason'));
+      expect(problems('\ta\tb').single, contains('expected file, name'));
+    });
+  });
+
   test('names the files of a unit that do not exist', () {
     Unit unit(String tests) => Unit(
       upstream: 'a.ts',

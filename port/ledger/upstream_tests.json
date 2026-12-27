@@ -744,6 +744,19 @@
   "skipped": [],
   "dynamic": 0
  },
+ "src/vs/platform/notification/test/common/notificationMessage.test.ts": {
+  "active": [
+   "formats literal arguments and explicit links without interpreting markup",
+   "formats reordered, repeated and missing placeholders without expanding arguments recursively",
+   "formats empty and literal templates",
+   "composes rich fragments and preserves link targets when transforming display text",
+   "does not expose mutable nodes",
+   "requires nominal notification content and capabilities at every API boundary",
+   "checks legacy capability identity rather than its shape or truthiness"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
  "src/vs/platform/theme/test/common/colorUtils.test.ts": {
   "active": [
    "withOpacity replaces alpha without changing RGB",

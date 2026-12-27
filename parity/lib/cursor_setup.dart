@@ -74,7 +74,7 @@ TextModel createModel(
   );
 }
 
-FontInfo _createFontInfo(int lineHeight) => FontInfo(
+FontInfo createFontInfo(int lineHeight) => FontInfo(
   pixelRatio: 1,
   fontFamily: 'mockFont',
   fontWeight: 'normal',
@@ -103,7 +103,7 @@ ComputedEditorOptions computeOptions(
   EnvironmentalOptions(
     outerWidth: 100,
     outerHeight: height,
-    fontInfo: _createFontInfo(lineHeight),
+    fontInfo: createFontInfo(lineHeight),
     emptySelectionClipboard: emptySelectionClipboard,
   ),
 );

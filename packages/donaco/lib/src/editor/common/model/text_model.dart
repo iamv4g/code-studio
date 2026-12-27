@@ -291,7 +291,8 @@ class TextModel({
 
   bool _isDisposed = false;
 
-  /// Whether [dispose] is running. The parts then tell nobody of a change.
+  /// The parts tell nobody of a change then.
+  @override
   bool get isDisposing => _isDisposing;
   bool _isDisposing = false;
   int _versionId = 1;
@@ -1300,6 +1301,9 @@ class TextModel({
         computeUndoEdits: false,
         resultingSelection: resultingSelection,
       );
+      if (_isDisposed) {
+        return; // By who heard of a cursor that has moved.
+      }
       setEol(eol);
       _alternativeVersionId = resultingAlternativeVersionId;
     } finally {

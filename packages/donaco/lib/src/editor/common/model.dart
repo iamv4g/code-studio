@@ -719,6 +719,9 @@ abstract interface class ITextModel
   /// Returns if the model was disposed or not.
   bool get isDisposed;
 
+  /// Whether `dispose` is running, and those who use the model hear of it.
+  bool get isDisposing;
+
   /// This model is so large that it would not be a good idea to sync it over
   /// to web workers or other places.
   bool get isTooLargeForSyncing;

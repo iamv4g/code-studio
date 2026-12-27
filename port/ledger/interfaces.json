@@ -1786,6 +1786,7 @@
   "INotificationSourceFilter": {"members":3,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},
   "INotificationService": {"members":12,"methods":10,"anonymous":0,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/platform/notification/common/notificationMessage.ts": {},
  "src/vs/platform/theme/common/colorRegistry.ts": {},
  "src/vs/platform/theme/common/colorUtils.ts": {
   "ColorContribution": {"members":5,"methods":0,"anonymous":2,"implementers":[],"pair":{},"others":{}},

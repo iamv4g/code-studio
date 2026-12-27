@@ -399,6 +399,10 @@ export function correct(viewModel: ViewModel): void {
 		if (setHiddenAreas.call(lines, areas)) {
 			return true;
 		}
+		if (lines['_validModelVersionId'] !== viewModel.model.getVersionId()) {
+			// Another view model has told of the edit first, and these lines have not seen it.
+			return false;
+		}
 		const visible = new Set<number>();
 		for (let line = 1; line <= lines.getViewLineCount(); line++) {
 			visible.add(viewModel.coordinatesConverter.convertViewPositionToModelPosition(new Position(line, 1)).lineNumber);

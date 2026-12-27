@@ -57,7 +57,8 @@ abstract class const EditorCommand<T>(
   /// The name, as in VS Code.
   final String id,
 ) {
-  /// Whether it can run now. A disabled command leaves its key to another one.
+  /// Whether it can run while [editor] is there. [canRun] says whether it is.
+  @protected
   bool isEnabled(ICommandEditor editor) => true;
 
   /// Turns what comes from outside into the arguments. Null if that is not
@@ -69,13 +70,18 @@ abstract class const EditorCommand<T>(
   @protected
   FutureOr<void> run(ICommandEditor editor, T arguments, String source);
 
+  /// Whether it can run now. If not, it leaves its key to another command. In an
+  /// editor that has ended nothing runs, as its text can live on elsewhere.
+  bool canRun(ICommandEditor editor) =>
+      !editor.viewModel.isDisposed && isEnabled(editor);
+
   /// [source] says who asks for it. The events of the cursor have it.
   CommandExecution execute(
     ICommandEditor editor,
     T arguments, [
     String source = kKeyboardSource,
   ]) {
-    if (!isEnabled(editor)) {
+    if (!canRun(editor)) {
       return (status: .disabled, completion: null);
     }
     final result = run(editor, arguments, source) as Object?;
@@ -88,10 +94,7 @@ abstract class const EditorCommand<T>(
     String source = kKeyboardSource,
   ]) => switch (parseArguments(json)) {
     (:final arguments) => execute(editor, arguments, source),
-    null when isEnabled(editor) => (
-      status: .invalidArguments,
-      completion: null,
-    ),
+    null when canRun(editor) => (status: .invalidArguments, completion: null),
     null => (status: .disabled, completion: null),
   };
 }

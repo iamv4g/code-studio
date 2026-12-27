@@ -80,6 +80,11 @@ class ViewModel({
 
   /// What `ITextModel.onBeforeAttached` has returned for this editor.
   required final IAttachedView _attachedView,
+
+  /// Whether [model] only stands for a text that is not open. Nobody can change it,
+  /// without the message that comes with the option `readOnly`, and the options do
+  /// not count its lines.
+  final bool _isPlaceholder = false,
   final BatchChanges _batchChanges = _runChange,
 }) extends Disposable implements IViewModel, ICursorViewModel, ISimpleModel {
   static T _runChange<T>(T Function() change) => change();
@@ -247,9 +252,12 @@ class ViewModel({
   // region Focus and input
 
   /// Whether nothing shows it any more. What is told later must not wake it up.
+  @override
   bool get isDisposed => _isDisposed;
   bool _isDisposed = false;
 
+  /// Whether what the user types comes to the text.
+  bool get hasFocus => _hasFocus;
   set hasFocus(bool value) {
     _hasFocus = value;
     _cursors.hasFocus = value;
@@ -261,9 +269,14 @@ class ViewModel({
   }
 
   /// Whether the text or a widget of the editor has the focus.
-  set hasWidgetFocus(bool value) => _dispatcher.emitOutgoingEvent(
-    WidgetFocusChangedEvent(oldHasFocus: !value, hasFocus: value),
-  );
+  bool get hasWidgetFocus => _hasWidgetFocus;
+  bool _hasWidgetFocus = false;
+  set hasWidgetFocus(bool value) {
+    _hasWidgetFocus = value;
+    _dispatcher.emitOutgoingEvent(
+      WidgetFocusChangedEvent(oldHasFocus: !value, hasFocus: value),
+    );
+  }
 
   void onCompositionStart() =>
       _dispatcher.emitSingleViewEvent(const ViewCompositionStartEvent());
@@ -275,8 +288,11 @@ class ViewModel({
 
   // region Changes
 
-  void _updateConfigurationLineCount() =>
+  void _updateConfigurationLineCount() {
+    if (!_isPlaceholder) {
       _configuration.viewLineCount = lineCount;
+    }
+  }
 
   void _onDidScroll(ScrollEvent event) {
     if (event.scrollTopChanged) {
@@ -350,12 +366,20 @@ class ViewModel({
           _followChanges(events, changes, null);
       }
     });
+    if (_isDisposed) {
+      return; // By who heard of the new size of the text.
+    }
 
     // Update the configuration and reset the centered view line
     final oldViewportStart = _viewportStart.line;
     _viewportStart.invalidate();
-    _configuration.modelLineCount = model.lineCount;
+    if (!_isPlaceholder) {
+      _configuration.modelLineCount = model.lineCount;
+    }
     _updateConfigurationLineCount();
+    if (_isDisposed) {
+      return; // By who heard of the wider line numbers.
+    }
 
     // Another editor has changed the text: this one goes on to show the same.
     if (oldViewportStart != null &&
@@ -1249,6 +1273,9 @@ class ViewModel({
       _change((events) => _cursors.restoreSelections(events, selections));
 
   void _edit(void Function(ViewModelEventsCollector events) edit) {
+    if (_isPlaceholder) {
+      return;
+    }
     if (_cursorConfig.readOnly) {
       _dispatcher.emitOutgoingEvent(const ReadOnlyEditAttemptEvent());
     } else {

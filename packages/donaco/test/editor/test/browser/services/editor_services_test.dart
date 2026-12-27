@@ -1,0 +1,116 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/languages/language.dart';
+import 'package:test/test.dart';
+
+import '../../../../base/test/common/utils.dart';
+import '../../../../platform/theme/test/common/test_theme_service.dart';
+import '../../common/test_font_info.dart';
+
+class _Font() extends FontMeasurements {
+  this : super((_, _) => const []);
+
+  @override
+  FontInfo readFontInfo(BareFontInfo font) => createTestFontInfo();
+}
+
+void main() {
+  ensureNoErrorsAreReportedInTestSuite();
+
+  final font = _Font();
+  final themes = TestThemeService();
+  late EditorServices services;
+  tearDownAll(() {
+    font.dispose();
+    themes.dispose();
+  });
+  setUp(() {
+    services = EditorServices(
+      fontMeasurements: font,
+      themes: themes,
+      scheduleAtNextAnimationFrame: (_) => Disposable.none,
+    );
+    addTearDown(services.dispose);
+  });
+
+  test('a text takes its language when somebody registers it', () {
+    final text = services.createText('a', language: 'dart');
+    addTearDown(text.dispose);
+    expect(text.languageId, 'plaintext');
+    services.languages.registerLanguage(
+      const LanguageExtensionPoint(id: 'dart'),
+    );
+    expect(text.languageId, 'dart');
+  });
+
+  test('texts share what can be undone', () {
+    final uri = ResourceUri.parse('file:///a');
+    final text = services.createText('a', uri: uri);
+    addTearDown(text.dispose);
+    final editor = CodeEditor(services, text: text)..type('x');
+    addTearDown(editor.dispose);
+    expect(services.undoRedo.canUndo(uri), isTrue);
+    services.undoRedo.undo(uri);
+    expect(text.getValue(), 'a');
+  });
+
+  test('says which editors there are', () {
+    final log = <Object>[];
+    services
+      ..onDidAddEditor.listen((editor) => log.add(('added', editor.id)))
+      ..onDidRemoveEditor.listen((editor) => log.add(('removed', editor.id)));
+    final first = CodeEditor(services), second = CodeEditor(services);
+    expect(services.editors, [first, second]);
+    first.dispose();
+    expect(services.editors, [second]);
+    second.dispose();
+    expect(services.editors, isEmpty);
+    expect(log, [
+      ('added', first.id),
+      ('added', second.id),
+      ('removed', first.id),
+      ('removed', second.id),
+    ]);
+  });
+
+  test('says which editor has the focus, or had it last', () {
+    final first = CodeEditor(services), second = CodeEditor(services);
+    addTearDown(second.dispose);
+    expect(services.focusedEditor, isNull);
+    expect(services.activeEditor, isNull);
+    first.viewModel.hasWidgetFocus = true;
+    expect(services.focusedEditor, first);
+    // The text comes before the widgets.
+    second.viewModel.hasFocus = true;
+    expect(services.focusedEditor, second);
+    second.viewModel.hasFocus = false;
+    expect(services.focusedEditor, first);
+    first.viewModel.hasWidgetFocus = false;
+    expect(services.focusedEditor, isNull);
+    expect(services.activeEditor, second);
+    first.viewModel.hasWidgetFocus = true;
+    first.dispose();
+    expect(services.focusedEditor, isNull);
+    expect(services.activeEditor, isNull);
+  });
+
+  test('nothing is agreed to when nobody can be asked', () async {
+    final isConfirmed = await services.dialogs.confirm(
+      message: 'Undo in all files?',
+      primaryButton: 'Yes',
+      cancelButton: 'No',
+    );
+    expect(isConfirmed, isFalse);
+  });
+
+  test('a message has its links where they belong', () {
+    const link = (text: 'here', link: 'https://example.com');
+    NotificationText format(String template) => .format(template, const [link]);
+    expect(format('Look {0}.').parts, const [
+      (text: 'Look ', link: null),
+      link,
+      (text: '.', link: null),
+    ]);
+    expect(format('{0}').parts, const [link]);
+    expect('${format('{0} or {1}')}', 'here or {1}');
+  });
+}

@@ -291,6 +291,9 @@ class _View(
     CursorContext(model, this, this, cursorConfig),
   );
 
+  @override
+  bool get isDisposed => false;
+
   List<Object?> log = [];
 
   /// Which of the visible ranges of the input is there.

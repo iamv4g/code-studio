@@ -10,6 +10,7 @@ import { bracketEdits, bracketLength, bracketTree } from './bracketTree.js';
 import { cancellation } from './cancellation.js';
 import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
+import { codeEditor } from './codeEditor.js';
 import { color } from './color.js';
 import { columnRange } from './columnRange.js';
 import { completionItemKinds } from './completionItemKinds.js';
@@ -111,6 +112,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	cancellation,
 	charCode,
 	characterClassifier,
+	codeEditor,
 	color,
 	colorValues,
 	modelColors,

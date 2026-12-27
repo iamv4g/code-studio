@@ -1,14 +1,15 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
+import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 import 'package:test/test.dart';
 
 import 'test_code_editor.dart';
 
-class _Command(super.id, {final bool Function()? canRun})
+class _Command(super.id, {final bool Function()? isOn})
     extends SimpleEditorCommand {
   @override
-  bool isEnabled(ICommandEditor editor) => canRun?.call() ?? true;
+  bool isEnabled(ICommandEditor editor) => isOn?.call() ?? true;
 
   @override
   void run(ICommandEditor editor, void arguments, String source) {}
@@ -27,10 +28,10 @@ void main() {
   });
 
   testWithEditor('is the one with the greatest weight that can run', (editor) {
-    var canRun = true;
+    var isOn = true;
     final bindings = [
       KeyBinding(_Command('low'), const [left], weight: 0),
-      KeyBinding(_Command('high', canRun: () => canRun), const [
+      KeyBinding(_Command('high', isOn: () => isOn), const [
         right,
         left,
       ], weight: 1),
@@ -40,10 +41,19 @@ void main() {
         findKeyBinding(bindings, key, editor)?.command.id;
     expect(find(left), 'high');
     expect(find(right), 'high');
-    canRun = false;
+    isOn = false;
     expect(find(left), 'low');
     expect(find(right), 'other');
     expect(find(const KeyPress(.leftArrow, shift: true)), isNull);
+  });
+
+  testWithEditor('there is none in an editor that has ended', (editor) {
+    final bindings = [
+      KeyBinding(_Command('a'), const [left], weight: 0),
+    ];
+    expect(findKeyBinding(bindings, left, editor), bindings.single);
+    (editor.viewModel as ViewModel).dispose();
+    expect(findKeyBinding(bindings, left, editor), isNull);
   });
 
   testWithEditor('has an order also for the same weight', (editor) {
