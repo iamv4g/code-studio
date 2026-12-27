@@ -45,13 +45,13 @@ The letters come through the text input of the system, and with them what an inp
 
 ## Composition (`edit_context.dart`, `system_text_input.dart`)
 
-An input method shows a text while it is still open what it will be: a word in Vietnamese with its accents, Latin letters that become Chinese characters, or an accent that waits for its letter. It is in the model from the first letter, as in upstream.
+An input method shows a text while it is still open what it will be: Latin letters that become Chinese characters, a syllable of Korean, or an accent that waits for its letter. It is in the model from the first letter, as in upstream.
 
 - **Nothing goes to the system meanwhile.** A new state would end the input method, or give it a text that it did not make. Its changes count from the cursor, so that the text around it can change: a program, or the same letters at the other cursors. Upstream counts from the begin of the line, and with a second cursor in front of the first one in that line it changes letters that nobody has touched.
 - **What is composed is marked in the model.** The mark moves with the text, and it shows whether the text is still there. When it is another one, or the cursor goes away from it, by a click or a command of a program, the composition ends and what is there stays. Upstream goes on, and the next letter comes to where the cursor is then.
 - **To end it takes a new connection to the system.** The engines for macOS and Windows stop the input method when the client goes. The one for Linux only stops it when the input is hidden, and Flutter hides it only if there is no connection for a moment.
 - **While it goes on, each key is for the input method,** as in upstream, also one with Ctrl. On Windows Flutter only hears of keys that the input method did not want, so that they are run as usual.
-- **On macOS a key with Cmd runs its command at once,** and what is composed stays if the command ends it. The applications of macOS get such a key before the input method does. An input method such as Telex composes each word up to the space, and undo or paste right behind a word would do nothing otherwise. What the editor of VS Code does then was not tried. To try it with a real input method: type `tieesng` in Telex and, before the space, press Cmd+Z, Cmd+V or Cmd+Right. Each has to do at once what it does behind a finished word, and the next letter begins a new one.
+- **On macOS a key with Cmd runs its command at once,** and what is composed stays if the command ends it. The applications of macOS get such a key before the input method does. One for Chinese or Japanese keeps a phrase open until the user chooses, and undo or paste would do nothing until then. What the editor of VS Code does then was not tried. To try it with a real input method: type `nihao` in Pinyin and, before choosing, press Cmd+Z, Cmd+V or Cmd+Right. Each has to do at once what it does otherwise, and the next letter begins a new text. The Telex of macOS composes nothing, so that the rule does not matter for it.
 - **A key that the input method does not want runs its command after all.** In a browser it comes back by itself. The engine for macOS names a command of macOS for it, and the editor takes its own one for the key. The engine for Linux says nothing, so that only the keys that move the cursor are known: when one of them ends the composition, it was not for the list of the input method. Others, such as Ctrl+Z, do nothing then on Linux, and have to be pressed again.
 - **An underline shows the text, a thick one the part that is chosen.** Upstream has a border at the bottom, and a frame in the themes with high contrast. The lines have the color of `editor.compositionBorder`.
 - **When it ends, the system hears of it only after all that belongs to the key.** A letter in Korean ends one syllable and begins the next one, in two messages. A new state in between, for a second cursor in the line or a bracket that is closed, would end that one too. So the editor waits for the next turn, and so does a key on Linux that has ended the composition: with some input methods the text comes last.
@@ -61,13 +61,13 @@ An input method shows a text while it is still open what it will be: a word in V
 - **A text over a selection has the cursor behind it,** also when the input method has it elsewhere, as in upstream.
 - **The recordings of upstream** in `textAreaInput.test.ts` are tests of `EditContext`, all 19. They were made in browsers, for the hidden text area, which is not ported. What the input methods do is the same. The events of the browser between that have no counterpart.
 
-All about the engines is known from their sources. It was not tried with input methods on Windows and Linux.
+All about the engines is known from their sources. On macOS the dead key for an accent, Option+E, was recorded and does what they say. It was not tried with input methods on Windows and Linux.
 
 ### A second cursor in front of the first one
 
 Upstream tells the input method the line once, before it begins, and takes the places in its answers as places in that line. The first letter is typed at both cursors. When the other cursor stands in front of the first one in its line, all behind it has moved by one letter then, and upstream replaces the characters beside the composed text. It goes on so with each letter.
 
-To try it: write `one two`, click at the end of the line, add a cursor at its begin with Alt, and type `tiên` with an input method that composes, such as the Vietnamese one of the system. After each composed text the line is
+To try it: write `one two`, click at the end of the line, add a cursor at its begin with Alt, and compose `tiên`. The Telex of macOS does not compose; here the tests show that its words come out right at such cursors, and upstream was not tried with it. After each composed text the line is
 
 | Composed | Upstream | Here |
 |---|---|---|
