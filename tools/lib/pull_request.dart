@@ -1,6 +1,9 @@
 /// Whether a change of the text of a pull request needs a new round of CI.
 library;
 
+/// When a pull request got another base, and [from] which one.
+typedef BaseChange = ({DateTime at, String from});
+
 /// What GitHub says about an open pull request.
 typedef PullRequest = ({
   String title,
@@ -8,8 +11,8 @@ typedef PullRequest = ({
   String base,
   String head,
 
-  /// When it last got another base, or null if it has its first one.
-  DateTime? baseChanged,
+  /// In their order.
+  List<BaseChange> baseChanges,
 });
 
 /// Reads [PullRequest] from the answer to [pullRequestQuery].
@@ -32,11 +35,16 @@ PullRequest parsePullRequest(Object? answer) {
       body: body,
       base: base,
       head: head,
-      baseChanged: switch (changes) {
-        [] => null,
-        [..., {'createdAt': final String time}] => .parse(time),
-        _ => throw FormatException('Expected the time of a change', changes),
-      },
+      baseChanges: [
+        for (final change in changes)
+          if (change case {
+            'createdAt': final String at,
+            'from': final String from,
+          })
+            (at: .parse(at), from: from)
+          else
+            throw FormatException('Expected a change of the base', change),
+      ],
     );
   }
   throw FormatException('Expected a pull request', answer);
@@ -72,10 +80,10 @@ query($owner: String!, $name: String!, $number: Int!) {
       body
       baseRefName
       headRefOid
-      timelineItems(last: 1, itemTypes: [BASE_REF_CHANGED_EVENT, AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT]) {
+      timelineItems(last: 100, itemTypes: [BASE_REF_CHANGED_EVENT, AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT]) {
         nodes {
-          ... on BaseRefChangedEvent { createdAt }
-          ... on AutomaticBaseChangeSucceededEvent { createdAt }
+          ... on BaseRefChangedEvent { createdAt from: previousRefName }
+          ... on AutomaticBaseChangeSucceededEvent { createdAt from: oldBase }
         }
       }
     }
@@ -83,11 +91,21 @@ query($owner: String!, $name: String!, $number: Int!) {
 }
 ''';
 
-/// Whether one of the rounds of CI, which began at [rounds], tried this head on
-/// its present base.
+/// Whether the newest of the rounds of CI, which began at [rounds], tried this
+/// head on its present [base].
 ///
-/// A round takes the base of the moment at which it begins, also when its jobs
-/// are started again. A round of the same second does not count: it may have the
-/// old one.
-bool triedOnPresentBase(DateTime? baseChanged, Iterable<DateTime> rounds) =>
-    baseChanged == null || rounds.any((begin) => begin.isAfter(baseChanged));
+/// Only the results of the newest one count for GitHub. A round takes the base of
+/// the moment at which it begins, also when its jobs are started again, so that
+/// it is right when the base has gone away since and come back. If the base
+/// changed in the same second, it may have either.
+bool triedOnPresentBase(
+  String base,
+  List<BaseChange> changes,
+  List<DateTime> rounds,
+) {
+  if (changes.isEmpty) return true;
+  if (rounds.isEmpty) return false;
+  final begin = rounds.reduce((a, b) => a.isAfter(b) ? a : b);
+  final next = changes.where((it) => !it.at.isBefore(begin)).firstOrNull;
+  return next == null || next.at.isAfter(begin) && next.from == base;
+}
