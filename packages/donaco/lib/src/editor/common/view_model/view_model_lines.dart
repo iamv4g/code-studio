@@ -171,8 +171,13 @@ class ViewModelLinesFromProjectedModel({
     _constructLines();
   }
 
+  bool _isDisposed = false;
+
   @override
-  void dispose() => _removeHiddenAreas();
+  void dispose() {
+    _isDisposed = true;
+    _removeHiddenAreas();
+  }
 
   void _removeHiddenAreas() => _hiddenAreasDecorationIds = _model
       .deltaDecorations(_hiddenAreasDecorationIds, const []);
@@ -274,6 +279,13 @@ class ViewModelLinesFromProjectedModel({
           ),
       ],
     );
+    if (_isDisposed) {
+      // By who heard of the decorations.
+      if (!_model.isDisposed) {
+        _removeHiddenAreas();
+      }
+      return false;
+    }
     _lines.setHidden(hidden);
     // The text can have lines that this view has not been told of yet.
     return viewLineCount > 0 || setHiddenAreas(const []);

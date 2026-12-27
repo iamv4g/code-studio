@@ -441,7 +441,8 @@ class CursorsController._(
 
   /// Runs [edit] with cursors that do not follow the change by themselves.
   ///
-  /// An error of it goes to the application, and the cursors stay valid.
+  /// An error of it goes to the application, and the cursors stay valid. It ends
+  /// without one when a listener disposes of the text.
   void _executeEdit(
     ViewModelEventsCollector events,
     String source,
@@ -459,6 +460,9 @@ class CursorsController._(
     try {
       _cursors.ensureValidState();
       edit();
+    } on ModelDisposedError {
+      // Who heard of a part of the edit has closed the text. Nothing is left to
+      // edit.
     } catch (error, stackTrace) {
       onUnexpectedError(error, stackTrace);
     }
@@ -827,6 +831,9 @@ class const _AutoClosedAction(
 
 /// The lines of the cursors when an input method started to compose, or null if
 /// a selection went over several lines.
+///
+/// Null also for cursors that are behind the text: in the middle of an edit it has
+/// changed already, and they have not.
 class _CompositionState(ITextModel model, List<Selection> selections) {
   final List<_CompositionLine>? _original = _capture(model, selections);
 
@@ -835,7 +842,11 @@ class _CompositionState(ITextModel model, List<Selection> selections) {
     List<Selection> selections,
   ) =>
       selections.any(
-        (selection) => selection.startLineNumber != selection.endLineNumber,
+        (selection) =>
+            selection.startLineNumber != selection.endLineNumber ||
+            selection.endLineNumber > model.lineCount ||
+            selection.endColumn >
+                model.getLineMaxColumn(selection.endLineNumber),
       )
       ? null
       : [

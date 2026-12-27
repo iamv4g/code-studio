@@ -138,6 +138,11 @@ class _TextModelSnapshot(final ITextSnapshot _source) implements ITextSnapshot {
   }
 }
 
+/// Somebody uses a text model that was disposed of.
+class ModelDisposedError() extends BugIndicatingError {
+  this : super('Model is disposed!');
+}
+
 /// The text of a file, with its history, its options and its language.
 ///
 /// To follow an [ILanguageSelection] from the start, create the model with the
@@ -375,7 +380,7 @@ class TextModel({
 
   void _assertNotDisposed() {
     if (_isDisposed) {
-      throw BugIndicatingError('Model is disposed!');
+      throw ModelDisposedError();
     }
   }
 

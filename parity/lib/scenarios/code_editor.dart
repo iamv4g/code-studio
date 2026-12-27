@@ -3,6 +3,8 @@ import 'package:donaco/src/editor/browser/core_commands.dart';
 import 'package:donaco/src/editor/common/languages/language.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
+import 'package:donaco/src/editor/common/view_model.dart';
 
 import '../cursor_setup.dart' show createFontInfo;
 import '../scenario.dart';
@@ -194,6 +196,47 @@ const _textOptions = TextModelCreationOptions(
   ),
 );
 
+/// Notices when a text tells its view models of two edits in the wrong order.
+///
+/// That happens when a listener edits while the text still tells of another edit:
+/// the view models that have not heard of the first one hear of the second one
+/// before it. Upstream does the same. From then on they can have lines that the
+/// text does not have, and what they do with them is not compared. The step in
+/// which it happens is part of the result, so that both sides have to agree on it.
+///
+/// This goes, and the rest of the input is compared, when the text lets all view
+/// models follow an edit before it tells anybody: port/notes/model.md, "Open".
+class _OrderOfEdits() implements IViewModel {
+  /// Of the last edit that the view models followed, and that they told of.
+  int _followed = 0, _told = 0;
+  bool isWrong = false;
+
+  /// Makes it the last one of [text], which hears whatever another one misses.
+  void moveToEnd(ITextModel text) => text
+    ..unregisterViewModel(this)
+    ..registerViewModel(this);
+
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) {
+    if (event is InternalModelContentChangeEvent) {
+      final versionId = event.contentChangedEvent.versionId;
+      isWrong |= versionId < _followed;
+      _followed = versionId;
+    }
+  }
+
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {
+    if (event is InternalModelContentChangeEvent) {
+      final versionId = event.contentChangedEvent.versionId;
+      isWrong |= versionId < _told;
+      _told = versionId;
+    }
+  }
+}
+
 class _Run(final Map<String, Object?> input) {
   final _store = DisposableStore();
   final List<Object?> _log = [];
@@ -214,6 +257,7 @@ class _Run(final Map<String, Object?> input) {
         options: _textOptions,
       ),
   ];
+  late final _orders = [for (final _ in _texts) _OrderOfEdits()];
   late final _reactions = {...input['reactions']! as Map<String, Object?>};
   late final _editors = [for (var i = 0; i < 2; i++) _Editor(this, i)];
 
@@ -243,9 +287,25 @@ class _Run(final Map<String, Object?> input) {
     errorHandler.unexpectedErrorHandler = (error, stackTrace) =>
         _log.add(['error']);
     try {
-      return [
-        for (final step in input['steps']! as List<Object?>) _describe(step),
-      ];
+      final results = <Object?>[];
+      for (final step in input['steps']! as List<Object?>) {
+        for (final (i, text) in _texts.indexed) {
+          _orders[i].moveToEnd(text);
+        }
+        Object? result;
+        try {
+          result = _describe(step);
+        } on Object {
+          if (!_isOrderWrong) {
+            rethrow;
+          }
+        }
+        if (_isOrderWrong) {
+          return results..add('told in the wrong order');
+        }
+        results.add(result);
+      }
+      return results;
     } finally {
       for (final editor in _editors) {
         editor.dispose();
@@ -259,6 +319,8 @@ class _Run(final Map<String, Object?> input) {
       errorHandler.unexpectedErrorHandler = onError;
     }
   }
+
+  bool get _isOrderWrong => _orders.any((order) => order.isWrong);
 
   Object? _describe(Object? step) {
     _log.clear();
@@ -318,6 +380,12 @@ class _Editor(final _Run _run, final int _number) {
         : null,
   ];
 
+  void _showAllLines() {
+    if (!_editor.isDisposed) {
+      _editor.viewModel.setHiddenAreas(const []);
+    }
+  }
+
   void _loseFocus(ITextModel text) {
     if (_editor.text == text && _editor.hasTextFocus) {
       _editor.viewModel.hasFocus = false;
@@ -345,8 +413,14 @@ class _Editor(final _Run _run, final int _number) {
       _editor.dispose();
       return null;
     }
-    if (step.first case 'options' || 'tabSize') {
-      _editor.viewModel.setHiddenAreas(const []);
+    switch (step.first) {
+      case 'options':
+        _showAllLines();
+      case 'tabSize':
+        // Another editor can show the same text.
+        for (final editor in _run._editors) {
+          editor._showAllLines();
+        }
     }
     switch (step) {
       case ['text', final int? index]:

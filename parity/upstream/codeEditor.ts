@@ -6,6 +6,8 @@ import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
 import { ITextModel } from '../../upstream/src/vs/editor/common/model.js';
+import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { ICodeEditorViewState, ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { INotificationService } from '../../upstream/src/vs/platform/notification/common/notification.js';
@@ -29,9 +31,106 @@ interface Input {
 	steps: Step[];
 }
 
+/**
+ * Notices when a text tells its view models of two edits in the wrong order, because a listener edits while the text
+ * still tells of another edit. The scenario of the port says why nothing is compared from then on.
+ */
+class OrderOfEdits {
+	isWrong = false;
+	/** Of the last edit that the view models followed, and that they told of. */
+	private followed = 0;
+	private told = 0;
+
+	constructor(private readonly text: TextModel) { }
+
+	/** Makes it the last one, which hears whatever another one misses. */
+	moveToEnd(): void {
+		this.text.unregisterViewModel(this as any);
+		this.text.registerViewModel(this as any);
+	}
+
+	onDidChangeContentOrInjectedText(e: InternalModelContentChangeEvent | ModelInjectedTextChangedEvent): void {
+		if (e instanceof InternalModelContentChangeEvent) {
+			const { versionId } = e.contentChangedEvent;
+			this.isWrong ||= versionId < this.followed;
+			this.followed = versionId;
+		}
+	}
+
+	emitContentChangeEvent(e: InternalModelContentChangeEvent | ModelInjectedTextChangedEvent): void {
+		if (e instanceof InternalModelContentChangeEvent) {
+			const { versionId } = e.contentChangedEvent;
+			this.isWrong ||= versionId < this.told;
+			this.told = versionId;
+		}
+	}
+}
+
+/** The rule of the port: a view model that is made while the text tells of an edit does not hear of that edit. */
+function tellThoseThatWereThere(text: TextModel): void {
+	const viewModels = text['_viewModels'];
+	let told: unknown[] | null = null;
+	viewModels[Symbol.iterator] = function* () {
+		for (const viewModel of told ?? [...viewModels.values()]) {
+			if (viewModels.has(viewModel as any)) {
+				yield viewModel as any;
+			}
+		}
+	};
+	const { _onDidChangeContentOrInjectedText: tell } = text as any;
+	(text as any)['_onDidChangeContentOrInjectedText'] = (e: unknown) => {
+		const outer = told;
+		told = [...viewModels.values()];
+		try {
+			tell.call(text, e);
+		} finally {
+			told = outer;
+		}
+	};
+}
+
+/**
+ * Two rules of the port for a listener that uses the editor in the middle of an edit:
+ * - After `executeEdits` the edit around it is still one of the editor itself. Upstream takes the rest of it for that of
+ *   somebody else, looks for cursors that are not tracked, and reports a `TypeError`.
+ * - When the cursors are not in the text any more, nothing is known of what a composition has typed.
+ */
+function editWithin(cursor: any): void {
+	const { executeEdits, setSelections, startComposition, endComposition, _model: model } = cursor;
+	cursor.executeEdits = (...args: unknown[]) => {
+		const wasHandling = cursor._isHandling;
+		cursor.setSelections = (...selections: unknown[]) => {
+			cursor._isHandling = wasHandling;
+			setSelections.apply(cursor, selections);
+		};
+		try {
+			executeEdits.apply(cursor, args);
+		} finally {
+			cursor._isHandling = wasHandling;
+			cursor.setSelections = setSelections;
+		}
+	};
+	const isBehind = () => cursor.getSelections().some((selection: Selection) =>
+		selection.endLineNumber > model.getLineCount() || selection.endColumn > model.getLineMaxColumn(selection.endLineNumber));
+	cursor.startComposition = (...args: unknown[]) => {
+		if (isBehind()) {
+			cursor._compositionState = null;
+		} else {
+			startComposition.apply(cursor, args);
+		}
+	};
+	cursor.endComposition = (...args: unknown[]) => {
+		if (isBehind()) {
+			cursor._compositionState = null;
+		}
+		endComposition.apply(cursor, args);
+	};
+}
+
 interface Editor {
 	run(step: Step): unknown;
 	loseFocus(text: ITextModel): void;
+	showAllLines(): void;
 	describe(): unknown;
 }
 
@@ -66,7 +165,9 @@ export function codeEditor(input: Input): unknown {
 	})));
 	for (const text of texts) {
 		endQuietly(text);
+		tellThoseThatWereThere(text);
 	}
+	const orders = texts.map(text => new OrderOfEdits(text));
 	const indexOf = (text: ITextModel | null) => text && texts.indexOf(text as any);
 	const reactions = { ...input.reactions };
 	const editors: Editor[] = [];
@@ -88,17 +189,36 @@ export function codeEditor(input: Input): unknown {
 		editors.push(createEditor(i));
 	}
 	try {
-		return input.steps.map(step => {
-			log.length = 0;
-			const result = editors[0].run(step) ?? null;
-			return [result, log.slice(), ...editors.map(editor => editor.describe()), texts.map(text => text.isDisposed() ? null : [
-				text.getValue(), text.getAttachedEditorCount(),
-				text.getAllDecorations().filter(decoration => decoration.options.description === 'test').map(decoration => String(decoration.range)),
-			])];
-		});
+		const results: unknown[] = [];
+		for (const step of input.steps) {
+			orders.forEach(order => order.moveToEnd());
+			let result: unknown;
+			try {
+				result = describe(step);
+			} catch (error) {
+				if (!orders.some(order => order.isWrong)) {
+					throw error;
+				}
+			}
+			if (orders.some(order => order.isWrong)) {
+				results.push('told in the wrong order');
+				break;
+			}
+			results.push(result);
+		}
+		return results;
 	} finally {
 		store.dispose();
 		setUnexpectedErrorHandler(onError);
+	}
+
+	function describe(step: Step): unknown {
+		log.length = 0;
+		const result = editors[0].run(step) ?? null;
+		return [result, log.slice(), ...editors.map(editor => editor.describe()), texts.map(text => text.isDisposed() ? null : [
+			text.getValue(), text.getAttachedEditorCount(),
+			text.getAllDecorations().filter(decoration => decoration.options.description === 'test').map(decoration => String(decoration.range)),
+		])];
 	}
 
 	function createEditor(number: number): Editor {
@@ -107,9 +227,13 @@ export function codeEditor(input: Input): unknown {
 		editor.focus = () => editor.getViewModel()?.setHasFocus(true);
 		editor['_createView'] = viewModel => {
 			correct(viewModel);
+			editWithin(viewModel['_cursor']);
 			// The same when it is disposed of by who hears of the size of the text, before the change is worked through.
 			const { model, onDidChangeContentOrInjectedText } = viewModel;
 			viewModel.onDidChangeContentOrInjectedText = e => ignoreIfDisposed(model, () => onDidChangeContentOrInjectedText.call(viewModel, e));
+			// Or by who hears of the decorations of the hidden lines.
+			const { setHiddenAreas } = viewModel;
+			viewModel.setHiddenAreas = (...args) => ignoreIfDisposed(model, () => setHiddenAreas.apply(viewModel, args));
 			// The rule of the port: a view model that the editor has let go of in the middle of an edit does not count the
 			// lines for the editor any more. Upstream makes the line numbers as wide as the text needs that was left.
 			const configuration = viewModel['_configuration'] as any;
@@ -241,7 +365,8 @@ export function codeEditor(input: Input): unknown {
 			if (name === 'options' || name === 'tabSize') {
 				// An edit can move a region away from its hidden lines. Upstream hides those of the region when the lines are
 				// wrapped anew, the port keeps them as they are; the scenario viewModel has that.
-				editor.setHiddenAreas([], undefined, true);
+				// Another editor can show the same text, whose tabs change.
+				(name === 'tabSize' ? editors : [editors[number]]).forEach(editor => editor.showAllLines());
 			}
 			const model = editor.getModel();
 			switch (name) {
@@ -384,6 +509,11 @@ export function codeEditor(input: Input): unknown {
 
 		return {
 			run,
+			showAllLines: () => {
+				if (!hasEnded) {
+					editor.setHiddenAreas([], undefined, true);
+				}
+			},
 			loseFocus: text => {
 				if (editor.getModel() === text && editor.hasTextFocus()) {
 					run(['focus', false]);

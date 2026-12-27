@@ -842,6 +842,40 @@ void main() {
       });
     });
 
+    test(
+      'it can end in the middle of an edit, where the cursors are behind',
+      () {
+        for (final (value, selection, inserted) in [
+          // Behind the end of the line.
+          ('ab', _at(1, 3), ''),
+          // At its end, where a bracket could be closed.
+          ('ab', _at(1, 2), '('),
+          // In a line that is gone.
+          ('\nb', _at(2, 1), ''),
+        ]) {
+          withTestCodeEditor(value, configuration: _kPairs, (editor) {
+            editor
+              ..selection = selection
+              ..viewModel.startComposition();
+            var hasEnded = false;
+            editor.model.onDidChangeContent.listen((_) {
+              if (!hasEnded) {
+                // An error in a listener would only be reported.
+                editor.viewModel.endComposition('keyboard');
+                hasEnded = true;
+              }
+            });
+            editor.viewModel.executeCommand(
+              ReplaceCommand(editor.model.fullModelRange, inserted),
+              'test',
+            );
+            expect(hasEnded, isTrue);
+            expect(editor.value, inserted);
+          });
+        }
+      },
+    );
+
     test('not if a program ends it', () {
       withTestCodeEditor('', configuration: _kPairs, (editor) {
         compose(editor, ['x', '('], 'api');

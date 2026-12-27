@@ -1,5 +1,6 @@
 // Upstream: src/vs/editor/test/browser/widget/codeEditorWidget.test.ts
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
@@ -48,6 +49,24 @@ class _View() extends ViewEventHandler {
       }
     }
   }
+}
+
+/// Runs [_act] when the editor asks how many texts were copied.
+class _Copied(final void Function() _act) extends ListBase<String> {
+  @override
+  int get length {
+    _act();
+    return 0;
+  }
+
+  @override
+  set length(int value) => throw UnsupportedError('length');
+
+  @override
+  String operator [](int index) => throw RangeError.index(index, this);
+
+  @override
+  void operator []=(int index, String value) => throw UnsupportedError('[]=');
 }
 
 class _Notifications implements INotificationService {
@@ -1056,6 +1075,182 @@ void main() {
         ..setText(next);
       expect(log, [(old, null), (old, null)]);
       expect(editor.hasOpenText, isFalse);
+    });
+
+    test('a text that is shown when the composition ends comes only once', () {
+      final editor = create('one');
+      final next = createText('two');
+      var announced = 0;
+      editor
+        ..startComposition()
+        ..onDidChangeComposition.listen((_) => editor.setText(next))
+        ..onWillChangeText.listen((_) => announced++)
+        ..setText(next);
+      expect(editor.text, next);
+      expect(announced, 1);
+    });
+
+    test('the bottom of a wrapped line is the top of the next one', () {
+      final editor = create(
+        'abcdefgh\na',
+        EditorOptions.fromJson(const {
+          'wordWrap': 'wordWrapColumn',
+          'wordWrapColumn': 4,
+        }),
+      );
+      expect(
+        editor.getBottomForLineNumber(1),
+        editor.getTopForPosition(const Position(2, 1)),
+      );
+      expect(editor.getTopForPosition(const Position(1, 8)), greaterThan(0));
+    });
+
+    test('an edit says whether it could be made', () {
+      const edits = [SingleEditOperation(range: Range(1, 1, 1, 1), text: 'x')];
+      final editor = create('one');
+      expect(editor.edit(edits), isTrue);
+      editor.updateOptions(EditorOptions(readOnly: true));
+      expect(editor.edit(edits), isFalse);
+      expect(editor.text.getValue(), 'xone');
+    });
+
+    test('whoever hears of an edit within another one can close the text', () {
+      final editor = create('');
+      var isTyping = false;
+      create(null)
+        ..setText(editor.text)
+        ..onDidChangeDecorations.listen((_) {
+          if (!isTyping) {
+            isTyping = true;
+            editor.type('\n');
+          }
+        })
+        ..onDidChangeCursor.listen((_) => editor.text.dispose());
+      editor.type('(');
+      expect(isTyping, isTrue);
+      expect(editor.hasOpenText, isFalse);
+    });
+
+    test('an edit is silent only about a text that is gone', () {
+      final errors = expectReportedErrors();
+      void paste(void Function(ITextModel text) act) {
+        final editor = create('a')
+          ..setSelections(const [
+            Selection(1, 1, 1, 1),
+            Selection(1, 2, 1, 2),
+          ], source: 'test');
+        editor.viewModel.paste(
+          'x',
+          source: 'keyboard',
+          pasteOnNewLine: false,
+          multicursorText: _Copied(() => act(editor.text)),
+        );
+      }
+
+      final error = BugIndicatingError('Another one');
+      paste((_) => throw error);
+      paste((text) {
+        text.dispose();
+        throw error;
+      });
+      expect(errors, [same(error), same(error)]);
+      errors.clear();
+      paste(
+        (text) => text
+          ..dispose()
+          ..getValue(),
+      );
+      expect(errors, isEmpty);
+    });
+
+    test(
+      'whoever hears that lines are folded can close or change the text',
+      () {
+        for (final next in [null, createText('next')]) {
+          for (final disposes in [true, false]) {
+            final editor = create('a\nb\nc');
+            final text = editor.text;
+            final other = create(null)..setText(text);
+            var hasHeard = false;
+            other.onDidChangeDecorations.listen((_) {
+              if (!hasHeard) {
+                hasHeard = true;
+                editor.setText(next);
+                if (disposes) {
+                  text.dispose();
+                }
+              }
+            });
+            editor.viewModel.setHiddenAreas(const [Range(2, 1, 2, 1)]);
+            expect(hasHeard, isTrue);
+            if (!disposes) {
+              // That of the cursor of the other one.
+              expect(text.getAllDecorations(), hasLength(1));
+            }
+          }
+        }
+      },
+    );
+
+    test('whoever hears of a composition can do anything with its text', () {
+      final moments = <String, void Function(CodeEditor, void Function())>{
+        'it begins or ends': (editor, act) =>
+            editor.onDidChangeComposition.listen((_) => act()),
+        'the text has changed': (editor, act) =>
+            editor.text.onDidChangeContent.listen((_) => act()),
+        'the editor follows': (editor, act) =>
+            editor.onDidChangeContent.listen((_) => act()),
+        'the cursors move': (editor, act) =>
+            editor.onDidChangeCursor.listen((_) => act()),
+      };
+      final acts = <String, void Function(CodeEditor)>{
+        'disposes of the text': (editor) => editor.text.dispose(),
+        'closes it': (editor) => editor.setText(null),
+        'shows another one': (editor) => editor.setText(createText('next')),
+        'ends the editor': (editor) => editor.dispose(),
+        'ends the composition': (editor) => editor.endComposition(),
+      };
+      for (final MapEntry(key: moment, value: listen) in moments.entries) {
+        for (final MapEntry(key: what, value: act) in acts.entries) {
+          // The second one hears of the end of the composition.
+          for (final skipped in [0, 1]) {
+            final editor = create('one\nab')
+              ..setSelections(const [Selection(2, 3, 2, 3)], source: 'test');
+            var heard = 0;
+            var hasActed = false;
+            listen(editor, () {
+              if (!hasActed && heard++ == skipped) {
+                hasActed = true;
+                act(editor);
+              }
+            });
+            final reason = '$what when $moment, after $skipped';
+            editor
+              ..startComposition()
+              ..compositionType(
+                'â',
+                replacePrevCharCount: 2,
+                replaceNextCharCount: 0,
+                positionDelta: 0,
+              )
+              ..endComposition();
+            expect(editor.isComposing, isFalse, reason: reason);
+            expect(
+              hasActed,
+              skipped == 0 || moment == 'it begins or ends',
+              reason: reason,
+            );
+            if (what == 'ends the editor' && hasActed) {
+              continue;
+            }
+            hasActed = true;
+            editor
+              ..setText(createText('ab'))
+              ..type('x');
+            expect(editor.text.getValue(), 'xab', reason: reason);
+          }
+        }
+      }
     });
 
     test('only an editor that gets the focus becomes the active one', () {
