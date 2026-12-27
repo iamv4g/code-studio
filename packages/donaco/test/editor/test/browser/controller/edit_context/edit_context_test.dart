@@ -545,6 +545,27 @@ void main() {
       expect(delegate.calls, [('', 0, 0, -2)]);
     });
 
+    testInput('that selects from the cursor on moves it behind that', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      system.state = (text: 'abc', selectionStart: 0, selectionEnd: 2);
+      context.apply(
+        const TextInputChange(
+          oldText: 'abc',
+          start: 0,
+          end: 0,
+          text: '',
+          selectionStart: 0,
+          selectionEnd: 2,
+        ),
+      );
+      expect(editor.selection, const Selection(1, 3, 1, 3));
+      expect(system.state, (text: 'abc', selectionStart: 2, selectionEnd: 2));
+    });
+
     testInput('of nothing types nothing that was selected before', 'abc', (
       editor,
       context,
