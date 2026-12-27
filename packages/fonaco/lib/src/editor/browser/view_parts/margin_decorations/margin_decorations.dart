@@ -46,11 +46,14 @@ abstract class _MarginDecorations(
 
   @override
   void paintLine(Canvas canvas, int lineNumber, Rect box) {
+    final styles = _styles[lineNumber];
+    if (styles == null) {
+      return;
+    }
     final options = context.configuration.options;
     final FontInfo(:pixelRatio) = options.get(.fontInfo);
     final (left, width) = _placeIn(options.get(.layoutInfo));
-    for (final style
-        in (_styles[lineNumber] ?? const <DecorationStyle?>[]).nonNulls) {
+    for (final style in styles.nonNulls) {
       paintStyle(
         canvas,
         style,
@@ -90,6 +93,9 @@ class LineDecorationsOverlay(super.context, {required super.styleOf})
   /// Whether a decoration is at [place], also one that paints nothing. The place
   /// is between the numbers and the text, and the view has to be prepared.
   bool contains(Offset place) {
+    if (_styles.isEmpty) {
+      return false;
+    }
     final ViewContext(
       :viewLayout,
       configuration: IEditorConfiguration(:options),

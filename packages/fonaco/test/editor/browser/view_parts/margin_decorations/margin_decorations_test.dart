@@ -4,8 +4,6 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart' show PointerPlace;
@@ -37,10 +35,10 @@ void main() {
     },
   );
 
-  void create(String text, {EditorOptions? options}) {
+  void create(String text, {EditorOptions? options, double pixelRatio = 1}) {
     final own = editor = TestEditor(
       text,
-      pixelRatio: 1,
+      pixelRatio: pixelRatio,
       options: EditorOptions(renderLineHighlight: .none)
           .updatedWith(options ?? EditorOptions()),
       boxStyleOfDecoration: (className) {
@@ -50,6 +48,7 @@ void main() {
     );
     addTearDown(own.dispose);
     paints = 0;
+    asked.clear();
     editor.view.marginLayer.addListener(() => paints++);
   }
 
@@ -134,6 +133,37 @@ void main() {
     );
     decorate(1, 1, lines: 'blue');
     expect(runOf(await draw(), 1, _kBlue), (0, 7));
+  });
+
+  test('it is as wide as its look says, on each screen', () async {
+    // A line of 3 pixels is 4 of the screen wide, which are less than 3 of ours.
+    const line = DecorationLine(_kRed, width: 3);
+    styles['lines'] = const DecorationStyle(width: 0, left: line, right: line);
+    create('a\nb', options: EditorOptions(lineNumbers: .off), pixelRatio: 1.5);
+    decorate(1, 1, lines: 'narrow');
+    decorate(2, 2, lines: 'lines');
+    editor.view.render();
+    final EditorLayoutInfo(:decorationsLeft) = layoutInfo();
+    for (final (x, y, isThere) in [
+      (2.9, 12.0, true),
+      (3.0, 12.0, false),
+      (5.3, 36.0, true),
+      (5.4, 36.0, false),
+    ]) {
+      expect(
+        editor.view.getTargetAt(Offset(decorationsLeft + x, y)),
+        isThere ? isA<MarginTarget>() : isA<EmptyTarget>(),
+        reason: '$x, $y',
+      );
+    }
+    final picture = await editor.drawLayer(editor.view.marginLayer);
+    Color at(int x, int y) => picture.colorAt(decorationsLeft + x, y);
+    expect(
+      [for (var x = 0; x < 4; x++) at(x, 12) == _kRed],
+      [true, true, true, false],
+    );
+    expect(at(4, 36), _kRed);
+    expect(at(5, 36), isNot(_kRed));
   });
 
   test('an edit moves it', () async {
@@ -251,6 +281,22 @@ void main() {
       // Below the last one
       expect(at(1, 57), isOnDecoration);
       expect(at(1, 58), isNot(isOnDecoration));
+    });
+
+    test('finds it in a text that is scrolled, and in higher lines', () {
+      create(List.filled(100, 'a').join('\n'));
+      decorate(50, 50, lines: 'blue');
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(50, 1, 50, 1),
+          options: ModelDecorationOptions(description: 'test', lineHeight: 2),
+        ),
+      ]);
+      editor.layout.setScrollPosition(.immediate, scrollTop: 48 * 24);
+      expect(at(1, 23), isNot(isOnDecoration));
+      expect(at(1, 24), isOnDecoration);
+      expect(at(1, 71), isOnDecoration);
+      expect(at(1, 72), isNot(isOnDecoration));
     });
 
     test('is over the text pointer only without a decoration', () {

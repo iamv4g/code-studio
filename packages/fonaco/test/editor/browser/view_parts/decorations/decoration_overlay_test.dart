@@ -4,9 +4,9 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
-import 'package:flutter/widgets.dart' show IconData, PaintingBinding;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart'
+    show IconData, PaintingBinding, TextPainter;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 
@@ -35,14 +35,16 @@ void main() {
     },
   );
 
-  void create(String text) {
+  void create(String text, {bool isKept = true}) {
     final own = editor = TestEditor(
       text,
       pixelRatio: 1,
       options: EditorOptions(renderLineHighlight: .none, lineNumbers: .off),
       boxStyleOfDecoration: (className) => styles[className],
     );
-    addTearDown(own.dispose);
+    if (isKept) {
+      addTearDown(own.dispose);
+    }
   }
 
   /// Beside the number of the first line
@@ -143,6 +145,10 @@ void main() {
     expect(widthOf(both, _kBlue), isPositive);
     expect(widthOf(both, _kRed), 0);
     expect(widthOf(both, _kGreen), isPositive);
+    // Of two icons the later one counts, as of two colors.
+    const style = DecorationStyle(icon: DecorationIcon(_kBlock));
+    const other = DecorationStyle(icon: DecorationIcon(_kLine));
+    expect(style.merge(other), other);
   });
 
   test('an icon has the new font when that comes later', () async {
@@ -161,6 +167,80 @@ void main() {
     await PaintingBinding.instance.handleSystemMessage({'type': 'fontsChange'});
     expect(widthOf(await draw(), _kGreen), inInclusiveRange(11, 12));
   });
+
+  test(
+    'an icon has the font of its package, and another where it is missing',
+    () async {
+      // The font that stands for all others has other characters.
+      await loadTestFont('packages/some_icons/Icons');
+      for (final icon in const [
+        IconData(0x2588, fontFamily: 'Icons', fontPackage: 'some_icons'),
+        IconData(
+          0x2588,
+          fontFamily: 'missing',
+          fontFamilyFallback: [kTestFontFamily],
+        ),
+      ]) {
+        styles['icon'] = DecorationStyle(
+          icon: DecorationIcon(icon, color: _kGreen, size: 20),
+        );
+        create('a');
+        decorate('icon');
+        expect(
+          widthOf(await draw(), _kGreen),
+          inInclusiveRange(11, 12),
+          reason: '$icon',
+        );
+      }
+    },
+  );
+
+  test(
+    'an icon is laid out once, and thrown away when it is not seen',
+    () async {
+      final painters = <Object>{};
+      var made = 0;
+      void onEvent(ObjectEvent event) {
+        if (event.object is! TextPainter) {
+          return;
+        }
+        if (event is ObjectCreated) {
+          made++;
+          painters.add(event.object);
+        } else {
+          painters.remove(event.object);
+        }
+      }
+
+      create(List.filled(100, 'a').join('\n'), isKept: false);
+      await draw();
+      FlutterMemoryAllocations.instance.addListener(onEvent);
+      addTearDown(
+        () => FlutterMemoryAllocations.instance.removeListener(onEvent),
+      );
+      final ids = decorate('icon');
+      await draw();
+      expect((made, painters.length), (1, 1));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 10);
+      await draw();
+      expect((made, painters.length), (1, 1));
+      // Out of view
+      editor.layout.setScrollPosition(.immediate, scrollTop: 1000);
+      await draw();
+      expect((made, painters.length), (1, 0));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+      await draw();
+      expect((made, painters.length), (2, 1));
+      decorate('none', instead: ids);
+      await draw();
+      expect(painters, isEmpty);
+      decorate('icon', instead: ids);
+      await draw();
+      expect(painters, hasLength(1));
+      editor.dispose();
+      expect(painters, isEmpty);
+    },
+  );
 
   test('both layers are painted again for a new font', () async {
     create('a');

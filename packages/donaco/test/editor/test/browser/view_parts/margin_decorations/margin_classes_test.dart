@@ -1,6 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:test/test.dart';
 
