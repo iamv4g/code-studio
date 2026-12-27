@@ -1,7 +1,6 @@
 @TestOn('vm')
 library;
 
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -14,6 +13,7 @@ import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
 import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 
+import '../../../../../../donaco/test/base/test/common/utils.dart';
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
 
@@ -252,11 +252,8 @@ void main() {
         final ids = editor.model.deltaDecorations([], [
           decoration(range, 'fails'),
         ]);
-        final errors = <Object>[];
-        await runZonedGuarded(() async {
-          expect(before.isSameAs(await editor.draw()), false);
-        }, (error, _) => errors.add(error));
-        await pumpEventQueue();
+        final errors = expectReportedErrors();
+        expect(before.isSameAs(await editor.draw()), false);
         expect(errors, ['fails']);
         editor.model.deltaDecorations(ids, []);
         expect(before.isSameAs(await editor.draw()), true);
