@@ -210,7 +210,7 @@ class _TrackpadRecognizer({super.debugOwner})
     if (view.zoom.begin(EditorViewport._keys(isPinch: isPinch))) {
       return isPinch ? .pinch : .zoom;
     }
-    return localPanDelta != Offset.zero &&
+    return !view.wheel.isTooLittle(localPanDelta) &&
             view.wheel.accepts(
               -localPanDelta,
               turnsSideways: _turnsSideways,
@@ -235,8 +235,9 @@ class _TrackpadRecognizer({super.debugOwner})
         _velocity?.addPosition(timeStamp, localPan);
         if (_use == null) {
           _use = _useOf(event);
-          if (_use == null && localPanDelta == Offset.zero) {
-            // They have only turned, or pinched for nothing, and may still scroll.
+          if (_use == null && view.wheel.isTooLittle(localPanDelta)) {
+            // They have only turned, or pinched for nothing, or hardly moved, and may
+            // still scroll.
             return;
           }
           resolve(_use == null ? .rejected : .accepted);

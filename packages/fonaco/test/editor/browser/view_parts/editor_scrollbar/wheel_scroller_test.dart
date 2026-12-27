@@ -78,8 +78,9 @@ void main() {
         (2, 200),
         (845 / 256, 340),
         (5, 500),
-        // Computed in the same way: 3, 12.9, 14.95 and 15 parts of 120 for a
-        // movement.
+        // Computed in the same way: 2.95, 3, 12.9, 14.95 and 15 parts of 120 for
+        // a movement.
+        (63 / 256, 20),
         (0.25, 40),
         (275 / 256, 100),
         (319 / 256, 120),

@@ -857,6 +857,37 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
+    testWidgets('scrolls after a first movement that is too small', (
+      tester,
+    ) async {
+      final around = ScrollController();
+      addTearDown(around.dispose);
+      await show(
+        tester,
+        options: EditorOptions(
+          scrollbar: const EditorScrollbarOptions(
+            alwaysConsumeMouseWheel: false,
+          ),
+        ),
+        around: (editor) => SingleChildScrollView(
+          controller: around,
+          child: SizedBox(height: 2000, child: Center(child: editor)),
+        ),
+      );
+      around.jumpTo(700);
+      await tester.pump();
+      final center = tester.getCenter(viewport);
+      final gesture = await tester.createGesture(kind: .trackpad);
+      await gesture.panZoomStart(center);
+      await gesture.panZoomUpdate(center, pan: const Offset(0, -0.4));
+      await gesture.panZoomUpdate(center, pan: const Offset(0, -130));
+      await gesture.panZoomUpdate(center, pan: const Offset(0, -260));
+      expect(top(), greaterThan(100));
+      expect(around.offset, 700);
+      await gesture.panZoomEnd(timeStamp: const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+    }, variant: TargetPlatformVariant.desktop());
+
     testWidgets('scrolls no other editor with a gesture that has begun', (
       tester,
     ) async {

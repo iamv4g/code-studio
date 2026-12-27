@@ -57,6 +57,9 @@ class WheelScroller(
                 null);
   }
 
+  /// Whether two fingers have not moved enough yet to scroll anything.
+  bool isTooLittle(Offset pixels) => _notchesOf(pixels) == Offset.zero;
+
   /// A turn of the wheel by so many [pixels] of the system, of which a notch has
   /// [pixelsPerNotch].
   void turnWheel(
