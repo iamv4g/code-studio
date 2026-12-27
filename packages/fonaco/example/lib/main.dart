@@ -93,7 +93,21 @@ class _ExampleAppState extends State<ExampleApp> {
     }
   }
 
-  void _run(String command) => _services.activeEditor?.runCommand(command);
+  /// What an item of the Edit menu does: [inField] in a text field that has the
+  /// focus, also in one inside of an editor, and else [inEditor] in the editor that
+  /// has it or had it last.
+  VoidCallback _edit(
+    Intent inField,
+    void Function(CodeEditor editor) inEditor,
+  ) => () {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused?.findAncestorStateOfType<EditableTextState>() != null) {
+      Actions.maybeInvoke(focused!, inField);
+    } else {
+      // The editor that had the focus last can have been closed.
+      inEditor(_services.activeEditor ?? _editors.first);
+    }
+  };
 
   @override
   Widget build(BuildContext context) => WidgetsApp(
@@ -152,10 +166,15 @@ class _ExampleAppState extends State<ExampleApp> {
       ),
       _Button('A−', onPressed: () => editorZoom.level--),
       _Button('A+', onPressed: () => editorZoom.level++),
+      _Field(isDark: _themes.isDark),
     ],
   );
 
   /// Without this, macOS has an Edit menu that knows nothing of the editor.
+  ///
+  /// A key with Cmd comes to Flutter first, and to the menu only if nothing there
+  /// took it. So a key of the editor or of a field never runs here as well. The
+  /// shortcuts show the keys, and work while neither of them has the focus.
   List<PlatformMenuItem> get _menus => [
     const PlatformMenu(
       label: 'fonaco',
@@ -169,19 +188,56 @@ class _ExampleAppState extends State<ExampleApp> {
             PlatformMenuItem(
               label: 'Undo',
               shortcut: const SingleActivator(.keyZ, meta: true),
-              onSelected: () => _run('undo'),
+              onSelected: _edit(
+                const UndoTextIntent(.toolbar),
+                (editor) => editor.runCommand('undo'),
+              ),
             ),
             PlatformMenuItem(
               label: 'Redo',
               shortcut: const SingleActivator(.keyZ, meta: true, shift: true),
-              onSelected: () => _run('redo'),
+              onSelected: _edit(
+                const RedoTextIntent(.toolbar),
+                (editor) => editor.runCommand('redo'),
+              ),
+            ),
+          ],
+        ),
+        PlatformMenuItemGroup(
+          members: [
+            PlatformMenuItem(
+              label: 'Cut',
+              shortcut: const SingleActivator(.keyX, meta: true),
+              onSelected: _edit(
+                const CopySelectionTextIntent.cut(.toolbar),
+                (editor) => editor.cutToClipboard(),
+              ),
+            ),
+            PlatformMenuItem(
+              label: 'Copy',
+              shortcut: const SingleActivator(.keyC, meta: true),
+              onSelected: _edit(
+                CopySelectionTextIntent.copy,
+                (editor) => editor.copyToClipboard(),
+              ),
+            ),
+            PlatformMenuItem(
+              label: 'Paste',
+              shortcut: const SingleActivator(.keyV, meta: true),
+              onSelected: _edit(
+                const PasteTextIntent(.toolbar),
+                (editor) => editor.pasteFromClipboard(),
+              ),
             ),
           ],
         ),
         PlatformMenuItem(
           label: 'Select All',
           shortcut: const SingleActivator(.keyA, meta: true),
-          onSelected: () => _run('editor.action.selectAll'),
+          onSelected: _edit(
+            const SelectAllTextIntent(.toolbar),
+            (editor) => editor.runCommand('editor.action.selectAll'),
+          ),
         ),
       ],
     ),
@@ -210,6 +266,43 @@ class const _Button(
             style: isOn ? const TextStyle(fontWeight: .bold) : null,
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// A text field of the application, for which the Edit menu works too.
+class const _Field({required final bool isDark}) extends StatefulWidget {
+  @override
+  State<_Field> createState() => _FieldState();
+}
+
+class _FieldState extends State<_Field> {
+  final _text = TextEditingController(text: 'a text field');
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: _focusNode.requestFocus,
+    child: Container(
+      width: 140,
+      margin: const .all(4),
+      padding: const .all(4),
+      color: Color(widget.isDark ? 0xFF3C3C3C : 0xFFFFFFFF),
+      child: EditableText(
+        controller: _text,
+        focusNode: _focusNode,
+        style: DefaultTextStyle.of(context).style,
+        cursorColor: const Color(0xFF007ACC),
+        backgroundCursorColor: const Color(0xFF808080),
+        selectionColor: const Color(0x66007ACC),
       ),
     ),
   );

@@ -74,6 +74,21 @@ void main() {
           return null;
         },
       );
+      Object? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          switch (call.method) {
+            case 'Clipboard.setData':
+              copied = (call.arguments as Map)['text'];
+            case 'Clipboard.getData':
+              return {'text': copied};
+            case 'Clipboard.hasStrings':
+              return {'value': true};
+          }
+          return null;
+        },
+      );
       await tester.pumpWidget(const ExampleApp());
       final [editor] = editors(tester);
       final before = editor.text.getValue();
@@ -108,6 +123,64 @@ void main() {
       expect(editor.text.getValue(), 'x$before');
       await choose('Select All');
       expect(editor.selections.single, isNot(const Selection(1, 2, 1, 2)));
+
+      editor.selection = const Selection(1, 1, 1, 2);
+      await choose('Copy');
+      expect(copied, 'x');
+      await choose('Cut');
+      expect(editor.text.getValue(), before);
+      await choose('Paste');
+      expect(editor.text.getValue(), 'x$before');
+
+      // While a text field has the focus, all is for it.
+      final EditableText(:controller) = tester.widget(
+        find.byType(EditableText),
+      );
+      await tester.tap(find.byType(EditableText));
+      await tester.pump();
+      expect(editor.hasTextFocus, isFalse);
+      controller.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 2,
+      );
+      await choose('Copy');
+      await tester.pump();
+      expect(copied, 'a ');
+      await choose('Select All');
+      expect(controller.selection.textInside(controller.text), 'a text field');
+      await choose('Cut');
+      await tester.pump(const Duration(seconds: 1));
+      expect(copied, 'a text field');
+      expect(controller.text, isEmpty);
+      await choose('Paste');
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.text, 'a text field');
+      await choose('Undo');
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.text, isEmpty);
+      await choose('Redo');
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.text, 'a text field');
+      expect(editor.text.getValue(), 'x$before');
+
+      // Without any focus it is for the editor that had it last.
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pump();
+      editor.selection = const Selection(1, 1, 1, 2);
+      await choose('Copy');
+      expect(copied, 'x');
+
+      // Also when that one was closed.
+      await press(tester, 'Split');
+      final [_, second] = editors(tester);
+      await tester.tap(find.byType(CodeEditorView).last);
+      await tester.pump(const Duration(seconds: 1));
+      expect(second.hasTextFocus, isTrue);
+      await press(tester, 'Split');
+      editor.selection = const Selection(1, 1, 1, 1);
+      await choose('Select All');
+      expect(editor.selections.single, isNot(const Selection(1, 1, 1, 1)));
+      expect(tester.takeException(), isNull);
     },
   );
 }
