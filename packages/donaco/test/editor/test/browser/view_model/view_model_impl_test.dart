@@ -615,6 +615,7 @@ void main() {
 
     test('the view and others hear of the focus and of compositions', () {
       testLines([''], (viewModel, _) {
+        expect(viewModel.hasWidgetFocus, isFalse);
         final events = <Object>[];
         final subscription = viewModel.onEvent.listen(events.add);
         final log = eventsOf(

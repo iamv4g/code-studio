@@ -589,6 +589,9 @@ class EditStack(
       computeUndoEdits: true,
       reason: reason ?? .pushEditOperation,
     )!;
+    if (_model.isDisposed) {
+      return null; // By who heard of what the edit changes in the view.
+    }
     final afterCursorState = _computeCursorState(
       cursorStateComputer,
       inverseEditOperations,

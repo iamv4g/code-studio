@@ -1,0 +1,188 @@
+import '../../../base/common/event.dart';
+import '../../../base/common/lifecycle.dart';
+import '../../../base/common/uri.dart';
+import '../../../platform/configuration/common/configuration.dart';
+import '../../../platform/dialogs/common/dialogs.dart';
+import '../../../platform/notification/common/notification.dart';
+import '../../../platform/notification/common/notification_message.dart';
+import '../../../platform/theme/common/theme_service.dart';
+import '../../../platform/undo_redo/common/undo_redo.dart';
+import '../../../platform/undo_redo/common/undo_redo_service.dart';
+import '../../common/languages/language.dart';
+import '../../common/languages/language_configuration_registry.dart';
+import '../../common/languages/modes_registry.dart';
+import '../../common/model.dart';
+import '../../common/model/text_model.dart';
+import '../../common/services/language_service.dart';
+import '../config/font_measurements.dart';
+import '../core_commands.dart';
+import '../editor_extensions.dart';
+import '../widget/code_editor/code_editor.dart';
+
+/// What all editors of an application share.
+///
+/// The application makes it once, and disposes of it after its texts and
+/// editors. What it hands in stays its own.
+class EditorServices({
+  required final FontMeasurements fontMeasurements,
+  required final IThemeService themes,
+
+  /// Calls a function before the next picture is drawn, unless the result is
+  /// disposed of before.
+  required final IDisposable Function(void Function() callback)
+  scheduleAtNextAnimationFrame,
+
+  /// Without it nobody is asked: what needs an answer is not done.
+  final IDialogService dialogs = const _NoDialogs(),
+  final INotificationService notifications = const _NoNotifications(),
+
+  /// Has a screen reader say something when it is free.
+  final void Function(String message) announce = _say,
+
+  /// Runs a command of the application, by its name in VS Code. An editor asks
+  /// for some that it does not have itself.
+  final void Function(String id, [Object? arguments])? runApplicationCommand,
+
+  /// The settings for the languages, such as their brackets.
+  IConfigurationService configuration = const _NoConfiguration(),
+}) extends Disposable {
+  static void _say(String message) {}
+
+  final LanguageService _languages = LanguageService();
+  ILanguageService get languages => _languages;
+  late final LanguageConfigurationService _languageConfigurations;
+  ILanguageConfigurationService get languageConfigurations =>
+      _languageConfigurations;
+
+  this {
+    registerDisposable(_languages);
+    registerDisposable(
+      _languageConfigurations = LanguageConfigurationService(
+        configurationService: configuration,
+        languageService: _languages,
+      ),
+    );
+  }
+
+  late final IUndoRedoService undoRedo = UndoRedoService(
+    dialogs,
+    notifications,
+  );
+
+  /// The commands that an editor runs by their names.
+  final EditorCommandRegistry commands = EditorCommandRegistry([
+    ...CoreNavigationCommands.all,
+    ...CoreEditingCommands.all,
+  ]);
+
+  /// Makes a text, which the caller disposes of after it was shown.
+  ///
+  /// It takes the [language] as soon as somebody registers it.
+  ITextModel createText(
+    String text, {
+    String language = kPlaintextLanguageId,
+    ResourceUri? uri,
+    TextModelCreationOptions? options,
+  }) {
+    final selection = languages.createById(language);
+    return TextModel(
+      source: createTextBufferFactory(text),
+      languageId: selection.languageId,
+      creationOptions: options ?? kDefaultTextModelCreationOptions,
+      uri: uri,
+      undoRedoService: undoRedo,
+      languageService: languages,
+      languageConfigurationService: languageConfigurations,
+    )..setLanguageSelection(selection);
+  }
+
+  // region Editors
+
+  final List<CodeEditor> _editors = [];
+
+  /// In the order in which they were made.
+  List<CodeEditor> get editors => [..._editors];
+
+  late final _onDidAddEditor = registerDisposable(Emitter<CodeEditor>());
+  Event<CodeEditor> get onDidAddEditor => _onDidAddEditor.event;
+
+  late final _onDidRemoveEditor = registerDisposable(Emitter<CodeEditor>());
+  Event<CodeEditor> get onDidRemoveEditor => _onDidRemoveEditor.event;
+
+  /// Only for the editor itself.
+  void addEditor(CodeEditor editor) {
+    _editors.add(editor);
+    _onDidAddEditor.fire(editor);
+  }
+
+  /// Only for the editor itself.
+  void removeEditor(CodeEditor editor) {
+    if (_editors.remove(editor)) {
+      if (_lastFocusedEditor == editor) {
+        _lastFocusedEditor = null;
+      }
+      _onDidRemoveEditor.fire(editor);
+    }
+  }
+
+  /// The editor in which the user types, or one whose widgets have the focus.
+  CodeEditor? get focusedEditor {
+    CodeEditor? result;
+    for (final editor in _editors) {
+      if (editor.hasTextFocus) {
+        return editor;
+      }
+      if (editor.hasWidgetFocus) {
+        result = editor;
+      }
+    }
+    return result;
+  }
+
+  /// The one that has the focus or had it last, as long as it is there.
+  CodeEditor? get activeEditor => focusedEditor ?? _lastFocusedEditor;
+  CodeEditor? _lastFocusedEditor;
+
+  /// Only for the editor itself.
+  void onDidFocusEditor(CodeEditor editor) => _lastFocusedEditor = editor;
+
+  // endregion
+}
+
+class const _NoDialogs() implements IDialogService {
+  @override
+  Future<bool> confirm({
+    required String message,
+    required String primaryButton,
+    required String cancelButton,
+  }) async => false;
+
+  @override
+  Future<T> prompt<T>({
+    required String message,
+    required List<({String label, T value})> buttons,
+    required T cancelValue,
+  }) async => cancelValue;
+}
+
+class const _NoNotifications() implements INotificationService {
+  @override
+  void warn(String message) {}
+
+  @override
+  void error(Object error) {}
+
+  @override
+  void warnWithChoices(
+    NotificationText message,
+    List<({String label, void Function() run})> choices,
+  ) {}
+}
+
+class const _NoConfiguration() implements IConfigurationService {
+  @override
+  Event<IConfigurationChangeEvent> get onDidChangeConfiguration => .none;
+
+  @override
+  Object? getValue(String section, [ConfigurationOverrides? overrides]) => null;
+}

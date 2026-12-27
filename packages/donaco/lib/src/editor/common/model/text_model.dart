@@ -138,6 +138,11 @@ class _TextModelSnapshot(final ITextSnapshot _source) implements ITextSnapshot {
   }
 }
 
+/// Somebody uses a text model that was disposed of.
+class ModelDisposedError() extends BugIndicatingError {
+  this : super('Model is disposed!');
+}
+
 /// The text of a file, with its history, its options and its language.
 ///
 /// To follow an [ILanguageSelection] from the start, create the model with the
@@ -291,7 +296,8 @@ class TextModel({
 
   bool _isDisposed = false;
 
-  /// Whether [dispose] is running. The parts then tell nobody of a change.
+  /// The parts tell nobody of a change then.
+  @override
   bool get isDisposing => _isDisposing;
   bool _isDisposing = false;
   int _versionId = 1;
@@ -374,7 +380,7 @@ class TextModel({
 
   void _assertNotDisposed() {
     if (_isDisposed) {
-      throw BugIndicatingError('Model is disposed!');
+      throw ModelDisposedError();
     }
   }
 
@@ -1300,6 +1306,9 @@ class TextModel({
         computeUndoEdits: false,
         resultingSelection: resultingSelection,
       );
+      if (_isDisposed) {
+        return; // By who heard of a cursor that has moved.
+      }
       setEol(eol);
       _alternativeVersionId = resultingAlternativeVersionId;
     } finally {

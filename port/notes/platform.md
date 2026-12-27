@@ -10,8 +10,9 @@
 
 ## Dialogs and notifications
 
-- **Only what the undo service calls:** `confirm` and `prompt` of `IDialogService`, `warn` and `error` of `INotificationService`. The severity is left out, because the undo service only passes the one for information, and that only to `prompt`. So are the options that it does not set, such as the details and the check box.
+- **Only what the undo service and the editor call:** `confirm` and `prompt` of `IDialogService`, `warn`, `error` and `warnWithChoices` of `INotificationService`. The severity is left out, because the undo service only passes the one for information, and that only to `prompt`. So are the options that it does not set, such as the details and the check box.
 - **`prompt` takes the value for cancel, and always returns a value.** Upstream returns `{ result?: T }`. Its standalone editor returns no result when the user cancels, and the undo service then goes on and undoes in all files. That is a fault of that one class and is not ported: whoever writes the dialogs of `fonaco` returns `cancelValue` for the button, the Escape key and a click beside the dialog.
+- **`warnWithChoices` is `prompt` of `INotificationService`** with the only severity that the editor uses. It has another name because an application can have one class for both services, and `IDialogService` has a `prompt` too.
 - **A label can have `&&` before the letter for the keyboard,** as upstream. A view without such letters removes the `&&`.
 
 ## Undo and redo: `undoRedo.ts`, `undoRedoService.ts`

@@ -39,6 +39,9 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   ITextModel get model;
   CursorConfiguration get cursorConfig;
 
+  /// Whether nothing shows it any more. The text can live on.
+  bool get isDisposed;
+
   ICoordinatesConverter get coordinatesConverter;
   T getEditorOption<T>(EditorOption<T> option);
 

@@ -8,6 +8,11 @@ class BufferTextModel(String text) implements ITextModel {
   final ITextBuffer buffer = createTextBufferFactory(text).create(.lf);
 
   @override
+  bool get isDisposed => false;
+  @override
+  bool get isDisposing => false;
+
+  @override
   int get lineCount => buffer.lineCount;
 
   @override

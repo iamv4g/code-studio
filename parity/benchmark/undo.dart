@@ -46,6 +46,12 @@ class const _Notifications() implements INotificationService {
 
   @override
   void error(Object error) => throw StateError('$error');
+
+  @override
+  void warnWithChoices(
+    NotificationText message,
+    List<({String label, void Function() run})> choices,
+  ) => throw StateError('$message');
 }
 
 /// The same work as in `undo.ts`.

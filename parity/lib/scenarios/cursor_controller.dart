@@ -761,6 +761,9 @@ class _View(final _Editor _editor, Map<String, Object?> input)
   CursorConfiguration get cursorConfig => _editor._config;
 
   @override
+  bool get isDisposed => false;
+
+  @override
   ICoordinatesConverter get coordinatesConverter => this;
 
   @override

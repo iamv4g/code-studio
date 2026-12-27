@@ -64,7 +64,7 @@ Future<void> main() async {
 
   final problems = <String>[];
   // `tools/check_port.dart` reports what is wrong with the rows.
-  final excused = readExcusedTests([], const {});
+  final excused = excusedNames(readExcusedTests([]));
   var total = 0;
   for (final MapEntry(key: path, value: dartFiles) in ports.entries) {
     final names = (registered[path]! as List<Object?>).cast<String>();

@@ -153,7 +153,7 @@ void main() {
     withTestCodeEditor('a b', options: EditorOptions(readOnly: true), (editor) {
       for (final command in WordCommands.all) {
         expect(
-          command.isEnabled(editor),
+          command.canRun(editor),
           !_kDeletes.containsKey(command.id),
           reason: command.id,
         );

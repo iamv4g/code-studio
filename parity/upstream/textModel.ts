@@ -168,6 +168,31 @@ function readAllBrackets(model: TextModel): unknown {
 	}
 }
 
+export function ignoreIfDisposed(text: { isDisposed(): boolean }, run: () => void): void {
+	try {
+		run();
+	} catch (error) {
+		if (!text.isDisposed() || (error as Error).message !== 'Model is disposed!') {
+			throw error;
+		}
+	}
+}
+
+/**
+ * The rule of the port: an edit or an undo ends without an error when a listener disposes of the model in the middle of
+ * it. Upstream throws `Model is disposed!`.
+ */
+export function endQuietly(model: TextModel): void {
+	const { _applyUndoRedoEdits, _commandManager } = model as any;
+	model['_applyUndoRedoEdits'] = (...args) => ignoreIfDisposed(model, () => _applyUndoRedoEdits.apply(model, args));
+	const { pushEditOperation } = _commandManager;
+	_commandManager.pushEditOperation = (...args: unknown[]) => {
+		let selections: Selection[] | null = null;
+		ignoreIfDisposed(model, () => selections = pushEditOperation.apply(_commandManager, args));
+		return selections;
+	};
+}
+
 /**
  * Gives the colors of brackets three rules of the port, which port/notes/model.md explains:
  * - They follow the options of the model at once. Upstream tells the listeners of the decorations first, who still get
@@ -304,6 +329,7 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 	}, null, undoRedoService, languageService, configurations, instantiationService);
 	store.add(model);
 	followOptions(model);
+	endQuietly(model);
 
 	const state = () => model.isDisposed() ? 'disposed' : [
 		model.getVersionId(), model.getAlternativeVersionId(), model.getValue(), model.canUndo(), model.canRedo(),
@@ -411,6 +437,9 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 	});
 	let inverse: unknown = null;
 	const computer = has(4) ? null : (operations: IValidEditOperation[]) => {
+		if (model.isDisposed()) {
+			return null; // The port does not ask for the cursors in a text that is gone.
+		}
 		if (has(32) && has(1)) {
 			throw new Thrown();
 		}
