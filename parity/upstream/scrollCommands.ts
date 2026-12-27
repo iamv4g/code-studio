@@ -1,10 +1,11 @@
 import './browserStandIns.js';
-import { CoreEditorCommand, CoreNavigationCommands } from '../../upstream/src/vs/editor/browser/coreCommands.js';
+import { CoreEditorCommand, CoreNavigationCommands, EditorScroll_ } from '../../upstream/src/vs/editor/browser/coreCommands.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { CursorState } from '../../upstream/src/vs/editor/common/cursorCommon.js';
 import { CursorChangeReason } from '../../upstream/src/vs/editor/common/cursorEvents.js';
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
+import { IViewModel } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { ViewEventHandler } from '../../upstream/src/vs/editor/common/viewEventHandler.js';
 import { ViewCursorStateChangedEvent, ViewRevealRangeRequestEvent } from '../../upstream/src/vs/editor/common/viewEvents.js';
 import { describeSelection, describeState } from './cursors.js';
@@ -23,6 +24,16 @@ interface Input {
 const commands = new Map(Object.values(CoreNavigationCommands)
 	.filter(command => command instanceof CoreEditorCommand)
 	.map(command => [(command as CoreEditorCommand<unknown>).id, command as CoreEditorCommand<unknown>]));
+
+// The rule of the port: the last page is that of the view. Upstream takes the number of lines of the text, so that it
+// stops too early when lines wrap and too late when lines are folded away.
+const editorScroll = CoreNavigationCommands.EditorScroll as unknown as {
+	_computeDesiredScrollTop(viewModel: IViewModel, args: EditorScroll_.ParsedArguments): number;
+};
+const computeDesiredScrollTop = editorScroll._computeDesiredScrollTop;
+editorScroll._computeDesiredScrollTop = (viewModel, args) => args.unit === EditorScroll_.Unit.Editor && args.direction === EditorScroll_.Direction.Down
+	? viewModel.viewLayout.getVerticalOffsetForLineNumber(viewModel.getLineCount() - viewModel.cursorConfig.pageSize)
+	: computeDesiredScrollTop.call(editorScroll, viewModel, args);
 
 class Log extends ViewEventHandler {
 	entries: unknown[] = [];

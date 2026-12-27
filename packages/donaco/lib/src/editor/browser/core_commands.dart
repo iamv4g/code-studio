@@ -692,7 +692,6 @@ extension on ICursorViewModel {
   double _scrollTopAfter(_ScrollVertically arguments) {
     final _ScrollVertically(:count, :by) = arguments;
     final pageSize = cursorConfig.pageSize;
-    final lineCount = model.lineCount;
     final int lines;
     switch (by) {
       case .line:
@@ -708,7 +707,7 @@ extension on ICursorViewModel {
             .getVerticalOffsetForLineNumber(
               coordinatesConverter
                   .convertModelPositionToViewPosition(
-                    Position((first + count).clamp(1, lineCount), 1),
+                    Position((first + count).clamp(1, model.lineCount), 1),
                   )
                   .lineNumber,
             )

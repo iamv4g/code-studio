@@ -87,7 +87,7 @@
 - **`editorScroll` takes one of two kinds of arguments,** up or down by lines, pages and the like, or to a side by columns. Upstream has one with a direction and a unit, and does nothing when they do not go together. As with `cursorMove`, arguments that it does not understand are told to the caller.
 - **A number that is far too large scrolls to the end.** Upstream cuts it to 32 bits, so that `{"to": "down", "value": 1e300}` can go to the start.
 - **`revealLine` refuses a text without a number.** Upstream shows the first line for an empty one, and throws for others.
-- **`scrollEditorBottom` stops too early when lines wrap,** and too late when lines are folded away, as upstream. It takes the number of lines of the text for one of the view.
+- **`scrollEditorBottom` goes to the last page of the view,** and so does `editorScroll` down by `editor`, with the cursor if it is asked to take it along. Upstream takes the number of lines of the text for one of the view: 100 lines that wrap into 300 stop at a third of the way, and with folded lines it scrolls past the last page. Without either both do the same. The scenario gives upstream this rule, for this command only. As upstream, it counts lines and not pixels: when the last lines have a view zone between them that is higher than the room left beside a page and a line, or are much higher than others, the last line is still below the edge.
 - **The scenario `scrollCommands` has the commands that scroll,** with a real view model whose lines wrap, with folds and view zones. The smooth scrolling is only in the tests: a command that goes by lines of the text counts from where the view will be, the others from where it is.
 
 ## The controller (`cursor.ts`)

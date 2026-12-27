@@ -620,6 +620,8 @@ void main() {
 
   // Lines of 19 pixels in a view of 100, whose page has 3 lines.
   group('scrolling', () {
+    const noStickyLines = EditorStickyScrollOptions(enabled: false);
+
     void withLines(
       void Function(TestCodeEditor editor) callback, {
       int scrollTop = 190,
@@ -693,6 +695,40 @@ void main() {
       }
     });
 
+    test('goes to the last page of the view, and the cursor with it', () {
+      void toTheEnd(TestCodeEditor editor, {required int lineCount}) {
+        final viewModel = editor.viewModel;
+        expect(viewModel.lineCount, lineCount);
+        editor.position = const Position(1, 1);
+        CoreNavigationCommands.editorScroll.execute(
+          editor,
+          const .vertically(1, by: .editor, revealsCursor: true),
+        );
+        expect(viewModel.viewLayout.currentScrollTop, (lineCount - 3 - 1) * 19);
+        // The last page and the line before it, which is the first in view.
+        expect(viewModel.completelyVisibleViewRange.endLineNumber, lineCount);
+        expect(
+          viewModel.primaryCursorState.viewState.position.lineNumber,
+          lineCount - 3,
+        );
+      }
+
+      withTestCodeEditor(
+        List.filled(20, 'a b c').join('\n'),
+        options: EditorOptions(
+          wordWrap: .wordWrapColumn,
+          wordWrapColumn: 2,
+          stickyScroll: noStickyLines,
+        ),
+        (editor) => toTheEnd(editor, lineCount: 60),
+      );
+      withLines(options: EditorOptions(stickyScroll: noStickyLines), (editor) {
+        toTheEnd(editor, lineCount: 50);
+        editor.viewModel.setHiddenAreas(const [Range(5, 1, 34, 1)]);
+        toTheEnd(editor, lineCount: 20);
+      });
+    });
+
     test('refuses arguments that it does not understand', () {
       for (final json in <Object?>[
         null,
@@ -715,8 +751,6 @@ void main() {
         );
       }
     });
-
-    const noStickyLines = EditorStickyScrollOptions(enabled: false);
 
     test('takes the cursor along if asked to', () {
       for (final (json, selection) in const <(Map<String, Object?>, Selection)>[
