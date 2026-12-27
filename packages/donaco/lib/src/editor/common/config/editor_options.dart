@@ -1067,6 +1067,10 @@ enum EditorOption<T> {
   /// By how much it is multiplied beside that while Alt is held.
   fastScrollSensitivity<double>(_SensitivityOption(5, allowsNegative: false)),
 
+  /// Whether the wheel zooms the text of all editors while Ctrl is held, or Cmd on
+  /// macOS, and a pinch on a trackpad does.
+  mouseWheelZoom<bool>(_BoolOption(false)),
+
   /// Whether a scroll in both directions at once goes only in that of the
   /// longer way. Otherwise a finger on a trackpad moves the lines sideways too.
   scrollPredominantAxis<bool>(_BoolOption(true)),
@@ -1761,6 +1765,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? smoothScrolling,
     double? mouseWheelScrollSensitivity,
     double? fastScrollSensitivity,
+    bool? mouseWheelZoom,
     bool? scrollPredominantAxis,
     bool? inertialScroll,
     bool? tabFocusMode,
@@ -1851,6 +1856,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .smoothScrolling: ?smoothScrolling,
          .mouseWheelScrollSensitivity: ?mouseWheelScrollSensitivity,
          .fastScrollSensitivity: ?fastScrollSensitivity,
+         .mouseWheelZoom: ?mouseWheelZoom,
          .scrollPredominantAxis: ?scrollPredominantAxis,
          .inertialScroll: ?inertialScroll,
          .tabFocusMode: ?tabFocusMode,

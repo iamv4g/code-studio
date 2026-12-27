@@ -460,6 +460,8 @@ void main() {
         [for (var x = 0; x < 3; x++) picture.colorAt(left() + x, 12)],
         [_kInside, _kCursor, _kInside],
       );
+      // The mouse finds all of it.
+      expect(editor.view.cursors.painted.single.width, 3);
     });
 
     test('has a border only if the first selection has text', () async {

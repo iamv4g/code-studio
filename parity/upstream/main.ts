@@ -84,11 +84,13 @@ import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
 import { uri } from './uri.js';
 import { mouseTarget } from './mouseTarget.js';
+import { scrollCommands } from './scrollCommands.js';
 import { viewController } from './viewController.js';
 import { viewDecorations } from './viewDecorations.js';
 import { viewLayout } from './viewLayout.js';
 import { viewLines } from './viewLines.js';
 import { scrollbar } from './scrollbar.js';
+import { wheelZoom } from './wheelZoom.js';
 import { viewModel } from './viewModel.js';
 import { viewModelEvents } from './viewModelEvents.js';
 import { viewModelLines } from './viewModelLines.js';
@@ -197,12 +199,14 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	undoRedo,
 	unicode,
 	uri,
+	scrollCommands,
 	viewController,
 	mouseTarget,
 	viewDecorations,
 	viewLayout,
 	viewLines,
 	scrollbar,
+	wheelZoom,
 	viewModel,
 	viewModelEvents,
 	viewModelLines,

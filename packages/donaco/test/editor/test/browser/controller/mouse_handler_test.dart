@@ -210,6 +210,17 @@ void main() {
       });
     });
 
+    test(
+      'selects columns with Shift and Alt, also behind the end of a line',
+      () {
+        _withMouse('one two\n\nthree', (mouse, editor) {
+          editor.position = const Position(1, 2);
+          mouse.click(mouse.at(2, 5, shiftKey: true, altKey: true));
+          expect(editor.selections, const [Selection(1, 2, 1, 5)]);
+        });
+      },
+    );
+
     test('reads the keys again at each move', () {
       _withMouse(
         'one\ntwo\nthree',
