@@ -997,6 +997,11 @@ void main() {
     await tester.pump();
     final place = tester.renderObject<RenderBox>(at('a'));
     expect(place.localToGlobal(.zero), text.topLeft.translate(0, -6000));
+    // Flat, also for a parent that turns the editor in space.
+    expect(
+      place.getTransformTo(tester.renderObject(find.byType(ZoneWidgets))),
+      Matrix4.translationValues(text.left, text.top - 6000, 0),
+    );
     // Whoever looks for it finds it.
     tester.renderObject(at(('a',))).showOnScreen();
     await tester.pump();
