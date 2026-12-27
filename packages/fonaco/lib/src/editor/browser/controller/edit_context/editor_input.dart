@@ -187,7 +187,8 @@ class _EditorInputState extends State<EditorInput> {
     widget.commands,
     view: widget.view,
     viewId: View.of(context).viewId,
-    onClosed: _node.unfocus,
+    // The application can give another node meanwhile.
+    onClosed: () => _node.unfocus(),
   );
 
   void _closeTextInput() {

@@ -968,6 +968,29 @@ void main() {
       expect(system.value.text, 'other');
     });
 
+    testWidgets('ends when the system closes the input, for each node', (
+      tester,
+    ) async {
+      final system = TestSystem(tester);
+      final nodes = [FocusNode(), FocusNode()];
+      for (final node in nodes) {
+        addTearDown(node.dispose);
+      }
+      await show(tester, input(focusNode: nodes.first));
+      nodes.last.requestFocus();
+      await show(tester, input(focusNode: nodes.last));
+      await tester.pump();
+      expect(nodes.last.hasPrimaryFocus, isTrue);
+      expect(system.isConnected, isTrue);
+      await system.call('TextInputClient.onConnectionClosed');
+      await tester.pump();
+      expect(nodes.last.hasPrimaryFocus, isFalse);
+      expect(focus.last, isFalse);
+      nodes.last.requestFocus();
+      await tester.pump();
+      expect(system.isConnected, isTrue);
+    });
+
     group('of a node that the application uses elsewhere', () {
       late FocusNode node;
       late ValueNotifier<bool> isShown;
