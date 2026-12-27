@@ -75,6 +75,29 @@ class _Painter(final void Function() _onPaint) extends CustomPainter {
   bool? hitTest(Offset position) => false;
 }
 
+List<RenderObject> _childrenOf(RenderObject parent) {
+  final result = <RenderObject>[];
+  parent.visitChildren(result.add);
+  return result;
+}
+
+/// Does something when it is made.
+class const _Starts(final void Function() run) extends StatefulWidget {
+  @override
+  State<_Starts> createState() => _StartsState();
+}
+
+class _StartsState() extends State<_Starts> {
+  @override
+  void initState() {
+    super.initState();
+    widget.run();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
 void main() {
   setUpAll(loadTestFont);
 
@@ -83,6 +106,9 @@ void main() {
   /// Puts another viewport in the place of the one that is shown.
   late Widget Function(Widget viewport) wrap;
 
+  /// Something else beside the editor.
+  Widget? beside;
+
   /// The focus of the text, and that of something outside of the editor.
   late FocusNode text;
   late FocusNode outside;
@@ -90,6 +116,7 @@ void main() {
   setUp(() {
     counts.clear();
     clicksOnButton = 0;
+    beside = null;
   });
 
   Widget probe(BuildContext context, ViewZone zone) => _Probe(
@@ -131,6 +158,7 @@ void main() {
                 focusNode: text,
                 child: SizedBox(width: 400, height: 240, child: viewport),
               ),
+              ?beside,
             ],
           ),
         ),
@@ -341,18 +369,21 @@ void main() {
       nodes.clear();
     });
 
-    Widget field(BuildContext context, ViewZone zone) => _Probe(
-      '${zone.content}',
-      counts: counts,
-      child: EditableText(
-        key: ValueKey(zone.content),
-        controller: controllers[zone.content] ??= TextEditingController(),
-        focusNode: nodes[zone.content] ??= FocusNode(),
-        style: const TextStyle(fontSize: 14),
-        cursorColor: const Color(0xff000000),
-        backgroundCursorColor: const Color(0xff000000),
-      ),
+    Widget bareField(Object? name) => EditableText(
+      key: ValueKey(name),
+      controller: controllers[name] ??= TextEditingController(),
+      focusNode: nodes[name] ??= FocusNode(),
+      autofocus: name == 'auto',
+      style: const TextStyle(fontSize: 14),
+      cursorColor: const Color(0xff000000),
+      backgroundCursorColor: const Color(0xff000000),
     );
+
+    // The probe makes its child only when it is laid out, after all zones are built.
+    Widget field(BuildContext _, ViewZone zone) => switch (zone.content) {
+      'new' || 'auto' => bareField(zone.content),
+      final name => _Probe('$name', counts: counts, child: bareField(name)),
+    };
 
     Future<List<ViewZone>> showFields(WidgetTester tester) async {
       await show(tester, builder: field);
@@ -528,6 +559,133 @@ void main() {
         expect(count('$name gone'), 1);
       });
     }
+
+    for (final name in ['new', 'auto']) {
+      testWidgets('goes to a field that comes in the same frame, "$name"', (
+        tester,
+      ) async {
+        final [zone, _] = await showFields(tester);
+        await focus(tester, 'a');
+        editor.view.zones.changeZones(
+          (change) => change
+            ..remove(zone)
+            ..add(ViewZone(afterLineNumber: 1, content: name)),
+        );
+        if (name == 'new') {
+          (nodes[name] = FocusNode()).requestFocus();
+        }
+        await tester.pumpAndSettle();
+        expect(nodes[name]!.hasPrimaryFocus, isTrue);
+        expect(count('a gone'), 1);
+      });
+
+      testWidgets(
+        'goes to a field around the editor that opens then, "$name"',
+        (tester) async {
+          final [zone, _] = await showFields(tester);
+          await focus(tester, 'a');
+          editor.view.zones.changeZones((change) => change.remove(zone));
+          beside = SizedBox(height: 20, child: bareField(name));
+          if (name == 'new') {
+            nodes[name]!.requestFocus();
+          }
+          await tester.pumpWidget(
+            wrap(tester.widget(find.byType(EditorViewport))),
+          );
+          await tester.pumpAndSettle();
+          expect(nodes[name]!.hasPrimaryFocus, isTrue);
+        },
+      );
+    }
+
+    testWidgets('goes on with a field that moves to another zone', (
+      tester,
+    ) async {
+      final key = GlobalKey();
+      final a = ViewZone(afterLineNumber: 1, content: 'a');
+      await show(
+        tester,
+        builder: (context, _) =>
+            KeyedSubtree(key: key, child: field(context, a)),
+      );
+      addTearDown(() {
+        nodes['a']!.dispose();
+        controllers['a']!.dispose();
+      });
+      final [zone] = add([ViewZone(afterLineNumber: 2)]);
+      await tester.pump();
+      await focus(tester, 'a');
+      editor.view.zones.changeZones(
+        (change) => change
+          ..remove(zone)
+          ..add(ViewZone(afterLineNumber: 3)),
+      );
+      await tester.pumpAndSettle();
+      expect(nodes['a']!.hasPrimaryFocus, isTrue);
+      expect(tester.getTopLeft(find.byKey(key)).dy, 72);
+    });
+
+    testWidgets('is the same in the margin', (tester) async {
+      await show(tester, marginBuilder: field);
+      addTearDown(() {
+        nodes['a']!.dispose();
+        controllers['a']!.dispose();
+      });
+      final [zone] = add([
+        ViewZone(afterLineNumber: 2, height: const .lines(2), content: 'a'),
+      ]);
+      await tester.pump();
+      await focus(tester, 'a');
+      scrollTo(6000);
+      await tester.pump();
+      expect(nodes['a']!.hasPrimaryFocus, isTrue);
+      editor.view.zones.changeZones((change) => change.remove(zone));
+      await tester.pumpAndSettle();
+      expect(text.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('shows the cursor of a field that is wider than the view', (
+      tester,
+    ) async {
+      controllers['a'] = TextEditingController(text: 'w' * 60);
+      await show(tester, builder: field);
+      addTearDown(() {
+        nodes['a']!.dispose();
+        controllers['a']!.dispose();
+      });
+      final [zone] = add([
+        ViewZone(afterLineNumber: 2, content: 'a', width: .text),
+      ]);
+      await tester.pump();
+      final area = editor.view.zoneContentArea;
+      Future<Rect> showCursor(int offset) async {
+        final state = tester.state<EditableTextState>(find.byType(EditableText))
+          ..bringIntoView(TextPosition(offset: offset));
+        await tester.pumpAndSettle();
+        final it = state.renderEditable;
+        return MatrixUtils.transformRect(
+          it.getTransformTo(null),
+          it.getLocalRectForCaret(TextPosition(offset: offset)),
+        );
+      }
+
+      for (final offset in [60, 0, 40, 5]) {
+        final Rect(:left, :right) = await showCursor(offset);
+        expect(left, greaterThanOrEqualTo(area.left));
+        expect(right, lessThanOrEqualTo(area.right));
+      }
+      expect(editor.layout.currentScrollTop, 0);
+      // One as wide as the view does not move with the text.
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 100);
+      editor.view.zones.changeZones(
+        (change) => change
+          ..remove(zone)
+          ..add(ViewZone(afterLineNumber: 2, content: 'a')),
+      );
+      await tester.pump();
+      await showCursor(60);
+      expect(editor.layout.currentScrollLeft, 100);
+    });
 
     testWidgets('stays outside when it was not in the zone', (tester) async {
       final zones = await showFields(tester);
@@ -735,6 +893,79 @@ void main() {
       expect(editor.model.lineCount, 1001);
     });
 
+    testWidgets('is reported too when its widget changes something', (
+      tester,
+    ) async {
+      final errors = expectReportedErrors();
+      await show(
+        tester,
+        builder: (context, zone) => zone.content == 'a'
+            ? _Starts(
+                () => editor.view.zones.changeZones(
+                  (change) => change.add(
+                    ViewZone(afterLineNumber: 1, content: 'new', ordinal: -1),
+                  ),
+                ),
+              )
+            : probe(context, zone),
+      );
+      add([
+        ViewZone(afterLineNumber: 1, content: 'a'),
+        ViewZone(afterLineNumber: 2, content: 'b'),
+      ]);
+      await tester.pump();
+      expect(errors, [isA<StateError>()]);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump();
+      expect(tester.getTopLeft(at('new')).dy, 24);
+      expect(tester.getTopLeft(at('b')).dy, 96);
+      await tester.pumpAndSettle();
+      expect(errors, hasLength(1));
+    });
+
+    testWidgets('is asked only for zones that are in view', (tester) async {
+      await show(tester);
+      final [gone, _, _] = add([
+        ViewZone(afterLineNumber: 1, content: 'gone'),
+        ViewZone(afterLineNumber: 2, content: 'kept', keepsWidget: true),
+        ViewZone(afterLineNumber: 200, content: 'other'),
+      ]);
+      await tester.pump();
+      scrollTo(4800);
+      await tester.pump();
+      final asked = <Object?>[];
+      Future<void> showAgain() => tester.pumpWidget(
+        wrap(
+          EditorViewport(
+            view: editor.view,
+            configuration: editor.configuration,
+            zoneBuilder: (context, zone) {
+              asked.add(zone.content);
+              return probe(context, zone);
+            },
+          ),
+        ),
+      );
+      await showAgain();
+      expect(asked, ['other']);
+      // The one that is kept hears of the new builder when it is seen again, once.
+      scrollTo(0);
+      await tester.pump();
+      expect(asked, ['other', 'gone', 'kept']);
+      scrollTo(10);
+      await tester.pump();
+      scrollTo(4800);
+      await tester.pump();
+      scrollTo(0);
+      await tester.pump();
+      expect(asked, ['other', 'gone', 'kept', 'other', 'gone']);
+      expect(count('kept made'), 1);
+      asked.clear();
+      editor.view.zones.changeZones((change) => change.remove(gone));
+      await showAgain();
+      expect(asked, ['kept']);
+    });
+
     testWidgets('that takes away its zone and adds another does not go on for '
         'ever', (tester) async {
       final errors = expectReportedErrors();
@@ -898,12 +1129,65 @@ void main() {
         Offset(0, 48),
       ],
     });
-    // Nor for the mouse.
+    // Nor for a program that reads the screen.
+    final zones = tester.renderObject(find.byType(ZoneWidgets));
+    expect({
+      for (final child in _childrenOf(zones))
+        zones.describeApproximatePaintClip(child),
+    }, painted.keys.toSet());
+  });
+
+  testWidgets('a zone takes the mouse only where it is seen', (tester) async {
+    await show(
+      tester,
+      builder: (_, _) => const ColoredBox(color: Color(0xff000000)),
+    );
+    add([ViewZone(afterLineNumber: 1, width: .text)]);
+    editor.layout.setScrollPosition(.immediate, scrollLeft: 100);
+    await tester.pump();
     final RenderBox box = tester.renderObject(find.byType(ZoneWidgets));
-    bool isHit(Offset place) =>
-        box.hitTest(BoxHitTestResult(), position: place);
-    expect(isHit(Offset(left - 1, 60)), isFalse);
-    expect(isHit(Offset(left + width + 1, 60)), isFalse);
+    final Rect(:left, :right) = editor.view.zoneContentArea;
+    expect(
+      [
+        for (final (x, y) in [
+          (left, 24.0), (right - 1, 47.0), //
+          (left - 1, 30.0), (right + 1, 30.0), (left, 23.0), (left, 48.0),
+        ])
+          box.hitTest(BoxHitTestResult(), position: Offset(x, y)),
+      ],
+      [true, true, false, false, false, false],
+    );
+  });
+
+  testWidgets('the zones move with the editor in the tree', (tester) async {
+    final key = GlobalKey();
+    await show(tester);
+    add([ViewZone(afterLineNumber: 1, content: 'a')]);
+    Widget viewport() => EditorViewport(
+      key: key,
+      view: editor.view,
+      configuration: editor.configuration,
+      zoneBuilder: probe,
+    );
+    await tester.pumpWidget(wrap(viewport()));
+    counts.clear();
+    await tester.pumpWidget(
+      wrap(
+        Align(
+          alignment: .topLeft,
+          child: ClipRect(child: Opacity(opacity: 0.5, child: viewport())),
+        ),
+      ),
+    );
+    expect(counts['a made'], isNull);
+    final zones = tester.renderObject(find.byType(ZoneWidgets));
+    expect(_childrenOf(zones).single.depth, greaterThan(zones.depth));
+    scrollTo(10);
+    await tester.pump();
+    expect(tester.getTopLeft(at('a')).dy, 14);
+    // Nothing of it stays with a view that is not shown.
+    await tester.pumpWidget(const SizedBox());
+    expect(editor.view.onZonesNeedPlaces, isNull);
   });
 
   testWidgets('another view in the same place shows its own zones', (

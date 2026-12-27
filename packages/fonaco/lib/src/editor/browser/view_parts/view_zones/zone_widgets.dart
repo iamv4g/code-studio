@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:donaco/donaco.dart' show onUnexpectedError;
 import 'package:donaco/view.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../view.dart';
@@ -43,6 +46,9 @@ class _Child(final ViewZone zone, {required final bool isInMargin}) {
   /// What the builder makes. The same one again builds nothing.
   Widget? content;
 
+  /// Whether [content] is of another builder. It is made anew when it is in view.
+  bool isOld = false;
+
   /// Whether it is in view. It is not made before.
   bool isShown = true;
   bool hasFocus = false;
@@ -66,11 +72,10 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
   @override
   void update(ZoneWidgets newWidget) {
     super.update(newWidget);
+    // Some of the zones can be gone, or be those of another view.
     for (final child in children) {
-      child.content = null;
-      _update(child);
+      child.isOld = true;
     }
-    // One of the builders can have come or gone.
     renderObject.markNeedsLayout();
   }
 
@@ -120,7 +125,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         if (child == null) {
           children.add(child = _Child(zone, isInMargin: isInMargin));
           child.element = updateChild(null, _wrap(child), child)!;
-        } else if (!child.isShown) {
+        } else if (!child.isShown || child.isOld) {
           child.isShown = true;
           _update(child);
         }
@@ -128,21 +133,46 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
       }
     }
     if (hasLostFocus) {
-      // Otherwise keys would go to something that nobody sees.
-      Focus.maybeOf(this, createDependency: false)?.requestFocus();
+      SchedulerBinding.instance.addPostFrameCallback(
+        // Flutter moves the focus right after the frame.
+        (_) => scheduleMicrotask(_focusText),
+      );
     }
   });
+
+  /// Gives the text the focus that was in a zone that is gone. Otherwise keys would go
+  /// to something that nobody sees, or to nothing. In the meantime something else can
+  /// have got it, such as a field in a new zone.
+  void _focusText() {
+    final text = mounted ? Focus.maybeOf(this, createDependency: false) : null;
+    if (text == null) {
+      return;
+    }
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused is FocusScopeNode && text.ancestors.contains(focused) ||
+        // Folded away, and kept
+        children.any(
+          (it) => it.hasFocus && widget.view.placeOfZone(it.zone) == null,
+        )) {
+      text.requestFocus();
+    }
+  }
 
   void _update(_Child child) =>
       child.element = updateChild(child.element, _wrap(child), child)!;
 
   Widget _wrap(_Child child) {
     final _Child(:zone, :isInMargin, :isShown) = child;
-    final content = child.content ??= _ZoneContent(
-      view: widget.view,
-      builder: isInMargin ? widget.marginBuilder : widget.builder,
-      zone: zone,
-    );
+    var content = child.content;
+    if (content == null || child.isOld && isShown) {
+      child
+        ..content = content = _ZoneContent(
+          view: widget.view,
+          builder: isInMargin ? widget.marginBuilder : widget.builder,
+          zone: zone,
+        )
+        ..isOld = false;
+    }
     return RepaintBoundary(
       child: Focus(
         canRequestFocus: false,
@@ -299,8 +329,10 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
 
   @override
   void performLayout() {
-    invokeLayoutCallback<BoxConstraints>(
-      (_) => _element.place(_view.zonesInView),
+    _view.whileBuilding(
+      () => invokeLayoutCallback<BoxConstraints>(
+        (_) => _element.place(_view.zonesInView),
+      ),
     );
     for (final child in _shown) {
       if (child.isInMargin) {
@@ -412,12 +444,13 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
         rect ?? descendant.paintBounds,
       );
       if (!part.isEmpty) {
-        final top = _view.reveal(part);
-        rect = Rect.fromLTRB(
-          part.left,
-          part.top - top,
-          part.right,
-          part.bottom - top,
+        var box = descendant;
+        while (box.parent != this) {
+          box = box.parent!;
+        }
+        final _Child(:zone, :isInMargin) = _childOf(box);
+        rect = part.shift(
+          -_view.reveal(part, isInText: zone.width == .text && !isInMargin),
         );
       }
     }

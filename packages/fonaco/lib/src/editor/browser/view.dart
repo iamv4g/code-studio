@@ -267,25 +267,38 @@ class EditorView(
   bool isFolded(ViewZone zone) =>
       _context.viewLayout.getWhitespaceById(zones.idOf(zone)!)?.height == 0;
 
-  /// Scrolls until [rect] of the picture is in view, as far as that is possible.
-  /// Returns by how much.
-  double reveal(Rect rect) {
+  /// Scrolls until [rect] of the picture is in view, as far as that is possible, and
+  /// to the side only if it [isInText], which moves with it. Returns by how much.
+  Offset reveal(Rect rect, {required bool isInText}) {
     final layout = _context.viewLayout;
     final area = zoneContentArea;
-    final double delta = switch (rect) {
-      _ when rect.top < area.top || rect.height > area.height => rect.top,
-      _ when rect.bottom > area.bottom => rect.bottom - area.bottom,
-      _ => 0,
-    };
-    final top = layout.currentScrollTop;
-    if (delta != 0) {
-      layout.setScrollPosition(
-        .immediate,
-        scrollTop: (top + delta).roundToDouble(),
-      );
+    final down = _missing(rect.top - area.top, rect.bottom - area.bottom);
+    final right = isInText
+        ? _missing(rect.left - area.left, rect.right - area.right)
+        : 0.0;
+    if (down == 0 && right == 0) {
+      return .zero;
     }
-    return (layout.currentScrollTop - top).toDouble();
+    final (left, top) = (layout.currentScrollLeft, layout.currentScrollTop);
+    layout.setScrollPosition(
+      .immediate,
+      scrollLeft: (left + right).roundToDouble(),
+      scrollTop: (top + down).roundToDouble(),
+    );
+    return Offset(
+      (layout.currentScrollLeft - left).toDouble(),
+      (layout.currentScrollTop - top).toDouble(),
+    );
   }
+
+  /// The shorter way to bring something into view that begins [start] behind the
+  /// beginning of the view and ends [end] behind its end. There is none if it is
+  /// all in view or fills the view.
+  static double _missing(double start, double end) => start * end <= 0
+      ? 0
+      : start.abs() < end.abs()
+      ? start
+      : end;
 
   /// Runs [build], which makes widgets while Flutter lays out. What it changes in the
   /// editor is shown with the next picture, and reported, as it belongs elsewhere.
