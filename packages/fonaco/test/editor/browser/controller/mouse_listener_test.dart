@@ -204,6 +204,155 @@ void main() {
     ]);
   });
 
+  group('what lies above the text', () {
+    /// Something that only has a color, at the top of the right half of the editor,
+    /// with a button under it.
+    Future<void> showAbove(
+      WidgetTester tester, {
+      void Function()? onButton,
+      void Function()? onAround,
+      bool hasEditor = true,
+    }) async {
+      editor = TestEditor(
+        List.filled(300, 'x' * 100).join('\n'),
+        hasEditor: hasEditor,
+      );
+      addTearDown(editor.dispose);
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      final view = editor.view;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: GestureDetector(
+            behavior: .opaque,
+            onTap: onAround,
+            child: Center(
+              child: SizedBox(
+                width: 400,
+                height: 240,
+                child: Focus(
+                  focusNode: focusNode,
+                  child: MouseListener(
+                    view: view,
+                    zones: Stack(
+                      children: [
+                        const Positioned(
+                          left: 200,
+                          width: 200,
+                          height: 50,
+                          child: ColoredBox(color: Color(0xff00ff00)),
+                        ),
+                        Positioned(
+                          left: 200,
+                          top: 50,
+                          width: 200,
+                          height: 50,
+                          child: GestureDetector(
+                            behavior: .opaque,
+                            onTap: onButton ?? () {},
+                          ),
+                        ),
+                      ],
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      view.render();
+    }
+
+    Offset place(WidgetTester tester, double x, double y) =>
+        tester.getTopLeft(find.byType(MouseListener)) + Offset(x, y);
+
+    testWidgets('gets the mouse first, and the editor hears of the rest', (
+      tester,
+    ) async {
+      var clicks = 0;
+      await showAbove(tester, onButton: () => clicks++);
+      final log = <String>[];
+      void add(String name, MouseInput input) =>
+          log.add('$name ${input.button?.name} ${input.x} ${input.y}');
+      editor.view.mouse!.events
+        ..onDown.listen((event) => add('down', event.input))
+        ..onUp.listen((event) => add('up', event.input))
+        ..onMove.listen((event) => add('move', event.input))
+        ..onLeave.listen((input) => add('leave', input));
+      for (final button in [
+        kPrimaryMouseButton,
+        kMiddleMouseButton,
+        kSecondaryMouseButton,
+      ]) {
+        await tester.tapAt(
+          place(tester, 300, 20),
+          kind: .mouse,
+          buttons: button,
+        );
+      }
+      expect(log.where((it) => !it.startsWith('move')), [
+        for (final name in ['left', 'middle', 'right']) ...[
+          'down $name 300.0 20.0',
+          'up $name 300.0 20.0',
+        ],
+      ]);
+      log.clear();
+      await tester.tapAt(place(tester, 300, 70), kind: .mouse);
+      await tester.pump();
+      expect(clicks, 1);
+      expect(log.where((it) => it.startsWith('down')), isEmpty);
+      expect(focusNode.hasFocus, isFalse);
+
+      // Another mouse than that of the clicks
+      final mouse = await tester.createGesture(kind: .mouse, pointer: 100);
+      await mouse.moveTo(place(tester, 100, 20));
+      log.clear();
+      await mouse.moveTo(place(tester, 300, 20));
+      await mouse.moveTo(place(tester, 300, 70));
+      await mouse.moveTo(place(tester, 100, 70));
+      await mouse.moveTo(place(tester, -5, 70));
+      expect(log, [
+        'move null 300.0 20.0',
+        'move null 300.0 70.0',
+        'move null 100.0 70.0',
+        'leave null -5.0 70.0',
+      ]);
+      await mouse.removePointer();
+    });
+
+    testWidgets('lets a finger scroll, and a tap there does nothing', (
+      tester,
+    ) async {
+      await showAbove(tester);
+      final before = selection();
+      final finger = await tester.startGesture(place(tester, 300, 40));
+      await finger.moveBy(const Offset(0, -30));
+      await finger.moveBy(const Offset(0, -10));
+      expect(editor.layout.currentScrollTop, 40);
+      await finger.up();
+      editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+      await tester.tapAt(place(tester, 300, 40));
+      await tester.pump(const Duration(seconds: 1));
+      expect(selection(), before);
+      expect(focusNode.hasFocus, isFalse);
+    });
+
+    testWidgets('leaves a click to what is around a view without an editor', (
+      tester,
+    ) async {
+      var clicks = 0;
+      await showAbove(tester, onAround: () => clicks++, hasEditor: false);
+      await tester.tapAt(place(tester, 300, 20), kind: .mouse);
+      expect(clicks, 1);
+      // With an editor it is a click on that.
+      await showAbove(tester, onAround: () => clicks++);
+      await tester.tapAt(place(tester, 300, 20), kind: .mouse);
+      expect(clicks, 1);
+    });
+  });
+
   group('tells the application', () {
     /// What is told from now on.
     List<String> listen() {

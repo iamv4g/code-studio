@@ -118,7 +118,8 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
           continue;
         }
         if (child == null) {
-          children.add(child = _Child(zone, isInMargin: isInMargin));
+          child = _Child(zone, isInMargin: isInMargin);
+          children.insert(isInMargin ? children.length : 0, child);
           child.element = updateChild(null, _wrap(child), child)!;
         } else if (!child.isShown) {
           child.isShown = true;

@@ -153,6 +153,10 @@ void main() {
     return zones;
   }
 
+  void scrollTo(double top) =>
+      editor.layout.setScrollPosition(.immediate, scrollTop: top);
+  void fold(List<Range> ranges) => editor.viewModel.setHiddenAreas(ranges);
+
   Finder at(Object content) =>
       find.byKey(ValueKey<Object?>(content), skipOffstage: false);
   int count(String what) => counts[what] ?? 0;
@@ -224,10 +228,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
-
-  void scrollTo(double top) =>
-      editor.layout.setScrollPosition(.immediate, scrollTop: top);
-  void fold(List<Range> ranges) => editor.viewModel.setHiddenAreas(ranges);
 
   testWidgets('the zones are painted where they are', (tester) async {
     await show(tester);
@@ -921,6 +921,35 @@ void main() {
     other.view.onZonesNeedPlaces = elsewhere;
     await tester.pumpWidget(const SizedBox());
     expect(other.view.onZonesNeedPlaces, elsewhere);
+  });
+
+  testWidgets('a zone has a place while it has a room', (tester) async {
+    await show(tester);
+    final [low, folded, text] = add([
+      ViewZone(afterLineNumber: 1, height: const .pixels(1)),
+      ViewZone(afterLineNumber: 3),
+      ViewZone(afterLineNumber: 500, width: .text),
+    ]);
+    final EditorView(:placeOfZone, :zonesInView, :zoneContentArea) =
+        editor.view;
+    final Rect(:left, :width) = zoneContentArea;
+    expect(placeOfZone(low), Rect.fromLTWH(left, 24, width, 1));
+    expect(placeOfZone(folded), Rect.fromLTWH(left, 73, width, 24));
+    expect(
+      placeOfZone(text),
+      Rect.fromLTWH(
+        left,
+        500 * 24 + 25,
+        editor.layout.scrollWidth.toDouble(),
+        24,
+      ),
+    );
+    expect(zonesInView, {low: placeOfZone(low), folded: placeOfZone(folded)});
+    fold(const [Range(2, 1, 5, 1)]);
+    expect(placeOfZone(folded), isNull);
+    editor.view.zones.changeZones((change) => change.remove(low));
+    expect(placeOfZone(low), isNull);
+    expect(placeOfZone(ViewZone(afterLineNumber: 1)), isNull);
   });
 
   testWidgets('a widget out of view is where its zone is', (tester) async {
