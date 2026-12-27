@@ -191,6 +191,74 @@ void main() {
       ));
     });
 
+    // Of a line the system gets 2048 characters before the cursor and not one more.
+    for (final (column, shown) in [(2049, 2048), (2050, 1024)]) {
+      testInput('has $shown characters before column $column', 'x' * 5000, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.position = Position(1, column);
+        context
+          ..reset()
+          ..update();
+        expect(system.state.selectionStart, shown);
+      });
+    }
+
+    testInput('stays where it is while the cursor moves in it', 'x' * 100000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      // How far the cursor moves, and what is then before and after it
+      for (final (distance, before, after) in [
+        (10, 1034, 1014),
+        (-10, 1014, 1034),
+        (-768, 256, 1792),
+        (-769, 1024, 1793),
+        (768, 1792, 256),
+        (769, 1793, 1024),
+        (1024, 2048, 1024),
+        (1025, 1024, 1024),
+      ]) {
+        editor.position = const Position(1, 50001);
+        context
+          ..reset()
+          ..update();
+        editor.position = Position(1, 50001 + distance);
+        context.update();
+        expect(system.state, (
+          text: 'x' * (before + after),
+          selectionStart: before,
+          selectionEnd: before,
+        ), reason: 'after $distance');
+      }
+    });
+
+    for (final (length, value) in [
+      (2048, '${'x' * 5}y${'x' * 4994}'),
+      (2049, 'x' * 5000),
+    ]) {
+      testInput('has all or the ends of $length selected', 'x' * 5000, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.selection = Selection(1, length + 1, 1, 1);
+        context
+          ..reset()
+          ..update();
+        expect(system.state.selectionEnd, 2048);
+        // Where that is in the text is only known if the system has all of it.
+        context.apply(system.type('y', start: 5, end: 6));
+        expect(editor.value, value);
+      });
+    }
+
     testInput('is only the ends of a long selection', 'x\n' * 100000, (
       editor,
       context,
@@ -204,9 +272,11 @@ void main() {
         selectionStart: 0,
         selectionEnd: 2048,
       ));
+      final count = system.sentCount;
       context.apply(system.type('a'));
       expect(editor.value, 'a');
       expect(system.state, (text: 'a', selectionStart: 1, selectionEnd: 1));
+      expect(system.sentCount, count);
       expect(delegate.calls, ['a']);
     });
 
@@ -434,8 +504,29 @@ void main() {
       context.apply(system.type('', start: 0, cursor: 2048));
       expect(editor.value, 'x' * 9000);
       expect(system.state.selectionEnd, 2048);
+      // From its begin, and up to its end
+      context.apply(system.type('', start: 0, end: 5));
+      expect(editor.value, 'x' * 9000);
+      context.apply(system.type('', start: 5, end: 2048, cursor: 0));
+      expect(editor.value, 'x' * 9000);
       context.apply(system.type('y'));
       expect(editor.value, 'y');
+    });
+
+    testInput('beyond a long selection changes no other place', 'x\n' * 9000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selections = const [
+        Selection(1, 2, 8000, 1),
+        Selection(9000, 2, 9000, 2),
+      ];
+      context
+        ..update()
+        ..apply(system.type('y', start: 0, end: 2049));
+      expect(editor.value, 'x\n' * 9000);
     });
 
     testInput('of nothing moves the cursor', 'abcdef', (
@@ -618,6 +709,58 @@ void main() {
         tell(system, (text: 'bc', selectionStart: 0, selectionEnd: 0)),
       );
       expect(editor.value, 'bc');
+    });
+
+    testInput('deletes the same at each cursor', 'baa\nxyz', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selections = const [Selection(1, 2, 1, 2), Selection(2, 2, 2, 2)];
+      context
+        ..update()
+        ..apply(tell(system, (text: 'ba', selectionStart: 1, selectionEnd: 1)));
+      expect(editor.value, 'ba\nxz');
+    });
+
+    testInput('deletes the whole line', 'abc', (editor, context, system, _) {
+      editor.position = const Position(1, 4);
+      context.update();
+      system.time += 1001;
+      context.apply(
+        tell(system, (text: '', selectionStart: 0, selectionEnd: 0)),
+      );
+      expect(editor.value, '');
+    });
+
+    // Another change names its place, and means it.
+    for (final (start, column, value) in [(0, 2, 'bc'), (1, 2, 'ac')]) {
+      testInput('is a deletion of what it names, at $start', 'abc', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.position = Position(1, column);
+        context
+          ..update()
+          ..apply(system.type('', start: start, end: start + 1));
+        expect(editor.value, value);
+      });
+    }
+
+    testInput('is a text like the line, typed at its begin', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 4);
+      context.update();
+      system.time += 1001;
+      context.apply(system.type('abc', start: 0));
+      expect(editor.value, 'abcabc');
     });
 
     testInput('is Home or End, for which the editor has commands', 'one two', (
@@ -1254,6 +1397,26 @@ void main() {
       expect(editor.value, 'one twoa');
       expect(system.state.text, 'one twoa');
     });
+
+    for (final (count, value) in [(7, 'on two'), (8, 'one two')]) {
+      testInput('is known or not after $count more states', 'one two', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.selection = const Selection(1, 1, 1, 4);
+        context.update();
+        final change = system.type('on');
+        for (var i = 0; i < count; i++) {
+          editor.position = Position(1, 5 + i % 2);
+          context.update();
+        }
+        editor.selection = const Selection(1, 1, 1, 4);
+        context.apply(change);
+        expect(editor.value, value);
+      });
+    }
 
     testInput('types also when its state is forgotten', 'one', (
       editor,

@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
+
 import 'package:donaco/donaco.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -178,6 +180,45 @@ void main() {
     editor.layout.setScrollPosition(.immediate, scrollTop: 100);
     await tester.pump();
     expect(system.calls, hasLength(1));
+  });
+
+  testInput('what changes is looked at once, and nothing else is', 'one', (
+    tester,
+    editor,
+    system,
+  ) async {
+    int countMicrotasks(void Function() body) {
+      var count = 0;
+      runZoned(
+        body,
+        zoneSpecification: ZoneSpecification(
+          scheduleMicrotask: (self, parent, zone, task) {
+            count++;
+            parent.scheduleMicrotask(zone, task);
+          },
+        ),
+      );
+      return count;
+    }
+
+    expect(
+      countMicrotasks(() {
+        for (var i = 0; i < 100; i++) {
+          editor.model.applyEdits([
+            SingleEditOperation.insert(const Position(1, 1), 'x'),
+          ]);
+        }
+      }),
+      1,
+    );
+    await tester.pump();
+    expect(
+      countMicrotasks(
+        () => editor.layout.setScrollPosition(.immediate, scrollTop: 100),
+      ),
+      0,
+    );
+    await tester.pump();
   });
 
   testInput('the system hears of a cursor and of a text alone', 'one two', (

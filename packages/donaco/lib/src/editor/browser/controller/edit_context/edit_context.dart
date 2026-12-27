@@ -133,7 +133,9 @@ class EditContext(
     if (piece != null &&
         change.oldText == piece.state.text &&
         (typed == null || typed.state == piece.state) &&
-        _isKnown(piece, typed?.change ?? corrected)) {
+        // Of a long selection the system only has the ends: what another change would
+        // leave of it is not known here.
+        (!piece.isShortened || typed != null)) {
       final meant = typed?.change ?? corrected;
       final TextInputChange(:oldText, :start, :end, :text) = meant;
       final state = (
@@ -149,7 +151,7 @@ class EditContext(
         startColumn: piece.startColumn,
         endLineNumber: piece.endLineNumber,
         hiddenLength: piece.hiddenLength,
-        isShortened: false,
+        isShortened: piece.isShortened,
       );
       _type(piece.state, meant);
     } else {
@@ -176,14 +178,6 @@ class EditContext(
     }
     update();
   }
-
-  /// Whether the editor can do [change]: of a long selection the system only has
-  /// the ends, so that what it would leave of it is not known here.
-  static bool _isKnown(_Piece piece, TextInputChange change) =>
-      !piece.isShortened ||
-      !change.isMove &&
-          change.start <= piece.state.selectionStart &&
-          piece.state.selectionEnd <= change.end;
 
   /// The states with [text] to which a change can have been made, the newest first.
   Iterable<TextInputState> _statesOf(String text) sync* {
@@ -363,9 +357,9 @@ class EditContext(
     // The editor replaces the selection as a whole, and all from there to the
     // change.
     final text = [
-      if (selectionStart < start) oldText.substring(selectionStart, start),
+      oldText.substring(math.min(selectionStart, start), start),
       change.text,
-      if (end < selectionEnd) oldText.substring(end, selectionEnd),
+      oldText.substring(end, math.max(end, selectionEnd)),
     ].join();
     final replacePrevCharCount = math.max(0, selectionStart - start);
     final replaceNextCharCount = math.max(0, end - selectionEnd);

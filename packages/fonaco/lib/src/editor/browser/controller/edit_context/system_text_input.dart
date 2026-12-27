@@ -23,7 +23,6 @@ class SystemTextInput(
 
   /// Whether the system will hear of a change when all of it is done.
   bool _willUpdate = false;
-  bool _isDisposed = false;
 
   this {
     _viewModel.addViewEventHandler(this);
@@ -47,7 +46,6 @@ class SystemTextInput(
 
   @override
   void dispose() {
-    _isDisposed = true;
     _viewModel.removeViewEventHandler(this);
     if (_connection.attached) {
       _connection.close();
@@ -79,9 +77,7 @@ class SystemTextInput(
       _willUpdate = true;
       scheduleMicrotask(() {
         _willUpdate = false;
-        if (!_isDisposed) {
-          update();
-        }
+        update();
       });
     }
   }
