@@ -369,11 +369,8 @@ class _RenderEditorLayout(
   var EditorConfiguration _configuration,
   var double _pixelRatio,
 ) extends RenderProxyBox {
-  /// Whether an editor is rendered right now.
-  static bool _isRendering = false;
-
-  /// Whether another editor has asked for a picture of this one meanwhile.
-  bool _rendersLater = false;
+  /// The one that renders its view right now.
+  static _RenderEditorLayout? _rendering;
 
   set view(EditorView value) {
     if (value != _view) {
@@ -423,15 +420,15 @@ class _RenderEditorLayout(
   }
 
   void _renderAgain() {
-    if (!_isRendering) {
+    if (_rendering == null) {
       markNeedsLayout();
-    } else if (!_rendersLater) {
+    } else {
       // What an editor finds out for its picture, such as the brackets of a text,
       // can change another one of the same text. Flutter does not let the layout of
       // one widget ask for that of another.
-      _rendersLater = true;
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (_rendersLater && attached) {
+        // It can have had its turn after that.
+        if (attached && _view.needsRender) {
           markNeedsLayout();
         }
       });
@@ -482,8 +479,7 @@ class _RenderEditorLayout(
     // The view hears of the new size, and is prepared for it at once: with the
     // next picture it would show the old one for a moment.
     _view.onNeedsRender = null;
-    _rendersLater = false;
-    _isRendering = true;
+    _rendering = this;
     final bool goesOn;
     try {
       _configuration.environment = EditorEnvironment(
@@ -495,7 +491,7 @@ class _RenderEditorLayout(
       );
       goesOn = _view.render();
     } finally {
-      _isRendering = false;
+      _rendering = null;
       // Else it would never ask for a picture again.
       _view.onNeedsRender = _renderAgain;
     }

@@ -387,9 +387,14 @@ class EditorView(
   bool _isRendering = false;
   late final _RenderRequest _renderRequest = _RenderRequest(this);
 
-  /// For another one that shows the editor. A widget that still has this one paints
-  /// it as it was, until it is built again. What is left is to dispose of it.
+  /// Whether another one shows the editor now. A widget that still has this one
+  /// paints it as it was, until it is built again, and makes nothing for its zones.
+  bool get isLeft => _isLeft;
+  bool _isLeft = false;
+
+  /// For another one that shows the editor. What is left is to dispose of it.
   void leave() {
+    _isLeft = true;
     onNeedsRender = null;
     box = null;
     isShown = false;
