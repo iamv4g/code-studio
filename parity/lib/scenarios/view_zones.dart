@@ -166,7 +166,9 @@ class _Editor(
 
   this {
     _viewZones;
-    _viewModel.addViewEventHandler(this);
+    _viewModel
+      ..viewLayout.maxLineWidth = 40
+      ..addViewEventHandler(this);
   }
 
   @override

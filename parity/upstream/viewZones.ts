@@ -91,6 +91,7 @@ class Editor extends ViewEventHandler {
 			{ onDidColorThemeChange: Event.None } as unknown as IThemeService, { setVisibleLines() { } }, { batchChanges: callback => callback() },
 		);
 		correct(this.viewModel);
+		this.viewModel.viewLayout.setMaxLineWidth(40);
 		this.viewZones = new ViewZones(new ViewContext(configuration, { type: 'dark' } as unknown as IColorTheme, this.viewModel));
 		this.viewModel.addViewEventHandler(this);
 		this.textListener = model.onDidChangeContent(event => this.followText(event));

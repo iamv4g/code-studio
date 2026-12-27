@@ -314,6 +314,15 @@ void main() {
         it.add(zone);
         expect(it.picture, ['one', 'two', 4]);
       });
+      _withZones('a', options: _wrapped, (it) {
+        final zone = it.add(
+          ViewZone(afterLineNumber: 1, height: const .pixels(4)),
+        );
+        it.zones.changeZones((change) => change.remove(zone));
+        it.edit(const Range(1, 2, 1, 2), 'bcdefg');
+        it.add(zone);
+        expect(it.picture, ['abcde', 'fg', 4], reason: 'the new end');
+      });
     });
   });
 

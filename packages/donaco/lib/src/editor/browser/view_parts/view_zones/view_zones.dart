@@ -96,6 +96,13 @@ class ViewZone({
   /// earlier line and does not move along with its own.
   bool _isLineHidden = false;
 
+  /// Has to be called when the line can have another end that is not known yet.
+  void _forgetEnd() {
+    if (_isBehindLine) {
+      _column = _kUnknownEnd;
+    }
+  }
+
   /// Follows the text through [change]. Returns whether its room has to be computed
   /// anew. If not, it has moved along with the lines of the view.
   bool _follow(ModelContentChange change) {
@@ -117,9 +124,7 @@ class ViewZone({
       }
     } else if (place.isBefore(end)) {
       _lineNumber = math.min(line, start.lineNumber + eolCount);
-      if (_isBehindLine) {
-        _column = _kUnknownEnd;
-      }
+      _forgetEnd();
     } else {
       _lineNumber += eolCount - (end.lineNumber - start.lineNumber);
       if (line == end.lineNumber) {
@@ -214,9 +219,19 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     }
     if (events.any(_movesZones)) {
       _placeAgain((_) => true);
-    } else if (events.any((event) => event is ViewLinesChangedEvent)) {
-      // A text that is only shown can part a wrapped line elsewhere.
-      _placeAgain((zone) => !zone._isBehindLine);
+      return;
+    }
+    // A text that is only shown can part a wrapped line elsewhere.
+    for (final event in events) {
+      if (event case ViewLinesChangedEvent(
+        :final fromLineNumber,
+        :final count,
+      )) {
+        _placeAgain((room) {
+          final index = room.afterLineNumber - fromLineNumber;
+          return 0 <= index && index < count;
+        });
+      }
     }
   }
 
@@ -231,38 +246,36 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     if (event.isFlush) {
       // Nothing is left of the old text. The numbers of the lines stay.
       for (final zone in _zones.values) {
-        if (zone._isBehindLine) {
-          zone._column = ViewZone._kUnknownEnd;
-        }
+        zone._forgetEnd();
       }
       _placeAgain((_) => true);
     } else if (!event.isEolChange) {
       final concerned = {
-        for (final zone in _zones.values)
+        for (final MapEntry(key: id, value: zone) in _zones.entries)
           if (event.changes.fold(
             zone._isLineHidden,
             (isConcerned, change) => zone._follow(change) || isConcerned,
           ))
-            zone,
+            id,
       };
       if (concerned.isNotEmpty) {
-        _placeAgain(concerned.contains);
+        _placeAgain((room) => concerned.contains(room.id));
       }
     }
   }
 
-  void _placeAgain(bool Function(ViewZone zone) concerns) =>
+  /// Computes the rooms again that [concerns] says.
+  void _placeAgain(bool Function(EditorWhitespace room) concerns) =>
       _context.viewModel.changeWhitespace((accessor) {
-        for (final EditorWhitespace(:id, :afterLineNumber, :height)
-            in _context.viewLayout.whitespaces) {
-          if (_zones[id] case final zone? when concerns(zone)) {
-            final room = _placeOf(zone);
-            if (room.afterLineNumber != afterLineNumber ||
-                room.height != height) {
+        for (final room in _context.viewLayout.whitespaces) {
+          if (_zones[room.id] case final zone? when concerns(room)) {
+            final (:afterLineNumber, :height) = _placeOf(zone);
+            if (afterLineNumber != room.afterLineNumber ||
+                height != room.height) {
               accessor.changeOneWhitespace(
-                id,
-                afterLineNumber: room.afterLineNumber,
-                height: room.height,
+                room.id,
+                afterLineNumber: afterLineNumber,
+                height: height,
               );
             }
           }
@@ -328,6 +341,8 @@ class _Changes(
       throw StateError('The zone is already in an editor.');
     }
     _hasChanged = true;
+    // The text can have changed since it was in an editor the last time.
+    zone._forgetEnd();
     final room = _owner._placeOf(zone);
     final id = _accessor.insertWhitespace(
       room.afterLineNumber,
