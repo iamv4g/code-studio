@@ -604,7 +604,47 @@ void main() {
     });
   });
 
+  testWidgets('a zone of one pixel is shown, one without a height is not', (
+    tester,
+  ) async {
+    await show(tester);
+    add([
+      for (final height in const [0, 1])
+        ViewZone(
+          afterLineNumber: 1,
+          height: .pixels(height.toDouble()),
+          content: height,
+        ),
+    ]);
+    await tester.pump();
+    expect(at(0), findsNothing);
+    expect(tester.getSize(at(1)).height, 1);
+  });
+
   group('without a zone', () {
+    test('nobody is asked for places, also not at first', () {
+      final editor = TestEditor('x');
+      addTearDown(editor.dispose);
+      var asked = 0;
+      editor.view
+        ..onZonesNeedPlaces = (() => asked++)
+        ..render()
+        ..tellOfZones();
+      expect(asked, 0);
+      final zone = ViewZone(afterLineNumber: 1);
+      editor.view.zones.changeZones((change) => change.add(zone));
+      editor.view
+        ..tellOfZones()
+        ..tellOfZones();
+      expect(asked, 2);
+      editor.view.zones.changeZones((change) => change.remove(zone));
+      // Once more, so that it goes
+      editor.view
+        ..tellOfZones()
+        ..tellOfZones();
+      expect(asked, 3);
+    });
+
     testWidgets('nothing more happens in a frame', (tester) async {
       await show(tester);
       final zones = tester.renderObject(find.byType(ZoneWidgets));
