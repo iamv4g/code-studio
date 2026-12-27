@@ -428,18 +428,19 @@ class TextModel({
       )..resultingSelection = resultingSelection,
       change,
     );
-    _onDidChangeContentOrInjectedText(event);
-    _contentEmitter.fire(event);
+    _onDidChangeContentOrInjectedText(event, () => _contentEmitter.fire(event));
   }
 
+  /// Those who have not been told of the last changes yet, in their order.
+  final Queue<void Function()> _untold = Queue();
+
   void _onDidChangeContentOrInjectedText(
-    ModelContentOrInjectedTextChangedEvent event,
-  ) {
-    if (_viewModels.isEmpty) {
-      return;
-    }
+    ModelContentOrInjectedTextChangedEvent event, [
+    void Function()? tellOthers,
+  ]) {
     // One that is registered meanwhile already knows the new text.
     final viewModels = _viewModels.toList();
+
     void notify(IViewModel viewModel, void Function() call) {
       // One that an earlier one has unregistered is not told any more.
       if (_viewModels.contains(viewModel)) {
@@ -451,15 +452,44 @@ class TextModel({
       }
     }
 
-    for (final viewModel in viewModels) {
-      notify(
-        viewModel,
-        () => viewModel.onDidChangeContentOrInjectedText(event),
+    // First all follow, so that whoever hears of the change finds no view with the
+    // old text.
+    try {
+      _callAll(
+        Queue.of([
+          for (final viewModel in viewModels)
+            () => notify(
+              viewModel,
+              () => viewModel.onDidChangeContentOrInjectedText(event),
+            ),
+        ]),
       );
-      notify(viewModel, viewModel.emitFollowedChanges);
+    } finally {
+      _untold.addAll([
+        for (final viewModel in viewModels)
+          () => notify(viewModel, viewModel.emitFollowedChanges),
+        for (final viewModel in viewModels)
+          () =>
+              notify(viewModel, () => viewModel.emitContentChangeEvent(event)),
+        ?tellOthers,
+      ]);
+      // Who hears of it can change the text again. The others hear of this change
+      // first then, and nobody hears of two in the wrong order.
+      _callAll(_untold);
     }
-    for (final viewModel in viewModels) {
-      notify(viewModel, () => viewModel.emitContentChangeEvent(event));
+  }
+
+  /// Takes all [calls] out and does them, also if the application throws when an
+  /// error is reported to it. That goes on afterwards.
+  static void _callAll(Queue<void Function()> calls) {
+    try {
+      while (calls.isNotEmpty) {
+        calls.removeFirst()();
+      }
+    } finally {
+      if (calls.isNotEmpty) {
+        _callAll(calls);
+      }
     }
   }
 

@@ -44,8 +44,10 @@ class CursorCollection(var CursorContext _context) {
     }
   }
 
+  /// The selections where the edits of the text moved them, without those whose
+  /// ranges were taken out of the text.
   List<Selection> readSelectionFromMarkers() => [
-    for (final cursor in _cursors) cursor.readSelectionFromMarkers(_context),
+    for (final cursor in _cursors) ?cursor.readSelectionFromMarkers(_context),
   ];
 
   List<CursorState> getAll() => [

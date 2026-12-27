@@ -23,6 +23,7 @@ import { TestLanguageConfigurationService } from '../../upstream/src/vs/editor/t
 import { IInstantiationService } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { UndoRedoGroup } from '../../upstream/src/vs/platform/undoRedo/common/undoRedo.js';
 import { UndoRedoService } from '../../upstream/src/vs/platform/undoRedo/common/undoRedoService.js';
+import { followBeforeTelling } from './editsWithinEdits.js';
 import { readBrackets, readGuides } from './textModelBrackets.js';
 import { commentTokenizer, showTokens, State } from './textModelTokens.js';
 
@@ -330,6 +331,7 @@ function run(input: Input, log: unknown[], store: DisposableStore): void {
 	store.add(model);
 	followOptions(model);
 	endQuietly(model);
+	followBeforeTelling(model);
 
 	const state = () => model.isDisposed() ? 'disposed' : [
 		model.getVersionId(), model.getAlternativeVersionId(), model.getValue(), model.canUndo(), model.canRedo(),
