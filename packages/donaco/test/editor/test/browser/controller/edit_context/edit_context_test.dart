@@ -2855,6 +2855,28 @@ void main() {
         expect(system.stopCount, 0);
       });
 
+      testOn(.macintosh, 'only the choice of a part ends', '', (
+        TestCodeEditor editor,
+        EditContext context,
+        _System system,
+      ) {
+        context
+          ..apply(system.compose('私は', selected: OffsetRange(1, 2)))
+          ..apply(
+            change(
+              system,
+              start: 0,
+              state: (text: '私は', selectionStart: 2, selectionEnd: 2),
+              composing: OffsetRange(0, 2),
+            ),
+          );
+        expect(editor.value, '私は');
+        expect(marked(editor), ['私は']);
+        expect(chosen(editor), isEmpty);
+        expect(editor.position, const Position(1, 3));
+        expect(system.stopCount, 0);
+      });
+
       testOn(.macintosh, 'only the selected part is named', 'x', (
         TestCodeEditor editor,
         EditContext context,
