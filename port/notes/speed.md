@@ -378,66 +378,83 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 
 ### The view of `fonaco`
 
-The view itself, in a window, beside VS Code 1.151.0 with the same files. On 2026-12-26, Apple M1, 1920x1080 at 60 Hz, one pixel for each point, in profile mode, 1200x840 of text, 100000 lines; several series of one day, in each of which the port and VS Code ran in turn. In ms: the work for one frame, which is the median of 140 (VS Code: about 100), then the median of the rounds with all of them behind it. The program that measured is not in this repository.
+The view itself, in a window, beside VS Code 1.151.1 with the same files, on 2026-12-27: Apple M1, 1920x1080 at 60 Hz, one pixel for each point, in profile mode, 1200x840 of text. The port and VS Code ran in turn. Medians in ms, five rounds for the code file and three for the others: the work for one frame, then, behind the stroke, what 99 of 100 frames stay below. "Key" is from the key to the end of the drawing. "GPU" is VS Code with `editor.experimentalGpuAcceleration`. The port is `71166b9c`, before the widths of long lines were added up; what that changed is under "Zoom, theme and a letter in long lines". The program that measured is not in this repository.
 
-**The code file,** with about ten colors in a line:
+**The code file,** 100000 lines with about ten colors in each:
 
-| | Port | VS Code |
-|---|---:|---:|
-| a letter | 5.0 (5.0 5.0 5.2) | 4.3 (4.1 4.7 4.3) |
-| a letter, from the key to the end of the drawing | 13.9 (13.2 13.9 14.1) | 19.3 (19.3 18.8 19.6) |
-| Enter | 3.8 (5.5 3.8 3.8 3.5 3.7) | 4.1 (4.2 4.1 4.1 4.1 4.1) |
-| Enter, from the key to the end of the drawing | 12.7 | 12.6 |
-| a scroll by one line | 3.4 (4.6 3.3 3.4) | 4.4 (4.4 4.8 3.5) |
-| a turn of the wheel | 4.7 (4.7 5.2 3.6) | 5.3 (5.3 4.5 5.9) |
-| a scroll by a page | 7.6 (7.6 7.6 7.7 7.6 7.7) | 6.6 (6.6 17.4 6.5 6.3 12.6) |
-| a scroll by a page, the slowest of 100 | 15.6 | 21.2 |
+| | Port | VS Code | VS Code, GPU |
+|---|---:|---:|---:|
+| a letter | 5.5 / 7.4 | 4.5 / 19.4 | 4.6 / 21.6 |
+| a letter, key | 14.0 | 19.3 | 19.4 |
+| Enter | 5.2 / 6.7 | 4.5 / 17.0 | 9.3 / 15.0 |
+| Enter, key | 13.7 | 12.5 | 14.9 |
+| the cursor down | 3.7 / 4.6 | 5.3 / 21.4 | 5.5 / 21.6 |
+| the cursor down, key | 11.9 | 19.9 | 19.7 |
+| a selection by one more line | 3.8 / 4.7 | 4.3 / 20.6 | 4.2 / 21.6 |
+| a selection by one more line, key | 12.1 | 18.5 | 18.6 |
+| a scroll by one line | 5.5 / 7.2 | 5.9 / 21.1 | 4.5 / 24.1 |
+| a turn of the wheel | 5.3 / 8.3 | 5.8 / 23.6 | 4.4 / 21.3 |
+| a scroll by a page | 7.8 / 17.9 | 15.9 / 20.3 | 5.7 / 21.5 |
 
-From the start to the first picture it took 327 ms, 307 of them for the text model. Enter and the pages are from before there was a picture for each line. Afterwards a page took 7.6 (7.8 7.6 7.6).
+From the start to the first picture it took 331 ms, 314 of them for the text model.
 
-**The hard files.** "Long" has lines of 10000 characters, "colors" about 80 colors in a line of 140 characters, "Chinese" needs a second font. 3 rounds.
+**The hard files.** "Long" has lines of 10000 characters, "colors" about 80 colors in a line of 140 characters, "Chinese" needs a second font.
 
-| | Port | VS Code |
-|---|---:|---:|
-| long: a letter | 8.6 (8.6 8.6 8.6) | 6.8 (6.7 6.8 6.8) |
-| long: a letter, to the end of the drawing | 16.1 | 20.0 |
-| long: one line | 7.3 (7.8 7.3 7.3) | 18.4 (18.4 18.6 18.4) |
-| long: the wheel | 5.8 (5.8 6.0 5.5) | 18.1 (18.1 17.8 18.4) |
-| colors: a letter | 7.8 (7.8 7.8 7.9) | 3.5 (3.8 3.4 3.5) |
-| colors: a letter, to the end of the drawing | 15.7 | 18.3 |
-| colors: one line | 4.1 (8.1 4.1 4.0) | 7.0 (8.3 7.0 5.1) |
-| colors: the wheel | 8.0 (8.0 8.1 5.1) | 8.8 (8.7 8.8 17.7) |
-| Chinese: a letter | 6.5 (6.5 6.6 6.3) | 4.4 (4.2 4.4 4.8) |
-| Chinese: a letter, to the end of the drawing | 15.0 | 20.2 |
-| Chinese: one line | 3.9 (6.0 3.9 3.9) | 6.0 (18.1 6.0 5.4) |
-| Chinese: the wheel | 6.2 (6.2 6.6 4.1) | 6.0 (5.9 18.6 6.0) |
+| | Port | VS Code | VS Code, GPU |
+|---|---:|---:|---:|
+| long: a letter | 8.3 / 11.7 | 6.9 / 9.5 | 4.1 / 6.4 |
+| long: a letter, key | 16.4 | 20.6 | 19.7 |
+| long: one line | 7.3 / 28.2 | 18.5 / 52.0 | 17.4 / 83.0 |
+| long: the wheel | 6.8 / 22.6 | 18.3 / 57.5 | 17.7 / 68.8 |
+| long: a page | 2.1 / 2.6 | 170 / 523 | 4.4 / 505 |
+| colors: a letter | 8.4 / 12.9 | 3.5 / 20.3 | 3.4 / 20.6 |
+| colors: a letter, key | 16.7 | 18.6 | 18.6 |
+| colors: one line | 8.0 / 10.0 | 8.7 / 19.5 | 16.4 / 22.3 |
+| colors: the wheel | 8.2 / 9.8 | 7.3 / 19.1 | 2.6 / 19.6 |
+| colors: a page | 15.0 / 15.4 | 25.5 / 49.4 | 5.7 / 21.3 |
+| Chinese: a letter | 7.2 / 10.5 | 4.7 / 21.1 | 4.9 / 21.4 |
+| Chinese: a letter, key | 15.1 | 19.5 | 20.2 |
+| Chinese: one line | 7.0 / 8.7 | 5.8 / 21.3 | 4.6 / 21.5 |
+| Chinese: the wheel | 7.3 / 9.3 | 4.5 / 20.5 | 4.6 / 21.3 |
+| Chinese: a page | 7.8 / 9.0 | 16.6 / 20.7 | 15.9 / 19.9 |
 
-**The clock of the machine moves these numbers.** The same scroll by one line with many colors took 4.1 ms in this series and 8.2 in another, where other work came before it. Compare only what ran in turn, and look at the instructions too.
+**The clock of the machine moves these numbers.** The same scroll by one line with many colors took 4.1 ms in one series of 2026-12-26 and 8.2 in another, where other work came before it. Compare only what ran in turn.
+
+**What is behind VS Code** with lines as elements of the page, and why. The reasons are from a profile of the compiled app in the code file, of the thread that builds and of the one that draws; for the other files they are taken over from it and from the counts below.
+
+| | Behind by | Reason |
+|---|---|---|
+| a letter, the work of its frame, in each file | 1.0 to 4.9 ms | The engine draws all of the window again for each picture, 3.4 of 5.5 ms in the code file. About a quarter of that thread is spent on waiting for Metal and another on text. With many colors there are more runs of text to draw. From the key to the picture the port is ahead |
+| Enter in the code file | 0.7 ms, key 1.2 | A third of the build are the line numbers: the one of the cursor and the one before it are laid out anew, for their color. And each new line computes all options again, 27% of the edit, which only the minimap needs. Lines that only move are not laid out again. A change for both is under way |
+| Chinese: one line and the wheel | 1.2 and 2.8 ms | The new lines are laid out with a second font, and all of the window is drawn again. Not profiled on its own |
+| colors: the wheel | 0.9 ms | As a letter: all runs of the window are drawn again. The slowest frames are ahead |
 
 - **A letter is behind VS Code for the work of a frame, and ahead from the key to the end of the drawing.** On macOS the engine draws the whole window for each picture, while Chrome draws only what has changed. What the port does itself is one line: all others keep their paragraph and their picture.
-- **A picture for each line** took a letter from 5.9 to 5.0 ms in the code file, from 8.5 to 7.8 with many colors, from 7.2 to 6.5 in Chinese and from 9.3 to 8.6 in long lines, in every round. Before, each frame recorded all runs of all lines again: 2.3 ms for 40 lines with 100 colors each, and 0.08 with pictures. A line gets one when it is drawn for the second time, so that scrolling by pages makes none.
+- **A picture for each line,** measured on 2026-12-26, took a letter from 5.9 to 5.0 ms in the code file, from 8.5 to 7.8 with many colors, from 7.2 to 6.5 in Chinese and from 9.3 to 8.6 in long lines, in every round. Before, each frame recorded all runs of all lines again: 2.3 ms for 40 lines with 100 colors each, and 0.08 with pictures. A line gets one when it is drawn for the second time, so that scrolling by pages makes none.
 - **What is left of a letter with many colors:** 2.5 ms to build and 5.5 to draw. With ten colors in a line it is 1.9 and 3.0. The changed line itself takes about 0.24 ms, to lay out and to record. Most of the rest is the engine, which draws all runs of the window again. That is why a letter stays behind VS Code. Tried against it: joined parts of the same look, which drew 20 to 25% faster and are in; a picture for each line, which helps to build and not to draw, and is in; and one image of all other lines, which is the next entry.
 - **A letter reads the text and the colors of one line.** Each change of the text also tells that decorations have changed, as upstream, and until 2026-12-27 all lines in view were then read again. Now a line first compares its `ViewLineConditions`: all that can change without an event that names the line, such as its decorations and the size of a tab. The build of the frame took 0.92 ms after that and 1.05 before in the code file, 0.83 and 0.94 with Vietnamese comments: the medians of three rounds in turns, without a window and not compiled ahead, on an M1 Pro.
 - **Line numbers drawn from single digits were not tried.** A step of the zoom would lay out ten digits for each style in place of a number for each row in view. But a letter makes no number, and to draw each from up to six texts adds to the drawing, which is two thirds of its frame.
-- **One image of all lines that stay the same, while someone types, was tried and left out.** For a letter in Chinese it took 4.7 ms instead of 7.7, in long lines 8.5 instead of 9.2, and with many colors 8.7 as before. It needs a rule for when it comes and goes, and one of nine rounds ended with "Model is disposed!", for which nobody has looked for the reason.
+- **One image of all lines that stay the same was tried twice and left out.** On 2026-12-26, while someone types: for a letter in Chinese it took 4.7 ms instead of 7.7, in long lines 8.5 instead of 9.2, and with many colors 8.7 as before. It needs a rule for when it comes and goes, and one of nine rounds ended with "Model is disposed!", for which nobody has looked for the reason. On 2026-12-27, for the code file, five rounds in turns, with it and without: a letter 5.4 and 5.6 ms, Enter 5.3 and 5.2, a scroll by a line 5.3 and 4.8, the wheel 5.8 and 5.6. So in an ordinary file it gains nothing, and a scroll is rather slower.
 
-**Memory and processor,** in the code file. VS Code is counted twice: the processes of the window and of the graphics, and all of them, with the extensions and the server for TypeScript. It does much that the view does not have yet, so this does not say that the port is lighter.
+**Memory and processor,** in the code file. VS Code is counted twice: the process of the window, and all of them, with the graphics, the extensions and the server for TypeScript. It does much that the view does not have yet, so this does not say that the port is lighter.
 
-| MB, 3 rounds (port 2) | Port | VS Code, window and graphics | VS Code, all |
+| MB, 3 rounds | Port | VS Code, window | VS Code, all |
 |---|---:|---:|---:|
-| opened | 104 | 806 | 2490 |
-| after 2500 pages | 127 | 1194 | 3049 |
-| 8 seconds later | 109 | 525 | 2379 |
-| after 30 seconds with the cursor blinking | 121 | 524 | 2281 |
+| opened | 123 | 696 | 2448 |
+| after 2500 pages | 119 | 1040 | 2767 |
+| 8 seconds later | 100 | 1038 | 2631 |
+| after 30 seconds with the cursor blinking | 113 | 419 | 2028 |
 
-| ms of the processor for 100 actions | Port | VS Code, window and graphics | VS Code, all |
+| ms of the processor for 100 actions | Port | VS Code, window | VS Code, all |
 |---|---:|---:|---:|
-| the wheel | 651 | 1887 | 2025 |
-| one line | 671 | 1265 | 1351 |
-| a page | 926 | 1193 | 1284 |
-| a letter | 826 | 2093 | 3976 |
-| Enter | 667 | 1680 | 3448 |
-| 30 seconds at rest | 358 | 842 | 1407 |
+| the wheel | 753 | 1497 | 2195 |
+| one line | 739 | 544 | 1052 |
+| a page | 927 | 1122 | 1563 |
+| a letter | 841 | 6530 | 9077 |
+| Enter | 805 | 1729 | 3652 |
+| 30 seconds at rest | 468 | 769 | 1719 |
+
+The window alone takes less than the port for one line, because what draws for it is the process of the graphics, which only the last column has. At rest the port took 18 mJ in these 30 seconds, the window of VS Code 513 and all its processes 1005.
 
 The pictures of the lines: without them the code file takes 120 MB after the pages and 101 a little later, which is 7 or 8 less; with many colors there is no difference. Where they come from is open. They are let go with their lines: 7500 frames of scrolling left as much memory with them as without. With many colors a letter takes 32% fewer instructions and 46% less energy with them, and a scroll by a line 25% and 35% less, although its time was not always shorter: 8.2 ms with them and 7.9 without when it was measured once more.
 
@@ -492,6 +509,22 @@ Counted on 2026-12-27, how often the engine lays out a piece of about 200 charac
 | Other colors in 36 lines, and 200 ms later | 1800 | 36 |
 
 The widths of the font are three short texts and one for each letter that is not ASCII, here 4. What is left is what is drawn. Lines of 100 characters are as before: each is drawn whole and gives its width with that.
+
+**The memory with the widths added up and taken over,** measured on 2026-12-27 in the same way, 3 rounds, medians in MB; VS Code with all its processes.
+
+| | Long: before | Now | VS Code | Code: before | Now | VS Code |
+|---|---:|---:|---:|---:|---:|---:|
+| opened | 137 | 141 | 3345 | 123 | 123 | 2446 |
+| after the wheel | 149 | 142 | 3945 | 134 | 134 | 2350 |
+| after 100 letters | 151 | 154 | 4152 | 141 | 141 | 2191 |
+| after the zoom | 142 | 145 | 4298 | 144 | 144 | 2152 |
+| after other themes | 113 | 124 | 6196 | | | |
+| after 2500 pages | 117 | 127 | 1619 | 132 | 132 | 2539 |
+| 8 seconds later | 100 | 108 | 1620 | 113 | 113 | 2474 |
+| the cursor blinks | 123 | 128 | 2274 | 120 | 133 | 1892 |
+| after 30 seconds of that | 116 | 121 | 1932 | 113 | 113 | 1800 |
+
+In long lines the port takes 3 to 11 MB more in most states, for the widths that it keeps, and 7 less after the wheel. The 13 MB more in the code file when the cursor begins to blink are the moment of one collection and nothing that is kept: with the collections of the VM written down beside the states, three times in each build, the same idle collection came before this state without the change and after it with it. The heap of Dart was equal, 31.7 of 35.2 MB, and so were the graphics; after the collection both had 113.5 to 114 MB.
 
 ### The lines of the view
 
