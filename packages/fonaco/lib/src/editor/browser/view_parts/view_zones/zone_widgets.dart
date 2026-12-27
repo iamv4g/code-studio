@@ -6,7 +6,9 @@ import '../../view.dart';
 
 /// Makes what is shown in [zone], or beside it in the margin. Null is nothing.
 ///
-/// It is told its size, and may not change the editor.
+/// It is told its size, and may not change the editor. A `CodeEditorView` in it needs
+/// an editor of its own: with that of the zone, the two would take it from each other
+/// in each frame.
 typedef ZoneWidgetBuilder = Widget? Function(
   BuildContext context,
   ViewZone zone,

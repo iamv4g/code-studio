@@ -420,18 +420,11 @@ class _RenderEditorLayout(
   }
 
   void _renderAgain() {
+    // What an editor finds out for its picture, such as the brackets of a text, can
+    // change another one of the same text. Flutter does not let the layout of one
+    // widget ask for that of another. The view asks again after the frame.
     if (_rendering == null) {
       markNeedsLayout();
-    } else {
-      // What an editor finds out for its picture, such as the brackets of a text,
-      // can change another one of the same text. Flutter does not let the layout of
-      // one widget ask for that of another.
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        // It can have had its turn after that.
-        if (attached && _view.needsRender) {
-          markNeedsLayout();
-        }
-      });
     }
   }
 
@@ -489,11 +482,14 @@ class _RenderEditorLayout(
         accessibilitySupport: accessibilitySupport,
         emptySelectionClipboard: emptySelectionClipboard,
       );
-      goesOn = _view.render();
+      // Who hears of the size can show another text.
+      goesOn = !_view.isLeft && _view.render();
     } finally {
       _rendering = null;
-      // Else it would never ask for a picture again.
-      _view.onNeedsRender = _renderAgain;
+      if (!_view.isLeft) {
+        // Else it would never ask for a picture again.
+        _view.onNeedsRender = _renderAgain;
+      }
     }
     // Only now it is known which zones are in view.
     invokeLayoutCallback<BoxConstraints>((_) => _view.tellOfZones());

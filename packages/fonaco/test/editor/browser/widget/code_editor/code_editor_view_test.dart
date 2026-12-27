@@ -827,6 +827,45 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('who hears of its size can close the text', (tester) async {
+    final errors = expectReportedErrors();
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    for (final next in [createText('next'), null]) {
+      final editor = create('one');
+      Future<void> showWith(double width) => tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Align(
+            alignment: .topLeft,
+            child: SizedBox(
+              key: ValueKey(next),
+              width: width,
+              height: 240,
+              child: CodeEditorView(editor: editor),
+            ),
+          ),
+        ),
+      );
+      await showWith(400);
+      final view = viewOf(tester);
+      final listener = editor.onDidChangeOptions.listen((_) {
+        editor.text.dispose();
+        editor.setText(next);
+      });
+      await showWith(300);
+      listener.dispose();
+      expect(view.onNeedsRender, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      expect(view, isDisposed());
+      expect(tester.takeException(), isNull);
+      expect(errors, isEmpty);
+      expect(
+        find.byType(EditorViewport),
+        next == null ? findsNothing : findsOneWidget,
+      );
+    }
+  });
+
   testWidgets('its text can be gone when a picture is done', (tester) async {
     final editor = create('one');
     await show(tester, [CodeEditorView(editor: editor, autofocus: true)]);
