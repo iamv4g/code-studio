@@ -44,10 +44,11 @@ class _Child(final ViewZone zone, {required final bool isInMargin}) {
   RenderBox? box;
 
   /// What the builder makes. The same one again builds nothing.
-  Widget? content;
+  late Widget content;
 
-  /// Whether [content] is of another builder. It is made anew when it is in view.
-  bool isOld = false;
+  /// Whether [content] is not made yet, or by a builder that has gone. It is made
+  /// when it is in view.
+  bool needsContent = true;
 
   /// Whether it is in view. It is not made before.
   bool isShown = true;
@@ -74,7 +75,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
     super.update(newWidget);
     // Some of the zones can be gone, or be those of another view.
     for (final child in children) {
-      child.isOld = true;
+      child.needsContent = true;
     }
     renderObject.markNeedsLayout();
   }
@@ -125,7 +126,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         if (child == null) {
           children.add(child = _Child(zone, isInMargin: isInMargin));
           child.element = updateChild(null, _wrap(child), child)!;
-        } else if (!child.isShown || child.isOld) {
+        } else if (!child.isShown || child.needsContent) {
           child.isShown = true;
           _update(child);
         }
@@ -163,15 +164,14 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
 
   Widget _wrap(_Child child) {
     final _Child(:zone, :isInMargin, :isShown) = child;
-    var content = child.content;
-    if (content == null || child.isOld && isShown) {
+    if (isShown && child.needsContent) {
       child
-        ..content = content = _ZoneContent(
+        ..content = _ZoneContent(
           view: widget.view,
           builder: isInMargin ? widget.marginBuilder : widget.builder,
           zone: zone,
         )
-        ..isOld = false;
+        ..needsContent = false;
     }
     return RepaintBoundary(
       child: Focus(
@@ -192,8 +192,8 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
           child: Semantics(
             container: true,
             child: zone.sendsClicksToText
-                ? IgnorePointer(child: content)
-                : content,
+                ? IgnorePointer(child: child.content)
+                : child.content,
           ),
         ),
       ),
