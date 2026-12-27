@@ -27,8 +27,8 @@ typedef LinuxRecording = ({
   int selectionEnd,
   String log,
 
-  /// The text of the editor with a `|` for the cursor, after the first key that has
-  /// a command there, or in the end if there is none.
+  /// The text of the editor with a `|` for the cursor. It is as after the first key
+  /// that the editor does not leave to the engine, or else as in the end.
   String expected,
 });
 

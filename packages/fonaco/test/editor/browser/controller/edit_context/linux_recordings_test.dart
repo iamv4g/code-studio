@@ -177,7 +177,8 @@ void main() {
       editor,
       keyBindings: hasCommands ? kTestKeyBindings : const [],
     );
-    // As the engine had it when the cases over a selection were recorded.
+    // Most cases were recorded with the other direction. For them it makes no
+    // difference, which was recorded too; for those `around` the cursor it does.
     expect(
       system.value.selection,
       TextSelection(baseOffset: selectionEnd, extentOffset: selectionStart),
