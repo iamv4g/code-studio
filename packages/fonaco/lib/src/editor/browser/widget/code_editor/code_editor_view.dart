@@ -66,7 +66,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
   EditorView? _view;
 
   /// Those that the widgets below may still have, until the next build is done.
-  final _leftViews = <EditorView>[];
+  List<EditorView> _leftViews = [];
 
   CodeEditor get _editor => widget.editor;
 
@@ -171,12 +171,13 @@ class _CodeEditorViewState extends State<CodeEditorView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_leftViews.isNotEmpty) {
+    if (_leftViews case final left when left.isNotEmpty) {
+      // One that is left after this build stays until the next one.
+      _leftViews = [];
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        for (final view in _leftViews) {
+        for (final view in left) {
           view.dispose();
         }
-        _leftViews.clear();
       });
     }
     final view = _view;

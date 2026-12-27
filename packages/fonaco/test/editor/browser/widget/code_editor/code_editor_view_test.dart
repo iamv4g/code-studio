@@ -856,6 +856,41 @@ void main() {
     expect(views, everyElement(isDisposed()));
   });
 
+  testWidgets('keeps a view that is left after its build until the next', (
+    tester,
+  ) async {
+    final editor = create('first');
+    ITextModel? next;
+    Widget build() => Column(
+      children: [
+        SizedBox(height: 100, child: CodeEditorView(editor: editor)),
+        Builder(
+          key: UniqueKey(),
+          builder: (_) {
+            if (next case final text?) {
+              next = null;
+              editor.setText(text);
+            }
+            return const SizedBox();
+          },
+        ),
+      ],
+    );
+    await show(tester, [build()]);
+    editor.setText(createText('second'));
+    next = createText('third');
+    await tester.pumpWidget(
+      Directionality(textDirection: .ltr, child: build()),
+    );
+    final view = viewOf(tester);
+    expect(tester.takeException(), isNull);
+    expect(view, isNot(isDisposed()));
+    await tester.pump();
+    expect(view, isDisposed());
+    expect(viewOf(tester), isNot(isDisposed()));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('its text can change while Flutter builds outside of a frame', (
     tester,
   ) async {
