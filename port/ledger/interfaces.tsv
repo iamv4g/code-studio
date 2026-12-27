@@ -155,8 +155,8 @@ src/vs/editor/browser/editorBrowser.ts	IOverlayWidgetPositionCoordinates	omitted
 src/vs/editor/browser/editorBrowser.ts	IOverviewRuler	omitted		Belongs to overviewRuler.ts, which is not ported yet.
 src/vs/editor/browser/editorBrowser.ts	IPartialEditorMouseEvent	merged	MouseInput	It is sent only when the mouse leaves the editor, where there is no target. onMouseLeave gives what the mouse says.
 src/vs/editor/browser/editorBrowser.ts	IPasteEvent	value	PasteEvent	
-src/vs/editor/browser/editorBrowser.ts	IViewZone	omitted		Belongs to viewZones.ts, which is not ported yet.
-src/vs/editor/browser/editorBrowser.ts	IViewZoneChangeAccessor	omitted		Belongs to viewZones.ts, which is not ported yet.
+src/vs/editor/browser/editorBrowser.ts	IViewZone	value	ViewZone	An object that its owner makes and keeps. It knows its place and its height; what it shows, domNode and marginDomNode, comes in fonaco. onDomNodeTop and onComputedHeight are open, see port/notes/view.md, The zones.
+src/vs/editor/browser/editorBrowser.ts	IViewZoneChangeAccessor	contract	IViewZoneChanges	What changeZones gives to its function. It takes the zone itself in place of an id, and move and update in place of layoutZone.
 src/vs/editor/browser/editorBrowser.ts	PastePayload	omitted		For contributions that change what is pasted, which are not ported yet.
 src/vs/editor/browser/editorDom.ts	ClassNameReference	omitted		A class name that belongs to a rule of CSS made by a program. Comes with DynamicCssRules, which is not ported yet.
 src/vs/editor/browser/editorDom.ts	CssProperties	omitted		The properties of such a rule.

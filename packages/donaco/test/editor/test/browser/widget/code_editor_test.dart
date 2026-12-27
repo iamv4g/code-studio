@@ -1,6 +1,6 @@
+// Upstream: src/vs/editor/test/browser/widget/codeEditorWidget.test.ts
 import 'dart:async';
 
-// Upstream: src/vs/editor/test/browser/widget/codeEditorWidget.test.ts
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
@@ -1037,6 +1037,25 @@ void main() {
         ),
       );
       expect(printed, isEmpty);
+    });
+
+    test('a text that goes when the composition ends is not announced', () {
+      final editor = create('one');
+      final old = editor.text;
+      final next = createText('two');
+      final log = <Object?>[];
+      editor
+        ..startComposition()
+        ..onDidChangeComposition.listen((_) => next.dispose())
+        ..onWillChangeText.listen(
+          (event) => log.add((event.oldText, event.newText)),
+        )
+        ..onDidChangeText.listen(
+          (event) => log.add((event.oldText, event.newText)),
+        )
+        ..setText(next);
+      expect(log, [(old, null), (old, null)]);
+      expect(editor.hasOpenText, isFalse);
     });
 
     test('only an editor that gets the focus becomes the active one', () {

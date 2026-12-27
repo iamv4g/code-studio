@@ -367,8 +367,11 @@ class CodeEditor(
       return;
     }
     // The input method composes in the old text only. Who hears of it can show
-    // another one.
+    // another one, or dispose of the new one.
     endComposition();
+    if (newText != null && _isGone(newText)) {
+      newText = null;
+    }
     if (_isDisposed || identical(newText, _openText)) {
       return;
     }

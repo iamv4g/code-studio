@@ -172,7 +172,7 @@ export function ignoreIfDisposed(text: { isDisposed(): boolean }, run: () => voi
 	try {
 		run();
 	} catch (error) {
-		if (!text.isDisposed()) {
+		if (!text.isDisposed() || (error as Error).message !== 'Model is disposed!') {
 			throw error;
 		}
 	}
