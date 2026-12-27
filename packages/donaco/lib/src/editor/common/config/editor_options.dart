@@ -467,6 +467,10 @@ class const EditorMinimapOptions({
 }) extends _Parts {
   static const _defaults = EditorMinimapOptions();
 
+  /// Whether its scale and its width depend on how many lines the view has. If not,
+  /// no option has to be computed for a new line.
+  bool get followsLineCount => enabled && size != .proportional;
+
   factory _fromSettings(_Settings settings) => EditorMinimapOptions(
     enabled: settings.getBool('enabled', _defaults.enabled),
     side: settings.getEnum('side', MinimapSide.values, _defaults.side),
