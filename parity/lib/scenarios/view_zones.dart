@@ -337,18 +337,32 @@ class _Editor(
     final spaces = [
       for (final it in layout.whitespaces)
         (
-          order: _zones.indexOf(_viewZones[it.id]!),
+          zone: _zones.indexOf(_viewZones[it.id]!),
           line: it.afterLineNumber,
+          ordinal: it.ordinal,
           height: it.height,
         ),
-    ]..sort((a, b) => a.line == b.line ? a.order - b.order : a.line - b.line);
+    ];
+    // Those with the same line and the same ordinal can stand in either order.
+    for (var i = 1; i < spaces.length; i++) {
+      for (
+        var k = i;
+        k > 0 &&
+            spaces[k].line == spaces[k - 1].line &&
+            spaces[k].ordinal == spaces[k - 1].ordinal &&
+            spaces[k].zone < spaces[k - 1].zone;
+        k--
+      ) {
+        (spaces[k], spaces[k - 1]) = (spaces[k - 1], spaces[k]);
+      }
+    }
     return [
       _viewModel.lineCount,
       layout.scrollHeight,
       layout.scrollWidth,
       [
-        for (final (:order, :line, :height) in spaces)
-          [order, line, height, _zones[order].isHidden],
+        for (final (:zone, :line, :ordinal, :height) in spaces)
+          [zone, line, ordinal, height, _zones[zone].isHidden],
       ],
       [
         for (final zone in _zones)
@@ -368,8 +382,17 @@ class _Editor(
               ))
             [
               afterLineNumber,
-              spaces.where((it) => it.line == afterLineNumber).length == 1 &&
-                  _viewZones[id]!.sendsClicksToText,
+              // Which one it is depends on their order.
+              if (layout.getWhitespaceById(id)?.ordinal case final ordinal
+                  when spaces
+                          .where(
+                            (it) =>
+                                it.line == afterLineNumber &&
+                                it.ordinal == ordinal,
+                          )
+                          .length ==
+                      1)
+                _viewZones[id]!.sendsClicksToText,
             ]
           else
             null,

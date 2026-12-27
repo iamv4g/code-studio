@@ -19,6 +19,9 @@ class EditorWhitespace(
   /// The line in front of it, 0 at the start of the text.
   int get afterLineNumber => _afterLineNumber;
 
+  /// The order among those behind the same line.
+  int get ordinal => _ordinal;
+
   int get height => _height;
 
   /// The height of all whitespaces up to this one and with it, when
@@ -120,6 +123,9 @@ class LinesLayout(
   /// not deleted.
   List<EditorWhitespace> _whitespaces = [];
 
+  /// The same ones, to find one without a search.
+  final Map<WhitespaceId, EditorWhitespace> _whitespaceById = {};
+
   /// How many of [_whitespaces] know their accumulated height.
   int _accumulatedCount = 0;
 
@@ -213,6 +219,10 @@ class LinesLayout(
         moves.values.any((it) => it.minWidth != null)) {
       _whitespaceMinWidth = null;
     }
+    for (final whitespace in inserts) {
+      _whitespaceById[whitespace.id] = whitespace;
+    }
+    removes.forEach(_whitespaceById.remove);
     if (count == 1) {
       for (final whitespace in inserts) {
         _insertWhitespace(whitespace);
@@ -271,8 +281,9 @@ class LinesLayout(
       .._height = change.height
       .._minWidth = change.minWidth ?? whitespace._minWidth;
     _accumulatedCount = math.min(_accumulatedCount, index);
+    // With an order it can also stand in the wrong place because of the others.
     if (whitespace._afterLineNumber != change.afterLineNumber ||
-        whitespace._ordinal != ordinal) {
+        change.ordinal != null) {
       _whitespaces.removeAt(index);
       whitespace
         .._afterLineNumber = change.afterLineNumber
@@ -347,6 +358,17 @@ class LinesLayout(
   }
 
   List<EditorWhitespace> get whitespaces => _whitespaces.toList();
+
+  EditorWhitespace? getWhitespaceById(WhitespaceId id) => _whitespaceById[id];
+
+  /// Those behind [count] lines from [fromLineNumber] on.
+  Iterable<EditorWhitespace> getWhitespacesBehind(
+    int fromLineNumber,
+    int count,
+  ) => _whitespaces.getRange(
+    _findFirstWhitespaceFrom(fromLineNumber),
+    _findFirstWhitespaceFrom(fromLineNumber + count),
+  );
 
   int get whitespacesCount => _whitespaces.length;
 

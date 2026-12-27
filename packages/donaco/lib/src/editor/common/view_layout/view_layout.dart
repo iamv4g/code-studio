@@ -399,6 +399,15 @@ class ViewLayout(
 
   List<EditorWhitespace> get whitespaces => _lines.whitespaces;
 
+  EditorWhitespace? getWhitespaceById(WhitespaceId id) =>
+      _lines.getWhitespaceById(id);
+
+  /// Those behind [count] lines from [fromLineNumber] on.
+  Iterable<EditorWhitespace> getWhitespacesBehind(
+    int fromLineNumber,
+    int count,
+  ) => _lines.getWhitespacesBehind(fromLineNumber, count);
+
   // ----
 
   int get contentWidth => _dimensions.contentWidth;

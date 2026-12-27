@@ -50,7 +50,6 @@ interface Input {
 interface OwnedZone extends IViewZone {
 	id: string | null;
 	lineEnd: number;
-	order: number;
 }
 
 const element = () => ({ style: {}, setAttribute() { }, removeAttribute() { }, appendChild() { }, remove() { } }) as unknown as HTMLElement;
@@ -163,7 +162,7 @@ class Editor extends ViewEventHandler {
 	private change(accessor: IViewZoneChangeAccessor, change: Change): void {
 		if (change.kind === 'add') {
 			const { showsInHiddenArea, sendsClicksToText } = change;
-			const zone = { domNode: element(), id: null, lineEnd: 0, order: this.zones.length, showInHiddenAreas: showsInHiddenArea, suppressMouseDown: sendsClicksToText } as unknown as OwnedZone;
+			const zone = { domNode: element(), id: null, lineEnd: 0, showInHiddenAreas: showsInHiddenArea, suppressMouseDown: sendsClicksToText } as unknown as OwnedZone;
 			this.zones.push(zone);
 			this.setPlace(zone, change.place);
 			this.setSize(zone, change.size);
@@ -235,9 +234,18 @@ class Editor extends ViewEventHandler {
 					// What is typed there comes behind the zone, but is a part of the line.
 					column += zone.afterColumn === undefined ? lines[0].length : 0;
 				} else if (place.isBefore(range.getEndPosition())) {
-					// The lines keep their numbers when they are replaced.
-					zone.afterLineNumber = Math.min(line, startLineNumber + lines.length - 1);
-					column = zone.afterColumn ?? Number.MAX_SAFE_INTEGER;
+					// It keeps its line and column, but not behind the text that is not new.
+					let lastLine = startLineNumber + lines.length - 1;
+					let lastColumn = lines.at(-1)!.length + (lines.length === 1 ? startColumn : 1);
+					if (lastColumn === 1 && lastLine > 1 && (lines.length > 1 || endLineNumber > startLineNumber)) {
+						lastLine--;
+						lastColumn = Number.MAX_SAFE_INTEGER;
+					}
+					if (line > lastLine || line === lastLine && column > lastColumn) {
+						zone.afterLineNumber = lastLine;
+						column = lastColumn;
+					}
+					column = zone.afterColumn === undefined ? Number.MAX_SAFE_INTEGER : column;
 				} else {
 					zone.afterLineNumber += lines.length - 1 - (endLineNumber - startLineNumber);
 					if (line === endLineNumber) {
@@ -272,9 +280,12 @@ class Editor extends ViewEventHandler {
 	private placeAgain(): void {
 		const { viewLayout } = this.viewModel;
 		const zones = this.zones.filter(({ id }) => id !== null);
-		this.viewZones.changeViewZones(accessor => zones.forEach(({ id }) => accessor.layoutZone(id!)));
-		// It reads the least width of a zone only once.
+		// It reads the order and the least width of a zone only once, and sorts only what it lays out together.
 		const lines = viewLayout['_linesLayout'];
+		for (const { id, ordinal, afterColumn } of zones) {
+			lines['_arr'].find(whitespace => whitespace.id === id)!.ordinal = ordinal ?? afterColumn ?? 10000;
+		}
+		this.viewZones.changeViewZones(accessor => zones.forEach(({ id }) => accessor.layoutZone(id!)));
 		const width = lines.getWhitespaceMinWidth();
 		for (const { id, minWidthInPx } of zones) {
 			lines['_arr'].find(whitespace => whitespace.id === id)!.minWidth = minWidthInPx ?? 0;
@@ -288,19 +299,28 @@ class Editor extends ViewEventHandler {
 	private describe(probes: number[]): unknown {
 		const { viewModel, viewZones } = this;
 		const { viewLayout } = viewModel;
-		const spaces = viewLayout.getWhitespaces().map(({ id, afterLineNumber, height }) => {
-			const zone = this.zones.find(zone => zone.id === id)!;
-			return { order: zone.order, afterLineNumber, height, isHidden: viewZones['_zones'][id].isInHiddenArea, id };
-		}).sort((a, b) => a.afterLineNumber - b.afterLineNumber || a.order - b.order);
+		const spaces = viewLayout['_linesLayout']['_arr'].map(({ id, afterLineNumber, ordinal, height }) =>
+			({ zone: this.zones.findIndex(zone => zone.id === id), afterLineNumber, ordinal, height, isHidden: viewZones['_zones'][id].isInHiddenArea, id }));
+		// Those with the same line and the same ordinal can stand in either order.
+		const isTie = (a: { afterLineNumber: number; ordinal: number }, b: { afterLineNumber: number; ordinal: number }) => a.afterLineNumber === b.afterLineNumber && a.ordinal === b.ordinal;
+		for (let i = 1; i < spaces.length; i++) {
+			for (let k = i; k > 0 && isTie(spaces[k], spaces[k - 1]) && spaces[k].zone < spaces[k - 1].zone; k--) {
+				[spaces[k], spaces[k - 1]] = [spaces[k - 1], spaces[k]];
+			}
+		}
 		return [
 			viewModel.getLineCount(), viewLayout.getScrollHeight(), viewLayout.getScrollWidth(),
-			spaces.map(({ order, afterLineNumber, height, isHidden }) => [order, afterLineNumber, height, isHidden]),
+			spaces.map(({ zone, afterLineNumber, ordinal, height, isHidden }) => [zone, afterLineNumber, ordinal, height, isHidden]),
 			this.zones.filter(({ id }) => id !== null).map(({ afterLineNumber, afterColumn }) => [afterLineNumber, afterColumn ?? null]),
 			probes.map(probe => {
 				const found = viewLayout.getWhitespaceAtVerticalOffset(probe % (viewLayout.getScrollHeight() + 1));
-				// The order of two with the same ordinal is that of the changes, which are others here.
-				const isAlone = spaces.filter(({ afterLineNumber }) => afterLineNumber === found?.afterLineNumber).length === 1;
-				return found && [found.afterLineNumber, isAlone && viewZones.shouldSuppressMouseDownOnViewZone(found.id)];
+				if (found === null) {
+					return null;
+				}
+				// Which one it is depends on their order.
+				const space = spaces.find(({ id }) => id === found.id)!;
+				const isAlone = spaces.filter(other => isTie(space, other)).length === 1;
+				return [found.afterLineNumber, ...isAlone ? [viewZones.shouldSuppressMouseDownOnViewZone(found.id)] : []];
 			}),
 		];
 	}

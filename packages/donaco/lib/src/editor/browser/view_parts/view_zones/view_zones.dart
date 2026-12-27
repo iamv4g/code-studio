@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../../../../base/common/errors.dart';
 import '../../../common/core/misc/eol_counter.dart';
 import '../../../common/core/position.dart';
@@ -28,7 +26,7 @@ class const ViewZoneHeight._(final double _lines, final double _pixels) {
 /// [ViewZones.changeZones] puts it into the editor and changes it there. The zone
 /// follows its text: behind the end of a line it stays with that end, and behind
 /// a column with what stands in front of it. In a part of the text that is replaced
-/// it keeps the number of its line.
+/// it keeps the number of its line, but does not leave what was put there.
 class ViewZone({
   /// The line in front of it, 0 for the start of the text.
   required int afterLineNumber,
@@ -66,7 +64,6 @@ class ViewZone({
   ViewZoneHeight _height = height;
   int _minWidth = minWidth;
   int? _givenOrdinal = ordinal;
-  late int _ordinal = _computeOrdinal();
 
   /// Behind everything that a line can have.
   static const _kUnknownEnd = 0x3fffffff;
@@ -84,9 +81,7 @@ class ViewZone({
   PositionAffinity? get affinity => _affinity;
   ViewZoneHeight get height => _height;
   int get minWidth => _minWidth;
-  int get ordinal => _ordinal;
-
-  int _computeOrdinal() => _givenOrdinal ?? afterColumn ?? 10000;
+  int get ordinal => _givenOrdinal ?? afterColumn ?? 10000;
 
   /// Whether its line is folded away and the zone with it.
   bool get isHidden => _isHidden;
@@ -123,7 +118,20 @@ class ViewZone({
         _column += firstLineLength;
       }
     } else if (place.isBefore(end)) {
-      _lineNumber = math.min(line, start.lineNumber + eolCount);
+      var newEnd = Position(
+        start.lineNumber + eolCount,
+        lastLineLength + (eolCount == 0 ? start.column : 1),
+      );
+      if (newEnd.column == 1 &&
+          newEnd.lineNumber > 1 &&
+          (eolCount > 0 || end.lineNumber > start.lineNumber)) {
+        // That line has only text that was behind the change.
+        newEnd = Position(newEnd.lineNumber - 1, _kUnknownEnd);
+      }
+      if (!place.isBefore(newEnd)) {
+        _lineNumber = newEnd.lineNumber;
+        _column = newEnd.column;
+      }
       _forgetEnd();
     } else {
       _lineNumber += eolCount - (end.lineNumber - start.lineNumber);
@@ -172,6 +180,11 @@ typedef _Room = ({int afterLineNumber, int height});
 class ViewZones(final ViewContext _context) extends ViewEventHandler {
   final Map<WhitespaceId, ViewZone> _zones = {};
 
+  /// How many callbacks of [changeZones] run now, and whether the text was changed
+  /// in one of them.
+  int _callbackCount = 0;
+  bool _hasTextChangedInCallback = false;
+
   this {
     _context.addEventHandler(this);
     registerDisposable(_context.viewModel.onDidFollowText.listen(_followText));
@@ -183,7 +196,8 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     for (final zone in _zones.values) {
       zone
         .._owner = null
-        .._id = null;
+        .._id = null
+        .._isHidden = false;
     }
     _zones.clear();
     super.dispose();
@@ -198,6 +212,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
   /// the view. Returns whether there was any.
   bool changeZones(void Function(ViewZoneChanges change) callback) {
     var hasChanged = false;
+    _callbackCount++;
     _context.viewModel.changeWhitespace((accessor) {
       final changes = _Changes(this, accessor);
       try {
@@ -207,8 +222,14 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
       } finally {
         changes._isValid = false;
         hasChanged = changes._hasChanged;
+        _callbackCount--;
       }
     });
+    if (_callbackCount == 0 && _hasTextChangedInCallback) {
+      // The new rooms were still where the text was before.
+      _hasTextChangedInCallback = false;
+      _placeAgain(_zones.keys, isOrderUnknown: true);
+    }
     return hasChanged;
   }
 
@@ -218,21 +239,20 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
       return;
     }
     if (events.any(_movesZones)) {
-      _placeAgain((_) => true);
+      _placeAgain(_zones.keys);
       return;
     }
     // A text that is only shown can part a wrapped line elsewhere.
-    for (final event in events) {
-      if (event case ViewLinesChangedEvent(
-        :final fromLineNumber,
-        :final count,
-      )) {
-        _placeAgain((room) {
-          final index = room.afterLineNumber - fromLineNumber;
-          return 0 <= index && index < count;
-        });
-      }
-    }
+    final layout = _context.viewLayout;
+    _placeAgain({
+      for (final event in events)
+        if (event case ViewLinesChangedEvent(
+          :final fromLineNumber,
+          :final count,
+        ))
+          for (final room in layout.getWhitespacesBehind(fromLineNumber, count))
+            room.id,
+    });
   }
 
   /// Changes of the text come from [_followText].
@@ -243,44 +263,100 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
   };
 
   void _followText(ModelContentChangedEvent event) {
+    if (event.isEolChange || _zones.isEmpty) {
+      return;
+    }
+    _hasTextChangedInCallback = _callbackCount > 0;
     if (event.isFlush) {
       // Nothing is left of the old text. The numbers of the lines stay.
       for (final zone in _zones.values) {
         zone._forgetEnd();
       }
-      _placeAgain((_) => true);
-    } else if (!event.isEolChange) {
-      final concerned = {
-        for (final MapEntry(key: id, value: zone) in _zones.entries)
-          if (event.changes.fold(
-            zone._isLineHidden,
-            (isConcerned, change) => zone._follow(change) || isConcerned,
-          ))
-            id,
-      };
-      if (concerned.isNotEmpty) {
-        _placeAgain((room) => concerned.contains(room.id));
+      _placeAgain(_zones.keys);
+      return;
+    }
+    // They go from the end of the text to its start.
+    final changes = event.changes;
+    final count = changes.length;
+    // How many lines come with each change and those after it in the list.
+    final newLines = List.filled(count + 1, 0);
+    var hasDeletedLines = false;
+    for (var i = count - 1; i >= 0; i--) {
+      final range = changes[i].range;
+      final deleted = range.endLineNumber - range.startLineNumber;
+      hasDeletedLines |= deleted > 0;
+      newLines[i] = newLines[i + 1] + changes[i].lines.eolCount - deleted;
+    }
+    final concerned = <WhitespaceId>[];
+    for (final MapEntry(key: id, value: zone) in _zones.entries) {
+      if (zone._lineNumber == 0) {
+        continue;
+      }
+      var isConcerned = zone._isLineHidden;
+      for (
+        var i = _findFirstUpTo(zone._lineNumber + 1, changes);
+        i < count;
+        i++
+      ) {
+        if (changes[i].range.endLineNumber < zone._lineNumber) {
+          // This one and all others are above it.
+          zone._lineNumber += newLines[i];
+          break;
+        }
+        isConcerned = zone._follow(changes[i]) || isConcerned;
+      }
+      if (isConcerned) {
+        concerned.add(id);
       }
     }
+    // The layout puts those of deleted lines together as they are.
+    _placeAgain(concerned, isOrderUnknown: hasDeletedLines);
   }
 
-  /// Computes the rooms again that [concerns] says.
-  void _placeAgain(bool Function(EditorWhitespace room) concerns) =>
-      _context.viewModel.changeWhitespace((accessor) {
-        for (final room in _context.viewLayout.whitespaces) {
-          if (_zones[room.id] case final zone? when concerns(room)) {
-            final (:afterLineNumber, :height) = _placeOf(zone);
-            if (afterLineNumber != room.afterLineNumber ||
-                height != room.height) {
-              accessor.changeOneWhitespace(
-                room.id,
-                afterLineNumber: afterLineNumber,
-                height: height,
-              );
-            }
-          }
+  /// The index of the first of [changes] that begins in [lineNumber] or above.
+  static int _findFirstUpTo(int lineNumber, List<ModelContentChange> changes) {
+    var low = 0;
+    var high = changes.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (changes[middle].range.startLineNumber > lineNumber) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low;
+  }
+
+  /// Computes the rooms [ids] again. With [isOrderUnknown] they are also put into
+  /// their order where they already stand behind the right lines.
+  void _placeAgain(Iterable<WhitespaceId> ids, {bool isOrderUnknown = false}) {
+    if (ids.isEmpty) {
+      return;
+    }
+    final layout = _context.viewLayout;
+    _context.viewModel.changeWhitespace((accessor) {
+      for (final id in ids) {
+        final room = layout.getWhitespaceById(id);
+        if (room == null) {
+          continue; // It is only added when a callback ends.
         }
-      });
+        final zone = _zones[id]!;
+        final (:afterLineNumber, :height) = _placeOf(zone);
+        if (isOrderUnknown ||
+            afterLineNumber != room.afterLineNumber ||
+            height != room.height ||
+            zone.ordinal != room.ordinal) {
+          accessor.changeOneWhitespace(
+            id,
+            afterLineNumber: afterLineNumber,
+            height: height,
+            ordinal: zone.ordinal,
+          );
+        }
+      }
+    });
+  }
 
   /// Computes the room of [zone]. Its place is then one that is in the text.
   _Room _placeOf(ViewZone zone) {
@@ -346,7 +422,7 @@ class _Changes(
     final room = _owner._placeOf(zone);
     final id = _accessor.insertWhitespace(
       room.afterLineNumber,
-      ordinal: zone._ordinal,
+      ordinal: zone.ordinal,
       height: room.height,
       minWidth: zone._minWidth,
     );
@@ -413,7 +489,7 @@ class _Changes(
       zone._id!,
       afterLineNumber: room.afterLineNumber,
       height: room.height,
-      ordinal: zone._ordinal = zone._computeOrdinal(),
+      ordinal: zone.ordinal,
       minWidth: zone._minWidth,
     );
   }
