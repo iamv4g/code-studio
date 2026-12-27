@@ -172,8 +172,9 @@ void main() {
         ),
       );
 
-      void create() => editor = TestEditor(
+      void create([EditorOptions? options]) => editor = TestEditor(
         _numbered(30),
+        options: options,
         hasOnlyLines: true,
         styleOfDecoration: styleOf,
       );
@@ -311,8 +312,15 @@ void main() {
         expect(editor.lines.readLineCount - read, 1);
       });
 
-      test('has changed in any other way', () async {
-        create();
+      Future<void> changeAtRandom({required bool isWhitespaceShown}) async {
+        create(
+          isWhitespaceShown
+              ? EditorOptions(
+                  renderWhitespace: .selection,
+                  experimentalWhitespaceRendering: .off,
+                )
+              : null,
+        );
         final random = math.Random(1);
         int next(int count) => random.nextInt(count);
         Position place() {
@@ -352,12 +360,28 @@ void main() {
           if (next(2) == 0) {
             fixedIds = editor.model.deltaDecorations(fixedIds, fixed);
           }
+          if (isWhitespaceShown && next(3) == 0) {
+            editor.viewModel.setSelections('api', [
+              Selection.fromPositions(place(), place()),
+            ]);
+          }
           await draw('step $i');
           if (editor.model.lineCount < 15) {
             replace(const Range(1, 1, 1, 1), 'more\n' * 10);
           }
         }
+      }
+
+      test('has changed in any other way', () async {
+        await changeAtRandom(isWhitespaceShown: false);
       });
+
+      test(
+        'has changed in a line whose selected white space is shown',
+        () async {
+          await changeAtRandom(isWhitespaceShown: true);
+        },
+      );
     });
 
     test('sees another tab size also in a large text', () {
