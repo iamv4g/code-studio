@@ -415,6 +415,53 @@ void main() {
       expect(outside.hasPrimaryFocus, isTrue);
     });
 
+    testWidgets('leaves the text of the editor as it is, whatever key is '
+        'pressed in a field', (tester) async {
+      final system = TestSystem(tester);
+      await showFields(tester);
+      editor.viewModel.type('new', 'keyboard');
+      await focus(tester, 'a');
+      final before = editor.model.getValue();
+      final selection = editor.viewModel.selection;
+      Future<void> pressAll() async {
+        for (final (code, modifiers) in <(String, List<String>)>[
+          ('KeyA', []),
+          ('ArrowLeft', []),
+          ('ArrowRight', []),
+          ('ArrowUp', []),
+          ('ArrowDown', []),
+          ('Home', []),
+          ('End', ['shift']),
+          ('Backspace', []),
+          ('Delete', []),
+          ('Escape', []),
+          ('KeyA', ['ctrlCmd']),
+          ('KeyZ', ['ctrlCmd']),
+          ('KeyV', ['ctrlCmd']),
+          ('KeyX', ['ctrlCmd']),
+          ('Tab', []),
+        ]) {
+          await pressKey(tester, code, modifiers);
+          await tester.pump();
+          expect(editor.model.getValue(), before, reason: '$modifiers $code');
+          expect(editor.viewModel.selection, selection, reason: code);
+        }
+      }
+
+      // Empty at first, then with a text
+      await pressAll();
+      await focus(tester, 'a');
+      await system.call(
+        'TextInputClient.updateEditingState',
+        const TextEditingValue(
+          text: 'ab',
+          selection: .collapsed(offset: 2),
+        ).toJSON(),
+      );
+      expect(controllers['a']!.text, 'ab');
+      await pressAll();
+    });
+
     testWidgets('does not take a composition along to the text', (
       tester,
     ) async {
@@ -574,6 +621,29 @@ void main() {
       await tester.pumpWidget(viewport());
       expect(find.byType(ZoneWidgets), findsNothing);
     });
+  });
+
+  testWidgets('a program that reads the screen finds only what is in view', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await show(
+      tester,
+      builder: (_, zone) =>
+          Semantics(label: '${zone.content}', child: const SizedBox.expand()),
+    );
+    add([
+      ViewZone(afterLineNumber: 1, content: 'near', keepsWidget: true),
+      ViewZone(afterLineNumber: 500, content: 'far', keepsWidget: true),
+    ]);
+    await tester.pump();
+    expect(find.semantics.byLabel('near'), findsOne);
+    expect(find.semantics.byLabel('far'), findsNothing);
+    scrollTo(12000);
+    await tester.pump();
+    expect(find.semantics.byLabel('near'), findsNothing);
+    expect(find.semantics.byLabel('far'), findsOne);
+    semantics.dispose();
   });
 
   testWidgets('a zone comes and goes in one frame', (tester) async {
