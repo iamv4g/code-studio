@@ -214,6 +214,34 @@ void main() {
       expect(asked, ['basic a', 'rich a', 'basic b', 'rich b']);
     });
 
+    test('tells of no request after its end', () {
+      final service = LanguageService();
+      final asked = <String>[];
+      service.onDidRequestBasicLanguageFeatures.listen(asked.add);
+      service.onDidRequestRichLanguageFeatures.listen(asked.add);
+      service
+        ..dispose()
+        ..requestRichLanguageFeatures('a');
+      expect(asked, isEmpty);
+    });
+
+    test('tells of a tokenizer that cannot be made', () async {
+      final service = LanguageService();
+      addTearDown(service.dispose);
+      final factory = tokenizationRegistry.registerFactory(
+        'withoutTokenizer',
+        _NoTokenizer(() => throw StateError('none')),
+      );
+      addTearDown(factory.dispose);
+      final errors = <Object>[];
+      runZonedGuarded(
+        () => service.requestRichLanguageFeatures('withoutTokenizer'),
+        (error, _) => errors.add(error),
+      );
+      await pumpEventQueue();
+      expect(errors, [isStateError]);
+    });
+
     test('makes the tokenizer of a language that is asked for', () async {
       final service = LanguageService();
       addTearDown(service.dispose);

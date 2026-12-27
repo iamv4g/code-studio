@@ -141,15 +141,16 @@ class LanguagesRegistry({
       _languages.byId[languageId]?.mimeTypes.first;
 
   List<String> getExtensions(String languageId) =>
-      _languages.byId[languageId]?.extensions ?? const [];
+      .unmodifiable(_languages.byId[languageId]?.extensions ?? const []);
 
   List<String> getFilenames(String languageId) =>
-      _languages.byId[languageId]?.filenames ?? const [];
+      .unmodifiable(_languages.byId[languageId]?.filenames ?? const []);
 
   LanguageIcon? getIcon(String languageId) => _languages.byId[languageId]?.icon;
 
-  List<ResourceUri> getConfigurationFiles(String languageId) =>
-      _languages.byId[languageId]?.configurationFiles ?? const [];
+  List<ResourceUri> getConfigurationFiles(String languageId) => .unmodifiable(
+    _languages.byId[languageId]?.configurationFiles ?? const [],
+  );
 
   String? getLanguageIdByLanguageName(String languageName) =>
       _languages.byLowerCaseName[languageName.toLowerCase()];
@@ -267,11 +268,12 @@ class _Language() {
   /// Adds what [definition] says. The result is its type of file.
   String merge(LanguageExtensionPoint definition) {
     final LanguageExtensionPoint(:id, :configuration) = definition;
-    final types = switch (definition.mimetypes) {
-      null || [] => ['text/x-$id'],
-      final types => types,
+    final types = definition.mimetypes ?? const [];
+    final mime = switch (types) {
+      [final first, ...] when first.isNotEmpty => first,
+      _ => 'text/x-$id',
     };
-    mimeTypes.addAll(types);
+    mimeTypes.addAll({...types.where((it) => it.isNotEmpty), mime});
 
     if (definition.extensions case final added?) {
       // The definition with a configuration appears to be the primary one.
@@ -297,6 +299,6 @@ class _Language() {
       configurationFiles.add(configuration);
     }
     icon ??= definition.icon;
-    return types.first;
+    return mime;
   }
 }

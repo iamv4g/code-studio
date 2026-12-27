@@ -438,9 +438,49 @@ void main() {
       expect(idOf(all, 'http://host/dir/x.a?q=x.b'), 'a');
       expect(idOf(all, 'data:text/plain;label:x.a;base64,AA=='), 'a');
       expect(idOf(all, 'data:text/plain;name:x.a;base64,AA=='), null);
+      expect(idOf(all, 'data:;label:x.a;label:;a,'), 'a');
       expect(idOf(all, 'data:x.a'), null);
       expect(idOf(all, 'vscode-notebook-cell:/x.a'), null);
       expect(LanguageAssociations.find([], null, 'x'), null);
+    });
+
+    test('the length of a name does not matter for its ending', () {
+      final all = [
+        const LanguageAssociation(id: 'long', mime: '', extension: '.B.a'),
+        const LanguageAssociation(id: 'a', mime: '', extension: '.a'),
+      ];
+      final name = 'x' * 2000000;
+      expect(idOf(all, 'file:///$name.b.A'), 'long');
+      expect(idOf(all, 'file:///$name.c.A'), 'a');
+      expect(idOf(all, 'file:///$name'), null);
+      // The name is the ending, or shorter than one.
+      expect(idOf(all, 'file:///.b.a'), 'long');
+      expect(idOf(all, 'file:///.a'), 'a');
+      expect(idOf(all, 'file:///a'), null);
+    });
+
+    test('an empty ending or pattern is none', () {
+      final told = <String>[];
+      final all = LanguageAssociations();
+      for (final id in ['a', 'b']) {
+        all.add(
+          LanguageAssociation(
+            id: id,
+            mime: id,
+            extension: '',
+            filenamePattern: '',
+          ),
+          onOverwrite: told.add,
+        );
+      }
+      expect(told, isEmpty);
+      for (final uri in ['file:///', 'file:///x']) {
+        expect(LanguageAssociations.find([all], ResourceUri.parse(uri)), null);
+      }
+      // As upstream, an empty name is that of the root.
+      const name = LanguageAssociation(id: 'name', mime: '', filename: '');
+      expect(idOf([name], 'file:///'), 'name');
+      expect(idOf([name], 'file:///x'), null);
     });
 
     test('tells what another type of file has had', () {

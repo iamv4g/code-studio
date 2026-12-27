@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import '../../../base/common/glob.dart';
 import '../../../base/common/path.dart';
 import '../../../base/common/strings.dart';
@@ -20,6 +22,9 @@ class const LanguageAssociation({
 class LanguageAssociations() {
   final Map<String, LanguageAssociation> _filenames = {};
   final Map<String, LanguageAssociation> _extensions = {};
+
+  /// The lengths of [_extensions], the longest first.
+  final Set<int> _extensionLengths = SplayTreeSet((a, b) => b.compareTo(a));
 
   /// The longest first, and of those of the same length the last one.
   final List<(GlobPattern, LanguageAssociation)> _patterns = [];
@@ -49,10 +54,11 @@ class LanguageAssociations() {
       warnIfOther(_filenames[key], 'filename <<$filename>>');
       _filenames[key] = association;
     }
-    if (extension != null) {
+    if (extension != null && extension.isNotEmpty) {
       final key = extension.toLowerCase();
       warnIfOther(_extensions[key], 'extension <<$extension>>');
       _extensions[key] = association;
+      _extensionLengths.add(key.length);
     }
     if (filenamePattern != null && filenamePattern.isNotEmpty) {
       final index = _patterns.indexWhere(
@@ -88,9 +94,12 @@ class LanguageAssociations() {
       }
     }
     // The longest one: `.d.ts` before `.ts`.
-    for (var start = 0; start < filename.length; start++) {
-      if (_extensions[filename.substring(start)] case final association?) {
-        return association;
+    for (final length in _extensionLengths) {
+      if (length <= filename.length) {
+        final end = filename.substring(filename.length - length);
+        if (_extensions[end] case final association?) {
+          return association;
+        }
       }
     }
     return null;

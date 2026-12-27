@@ -364,6 +364,52 @@ void main() {
       expect(changes, 2);
     });
 
+    test('hears no more of the languages after its end', () {
+      final registry = LanguagesRegistry();
+      var changes = 0;
+      registry.onDidChange.listen((_) => changes++);
+      registry.dispose();
+      final registration = registry.registerLanguage(
+        const LanguageExtensionPoint(id: 'late'),
+      );
+      addTearDown(registration.dispose);
+      expect(changes, 0);
+      expect(registry.isRegisteredLanguageId('late'), false);
+      // Nobody can listen to it either.
+      registry.onDidChange.listen((_) => changes++);
+      registry.dynamicLanguages = const [];
+      expect(changes, 0);
+    });
+
+    test('nobody changes its lists from outside', () {
+      final registry = createRegistry();
+      final definitions = [
+        const LanguageExtensionPoint(
+          id: 'a',
+          extensions: ['.a'],
+          filenames: ['a'],
+        ),
+      ];
+      registry.dynamicLanguages = definitions;
+      definitions.clear();
+      expect(registry.registeredLanguageIds, ['a']);
+      expect(registry.dynamicLanguages.clear, throwsUnsupportedError);
+      expect(registry.getExtensions('a').clear, throwsUnsupportedError);
+      expect(registry.getFilenames('a').clear, throwsUnsupportedError);
+      expect(registry.getConfigurationFiles('a').clear, throwsUnsupportedError);
+    });
+
+    test('an empty type of file is none', () {
+      final registry = createRegistry()
+        ..register(const LanguageExtensionPoint(id: 'a', mimetypes: ['']))
+        ..register(const LanguageExtensionPoint(id: 'b', mimetypes: ['', 'x']));
+      expect(registry.getLanguageIdByMimeType('text/x-a'), 'a');
+      expect(registry.getMimeType('a'), 'text/x-a');
+      expect(registry.getLanguageIdByMimeType('text/x-b'), 'b');
+      expect(registry.getLanguageIdByMimeType('x'), 'b');
+      expect(registry.getLanguageIdByMimeType(''), null);
+    });
+
     test('a language that has gone stays until the next change', () {
       final registry = LanguagesRegistry();
       addTearDown(registry.dispose);
