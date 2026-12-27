@@ -131,9 +131,10 @@ class const KeyBinding(
   final bool isOffForScreenReaderOnWindows = false,
 
   /// Whether it also holds while a widget inside of the editor has the focus, as
-  /// those of upstream that do not ask for `editorTextFocus`. Only what listens at
-  /// the focus of the widget itself hears the key before. If a field for text uses it, such as Enter, the command or [when]
-  /// has to say when it is not for the field.
+  /// those of upstream that ask for `editorFocus` and not for `editorTextFocus`.
+  /// Only what listens at a focus inside of the editor hears the key before. If a
+  /// field for text uses it, such as Enter, the command or [when] has to say when it
+  /// is not for the field.
   final bool whileInWidget = false,
 }) {
   List<KeyPress> keysOn(OperatingSystem system) => switch (system) {
