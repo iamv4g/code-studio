@@ -1,5 +1,6 @@
 import { CustomLineHeightData } from '../../upstream/src/vs/editor/common/viewLayout/lineHeights.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
+import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { IViewWhitespaceViewportData } from '../../upstream/src/vs/editor/common/viewModel.js';
 
 type Height = [string, number, number, number];
@@ -52,6 +53,24 @@ export function deleteLines(layout: LinesLayout, from: number, to: number): void
 		layout.changeLineHeights(accessor => accessor.removeCustomLineHeight('deleted'));
 	}
 	recompute(layout);
+}
+
+/**
+ * Upstream computes the width of the text only when a line is measured, so that a zone that is wider than all lines
+ * cannot be scrolled into view, and one that is gone leaves its width behind. Here it does so with the zones.
+ */
+export function useWidthOfSpaces(layout: ViewLayout): void {
+	const { changeWhitespace, onHeightMaybeChanged } = layout;
+	const lines = layout['_linesLayout'];
+	layout.changeWhitespace = callback => {
+		const width = lines.getWhitespaceMinWidth();
+		layout.onHeightMaybeChanged = () => lines.getWhitespaceMinWidth() === width ? onHeightMaybeChanged.call(layout) : layout['_updateContentWidth']();
+		try {
+			return changeWhitespace.call(layout, callback);
+		} finally {
+			layout.onHeightMaybeChanged = onHeightMaybeChanged;
+		}
+	};
 }
 
 const toHeights = (heights: Height[]) => heights.map(height => new CustomLineHeightData(...height));

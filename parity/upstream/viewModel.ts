@@ -23,7 +23,7 @@ import { IColorTheme, IThemeService } from '../../upstream/src/vs/platform/theme
 import { changedOptions } from './cursorConfiguration.js';
 import { computeOptions, createConfigurations, createModel } from './cursorSetup.js';
 import { describeViewLine } from './lineProjection.js';
-import { deleteLines, recompute } from './linesLayout.js';
+import { deleteLines, recompute, useWidthOfSpaces } from './linesLayout.js';
 import { asIfOthersWereHidden, useRuleOfLastLine, withoutHidingAll } from './viewModelLines.js';
 import { tokenizer } from './viewDecorations.js';
 
@@ -53,7 +53,7 @@ interface Input {
 
 const describeSelection = (selection: Selection) => [selection.selectionStartLineNumber, selection.selectionStartColumn, selection.positionLineNumber, selection.positionColumn];
 
-class Configuration {
+export class Configuration {
 	private readonly changed = new Emitter<ConfigurationChangedEvent>();
 	readonly onDidChangeFast = this.changed.event;
 	readonly onDidChange = this.changed.event;
@@ -351,9 +351,10 @@ const allDecorations = JSON.stringify(['decorations', true, true, true, true]);
 const theme = { type: ColorScheme.DARK, getColor: () => undefined, defines: () => false } as unknown as IColorTheme;
 
 /** Where port/notes/view_model.md says that upstream is wrong, it is made to do what the port does. */
-function correct(viewModel: ViewModel): void {
+export function correct(viewModel: ViewModel): void {
 	const lines = viewModel['_lines'];
 	const layout = viewModel.viewLayout['_linesLayout'];
+	useWidthOfSpaces(viewModel.viewLayout);
 
 	// It forgets that a line was wrapped anew when the next line of the same edit was not.
 	let mappingChanged = false;

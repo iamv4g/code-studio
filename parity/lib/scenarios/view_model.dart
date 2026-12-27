@@ -174,7 +174,8 @@ class ViewModelScenario extends Scenario {
   }
 }
 
-class _Configuration(
+/// Options that change in the middle of a scenario.
+class ChangingConfiguration(
   Map<String, Object?> settings,
   final void Function(Object? entry) _log,
 ) implements IEditorConfiguration {
@@ -248,7 +249,7 @@ class _Editor(final TextModel _model, final Map<String, Object?> _input)
   List<String> _decorationIds = [];
   final List<WhitespaceId> _zones = [];
 
-  late final _configuration = _Configuration(
+  late final _configuration = ChangingConfiguration(
     _input['settings']! as Map<String, Object?>,
     (entry) => _log.add(entry),
   );

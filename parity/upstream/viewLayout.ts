@@ -9,6 +9,7 @@ import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js'
 import { CustomLineHeightData } from '../../upstream/src/vs/editor/common/viewLayout/lineHeights.js';
 import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { IPartialViewLinesViewportData, IViewWhitespaceViewportData, Viewport } from '../../upstream/src/vs/editor/common/viewModel.js';
+import { useWidthOfSpaces } from './linesLayout.js';
 
 type Height = [string, number, number, number];
 type Settings = Record<string, unknown>;
@@ -67,6 +68,7 @@ export function viewLayout(input: Input): unknown {
 			frames.push(callback);
 			return toDisposable(() => { frames = frames.filter(other => other !== callback); });
 		}));
+		useWidthOfSpaces(layout);
 		const spaceIds: string[] = [];
 		const results: unknown[] = [describe(layout)];
 		store.add(layout.onDidScroll(e => results.push([

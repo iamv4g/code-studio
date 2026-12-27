@@ -353,10 +353,18 @@ ViewContext createViewContext(
   Map<String, Object?> settings,
   ILanguageConfigurationService configurations, {
   double height = 100,
-}) {
-  final configuration = _Configuration(
-    computeOptions(settings, height: height),
-  );
+}) => createViewContextWith(
+  model,
+  _Configuration(computeOptions(settings, height: height)),
+  configurations,
+);
+
+/// The same for options that can change.
+ViewContext createViewContextWith(
+  TextModel model,
+  IEditorConfiguration configuration,
+  ILanguageConfigurationService configurations,
+) {
   final lineBreaks = MonospaceLineBreaksComputerFactory.fromOptions(
     configuration.options,
   );

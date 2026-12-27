@@ -96,6 +96,7 @@ import { viewModel } from './viewModel.js';
 import { viewModelEvents } from './viewModelEvents.js';
 import { viewModelLines } from './viewModelLines.js';
 import { viewLineRenderer } from './viewLineRenderer.js';
+import { viewZones } from './viewZones.js';
 import { glyphLanes, overviewZones } from './viewMargins.js';
 import { words } from './words.js';
 
@@ -212,6 +213,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	viewModel,
 	viewModelEvents,
 	viewModelLines,
+	viewZones,
 	viewLineRenderer,
 	words,
 };
@@ -234,7 +236,7 @@ await runBatches(casesPath, resultsPath, async (line: string) => {
 				if (result instanceof Promise) {
 					result = await result;
 				}
-			} catch {
+			} catch (e) { if (process.env.SHOW) { console.error(e); }
 				result = { threw: true };
 			}
 			results[name].push(result ?? null);
