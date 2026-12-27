@@ -596,14 +596,10 @@ class EditorView(
     if (mouse == null || scrollbar.contains(place)) {
       return .elsewhere;
     }
-    final EditorLayoutInfo(:contentLeft, :decorationsLeft) = layoutInfo;
-    if (place.dx >= contentLeft) {
+    if (place.dx >= layoutInfo.contentLeft) {
       return .onText;
     }
-    // Only beside the numbers does it depend on the line.
-    return place.dx >= decorationsLeft && getTargetAt(place) is EmptyTarget
-        ? .besideText
-        : .elsewhere;
+    return getTargetAt(place) is EmptyTarget ? .besideText : .elsewhere;
   }
 
   /// Where a place of the text is from the left, or null if it is not in view.

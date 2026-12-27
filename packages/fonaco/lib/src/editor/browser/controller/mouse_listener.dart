@@ -228,13 +228,14 @@ class _MouseListenerState() extends State<MouseListener> {
     if (!mounted) {
       return;
     }
+    // Before the listeners, who may dispose of the editor.
+    final MouseInput(:x, :y) = _read(event);
+    _updateCursor(Offset(x, y));
     if (!_isTaken) {
       for (final button in _buttons) {
         _release(event, button);
       }
     }
-    final MouseInput(:x, :y) = _read(event);
-    _updateCursor(Offset(x, y));
   }
 
   void _release(PointerEvent event, MouseButton button) {

@@ -881,6 +881,49 @@ void main() {
       expect(cursor(), SystemMouseCursors.basic);
     });
 
+    testWidgets('is that of the place where a scrollbar is let go', (
+      tester,
+    ) async {
+      await showLong(tester);
+      editor.configuration.updateOptions(
+        EditorOptions(
+          scrollbar: const EditorScrollbarOptions(vertical: .visible),
+        ),
+      );
+      await tester.pump();
+      mouse = await tester.createGesture(kind: .mouse, pointer: 1);
+      await mouse.addPointer(location: Offset.zero);
+      expect(
+        await cursorAt(tester, const Offset(395, 5)),
+        SystemMouseCursors.basic,
+      );
+      await mouse.down(corner(tester) + const Offset(395, 5));
+      expect(
+        await cursorAt(tester, const Offset(200, 5)),
+        SystemMouseCursors.basic,
+      );
+      await mouse.up();
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.text);
+    });
+
+    testWidgets('asks nothing of an editor that ends with the button', (
+      tester,
+    ) async {
+      final other = TestEditor('one\ntwo');
+      await showView(tester, other);
+      final EditorLayoutInfo(:contentLeft) = other.view.layoutInfo;
+      other.view.mouse!.events.onUp.listen((_) => other.dispose());
+      final mouse = await tester.startGesture(
+        corner(tester) + Offset(contentLeft + 5, 30),
+        kind: .mouse,
+      );
+      await mouse.moveTo(corner(tester) + Offset(contentLeft - 1, 30));
+      await mouse.up();
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('is not that of text when a view without a mouse comes', (
       tester,
     ) async {

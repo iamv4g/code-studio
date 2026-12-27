@@ -1067,7 +1067,7 @@ void main() {
       expect(at(200, 5), PointerPlace.elsewhere);
     });
 
-    test('leaves the pointer on the room of a minimap at the left', () {
+    test('has the pointer of a click also where a minimap would be', () {
       editor = TestEditor(
         'one',
         options: EditorOptions(
@@ -1075,10 +1075,9 @@ void main() {
         ),
       );
       expect(editor.view.layoutInfo.glyphMarginLeft, greaterThan(10));
-      expect(
-        editor.view.getPointerPlaceAt(const Offset(5, 5)),
-        PointerPlace.elsewhere,
-      );
+      const place = Offset(5, 5);
+      expect(editor.view.getTargetAt(place), isA<EmptyTarget>());
+      expect(editor.view.getPointerPlaceAt(place), PointerPlace.besideText);
     });
 
     group('knows what is at a place', () {
