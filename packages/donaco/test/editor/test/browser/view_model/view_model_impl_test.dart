@@ -1761,7 +1761,7 @@ void main() {
       );
     });
 
-    test('the conditions of a line are equal while it looks the same', () {
+    test('the conditions of a line follow its decorations', () {
       testLines(['a', 'bcd', 'bcd', 'e'], (viewModel, model) {
         var ids = <String>[];
         void decorate(int lineNumber, ModelDecorationOptions options) {

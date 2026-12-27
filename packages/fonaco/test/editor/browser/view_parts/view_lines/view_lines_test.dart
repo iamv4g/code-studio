@@ -329,24 +329,24 @@ void main() {
         var ids = <String>[];
         for (var i = 0; i < 150; i++) {
           for (var j = next(3); j >= 0; j--) {
-            switch (next(4)) {
+            switch (next(5)) {
+              case 4:
+                // Lines move away from the decorations at fixed places.
+                replace(const Range(1, 1, 1, 1), '\n');
               case 0:
                 replace(somewhere(), ['', 'x', '\n', 'é\nb'][next(4)]);
               case 1:
                 final at = place();
                 replace(Range.fromPositions(at, at), 'ab');
               case _:
-                ids = editor.model.deltaDecorations(
-                  ids.take(next(4)).toList(),
-                  [
-                    for (var n = next(4); n > 0; n--)
-                      decoration(
-                        somewhere(),
-                        ['red', 'green', 'bold', 'room'][next(4)],
-                        isBefore: next(3) == 0,
-                      ),
-                  ],
-                );
+                ids = editor.model.deltaDecorations(ids, [
+                  for (var n = next(4); n > 0; n--)
+                    decoration(
+                      somewhere(),
+                      ['red', 'green', 'bold', 'room'][next(4)],
+                      isBefore: next(3) == 0,
+                    ),
+                ]);
             }
           }
           if (next(2) == 0) {
@@ -360,7 +360,7 @@ void main() {
       });
     });
 
-    test('sees another tab size, of which a large text does not tell', () {
+    test('sees another tab size also in a large text', () {
       editor = TestEditor('\ta\n' * 300001, hasOnlyLines: true);
       editor.prepare();
       expect(editor.lines.getLineWidth(1), 5 * 12);

@@ -6,7 +6,7 @@ import 'package:donaco/src/editor/common/view_model/inline_decorations.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('ViewLineConditions are equal if a line looks the same with them', () {
+  test('ViewLineConditions differ in all that can change a line', () {
     const decoration = InlineDecoration(Range(1, 1, 1, 3), 'a', .regular);
     ViewLineConditions create({
       int lineNumber = 1,
