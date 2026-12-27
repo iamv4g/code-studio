@@ -27,6 +27,8 @@ import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/line
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
+// The pointers of the option mouseStyle
+import '../../upstream/src/vs/editor/contrib/dnd/browser/dnd.css';
 
 /** What the mouse does at a place from the corner of the editor, or a frame. */
 interface MouseStep {
@@ -766,8 +768,16 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 			return 'no event';
 		}
 		const { type, mouseColumn, position, range } = target;
+		const element = document.elementFromPoint(place.clientX, place.clientY)!;
+		// The whole text has one pointer here, see port/notes/view.md: also the cursor,
+		// and the button behind a line that is too long.
+		const isOnText = element.matches('.mtkoverflow, .cursors-layer .cursor');
+		const { cursor } = getComputedStyle(isOnText ? editor.getDomNode()!.querySelector('.view-lines')! : element);
+		// Elsewhere it is the arrow or, without a word of the editor, that of what is
+		// around it, which is the arrow here.
+		const pointer = cursor === 'text' || cursor === 'copy' ? cursor : 'default';
 		const injected = type === MouseTargetType.CONTENT_TEXT ? target.detail.injectedText?.options.content ?? null : null;
-		return [targetNames.get(type) ?? type, mouseColumn, position && [position.lineNumber, position.column], range && [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn], injected];
+		return [targetNames.get(type) ?? type, mouseColumn, position && [position.lineNumber, position.column], range && [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn], injected, pointer];
 	});
 	listener.dispose();
 	return results;

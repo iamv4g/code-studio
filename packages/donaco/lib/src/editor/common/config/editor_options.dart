@@ -173,6 +173,21 @@ enum CursorStyle(
   underlineThin('underline-thin'),
 }
 
+/// The pointer of the mouse over the text.
+enum MouseStyle(
+  /// What it is called in the settings.
+  final String id,
+) {
+  /// The one with which text is selected.
+  text('text'),
+
+  /// The usual one of the system, for text that cannot be dropped here.
+  arrow('default'),
+
+  /// The one that says that something is copied when the button is let go.
+  copy('copy'),
+}
+
 /// How the signs for white space are drawn.
 enum ExperimentalWhitespaceRendering {
   /// As shapes above the text.
@@ -1058,6 +1073,8 @@ enum EditorOption<T> {
   ),
   smoothScrolling<bool>(_BoolOption(false)),
 
+  mouseStyle<MouseStyle>(_MouseStyleOption()),
+
   /// By how much a turn of the wheel is multiplied. A negative number scrolls
   /// the other way.
   mouseWheelScrollSensitivity<double>(
@@ -1360,6 +1377,19 @@ class const _CursorStyleOption(super.defaultValue)
     final CursorStyle value => value,
     final String id =>
       CursorStyle.values.firstWhereOrNull((value) => value.id == id) ??
+          defaultValue,
+    _ => defaultValue,
+  };
+}
+
+class const _MouseStyleOption() extends _OptionDefinition<MouseStyle> {
+  this : super(.text);
+
+  @override
+  MouseStyle validate(Object? input) => switch (input) {
+    final MouseStyle value => value,
+    final String id =>
+      MouseStyle.values.firstWhereOrNull((value) => value.id == id) ??
           defaultValue,
     _ => defaultValue,
   };
@@ -1763,6 +1793,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     int? scrollBeyondLastColumn,
     ShowFoldingControls? showFoldingControls,
     bool? smoothScrolling,
+    MouseStyle? mouseStyle,
     double? mouseWheelScrollSensitivity,
     double? fastScrollSensitivity,
     bool? mouseWheelZoom,
@@ -1854,6 +1885,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .scrollBeyondLastColumn: ?scrollBeyondLastColumn,
          .showFoldingControls: ?showFoldingControls,
          .smoothScrolling: ?smoothScrolling,
+         .mouseStyle: ?mouseStyle,
          .mouseWheelScrollSensitivity: ?mouseWheelScrollSensitivity,
          .fastScrollSensitivity: ?fastScrollSensitivity,
          .mouseWheelZoom: ?mouseWheelZoom,

@@ -618,10 +618,10 @@ Object? _targetLike(
       // The nearest place is found by whole pixels, the injected text under the
       // mouse is not.
       if ((target, other) case (
-        [...final place, _],
-        [_, _, _, _, final injectedText],
+        [...final place, _, final pointer],
+        [_, _, _, _, final injectedText, _],
       ))
-        [...place, injectedText],
+        [...place, injectedText, pointer],
     ]) {
       if (jsonEncode(it) == wanted) {
         besides.count++;
@@ -721,6 +721,11 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       injectedText.content
     else
       null,
+    editor.view
+            .getPointerPlaceAt(Offset(x, y))
+            .styleFor(editor.configuration.options.get(.mouseStyle))
+            ?.id ??
+        'default',
   ];
 }
 
