@@ -463,10 +463,23 @@ On 2026-12-27, the compiled app and VS Code 1.151.1 on an Apple M1 with a screen
 | Code: a letter, the work of its frame | 5.8 | 5.5 | 4.2 |
 | Code: a letter, from the key | 14.3 | 13.9 | 18.4 |
 
+An older number for a step of the zoom in long lines, 65 ms for VS Code, was for something else: its code alone in a headless Chrome, up to the layout. Here it is the application, up to the picture.
+
 In the ordinary files the rounds of "before" and "now" overlap. The step of the zoom and the theme of VS Code in long lines are from four rounds, and its theme changes the whole window, not only the editor.
 
 - **Another theme gains nothing.** In long lines the command takes 31 ms, the build 129 and the drawing 3, as before. So the widths were not what it costs: in a profile of the app that was not compiled ahead, most of the build is spent on making the lines again and cutting them into pieces.
-- **A step of the zoom in an ordinary file** is 3 ms of command, 19 of build and 4 of drawing with the comments, and 11, 17 and 3 with 100000 lines. The rest is waiting for the next frame. What the build spends has no profile yet.
+- **A step of the zoom in an ordinary file** is 3 ms of command, 19 of build and 4 of drawing with the comments, and 11, 17 and 3 with 100000 lines. The rest is waiting for the next frame. Where the frame spends its time was sampled in the app without a window and not compiled ahead, on an M1 Pro, 600 steps in a row for each action:
+
+| Share of the frame, without the drawing by the engine | Comments | Code |
+|---|---:|---:|
+| The engine lays out the lines | 43% | 36% |
+| The engine lays out the line numbers | 19% | 28% |
+| The lines are made and cut into pieces | 13% | 10% |
+| The rest of the line numbers | 5% | 4% |
+| Everything else | 20% | 22% |
+
+  Making a paragraph before any text is in it, mostly the default fonts that the engine sets up each time, is 15% and 17% of the frame and part of the first two rows. All this can only be taken as shares: a step built for 5 ms there and for 17 to 19 in the compiled app on the M1. There the window had 28 rows in place of 40, and without the rest between two steps a step takes about a fifth less; that does not explain all of it. The remainder is open, and needs a profile of the compiled app.
+- **Characters that end a line for the engine** are looked for once in a whole line since then, and no more in each of its parts, of which a long line has thousands. In the app without a window the build for another theme took 112 ms before in long lines and 87 after, and with the comments 6.8 and 5.5; the middle of three rounds, while other work ran. The table above is from before that.
 
 Counted on 2026-12-27, how often the engine lays out a piece of about 200 characters, with 50 lines of 10000 characters of code with Vietnamese in view; the numbers of the lines are not counted:
 
