@@ -72,6 +72,23 @@ void main() {
     }
   });
 
+  testWithEditor('holds for the text, and for a widget if it says so', (
+    editor,
+  ) {
+    final both = KeyBinding(
+      _Command('both'),
+      const [left],
+      weight: 0,
+      whileInWidget: true,
+    );
+    final text = KeyBinding(_Command('text'), const [left], weight: 1);
+    KeyBinding? find({required bool textHasFocus}) =>
+        findKeyBinding([both, text], left, editor, textHasFocus: textHasFocus);
+    expect(find(textHasFocus: true), same(text));
+    expect(find(textHasFocus: false), same(both));
+    expect(findKeyBinding([text], left, editor, textHasFocus: false), isNull);
+  });
+
   testWithEditor('can be left out for a screen reader on Windows', (editor) {
     final bindings = [
       KeyBinding(_Command('stays'), const [right], weight: 0),

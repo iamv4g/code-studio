@@ -496,6 +496,212 @@ void main() {
     });
   });
 
+  group('a widget inside of the editor', () {
+    late List<String> told;
+    late List<String> ran;
+    late FocusNode node;
+    late FocusNode inner;
+    late TextEditingController field;
+
+    setUp(() {
+      told = [];
+      ran = [];
+      node = FocusNode();
+      inner = FocusNode();
+      field = TextEditingController(text: 'abc');
+      addTearDown(node.dispose);
+      addTearDown(inner.dispose);
+      addTearDown(field.dispose);
+      final listener = editor.viewModel.onEvent.listen((event) {
+        switch (event) {
+          case FocusChangedEvent(:final hasFocus):
+            told.add('text $hasFocus');
+          case WidgetFocusChangedEvent(:final hasFocus):
+            told.add('widget $hasFocus');
+          default:
+        }
+      });
+      addTearDown(listener.dispose);
+      final previous = operatingSystem;
+      addTearDown(() => operatingSystem = previous);
+    });
+
+    /// An editor with a field for text in it, inside of an application.
+    Widget withField({TestEditor? of, bool isInPortal = false}) {
+      final text = EditableText(
+        controller: field,
+        focusNode: inner,
+        style: const TextStyle(),
+        cursorColor: const Color(0xff000000),
+        backgroundCursorColor: const Color(0xff000000),
+      );
+      return MediaQuery(
+        data: const MediaQueryData(),
+        child: DefaultTextEditingShortcuts(
+          child: Overlay.wrap(
+            child: input(
+              of: of,
+              focusNode: node,
+              keyBindings: [
+                ...kTestKeyBindings,
+                KeyBinding(
+                  _Command(() => ran.add('close')),
+                  const [KeyPress(.escape), KeyPress(.keyW, ctrlCmd: true)],
+                  weight: KeyBindingWeight.editorContrib,
+                  whileInWidget: true,
+                ),
+              ],
+              child: isInPortal
+                  ? OverlayPortal.overlayChildLayoutBuilder(
+                      controller: OverlayPortalController()..show(),
+                      overlayChildBuilder: (_, _) => text,
+                      child: const SizedBox(),
+                    )
+                  : text,
+            ),
+          ),
+        ),
+      );
+    }
+
+    for (final isInPortal in [false, true]) {
+      final place = isInPortal ? 'in an overlay' : 'beside the text';
+      testWidgets('has its own keys $place', (tester) async {
+        await show(tester, withField(isInPortal: isInPortal));
+        inner.requestFocus();
+        await tester.pump();
+        field.selection = const TextSelection.collapsed(offset: 3);
+        await pressKey(tester, 'ArrowLeft');
+        await pressKey(tester, 'Backspace');
+        expect(field.text, 'ac');
+        await pressKey(tester, 'KeyA', ['ctrlCmd']);
+        expect(
+          field.selection,
+          const TextSelection(baseOffset: 0, extentOffset: 2),
+        );
+        await pressKey(tester, 'Tab');
+        await pressKey(tester, 'Enter');
+        expect(editor.model.getValue(), 'one two\nthree');
+        expect(editor.viewModel.selections, const [Selection(1, 1, 1, 1)]);
+        expect(ran, isEmpty);
+      });
+    }
+
+    testWidgets('leaves the commands that hold for it too', (tester) async {
+      await show(tester, withField());
+      inner.requestFocus();
+      await tester.pump();
+      expect(await pressKey(tester, 'Escape'), isTrue);
+      expect(ran, ['close']);
+      node.requestFocus();
+      await tester.pump();
+      expect(await pressKey(tester, 'Escape'), isTrue);
+      expect(ran, ['close', 'close']);
+    });
+
+    testWidgets('keeps a key for what it composes', (tester) async {
+      await show(tester, withField());
+      inner.requestFocus();
+      await tester.pump();
+      for (final (OperatingSystem os, isEscape, isShortcut) in [
+        // The input method has had both.
+        (.windows, true, true),
+        // Cmd is for the application first.
+        (.macintosh, false, true),
+        (.linux, false, false),
+      ]) {
+        operatingSystem = os;
+        field.value = const TextEditingValue(
+          text: 'ti',
+          selection: TextSelection.collapsed(offset: 2),
+          composing: TextRange(start: 0, end: 2),
+        );
+        ran.clear();
+        await pressKey(tester, 'Escape');
+        expect(ran, [if (isEscape) 'close'], reason: os.name);
+        ran.clear();
+        await pressKey(tester, 'KeyW', ['ctrlCmd']);
+        expect(ran, [if (isShortcut) 'close'], reason: os.name);
+        field.value = const TextEditingValue(text: 'ti');
+        ran.clear();
+        await pressKey(tester, 'Escape');
+        expect(ran, ['close'], reason: os.name);
+      }
+    });
+
+    testWidgets('keeps the focus in the editor', (tester) async {
+      await show(tester, withField());
+      expect(told, ['widget true', 'text true']);
+      told.clear();
+      inner.requestFocus();
+      await tester.pump();
+      expect(told, ['text false']);
+      node.requestFocus();
+      await tester.pump();
+      expect(told, ['text false', 'text true']);
+      told.clear();
+      node.unfocus();
+      await tester.pump();
+      expect(told, ['text false', 'widget false']);
+      told.clear();
+      inner.requestFocus();
+      await tester.pump();
+      expect(told, ['widget true']);
+      inner.unfocus();
+      await tester.pump();
+      expect(told, ['widget true', 'widget false']);
+    });
+
+    testWidgets('tells of its focus to the text that is shown', (tester) async {
+      final other = TestEditor('other');
+      addTearDown(other.dispose);
+      final events = <Object>[];
+      final listener = other.viewModel.onEvent.listen(events.add);
+      addTearDown(listener.dispose);
+      await show(tester, withField());
+      inner.requestFocus();
+      await tester.pump();
+      told.clear();
+      await show(tester, withField(of: other));
+      expect(told, ['widget false']);
+      expect(events.whereType<FocusChangedEvent>(), isEmpty);
+      expect(
+        events.whereType<WidgetFocusChangedEvent>().single.hasFocus,
+        isTrue,
+      );
+      events.clear();
+      await show(tester, const SizedBox());
+      expect(
+        events.whereType<WidgetFocusChangedEvent>().single.hasFocus,
+        isFalse,
+      );
+    });
+
+    testWidgets('keeps it when another widget shows the editor', (
+      tester,
+    ) async {
+      await show(tester, withField());
+      inner.requestFocus();
+      await tester.pump();
+      told.clear();
+      await show(tester, Center(child: withField()));
+      await tester.pump();
+      expect(inner.hasPrimaryFocus, isTrue);
+      expect(told, isEmpty);
+      expect(await pressKey(tester, 'Escape'), isTrue);
+    });
+
+    testWidgets('gives the focus to an editor that comes later', (
+      tester,
+    ) async {
+      await show(tester, Focus(focusNode: node, child: const SizedBox()));
+      node.requestFocus();
+      await tester.pump();
+      await show(tester, Center(child: withField()));
+      expect(told, ['widget true', 'text true']);
+    });
+  });
+
   group('focus', () {
     testWidgets('is told to the view model', (tester) async {
       final node = FocusNode();
