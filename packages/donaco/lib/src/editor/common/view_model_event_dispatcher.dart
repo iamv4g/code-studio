@@ -23,6 +23,7 @@ class ViewModelEventDispatcher() extends Disposable {
   bool _isConsumingViewEventQueue = false;
   ViewModelEventsCollector? _collector;
   int _collectorCount = 0;
+  bool _isHeld = false;
   final List<OutgoingViewModelEvent> _outgoingEvents = [];
 
   this {
@@ -77,15 +78,38 @@ class ViewModelEventDispatcher() extends Disposable {
     try {
       return change(collector);
     } finally {
-      _collectorCount--;
-      if (_collectorCount == 0) {
-        _collector = null;
-        collector.outgoingEvents.forEach(_addOutgoingEvent);
-        if (collector.viewEvents.isNotEmpty) {
-          _emitViewEvents(collector.viewEvents);
-        }
+      _endCollecting();
+    }
+  }
+
+  void _endCollecting() {
+    _collectorCount--;
+    if (_collectorCount == 0) {
+      final ViewModelEventsCollector(:outgoingEvents, :viewEvents) =
+          _collector!;
+      _collector = null;
+      outgoingEvents.forEach(_addOutgoingEvent);
+      if (viewEvents.isNotEmpty) {
+        _emitViewEvents(viewEvents);
       }
-      _emitOutgoingEvents();
+    }
+    _emitOutgoingEvents();
+  }
+
+  /// Collects all events from now on, until [release].
+  void hold() {
+    if (!_isHeld) {
+      _isHeld = true;
+      _collector ??= ViewModelEventsCollector();
+      _collectorCount++;
+    }
+  }
+
+  /// Sends what has waited since [hold], unless a change is still going on.
+  void release() {
+    if (_isHeld) {
+      _isHeld = false;
+      _endCollecting();
     }
   }
 

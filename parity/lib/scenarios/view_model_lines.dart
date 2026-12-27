@@ -158,6 +158,9 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
   }
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
 
   @override

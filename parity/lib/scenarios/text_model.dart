@@ -1205,6 +1205,9 @@ class _ViewModel(
   }
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
       _told(
         '$_name emit',

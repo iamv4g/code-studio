@@ -268,6 +268,9 @@ class Editor(final TextModel model) implements IViewModel {
   ) {}
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
       _collect((events) => cursors.onModelContentChanged(events, event));
 

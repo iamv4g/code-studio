@@ -1126,6 +1126,9 @@ class _ViewModel(final String _name, final void Function(String) _told)
   ) => _told(_name);
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
       _told('$_name emit');
 }
@@ -1148,6 +1151,9 @@ class _LineCounter(var int count) implements IViewModel {
   }
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
 }
 
@@ -1157,6 +1163,9 @@ class _RawViewModel(final void Function(ModelRawContentChangedEvent) _told)
   void onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   ) => _told((event as InternalModelContentChangeEvent).rawContentChangedEvent);
+
+  @override
+  void emitFollowedChanges() {}
 
   @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}

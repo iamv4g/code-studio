@@ -225,6 +225,9 @@ class _OrderOfEdits() implements IViewModel {
   }
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {
     if (event is InternalModelContentChangeEvent) {
       final versionId = event.contentChangedEvent.versionId;

@@ -40,6 +40,9 @@ class _SelectionsOfHistory implements IViewModel {
   ) {}
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {
     if (event
         case InternalModelContentChangeEvent(:final rawContentChangedEvent)

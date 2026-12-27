@@ -110,5 +110,8 @@ class _SpyViewModel(final List<String> _log) implements IViewModel {
   }
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
 }

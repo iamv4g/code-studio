@@ -3,6 +3,7 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model_line_projection_data.dart';
+import 'package:donaco/src/editor/common/text_model_events.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model.dart';
@@ -1494,6 +1495,46 @@ void main() {
       }
     });
 
+    test('two such edits, one in the middle of the other, leave it there', () {
+      testLines(manyLines, (viewModel, model) {
+        final views = [for (var i = 0; i < 2; i++) model.onBeforeAttached()];
+        final editing = _EditingViewModel(
+          () => model.applyEdits([_edit(const Range(1, 1, 1, 1), 'newer\n')]),
+        );
+        // The other view is told first.
+        model
+          ..unregisterViewModel(viewModel)
+          ..registerViewModel(editing)
+          ..registerViewModel(viewModel);
+        final layout = viewModel.viewLayout
+          ..setScrollPosition(.immediate, scrollTop: 19 * 20 + 7);
+        viewModel.setViewport(21);
+        model.applyEdits([_edit(const Range(1, 1, 1, 1), 'new\n')]);
+        expect(editing.hasEdited, isTrue);
+        expect(layout.currentScrollTop, 19 * 22 + 7);
+        // The view was not drawn since then, so that nobody knows what it shows.
+        model.applyEdits([_edit(const Range(1, 1, 1, 1), 'newest\n')]);
+        expect(layout.currentScrollTop, 19 * 22 + 7);
+        views.forEach(model.onBeforeDetached);
+      });
+    });
+
+    test('nobody knows what a view shows between an edit and its picture', () {
+      testViewModel(
+        List.filled(200, 'aaaa bbbb cccc'),
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 12),
+        (viewModel, model, configuration) {
+          final layout = viewModel.viewLayout
+            ..setScrollPosition(.immediate, scrollTop: 19 * 100);
+          viewModel.setViewport(101);
+          model.applyEdits([_edit(const Range(1, 1, 1, 1), 'new\n')]);
+          // Otherwise it would go on with the line that was at the top.
+          configuration.updateOptions(EditorOptions(wordWrapColumn: 6));
+          expect(layout.currentScrollTop, 19 * 100);
+        },
+      );
+    });
+
     test('such an edit does not move a view that has been scrolled since', () {
       testLines(manyLines, (viewModel, model) {
         final views = [for (var i = 0; i < 2; i++) model.onBeforeAttached()];
@@ -2133,4 +2174,25 @@ class _VisibleLines() implements IAttachedView {
       '$stabilized',
     ].join(' '),
   );
+}
+
+/// Edits when it tells of a change for the first time.
+class _EditingViewModel(final void Function() _edit) implements IViewModel {
+  bool hasEdited = false;
+
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) {}
+
+  @override
+  void emitFollowedChanges() {
+    if (!hasEdited) {
+      hasEdited = true;
+      _edit();
+    }
+  }
+
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
 }

@@ -395,6 +395,9 @@ class _Editor(final Map<String, Object?> _input)
     ..update();
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
       _collect((events) => _cursors.onModelContentChanged(events, event));
 
