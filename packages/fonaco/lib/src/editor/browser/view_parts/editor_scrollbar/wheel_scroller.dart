@@ -50,7 +50,7 @@ class WheelScroller(
     return handleMouseWheel &&
         (alwaysConsumeMouseWheel ||
             _targetOf(
-                  pixels / pixelsPerTrackpadNotch,
+                  _notchesOf(pixels),
                   turnsSideways: turnsSideways,
                   isFast: isFast,
                 ) !=
@@ -92,16 +92,15 @@ class WheelScroller(
     bool isFast = false,
   }) {
     stop();
-    final notches = pixels / pixelsPerTrackpadNotch;
-    _moveBy(
-      defaultTargetPlatform == .linux ? _toWholeParts(notches) : notches,
-      turnsSideways: turnsSideways,
-      isFast: isFast,
-    );
+    _moveBy(_notchesOf(pixels), turnsSideways: turnsSideways, isFast: isFast);
   }
 
-  /// Chromium tells a page of whole 120ths of a notch, and cuts off the rest.
-  static Offset _toWholeParts(Offset notches) {
+  static Offset _notchesOf(Offset pixels) {
+    final notches = pixels / pixelsPerTrackpadNotch;
+    if (defaultTargetPlatform != .linux) {
+      return notches;
+    }
+    // Chromium tells a page of whole 120ths of a notch, and cuts off the rest.
     // The pixels of Flutter are differences, which can be a little too small.
     double cut(double value) =>
         (value * 120 + value.sign * 1e-6).truncateToDouble() / 120;

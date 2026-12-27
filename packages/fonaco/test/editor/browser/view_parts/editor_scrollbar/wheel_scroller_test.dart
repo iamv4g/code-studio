@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/editor_scrollbar/wheel_scroller.dart';
 
@@ -77,9 +78,11 @@ void main() {
         (2, 200),
         (845 / 256, 340),
         (5, 500),
-        // Computed in the same way: 3, 12.9 and 15 parts of 120 for a movement.
+        // Computed in the same way: 3, 12.9, 14.95 and 15 parts of 120 for a
+        // movement.
         (0.25, 40),
         (275 / 256, 100),
+        (319 / 256, 120),
         (1.25, 140),
       ]) {
         for (final direction in const [
@@ -106,6 +109,34 @@ void main() {
       }
     });
 
+    test('leaves to others on Linux what is too little to scroll', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final wheel = create(
+        EditorOptions(
+          scrollbar: const EditorScrollbarOptions(
+            alwaysConsumeMouseWheel: false,
+          ),
+        ),
+      );
+      var top = 0;
+      for (final (system, scrolls) in const [
+        (TargetPlatform.linux, false),
+        (TargetPlatform.macOS, true),
+        (TargetPlatform.windows, true),
+      ]) {
+        debugDefaultTargetPlatformOverride = system;
+        const pixels = Offset(0, 0.1);
+        expect(
+          wheel.accepts(pixels, turnsSideways: false, isFast: false),
+          scrolls,
+          reason: '$system',
+        );
+        wheel.moveBy(pixels);
+        top += scrolls ? 1 : 0;
+        expect(place(), (0, top), reason: '$system');
+      }
+    });
+
     test('sees that parts of a notch come from a trackpad', () {
       final wheel = create(EditorOptions(smoothScrolling: true))
         ..turnWheel(const Offset(0, 20));
@@ -117,11 +148,22 @@ void main() {
     test('goes on on Linux as fast as the fingers were', () {
       debugDefaultTargetPlatformOverride = .linux;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      // 53 pixels are 50 of the text. The first frame comes after 16 milliseconds.
       create(EditorOptions(inertialScroll: true))
-          .release(const Offset(0, 53000));
-      editor.nextFrame();
-      expect(place().$2, inInclusiveRange(770, 800));
+          .release(const Offset(0, 1000));
+      final way = FrictionSimulation(
+        0.135,
+        0,
+        1000,
+        constantDeceleration: 1400,
+      );
+      var top = 0;
+      for (var frame = 1; frame <= 15; frame++) {
+        editor.nextFrame(16);
+        final step = way.x(0.016 * frame) - way.x(0.016 * (frame - 1));
+        // 53 pixels are 50 of the text. Nothing else is cut off or added.
+        top += (step / 53 * 50).ceil();
+        expect(place(), (0, top), reason: '$frame');
+      }
     });
 
     test('takes what scrolls, or all', () {
