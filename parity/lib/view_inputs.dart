@@ -512,6 +512,35 @@ final List<Map<String, Object?>> knownViewInputs = [
       [420, 10],
     ],
   },
+  // Letters whose width is added up. On Linux the engine makes each a little
+  // narrower than its font.
+  {
+    'text': '${'Tiếng Việt, đường ưỡn ' * 454}\nab',
+    'width': 600,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 0,
+    },
+    'steps': <Object?>[
+      {'scrollLeft': 60000 - 200},
+      {
+        'reveal': [1, 9989],
+      },
+    ],
+    'places': [
+      [1, 1000],
+      [1, 5001],
+      [1, 9989],
+    ],
+    'points': [
+      [100, 10],
+      [301, 10],
+    ],
+  },
   // A file of ASCII with added texts that are not. The accents are characters of
   // their own, but take no cell.
   {

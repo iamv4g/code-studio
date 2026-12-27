@@ -67,6 +67,7 @@ class ViewLine() implements IVisibleLine {
         text.reuseWidths(old);
         old.dispose();
       }
+      text.computeWidths();
       _text = text;
       _input = input;
       _typesetter = typesetter;

@@ -23,11 +23,61 @@ final testFontFile = File('test/fonts/JetBrainsMono-Regular.ttf');
 /// in `setUpAll`.
 ///
 /// Without it a test draws with a font whose characters are all squares.
-Future<void> loadTestFont([String family = kTestFontFamily]) async {
+Future<void> loadTestFont([String family = kTestFontFamily]) async =>
+    _load(family, ByteData.sublistView(await testFontFile.readAsBytes()));
+
+/// As [loadTestFont], but [letter] is [width] thousandths of the size wide, where
+/// all others are 600. With [isBold] or [isItalic] that is
+/// only so in this style.
+Future<void> loadTestFontWithWidth(
+  String family, {
+  required String letter,
+  required int width,
+  bool isBold = false,
+  bool isItalic = false,
+}) async {
+  final bytes = await testFontFile.readAsBytes();
+  final regular = ByteData.sublistView(Uint8List.fromList(bytes));
+  final font = ByteData.sublistView(bytes);
+  final tables = {
+    for (var i = 12; i < 12 + 16 * font.getUint16(4); i += 16)
+      font.getUint32(i): font.getUint32(i + 8),
+  };
+  final characters = tables[0x636D6170]!; // cmap
+  final widths = tables[0x686D7478]!; // hmtx
+  for (var i = 0; i < font.getUint16(characters + 2); i++) {
+    final map = characters + font.getUint32(characters + 8 + 8 * i);
+    if (font.getUint16(map) != 12) {
+      continue;
+    }
+    for (var j = 0; j < font.getUint32(map + 12); j++) {
+      final group = map + 16 + 12 * j;
+      final first = font.getUint32(group);
+      if (letter.runes.single case final rune
+          when first <= rune && rune <= font.getUint32(group + 4)) {
+        final glyph = font.getUint32(group + 8) + rune - first;
+        font.setUint16(widths + 4 * glyph, width);
+      }
+    }
+  }
+  final hasStyle = isBold || isItalic;
+  if (hasStyle) {
+    final head = tables[0x68656164]!;
+    final os2 = tables[0x4F532F32]!;
+    font
+      ..setUint16(head + 44, isBold ? 1 : 2)
+      ..setUint16(os2 + 4, isBold ? 700 : 400)
+      ..setUint16(os2 + 62, isBold ? 0x20 : 1);
+  }
+  await _load(family, font, hasStyle ? regular : null);
+}
+
+Future<void> _load(String family, ByteData bytes, [ByteData? other]) {
   // A view hears from it when there are other fonts.
   TestWidgetsFlutterBinding.ensureInitialized();
-  final bytes = await testFontFile.readAsBytes();
-  final loader = FontLoader(family)
-    ..addFont(Future.value(ByteData.sublistView(bytes)));
-  await loader.load();
+  final loader = FontLoader(family)..addFont(Future.value(bytes));
+  if (other != null) {
+    loader.addFont(Future.value(other));
+  }
+  return loader.load();
 }
