@@ -3,9 +3,9 @@
 /// Each fault is tried against stored upstream results, first a few and then,
 /// if those agree, all of them after the tests of the file's ledger row. The
 /// order is by cost. A file of our own, which has no row, is tried with the test
-/// at the same place under `test/`. A file of `fonaco` is tried with its tests
-/// alone, by `flutter test`, because no scenario reaches it. A fault nothing
-/// notices is a survivor: add a test, or explain in
+/// at the same place under `test/`. A file of `fonaco` is tried only with its
+/// tests there, by `flutter test`, because no scenario and no test of `donaco`
+/// reaches it. A fault nothing notices is a survivor: add a test, or explain in
 /// `port/ledger/equivalent_mutants.tsv` why it cannot change the behavior.
 ///
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
@@ -610,20 +610,26 @@ class _Worker {
     _limits = limits;
     durations.clear();
     restore(unit, source);
-    if (_needsFlutter(unit)) {
-      return await _runFlutter(unit.testPaths);
-    }
-    final early = await _replay(
-      _firstInputs,
-      quick,
-      first: _lastScenario ?? '',
-    );
-    if (early != null) return early;
+    final (view, core) = (<String>[], <String>[]);
     for (final test in unit.testPaths) {
-      final failure = await _run(test, [test], _Outcome.tests);
-      if (failure != null) return failure;
+      (test.startsWith(_flutterPackage) ? view : core).add(test);
     }
-    return null;
+    // The core imports nothing of the view, so that neither a scenario nor a test
+    // of the core notices a fault there.
+    if (!_needsFlutter(unit)) {
+      final early = await _replay(
+        _firstInputs,
+        quick,
+        first: _lastScenario ?? '',
+      );
+      if (early != null) return early;
+      for (final test in core) {
+        final failure = await _run(test, [test], _Outcome.tests);
+        if (failure != null) return failure;
+      }
+    }
+    // Without the name of a file `flutter test` would run all of them.
+    return view.isEmpty ? null : await _runFlutter(view);
   }
 
   /// Tries [stored] inputs, with those of the scenario [first] at the start if
@@ -636,8 +642,8 @@ class _Worker {
         ?first,
       ], _Outcome.parity);
 
-  /// Runs all of [tests] together: to start `flutter test` takes longer than most
-  /// of them.
+  /// Runs all of [tests], which are of `fonaco`, together: to start `flutter test`
+  /// takes longer than most of them.
   Future<_Outcome?> _runFlutter(List<String> tests) async {
     final watch = Stopwatch()..start();
     // It leaves about 90 MB there when it is killed.
