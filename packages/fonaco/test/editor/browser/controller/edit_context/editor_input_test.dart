@@ -55,7 +55,9 @@ void main() {
     ICommandDelegate? commands,
     IEditorClipboard? clipboard,
     Widget child = const SizedBox(),
+    Key? key,
   }) => EditorInput(
+    key: key,
     editor: TestCommandEditor(of ?? editor),
     viewModel: (of ?? editor).viewModel,
     commands: commands ?? TestCommands(of ?? editor),
@@ -966,6 +968,173 @@ void main() {
       expect(events, [true]);
       expect(system.isConnected, isTrue);
       expect(system.value.text, 'other');
+    });
+
+    group('goes from one editor to another:', () {
+      late TestEditor other;
+      late List<String> told;
+      late Map<TestEditor, FocusNode> texts;
+      late Map<TestEditor, FocusNode> widgets;
+
+      void hear(TestEditor of, String name) {
+        final listener = of.viewModel.onEvent.listen((event) {
+          switch (event) {
+            case FocusChangedEvent(:final hasFocus):
+              told.add('$name: text $hasFocus');
+            case WidgetFocusChangedEvent(:final hasFocus):
+              told.add('$name: widget $hasFocus');
+            default:
+          }
+        });
+        addTearDown(listener.dispose);
+      }
+
+      setUp(() {
+        other = TestEditor('other');
+        addTearDown(other.dispose);
+        told = [];
+        texts = {editor: FocusNode(), other: FocusNode()};
+        widgets = {editor: FocusNode(), other: FocusNode()};
+        for (final node in [...texts.values, ...widgets.values]) {
+          addTearDown(node.dispose);
+        }
+        hear(editor, 'one');
+        hear(other, 'other');
+      });
+
+      Widget one(TestEditor of, {Widget? child}) => input(
+        key: ObjectKey(of),
+        of: of,
+        focusNode: texts[of],
+        autofocus: false,
+        child: child ?? Focus(focusNode: widgets[of], child: const SizedBox()),
+      );
+
+      Widget both({required bool isOtherFirst}) => Column(
+        children: [
+          for (final it in isOtherFirst ? [other, editor] : [editor, other])
+            Expanded(child: one(it)),
+        ],
+      );
+
+      for (final isOtherFirst in [false, true]) {
+        final order = isOtherFirst ? 'made last' : 'made first';
+        testWidgets('that which loses it hears first, $order', (tester) async {
+          final system = TestSystem(tester);
+          await show(tester, both(isOtherFirst: isOtherFirst));
+          texts[editor]!.requestFocus();
+          await tester.pump();
+          for (final (from, to, isTo) in [
+            ('one', 'other', other),
+            ('other', 'one', editor),
+          ]) {
+            told.clear();
+            texts[isTo]!.requestFocus();
+            await tester.pump();
+            expect(told, [
+              '$from: text false',
+              '$from: widget false',
+              '$to: widget true',
+              '$to: text true',
+            ]);
+            expect(system.isConnected, isTrue);
+            expect(system.value.text, isTo.model.getLineContent(1));
+          }
+          widgets[editor]!.requestFocus();
+          await tester.pump();
+          for (final (from, to, isTo) in [
+            ('one', 'other', other),
+            ('other', 'one', editor),
+          ]) {
+            told.clear();
+            widgets[isTo]!.requestFocus();
+            await tester.pump();
+            expect(told, ['$from: widget false', '$to: widget true']);
+          }
+          expect(system.isConnected, isFalse);
+        });
+
+        testWidgets('that which goes hears first, $order', (tester) async {
+          await show(tester, both(isOtherFirst: isOtherFirst));
+          for (final (gone, stays, name, nextName) in [
+            (editor, other, 'one', 'other'),
+            (other, editor, 'other', 'one'),
+          ]) {
+            texts[gone]!.requestFocus();
+            await tester.pump();
+            told.clear();
+            texts[stays]!.requestFocus();
+            await show(tester, Column(children: [Expanded(child: one(stays))]));
+            expect(told, [
+              '$name: text false',
+              '$name: widget false',
+              '$nextName: widget true',
+              '$nextName: text true',
+            ]);
+            await show(tester, both(isOtherFirst: isOtherFirst));
+          }
+        });
+      }
+
+      testWidgets('and nothing listens when all have gone', (tester) async {
+        final manager = tester.binding.focusManager;
+        // ignore: invalid_use_of_protected_member
+        bool isHeard() => manager.hasListeners;
+        await show(tester, const SizedBox());
+        expect(isHeard(), isFalse);
+        await show(tester, both(isOtherFirst: false));
+        expect(isHeard(), isTrue);
+        await show(tester, one(other));
+        expect(isHeard(), isTrue);
+        await show(tester, const SizedBox());
+        expect(isHeard(), isFalse);
+      });
+
+      testWidgets('of which one is inside of the other', (tester) async {
+        await show(tester, one(editor, child: one(other)));
+        texts[editor]!.requestFocus();
+        await tester.pump();
+        told.clear();
+        texts[other]!.requestFocus();
+        await tester.pump();
+        expect(told, [
+          'one: text false',
+          'other: widget true',
+          'other: text true',
+        ]);
+        told.clear();
+        texts[editor]!.requestFocus();
+        await tester.pump();
+        expect(told, [
+          'other: text false',
+          'other: widget false',
+          'one: text true',
+        ]);
+      });
+
+      testWidgets('of two that show the same text, nobody hears', (
+        tester,
+      ) async {
+        final second = FocusNode();
+        addTearDown(second.dispose);
+        await show(
+          tester,
+          Column(
+            children: [
+              Expanded(child: one(editor)),
+              Expanded(child: input(focusNode: second, autofocus: false)),
+            ],
+          ),
+        );
+        texts[editor]!.requestFocus();
+        await tester.pump();
+        told.clear();
+        second.requestFocus();
+        await tester.pump();
+        texts[editor]!.requestFocus();
+        await tester.pump();
+        expect(told, isEmpty);
+      });
     });
 
     testWidgets('ends when the system closes the input, for each node', (
