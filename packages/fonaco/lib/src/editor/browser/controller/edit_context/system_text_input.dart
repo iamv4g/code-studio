@@ -202,7 +202,7 @@ class SystemTextInput(
   void forgetKey() => _leftKey = null;
 
   /// Whether [event] is only the last key again, whose command the editor has run
-  /// already. Asks for each event once.
+  /// already, or that key let go. To be asked once for each event.
   ///
   /// Of the modules for Linux some send a key a second time that the input method
   /// did not want, and others never do. So the editor does not wait for it. A key
@@ -210,7 +210,7 @@ class SystemTextInput(
   bool isOwnKeyAgain(KeyEvent event) {
     final ownKey = _ownKey;
     _ownKey = null;
-    return event is KeyRepeatEvent && event.physicalKey == ownKey;
+    return event.physicalKey == ownKey;
   }
 
   void _runLeftKey() {
