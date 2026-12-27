@@ -642,23 +642,29 @@ void main() {
       });
     }
 
-    testWidgets('goes to the text when its builder is taken away', (
-      tester,
-    ) async {
-      await showFields(tester);
-      await focus(tester, 'a');
-      await tester.pumpWidget(
-        wrap(
-          EditorViewport(
-            view: editor.view,
-            configuration: editor.configuration,
-            zoneMarginBuilder: (_, _) => const SizedBox(),
-          ),
-        ),
+    for (final isInZone in [true, false]) {
+      testWidgets(
+        isInZone
+            ? 'goes to the text when its builder is taken away'
+            : 'stays outside when a builder is taken away',
+        (tester) async {
+          await showFields(tester);
+          isInZone ? await focus(tester, 'a') : outside.requestFocus();
+          await tester.pumpAndSettle();
+          await tester.pumpWidget(
+            wrap(
+              EditorViewport(
+                view: editor.view,
+                configuration: editor.configuration,
+                zoneMarginBuilder: (_, _) => const SizedBox(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect((isInZone ? text : outside).hasPrimaryFocus, isTrue);
+        },
       );
-      await tester.pumpAndSettle();
-      expect(text.hasPrimaryFocus, isTrue);
-    });
+    }
 
     testWidgets('goes on with a field that moves to another zone', (
       tester,

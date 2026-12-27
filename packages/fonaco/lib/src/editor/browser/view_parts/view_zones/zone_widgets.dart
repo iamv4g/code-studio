@@ -177,7 +177,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
     _left = null;
     if (left != null &&
         _isLast(left) &&
-        ((left.context as Element?)?.renderObject?.attached ?? false)) {
+        (left.context as Element?)?.renderObject?.attached == true) {
       left.requestFocus();
     }
   }
