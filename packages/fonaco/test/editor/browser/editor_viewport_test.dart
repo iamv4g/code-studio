@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
@@ -340,6 +342,446 @@ void main() {
       }
     });
 
+    group('zooms', () {
+      late ScrollController around;
+
+      /// Shows the editor in a page that would scroll too.
+      Future<void> showInPage(WidgetTester tester, {bool zooms = true}) async {
+        addTearDown(() => editorZoom.level = 0);
+        around = ScrollController();
+        addTearDown(around.dispose);
+        await show(
+          tester,
+          options: EditorOptions(
+            mouseWheelZoom: zooms,
+            scrollbar: const EditorScrollbarOptions(
+              alwaysConsumeMouseWheel: false,
+            ),
+          ),
+          around: (editor) => SingleChildScrollView(
+            controller: around,
+            child: SizedBox(height: 2000, child: Center(child: editor)),
+          ),
+        );
+        around.jumpTo(700);
+        await tester.pump();
+      }
+
+      double fontSize() => editor.configuration.options.get(.fontInfo).fontSize;
+
+      testWidgets('with the wheel and Ctrl, and scrolls nothing then', (
+        tester,
+      ) async {
+        await showInPage(tester);
+        final pointer = TestPointer(1, .mouse)
+          ..hover(tester.getCenter(viewport));
+        final turnUp = pointer.scroll(const Offset(0, -100));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendEventToBinding(turnUp);
+        editor.nextFrame();
+        expect(fontSize(), closeTo(22, 1e-9));
+        for (var i = 0; i < 2; i++) {
+          await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+        }
+        editor.nextFrame();
+        expect(fontSize(), closeTo(18, 1e-9));
+        expect((top(), around.offset), (0, 700));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        // At its start the editor leaves the turn to the page.
+        await tester.sendEventToBinding(turnUp);
+        editor.nextFrame();
+        expect(fontSize(), closeTo(18, 1e-9));
+        expect(around.offset, 600);
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('with two fingers and Ctrl, until they leave', (
+        tester,
+      ) async {
+        await showInPage(tester);
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await gesture.panZoomStart(center);
+        await gesture.panZoomUpdate(center, pan: const Offset(0, 40));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        for (var i = 2; i <= 10; i++) {
+          await gesture.panZoomUpdate(
+            center,
+            pan: Offset(0, 40.0 * i),
+            timeStamp: Duration(milliseconds: 16 * i),
+          );
+        }
+        await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 170));
+        editor.nextFrame();
+        // Ten notches are two levels.
+        expect(fontSize(), closeTo(24, 1e-9));
+        expect(editor.view.wheel.isGoingOn, isFalse);
+        expect((top(), around.offset), (0, 700));
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('not when the key comes after the fingers', (tester) async {
+        await showInPage(tester);
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        await gesture.panZoomStart(center);
+        await gesture.panZoomUpdate(center, pan: const Offset(0, -8));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        for (var i = 2; i <= 10; i++) {
+          await gesture.panZoomUpdate(
+            center,
+            pan: Offset(0, -8.0 * i),
+            // Fingers never keep their distance quite.
+            scale: 1.3,
+            timeStamp: Duration(milliseconds: 16 * i),
+          );
+        }
+        expect(top(), 100);
+        await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 170));
+        // Nor while the text goes on by itself.
+        expect(editor.view.wheel.isGoingOn, isTrue);
+        editor.nextFrame();
+        expect(top(), greaterThan(100));
+        expect(fontSize(), 20);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        editor.view.wheel.stop();
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('with a pinch, by a level for each movement', (tester) async {
+        await showInPage(tester);
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        for (final (scale, size) in [(1.5, 24.0), (0.5, 20.0)]) {
+          await gesture.panZoomStart(center);
+          await gesture.panZoomUpdate(
+            center,
+            // The hand moves a little too.
+            pan: const Offset(0, -2),
+            scale: 1 + (scale - 1) / 5,
+          );
+          await gesture.panZoomUpdate(
+            center,
+            pan: const Offset(0, -9),
+            scale: scale,
+          );
+          await gesture.panZoomEnd();
+          editor.nextFrame();
+          expect(fontSize(), closeTo(size, 1e-9));
+          expect((top(), around.offset), (0, 700));
+        }
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('with what the fingers do more, at their first movement', (
+        tester,
+      ) async {
+        await showInPage(tester);
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        const scale = 1.2;
+        final asFar = 100 * math.log(scale);
+        for (final (pan, zooms) in [
+          (0.0, true),
+          (asFar - 0.1, true),
+          (asFar, false),
+          (asFar + 0.1, false),
+        ]) {
+          await gesture.panZoomStart(center);
+          await gesture.panZoomUpdate(
+            center,
+            pan: Offset(0, pan),
+            scale: scale,
+          );
+          editor.nextFrame();
+          expect(fontSize(), closeTo(zooms ? 22 : 20, 1e-9), reason: '$pan');
+          // The fingers come back to where they were.
+          await gesture.panZoomUpdate(center, pan: Offset(0, pan));
+          await gesture.panZoomEnd();
+          editor.nextFrame();
+          expect(fontSize(), closeTo(20, 1e-9), reason: '$pan');
+          editor.view.wheel.stop();
+        }
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('with a pinch after the fingers have only turned', (
+        tester,
+      ) async {
+        await showInPage(tester);
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await gesture.panZoomStart(center);
+        await gesture.panZoomUpdate(center, rotation: 0.1);
+        await gesture.panZoomUpdate(center, rotation: 0.1, scale: 1.5);
+        await gesture.panZoomEnd();
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        editor.nextFrame();
+        expect(fontSize(), closeTo(22, 1e-9));
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('not with Shift or Alt beside Ctrl', (tester) async {
+        await showInPage(tester);
+        final pointer = TestPointer(1, .mouse)
+          ..hover(tester.getCenter(viewport));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        for (final key in const [
+          LogicalKeyboardKey.shiftLeft,
+          LogicalKeyboardKey.altLeft,
+        ]) {
+          await tester.sendKeyDownEvent(key);
+          await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+          await tester.sendKeyUpEvent(key);
+          expect(fontSize(), 20, reason: '$key');
+        }
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('by one level for a notch, with the key of each system', (
+        tester,
+      ) async {
+        await showInPage(tester);
+        addTearDown(() => operatingSystem = .linux);
+        final center = tester.getCenter(viewport);
+        final pointer = TestPointer(1, .mouse)..hover(center);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        for (final (system, pixels, fingers, key) in [
+          (TargetPlatform.macOS, 40.0, 40.0, LogicalKeyboardKey.metaLeft),
+          (TargetPlatform.linux, 53.0, 53.0, LogicalKeyboardKey.controlLeft),
+          (
+            TargetPlatform.windows,
+            100.0 / tester.view.devicePixelRatio,
+            40.0,
+            LogicalKeyboardKey.controlLeft,
+          ),
+        ]) {
+          debugDefaultTargetPlatformOverride = system;
+          operatingSystem = system == TargetPlatform.macOS
+              ? .macintosh
+              : .linux;
+          editorZoom.level = 0;
+          await tester.sendKeyDownEvent(key);
+          await tester.sendEventToBinding(pointer.scroll(Offset(0, -pixels)));
+          final wheel = editorZoom.level;
+          await gesture.panZoomStart(center);
+          await gesture.panZoomUpdate(center, pan: Offset(0, 5 * fingers));
+          await gesture.panZoomEnd();
+          await tester.sendKeyUpEvent(key);
+          debugDefaultTargetPlatformOverride = null;
+          editor.nextFrame();
+          expect((wheel, editorZoom.level), (1, 2), reason: '$system');
+        }
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('with a pinch on Windows, where the engine adds to the pan', (
+        tester,
+      ) async {
+        await showInPage(tester);
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        debugDefaultTargetPlatformOverride = .windows;
+        await gesture.panZoomStart(center);
+        for (final scale in [1.01, 1.5]) {
+          // The corner of the window goes away from the fingers.
+          await gesture.panZoomUpdate(
+            center,
+            pan: center * (1 - scale),
+            scale: scale,
+          );
+        }
+        await gesture.panZoomEnd();
+        debugDefaultTargetPlatformOverride = null;
+        editor.nextFrame();
+        expect(fontSize(), closeTo(24, 1e-9));
+        expect((top(), editor.layout.currentScrollLeft), (0, 0));
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('with the wheel, and ends the way of the text', (
+        tester,
+      ) async {
+        await showInPage(tester);
+        editor.view.wheel.release(const Offset(0, 1000));
+        final pointer = TestPointer(1, .mouse)
+          ..hover(tester.getCenter(viewport));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        expect(editor.view.wheel.isGoingOn, isFalse);
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('not when a widget in front of it takes the wheel', (
+        tester,
+      ) async {
+        addTearDown(() => editorZoom.level = 0);
+        await show(
+          tester,
+          options: EditorOptions(mouseWheelZoom: true),
+          around: (editor) => Stack(
+            children: [
+              editor,
+              Positioned.fill(
+                child: Listener(
+                  behavior: .translucent,
+                  onPointerSignal: (event) => GestureBinding
+                      .instance
+                      .pointerSignalResolver
+                      .register(event, (_) {}),
+                ),
+              ),
+            ],
+          ),
+        );
+        final pointer = TestPointer(1, .mouse)
+          ..hover(tester.getCenter(viewport));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        editor.nextFrame();
+        expect(editorZoom.level, 0);
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('as far as the fingers move, however large the editor is', (
+        tester,
+      ) async {
+        addTearDown(() => editorZoom.level = 0);
+        await show(
+          tester,
+          options: EditorOptions(mouseWheelZoom: true),
+          around: (editor) => Transform.scale(scale: 2, child: editor),
+        );
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await gesture.panZoomStart(center);
+        await gesture.panZoomUpdate(center, pan: const Offset(0, 200));
+        await gesture.panZoomEnd();
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        editor.nextFrame();
+        expect(editorZoom.level, 1);
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('not after the editor is hidden, gone or another one', (
+        tester,
+      ) async {
+        await showInPage(tester);
+        final first = editor;
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        Future<void> pinch(double scale) =>
+            gesture.panZoomUpdate(center, scale: scale);
+        await gesture.panZoomStart(center);
+        await pinch(1.1);
+        first.view.isShown = false;
+        await pinch(1.5);
+        first.nextFrame();
+        expect(editorZoom.level, 0);
+        first.view.isShown = true;
+        await gesture.panZoomEnd();
+
+        await gesture.panZoomStart(center);
+        await pinch(1.1);
+        final second = editor = TestEditor(
+          'abc',
+          options: EditorOptions(mouseWheelZoom: true),
+        );
+        addTearDown(second.dispose);
+        // It has zoomed before.
+        second.view.zoom
+          ..begin((alt: false, ctrl: true, meta: false, shift: false))
+          ..pinchTo(1.2);
+        second.nextFrame();
+        expect(editorZoom.level, 1);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: Center(
+              child: SingleChildScrollView(
+                controller: around,
+                child: SizedBox(
+                  height: 2000,
+                  child: Center(
+                    child: SizedBox(
+                      width: 400,
+                      height: 240,
+                      child: EditorViewport(
+                        view: second.view,
+                        configuration: second.configuration,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        // The first one is not shown any more, so that it does not zoom either.
+        first.nextFrame();
+        await pinch(1.5);
+        await gesture.panZoomUpdate(center, pan: const Offset(0, -80));
+        await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 9));
+        second.nextFrame();
+        expect(editorZoom.level, 1);
+        expect(second.view.wheel.isGoingOn, isFalse);
+        // The next gesture is one for it.
+        await gesture.panZoomStart(center);
+        await pinch(1.5);
+        await gesture.panZoomEnd();
+        second.nextFrame();
+        expect(editorZoom.level, 2);
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      test('nothing after the view has ended', () {
+        addTearDown(() => editorZoom.level = 0);
+        final ended = TestEditor(
+          'abc',
+          options: EditorOptions(mouseWheelZoom: true),
+        );
+        ended.view
+          ..zoom.begin((alt: false, ctrl: true, meta: false, shift: false))
+          ..zoom.pinchTo(1.5)
+          ..dispose();
+        ended.nextFrame();
+        expect(editorZoom.level, 0);
+        ended.dispose(hasView: false);
+      });
+
+      testWidgets('not for a user who has not switched it on', (tester) async {
+        await showInPage(tester, zooms: false);
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        await gesture.panZoomStart(center);
+        await gesture.panZoomUpdate(center, scale: 1.4);
+        editor.nextFrame();
+        expect(fontSize(), 20);
+        // The same fingers can still scroll.
+        await gesture.panZoomUpdate(
+          center,
+          pan: const Offset(0, -40),
+          scale: 1.4,
+        );
+        expect(top(), 50);
+        await gesture.panZoomEnd();
+        editor.view.wheel.stop();
+        final pointer = TestPointer(1, .mouse)..hover(center);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        editor.nextFrame();
+        expect((fontSize(), top()), (20, 100));
+        await tester.pump(const Duration(seconds: 2));
+      });
+    });
+
     testWidgets('shows another editor in the same place', (tester) async {
       await show(tester);
       final first = editor;
@@ -403,6 +845,48 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pump();
       expect(second.configuration.environment.pixelRatio, 1.5);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('scrolls no other editor with a gesture that has begun', (
+      tester,
+    ) async {
+      final next = TestEditor(List.filled(1000, 'x').join('\n'));
+      addTearDown(next.dispose);
+      await show(tester);
+      final center = tester.getCenter(viewport);
+      final gesture = await tester.createGesture(kind: .trackpad);
+      Future<void> moveTo(int step) => gesture.panZoomUpdate(
+        center,
+        pan: Offset(0, -8.0 * step),
+        timeStamp: Duration(milliseconds: 16 * step),
+      );
+      await gesture.panZoomStart(center);
+      for (var i = 1; i <= 5; i++) {
+        await moveTo(i);
+      }
+      expect(top(), 50);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Center(
+            child: SizedBox(
+              width: 400,
+              height: 240,
+              child: EditorViewport(
+                view: next.view,
+                configuration: next.configuration,
+              ),
+            ),
+          ),
+        ),
+      );
+      for (var i = 6; i <= 10; i++) {
+        await moveTo(i);
+      }
+      await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 170));
+      expect(next.layout.currentScrollTop, 0);
+      expect(next.view.wheel.isGoingOn, isFalse);
       await tester.pump(const Duration(seconds: 2));
     });
 

@@ -7,7 +7,7 @@ import 'package:flutter/physics.dart';
 
 /// Chromium counts so many pixels of macOS as a notch of the wheel, also for a
 /// trackpad.
-const _kPixelsPerNotch = 40.0;
+const kPixelsPerNotch = 40.0;
 
 /// Below this speed, in pixels per second, a movement does not go on.
 const _kMinimumSpeed = 50.0;
@@ -52,7 +52,7 @@ class WheelScroller(
   /// [pixelsPerNotch].
   void turnWheel(
     Offset pixels, {
-    double pixelsPerNotch = _kPixelsPerNotch,
+    double pixelsPerNotch = kPixelsPerNotch,
     bool turnsSideways = false,
     bool isFast = false,
   }) {
@@ -60,7 +60,7 @@ class WheelScroller(
     final notches = pixels / pixelsPerNotch;
     _classifier.accept(notches.dx, notches.dy);
     if (_targetOf(
-          pixels * (_kPixelsPerNotch / pixelsPerNotch),
+          pixels * (kPixelsPerNotch / pixelsPerNotch),
           turnsSideways: turnsSideways,
           isFast: isFast,
         )
@@ -176,8 +176,8 @@ class WheelScroller(
     required bool turnsSideways,
     required bool isFast,
   }) => computeWheelScroll(
-    pixels.dx / _kPixelsPerNotch,
-    pixels.dy / _kPixelsPerNotch,
+    pixels.dx / kPixelsPerNotch,
+    pixels.dy / kPixelsPerNotch,
     state: _scrollable.futureState,
     options: _options,
     turnsSideways: turnsSideways,

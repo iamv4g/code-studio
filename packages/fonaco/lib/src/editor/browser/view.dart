@@ -104,6 +104,7 @@ class EditorView(
 
   late final EditorScrollbar scrollbar;
   late final WheelScroller wheel;
+  late final WheelZoom zoom;
 
   /// Selects with the mouse.
   late final MouseHandler? mouse;
@@ -118,6 +119,9 @@ class EditorView(
   late final List<ViewPart> _marginParts;
   late final List<ViewPart> _scrollParts;
   late final ViewCursors _cursors;
+
+  @visibleForTesting
+  ViewCursors get cursors => _cursors;
   late final List<ViewPart> _parts = [
     ..._backgroundParts,
     ..._marginParts,
@@ -177,6 +181,7 @@ class EditorView(
     _cursors.isShown = value;
     if (!value) {
       wheel.stop();
+      zoom.stop();
       mouse?.stop();
     }
   }
@@ -217,6 +222,11 @@ class EditorView(
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
       now: _now,
     );
+    zoom = WheelZoom(
+      _context,
+      scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
+      now: _now,
+    );
     mouse = editor == null
         ? null
         : MouseHandler(
@@ -236,6 +246,7 @@ class EditorView(
     onNeedsRender = null;
     PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
     wheel.dispose();
+    zoom.dispose();
     mouse?.dispose();
     _context
       ..removeEventHandler(this)
