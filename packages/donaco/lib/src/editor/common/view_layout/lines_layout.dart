@@ -12,12 +12,15 @@ extension type const WhitespaceId(int value);
 class EditorWhitespace(
   final WhitespaceId id,
   var int _afterLineNumber,
-  final int _ordinal,
+  var int _ordinal,
   var int _height,
-  final int _minWidth,
+  var int _minWidth,
 ) {
   /// The line in front of it, 0 at the start of the text.
   int get afterLineNumber => _afterLineNumber;
+
+  /// The order among those behind the same line.
+  int get ordinal => _ordinal;
 
   int get height => _height;
 
@@ -71,10 +74,14 @@ abstract interface class IWhitespaceChangeAccessor {
     required int minWidth,
   });
 
+  /// The order among those behind the same line and the least width stay as they
+  /// are without [ordinal] and [minWidth].
   void changeOneWhitespace(
     WhitespaceId id, {
     required int afterLineNumber,
     required int height,
+    int? ordinal,
+    int? minWidth,
   });
 
   void removeWhitespace(WhitespaceId id);
@@ -112,9 +119,11 @@ class LinesLayout(
     customLineHeights,
   );
 
-  /// Ordered by the line in front, and then by the ordinal, where the lines were
-  /// not deleted.
+  /// Ordered by the line in front, and then by the ordinal.
   List<EditorWhitespace> _whitespaces = [];
+
+  /// The same ones, to find one without a search.
+  final Map<WhitespaceId, EditorWhitespace> _whitespaceById = {};
 
   /// How many of [_whitespaces] know their accumulated height.
   int _accumulatedCount = 0;
@@ -204,9 +213,15 @@ class LinesLayout(
       return;
     }
     _lastViewport = null;
-    if (inserts.isNotEmpty || removes.isNotEmpty) {
+    if (inserts.isNotEmpty ||
+        removes.isNotEmpty ||
+        moves.values.any((it) => it.minWidth != null)) {
       _whitespaceMinWidth = null;
     }
+    for (final whitespace in inserts) {
+      _whitespaceById[whitespace.id] = whitespace;
+    }
+    removes.forEach(_whitespaceById.remove);
     if (count == 1) {
       for (final whitespace in inserts) {
         _insertWhitespace(whitespace);
@@ -224,10 +239,12 @@ class LinesLayout(
     ];
     if (moves.isNotEmpty) {
       for (final whitespace in whitespaces) {
-        if (moves[whitespace.id] case (:final afterLineNumber, :final height)) {
+        if (moves[whitespace.id] case final change?) {
           whitespace
-            .._afterLineNumber = afterLineNumber
-            .._height = height;
+            .._afterLineNumber = change.afterLineNumber
+            .._height = change.height
+            .._ordinal = change.ordinal ?? whitespace._ordinal
+            .._minWidth = change.minWidth ?? whitespace._minWidth;
         }
       }
     }
@@ -257,11 +274,18 @@ class LinesLayout(
     if (index == -1) {
       return;
     }
-    final whitespace = _whitespaces[index].._height = change.height;
+    final whitespace = _whitespaces[index];
+    final ordinal = change.ordinal ?? whitespace._ordinal;
+    whitespace
+      .._height = change.height
+      .._minWidth = change.minWidth ?? whitespace._minWidth;
     _accumulatedCount = math.min(_accumulatedCount, index);
-    if (whitespace._afterLineNumber != change.afterLineNumber) {
+    if (whitespace._afterLineNumber != change.afterLineNumber ||
+        whitespace._ordinal != ordinal) {
       _whitespaces.removeAt(index);
-      whitespace._afterLineNumber = change.afterLineNumber;
+      whitespace
+        .._afterLineNumber = change.afterLineNumber
+        .._ordinal = ordinal;
       _insertWhitespace(whitespace);
     }
   }
@@ -296,7 +320,24 @@ class LinesLayout(
         whitespace._afterLineNumber - count,
       );
     }
+    _sortWhitespacesBehind(fromLineNumber - 1);
     _lineHeights.onLinesDeleted(fromLineNumber, toLineNumber);
+  }
+
+  /// Puts those behind the line [lineNumber] into their order, which can have come
+  /// there from several lines.
+  void _sortWhitespacesBehind(int lineNumber) {
+    final start = _findFirstWhitespaceFrom(lineNumber);
+    final end = _findFirstWhitespaceFrom(lineNumber + 1);
+    if (end - start > 1) {
+      mergeSort(
+        _whitespaces,
+        start: start,
+        end: end,
+        compare: (a, b) => a._ordinal - b._ordinal,
+      );
+      _accumulatedCount = math.min(_accumulatedCount, start);
+    }
   }
 
   /// Notify the layouter that lines have been inserted (a continuous zone of
@@ -332,6 +373,17 @@ class LinesLayout(
   }
 
   List<EditorWhitespace> get whitespaces => _whitespaces.toList();
+
+  EditorWhitespace? getWhitespaceById(WhitespaceId id) => _whitespaceById[id];
+
+  /// Those behind [count] lines from [fromLineNumber] on.
+  Iterable<EditorWhitespace> getWhitespacesBehind(
+    int fromLineNumber,
+    int count,
+  ) => _whitespaces.getRange(
+    _findFirstWhitespaceFrom(fromLineNumber),
+    _findFirstWhitespaceFrom(fromLineNumber + count),
+  );
 
   int get whitespacesCount => _whitespaces.length;
 
@@ -599,7 +651,12 @@ class LinesLayout(
   }
 }
 
-typedef _WhitespaceChange = ({int afterLineNumber, int height});
+typedef _WhitespaceChange = ({
+  int afterLineNumber,
+  int height,
+  int? ordinal,
+  int? minWidth,
+});
 
 /// The changes of whitespaces that wait for their end.
 class _WhitespaceChanges() implements IWhitespaceChangeAccessor {
@@ -630,9 +687,16 @@ class _WhitespaceChanges() implements IWhitespaceChangeAccessor {
     WhitespaceId id, {
     required int afterLineNumber,
     required int height,
+    int? ordinal,
+    int? minWidth,
   }) {
     count++;
-    changes[id] = (afterLineNumber: afterLineNumber, height: height);
+    changes[id] = (
+      afterLineNumber: afterLineNumber,
+      height: height,
+      ordinal: ordinal,
+      minWidth: minWidth,
+    );
   }
 
   @override

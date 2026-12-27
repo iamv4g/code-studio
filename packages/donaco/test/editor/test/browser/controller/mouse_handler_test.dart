@@ -3,6 +3,7 @@ import 'package:donaco/src/editor/browser/controller/mouse_handler.dart';
 import 'package:donaco/src/editor/browser/controller/mouse_target.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
 import 'package:donaco/src/editor/browser/view/view_user_input_events.dart';
+import 'package:donaco/src/editor/browser/view_parts/view_zones/view_zones.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
@@ -54,6 +55,7 @@ class _Mouse(final TestCodeEditor editor) {
   int searchCount = 0;
   late final MouseHandler handler;
   late final MouseTargetFinder targets;
+  late final ViewZones zones = ViewZones(_context);
   late final ViewContext _context = ViewContext(
     editor.configuration,
     TestColorTheme(),
@@ -70,6 +72,7 @@ class _Mouse(final TestCodeEditor editor) {
       _context,
       ViewController(editor),
       targets: targets,
+      zones: zones,
       getTargetAt: (x, y) {
         searchCount++;
         return targets.find(x, y);
@@ -175,6 +178,7 @@ void _withMouse(
   } finally {
     mouse.listeners.dispose();
     mouse.handler.dispose();
+    mouse.zones.dispose();
   }
   expect(mouse.frames, isEmpty, reason: 'after the end');
 });
@@ -580,6 +584,84 @@ void main() {
           ..onMouseDown(mouse.at(5, 3))
           ..onMouseMove(mouse.at(4, 1));
         expect(editor.selection, const Selection(2, 3, 1, 8));
+      });
+    });
+
+    group('at a click on a zone', () {
+      /// A zone of three lines behind the first of three lines, whose middle is the
+      /// third line of the view.
+      void withZone(
+        void Function(_Mouse mouse, TestCodeEditor editor) callback, {
+        required bool sendsClicksToText,
+      }) => _withMouse('one\ntwo\nthree', (mouse, editor) {
+        mouse.zones.changeZones(
+          (change) => change.add(
+            ViewZone(
+              afterLineNumber: 1,
+              height: const .lines(3),
+              sendsClicksToText: sendsClicksToText,
+            ),
+          ),
+        );
+        callback(mouse, editor);
+      });
+
+      MouseInput at(
+        _Mouse mouse,
+        int line, {
+        double? x,
+        bool shiftKey = false,
+      }) {
+        final MouseInput(x: left, :y) = mouse.at(line, 2);
+        return MouseInput(
+          x: x ?? left,
+          y: y,
+          button: .left,
+          shiftKey: shiftKey,
+        );
+      }
+
+      test('nothing', () {
+        withZone(sendsClicksToText: false, (mouse, editor) {
+          editor.position = const Position(2, 2);
+          expect(mouse.handler.onMouseDown(at(mouse, 3)), isFalse);
+          expect(mouse.handler.onMouseDown(at(mouse, 3, x: 3)), isFalse);
+          expect(mouse.handler.isActive, isFalse);
+          expect(editor.position, const Position(2, 2));
+        });
+      });
+
+      test('the text beside it, if the zone says so', () {
+        withZone(sendsClicksToText: true, (mouse, editor) {
+          for (final (x, start, expected) in const [
+            (null, Position(1, 2), Position(2, 1)),
+            (null, Position(3, 2), Position(1, 4)),
+            // In the margin
+            (3.0, Position(1, 2), Position(2, 1)),
+            (3.0, Position(3, 2), Position(2, 1)),
+          ]) {
+            editor.position = start;
+            mouse.now += 1000;
+            expect(mouse.handler.onMouseDown(at(mouse, 3, x: x)), isTrue);
+            expect(editor.selection, Selection.fromPositions(expected));
+            expect(mouse.handler.isActive, isTrue);
+            mouse.handler.stop();
+          }
+        });
+      });
+
+      test('and from there on by a drag, or up to it with Shift', () {
+        withZone(sendsClicksToText: true, (mouse, editor) {
+          editor.position = const Position(1, 2);
+          mouse.handler
+            ..onMouseDown(at(mouse, 3))
+            ..onMouseMove(at(mouse, 6))
+            ..stop();
+          expect(editor.selection, const Selection(2, 1, 3, 2));
+          mouse.now += 1000;
+          mouse.handler.onMouseDown(at(mouse, 3, shiftKey: true));
+          expect(editor.selection, const Selection(2, 1, 1, 4));
+        });
       });
     });
 

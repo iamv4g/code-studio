@@ -116,6 +116,8 @@ Where it differs:
   - *A decoration is added to a line that has two others:* lines 4 to 6 with 20 and lines 5 and 6 with 30, line 5 gets another one with 40: upstream keeps 30 for line 5, right is 40. It depends on where the binary search meets the line (`_flushStagedDecorationChanges`).
   - *The default height changes:* the places behind a line with a height of its own stay as they were. In most files nobody sees it: the height of the lines is part of `FontInfo.equals`, so `setWrappingSettings` reports a change and the view model makes all heights anew. That was read and not tried. Above 300000 lines or 20 MB `ViewModelLinesFromModelAsIs` never reports one: 300001 lines, line 10 with 36, the default from 18 to 27: line 11 begins at 198, right is 279. Line 10 keeps its 36 in both, which is for the view model to set again.
 - **The scenario `linesLayout` lets upstream compute its sums and maxima again** after a deletion, a change of the heights and a new default. That changes nothing where they were right. The last deleted line gets a height for the moment only in the first case above. Of 20000 inputs 1018 differ without any correction, and none with it.
+- **Whitespaces that come together behind one line are in their order.** Upstream leaves those of deleted lines in the order of the lines, and still searches the place of a new one as if they were sorted, until two are changed together. The smallest case: one with the ordinal 2 behind line 1, one with the ordinal 1 behind line 2, and line 2 is deleted. Upstream has the 2 above the 1, here the 1 comes first. The scenario `linesLayout` sorts upstream's after each deletion; without that 29 of 20000 inputs differ.
+- **`changeOneWhitespace` can also change the order and the least width,** which upstream takes only when a whitespace is made. A `ViewZone` can change both.
 - **A `WhitespaceId` is a number**, counted over all editors, upstream a text from a letter for the editor and a number.
 
 ## The parts of the editor (`layoutInfo` of `editorOptions.ts`)
@@ -135,7 +137,7 @@ Where it differs:
 - **What is measured has a fraction, places are whole.** The width of a line is given as a `double`, `Viewport` and the size of the content are whole pixels, as upstream computes them. Who asks what is at a place can give a fraction, as that of a mouse. `Viewport` is a record.
 - **It also reads `scrollBeyondLastColumn` and `smoothScrolling`.** The height of the lines comes from `fontInfo`, which the option `lineHeight` of upstream returns after its computation, and whether lines wrap at the view from `layoutInfo`, of which `wrappingInfo` is a copy.
 - **The columns behind the longest line can be as many as the setting allows.** Upstream cuts their width to 32 bits, so that with 1073741823 it is some other number.
-- **Kept as upstream: the width of a whitespace counts from the next line that is measured on.** `changeWhitespace` only computes the height anew.
+- **The least width of a whitespace counts at once.** Upstream only computes the height anew in `changeWhitespace`, so that a wide zone can be scrolled into view no earlier than when another line is measured.
 - **The time comes from a parameter,** so that a test can scroll in steps without waiting. Upstream asks `Date.now()`, the port a `Stopwatch`, which does not jump when somebody sets the clock.
 
 ## What a part of the view gets (`viewLinesViewportData.ts`, `viewContext.ts`)

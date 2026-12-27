@@ -98,6 +98,14 @@ class ViewModel({
   final _dispatcher = ViewModelEventDispatcher();
   Event<OutgoingViewModelEvent> get onEvent => _dispatcher.onEvent;
 
+  /// Tells of each change of the text as soon as the lines of the view have followed
+  /// it, before anybody else hears of it. It is for what has a place in the text and
+  /// has to follow it too.
+  Event<ModelContentChangedEvent> get onDidFollowText => _onDidFollowText.event;
+  late final _onDidFollowText = registerDisposable(
+    Emitter<ModelContentChangedEvent>(),
+  );
+
   @override
   ICoordinatesConverter get coordinatesConverter => _lines.coordinatesConverter;
 
@@ -326,21 +334,22 @@ class ViewModel({
   void onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   ) {
-    _dispatcher.collectViewEvents(
-      (events) => switch (event) {
-        InternalModelContentChangeEvent(:final rawContentChangedEvent) =>
+    _dispatcher.collectViewEvents((events) {
+      switch (event) {
+        case InternalModelContentChangeEvent(
+          :final rawContentChangedEvent,
+          :final contentChangedEvent,
+        ):
           _followChanges(
             events,
             rawContentChangedEvent.changes,
             rawContentChangedEvent.versionId,
-          ),
-        ModelInjectedTextChangedEvent(:final changes) => _followChanges(
-          events,
-          changes,
-          null,
-        ),
-      },
-    );
+          );
+          _onDidFollowText.fire(contentChangedEvent);
+        case ModelInjectedTextChangedEvent(:final changes):
+          _followChanges(events, changes, null);
+      }
+    });
 
     // Update the configuration and reset the centered view line
     final oldViewportStart = _viewportStart.line;

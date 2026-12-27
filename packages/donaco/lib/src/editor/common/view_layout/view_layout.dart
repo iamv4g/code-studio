@@ -306,8 +306,11 @@ class ViewLayout(
   bool changeWhitespace(
     void Function(IWhitespaceChangeAccessor accessor) callback,
   ) {
+    final minWidth = _lines.whitespaceMinWidth;
     final hasChanged = _lines.changeWhitespace(callback);
-    if (hasChanged) {
+    if (_lines.whitespaceMinWidth != minWidth) {
+      _updateContentWidth();
+    } else if (hasChanged) {
       onHeightMaybeChanged();
     }
     return hasChanged;
@@ -395,6 +398,15 @@ class ViewLayout(
   }
 
   List<EditorWhitespace> get whitespaces => _lines.whitespaces;
+
+  EditorWhitespace? getWhitespaceById(WhitespaceId id) =>
+      _lines.getWhitespaceById(id);
+
+  /// Those behind [count] lines from [fromLineNumber] on.
+  Iterable<EditorWhitespace> getWhitespacesBehind(
+    int fromLineNumber,
+    int count,
+  ) => _lines.getWhitespacesBehind(fromLineNumber, count);
 
   // ----
 

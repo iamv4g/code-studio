@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
@@ -92,6 +93,23 @@ void main() {
       );
       final layout = editor.configuration.options.get(.layoutInfo);
       expect((layout.width, layout.height), (800, 600));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('shows a zone that is wider than the text in one frame', (
+      tester,
+    ) async {
+      await show(tester);
+      await tester.pumpAndSettle();
+      final counts = countPaints();
+      final width = editor.layout.scrollWidth;
+      editor.view.zones.changeZones(
+        (change) => change.add(ViewZone(afterLineNumber: 1, minWidth: 5000)),
+      );
+      expect((width < 5000, editor.layout.scrollWidth), (true, 5000));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump();
+      expect(counts, [1, 1]);
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
 

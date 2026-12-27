@@ -156,6 +156,37 @@ void main() {
     expect(layout.contentHeight, 312);
   });
 
+  test('the least width of a space counts at once', () {
+    create(compute(options()));
+    layout.maxLineWidth = 50;
+    expect(layout.contentWidth, 64);
+    late WhitespaceId id;
+    layout.changeWhitespace(
+      (accessor) => id = accessor.insertWhitespace(
+        1,
+        ordinal: 0,
+        height: 5,
+        minWidth: 500,
+      ),
+    );
+    // With it comes the horizontal scrollbar, which is a part of the height.
+    expect((layout.contentWidth, layout.contentHeight), (500, 311));
+
+    // One that takes its place in the same change leaves the view where it is.
+    layout.setScrollPosition(.immediate, scrollLeft: 90);
+    expect(layout.currentScrollLeft, 90);
+    events.clear();
+    layout.changeWhitespace((accessor) {
+      accessor.removeWhitespace(id);
+      id = accessor.insertWhitespace(3, ordinal: 0, height: 5, minWidth: 500);
+    });
+    expect(layout.currentScrollLeft, 90);
+    expect(events, isEmpty);
+
+    layout.changeWhitespace((accessor) => accessor.removeWhitespace(id));
+    expect((layout.contentWidth, layout.contentHeight), (64, 300));
+  });
+
   test('the horizontal scrollbar takes room behind the last line', () {
     create(compute(options()));
     layout.maxLineWidth = 386;
@@ -202,8 +233,8 @@ void main() {
       true,
     );
     expect(layout.contentHeight, 350 + 6);
-    // It counts from the next line that is measured on, as in upstream.
-    expect(layout.contentWidth, 600);
+    // It counts at once. In upstream it does from the next line that is measured.
+    expect(layout.contentWidth, 700);
     layout.maxLineWidth = 10;
     expect(layout.contentWidth, 700);
   });

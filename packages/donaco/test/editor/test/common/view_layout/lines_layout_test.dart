@@ -1594,6 +1594,102 @@ void main() {
       expect(layout.linesTotalHeight, 205);
     });
 
+    test('spaces that come together by a deletion are in their order', () {
+      final layout = createLayout(10, 20);
+      final names = {
+        insertWhitespace(layout, 1, 5, 1, 0): 'z',
+        insertWhitespace(layout, 2, 3, 2, 0): 'a',
+        insertWhitespace(layout, 3, 1, 4, 0): 'b',
+        insertWhitespace(layout, 3, 3, 8, 0): 'c',
+        insertWhitespace(layout, 6, 0, 16, 0): 'd',
+      };
+      String order() => [
+        for (final it in layout.whitespaces)
+          '${names[it.id]}${it.afterLineNumber}',
+      ].join(' ');
+
+      expect(layout.whitespacesTotalHeight, 31);
+      layout.onLinesDeleted(2, 3);
+      expect(order(), 'b1 a1 c1 z1 d4');
+      expect(
+        [for (var i = 0; i < 5; i++) layout.getWhitespacesAccumulatedHeight(i)],
+        [4, 6, 14, 15, 31],
+      );
+      names[insertWhitespace(layout, 1, 3, 1, 0)] = 'n';
+      expect(order(), 'b1 a1 c1 n1 z1 d4');
+      layout.onLinesDeleted(1, 1);
+      expect(order(), 'b0 a0 c0 n0 z0 d3');
+    });
+
+    test('finds spaces by their number and by the line in front', () {
+      final layout = createLayout(10, 20);
+      final a = insertWhitespace(layout, 2, 0, 5, 0);
+      final b = insertWhitespace(layout, 4, 0, 6, 0);
+      final c = insertWhitespace(layout, 5, 0, 7, 0);
+      List<WhitespaceId> behind(int line, int count) => [
+        for (final it in layout.getWhitespacesBehind(line, count)) it.id,
+      ];
+
+      expect(layout.getWhitespaceById(b)?.height, 6);
+      expect(
+        [behind(2, 1), behind(2, 3), behind(3, 1), behind(4, 9)],
+        [
+          [a],
+          [a, b],
+          isEmpty,
+          [b, c],
+        ],
+      );
+      removeWhitespace(layout, b);
+      expect(layout.getWhitespaceById(b), null);
+      layout.changeWhitespace((accessor) {
+        accessor
+          ..removeWhitespace(a)
+          ..changeOneWhitespace(c, afterLineNumber: 1, height: 3);
+      });
+      expect(layout.getWhitespaceById(a), null);
+      expect(layout.getWhitespaceById(c)?.afterLineNumber, 1);
+    });
+
+    test('a space can get another order and another least width', () {
+      // One change is made in place, several are sorted together.
+      for (final others in [0, 1]) {
+        final layout = createLayout(10, 20);
+        final a = insertWhitespace(layout, 2, 1, 5, 30);
+        final b = insertWhitespace(layout, 2, 2, 6, 10);
+        final c = insertWhitespace(layout, 7, 0, 7, 0);
+        void change(WhitespaceId id, {int? ordinal, int? minWidth}) =>
+            layout.changeWhitespace((accessor) {
+              accessor.changeOneWhitespace(
+                id,
+                afterLineNumber: 2,
+                height: 5,
+                ordinal: ordinal,
+                minWidth: minWidth,
+              );
+              for (var i = 0; i < others; i++) {
+                accessor.changeOneWhitespace(c, afterLineNumber: 7, height: 7);
+              }
+            });
+        String order() => [
+          for (final it in layout.whitespaces)
+            if (it.id == a) 'a' else if (it.id == b) 'b' else 'c',
+        ].join();
+
+        expect((order(), layout.whitespaceMinWidth), ('abc', 30));
+        change(a, ordinal: 3);
+        expect((order(), layout.whitespaceMinWidth), ('bac', 30));
+        expect(layout.getWhitespaceAtVerticalOffset(41)?.id, b);
+        expect(layout.getWhitespaceAtVerticalOffset(46)?.id, a);
+        change(a, minWidth: 8);
+        expect((order(), layout.whitespaceMinWidth), ('bac', 10));
+        change(b, minWidth: 40);
+        expect((order(), layout.whitespaceMinWidth), ('bac', 40));
+        change(b);
+        expect((order(), layout.whitespaceMinWidth), ('bac', 40));
+      }
+    });
+
     test('the lines of a viewport are kept until something changes', () {
       List<Object> describe(PartialViewLinesViewportData data) => [
         data.bigNumbersDelta,

@@ -1,5 +1,6 @@
 import { CustomLineHeightData } from '../../upstream/src/vs/editor/common/viewLayout/lineHeights.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
+import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { IViewWhitespaceViewportData } from '../../upstream/src/vs/editor/common/viewModel.js';
 
 type Height = [string, number, number, number];
@@ -54,10 +55,42 @@ export function deleteLines(layout: LinesLayout, from: number, to: number): void
 	recompute(layout);
 }
 
+/**
+ * Upstream leaves the spaces behind deleted lines in the order of those lines until two of them are changed together,
+ * although it looks for the place of a new one as if they were sorted. Here they are.
+ */
+export function keepSpacesSorted(layout: LinesLayout): LinesLayout {
+	const { onLinesDeleted } = layout;
+	layout.onLinesDeleted = (from, to) => {
+		onLinesDeleted.call(layout, from, to);
+		layout['_arr'].sort((a, b) => a.afterLineNumber - b.afterLineNumber || a.ordinal - b.ordinal);
+		layout['_prefixSumValidIndex'] = -1;
+	};
+	return layout;
+}
+
+/**
+ * Upstream computes the width of the text only when a line is measured, so that a zone that is wider than all lines
+ * cannot be scrolled into view, and one that is gone leaves its width behind. Here it does so with the zones.
+ */
+export function useWidthOfSpaces(layout: ViewLayout): void {
+	const { changeWhitespace, onHeightMaybeChanged } = layout;
+	const lines = keepSpacesSorted(layout['_linesLayout']);
+	layout.changeWhitespace = callback => {
+		const width = lines.getWhitespaceMinWidth();
+		layout.onHeightMaybeChanged = () => lines.getWhitespaceMinWidth() === width ? onHeightMaybeChanged.call(layout) : layout['_updateContentWidth']();
+		try {
+			return changeWhitespace.call(layout, callback);
+		} finally {
+			layout.onHeightMaybeChanged = onHeightMaybeChanged;
+		}
+	};
+}
+
 const toHeights = (heights: Height[]) => heights.map(height => new CustomLineHeightData(...height));
 
 export function linesLayout(input: Input): unknown {
-	const layout = new LinesLayout(input.lineCount, input.lineHeight, input.top, input.bottom, toHeights(input.heights));
+	const layout = keepSpacesSorted(new LinesLayout(input.lineCount, input.lineHeight, input.top, input.bottom, toHeights(input.heights)));
 	const ids: string[] = [];
 	const results: unknown[] = [];
 	input.operations.forEach((operation, i) => {
