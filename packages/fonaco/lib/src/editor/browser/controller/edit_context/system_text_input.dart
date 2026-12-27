@@ -97,7 +97,8 @@ class SystemTextInput(
 
   /// Tells the system the text around the cursor if it is another one.
   void update() {
-    if (_connection.attached) {
+    // The application can dispose of the text right after a change.
+    if (_connection.attached && !_viewModel.isDisposed) {
       _context.update();
     }
   }

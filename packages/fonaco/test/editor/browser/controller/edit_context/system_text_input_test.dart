@@ -128,6 +128,33 @@ void main() {
     expect(editor.model.getValue(), 'Mot hai ba đường\nđường');
   });
 
+  for (final (name, change) in [
+    (
+      'typed letter',
+      (TestEditor editor, TestSystem system) => system.type('x'),
+    ),
+    (
+      'change by a program',
+      (TestEditor editor, TestSystem system) async => editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), 'x'),
+      ]),
+    ),
+  ]) {
+    testWidgets('a text can be disposed of right after a $name', (
+      tester,
+    ) async {
+      final editor = TestEditor('one');
+      final system = TestSystem(tester);
+      await showInput(tester, editor);
+      await tester.idle();
+      final done = change(editor, system);
+      editor.dispose();
+      await done;
+      await tester.idle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testInput('two spaces of macOS are no full stop', 'x', (
     tester,
     editor,
