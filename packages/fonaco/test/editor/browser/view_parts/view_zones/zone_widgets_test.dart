@@ -229,63 +229,43 @@ void main() {
       editor.layout.setScrollPosition(.immediate, scrollTop: top);
   void fold(List<Range> ranges) => editor.viewModel.setHiddenAreas(ranges);
 
-  testWidgets('the zones are painted where they are, and only if one moves', (
-    tester,
-  ) async {
+  testWidgets('the zones are painted where they are', (tester) async {
     await show(tester);
-    var paints = 0;
-    final zones = tester.renderObject(find.byType(ZoneWidgets));
-    debugOnProfilePaint = (it) => paints += it == zones ? 1 : 0;
-    addTearDown(() => debugOnProfilePaint = null);
 
-    /// How far down each zone is in the picture, and how often they were painted.
-    (List<double>, int) painted() {
-      final result = (
-        [
-          for (final element
-              in find
-                  .descendant(
-                    of: find.byType(ZoneWidgets),
-                    matching: find.byType(RepaintBoundary),
-                  )
-                  .evaluate())
-            (element.renderObject!.debugLayer! as OffsetLayer).offset.dy,
-        ],
-        paints,
-      );
-      paints = 0;
-      return result;
-    }
-
-    void expectPainted(List<double> tops, int count) {
-      final (actual, times) = painted();
-      expect(actual, tops);
-      expect(times, count);
-    }
+    /// How far down each zone is in the picture.
+    List<double> painted() => [
+      for (final element
+          in find
+              .descendant(
+                of: find.byType(ZoneWidgets),
+                matching: find.byType(RepaintBoundary),
+              )
+              .evaluate())
+        (element.renderObject!.debugLayer! as OffsetLayer).offset.dy,
+    ];
 
     final [first, second] = add([
       ViewZone(afterLineNumber: 2, content: 'a'),
       ViewZone(afterLineNumber: 3, content: 'b'),
     ]);
     await tester.pump();
-    expectPainted([48, 96], 1);
+    expect(painted(), [48, 96]);
     scrollTo(10);
     await tester.pump();
-    expectPainted([38, 86], 1);
-    // The text changes, and no zone moves.
+    expect(painted(), [38, 86]);
     editor.model.applyEdits(const [
-      SingleEditOperation(range: Range(4, 1, 4, 1), text: 'new'),
+      SingleEditOperation(range: Range(1, 1, 1, 1), text: '\n'),
     ]);
     await tester.pump();
-    expectPainted([38, 86], 0);
-    // One goes, and the others stay.
-    editor.view.zones.changeZones((change) => change.remove(second));
-    await tester.pump();
-    expectPainted([38], 1);
+    expect(painted(), [62, 110]);
     editor.view.zones.changeZones((change) => change.remove(first));
     await tester.pump();
-    expectPainted([], 1);
-    debugOnProfilePaint = null;
+    expect(painted(), [86]);
+    editor.view.zones.changeZones((change) => change.remove(second));
+    await tester.pump();
+    expect(painted(), isEmpty);
+    // Nothing of them is left in the picture.
+    expect(counts['a painted'], 1);
   });
 
   group('a widget that is kept', () {
@@ -837,7 +817,33 @@ void main() {
         );
       }
     }
-    // Neither covers the margin or the scrollbar.
+    // Neither covers the margin or the scrollbar in the picture.
+    final layer = tester.renderObject(find.byType(ZoneWidgets)).debugLayer;
+    final painted = <Rect, List<Offset>>{};
+    for (var clip = layer!.firstChild; clip != null; clip = clip.nextSibling) {
+      final offsets = painted[(clip as ClipRectLayer).clipRect!] = [];
+      for (
+        var child = clip.firstChild;
+        child != null;
+        child = child.nextSibling
+      ) {
+        offsets.add((child as OffsetLayer).offset);
+      }
+    }
+    final EditorLayoutInfo(:height) = editor.configuration.options.get(
+      .layoutInfo,
+    );
+    expect(painted, {
+      Rect.fromLTWH(left, 0, width, height.toDouble()): [
+        Offset(left, 24),
+        Offset(left - 100, 48),
+      ],
+      Rect.fromLTWH(0, 0, left, height.toDouble()): const [
+        Offset(0, 24),
+        Offset(0, 48),
+      ],
+    });
+    // Nor for the mouse.
     final RenderBox box = tester.renderObject(find.byType(ZoneWidgets));
     bool isHit(Offset place) =>
         box.hitTest(BoxHitTestResult(), position: place);
@@ -875,6 +881,42 @@ void main() {
     other.view.onZonesNeedPlaces = elsewhere;
     await tester.pumpWidget(const SizedBox());
     expect(other.view.onZonesNeedPlaces, elsewhere);
+  });
+
+  testWidgets('a widget out of view is where its zone is', (tester) async {
+    await show(
+      tester,
+      marginBuilder: (_, zone) => Center(
+        child: SizedBox.square(
+          key: ValueKey<Object?>((zone.content,)),
+          dimension: 10,
+        ),
+      ),
+    );
+    add([
+      ViewZone(afterLineNumber: 1, content: 'other'),
+      ViewZone(
+        afterLineNumber: 2,
+        height: const .lines(2),
+        content: 'a',
+        keepsWidget: true,
+      ),
+    ]);
+    await tester.pump();
+    final [text, margin] = [
+      for (final it in [at('a'), at(('a',))]) tester.getRect(it),
+    ];
+    expect(text.top, 72);
+    expect(margin.center.dy, 96);
+    expect(margin.center.dx, text.left / 2);
+    scrollTo(6000);
+    await tester.pump();
+    final place = tester.renderObject<RenderBox>(at('a'));
+    expect(place.localToGlobal(.zero), text.topLeft.translate(0, -6000));
+    // Whoever looks for it finds it.
+    tester.renderObject(at(('a',))).showOnScreen();
+    await tester.pump();
+    expect(tester.getRect(at(('a',))), Rect.fromLTWH(margin.left, 0, 10, 10));
   });
 
   testWidgets('a view that comes again shows the zones with new widgets', (

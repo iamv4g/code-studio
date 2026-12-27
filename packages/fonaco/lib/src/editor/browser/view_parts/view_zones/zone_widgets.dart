@@ -231,11 +231,8 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
 
   set view(EditorView value) {
     if (value != _view) {
-      if (attached) {
-        _stopListening();
-        value.onZonesNeedPlaces = markNeedsLayout;
-      }
-      _view = value;
+      _stopListening();
+      _view = value..onZonesNeedPlaces = markNeedsLayout;
       markNeedsLayout();
     }
   }
@@ -302,12 +299,9 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
 
   @override
   void performLayout() {
-    final before = {for (final child in _shown) child: child.place};
     invokeLayoutCallback<BoxConstraints>(
       (_) => _element.place(_view.zonesInView),
     );
-    var hasMoved = false;
-    var count = 0;
     for (final child in _shown) {
       if (child.isInMargin) {
         child.place = Rect.fromLTWH(
@@ -318,16 +312,11 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
         );
       }
       child.box!.layout(BoxConstraints.tight(child.place.size));
-      hasMoved = hasMoved || before[child] != child.place;
-      count++;
     }
-    if (_hasShown != count > 0) {
-      _hasShown = count > 0;
+    final hasShown = _shown.isNotEmpty;
+    if (_hasShown != hasShown) {
+      _hasShown = hasShown;
       markNeedsCompositingBitsUpdate();
-    }
-    if (hasMoved || count != before.length) {
-      markNeedsPaint();
-      markNeedsSemanticsUpdate();
     }
   }
 
@@ -424,7 +413,12 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
       );
       if (!part.isEmpty) {
         final top = _view.reveal(part);
-        rect = part.translate(0, -top);
+        rect = Rect.fromLTRB(
+          part.left,
+          part.top - top,
+          part.right,
+          part.bottom - top,
+        );
       }
     }
     super.showOnScreen(rect: rect, duration: duration, curve: curve);
