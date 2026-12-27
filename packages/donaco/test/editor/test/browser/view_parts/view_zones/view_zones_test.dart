@@ -89,19 +89,6 @@ final _wrapped = EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 5);
 void main() {
   ensureNoDisposablesAreLeakedInTestSuite();
 
-  // An error that is only reported would come after the end of a test.
-  late List<Object> errors;
-  late ErrorListener previousHandler;
-  setUp(() {
-    errors = [];
-    previousHandler = errorHandler.unexpectedErrorHandler;
-    errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
-  });
-  tearDown(() {
-    errorHandler.unexpectedErrorHandler = previousHandler;
-    expect(errors, isEmpty);
-  });
-
   group('a zone', () {
     test('has what is not given in the usual way', () {
       _withZones('one\ntwo', (it) {
@@ -325,6 +312,7 @@ void main() {
       _withZones('one', (it) {
         final zone = ViewZone(afterLineNumber: 1, height: const .pixels(4));
         late final ViewZoneChanges kept;
+        final errors = expectReportedErrors();
         final hasChanged = it.zones.changeZones((change) {
           kept = change;
           change.add(zone);
@@ -332,8 +320,6 @@ void main() {
           change.add(zone);
         });
         expect(hasChanged, isTrue);
-        expect(errors, [isA<StateError>()]);
-        errors.clear();
         expect(it.picture, ['one', 4]);
 
         for (final action in [
@@ -345,6 +331,7 @@ void main() {
           expect(action, throwsStateError, reason: 'after the callback');
         }
         expect(it.picture, ['one', 4]);
+        expect(errors, [isA<StateError>()]);
       });
     });
 
