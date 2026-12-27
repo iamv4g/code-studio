@@ -729,6 +729,47 @@ void main() {
       expect(text.hasPrimaryFocus, isTrue);
     });
 
+    testWidgets('goes on by the Tab key in a menu above the editor', (
+      tester,
+    ) async {
+      final menu = OverlayPortalController()..show();
+      await show(tester, builder: (_, _) => const SizedBox());
+      addTearDown(() {
+        for (final it in [...controllers.values, ...nodes.values]) {
+          it.dispose();
+        }
+      });
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Overlay.wrap(
+            child: wrap(
+              EditorViewport(
+                view: editor.view,
+                configuration: editor.configuration,
+                zoneBuilder: (_, _) => OverlayPortal(
+                  controller: menu,
+                  overlayChildBuilder: (_) => Column(
+                    children: [
+                      for (final name in ['a', 'b'])
+                        SizedBox(height: 20, child: bareField(name)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      add([ViewZone(afterLineNumber: 1)]);
+      await tester.pumpAndSettle();
+      nodes['a']!.requestFocus();
+      await tester.pumpAndSettle();
+      nodes['a']!.nextFocus();
+      await tester.pumpAndSettle();
+      expect(nodes['b']!.hasPrimaryFocus, isTrue);
+    });
+
     for (final isForward in [true, false]) {
       testWidgets('goes on by the Tab key from a group out of view, '
           '${isForward ? 'forward' : 'back'}', (tester) async {
@@ -1544,6 +1585,42 @@ void main() {
     tester.renderObject(at('a')).showOnScreen();
     expect(editor.layout.currentScrollTop, 480);
     expect(editor.view.placeOfZone(zone), isNull);
+  });
+
+  testWidgets('to show something the text moves to the side only if the zone '
+      'moves with it', (tester) async {
+    Widget far(BuildContext _, ViewZone zone) => Stack(
+      clipBehavior: .none,
+      children: [
+        Positioned(
+          left: 600,
+          width: 10,
+          height: 10,
+          child: SizedBox(key: ValueKey(zone.content)),
+        ),
+      ],
+    );
+    await show(
+      tester,
+      builder: far,
+      marginBuilder: (context, zone) =>
+          far(context, ViewZone(afterLineNumber: 1, content: (zone.content,))),
+    );
+    add([
+      for (final width in ViewZoneWidth.values)
+        ViewZone(afterLineNumber: 1, width: width, content: width),
+    ]);
+    await tester.pump();
+    for (final (name, scrollLeft) in <(Object, int)>[
+      (ViewZoneWidth.view, 0),
+      ((ViewZoneWidth.view,), 0),
+      ((ViewZoneWidth.text,), 0),
+      (ViewZoneWidth.text, 610 - editor.view.zoneContentArea.width.toInt()),
+    ]) {
+      tester.renderObject(at(name)).showOnScreen();
+      await tester.pump();
+      expect(editor.layout.currentScrollLeft, scrollLeft, reason: '$name');
+    }
   });
 
   testWidgets('a widget is shown by what is around the editor too', (
