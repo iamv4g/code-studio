@@ -50,8 +50,19 @@ const keyCodes = {
 	ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46,
 };
 
+/** Calls the interface for tools of the browser, and fails if it does. */
+const inputOf = send => async (method, params) => {
+	const { exceptionDetails } = await send(method, params);
+	if (exceptionDetails) {
+		throw new Error(JSON.stringify(exceptionDetails));
+	}
+};
+
 /** Presses a key of `key_inputs.dart` in the browser. */
-async function pressKey(send, { code, modifiers }) {
+async function pressKey(send, { code, modifiers = [], text }) {
+	if (text !== undefined) {
+		return typeText(send, text);
+	}
 	const has = name => modifiers.includes(name);
 	const letter = /^Key(.)$/.exec(code)?.[1];
 	const event = {
@@ -61,11 +72,20 @@ async function pressKey(send, { code, modifiers }) {
 		modifiers: (has('alt') ? 1 : 0) + (has(isMac ? 'winCtrl' : 'ctrlCmd') ? 2 : 0) + (has(isMac ? 'ctrlCmd' : 'winCtrl') ? 4 : 0) + (has('shift') ? 8 : 0),
 	};
 	for (const type of ['rawKeyDown', 'keyUp']) {
-		const { exceptionDetails } = await send('Input.dispatchKeyEvent', { type, ...event });
-		if (exceptionDetails) {
-			throw new Error(JSON.stringify(exceptionDetails));
-		}
+		await send('Input.dispatchKeyEvent', { type, ...event });
 	}
+}
+
+/** With a key where a keyboard has one, else as an input method gives it. */
+async function typeText(send, text) {
+	if (!/^[ -~\n]$/.test(text)) {
+		await send('Input.insertText', { text });
+		return;
+	}
+	const isEnter = text === '\n';
+	const event = isEnter ? { code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 } : { key: text };
+	await send('Input.dispatchKeyEvent', { type: 'keyDown', ...event, text: isEnter ? '\r' : text });
+	await send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
 }
 
 async function answerInputs() {
@@ -108,7 +128,7 @@ async function answerInputs() {
 	const onKeys = async keys => {
 		let failure = '';
 		for (const key of keys) {
-			await pressKey(send, key).catch(error => failure = String(error));
+			await pressKey(inputOf(send), key).catch(error => failure = String(error));
 		}
 		await evaluate(`keysArePressed(${JSON.stringify(failure)})`);
 	};
