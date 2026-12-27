@@ -357,9 +357,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
   _Room _placeOf(ViewZone zone) {
     final height = zone._height._toPixels(_lineHeight);
     if (zone._lineNumber == 0) {
-      zone
-        .._isHidden = false
-        .._isLineHidden = false;
+      zone._isHidden = false;
       return (afterLineNumber: 0, height: height);
     }
     final model = _context.viewModel.model;
@@ -369,11 +367,11 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     zone
       .._lineNumber = before.lineNumber
       .._column = before.column;
-    final after = model.validatePosition(
-      before.column == model.getLineMaxColumn(before.lineNumber)
-          ? Position(before.lineNumber + 1, 1)
-          : Position(before.lineNumber, before.column + 1),
-    );
+    // Lines are hidden as a whole, so that it is the line of the text behind the zone
+    // that counts.
+    final after = before.column == model.getLineMaxColumn(before.lineNumber)
+        ? model.validatePosition(before.delta(1))
+        : before;
     final converter = _context.viewModel.coordinatesConverter;
     zone
       .._isHidden =
