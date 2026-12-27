@@ -217,6 +217,31 @@ class TestCommands(final TestEditor _editor) implements ICommandDelegate {
   void cut() => _editor.viewModel.cut(_source);
 }
 
+/// A clipboard of the test, never the one of the system.
+class TestClipboard() implements IEditorClipboard {
+  ClipboardContent content = const ClipboardContent();
+  int writeCount = 0;
+
+  /// What the reader waits for, as for another program.
+  Future<void> ready = Future.value();
+
+  /// What the writer waits for.
+  Future<void> written = Future.value();
+
+  @override
+  Future<void> write(String text, ClipboardMetadata metadata) async {
+    writeCount++;
+    content = ClipboardContent(text: text, metadata: metadata);
+    await written;
+  }
+
+  @override
+  Future<ClipboardContent> read() async {
+    await ready;
+    return content;
+  }
+}
+
 /// Gives the keyboard to [editor], which nothing else shows.
 Future<void> showInput(
   WidgetTester tester,
@@ -224,6 +249,7 @@ Future<void> showInput(
   Widget child = const SizedBox(),
   EditorView? view,
   ICommandDelegate? commands,
+  IEditorClipboard? clipboard,
 }) async {
   await tester.pumpWidget(
     EditorInput(
@@ -231,6 +257,7 @@ Future<void> showInput(
       viewModel: editor.viewModel,
       commands: commands ?? TestCommands(editor),
       view: view,
+      clipboard: clipboard,
       keyBindings: kTestKeyBindings,
       autofocus: true,
       child: child,

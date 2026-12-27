@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
+import 'package:fonaco/src/editor/browser/controller/edit_context/system_clipboard.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 
 import '../../../../support/test_editor.dart';
@@ -52,6 +53,7 @@ void main() {
     bool autofocus = true,
     TestEditor? of,
     ICommandDelegate? commands,
+    IEditorClipboard? clipboard,
     Widget child = const SizedBox(),
   }) => EditorInput(
     editor: TestCommandEditor(of ?? editor),
@@ -59,6 +61,7 @@ void main() {
     commands: commands ?? TestCommands(of ?? editor),
     view: null,
     keyBindings: keyBindings,
+    clipboard: clipboard,
     onKeyEvent: onKeyEvent,
     focusNode: focusNode,
     autofocus: autofocus,
@@ -82,6 +85,188 @@ void main() {
     expect(await pressKey(tester, 'KeyZ', ['ctrlCmd']), isTrue);
     expect(editor.model.getValue(), 'one two\nthree');
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  group('the clipboard', () {
+    testWidgets('gets a copy and a cut, and is pasted', (tester) async {
+      final clipboard = TestClipboard();
+      await show(tester, input(clipboard: clipboard));
+      editor.viewModel.setSelections('test', const [Selection(1, 1, 1, 4)]);
+      expect(await pressKey(tester, 'KeyC', ['ctrlCmd']), isTrue);
+      expect(clipboard.content.text, 'one');
+      expect(editor.model.getValue(), 'one two\nthree');
+      expect(await pressKey(tester, 'KeyX', ['ctrlCmd']), isTrue);
+      expect(editor.model.getValue(), ' two\nthree');
+      await pressKey(tester, 'End', ['ctrlCmd']);
+      expect(await pressKey(tester, 'KeyV', ['ctrlCmd']), isTrue);
+      await tester.idle();
+      expect(editor.model.getValue(), ' two\nthreeone');
+      await pressKey(tester, 'KeyZ', ['ctrlCmd']);
+      expect(editor.model.getValue(), ' two\nthree');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('pastes a line above the one of the cursor', (tester) async {
+      final clipboard = TestClipboard();
+      await show(tester, input(clipboard: clipboard));
+      await pressKey(tester, 'KeyC', ['ctrlCmd']);
+      expect(clipboard.content.text, 'one two\n');
+      editor.viewModel.setSelections('test', const [Selection(2, 3, 2, 3)]);
+      await pressKey(tester, 'KeyV', ['ctrlCmd']);
+      await tester.idle();
+      expect(editor.model.getValue(), 'one two\none two\nthree');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('keeps what it has when nothing is copied', (tester) async {
+      editor.configuration.updateOptions(
+        EditorOptions(emptySelectionClipboard: false),
+      );
+      final clipboard = TestClipboard();
+      final commands = TestCommands(editor);
+      await show(tester, input(clipboard: clipboard));
+      for (final key in ['KeyC', 'KeyX']) {
+        expect(await pressKey(tester, key, ['ctrlCmd']), isTrue);
+      }
+      expect(clipboard.writeCount, 0);
+      expect(editor.model.getValue(), 'one two\nthree');
+      // A cut of nothing ends the step for undo all the same.
+      commands.type('a');
+      await pressKey(tester, 'KeyX', ['ctrlCmd']);
+      commands.type('b');
+      await pressKey(tester, 'KeyZ', ['ctrlCmd']);
+      expect(editor.model.getValue(), 'aone two\nthree');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('leaves its keys to a command that has them', (tester) async {
+      var count = 0;
+      final clipboard = TestClipboard();
+      await show(
+        tester,
+        input(
+          clipboard: clipboard,
+          keyBindings: [
+            KeyBinding(_Command(() => count++), const [
+              KeyPress(.keyC, ctrlCmd: true),
+            ], weight: 0),
+          ],
+        ),
+      );
+      await pressKey(tester, 'KeyC', ['ctrlCmd']);
+      expect(count, 1);
+      expect(clipboard.writeCount, 0);
+    });
+
+    testWidgets('that answers when the editor is gone does nothing', (
+      tester,
+    ) async {
+      final ready = Completer<void>();
+      final clipboard = TestClipboard()
+        ..content = const ClipboardContent(text: 'x')
+        ..ready = ready.future;
+      final other = TestEditor('other');
+      addTearDown(other.dispose);
+      await show(tester, input(clipboard: clipboard));
+      await pressKey(tester, 'KeyV', ['ctrlCmd']);
+      await show(tester, input(of: other, clipboard: clipboard));
+      ready.complete();
+      await tester.idle();
+      expect(editor.model.getValue(), 'one two\nthree');
+      expect(other.model.getValue(), 'other');
+
+      // Without the widget
+      final later = Completer<void>();
+      clipboard.ready = later.future;
+      await pressKey(tester, 'KeyV', ['ctrlCmd']);
+      await show(tester, const SizedBox());
+      later.complete();
+      await tester.idle();
+      expect(other.model.getValue(), 'other');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('that answers when the editor is disposed of does nothing', (
+      tester,
+    ) async {
+      final errors = <Object>[];
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      final ready = Completer<void>();
+      final clipboard = TestClipboard()
+        ..content = const ClipboardContent(text: 'x')
+        ..ready = ready.future;
+      final other = TestEditor('other');
+      await show(tester, input(of: other, clipboard: clipboard));
+      await pressKey(tester, 'KeyV', ['ctrlCmd']);
+      other.dispose();
+      ready.complete();
+      await tester.idle();
+      expect(errors, isEmpty);
+      expect(tester.takeException(), isNull);
+      await show(tester, const SizedBox());
+    });
+
+    testWidgets('does not hold up a cut, and is reported when it fails', (
+      tester,
+    ) async {
+      final errors = <Object>[];
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      final written = Completer<void>();
+      final clipboard = TestClipboard()..written = written.future;
+      await show(tester, input(clipboard: clipboard));
+      await pressKey(tester, 'KeyX', ['ctrlCmd']);
+      expect(clipboard.content.text, 'one two\n');
+      expect(editor.model.getValue(), 'three');
+      expect(errors, isEmpty);
+      written.completeError(StateError('no clipboard'));
+      await tester.idle();
+      expect(errors, [isStateError]);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('that fails is reported', (tester) async {
+      final errors = <Object>[];
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      final clipboard = TestClipboard()
+        ..ready = Future.error(StateError('no clipboard'))
+        ..ready.ignore();
+      await show(tester, input(clipboard: clipboard));
+      expect(await pressKey(tester, 'KeyV', ['ctrlCmd']), isTrue);
+      await tester.idle();
+      expect(errors, [isStateError]);
+      expect(editor.model.getValue(), 'one two\nthree');
+    });
+
+    testWidgets('of the system has only text', (tester) async {
+      Object? text = 'text of another program';
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        switch (call.method) {
+          case 'Clipboard.setData':
+            text = (call.arguments as Map)['text'];
+          case 'Clipboard.getData':
+            return text == null ? null : {'text': text};
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      expect((await systemClipboard.read()).text, text);
+      await show(tester, input());
+      await pressKey(tester, 'KeyC', ['ctrlCmd']);
+      expect(text, 'one two\n');
+      final content = await systemClipboard.read();
+      expect(content.metadata!.isFromEmptySelection, isTrue);
+      text = null;
+      expect((await systemClipboard.read()).textToPaste, '');
+    });
   });
 
   testWidgets('a key that is held down goes on', (tester) async {

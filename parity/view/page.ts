@@ -1,5 +1,6 @@
 // The editor of VS Code in a page, which answers the inputs of the comparison
 // of the view.
+import { InMemoryClipboardMetadataManager } from '../../upstream/src/vs/editor/browser/controller/editContext/clipboardUtils.js';
 import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
 import { IMouseTarget, IMouseTargetOutsideEditor, MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
@@ -52,8 +53,8 @@ interface Step {
 	/** Where each selection begins, and where its cursor is. */
 	select?: [startLine: number, startColumn: number, line: number, column: number][];
 	focus?: boolean;
-	/** `chrome.mjs` presses them in the browser. */
-	keys?: object[];
+	/** `chrome.mjs` presses them in the browser, but for those of the clipboard. */
+	keys?: (object | ClipboardKey)[];
 	mouse?: MouseStep[];
 	/** Texts that are only shown, each in front of a character. */
 	inject?: { at: [line: number, column: number]; text: string }[];
@@ -70,6 +71,50 @@ interface Look {
 	hasLinesOutside?: boolean;
 	minWidth?: number;
 	width?: number;
+}
+
+/** Copies, cuts or pastes. A `text` comes from another program just before. */
+interface ClipboardKey {
+	clipboard: 'copy' | 'cut' | 'paste';
+	text?: string;
+}
+
+/**
+ * What the browser tells of when the user copies, cuts or pastes. With events of
+ * our own it never touches the clipboard of the system.
+ */
+class Clipboard {
+	private data = new DataTransfer();
+
+	constructor() {
+		// Nothing is known of what an input before this one has copied.
+		InMemoryClipboardMetadataManager.INSTANCE.get('');
+		InMemoryClipboardMetadataManager.INSTANCE.get('-');
+	}
+
+	use({ clipboard: type, text }: ClipboardKey): void {
+		if (text !== undefined) {
+			this.data = new DataTransfer();
+			this.data.setData('text/plain', text);
+		}
+		const clipboardData = type === 'paste' ? this.data : new DataTransfer();
+		document.activeElement?.dispatchEvent(new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true }));
+		// With nothing to copy the page empties the clipboard. The commands of VS Code
+		// leave it as it is, and so does the port.
+		if (clipboardData.getData('text/plain')) {
+			this.data = clipboardData;
+		}
+	}
+
+	read(): object {
+		const metadata = JSON.parse(this.data.getData('vscode-editor-data') || '{}');
+		return {
+			text: this.data.getData('text/plain'),
+			isFromEmptySelection: !!metadata.isFromEmptySelection,
+			isBlock: !!metadata.isBlock,
+			multicursorText: metadata.multicursorText ?? null,
+		};
+	}
 }
 
 /** Has the browser press [keys], as a keyboard does. */
@@ -805,6 +850,7 @@ async function answer(input: Input): Promise<unknown> {
 		});
 	};
 	await read();
+	const clipboard = new Clipboard();
 	for (const step of input.steps) {
 		mouse = step.mouse && useMouse(editor, element.getBoundingClientRect(), step.mouse);
 		if (step.scrollTop !== undefined) {
@@ -847,7 +893,11 @@ async function answer(input: Input): Promise<unknown> {
 		if (step.keys) {
 			// With a frame after each, as at the speed of a person.
 			for (const key of step.keys) {
-				await pressKeys([key]);
+				if ('clipboard' in key) {
+					clipboard.use(key);
+				} else {
+					await pressKeys([key]);
+				}
 				await nextFrame();
 				editor.render(true);
 			}
@@ -856,6 +906,9 @@ async function answer(input: Input): Promise<unknown> {
 			editor.updateOptions(step.options);
 		}
 		await read();
+		if (step.keys) {
+			Object.assign(results[results.length - 1], { clipboard: clipboard.read() });
+		}
 	}
 	const font = editor.getOption(EditorOption.fontInfo);
 	editor.dispose();

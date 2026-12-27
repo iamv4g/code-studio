@@ -203,7 +203,6 @@
   "IClipboardPasteEvent": {"members":7,"methods":2,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
  "src/vs/editor/browser/controller/editContext/editContext.ts": {},
- "src/vs/editor/browser/controller/editContext/native/editContextFactory.ts": {},
  "src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts": {
   "ITextUpdateEvent": {"members":5,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },

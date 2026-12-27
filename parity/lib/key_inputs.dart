@@ -35,6 +35,21 @@ const _words = [
   ['(', '(a'],
 ];
 
+/// What another program puts in the clipboard.
+const _copiedTexts = [
+  'a', 'one\ntwo', 'one\r\ntwo\r\n', '\n', '(a\n  b)\nc', 'tiếng Việt', //
+];
+
+/// Copies, cuts or pastes.
+Map<String, Object?> _clipboardKey(Rng rng) {
+  final action = _oneOf(rng, const ['copy', 'cut', 'paste', 'paste']);
+  return {
+    'clipboard': action,
+    if (action == 'paste' && rng.below(4) == 0)
+      'text': _oneOf(rng, _copiedTexts),
+  };
+}
+
 /// The steps in which a text is composed. It is compared before the end too.
 List<Map<String, Object?>> _compositionSteps(Rng rng) {
   final word = _oneOf(rng, _words);
@@ -208,6 +223,11 @@ Map<String, Object?> createKeyInput(Rng rng, {required bool isMac}) {
   return {
     ...input,
     'text': text,
+    'options': {
+      ...input['options']! as Map<String, Object?>,
+      if (rng.below(5) == 0) 'emptySelectionClipboard': false,
+      if (rng.below(4) == 0) 'multiCursorPaste': 'full',
+    },
     'places': <Object?>[],
     'steps': [
       {'focus': true},
@@ -227,6 +247,8 @@ Map<String, Object?> createKeyInput(Rng rng, {required bool isMac}) {
               for (var n = 1 + rng.below(3); n > 0; n--)
                 if (rng.below(3) == 0)
                   {'text': _oneOf(rng, _texts)}
+                else if (rng.below(4) == 0)
+                  _clipboardKey(rng)
                 else
                   _key(rng, isMac: isMac),
             ],

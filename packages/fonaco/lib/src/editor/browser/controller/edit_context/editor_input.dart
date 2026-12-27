@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../view.dart';
 import 'key_press.dart';
+import 'system_clipboard.dart';
 import 'system_text_input.dart';
 
 /// Gives the keyboard and the text input of the system to an editor while it has
@@ -27,6 +28,9 @@ class const EditorInput({
 
   /// The keys of the commands; see [findKeyBinding].
   required final List<KeyBinding> keyBindings,
+
+  /// Where it copies to and pastes from, or null for [systemClipboard].
+  final IEditorClipboard? clipboard,
 
   /// Gets each key before the editor, which only sees those that it ignores.
   final FocusOnKeyEventCallback? onKeyEvent,
@@ -220,12 +224,15 @@ class _EditorInputState extends State<EditorInput> {
         // would press a button or scroll.
         return .skipRemainingHandlers;
       case CommandKey(:final press, :final typesText):
-        final binding = _findBinding(press);
-        if (binding == null) {
-          return typesText ? .skipRemainingHandlers : .ignored;
+        if (_findBinding(press) case final binding?) {
+          _run(binding);
+          return .handled;
         }
-        _run(binding);
-        return .handled;
+        if (ClipboardAction.of(press) case final action?) {
+          _useClipboard(action).then<void>((_) {}, onError: onUnexpectedError);
+          return .handled;
+        }
+        return typesText ? .skipRemainingHandlers : .ignored;
     }
   }
 
@@ -236,6 +243,30 @@ class _EditorInputState extends State<EditorInput> {
     hasScreenReader:
         widget.viewModel.getEditorOption(.accessibilitySupport) == .enabled,
   );
+
+  Future<void> _useClipboard(ClipboardAction action) async {
+    final EditorInput(:viewModel, :commands) = widget;
+    final clipboard = widget.clipboard ?? systemClipboard;
+    switch (action) {
+      case .copy || .cut:
+        final copied = textToCopy(viewModel);
+        // Nothing to copy leaves what is in the clipboard.
+        final written = copied == null
+            ? null
+            : clipboard.write(copied.text, copied.metadata);
+        // Not after the clipboard has it, so that the next key finds it done.
+        // Without a text it still ends the step for undo.
+        if (action == .cut) {
+          commands.cut();
+        }
+        await written;
+      case .paste:
+        final content = await clipboard.read();
+        if (mounted && widget.viewModel == viewModel && !viewModel.isDisposed) {
+          pasteContent(content, viewModel, widget.commands);
+        }
+    }
+  }
 
   void _run(KeyBinding binding) {
     try {

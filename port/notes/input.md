@@ -79,10 +79,25 @@ To try it: write `one two`, click at the end of the line, add a cursor at its be
 
 With the cursors added the other way round, the first one at the begin, both have the right column. The left one is what the editor of VS Code did in Chrome, with the texts sent over its interface for tools. It was not tried in VS Code itself, nor with a real input method.
 
+## Copy, cut and paste (`clipboard_utils.dart`, `system_clipboard.dart`)
+
+Ctrl or Cmd with C, X and V, and Ctrl+Insert, Shift+Delete and Shift+Insert but on macOS. In a page the browser does it and tells the editor; here the editor hears of the key itself. A command that has one of these keys comes first.
+
+- **The clipboard of the system has only the text.** Flutter gives no more. What VS Code writes beside it, that it is a whole line, a block or the texts of several cursors, `PlainTextClipboard` keeps for the last text that was copied, and it counts as long as the clipboard has the same text. Upstream does that too where a browser takes no format of its own. So all editors of the application know it, and VS Code beside it does not.
+- **An application can give an editor another clipboard.** `EditorInput` takes an `IEditorClipboard`, which can write `ClipboardMetadata.toJson` under the name that VS Code uses, and read files.
+- **Colors are not copied.** The text with its colors as HTML waits for `getRichTextToCopy` of the view model, and a clipboard that takes it.
+- **Nothing to copy leaves the clipboard as it is,** when all selections are empty and `emptySelectionClipboard` is off. In a page the browser empties the clipboard then. The command of VS Code leaves it too, and already when the first selection is empty; here the others are copied and cut then, as in a page. A cut of nothing ends the step for undo, also as in a page.
+- **A cut deletes at once,** and does not wait for the clipboard, so that the next key finds it done.
+- **A paste waits for the clipboard.** A page has the text at once, Flutter asks the system for it. A letter that is typed before the answer comes stands in front of what is pasted. On Linux another program may have to give the text. How long that takes was not measured.
+- **What is pasted goes to the editor that had the key,** if it still shows the same text when the clipboard answers.
+- **The language of a copied text is not told yet.** Upstream knows it from the text with its colors, for a single selection. What VS Code has written of it is read.
+- **There is no `id` of a copied text.** Upstream only writes it into its log.
+- **The events before copy, cut and paste** (`onWillCopy`, `onWillCut` and `onWillPaste`), with which a contribution takes over, come with the first one that uses them, `contrib/clipboard` or `contrib/dropOrPasteInto`.
+
 ## The comparison with VS Code
 
 `parity/bin/view.dart` has inputs with keys, `parity/lib/key_inputs.dart`. The browser presses them as a keyboard does, over its interface for tools; the test of `fonaco` sends the same ones as Flutter's engine does. Texts are typed in between, a letter with its key and others as an input method gives them. Words are composed, and compared before their end too, with the cursor behind the text, in it, or with a part of it chosen. When another cursor is in front of the first one in its line, all is left out from there on, because upstream does it wrong, and the number of these steps is told. After each step the text, the selections and all that is compared for the view have to be the same. A picture is drawn after each key.
 
 Faults that were put in on purpose, with the inputs that noticed them, of 92 with 30 that have keys: Shift is lost 30, Alt is lost 24, Cmd and Ctrl are swapped 29, Page Up is taken for Page Down 12, Escape is not known 9, letters are moved by one 27.
 
-Left out are the keys that only scroll, whose commands are not ported yet, and Shift with Delete, which cuts. The machine that compares decides on the system: CI has the keys of Linux, a Mac those of macOS. Those of Windows, AltGr and the number pad are only in the tests of `key_press.dart`.
+Left out are the keys that only scroll, whose commands are not ported yet. Copy, cut and paste are events that the page sends to itself, with data of its own: the clipboard of the machine is not touched. After each step what is copied has to be the same, and whether it is a line, a block or the texts of several cursors. A text from another program can be the one that was copied last, which both then take for their own. The machine that compares decides on the system: CI has the keys of Linux, a Mac those of macOS. Those of Windows, AltGr and the number pad are only in the tests of `key_press.dart`.
