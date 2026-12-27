@@ -1614,21 +1614,22 @@ void main() {
                 accessor.changeOneWhitespace(c, afterLineNumber: 7, height: 7);
               }
             });
-        List<WhitespaceId> order() => [
-          for (final it in layout.whitespaces) it.id,
-        ];
+        String order() => [
+          for (final it in layout.whitespaces)
+            if (it.id == a) 'a' else if (it.id == b) 'b' else 'c',
+        ].join();
 
-        expect((order(), layout.whitespaceMinWidth), ([a, b, c], 30));
+        expect((order(), layout.whitespaceMinWidth), ('abc', 30));
         change(a, ordinal: 3);
-        expect((order(), layout.whitespaceMinWidth), ([b, a, c], 30));
+        expect((order(), layout.whitespaceMinWidth), ('bac', 30));
         expect(layout.getWhitespaceAtVerticalOffset(41)?.id, b);
         expect(layout.getWhitespaceAtVerticalOffset(46)?.id, a);
         change(a, minWidth: 8);
-        expect((order(), layout.whitespaceMinWidth), ([b, a, c], 10));
+        expect((order(), layout.whitespaceMinWidth), ('bac', 10));
         change(b, minWidth: 40);
-        expect((order(), layout.whitespaceMinWidth), ([b, a, c], 40));
+        expect((order(), layout.whitespaceMinWidth), ('bac', 40));
         change(b);
-        expect((order(), layout.whitespaceMinWidth), ([b, a, c], 40));
+        expect((order(), layout.whitespaceMinWidth), ('bac', 40));
       }
     });
 
