@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    # An edit of the text begins only text.yml, which also sees that the round of
+    # this workflow has tried the present base.
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read

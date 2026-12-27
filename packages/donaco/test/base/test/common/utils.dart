@@ -11,6 +11,28 @@ class TestDisposables {
   T add<T extends IDisposable>(T o) => _store.add(o);
 }
 
+/// Something that is another one in each test. `package:test` keeps it in the zone
+/// of the test for itself; without it all errors count for the current test.
+Object? get _currentTest => Zone.current[#test.invoker];
+
+/// The tests that have begun, of those that collect their errors.
+final _begun = Expando<bool>();
+
+/// Gives what is reported from now on to [onError], and returns the handler from
+/// before. What comes from a timer that an earlier test has left behind goes there.
+ErrorListener _listenToErrors(ErrorListener onError) {
+  final previous = errorHandler.unexpectedErrorHandler;
+  final test = _currentTest;
+  if (test != null) _begun[test] = true;
+  errorHandler.unexpectedErrorHandler = (error, stackTrace) {
+    final source = _currentTest;
+    final isOfEarlierTest =
+        source != null && !identical(source, test) && _begun[source] == true;
+    (isOfEarlierTest ? previous : onError)(error, stackTrace);
+  };
+  return previous;
+}
+
 /// Collects what is given to [onUnexpectedError].
 ///
 /// Its own handler throws from a timer. A test without `await` has often ended by
@@ -19,21 +41,10 @@ class _ReportedErrors {
   final List<(Object, StackTrace)> _errors = [];
   late ErrorListener _previous;
 
-  /// Something that is another one in each test. `package:test` keeps it in the zone
-  /// of the test for itself; without it all errors count for the current test.
-  static Object? get _currentTest => Zone.current[#test.invoker];
-
   void start() {
-    final previous = _previous = errorHandler.unexpectedErrorHandler;
-    final test = _currentTest;
-    errorHandler.unexpectedErrorHandler = (error, stackTrace) {
-      if (identical(_currentTest, test)) {
-        _errors.add((error, stackTrace));
-      } else {
-        // From a timer that an earlier test has left behind
-        previous(error, stackTrace);
-      }
-    };
+    _previous = _listenToErrors(
+      (error, stackTrace) => _errors.add((error, stackTrace)),
+    );
   }
 
   /// Puts the handler from before [start] back. Throws if there was an error.
@@ -65,8 +76,7 @@ void ensureNoErrorsAreReportedInTestSuite() {
 /// now on. The test has to look at them itself, in the result.
 List<Object> expectReportedErrors() {
   final errors = <Object>[];
-  final previous = errorHandler.unexpectedErrorHandler;
-  errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+  final previous = _listenToErrors((error, _) => errors.add(error));
   addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
   return errors;
 }

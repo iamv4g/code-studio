@@ -27,10 +27,12 @@ void main() {
       }
     }
 
-    // The one that leaves the timer has ended by then, and still is the one to blame.
+    // Those that leave a timer have ended by then, and still are the ones to blame.
     expect(errors.keys.toSet(), {
       'errors fails',
       'errors passes and leaves a timer',
+      'errors passes and leaves another timer',
+      'errors fails by what listens since before',
       'disposables fails too',
       'disposables fails by what comes at its end',
     });

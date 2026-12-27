@@ -10,6 +10,11 @@ import 'utils.dart';
 void main() {
   group('errors', () {
     ensureNoErrorsAreReportedInTestSuite();
+    final events = StreamController<String>.broadcast(sync: true);
+    setUpAll(() {
+      events.stream.listen((text) => onUnexpectedError(StateError(text)));
+    });
+    tearDownAll(events.close);
 
     test('fails', () => onUnexpectedError(StateError('hidden')));
 
@@ -25,6 +30,22 @@ void main() {
     test('passes while the timer reports an error', () async {
       await Future<void>.delayed(const Duration(milliseconds: 400));
     });
+
+    test('passes and leaves another timer', () {
+      Timer(
+        const Duration(milliseconds: 100),
+        () => onUnexpectedError(StateError('late too')),
+      );
+    });
+
+    test('passes with only the errors of its own', () async {
+      final errors = expectReportedErrors();
+      onUnexpectedError(StateError('expected'));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(errors, hasLength(1));
+    });
+
+    test('fails by what listens since before', () => events.add('listened'));
 
     test('passes with an error that it expects', () {
       final errors = expectReportedErrors();
