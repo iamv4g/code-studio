@@ -130,14 +130,14 @@ void main() {
         );
         final contentLeft = editor.view.layoutInfo.contentLeft.toDouble();
         expect(
-          [
+          {
             for (final it in find.byType(Placeholder).evaluate())
               (it.renderObject! as RenderBox).localToGlobal(.zero),
-          ],
-          [
+          },
+          {
             if (inText) Offset(contentLeft, 24),
             if (inMargin) const Offset(0, 24),
-          ],
+          },
         );
       }
     });

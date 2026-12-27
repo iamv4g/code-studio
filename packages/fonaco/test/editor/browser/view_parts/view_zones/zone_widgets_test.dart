@@ -414,6 +414,20 @@ void main() {
       expect(outside.hasPrimaryFocus, isTrue);
     });
 
+    testWidgets('lays nothing out again while the zone is in view', (
+      tester,
+    ) async {
+      await showFields(tester);
+      final zones = tester.renderObject(find.byType(ZoneWidgets));
+      for (final node in [nodes['a']!, nodes['b']!, outside]) {
+        node.requestFocus();
+        await tester.idle();
+        expect(node.hasPrimaryFocus, isTrue);
+        expect(zones.debugNeedsLayout, isFalse);
+        await tester.pumpAndSettle();
+      }
+    });
+
     testWidgets('does not come by the Tab key to what is out of view', (
       tester,
     ) async {
