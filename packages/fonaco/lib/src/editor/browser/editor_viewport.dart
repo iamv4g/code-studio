@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart' show EditorConfiguration, EditorEnvironment;
+import 'package:donaco/view.dart' show WheelKeys;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -8,9 +11,10 @@ import 'package:flutter/widgets.dart';
 
 import 'controller/mouse_listener.dart';
 import 'view.dart';
+import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 
-/// Shows a [view], scrolls it with the mouse and with a trackpad, and selects with
-/// the mouse.
+/// Shows a [view], scrolls and zooms it with the mouse and with a trackpad, and
+/// selects with the mouse.
 ///
 /// It takes all the room that it gets, and tells it to the [configuration] of
 /// the view. That happens while Flutter lays out, so that the first picture is
@@ -22,6 +26,17 @@ class const EditorViewport({
 }) extends StatelessWidget {
   static bool get _isAltPressed => HardwareKeyboard.instance.isAltPressed;
   static bool get _isShiftPressed => HardwareKeyboard.instance.isShiftPressed;
+
+  static WheelKeys _keys({bool isPinch = false}) {
+    final HardwareKeyboard(:isControlPressed, :isMetaPressed) =
+        HardwareKeyboard.instance;
+    return (
+      alt: _isAltPressed,
+      ctrl: isPinch || isControlPressed,
+      meta: isMetaPressed,
+      shift: _isShiftPressed,
+    );
+  }
 
   /// How many pixels Flutter tells of a notch of the wheel.
   ///
@@ -107,38 +122,67 @@ class const EditorViewport({
 
   void _onPointerSignal(PointerSignalEvent event, double pixelRatio) {
     switch (event) {
-      case PointerScrollEvent(:final scrollDelta)
-          when view.wheel.accepts(
-            scrollDelta,
-            turnsSideways: _isShiftPressed,
-            isFast: _isAltPressed,
-          ):
-        // What is around the editor does not scroll then.
-        GestureBinding.instance.pointerSignalResolver.register(
-          event,
-          (_) => view.wheel.turnWheel(
-            scrollDelta,
-            pixelsPerNotch: _pixelsPerNotch(pixelRatio),
-            turnsSideways: _isShiftPressed,
-            isFast: _isAltPressed,
-          ),
-        );
+      case PointerScrollEvent(:final scrollDelta):
+        final pixelsPerNotch = _pixelsPerNotch(pixelRatio);
+        final notches = scrollDelta / -pixelsPerNotch;
+        if (view.zoom.turnWheel(notches.dx, notches.dy, _keys())
+            case final zoom?) {
+          _keep(event, () {
+            view.wheel.stop();
+            zoom();
+          });
+        } else if (view.wheel.accepts(
+          scrollDelta,
+          turnsSideways: _isShiftPressed,
+          isFast: _isAltPressed,
+        )) {
+          _keep(
+            event,
+            () => view.wheel.turnWheel(
+              scrollDelta,
+              pixelsPerNotch: pixelsPerNotch,
+              turnsSideways: _isShiftPressed,
+              isFast: _isAltPressed,
+            ),
+          );
+        }
       case PointerScrollInertiaCancelEvent():
         view.wheel.stop();
     }
   }
+
+  /// Does [action], and what is around the editor does nothing then.
+  static void _keep(PointerScrollEvent event, void Function() action) =>
+      GestureBinding.instance.pointerSignalResolver.register(
+        event,
+        (_) => action(),
+      );
 }
 
-/// Scrolls with two fingers on a trackpad.
+/// What two fingers on a trackpad do.
+enum _TrackpadUse { scroll, zoom, pinch }
+
+/// Scrolls and zooms with two fingers on a trackpad.
 ///
-/// The first movement decides whether the gesture is one for the editor.
+/// The first movement decides whether the gesture is one for the editor, and what
+/// it does until its end.
 class _TrackpadRecognizer({super.debugOwner})
     extends OneSequenceGestureRecognizer {
   this : super(supportedDevices: const {.trackpad});
 
   late EditorView view;
+
+  /// The view on which the gesture began. Another one that comes in its place hears
+  /// nothing of it.
+  late EditorView _startView;
   VelocityTracker? _velocity;
-  late bool _isAccepted;
+
+  /// Null before the first movement that the editor takes.
+  _TrackpadUse? _use;
+
+  /// How many pixels Flutter tells of a notch.
+  static double get _pixelsPerNotch =>
+      defaultTargetPlatform == .linux ? 53 : kPixelsPerNotch;
 
   /// macOS turns it to the side itself.
   bool get _turnsSideways =>
@@ -148,45 +192,78 @@ class _TrackpadRecognizer({super.debugOwner})
   void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
     view.wheel.stop();
     startTrackingPointer(event.pointer, event.transform);
-    _isAccepted = false;
+    _use = null;
+    _startView = view;
     _velocity = defaultTargetPlatform == .macOS
         ? MacOSScrollViewFlingVelocityTracker(event.kind)
         : VelocityTracker.withKind(event.kind);
   }
 
+  _TrackpadUse? _useOf(PointerPanZoomUpdateEvent event) {
+    final PointerPanZoomUpdateEvent(:pan, :localPanDelta, :scale) = event;
+    if (pan == Offset.zero && scale == 1) {
+      return null;
+    }
+    final isPinch = defaultTargetPlatform == .windows
+        // The engine adds to the pan how far the zoom around the fingers moves the
+        // corner of the window.
+        ? scale != 1
+        // Fingers that go apart also move a little, and the other way round.
+        // Chromium counts a pinch in pixels like this.
+        : 100 * math.log(scale).abs() > pan.distance;
+    if (view.zoom.begin(EditorViewport._keys(isPinch: isPinch))) {
+      return isPinch ? .pinch : .zoom;
+    }
+    return localPanDelta != Offset.zero &&
+            view.wheel.accepts(
+              -localPanDelta,
+              turnsSideways: _turnsSideways,
+              isFast: EditorViewport._isAltPressed,
+            )
+        ? .scroll
+        : null;
+  }
+
   @override
   void handleEvent(PointerEvent event) {
     switch (event) {
+      case PointerPanZoomUpdateEvent() when view != _startView:
+        break;
       case PointerPanZoomUpdateEvent(
         :final localPan,
         :final localPanDelta,
+        :final panDelta,
+        :final scale,
         :final timeStamp,
       ):
         _velocity?.addPosition(timeStamp, localPan);
-        if (localPanDelta == Offset.zero) {
-          return;
-        }
-        if (!_isAccepted) {
-          final accepts = view.wheel.accepts(
-            -localPanDelta,
-            turnsSideways: _turnsSideways,
-            isFast: EditorViewport._isAltPressed,
-          );
-          resolve(accepts ? .accepted : .rejected);
-          if (!accepts) {
-            stopTrackingPointer(event.pointer);
+        if (_use == null) {
+          _use = _useOf(event);
+          if (_use == null && localPanDelta == Offset.zero) {
+            // They have only turned, or pinched for nothing, and may still scroll.
             return;
           }
-          _isAccepted = true;
+          resolve(_use == null ? .rejected : .accepted);
         }
-        view.wheel.moveBy(
-          // The text follows the fingers.
-          -localPanDelta,
-          turnsSideways: _turnsSideways,
-          isFast: EditorViewport._isAltPressed,
-        );
+        switch (_use) {
+          case null:
+            stopTrackingPointer(event.pointer);
+          case .scroll:
+            if (localPanDelta != Offset.zero) {
+              view.wheel.moveBy(
+                // The text follows the fingers.
+                -localPanDelta,
+                turnsSideways: _turnsSideways,
+                isFast: EditorViewport._isAltPressed,
+              );
+            }
+          case .zoom:
+            view.zoom.moveBy(panDelta.dy / _pixelsPerNotch);
+          case .pinch:
+            view.zoom.pinchTo(scale);
+        }
       case PointerPanZoomEndEvent():
-        if (_isAccepted) {
+        if (_use == .scroll && view == _startView) {
           view.wheel.release(
             -(_velocity?.getVelocity().pixelsPerSecond ?? Offset.zero),
             turnsSideways: _turnsSideways,
