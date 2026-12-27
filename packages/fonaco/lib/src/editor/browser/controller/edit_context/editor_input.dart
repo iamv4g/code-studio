@@ -76,6 +76,7 @@ class _Focus(final ViewModel _viewModel) {
     }
   }
 
+  /// Nobody hears of it when the view model is disposed of, so it need not ask.
   void _tellOfWidget({required bool hasFocus}) {
     if (hasFocus != _isWidgetTold) {
       _isWidgetTold = hasFocus;

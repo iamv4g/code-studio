@@ -132,7 +132,8 @@ class const KeyBinding(
 
   /// Whether it also holds while a widget inside of the editor has the focus, as
   /// `editorFocus` of upstream and not `editorTextFocus`. The widget does not get
-  /// the key then, not even a field for text, so [when] has to be narrow.
+  /// the key then. If a field for text uses it, such as Enter, the command or [when]
+  /// has to say when it is not for the field.
   final bool whileInWidget = false,
 }) {
   List<KeyPress> keysOn(OperatingSystem system) => switch (system) {
