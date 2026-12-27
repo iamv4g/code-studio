@@ -704,7 +704,7 @@ class _Editor(final TextModel _model, final Map<String, Object?> _input)
       inlineClassName: has(2) ? 'inline' : null,
       className: has(4) ? 'squiggly-error' : null,
       after: has(8) && has(16)
-          ? const InjectedTextOptions(content: 'aftér')
+          ? InjectedTextOptions(content: has(4096) ? 'after' : 'aftér')
           : null,
       lineHeight: has(16) && has(32) ? (has(64) ? 1.5 : 2) : null,
       textDirection: has(64) ? (has(128) ? .rtl : .ltr) : null,

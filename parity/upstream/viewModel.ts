@@ -456,7 +456,7 @@ function createOptions(flags: number): IModelDecorationOptions {
 		isWholeLine: has(1),
 		inlineClassName: has(2) ? 'inline' : null,
 		className: has(4) ? 'squiggly-error' : null,
-		after: has(8) && has(16) ? { content: 'aftér' } : null,
+		after: has(8) && has(16) ? { content: has(4096) ? 'after' : 'aftér' } : null,
 		lineHeight: has(16) && has(32) ? (has(64) ? 1.5 : 2) : null,
 		textDirection: has(64) ? (has(128) ? TextDirection.RTL : TextDirection.LTR) : null,
 		overviewRuler: has(128) ? { color: has(256) ? '#ff0000' : '#00ff00', position: has(512) ? OverviewRulerLane.Left : OverviewRulerLane.Right } : null,
