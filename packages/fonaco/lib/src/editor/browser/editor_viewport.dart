@@ -369,6 +369,12 @@ class _RenderEditorLayout(
   var EditorConfiguration _configuration,
   var double _pixelRatio,
 ) extends RenderProxyBox {
+  /// Whether an editor is rendered right now.
+  static bool _isRendering = false;
+
+  /// Whether another editor has asked for a picture of this one meanwhile.
+  bool _rendersLater = false;
+
   set view(EditorView value) {
     if (value != _view) {
       if (attached) {
@@ -416,20 +422,33 @@ class _RenderEditorLayout(
     super.detach();
   }
 
+  void _renderAgain() {
+    if (!_isRendering) {
+      markNeedsLayout();
+    } else if (!_rendersLater) {
+      // What an editor finds out for its picture, such as the brackets of a text,
+      // can change another one of the same text. Flutter does not let the layout of
+      // one widget ask for that of another.
+      _rendersLater = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (_rendersLater && attached) {
+          markNeedsLayout();
+        }
+      });
+    }
+  }
+
   /// Whether this is the one that shows [_view]. When a view goes from one place
   /// to another, the new one can take it before the old one is gone.
-  bool get _isOwner => _view.onNeedsRender == markNeedsLayout;
+  bool get _isOwner => _view.onNeedsRender == _renderAgain;
 
   void _show(EditorView view) {
-    if (view.isLeft) {
-      return;
-    }
     if (view.onNeedsRender != null) {
       // The mouse is where it was before.
       view.isShown = false;
     }
     view
-      ..onNeedsRender = markNeedsLayout
+      ..onNeedsRender = _renderAgain
       ..box = this
       ..isShown = _isVisible;
   }
@@ -463,6 +482,8 @@ class _RenderEditorLayout(
     // The view hears of the new size, and is prepared for it at once: with the
     // next picture it would show the old one for a moment.
     _view.onNeedsRender = null;
+    _rendersLater = false;
+    _isRendering = true;
     final bool goesOn;
     try {
       _configuration.environment = EditorEnvironment(
@@ -474,8 +495,9 @@ class _RenderEditorLayout(
       );
       goesOn = _view.render();
     } finally {
+      _isRendering = false;
       // Else it would never ask for a picture again.
-      _view.onNeedsRender = markNeedsLayout;
+      _view.onNeedsRender = _renderAgain;
     }
     // Only now it is known which zones are in view.
     invokeLayoutCallback<BoxConstraints>((_) => _view.tellOfZones());

@@ -95,6 +95,22 @@ void main() {
         );
   }
 
+  EditorView viewOf(WidgetTester tester) =>
+      tester.widget<EditorViewport>(find.byType(EditorViewport)).view;
+
+  /// Whether nobody can listen to [view] any more.
+  Matcher isDisposed() => predicate((EditorView view) {
+    void listener() {}
+    try {
+      view.mouseStyle
+        ..addListener(listener)
+        ..removeListener(listener);
+      return false;
+    } on FlutterError {
+      return true;
+    }
+  }, 'is disposed of');
+
   testWidgets('shows a text, types into it and hears the mouse', (
     tester,
   ) async {
@@ -325,8 +341,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  // This one is upstream's, from codeEditorWidget.test.ts. The others of that file are in
-  // code_editor_test.dart of donaco.
+  // This one is upstream's, from codeEditorWidget.test.ts. The others of that file that
+  // are ported are in code_editor_test.dart of donaco.
   testWidgets(
     'mouse down just below an empty line at a sub-pixel editor offset targets that line',
     (tester) async {
@@ -351,7 +367,11 @@ void main() {
             .widget<EditorViewport>(viewport)
             .view
             .getTargetAt(place - tester.getTopLeft(viewport)),
-        isA<EmptyTarget>(),
+        isA<EmptyTarget>().having(
+          (target) => target.isOutsideLines,
+          'isOutsideLines',
+          isFalse,
+        ),
       );
       await tester.tapAt(place, kind: .mouse);
       await tester.pump(const Duration(seconds: 1));
@@ -446,6 +466,17 @@ void main() {
       themes.setTheme(DefaultColorTheme(colorRegistry, .light));
       await tester.pump();
       expect(viewsIn(tester), [isNull, isNotNull]);
+      expect(
+        tester
+            .widget<ColoredBox>(
+              find.descendant(
+                of: find.byType(CodeEditorView).first,
+                matching: find.byType(ColoredBox),
+              ),
+            )
+            .color,
+        themes.colorTheme.getColor(kEditorBackground)!.toUi(),
+      );
       editor.setText(null);
       await tester.pump();
       expect(viewsIn(tester), [isNull, isNull]);
@@ -458,21 +489,24 @@ void main() {
     testWidgets(
       'the older one can move in the frame in which the other comes',
       (tester) async {
-        final editor = create('one');
-        final key = GlobalKey();
-        final first = sized(editor, 400, key: key);
-        await show(tester, [first]);
-        var changes = 0;
-        editor.onDidChangeOptions.listen((_) => changes++);
-        await show(tester, [
-          Row(children: [Expanded(child: first)]),
-          sized(editor, 300),
-        ]);
-        expect(viewsIn(tester), [isNull, isNotNull]);
-        expect(viewsIn(tester).last!.isShown, isTrue);
-        expect(editor.getOption(.layoutInfo).width, 300);
-        expect(changes, lessThan(3));
-        await tester.pump(const Duration(seconds: 1));
+        for (final isAfter in [true, false]) {
+          final editor = create('one');
+          final first = sized(editor, 400, key: GlobalKey());
+          await show(tester, [first]);
+          final left = viewsIn(tester).single!;
+          var changes = 0;
+          editor.onDidChangeOptions.listen((_) => changes++);
+          final moved = Row(children: [Expanded(child: first)]);
+          final second = sized(editor, 300);
+          await show(tester, isAfter ? [moved, second] : [second, moved]);
+          final views = viewsIn(tester);
+          expect(views, isAfter ? [isNull, isNotNull] : [isNotNull, isNull]);
+          expect(views.nonNulls.single.isShown, isTrue);
+          expect(left.isShown, isFalse);
+          expect(editor.getOption(.layoutInfo).width, 300);
+          expect(changes, lessThan(3));
+          await tester.pump(const Duration(seconds: 1));
+        }
       },
     );
 
@@ -485,7 +519,6 @@ void main() {
       final left = viewsIn(tester).single!;
       expect(left.mouseStyle.value, MouseStyle.text);
       await show(tester, [first, sized(editor, 300, key: const ValueKey(2))]);
-      expect(left.isLeft, isTrue);
       expect(left.isShown, isFalse);
       editor.updateOptions(
         EditorOptions.fromJson(const {'mouseStyle': 'copy'}),
@@ -493,6 +526,17 @@ void main() {
       await tester.pump();
       expect(viewsIn(tester).last!.mouseStyle.value, MouseStyle.copy);
       expect(left.mouseStyle.value, MouseStyle.text);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('one that takes another editor gives it back', (tester) async {
+      final (editor, other) = (create('one'), create('two'));
+      final first = sized(editor, 400, key: const ValueKey(1));
+      await show(tester, [first, sized(editor, 300, key: const ValueKey(2))]);
+      await show(tester, [first, sized(other, 300, key: const ValueKey(2))]);
+      expect(viewsIn(tester), [isNotNull, isNotNull]);
+      expect(editor.getOption(.layoutInfo).width, 400);
+      expect(other.getOption(.layoutInfo).width, 300);
       await tester.pump(const Duration(seconds: 1));
     });
 
@@ -512,6 +556,122 @@ void main() {
       expect(editor.getOption(.layoutInfo).width, 400);
       expect(viewsIn(tester).single!.isShown, isTrue);
     });
+  });
+
+  testWidgets('two editors show one text with its brackets', (tester) async {
+    final text = createText('fn(a, [b]) { c }\n' * 5);
+    // Scrollbars fade by the clock of the machine, which does not go on with the test.
+    final hidden = EditorOptions.fromJson(const {
+      'scrollbar': {'vertical': 'hidden', 'horizontal': 'hidden'},
+    });
+    final editors = [
+      for (var i = 0; i < 2; i++)
+        create(null)
+          ..updateOptions(hidden)
+          ..setText(text),
+    ];
+    // The first picture of one finds the colors of the brackets for both.
+    await show(tester, [
+      for (final editor in editors) CodeEditorView(editor: editor),
+    ]);
+    expect(tester.takeException(), isNull);
+    editors.first.type('(');
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    for (final viewport in tester.widgetList<EditorViewport>(
+      find.byType(EditorViewport),
+    )) {
+      expect(viewport.view.needsRender, isFalse);
+    }
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('the size of one editor can scroll another one', (tester) async {
+    final text = createText(List.filled(100, 'one').join('\n'));
+    final (a, b) = (create(null)..setText(text), create(null)..setText(text));
+    List<Widget> views(double width) => [
+      CodeEditorView(editor: a),
+      Align(
+        alignment: .topLeft,
+        child: SizedBox(
+          width: width,
+          child: CodeEditorView(editor: b),
+        ),
+      ),
+    ];
+    await show(tester, views(400));
+    // While Flutter lays out, and has laid out the first one.
+    var line = 0;
+    b.onDidChangeOptions.listen((_) => a.scrollTo(top: 24.0 * line));
+    for (final (width, next) in [(300.0, 50), (350.0, 20)]) {
+      line = next;
+      await show(tester, views(width));
+      expect(tester.takeException(), isNull);
+      final view = tester
+          .widget<EditorViewport>(find.byType(EditorViewport).first)
+          .view;
+      expect(view.needsRender, isFalse);
+      expect(view.lines.getLineText(line + 2), isNotNull);
+    }
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('its text can be gone when a picture is done', (tester) async {
+    final editor = create('one');
+    await show(tester, [CodeEditorView(editor: editor, autofocus: true)]);
+    tester.binding.addPostFrameCallback((_) => editor.text.dispose());
+    editor.type('x');
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(EditorViewport), findsNothing);
+  });
+
+  testWidgets('disposes of each view that it has made', (tester) async {
+    final (a, b) = (create('first'), create('second'));
+    await show(tester, [CodeEditorView(editor: a)]);
+    final views = [viewOf(tester)];
+    await show(tester, [CodeEditorView(editor: b)]);
+    expect(views.single, isDisposed());
+    views.add(viewOf(tester));
+    b.setText(createText('third'));
+    await tester.pump();
+    expect(views.last, isDisposed());
+    views.add(viewOf(tester));
+    expect(views.last, isNot(isDisposed()));
+    // Both go at once.
+    b.setText(createText('fourth'));
+    await tester.pumpWidget(const SizedBox());
+    expect(views, everyElement(isDisposed()));
+  });
+
+  testWidgets('its text can change while Flutter builds outside of a frame', (
+    tester,
+  ) async {
+    final editor = create('one');
+    late StateSetter setState;
+    ITextModel? next;
+    await show(tester, [
+      CodeEditorView(editor: editor),
+      StatefulBuilder(
+        builder: (_, setStateOfThis) {
+          setState = setStateOfThis;
+          if (next case final text?) {
+            editor.setText(text);
+          }
+          return const SizedBox();
+        },
+      ),
+    ]);
+    setState(() => next = createText('two'));
+    // As the first build of `runApp`
+    tester.binding.buildOwner!.buildScope(tester.binding.rootElement!);
+    expect(tester.takeException(), isNull);
+    // The next frame has it.
+    await tester.pump();
+    expect(find.byType(EditorViewport), findsOneWidget);
+    expect(viewOf(tester).isShown, isTrue);
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('its text can change while Flutter builds', (tester) async {

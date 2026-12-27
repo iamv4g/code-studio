@@ -154,9 +154,10 @@ class SystemTextInput(
   }
 
   /// Flutter sends only what is new. Without a connection, which it has not after
-  /// [dispose] either, nothing is told.
+  /// [dispose] either, nothing is told. The application can dispose of the text
+  /// before the picture is there.
   void _tellPlace() {
-    if (!_connection.attached) {
+    if (!_connection.attached || _viewModel.isDisposed) {
       return;
     }
     final model = _viewModel.selection.position;

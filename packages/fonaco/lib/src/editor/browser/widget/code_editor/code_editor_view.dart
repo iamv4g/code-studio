@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/rendering.dart';
@@ -93,27 +95,24 @@ class _CodeEditorViewState extends State<CodeEditorView> {
   bool get _showsEditor => _all[_editor]?.lastOrNull == this;
 
   void _leaveEditor(CodeEditor editor) {
-    final all = _all[editor]!;
-    final wasLast = all.last == this;
-    all.remove(this);
-    if (wasLast) {
-      all.lastOrNull?._updateLater();
-    }
+    final all = _all[editor]!..remove(this);
+    all.lastOrNull?._updateLater();
   }
 
-  /// Makes or leaves the view after this frame: Flutter is building it, and lets no
-  /// widget ask for another one.
-  void _updateLater() => SchedulerBinding.instance
-    ..addPostFrameCallback((_) {
+  /// Makes the view that is missing, and builds the widget again.
+  ///
+  /// Not at once: if Flutter is building, in a frame or for `runApp`, it lets no
+  /// widget ask for that. What builds has ended before the microtask, and the next
+  /// frame has the view.
+  void _updateLater() {
+    scheduleMicrotask(() {
       if (mounted) {
-        setState(() {
-          if (_showsEditor) {
-            _view ??= _createView();
-          }
-        });
+        setState(() => _view ??= _createView());
       }
-    })
-    ..ensureVisualUpdate();
+    });
+    // Now, so that one `pump` of a test is enough too.
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
 
   void _attach() {
     final all = _all[_editor] ??= [];
@@ -128,18 +127,13 @@ class _CodeEditorViewState extends State<CodeEditorView> {
       ..add(
         _editor.onDidChangeText.listen((_) {
           _leaveView();
-          if (SchedulerBinding.instance.schedulerPhase ==
-              .persistentCallbacks) {
-            _updateLater();
-          } else {
-            setState(() => _view = _createView());
-          }
+          _updateLater();
         }),
       )
       ..add(
         _editor.services.themes.onDidColorThemeChange.listen((_) {
           if (_view == null) {
-            setState(() {}); // The view hears of it itself.
+            _updateLater(); // A view hears of it itself.
           }
         }),
       );
