@@ -549,7 +549,7 @@ The 0.9% more for an event of the wheel are small but no noise. The zones lie be
 | a letter | 0.952 (0.786 to 0.965) | 0.940 (0.939 to 0.941) |
 | the wheel | 0.865 (0.744 to 0.908) | 0.953 (0.951 to 0.954) |
 
-They take less, as nothing is built when a zone comes back. 1000 zones that are not kept take as many instructions as 60, 0.998 for the wheel in a series before this one.
+With the wheel they take less, as nothing is built when a zone comes back. Why a letter takes less too was not looked at. 1000 zones that are not kept take as many instructions as 60, 0.998 for the wheel in a series before this one.
 
 Before a frame looked only at the zones in view, it took 1.94 times the instructions and 1.64 times as long for the wheel, and 1.90 and 1.83 times for a letter.
 
