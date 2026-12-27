@@ -82,9 +82,16 @@
 - **`viewPortIfOutside` takes the last line that can be seen for one that cannot**, as upstream.
 - **`ICursorViewModel` has what the commands ask of the view model.** `ViewModel` implements it.
 - **The scenario `cursorCommands` runs upstream's own commands**, which are loaded in Node with stand-ins for what they expect of a page, in `parity/upstream/browserStandIns.ts`. The keys in `core_commands_test.dart` are what upstream's registry has on each system.
-- **The commands that type and delete are `CoreEditingCommands`.** What a key types is no command; the view gives it to the controller.
+- **The commands that type and delete are `CoreEditingCommands`.** What a key types goes from the view to the controller, not through a command.
 - **`tabFocusMode` is an option of an editor, and `tabFocus` sets it for all.** The command that switches the latter is left to the application.
-- **Left out:** the commands that scroll and `revealLine`, which come with the view.
+- **`editorScroll` takes one of three kinds of arguments:** up or down by lines, pages and the like; to the start or the end of the text; or to a side by columns. Upstream has one with a direction and a unit, and does nothing when they do not go together. As with `cursorMove`, arguments that it does not understand are told to the caller.
+- **A number that is far too large scrolls to the end.** Upstream cuts it to 32 bits, so that `{"to": "down", "value": 1e300}` can go to the start.
+- **A negative number scrolls the other way,** except by `editor`, where the number means nothing. So does upstream; only with `up` by `line` it goes past the start of the last line, to the last of its wrapped parts. The scenario gives upstream the rule of the port.
+- **`revealLine` refuses a text without a number,** and upstream shows the first line for it. A number with a fraction loses that here, upstream then reveals only the start of the line. `"0x3"` is 0 here and 3 upstream.
+- **`null` in the arguments of these two counts as missing.** Upstream refuses it.
+- **Open: `type`, `replacePreviousChar`, `compositionType`, `compositionStart`, `compositionEnd`, `paste` and `cut` as commands,** which a user can give a key, such as `{"command": "type", "args": {"text": "x"}}`. Upstream has each a second time with `default:` before its name. They need an editor that types, which comes with the widget.
+- **`scrollEditorBottom` goes to the last page of the view,** and so does `editorScroll` down by `editor`, with the cursor if it is asked to take it along. Upstream takes the number of lines of the text for one of the view: 100 lines that wrap into 300 stop at a third of the way, and with folded lines it scrolls past the last page. Without either both do the same. The scenario gives upstream this rule, for this command only. As upstream, it counts lines and not pixels: when the last lines have a view zone between them that is higher than the room left beside a page and a line, or are much higher than others, the last line is still below the edge. So it is in an editor that is less than two lines high.
+- **The scenario `scrollCommands` has the commands that scroll,** with a real view model whose lines wrap, with folds and view zones. The smooth scrolling is only in the tests: a command that goes by lines of the text counts from where the view will be, the others from where it is.
 
 ## The controller (`cursor.ts`)
 

@@ -82,6 +82,68 @@ void main() {
     expect(system.calls, isEmpty);
   });
 
+  // The Telex of macOS replaces the word before the cursor and composes nothing.
+  Future<void> typeDuong(TestSystem system, int start) async {
+    for (final letter in ['d', 'đ', 'u', 'o', 'đươ', 'n', 'g', 'đường']) {
+      final TextSelection(baseOffset: cursor) = system.value.selection;
+      await system.type(
+        letter,
+        range: letter.startsWith('đ')
+            ? TextRange(start: start, end: cursor)
+            : null,
+      );
+    }
+  }
+
+  testInput('keys and a click right behind a word of Telex', 'Mot hai ba ', (
+    tester,
+    editor,
+    system,
+  ) async {
+    final previous = operatingSystem;
+    addTearDown(() => operatingSystem = previous);
+    operatingSystem = .macintosh;
+    final mouse = ViewController(TestCommandEditor(editor));
+    mouse.moveTo(const Position(1, 12));
+    await tester.idle();
+    system.calls.clear();
+    await typeDuong(system, 11);
+    expect(editor.model.getValue(), 'Mot hai ba đường');
+    expect(system.calls, isEmpty);
+
+    await pressKey(tester, 'ArrowLeft');
+    await system.type('x');
+    expect(editor.model.getValue(), 'Mot hai ba đườnxg');
+    await pressKey(tester, 'Backspace');
+    await pressKey(tester, 'End');
+    await system.type('\n');
+    await typeDuong(system, system.value.selection.baseOffset);
+    expect(editor.model.getValue(), 'Mot hai ba đường\nđường');
+
+    mouse.moveTo(const Position(1, 4));
+    await tester.idle();
+    await typeDuong(system, 3);
+    expect(editor.model.getValue(), 'Motđường hai ba đường\nđường');
+    await pressKey(tester, 'KeyZ', ['ctrlCmd']);
+    expect(editor.model.getValue(), 'Mot hai ba đường\nđường');
+  });
+
+  testInput('two spaces of macOS are no full stop', 'x', (
+    tester,
+    editor,
+    system,
+  ) async {
+    final previous = operatingSystem;
+    addTearDown(() => operatingSystem = previous);
+    operatingSystem = .macintosh;
+    await pressKey(tester, 'End');
+    await system.type(' ');
+    await system.type('. ', range: const TextRange(start: 1, end: 2));
+    expect(editor.model.getValue(), 'x  ');
+    expect(system.value.text, 'x  ');
+    expect(system.value.selection.baseOffset, 3);
+  });
+
   testInput('Enter and a replacement change the text', 'cafe x', (
     tester,
     editor,

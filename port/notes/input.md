@@ -39,7 +39,8 @@ The letters come through the text input of the system, and with them what an inp
 
   Known from its sources, not tried on Linux.
 - **A replacement away from the cursor leaves what is between,** as in upstream, and the cursor goes where the system has it. Upstream counts from the end of what it replaces.
-- **No help with writing:** no corrections, no suggestions, no other quotes or dashes, as in upstream.
+- **No help with writing:** no corrections, no suggestions, no other quotes or dashes, as in upstream. macOS makes a full stop of two spaces behind a word, unless the user has turned that off, and Flutter has no option against it. Here it stays two spaces, as two spaces in code are often meant to line something up. A full stop with a space that is dictated in the place of the space right before the cursor looks the same, and becomes a space too. The space is typed then, and the system gets the text as it is. What the editor of VS Code does then was not tried.
+- **Telex of macOS composes nothing.** A letter that changes the word replaces the word before the cursor, or what was typed of it since the cursor came there or Backspace was pressed. This is known from a recording of what Flutter's engine tells, and the tests type the words of that recording. Such a replacement is typing for the editor: nothing goes back to the system, undo takes the whole word, and each cursor gets it.
 - **Enter is a text,** `\n`, on all systems. The action that comes with it is not used.
 - **Two halves of a character that come one after the other** are joined by upstream, for a browser that sends them so. The engines of Flutter send them together.
 
@@ -85,4 +86,4 @@ With the cursors added the other way round, the first one at the begin, both hav
 
 Faults that were put in on purpose, with the inputs that noticed them, of 92 with 30 that have keys: Shift is lost 30, Alt is lost 24, Cmd and Ctrl are swapped 29, Page Up is taken for Page Down 12, Escape is not known 9, letters are moved by one 27.
 
-Left out are the keys that only scroll, whose commands are not ported yet, and Shift with Delete, which cuts. The machine that compares decides on the system: CI has the keys of Linux, a Mac those of macOS. Those of Windows, AltGr and the number pad are only in the tests of `key_press.dart`.
+Left out is Shift with Delete, which cuts. The machine that compares decides on the system: CI has the keys of Linux, a Mac those of macOS. Those of Windows, AltGr and the number pad are only in the tests of `key_press.dart`.
