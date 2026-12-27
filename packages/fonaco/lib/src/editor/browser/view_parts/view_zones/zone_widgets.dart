@@ -43,8 +43,8 @@ class _Child(final ViewZone zone, {required final bool isInMargin}) {
   /// What the builder makes. The same one again builds nothing.
   Widget? content;
 
-  /// Whether it is in view.
-  bool isShown = false;
+  /// Whether it is in view. It is not made before.
+  bool isShown = true;
   bool hasFocus = false;
 
   /// Where it is, while it is in view.
@@ -118,9 +118,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
           continue;
         }
         if (child == null) {
-          children.add(
-            child = _Child(zone, isInMargin: isInMargin)..isShown = true,
-          );
+          children.add(child = _Child(zone, isInMargin: isInMargin));
           child.element = updateChild(null, _wrap(child), child)!;
         } else if (!child.isShown) {
           child.isShown = true;
@@ -148,7 +146,6 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
     return RepaintBoundary(
       child: Focus(
         canRequestFocus: false,
-        skipTraversal: true,
         includeSemantics: false,
         // The Tab key passes over one that is out of view.
         descendantsAreTraversable: isShown,
@@ -161,9 +158,13 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         },
         child: TickerMode(
           enabled: isShown,
-          child: zone.sendsClicksToText
-              ? IgnorePointer(child: content)
-              : content,
+          // Otherwise a screen reader takes all zones for one.
+          child: Semantics(
+            container: true,
+            child: zone.sendsClicksToText
+                ? IgnorePointer(child: content)
+                : content,
+          ),
         ),
       ),
     );

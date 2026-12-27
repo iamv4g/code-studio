@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:ui' show Tristate;
+
 import 'package:donaco/donaco.dart'
     show EditorLayoutInfo, Range, SingleEditOperation;
 import 'package:donaco/view.dart' hide Scrollable;
@@ -77,6 +79,9 @@ void main() {
 
   late TestEditor editor;
 
+  /// Puts another viewport in the place of the one that is shown.
+  late Widget Function(Widget viewport) wrap;
+
   /// The focus of the text, and that of something outside of the editor.
   late FocusNode text;
   late FocusNode outside;
@@ -106,38 +111,38 @@ void main() {
     addTearDown(text.dispose);
     outside = FocusNode(debugLabel: 'outside');
     addTearDown(outside.dispose);
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: .ltr,
-        child: MediaQuery.fromView(
-          view: tester.view,
-          child: FocusScope(
-            child: Stack(
-              alignment: .topLeft,
-              children: [
-                Focus(focusNode: outside, child: const SizedBox()),
-                EditorInput(
-                  editor: TestCommandEditor(editor),
-                  viewModel: editor.viewModel,
-                  commands: TestCommands(editor),
-                  view: editor.view,
-                  clipboard: TestClipboard(),
-                  keyBindings: kTestKeyBindings,
-                  focusNode: text,
-                  child: SizedBox(
-                    width: 400,
-                    height: 240,
-                    child: EditorViewport(
-                      view: editor.view,
-                      configuration: editor.configuration,
-                      zoneBuilder: builder ?? probe,
-                      zoneMarginBuilder: marginBuilder,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    Widget wrapViewport(Widget viewport) => Directionality(
+      textDirection: .ltr,
+      child: MediaQuery.fromView(
+        view: tester.view,
+        child: FocusScope(
+          child: Stack(
+            alignment: .topLeft,
+            children: [
+              Focus(focusNode: outside, child: const SizedBox()),
+              EditorInput(
+                editor: TestCommandEditor(editor),
+                viewModel: editor.viewModel,
+                commands: TestCommands(editor),
+                view: editor.view,
+                clipboard: TestClipboard(),
+                keyBindings: kTestKeyBindings,
+                focusNode: text,
+                child: SizedBox(width: 400, height: 240, child: viewport),
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+    wrap = wrapViewport;
+    await tester.pumpWidget(
+      wrap(
+        EditorViewport(
+          view: editor.view,
+          configuration: editor.configuration,
+          zoneBuilder: builder ?? probe,
+          zoneMarginBuilder: marginBuilder,
         ),
       ),
     );
@@ -223,6 +228,65 @@ void main() {
   void scrollTo(double top) =>
       editor.layout.setScrollPosition(.immediate, scrollTop: top);
   void fold(List<Range> ranges) => editor.viewModel.setHiddenAreas(ranges);
+
+  testWidgets('the zones are painted where they are, and only if one moves', (
+    tester,
+  ) async {
+    await show(tester);
+    var paints = 0;
+    final zones = tester.renderObject(find.byType(ZoneWidgets));
+    debugOnProfilePaint = (it) => paints += it == zones ? 1 : 0;
+    addTearDown(() => debugOnProfilePaint = null);
+
+    /// How far down each zone is in the picture, and how often they were painted.
+    (List<double>, int) painted() {
+      final result = (
+        [
+          for (final element
+              in find
+                  .descendant(
+                    of: find.byType(ZoneWidgets),
+                    matching: find.byType(RepaintBoundary),
+                  )
+                  .evaluate())
+            (element.renderObject!.debugLayer! as OffsetLayer).offset.dy,
+        ],
+        paints,
+      );
+      paints = 0;
+      return result;
+    }
+
+    void expectPainted(List<double> tops, int count) {
+      final (actual, times) = painted();
+      expect(actual, tops);
+      expect(times, count);
+    }
+
+    final [first, second] = add([
+      ViewZone(afterLineNumber: 2, content: 'a'),
+      ViewZone(afterLineNumber: 3, content: 'b'),
+    ]);
+    await tester.pump();
+    expectPainted([48, 96], 1);
+    scrollTo(10);
+    await tester.pump();
+    expectPainted([38, 86], 1);
+    // The text changes, and no zone moves.
+    editor.model.applyEdits(const [
+      SingleEditOperation(range: Range(4, 1, 4, 1), text: 'new'),
+    ]);
+    await tester.pump();
+    expectPainted([38, 86], 0);
+    // One goes, and the others stay.
+    editor.view.zones.changeZones((change) => change.remove(second));
+    await tester.pump();
+    expectPainted([38], 1);
+    editor.view.zones.changeZones((change) => change.remove(first));
+    await tester.pump();
+    expectPainted([], 1);
+    debugOnProfilePaint = null;
+  });
 
   group('a widget that is kept', () {
     testWidgets('has its state while it is out of view, and stands still', (
@@ -373,27 +437,35 @@ void main() {
       tester,
     ) async {
       await showFields(tester);
-      Future<Set<String>> reachable() async {
-        final result = <String>{};
+      Future<List<String>> reachable() async {
+        final result = <String>[];
         outside.requestFocus();
         await tester.pump();
         for (var i = 0; i < 6; i++) {
-          FocusManager.instance.primaryFocus!.nextFocus();
+          final focus = FocusManager.instance;
+          focus.primaryFocus!.nextFocus();
           await tester.pump();
-          result.addAll([
-            for (final MapEntry(:key, :value) in nodes.entries)
-              if (value.hasPrimaryFocus) '$key',
-          ]);
+          if (outside.hasPrimaryFocus) {
+            break;
+          }
+          result.add(
+            [
+                  for (final MapEntry(:key, :value) in nodes.entries)
+                    if (value.hasPrimaryFocus) '$key',
+                  if (text.hasPrimaryFocus) 'text',
+                ].singleOrNull ??
+                'something else',
+          );
         }
         return result;
       }
 
-      expect(await reachable(), {'a', 'b'});
+      expect(await reachable(), ['text', 'a', 'b']);
       outside.requestFocus();
       await tester.pump();
       scrollTo(6000);
       await tester.pump();
-      expect(await reachable(), isEmpty);
+      expect(await reachable(), ['text']);
 
       // Nor after it had the focus there
       scrollTo(0);
@@ -402,7 +474,7 @@ void main() {
       scrollTo(6000);
       await tester.pump();
       expect(nodes['b']!.hasPrimaryFocus, isTrue);
-      expect(await reachable(), isEmpty);
+      expect(await reachable(), ['text']);
       expect(editor.layout.currentScrollTop, 6000);
     });
 
@@ -693,11 +765,22 @@ void main() {
     );
     add([
       ViewZone(afterLineNumber: 1, content: 'near', keepsWidget: true),
+      ViewZone(afterLineNumber: 2, content: 'beside'),
       ViewZone(afterLineNumber: 500, content: 'far', keepsWidget: true),
     ]);
     await tester.pump();
     expect(find.semantics.byLabel('near'), findsOne);
     expect(find.semantics.byLabel('far'), findsNothing);
+    // Nothing of the editor's own is told with it.
+    expect(
+      find.semantics
+          .byLabel('near')
+          .evaluate()
+          .single
+          .flagsCollection
+          .isFocused,
+      Tristate.none,
+    );
     scrollTo(12000);
     await tester.pump();
     expect(find.semantics.byLabel('near'), findsNothing);
@@ -760,6 +843,38 @@ void main() {
         box.hitTest(BoxHitTestResult(), position: place);
     expect(isHit(Offset(left - 1, 60)), isFalse);
     expect(isHit(Offset(left + width + 1, 60)), isFalse);
+  });
+
+  testWidgets('another view in the same place shows its own zones', (
+    tester,
+  ) async {
+    await show(tester);
+    add([ViewZone(afterLineNumber: 1, content: 'old')]);
+    await tester.pump();
+    final other = TestEditor(List.filled(1000, 'x').join('\n'));
+    addTearDown(other.dispose);
+    final zone = ViewZone(afterLineNumber: 2, content: 'new');
+    other.view.zones.changeZones((change) => change.add(zone));
+    await tester.pumpWidget(
+      wrap(
+        EditorViewport(
+          view: other.view,
+          configuration: other.configuration,
+          zoneBuilder: probe,
+        ),
+      ),
+    );
+    expect(at('old'), findsNothing);
+    expect(tester.getTopLeft(at('new')).dy, 48);
+    expect(editor.view.onZonesNeedPlaces, isNull);
+    other.layout.setScrollPosition(.immediate, scrollTop: 10);
+    await tester.pump();
+    expect(tester.getTopLeft(at('new')).dy, 38);
+    // The old one can be shown elsewhere, and then has nothing to do with this one.
+    void elsewhere() {}
+    other.view.onZonesNeedPlaces = elsewhere;
+    await tester.pumpWidget(const SizedBox());
+    expect(other.view.onZonesNeedPlaces, elsewhere);
   });
 
   testWidgets('a view that comes again shows the zones with new widgets', (
