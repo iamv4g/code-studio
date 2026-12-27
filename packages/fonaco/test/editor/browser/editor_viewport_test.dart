@@ -248,11 +248,12 @@ void main() {
         await gesture.panZoomUpdate(center, pan: pan, timeStamp: time);
       }
       int moved() => isMac ? top() : editor.layout.currentScrollLeft;
-      // 144 pixels, of which a notch has 40 or 53. Each movement is rounded up.
+      // 144 pixels, of which a notch has 40 or 53. Each movement is rounded up, on
+      // Linux after it is cut to a whole 120th of a notch.
       expect((
         top(),
         editor.layout.currentScrollLeft,
-      ), isMac ? (180, 0) : (0, 140));
+      ), isMac ? (180, 0) : (0, 138));
 
       await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 129));
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
@@ -268,7 +269,7 @@ void main() {
         moved(),
         isMac
             ? closeTo(180 + 50 / 40 * distance, 1)
-            : closeTo(140 + 50 / 53 * distance, 1),
+            : closeTo(138 + 50 / 53 * distance, 1),
       );
       await tester.pump(const Duration(seconds: 2));
     }, variant: const TargetPlatformVariant({.macOS, .linux}));

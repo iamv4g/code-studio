@@ -65,18 +65,53 @@ void main() {
     test('moves the text on Linux as far as VS Code', () {
       debugDefaultTargetPlatformOverride = .linux;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      // What Flutter tells of the movements that port/notes/view.md lists, and
-      // where the editor of VS Code is after them.
-      for (final (count, units, top) in [(10, 5, 250), (20, 1.5, 160)]) {
-        final wheel = create();
-        for (var i = 0; i < count; i++) {
-          wheel.moveBy(Offset(0, 53 * units / 10));
-        }
-        expect(place(), (0, top));
-        if (count == 10) {
-          editor.dispose();
+      final wheel = create()..turnWheel(const Offset(400, 4000));
+      for (final (units, expected) in [
+        // Where the editor of VS Code is after 20 movements of a finger by so many
+        // units, of which 10 are a notch. port/notes/view.md says how it was
+        // measured.
+        (0.5, 60),
+        (1, 100),
+        (261 / 256, 100),
+        (1.5, 160),
+        (2, 200),
+        (845 / 256, 340),
+        (5, 500),
+        // Computed in the same way: 3, 12.9 and 15 parts of 120 for a movement.
+        (0.25, 40),
+        (275 / 256, 100),
+        (1.25, 140),
+      ]) {
+        for (final direction in const [
+          Offset(0, 1),
+          Offset(0, -1),
+          Offset(1, 0),
+          Offset(-1, 0),
+        ]) {
+          final (left, top) = place();
+          // Flutter tells of the differences of a sum, which is not exact.
+          var sum = Offset.zero;
+          for (var i = 0; i < 20; i++) {
+            final last = sum;
+            sum += direction * (units / 10 * 53);
+            wheel.moveBy(sum - last);
+          }
+          final (newLeft, newTop) = place();
+          expect(
+            Offset(newLeft - left + 0.0, newTop - top + 0.0),
+            direction * expected.toDouble(),
+            reason: '$units',
+          );
         }
       }
+    });
+
+    test('sees that parts of a notch come from a trackpad', () {
+      final wheel = create(EditorOptions(smoothScrolling: true))
+        ..turnWheel(const Offset(0, 20));
+      expect(place(), (0, 25));
+      expect(editor.layout.hasPendingScrollAnimation, isFalse);
+      wheel.stop();
     });
 
     test('goes on on Linux as fast as the fingers were', () {

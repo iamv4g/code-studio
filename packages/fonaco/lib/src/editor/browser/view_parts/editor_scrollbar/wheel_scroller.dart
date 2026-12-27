@@ -92,19 +92,28 @@ class WheelScroller(
     bool isFast = false,
   }) {
     stop();
-    _moveBy(pixels, turnsSideways: turnsSideways, isFast: isFast);
+    final notches = pixels / pixelsPerTrackpadNotch;
+    _moveBy(
+      defaultTargetPlatform == .linux ? _toWholeParts(notches) : notches,
+      turnsSideways: turnsSideways,
+      isFast: isFast,
+    );
+  }
+
+  /// Chromium tells a page of whole 120ths of a notch, and cuts off the rest.
+  static Offset _toWholeParts(Offset notches) {
+    // The pixels of Flutter are differences, which can be a little too small.
+    double cut(double value) =>
+        (value * 120 + value.sign * 1e-6).truncateToDouble() / 120;
+    return Offset(cut(notches.dx), cut(notches.dy));
   }
 
   void _moveBy(
-    Offset pixels, {
+    Offset notches, {
     required bool turnsSideways,
     required bool isFast,
   }) {
-    if (_targetOf(
-          pixels / pixelsPerTrackpadNotch,
-          turnsSideways: turnsSideways,
-          isFast: isFast,
-        )
+    if (_targetOf(notches, turnsSideways: turnsSideways, isFast: isFast)
         case (:final scrollLeft, :final scrollTop)?) {
       _scrollable.setScrollPositionNow(
         scrollLeft: scrollLeft,
@@ -163,7 +172,8 @@ class WheelScroller(
     final seconds = (_now() - momentum.start) / 1000;
     final distance = momentum.simulation.x(seconds);
     _moveBy(
-      momentum.direction * (distance - momentum.distance),
+      momentum.direction *
+          ((distance - momentum.distance) / pixelsPerTrackpadNotch),
       turnsSideways: momentum.turnsSideways,
       isFast: momentum.isFast,
     );
