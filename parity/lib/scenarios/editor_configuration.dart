@@ -327,6 +327,7 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'stopRenderingLineAfter': () => _oneOf(rng, [-1, -2, 0, 500]),
     'mouseWheelScrollSensitivity': () => _oneOf(rng, [0, -1, 0.5, '2x']),
     'fastScrollSensitivity': () => _oneOf(rng, [0, -1, 0.5, '2x']),
+    'mouseWheelZoom': boolean,
     'scrollPredominantAxis': boolean,
     'inertialScroll': boolean,
     'scrollbar': () => parts({

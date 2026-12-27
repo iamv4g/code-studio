@@ -15,6 +15,7 @@ export 'src/base/common/strings.dart'
 export 'src/editor/browser/controller/edit_context/edit_context.dart';
 export 'src/editor/browser/controller/mouse_handler.dart';
 export 'src/editor/browser/controller/mouse_target.dart';
+export 'src/editor/browser/controller/wheel_zoom.dart';
 export 'src/editor/browser/editor_extensions.dart';
 export 'src/editor/browser/key_binding.dart';
 export 'src/editor/browser/view/view_controller.dart';
