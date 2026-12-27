@@ -1499,15 +1499,21 @@ void main() {
       expect(reused(line([0, 1]), line([0, 2])), [0]);
     });
 
-    test('but not where a full-width character was a narrow one', () {
-      final text = textOf();
-      final wide = inputOf(text.replaceRange(1000, 1001, '中'));
-      final narrow = inputOf(text.replaceRange(1000, 1001, 'x'));
-      final other = typeset(narrow).texts
-          .indexWhere((texts) => texts.join().contains('x'));
-      expect(other, greaterThan(0));
-      expect(reused(wide, narrow), isNot(contains(other)));
-      expect(reused(narrow, wide), isNot(contains(other)));
+    test('but not where the room of a decoration comes or goes', () {
+      // Each piece has 200 characters and ends with a space.
+      final text = 'Việt ' * 160;
+      final plain = inputOf(text);
+      for (final column in [401, 411]) {
+        final input = inputOf(
+          text,
+          decorations: [LineDecoration(column, column, 'before', .before)],
+        );
+        for (final (old, line) in [(plain, input), (input, plain)]) {
+          final known = reused(old, line);
+          expect(known, containsAll([0, 1]), reason: '$column');
+          expect(known, isNot(contains(2)), reason: '$column');
+        }
+      }
     });
 
     test('and then knows that of the whole line', () {
