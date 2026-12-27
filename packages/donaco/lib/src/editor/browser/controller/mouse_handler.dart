@@ -159,6 +159,46 @@ class MouseHandler(
     }
   }
 
+  /// A finger taps on the screen, for the [count]th time at this place. Returns
+  /// whether that was on the text, which then gets the focus.
+  bool onTap(MouseInput input, {required int count}) {
+    if (isActive) {
+      // The mouse selects already.
+      return false;
+    }
+    final target = _getTargetAt(input.x, input.y);
+    if (target
+        case TextTarget(:final position) ||
+            EmptyTarget(:final position) ||
+            ViewZoneTarget(:final position, isInMargin: false)) {
+      _controller.dispatchMouse(
+        MouseDispatchData(
+          position: position,
+          mouseColumn: position.column,
+          reveals: true,
+          inSelectionMode: false,
+          // More taps still select the word.
+          mouseDownCount: math.min(count, 2),
+          onInjectedText: target is TextTarget && target.injectedText != null,
+        ),
+      );
+      return true;
+    }
+    // On the margin it does what the mouse does.
+    final wasOver = _isOver;
+    final click = MouseInput(x: input.x, y: input.y, button: .left);
+    final isForText = onMouseDown(click);
+    onMouseUp(click);
+    if (!wasOver) {
+      onMouseLeave(click);
+    }
+    return isForText;
+  }
+
+  /// A finger has been held on the screen for a while.
+  void onLongPress(MouseInput input) =>
+      events.tellContextMenu(input, () => _findForUser(input));
+
   bool _startAt(MouseInput input, MouseTarget target) {
     final button = input.button;
     if (button == null) {

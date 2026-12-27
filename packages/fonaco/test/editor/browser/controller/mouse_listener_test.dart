@@ -712,14 +712,82 @@ void main() {
     expect(rebuilt.whereType<MouseListener>(), isEmpty);
   });
 
-  testWidgets('leaves the text to a finger', (tester) async {
+  testWidgets('selects with a pen, as with the mouse', (tester) async {
+    await showLong(tester);
+    final pen = await tester.startGesture(at(tester, 1, 3), kind: .stylus);
+    await pen.moveTo(at(tester, 2, 4));
+    await pen.up();
+    expect(selection(), const Selection(1, 3, 2, 4));
+    expect(editor.layout.currentScrollTop, 0);
+    final places = <Position?>[];
+    editor.view.mouse!.events.onContextMenu.listen(
+      (event) => places.add(event.target.position),
+    );
+    await tester.tapAt(
+      at(tester, 3, 2),
+      kind: .stylus,
+      buttons: kStylusContact | kPrimaryStylusButton,
+    );
+    expect(places, const [Position(3, 2)]);
+    expect(selection(), const Selection(1, 3, 2, 4));
+  });
+
+  testWidgets('keeps the clicks of any pen from what is around', (
+    tester,
+  ) async {
     await show(tester, 'one two');
     var clicks = 0;
     await showView(tester, editor, onTap: () => clicks++);
+    for (final (column, kind) in [
+      (3, PointerDeviceKind.stylus),
+      (5, PointerDeviceKind.invertedStylus),
+    ]) {
+      await tester.tapAt(at(tester, 1, column), kind: kind);
+      expect(selection(), Selection(1, column, 1, column));
+      editor.now += 1000;
+    }
+    expect(clicks, 0);
+  });
+
+  testWidgets('tells that a pen has left when Flutter does not', (
+    tester,
+  ) async {
+    await show(tester, 'one two');
+    var count = 0;
+    editor.view.mouse!.events.onLeave.listen((_) => count++);
+    await tester.tapAt(at(tester, 1, 3), kind: .invertedStylus);
+    expect(count, 1);
+    final pen = await tester.startGesture(
+      at(tester, 1, 3),
+      kind: .invertedStylus,
+    );
+    await pen.cancel();
+    expect(count, 2);
+  });
+
+  testWidgets('knows that a pen above the screen presses nothing', (
+    tester,
+  ) async {
+    await show(tester, 'one two');
+    final buttons = <MouseButton?>[];
+    editor.view.mouse!.events.onMove.listen(
+      (event) => buttons.add(event.input.button),
+    );
+    await tester.sendEventToBinding(
+      PointerHoverEvent(kind: .stylus, position: at(tester, 1, 3)),
+    );
+    expect(buttons, [null]);
+  });
+
+  testWidgets('does not select with a finger', (tester) async {
+    await showLong(tester);
     final before = selection();
-    await tester.tapAt(at(tester, 1, 3));
+    final finger = await tester.startGesture(at(tester, 1, 3));
+    await finger.moveTo(at(tester, 1, 9));
+    expect(editor.view.mouse!.isActive, isFalse);
     expect(selection(), before);
-    expect(clicks, 1);
+    await finger.up();
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('leaves the right button to what is around it', (tester) async {
