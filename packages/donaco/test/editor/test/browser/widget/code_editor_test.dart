@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
@@ -563,6 +564,7 @@ void main() {
       }
       expect(placeholder.getValue(), '');
       expect(calls, isEmpty);
+      expect(textToCopy(editor.viewModel), isNull);
       // It is no setting of the user.
       expect(attempts, 0);
       expect(editor.getOption(.readOnly), isFalse);

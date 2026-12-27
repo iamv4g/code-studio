@@ -43,6 +43,7 @@ void main() {
   setUpAll(loadTestFont);
 
   late TestThemeService themes;
+  late TestClipboard clipboard;
   late EditorServices services;
 
   setUp(() {
@@ -53,6 +54,7 @@ void main() {
         DefaultColorTheme(colorRegistry, .dark),
       ),
       scheduleAtNextAnimationFrame: scheduleAtNextFrame,
+      clipboard: clipboard = TestClipboard(),
     );
     addTearDown(() {
       services.dispose();
@@ -176,14 +178,21 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('it takes the focus only if it is told to', (tester) async {
+    final editor = create('one');
+    await show(tester, [CodeEditorView(editor: editor)]);
+    expect(editor.hasWidgetFocus, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, [CodeEditorView(editor: editor, autofocus: true)]);
+    expect(editor.hasTextFocus, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('between two texts neither a key nor the mouse does harm', (
     tester,
   ) async {
     final editor = create('one two');
-    final clipboard = TestClipboard();
-    await show(tester, [
-      CodeEditorView(editor: editor, clipboard: clipboard, autofocus: true),
-    ]);
+    await show(tester, [CodeEditorView(editor: editor, autofocus: true)]);
     final place = placeOf(tester, editor, const Position(1, 5));
     final mouse = await tester.createGesture(kind: .mouse);
     await mouse.addPointer(location: place);
@@ -401,15 +410,8 @@ void main() {
   );
 
   testWidgets('without an open text nothing is copied', (tester) async {
-    final clipboard = TestClipboard();
-    await clipboard.write('kept', const ClipboardMetadata());
-    await show(tester, [
-      CodeEditorView(
-        editor: create(null),
-        clipboard: clipboard,
-        autofocus: true,
-      ),
-    ]);
+    clipboard.content = const ClipboardContent(text: 'kept');
+    await show(tester, [CodeEditorView(editor: create(null), autofocus: true)]);
     for (final key in ['KeyC', 'KeyX']) {
       await pressKey(tester, key, ['ctrlCmd']);
       expect(clipboard.content.text, 'kept');

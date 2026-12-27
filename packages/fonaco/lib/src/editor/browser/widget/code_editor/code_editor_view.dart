@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/view.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -38,9 +37,6 @@ class const CodeEditorView({
 
   /// What is shown beside a zone, in the margin.
   final ZoneWidgetBuilder? zoneMarginBuilder,
-
-  /// Where it copies to and pastes from, or null for that of the system.
-  final IEditorClipboard? clipboard,
 
   /// Gets each key of the text before the editor, which only sees those that it
   /// ignores.
@@ -187,7 +183,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
       commands: _editor,
       view: view,
       keyBindings: _editor.services.keyBindings,
-      clipboard: widget.clipboard,
+      clipboard: _editor.services.clipboard,
       onKeyEvent: widget.onKeyEvent,
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,

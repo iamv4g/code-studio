@@ -21,6 +21,8 @@ export 'src/editor/browser/config/char_width_reader.dart';
 export 'src/editor/browser/config/editor_configuration.dart';
 export 'src/editor/browser/config/font_measurements.dart';
 export 'src/editor/browser/config/tab_focus.dart';
+export 'src/editor/browser/controller/edit_context/clipboard_utils.dart'
+    show ClipboardContent, ClipboardFile, ClipboardMetadata, IEditorClipboard;
 export 'src/editor/browser/editor_extensions.dart';
 export 'src/editor/browser/key_binding.dart'
     show KeyBinding, KeyBindingWeight, KeyCode, KeyPress;
