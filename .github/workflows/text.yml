@@ -1,0 +1,39 @@
+name: Text
+
+# The title and the text of a pull request, alone: an edit of them changes no
+# code, so that it need not begin a round of ci.yml.
+#
+# `edited` also comes when a pull request gets another base. Its round has tried
+# the change on the old one, so that this job fails until the next push.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: text-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # `main` requires this check.
+  text:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: The text is right and the base was tried
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: dart run tools/check_pull_request.dart "$GITHUB_REPOSITORY" "$NUMBER"
