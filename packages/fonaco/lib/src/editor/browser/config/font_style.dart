@@ -12,6 +12,8 @@ extension FontStyleOf on BareFontInfo {
     bool isBold = false,
     bool isItalic = false,
     TextDecoration? decoration,
+    Color? decorationColor,
+    double? decorationThickness,
     bool hasLetterSpacing = true,
     bool hasTabularDigits = false,
   }) {
@@ -26,6 +28,8 @@ extension FontStyleOf on BareFontInfo {
       fontStyle: isItalic ? .italic : .normal,
       letterSpacing: hasLetterSpacing ? letterSpacing : 0,
       decoration: decoration,
+      decorationColor: decorationColor,
+      decorationThickness: decorationThickness,
       fontFeatures: [
         if (hasTabularDigits) const .tabularFigures(),
         ..._features,

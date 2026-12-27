@@ -39,14 +39,66 @@ The letters come through the text input of the system, and with them what an inp
 
   Known from its sources, not tried on Linux.
 - **A replacement away from the cursor leaves what is between,** as in upstream, and the cursor goes where the system has it. Upstream counts from the end of what it replaces.
-- **No help with writing:** no corrections, no suggestions, no other quotes or dashes, as in upstream.
+- **No help with writing:** no corrections, no suggestions, no other quotes or dashes, as in upstream. macOS makes a full stop of two spaces behind a word, unless the user has turned that off, and Flutter has no option against it. Here it stays two spaces, as two spaces in code are often meant to line something up. A full stop with a space that is dictated in the place of the space right before the cursor looks the same, and becomes a space too. The space is typed then, and the system gets the text as it is. What the editor of VS Code does then was not tried.
+- **Telex of macOS composes nothing.** A letter that changes the word replaces the word before the cursor, or what was typed of it since the cursor came there or Backspace was pressed. This is known from a recording of what Flutter's engine tells, and the tests type the words of that recording. Such a replacement is typing for the editor: nothing goes back to the system, undo takes the whole word, and each cursor gets it.
 - **Enter is a text,** `\n`, on all systems. The action that comes with it is not used.
 - **Two halves of a character that come one after the other** are joined by upstream, for a browser that sends them so. The engines of Flutter send them together.
 
+## Composition (`edit_context.dart`, `system_text_input.dart`)
+
+An input method shows a text while it is still open what it will be: Latin letters that become Chinese characters, a syllable of Korean, or an accent that waits for its letter. It is in the model from the first letter, as in upstream.
+
+- **Nothing goes to the system meanwhile.** A new state would end the input method, or give it a text that it did not make. Its changes count from the cursor, so that the text around it can change: a program, or the same letters at the other cursors. Upstream counts from the begin of the line, and with a second cursor in front of the first one in that line it changes letters that nobody has touched.
+- **What is composed is marked in the model.** The mark moves with the text, and it shows whether the text is still there. When it is another one, or the cursor goes away from it, by a click or a command of a program, the composition ends and what is there stays. Upstream goes on, and the next letter comes to where the cursor is then.
+- **To end it takes a new connection to the system.** The engines for macOS and Windows stop the input method when the client goes. The one for Linux only stops it when the input is hidden, and Flutter hides it only if there is no connection for a moment.
+- **While it goes on, each key is for the input method,** as in upstream, also one with Ctrl. On Windows Flutter only hears of keys that the input method did not want, so that they are run as usual.
+- **On macOS a key with Cmd runs its command at once,** and what is composed stays if the command ends it. The applications of macOS get such a key before the input method does. One for Chinese or Japanese keeps a phrase open until the user chooses, and undo or paste would do nothing until then. What the editor of VS Code does then was not tried. To try it with a real input method: type `nihao` in Pinyin and, before choosing, press Cmd+Z, Cmd+V or Cmd+Right. Each has to do at once what it does otherwise, and the next letter begins a new text. The Telex of macOS composes nothing, so that the rule does not matter for it.
+- **A key that the input method does not want runs its command after all.** In a browser it comes back by itself. The engine for macOS names a command of macOS for it, and the editor takes its own one for the key. The engine for Linux says nothing, so that only the keys that move the cursor are known: when one of them ends the composition, it was not for the list of the input method. Others, such as Ctrl+Z, do nothing then on Linux, and have to be pressed again.
+- **An underline shows the text, a thick one the part that is chosen.** Upstream has a border at the bottom, and a frame in the themes with high contrast. The lines have the color of `editor.compositionBorder`.
+- **When it ends, the system hears of it only after all that belongs to the key.** A letter in Korean ends one syllable and begins the next one, in two messages. A new state in between, for a second cursor in the line or a bracket that is closed, would end that one too. So the editor waits for the next turn, and so does a key on Linux that has ended the composition: with some input methods the text comes last.
+- **The engine for Linux tells the cursor once more when a composition ends,** as it was before the key. Outside of a composition a move of the cursor from this engine does nothing, unless it is a letter that is typed over the same letter, or all of the text is deleted.
+- **The list of the input method stands at the begin of the composed text,** or of its last line when it is wrapped, so that it does not move with each letter. Its place is told after a picture, and only when it is another one. The engine for Linux adds the width of the text to it, and so gets none.
+- **What the engines leave out is put back.** While a part of the text is chosen, the engine for macOS names only that part, though all of it is new. Those for Windows and Linux do not tell that the first letter takes the place of a selection.
+- **A text over a selection has the cursor behind it,** also when the input method has it elsewhere, as in upstream.
+- **The recordings of upstream** in `textAreaInput.test.ts` are tests of `EditContext`, all 19. They were made in browsers, for the hidden text area, which is not ported. What the input methods do is the same. The events of the browser between that have no counterpart.
+
+All about the engines is known from their sources. On macOS the dead key for an accent, Option+E, was recorded and does what they say. It was not tried with input methods on Windows and Linux.
+
+### A second cursor in front of the first one
+
+Upstream tells the input method the line once, before it begins, and takes the places in its answers as places in that line. The first letter is typed at both cursors. When the other cursor stands in front of the first one in its line, all behind it has moved by one letter then, and upstream replaces the characters beside the composed text. It goes on so with each letter.
+
+To try it: write `one two`, click at the end of the line, add a cursor at its begin with Alt, and compose `tiên`. The Telex of macOS does not compose; here the tests show that its words come out right at such cursors, and upstream was not tried with it. After each composed text the line is
+
+| Composed | Upstream | Here |
+|---|---|---|
+| `t` | `tone twot` | `tone twot` |
+| `ti` | `tiione twtii` | `tione twoti` |
+| `tie` | `tieetione tieeti` | `tieone twotie` |
+| `tiê` | `tiêtieetiotiêtieeti` | `tiêone twotiê` |
+| `tiên` | `tiêtieetiênntiêtieet` | `tiênone twotiên` |
+
+With the cursors added the other way round, the first one at the begin, both have the right column. The left one is what the editor of VS Code did in Chrome, with the texts sent over its interface for tools. It was not tried in VS Code itself, nor with a real input method.
+
+## Copy, cut and paste (`clipboard_utils.dart`, `system_clipboard.dart`)
+
+Ctrl or Cmd with C, X and V, and Ctrl+Insert, Shift+Delete and Shift+Insert but on macOS. In a page the browser does it and tells the editor; here the editor hears of the key itself. A command that has one of these keys comes first.
+
+- **The clipboard of the system has only the text.** Flutter gives no more. What VS Code writes beside it, that it is a whole line, a block or the texts of several cursors, `PlainTextClipboard` keeps for the last text that was copied, and it counts as long as the clipboard has the same text. Upstream does that too where a browser takes no format of its own. So all editors of the application know it, and VS Code beside it does not.
+- **An application can give an editor another clipboard.** `EditorInput` takes an `IEditorClipboard`, which can write `ClipboardMetadata.toJson` under the name that VS Code uses, and read files.
+- **Colors are not copied.** The text with its colors as HTML waits for `getRichTextToCopy` of the view model, and a clipboard that takes it.
+- **Nothing to copy leaves the clipboard as it is,** when all selections are empty and `emptySelectionClipboard` is off. In a page the browser empties the clipboard then. The command of VS Code leaves it too, and already when the first selection is empty; here the others are copied and cut then, as in a page. A cut of nothing ends the step for undo, also as in a page.
+- **A cut deletes at once,** and does not wait for the clipboard, so that the next key finds it done.
+- **A paste waits for the clipboard.** A page has the text at once, Flutter asks the system for it. A letter that is typed before the answer comes stands in front of what is pasted. On Linux another program may have to give the text. How long that takes was not measured. To let all later input wait for the text was tried and given up: the system goes on while the editor waits, and each kind of input needs a rule of its own for that. A command inside of a composed word lost a letter or brought a cut word back, a key whose command did not apply was swallowed, and so were letters when the application built the editor anew. A letter in the wrong place is less bad than one that is gone.
+- **What is pasted goes to the editor that had the key,** if it still shows the same text when the clipboard answers.
+- **The language of a copied text is not told yet.** Upstream knows it from the text with its colors, for a single selection. What VS Code has written of it is read by a clipboard of the application that takes its format; the one of the system has only text.
+- **There is no `id` of a copied text.** Upstream only writes it into its log.
+- **The events before copy, cut and paste** (`onWillCopy`, `onWillCut` and `onWillPaste`), with which a contribution takes over, come with the first one that uses them, `contrib/clipboard` or `contrib/dropOrPasteInto`.
+
 ## The comparison with VS Code
 
-`parity/bin/view.dart` has inputs with keys, `parity/lib/key_inputs.dart`. The browser presses them as a keyboard does, over its interface for tools; the test of `fonaco` sends the same ones as Flutter's engine does. Texts are typed in between, a letter with its key and others as an input method gives them. After each step the text, the selections and all that is compared for the view have to be the same. A picture is drawn after each key.
+`parity/bin/view.dart` has inputs with keys, `parity/lib/key_inputs.dart`. The browser presses them as a keyboard does, over its interface for tools; the test of `fonaco` sends the same ones as Flutter's engine does. Texts are typed in between, a letter with its key and others as an input method gives them. Words are composed, and compared before their end too, with the cursor behind the text, in it, or with a part of it chosen. When another cursor is in front of the first one in its line, all is left out from there on, because upstream does it wrong, and the number of these steps is told. After each step the text, the selections and all that is compared for the view have to be the same. A picture is drawn after each key.
 
 Faults that were put in on purpose, with the inputs that noticed them, of 92 with 30 that have keys: Shift is lost 30, Alt is lost 24, Cmd and Ctrl are swapped 29, Page Up is taken for Page Down 12, Escape is not known 9, letters are moved by one 27.
 
-Left out is Shift with Delete, which cuts. The machine that compares decides on the system: CI has the keys of Linux, a Mac those of macOS. Those of Windows, AltGr and the number pad are only in the tests of `key_press.dart`.
+Left out is Shift with Delete, which cuts as Ctrl+X does. Copy, cut and paste are events that the page sends to itself, with data of its own: the clipboard of the machine is not touched. After each step what is copied has to be the same, and whether it is a line, a block or the texts of several cursors. A text from another program can be the one that was copied last, which both then take for their own. The machine that compares decides on the system: CI has the keys of Linux, a Mac those of macOS. Those of Windows, AltGr and the number pad are only in the tests of `key_press.dart`.

@@ -5,7 +5,9 @@ import 'package:donaco/view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../view.dart';
 import 'key_press.dart';
+import 'system_clipboard.dart';
 import 'system_text_input.dart';
 
 /// Gives the keyboard and the text input of the system to an editor while it has
@@ -20,8 +22,15 @@ class const EditorInput({
   /// application keeps the one that it has.
   required final ICommandDelegate commands,
 
+  /// What shows the editor in [child], so that the list of an input method opens
+  /// beside the text. Null if there is none.
+  required final EditorView? view,
+
   /// The keys of the commands; see [findKeyBinding].
   required final List<KeyBinding> keyBindings,
+
+  /// Where it copies to and pastes from, or null for [systemClipboard].
+  final IEditorClipboard? clipboard,
 
   /// Gets each key before the editor, which only sees those that it ignores.
   final FocusOnKeyEventCallback? onKeyEvent,
@@ -91,7 +100,8 @@ class _EditorInputState extends State<EditorInput> {
     super.didUpdateWidget(oldWidget);
     if (_hasFocus &&
         (oldWidget.viewModel != widget.viewModel ||
-            oldWidget.commands != widget.commands)) {
+            oldWidget.commands != widget.commands ||
+            oldWidget.view != widget.view)) {
       _tellLater(oldWidget.viewModel, hasFocus: false);
       _tellLater(widget.viewModel, hasFocus: true);
       _closeTextInput();
@@ -139,6 +149,7 @@ class _EditorInputState extends State<EditorInput> {
   void _openTextInput() => _textInput = SystemTextInput(
     widget.viewModel,
     widget.commands,
+    view: widget.view,
     viewId: View.of(context).viewId,
     onClosed: _node.unfocus,
   );
@@ -177,7 +188,34 @@ class _EditorInputState extends State<EditorInput> {
     if (event is KeyUpEvent) {
       return .ignored;
     }
-    switch (meaningOf(event, HardwareKeyboard.instance, isComposing: false)) {
+    final textInput = _textInput?..forgetKey();
+    // On Windows an input method has had the key already, and did not want it. On
+    // macOS a key with Cmd is for the application first.
+    final isForInputMethod =
+        textInput != null &&
+        textInput.isComposing &&
+        switch (operatingSystem) {
+          .windows => false,
+          .macintosh => !HardwareKeyboard.instance.isMetaPressed,
+          .linux => true,
+        };
+    if (isForInputMethod) {
+      final meaning = meaningOf(
+        event,
+        HardwareKeyboard.instance,
+        isComposing: false,
+      );
+      if (meaning case CommandKey(:final press)) {
+        if (_findBinding(press) case final binding?) {
+          textInput.leaveKey(press.key, () => _run(binding));
+        }
+      }
+    }
+    switch (meaningOf(
+      event,
+      HardwareKeyboard.instance,
+      isComposing: isForInputMethod,
+    )) {
       case OtherKey():
         // The application may know it.
         return .ignored;
@@ -186,19 +224,47 @@ class _EditorInputState extends State<EditorInput> {
         // would press a button or scroll.
         return .skipRemainingHandlers;
       case CommandKey(:final press, :final typesText):
-        final binding = findKeyBinding(
-          widget.keyBindings,
-          press,
-          widget.editor,
-          hasScreenReader:
-              widget.viewModel.getEditorOption(.accessibilitySupport) ==
-              .enabled,
-        );
-        if (binding == null) {
-          return typesText ? .skipRemainingHandlers : .ignored;
+        if (_findBinding(press) case final binding?) {
+          _run(binding);
+          return .handled;
         }
-        _run(binding);
-        return .handled;
+        if (ClipboardAction.of(press) case final action?) {
+          _useClipboard(action).then<void>((_) {}, onError: onUnexpectedError);
+          return .handled;
+        }
+        return typesText ? .skipRemainingHandlers : .ignored;
+    }
+  }
+
+  KeyBinding? _findBinding(KeyPress press) => findKeyBinding(
+    widget.keyBindings,
+    press,
+    widget.editor,
+    hasScreenReader:
+        widget.viewModel.getEditorOption(.accessibilitySupport) == .enabled,
+  );
+
+  Future<void> _useClipboard(ClipboardAction action) async {
+    final EditorInput(:viewModel, :commands) = widget;
+    final clipboard = widget.clipboard ?? systemClipboard;
+    switch (action) {
+      case .copy || .cut:
+        final copied = textToCopy(viewModel);
+        // Nothing to copy leaves what is in the clipboard.
+        final written = copied == null
+            ? null
+            : clipboard.write(copied.text, copied.metadata);
+        // Not after the clipboard has it, so that the next key finds it done.
+        // Without a text it still ends the step for undo.
+        if (action == .cut) {
+          commands.cut();
+        }
+        await written;
+      case .paste:
+        final content = await clipboard.read();
+        if (mounted && widget.viewModel == viewModel && !viewModel.isDisposed) {
+          pasteContent(content, viewModel, widget.commands);
+        }
     }
   }
 

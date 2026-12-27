@@ -59,7 +59,15 @@ const inputOf = send => async (method, params) => {
 };
 
 /** Presses a key of `key_inputs.dart` in the browser. */
-async function pressKey(send, { code, modifiers = [], text }) {
+async function pressKey(send, { code, modifiers = [], text, compose, selected, commit }) {
+	if (compose !== undefined) {
+		await send('Input.imeSetComposition', { text: compose, selectionStart: selected[0], selectionEnd: selected[1] });
+		return;
+	}
+	if (commit !== undefined) {
+		await send('Input.insertText', { text: commit });
+		return;
+	}
 	if (text !== undefined) {
 		return typeText(send, text);
 	}

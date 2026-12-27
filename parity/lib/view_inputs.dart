@@ -103,6 +103,8 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
     'renderLineHighlight': _oneOf(rng, const ['none', 'gutter', 'line', 'all']),
   if (rng.below(4) == 0) 'renderLineHighlightOnlyWhenFocus': rng.below(2) == 0,
   if (rng.below(4) == 0) 'disableMonospaceOptimizations': rng.below(2) == 0,
+  if (rng.below(6) == 0)
+    'mouseStyle': _oneOf(rng, const ['text', 'default', 'copy']),
 };
 
 /// Colors that nothing shines through, each far from the others.

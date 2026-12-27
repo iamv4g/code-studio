@@ -4,13 +4,33 @@ library;
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
+
+/// Counts how often somebody asks where [child] is in the window.
+class const _CountPlace({required super.child})
+    extends SingleChildRenderObjectWidget {
+  @override
+  _CountedPlace createRenderObject(BuildContext context) => _CountedPlace();
+}
+
+class _CountedPlace extends RenderProxyBox {
+  int count = 0;
+
+  @override
+  void applyPaintTransform(RenderObject child, Matrix4 transform) {
+    count++;
+    super.applyPaintTransform(child, transform);
+  }
+}
 
 void main() {
   setUpAll(loadTestFont);
@@ -60,6 +80,95 @@ void main() {
     expect(editor.viewModel.selections, const [Selection(1, 7, 1, 7)]);
     // The system knows all that already.
     expect(system.calls, isEmpty);
+  });
+
+  // The Telex of macOS replaces the word before the cursor and composes nothing.
+  Future<void> typeDuong(TestSystem system, int start) async {
+    for (final letter in ['d', 'đ', 'u', 'o', 'đươ', 'n', 'g', 'đường']) {
+      final TextSelection(baseOffset: cursor) = system.value.selection;
+      await system.type(
+        letter,
+        range: letter.startsWith('đ')
+            ? TextRange(start: start, end: cursor)
+            : null,
+      );
+    }
+  }
+
+  testInput('keys and a click right behind a word of Telex', 'Mot hai ba ', (
+    tester,
+    editor,
+    system,
+  ) async {
+    final previous = operatingSystem;
+    addTearDown(() => operatingSystem = previous);
+    operatingSystem = .macintosh;
+    final mouse = ViewController(TestCommandEditor(editor));
+    mouse.moveTo(const Position(1, 12));
+    await tester.idle();
+    system.calls.clear();
+    await typeDuong(system, 11);
+    expect(editor.model.getValue(), 'Mot hai ba đường');
+    expect(system.calls, isEmpty);
+
+    await pressKey(tester, 'ArrowLeft');
+    await system.type('x');
+    expect(editor.model.getValue(), 'Mot hai ba đườnxg');
+    await pressKey(tester, 'Backspace');
+    await pressKey(tester, 'End');
+    await system.type('\n');
+    await typeDuong(system, system.value.selection.baseOffset);
+    expect(editor.model.getValue(), 'Mot hai ba đường\nđường');
+
+    mouse.moveTo(const Position(1, 4));
+    await tester.idle();
+    await typeDuong(system, 3);
+    expect(editor.model.getValue(), 'Motđường hai ba đường\nđường');
+    await pressKey(tester, 'KeyZ', ['ctrlCmd']);
+    expect(editor.model.getValue(), 'Mot hai ba đường\nđường');
+  });
+
+  for (final (name, change) in [
+    (
+      'typed letter',
+      (TestEditor editor, TestSystem system) => system.type('x'),
+    ),
+    (
+      'change by a program',
+      (TestEditor editor, TestSystem system) async => editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), 'x'),
+      ]),
+    ),
+  ]) {
+    testWidgets('a text can be disposed of right after a $name', (
+      tester,
+    ) async {
+      final editor = TestEditor('one');
+      final system = TestSystem(tester);
+      await showInput(tester, editor);
+      await tester.idle();
+      final done = change(editor, system);
+      editor.dispose();
+      await done;
+      await tester.idle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testInput('two spaces of macOS are no full stop', 'x', (
+    tester,
+    editor,
+    system,
+  ) async {
+    final previous = operatingSystem;
+    addTearDown(() => operatingSystem = previous);
+    operatingSystem = .macintosh;
+    await pressKey(tester, 'End');
+    await system.type(' ');
+    await system.type('. ', range: const TextRange(start: 1, end: 2));
+    expect(editor.model.getValue(), 'x  ');
+    expect(system.value.text, 'x  ');
+    expect(system.value.selection.baseOffset, 3);
   });
 
   testInput('Enter and a replacement change the text', 'cafe x', (
@@ -117,16 +226,13 @@ void main() {
     editor,
     system,
   ) async {
+    final previous = operatingSystem;
+    operatingSystem = .macintosh;
+    addTearDown(() => operatingSystem = previous);
     await system.type('', range: const TextRange(start: 0, end: 2));
     expect(editor.model.getValue(), 'cdef');
     await system.send([
-      {
-        ...system.change(''),
-        'deltaStart': -1,
-        'deltaEnd': -1,
-        'selectionBase': 2,
-        'selectionExtent': 2,
-      },
+      {...system.unchanged(), 'selectionBase': 2, 'selectionExtent': 2},
     ]);
     expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
   });
@@ -327,4 +433,588 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
+
+  group('composition', () {
+    void testOn(
+      OperatingSystem os,
+      String name,
+      String text,
+      Future<void> Function(
+        WidgetTester tester,
+        TestEditor editor,
+        TestSystem system,
+      )
+      body,
+    ) => testInput('$name (${os.name})', text, (tester, editor, system) async {
+      final previous = operatingSystem;
+      operatingSystem = os;
+      addTearDown(() => operatingSystem = previous);
+      await body(tester, editor, system);
+    });
+
+    testInput('shows the text and tells the system nothing', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      system.calls.clear();
+      for (final text in ['t', 'ti', 'tí']) {
+        await system.compose(text);
+        expect(editor.model.getValue(), '${text}one');
+      }
+      await system.commit();
+      await system.type(' ');
+      expect(editor.model.getValue(), 'tí one');
+      expect(system.calls, isEmpty);
+    });
+
+    for (final os in <OperatingSystem>[.macintosh, .linux]) {
+      testOn(os, 'every key is for the input method', 'one', (
+        tester,
+        editor,
+        system,
+      ) async {
+        // A key with Cmd is for the editor on macOS.
+        final modifiers = ['winCtrl', if (os == .linux) 'ctrlCmd'];
+        await system.compose('ti');
+        for (final code in ['Backspace', 'ArrowLeft', 'Tab', 'KeyA']) {
+          expect(await pressKey(tester, code), isFalse);
+          for (final modifier in modifiers) {
+            expect(await pressKey(tester, code, [modifier]), isFalse);
+          }
+        }
+        expect(editor.model.getValue(), 'tione');
+        expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
+        await system.commit();
+        await pressKey(tester, 'Backspace');
+        expect(editor.model.getValue(), 'tone');
+      });
+    }
+
+    testOn(.macintosh, 'a key with Cmd is for the editor', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      expect(await pressKey(tester, 'ArrowRight', ['ctrlCmd']), isTrue);
+      await tester.idle();
+      expect(editor.viewModel.selections, const [Selection(1, 6, 1, 6)]);
+      expect(system.value.composing, TextRange.empty);
+      expect(system.calls, contains('TextInput.clearClient'));
+      await system.compose('x');
+      expect(editor.model.getValue(), 'tionex');
+      expect(await pressKey(tester, 'KeyZ', ['ctrlCmd']), isTrue);
+      await tester.idle();
+      expect(editor.model.getValue(), 'tione');
+      expect(system.value.composing, TextRange.empty);
+      // One without a command is for the application, and ends nothing.
+      await system.compose('x');
+      expect(await pressKey(tester, 'KeyS', ['ctrlCmd']), isFalse);
+      await system.compose('xy');
+      expect(editor.model.getValue(), 'tionexy');
+    });
+
+    testOn(.windows, 'a key that comes was not wanted', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowLeft');
+      await tester.idle();
+      expect(editor.viewModel.selections, const [Selection(1, 2, 1, 2)]);
+      expect(system.value.composing, TextRange.empty);
+      expect(system.calls, contains('TextInput.clearClient'));
+      await system.type('x');
+      expect(editor.model.getValue(), 'txione');
+    });
+
+    testOn(.macintosh, 'a key comes back that was not wanted', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowRight');
+      await system.commit();
+      expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
+      await system.call('TextInputClient.performSelectors', ['moveRight:']);
+      expect(editor.viewModel.selections, const [Selection(1, 4, 1, 4)]);
+      expect(system.value.selection.baseOffset, 3);
+      // Only once, and not for a key that has no command.
+      await system.call('TextInputClient.performSelectors', ['moveRight:']);
+      await system.compose('x');
+      await pressKey(tester, 'ArrowRight');
+      await system.call('TextInputClient.performSelectors', ['noop:']);
+      expect(editor.viewModel.selections, const [Selection(1, 5, 1, 5)]);
+    });
+
+    testOn(.macintosh, 'a key comes back only as itself', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowRight');
+      // This one has no command.
+      await pressKey(tester, 'KeyQ', ['winCtrl']);
+      await system.commit();
+      await system.call('TextInputClient.performSelectors', ['other:']);
+      expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
+    });
+
+    testOn(.linux, 'a key goes on after the text that it has ended', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowRight');
+      // Some input methods hide the text first.
+      await system.send([
+        system.change('', range: const TextRange(start: 0, end: 2)),
+        system.unchanged(),
+        system.change('ti'),
+      ]);
+      expect(editor.model.getValue(), 'tione');
+      expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
+      await tester.idle();
+      expect(editor.viewModel.selections, const [Selection(1, 4, 1, 4)]);
+      expect(system.value.selection.baseOffset, 3);
+    });
+
+    testOn(.linux, 'a key does not end the next one', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowRight');
+      await system.send([system.change('ti', range: system.value.composing)]);
+      await system.compose('b');
+      await tester.idle();
+      await system.compose('bé');
+      expect(editor.model.getValue(), 'tibéone');
+      expect(editor.viewModel.selections, const [Selection(1, 5, 1, 5)]);
+    });
+
+    testWidgets('its end can dispose of the editor', (tester) async {
+      final editor = TestEditor('one');
+      final system = TestSystem(tester);
+      await showInput(tester, editor);
+      await system.compose('ti');
+      await system.send([system.change('ti', range: system.value.composing)]);
+      editor.dispose();
+      await tester.idle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testInput('its end is no trouble for an editor that goes then', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      // The system has to hear of what was typed at the second cursor.
+      editor.viewModel.setSelections('test', const [
+        Selection(1, 2, 1, 2),
+        Selection(1, 1, 1, 1),
+      ]);
+      await tester.idle();
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowRight');
+      await system.send([system.change('ti', range: system.value.composing)]);
+      final selections = editor.viewModel.selections;
+      await tester.pumpWidget(const SizedBox());
+      await tester.idle();
+      expect(tester.takeException(), isNull);
+      expect(editor.viewModel.selections, selections);
+    });
+
+    testWidgets('has its list beside the text of a view that comes later', (
+      tester,
+    ) async {
+      final editor = TestEditor('one', isShown: false);
+      addTearDown(editor.dispose);
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      final system = TestSystem(tester);
+      final child = EditorViewport(
+        view: editor.view,
+        configuration: editor.configuration,
+      );
+      final commands = TestCommands(editor);
+      await showInput(tester, editor, commands: commands, child: child);
+      expect(system.calls, isNot(contains('TextInput.setCaretRect')));
+      await showInput(
+        tester,
+        editor,
+        view: editor.view,
+        commands: commands,
+        child: child,
+      );
+      await tester.pump();
+      expect(system.calls, contains('TextInput.setCaretRect'));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testOn(.linux, 'a key goes on that has ended it', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowRight');
+      expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
+      await system.commit();
+      expect(editor.viewModel.selections, const [Selection(1, 4, 1, 4)]);
+      // It moved in the list of the input method.
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowRight');
+      await system.compose('tí');
+      expect(editor.model.getValue(), 'tiotíne');
+      expect(editor.viewModel.selections, const [Selection(1, 6, 1, 6)]);
+      await system.compose('');
+      await system.commit();
+      // These may have been for the input method.
+      for (final code in ['Backspace', 'Escape', 'Tab']) {
+        await system.compose('x');
+        await pressKey(tester, code);
+        await system.commit();
+      }
+      expect(editor.model.getValue(), 'tioxxxne');
+    });
+
+    testOn(.linux, 'a key that has begun the next one too is over', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      await pressKey(tester, 'ArrowRight');
+      await system.send([system.change('ti', range: system.value.composing)]);
+      await system.compose('b');
+      await tester.idle();
+      await system.commit();
+      expect(editor.model.getValue(), 'tibone');
+      expect(editor.viewModel.selections, const [Selection(1, 4, 1, 4)]);
+    });
+
+    testInput('one ends and the next begins with the same key', 'one two', (
+      tester,
+      editor,
+      system,
+    ) async {
+      // The system has to hear of what was typed at the second cursor.
+      editor.viewModel.setSelections('test', const [
+        Selection(1, 4, 1, 4),
+        Selection(1, 1, 1, 1),
+      ]);
+      await tester.idle();
+      await system.compose('한');
+      system.calls.clear();
+      await system.send([system.change('한', range: system.value.composing)]);
+      await system.compose('ㄱ');
+      expect(system.calls, isEmpty);
+      expect(editor.model.getValue(), '한ㄱone한ㄱ two');
+    });
+
+    testOn(.linux, 'the engine moves by itself with Home and End', 'one two', (
+      tester,
+      editor,
+      system,
+    ) async {
+      Future<void> move(int offset) {
+        final old = system.value;
+        system.value = old.copyWith(selection: .collapsed(offset: offset));
+        return system.send([
+          {
+            'oldText': old.text,
+            'deltaText': old.text,
+            'deltaStart': old.selection.start,
+            'deltaEnd': old.selection.end,
+            'selectionBase': offset,
+            'selectionExtent': offset,
+            'composingBase': -1,
+            'composingExtent': -1,
+          },
+        ]);
+      }
+
+      await system.compose('x');
+      await pressKey(tester, 'End');
+      await system.commit();
+      await move(8);
+      expect(editor.model.getValue(), 'xone two');
+      expect(editor.viewModel.selections, const [Selection(1, 9, 1, 9)]);
+      // With a key that has no command here
+      await move(0);
+      expect(editor.model.getValue(), 'xone two');
+      expect(system.value.selection.baseOffset, 8);
+      await system.type('x');
+      expect(editor.model.getValue(), 'xone twox');
+    });
+
+    testWidgets('ends for good when the application takes the focus then', (
+      tester,
+    ) async {
+      final editor = TestEditor('one two');
+      addTearDown(editor.dispose);
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      final system = TestSystem(tester);
+      await showInput(tester, editor, commands: _LeavingCommands(editor));
+      await system.compose('ti');
+      editor.viewModel.setSelections('mouse', const [Selection(1, 6, 1, 6)]);
+      await tester.idle();
+      expect(system.isConnected, isFalse);
+    });
+
+    testInput('ends when the cursor goes away', 'one two', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      system.calls.clear();
+      editor.viewModel.setSelections('mouse', const [Selection(1, 6, 1, 6)]);
+      await tester.idle();
+      // Hiding stops the input method on Linux.
+      expect(system.calls.take(4), [
+        'TextInput.clearClient',
+        'TextInput.hide',
+        'TextInput.setClient',
+        'TextInput.setEditingState',
+      ]);
+      expect(
+        system.value,
+        const TextEditingValue(
+          text: 'tione two',
+          selection: .collapsed(offset: 5),
+        ),
+      );
+      await system.type('!');
+      expect(editor.model.getValue(), 'tione! two');
+    });
+
+    testInput('ends when the widget goes, and then others may change', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      await system.compose('ti');
+      late StateSetter setState;
+      var count = 0;
+      Widget page({required bool hasInput}) => Directionality(
+        textDirection: .ltr,
+        child: Column(
+          children: [
+            StatefulBuilder(
+              builder: (_, setter) {
+                setState = setter;
+                return Text('$count');
+              },
+            ),
+            if (hasInput)
+              EditorInput(
+                editor: TestCommandEditor(editor),
+                viewModel: editor.viewModel,
+                commands: TestCommands(editor),
+                view: null,
+                keyBindings: kTestKeyBindings,
+                autofocus: true,
+                child: const SizedBox(),
+              ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(page(hasInput: true));
+      await tester.pump();
+      await system.compose('ti');
+      final listener = editor.model.onDidChangeDecorations.listen(
+        (_) => setState(() => count++),
+      );
+      addTearDown(listener.dispose);
+      await tester.pumpWidget(page(hasInput: false));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(count, isPositive);
+      expect(
+        editor.model.getAllDecorations().where(
+          (it) => it.options.inlineClassName == kCompositionClassName,
+        ),
+        isEmpty,
+      );
+      expect(system.isConnected, isFalse);
+    });
+
+    testWidgets('ends with an editor that is gone', (tester) async {
+      final editor = TestEditor('one');
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      final system = TestSystem(tester);
+      await tester.pumpWidget(
+        TestOwner(
+          // In the same frame, after the widget of the input
+          onDispose: editor.dispose,
+          child: EditorInput(
+            editor: TestCommandEditor(editor),
+            viewModel: editor.viewModel,
+            commands: TestCommands(editor),
+            view: null,
+            keyBindings: kTestKeyBindings,
+            autofocus: true,
+            child: const SizedBox(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await system.compose('ti');
+      expect(editor.model.getValue(), 'tione');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testInput('of several changes at once stops with the first', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      editor.configuration.updateOptions(EditorOptions(readOnly: true));
+      final first = system.change(
+        't',
+        composing: const TextRange(start: 0, end: 1),
+      );
+      final second = system.change(
+        'ti',
+        range: const TextRange(start: 0, end: 1),
+        composing: const TextRange(start: 0, end: 2),
+      );
+      system.calls.clear();
+      await system.send([first, second]);
+      expect(editor.model.getValue(), 'one');
+      expect(system.value.text, 'one');
+      expect(system.calls.where((it) => it == 'TextInput.setClient').length, 1);
+    });
+
+    testWidgets('has its list beside the text', (tester) async {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
+      final editor = TestEditor(
+        List.filled(100, 'x' * 100).join('\n'),
+        isShown: false,
+      );
+      addTearDown(editor.dispose);
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      final system = TestSystem(tester);
+      await showInput(
+        tester,
+        editor,
+        view: editor.view,
+        child: _CountPlace(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 30, top: 50),
+            child: EditorViewport(
+              view: editor.view,
+              configuration: editor.configuration,
+            ),
+          ),
+        ),
+      );
+      Rect rectOf(String method) {
+        final {
+          'x': num x,
+          'y': num y,
+          'width': num width,
+          'height': num height,
+        } = system.arguments['TextInput.$method']! as Map;
+        return Rect.fromLTWH(
+          x.toDouble(),
+          y.toDouble(),
+          width.toDouble(),
+          height.toDouble(),
+        );
+      }
+
+      final left = editor.configuration.options
+          .get(.layoutInfo)
+          .contentLeft
+          .toDouble();
+      final {'transform': List<dynamic> transform} =
+          system.arguments['TextInput.setEditableSizeAndTransform']! as Map;
+      expect((transform[12], transform[13]), (30, 50));
+      expect(rectOf('setCaretRect'), Rect.fromLTWH(left, 0, 0, 24));
+
+      editor.viewModel.setSelections('api', const [Selection(3, 3, 3, 3)]);
+      await tester.pump();
+      expect(rectOf('setCaretRect'), Rect.fromLTWH(left + 24, 48, 0, 24));
+      await system.compose('ti');
+      await tester.pump();
+      // At the begin of the text that is composed
+      expect(rectOf('setCaretRect'), Rect.fromLTWH(left + 24, 48, 0, 24));
+      expect(rectOf('setMarkedTextRect'), Rect.fromLTWH(left + 24, 48, 24, 24));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 10);
+      await tester.pump();
+      expect(rectOf('setMarkedTextRect'), Rect.fromLTWH(left + 24, 38, 24, 24));
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 12);
+      await tester.pump();
+      expect(rectOf('setMarkedTextRect'), Rect.fromLTWH(left + 12, 38, 24, 24));
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 0);
+      // The engine for Linux adds the width.
+      operatingSystem = .linux;
+      await tester.pump();
+      expect(rectOf('setMarkedTextRect'), Rect.fromLTWH(left + 24, 38, 0, 24));
+      operatingSystem = .macintosh;
+
+      // On the last line of a text that is wrapped
+      await system.commit();
+      editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+      editor.configuration.updateOptions(
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 10),
+      );
+      await system.compose('x' * 12);
+      await tester.pump();
+      final marked = rectOf('setMarkedTextRect');
+      expect(marked.left, left);
+      expect(marked.top, greaterThan(48));
+      expect(marked.width, isPositive);
+      expect(rectOf('setCaretRect').topLeft, marked.topLeft);
+
+      // Such a line is indented like the first one.
+      await system.commit();
+      editor.model.setValue('    ');
+      editor.viewModel.setSelections('api', const [Selection(1, 5, 1, 5)]);
+      await tester.pump();
+      await system.compose('x' * 12);
+      await tester.pump();
+      expect(rectOf('setMarkedTextRect').left, left + 4 * 12);
+
+      // It is looked at once for a picture, however much has changed.
+      final place = tester.renderObject<_CountedPlace>(find.byType(_CountPlace))
+        ..count = 0;
+      for (var top = 1.0; top < 10; top++) {
+        editor.layout.setScrollPosition(.immediate, scrollTop: top);
+      }
+      await tester.pump();
+      expect(place.count, 1);
+
+      // Nothing is sent when nothing moves.
+      system.calls.clear();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(system.calls, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
+}
+
+/// Takes the focus away when a composition ends.
+class _LeavingCommands(super.editor) extends TestCommands {
+  @override
+  void endComposition() {
+    super.endComposition();
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
 }

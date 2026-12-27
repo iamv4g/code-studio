@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/editor_scrollbar/wheel_scroller.dart';
 
@@ -60,6 +61,136 @@ void main() {
         ..moveBy(const Offset(9, 8))
         ..moveBy(const Offset(0, 0.1));
       expect(place(), (12, 11));
+    });
+
+    test('moves the text on Linux as far as VS Code', () {
+      debugDefaultTargetPlatformOverride = .linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final wheel = create()..turnWheel(const Offset(400, 4000));
+      for (final (units, expected) in [
+        // Where the editor of VS Code is after 20 movements of a finger by so many
+        // units, of which 10 are a notch. port/notes/view.md says how it was
+        // measured.
+        (0.5, 60),
+        (1, 100),
+        (261 / 256, 100),
+        (1.5, 160),
+        (2, 200),
+        (845 / 256, 340),
+        (5, 500),
+        // Computed in the same way: 2.95, 3, 12.9, 14.95 and 15 parts of 120 for
+        // a movement.
+        (63 / 256, 20),
+        (0.25, 40),
+        (275 / 256, 100),
+        (319 / 256, 120),
+        (1.25, 140),
+      ]) {
+        for (final direction in const [
+          Offset(0, 1),
+          Offset(0, -1),
+          Offset(1, 0),
+          Offset(-1, 0),
+        ]) {
+          final (left, top) = place();
+          // Flutter tells of the differences of a sum, which is not exact.
+          var sum = Offset.zero;
+          for (var i = 0; i < 20; i++) {
+            final last = sum;
+            sum += direction * (units / 10 * 53);
+            wheel.moveBy(sum - last);
+          }
+          final (newLeft, newTop) = place();
+          expect(
+            Offset(newLeft - left + 0.0, newTop - top + 0.0),
+            direction * expected.toDouble(),
+            reason: '$units',
+          );
+        }
+      }
+    });
+
+    test('counts a long movement on Linux exactly', () {
+      debugDefaultTargetPlatformOverride = .linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      create().moveBy(const Offset(0, 20 * 53));
+      expect(place(), (0, 1000));
+    });
+
+    test('counts 120 pixels on Windows for a notch', () {
+      debugDefaultTargetPlatformOverride = .windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      create().moveBy(const Offset(0, 20 * 120));
+      expect(place(), (0, 1000));
+    });
+
+    test('says what is too little to scroll', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final wheel = create();
+      debugDefaultTargetPlatformOverride = .linux;
+      // A 120th of a notch is the least.
+      expect(wheel.isTooLittle(const Offset(0.4, -0.4)), isTrue);
+      expect(wheel.isTooLittle(const Offset(0.4, -0.45)), isFalse);
+      debugDefaultTargetPlatformOverride = .macOS;
+      expect(wheel.isTooLittle(const Offset(0, 0.01)), isFalse);
+      expect(wheel.isTooLittle(.zero), isTrue);
+    });
+
+    test('leaves to others on Linux what is too little to scroll', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final wheel = create(
+        EditorOptions(
+          scrollbar: const EditorScrollbarOptions(
+            alwaysConsumeMouseWheel: false,
+          ),
+        ),
+      );
+      var top = 0;
+      for (final (system, scrolls) in const [
+        (TargetPlatform.linux, false),
+        (TargetPlatform.macOS, true),
+        (TargetPlatform.windows, true),
+      ]) {
+        debugDefaultTargetPlatformOverride = system;
+        const pixels = Offset(0, 0.1);
+        expect(
+          wheel.accepts(pixels, turnsSideways: false, isFast: false),
+          scrolls,
+          reason: '$system',
+        );
+        wheel.moveBy(pixels);
+        top += scrolls ? 1 : 0;
+        expect(place(), (0, top), reason: '$system');
+      }
+    });
+
+    test('sees that parts of a notch come from a trackpad', () {
+      final wheel = create(EditorOptions(smoothScrolling: true))
+        ..turnWheel(const Offset(0, 20));
+      expect(place(), (0, 25));
+      expect(editor.layout.hasPendingScrollAnimation, isFalse);
+      wheel.stop();
+    });
+
+    test('goes on on Linux as fast as the fingers were', () {
+      debugDefaultTargetPlatformOverride = .linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      create(EditorOptions(inertialScroll: true))
+          .release(const Offset(0, 1000));
+      final way = FrictionSimulation(
+        0.135,
+        0,
+        1000,
+        constantDeceleration: 1400,
+      );
+      var top = 0;
+      for (var frame = 1; frame <= 15; frame++) {
+        editor.nextFrame(16);
+        final step = way.x(0.016 * frame) - way.x(0.016 * (frame - 1));
+        // 53 pixels are 50 of the text. Nothing else is cut off or added.
+        top += (step / 53 * 50).ceil();
+        expect(place(), (0, top), reason: '$frame');
+      }
     });
 
     test('takes what scrolls, or all', () {

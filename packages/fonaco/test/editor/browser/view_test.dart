@@ -264,7 +264,7 @@ void main() {
 
     test('hears of nothing and asks for nothing after its end', () {
       create(List.filled(200, 'x').join('\n'));
-      final EditorView(:scrollbar, :layers, :wheel) = editor.view;
+      final EditorView(:scrollbar, :layers, :wheel, :mouseStyle) = editor.view;
       editor.view.render();
       final numbers = textsOf(editor.view.lineNumbers).keys.toList();
       expect(numbers, isNotEmpty);
@@ -278,8 +278,8 @@ void main() {
       ], everyElement(isTrue));
       editor.layout.setScrollPosition(.immediate, scrollTop: 100);
       expect(scrollbar.shouldRender, isFalse);
-      for (final layer in layers) {
-        expect(() => layer.addListener(() {}), throwsA(isA<Error>()));
+      for (final listenable in [...layers, mouseStyle]) {
+        expect(() => listenable.addListener(() {}), throwsA(isA<Error>()));
       }
     });
 
@@ -1032,6 +1032,52 @@ void main() {
       create(List.filled(100, 'x').join('\n'));
       expect(editor.view.getOffsetForColumn(const Position(90, 1)), isNull);
       expect(editor.view.getLineWidth(90), isNull);
+    });
+
+    test('says where the pointer is that of text', () {
+      PointerPlace at(num left, double top) =>
+          editor.view.getPointerPlaceAt(Offset(left.toDouble(), top));
+
+      create('one\ntwo');
+      final EditorLayoutInfo(:decorationsLeft, :lineNumbersLeft) =
+          editor.view.layoutInfo;
+      final contentLeft = editor.view.layoutInfo.contentLeft;
+      expect(at(contentLeft, 5), PointerPlace.onText);
+      // Also where no line is
+      expect(at(contentLeft, 100), PointerPlace.onText);
+      expect(at(contentLeft - 1, 5), PointerPlace.besideText);
+      expect(at(contentLeft - 1, 100), PointerPlace.elsewhere);
+      // The numbers have the first pixel, as for a click.
+      expect(at(decorationsLeft + 1, 5), PointerPlace.besideText);
+      expect(at(decorationsLeft, 5), PointerPlace.elsewhere);
+      expect(at(lineNumbersLeft, 5), PointerPlace.elsewhere);
+
+      editor.dispose();
+      create(
+        'one\n' * 100,
+        options: EditorOptions(
+          scrollbar: const EditorScrollbarOptions(vertical: .visible),
+        ),
+      );
+      expect(at(395, 5), PointerPlace.elsewhere);
+      expect(at(395 - 50, 5), PointerPlace.onText);
+
+      editor.dispose();
+      editor = TestEditor('one', hasEditor: false);
+      expect(at(200, 5), PointerPlace.elsewhere);
+    });
+
+    test('has the pointer of a click also where a minimap would be', () {
+      editor = TestEditor(
+        'one',
+        options: EditorOptions(
+          minimap: const EditorMinimapOptions(enabled: true, side: .left),
+        ),
+      );
+      expect(editor.view.layoutInfo.glyphMarginLeft, greaterThan(10));
+      const place = Offset(5, 5);
+      expect(editor.view.getTargetAt(place), isA<EmptyTarget>());
+      expect(editor.view.getPointerPlaceAt(place), PointerPlace.besideText);
     });
 
     group('knows what is at a place', () {
