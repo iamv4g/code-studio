@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dart';
 
 import '../../support/test_editor.dart';
 import '../../support/test_font.dart';
@@ -94,6 +95,51 @@ void main() {
       final layout = editor.configuration.options.get(.layoutInfo);
       expect((layout.width, layout.height), (800, 600));
       expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('has something for the zones only with a builder', (
+      tester,
+    ) async {
+      await show(tester);
+      editor.view.zones.changeZones(
+        (change) => change.add(ViewZone(afterLineNumber: 1)),
+      );
+      Widget build(BuildContext context, ViewZone zone) =>
+          const Placeholder(strokeWidth: 0);
+      for (final (inText, inMargin) in const [
+        (false, false),
+        (true, false),
+        (false, true),
+        (true, true),
+      ]) {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: EditorViewport(
+              view: editor.view,
+              configuration: editor.configuration,
+              zoneBuilder: inText ? build : null,
+              zoneMarginBuilder: inMargin ? build : null,
+            ),
+          ),
+        );
+        final hasBuilder = inText || inMargin;
+        expect(
+          find.byType(ZoneWidgets),
+          hasBuilder ? findsOneWidget : findsNothing,
+        );
+        final contentLeft = editor.view.layoutInfo.contentLeft.toDouble();
+        expect(
+          {
+            for (final it in find.byType(Placeholder).evaluate())
+              (it.renderObject! as RenderBox).localToGlobal(.zero),
+          },
+          {
+            if (inText) Offset(contentLeft, 24),
+            if (inMargin) const Offset(0, 24),
+          },
+        );
+      }
     });
 
     testWidgets('shows a zone that is wider than the text in one frame', (

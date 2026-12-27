@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/foundation.dart'
         visibleForTesting;
 import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/rendering.dart' show Matrix4, RenderBox;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 
 import '../../platform/colors.dart';
 import '../../platform/frames.dart';
@@ -42,7 +44,7 @@ class _RenderRequest(final EditorView _view) extends ViewEventHandler {
   @override
   void handleEvents(List<ViewEvent> events) {
     if (!_view._isRendering && _view.needsRender) {
-      _view.onNeedsRender?.call();
+      _view._askForPicture();
     }
   }
 }
@@ -190,6 +192,153 @@ class EditorView(
   late final EditorLayer scrollLayer = EditorLayer(
     (canvas, size) => _paintParts(_scrollParts, canvas, size),
   );
+
+  /// Called when what shows the widgets in the zones has to look for their places.
+  void Function()? onZonesNeedPlaces;
+  bool _hadZones = false;
+
+  /// Whether a widget that is kept out of view may have to go: a zone has gone or been
+  /// folded since the widgets were placed, or one has lost the focus.
+  bool haveZonesChanged = false;
+
+  /// After [render]. Without a zone nobody hears of it, but once after the last one
+  /// has gone.
+  void tellOfZones() {
+    if (_hadZones || !zones.isEmpty) {
+      _hadZones = !zones.isEmpty;
+      onZonesNeedPlaces?.call();
+    }
+  }
+
+  /// The places of the zones that are in view. One that is folded away has none.
+  Map<ViewZone, Rect> get zonesInView => {
+    for (final (:id, afterLineNumber: _, :verticalOffset, :height)
+        in _context.viewLayout.getWhitespaceViewportData())
+      if (zones[id] case final zone? when height > 0)
+        zone: _placeOfRoom(zone, verticalOffset, height),
+  };
+
+  /// The place of [zone], in view or not, or null if it has none. It is looked for
+  /// among all rooms.
+  Rect? placeOfZone(ViewZone zone) {
+    final layout = _context.viewLayout;
+    final id = zones.idOf(zone);
+    final rooms = layout.whitespaces;
+    final index = rooms.indexWhere((room) => room.id == id);
+    return index < 0 || rooms[index].height == 0
+        ? null
+        : _placeOfRoom(
+            zone,
+            layout.getVerticalOffsetForWhitespaceIndex(index),
+            rooms[index].height,
+          );
+  }
+
+  Rect _placeOfRoom(ViewZone zone, int verticalOffset, int height) {
+    final layout = _context.viewLayout;
+    final content = zoneContentArea;
+    return Rect.fromLTWH(
+      zone.width == .text
+          ? content.left - layout.currentScrollLeft
+          : content.left,
+      (verticalOffset - layout.currentScrollTop).toDouble(),
+      zone.width == .text
+          ? math.max(layout.scrollWidth.toDouble(), content.width)
+          : content.width,
+      height.toDouble(),
+    );
+  }
+
+  /// Where the text is seen, beside the margin and the scrollbar.
+  Rect get zoneContentArea {
+    final EditorLayoutInfo(
+      :contentLeft,
+      :contentWidth,
+      :verticalScrollbarWidth,
+      :height,
+    ) = _context.configuration.options.get(
+      .layoutInfo,
+    );
+    return Rect.fromLTWH(
+      contentLeft.toDouble(),
+      0,
+      math.max(0, contentWidth - verticalScrollbarWidth).toDouble(),
+      height.toDouble(),
+    );
+  }
+
+  /// Whether [zone], which is one of [zones], takes no room.
+  bool isFolded(ViewZone zone) =>
+      _context.viewLayout.getWhitespaceById(zones.idOf(zone)!)?.height == 0;
+
+  /// Scrolls until [rect] of the picture is in view, as far as that is possible, and
+  /// to the side only if it [isInText], which moves with it. Returns by how much.
+  Offset reveal(Rect rect, {required bool isInText}) {
+    final layout = _context.viewLayout;
+    final area = zoneContentArea;
+    final down = _missing(rect.top, rect.bottom - area.bottom);
+    final right = isInText
+        ? _missing(rect.left - area.left, rect.right - area.right)
+        : 0.0;
+    if (down == 0 && right == 0) {
+      return .zero;
+    }
+    final (left, top) = (layout.currentScrollLeft, layout.currentScrollTop);
+    layout.setScrollPosition(
+      .immediate,
+      scrollLeft: (left + right).roundToDouble(),
+      scrollTop: (top + down).roundToDouble(),
+    );
+    return Offset(
+      (layout.currentScrollLeft - left).toDouble(),
+      (layout.currentScrollTop - top).toDouble(),
+    );
+  }
+
+  /// The shorter way to bring something into view that begins [start] behind the
+  /// beginning of the view and ends [end] behind its end. There is none if it is
+  /// all in view or fills the view.
+  static double _missing(double start, double end) =>
+      clampDouble(0, math.min(start, end), math.max(start, end));
+
+  /// Runs [build], which makes widgets while Flutter lays out. What it changes in the
+  /// editor is shown with the next picture, and reported, as it belongs elsewhere.
+  void whileBuilding(void Function() build) {
+    final needsRender = onNeedsRender;
+    var hasChanged = false;
+    onNeedsRender = () => hasChanged = true;
+    try {
+      build();
+    } finally {
+      onNeedsRender = needsRender;
+    }
+    if (hasChanged) {
+      onUnexpectedError(
+        StateError(
+          'The editor was changed while a widget in a zone was built.',
+        ),
+      );
+      _renderWithNextFrame();
+    }
+  }
+
+  /// Asks for a picture. A frame that goes on can be past the point at which it would
+  /// still show the change, such as when a widget that goes away makes it.
+  void _askForPicture() {
+    if (SchedulerBinding.instance.schedulerPhase == .persistentCallbacks) {
+      _renderWithNextFrame();
+    }
+    onNeedsRender?.call();
+  }
+
+  void _renderWithNextFrame() {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (needsRender && onNeedsRender != null) {
+        onNeedsRender!();
+        SchedulerBinding.instance.ensureVisualUpdate();
+      }
+    });
+  }
 
   /// From the back to the front.
   late final List<EditorLayer> layers = [
@@ -345,6 +494,8 @@ class EditorView(
           _context.theme.value = theme;
         case ViewConfigurationChangedEvent():
           _mouseStyle.value = _context.configuration.options.get(.mouseStyle);
+        case ViewZonesChangedEvent():
+          haveZonesChanged = true;
         case _:
       }
     }
@@ -358,7 +509,7 @@ class EditorView(
     for (final part in [..._backgroundParts, _cursors]) {
       part.forceShouldRender();
     }
-    onNeedsRender?.call();
+    _askForPicture();
   }
 
   // ---- A frame

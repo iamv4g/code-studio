@@ -24,6 +24,17 @@ class const ViewZoneHeight._(final double _lines, final double _pixels) {
   int _toPixels(double lineHeight) => (_lines * lineHeight + _pixels).toInt();
 }
 
+/// How wide the widget in a [ViewZone] is.
+enum ViewZoneWidth {
+  /// As the part of the editor in which the text is seen. It stays where it is when
+  /// the text scrolls sideways.
+  view,
+
+  /// As all of the text, with which it scrolls sideways. For something whose letters
+  /// stand under those of the text, such as the deleted lines of a diff.
+  text,
+}
+
 /// Room between two lines of the editor for something else, such as a peeked
 /// definition or the deleted lines of a diff.
 ///
@@ -56,8 +67,22 @@ class ViewZone({
   final bool showsInHiddenArea = false,
 
   /// Whether a click on it is one on the text beside it. Otherwise the editor does
-  /// nothing.
+  /// nothing. The widget in it hears of no mouse and no finger then.
   final bool sendsClicksToText = false,
+  final ViewZoneWidth width = .view,
+
+  /// Whether the widget in it keeps its state while the zone is out of view or
+  /// folded away. Otherwise it is made anew when the zone comes back, which takes
+  /// less memory: one with a text field takes about 100 KB. One that has the focus is
+  /// kept while it is only out of view.
+  ///
+  /// It lives no longer than the view that shows the editor. What must not be lost
+  /// belongs into [content], such as the controller of a text field.
+  final bool keepsWidget = false,
+
+  /// What the widget in it is made from. The editor does not look at it, and does not
+  /// dispose of it.
+  final Object? content,
 }) {
   int _lineNumber = afterLineNumber;
 
@@ -209,6 +234,11 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     }
     _zones.clear();
   }
+
+  bool get isEmpty => _zones.isEmpty;
+
+  /// The room of [zone], or null if it is not one of these.
+  WhitespaceId? idOf(ViewZone zone) => zone._owner == this ? zone._id : null;
 
   /// The zone with the room [id], as [ViewZoneTarget] has it.
   ViewZone? operator [](WhitespaceId id) => _zones[id];

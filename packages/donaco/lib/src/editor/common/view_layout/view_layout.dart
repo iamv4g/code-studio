@@ -399,6 +399,10 @@ class ViewLayout(
 
   List<EditorWhitespace> get whitespaces => _lines.whitespaces;
 
+  /// The top of the one at [index] of [whitespaces].
+  int getVerticalOffsetForWhitespaceIndex(int index) =>
+      _lines.getVerticalOffsetForWhitespaceIndex(index);
+
   EditorWhitespace? getWhitespaceById(WhitespaceId id) =>
       _lines.getWhitespaceById(id);
 

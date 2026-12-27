@@ -9,6 +9,9 @@ import '../view.dart';
 /// A view without an editor for its commands only scrolls.
 class const TouchListener({
   required final EditorView view,
+
+  /// Whether it is over the text, on which a tap puts the cursor.
+  final bool takesTaps = true,
   required final Widget child,
   super.key,
 }) extends StatefulWidget {
@@ -56,7 +59,9 @@ class _TouchListenerState() extends State<TouchListener> {
                   supportedDevices: _devices,
                 ),
                 (recognizer) => recognizer
-                  ..onSerialTapUp = canSelect ? _onTap : null
+                  ..onSerialTapUp = canSelect && widget.takesTaps
+                      ? _onTap
+                      : null
                   ..gestureSettings = settings,
               ),
           PanGestureRecognizer:

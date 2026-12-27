@@ -132,6 +132,7 @@ export function mouseTarget(input: Input): unknown {
 		const factory = new MouseTargetFactory(new ViewContext(configuration, { type: 'dark' } as unknown as IColorTheme, viewModel), helper);
 		const data = new PointerHandlerLastRenderData(cursors, null);
 
+		const isAfterLines = viewLayout.isAfterLines.bind(viewLayout);
 		return input.places.map(({ x, y, part }) => {
 			const hit = positionAt(x, y);
 			if (viewModel.normalizePosition(hit, PositionAffinity.None).lineNumber !== hit.lineNumber) {
@@ -139,6 +140,12 @@ export function mouseTarget(input: Input): unknown {
 				return null;
 			}
 			const top = Math.max(0, viewLayout.getCurrentScrollTop() + y);
+			// Only in the text and in the one row of pixels below a zone behind the last line.
+			// The letter above the zone is there or the end of the text, as the browser says.
+			// In the port it is below the lines, as it is upstream a pixel further down.
+			const isBelowLastZone = x >= contentLeft && part !== 'scrollbar' && !isAfterLines(top) && isAfterLines(top + 1)
+				&& top > viewLayout.getVerticalOffsetAfterLineNumber(viewModel.getLineCount()) && viewLayout.getWhitespaceAtVerticalOffset(top) === null;
+			viewLayout.isAfterLines = offset => isBelowLastZone || isAfterLines(offset);
 			const isBesideLines = viewLayout.isAfterLines(top) || viewLayout.isInTopPadding(top) || viewLayout.isInBottomPadding(top) || viewLayout.getWhitespaceAtVerticalOffset(top) !== null;
 			const element = part === 'scrollbar' ? slider : x < contentLeft ? part === 'lineDecoration' ? lineDecoration : margin : isBesideLines ? viewLines : viewLine;
 			const place = new CoordinatesRelativeToEditor(x, y);

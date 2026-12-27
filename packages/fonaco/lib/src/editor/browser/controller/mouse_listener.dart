@@ -12,6 +12,10 @@ import 'touch_listener.dart';
 /// leaves the mouse to what is around it.
 class const MouseListener({
   required final EditorView view,
+
+  /// What lies above the [child] and gets the mouse and the finger before the text,
+  /// or null for nothing.
+  final Widget? zones,
   required final Widget child,
   super.key,
 }) extends StatefulWidget {
@@ -77,32 +81,64 @@ class _MouseListenerState() extends State<MouseListener> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (event) {
+      _updateCursor(event.localPosition);
+      if (_counts(event)) {
+        widget.view.mouse?.onMouseEnter();
+      }
+    },
+    onHover: (event) {
+      _updateCursor(event.localPosition);
+      if (_counts(event)) {
+        // Another view can have come under the mouse meanwhile.
+        widget.view.mouse
+          ?..onMouseEnter()
+          ..onMouseMove(_read(event));
+      }
+    },
+    onExit: (event) {
+      if (_counts(event)) {
+        widget.view.mouse?.onMouseLeave(_read(event));
+      }
+    },
+    child: switch (widget.zones) {
+      null => _buildText(),
+      final zones => Stack(
+        fit: .expand,
+        alignment: .topLeft,
+        children: [_buildText(), _listenBehind(zones)],
+      ),
+    },
+  );
+
+  /// Hears what no widget in the [zones] has taken.
+  Widget _listenBehind(Widget zones) => TouchListener(
+    view: widget.view,
+    takesTaps: false,
+    child: widget.view.mouse == null
+        ? zones
+        : GestureDetector(
+            excludeFromSemantics: true,
+            supportedDevices: const {.mouse, .stylus, .invertedStylus},
+            onTapUp: (details) => _tellClick(details, .left),
+            onSecondaryTapUp: (details) => _tellClick(details, .right),
+            onTertiaryTapUp: (details) => _tellClick(details, .middle),
+            child: zones,
+          ),
+  );
+
+  void _tellClick(TapUpDetails details, MouseButton button) {
+    final input = _readAt(details.globalPosition, button);
+    widget.view.mouse
+      ?..onMouseDown(input)
+      ..onMouseUp(input);
+  }
+
+  Widget _buildText() => ValueListenableBuilder(
     valueListenable: widget.view.mouseStyle,
-    builder: (_, style, child) => MouseRegion(
-      cursor: _cursorOf(style),
-      onEnter: (event) {
-        _updateCursor(event.localPosition);
-        if (_counts(event)) {
-          widget.view.mouse?.onMouseEnter();
-        }
-      },
-      onHover: (event) {
-        _updateCursor(event.localPosition);
-        if (_counts(event)) {
-          // Another view can have come under the mouse meanwhile.
-          widget.view.mouse
-            ?..onMouseEnter()
-            ..onMouseMove(_read(event));
-        }
-      },
-      onExit: (event) {
-        if (_counts(event)) {
-          widget.view.mouse?.onMouseLeave(_read(event));
-        }
-      },
-      child: child,
-    ),
+    builder: (_, style, child) =>
+        MouseRegion(cursor: _cursorOf(style), child: child),
     child: Listener(
       onPointerDown: _onPointerDown,
       onPointerMove: _onPointerMove,
@@ -156,11 +192,14 @@ class _MouseListenerState() extends State<MouseListener> {
       };
 
   /// With [button], or the only one that is held.
-  MouseInput _read(PointerEvent event, [MouseButton? button]) {
-    // While a button is held, the event counts from where the editor was when it
-    // was pressed.
+  MouseInput _read(PointerEvent event, [MouseButton? button]) =>
+      _readAt(event.position, button ?? _buttonsOf(event).singleOrNull);
+
+  MouseInput _readAt(Offset position, MouseButton? button) {
+    // While a button is held, an event counts from where the editor was when it was
+    // pressed.
     final place = (context.findRenderObject()! as RenderBox).globalToLocal(
-      event.position,
+      position,
     );
     final HardwareKeyboard(
       :isAltPressed,
@@ -171,7 +210,7 @@ class _MouseListenerState() extends State<MouseListener> {
     return MouseInput(
       x: place.dx,
       y: place.dy,
-      button: button ?? _buttonsOf(event).singleOrNull,
+      button: button,
       altKey: isAltPressed,
       ctrlKey: isControlPressed,
       metaKey: isMetaPressed,
