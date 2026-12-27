@@ -835,6 +835,31 @@ void main() {
       expect(ran, ['close', 'close']);
     });
 
+    testWidgets('composes nothing when it is no field', (tester) async {
+      await show(
+        tester,
+        input(
+          keyBindings: [
+            KeyBinding(
+              _Command(() => ran.add('close')),
+              const [KeyPress(.escape)],
+              weight: KeyBindingWeight.editorContrib,
+              whileInWidget: true,
+            ),
+          ],
+          child: Focus(focusNode: inner, child: const SizedBox()),
+        ),
+      );
+      inner.requestFocus();
+      await tester.pump();
+      for (final it in OperatingSystem.values) {
+        operatingSystem = it;
+        ran.clear();
+        expect(await pressKey(tester, 'Escape'), isTrue, reason: it.name);
+        expect(ran, ['close'], reason: it.name);
+      }
+    });
+
     testWidgets('composes nothing when that is empty', (tester) async {
       await show(tester, withField());
       inner.requestFocus();
