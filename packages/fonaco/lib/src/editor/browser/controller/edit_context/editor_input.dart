@@ -159,8 +159,12 @@ abstract final class _FocusWatch {
     for (final focus in all) {
       focus.tellOfGain();
     }
+    // First all that close: to open one can fail, when only the text is gone.
     for (final editor in editors) {
-      editor.openOrClose();
+      editor.closeWithoutFocus();
+    }
+    for (final editor in editors) {
+      editor.openWithFocus();
     }
   }
 }
@@ -222,11 +226,15 @@ class _EditorInputState extends State<EditorInput> {
       ..setOwner(this, hasFocus: _hasFocus, hasWidgetFocus: _hasWidgetFocus);
   }
 
-  void openOrClose() {
+  void closeWithoutFocus() {
     if (!_hasFocus) {
       _closeTextInput();
-    } else if (_textInput == null && !widget.viewModel.isDisposed) {
-      // Who heard of the focus may have disposed of the text.
+    }
+  }
+
+  void openWithFocus() {
+    // Who heard of the focus may have disposed of the editor.
+    if (_hasFocus && _textInput == null && !widget.viewModel.isDisposed) {
       _openTextInput();
     }
   }
