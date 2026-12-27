@@ -1,9 +1,6 @@
-import 'dart:async';
-
 import 'package:donaco/donaco.dart' show onUnexpectedError;
 import 'package:donaco/view.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../view.dart';
@@ -64,6 +61,9 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
 
   Iterable<_Child> get children => _children.values.expand((it) => it);
 
+  /// What had the focus in a zone that has gone in this frame.
+  FocusNode? _left;
+
   @override
   ZoneWidgets get widget => super.widget as ZoneWidgets;
 
@@ -84,7 +84,6 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
   /// those of other zones that are not kept.
   void place(Map<ViewZone, Rect> places) => owner!.buildScope(this, () {
     final EditorView(:zones) = widget.view;
-    var hasLostFocus = false;
     for (final MapEntry(key: zone, value: children)
         in _children.entries.toList()) {
       if (places.containsKey(zone)) {
@@ -94,7 +93,9 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
       final hasFocus = children.any((it) => it.hasFocus);
       // Nothing else asks for it, as many can be out of view.
       final isGone = hasFocus && (!isThere || widget.view.isFolded(zone));
-      hasLostFocus = hasLostFocus || isGone;
+      if (isGone) {
+        _passFocusOn();
+      }
       if (isThere && (zone.keepsWidget || hasFocus && !isGone)) {
         for (final child in children) {
           if (child.isShown) {
@@ -118,6 +119,9 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
             .firstOrNull;
         if (builder == null) {
           if (child != null) {
+            if (child.hasFocus) {
+              _passFocusOn();
+            }
             children.remove(child);
             updateChild(child.element, null, child);
           }
@@ -133,29 +137,38 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         child.place = place;
       }
     }
-    if (hasLostFocus) {
-      SchedulerBinding.instance.addPostFrameCallback(
-        // Flutter moves the focus right after the frame.
-        (_) => scheduleMicrotask(_focusText),
-      );
-    }
   });
 
-  /// Gives the text the focus that was in a zone that is gone. Otherwise keys would go
-  /// to something that nobody sees, or to nothing. In the meantime something else can
-  /// have got it, such as a field in a new zone.
-  void _focusText() {
-    final text = mounted ? Focus.maybeOf(this, createDependency: false) : null;
-    if (text == null) {
-      return;
+  /// Gives the text the focus of a zone that goes now. Otherwise keys would go to
+  /// something that nobody sees, or to what had the focus before, such as a field in
+  /// a zone far away.
+  void _passFocusOn() {
+    final focused = FocusManager.instance.primaryFocus!;
+    // What has asked for the focus gets it after the frame, but its scopes have it
+    // as their last one at once.
+    var node = focused;
+    for (final scope in focused.ancestors.whereType<FocusScopeNode>()) {
+      if (scope.focusedChild != node) {
+        return;
+      }
+      node = scope;
     }
-    final focused = FocusManager.instance.primaryFocus;
-    if (focused is FocusScopeNode && text.ancestors.contains(focused) ||
-        // Folded away, and kept
-        children.any(
-          (it) => it.hasFocus && widget.view.placeOfZone(it.zone) == null,
-        )) {
-      text.requestFocus();
+    _left = focused;
+    // The nearest one is that of the FocusTraversalGroup.
+    Focus.maybeOf(
+      this,
+      createDependency: false,
+    )?.ancestors.where((it) => it.canRequestFocus).firstOrNull?.requestFocus();
+  }
+
+  /// Lets a field keep the focus that has moved to another zone, by its key.
+  void followFocus() {
+    final left = _left;
+    _left = null;
+    if (left != null &&
+        left.enclosingScope?.focusedChild == left &&
+        ((left.context as Element?)?.renderObject?.attached ?? false)) {
+      left.requestFocus();
     }
   }
 
@@ -177,8 +190,6 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
       child: Focus(
         canRequestFocus: false,
         includeSemantics: false,
-        // The Tab key passes over one that is out of view.
-        descendantsAreTraversable: isShown,
         onFocusChange: (hasFocus) {
           child.hasFocus = hasFocus;
           // One out of view is kept because of the focus, or loses it if folded.
@@ -242,6 +253,10 @@ class const _ZoneContent({
   @override
   Widget build(BuildContext context) {
     Widget? result;
+    // It can have gone in the same frame in which something else makes this build.
+    if (view.zones.idOf(zone) == null) {
+      return const SizedBox();
+    }
     view.whileBuilding(() {
       try {
         result = builder?.call(context, zone);
@@ -327,12 +342,11 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
   @override
   bool get isRepaintBoundary => _hasShown;
 
+  // What is in a zone can be built only when it is laid out.
   @override
-  void performLayout() {
-    _view.whileBuilding(
-      () => invokeLayoutCallback<BoxConstraints>(
-        (_) => _element.place(_view.zonesInView),
-      ),
+  void performLayout() => _view.whileBuilding(() {
+    invokeLayoutCallback<BoxConstraints>(
+      (_) => _element.place(_view.zonesInView),
     );
     for (final child in _shown) {
       if (child.isInMargin) {
@@ -345,12 +359,13 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
       }
       child.box!.layout(BoxConstraints.tight(child.place.size));
     }
+    _element.followFocus();
     final hasShown = _shown.isNotEmpty;
     if (_hasShown != hasShown) {
       _hasShown = hasShown;
       markNeedsCompositingBitsUpdate();
     }
-  }
+  });
 
   /// What of the editor the zones cover, in the text or in the margin.
   Rect _areaOf({required bool isInMargin}) {
@@ -408,11 +423,22 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
   _Child _childOf(RenderObject box) =>
       _element.children.firstWhere((it) => it.box == box);
 
-  /// Where [child] is, also out of view. One that is folded away is nowhere.
-  Rect? _placeOf(_Child child) {
-    if (child.isShown) {
-      return child.place;
+  /// The one that [descendant] is in.
+  _Child _childAround(RenderObject descendant) {
+    var box = descendant;
+    while (box.parent != this) {
+      box = box.parent!;
     }
+    return _childOf(box);
+  }
+
+  /// Where [child] is in the picture, also out of view. One that is folded away is
+  /// nowhere.
+  Rect? _placeOf(_Child child) =>
+      child.isShown ? child.place : _nextPlaceOf(child);
+
+  /// Where [child] is in the next picture.
+  Rect? _nextPlaceOf(_Child child) {
     final place = _view.placeOfZone(child.zone);
     return child.isInMargin ? place?.translate(-place.left, 0) : place;
   }
@@ -439,21 +465,45 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
     Curve curve = Curves.ease,
   }) {
     if (descendant != null && descendant != this) {
-      final part = MatrixUtils.transformRect(
-        descendant.getTransformTo(this),
-        rect ?? descendant.paintBounds,
-      );
-      if (!part.isEmpty) {
-        var box = descendant;
-        while (box.parent != this) {
-          box = box.parent!;
-        }
-        final _Child(:zone, :isInMargin) = _childOf(box);
+      final child = _childAround(descendant);
+      final _Child(:zone, :isInMargin) = child;
+      if ((_placeOf(child), _nextPlaceOf(child)) case (
+        final before?,
+        final next?,
+      )) {
+        final part = MatrixUtils.transformRect(
+          descendant.getTransformTo(this),
+          rect ?? descendant.paintBounds,
+        ).shift(next.topLeft - before.topLeft);
         rect = part.shift(
           -_view.reveal(part, isInText: zone.width == .text && !isInMargin),
         );
       }
     }
     super.showOnScreen(rect: rect, duration: duration, curve: curve);
+  }
+}
+
+/// Lets the Tab key pass over the zones that are out of view.
+class ZoneTraversalPolicy() extends ReadingOrderTraversalPolicy {
+  @override
+  Iterable<FocusNode> sortDescendants(
+    Iterable<FocusNode> descendants,
+    FocusNode currentNode,
+  ) => super.sortDescendants([
+    for (final node in descendants)
+      if (node == currentNode || _isShown(node)) node,
+  ], currentNode);
+
+  static bool _isShown(FocusNode node) {
+    var box = node.context!.findRenderObject();
+    while (box != null) {
+      final parent = box.parent;
+      if (parent is _RenderZones) {
+        return parent._childOf(box).isShown;
+      }
+      box = parent;
+    }
+    return true;
   }
 }

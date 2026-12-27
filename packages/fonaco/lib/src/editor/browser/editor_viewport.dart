@@ -94,10 +94,13 @@ class const EditorViewport({
               // Without a builder nothing is added.
               zones: zoneBuilder == null && zoneMarginBuilder == null
                   ? null
-                  : ZoneWidgets(
-                      view: view,
-                      builder: zoneBuilder,
-                      marginBuilder: zoneMarginBuilder,
+                  : FocusTraversalGroup(
+                      policy: ZoneTraversalPolicy(),
+                      child: ZoneWidgets(
+                        view: view,
+                        builder: zoneBuilder,
+                        marginBuilder: zoneMarginBuilder,
+                      ),
                     ),
               child: _stack([
                 for (final layer in view.layers)

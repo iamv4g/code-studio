@@ -44,7 +44,7 @@ class _RenderRequest(final EditorView _view) extends ViewEventHandler {
   @override
   void handleEvents(List<ViewEvent> events) {
     if (!_view._isRendering && _view.needsRender) {
-      _view.onNeedsRender?.call();
+      _view._askForPicture();
     }
   }
 }
@@ -317,11 +317,34 @@ class EditorView(
           'The editor was changed while a widget in a zone was built.',
         ),
       );
-      SchedulerBinding.instance
-        ..addPostFrameCallback((_) => onNeedsRender?.call())
-        ..ensureVisualUpdate();
+      _renderWithNextFrame();
     }
   }
+
+  /// Asks for a picture. A frame that goes on can be past the point at which it would
+  /// still show the change, such as when a widget that goes away makes it.
+  void _askForPicture() {
+    if (SchedulerBinding.instance.schedulerPhase == .persistentCallbacks) {
+      _renderWithNextFrame();
+    }
+    onNeedsRender?.call();
+  }
+
+  void _renderWithNextFrame() {
+    if (_isWaitingForFrame) {
+      return;
+    }
+    _isWaitingForFrame = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _isWaitingForFrame = false;
+      if (needsRender && onNeedsRender != null) {
+        onNeedsRender!();
+        SchedulerBinding.instance.ensureVisualUpdate();
+      }
+    });
+  }
+
+  bool _isWaitingForFrame = false;
 
   /// From the back to the front.
   late final List<EditorLayer> layers = [
@@ -490,7 +513,7 @@ class EditorView(
     for (final part in [..._backgroundParts, _cursors]) {
       part.forceShouldRender();
     }
-    onNeedsRender?.call();
+    _askForPicture();
   }
 
   // ---- A frame

@@ -75,6 +75,23 @@ class _Painter(final void Function() _onPaint) extends CustomPainter {
   bool? hitTest(Offset position) => false;
 }
 
+/// Does something when it goes.
+class const _Ends(final void Function() run) extends StatefulWidget {
+  @override
+  State<_Ends> createState() => _EndsState();
+}
+
+class _EndsState() extends State<_Ends> {
+  @override
+  void dispose() {
+    widget.run();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
 List<RenderObject> _childrenOf(RenderObject parent) {
   final result = <RenderObject>[];
   parent.visitChildren(result.add);
@@ -417,11 +434,13 @@ void main() {
       final system = TestSystem(tester);
       await showFields(tester);
       await focus(tester, 'a');
-      scrollTo(6000);
-      await tester.pump();
+      for (final top in const [80.0, 100.0, 120.0, 6000.0]) {
+        scrollTo(top);
+        await tester.pumpAndSettle();
+        expect(editor.layout.currentScrollTop, top);
+      }
       expect(nodes['a']!.hasPrimaryFocus, isTrue);
       expect(count('a gone'), 0);
-      expect(editor.layout.currentScrollTop, 6000);
 
       // Whoever types there sees it again.
       await system.call(
@@ -502,6 +521,9 @@ void main() {
       expect(nodes['b']!.hasPrimaryFocus, isTrue);
       expect(await reachable(), ['text']);
       expect(editor.layout.currentScrollTop, 6000);
+      scrollTo(0);
+      await tester.pump();
+      expect(await reachable(), ['text', 'a', 'b']);
     });
 
     testWidgets('can be given by a program to a field out of view, but not to '
@@ -560,6 +582,7 @@ void main() {
       });
     }
 
+    // Flutter gives the focus to one with autofocus only if nothing else has it.
     for (final name in ['new', 'auto']) {
       testWidgets('goes to a field that comes in the same frame, "$name"', (
         tester,
@@ -575,7 +598,8 @@ void main() {
           (nodes[name] = FocusNode()).requestFocus();
         }
         await tester.pumpAndSettle();
-        expect(nodes[name]!.hasPrimaryFocus, isTrue);
+        expect(nodes[name]!.hasPrimaryFocus, name == 'new');
+        expect(text.hasPrimaryFocus, name == 'auto');
         expect(count('a gone'), 1);
       });
 
@@ -593,10 +617,47 @@ void main() {
             wrap(tester.widget(find.byType(EditorViewport))),
           );
           await tester.pumpAndSettle();
-          expect(nodes[name]!.hasPrimaryFocus, isTrue);
+          expect(nodes[name]!.hasPrimaryFocus, name == 'new');
+          expect(text.hasPrimaryFocus, name == 'auto');
         },
       );
     }
+
+    for (final isFar in [true, false]) {
+      testWidgets('goes to the text, not to the field that had it before, '
+          '${isFar ? 'far away' : 'also in view'}', (tester) async {
+        await showFields(tester);
+        final [other] = add([
+          ViewZone(afterLineNumber: isFar ? 500 : 4, content: 'c'),
+        ]);
+        await tester.pump();
+        await focus(tester, 'b');
+        scrollTo(isFar ? 11900 : 0);
+        await tester.pump();
+        await focus(tester, 'c');
+        editor.view.zones.changeZones((change) => change.remove(other));
+        await tester.pumpAndSettle();
+        expect(text.hasPrimaryFocus, isTrue);
+      });
+    }
+
+    testWidgets('goes to the text when its builder is taken away', (
+      tester,
+    ) async {
+      await showFields(tester);
+      await focus(tester, 'a');
+      await tester.pumpWidget(
+        wrap(
+          EditorViewport(
+            view: editor.view,
+            configuration: editor.configuration,
+            zoneMarginBuilder: (_, _) => const SizedBox(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(text.hasPrimaryFocus, isTrue);
+    });
 
     testWidgets('goes on with a field that moves to another zone', (
       tester,
@@ -922,6 +983,81 @@ void main() {
       await tester.pumpAndSettle();
       expect(errors, hasLength(1));
     });
+
+    for (final when in ['when it is laid out', 'when it goes']) {
+      testWidgets('shows what its widget changes $when', (tester) async {
+        expectReportedErrors();
+        late ViewZone other;
+        void removeOther() =>
+            editor.view.zones.changeZones((change) => change.remove(other));
+        await show(
+          tester,
+          builder: (context, zone) => switch (zone.content) {
+            'layout' => LayoutBuilder(builder: (_, _) => _Starts(removeOther)),
+            'dispose' => _Ends(removeOther),
+            _ => probe(context, zone),
+          },
+        );
+        final [changing, _, _] = add([
+          ViewZone(
+            afterLineNumber: 1,
+            content: when.contains('laid') ? 'layout' : 'dispose',
+          ),
+          other = ViewZone(afterLineNumber: 2, content: 'other'),
+          ViewZone(afterLineNumber: 3, content: 'last'),
+        ]);
+        await tester.pump();
+        if (when == 'when it goes') {
+          editor.view.zones.changeZones((change) => change.remove(changing));
+          await tester.pump();
+        }
+        expect(tester.binding.hasScheduledFrame, isTrue);
+        await tester.pump();
+        expect(at('other'), findsNothing);
+        expect(
+          tester.getTopLeft(at('last')).dy,
+          when == 'when it goes' ? 72 : 96,
+        );
+        await tester.pumpAndSettle();
+        expect(editor.view.needsRender, isFalse);
+      });
+    }
+
+    testWidgets(
+      'is not asked for a zone that has gone, also when something that '
+      'it reads changes',
+      (tester) async {
+        final asked = <Object?>[];
+        Widget build(BuildContext context, ViewZone zone) {
+          asked.add((
+            zone.content,
+            DefaultTextStyle.of(context).style.fontSize,
+          ));
+          return const SizedBox();
+        }
+
+        await show(tester, builder: build);
+        final viewport = tester.widget(find.byType(EditorViewport));
+        Future<void> showWith(double fontSize) => tester.pumpWidget(
+          wrap(
+            DefaultTextStyle(
+              style: TextStyle(fontSize: fontSize),
+              child: viewport,
+            ),
+          ),
+        );
+        final [zone, _] = add([
+          for (final name in ['a', 'b'])
+            ViewZone(afterLineNumber: 1, content: name),
+        ]);
+        await showWith(1);
+        expect(asked, [('a', 1), ('b', 1)]);
+        asked.clear();
+        editor.view.zones.changeZones((change) => change.remove(zone));
+        await showWith(2);
+        expect(asked, [('b', 2)]);
+      },
+    );
 
     testWidgets('is asked only for zones that are in view', (tester) async {
       await show(tester);
@@ -1314,6 +1450,26 @@ void main() {
     tester.renderObject(at(('a',))).showOnScreen();
     await tester.pump();
     expect(tester.getRect(at(('a',))), Rect.fromLTWH(margin.left, 0, 10, 10));
+  });
+
+  testWidgets('a widget is shown also right after a scroll', (tester) async {
+    await show(tester);
+    final [zone, _] = add([
+      ViewZone(afterLineNumber: 2, content: 'a'),
+      ViewZone(afterLineNumber: 3, content: 'text', width: .text),
+    ]);
+    await tester.pump();
+    scrollTo(6000);
+    tester.renderObject(at('a')).showOnScreen();
+    expect(editor.layout.currentScrollTop, 48);
+    await tester.pump();
+    expect(tester.getTopLeft(at('a')).dy, 0);
+    // One that is folded away is nowhere.
+    fold(const [Range(2, 1, 5, 1)]);
+    scrollTo(480);
+    tester.renderObject(at('a')).showOnScreen();
+    expect(editor.layout.currentScrollTop, 480);
+    expect(editor.view.placeOfZone(zone), isNull);
   });
 
   testWidgets('a widget is shown by what is around the editor too', (
