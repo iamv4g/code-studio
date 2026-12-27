@@ -351,7 +351,7 @@ class _MinimapInput(
 
     final lineHeight = _env.fontInfo.lineHeight;
     // Without a height of the lines nothing can fit.
-    if (_minimap.size != .proportional && lineHeight > 0) {
+    if (_minimap.followsLineCount && lineHeight > 0) {
       final viewportLineCount = _outerHeight / lineHeight;
       final padding = _options.get(.padding);
       final linesBefore = padding.top ~/ lineHeight;

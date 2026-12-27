@@ -42,9 +42,12 @@ class LineNumbersOverlay(
   LineTypesetter? _typesetter;
 
   /// Those in view. A scroll by a line makes only that of the new one.
+  ///
+  /// If the line of the cursor was in view without the cursor, here is also what it
+  /// had then, for when the cursor goes on.
   Map<_LabelKey, LineLabel> _labels = {};
 
-  /// What is shown in front of the lines in view, for each label its text.
+  /// What is kept for the lines in view, for each label its text.
   @visibleForTesting
   Map<LineLabel, String> get texts => {
     for (final MapEntry(key: (text, _), :value) in _labels.entries) value: text,
@@ -105,15 +108,19 @@ class LineNumbersOverlay(
     final labelsBefore = _labels;
     final labels = <_LabelKey, LineLabel>{};
     try {
-      _numbers = _find(
-        context.viewport,
-        (text, classNames) => labels[(text, classNames)] ??=
+      _numbers = _find(context.viewport, (text, classNames) {
+        if (classNames == _kActive) {
+          if (labelsBefore[(text, '')] case final usual?) {
+            labels[(text, '')] = usual;
+          }
+        }
+        return labels[(text, classNames)] ??=
             labelsBefore[(text, classNames)] ??
             (_typesetter ??= _createTypesetter()).createLabel(
               text,
               classNames: classNames,
-            ),
-      );
+            );
+      });
     } finally {
       for (final MapEntry(:key, :value) in labelsBefore.entries) {
         if (!labels.containsKey(key)) {

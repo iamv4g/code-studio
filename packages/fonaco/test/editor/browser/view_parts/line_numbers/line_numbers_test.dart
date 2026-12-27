@@ -421,8 +421,21 @@ void main() {
       numbers.onFontsChanged();
       final third = paragraphs();
       expect(areDisposed(second), everyElement(isTrue));
-      numbers.dispose();
+      // That of a line which has the cursor now, until the line goes.
+      select(5);
+      paragraphs();
+      expect(areDisposed(third), everyElement(isFalse));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 24 * 20);
+      paragraphs();
       expect(areDisposed(third), everyElement(isTrue));
+      editor.layout.setScrollPosition(.immediate, scrollTop: 0);
+      final last = paragraphs();
+      select(6);
+      paragraphs();
+      // Only that of line 5 with the cursor
+      expect(areDisposed(last).where((it) => it), hasLength(1));
+      numbers.dispose();
+      expect(areDisposed(last), everyElement(isTrue));
     });
 
     test('makes only the numbers that are new', () {
@@ -456,6 +469,34 @@ void main() {
       editor.configuration.updateOptions(EditorOptions(fontSize: 15));
       expect(hasChanged(), isTrue);
       expect(numbers.texts.keys.any(font.containsKey), isFalse);
+    });
+
+    test('keeps the number of the line of the cursor as it is without', () {
+      create(List.filled(100, 'a').join('\n'));
+      select(5);
+      places();
+      var before = numbers.texts;
+      List<String> madeFor(int line) {
+        select(line);
+        places();
+        final after = numbers.texts;
+        final made = [
+          for (final MapEntry(:key, :value) in after.entries)
+            if (!before.containsKey(key)) value,
+        ];
+        before = after;
+        return made;
+      }
+
+      // That of line 5 without the cursor was not there yet.
+      expect(madeFor(6), unorderedEquals(['5', '6']));
+      expect(madeFor(7), ['7']);
+      expect(madeFor(6), ['6']);
+      expect(numbers.texts, hasLength(10 + 1));
+      // They go with their line.
+      editor.layout.setScrollPosition(.immediate, scrollTop: 24 * 20);
+      places();
+      expect(numbers.texts, hasLength(10));
     });
 
     test('is painted again only when a number is different', () {
