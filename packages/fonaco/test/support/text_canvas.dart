@@ -18,6 +18,13 @@ class TextCanvas([final Canvas? _canvas]) implements Canvas {
   void restore() => _canvas?.restore();
 
   @override
+  void restoreToCount(int count) => _canvas?.restoreToCount(count);
+
+  /// Everything without another canvas, as nothing is painted then.
+  @override
+  Rect getLocalClipBounds() => _canvas?.getLocalClipBounds() ?? .largest;
+
+  @override
   void clipRect(
     Rect rect, {
     ClipOp clipOp = .intersect,

@@ -614,7 +614,7 @@ function styleOf(looks: Record<string, Look>): string {
 			look.minWidth && `min-width: ${look.minWidth}px`,
 			look.width && `width: ${look.width}px`,
 		];
-		return `.monaco-editor .cdr.${name} { ${rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ')} }`;
+		return `.monaco-editor :is(.cdr, .cldr, .cmdr).${name} { ${rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ')} }`;
 	}).join('\n');
 }
 
@@ -902,7 +902,7 @@ async function answer(input: Input): Promise<unknown> {
 			),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
-				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays .current-line, .margin-view-overlays .line-numbers')],
+				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers)')],
 				box,
 				{ left: 0, right: layout.contentLeft, height: layout.height },
 				getComputedStyle(element.querySelector('.monaco-editor-background')!).backgroundColor,

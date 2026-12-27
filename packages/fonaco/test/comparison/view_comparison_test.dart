@@ -248,7 +248,7 @@ Future<_Json> _answer(
       isPainted = true;
     }
     final marginNow = margin ??= (await tester.runAsync(
-      () => _marginOf(editor, numberColors['background']),
+      () => _marginOf(editor, numberColors['background'], looks.values),
     ))!;
     final cursorsNow = cursors ??= (await tester.runAsync(
       () => _cursorsOf(editor),
@@ -929,6 +929,11 @@ DecorationStyle _lookOf(_Json look) {
   );
 }
 
+Iterable<Color> _colorsOf(Iterable<DecorationStyle> looks) => [
+  for (final DecorationStyle(:background, :left, :bottom) in looks)
+    ...[background, left?.color, bottom?.color].nonNulls,
+];
+
 ModelDeltaDecoration _decorationOf(_Json json) {
   final [startLine, startColumn, endLine, endColumn] =
       (json['range']! as List<Object?>).cast<int>();
@@ -938,6 +943,10 @@ ModelDeltaDecoration _decorationOf(_Json json) {
       description: 'compared',
       lineNumberClassName: json['lineNumberClassName'] as String?,
       className: json['className']! as String,
+      marginClassName: json['marginClassName'] as String?,
+      linesDecorationsClassName: json['linesDecorationsClassName'] as String?,
+      firstLineDecorationClassName:
+          json['firstLineDecorationClassName'] as String?,
       isWholeLine: json['isWholeLine'] == true,
       showIfCollapsed: json['showIfCollapsed'] == true,
       shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
@@ -1018,9 +1027,7 @@ Future<_Painted> _paintBackground(
   ];
   final picture = await editor.drawLayer(editor.view.backgroundLayer);
   final ofDecorations = {
-    for (final DecorationStyle(:background, :left, :bottom) in looks)
-      for (final color in [background, left?.color, bottom?.color])
-        if (color != null) color.toARGB32(): _format(color),
+    for (final color in _colorsOf(looks)) color.toARGB32(): _format(color),
   };
   String? decorationAt(int x, int y) =>
       ofDecorations[picture.colorAt(x, y).toARGB32()];
@@ -1046,7 +1053,11 @@ Future<_Painted> _paintBackground(
 
 /// What the layer of the margin paints: the numbers with their places and colors,
 /// and what is behind them. See `numbersOf` of `parity/view/page.ts`.
-Future<_Json> _marginOf(TestEditor editor, Color? numberBackground) async {
+Future<_Json> _marginOf(
+  TestEditor editor,
+  Color? numberBackground,
+  Iterable<DecorationStyle> looks,
+) async {
   final EditorView(:marginLayer, :lineNumbers) = editor.view;
   final options = editor.configuration.options;
   final EditorLayoutInfo(:contentLeft, :height) = options.get(.layoutInfo);
@@ -1104,6 +1115,7 @@ Future<_Json> _marginOf(TestEditor editor, Color? numberBackground) async {
       ])
         getColor(id)?.toUi(),
       numberBackground,
+      ..._colorsOf(looks),
     ])
       if (color != null && color != getColor(kEditorBackground)?.toUi())
         color.toARGB32(): _format(color),

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show listEquals, mergeSort, protected;
 
 import '../../view/rendering_context.dart';
 import '../../view/view_overlay.dart';
+import 'decoration_overlay.dart';
 import 'decoration_style.dart';
 
 /// What a decoration has in a line, from the start of the text.
@@ -23,9 +24,8 @@ typedef _Box = ({
 class DecorationsOverlay(
   super.context, {
 
-  /// The look of a class of decorations, or null if it has no box.
-  required final DecorationStyle? Function(String className)? _styleOf,
-}) extends ViewOverlay {
+  @override required final DecorationStyle? Function(String className)? styleOf,
+}) extends ViewOverlay with DecorationOverlay {
   /// The boxes of the lines in view.
   Map<int, List<_Box>> _boxes = const {};
 
@@ -67,7 +67,7 @@ class DecorationsOverlay(
             range: decoration.range,
             options: decoration.options,
             // One without a look still keeps those beside it apart.
-            style: styles.putIfAbsent(className, () => _find(className)),
+            style: styles.putIfAbsent(className, () => findStyle(className)),
           ),
     ];
     if (styles.values.nonNulls.isEmpty) {
@@ -133,12 +133,6 @@ class DecorationsOverlay(
     }
     return boxes;
   }
-
-  DecorationStyle? _find(String className) => className
-      .split(' ')
-      .map((it) => _styleOf?.call(it))
-      .nonNulls
-      .fold(null, (all, it) => all?.merge(it) ?? it);
 
   /// Ends [range] at the end of the line before, if it has one.
   Range _withoutLastLine(Range range) {
@@ -208,17 +202,15 @@ class DecorationsOverlay(
     final FontInfo(:pixelRatio) = context.configuration.options.get(.fontInfo);
     for (final (:left, :width, :style)
         in _boxes[lineNumber] ?? const <_Box>[]) {
-      style.paint(
+      paintStyle(
         canvas,
-        snap(
-          Rect.fromLTWH(
-            box.left + left,
-            box.top,
-            style.widthOn(width ?? box.width, pixelRatio: pixelRatio),
-            box.height,
-          ),
+        style,
+        Rect.fromLTWH(
+          box.left + left,
+          box.top,
+          style.widthOn(width ?? box.width, pixelRatio: pixelRatio),
+          box.height,
         ),
-        pixelRatio: pixelRatio,
       );
     }
   }

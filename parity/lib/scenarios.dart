@@ -52,6 +52,7 @@ import 'scenarios/lines_slice_char_sequence.dart';
 import 'scenarios/linked_list.dart';
 import 'scenarios/live_map.dart';
 import 'scenarios/live_set.dart';
+import 'scenarios/margin_decorations.dart';
 import 'scenarios/model_utils.dart';
 import 'scenarios/mouse_target.dart';
 import 'scenarios/multiline_tokens.dart';
@@ -206,6 +207,7 @@ const scenarios = <Scenario>[
   CodeEditorScenario(),
   ScrollCommandsScenario(),
   ViewControllerScenario(),
+  MarginDecorationsScenario(),
   MouseTargetScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
