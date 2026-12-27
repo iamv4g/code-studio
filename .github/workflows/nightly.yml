@@ -123,4 +123,4 @@ jobs:
       - name: Faults are noticed
         env:
           PART: ${{ matrix.part }}
-        run: dart run tools/mutate.dart "--part=$PART"
+        run: dart run tools/mutate.dart "--part=$PART" --called

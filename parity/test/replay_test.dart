@@ -25,6 +25,36 @@ void main() {
     expect(result.stdout, name);
     expect(result.exitCode, 1);
   });
+
+  test('runs only the scenarios that it is asked for', () {
+    final directory = Directory.systemTemp.createTempSync('replay');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    const names = ['range', 'position'];
+    final cases = File('${directory.path}/cases.jsonl');
+    final results = File('${directory.path}/results.jsonl');
+    for (final name in names) {
+      final scenario = scenarios.firstWhere((it) => it.name == name);
+      final inputs = [scenario.generate(Rng.forScenario(1, name))];
+      cases.writeAsStringSync('${jsonEncode({name: inputs})}\n', mode: .append);
+      // Only the first has the result of upstream.
+      final result = name == names.first
+          ? runAll(
+              jsonDecode(jsonEncode({name: inputs})) as Map<String, Object?>,
+            )
+          : {
+              name: [null],
+            };
+      results.writeAsStringSync('${jsonEncode(result)}\n', mode: .append);
+    }
+    ProcessResult replay(List<String> options) => Process.runSync(
+      Platform.resolvedExecutable,
+      ['bin/replay.dart', cases.path, results.path, ...options],
+    );
+    expect(replay(['--only=range']).exitCode, 0);
+    expect(replay(['--only=range,position']).stdout, 'position');
+    expect(replay(['--first=position']).stdout, 'position');
+    expect(replay(['--once']).exitCode, isNot(0));
+  });
 }
 
 /// The first input of the scenario [name] with which the port prints something.
