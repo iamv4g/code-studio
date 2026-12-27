@@ -407,6 +407,7 @@ void main() {
       expect(registry.getMimeType('a'), 'text/x-a');
       expect(registry.getLanguageIdByMimeType('text/x-b'), 'b');
       expect(registry.getLanguageIdByMimeType('x'), 'b');
+      expect(registry.getMimeType('b'), 'x');
       expect(registry.getLanguageIdByMimeType(''), null);
     });
 

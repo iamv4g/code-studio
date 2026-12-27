@@ -387,9 +387,9 @@ src/vs/editor/common/services/inMemoryTextModelService.ts	donaco	todo	125
 src/vs/editor/common/services/languageFeatureDebounce.ts	donaco	todo	165			
 src/vs/editor/common/services/languageFeatures.ts	donaco	todo	83			
 src/vs/editor/common/services/languageFeaturesService.ts	donaco	todo	61			
-src/vs/editor/common/services/languageService.ts	donaco	partial	167	packages/donaco/lib/src/editor/common/services/language_service.dart	packages/donaco/test/editor/test/common/services/language_service_test.dart	Ported, waits for its review. The scenario languageService compares it
-src/vs/editor/common/services/languagesAssociations.ts	donaco	partial	268	packages/donaco/lib/src/editor/common/services/languages_associations.dart	packages/donaco/test/editor/test/common/services/languages_associations_test.dart	Ported, waits for its review. The scenario languageService compares it
-src/vs/editor/common/services/languagesRegistry.ts	donaco	partial	367	packages/donaco/lib/src/editor/common/services/languages_registry.dart	packages/donaco/test/editor/test/common/services/languages_registry_test.dart	Ported, waits for its review. The scenario languageService compares it. Open: registerOverrideIdentifiers, with configurationRegistry.ts, so that the settings can have a part for each language
+src/vs/editor/common/services/languageService.ts	donaco	verified	167	packages/donaco/lib/src/editor/common/services/language_service.dart	packages/donaco/test/editor/test/common/services/language_service_test.dart	The scenario languageService compares it
+src/vs/editor/common/services/languagesAssociations.ts	donaco	verified	268	packages/donaco/lib/src/editor/common/services/languages_associations.dart	packages/donaco/test/editor/test/common/services/languages_associations_test.dart	The scenario languageService compares it
+src/vs/editor/common/services/languagesRegistry.ts	donaco	partial	367	packages/donaco/lib/src/editor/common/services/languages_registry.dart	packages/donaco/test/editor/test/common/services/languages_registry_test.dart	The scenario languageService compares it. Open: registerOverrideIdentifiers, with configurationRegistry.ts, so that the settings can have a part for each language
 src/vs/editor/common/services/markerDecorations.ts	donaco	todo	47			
 src/vs/editor/common/services/markerDecorationsService.ts	donaco	todo	343			
 src/vs/editor/common/services/model.ts	donaco	todo	38			

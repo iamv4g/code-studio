@@ -444,19 +444,27 @@ void main() {
       expect(LanguageAssociations.find([], null, 'x'), null);
     });
 
-    test('the length of a name does not matter for its ending', () {
+    test('the longest ending counts', () {
       final all = [
         const LanguageAssociation(id: 'long', mime: '', extension: '.B.a'),
         const LanguageAssociation(id: 'a', mime: '', extension: '.a'),
       ];
-      final name = 'x' * 2000000;
-      expect(idOf(all, 'file:///$name.b.A'), 'long');
-      expect(idOf(all, 'file:///$name.c.A'), 'a');
-      expect(idOf(all, 'file:///$name'), null);
+      expect(idOf(all, 'file:///x.b.A'), 'long');
+      expect(idOf(all, 'file:///x.c.A'), 'a');
       // The name is the ending, or shorter than one.
       expect(idOf(all, 'file:///.b.a'), 'long');
       expect(idOf(all, 'file:///.a'), 'a');
       expect(idOf(all, 'file:///a'), null);
+    });
+
+    test('a long name is searched once for its ending', () {
+      const all = [LanguageAssociation(id: 'a', mime: '', extension: '.a')];
+      final uri = ResourceUri.file('/${'x' * 60000}');
+      final watch = Stopwatch()..start();
+      expect(idOf(all, '$uri'), null);
+      // Less than a millisecond, and about ten seconds if each of its ends is
+      // tried.
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     });
 
     test('an empty ending or pattern is none', () {
