@@ -1251,6 +1251,30 @@ void main() {
     expect(placeOfZone(ViewZone(afterLineNumber: 1)), isNull);
   });
 
+  testWidgets('no zone is less than nothing wide', (tester) async {
+    await show(tester);
+    add([ViewZone(afterLineNumber: 1, content: 'a')]);
+    // Only the margin has room.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: Align(
+          alignment: .topLeft,
+          child: SizedBox(
+            width: 60,
+            height: 240,
+            child: EditorViewport(
+              view: editor.view,
+              configuration: editor.configuration,
+              zoneBuilder: probe,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(at('a')).width, 0);
+  });
+
   testWidgets('a widget out of view is where its zone is', (tester) async {
     await show(
       tester,

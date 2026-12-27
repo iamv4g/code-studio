@@ -93,6 +93,7 @@ void main() {
     test('has what is not given in the usual way', () {
       _withZones('one\ntwo', (it) {
         final zone = ViewZone(afterLineNumber: 1);
+        expect((zone.width, zone.keepsWidget), (ViewZoneWidth.view, false));
         expect(
           (zone.ordinal, zone.minWidth, zone.isHidden, zone.afterColumn),
           (10000, 0, false, null),

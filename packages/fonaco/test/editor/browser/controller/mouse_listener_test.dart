@@ -322,6 +322,28 @@ void main() {
       await mouse.removePointer();
     });
 
+    testWidgets('is no button for a screen reader because of the mouse', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await showAbove(tester);
+      var buttons = 0;
+      void visit(SemanticsNode node) {
+        if (node.getSemanticsData().hasAction(.tap)) {
+          buttons++;
+        }
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(tester.getSemantics(find.byType(MouseListener)));
+      // The one that is there
+      expect(buttons, 1);
+      semantics.dispose();
+    });
+
     testWidgets('lets a finger scroll, and a tap there does nothing', (
       tester,
     ) async {
