@@ -458,6 +458,34 @@ void main() {
       expect(numbers.texts.keys.any(font.containsKey), isFalse);
     });
 
+    test('makes one number when the cursor goes to another line', () {
+      create(List.filled(100, 'a').join('\n'));
+      select(5);
+      places();
+      var before = numbers.texts;
+      List<String> madeFor(int line) {
+        select(line);
+        places();
+        final after = numbers.texts;
+        final made = [
+          for (final MapEntry(:key, :value) in after.entries)
+            if (!before.containsKey(key)) value,
+        ];
+        before = after;
+        return made;
+      }
+
+      // That of line 5 without the cursor was not there yet.
+      expect(madeFor(6), unorderedEquals(['5', '6']));
+      expect(madeFor(7), ['7']);
+      expect(madeFor(6), ['6']);
+      expect(numbers.texts, hasLength(10 + 1));
+      // They go with their line.
+      editor.layout.setScrollPosition(.immediate, scrollTop: 24 * 20);
+      places();
+      expect(numbers.texts, hasLength(10));
+    });
+
     test('is painted again only when a number is different', () {
       create(List.filled(100, 'abc').join('\n'));
       hasChanged();

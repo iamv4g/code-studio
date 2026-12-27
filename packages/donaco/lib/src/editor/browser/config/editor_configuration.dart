@@ -136,7 +136,10 @@ class EditorConfiguration(
   set viewLineCount(int value) {
     if (value != _viewLineCount) {
       _viewLineCount = value;
-      _recompute();
+      // Nothing else asks for it, and it changes with each new line.
+      if (_options.get(.minimap).followsLineCount) {
+        _recompute();
+      }
     }
   }
 

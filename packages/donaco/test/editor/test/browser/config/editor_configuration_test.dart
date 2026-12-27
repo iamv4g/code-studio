@@ -974,6 +974,41 @@ void main() {
       ]);
     });
 
+    test('computes nothing for a new line that no minimap needs', () {
+      final fonts = _createFonts();
+      addTearDown(fonts.dispose);
+      for (final (minimap, isComputed) in const [
+        (EditorMinimapOptions(size: .proportional), false),
+        (EditorMinimapOptions(enabled: false, size: .fit), false),
+        (EditorMinimapOptions(size: .fit), true),
+        (EditorMinimapOptions(size: .fill), true),
+      ]) {
+        final config = create(
+          options: EditorOptions(minimap: minimap),
+          fonts: fonts,
+        );
+        final changes = listen(config);
+        config.viewLineCount = 1000;
+        expect(changes, isComputed ? hasLength(1) : isEmpty);
+        // It is known when another option asks for it later.
+        config.updateOptions(
+          EditorOptions(
+            minimap: const EditorMinimapOptions(enabled: true, size: .fit),
+          ),
+        );
+        final expected = create(
+          options: EditorOptions(
+            minimap: const EditorMinimapOptions(size: .fit),
+          ),
+          fonts: fonts,
+        )..viewLineCount = 1000;
+        expect(
+          config.options.get(.layoutInfo),
+          expected.options.get(.layoutInfo),
+        );
+      }
+    });
+
     test('wraps a text of long lines for a screen reader', () {
       final config = create(
         options: EditorOptions(accessibilitySupport: .enabled),
