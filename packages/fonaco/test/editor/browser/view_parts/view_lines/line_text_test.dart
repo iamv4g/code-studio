@@ -1483,6 +1483,33 @@ void main() {
       expect(reused(old, old, isMeasured: false), isEmpty);
     });
 
+    test('where whole pieces come or go', () {
+      // Each piece has 200 characters and ends with a space.
+      final parts = [
+        for (final letter in ['a', 'b', 'c', 'd']) 'Việ$letter ' * 40,
+      ];
+      RenderLineInput line(List<int> indexes) =>
+          inputOf(indexes.map((i) => parts[i]).join());
+      expect(typeset(line([0, 1, 2, 3])).texts, hasLength(4));
+      expect(reused(line([0, 1, 2]), line([0, 1, 2, 3])), [0, 1, 2]);
+      expect(reused(line([0, 1, 2, 3]), line([0, 1, 2])), [0, 1, 2]);
+      expect(reused(line([0, 1, 2, 3]), line([1, 2, 3])), [0, 1, 2]);
+      expect(reused(line([0, 1, 2, 3]), line([0, 3])), [0, 1]);
+      expect(reused(line([0, 1]), line([0, 1])), [0, 1]);
+      expect(reused(line([0, 1]), line([0, 2])), [0]);
+    });
+
+    test('but not where a full-width character was a narrow one', () {
+      final text = textOf();
+      final wide = inputOf(text.replaceRange(1000, 1001, '中'));
+      final narrow = inputOf(text.replaceRange(1000, 1001, 'x'));
+      final other = typeset(narrow).texts
+          .indexWhere((texts) => texts.join().contains('x'));
+      expect(other, greaterThan(0));
+      expect(reused(wide, narrow), isNot(contains(other)));
+      expect(reused(narrow, wide), isNot(contains(other)));
+    });
+
     test('and then knows that of the whole line', () {
       final before = typeset(inputOf(textOf()))..width;
       final same = typeset(inputOf(textOf()))..reuseWidths(before);
@@ -1741,6 +1768,24 @@ void main() {
           closeTo(typeset(input).width, count * 200 * _kErrorOfCharacter),
         );
       }
+    });
+
+    test('also of two pieces, and with a character in front', () {
+      final text = List.filled(35, 'Việt Nam').join(' ');
+      expect(compute(inputOf(text)).computed, [0, 1]);
+      final (:line, :computed) = compute(inputOf('→$text'));
+      expect(line.texts, hasLength(2));
+      expect(computed, [1]);
+    });
+
+    test('and has the place of a piece behind them', () {
+      final text = List.filled(100, 'Việt Nam').join(' ');
+      final (:line, :computed) = compute(
+        inputOf(text.replaceRange(650, 651, '→').replaceRange(850, 851, '→')),
+      );
+      expect(line.texts, hasLength(5));
+      expect(computed, [0, 1, 2]);
+      expect(line.lefts, hasLength(4));
     });
 
     test('but not where the font has other widths', () {

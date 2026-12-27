@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:donaco/donaco.dart' show FontInfo;
+import 'package:donaco/donaco.dart' show CharacterSet, FontInfo;
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 
@@ -273,10 +273,8 @@ class LineTypesetter({
       }
       for (var i = 0; i < text.length; i++) {
         final charCode = text.codeUnitAt(i);
-        final isAscii =
-            charCode >= CharCode.space && charCode < 0x7F ||
-            charCode == CharCode.noBreakSpace;
-        if (!isAscii && !(_isLetter(charCode) && _isCell(charCode, style))) {
+        if (!_asciiSet.has(charCode) &&
+            !(_isLetter(charCode) && _isCell(charCode, style))) {
           return null;
         }
       }
@@ -289,6 +287,10 @@ class LineTypesetter({
     for (var charCode = CharCode.space; charCode < 0x7F; charCode++) charCode,
     CharCode.noBreakSpace,
   ]);
+  static final CharacterSet _asciiSet = _ascii.codeUnits.fold(
+    CharacterSet(),
+    (set, charCode) => set..add(charCode),
+  );
 
   /// Whether it is one of the letters whose width depends on no other one, if the
   /// font is monospace: those of Latin with the marks of Vietnamese, of Greek and
@@ -304,8 +306,7 @@ class LineTypesetter({
 
   /// The width of the font itself is not taken: that is rounded, and a line can
   /// have 10000 characters.
-  double get _cell =>
-      widths._cell ??= _widthOf('xxxx', (isBold: false, isItalic: false)) / 4;
+  double get _cell => widths._cell ??= _widthOf('xxxx', const PartStyle()) / 4;
 
   /// Whether the characters of ASCII are as wide as [_cell]. That a font is
   /// monospace is only said by some of them.
@@ -322,14 +323,15 @@ class LineTypesetter({
       }();
 
   /// Whether [text] takes its cells. At some sizes the engine gives a character a
-  /// little more or less than another one of the same width in the font: with
-  /// 0.0001 pixels for each, 10000 of them are at most one pixel off.
-  bool _hasCells(String text, _FontStyle style) =>
-      (_widthOf(text, style) - text.length * _cell).abs() <= text.length * 1e-4;
-
-  double _widthOf(String text, _FontStyle style) {
+  /// little more or less than another one of the same width in the font: with less
+  /// than 0.0001 pixels for each, 10000 of them are less than one pixel off.
+  bool _hasCells(String text, _FontStyle style) {
     final (:isBold, :isItalic) = style;
-    final look = PartStyle(isBold: isBold, isItalic: isItalic);
+    final width = _widthOf(text, PartStyle(isBold: isBold, isItalic: isItalic));
+    return ((width / text.length - _cell) * 1e4).truncate() == 0;
+  }
+
+  double _widthOf(String text, PartStyle look) {
     final paragraph = _layout([_Run(text, look)], .ltr);
     final width = paragraph.maxIntrinsicWidth;
     paragraph.dispose();
@@ -502,7 +504,8 @@ class LineText._(
         }
       }
     }
-    _place(pieces.length - 1);
+    // All widths are known now.
+    _place(0);
     return switch (_all.pieces.lastOrNull) {
       null => 0,
       final piece => piece.left + piece.widthWith(this),
