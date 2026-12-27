@@ -119,7 +119,7 @@ class ViewZone({
       );
       if (newEnd.column == 1 &&
           newEnd.lineNumber > 1 &&
-          (eolCount > 0 || end.lineNumber > start.lineNumber)) {
+          end.lineNumber > start.lineNumber) {
         // That line has only text that was behind the change.
         newEnd = Position(newEnd.lineNumber - 1, _kUnknownEnd);
       }
@@ -232,6 +232,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     if (_zones.isEmpty) {
       return;
     }
+    // Each change of the text comes here too.
     _hasViewChangedInCallback |= _callbackCount > 0;
     if (events.any(_movesZones)) {
       _placeAgain(_zones.keys);
@@ -261,7 +262,6 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     if (event.isEolChange || _zones.isEmpty) {
       return;
     }
-    _hasViewChangedInCallback |= _callbackCount > 0;
     if (event.isFlush) {
       // Nothing is left of the old text. The numbers of the lines stay.
       for (final zone in _zones.values) {
@@ -274,13 +274,12 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     final changes = event.changes;
     final count = changes.length;
     // How many lines come with each change and those after it in the list.
-    final newLines = List.filled(count + 1, 0);
+    final newLines = List.filled(count, 0);
+    var sum = 0;
     for (var i = count - 1; i >= 0; i--) {
       final ModelContentChange(:range, :lines) = changes[i];
-      newLines[i] =
-          newLines[i + 1] +
-          lines.eolCount -
-          (range.endLineNumber - range.startLineNumber);
+      sum += lines.eolCount - (range.endLineNumber - range.startLineNumber);
+      newLines[i] = sum;
     }
     final concerned = <WhitespaceId>[];
     for (final MapEntry(key: id, value: zone) in _zones.entries) {

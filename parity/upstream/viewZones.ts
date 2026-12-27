@@ -237,7 +237,7 @@ class Editor extends ViewEventHandler {
 					// It keeps its line and column, but not behind the text that is not new.
 					let lastLine = startLineNumber + lines.length - 1;
 					let lastColumn = lines.at(-1)!.length + (lines.length === 1 ? startColumn : 1);
-					if (lastColumn === 1 && lastLine > 1 && (lines.length > 1 || endLineNumber > startLineNumber)) {
+					if (lastColumn === 1 && lastLine > 1 && endLineNumber > startLineNumber) {
 						lastLine--;
 						lastColumn = Number.MAX_SAFE_INTEGER;
 					}

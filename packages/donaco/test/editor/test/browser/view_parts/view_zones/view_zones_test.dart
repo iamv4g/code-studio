@@ -785,7 +785,7 @@ void main() {
       });
       expect(it.picture, ['1', '4', 5, '5', 9]);
       // The next change has nothing to do with it.
-      expect(it.countEvents(() => it.zones.changeZones((_) {})), 0);
+      expect(it.countPlaced(() => it.zones.changeZones((_) {})), 0);
     });
   });
 
