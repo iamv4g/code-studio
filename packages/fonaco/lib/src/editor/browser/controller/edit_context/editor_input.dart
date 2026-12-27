@@ -257,6 +257,8 @@ class _EditorInputState extends State<EditorInput> {
     if (!node.hasPrimaryFocus) {
       return _onKeyOfWidget(event);
     }
+    final textInput = _textInput;
+    final isOwnKeyAgain = textInput?.isOwnKeyAgain(event) ?? false;
     if (widget.onKeyEvent?.call(node, event) case final result?
         when result != .ignored) {
       return result;
@@ -264,7 +266,10 @@ class _EditorInputState extends State<EditorInput> {
     if (event is KeyUpEvent) {
       return .ignored;
     }
-    final textInput = _textInput?..forgetKey();
+    if (isOwnKeyAgain) {
+      return .handled;
+    }
+    textInput?.forgetKey();
     final isForInputMethod =
         textInput != null && textInput.isComposing && _isForInputMethodFirst;
     if (isForInputMethod) {
@@ -275,7 +280,7 @@ class _EditorInputState extends State<EditorInput> {
       );
       if (meaning case CommandKey(:final press)) {
         if (_findBinding(press) case final binding?) {
-          textInput.leaveKey(press.key, () => _run(binding));
+          textInput.leaveKey(event, press.key, () => _run(binding));
         }
       }
     }

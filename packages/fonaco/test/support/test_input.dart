@@ -250,6 +250,7 @@ Future<void> showInput(
   EditorView? view,
   ICommandDelegate? commands,
   IEditorClipboard? clipboard,
+  List<KeyBinding> keyBindings = kTestKeyBindings,
 }) async {
   await tester.pumpWidget(
     EditorInput(
@@ -258,7 +259,7 @@ Future<void> showInput(
       commands: commands ?? TestCommands(editor),
       view: view,
       clipboard: clipboard,
-      keyBindings: kTestKeyBindings,
+      keyBindings: keyBindings,
       autofocus: true,
       child: child,
     ),

@@ -8,7 +8,11 @@ import 'package:flutter/services.dart';
 import '../../view.dart';
 
 /// A key that was left to the system, and the command that it has.
-typedef _LeftKey = ({KeyCode key, void Function() run});
+typedef _LeftKey = ({
+  PhysicalKeyboardKey place,
+  KeyCode key,
+  void Function() run,
+});
 
 /// The connection of an editor to the text input of the system, through which
 /// come the letters, what an input method makes of them, and a text that is
@@ -42,6 +46,9 @@ class SystemTextInput(
   bool _willTellPlace = false;
   bool _isDisposed = false;
   _LeftKey? _leftKey;
+
+  /// The last key, if the editor has run its command without being asked again.
+  PhysicalKeyboardKey? _ownKey;
 
   this {
     _viewModel.addViewEventHandler(this);
@@ -103,15 +110,22 @@ class SystemTextInput(
     }
   }
 
-  void _send(TextInputState state) => _connection.setEditingState(
-    TextEditingValue(
-      text: state.text,
-      selection: TextSelection(
-        baseOffset: state.selectionStart,
-        extentOffset: state.selectionEnd,
+  void _send(TextInputState state) {
+    final (:text, :selectionStart, :selectionEnd) = state;
+    // An input method that changes the word before the cursor would take the
+    // selected text for that word. The engine for Linux has the cursor at the
+    // second offset, and there is nothing else that it says about the direction.
+    final isBackward = operatingSystem == .linux;
+    _connection.setEditingState(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection(
+          baseOffset: isBackward ? selectionEnd : selectionStart,
+          extentOffset: isBackward ? selectionStart : selectionEnd,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   void handleEvents(List<ViewEvent> events) {
@@ -177,15 +191,27 @@ class SystemTextInput(
 
   // ---- Keys
 
-  /// Remembers a key that the system gets, and [run], which does what it does in
-  /// the editor.
+  /// Remembers the key of [event], which the system gets, and [run], which does
+  /// what [key] does in the editor.
   ///
   /// An input method that does not want it can only tell so afterwards.
-  void leaveKey(KeyCode key, void Function() run) =>
-      _leftKey = (key: key, run: run);
+  void leaveKey(KeyEvent event, KeyCode key, void Function() run) =>
+      _leftKey = (place: event.physicalKey, key: key, run: run);
 
   /// Forgets the last key: there is another one.
   void forgetKey() => _leftKey = null;
+
+  /// Whether [event] is only the last key again, whose command the editor has run
+  /// already. Asks for each event once.
+  ///
+  /// Of the modules for Linux some send a key a second time that the input method
+  /// did not want, and others never do. So the editor does not wait for it. A key
+  /// that is held down looks the same, and is lost once.
+  bool isOwnKeyAgain(KeyEvent event) {
+    final ownKey = _ownKey;
+    _ownKey = null;
+    return event is KeyRepeatEvent && event.physicalKey == ownKey;
+  }
 
   void _runLeftKey() {
     final run = _leftKey?.run;
@@ -266,11 +292,11 @@ class SystemTextInput(
       );
       _context.apply(change);
     }
-    // On Linux nobody tells of a key that the input method did not want. If a key
-    // that moves the cursor has ended the composition, it was not for the list. If
-    // the composition goes on, the input method has used it.
+    // On Linux it can be that nobody tells of a key that the input method did not
+    // want. If a key that moves the cursor has ended the composition, it was not
+    // for the list. If the composition goes on, the input method has used it.
     if (operatingSystem == .linux && wasComposing) {
-      if (_leftKey case (:final key, run: _)?
+      if (_leftKey case (place: _, :final key, run: _)?
           when !isComposing && _moves(key)) {
         // The text can come after the end of the composition.
         Timer.run(() {
@@ -278,6 +304,7 @@ class SystemTextInput(
             // The key has begun the next one too.
             forgetKey();
           } else if (!_isDisposed) {
+            _ownKey = _leftKey?.place;
             _runLeftKey();
           }
         });
