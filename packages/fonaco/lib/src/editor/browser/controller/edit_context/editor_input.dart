@@ -172,7 +172,7 @@ abstract final class _FocusWatch {
 class _EditorInputState extends State<EditorInput> {
   /// The one of the application, or one of our own.
   late FocusNode _node;
-  late bool _hasFocus;
+  bool _hasFocus = false;
 
   /// While the editor has the focus.
   SystemTextInput? _textInput;
@@ -181,7 +181,6 @@ class _EditorInputState extends State<EditorInput> {
   void initState() {
     super.initState();
     _node = widget.focusNode ?? FocusNode();
-    _hasFocus = _node.hasPrimaryFocus;
     _FocusWatch.add(this);
   }
 

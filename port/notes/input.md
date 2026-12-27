@@ -75,7 +75,7 @@ An input method shows a text while it is still open what it will be: Latin lette
 
 What the real engine for Linux tells is in `test/support/linux_recordings.dart` of `fonaco`, for 135 cases, and `linux_recordings_test.dart` tells it to the editor again. Without commands for keys the editor has the text of the engine after each turn, and sends nothing while a text is composed. With commands, each case has the text and the cursor that a user expects. The cases are Pinyin, Vietnamese, Korean, accents, and plain typing: over a selection, ended by each kind of key, shortened and cancelled.
 
-- **With** Flutter 3.50.3 and GTK 3.24.52 on Ubuntu 26.04, on a machine of GitHub. X11: IBus 1.5.34-rc2 with libpinyin 1.16.5, Unikey 0.7.0-beta1, Hangul 1.5.5 and m17n 1.4.38; fcitx5 5.1.19 with Pinyin 5.1.12, Unikey 5.1.10 and Hangul 5.1.9. Wayland: the same fcitx5 in sway 1.11. A program typed the keys, `xdotool` or `wtype`.
+- **With** Flutter 3.50.3 and GTK 3.24.52 on Ubuntu 26.04, on a machine of GitHub. X11: IBus 1.5.34-rc2 with libpinyin 1.16.5, Unikey 0.7.0-beta1, Hangul 1.5.5 and m17n 1.4.38; fcitx5 5.1.19 with Pinyin 5.1.12, Unikey 5.1.10 and Hangul 5.1.9. Wayland: the same fcitx5 in sway 1.11. A program typed the keys, `xdotool` or `wtype`, into a small application that takes no key and writes down what it hears.
 - **Not tried:** a real keyboard, GNOME and KDE, IBus on Wayland, other versions, and more than one cursor.
 - **A new connection stops the input method,** and what is composed stays, as the editor needs it. A new state without one damages the text: with IBus and fcitx5 the next letters came at the begin of the line.
 

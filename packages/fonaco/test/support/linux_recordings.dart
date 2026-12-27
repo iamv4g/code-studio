@@ -14,8 +14,7 @@
 /// the text is all that is left, because the input method has deleted something.
 /// `ALL` is the whole text, for a Home or End that the application did not take. A
 /// log ends there, as what follows counts from a cursor that an editor does not have.
-/// `gone` says that the engine had
-/// removed what was selected without a word.
+/// `gone` says that the engine had removed what was selected without a word.
 library;
 
 typedef LinuxRecording = ({
