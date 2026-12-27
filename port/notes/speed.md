@@ -54,6 +54,7 @@ Slower than it was in the port, but not than upstream: `getCharCode` takes 161 n
 
 For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
+- **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
 - **7 to 8 MB more after scrolling, in the view,** since there is a picture for each line, in the code file and not with many colors. See "The view of `fonaco`". The pictures are let go with their lines, and nothing grows at rest.
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text of more than one character.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
@@ -526,6 +527,31 @@ The widths of the font are three short texts and one for each letter that is not
 | after 30 seconds of that | 116 | 121 | 1932 | 113 | 113 | 1800 |
 
 In long lines the port takes 3 to 11 MB more in most states, for the widths that it keeps, and 7 less after the wheel. The 13 MB more in the code file when the cursor begins to blink are the moment of one collection and nothing that is kept: with the collections of the VM written down beside the states, three times in each build, the same idle collection came before this state without the change and after it with it. The heap of Dart was equal, 31.7 of 35.2 MB, and so were the graphics; after the collection both had 113.5 to 114 MB.
+
+### Zones between the lines
+
+On 2026-12-28, headless in a test and not compiled, on an M1 Pro, so that only the ratios count. The file has 100000 lines, the frames come one after the other, and the runs of the two sides take turns. In each run 6 blocks of 300 frames for each row, after four blocks that do not count. A number is the median of the ratios of the runs, and in brackets is their middle half. The instructions are those of the whole process.
+
+**An editor without a zone and without a builder,** against the version before the widgets in zones, 12 runs:
+
+| | Time | Instructions |
+|---|---:|---:|
+| a letter | 1.008 (0.927 to 1.043) | 0.998 (0.997 to 0.999) |
+| a scroll by the position | 1.009 (0.979 to 1.023) | 0.996 (0.994 to 0.998) |
+| the wheel, as an event of the mouse | 0.984 (0.976 to 1.017) | 1.009 (1.007 to 1.010) |
+
+The 0.9% more for an event of the wheel are small but no noise. The zones lie beside what listens to the mouse for the text, and so the way to what is under the mouse goes through a few more boxes: that is 2600 instructions for each time, uncompiled. Where the rest comes from was not looked at.
+
+**1000 zones whose widgets are kept and were all shown once,** against 1000 that are not kept, 3 of them in view, 6 runs:
+
+| | Time | Instructions |
+|---|---:|---:|
+| a letter | 0.952 (0.786 to 0.965) | 0.940 (0.939 to 0.941) |
+| the wheel | 0.865 (0.744 to 0.908) | 0.953 (0.951 to 0.954) |
+
+They take less, as nothing is built when a zone comes back. 1000 zones that are not kept take as many instructions as 60, 0.998 for the wheel in a series before this one.
+
+Before a frame looked only at the zones in view, it took 1.94 times the instructions and 1.64 times as long for the wheel, and 1.90 and 1.83 times for a letter.
 
 ### The lines of the view
 
