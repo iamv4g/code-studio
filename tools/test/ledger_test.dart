@@ -156,4 +156,95 @@ void main() {
     );
     expect(units.map((unit) => unit.package).toSet(), {'fonaco'});
   });
+
+  group('tests at another place', () {
+    const lib = 'packages/donaco/lib/src/editor';
+    const tests = 'packages/donaco/test/editor';
+    const paths = [
+      '$lib/browser/keys.dart',
+      '$lib/common/layout.dart',
+      '$lib/common/range.dart',
+      '$tests/test/browser/keys_test.dart',
+      '$tests/test/common/range_test.dart',
+      '$tests/test/browser/provider_test.dart',
+      '$tests/test/browser/provider.dart',
+    ];
+    final rows = [
+      Unit(
+        upstream: 'src/vs/editor/common/range.ts',
+        package: 'donaco',
+        status: UnitStatus.verified,
+        dart: '$lib/common/range.dart',
+        tests: '$tests/test/common/range_test.dart',
+      ),
+    ];
+    const OtherTest provider = (
+      test: '$tests/test/browser/provider_test.dart',
+      dart: '$lib/common/layout.dart',
+      reason: 'As upstream.',
+    );
+
+    test('are read with their reasons', () {
+      const header = 'test\tdart\treason\n';
+      expect(parseOtherTests('${header}a_test.dart\t\tOur own.\n'), [
+        (test: 'a_test.dart', dart: '', reason: 'Our own.'),
+      ]);
+      expect(parseOtherTests(header), isEmpty);
+      for (final text in ['', '${header}a_test.dart\t\t', '${header}a\tb']) {
+        expect(() => parseOtherTests(text), throwsFormatException);
+      }
+    });
+
+    test('belong to the file that their row names', () {
+      expect(
+        [
+          for (final unit in unitsOfFiles(rows, paths, [provider]))
+            (unit.dart, unit.testPaths.join(' ')),
+        ],
+        [
+          ('$lib/common/range.dart', '$tests/test/common/range_test.dart'),
+          ('$lib/browser/keys.dart', '$tests/test/browser/keys_test.dart'),
+          ('$lib/common/layout.dart', provider.test),
+        ],
+      );
+    });
+
+    test('are named when nothing knows them', () {
+      expect(checkTestPlaces(rows, paths, [provider]), isEmpty);
+      expect(checkTestPlaces(rows, paths, []), [
+        '${provider.test}: no fault is tried with this test. Name it in '
+            'units.tsv or in other_tests.tsv',
+      ]);
+      expect(
+        checkTestPlaces(
+          rows,
+          [...paths, '$tests/common/layout_test.dart'],
+          [provider],
+        ),
+        [
+          '$tests/common/layout_test.dart: no fault is tried with this test. '
+              'Move it to $tests/test/common/layout_test.dart, or name it in '
+              'units.tsv',
+        ],
+      );
+    });
+
+    test('have rows only while they need them', () {
+      OtherTest row(String test, [String dart = '']) =>
+          (test: test, dart: dart, reason: 'Our own.');
+      expect(
+        checkTestPlaces(rows, paths, [
+          provider,
+          row('$tests/gone_test.dart'),
+          row(provider.test, '$lib/common/gone.dart'),
+          row('$tests/test/browser/keys_test.dart'),
+        ]),
+        [
+          'other_tests.tsv: no file "$tests/gone_test.dart"',
+          'other_tests.tsv: no file "$lib/common/gone.dart"',
+          'other_tests.tsv: $tests/test/browser/keys_test.dart needs no row',
+        ],
+      );
+    });
+  });
 }

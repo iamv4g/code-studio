@@ -255,6 +255,107 @@ Iterable<String> _ownTestsOf(String path, Set<String> existing) {
   );
 }
 
+/// The packages whose files the ledger knows.
+const kPackages = ['packages/donaco/', 'packages/fonaco/'];
+
+/// A row of `other_tests.tsv`: a test file that no row of `units.tsv` names and
+/// that does not stand where [ownUnits] looks for it.
+typedef OtherTest = ({String test, String dart, String reason});
+
+const _otherTestsHeader = 'test\tdart\treason';
+
+/// Reads `other_tests.tsv`. A row without the file that it tests stands for a
+/// test of no single file.
+List<OtherTest> parseOtherTests(String text) {
+  final [header, ...lines] = text.trimRight().split('\n');
+  if (header != _otherTestsHeader) {
+    throw FormatException('Expected "$_otherTestsHeader"', header);
+  }
+  return [
+    for (final line in lines)
+      if (line.split('\t') case [final test, final dart, final reason]
+          when reason.isNotEmpty)
+        (test: test, dart: dart, reason: reason)
+      else
+        throw FormatException('Expected a test, its file and a reason', line),
+  ];
+}
+
+/// Every source file of the packages with all tests that must notice a fault in
+/// it: those of its rows, or that of [ownUnits], and those of [others].
+///
+/// [paths] are the files of the packages.
+List<Unit> unitsOfFiles(
+  List<Unit> rows,
+  List<String> paths,
+  List<OtherTest> others,
+) {
+  final ported = oncePerFile([
+    for (final unit in rows)
+      if (kPackages.any(unit.dart.startsWith)) unit,
+  ]);
+  return [
+    for (final unit in [
+      ...ported,
+      for (final package in kPackages)
+        ...ownUnits(ported, [
+          for (final path in paths)
+            if (path.startsWith(package)) path,
+        ], package: package),
+    ])
+      unit.withTests({
+        ...unit.testPaths,
+        for (final other in others)
+          if (other.dart == unit.dart) other.test,
+      }),
+  ];
+}
+
+/// Names each test file among [paths] with which no fault would be tried, and
+/// each row of [others] that is wrong.
+///
+/// `dart test` runs such a file as every other, so that nothing else shows it.
+List<String> checkTestPlaces(
+  List<Unit> rows,
+  List<String> paths,
+  List<OtherTest> others,
+) {
+  final existing = paths.toSet();
+  final known = {
+    for (final unit in unitsOfFiles(rows, paths, const [])) ...unit.testPaths,
+  };
+  final listed = {for (final other in others) other.test};
+  return [
+    for (final (:test, :dart, reason: _) in others)
+      if (!existing.contains(test))
+        'other_tests.tsv: no file "$test"'
+      else if (dart.isNotEmpty && !existing.contains(dart))
+        'other_tests.tsv: no file "$dart"'
+      else if (known.contains(test))
+        'other_tests.tsv: $test needs no row',
+    for (final path in paths.toList()..sort())
+      if (path.endsWith('_test.dart') &&
+          !known.contains(path) &&
+          !listed.contains(path))
+        '$path: no fault is tried with this test. ${_adviceFor(path, paths)}',
+  ];
+}
+
+/// Where the test at [path] should stand, if it has the name of a source file.
+String _adviceFor(String path, List<String> paths) {
+  final package = kPackages.firstWhere(path.startsWith);
+  final sources = '${package}lib/src/';
+  final name = path.split('/').last.replaceFirst('_test.dart', '.dart');
+  final places = [
+    for (final source in paths)
+      if (source.startsWith(sources) && source.endsWith('/$name'))
+        '${package}test/${_testOf(source.substring(sources.length))}',
+  ];
+  return places.isEmpty
+      ? 'Name it in units.tsv or in other_tests.tsv'
+      : 'Move it to ${places.join(' or ')}, or name it in units.tsv';
+}
+
 /// Upstream puts `test/` before `common/` and `browser/`: `base/common/uri.ts`
 /// is tested in `base/test/common/uri.test.ts`.
 String _testOf(String source) => source
