@@ -1102,6 +1102,103 @@ void main() {
     });
   });
 
+  group('what is known of a font', () {
+    const wait = Duration(milliseconds: 200);
+    final text = [for (var i = 0; i < 300; i++) 'Vi×t\t${1000 + i} => '].join();
+    late FontWidths before;
+    late int count;
+
+    /// Shows a long line whose width is known.
+    Future<void> show(WidgetTester tester) async {
+      editor = TestEditor(text, hasOnlyLines: true);
+      editor.prepare();
+      await tester.pump(wait);
+      before = editor.lines.typesetter.widths;
+      count = editor.lines.getLineText(1)!.texts.length;
+      expect(editor.lines.getLineText(1)!.measured, hasLength(count));
+    }
+
+    testWidgets('is kept as long as the font is the same', (tester) async {
+      await show(tester);
+      final old = editor.lines.getLineText(1);
+      editor.changeTheme(.light);
+      editor.prepare();
+      expect(editor.lines.typesetter.widths, same(before));
+      expect(editor.lines.getLineText(1), isNot(same(old)));
+      expect(editor.lines.getLineText(1)!.measured, hasLength(count));
+      expect(editor.lines.getLineText(1)!.laidOut, isEmpty);
+
+      // Only the piece with the letter is measured anew.
+      // The tab behind it is narrower for that.
+      replace(const Range(1, 1500, 1, 1500), 'x');
+      editor.prepare();
+      expect(editor.lines.getLineText(1)!.measured, hasLength(count - 1));
+      await tester.pump(wait);
+    });
+
+    for (final (name, options) in [
+      ('size', EditorOptions(fontSize: 21)),
+      ('weight', EditorOptions(fontWeight: 'bold')),
+      ('family', EditorOptions(fontFamily: 'Another, $kTestFontFamily')),
+      ('space between letters', EditorOptions(letterSpacing: 1)),
+      ('ligatures', EditorOptions(fontLigatures: .on)),
+      ('variations', EditorOptions(fontVariations: const .new('"wght" 500'))),
+    ]) {
+      testWidgets('goes with another $name', (tester) async {
+        await show(tester);
+        editor.configuration.updateOptions(options);
+        editor.prepare();
+        expect(editor.lines.typesetter.widths, isNot(same(before)));
+        final fresh = TestEditor(text, hasOnlyLines: true, options: options);
+        addTearDown(fresh.dispose);
+        fresh.prepare();
+        await tester.pump(wait);
+        final line = editor.lines.getLineText(1)!;
+        expect(line.width, fresh.lines.getLineText(1)!.width);
+        expect(line.lefts, fresh.lines.getLineText(1)!.lefts);
+      });
+    }
+
+    testWidgets('goes with another ratio of the pixels', (tester) async {
+      await show(tester);
+      final EditorEnvironment(:width, :height) =
+          editor.configuration.environment;
+      editor.configuration.environment = EditorEnvironment(
+        width: width,
+        height: height,
+        pixelRatio: 3,
+      );
+      editor.prepare();
+      expect(editor.lines.typesetter.widths, isNot(same(before)));
+      await tester.pump(wait);
+    });
+
+    testWidgets('goes when a font comes late', (tester) async {
+      await show(tester);
+      editor.lines.onFontsChanged();
+      editor.prepare();
+      expect(editor.lines.typesetter.widths, isNot(same(before)));
+      await tester.pump(wait);
+    });
+
+    testWidgets('does not hold where a tab is wider', (tester) async {
+      await show(tester);
+      editor.model.updateOptions(tabSize: 7);
+      editor.prepare();
+      await tester.pump(wait);
+      expect(editor.lines.typesetter.widths, same(before));
+      final fresh = TestEditor(text, hasOnlyLines: true);
+      addTearDown(fresh.dispose);
+      fresh.model.updateOptions(tabSize: 7);
+      fresh.prepare();
+      await tester.pump(wait);
+      final line = editor.lines.getLineText(1)!;
+      expect(line.lefts, fresh.lines.getLineText(1)!.lefts);
+      expect(line.width, fresh.lines.getLineText(1)!.width);
+    });
+  });
+
+  // The width of `×` is not computed, although it is in the font of the tests.
   group('the width of the text', () {
     test('is that of the widest line that was in view', () {
       editor = TestEditor(
@@ -1206,8 +1303,18 @@ void main() {
       expect(editor.layout.scrollWidth, editor.size.width);
     });
 
+    test('is known in the first frame when it can be added up', () {
+      editor = TestEditor('Việt Nam, ' * 1000, hasOnlyLines: true);
+      editor.prepare();
+      expect(
+        editor.layout.scrollWidth,
+        inInclusiveRange(10000 * 12, 10000 * 12 + 100),
+      );
+      expect(editor.lines.getLineText(1)!.laidOut, isEmpty);
+    });
+
     testWidgets('waits for lines that take long', (tester) async {
-      editor = TestEditor('ă ' * 1000, hasOnlyLines: true);
+      editor = TestEditor('× ' * 1000, hasOnlyLines: true);
       editor.prepare();
       expect(editor.layout.scrollWidth, lessThan(2000 * 12));
       await tester.pump(const Duration(milliseconds: 199));
@@ -1218,7 +1325,7 @@ void main() {
 
     testWidgets('is right at once where it was another one', (tester) async {
       String textOf(int count) =>
-          [for (var i = 0; i < 100; i++) 'ă ' * count].join('\n');
+          [for (var i = 0; i < 100; i++) '× ' * count].join('\n');
       void expectWidth(num width) {
         editor.prepare();
         // The width can scroll, and a frame ends when nothing is open.
@@ -1249,13 +1356,13 @@ void main() {
       editor.lines.onFontsChanged();
       expectWidth(400 * 6);
       // Only once: a letter does not wait for it.
-      replace(const Range(1, 1, 1, 1), 'ă ' * 200);
+      replace(const Range(1, 1, 1, 1), '× ' * 200);
       expectWidth(400 * 6);
       await tester.pump(const Duration(milliseconds: 200));
       expectWidth(800 * 6);
 
       // Nor when the view scrolls to it, which takes another round.
-      replace(const Range(1, 1, 1, 1), 'ă ' * 100);
+      replace(const Range(1, 1, 1, 1), '÷ ' * 300);
       editor.viewModel.revealRange(
         'api',
         const Range(1, 300, 1, 300),
@@ -1264,7 +1371,7 @@ void main() {
       expectWidth(800 * 6);
       expect(editor.layout.currentScrollLeft, greaterThan(0));
       await tester.pump(const Duration(milliseconds: 200));
-      expectWidth(1000 * 6);
+      expectWidth(1400 * 6);
     });
 
     group('is right in the first frame after it was lost', () {
@@ -1279,7 +1386,7 @@ void main() {
       testWidgets('that shows all lines', (tester) async {
         var fails = false;
         editor = TestEditor(
-          _numbered(60, (_) => 'ă ' * 300),
+          _numbered(60, (_) => '× ' * 300),
           hasOnlyLines: true,
           styleOfDecoration: (name) => fails ? throw name : null,
         );
@@ -1311,14 +1418,14 @@ void main() {
 
       testWidgets('and is not found from lines of before', (tester) async {
         editor = TestEditor(
-          _numbered(60, (_) => 'ă ' * 300),
+          _numbered(60, (_) => '× ' * 300),
           hasOnlyLines: true,
         );
         editor.prepare();
         await tester.pump(wait);
         editor.layout.setScrollPosition(.immediate, scrollLeft: 2000);
         // The letter waits for its width.
-        replace(const Range(1, 1, 1, 1), 'ê');
+        replace(const Range(1, 1, 1, 1), '÷');
         editor.prepare();
         await tester.pump(const Duration(milliseconds: 195));
         editor.configuration.updateOptions(EditorOptions(fontSize: 19));
@@ -1337,7 +1444,7 @@ void main() {
       ]) {
         testWidgets('that also scrolls down, after $name', (tester) async {
           editor = TestEditor(
-            _numbered(60, (_) => 'ă ' * 300),
+            _numbered(60, (_) => '× ' * 300),
             hasOnlyLines: true,
           );
           editor.prepare();
@@ -1368,7 +1475,7 @@ void main() {
         // At the end of the text the long line is just above the view. The
         // scrollbar at the bottom goes, and the text moves down.
         editor = TestEditor(
-          _numbered(100, (i) => i == 90 ? 'ă ' * 300 : 'x'),
+          _numbered(100, (i) => i == 90 ? '× ' * 300 : 'x'),
           height: 241,
           options: EditorOptions(scrollBeyondLastLine: false),
         );
