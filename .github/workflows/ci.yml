@@ -129,11 +129,12 @@ jobs:
         working-directory: packages/fonaco
 
   # Whether no machine ever took the job before. GitHub has too few with an Apple
-  # chip: in December 2026 it gave up 15 of 41 jobs, each after 15 minutes.
+  # chip: in December 2026 it gave up 15 of 41 jobs, each after 15 minutes. Their
+  # result is `abandoned` here, and `cancelled` where the API tells it.
   macos-missed:
     name: macOS missed
     needs: fonaco-macos
-    if: ${{ !cancelled() && needs.fonaco-macos.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["abandoned", "cancelled"]'), needs.fonaco-macos.result) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

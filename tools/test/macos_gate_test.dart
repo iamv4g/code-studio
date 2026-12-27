@@ -31,7 +31,7 @@ void main() {
       return result.exitCode == 0;
     }
 
-    const results = ['success', 'failure', 'cancelled', 'skipped'];
+    const results = ['success', 'failure', 'cancelled', 'abandoned', 'skipped'];
 
     test('needs no tests only when the plan says so', () {
       expect(passes(wanted: 'false', macos: 'skipped'), isTrue);
@@ -48,6 +48,17 @@ void main() {
       expect(passes(macos: 'success'), isTrue);
     });
 
+    test('passes with what GitHub said of the first job that was missed', () {
+      bool missed({required String intel}) => passes(
+        macos: 'abandoned',
+        missedJob: 'success',
+        missed: 'true',
+        intel: intel,
+      );
+      expect(missed(intel: 'success'), isTrue);
+      expect(missed(intel: 'abandoned'), isFalse);
+    });
+
     test('takes Intel only for a job that no machine took', () {
       for (final macos in results.skip(1)) {
         for (final missedJob in results) {
@@ -60,7 +71,7 @@ void main() {
                   missed: missed,
                   intel: intel,
                 ),
-                macos == 'cancelled' &&
+                (macos == 'abandoned' || macos == 'cancelled') &&
                     missedJob == 'success' &&
                     missed == 'true' &&
                     intel == 'success',
