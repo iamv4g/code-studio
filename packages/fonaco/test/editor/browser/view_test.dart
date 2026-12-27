@@ -1034,6 +1034,53 @@ void main() {
       expect(editor.view.getLineWidth(90), isNull);
     });
 
+    test('says where the pointer is that of text', () {
+      PointerPlace at(num left, double top) =>
+          editor.view.getPointerPlaceAt(Offset(left.toDouble(), top));
+
+      create('one\ntwo');
+      final EditorLayoutInfo(:decorationsLeft, :lineNumbersLeft) =
+          editor.view.layoutInfo;
+      final contentLeft = editor.view.layoutInfo.contentLeft;
+      expect(at(contentLeft, 5), PointerPlace.onText);
+      // Also where no line is
+      expect(at(contentLeft, 100), PointerPlace.onText);
+      expect(at(contentLeft - 1, 5), PointerPlace.besideText);
+      expect(at(contentLeft - 1, 100), PointerPlace.elsewhere);
+      // The numbers have the first pixel, as for a click.
+      expect(at(decorationsLeft + 1, 5), PointerPlace.besideText);
+      expect(at(decorationsLeft, 5), PointerPlace.elsewhere);
+      expect(at(lineNumbersLeft, 5), PointerPlace.elsewhere);
+
+      editor.dispose();
+      create(
+        'one\n' * 100,
+        options: EditorOptions(
+          scrollbar: const EditorScrollbarOptions(vertical: .visible),
+        ),
+      );
+      expect(at(395, 5), PointerPlace.elsewhere);
+      expect(at(395 - 50, 5), PointerPlace.onText);
+
+      editor.dispose();
+      editor = TestEditor('one', hasEditor: false);
+      expect(at(200, 5), PointerPlace.elsewhere);
+    });
+
+    test('leaves the pointer on the room of a minimap at the left', () {
+      editor = TestEditor(
+        'one',
+        options: EditorOptions(
+          minimap: const EditorMinimapOptions(enabled: true, side: .left),
+        ),
+      );
+      expect(editor.view.layoutInfo.glyphMarginLeft, greaterThan(10));
+      expect(
+        editor.view.getPointerPlaceAt(const Offset(5, 5)),
+        PointerPlace.elsewhere,
+      );
+    });
+
     group('knows what is at a place', () {
       /// At a place counted from the start of the text.
       MouseTarget targetAt(double left, double top) =>

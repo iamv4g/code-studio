@@ -864,6 +864,53 @@ void main() {
       }
     });
 
+    testWidgets('is that of the place where the button is let go', (
+      tester,
+    ) async {
+      await showTwo(tester);
+      final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+      final text = corner(tester) + Offset(contentLeft + 5, 30);
+      final numbers = corner(tester) + const Offset(1, 30);
+      await mouse.moveTo(text);
+      await mouse.down(text);
+      await mouse.moveTo(numbers);
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.text);
+      await mouse.up();
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.basic);
+    });
+
+    testWidgets('is not that of text when a view without a mouse comes', (
+      tester,
+    ) async {
+      await showTwo(tester);
+      final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+      await mouse.moveTo(corner(tester) + Offset(contentLeft + 5, 30));
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.text);
+      final other = TestEditor('one', hasEditor: false);
+      addTearDown(other.dispose);
+      await showView(tester, other);
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.basic);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('needs no frame between the text and the margin beside it', (
+      tester,
+    ) async {
+      await showLong(tester);
+      mouse = await tester.createGesture(kind: .mouse, pointer: 1);
+      await mouse.addPointer(location: Offset.zero);
+      final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+      await mouse.moveTo(corner(tester) + Offset(contentLeft + 5, 30));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(corner(tester) + Offset(contentLeft - 1, 30));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(cursor(), SystemMouseCursors.text);
+    });
+
     testWidgets('is that of what is around the editor only beside the text', (
       tester,
     ) async {

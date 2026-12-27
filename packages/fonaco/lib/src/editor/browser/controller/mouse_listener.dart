@@ -63,6 +63,9 @@ class _MouseListenerState() extends State<MouseListener> {
     if (widget.view != oldWidget.view) {
       _stop(oldWidget.view);
       _isTaken = true;
+      if (widget.view.mouse == null) {
+        _place = .elsewhere;
+      }
     }
   }
 
@@ -127,9 +130,11 @@ class _MouseListenerState() extends State<MouseListener> {
   };
 
   void _updateCursor(Offset offset) {
-    final place = widget.view.getPointerPlaceAt(offset);
-    if (place != _place) {
-      setState(() => _place = place);
+    final style = widget.view.mouseStyle.value;
+    final before = _cursorOf(style);
+    _place = widget.view.getPointerPlaceAt(offset);
+    if (_cursorOf(style) != before) {
+      setState(() {});
     }
   }
 
@@ -220,11 +225,16 @@ class _MouseListenerState() extends State<MouseListener> {
     }
     // At first, as who hears of the button may fail.
     _held = null;
-    if (mounted && !_isTaken) {
+    if (!mounted) {
+      return;
+    }
+    if (!_isTaken) {
       for (final button in _buttons) {
         _release(event, button);
       }
     }
+    final MouseInput(:x, :y) = _read(event);
+    _updateCursor(Offset(x, y));
   }
 
   void _release(PointerEvent event, MouseButton button) {

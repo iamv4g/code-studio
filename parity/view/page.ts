@@ -773,7 +773,8 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 		// and the button behind a line that is too long.
 		const isOnText = element.matches('.mtkoverflow, .cursors-layer .cursor');
 		const { cursor } = getComputedStyle(isOnText ? editor.getDomNode()!.querySelector('.view-lines')! : element);
-		// Beside the text it is an arrow, which an image can draw.
+		// Elsewhere it is the arrow or, without a word of the editor, that of what is
+		// around it, which is the arrow here.
 		const pointer = cursor === 'text' || cursor === 'copy' ? cursor : 'default';
 		const injected = type === MouseTargetType.CONTENT_TEXT ? target.detail.injectedText?.options.content ?? null : null;
 		return [targetNames.get(type) ?? type, mouseColumn, position && [position.lineNumber, position.column], range && [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn], injected, pointer];
