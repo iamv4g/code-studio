@@ -114,6 +114,7 @@ class ViewModel({
     _cursorConfig,
   );
 
+  @override
   late final viewLayout = ViewLayout(
     _configuration,
     lineCount,
@@ -800,6 +801,7 @@ class ViewModel({
       _toCompletelyVisible(viewLayout.getLinesViewportData());
 
   /// The lines that could be seen as a whole at another place.
+  @override
   Range getCompletelyVisibleViewRangeAtScrollTop(num scrollTop) =>
       _toCompletelyVisible(
         viewLayout.getLinesViewportDataAtScrollTop(scrollTop),
@@ -864,6 +866,7 @@ class ViewModel({
 
   /// The part of [viewRange] in which a cursor has the lines around it that the
   /// user wants to see, and none is below the sticky lines.
+  @override
   Range getViewRangeWithCursorPadding(Range viewRange) {
     final Range(:startLineNumber, :endLineNumber) = viewRange;
     final stickyScroll = _options.get(.stickyScroll);
@@ -1341,6 +1344,7 @@ class ViewModel({
     scrollType: smooth ? .smooth : .immediate,
   );
 
+  @override
   void revealRange(
     String source,
     Range viewRange, {

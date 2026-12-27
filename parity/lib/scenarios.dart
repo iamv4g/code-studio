@@ -65,6 +65,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
+import 'scenarios/scroll_commands.dart';
 import 'scenarios/scrollable.dart';
 import 'scenarios/scrollbar.dart';
 import 'scenarios/selection.dart';
@@ -200,6 +201,7 @@ const scenarios = <Scenario>[
   UndoRedoScenario(),
   UnicodeScenario(),
   UriScenario(),
+  ScrollCommandsScenario(),
   ViewControllerScenario(),
   MouseTargetScenario(),
   ViewDecorationsScenario(),

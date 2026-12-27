@@ -45,6 +45,7 @@ void main() {
         ('?[a-c]', 'xc'): true,
         ('?[a-c]', 'xd'): false,
         ('?[a-c]', 'x-'): false,
+        ('?[a-cd]', 'xd'): true,
         ('?[a-]', 'x-'): true,
         ('?[-a]', 'x-'): true,
         ('?[a-a]', 'xa'): true,

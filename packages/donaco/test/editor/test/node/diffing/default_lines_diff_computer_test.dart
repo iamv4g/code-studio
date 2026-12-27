@@ -376,6 +376,29 @@ Map<String, List<String>> _readExcused(''';
     ]);
   });
 
+  // As upstream. The comparison comes to such a text only now and then.
+  test('the default diff reports that its last change ends in other lines', () {
+    int errorsOf(DefaultLinesDiffComputer computer) {
+      var errors = 0;
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (_, _) => errors++;
+      try {
+        final diff = computer.computeDiff(
+          ['a', ' ', ''],
+          ['a', ''],
+          _kUnlimited,
+        );
+        expect('${diff.changes.single}', '{[2,3)->[2,3)}');
+      } finally {
+        errorHandler.unexpectedErrorHandler = previous;
+      }
+      return errors;
+    }
+
+    expect(errorsOf(const DefaultLinesDiffComputer()), 1);
+    expect(errorsOf(const DefaultLinesDiffComputer(dontAssertLines: true)), 0);
+  });
+
   test('whitespace after the first character is not at the end of a line', () {
     final diff = const PackageLinesDiffComputer().computeDiff(
       ['a b'],

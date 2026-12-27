@@ -111,9 +111,9 @@ export function createConfigurations(configuration: LanguageConfiguration): ILan
 }
 
 /** The view model of an editor whose options do not change, and which nobody sees. */
-export function createViewModel(model: TextModel, settings: Record<string, unknown>, configurations: ILanguageConfigurationService): { configuration: IEditorConfiguration; viewModel: ViewModel } {
+export function createViewModel(model: TextModel, settings: Record<string, unknown>, configurations: ILanguageConfigurationService, height = 100): { configuration: IEditorConfiguration; viewModel: ViewModel } {
 	const configuration = {
-		options: computeOptions(settings), onDidChange: Event.None, onDidChangeFast: Event.None, setModelLineCount() { }, setViewLineCount() { },
+		options: computeOptions(settings, { height }), onDidChange: Event.None, onDidChangeFast: Event.None, setModelLineCount() { }, setViewLineCount() { },
 	} as unknown as IEditorConfiguration;
 	const factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
 	const viewModel = new ViewModel(
