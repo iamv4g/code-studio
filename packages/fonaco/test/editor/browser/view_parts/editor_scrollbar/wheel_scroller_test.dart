@@ -110,6 +110,25 @@ void main() {
       }
     });
 
+    test('counts a long movement on Linux exactly', () {
+      debugDefaultTargetPlatformOverride = .linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      create().moveBy(const Offset(0, 20 * 53));
+      expect(place(), (0, 1000));
+    });
+
+    test('says what is too little to scroll', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final wheel = create();
+      debugDefaultTargetPlatformOverride = .linux;
+      // A 120th of a notch is the least.
+      expect(wheel.isTooLittle(const Offset(0.4, -0.4)), isTrue);
+      expect(wheel.isTooLittle(const Offset(0.4, -0.45)), isFalse);
+      debugDefaultTargetPlatformOverride = .macOS;
+      expect(wheel.isTooLittle(const Offset(0, 0.01)), isFalse);
+      expect(wheel.isTooLittle(.zero), isTrue);
+    });
+
     test('leaves to others on Linux what is too little to scroll', () {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final wheel = create(
