@@ -853,6 +853,49 @@ Map<String, Object?> createViewInput(Rng rng) {
       : input;
 }
 
+/// The same with zones between the lines, which are changed again and again. There are
+/// none while the text is edited: those of VS Code then stay at the number of their
+/// line, see port/notes/view.md.
+Map<String, Object?> createZoneInput(Rng rng) {
+  final input = createViewInput(rng);
+  final lineCount = '\n'.allMatches(input['text']! as String).length + 1;
+  Map<String, Object?> zone() => {
+    // Most are at the top, where most of a view is.
+    'line': rng.below(rng.below(3) == 0 ? lineCount + 2 : 8),
+    if (rng.below(3) == 0) 'column': 1 + rng.below(80),
+    if (rng.below(2) == 0)
+      'lines': 1 + rng.below(3)
+    else
+      'pixels': _oneOf(rng, const [0, 1, 7, 30, 90, 400]),
+    if (rng.below(6) == 0) 'minWidth': rng.below(2000),
+    'sendsClicks': rng.below(2) == 0,
+  };
+  final steps = <Map<String, Object?>>[];
+  var hasZones = false;
+  void change({required bool isEmpty}) {
+    hasZones = !isEmpty;
+    steps.add({
+      'zones': [
+        if (!isEmpty)
+          for (var n = 1 + rng.below(6); n > 0; n--) zone(),
+      ],
+    });
+  }
+
+  change(isEmpty: false);
+  for (final step
+      in (input['steps']! as List<Object?>).cast<Map<String, Object?>>()) {
+    final isEdit = step.containsKey('insert') || step.containsKey('remove');
+    if (isEdit && hasZones) {
+      change(isEmpty: true);
+    } else if (!isEdit && (!hasZones || rng.below(4) == 0)) {
+      change(isEmpty: hasZones && rng.below(4) == 0);
+    }
+    steps.add(step);
+  }
+  return {...input, 'steps': steps};
+}
+
 /// Where the mouse is in an editor of this [height], in pixels. Not in the first
 /// rows: when only the last pixels of a line are left there, VS Code can find the
 /// next line, see port/notes/view.md.

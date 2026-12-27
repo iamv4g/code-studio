@@ -210,6 +210,7 @@ Future<_Json> _answer(
   ];
   final results = <_Json>[];
   var decorations = <String>[];
+  var zones = <ViewZone>[];
   final colors = {
     for (final MapEntry(:key, :value) in (input['colors']! as _Json).entries)
       key: value! as String,
@@ -332,6 +333,7 @@ Future<_Json> _answer(
             besides,
           ),
       ],
+      'zones': _zonesOf(editor, zones),
       'mouse': ?mouse,
     });
   }
@@ -407,6 +409,28 @@ Future<_Json> _answer(
         decorations = model.deltaDecorations(decorations, [
           for (final it in added.cast<_Json>()) _decorationOf(it),
         ]);
+      case {'zones': final List<Object?> added}:
+        final old = zones;
+        zones = [
+          for (final (i, it) in added.cast<_Json>().indexed)
+            ViewZone(
+              afterLineNumber: it['line']! as int,
+              afterColumn: it['column'] as int?,
+              height: switch (it) {
+                {'lines': final num lines} => .lines(lines.toDouble()),
+                _ => .pixels((it['pixels']! as num).toDouble()),
+              },
+              minWidth: it['minWidth'] as int? ?? 0,
+              ordinal: i,
+              sendsClicksToText: it['sendsClicks']! as bool,
+              width: .text,
+              content: i,
+            ),
+        ];
+        editor.view.zones.changeZones((change) {
+          old.forEach(change.remove);
+          zones.forEach(change.add);
+        });
       case {'focus': final bool hasFocus}:
         editor.viewModel.hasFocus = hasFocus;
       case {'keys': final List<Object?> keys}:
@@ -708,6 +732,30 @@ bool _isDragCompared(TestEditor editor, num x, num y) {
       !_isAtHiddenLine(editor, y);
 }
 
+/// A place of the view in the text.
+List<int>? _numbersOf(TestEditor editor, Position? position) {
+  if (position == null) {
+    return null;
+  }
+  final Position(:lineNumber, :column) = editor.viewModel.coordinatesConverter
+      .convertViewPositionToModelPosition(position);
+  return [lineNumber, column];
+}
+
+/// Where the zones are that are in view: in the text, then beside it in the margin.
+List<Object?> _zonesOf(TestEditor editor, List<ViewZone> zones) {
+  final places = editor.view.zonesInView;
+  return [
+    for (final (i, zone) in zones.indexed)
+      if (places[zone] case final Rect place?)
+        [
+          i,
+          ...[place.left, place.top, place.width, place.height],
+          ...[0, place.top, editor.view.zoneContentArea.left, place.height],
+        ],
+  ];
+}
+
 /// What is under the mouse, in lines and columns of the text.
 Object? _targetAt(TestEditor editor, double x, double y) {
   if (!_isCompared(editor, x, y)) {
@@ -729,7 +777,8 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       MarginTarget(:final part) => part.name,
       TextTarget() => 'text',
       EmptyTarget() => 'empty',
-      ViewZoneTarget() || ScrollbarTarget() || OutsideTarget() => '$target',
+      ViewZoneTarget(:final isInMargin) => isInMargin ? 'zoneMargin' : 'zone',
+      ScrollbarTarget() || OutsideTarget() => '$target',
     },
     target.mouseColumn,
     if (position == null) null else [position.lineNumber, position.column],
@@ -742,10 +791,15 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       [startLineNumber, startColumn, endLineNumber, endColumn]
     else
       null,
-    if (target case TextTarget(:final injectedText?))
-      injectedText.content
-    else
-      null,
+    switch (target) {
+      TextTarget(:final injectedText?) => injectedText.content,
+      ViewZoneTarget(:final zone) => [
+        editor.view.zones[zone.id]?.content,
+        _numbersOf(editor, zone.positionBefore),
+        _numbersOf(editor, zone.positionAfter),
+      ],
+      _ => null,
+    },
     editor.view
             .getPointerPlaceAt(Offset(x, y))
             .styleFor(editor.configuration.options.get(.mouseStyle))

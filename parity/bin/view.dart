@@ -43,10 +43,13 @@ Future<void> main(List<String> arguments) async {
   final rng = Rng.forScenario(seed, 'view');
   final keyRng = Rng.forScenario(seed, 'viewKeys');
   final withKeys = (random + 1) ~/ 2;
+  final zoneRng = Rng.forScenario(seed, 'viewZonesInView');
+  final withZones = (random + 1) ~/ 2;
   final inputs = [
     for (var i = 0; i < random; i++) createViewInput(rng),
     for (var i = 0; i < withKeys; i++)
       createKeyInput(keyRng, isMac: Platform.isMacOS),
+    for (var i = 0; i < withZones; i++) createZoneInput(zoneRng),
     ...knownViewInputs,
   ];
   final count = inputs.length;
@@ -124,8 +127,8 @@ Future<void> main(List<String> arguments) async {
     stdout.writeln('The smallest is ${smallest.index}: ${smallest.input}');
   }
   stdout.writeln(
-    'view: $random inputs of seed $seed, $withKeys with keys and '
-    '${knownViewInputs.length} known ones compared, ${differences.length} differ'
+    'view: $random inputs of seed $seed, $withKeys with keys, $withZones with '
+    'zones and ${knownViewInputs.length} known ones compared, ${differences.length} differ'
     '${leftOut > 0 ? ', $leftOut steps left out' : ''}'
     '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',
   );

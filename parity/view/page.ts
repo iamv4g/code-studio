@@ -64,6 +64,8 @@ interface Step {
 	inject?: { at: [line: number, column: number]; text: string }[];
 	/** All decorations from now on. */
 	decorate?: ({ range: [startLine: number, startColumn: number, endLine: number, endColumn: number] } & Omit<IModelDecorationOptions, 'description'>)[];
+	/** All zones between the lines from now on. */
+	zones?: { line: number; column?: number; lines?: number; pixels?: number; minWidth?: number; sendsClicks: boolean }[];
 }
 
 /** How the decorations of a class look. */
@@ -760,6 +762,7 @@ function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; is
 const targetNames = new Map([
 	[MouseTargetType.UNKNOWN, 'unknown'], [MouseTargetType.GUTTER_GLYPH_MARGIN, 'glyphMargin'], [MouseTargetType.GUTTER_LINE_NUMBERS, 'lineNumbers'],
 	[MouseTargetType.GUTTER_LINE_DECORATIONS, 'lineDecorations'], [MouseTargetType.CONTENT_TEXT, 'text'], [MouseTargetType.CONTENT_EMPTY, 'empty'],
+	[MouseTargetType.CONTENT_VIEW_ZONE, 'zone'], [MouseTargetType.GUTTER_VIEW_ZONE, 'zoneMargin'],
 ]);
 
 /**
@@ -796,7 +799,7 @@ function isDragCompared(editor: IStandaloneCodeEditor, x: number, y: number): bo
 }
 
 /** What VS Code finds under the mouse when it is moved to a place. */
-function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number, number][]): unknown[] {
+function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number, number][], zoneIds: string[]): unknown[] {
 	let target: IMouseTarget | undefined;
 	const listener = editor.onMouseMove(event => target = event.target);
 	const results = points.map(([x, y]) => {
@@ -818,7 +821,10 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 		// Elsewhere it is the arrow or, without a word of the editor, that of what is
 		// around it, which is the arrow here.
 		const pointer = cursor === 'text' || cursor === 'copy' ? cursor : 'default';
-		const injected = type === MouseTargetType.CONTENT_TEXT ? target.detail.injectedText?.options.content ?? null : null;
+		const toNumbers = (it: Position | null) => it && [it.lineNumber, it.column];
+		const injected = type === MouseTargetType.CONTENT_TEXT ? target.detail.injectedText?.options.content ?? null
+			: type === MouseTargetType.CONTENT_VIEW_ZONE || type === MouseTargetType.GUTTER_VIEW_ZONE ? [zoneIds.indexOf(target.detail.viewZoneId), toNumbers(target.detail.positionBefore), toNumbers(target.detail.positionAfter)]
+				: null;
 		return [targetNames.get(type) ?? type, mouseColumn, position && [position.lineNumber, position.column], range && [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn], injected, pointer];
 	});
 	listener.dispose();
@@ -839,6 +845,7 @@ async function answer(input: Input): Promise<unknown> {
 	const model = editor.getModel()!;
 	const results: unknown[] = [];
 	let decorations: string[] = [];
+	let zones: { id: string; domNode: HTMLElement; marginDomNode: HTMLElement }[] = [];
 	let mouse: unknown[] | undefined;
 	const read = async () => {
 		await nextFrame();
@@ -897,7 +904,11 @@ async function answer(input: Input): Promise<unknown> {
 				const lastColumn = Math.min(column, model.getLineMaxColumn(line));
 				return editor.getOffsetForColumn(line, lastColumn);
 			}),
-			targets: targetsOf(editor, box, input.points),
+			targets: targetsOf(editor, box, input.points, zones.map(({ id }) => id)),
+			zones: zones.flatMap(({ domNode, marginDomNode }, i) => {
+				const [text, margin] = [domNode, marginDomNode].map(it => it.getBoundingClientRect());
+				return text.height === 0 ? [] : [[i, ...[text, margin].flatMap(it => [it.left - box.left, it.top - box.top, it.width, it.height])]];
+			}),
 			mouse,
 		});
 	};
@@ -936,6 +947,17 @@ async function answer(input: Input): Promise<unknown> {
 				range: { startLineNumber, startColumn, endLineNumber, endColumn },
 				options: { description: 'compared', ...options },
 			})));
+		}
+		if (step.zones) {
+			const { zones: added } = step;
+			editor.changeViewZones(accessor => {
+				zones.forEach(({ id }) => accessor.removeZone(id));
+				zones = added.map(({ line, column, lines, pixels, minWidth, sendsClicks }, ordinal) => {
+					const [domNode, marginDomNode] = [document.createElement('div'), document.createElement('div')];
+					const id = accessor.addZone({ afterLineNumber: line, afterColumn: column, heightInLines: lines, heightInPx: pixels, minWidthInPx: minWidth, ordinal, suppressMouseDown: !sendsClicks, domNode, marginDomNode });
+					return { id, domNode, marginDomNode };
+				});
+			});
 		}
 		if (step.focus) {
 			editor.focus();
