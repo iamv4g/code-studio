@@ -130,6 +130,7 @@ class EditContext(
         ? null
         : _findTyped(change);
     final corrected = typed == null ? deletion ?? change : change;
+    final isFullStop = _isFullStop(change);
     if (piece != null &&
         change.oldText == piece.state.text &&
         (typed == null || typed.state == piece.state) &&
@@ -153,7 +154,7 @@ class EditContext(
         hiddenLength: piece.hiddenLength,
         isShortened: piece.isShortened,
       );
-      _type(piece.state, meant);
+      _type(piece.state, isFullStop ? meant._of(end, end, ' ') : meant);
     } else {
       // The text or the cursor has changed since. What was typed is typed where
       // the cursor is now, but no other place is hit.
@@ -169,6 +170,8 @@ class EditContext(
       ));
       if (typed != null) {
         _delegate.type(typed.change.text);
+      } else if (isFullStop) {
+        _delegate.type(' ');
       } else if (change.oldText != piece?.state.text &&
           corrected.start == corrected.end &&
           corrected.text.isNotEmpty) {
@@ -190,6 +193,20 @@ class EditContext(
         yield state;
       }
     }
+  }
+
+  /// Whether macOS has made a full stop of the first of two spaces, as it does
+  /// behind a word unless the user has turned that off. In code it is two spaces.
+  bool _isFullStop(TextInputChange change) {
+    final TextInputChange(:oldText, :start, :end, :text) = change;
+    return operatingSystem == .macintosh &&
+        text == '. ' &&
+        oldText.substring(start, end) == ' ' &&
+        change._endsAt(end + 1) &&
+        // It is behind the first space that the user has typed the second.
+        _statesOf(oldText).any(
+          (state) => state.selectionStart == end && state.selectionEnd == end,
+        );
   }
 
   /// Whether [text] has more than one character. Nobody types that at once where it
