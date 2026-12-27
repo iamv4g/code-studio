@@ -4,8 +4,8 @@ import 'package:donaco/src/editor/common/languages.dart';
 /// Knows the languages `null` and `plaintext`, and gives numbers to others when
 /// it meets them.
 ///
-/// Stands for the `LanguageIdCodec` of upstream's `languagesRegistry.ts`, which
-/// is not ported yet.
+/// Unlike the `LanguageIdCodec` of the application, which knows only the languages
+/// that are registered.
 class TestLanguageIdCodec implements ILanguageIdCodec {
   final List<String> _languages = ['null', 'plaintext'];
 

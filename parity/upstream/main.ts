@@ -35,6 +35,7 @@ import { indentation } from './indentation.js';
 import { intervalTree } from './intervalTree.js';
 import { languageFeatures } from './languageFeatures.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
+import { languageService } from './languageService.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
 import { lcsDiff } from './lcsDiff.js';
 import { legacyLinesDiff } from './legacyLinesDiff.js';
@@ -140,6 +141,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	languageBrackets,
 	languageFeatures,
 	languageRegistry,
+	languageService,
 	languageSupports,
 	lcsDiff,
 	legacyLinesDiff,
