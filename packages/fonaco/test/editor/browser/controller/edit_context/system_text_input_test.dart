@@ -81,8 +81,9 @@ void main() {
     editor,
     system,
   ) async {
+    final previous = operatingSystem;
+    addTearDown(() => operatingSystem = previous);
     operatingSystem = .macintosh;
-    addTearDown(() => operatingSystem = .linux);
     final mouse = ViewController(TestCommandEditor(editor));
     mouse.moveTo(const Position(1, 12));
     await tester.idle();
@@ -113,8 +114,9 @@ void main() {
     editor,
     system,
   ) async {
+    final previous = operatingSystem;
+    addTearDown(() => operatingSystem = previous);
     operatingSystem = .macintosh;
-    addTearDown(() => operatingSystem = .linux);
     await pressKey(tester, 'End');
     await system.type(' ');
     await system.type('. ', range: const TextRange(start: 1, end: 2));

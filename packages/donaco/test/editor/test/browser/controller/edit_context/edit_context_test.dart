@@ -346,6 +346,32 @@ void main() {
       expect(editor.value, '-x  ');
     });
 
+    for (final (name, text, selection, result) in [
+      ('selected', 'a b', const Selection(1, 2, 1, 3), 'a. b'),
+      ('in what is selected', 'a b', const Selection(1, 1, 1, 4), 'a. b'),
+      ('away from the cursor', 'a b c', const Selection(1, 6, 1, 6), 'a. b c'),
+      (
+        'in a long selection',
+        'a b\n' * 3000,
+        const Selection(1, 1, 3000, 1),
+        'a b\n' * 3000,
+      ),
+    ]) {
+      testInput('are not meant when the space is $name', text, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        operatingSystem = .macintosh;
+        editor.selection = selection;
+        context
+          ..update()
+          ..apply(system.type('. ', start: 1, end: 2));
+        expect(editor.value, result);
+      });
+    }
+
     testInput('are what the system says for another text or system', 'x y', (
       editor,
       context,
