@@ -4,7 +4,8 @@ name: Text
 # code, so that it need not begin a round of ci.yml.
 #
 # `edited` also comes when a pull request gets another base. Its round has tried
-# the change on the old one, so that this job fails until the next push.
+# the change on the old one, so that this job fails until the next push, or until
+# the old base is back.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]

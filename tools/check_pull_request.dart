@@ -1,5 +1,5 @@
 /// Fails when the title or the text of a pull request credits an AI assistant,
-/// or when its base has changed since the last round of CI.
+/// or when the last round of CI tried it on another base.
 ///
 /// Usage: dart run tools/check_pull_request.dart OWNER/NAME NUMBER
 ///
@@ -37,7 +37,8 @@ Future<void> main(List<String> arguments) async {
   for (var attempt = 0; attempt < 6 && !tried; attempt++) {
     if (attempt > 0) await Future<void>.delayed(const Duration(seconds: 10));
     tried = triedOnPresentBase(
-      pullRequest.baseChanged,
+      pullRequest.base,
+      pullRequest.baseChanges,
       _rounds(repository, number, pullRequest.head),
     );
   }
