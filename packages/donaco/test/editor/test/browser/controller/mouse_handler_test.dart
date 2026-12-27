@@ -2,6 +2,7 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/mouse_handler.dart';
 import 'package:donaco/src/editor/browser/controller/mouse_target.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
+import 'package:donaco/src/editor/browser/view/view_user_input_events.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
@@ -45,6 +46,12 @@ class _Mouse(final TestCodeEditor editor) {
   final List<void Function()> frames = [];
   int now = 1000;
   int frameCount = 0;
+
+  /// Who listens to its events.
+  final listeners = DisposableStore();
+
+  /// How often it looked for what is under the mouse.
+  int searchCount = 0;
   late final MouseHandler handler;
   late final MouseTargetFinder targets;
   late final ViewContext _context = ViewContext(
@@ -63,7 +70,10 @@ class _Mouse(final TestCodeEditor editor) {
       _context,
       ViewController(editor),
       targets: targets,
-      getTargetAt: targets.find,
+      getTargetAt: (x, y) {
+        searchCount++;
+        return targets.find(x, y);
+      },
       scheduleAtNextAnimationFrame: (callback) {
         frames.add(callback);
         return toDisposable(() => frames.remove(callback));
@@ -163,6 +173,7 @@ void _withMouse(
   try {
     body(mouse, editor);
   } finally {
+    mouse.listeners.dispose();
     mouse.handler.dispose();
   }
   expect(mouse.frames, isEmpty, reason: 'after the end');
@@ -557,6 +568,203 @@ void main() {
         expect(drag(toRight, 1), const Selection(1, 3, 1, 1));
         expect(drag(toLeft, 2), const Selection(2, 3, 2, 1));
         expect(drag(toRight, 2), const Selection(2, 3, 2, 8));
+      });
+    });
+  });
+
+  group('MouseHandler tells', () {
+    tearDown(() => operatingSystem = .linux);
+
+    /// What is told from now on, with where the mouse is in the text.
+    List<String> listen(_Mouse mouse) {
+      final log = <String>[];
+      final EditorMouseEvents(
+        :onDown,
+        :onUp,
+        :onMove,
+        :onContextMenu,
+        :onLeave,
+      ) = mouse.handler.events;
+      void add(String name, EditorMouseEvent event) =>
+          log.add('$name ${event.target.position}');
+      mouse.listeners
+        ..add(onDown.listen((event) => add('down', event)))
+        ..add(onUp.listen((event) => add('up', event)))
+        ..add(onMove.listen((event) => add('move', event)))
+        ..add(onContextMenu.listen((event) => add('menu', event)))
+        ..add(onLeave.listen((_) => log.add('leave')));
+      return log;
+    }
+
+    test('places of the text, not of the wrapped lines', () {
+      _withMouse(
+        options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 5),
+        'one two\nthree',
+        (mouse, editor) {
+          final log = listen(mouse);
+          mouse.handler
+            ..onMouseEnter()
+            ..onMouseMove(mouse.at(2, 2, button: null))
+            ..onMouseDown(mouse.at(3, 2))
+            ..onMouseUp(mouse.at(3, 3));
+          expect(log, ['move (1,6)', 'down (2,2)', 'up (2,3)']);
+        },
+      );
+    });
+
+    test('that the mouse has left when the system takes it away', () {
+      _withMouse('one two', (mouse, editor) {
+        final log = listen(mouse);
+        mouse.handler
+          ..onMouseDown(mouse.at(1, 2))
+          ..onMouseLeave(mouse.outside(above: 5));
+        expect(log, ['down (1,2)']);
+        mouse.handler.onMouseCancel(mouse.outside(above: 5));
+        expect(log, ['down (1,2)', 'leave']);
+        expect(mouse.handler.isActive, isFalse);
+      });
+    });
+
+    test('nothing of a button that was not pressed on the editor', () {
+      _withMouse('one two', (mouse, editor) {
+        final log = listen(mouse);
+        mouse.handler.onMouseUp(mouse.at(1, 2));
+        expect(log, isEmpty);
+      });
+    });
+
+    test('the press after the selection has changed', () {
+      _withMouse('one two', (mouse, editor) {
+        Selection? selection;
+        mouse.listeners.add(
+          mouse.handler.events.onDown.listen(
+            (_) => selection = editor.selection,
+          ),
+        );
+        mouse.click(mouse.at(1, 4));
+        expect(selection, const Selection(1, 4, 1, 4));
+      });
+    });
+
+    test('no moves while it selects, and that it left at the end', () {
+      _withMouse('one two', (mouse, editor) {
+        final log = listen(mouse);
+        mouse.handler
+          ..onMouseDown(mouse.at(1, 1))
+          ..onMouseMove(mouse.at(1, 3))
+          ..onMouseLeave(mouse.outside(right: 50))
+          ..onMouseMove(mouse.outside(right: 50));
+        expect(log, ['down (1,1)']);
+        mouse.handler.onMouseUp(mouse.outside(right: 50));
+        expect(log.skip(1), ['up (1,8)', 'leave']);
+      });
+    });
+
+    test('once that it left, and nothing outside', () {
+      _withMouse('one two', (mouse, editor) {
+        final log = listen(mouse);
+        final outside = mouse.outside(below: 5);
+        mouse.handler
+          ..onMouseLeave(outside)
+          ..onMouseEnter()
+          ..onMouseMove(mouse.at(1, 1, button: .right))
+          ..onMouseLeave(outside)
+          ..onMouseMove(outside)
+          ..onMouseLeave(outside)
+          // With a button that selects nothing it does not belong to the editor.
+          ..onMouseUp(outside);
+        expect(log, ['move (1,1)', 'leave']);
+      });
+    });
+
+    test('that it left after something else has ended the drag', () {
+      _withMouse('one two', (mouse, editor) {
+        final log = listen(mouse);
+        final outside = mouse.outside(below: 5);
+        mouse.handler
+          ..onMouseDown(mouse.at(1, 1))
+          ..onMouseLeave(outside)
+          ..stop();
+        expect(log, ['down (1,1)']);
+        mouse.handler
+          ..onMouseMove(outside)
+          ..onMouseMove(outside);
+        expect(log.skip(1), ['leave']);
+        // It came back during a drag.
+        log.clear();
+        mouse.handler
+          ..onMouseDown(mouse.at(1, 1))
+          ..onMouseLeave(outside)
+          ..onMouseEnter()
+          ..onMouseUp(mouse.at(1, 1));
+        expect(log, ['down (1,1)', 'up (1,1)']);
+      });
+    });
+
+    test('nothing after its end', () {
+      _withMouse('one', (mouse, editor) {
+        final log = listen(mouse);
+        MouseTarget find() => mouse.targets.find(100, 5);
+        final input = mouse.at(1, 1);
+        mouse.handler.events
+          ..dispose()
+          ..tellDown(input, find)
+          ..tellUp(input, find)
+          ..tellMove(input, find)
+          ..tellContextMenu(input, find)
+          ..tellLeave(input);
+        expect(log, isEmpty);
+      });
+    });
+
+    test('when a menu opens, as each system does it', () {
+      List<String> press(OperatingSystem system, {bool withControl = false}) {
+        final log = <String>[];
+        _withMouse('one', (mouse, editor) {
+          operatingSystem = system;
+          final input = mouse.at(
+            1,
+            2,
+            button: withControl ? .left : .right,
+            ctrlKey: withControl,
+          );
+          final told = listen(mouse);
+          mouse.handler
+            ..onMouseDown(input)
+            ..onMouseUp(input);
+          log.addAll(told.map((it) => it.split(' ').first));
+        });
+        return log;
+      }
+
+      expect(press(.macintosh), ['down', 'menu', 'up']);
+      expect(press(.linux), ['down', 'menu', 'up']);
+      expect(press(.windows), ['down', 'up', 'menu']);
+      expect(press(.macintosh, withControl: true), ['down', 'menu', 'up']);
+      expect(press(.windows, withControl: true), ['down', 'up']);
+    });
+
+    test('no menu when the button is let go outside', () {
+      _withMouse('one', (mouse, editor) {
+        operatingSystem = .windows;
+        final log = listen(mouse);
+        mouse.handler
+          ..onMouseDown(mouse.at(1, 2, button: .right))
+          ..onMouseLeave(mouse.outside(above: 5))
+          ..onMouseUp(const MouseInput(x: 30, y: -5, button: .right));
+        expect(log, ['down (1,2)', 'leave']);
+      });
+    });
+
+    test('and looks for nothing when nobody listens', () {
+      _withMouse('one', (mouse, editor) {
+        mouse.handler
+          ..onMouseEnter()
+          ..onMouseMove(mouse.at(1, 2, button: null));
+        expect(mouse.searchCount, 0);
+        mouse.listeners.add(mouse.handler.events.onMove.listen((_) {}));
+        mouse.handler.onMouseMove(mouse.at(1, 2, button: null));
+        expect(mouse.searchCount, 1);
       });
     });
   });

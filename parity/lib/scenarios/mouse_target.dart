@@ -1,5 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/mouse_target.dart';
+import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
@@ -176,7 +177,13 @@ class MouseTargetScenario extends Scenario {
             // the line above; see port/notes/view.md.
             text.isOnLineAbove(x.toDouble(), y.toDouble())
                 ? null
-                : _find(finder, x.toDouble(), y.toDouble(), part),
+                : _find(
+                    finder,
+                    x.toDouble(),
+                    y.toDouble(),
+                    part,
+                    viewModel.coordinatesConverter,
+                  ),
       ];
     } finally {
       viewModel.dispose();
@@ -189,6 +196,7 @@ class MouseTargetScenario extends Scenario {
     double x,
     double y,
     String part,
+    ICoordinatesConverter converter,
   ) {
     final target = finder.find(
       x,
@@ -196,43 +204,48 @@ class MouseTargetScenario extends Scenario {
       isOnScrollbar: part == 'scrollbar',
       isOnLineDecoration: part == 'lineDecoration',
     );
+    final column = finder.getMouseColumn(x);
     return [
-      switch (target) {
-        UnknownTarget() => 'unknown',
-        MarginTarget(:final part) => part.name,
-        ViewZoneTarget(:final isInMargin) =>
-          isInMargin ? 'zoneInMargin' : 'zone',
-        TextTarget() => 'text',
-        EmptyTarget() => 'empty',
-        OutsideTarget() => throw StateError('$target'),
-        ScrollbarTarget() => 'scrollbar',
-      },
-      target.mouseColumn,
-      finder.getMouseColumn(x),
-      '${target.position}',
-      '${target.range}',
-      switch (target) {
-        MarginTarget(:final isAfterLines) => isAfterLines,
-        EmptyTarget(:final isOutsideLines) => isOutsideLines,
-        _ => null,
-      },
-      target is EmptyTarget ? target.distanceToText : null,
-      target is MarginTarget ? target.offset : null,
-      switch (target) {
-        MarginTarget(:final lane?) => lane.index + 1,
-        _ => null,
-      },
-      target is TextTarget ? target.injectedText?.content : null,
-      switch (target) {
-        ViewZoneTarget(:final zone) => [
-          zone.afterLineNumber,
-          '${zone.positionBefore}',
-          '${zone.positionAfter}',
-        ],
-        _ => [null, 'null', 'null'],
-      },
+      _describe(target, column),
+      _describe(target.toModel(converter), column),
     ];
   }
+
+  static Object? _describe(MouseTarget target, int column) => [
+    switch (target) {
+      UnknownTarget() => 'unknown',
+      MarginTarget(:final part) => part.name,
+      ViewZoneTarget(:final isInMargin) => isInMargin ? 'zoneInMargin' : 'zone',
+      TextTarget() => 'text',
+      EmptyTarget() => 'empty',
+      OutsideTarget() => throw StateError('$target'),
+      ScrollbarTarget() => 'scrollbar',
+    },
+    target.mouseColumn,
+    column,
+    '${target.position}',
+    '${target.range}',
+    switch (target) {
+      MarginTarget(:final isAfterLines) => isAfterLines,
+      EmptyTarget(:final isOutsideLines) => isOutsideLines,
+      _ => null,
+    },
+    target is EmptyTarget ? target.distanceToText : null,
+    target is MarginTarget ? target.offset : null,
+    switch (target) {
+      MarginTarget(:final lane?) => lane.index + 1,
+      _ => null,
+    },
+    target is TextTarget ? target.injectedText?.content : null,
+    switch (target) {
+      ViewZoneTarget(:final zone) => [
+        zone.afterLineNumber,
+        '${zone.positionBefore}',
+        '${zone.positionAfter}',
+      ],
+      _ => [null, 'null', 'null'],
+    },
+  ];
 }
 
 /// The places that `parity/upstream/mouseTarget.ts` has too.

@@ -10,6 +10,7 @@ import '../../common/view_event_handler.dart';
 import '../../common/view_events.dart';
 import '../../common/view_model/view_context.dart';
 import '../view/view_controller.dart';
+import '../view/view_user_input_events.dart';
 import 'mouse_target.dart';
 
 /// Two clicks that are further apart are two single ones, in milliseconds.
@@ -58,6 +59,7 @@ class MouseHandler(
   @override
   void dispose() {
     stop();
+    events.dispose();
     _context.removeEventHandler(this);
     super.dispose();
   }
@@ -80,17 +82,88 @@ class MouseHandler(
     _drag?.scrolling?.wake();
   }
 
+  /// What the mouse does, for who uses the editor.
+  final EditorMouseEvents events = EditorMouseEvents();
+
+  /// Whether the mouse is over the editor, and nothing else covers it there.
+  bool _isOver = false;
+
+  /// Whether the mouse has gone away and nobody was told yet.
+  bool _hasLeft = false;
+
+  MouseTarget _toModel(MouseTarget target) =>
+      target.toModel(_context.viewModel.coordinatesConverter);
+
+  MouseTarget _findForUser(MouseInput input) =>
+      _toModel(_getTargetAt(input.x, input.y));
+
+  /// On macOS that is also the left button with Control.
+  static bool _opensMenu(MouseInput input) =>
+      input.button == .right ||
+      operatingSystem == .macintosh && input.button == .left && input.ctrlKey;
+
+  /// Windows opens a menu when the button is let go, the others when it is pressed.
+  static bool get _opensMenuOnRelease => operatingSystem == .windows;
+
   /// A button is pressed. Returns whether it is one for the text, which then gets
   /// the focus.
   bool onMouseDown(MouseInput input) {
+    onMouseEnter();
+    final target = _getTargetAt(input.x, input.y);
+    final isForText = !_opensMenu(input) && _startAt(input, target);
+    events.tellDown(input, () => _toModel(target));
+    if (!_opensMenuOnRelease && _opensMenu(input)) {
+      events.tellContextMenu(input, () => _toModel(target));
+    }
+    return isForText;
+  }
+
+  /// The button is let go that was pressed on the editor. [input] has that button.
+  void onMouseUp(MouseInput input) {
+    final wasActive = isActive;
+    stop();
+    if (wasActive || _isOver) {
+      events.tellUp(input, () => _findForUser(input));
+    }
+    if (_isOver && _opensMenuOnRelease && _opensMenu(input)) {
+      events.tellContextMenu(input, () => _findForUser(input));
+    }
+    _tellIfLeft(input);
+  }
+
+  /// The system takes the mouse away while a button is held. No more is heard of it.
+  void onMouseCancel(MouseInput input) {
+    stop();
+    _tellIfLeft(input);
+  }
+
+  void onMouseEnter() {
+    _isOver = true;
+    _hasLeft = false;
+  }
+
+  /// The mouse has gone away from the editor, or something covers it there. While it
+  /// selects it still belongs to the editor, and leaves it at the end of that.
+  void onMouseLeave(MouseInput input) {
+    if (_isOver) {
+      _isOver = false;
+      _hasLeft = true;
+      _tellIfLeft(input);
+    }
+  }
+
+  void _tellIfLeft(MouseInput input) {
+    if (_hasLeft && !isActive) {
+      _hasLeft = false;
+      events.tellLeave(input);
+    }
+  }
+
+  bool _startAt(MouseInput input, MouseTarget target) {
     final button = input.button;
-    if (button == null ||
-        button == .right ||
-        // It opens the menu.
-        operatingSystem == .macintosh && button == .left && input.ctrlKey) {
+    if (button == null) {
       return false;
     }
-    final target = _getTargetAt(input.x, input.y);
     final isOnLineNumbers = switch (target) {
       MarginTarget(part: .lineNumbers) => true,
       _ => false,
@@ -117,11 +190,14 @@ class MouseHandler(
     return true;
   }
 
-  /// The mouse has moved. Without a button that is held on the text nothing
-  /// happens.
+  /// The mouse has moved.
   void onMouseMove(MouseInput input) {
     final drag = _drag;
     if (drag == null) {
+      if (_isOver) {
+        events.tellMove(input, () => _findForUser(input));
+      }
+      _tellIfLeft(input);
       return;
     }
     if (input.button != drag.button) {

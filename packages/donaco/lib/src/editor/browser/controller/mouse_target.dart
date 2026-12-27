@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 
 import '../../common/config/editor_layout_info.dart';
+import '../../common/coordinates_converter.dart';
 import '../../common/core/cursor_columns.dart';
 import '../../common/core/position.dart';
 import '../../common/core/range.dart';
@@ -25,6 +26,67 @@ sealed class const MouseTarget({
     final position? => .fromPositions(position),
     null => null,
   };
+
+  /// The same with places of the text, which are other ones where lines wrap or
+  /// are hidden, or have text that is only shown.
+  MouseTarget toModel(ICoordinatesConverter converter) {
+    Position convert(Position position) =>
+        converter.convertViewPositionToModelPosition(position);
+    return switch (this) {
+      UnknownTarget() => this,
+      TextTarget(:final position, :final range, :final injectedText) =>
+        TextTarget(
+          convert(position),
+          mouseColumn: mouseColumn,
+          range: converter.convertViewRangeToModelRange(range),
+          injectedText: injectedText,
+        ),
+      EmptyTarget(
+        :final position,
+        :final isOutsideLines,
+        :final distanceToText,
+      ) =>
+        EmptyTarget(
+          convert(position),
+          mouseColumn: mouseColumn,
+          isOutsideLines: isOutsideLines,
+          distanceToText: distanceToText,
+        ),
+      ViewZoneTarget(:final position, :final zone, :final isInMargin) =>
+        ViewZoneTarget(
+          convert(position),
+          mouseColumn: mouseColumn,
+          zone: zone.toModel(converter),
+          isInMargin: isInMargin,
+        ),
+      MarginTarget(
+        :final part,
+        :final range,
+        :final isAfterLines,
+        :final offset,
+        :final lane,
+      ) =>
+        MarginTarget(
+          part,
+          mouseColumn: mouseColumn,
+          range: converter.convertViewRangeToModelRange(range),
+          isAfterLines: isAfterLines,
+          offset: offset,
+          lane: lane,
+        ),
+      ScrollbarTarget(:final position) => ScrollbarTarget(
+        convert(position),
+        mouseColumn: mouseColumn,
+      ),
+      OutsideTarget(:final position, :final side, :final distance) =>
+        OutsideTarget(
+          convert(position),
+          mouseColumn: mouseColumn,
+          side: side,
+          distance: distance,
+        ),
+    };
+  }
 }
 
 /// Nothing that the editor knows.
@@ -134,6 +196,24 @@ class const ViewZonePlace._({
   /// The nearer one of both.
   required final Position position,
 }) {
+  ViewZonePlace toModel(ICoordinatesConverter converter) {
+    Position convert(Position position) =>
+        converter.convertViewPositionToModelPosition(position);
+    return ViewZonePlace._(
+      id: id,
+      afterLineNumber: convert(Position(afterLineNumber, 1)).lineNumber,
+      positionBefore: switch (positionBefore) {
+        final before? => convert(before),
+        null => null,
+      },
+      positionAfter: switch (positionAfter) {
+        final after? => convert(after),
+        null => null,
+      },
+      position: convert(position),
+    );
+  }
+
   /// The one of both on the side of [selectionStart], so that a selection does not
   /// jump over the room, or null if there is only one.
   Position? towards(Position selectionStart) =>

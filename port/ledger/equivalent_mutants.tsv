@@ -109,6 +109,7 @@ packages/donaco/lib/src/base/common/uint.dart	toUint32: v < 0 => v <= 0 #1	For 0
 packages/donaco/lib/src/base/common/uint.dart	toUint8: 0 => 1 #1	The condition becomes v < 1; from 0 up to 1 cutting the fraction gives 0 as well.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: v < 0 => v <= 0 #1	For 0 both branches give 0.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: v > kMaxUint8 => v >= kMaxUint8 #1	For 255 both branches give 255.
+packages/donaco/lib/src/editor/browser/controller/mouse_target.dart	toModel: 1 => 2 #1	The column of a place of which only the line is read. convertViewPositionToModelPosition finds the line from the number of the line in view alone.
 packages/donaco/lib/src/editor/browser/view_parts/view_lines/reveal.dart	_computeMinimumScrolling: boxStart < viewStart => boxStart <= viewStart #1	If both are the same, boxStart is what the last branch returns, viewStart. The box fits into the view, so that its end asks for no scrolling.
 packages/donaco/lib/src/editor/browser/view_parts/view_lines/reveal.dart	_computeMinimumScrolling: boxEnd > viewEnd => boxEnd >= viewEnd #1	If both are the same, atEnd is viewEnd - viewLength, which is viewStart, what the last branch returns.
 packages/donaco/lib/src/editor/common/coordinates_converter.dart	convertModelPositionToViewPosition: false => true #1	The method does not read this parameter, which only its interface needs.

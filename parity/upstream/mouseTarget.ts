@@ -1,9 +1,10 @@
 import './browserStandIns.js';
 import { IPointerHandlerHelper } from '../../upstream/src/vs/editor/browser/controller/mouseHandler.js';
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
-import { MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
+import { IMouseTarget, MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { CoordinatesRelativeToEditor, EditorPagePosition, PageCoordinates } from '../../upstream/src/vs/editor/browser/editorDom.js';
 import { PartFingerprint } from '../../upstream/src/vs/editor/browser/view/viewPart.js';
+import { ViewUserInputEvents } from '../../upstream/src/vs/editor/browser/view/viewUserInputEvents.js';
 import { IViewCursorRenderData } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursor.js';
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
@@ -142,13 +143,16 @@ export function mouseTarget(input: Input): unknown {
 			const element = part === 'scrollbar' ? slider : x < contentLeft ? part === 'lineDecoration' ? lineDecoration : margin : isBesideLines ? viewLines : viewLine;
 			const place = new CoordinatesRelativeToEditor(x, y);
 			const target = factory.createMouseTarget(data, new EditorPagePosition(0, 0, size, size), new PageCoordinates(x, y), place, element as unknown as HTMLElement);
-			const detail = ('detail' in target ? target.detail : {}) as any;
-			return [
-				names.get(target.type), target.mouseColumn, factory.getMouseColumn(place), String(target.position), String(target.range),
-				detail.isAfterLines ?? null, detail.horizontalDistanceToText ?? null, detail.offsetX ?? null, detail.glyphMarginLane ?? null,
-				detail.injectedText?.options.content ?? null,
-				[detail.afterLineNumber ?? null, String(detail.positionBefore ?? null), String(detail.positionAfter ?? null)],
-			];
+			const describe = (target: IMouseTarget) => {
+				const detail = ('detail' in target ? target.detail : {}) as any;
+				return [
+					names.get(target.type), target.mouseColumn, factory.getMouseColumn(place), String(target.position), String(target.range),
+					detail.isAfterLines ?? null, detail.horizontalDistanceToText ?? null, detail.offsetX ?? null, detail.glyphMarginLane ?? null,
+					detail.injectedText?.options.content ?? null,
+					[detail.afterLineNumber ?? null, String(detail.positionBefore ?? null), String(detail.positionAfter ?? null)],
+				];
+			};
+			return [describe(target), describe(ViewUserInputEvents.convertViewToModelMouseTarget(target, viewModel.coordinatesConverter))];
 		});
 	} finally {
 		viewModel.dispose();
