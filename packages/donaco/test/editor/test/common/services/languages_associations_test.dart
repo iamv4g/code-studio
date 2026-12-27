@@ -446,7 +446,7 @@ void main() {
     test('tells what another type of file has had', () {
       final told = <String>[];
       final all = LanguageAssociations();
-      for (final mime in ['m', 'm', 'n']) {
+      for (final mime in ['m', 'm', 'n', 'o']) {
         all.add(
           LanguageAssociation(
             id: mime,
@@ -459,9 +459,11 @@ void main() {
         );
       }
       expect(told, [
-        'filename <<F>>',
-        'extension <<.E>>',
-        'filename pattern <<P*>>',
+        for (final _ in ['n', 'o']) ...[
+          'filename <<F>>',
+          'extension <<.E>>',
+          'filename pattern <<P*>>',
+        ],
       ]);
     });
   });

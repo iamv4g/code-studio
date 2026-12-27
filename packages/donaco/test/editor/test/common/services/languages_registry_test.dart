@@ -1,6 +1,7 @@
 // Upstream: src/vs/editor/test/common/services/languagesRegistry.test.ts
 import 'dart:async';
 
+import 'package:donaco/src/base/common/event.dart';
 import 'package:donaco/src/base/common/uri.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages/language.dart';
@@ -404,10 +405,12 @@ void main() {
         final printed = <String>[];
         runZoned(
           () {
-            final registry = LanguagesRegistry(
-              usesModesRegistry: false,
-              warnsOnOverwrite: warns,
-            );
+            final registry = warns
+                ? LanguagesRegistry(
+                    usesModesRegistry: false,
+                    warnsOnOverwrite: true,
+                  )
+                : LanguagesRegistry(usesModesRegistry: false);
             addTearDown(registry.dispose);
             registry
               ..dynamicLanguages = const [
@@ -424,6 +427,28 @@ void main() {
           if (warns) startsWith('Overwriting extension <<.x>> to now point'),
         ]);
       }
+    });
+
+    test('warns of a leak when 200 listen', () async {
+      final registry = createRegistry();
+      final errors = <Object>[];
+      Future<void> listen(int count) async {
+        runZonedGuarded(
+          () {
+            for (var i = 0; i < count; i++) {
+              registry.onDidChange.listen((_) {});
+            }
+          },
+          (error, _) => errors.add(error),
+          zoneSpecification: ZoneSpecification(print: (_, _, _, _) {}),
+        );
+        await pumpEventQueue();
+      }
+
+      await listen(199);
+      expect(errors, isEmpty);
+      await listen(1);
+      expect(errors, [isA<ListenerLeakError>()]);
     });
 
     test('a language beyond the numbers of tokens counts as unknown', () {
