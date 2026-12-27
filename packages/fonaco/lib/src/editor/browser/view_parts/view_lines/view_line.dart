@@ -63,7 +63,10 @@ class ViewLine() implements IVisibleLine {
   }) {
     if (_input != input || _typesetter != typesetter) {
       final text = typesetter.typeset(input, hasOtherFonts: hasOtherFonts);
-      _text?.dispose();
+      if (_text case final old?) {
+        text.reuseWidths(old);
+        old.dispose();
+      }
       _text = text;
       _input = input;
       _typesetter = typesetter;

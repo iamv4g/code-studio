@@ -1102,6 +1102,101 @@ void main() {
     });
   });
 
+  group('what is known of a font', () {
+    const wait = Duration(milliseconds: 200);
+    final text = [for (var i = 0; i < 300; i++) 'Việt\t${1000 + i} => '].join();
+    late FontWidths before;
+    late int count;
+
+    /// Shows a long line whose width is known.
+    Future<void> show(WidgetTester tester) async {
+      editor = TestEditor(text, hasOnlyLines: true);
+      editor.prepare();
+      await tester.pump(wait);
+      before = editor.lines.typesetter.widths;
+      count = editor.lines.getLineText(1)!.texts.length;
+      expect(editor.lines.getLineText(1)!.measured, hasLength(count));
+    }
+
+    testWidgets('is kept as long as the font is the same', (tester) async {
+      await show(tester);
+      final old = editor.lines.getLineText(1);
+      editor.changeTheme(.light);
+      editor.prepare();
+      expect(editor.lines.typesetter.widths, same(before));
+      expect(editor.lines.getLineText(1), isNot(same(old)));
+      expect(editor.lines.getLineText(1)!.measured, hasLength(count));
+      expect(editor.lines.getLineText(1)!.laidOut, isEmpty);
+
+      // Only the piece with the letter is measured anew.
+      replace(const Range(1, 1500, 1, 1500), 'x');
+      editor.prepare();
+      expect(editor.lines.getLineText(1)!.measured, hasLength(count - 1));
+      await tester.pump(wait);
+    });
+
+    for (final (name, options) in [
+      ('size', EditorOptions(fontSize: 21)),
+      ('weight', EditorOptions(fontWeight: 'bold')),
+      ('family', EditorOptions(fontFamily: 'Another, $kTestFontFamily')),
+      ('space between letters', EditorOptions(letterSpacing: 1)),
+      ('ligatures', EditorOptions(fontLigatures: .on)),
+      ('variations', EditorOptions(fontVariations: const .new('"wght" 500'))),
+    ]) {
+      testWidgets('goes with another $name', (tester) async {
+        await show(tester);
+        editor.configuration.updateOptions(options);
+        editor.prepare();
+        expect(editor.lines.typesetter.widths, isNot(same(before)));
+        final fresh = TestEditor(text, hasOnlyLines: true, options: options);
+        addTearDown(fresh.dispose);
+        fresh.prepare();
+        await tester.pump(wait);
+        final line = editor.lines.getLineText(1)!;
+        expect(line.width, fresh.lines.getLineText(1)!.width);
+        expect(line.lefts, fresh.lines.getLineText(1)!.lefts);
+      });
+    }
+
+    testWidgets('goes with another ratio of the pixels', (tester) async {
+      await show(tester);
+      final EditorEnvironment(:width, :height) =
+          editor.configuration.environment;
+      editor.configuration.environment = EditorEnvironment(
+        width: width,
+        height: height,
+        pixelRatio: 3,
+      );
+      editor.prepare();
+      expect(editor.lines.typesetter.widths, isNot(same(before)));
+      await tester.pump(wait);
+    });
+
+    testWidgets('goes when a font comes late', (tester) async {
+      await show(tester);
+      editor.lines.onFontsChanged();
+      editor.prepare();
+      expect(editor.lines.typesetter.widths, isNot(same(before)));
+      await tester.pump(wait);
+    });
+
+    testWidgets('does not hold where a tab is wider', (tester) async {
+      await show(tester);
+      editor.model.updateOptions(tabSize: 7);
+      editor.prepare();
+      await tester.pump(wait);
+      expect(editor.lines.typesetter.widths, same(before));
+      final fresh = TestEditor(text, hasOnlyLines: true);
+      addTearDown(fresh.dispose);
+      fresh.model.updateOptions(tabSize: 7);
+      fresh.prepare();
+      await tester.pump(wait);
+      final line = editor.lines.getLineText(1)!;
+      expect(line.lefts, fresh.lines.getLineText(1)!.lefts);
+      expect(line.width, fresh.lines.getLineText(1)!.width);
+    });
+  });
+
   group('the width of the text', () {
     test('is that of the widest line that was in view', () {
       editor = TestEditor(
@@ -1255,7 +1350,7 @@ void main() {
       expectWidth(800 * 6);
 
       // Nor when the view scrolls to it, which takes another round.
-      replace(const Range(1, 1, 1, 1), 'ă ' * 100);
+      replace(const Range(1, 1, 1, 1), 'ê ' * 300);
       editor.viewModel.revealRange(
         'api',
         const Range(1, 300, 1, 300),
@@ -1264,7 +1359,7 @@ void main() {
       expectWidth(800 * 6);
       expect(editor.layout.currentScrollLeft, greaterThan(0));
       await tester.pump(const Duration(milliseconds: 200));
-      expectWidth(1000 * 6);
+      expectWidth(1400 * 6);
     });
 
     group('is right in the first frame after it was lost', () {

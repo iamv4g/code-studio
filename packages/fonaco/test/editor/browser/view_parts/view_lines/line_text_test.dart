@@ -1410,6 +1410,191 @@ void main() {
     expect(line.laidOut, [0]);
   });
 
+  group('takes over widths', () {
+    /// Words that all are others, with [added] in front of the one at [at].
+    String textOf({int at = 0, String added = '', String end = ''}) => [
+      for (var i = 0; i < 400; i++) '${i == at ? added : ''}Việt${1000 + i}',
+      end,
+    ].join(' ');
+
+    /// The pieces of [input] whose width is known when it takes the place of
+    /// [old], and is measured unless [isMeasured] is false.
+    List<int> reused(
+      RenderLineInput old,
+      RenderLineInput input, {
+      LineTypesetter? newTypesetter,
+      bool isMeasured = true,
+    }) {
+      final before = typeset(old);
+      if (isMeasured) {
+        before.width;
+      }
+      final line = (newTypesetter ?? typesetter).typeset(
+        input,
+        hasOtherFonts: false,
+      )..reuseWidths(before);
+      addTearDown(line.dispose);
+      final result = line.measured;
+      expect(line.laidOut, isEmpty);
+      final fresh = typeset(input)..width;
+      expect(line.width, fresh.width);
+      expect(line.lefts, fresh.lefts);
+      return result;
+    }
+
+    List<int> range(int from, int to) => [for (var i = from; i < to; i++) i];
+
+    test('of what is before and behind a change', () {
+      final old = inputOf(textOf());
+      // Each has 22 words and 198 characters, or one word more.
+      final count = typeset(old).texts.length;
+      expect(count, greaterThan(15));
+
+      expect(reused(old, old), range(0, count));
+      expect(reused(old, inputOf(textOf(added: 'a'))), range(1, count));
+      expect(reused(old, inputOf(textOf(at: 100, added: 'a'))), [
+        ...range(0, 4),
+        ...range(5, count),
+      ]);
+      expect(reused(old, inputOf(textOf(end: 'a'))), range(0, count - 1));
+      // The last piece begins as before, but is shorter.
+      final text = textOf();
+      final shorter = inputOf(text.substring(0, text.length - 5));
+      expect(reused(old, shorter), range(0, count - 1));
+      expect(reused(shorter, old), range(0, count - 1));
+      // The line gets longer, or shorter, by whole pieces.
+      final piece = typeset(old).texts[3].join();
+      final longer = inputOf(
+        textOf(at: 100, added: piece.replaceAll('\u00A0', ' ')),
+      );
+      expect(reused(old, longer).length, greaterThanOrEqualTo(count - 2));
+      expect(reused(longer, old).length, greaterThanOrEqualTo(count - 2));
+      expect(reused(old, inputOf(textOf().replaceAll('i', 'í'))), isEmpty);
+      // Only what is known
+      expect(reused(old, old, isMeasured: false), isEmpty);
+    });
+
+    test('and then knows that of the whole line', () {
+      final before = typeset(inputOf(textOf()))..width;
+      final same = typeset(inputOf(textOf()))..reuseWidths(before);
+      expect(same.isWidthKnown, true);
+      expect(same.lefts, before.lefts);
+
+      final changed = typeset(inputOf(textOf(at: 100, added: 'a')))
+        ..reuseWidths(before);
+      expect(changed.isWidthKnown, false);
+      expect(changed.lefts, hasLength(5));
+      // To know where the next one begins, the changed one has to be measured,
+      // and that is all.
+      changed.getLeft(1100);
+      expect(changed.isWidthKnown, true);
+      expect(
+        changed.width,
+        typeset(inputOf(textOf(at: 100, added: 'a'))).width,
+      );
+    });
+
+    test('where only colors are others', () {
+      final text = textOf();
+      final old = inputOf(text);
+      final count = typeset(old).texts.length;
+      List<(int, int)> tokens(int length, List<int> classes) => [
+        for (var i = 0; i * length < text.length; i++)
+          (
+            math.min((i + 1) * length, text.length),
+            classes[i % classes.length],
+          ),
+      ];
+      final colored = inputOf(text, tokens: tokens(7, [1, 2, 3, 5, 8, 9]));
+      final other = inputOf(text, tokens: tokens(11, [3, 1, 2]));
+      expect(reused(old, colored), range(0, count));
+      expect(reused(colored, old), range(0, count));
+      expect(reused(colored, other), range(0, count));
+    });
+
+    test('but not where the font of a character is another one', () {
+      final text = textOf();
+      final old = inputOf(text);
+      final count = typeset(old).texts.length;
+      for (final token in [6, 7]) {
+        final input = inputOf(
+          text,
+          tokens: [(1000, 1), (1001, token), (text.length, 1)],
+        );
+        final expected = [...range(0, 4), ...range(5, count)];
+        expect(reused(old, input), expected);
+        expect(reused(input, old), expected);
+      }
+    });
+
+    test('but not where a tab is as wide as before no more', () {
+      // The engine is asked for the text, but a tab gets a width.
+      RenderLineInput input(String start, {int tabSize = 4}) => inputOf(
+        '$start${'Việt\tNam ' * 200}',
+        isMonospace: false,
+        tabSize: tabSize,
+      );
+      final old = input('');
+      final count = typeset(old).texts.length;
+      expect(reused(old, old), range(0, count));
+      expect(reused(old, input('', tabSize: 3)), isEmpty);
+      // One column further the first tab is narrower.
+      expect(reused(old, input('a')), isNot(contains(0)));
+    });
+
+    test('but not where the room of a decoration is another one', () {
+      final text = textOf();
+      RenderLineInput input(String className) => inputOf(
+        text,
+        decorations: [LineDecoration(1000, 1000, className, .before)],
+      );
+      final count = typeset(input('before')).texts.length;
+      expect(reused(input('before'), input('before')), range(0, count));
+      expect(reused(input('before'), input('after')), [
+        ...range(0, 4),
+        ...range(5, count),
+      ]);
+    });
+
+    test('but not from a line in another font', () {
+      final input = inputOf(textOf());
+      final all = range(0, typeset(input).texts.length);
+      LineTypesetter create(FontInfo font, {FontWidths? widths}) =>
+          LineTypesetter(
+            font: font,
+            defaultStyle: const PartStyle(color: _kRed),
+            styleOf: _styleOf,
+            widths: widths,
+          );
+      final sameFont = create(font, widths: typesetter.widths);
+      expect(reused(input, input, newTypesetter: sameFont), all);
+
+      final before = typeset(input)..width;
+      final large = create(fontOf(24)).typeset(input, hasOtherFonts: false)
+        ..reuseWidths(before);
+      addTearDown(large.dispose);
+      expect(large.measured, isEmpty);
+      expect(large.width, greaterThan(before.width * 1.19));
+    });
+
+    test(
+      'but not where nothing has to be measured, or everything is drawn',
+      () {
+        final long = inputOf(textOf());
+        final ascii = inputOf('x' * 1000);
+        expect(typeset(ascii).measured, isEmpty);
+        final grid = typeset(ascii)
+          ..reuseWidths(typeset(ascii, hasOtherFonts: true)..width);
+        expect(grid.measured, isEmpty);
+        final short = inputOf('Việt');
+        final line = typeset(short)..reuseWidths(typeset(short)..width);
+        expect(line.measured, isEmpty);
+        expect(line.width, closeTo(48, 1e-2));
+        expect(reused(short, long), isEmpty);
+      },
+    );
+  });
+
   test('draws the looks of characters and of white space', () async {
     final size = 48 * 30;
     Future<Uint32List> look(int token) =>
