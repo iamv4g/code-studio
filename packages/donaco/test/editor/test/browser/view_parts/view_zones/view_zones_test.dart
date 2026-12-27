@@ -207,6 +207,11 @@ void main() {
         it.editor.viewModel.setHiddenAreas(const []);
         expect(it.picture, ['one', 'two', 20, 30, 'three', 'four']);
         expect(hidden.isHidden, isFalse);
+
+        it.editor.viewModel.setHiddenAreas(const [Range(2, 1, 3, 1)]);
+        expect(hidden.isHidden, isTrue);
+        it.zones.changeZones((change) => change.remove(hidden));
+        expect(hidden.isHidden, isFalse, reason: 'it is in no text');
       });
     });
   });
