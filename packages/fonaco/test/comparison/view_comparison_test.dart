@@ -399,6 +399,9 @@ Future<_Json> _answer(
               Selection(startLine, startColumn, line, column),
         ]);
       case {'mouse': final List<Object?> steps}:
+        // A click does not go on with one of the step before: the page counts them
+        // anew, as it cannot stop the time between two steps.
+        editor.now += 1000;
         mouse = [
           for (final step in steps)
             await _useMouse(tester, editor, step! as _Json, besides),
