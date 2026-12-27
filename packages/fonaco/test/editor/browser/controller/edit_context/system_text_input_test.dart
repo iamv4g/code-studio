@@ -385,11 +385,14 @@ void main() {
         editor,
         system,
       ) async {
-        final control = os == .macintosh ? 'winCtrl' : 'ctrlCmd';
+        // A key with Cmd is for the editor on macOS.
+        final modifiers = ['winCtrl', if (os == .linux) 'ctrlCmd'];
         await system.compose('ti');
         for (final code in ['Backspace', 'ArrowLeft', 'Tab', 'KeyA']) {
           expect(await pressKey(tester, code), isFalse);
-          expect(await pressKey(tester, code, [control]), isFalse);
+          for (final modifier in modifiers) {
+            expect(await pressKey(tester, code, [modifier]), isFalse);
+          }
         }
         expect(editor.model.getValue(), 'tione');
         expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
