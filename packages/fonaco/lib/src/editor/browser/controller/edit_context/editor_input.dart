@@ -32,7 +32,8 @@ class const EditorInput({
   /// Where it copies to and pastes from, or null for [systemClipboard].
   final IEditorClipboard? clipboard,
 
-  /// Gets each key before the editor, which only sees those that it ignores.
+  /// Gets each key of the text before the editor, which only sees those that it
+  /// ignores. A key of a widget inside of the editor does not come here.
   final FocusOnKeyEventCallback? onKeyEvent,
 
   /// Its own [FocusNode.onKeyEvent] is not called; [onKeyEvent] is for that.
@@ -100,21 +101,9 @@ class _EditorInputState extends State<EditorInput> {
   void initState() {
     super.initState();
     _node = widget.focusNode ?? FocusNode();
-    _node.addListener(_onFocusChanged);
-    // That of the application can have the focus from another widget.
-    if (_node.hasFocus) {
-      _readFocus();
-      _tellLater(widget.viewModel);
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The node had the focus when the widget was made.
-    if (_hasFocus && _textInput == null) {
-      _openTextInput();
-    }
+    // The node itself does not hear that a widget inside is gone with the focus.
+    FocusManager.instance.addListener(_checkFocus);
+    _checkFocusLater();
   }
 
   @override
@@ -122,7 +111,6 @@ class _EditorInputState extends State<EditorInput> {
     super.didUpdateWidget(oldWidget);
     if (_hasWidgetFocus && oldWidget.viewModel != widget.viewModel) {
       _leaveLater(oldWidget.viewModel);
-      _tellLater(widget.viewModel);
     }
     if (_hasFocus &&
         (oldWidget.viewModel != widget.viewModel ||
@@ -134,19 +122,13 @@ class _EditorInputState extends State<EditorInput> {
     if (oldWidget.focusNode != widget.focusNode) {
       _leaveNode(oldWidget);
       _node = widget.focusNode ?? FocusNode();
-      _node.addListener(_onFocusChanged);
-      final hadFocus = _hasFocus;
-      if (_readFocus()) {
-        _tellLater(widget.viewModel);
-      }
-      if (_hasFocus != hadFocus) {
-        _openOrClose();
-      }
     }
+    _checkFocusLater();
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_checkFocus);
     _leaveNode(widget);
     _closeTextInput();
     if (_hasWidgetFocus) {
@@ -155,16 +137,32 @@ class _EditorInputState extends State<EditorInput> {
     super.dispose();
   }
 
-  /// Whether the focus is another one than before.
-  bool _readFocus() {
-    final FocusNode(hasPrimaryFocus: hasFocus, hasFocus: hasWidgetFocus) =
-        _node;
-    if (hasFocus == _hasFocus && hasWidgetFocus == _hasWidgetFocus) {
-      return false;
+  /// Looks at the focus when Flutter has built all widgets. Those that hear of it
+  /// may want to change, and a widget that has the focus can have come or gone,
+  /// which Flutter tells nobody. What gets the focus of a widget that has gone is
+  /// not decided yet then.
+  void _checkFocusLater() => scheduleMicrotask(() {
+    if (mounted) {
+      FocusManager.instance.applyFocusChangesIfNeeded();
+      _checkFocus();
     }
-    _hasFocus = hasFocus;
-    _hasWidgetFocus = hasWidgetFocus;
-    return true;
+  });
+
+  /// The text has the focus only while no widget inside of the editor has it.
+  void _checkFocus() {
+    final EditorInput(:viewModel) = widget;
+    _hasFocus = _node.hasPrimaryFocus;
+    _hasWidgetFocus = _node.hasFocus;
+    _setFocus(
+      viewModel,
+      hasFocus: _hasFocus,
+      hasWidgetFocus: _hasWidgetFocus,
+    ).tell();
+    if (!_hasFocus) {
+      _closeTextInput();
+    } else if (_textInput == null && !viewModel.isDisposed) {
+      _openTextInput();
+    }
   }
 
   _Focus _setFocus(
@@ -180,22 +178,9 @@ class _EditorInputState extends State<EditorInput> {
       ..widgetOwner = owner(focus.widgetOwner, has: hasWidgetFocus);
   }
 
-  _Focus _takeFocus(ViewModel viewModel) => _setFocus(
-    viewModel,
-    hasFocus: _hasFocus,
-    hasWidgetFocus: _hasWidgetFocus,
-  );
-
-  /// Tells [viewModel] of the focus when Flutter has built all widgets: those that
-  /// hear of it may want to change.
-  void _tellLater(ViewModel viewModel) =>
-      scheduleMicrotask(_takeFocus(viewModel).tell);
-
   void _leaveLater(ViewModel viewModel) => scheduleMicrotask(
     _setFocus(viewModel, hasFocus: false, hasWidgetFocus: false).tell,
   );
-
-  void _openOrClose() => _hasFocus ? _openTextInput() : _closeTextInput();
 
   void _openTextInput() => _textInput = SystemTextInput(
     widget.viewModel,
@@ -211,20 +196,8 @@ class _EditorInputState extends State<EditorInput> {
   }
 
   void _leaveNode(EditorInput widget) {
-    _node.removeListener(_onFocusChanged);
     if (widget.focusNode == null) {
       _node.dispose();
-    }
-  }
-
-  /// The text has the focus only while no widget inside of the editor has it.
-  void _onFocusChanged() {
-    final hadFocus = _hasFocus;
-    if (_readFocus()) {
-      _takeFocus(widget.viewModel).tell();
-    }
-    if (_hasFocus != hadFocus) {
-      _openOrClose();
     }
   }
 
@@ -299,13 +272,17 @@ class _EditorInputState extends State<EditorInput> {
     return .ignored;
   }
 
-  /// Whether an input method composes a text in the field that has the focus.
-  static bool get _isFieldComposing =>
-      FocusManager.instance.primaryFocus?.context
-          ?.findAncestorStateOfType<EditableTextState>()
-          ?.textEditingValue
-          .isComposingRangeValid ??
-      false;
+  /// Whether an input method composes a text in the field that has the focus. An
+  /// empty one, as macOS can leave it behind, is none.
+  static bool get _isFieldComposing => switch (FocusManager
+      .instance
+      .primaryFocus
+      ?.context
+      ?.findAncestorStateOfType<EditableTextState>()) {
+    EditableTextState(:final textEditingValue) =>
+      !textEditingValue.composing.isCollapsed,
+    null => false,
+  };
 
   /// Whether an input method that composes gets the key that is pressed before any
   /// command. On Windows it has had it already, and did not want it. On macOS a key

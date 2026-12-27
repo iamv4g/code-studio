@@ -131,8 +131,8 @@ class const KeyBinding(
   final bool isOffForScreenReaderOnWindows = false,
 
   /// Whether it also holds while a widget inside of the editor has the focus, as
-  /// `editorFocus` of upstream and not `editorTextFocus`. The widget does not get
-  /// the key then. If a field for text uses it, such as Enter, the command or [when]
+  /// those of upstream that do not ask for `editorTextFocus`. Only what listens at
+  /// the focus of the widget itself hears the key before. If a field for text uses it, such as Enter, the command or [when]
   /// has to say when it is not for the field.
   final bool whileInWidget = false,
 }) {
