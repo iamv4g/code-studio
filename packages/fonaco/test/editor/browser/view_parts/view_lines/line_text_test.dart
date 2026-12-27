@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -90,12 +91,20 @@ void main() {
   late FontInfo font;
   late LineTypesetter typesetter;
 
-  FontInfo fontOf(double size) {
+  FontInfo fontOf(
+    double size, {
+    double letterSpacing = 0,
+    String family = kTestFontFamily,
+  }) {
     final fonts = FontMeasurements(readCharWidths);
     addTearDown(fonts.dispose);
     return fonts.readFontInfo(
       BareFontInfo.fromOptions(
-        EditorOptions(fontFamily: kTestFontFamily, fontSize: size).validate(),
+        EditorOptions(
+          fontFamily: family,
+          fontSize: size,
+          letterSpacing: letterSpacing,
+        ).validate(),
         pixelRatio: 2,
       ),
     );
@@ -1593,6 +1602,343 @@ void main() {
         expect(reused(short, long), isEmpty);
       },
     );
+  });
+
+  group('adds up the widths of letters', () {
+    /// How far the end of a line of 10000 characters may be from where the engine
+    /// has it, in pixels. The engine adds up in 32 bits, and is itself 0.42 off with
+    /// the sizes here on macOS; elsewhere it rounds otherwise. What is computed is
+    /// not: the tests check it against the font too, and a known input of the
+    /// comparison has the same width to scroll as VS Code.
+    const tolerance = 0.7;
+
+    /// 10000 characters of [words].
+    String textOf(List<String> words) {
+      final random = math.Random(1);
+      final text = StringBuffer();
+      while (text.length < 10000) {
+        text.write('${words[random.nextInt(words.length)]} ');
+      }
+      return '$text'.substring(0, 10000);
+    }
+
+    /// The pieces of [input] whose width is known without a layout.
+    ({LineText line, List<int> computed}) compute(
+      RenderLineInput input, {
+      LineTypesetter? newTypesetter,
+      bool hasOtherFonts = false,
+    }) {
+      final line = (newTypesetter ?? typesetter).typeset(
+        input,
+        hasOtherFonts: hasOtherFonts,
+      )..computeWidths();
+      addTearDown(line.dispose);
+      expect(line.laidOut, isEmpty);
+      return (line: line, computed: line.measured);
+    }
+
+    final vietnamese = [
+      'Người ta không thể đi hết một con đường mà chẳng biết nó dẫn tới đâu',
+      'const giá_trị = (tiếng === "Việt") ? a[i] : {b => c};',
+      'ĂẰẮẲẴẶ ÂẦẤẨẪẬ ĐÊỀẾỂỄỆ ÔỒỐỔỖỘ ƠỜỚỞỠỢ ƯỪỨỬỮỰ ỲÝỶỸỴ',
+      'aàáảãạăằắẳẵặâầấẩẫậđeèéẻẽẹêềếểễệiìíỉĩịoòóỏõọôồốổỗộơờớởỡợuùúủũụưừứửữựyỳýỷỹỵ',
+    ].expand((text) => text.split(' ')).toList();
+    final others = 'Größe naïve Łódź Ünïcödé αβγδ εζηθ Привет мир ёжик'.split(
+      ' ',
+    );
+
+    for (final (name, words) in [
+      ('Vietnamese', vietnamese),
+      ('other letters', others),
+    ]) {
+      test('of $name, as the engine has them', () {
+        for (final size in const <double>[
+          11,
+          13,
+          14,
+          15.5,
+          20,
+          24.9999,
+          // The font says 9.259 for a character of 9.25915.
+          15.43192,
+        ]) {
+          final font = fontOf(size);
+          final typesetter = typesetterOf(font);
+          final text = textOf(words);
+          for (final token in const [1, 6, 7]) {
+            final input = inputOf(
+              text,
+              tokens: [(text.length, token)],
+              spaceWidth: font.spaceWidth,
+            );
+            final (:line, :computed) = compute(
+              input,
+              newTypesetter: typesetter,
+            );
+            expect(computed, hasLength(line.texts.length));
+            expect(line.isWidthKnown, true);
+            final measured = typesetter.typeset(input, hasOtherFonts: false);
+            addTearDown(measured.dispose);
+            expect(measured.width, closeTo(line.width, tolerance));
+            // On Linux the engine rounds the size of the font.
+            if (!Platform.isLinux) {
+              expect(line.width, closeTo(10000 * 0.6 * size, 0.1));
+            }
+            expect(measured.measured, hasLength(computed.length));
+            for (final (i, left) in line.lefts.indexed) {
+              expect(measured.lefts.elementAt(i), closeTo(left, tolerance));
+            }
+          }
+        }
+      });
+    }
+
+    test('at sizes with which the engine rounds each one differently', () {
+      final text = List.filled(100, 'Việt Nam').join(' ');
+      for (final size in const [7.8, 15.3, 34.5, 35.0]) {
+        final typesetter = typesetterOf(fontOf(size));
+        for (final token in const [1, 6, 7]) {
+          final (:line, :computed) = compute(
+            inputOf(text, tokens: [(text.length, token)]),
+            newTypesetter: typesetter,
+          );
+          expect(computed, hasLength(line.texts.length), reason: '$size');
+          // On Linux the engine rounds the size of the font.
+          if (!Platform.isLinux) {
+            expect(line.width, closeTo(text.length * 0.6 * size, 0.1));
+          }
+        }
+      }
+    });
+
+    test('but only of the pieces that have no other character', () {
+      final text = List.filled(100, 'Việt Nam').join(' ');
+      final count = typeset(inputOf(text)).texts.length;
+      expect(count, 5);
+      // An arrow that the font lacks can change with what is beside it. A mark of
+      // its own has no width.
+      for (final other in [
+        '\u0001',
+        '\u007F',
+        '→',
+        '×',
+        '÷',
+        'e\u0301',
+        '中',
+        '\u200B',
+        'ร',
+        '😀',
+      ]) {
+        final input = inputOf(
+          text.replaceRange(300, 301, other),
+          showsControls: false,
+        );
+        final (:line, :computed) = compute(input);
+        expect(computed, isNot(contains(1)), reason: other);
+        expect(computed, contains(0), reason: other);
+        expect(
+          line.width,
+          closeTo(typeset(input).width, count * 200 * _kErrorOfCharacter),
+        );
+      }
+    });
+
+    test('but not where the font has other widths', () {
+      final text = List.filled(100, 'Việt Nam').join(' ');
+      expect(compute(inputOf(text)).computed, hasLength(5));
+      expect(compute(inputOf(text, isMonospace: false)).computed, isEmpty);
+      expect(compute(inputOf(text), hasOtherFonts: true).computed, isEmpty);
+      // It is computed otherwise, so that nothing has to be kept.
+      expect(compute(inputOf('x' * 1000)).computed, isEmpty);
+      expect(compute(inputOf('Việt')).computed, isEmpty);
+    });
+
+    test('but not of a letter that is wider or narrower', () async {
+      final text = [
+        ...List.filled(100, 'Nam'),
+        ...List.filled(100, 'Việt'),
+        ...List.filled(100, 'Nám'),
+      ].join(' ');
+      // One of 601 is 0.008 pixels wider than the others, and 10000 of them 80.
+      for (final width in const [1000, 599, 601, 600]) {
+        final family = 'Test $width';
+        await loadTestFontWithWidth(family, letter: 'ệ', width: width);
+        final font = fontOf(8, family: family);
+        expect(font.isMonospace, true);
+        final typesetter = typesetterOf(font);
+        final (:line, :computed) = compute(
+          inputOf(text),
+          newTypesetter: typesetter,
+        );
+        final all = [for (var i = 0; i < line.texts.length; i++) i];
+        final other = [
+          for (final (i, texts) in line.texts.indexed)
+            if (!texts.join().contains('ệ')) i,
+        ];
+        expect(other.length, inExclusiveRange(2, all.length - 1));
+        expect(computed, width == 600 ? all : other);
+        expect(
+          line.width,
+          closeTo(text.length * 4.8 + 100 * (width - 600) * 0.008, tolerance),
+        );
+      }
+    });
+
+    test('only where all of ASCII is as wide', () async {
+      final text = List.filled(100, 'Việt @ Nam').join(' ');
+      for (final wideToken in const [1, 6]) {
+        final family = 'Test wide $wideToken';
+        await loadTestFontWithWidth(
+          family,
+          letter: '@',
+          width: 1200,
+          isBold: wideToken == 6,
+        );
+        final font = fontOf(20, family: family);
+        // It does not look at this sign.
+        expect(font.isMonospace, true);
+        final typesetter = typesetterOf(font);
+        for (final token in const [1, 6]) {
+          final isWide = token == wideToken || wideToken == 1;
+          final (:line, :computed) = compute(
+            inputOf(text, tokens: [(text.length, token)]),
+            newTypesetter: typesetter,
+          );
+          expect(computed, hasLength(isWide ? 0 : line.texts.length));
+          expect(
+            line.width,
+            closeTo(text.length * 12 + (isWide ? 1200 : 0), tolerance),
+          );
+        }
+      }
+    });
+
+    test('but not of the room that a decoration makes', () {
+      final (:line, :computed) = compute(
+        inputOf(
+          List.filled(100, 'Việt').join(' '),
+          decorations: const [LineDecoration(10, 10, 'before', .before)],
+        ),
+      );
+      expect(line.texts.first, contains('\uFFFC'));
+      expect(computed, isNot(contains(0)));
+      expect(computed, hasLength(line.texts.length - 1));
+      expect(line.width, closeTo(499 * 12 + 40, tolerance));
+    });
+
+    test('and leave a last piece alone that has to be measured', () {
+      final (:line, :computed) = compute(
+        inputOf('${List.filled(100, 'Việt').join(' ')} →'),
+      );
+      final last = line.texts.length - 1;
+      expect(computed, hasLength(last));
+      expect(line.isWidthKnown, false);
+      expect(line.lefts, hasLength(last));
+      // Now it is laid out anyway.
+      line.getLeft(501);
+      expect(line.isWidthKnown, true);
+    });
+
+    test('in the style that they have', () async {
+      final text = List.filled(100, 'Việt').join(' ');
+      for (final wideToken in const [6, 7]) {
+        final family = 'Test style $wideToken';
+        await loadTestFontWithWidth(
+          family,
+          letter: 'ệ',
+          width: 700,
+          isBold: wideToken == 6,
+          isItalic: wideToken == 7,
+        );
+        final typesetter = typesetterOf(fontOf(20, family: family));
+        for (final token in const [1, 6, 7]) {
+          final isWide = token == wideToken;
+          final (:line, :computed) = compute(
+            inputOf(text, tokens: [(text.length, token)]),
+            newTypesetter: typesetter,
+          );
+          expect(computed, hasLength(isWide ? 0 : line.texts.length));
+          expect(
+            line.width,
+            closeTo(text.length * 12 + (isWide ? 200 : 0), tolerance),
+          );
+        }
+      }
+    });
+
+    test('of Latin, Greek and Cyrillic', () {
+      bool isComputed(int charCode) {
+        final letter = String.fromCharCode(charCode);
+        final (:line, :computed) = compute(
+          inputOf(List.filled(200, 'x$letter').join(' ')),
+        );
+        return computed.length == line.texts.length;
+      }
+
+      for (final (first, last) in const [
+        (0xC0, 0xD6),
+        (0xD8, 0xF6),
+        (0xF8, 0x24F),
+        (0x388, 0x3CE),
+        (0x400, 0x45F),
+        (0x1E00, 0x1EFF),
+      ]) {
+        expect(isComputed(first), true, reason: '$first');
+        expect(isComputed(last), true, reason: '$last');
+        expect(isComputed(first - 1), false, reason: '$first');
+        expect(isComputed(last + 1), false, reason: '$last');
+      }
+    });
+
+    test('that are not known already', () {
+      final typesetter = typesetterOf(font);
+      final input = inputOf(List.filled(100, 'Việt Nam').join(' '));
+      final before = typesetter.typeset(input, hasOtherFonts: false)..width;
+      addTearDown(before.dispose);
+      final line = typesetter.typeset(input, hasOtherFonts: false)
+        ..reuseWidths(before)
+        ..computeWidths();
+      addTearDown(line.dispose);
+      expect(line.isWidthKnown, true);
+      expect(typesetter.widths.letterCount, 0);
+    });
+
+    test('with space between them', () {
+      final font = fontOf(20, letterSpacing: 1.5);
+      final typesetter = typesetterOf(font);
+      final text = textOf(vietnamese);
+      final input = inputOf(text, spaceWidth: font.spaceWidth);
+      final (:line, :computed) = compute(input, newTypesetter: typesetter);
+      expect(computed, hasLength(line.texts.length));
+      final measured = typesetter.typeset(input, hasOtherFonts: false);
+      addTearDown(measured.dispose);
+      expect(line.width, closeTo(10000 * 13.5, tolerance));
+      expect(measured.width, closeTo(line.width, tolerance));
+    });
+
+    test('and asks the engine once for each letter and style', () {
+      final typesetter = typesetterOf(font);
+      final text = textOf(vietnamese);
+      final letters = text.codeUnits.where((c) => c > 0x7F).toSet();
+      final widths = typesetter.widths;
+      void typesetAll(int token) => compute(
+        inputOf(text, tokens: [(text.length, token)]),
+        newTypesetter: typesetter,
+      );
+      expect(widths.letterCount, 0);
+      typesetAll(1);
+      expect(widths.letterCount, letters.length);
+      // Not for another color
+      typesetAll(2);
+      expect(widths.letterCount, letters.length);
+      typesetAll(6);
+      expect(widths.letterCount, 2 * letters.length);
+      // A line that is drawn whole does not ask.
+      final other = typesetterOf(font);
+      compute(inputOf('Việt Nam'), newTypesetter: other);
+      compute(inputOf('x' * 1000), newTypesetter: other);
+      expect(other.widths.letterCount, 0);
+    });
   });
 
   test('draws the looks of characters and of white space', () async {

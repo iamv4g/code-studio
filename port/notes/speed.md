@@ -447,6 +447,18 @@ The pictures of the lines: without them the code file takes 120 MB after the pag
 
 The reason: the widths of these lines hold no longer, and all have to be measured in the same frame, 2500 pieces of text; otherwise the scrollbar at the bottom goes and comes back, and the view with it. VS Code measures them in that frame, too. The engine lays the pieces in view out once more to draw them, 50 of the 2500. Before, the port took 49 ms for the frame and 106 more 200 ms later. A letter, a scroll and a change of the window's size measure none of the lines that were in view, and lines of ASCII in a font of fixed width are computed.
 
+Since then the widths are mostly not measured any more, see "The width of a line is added up" in `view.md`. The times above are from before. Counted on 2026-12-27, how often the engine lays out a piece of about 200 characters, with 50 lines of 10000 characters of code with Vietnamese in view; the numbers of the lines are not counted:
+
+| | Before | Now |
+|---|---:|---:|
+| First picture, and 200 ms later | 2500 | 50, and the widths of the font |
+| A step of the zoom | 2550 | 50, and the widths of the font |
+| A letter, and 200 ms later | 50 | 1 |
+| Another theme, and 200 ms later | 2500 | 50 |
+| Other colors in 36 lines, and 200 ms later | 1800 | 36 |
+
+The widths of the font are three short texts and one for each letter that is not ASCII, here 4. What is left is what is drawn. Lines of 100 characters are as before: each is drawn whole and gives its width with that.
+
 ### The lines of the view
 
 `view_model_lines`, three runs on 2026-12-25, after `e1aaeef`, load 2 to 5. In each cell: upstream in Node, in ns where nothing else is said, and how many times as long the port takes on the VM and on the web. "The data", "the guides" and "places" are for one line and one place. The wrapped lines are broken at 60 columns. "Many" folds each tenth line, at most 2000. The three rows of the folds were measured again the same evening, after the last change of `setHiddenAreas`, load 6 to 8, and the row of the places after `validatePosition` goes through the tree once, load 4 to 8. In that run the places took 1.40 to 1.97 times as long on the VM before the change and 1.96 to 2.16 times on the web.

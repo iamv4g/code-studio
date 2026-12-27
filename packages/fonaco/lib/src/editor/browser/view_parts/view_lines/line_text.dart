@@ -93,7 +93,21 @@ typedef HorizontalExtent = ({double left, double width});
 
 /// What is known of the widths of texts in one font. When the font changes, or the
 /// engine gets another one for it, this begins anew.
-class FontWidths();
+class FontWidths() {
+  /// How wide a character of ASCII is.
+  double? _cell;
+
+  /// Whether all of them are as wide as that.
+  final Map<_FontStyle, bool> _hasAsciiCells = {};
+
+  /// Whether these letters are as wide as that.
+  final Map<(int letter, _FontStyle), bool> _areCells = {};
+
+  @visibleForTesting
+  int get letterCount => _areCells.length;
+}
+
+typedef _FontStyle = ({bool isBold, bool isItalic});
 
 /// Makes lines ready to be drawn in one font and with one set of colors.
 ///
@@ -244,6 +258,84 @@ class LineTypesetter({
     );
   }
 
+  /// How wide [items] are, or null if the engine has to be asked for all of them
+  /// together. That is for a monospace font.
+  double? _computeWidth(List<_Item> items) {
+    var count = 0;
+    for (final item in items) {
+      if (item is! _Run) {
+        return null;
+      }
+      final _Run(:text, style: PartStyle(:isBold, :isItalic)) = item;
+      final style = (isBold: isBold, isItalic: isItalic);
+      if (!_hasAsciiCells(style)) {
+        return null;
+      }
+      for (var i = 0; i < text.length; i++) {
+        final charCode = text.codeUnitAt(i);
+        final isAscii =
+            charCode >= CharCode.space && charCode < 0x7F ||
+            charCode == CharCode.noBreakSpace;
+        if (!isAscii && !(_isLetter(charCode) && _isCell(charCode, style))) {
+          return null;
+        }
+      }
+      count += text.length;
+    }
+    return count * _cell;
+  }
+
+  static final _ascii = String.fromCharCodes([
+    for (var charCode = CharCode.space; charCode < 0x7F; charCode++) charCode,
+    CharCode.noBreakSpace,
+  ]);
+
+  /// Whether it is one of the letters whose width depends on no other one, if the
+  /// font is monospace: those of Latin with the marks of Vietnamese, of Greek and
+  /// of Cyrillic, each of which is a single character.
+  static bool _isLetter(int charCode) =>
+      charCode >= 0xC0 &&
+          charCode <= 0x24F &&
+          charCode != 0xD7 &&
+          charCode != 0xF7 ||
+      charCode >= 0x1E00 && charCode <= 0x1EFF ||
+      charCode >= 0x388 && charCode <= 0x3CE ||
+      charCode >= 0x400 && charCode <= 0x45F;
+
+  /// The width of the font itself is not taken: that is rounded, and a line can
+  /// have 10000 characters.
+  double get _cell =>
+      widths._cell ??= _widthOf('xxxx', (isBold: false, isItalic: false)) / 4;
+
+  /// Whether the characters of ASCII are as wide as [_cell]. That a font is
+  /// monospace is only said by some of them.
+  bool _hasAsciiCells(_FontStyle style) =>
+      widths._hasAsciiCells[style] ??= _hasCells(_ascii, style);
+
+  /// Whether [letter] is as wide as [_cell]. It is measured between others: the
+  /// engine can take one that the font lacks from another font, and what is beside
+  /// it, too.
+  bool _isCell(int letter, _FontStyle style) =>
+      widths._areCells[(letter, style)] ??= () {
+        final it = String.fromCharCode(letter);
+        return _hasCells('x$it${it}x', style);
+      }();
+
+  /// Whether [text] takes its cells. At some sizes the engine gives a character a
+  /// little more or less than another one of the same width in the font: with
+  /// 0.0001 pixels for each, 10000 of them are at most one pixel off.
+  bool _hasCells(String text, _FontStyle style) =>
+      (_widthOf(text, style) - text.length * _cell).abs() <= text.length * 1e-4;
+
+  double _widthOf(String text, _FontStyle style) {
+    final (:isBold, :isItalic) = style;
+    final look = PartStyle(isBold: isBold, isItalic: isItalic);
+    final paragraph = _layout([_Run(text, look)], .ltr);
+    final width = paragraph.maxIntrinsicWidth;
+    paragraph.dispose();
+    return width;
+  }
+
   Paragraph _layout(List<_Item> items, TextDirection direction) {
     final builder = ParagraphBuilder(
       ParagraphStyle(
@@ -278,6 +370,9 @@ class LineText._(
   required bool hasOtherFonts,
 }) {
   final CharacterMapping _mapping = line.characterMapping;
+
+  /// Whether the characters of the font are cells of one width.
+  final bool _isMonospace = !hasOtherFonts && _input.useMonospaceOptimizations;
 
   /// Whether each character is as many cells wide as [_mapping] says, so that
   /// nothing has to be measured.
@@ -336,6 +431,18 @@ class LineText._(
           pieces[pieces.length - i].reuseWidth(others[others.length - i]);
       i++
     ) {}
+    _place(0);
+  }
+
+  /// Finds the widths that can be added up from those of the letters.
+  void computeWidths() {
+    final pieces = _all.pieces;
+    if (_isGrid || !_isMonospace || pieces.length < 2) {
+      return;
+    }
+    for (final piece in pieces) {
+      piece._width ??= _typesetter._computeWidth(piece.items);
+    }
     _place(0);
   }
 
@@ -409,13 +516,13 @@ class LineText._(
   /// have to be measured, and of those behind that need no measuring.
   void _place(int index) {
     final pieces = _all.pieces;
-    for (
-      ;
-      _placedCount <= index ||
-          _placedCount < pieces.length &&
-              pieces[_placedCount - 1]._width != null;
-      _placedCount++
-    ) {
+    bool isFree(int index) =>
+        index < pieces.length &&
+        pieces[index - 1]._width != null &&
+        // With the last one all that is missing would be its width, for which it
+        // would be laid out without being in view.
+        (index < pieces.length - 1 || pieces[index]._width != null);
+    for (; _placedCount <= index || isFree(_placedCount); _placedCount++) {
       final piece = pieces[_placedCount];
       final previous = pieces[_placedCount - 1];
       if (_isGrid) {
