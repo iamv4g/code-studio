@@ -610,6 +610,12 @@ class ViewModel({
         if (_lines.setTabSize(model.options.tabSize)) {
           _dispatcher.collectViewEvents(_onLinesRemade);
           _lineCountUpdate.schedule();
+        } else if (event.tabSize) {
+          // The lines of a very large text are never made, but they look
+          // different.
+          _dispatcher.emitSingleViewEvent(
+            ViewLinesChangedEvent(fromLineNumber: 1, count: lineCount),
+          );
         }
         _updateCursorConfiguration();
         _dispatcher.emitOutgoingEvent(OutgoingModelOptionsChangedEvent(event));

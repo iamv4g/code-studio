@@ -1097,6 +1097,21 @@ void main() {
           expect(layout.getVerticalOffsetForLineNumber(3), 19 * 3);
           configuration.lineHeight = 10;
           expect(layout.getVerticalOffsetForLineNumber(3), 10 * 3);
+
+          final events = <ViewEvent>[];
+          final handler = _Keeper(events);
+          viewModel.addViewEventHandler(handler);
+          model.updateOptions(insertSpaces: false);
+          expect(events, isEmpty);
+          model.updateOptions(tabSize: 7);
+          expect(
+            events.whereType<ViewLinesChangedEvent>().map(
+              (it) => (it.fromLineNumber, it.count),
+            ),
+            [(1, 300002)],
+          );
+          viewModel.removeViewEventHandler(handler);
+          handler.dispose();
         },
       );
     });

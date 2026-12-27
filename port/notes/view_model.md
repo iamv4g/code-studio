@@ -69,6 +69,7 @@ Where it differs:
 - **`setHiddenAreas` changes nothing if the same lines stay hidden.** Upstream then still puts the first line that the view has told it where that line was, if it is told to go on: a zone of 57 pixels that has come above it since moves the view from 190 to 247 (run in Node).
 - **Regions that would hide all lines hide none, and nothing changes if none was hidden.** Upstream shows all lines too, but says that they have changed, the first time and each time that it is told to go on. The diff of two files that are the same asks for such regions.
 - **`visibleRanges` and what is told to the text are the lines that are visible.** Upstream takes the regions, which an edit can have moved away from the hidden lines, and leaves out an empty line at the end that follows hidden lines.
+- **Another tab size reaches the lines of a very large text at once.** Such a text, with more than 300000 lines or 20 million characters, is not wrapped, so that its lines are not made anew. Upstream then sends no event for the lines, and those in view keep the old width of a tab until they are drawn again: a scroll shows old and new ones side by side.
 - **A change of `readOnly` and `renderValidationDecorations` in one tells once that the decorations have changed,** upstream twice.
 
 ## The decorations of the view (`viewModelDecorations.ts`)
@@ -78,6 +79,13 @@ Where it differs:
   - all parts of the line of the text with which the viewport ends. What begins behind the viewport is not read, but can be in these parts: a decoration of the whole line, and one in hidden lines below, which the view has at the end of that line, before a text that is injected there;
   - all new lines of a viewport with a decoration that is hidden in comments or strings: the tokens change without a reset.
 - **All else is as upstream,** also that a scroll reads one viewport more on both sides. `reset` stands for the three methods and `dispose` of upstream, which do the same.
+
+- **Kept as upstream: what decorates a line at the edge of the view can depend on where the view ends.** Upstream reads the text up to the last column in view. So a step of a scroll can change how a line looks. Run in VS Code 1.151.1, each with a control that differs only in the place of the decoration or of the view:
+  - One of whole lines that begins in the rest of a wrapped line, below the view, shows only from the moment in which its first character is in view.
+  - One that begins in folded lines and reaches a visible line is missing when the line above the fold is the last in view.
+  - One that is in folded lines from its start to its end shows at the end of the line above when wrapped lines in the view make up for the folded ones.
+
+  A correction was written and dropped. All decorations of whole lines in the rest of the line are to be seen, so that all have to be read. With 20000 of them in one line, 20 steps of a scroll took 87 ms in place of 3, and with 20000 of other kinds in a line of a million characters a read after a change took 1.1 ms in place of 0.14. Read in a second step they also came in another order than in the text model, which decides whose color of a line number wins.
 
 ## How a line is drawn (`viewLineRenderer.ts`)
 
