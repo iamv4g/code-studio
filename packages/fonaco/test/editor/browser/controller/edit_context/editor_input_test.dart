@@ -446,6 +446,26 @@ void main() {
       expect(system.isConnected, isFalse);
     });
 
+    testWidgets('keeps its connection when it moves among the widgets', (
+      tester,
+    ) async {
+      final system = TestSystem(tester);
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await show(tester, input(focusNode: node));
+      final moved = KeyedSubtree(
+        key: GlobalKey(),
+        child: input(focusNode: node),
+      );
+      await show(tester, moved);
+      system.calls.clear();
+      await show(tester, Center(child: moved));
+      expect(system.calls, isNot(contains('TextInput.setClient')));
+      expect(node.hasPrimaryFocus, isTrue);
+      await system.type('x');
+      expect(editor.model.getValue(), startsWith('xone two'));
+    });
+
     testWidgets('has the commands of the present widget', (tester) async {
       final system = TestSystem(tester);
       final [first, second] = [_Commands(editor), _Commands(editor)];
