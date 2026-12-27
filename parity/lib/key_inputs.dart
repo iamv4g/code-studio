@@ -26,22 +26,17 @@ Map<String, Object?> _key(Rng rng, {required bool isMac}) {
       {'code': code, 'modifiers': modifiers};
   switch (rng.below(isMac ? 14 : 12)) {
     case < 5:
-      final code = _oneOf(rng, _movingKeys);
-      final modifiers = _oneOf(rng, _modifiers);
-      // Elsewhere it only scrolls, which the port does not have yet.
-      return !isMac &&
-              const ['ArrowUp', 'ArrowDown'].contains(code) &&
-              modifiers.length == 1 &&
-              modifiers.single == 'ctrlCmd'
-          ? key(code)
-          : key(code, modifiers);
+      return key(_oneOf(rng, _movingKeys), _oneOf(rng, _modifiers));
     case 5:
       return key(
         _oneOf(rng, const ['PageUp', 'PageDown']),
-        _oneOf(rng, const [
+        _oneOf(rng, [
           <String>[],
-          ['shift'],
-          ['ctrlCmd', 'alt', 'shift'],
+          const ['shift'],
+          const ['ctrlCmd', 'alt', 'shift'],
+          // These only scroll, by a page and by a line.
+          [isMac ? 'ctrlCmd' : 'alt'],
+          if (isMac) const ['winCtrl'],
         ]),
       );
     case 6 || 7:

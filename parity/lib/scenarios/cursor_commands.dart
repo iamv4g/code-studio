@@ -13,11 +13,26 @@ import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';
 import 'cursors.dart';
+
+/// The commands of the scenario of this name, which need more of the view.
+const List<EditorCommand<Object?>> scrollCommands = [
+  CoreNavigationCommands.editorScroll,
+  CoreNavigationCommands.scrollLineUp,
+  CoreNavigationCommands.scrollPageUp,
+  CoreNavigationCommands.scrollEditorTop,
+  CoreNavigationCommands.scrollLineDown,
+  CoreNavigationCommands.scrollPageDown,
+  CoreNavigationCommands.scrollEditorBottom,
+  CoreNavigationCommands.scrollLeft,
+  CoreNavigationCommands.scrollRight,
+  CoreNavigationCommands.revealLine,
+];
 
 /// Commands that are not in `coreCommands.ts`, but use the same operations.
 final _others = <String, List<PartialCursorState> Function(_View view)>{
@@ -40,7 +55,8 @@ final _others = <String, List<PartialCursorState> Function(_View view)>{
 };
 
 final _ids = [
-  for (final command in CoreNavigationCommands.all) command.id,
+  for (final command in CoreNavigationCommands.all)
+    if (!scrollCommands.contains(command)) command.id,
   ..._others.keys,
 ];
 
@@ -384,4 +400,25 @@ class _View(
 
   @override
   void revealBottomMostCursor(String source) => log.add(['bottom', source]);
+
+  // Only the commands that scroll need these. The scenario scrollCommands has
+  // them, with a real view model.
+
+  @override
+  Never get viewLayout => throw UnsupportedError('It does not scroll');
+
+  @override
+  Never getCompletelyVisibleViewRangeAtScrollTop(num scrollTop) => viewLayout;
+
+  @override
+  Never getViewRangeWithCursorPadding(Range viewRange) => viewLayout;
+
+  @override
+  Never revealRange(
+    String source,
+    Range viewRange, {
+    VerticalRevealType verticalType = .simple,
+    bool horizontally = true,
+    ScrollType scrollType = .smooth,
+  }) => viewLayout;
 }

@@ -84,7 +84,11 @@
 - **The scenario `cursorCommands` runs upstream's own commands**, which are loaded in Node with stand-ins for what they expect of a page, in `parity/upstream/browserStandIns.ts`. The keys in `core_commands_test.dart` are what upstream's registry has on each system.
 - **The commands that type and delete are `CoreEditingCommands`.** What a key types is no command; the view gives it to the controller.
 - **`tabFocusMode` is an option of an editor, and `tabFocus` sets it for all.** The command that switches the latter is left to the application.
-- **Left out:** the commands that scroll and `revealLine`, which come with the view.
+- **`editorScroll` takes one of two kinds of arguments,** up or down by lines, pages and the like, or to a side by columns. Upstream has one with a direction and a unit, and does nothing when they do not go together. As with `cursorMove`, arguments that it does not understand are told to the caller.
+- **A number that is far too large scrolls to the end.** Upstream cuts it to 32 bits, so that `{"to": "down", "value": 1e300}` can go to the start.
+- **`revealLine` refuses a text without a number.** Upstream shows the first line for an empty one, and throws for others.
+- **`scrollEditorBottom` stops too early when lines wrap,** and too late when lines are folded away, as upstream. It takes the number of lines of the text for one of the view.
+- **The scenario `scrollCommands` has the commands that scroll,** with a real view model whose lines wrap, with folds and view zones. The smooth scrolling is only in the tests: a command that goes by lines of the text counts from where the view will be, the others from where it is.
 
 ## The controller (`cursor.ts`)
 

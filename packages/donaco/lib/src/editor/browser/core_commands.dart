@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../nls.dart';
 import '../common/core/position.dart';
+import '../common/core/range.dart';
 import '../common/core/selection.dart';
 import '../common/cursor/cursor_column_selection.dart';
 import '../common/cursor/cursor_delete_operations.dart';
@@ -11,6 +12,7 @@ import '../common/cursor/cursor_type_operations.dart';
 import '../common/cursor_common.dart';
 import '../common/editor_common.dart';
 import '../common/model.dart';
+import '../common/view_events.dart';
 import '../common/view_model.dart';
 import 'editor_extensions.dart';
 import 'key_binding.dart';
@@ -619,7 +621,240 @@ class const SelectAllCommand._(super.id) extends SimpleEditorCommand {
   }
 }
 
-/// The commands that move the cursors and select.
+// The commands that scroll.
+
+/// How far to scroll up or down.
+enum EditorScrollUnit {
+  /// Lines of the text, each with all that is wrapped of it.
+  line,
+
+  /// Lines of the view.
+  wrappedLine,
+  page,
+  halfPage,
+
+  /// To the start or the end of the text, however many there are.
+  editor,
+}
+
+/// Which way to scroll, and how far.
+sealed class const EditorScrollArguments() {
+  /// Down, or up if [count] is negative. With [revealsCursor] the primary cursor
+  /// comes along when it would go out of sight, and with [select] it selects.
+  const factory vertically(
+    int count, {
+    EditorScrollUnit by,
+    bool revealsCursor,
+    bool select,
+  }) = _ScrollVertically;
+
+  /// To the right, or to the left if [columns] is negative.
+  const factory horizontally(int columns) = _ScrollHorizontally;
+}
+
+class const _ScrollVertically(
+  final int count, {
+  final EditorScrollUnit by = .wrappedLine,
+  final bool revealsCursor = false,
+  final bool select = false,
+}) extends EditorScrollArguments;
+
+class const _ScrollHorizontally(final int columns)
+    extends EditorScrollArguments;
+
+extension on ICursorViewModel {
+  void scroll(EditorScrollArguments arguments, String source) {
+    switch (arguments) {
+      case _ScrollHorizontally(:final columns):
+        viewLayout.setScrollPosition(
+          .smooth,
+          scrollLeft:
+              viewLayout.currentScrollLeft +
+              columns * cursorConfig.typicalHalfwidthCharacterWidth,
+        );
+      case _ScrollVertically(:final revealsCursor, :final select):
+        final scrollTop = _scrollTopAfter(arguments);
+        if (revealsCursor) {
+          setCursorStates(source, .explicit, [
+            CursorMoveCommands(this).findPositionInViewportIfOutside(
+              primaryCursorState,
+              getViewRangeWithCursorPadding(
+                getCompletelyVisibleViewRangeAtScrollTop(scrollTop),
+              ),
+              inSelectionMode: select,
+            ),
+          ]);
+        }
+        viewLayout.setScrollPosition(.smooth, scrollTop: scrollTop);
+    }
+  }
+
+  double _scrollTopAfter(_ScrollVertically arguments) {
+    final _ScrollVertically(:count, :by) = arguments;
+    final pageSize = cursorConfig.pageSize;
+    final lineCount = model.lineCount;
+    final int lines;
+    switch (by) {
+      case .line:
+        final first = coordinatesConverter
+            .convertViewRangeToModelRange(
+              // While the view still scrolls, from where it will be.
+              getCompletelyVisibleViewRangeAtScrollTop(
+                viewLayout.futureViewport.top,
+              ),
+            )
+            .startLineNumber;
+        return viewLayout
+            .getVerticalOffsetForLineNumber(
+              coordinatesConverter
+                  .convertModelPositionToViewPosition(
+                    Position((first + count).clamp(1, lineCount), 1),
+                  )
+                  .lineNumber,
+            )
+            .toDouble();
+      case .editor:
+        return viewLayout
+            .getVerticalOffsetForLineNumber(
+              count < 0 ? 0 : lineCount - pageSize,
+            )
+            .toDouble();
+      case .page:
+        lines = pageSize * count;
+      case .halfPage:
+        lines = (pageSize + 1) ~/ 2 * count;
+      case .wrappedLine:
+        lines = count;
+    }
+    return viewLayout.currentScrollTop +
+        lines.toDouble() * cursorConfig.lineHeight;
+  }
+}
+
+/// Scrolls always in the same way.
+class const ScrollCommand._(super.id, final EditorScrollArguments _arguments)
+    extends SimpleEditorCommand {
+  @override
+  void run(ICommandEditor editor, void arguments, String source) =>
+      editor.viewModel.scroll(_arguments, source);
+}
+
+/// More than any text has of lines or columns, and still a whole number after some
+/// more calculating with it.
+const _kMaxCount = 1 << 30;
+
+/// Scrolls as the arguments say, for the settings of the user and for programs
+/// such as an emulation of Vim. The settings write them as
+/// `{"to": "down", "by": "page", "value": 2, "revealCursor": true}`.
+class const EditorScrollCommand._(super.id)
+    extends EditorCommand<EditorScrollArguments> {
+  static final _units = EditorScrollUnit.values.asNameMap();
+
+  /// Upstream does nothing for a direction that it does not know or that does
+  /// not go with the unit, and throws for a wrong type. A unit that it does not
+  /// know is a line of the view, also here.
+  @override
+  ({EditorScrollArguments arguments})? parseArguments(Object? json) {
+    if (json is! Map<Object?, Object?>) return null;
+    final by = json['by'];
+    final value = json['value'];
+    final revealsCursor = json['revealCursor'];
+    if (by is! String? ||
+        value is! num? ||
+        value != null && !value.isFinite ||
+        revealsCursor is! bool?) {
+      return null;
+    }
+    final count = value == null || value == 0
+        ? 1
+        : value.clamp(-_kMaxCount, _kMaxCount).floor();
+    final inColumns = by == 'column';
+    switch (json['to']) {
+      case 'left' || 'right' when inColumns:
+        return (
+          arguments: .horizontally(json['to'] == 'left' ? -count : count),
+        );
+      case 'up' || 'down' when !inColumns:
+        final unit = _units[by] ?? .wrappedLine;
+        final isUp = json['to'] == 'up';
+        return (
+          arguments: .vertically(
+            // There the number means nothing.
+            unit == .editor ? (isUp ? -1 : 1) : (isUp ? -count : count),
+            by: unit,
+            revealsCursor: revealsCursor ?? false,
+            select: isTruthy(json['select']),
+          ),
+        );
+      default:
+        return null;
+    }
+  }
+
+  @override
+  void run(
+    ICommandEditor editor,
+    EditorScrollArguments arguments,
+    String source,
+  ) => editor.viewModel.scroll(arguments, source);
+}
+
+/// A line of the text and where in the view it comes to stand.
+typedef RevealLineArguments = ({int lineNumber, VerticalRevealType at});
+
+/// Scrolls to a line. The settings count from 0, as in
+/// `{"lineNumber": 41, "at": "center"}`.
+class const RevealLineCommand._(super.id)
+    extends EditorCommand<RevealLineArguments> {
+  static final _number = RegExp(r'^\s*[+-]?\d+');
+
+  /// Upstream throws for a number or a place of a wrong type, and takes a place
+  /// that it does not know for none, also here.
+  @override
+  ({RevealLineArguments arguments})? parseArguments(Object? json) {
+    if (json is! Map<Object?, Object?>) return null;
+    final at = json['at'];
+    final lineNumber = switch (json['lineNumber']) {
+      final num number when number.isFinite => number,
+      // It may have something behind it.
+      final String text => num.tryParse(_number.stringMatch(text) ?? ''),
+      _ => null,
+    };
+    if (lineNumber == null || at is! String?) return null;
+    return (
+      arguments: (
+        lineNumber: lineNumber.clamp(-_kMaxCount, _kMaxCount).toInt() + 1,
+        at: switch (at) {
+          'top' => .top,
+          'center' => .center,
+          'bottom' => .bottom,
+          _ => .simple,
+        },
+      ),
+    );
+  }
+
+  /// A line that is not there stands for the first or the last one.
+  @override
+  void run(
+    ICommandEditor editor,
+    RevealLineArguments arguments,
+    String source,
+  ) {
+    final ICursorViewModel(:model, :coordinatesConverter) = editor.viewModel;
+    final lineNumber = arguments.lineNumber.clamp(1, model.lineCount);
+    editor.viewModel.revealRange(
+      source,
+      coordinatesConverter.convertModelRangeToViewRange(
+        Range(lineNumber, 1, lineNumber, model.getLineMaxColumn(lineNumber)),
+      ),
+      verticalType: arguments.at,
+      horizontally: false,
+    );
+  }
+}
+
+/// The commands that move the cursors, select and scroll.
 abstract final class CoreNavigationCommands {
   static const moveTo = MoveToCommand._('_moveTo', .simple);
   static const moveToSelect = MoveToCommand._(
@@ -778,6 +1013,31 @@ abstract final class CoreNavigationCommands {
     .line,
     inSelectionMode: true,
   );
+  static const editorScroll = EditorScrollCommand._('editorScroll');
+  static const scrollLineUp = ScrollCommand._('scrollLineUp', .vertically(-1));
+  static const scrollPageUp = ScrollCommand._(
+    'scrollPageUp',
+    .vertically(-1, by: .page),
+  );
+  static const scrollEditorTop = ScrollCommand._(
+    'scrollEditorTop',
+    .vertically(-1, by: .editor),
+  );
+  static const scrollLineDown = ScrollCommand._(
+    'scrollLineDown',
+    .vertically(1),
+  );
+  static const scrollPageDown = ScrollCommand._(
+    'scrollPageDown',
+    .vertically(1, by: .page),
+  );
+  static const scrollEditorBottom = ScrollCommand._(
+    'scrollEditorBottom',
+    .vertically(1, by: .editor),
+  );
+  static const scrollLeft = ScrollCommand._('scrollLeft', .horizontally(-2));
+  static const scrollRight = ScrollCommand._('scrollRight', .horizontally(2));
+  static const revealLine = RevealLineCommand._('revealLine');
   static const cancelSelection = CancelSelectionCommand._('cancelSelection');
   static const removeSecondaryCursors = RemoveSecondaryCursorsCommand._(
     'removeSecondaryCursors',
@@ -822,6 +1082,15 @@ abstract final class CoreNavigationCommands {
     cursorTopSelect,
     cursorBottom,
     cursorBottomSelect,
+    editorScroll,
+    scrollLineUp,
+    scrollPageUp,
+    scrollEditorTop,
+    scrollLineDown,
+    scrollPageDown,
+    scrollEditorBottom,
+    scrollLeft,
+    scrollRight,
     wordSelect,
     wordSelectDrag,
     lastCursorWordSelect,
@@ -831,6 +1100,7 @@ abstract final class CoreNavigationCommands {
     lastCursorLineSelectDrag,
     cancelSelection,
     removeSecondaryCursors,
+    revealLine,
     selectAll,
     setSelection,
   ];
@@ -1047,6 +1317,30 @@ abstract final class CoreNavigationCommands {
       cursorBottomSelect,
       [.new(.end, ctrlCmd: true, shift: true)],
       mac: [.new(.downArrow, ctrlCmd: true, shift: true)],
+      weight: KeyBindingWeight.editorCore,
+    ),
+    KeyBinding(
+      scrollLineUp,
+      [.new(.upArrow, ctrlCmd: true)],
+      mac: [.new(.pageUp, winCtrl: true)],
+      weight: KeyBindingWeight.editorCore,
+    ),
+    KeyBinding(
+      scrollPageUp,
+      [.new(.pageUp, alt: true)],
+      mac: [.new(.pageUp, ctrlCmd: true)],
+      weight: KeyBindingWeight.editorCore,
+    ),
+    KeyBinding(
+      scrollLineDown,
+      [.new(.downArrow, ctrlCmd: true)],
+      mac: [.new(.pageDown, winCtrl: true)],
+      weight: KeyBindingWeight.editorCore,
+    ),
+    KeyBinding(
+      scrollPageDown,
+      [.new(.pageDown, alt: true)],
+      mac: [.new(.pageDown, ctrlCmd: true)],
       weight: KeyBindingWeight.editorCore,
     ),
     KeyBinding(cancelSelection, [

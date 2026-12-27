@@ -10,9 +10,12 @@ import 'core/range.dart';
 import 'core/selection.dart';
 import 'cursor_common.dart';
 import 'cursor_events.dart';
+import 'editor_common.dart';
 import 'model.dart';
 import 'text_model_events.dart';
 import 'tokens/line_tokens.dart';
+import 'view_events.dart';
+import 'view_layout/view_layout.dart';
 import 'view_model/inline_decorations.dart';
 
 /// The part of the text that a view shows, in pixels.
@@ -63,6 +66,16 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   /// The lines of the view that can be seen as a whole.
   Range get completelyVisibleViewRange;
 
+  /// Those that could be seen as a whole with the view at [scrollTop].
+  Range getCompletelyVisibleViewRangeAtScrollTop(num scrollTop);
+
+  /// The part of [viewRange] in which a cursor has the lines around it that the
+  /// user wants to see.
+  Range getViewRangeWithCursorPadding(Range viewRange);
+
+  /// Where the lines are and where the view is scrolled to.
+  ViewLayout get viewLayout;
+
   /// The lines of the text that are folded away, in their order and without
   /// overlaps.
   List<Range> get hiddenAreas;
@@ -89,6 +102,15 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   });
   void revealTopMostCursor(String source);
   void revealBottomMostCursor(String source);
+
+  /// Scrolls to lines of the view.
+  void revealRange(
+    String source,
+    Range viewRange, {
+    VerticalRevealType verticalType,
+    bool horizontally,
+    ScrollType scrollType,
+  });
 }
 
 /// What a line of the view shows, apart from the decorations of the text.

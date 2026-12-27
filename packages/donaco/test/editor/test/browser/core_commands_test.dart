@@ -4,9 +4,17 @@ import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_move_commands.dart';
 import 'package:donaco/src/editor/common/cursor_events.dart';
+import 'package:donaco/src/editor/common/editor_common.dart';
+import 'package:donaco/src/editor/common/view_events.dart';
+import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 import 'package:test/test.dart';
 
+import '../../../platform/theme/test/common/test_theme_service.dart';
+import '../common/modes/test_language_configuration_service.dart';
+import '../common/test_text_model.dart';
+import 'config/test_configuration.dart';
 import 'test_code_editor.dart';
+import 'view_model/test_view_model.dart';
 
 /// The keys on every system: the key, the command and its weight if it is not 0.
 /// This is what the registry of upstream has after loading `coreCommands.ts`.
@@ -55,6 +63,10 @@ const _kKeysOf = <OperatingSystem, Set<String>>{
     'ctrlCmd+home: cursorTop',
     'ctrlCmd+shift+home: cursorTopSelect',
     'ctrlCmd+shift+upArrow: cursorUpSelect',
+    'ctrlCmd+downArrow: scrollLineDown',
+    'ctrlCmd+upArrow: scrollLineUp',
+    'alt+pageDown: scrollPageDown',
+    'alt+pageUp: scrollPageUp',
   },
   .macintosh: {
     'ctrlCmd+downArrow: cursorBottom',
@@ -79,12 +91,20 @@ const _kKeysOf = <OperatingSystem, Set<String>>{
     'ctrlCmd+upArrow: cursorTop',
     'ctrlCmd+shift+upArrow: cursorTopSelect',
     'winCtrl+keyP: cursorUp',
+    'winCtrl+pageDown: scrollLineDown',
+    'winCtrl+pageUp: scrollLineUp',
+    'ctrlCmd+pageDown: scrollPageDown',
+    'ctrlCmd+pageUp: scrollPageUp',
   },
   .linux: {
     'ctrlCmd+end: cursorBottom',
     'ctrlCmd+shift+end: cursorBottomSelect',
     'ctrlCmd+home: cursorTop',
     'ctrlCmd+shift+home: cursorTopSelect',
+    'ctrlCmd+downArrow: scrollLineDown',
+    'ctrlCmd+upArrow: scrollLineUp',
+    'alt+pageDown: scrollPageDown',
+    'alt+pageUp: scrollPageUp',
   },
 };
 
@@ -96,6 +116,8 @@ const _kArguments = <String, Object?>{
     'mouseColumn': 5,
   },
   'cursorMove': {'to': 'right', 'value': 2},
+  'editorScroll': {'to': 'down'},
+  'revealLine': {'lineNumber': 0},
   'setSelection': {
     'selection': {
       'selectionStartLineNumber': 1,
@@ -105,6 +127,13 @@ const _kArguments = <String, Object?>{
     },
   },
 };
+
+/// The commands that leave the cursors alone.
+const _kScrolling = [
+  ...['editorScroll', 'scrollLineUp', 'scrollPageUp', 'scrollEditorTop'],
+  ...['scrollLineDown', 'scrollPageDown', 'scrollEditorBottom', 'scrollLeft'],
+  ...['scrollRight', 'revealLine'],
+];
 
 const _kPosition = {
   'position': {'lineNumber': 1, 'column': 5},
@@ -123,7 +152,7 @@ String _describe(List<Selection> selections) => [
 ].join(' ');
 
 /// The selections after each command, as their start and the cursor.
-const _kAfter = {
+final _kAfter = {
   '_moveTo': '(1,5)',
   '_moveToSelect': '(2,4)(1,5)',
   'columnSelect': '(1,5)',
@@ -167,6 +196,7 @@ const _kAfter = {
   '_lineSelectDrag': '(2,4)(1,1)',
   'lastCursorLineSelect': '(2,4)(2,6) (1,1)(2,1)',
   'lastCursorLineSelectDrag': '(3,2)(1,1)',
+  for (final id in _kScrolling) id: '(2,4)(2,6) (3,2)',
   'cancelSelection': '(2,6)',
   'removeSecondaryCursors': '(2,4)(2,6)',
   'editor.action.selectAll': '(1,1)(3,3)',
@@ -218,6 +248,7 @@ void main() {
       _withEditor((editor) {
         command.executeJson(editor, _argumentsOf(command), 'mouse');
         final id = command.id;
+        if (_kScrolling.contains(id)) return;
         final source = id == 'editor.action.selectAll' ? 'keyboard' : 'mouse';
         expect(editor.viewModel.lastChange, (
           source,
@@ -586,4 +617,254 @@ void main() {
       expect(_describe(editor.selections), '(1,2)(1,5) (2,2)(2,5)');
     });
   });
+
+  // Lines of 19 pixels in a view of 100, whose page has 3 lines.
+  group('scrolling', () {
+    void withLines(
+      void Function(TestCodeEditor editor) callback, {
+      int scrollTop = 190,
+      EditorOptions? options,
+    }) => withTestCodeEditor('x\n' * 49, options: options, (editor) {
+      editor.viewModel.viewLayout
+        ..maxLineWidth = 1000
+        ..setScrollPosition(
+          .immediate,
+          scrollTop: scrollTop.toDouble(),
+          scrollLeft: 100,
+        );
+      callback(editor);
+    });
+
+    test('goes as far as the command says', () {
+      for (final (command, top, left) in const [
+        (CoreNavigationCommands.scrollLineUp, 171, 100),
+        (CoreNavigationCommands.scrollLineDown, 209, 100),
+        (CoreNavigationCommands.scrollPageUp, 133, 100),
+        (CoreNavigationCommands.scrollPageDown, 247, 100),
+        (CoreNavigationCommands.scrollEditorTop, 0, 100),
+        // The last page and the line before it
+        (CoreNavigationCommands.scrollEditorBottom, 46 * 19, 100),
+        (CoreNavigationCommands.scrollLeft, 190, 80),
+        (CoreNavigationCommands.scrollRight, 190, 120),
+      ]) {
+        withLines((editor) {
+          command.execute(editor);
+          final layout = editor.viewModel.viewLayout;
+          expect(
+            (layout.currentScrollTop, layout.currentScrollLeft),
+            (top, left),
+            reason: command.id,
+          );
+        });
+      }
+    });
+
+    test('goes as far as the arguments say', () {
+      for (final (json, top) in const <(Map<String, Object?>, int)>[
+        ({'to': 'down'}, 214),
+        ({'to': 'down', 'value': 0}, 214),
+        ({'to': 'down', 'value': 2.9}, 233),
+        ({'to': 'down', 'value': -1}, 176),
+        ({'to': 'down', 'by': 'something'}, 214),
+        ({'to': 'down', 'by': 'halfPage'}, 233),
+        ({'to': 'up', 'by': 'page', 'value': 2}, 81),
+        // From the first line that can be seen as a whole, which is the 12th.
+        ({'to': 'down', 'by': 'line'}, 228),
+        ({'to': 'up', 'by': 'line', 'value': 2}, 171),
+        ({'to': 'up', 'by': 'line', 'value': 99}, 0),
+        ({'to': 'down', 'by': 'line', 'value': 99}, 931),
+        ({'to': 'down', 'by': 'line', 'value': 1e300}, 931),
+        ({'to': 'down', 'by': 'page', 'value': 1e300}, 931),
+        ({'to': 'up', 'by': 'editor', 'value': -5}, 0),
+        ({'to': 'down', 'by': 'editor', 'value': -5}, 46 * 19),
+      ]) {
+        withLines(scrollTop: 195, (editor) {
+          final result = CoreNavigationCommands.editorScroll.executeJson(
+            editor,
+            json,
+          );
+          expect(result.status, CommandStatus.ran);
+          expect(
+            editor.viewModel.viewLayout.currentScrollTop,
+            top,
+            reason: '$json',
+          );
+        });
+      }
+    });
+
+    test('refuses arguments that it does not understand', () {
+      for (final json in <Object?>[
+        null,
+        'down',
+        <String, Object?>{},
+        {'to': 1},
+        {'to': 'nowhere'},
+        {'to': 'left'},
+        {'to': 'left', 'by': 'line'},
+        {'to': 'up', 'by': 'column'},
+        {'to': 'up', 'by': 1},
+        {'to': 'up', 'value': '1'},
+        {'to': 'up', 'value': double.nan},
+        {'to': 'up', 'revealCursor': 1},
+      ]) {
+        expect(
+          CoreNavigationCommands.editorScroll.parseArguments(json),
+          null,
+          reason: '$json',
+        );
+      }
+    });
+
+    const noStickyLines = EditorStickyScrollOptions(enabled: false);
+
+    test('takes the cursor along if asked to', () {
+      for (final (json, selection) in const <(Map<String, Object?>, Selection)>[
+        ({}, Selection(12, 1, 12, 1)),
+        ({'revealCursor': false}, Selection(12, 1, 12, 1)),
+        ({'revealCursor': true}, Selection(14, 1, 14, 1)),
+        ({'revealCursor': true, 'select': true}, Selection(12, 1, 14, 1)),
+      ]) {
+        withLines(options: EditorOptions(stickyScroll: noStickyLines), (
+          editor,
+        ) {
+          editor.selections = const [
+            Selection(12, 1, 12, 1),
+            Selection(20, 1, 20, 1),
+          ];
+          CoreNavigationCommands.editorScroll.executeJson(editor, {
+            'to': 'down',
+            'by': 'page',
+            ...json,
+          }, 'test');
+          expect(editor.viewModel.viewLayout.currentScrollTop, 247);
+          final isMoved = json['revealCursor'] == true;
+          expect(editor.selections, [
+            selection,
+            if (!isMoved) const Selection(20, 1, 20, 1),
+          ]);
+          expect(editor.viewModel.lastChange, (
+            isMoved ? 'test' : 'api',
+            isMoved ? CursorChangeReason.explicit : CursorChangeReason.notSet,
+          ));
+        });
+      }
+    });
+
+    test('keeps the lines around the cursor that the user wants to see', () {
+      withLines(
+        options: EditorOptions(
+          cursorSurroundingLines: 2,
+          stickyScroll: noStickyLines,
+        ),
+        (editor) {
+          editor.position = const Position(1, 1);
+          CoreNavigationCommands.editorScroll.execute(
+            editor,
+            const .vertically(1, revealsCursor: true),
+          );
+          // The first line in view is the 12th.
+          expect(editor.position, const Position(14, 1));
+        },
+      );
+    });
+
+    test('goes on from where lines of the text will be, others do not', () {
+      final model = createTextModel('x\n' * 49);
+      final configuration = TestConfiguration(
+        EditorOptions(smoothScrolling: true),
+      );
+      final languages = TestLanguageConfigurationService();
+      final theme = TestThemeService();
+      final frames = <void Function()>[];
+      final viewModel = createTestViewModel(
+        model,
+        configuration,
+        languageConfigurationService: languages,
+        themeService: theme,
+        frames: frames,
+      );
+      addTearDown(() {
+        for (final it in [viewModel, configuration, languages, theme, model]) {
+          it.dispose();
+        }
+      });
+      final editor = _SmoothEditor(viewModel);
+      int target() => viewModel.viewLayout.futureViewport.top;
+      for (final (by, tops) in const [
+        (EditorScrollUnit.wrappedLine, [19, 19]),
+        (EditorScrollUnit.line, [38, 57]),
+      ]) {
+        for (final top in tops) {
+          CoreNavigationCommands.editorScroll.execute(
+            editor,
+            .vertically(1, by: by),
+          );
+          expect(target(), top);
+          expect(viewModel.viewLayout.currentScrollTop, 0);
+        }
+      }
+      expect(frames, isNotEmpty);
+    });
+
+    test('shows a line', () {
+      for (final (json, line, at) in const [
+        ({'lineNumber': 0}, 1, VerticalRevealType.simple),
+        ({'lineNumber': 4, 'at': 'top'}, 5, VerticalRevealType.top),
+        ({'lineNumber': '4', 'at': 'center'}, 5, VerticalRevealType.center),
+        ({'lineNumber': ' 4px', 'at': 'bottom'}, 5, VerticalRevealType.bottom),
+        ({'lineNumber': 4, 'at': 'left'}, 5, VerticalRevealType.simple),
+        ({'lineNumber': -7}, 1, VerticalRevealType.simple),
+        ({'lineNumber': 999}, 50, VerticalRevealType.simple),
+        ({'lineNumber': 1e300}, 50, VerticalRevealType.simple),
+        ({'lineNumber': '99999999999999999999'}, 50, VerticalRevealType.simple),
+      ]) {
+        withLines((editor) {
+          editor.viewModel.viewEvents.clear();
+          final result = CoreNavigationCommands.revealLine.executeJson(
+            editor,
+            json,
+            'test',
+          );
+          expect(result.status, CommandStatus.ran, reason: '$json');
+          final event =
+              editor.viewModel.viewEvents.single as ViewRevealRangeRequestEvent;
+          expect(event.range, Range(line, 1, line, line == 50 ? 1 : 2));
+          expect(event.verticalType, at);
+          expect(event.source, 'test');
+          expect(event.revealsHorizontally, false);
+          expect(event.scrollType, ScrollType.smooth);
+        });
+      }
+    });
+
+    test('does not show what is no line', () {
+      for (final json in <Object?>[
+        null,
+        4,
+        <String, Object?>{},
+        {'lineNumber': null},
+        {'lineNumber': 'x4'},
+        {'lineNumber': ''},
+        {'lineNumber': double.nan},
+        {'lineNumber': 4, 'at': 1},
+      ]) {
+        expect(
+          CoreNavigationCommands.revealLine.parseArguments(json),
+          null,
+          reason: '$json',
+        );
+      }
+    });
+  });
+}
+
+class _SmoothEditor(@override final ViewModel viewModel)
+    implements ICommandEditor {
+  @override
+  void announce(String message) {}
+  @override
+  void pushUndoStop() {}
+  @override
+  void executeCommands(String source, List<ICommand?> commands) {}
 }
