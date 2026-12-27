@@ -248,10 +248,12 @@ void main() {
         await gesture.panZoomUpdate(center, pan: pan, timeStamp: time);
       }
       int moved() => isMac ? top() : editor.layout.currentScrollLeft;
+      // 144 pixels, of which a notch has 40 or 53. Each movement is rounded up, on
+      // Linux after it is cut to a whole 120th of a notch.
       expect((
         top(),
         editor.layout.currentScrollLeft,
-      ), isMac ? (180, 0) : (0, 180));
+      ), isMac ? (180, 0) : (0, 138));
 
       await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 129));
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
@@ -263,7 +265,12 @@ void main() {
         speed,
         constantDeceleration: 1400,
       ).x(0.1);
-      expect(moved(), closeTo(180 + 1.25 * distance, 1));
+      expect(
+        moved(),
+        isMac
+            ? closeTo(180 + 50 / 40 * distance, 1)
+            : closeTo(138 + 50 / 53 * distance, 1),
+      );
       await tester.pump(const Duration(seconds: 2));
     }, variant: const TargetPlatformVariant({.macOS, .linux}));
 
@@ -557,7 +564,7 @@ void main() {
           (
             TargetPlatform.windows,
             100.0 / tester.view.devicePixelRatio,
-            40.0,
+            120.0,
             LogicalKeyboardKey.controlLeft,
           ),
         ]) {
@@ -603,6 +610,26 @@ void main() {
         expect((top(), editor.layout.currentScrollLeft), (0, 0));
         await tester.pump(const Duration(seconds: 2));
       });
+
+      testWidgets('with a pinch on Linux and Windows after hardly a movement', (
+        tester,
+      ) async {
+        addTearDown(() => editorZoom.level = 0);
+        await show(tester, options: EditorOptions(mouseWheelZoom: true));
+        final center = tester.getCenter(viewport);
+        final gesture = await tester.createGesture(kind: .trackpad);
+        await gesture.panZoomStart(center);
+        await gesture.panZoomUpdate(center, pan: const Offset(0, -0.4));
+        await gesture.panZoomUpdate(
+          center,
+          pan: const Offset(0, -0.4),
+          scale: 1.5,
+        );
+        await gesture.panZoomEnd();
+        editor.nextFrame();
+        expect(fontSize(), closeTo(30, 1e-9));
+        await tester.pump(const Duration(seconds: 2));
+      }, variant: const TargetPlatformVariant({.linux, .windows}));
 
       testWidgets('with the wheel, and ends the way of the text', (
         tester,
@@ -847,6 +874,262 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pump();
       expect(second.configuration.environment.pixelRatio, 1.5);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    group('beside a page that scrolls too', () {
+      late ScrollController around;
+
+      Future<TestGesture> begin(
+        WidgetTester tester, {
+        required bool takesAll,
+      }) async {
+        around = ScrollController();
+        addTearDown(around.dispose);
+        await show(
+          tester,
+          options: EditorOptions(
+            scrollbar: EditorScrollbarOptions(
+              alwaysConsumeMouseWheel: takesAll,
+            ),
+          ),
+          around: (editor) => SingleChildScrollView(
+            controller: around,
+            child: SizedBox(height: 2000, child: Center(child: editor)),
+          ),
+        );
+        around.jumpTo(700);
+        await tester.pump();
+        final gesture = await tester.createGesture(kind: .trackpad);
+        await gesture.panZoomStart(tester.getCenter(viewport));
+        return gesture;
+      }
+
+      /// Moves the fingers by each of [steps], from where they are.
+      Future<void> move(
+        WidgetTester tester,
+        TestGesture gesture,
+        List<double> steps,
+      ) async {
+        final center = tester.getCenter(viewport);
+        var pan = 0.0;
+        for (final step in steps) {
+          pan += step;
+          await gesture.panZoomUpdate(center, pan: Offset(0, pan));
+        }
+        await gesture.panZoomEnd(timeStamp: const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 2));
+      }
+
+      for (final takesAll in [true, false]) {
+        testWidgets('scrolls after first movements that are too small'
+            '${takesAll ? '' : ', if it does not take all'}', (tester) async {
+          final gesture = await begin(tester, takesAll: takesAll);
+          await move(tester, gesture, const [-0.4, -0.4, -130, -130]);
+          expect(top(), greaterThan(100));
+          expect(around.offset, 700);
+        }, variant: TargetPlatformVariant.desktop());
+      }
+
+      testWidgets('keeps the page still while the fingers are slow', (
+        tester,
+      ) async {
+        final gesture = await begin(tester, takesAll: true);
+        await move(tester, gesture, [
+          ...List.filled(100, -0.4),
+          ...List.filled(20, -10.6),
+        ]);
+        expect(top(), greaterThan(80));
+        expect(around.offset, 700);
+      }, variant: TargetPlatformVariant.desktop());
+
+      testWidgets(
+        'leaves what is too slow for it to the page on Linux, and what '
+        'comes after that',
+        (tester) async {
+          final gesture = await begin(tester, takesAll: false);
+          await move(tester, gesture, [
+            ...List.filled(100, -0.4),
+            ...List.filled(20, -10.6),
+          ]);
+          expect(top(), 0);
+          expect(around.offset, greaterThan(900));
+        },
+        variant: TargetPlatformVariant.only(.linux),
+      );
+
+      for (final takesAll in [true, false]) {
+        testWidgets(
+          'scrolls on Linux after hardly a movement in the other direction'
+          '${takesAll ? '' : ', if it does not take all'}',
+          (tester) async {
+            final gesture = await begin(tester, takesAll: takesAll);
+            await move(tester, gesture, [0.4, -0.6, ...List.filled(20, -10.6)]);
+            expect(top(), greaterThan(100));
+            expect(around.offset, 700);
+          },
+          variant: TargetPlatformVariant.only(.linux),
+        );
+      }
+
+      for (final takesAll in [true, false]) {
+        testWidgets(
+          takesAll
+              ? 'keeps the page still whatever the fingers do'
+              : 'never scrolls together with the page',
+          (tester) async {
+            var gesture = await begin(tester, takesAll: takesAll);
+            await gesture.panZoomEnd();
+            final random = math.Random(1);
+            var moved = 0;
+            for (var i = 0; i < 80; i++) {
+              final start = const [0, 30, 1000, 1 << 30][random.nextInt(4)];
+              editor.layout.scrollable.setScrollPositionNow(
+                scrollTop: start.toDouble(),
+              );
+              around.jumpTo(700);
+              await tester.pump();
+              final from = top();
+              // Often slow at first, as only that takes long to decide.
+              final direction = random.nextBool() ? 1 : -1;
+              final steps = [
+                for (var j = random.nextInt(3) * random.nextInt(60); j > 0; j--)
+                  direction * (random.nextDouble() - 0.05) * 0.44,
+                for (var j = random.nextInt(12); j >= 0; j--)
+                  (random.nextDouble() - 0.3) *
+                      const [1, 12][random.nextInt(2)],
+              ];
+              gesture = await tester.createGesture(kind: .trackpad);
+              await gesture.panZoomStart(tester.getCenter(viewport));
+              await move(tester, gesture, steps);
+              final hasMoved = top() != from;
+              if (takesAll || hasMoved) {
+                expect(around.offset, 700, reason: '$i: $start $steps');
+              }
+              moved += hasMoved ? 1 : 0;
+            }
+            expect(moved, inInclusiveRange(15, 79));
+          },
+          variant: TargetPlatformVariant.desktop(),
+        );
+      }
+
+      testWidgets('leaves the gesture to the page that begins where the text '
+          'ends', (tester) async {
+        final gesture = await begin(tester, takesAll: false);
+        await move(tester, gesture, [10, ...List.filled(20, -10.6)]);
+        expect(top(), 0);
+        expect(around.offset, greaterThan(800));
+      }, variant: TargetPlatformVariant.desktop());
+    });
+
+    testWidgets('counts two fingers on Windows as Chromium does', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        around: (editor) => Align(
+          alignment: .topLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 1 / 3),
+            child: editor,
+          ),
+        ),
+      );
+      final center = tester.getCenter(viewport);
+      final gesture = await tester.createGesture(kind: .trackpad);
+      debugDefaultTargetPlatformOverride = .windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      Future<(int, int)> move(
+        Offset pixels,
+        int count, {
+        List<Offset> then = const [],
+      }) async {
+        final (left, before) = (editor.layout.currentScrollLeft, top());
+        await gesture.panZoomStart(center);
+        for (var i = 1; i <= count; i++) {
+          await gesture.panZoomUpdate(center, pan: pixels * i.toDouble());
+        }
+        for (final pan in then) {
+          await gesture.panZoomUpdate(center, pan: pan);
+        }
+        // They rest, so that the text does not go on.
+        await gesture.panZoomEnd(timeStamp: const Duration(seconds: 1));
+        editor.view.wheel.stop();
+        return (editor.layout.currentScrollLeft - left, top() - before);
+      }
+
+      // 120 pixels are a notch.
+      expect(await move(const Offset(0, -120), 3), (0, 150));
+      expect(await move(const Offset(0, 120), 1), (0, -50));
+      expect(await move(const Offset(-120, 0), 3), (150, 0));
+      // 20 whole pixels, each of which is rounded up to one of the text.
+      expect(await move(const Offset(0, -2 / 3), 30), (0, 20));
+      expect(await move(const Offset(0, 2 / 3), 30), (0, -20));
+      expect(await move(const Offset(-2 / 3, 0), 30), (20, 0));
+      expect(await move(const Offset(0, -0.4), 2), (0, 0));
+      expect(await move(const Offset(0, -0.96), 1), (0, 0));
+      // What was left of the last gesture is gone.
+      expect(await move(const Offset(0, -0.4), 2), (0, 0));
+      expect(await move(const Offset(0, -0.4), 3), (0, 1));
+      // 3 pixels, which are 2 of the text, and 1 more. Where the editor stands they
+      // arrive as a little less than 4.
+      expect(await move(const Offset(0, -3), 1, then: const [Offset(0, -4)]), (
+        0,
+        3,
+      ));
+      // Back below the first whole pixel, and the text is where it was.
+      expect(
+        await move(const Offset(0, -1.5), 1, then: const [Offset(0, -0.9)]),
+        (0, 0),
+      );
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('scrolls with each part of a pixel except on Windows', (
+      tester,
+    ) async {
+      await show(tester);
+      final center = tester.getCenter(viewport);
+      final gesture = await tester.createGesture(kind: .trackpad);
+      await gesture.panZoomStart(center);
+      for (var i = 1; i <= 5; i++) {
+        await gesture.panZoomUpdate(center, pan: Offset(0, -0.6 * i));
+      }
+      expect(top(), 5);
+      // A whole notch.
+      await gesture.panZoomUpdate(
+        center,
+        pan: Offset(0, defaultTargetPlatform == .linux ? -56 : -43),
+      );
+      expect(top(), 55);
+      await gesture.panZoomEnd(timeStamp: const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+    }, variant: TargetPlatformVariant.all(excluding: const {.windows}));
+
+    testWidgets('keeps the text under two fingers when it is shown larger', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        around: (editor) => Transform.scale(scale: 2, child: editor),
+      );
+      final center = tester.getCenter(viewport);
+      final gesture = await tester.createGesture(kind: .trackpad);
+      for (final (system, pixels) in const [
+        (TargetPlatform.macOS, 80.0),
+        (TargetPlatform.windows, 240.0),
+      ]) {
+        final before = top();
+        debugDefaultTargetPlatformOverride = system;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await gesture.panZoomStart(center);
+        await gesture.panZoomUpdate(center, pan: Offset(0, -pixels));
+        await gesture.panZoomEnd(timeStamp: const Duration(seconds: 1));
+        debugDefaultTargetPlatformOverride = null;
+        expect(top() - before, 50, reason: '$system');
+      }
       await tester.pump(const Duration(seconds: 2));
     });
 
