@@ -14,6 +14,10 @@ What `fonaco` does with a key and with a typed text: `src/vs/editor/browser/cont
 - **Keys with other signs are not in `KeyCode` yet.** Where `/` or `]` is depends on the layout, and only commands of contributions use them.
 - **AltGr on Windows** comes as Ctrl with Alt. If it types a character, it is no command.
 - **The number pad** has the same names for its keys whether it types or moves. It moves when the key types nothing. On Windows it has no commands with Ctrl or Alt: the engine names no character then, and Flutter tells only the changes of Num Lock since the start, and to take Ctrl with the decimal point for Ctrl with Delete would delete a word. VS Code moves there when Num Lock is off.
+- **While a widget inside of the editor has the focus,** such as the field of a search, the text of the editor does not have it: nothing is typed, no cursor moves, and a composition ends. Only the bindings with `whileInWidget` hold then, which are those of upstream that ask for `editorFocus` and not for `editorTextFocus`.
+  - Flutter hears the keys of a field for text (arrows, Backspace, Ctrl+Z) near the root of the application, behind the editor. So a key with such a binding never reaches the field, as in a page, and its `when` has to be narrow.
+  - While the field composes a text, its keys are for the input method, as in the text of the editor. That holds for the fields of Flutter, which tell what they compose. Another widget with an input of its own has to take these keys itself.
+  - `ViewModel.hasFocus` is that of the text, and `hasWidgetFocus` that of the text or a widget. The cursor and `renderLineHighlightOnlyWhenFocus` follow the first one, as upstream.
 - **The option `tabIndex`** has no counterpart. Flutter has its own order of the focus, and the application gives the editor a `FocusNode`.
 - **A text that comes with the key of a command is typed.** Some programs type for the user, such as input methods for Vietnamese, and send a text with any key.
 - **A command that fails is reported, and its key counts as used.** Otherwise the system would type it.

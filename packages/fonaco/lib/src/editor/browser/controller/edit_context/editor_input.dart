@@ -52,16 +52,34 @@ class _Focus(final ViewModel _viewModel) {
 
   factory of(ViewModel viewModel) => _all[viewModel] ??= _Focus(viewModel);
 
-  /// The widget that has it.
+  /// The widget whose text has it.
   _EditorInputState? owner;
-  bool _isTold = false;
 
+  /// The widget that has it for its text or for a widget inside.
+  _EditorInputState? widgetOwner;
+  bool _isTold = false;
+  bool _isWidgetTold = false;
+
+  /// The text never has it without the widget, for those who hear of it.
   void tell() {
+    if (widgetOwner != null) {
+      _tellOfWidget(hasFocus: true);
+    }
     final hasFocus = owner != null;
     // The widget around may have disposed of it in the same frame.
     if (hasFocus != _isTold && !_viewModel.isDisposed) {
       _isTold = hasFocus;
       _viewModel.hasFocus = hasFocus;
+    }
+    if (widgetOwner == null) {
+      _tellOfWidget(hasFocus: false);
+    }
+  }
+
+  void _tellOfWidget({required bool hasFocus}) {
+    if (hasFocus != _isWidgetTold) {
+      _isWidgetTold = hasFocus;
+      _viewModel.hasWidgetFocus = hasFocus;
     }
   }
 }
@@ -70,6 +88,9 @@ class _EditorInputState extends State<EditorInput> {
   /// The one of the application, or one of our own.
   late FocusNode _node;
   bool _hasFocus = false;
+
+  /// Whether the text or a widget inside of the editor has the focus.
+  bool _hasWidgetFocus = false;
 
   /// While the editor has the focus.
   SystemTextInput? _textInput;
@@ -80,9 +101,9 @@ class _EditorInputState extends State<EditorInput> {
     _node = widget.focusNode ?? FocusNode();
     _node.addListener(_onFocusChanged);
     // That of the application can have the focus from another widget.
-    if (_node.hasPrimaryFocus) {
-      _hasFocus = true;
-      _tellLater(widget.viewModel, hasFocus: true);
+    if (_node.hasFocus) {
+      _readFocus();
+      _tellLater(widget.viewModel);
     }
   }
 
@@ -98,12 +119,14 @@ class _EditorInputState extends State<EditorInput> {
   @override
   void didUpdateWidget(EditorInput oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_hasWidgetFocus && oldWidget.viewModel != widget.viewModel) {
+      _leaveLater(oldWidget.viewModel);
+      _tellLater(widget.viewModel);
+    }
     if (_hasFocus &&
         (oldWidget.viewModel != widget.viewModel ||
             oldWidget.commands != widget.commands ||
             oldWidget.view != widget.view)) {
-      _tellLater(oldWidget.viewModel, hasFocus: false);
-      _tellLater(widget.viewModel, hasFocus: true);
       _closeTextInput();
       _openTextInput();
     }
@@ -111,9 +134,11 @@ class _EditorInputState extends State<EditorInput> {
       _leaveNode(oldWidget);
       _node = widget.focusNode ?? FocusNode();
       _node.addListener(_onFocusChanged);
-      if (_node.hasPrimaryFocus != _hasFocus) {
-        _hasFocus = !_hasFocus;
-        _tellLater(widget.viewModel, hasFocus: _hasFocus);
+      final hadFocus = _hasFocus;
+      if (_readFocus()) {
+        _tellLater(widget.viewModel);
+      }
+      if (_hasFocus != hadFocus) {
         _openOrClose();
       }
     }
@@ -122,27 +147,52 @@ class _EditorInputState extends State<EditorInput> {
   @override
   void dispose() {
     _leaveNode(widget);
-    if (_hasFocus) {
-      _closeTextInput();
-      _tellLater(widget.viewModel, hasFocus: false);
+    _closeTextInput();
+    if (_hasWidgetFocus) {
+      _leaveLater(widget.viewModel);
     }
     super.dispose();
   }
 
-  _Focus _setFocus(ViewModel viewModel, {required bool hasFocus}) {
-    final focus = _Focus.of(viewModel);
-    if (hasFocus) {
-      focus.owner = this;
-    } else if (focus.owner == this) {
-      focus.owner = null;
+  /// Whether the focus is another one than before.
+  bool _readFocus() {
+    final FocusNode(hasPrimaryFocus: hasFocus, hasFocus: hasWidgetFocus) =
+        _node;
+    if (hasFocus == _hasFocus && hasWidgetFocus == _hasWidgetFocus) {
+      return false;
     }
-    return focus;
+    _hasFocus = hasFocus;
+    _hasWidgetFocus = hasWidgetFocus;
+    return true;
   }
+
+  _Focus _setFocus(
+    ViewModel viewModel, {
+    required bool hasFocus,
+    required bool hasWidgetFocus,
+  }) {
+    _EditorInputState? owner(_EditorInputState? now, {required bool has}) =>
+        has ? this : (now == this ? null : now);
+    final focus = _Focus.of(viewModel);
+    return focus
+      ..owner = owner(focus.owner, has: hasFocus)
+      ..widgetOwner = owner(focus.widgetOwner, has: hasWidgetFocus);
+  }
+
+  _Focus _takeFocus(ViewModel viewModel) => _setFocus(
+    viewModel,
+    hasFocus: _hasFocus,
+    hasWidgetFocus: _hasWidgetFocus,
+  );
 
   /// Tells [viewModel] of the focus when Flutter has built all widgets: those that
   /// hear of it may want to change.
-  void _tellLater(ViewModel viewModel, {required bool hasFocus}) =>
-      scheduleMicrotask(_setFocus(viewModel, hasFocus: hasFocus).tell);
+  void _tellLater(ViewModel viewModel) =>
+      scheduleMicrotask(_takeFocus(viewModel).tell);
+
+  void _leaveLater(ViewModel viewModel) => scheduleMicrotask(
+    _setFocus(viewModel, hasFocus: false, hasWidgetFocus: false).tell,
+  );
 
   void _openOrClose() => _hasFocus ? _openTextInput() : _closeTextInput();
 
@@ -168,18 +218,18 @@ class _EditorInputState extends State<EditorInput> {
 
   /// The text has the focus only while no widget inside of the editor has it.
   void _onFocusChanged() {
-    final hasFocus = _node.hasPrimaryFocus;
-    if (hasFocus != _hasFocus) {
-      _hasFocus = hasFocus;
-      _setFocus(widget.viewModel, hasFocus: hasFocus).tell();
+    final hadFocus = _hasFocus;
+    if (_readFocus()) {
+      _takeFocus(widget.viewModel).tell();
+    }
+    if (_hasFocus != hadFocus) {
       _openOrClose();
     }
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    // A key of a widget inside of the editor
     if (!node.hasPrimaryFocus) {
-      return .ignored;
+      return _onKeyOfWidget(event);
     }
     if (widget.onKeyEvent?.call(node, event) case final result?
         when result != .ignored) {
@@ -189,16 +239,8 @@ class _EditorInputState extends State<EditorInput> {
       return .ignored;
     }
     final textInput = _textInput?..forgetKey();
-    // On Windows an input method has had the key already, and did not want it. On
-    // macOS a key with Cmd is for the application first.
     final isForInputMethod =
-        textInput != null &&
-        textInput.isComposing &&
-        switch (operatingSystem) {
-          .windows => false,
-          .macintosh => !HardwareKeyboard.instance.isMetaPressed,
-          .linux => true,
-        };
+        textInput != null && textInput.isComposing && _isForInputMethodFirst;
     if (isForInputMethod) {
       final meaning = meaningOf(
         event,
@@ -236,13 +278,52 @@ class _EditorInputState extends State<EditorInput> {
     }
   }
 
-  KeyBinding? _findBinding(KeyPress press) => findKeyBinding(
-    widget.keyBindings,
-    press,
-    widget.editor,
-    hasScreenReader:
-        widget.viewModel.getEditorOption(.accessibilitySupport) == .enabled,
-  );
+  /// A key that a widget inside of the editor has not taken. Nothing is typed, and
+  /// only the commands that hold for widgets too are run.
+  KeyEventResult _onKeyOfWidget(KeyEvent event) {
+    if (event is KeyUpEvent || _isFieldComposing && _isForInputMethodFirst) {
+      return .ignored;
+    }
+    final meaning = meaningOf(
+      event,
+      HardwareKeyboard.instance,
+      isComposing: false,
+    );
+    if (meaning case CommandKey(:final press)) {
+      if (_findBinding(press, textHasFocus: false) case final binding?) {
+        _run(binding);
+        return .handled;
+      }
+    }
+    return .ignored;
+  }
+
+  /// Whether an input method composes a text in the field that has the focus.
+  static bool get _isFieldComposing =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorStateOfType<EditableTextState>()
+          ?.textEditingValue
+          .isComposingRangeValid ??
+      false;
+
+  /// Whether an input method that composes gets the key that is pressed before any
+  /// command. On Windows it has had it already, and did not want it. On macOS a key
+  /// with Cmd is for the application first.
+  static bool get _isForInputMethodFirst => switch (operatingSystem) {
+    .windows => false,
+    .macintosh => !HardwareKeyboard.instance.isMetaPressed,
+    .linux => true,
+  };
+
+  KeyBinding? _findBinding(KeyPress press, {bool textHasFocus = true}) =>
+      findKeyBinding(
+        widget.keyBindings,
+        press,
+        widget.editor,
+        textHasFocus: textHasFocus,
+        hasScreenReader:
+            widget.viewModel.getEditorOption(.accessibilitySupport) == .enabled,
+      );
 
   Future<void> _useClipboard(ClipboardAction action) async {
     final EditorInput(:viewModel, :commands) = widget;
