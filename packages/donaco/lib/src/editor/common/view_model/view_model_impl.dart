@@ -976,7 +976,8 @@ class ViewModel({
     final line = _lines.getViewLineData(lineNumber);
     final content = line.content;
     final isBasicAscii =
-        !model.mightContainNonBasicAscii || strings.isBasicAscii(content);
+        !model.mightContainNonBasicAscii && !line.hasInjectedText ||
+        strings.isBasicAscii(content);
     return ViewLineRenderingData(
       line,
       isBasicAscii: isBasicAscii,

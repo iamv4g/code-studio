@@ -711,6 +711,7 @@ void main() {
         :maxColumn,
         :startVisibleColumn,
         :tokens,
+        :hasInjectedText,
         :inlineDecorations,
       ) = line
           .getViewLinesData(
@@ -725,6 +726,7 @@ void main() {
       expect(continuesWithWrappedLine, isFalse);
       expect((minColumn, maxColumn, startVisibleColumn), (1, 5, 0));
       expect(tokens, isA<LineTokens>());
+      expect(hasInjectedText, isFalse);
       expect(inlineDecorations, isEmpty);
     });
 
