@@ -19,7 +19,7 @@ export const settable = [
 	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'selectOnLineNumbers', 'overtypeOnPaste', 'padding', 'quickSuggestions', 'readOnly',
 	'renderValidationDecorations', 'roundedSelection', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling',
-	'mouseWheelScrollSensitivity', 'fastScrollSensitivity', 'scrollPredominantAxis', 'inertialScroll', 'tabFocusMode',
+	'mouseWheelScrollSensitivity', 'fastScrollSensitivity', 'mouseWheelZoom', 'scrollPredominantAxis', 'inertialScroll', 'tabFocusMode',
 	'trimWhitespaceOnDelete', 'unicodeHighlighting', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
 	'wordWrap', 'wordWrapBreakAfterCharacters', 'wordWrapBreakBeforeCharacters', 'wordWrapColumn', 'wordWrapIndicator',
 	'wordWrapOverride1', 'wordWrapOverride2', 'wrapOnEscapedLineFeeds', 'wrappingIndent', 'wrappingStrategy',

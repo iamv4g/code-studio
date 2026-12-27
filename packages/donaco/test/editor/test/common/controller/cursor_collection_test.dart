@@ -429,6 +429,7 @@ void main() {
       .smoothScrolling,
       .mouseWheelScrollSensitivity,
       .fastScrollSensitivity,
+      .mouseWheelZoom,
       .scrollPredominantAxis,
       .inertialScroll,
       .stickyScroll,

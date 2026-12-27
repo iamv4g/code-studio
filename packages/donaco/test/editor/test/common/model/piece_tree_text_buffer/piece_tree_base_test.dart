@@ -506,6 +506,16 @@ void main() {
     });
   });
 
+  test('PieceTreeBase.delete of line feeds in two pieces, not in upstream', () {
+    final tree = _tree(['\na'])
+      ..insert(0, '\r\n')
+      ..delete(0, 1)
+      ..delete(0, 2);
+    expect(tree.getLinesRawContent(), 'a');
+    expect(tree.lineCount, 1);
+    expect(tree.getPositionAt(1), const Position(1, 2));
+  });
+
   group('PieceTreeBase.createSnapshot, not in upstream:', () {
     test('starts with the byte order mark', () {
       final tree = _tree(['ab', 'c']);

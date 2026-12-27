@@ -351,9 +351,12 @@ class WrappedView(
 ViewContext createViewContext(
   TextModel model,
   Map<String, Object?> settings,
-  ILanguageConfigurationService configurations,
-) {
-  final configuration = _Configuration(computeOptions(settings));
+  ILanguageConfigurationService configurations, {
+  double height = 100,
+}) {
+  final configuration = _Configuration(
+    computeOptions(settings, height: height),
+  );
   final lineBreaks = MonospaceLineBreaksComputerFactory.fromOptions(
     configuration.options,
   );

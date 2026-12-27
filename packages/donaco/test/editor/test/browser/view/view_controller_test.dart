@@ -151,6 +151,11 @@ void main() {
       testBracketSelection('{\none\n}', const Position(2, 1), 'one');
     });
 
+    test('a bracket on another line at the same column is another one', () {
+      expect(_doubleClick('{\n}', const Position(2, 2)), isEmpty);
+      expect(_doubleClick('(;\n)', const Position(1, 1)), '(;');
+    });
+
     test('Empty brackets create empty selection', () {
       testBracketSelection('var x = {};', const Position(1, 10), '');
     });
@@ -368,6 +373,21 @@ void main() {
     expect(_doubleClick('"a b"', const Position(1, 2), tokens: start), 'a b');
     final longLine = '"a b${' ' * 3000}"';
     expect(_doubleClick(longLine, const Position(1, 2), tokens: start), 'a');
+  });
+
+  test('only quotes are around a string', () {
+    const tokens = <_TokenSpan>[(startIndex: 0, type: .string)];
+    expect(_doubleClick('/a b/', const Position(1, 2), tokens: tokens), 'a');
+  });
+
+  test('a token that begins behind the end of the line does no harm', () {
+    for (final end in [6, 9]) {
+      final tokens = <_TokenSpan>[
+        (startIndex: 0, type: .string),
+        (startIndex: end, type: .other),
+      ];
+      expect(_doubleClick('"a b"', const Position(1, 2), tokens: tokens), 'a');
+    }
   });
 
   test('an empty line has no string', () {

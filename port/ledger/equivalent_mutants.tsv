@@ -181,7 +181,6 @@ packages/donaco/lib/src/editor/common/core/word_helper.dart	_findRegexMatchEnclo
 packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: 0 => 1 #1	A start of 0 stays 0 in both branches, and adds nothing to the offset.
 packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: 0 => 1 #3	The end is below 1 only for a column before the text. No match can enclose that, with one more character or without.
 packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: 1 => 2 #2	The index is only compared with 0, and -2 is below it as well as -1.
-packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: regexIndex <= 0 => regexIndex < 0 #1	At 0 it searches once more from the start of the text, with the same result.
 packages/donaco/lib/src/editor/common/core/word_helper.dart	getWordAtText: start < 0 => start <= 0 #1	A start of 0 stays 0 in both branches, and adds nothing to the offset.
 packages/donaco/lib/src/editor/common/diff/legacy_lines_diff_computer.dart	computeLineChanges: time < _kMaxCharacterTime => time <= _kMaxCharacterTime #1	They only differ when both times are the same.
 packages/donaco/lib/src/editor/common/diff/legacy_lines_diff_computer.dart	?: 0 => 1 #1	The distance only says in which line of the original to look first. The two lines are compared there, and if they differ the line is looked at anew, which takes longer.
@@ -287,6 +286,7 @@ packages/donaco/lib/src/editor/common/tokens/common.dart	_lastRun: 0 => 1 #1	Sta
 packages/donaco/lib/src/editor/common/tokens/line_tokens.dart	findIndexInTokensArray: endOffset < desiredIndex => endOffset <= desiredIndex #1	The branch above has returned when the two are equal.
 packages/donaco/lib/src/editor/common/tokens/line_tokens.dart	getTokenText: tokenStartOffset < _startOffset => tokenStartOffset <= _startOffset #1	When the token starts with the slice, the branch takes the text from offset 0, which is all of it.
 packages/donaco/lib/src/editor/common/tokens/line_tokens.dart	getTokenText: tokenEndOffset > _endOffset => tokenEndOffset >= _endOffset #1	When the token ends with the slice, the branch cuts off 0 characters.
+packages/donaco/lib/src/editor/common/tokens/line_tokens.dart	constructor.empty: 2 => 3 #1	The number of tokens is half of the length, rounded down, so that nothing reads the third number.
 packages/donaco/lib/src/editor/common/tokens/sparse_multiline_tokens.dart	getLineTokens: low < high => low <= high #1	With one token left, the loop finds it, or moves one of the ends past it. The token at low then has another line, too. It exists, because SparseMultilineTokens only asks for lines up to that of its last token.
 packages/donaco/lib/src/editor/common/tokens/sparse_multiline_tokens.dart	getLineTokens: 2 => 3 #1	The search only drops tokens of other lines, wherever it splits the rest.
 packages/donaco/lib/src/editor/common/tokens/sparse_multiline_tokens.dart	removeTokens: false => true #1	The flag saves the copy of a token to its own place, before the first one is removed.
@@ -348,7 +348,6 @@ packages/donaco/lib/src/editor/common/view_model/monospace_line_breaks_computer.
 packages/donaco/lib/src/editor/common/view_model/inline_decorations.dart	_hasVariableFonts: false => true #1	It is only read for a line that is kept, and set together with that line.
 packages/donaco/lib/src/editor/common/view_model/inline_decorations.dart	_isKept: viewRange.endLineNumber - viewRange.startLineNumber => viewRange.endLineNumber + viewRange.startLineNumber #1	The list only has room for more lines, which nobody asks for.
 packages/donaco/lib/src/editor/common/view_model/inline_decorations.dart	_isKept: 1 => 2 #1	The list only has room for more lines, which nobody asks for.
-packages/donaco/lib/src/editor/common/view_model/inline_decorations.dart	_hasInlineDecorations: false => true #1	It only says whether lines are kept, which hold the same as those found anew.
 packages/donaco/lib/src/editor/common/view_model/view_model_decorations.dart	_lineCount: viewRange.endLineNumber - viewRange.startLineNumber => viewRange.endLineNumber + viewRange.startLineNumber #1	The list only has room for more lines, which nobody asks for.
 packages/donaco/lib/src/editor/common/view_model/view_model_decorations.dart	_lineCount: 1 => 2 #1	The list only has room for more lines, which nobody asks for.
 packages/donaco/lib/src/editor/common/view_model/view_model_decorations.dart	getDecorationsInRange: _lines != null => _lines == null #1	It only says whether lines are kept, which hold the same as those found anew.
@@ -449,8 +448,6 @@ packages/donaco/lib/src/editor/common/model/text_model.dart	beginChanges: count 
 packages/donaco/lib/src/editor/common/model/text_model.dart	beginChanges: count >= _kMinChangesForEachOther * (of - leaving) => count > _kMinChangesForEachOther * (of - leaving) #1	Only sends more changes the way of few, one by one, as upstream does all of them. The tests "many at once give the same as one after the other" expect the same result from both ways, so only the time differs.
 packages/donaco/lib/src/editor/common/model/text_model.dart	beginChanges: of - leaving => of + leaving #1	Only sends more changes the way of few, one by one, as upstream does all of them. The tests "many at once give the same as one after the other" expect the same result from both ways, so only the time differs.
 packages/donaco/lib/src/editor/common/model/text_model.dart	delete: !node.isInChanges => node.isInChanges #1	The first decoration that goes then ends the pass, and the rest goes one by one, as in upstream. The tests "many at once give the same as one after the other" expect the same result from both ways, so only the time differs.
-packages/donaco/lib/src/editor/common/model/text_model.dart	_clampRange: startColumn >= 1 => startColumn > 1 #1	A range that begins in column 1 is then checked the long way, which leaves a range in the text as it is.
-packages/donaco/lib/src/editor/common/model/text_model.dart	_clampRange: 1 => 2 #1	As above.
 packages/donaco/lib/src/editor/common/model/fixed_array.dart	_numbers: 0 => 1 #1	Only the room at the start. It is a gap, and holds 0 as every gap.
 packages/donaco/lib/src/editor/common/model/fixed_array.dart	[]=: 1 => 2 #1	Only how long the gap is. It is never shorter than what the change needs.
 packages/donaco/lib/src/editor/common/model/fixed_array.dart	[]=: index + 1 - _length => index + 1 + _length #1	Only how long the gap is. It is never shorter than what the change needs.

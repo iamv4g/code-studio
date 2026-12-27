@@ -64,6 +64,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
+import 'scenarios/scroll_commands.dart';
 import 'scenarios/scrollable.dart';
 import 'scenarios/scrollbar.dart';
 import 'scenarios/selection.dart';
@@ -94,6 +95,7 @@ import 'scenarios/view_margins.dart';
 import 'scenarios/view_model.dart';
 import 'scenarios/view_model_events.dart';
 import 'scenarios/view_model_lines.dart';
+import 'scenarios/wheel_zoom.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
@@ -197,12 +199,14 @@ const scenarios = <Scenario>[
   UndoRedoScenario(),
   UnicodeScenario(),
   UriScenario(),
+  ScrollCommandsScenario(),
   ViewControllerScenario(),
   MouseTargetScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),
   ScrollbarScenario(),
+  WheelZoomScenario(),
   ViewModelEventsScenario(),
   ViewModelScenario(),
   ViewModelLinesScenario(),
