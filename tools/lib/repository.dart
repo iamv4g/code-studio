@@ -40,31 +40,20 @@ PortedTests readPortedTests() {
     }
   }
   final excused = excusedNames(rows);
-  final complete = <String>{};
-  var matched = 0;
-  for (final file in dartFiles('packages')) {
-    if (!file.path.endsWith('_test.dart')) continue;
-    final source = file.readAsStringSync();
-    final upstream = upstreamTestOf(source);
-    if (upstream == null) {
-      complete.add(file.path);
-      continue;
-    }
-    final entry = upstreamTests[upstream] as Map<String, Object?>?;
-    if (entry == null) {
-      problems.add('${file.path}: unknown upstream test $upstream');
-      continue;
-    }
-    final names = (entry['active']! as List<Object?>).cast<String>();
-    final ported = readTestNames(source).active;
-    final missing = missingTests(names, ported, excused[upstream] ?? const []);
-    // An excused test is not a ported one.
-    matched += names.length - missingTests(names, ported, const []).length;
-    if (missing.isEmpty) complete.add(file.path);
-    for (final name in missing) {
-      problems.add('${file.path}: missing upstream test "$name"');
-    }
-  }
+  final (:complete, :matched) = matchPortedTests(
+    {
+      for (final file in dartFiles('packages'))
+        if (file.path.endsWith('_test.dart'))
+          file.path: file.readAsStringSync(),
+    },
+    {
+      for (final MapEntry(:key, :value) in upstreamTests.entries)
+        key: ((value! as Map<String, Object?>)['active']! as List<Object?>)
+            .cast<String>(),
+    },
+    excused,
+    problems,
+  );
   // One that waits for a port is work that is left.
   final never = excusedNames(rows.where((row) => row.waitsFor == null));
   var total = 0;
@@ -80,6 +69,47 @@ PortedTests readPortedTests() {
     total: total,
     problems: problems,
   );
+}
+
+/// Finds the names of [upstream], by file, in the Dart test files [sources], by
+/// path, and adds each that is missing to [problems].
+///
+/// One upstream file can have its tests in several Dart files, such as those of
+/// the widget in both packages. Together they need each name as often as upstream
+/// has it.
+({Set<String> complete, int matched}) matchPortedTests(
+  Map<String, String> sources,
+  Map<String, List<String>> upstream,
+  Map<String, List<String>> excused,
+  List<String> problems,
+) {
+  final complete = <String>{};
+  final ports = <String, ({List<String> paths, List<String> names})>{};
+  for (final MapEntry(key: path, value: source) in sources.entries) {
+    final test = upstreamTestOf(source);
+    if (test == null) {
+      complete.add(path);
+    } else if (!upstream.containsKey(test)) {
+      problems.add('$path: unknown upstream test $test');
+    } else {
+      ports.putIfAbsent(test, () => (paths: [], names: []))
+        ..paths.add(path)
+        ..names.addAll(readTestNames(source).active);
+    }
+  }
+  var matched = 0;
+  for (final MapEntry(key: test, value: (:paths, names: ported))
+      in ports.entries) {
+    final names = upstream[test]!;
+    final missing = missingTests(names, ported, excused[test] ?? const []);
+    // An excused test is not a ported one.
+    matched += names.length - missingTests(names, ported, const []).length;
+    if (missing.isEmpty) complete.addAll(paths);
+    for (final name in missing) {
+      problems.add('${paths.join(', ')}: missing upstream test "$name"');
+    }
+  }
+  return (complete: complete, matched: matched);
 }
 
 /// Builds the content of `port/STATUS.md`.

@@ -29,6 +29,18 @@ suite('ignored', () => {
     expect(names.dynamicCount, 3);
   });
 
+  test('reads the tests of widgets', () {
+    final names = readTestNames('''
+  testWidgets('one', (tester) async {});
+  testWidgets(
+    'two',
+    (tester) async {},
+  );
+  testWithEditor('three', () {});
+''');
+    expect(names.active, ['one', 'two']);
+  });
+
   test('reads Dart raw strings', () {
     expect(readTestNames(r"  test(r'a\b $c', () {});").active, [r'a\b $c']);
   });
