@@ -86,9 +86,10 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
       }
       final isThere = zones.idOf(zone) != null;
       final hasFocus = children.any((it) => it.hasFocus);
-      final isFolded = !isThere || widget.view.isFolded(zone);
-      hasLostFocus = hasLostFocus || hasFocus && isFolded;
-      if (isThere && (zone.keepsWidget || hasFocus && !isFolded)) {
+      // Nothing else asks for it, as many can be out of view.
+      final isGone = hasFocus && (!isThere || widget.view.isFolded(zone));
+      hasLostFocus = hasLostFocus || isGone;
+      if (isThere && (zone.keepsWidget || hasFocus && !isGone)) {
         for (final child in children) {
           if (child.isShown) {
             child.isShown = false;
@@ -149,11 +150,12 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         canRequestFocus: false,
         skipTraversal: true,
         includeSemantics: false,
-        // Nobody gets to one that is out of view with the Tab key.
-        descendantsAreFocusable: isShown || child.hasFocus,
+        // The Tab key passes over one that is out of view.
+        descendantsAreTraversable: isShown,
         onFocusChange: (hasFocus) {
           child.hasFocus = hasFocus;
-          if (!hasFocus && !child.isShown && child.box != null) {
+          // One out of view is kept because of the focus, or loses it if folded.
+          if (!child.isShown && child.box != null) {
             renderObject.markNeedsLayout();
           }
         },

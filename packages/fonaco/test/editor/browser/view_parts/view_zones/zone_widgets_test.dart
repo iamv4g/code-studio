@@ -366,6 +366,62 @@ void main() {
       expect(outside.hasPrimaryFocus, isTrue);
     });
 
+    testWidgets('does not come by the Tab key to what is out of view', (
+      tester,
+    ) async {
+      await showFields(tester);
+      Future<Set<String>> reachable() async {
+        final result = <String>{};
+        outside.requestFocus();
+        await tester.pump();
+        for (var i = 0; i < 6; i++) {
+          FocusManager.instance.primaryFocus!.nextFocus();
+          await tester.pump();
+          result.addAll([
+            for (final MapEntry(:key, :value) in nodes.entries)
+              if (value.hasPrimaryFocus) '$key',
+          ]);
+        }
+        return result;
+      }
+
+      expect(await reachable(), {'a', 'b'});
+      outside.requestFocus();
+      await tester.pump();
+      scrollTo(6000);
+      await tester.pump();
+      expect(await reachable(), isEmpty);
+
+      // Nor after it had the focus there
+      scrollTo(0);
+      await tester.pump();
+      await focus(tester, 'b');
+      scrollTo(6000);
+      await tester.pump();
+      expect(nodes['b']!.hasPrimaryFocus, isTrue);
+      expect(await reachable(), isEmpty);
+      expect(editor.layout.currentScrollTop, 6000);
+    });
+
+    testWidgets('can be given by a program to a field out of view, but not to '
+        'one that is folded', (tester) async {
+      await showFields(tester);
+      scrollTo(6000);
+      await tester.pump();
+      nodes['b']!.requestFocus();
+      await tester.pumpAndSettle();
+      expect(nodes['b']!.hasPrimaryFocus, isTrue);
+      expect(tester.getTopLeft(at('b')).dy, inInclusiveRange(0, 216));
+
+      outside.requestFocus();
+      await tester.pump();
+      fold(const [Range(2, 1, 5, 1)]);
+      await tester.pump();
+      nodes['b']!.requestFocus();
+      await tester.pumpAndSettle();
+      expect(text.hasPrimaryFocus, isTrue);
+    });
+
     for (final name in ['a', 'b']) {
       testWidgets('goes to the text when "$name" is folded', (tester) async {
         await showFields(tester);
