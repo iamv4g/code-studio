@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../base/common/uint.dart';
 import '../../nls.dart';
 import '../common/core/position.dart';
 import '../common/core/range.dart';
@@ -632,9 +633,6 @@ enum EditorScrollUnit {
   wrappedLine,
   page,
   halfPage,
-
-  /// To the start or the end of the text, however many there are.
-  editor,
 }
 
 /// Which way to scroll, and how far.
@@ -646,18 +644,37 @@ sealed class const EditorScrollArguments() {
     EditorScrollUnit by,
     bool revealsCursor,
     bool select,
-  }) = _ScrollVertically;
+  }) = _ScrollByLines;
+
+  /// To the first line, with the cursor as in [EditorScrollArguments.vertically].
+  const factory toStart({bool revealsCursor, bool select}) =
+      _ScrollToEdge.start;
+
+  /// To the last page of the view.
+  const factory toEnd({bool revealsCursor, bool select}) = _ScrollToEdge.end;
 
   /// To the right, or to the left if [columns] is negative.
   const factory horizontally(int columns) = _ScrollHorizontally;
 }
 
-class const _ScrollVertically(
-  final int count, {
-  final EditorScrollUnit by = .wrappedLine,
+sealed class const _ScrollVertically({
   final bool revealsCursor = false,
   final bool select = false,
 }) extends EditorScrollArguments;
+
+class const _ScrollByLines(
+  final int count, {
+  final EditorScrollUnit by = .wrappedLine,
+  super.revealsCursor,
+  super.select,
+}) extends _ScrollVertically;
+
+class _ScrollToEdge extends _ScrollVertically {
+  const new start({super.revealsCursor, super.select}) : isEnd = false;
+  const new end({super.revealsCursor, super.select}) : isEnd = true;
+
+  final bool isEnd;
+}
 
 class const _ScrollHorizontally(final int columns)
     extends EditorScrollArguments;
@@ -690,8 +707,20 @@ extension on ICursorViewModel {
   }
 
   double _scrollTopAfter(_ScrollVertically arguments) {
-    final _ScrollVertically(:count, :by) = arguments;
     final pageSize = cursorConfig.pageSize;
+    final int count;
+    final EditorScrollUnit by;
+    switch (arguments) {
+      case _ScrollToEdge(isEnd: false):
+        // Above the view zones over the first line, as line 0.
+        return viewLayout.getVerticalOffsetForLineNumber(0).toDouble();
+      case _ScrollToEdge():
+        return viewLayout
+            .getVerticalOffsetForLineNumber(lineCount - pageSize)
+            .toDouble();
+      case final _ScrollByLines lines:
+        _ScrollByLines(:count, :by) = lines;
+    }
     final int lines;
     switch (by) {
       case .line:
@@ -710,12 +739,6 @@ extension on ICursorViewModel {
                     Position((first + count).clamp(1, model.lineCount), 1),
                   )
                   .lineNumber,
-            )
-            .toDouble();
-      case .editor:
-        return viewLayout
-            .getVerticalOffsetForLineNumber(
-              count < 0 ? 0 : lineCount - pageSize,
             )
             .toDouble();
       case .page:
@@ -737,10 +760,6 @@ class const ScrollCommand._(super.id, final EditorScrollArguments _arguments)
   void run(ICommandEditor editor, void arguments, String source) =>
       editor.viewModel.scroll(_arguments, source);
 }
-
-/// More than any text has of lines or columns, and still a whole number after some
-/// more calculating with it.
-const _kMaxCount = 1 << 30;
 
 /// Scrolls as the arguments say, for the settings of the user and for programs
 /// such as an emulation of Vim. The settings write them as
@@ -766,7 +785,7 @@ class const EditorScrollCommand._(super.id)
     }
     final count = value == null || value == 0
         ? 1
-        : value.clamp(-_kMaxCount, _kMaxCount).floor();
+        : value.clamp(-kMaxSafeSmallInteger, kMaxSafeSmallInteger).floor();
     final inColumns = by == 'column';
     switch (json['to']) {
       case 'left' || 'right' when inColumns:
@@ -774,16 +793,24 @@ class const EditorScrollCommand._(super.id)
           arguments: .horizontally(json['to'] == 'left' ? -count : count),
         );
       case 'up' || 'down' when !inColumns:
-        final unit = _units[by] ?? .wrappedLine;
         final isUp = json['to'] == 'up';
+        final reveals = revealsCursor ?? false;
+        final select = isTruthy(json['select']);
         return (
-          arguments: .vertically(
-            // There the number means nothing.
-            unit == .editor ? (isUp ? -1 : 1) : (isUp ? -count : count),
-            by: unit,
-            revealsCursor: revealsCursor ?? false,
-            select: isTruthy(json['select']),
-          ),
+          arguments: switch (by) {
+            // The number means nothing for these.
+            'editor' when isUp => .toStart(
+              revealsCursor: reveals,
+              select: select,
+            ),
+            'editor' => .toEnd(revealsCursor: reveals, select: select),
+            _ => .vertically(
+              isUp ? -count : count,
+              by: _units[by] ?? .wrappedLine,
+              revealsCursor: reveals,
+              select: select,
+            ),
+          },
         );
       default:
         return null;
@@ -822,7 +849,11 @@ class const RevealLineCommand._(super.id)
     if (lineNumber == null || at is! String?) return null;
     return (
       arguments: (
-        lineNumber: lineNumber.clamp(-_kMaxCount, _kMaxCount).toInt() + 1,
+        lineNumber:
+            lineNumber
+                .clamp(-kMaxSafeSmallInteger, kMaxSafeSmallInteger)
+                .toInt() +
+            1,
         at: switch (at) {
           'top' => .top,
           'center' => .center,
@@ -1018,10 +1049,7 @@ abstract final class CoreNavigationCommands {
     'scrollPageUp',
     .vertically(-1, by: .page),
   );
-  static const scrollEditorTop = ScrollCommand._(
-    'scrollEditorTop',
-    .vertically(-1, by: .editor),
-  );
+  static const scrollEditorTop = ScrollCommand._('scrollEditorTop', .toStart());
   static const scrollLineDown = ScrollCommand._(
     'scrollLineDown',
     .vertically(1),
@@ -1032,7 +1060,7 @@ abstract final class CoreNavigationCommands {
   );
   static const scrollEditorBottom = ScrollCommand._(
     'scrollEditorBottom',
-    .vertically(1, by: .editor),
+    .toEnd(),
   );
   static const scrollLeft = ScrollCommand._('scrollLeft', .horizontally(-2));
   static const scrollRight = ScrollCommand._('scrollRight', .horizontally(2));

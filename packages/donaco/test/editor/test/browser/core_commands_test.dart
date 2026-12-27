@@ -704,7 +704,7 @@ void main() {
         editor.position = const Position(1, 1);
         CoreNavigationCommands.editorScroll.execute(
           editor,
-          const .vertically(1, by: .editor, revealsCursor: true),
+          const .toEnd(revealsCursor: true),
         );
         expect(viewModel.viewLayout.currentScrollTop, (lineCount - 3 - 1) * 19);
         // The last page and the line before it, which is the first in view.
@@ -729,6 +729,45 @@ void main() {
         editor.viewModel.setHiddenAreas(const [Range(5, 1, 34, 1)]);
         toTheEnd(editor, lineCount: 20);
       });
+    });
+
+    test(
+      'goes above what stands over the first line, but not into the padding',
+      () {
+        withLines(
+          options: EditorOptions(
+            padding: const EditorPadding(top: 7),
+            stickyScroll: noStickyLines,
+          ),
+          (editor) {
+            editor.viewModel.changeWhitespace(
+              (accessor) => accessor.insertWhitespace(
+                0,
+                ordinal: 0,
+                height: 50,
+                minWidth: 0,
+              ),
+            );
+            CoreNavigationCommands.scrollEditorTop.execute(editor);
+            expect(editor.viewModel.viewLayout.currentScrollTop, 7);
+          },
+        );
+      },
+    );
+
+    test('goes to the first of the parts of a line', () {
+      withTestCodeEditor(
+        List.filled(20, 'abc').join('\n'),
+        options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 1),
+        (editor) {
+          expect(editor.viewModel.lineCount, 60);
+          CoreNavigationCommands.editorScroll.execute(
+            editor,
+            const .vertically(5, by: .line),
+          );
+          expect(editor.viewModel.viewLayout.currentScrollTop, 5 * 3 * 19);
+        },
+      );
     });
 
     test('refuses arguments that it does not understand', () {
@@ -802,8 +841,8 @@ void main() {
             editor,
             const .vertically(1, revealsCursor: true),
           );
-          // The first line in view is the 12th.
-          expect(editor.position, const Position(14, 1));
+          // The first line in view is the 12th, and nothing is selected.
+          expect(editor.selection, const Selection(14, 1, 14, 1));
         },
       );
     });

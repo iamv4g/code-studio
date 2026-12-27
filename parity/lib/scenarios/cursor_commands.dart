@@ -417,8 +417,7 @@ class _View(
   Never revealRange(
     String source,
     Range viewRange, {
-    VerticalRevealType verticalType = .simple,
-    bool horizontally = true,
-    ScrollType scrollType = .smooth,
+    required VerticalRevealType verticalType,
+    required bool horizontally,
   }) => viewLayout;
 }
