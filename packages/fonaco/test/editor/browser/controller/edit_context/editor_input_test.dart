@@ -228,6 +228,36 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('is used at once on macOS while a word is composed', (
+      tester,
+    ) async {
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = .linux);
+      final clipboard = TestClipboard();
+      final system = TestSystem(tester);
+      await show(tester, input(clipboard: clipboard));
+      await tester.idle();
+      await system.compose('ti');
+      // To copy leaves the word open.
+      expect(await pressKey(tester, 'KeyC', ['ctrlCmd']), isTrue);
+      expect(clipboard.content.text, 'tione two\n');
+      await system.compose('tí');
+      expect(editor.model.getValue(), 'tíone two\nthree');
+      clipboard.content = const ClipboardContent(text: '-');
+      expect(await pressKey(tester, 'KeyV', ['ctrlCmd']), isTrue);
+      await tester.idle();
+      expect(editor.model.getValue(), 'tí-one two\nthree');
+      expect(system.value.composing, TextRange.empty);
+      await system.compose('x');
+      expect(editor.model.getValue(), 'tí-xone two\nthree');
+      expect(await pressKey(tester, 'KeyX', ['ctrlCmd']), isTrue);
+      await tester.idle();
+      expect(clipboard.content.text, 'tí-xone two\n');
+      expect(editor.model.getValue(), 'three');
+      expect(system.value.composing, TextRange.empty);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('that fails is reported', (tester) async {
       final errors = <Object>[];
       final previous = errorHandler.unexpectedErrorHandler;

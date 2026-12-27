@@ -90,7 +90,7 @@ Ctrl or Cmd with C, X and V, and Ctrl+Insert, Shift+Delete and Shift+Insert but 
 - **A cut deletes at once,** and does not wait for the clipboard, so that the next key finds it done.
 - **A paste waits for the clipboard.** A page has the text at once, Flutter asks the system for it. A letter that is typed before the answer comes stands in front of what is pasted. On Linux another program may have to give the text. How long that takes was not measured.
 - **What is pasted goes to the editor that had the key,** if it still shows the same text when the clipboard answers.
-- **The language of a copied text is not told yet.** Upstream knows it from the text with its colors, for a single selection. What VS Code has written of it is read.
+- **The language of a copied text is not told yet.** Upstream knows it from the text with its colors, for a single selection. What VS Code has written of it is read by a clipboard of the application that takes its format; the one of the system has only text.
 - **There is no `id` of a copied text.** Upstream only writes it into its log.
 - **The events before copy, cut and paste** (`onWillCopy`, `onWillCut` and `onWillPaste`), with which a contribution takes over, come with the first one that uses them, `contrib/clipboard` or `contrib/dropOrPasteInto`.
 

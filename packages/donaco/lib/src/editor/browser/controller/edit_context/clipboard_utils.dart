@@ -116,7 +116,7 @@ class PlainTextClipboard({
       _ when text == before?.text => before,
       _ => null,
     };
-    if (identical(_last, before)) {
+    if (identical(_last?.metadata, before?.metadata)) {
       _last = last;
     }
     return ClipboardContent(text: text, metadata: last?.metadata);
