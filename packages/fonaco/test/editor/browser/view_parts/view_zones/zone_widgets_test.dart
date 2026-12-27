@@ -1008,6 +1008,56 @@ void main() {
     expect(tester.getRect(at(('a',))), Rect.fromLTWH(margin.left, 0, 10, 10));
   });
 
+  testWidgets('a widget is shown by what is around the editor too', (
+    tester,
+  ) async {
+    await show(tester);
+    final outer = ScrollController(initialScrollOffset: 9000);
+    addTearDown(outer.dispose);
+    // Of the 240 pixels of the editor only the upper half is in view.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: Align(
+          alignment: .topLeft,
+          child: SizedBox(
+            width: 400,
+            height: 120,
+            child: SingleChildScrollView(
+              controller: outer,
+              child: Container(
+                height: 240,
+                margin: const .symmetric(vertical: 9000),
+                child: EditorViewport(
+                  view: editor.view,
+                  configuration: editor.configuration,
+                  zoneBuilder: probe,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    add([ViewZone(afterLineNumber: 100, content: 'a', keepsWidget: true)]);
+    scrollTo(2400);
+    await tester.pump();
+    // The editor brings it to its lower edge, which has to come into view then.
+    scrollTo(0);
+    await tester.pump();
+    tester.renderObject(at('a')).showOnScreen();
+    await tester.pump();
+    expect((editor.layout.currentScrollTop, outer.offset), (2184, 9120));
+    expect(tester.getTopLeft(at('a')).dy, 96);
+    // And from below to its upper edge
+    scrollTo(6000);
+    await tester.pump();
+    tester.renderObject(at('a')).showOnScreen();
+    await tester.pump();
+    expect((editor.layout.currentScrollTop, outer.offset), (2400, 9000));
+    expect(tester.getTopLeft(at('a')).dy, 0);
+  });
+
   testWidgets('a view that comes again shows the zones with new widgets', (
     tester,
   ) async {
