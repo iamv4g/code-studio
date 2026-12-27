@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/edit_context/edit_context.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
@@ -131,12 +133,19 @@ class _System {
     _composing = operatingSystem == .linux && text.isEmpty
         ? null
         : OffsetRange.ofStartAndLength(start, text.length);
+    // The engine for macOS names only the part that was chosen.
+    final (from, to) =
+        operatingSystem == .macintosh &&
+            over == null &&
+            old.selectionStart < old.selectionEnd
+        ? (old.selectionStart, old.selectionEnd)
+        : (start, end);
     // Flutter names nothing when the text stays the same.
-    final isSame = old.text.replaceRange(start, end, text) == old.text;
+    final isSame = old.text.replaceRange(from, to, text) == old.text;
     return .new(
       oldText: old.text,
-      start: isSame ? 0 : start,
-      end: isSame ? 0 : end,
+      start: isSame ? 0 : from,
+      end: isSame ? 0 : to,
       text: isSame ? '' : text,
       selectionStart: state.selectionStart,
       selectionEnd: state.selectionEnd,
@@ -146,6 +155,10 @@ class _System {
 
   /// Ends what is composed with [text], or leaves it as it is.
   TextInputChange commit([String? text]) {
+    // The engine for macOS names all of it then.
+    if (_composing case OffsetRange(:final start) when text != null) {
+      state = (text: state.text, selectionStart: start, selectionEnd: start);
+    }
     final change = text == null ? null : compose(text);
     final old = state;
     final end = _composing!.endExclusive;
@@ -228,6 +241,76 @@ extension on _System {
         ),
         _ => type(change as String),
       });
+}
+
+/// Composes some texts at several cursors, of which the first is the first one in
+/// its line. Each has to get the same, in the place of what is selected there.
+void _composeAtRandom(math.Random random, {required String reason}) {
+  const line = 'one two three four';
+  T choose<T>(List<T> values) => values[random.nextInt(values.length)];
+  withTestCodeEditor('$line\n$line', (editor) {
+    final places = <(int, int)>[
+      for (var column = 1; column < 18; column += 6)
+        for (final number in [1, 2])
+          if (number == 1 && column == 1 || random.nextInt(3) == 0)
+            (number, column + random.nextInt(3)),
+    ];
+    final selections = [
+      for (final (number, column) in places)
+        switch (column + random.nextInt(3)) {
+          final end when random.nextBool() => Selection(
+            number,
+            column,
+            number,
+            end,
+          ),
+          final end => Selection(number, end, number, column),
+        },
+    ];
+    final last = choose(['xin', 'đời', 'か', 'tiếng']);
+    final lines = [line, line];
+    for (final Selection(:startLineNumber, :startColumn, :endColumn)
+        in selections.reversed) {
+      lines[startLineNumber - 1] = lines[startLineNumber - 1].replaceRange(
+        startColumn - 1,
+        endColumn - 1,
+        last,
+      );
+    }
+
+    final system = _System();
+    late final EditContext context;
+    context = EditContext(
+      editor.viewModel,
+      _Delegate(editor),
+      send: system.send,
+      stopInputMethod: () {
+        system.stop();
+        context.update();
+      },
+      runLater: system.runLater,
+    );
+    editor.selections = selections;
+    context.update();
+    for (var i = random.nextInt(4); i >= 0; i--) {
+      final text = choose(['d', 'x', 'đo', 'xi', last]);
+      final start = random.nextInt(text.length + 1);
+      context.apply(
+        random.nextInt(3) == 0
+            ? system.compose(
+                text,
+                selected: OffsetRange(
+                  start,
+                  start + random.nextInt(text.length + 1 - start),
+                ),
+              )
+            : system.compose(text, cursor: start),
+      );
+    }
+    context.apply(system.commit(last));
+    expect(editor.value, lines.join('\n'), reason: '$reason, $selections');
+    expect(system.stopCount, 0, reason: reason);
+  });
 }
 
 void main() {
@@ -2041,6 +2124,59 @@ void main() {
         ..apply(system.commit('下'));
       expect(editor.value, 'a下c');
     });
+
+    testInput(
+      'takes the place of each selection where its cursor is not',
+      'abc',
+      (editor, context, system, _) {
+        editor.selections = const [
+          Selection(1, 1, 1, 1),
+          Selection(1, 2, 1, 3),
+        ];
+        context
+          ..update()
+          ..apply(system.compose('d e', cursor: 0));
+        expect(editor.value, 'd ead ec');
+        expect(editor.selections, const [
+          Selection(1, 1, 1, 1),
+          Selection(1, 5, 1, 5),
+        ]);
+        context
+          ..apply(system.compose('d', selected: OffsetRange(0, 1)))
+          ..apply(system.compose('đờ', cursor: 0))
+          ..apply(system.commit('đời'));
+        expect(editor.value, 'đờiađờic');
+        expect(system.stopCount, 0);
+        editor.model.undo();
+        expect(editor.value, 'abc');
+      },
+    );
+
+    testInput(
+      'changes no read-only text at a selection',
+      'abc',
+      options: EditorOptions(readOnly: true),
+      (editor, context, system, _) {
+        const selections = [Selection(1, 1, 1, 1), Selection(1, 2, 1, 3)];
+        editor.selections = selections;
+        context
+          ..update()
+          ..apply(system.compose('d', cursor: 0));
+        expect(editor.value, 'abc');
+        expect(editor.selections, selections);
+      },
+    );
+
+    for (final system in OperatingSystem.values) {
+      test('is the same at each cursor on ${system.name}', () {
+        final previous = operatingSystem;
+        operatingSystem = system;
+        addTearDown(() => operatingSystem = previous);
+        for (var seed = 0; seed < 300; seed++) {
+          _composeAtRandom(math.Random(seed), reason: 'seed $seed');
+        }
+      });
+    }
 
     for (final begin in [true, false]) {
       testInput(
