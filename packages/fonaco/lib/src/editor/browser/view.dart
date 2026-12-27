@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/foundation.dart'
         visibleForTesting;
 import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/rendering.dart' show Matrix4, RenderBox;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 
 import '../../platform/colors.dart';
 import '../../platform/frames.dart';
@@ -190,6 +192,123 @@ class EditorView(
   late final EditorLayer scrollLayer = EditorLayer(
     (canvas, size) => _paintParts(_scrollParts, canvas, size),
   );
+
+  /// Called when what shows the widgets in the zones has to look for their places.
+  void Function()? onZonesNeedPlaces;
+  bool _hadZones = false;
+
+  /// After [render]. Without a zone nobody hears of it, but once after the last one
+  /// has gone.
+  void tellOfZones() {
+    if (_hadZones || !zones.isEmpty) {
+      _hadZones = !zones.isEmpty;
+      onZonesNeedPlaces?.call();
+    }
+  }
+
+  /// The places of the zones that are in view. One that is folded away has none.
+  Map<ViewZone, Rect> get zonesInView => {
+    for (final (:id, afterLineNumber: _, :verticalOffset, :height)
+        in _context.viewLayout.getWhitespaceViewportData())
+      if (zones[id] case final zone? when height > 0)
+        zone: _placeOfRoom(zone, verticalOffset, height),
+  };
+
+  /// The place of [zone], in view or not, or null if it has none. It is looked for
+  /// among all rooms.
+  Rect? placeOfZone(ViewZone zone) {
+    final layout = _context.viewLayout;
+    final id = zones.idOf(zone);
+    final rooms = layout.whitespaces;
+    final index = rooms.indexWhere((room) => room.id == id);
+    return index < 0 || rooms[index].height == 0
+        ? null
+        : _placeOfRoom(
+            zone,
+            layout.getVerticalOffsetForWhitespaceIndex(index),
+            rooms[index].height,
+          );
+  }
+
+  Rect _placeOfRoom(ViewZone zone, int verticalOffset, int height) {
+    final layout = _context.viewLayout;
+    final content = zoneContentArea;
+    return Rect.fromLTWH(
+      zone.width == .text
+          ? content.left - layout.currentScrollLeft
+          : content.left,
+      (verticalOffset - layout.currentScrollTop).toDouble(),
+      zone.width == .text
+          ? math.max(layout.scrollWidth.toDouble(), content.width)
+          : content.width,
+      height.toDouble(),
+    );
+  }
+
+  /// Where the text is seen, beside the margin and the scrollbar.
+  Rect get zoneContentArea {
+    final EditorLayoutInfo(
+      :contentLeft,
+      :contentWidth,
+      :verticalScrollbarWidth,
+      :height,
+    ) = _context.configuration.options.get(
+      .layoutInfo,
+    );
+    return Rect.fromLTWH(
+      contentLeft.toDouble(),
+      0,
+      math.max(0, contentWidth - verticalScrollbarWidth).toDouble(),
+      height.toDouble(),
+    );
+  }
+
+  /// Whether [zone], which is one of [zones], takes no room.
+  bool isFolded(ViewZone zone) =>
+      _context.viewLayout.getWhitespaceById(zones.idOf(zone)!)?.height == 0;
+
+  /// Scrolls until [rect] of the picture is in view, as far as that is possible.
+  /// Returns by how much.
+  double reveal(Rect rect) {
+    final layout = _context.viewLayout;
+    final area = zoneContentArea;
+    final double delta = switch (rect) {
+      _ when rect.top < area.top || rect.height > area.height => rect.top,
+      _ when rect.bottom > area.bottom => rect.bottom - area.bottom,
+      _ => 0,
+    };
+    final top = layout.currentScrollTop;
+    if (delta != 0) {
+      layout.setScrollPosition(
+        .immediate,
+        scrollTop: (top + delta).roundToDouble(),
+      );
+    }
+    return (layout.currentScrollTop - top).toDouble();
+  }
+
+  /// Runs [build], which makes widgets while Flutter lays out. What it changes in the
+  /// editor is shown with the next picture, and reported, as it belongs elsewhere.
+  void whileBuilding(void Function() build) {
+    final needsRender = onNeedsRender;
+    var hasChanged = false;
+    onNeedsRender = () => hasChanged = true;
+    try {
+      build();
+    } finally {
+      onNeedsRender = needsRender;
+    }
+    if (hasChanged) {
+      onUnexpectedError(
+        StateError(
+          'The editor was changed while a widget in a zone was built.',
+        ),
+      );
+      SchedulerBinding.instance
+        ..addPostFrameCallback((_) => onNeedsRender?.call())
+        ..ensureVisualUpdate();
+    }
+  }
 
   /// From the back to the front.
   late final List<EditorLayer> layers = [

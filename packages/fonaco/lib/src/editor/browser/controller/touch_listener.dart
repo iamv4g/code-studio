@@ -9,6 +9,9 @@ import '../view.dart';
 /// A view without an editor for its commands only scrolls.
 class const TouchListener({
   required final EditorView view,
+
+  /// Whether taps and long presses are left to what is in [child] and around.
+  final bool onlyScrolls = false,
   required final Widget child,
   super.key,
 }) extends StatefulWidget {
@@ -41,7 +44,7 @@ class _TouchListenerState() extends State<TouchListener> {
   Widget build(BuildContext context) {
     final settings = MediaQuery.maybeGestureSettingsOf(context);
     // Without a function for it a gesture is left to the widgets around.
-    final canSelect = widget.view.mouse != null;
+    final canSelect = widget.view.mouse != null && !widget.onlyScrolls;
     return Listener(
       onPointerDown: _onPointerDown,
       onPointerUp: (event) => _fingers.remove(event.pointer),

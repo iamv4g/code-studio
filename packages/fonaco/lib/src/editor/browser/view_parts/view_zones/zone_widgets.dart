@@ -1,0 +1,429 @@
+import 'package:donaco/donaco.dart' show onUnexpectedError;
+import 'package:donaco/view.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../view.dart';
+
+/// Makes what is shown in [zone], or beside it in the margin. Null is nothing.
+///
+/// It is told its size, and may not change the editor.
+typedef ZoneWidgetBuilder = Widget? Function(
+  BuildContext context,
+  ViewZone zone,
+);
+
+/// Shows widgets in the zones of [view] that are in view, and makes only those.
+///
+/// A zone that comes into view is built while Flutter lays out, as only then it is
+/// known where the text is. While the text scrolls the widgets are only moved.
+class const ZoneWidgets({
+  required final EditorView view,
+  required final ZoneWidgetBuilder? builder,
+  required final ZoneWidgetBuilder? marginBuilder,
+  super.key,
+}) extends RenderObjectWidget {
+  @override
+  RenderObjectElement createElement() => _ZonesElement(this);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderZones(view, context as _ZonesElement);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderZones).view = view;
+}
+
+/// The widget of a zone, or the one beside it. It is its own slot.
+class _Child(final ViewZone zone, {required final bool isInMargin}) {
+  late Element element;
+  RenderBox? box;
+
+  /// What the builder makes. The same one again builds nothing.
+  Widget? content;
+
+  /// Whether it is in view.
+  bool isShown = false;
+  bool hasFocus = false;
+
+  /// Where it is, while it is in view.
+  Rect place = .zero;
+}
+
+class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
+  /// First the one in the zone, then the one beside it.
+  final Map<ViewZone, List<_Child>> _children = {};
+
+  Iterable<_Child> get children => _children.values.expand((it) => it);
+
+  @override
+  ZoneWidgets get widget => super.widget as ZoneWidgets;
+
+  @override
+  _RenderZones get renderObject => super.renderObject as _RenderZones;
+
+  @override
+  void update(ZoneWidgets newWidget) {
+    super.update(newWidget);
+    for (final child in children) {
+      child.content = null;
+      _update(child);
+    }
+    // One of the builders can have come or gone.
+    renderObject.markNeedsLayout();
+  }
+
+  /// Makes the widgets of the zones in [places] and moves them there. Throws away
+  /// those of other zones that are not kept.
+  void place(Map<ViewZone, Rect> places) => owner!.buildScope(this, () {
+    final EditorView(:zones) = widget.view;
+    var hasLostFocus = false;
+    for (final MapEntry(key: zone, value: children)
+        in _children.entries.toList()) {
+      if (places.containsKey(zone)) {
+        continue;
+      }
+      final isThere = zones.idOf(zone) != null;
+      final hasFocus = children.any((it) => it.hasFocus);
+      final isFolded = !isThere || widget.view.isFolded(zone);
+      hasLostFocus = hasLostFocus || hasFocus && isFolded;
+      if (isThere && (zone.keepsWidget || hasFocus && !isFolded)) {
+        for (final child in children) {
+          if (child.isShown) {
+            child.isShown = false;
+            _update(child);
+          }
+        }
+      } else {
+        _children.remove(zone);
+        for (final child in children) {
+          updateChild(child.element, null, child);
+        }
+      }
+    }
+    for (final MapEntry(key: zone, value: place) in places.entries) {
+      final children = _children[zone] ??= [];
+      for (final isInMargin in const [false, true]) {
+        final builder = isInMargin ? widget.marginBuilder : widget.builder;
+        var child = children
+            .where((it) => it.isInMargin == isInMargin)
+            .firstOrNull;
+        if (builder == null) {
+          if (child != null) {
+            children.remove(child);
+            updateChild(child.element, null, child);
+          }
+          continue;
+        }
+        if (child == null) {
+          children.add(
+            child = _Child(zone, isInMargin: isInMargin)..isShown = true,
+          );
+          child.element = updateChild(null, _wrap(child), child)!;
+        } else if (!child.isShown) {
+          child.isShown = true;
+          _update(child);
+        }
+        child.place = place;
+      }
+    }
+    if (hasLostFocus) {
+      // Otherwise keys would go to something that nobody sees.
+      Focus.maybeOf(this, createDependency: false)?.requestFocus();
+    }
+  });
+
+  void _update(_Child child) =>
+      child.element = updateChild(child.element, _wrap(child), child)!;
+
+  Widget _wrap(_Child child) {
+    final _Child(:zone, :isInMargin, :isShown) = child;
+    final content = child.content ??= _ZoneContent(
+      view: widget.view,
+      builder: isInMargin ? widget.marginBuilder : widget.builder,
+      zone: zone,
+    );
+    return RepaintBoundary(
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        // Nobody gets to one that is out of view with the Tab key.
+        descendantsAreFocusable: isShown || child.hasFocus,
+        onFocusChange: (hasFocus) {
+          child.hasFocus = hasFocus;
+          if (!hasFocus && !child.isShown && child.box != null) {
+            renderObject.markNeedsLayout();
+          }
+        },
+        child: TickerMode(
+          enabled: isShown,
+          child: zone.sendsClicksToText
+              ? IgnorePointer(child: content)
+              : content,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void insertRenderObjectChild(RenderBox child, _Child slot) {
+    slot.box = child;
+    renderObject.add(child);
+  }
+
+  @override
+  void moveRenderObjectChild(RenderBox child, _Child oldSlot, _Child newSlot) =>
+      throw StateError('A widget stays in its zone.');
+
+  @override
+  void removeRenderObjectChild(RenderBox child, _Child slot) {
+    renderObject.remove(child);
+    slot.box = null;
+  }
+
+  @override
+  void visitChildren(ElementVisitor visitor) {
+    for (final child in children) {
+      visitor(child.element);
+    }
+  }
+
+  @override
+  void debugVisitOnstageChildren(ElementVisitor visitor) {
+    for (final child in children) {
+      if (child.isShown) {
+        visitor(child.element);
+      }
+    }
+  }
+}
+
+/// Calls the builder. One that fails leaves an empty zone.
+class const _ZoneContent({
+  required final EditorView view,
+  required final ZoneWidgetBuilder? builder,
+  required final ViewZone zone,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    Widget? result;
+    view.whileBuilding(() {
+      try {
+        result = builder?.call(context, zone);
+      } catch (error, stackTrace) {
+        onUnexpectedError(error, stackTrace);
+      }
+    });
+    return result ?? const SizedBox();
+  }
+}
+
+class _RenderZones(var EditorView _view, final _ZonesElement _element)
+    extends RenderBox {
+  /// Clip the zones to the text and to the margin.
+  final _clips = [LayerHandle<ClipRectLayer>(), LayerHandle<ClipRectLayer>()];
+  bool _hasShown = false;
+
+  set view(EditorView value) {
+    if (value != _view) {
+      if (attached) {
+        _stopListening();
+        value.onZonesNeedPlaces = markNeedsLayout;
+      }
+      _view = value;
+      markNeedsLayout();
+    }
+  }
+
+  void _stopListening() {
+    // Another widget can show the view already.
+    if (_view.onZonesNeedPlaces == markNeedsLayout) {
+      _view.onZonesNeedPlaces = null;
+    }
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _view.onZonesNeedPlaces = markNeedsLayout;
+    for (final child in _element.children) {
+      child.box?.attach(owner);
+    }
+  }
+
+  @override
+  void detach() {
+    _stopListening();
+    super.detach();
+    for (final child in _element.children) {
+      child.box?.detach();
+    }
+  }
+
+  @override
+  void redepthChildren() => visitChildren(redepthChild);
+
+  @override
+  void visitChildren(RenderObjectVisitor visitor) {
+    for (final _Child(:box) in _element.children) {
+      if (box != null) {
+        visitor(box);
+      }
+    }
+  }
+
+  void add(RenderBox child) => adoptChild(child);
+  void remove(RenderBox child) => dropChild(child);
+
+  Iterable<_Child> get _shown => _element.children.where((it) => it.isShown);
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    for (final _Child(:box) in _shown) {
+      visitor(box!);
+    }
+  }
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  // What is painted around it stays as it is when the zones move. Without a zone in
+  // view it takes no layer.
+  @override
+  bool get isRepaintBoundary => _hasShown;
+
+  @override
+  void performLayout() {
+    final before = {for (final child in _shown) child: child.place};
+    invokeLayoutCallback<BoxConstraints>(
+      (_) => _element.place(_view.zonesInView),
+    );
+    var hasMoved = false;
+    var count = 0;
+    for (final child in _shown) {
+      if (child.isInMargin) {
+        child.place = Rect.fromLTWH(
+          0,
+          child.place.top,
+          _view.zoneContentArea.left,
+          child.place.height,
+        );
+      }
+      child.box!.layout(BoxConstraints.tight(child.place.size));
+      hasMoved = hasMoved || before[child] != child.place;
+      count++;
+    }
+    if (_hasShown != count > 0) {
+      _hasShown = count > 0;
+      markNeedsCompositingBitsUpdate();
+    }
+    if (hasMoved || count != before.length) {
+      markNeedsPaint();
+      markNeedsSemanticsUpdate();
+    }
+  }
+
+  /// What of the editor the zones cover, in the text or in the margin.
+  Rect _areaOf({required bool isInMargin}) {
+    final area = _view.zoneContentArea;
+    return isInMargin
+        ? Rect.fromLTRB(0, area.top, area.left, area.bottom)
+        : area;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    for (final (i, isInMargin) in const [false, true].indexed) {
+      final children = [
+        for (final child in _shown)
+          if (child.isInMargin == isInMargin) child,
+      ];
+      _clips[i].layer = children.isEmpty
+          ? null
+          : context.pushClipRect(
+              needsCompositing,
+              offset,
+              _areaOf(isInMargin: isInMargin),
+              (context, offset) {
+                for (final _Child(:box, :place) in children) {
+                  context.paintChild(box!, offset + place.topLeft);
+                }
+              },
+              oldLayer: _clips[i].layer,
+            );
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final clip in _clips) {
+      clip.layer = null;
+    }
+    super.dispose();
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      !_view.scrollbar.contains(position) &&
+      _shown.any(
+        (child) =>
+            _areaOf(isInMargin: child.isInMargin).contains(position) &&
+            result.addWithPaintOffset(
+              offset: child.place.topLeft,
+              position: position,
+              hitTest: (result, position) =>
+                  child.box!.hitTest(result, position: position),
+            ),
+      );
+
+  _Child _childOf(RenderObject box) =>
+      _element.children.firstWhere((it) => it.box == box);
+
+  /// Where [child] is, also out of view. One that is folded away is nowhere.
+  Rect? _placeOf(_Child child) {
+    if (child.isShown) {
+      return child.place;
+    }
+    final place = _view.placeOfZone(child.zone);
+    return child.isInMargin ? place?.translate(-place.left, 0) : place;
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    if (_placeOf(_childOf(child)) case final place?) {
+      transform.translateByDouble(place.left, place.top, 0, 1);
+    } else {
+      transform.setZero();
+    }
+  }
+
+  @override
+  Rect? describeApproximatePaintClip(RenderBox child) =>
+      _areaOf(isInMargin: _childOf(child).isInMargin);
+
+  /// Scrolls the editor, such as for a field in a zone in which somebody types.
+  @override
+  void showOnScreen({
+    RenderObject? descendant,
+    Rect? rect,
+    Duration duration = .zero,
+    Curve curve = Curves.ease,
+  }) {
+    if (descendant != null && descendant != this) {
+      final part = MatrixUtils.transformRect(
+        descendant.getTransformTo(this),
+        rect ?? descendant.paintBounds,
+      );
+      if (!part.isEmpty) {
+        final top = _view.reveal(part);
+        rect = part.translate(0, -top);
+      }
+    }
+    super.showOnScreen(rect: rect, duration: duration, curve: curve);
+  }
+}

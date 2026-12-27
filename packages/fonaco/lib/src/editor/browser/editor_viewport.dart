@@ -10,8 +10,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'controller/mouse_listener.dart';
+import 'controller/touch_listener.dart';
 import 'view.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
+import 'view_parts/view_zones/zone_widgets.dart';
 
 /// Shows a [view], scrolls and zooms it with the mouse and with a trackpad, and
 /// selects with the mouse.
@@ -22,6 +24,12 @@ import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 class const EditorViewport({
   required final EditorView view,
   required final EditorConfiguration configuration,
+
+  /// What is shown in a zone, or null for nothing.
+  final ZoneWidgetBuilder? zoneBuilder,
+
+  /// What is shown beside a zone, in the margin.
+  final ZoneWidgetBuilder? zoneMarginBuilder,
   super.key,
 }) extends StatelessWidget {
   static bool get _isAltPressed => HardwareKeyboard.instance.isAltPressed;
@@ -74,30 +82,45 @@ class const EditorViewport({
             view.scrollbar.onPointerUp(pointer: event.pointer),
         onPointerCancel: (event) =>
             view.scrollbar.onPointerUp(pointer: event.pointer),
-        child: MouseListener(
+        child: _EditorLayout(
           view: view,
-          child: _EditorLayout(
-            view: view,
-            // Not in a tab that is hidden or on a page below another one.
-            isVisible:
-                Visibility.of(context) && TickerMode.valuesOf(context).enabled,
-            configuration: configuration,
-            pixelRatio: MediaQuery.devicePixelRatioOf(context),
-            child: Stack(
-              fit: .expand,
-              alignment: .topLeft,
-              children: [
+          // Not in a tab that is hidden or on a page below another one.
+          isVisible:
+              Visibility.of(context) && TickerMode.valuesOf(context).enabled,
+          configuration: configuration,
+          pixelRatio: MediaQuery.devicePixelRatioOf(context),
+          child: _stack([
+            MouseListener(
+              view: view,
+              child: _stack([
                 for (final layer in view.layers)
-                  RepaintBoundary(
-                    child: CustomPaint(painter: _LayerPainter(layer)),
-                  ),
-              ],
+                  if (layer != view.scrollLayer) _paint(layer),
+              ]),
             ),
-          ),
+            // Beside the listener, which would win each press of a button in a zone.
+            // What a zone does not take goes to the text below.
+            if (zoneBuilder != null || zoneMarginBuilder != null)
+              TouchListener(
+                view: view,
+                onlyScrolls: true,
+                child: ZoneWidgets(
+                  view: view,
+                  builder: zoneBuilder,
+                  marginBuilder: zoneMarginBuilder,
+                ),
+              ),
+            IgnorePointer(child: _paint(view.scrollLayer)),
+          ]),
         ),
       ),
     ),
   );
+
+  static Widget _stack(List<Widget> children) =>
+      Stack(fit: .expand, alignment: .topLeft, children: children);
+
+  static Widget _paint(EditorLayer layer) =>
+      RepaintBoundary(child: CustomPaint(painter: _LayerPainter(layer)));
 
   void _onPointerDown(PointerDownEvent event) {
     view.wheel.stop();
@@ -431,7 +454,6 @@ class _RenderEditorLayout(
   void performLayout() {
     final EditorEnvironment(:accessibilitySupport, :emptySelectionClipboard) =
         _configuration.environment;
-    child?.layout(BoxConstraints.tight(size));
     // The view hears of the new size, and is prepared for it at once: with the
     // next picture it would show the old one for a moment.
     _view.onNeedsRender = null;
@@ -449,6 +471,9 @@ class _RenderEditorLayout(
       // Else it would never ask for a picture again.
       _view.onNeedsRender = markNeedsLayout;
     }
+    // Only now it is known which zones are in view.
+    invokeLayoutCallback<BoxConstraints>((_) => _view.tellOfZones());
+    child?.layout(BoxConstraints.tight(size));
     if (goesOn) {
       // It scrolled again and again. The next picture has the rest.
       SchedulerBinding.instance.addPostFrameCallback((_) {
