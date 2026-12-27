@@ -85,7 +85,7 @@ Where it differs:
   - One that begins in folded lines and reaches a visible line is missing when the line above the fold is the last in view.
   - One that is in folded lines from its start to its end shows at the end of the line above when wrapped lines in the view make up for the folded ones.
 
-  A correction was written and dropped. All decorations of whole lines in the rest of the line are to be seen, so that all have to be read. With 20000 of them in one line, 20 steps of a scroll took 87 ms in place of 3, and with 20000 of other kinds in a line of a million characters a read after a change took 1.1 ms in place of 0.14. Read in a second step they also came in another order than in the text model, which decides whose color of a line number wins.
+  A correction was written and dropped. All decorations of whole lines in the rest of the line are to be seen, so that all have to be read. With 20000 of them in one line, 20 steps of a scroll took 87 ms in place of 3, and with 20000 of other kinds in a line of a million characters a read after a change took 1.1 ms in place of 0.14. Read in a second step they also came in another order than in the text model, which decides whose color of a line number wins. That rules out these two ways, not a cheaper one.
 
 ## How a line is drawn (`viewLineRenderer.ts`)
 
