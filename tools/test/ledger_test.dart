@@ -229,6 +229,19 @@ void main() {
       );
     });
 
+    test('are named also in a package without faults', () {
+      const test = 'packages/other/test/a_test.dart';
+      expect(checkTestPlaces(rows, [...paths, test], [provider]), [
+        '$test: no fault is tried with this test. Its package is not one of '
+            'kPackages in tools/lib/ledger.dart',
+      ]);
+      const known = (test: test, dart: '', reason: 'Our own.');
+      expect(
+        checkTestPlaces(rows, [...paths, test], [provider, known]),
+        isEmpty,
+      );
+    });
+
     test('have rows only while they need them', () {
       OtherTest row(String test, [String dart = '']) =>
           (test: test, dart: dart, reason: 'Our own.');

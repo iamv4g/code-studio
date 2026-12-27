@@ -343,7 +343,10 @@ List<String> checkTestPlaces(
 
 /// Where the test at [path] should stand, if it has the name of a source file.
 String _adviceFor(String path, List<String> paths) {
-  final package = kPackages.firstWhere(path.startsWith);
+  final package = kPackages.where(path.startsWith).firstOrNull;
+  if (package == null) {
+    return 'Its package is not one of kPackages in tools/lib/ledger.dart';
+  }
   final sources = '${package}lib/src/';
   final name = path.split('/').last.replaceFirst('_test.dart', '.dart');
   final places = [
