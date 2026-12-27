@@ -5,6 +5,7 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:fonaco/src/editor/browser/config/system_font_measurements.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
@@ -144,7 +145,7 @@ class TestEditor(
     for (final state in viewModel.cursorStates) state.viewState.selection,
   ];
 
-  ViewportData get _viewport => ViewportData(
+  ViewportData get viewport => ViewportData(
     selections: viewSelections,
     lines: layout.getLinesViewportData(),
     whitespaces: layout.getWhitespaceViewportData(),
@@ -152,13 +153,13 @@ class TestEditor(
   );
 
   /// Prepares the lines in view, as a frame does.
-  void prepare() => lines.prepare(_viewport);
+  void prepare() => lines.prepare(viewport);
 
   /// Prepares [parts] beside the [lines], after these.
   void prepareParts(List<ViewPart> parts) {
     for (final part in parts) {
       part
-        ..prepareRender(RenderingContext(layout, _viewport, lines))
+        ..prepareRender(RenderingContext(layout, viewport, lines))
         ..onDidRender();
     }
   }
@@ -246,6 +247,8 @@ class TestPicture(final int width, final int height, final ByteData _bytes) {
     _bytes.offsetInBytes,
     width * height,
   );
+
+  bool isSameAs(TestPicture other) => listEquals(_pixels, other._pixels);
 
   bool isRowEmpty(int y) {
     for (var i = y * width; i < (y + 1) * width; i++) {

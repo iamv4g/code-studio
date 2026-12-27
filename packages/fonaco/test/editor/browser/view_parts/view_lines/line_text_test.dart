@@ -1794,8 +1794,22 @@ void main() {
     styleOf: _styleOf,
   );
 
-  void update(String text, LineTypesetter typesetter, {int limit = -1}) => line
-      .update(inputOf(text, limit: limit), typesetter, hasOtherFonts: false);
+  const conditions = ViewLineConditions(
+    lineNumber: 1,
+    inlineDecorations: [],
+    textDirection: .ltr,
+    hasVariableFonts: false,
+    tabSize: 4,
+    mightContainRtl: false,
+  );
+
+  void update(String text, LineTypesetter typesetter, {int limit = -1}) =>
+      line.update(
+        inputOf(text, limit: limit),
+        typesetter,
+        conditions: conditions,
+        hasOtherFonts: false,
+      );
 
   group('ViewLine', () {
     setUp(() => line = ViewLine());

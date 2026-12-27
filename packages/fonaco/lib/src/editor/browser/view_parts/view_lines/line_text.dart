@@ -928,7 +928,10 @@ class _Pieces._(
 ) {
   /// What ends a line for the engine, although it does not in the editor. It gets
   /// the look of another character that is not shown.
-  static final RegExp _lineBreak = RegExp('[\u000B\u000C]');
+  static const _verticalTab = '\u000B', _formFeed = '\u000C';
+
+  static String _withoutLineBreaks(String text) =>
+      text.replaceAll(_verticalTab, '\u0001').replaceAll(_formFeed, '\u0001');
 
   factory of(
     LineTypesetter typesetter,
@@ -936,6 +939,10 @@ class _Pieces._(
     RenderedLine line,
   ) {
     final parts = line.parts;
+    // Asked once, as a long line has thousands of parts.
+    final hasLineBreaks =
+        input.lineContent.contains(_verticalTab) ||
+        input.lineContent.contains(_formFeed);
     final result = _Pieces._([], Uint32List(parts.length + 1), {});
     final builder = _PieceBuilder(
       result.pieces,
@@ -961,7 +968,7 @@ class _Pieces._(
       } else if (text.isEmpty) {
         builder.addGap(_Gap(style.emptyWidth));
       } else {
-        builder.add(text.replaceAll(_lineBreak, '\u0001'), style);
+        builder.add(hasLineBreaks ? _withoutLineBreaks(text) : text, style);
       }
       if (containsRtl) {
         builder.add('\u2069', style);

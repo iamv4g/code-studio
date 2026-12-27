@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:donaco/src/base/common/errors.dart';
 import 'package:donaco/src/base/common/lifecycle.dart';
 import 'package:test/test.dart';
 
@@ -8,8 +11,69 @@ class TestDisposables {
   T add<T extends IDisposable>(T o) => _store.add(o);
 }
 
+/// Collects what is given to [onUnexpectedError].
+///
+/// Its own handler throws from a timer. A test without `await` has often ended by
+/// then and passes.
+class _ReportedErrors {
+  final List<(Object, StackTrace)> _errors = [];
+  late ErrorListener _previous;
+
+  /// Something that is another one in each test. `package:test` keeps it in the zone
+  /// of the test for itself; without it all errors count for the current test.
+  static Object? get _currentTest => Zone.current[#test.invoker];
+
+  void start() {
+    final previous = _previous = errorHandler.unexpectedErrorHandler;
+    final test = _currentTest;
+    errorHandler.unexpectedErrorHandler = (error, stackTrace) {
+      if (identical(_currentTest, test)) {
+        _errors.add((error, stackTrace));
+      } else {
+        // From a timer that an earlier test has left behind
+        previous(error, stackTrace);
+      }
+    };
+  }
+
+  /// Puts the handler from before [start] back. Throws if there was an error.
+  void end() {
+    errorHandler.unexpectedErrorHandler = _previous;
+    if (_errors.isNotEmpty) {
+      final errors = [
+        for (final (error, stackTrace) in _errors) '$error\n$stackTrace',
+      ];
+      _errors.clear();
+      throw StateError(
+        'Errors that were reported and not expected: ${errors.length}. A test '
+        'that expects one calls expectReportedErrors.\n${errors.join('\n')}',
+      );
+    }
+  }
+}
+
+/// Fails each test of the current group in which an error was given to
+/// [onUnexpectedError], unless the test expects it. At the top of `main` it holds
+/// for the whole file.
+void ensureNoErrorsAreReportedInTestSuite() {
+  final errors = _ReportedErrors();
+  setUp(errors.start);
+  tearDown(errors.end);
+}
+
+/// Lets the current test have errors that are given to [onUnexpectedError] from
+/// now on. The test has to look at them itself, in the result.
+List<Object> expectReportedErrors() {
+  final errors = <Object>[];
+  final previous = errorHandler.unexpectedErrorHandler;
+  errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+  addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+  return errors;
+}
+
 /// Use this function to ensure that all disposables are cleaned up at the end
-/// of each test in the current suite.
+/// of each test in the current suite. It also fails the tests of
+/// [ensureNoErrorsAreReportedInTestSuite].
 ///
 /// Use [markAsSingleton] if disposable singletons are created lazily that are
 /// allowed to outlive the test. Make sure that the singleton properly registers
@@ -20,6 +84,8 @@ class TestDisposables {
 TestDisposables ensureNoDisposablesAreLeakedInTestSuite() {
   final disposables = TestDisposables();
   late DisposableTracker tracker;
+  // First, so that it also hears what comes from the dispose at the end.
+  ensureNoErrorsAreReportedInTestSuite();
   setUp(() {
     disposables._store = DisposableStore();
     tracker = DisposableTracker();

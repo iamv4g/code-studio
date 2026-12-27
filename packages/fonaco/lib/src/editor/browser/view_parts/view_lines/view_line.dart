@@ -5,15 +5,19 @@ import 'package:donaco/view.dart';
 
 import 'line_text.dart';
 
+/// What of a line is known to be as it is drawn.
+enum _Known { all, allButConditions, nothing }
+
 /// A line that the view shows.
 class ViewLine() implements IVisibleLine {
-  bool _isInvalid = true;
+  _Known _known = .nothing;
+  ViewLineConditions? _conditions;
   RenderLineInput? _input;
   LineTypesetter? _typesetter;
   LineText? _text;
 
   /// Whether the line has to be compared with what is drawn of it.
-  bool get isInvalid => _isInvalid;
+  bool get isInvalid => _known != .all;
 
   bool get isRtl => _input?.textDirection == .rtl;
 
@@ -30,13 +34,31 @@ class ViewLine() implements IVisibleLine {
   bool get isWidthKnown => _text?.isWidthKnown ?? true;
 
   @override
-  void invalidate() => _isInvalid = true;
+  void invalidate() => _known = .nothing;
+
+  /// Its [ViewLineConditions] may be others, and nothing else has changed.
+  void invalidateConditions() {
+    if (_known == .all) {
+      _known = .allButConditions;
+    }
+  }
+
+  /// Whether the line stays as it is: with the same text and tokens, and with
+  /// [conditions] that are those of before.
+  bool keepsWith(ViewLineConditions conditions) {
+    if (_known != .nothing && conditions == _conditions) {
+      _known = .all;
+      return true;
+    }
+    return false;
+  }
 
   /// Takes over what the line looks like now. It is made anew only when that is
   /// something else than before.
   void update(
     RenderLineInput input,
     LineTypesetter typesetter, {
+    required ViewLineConditions conditions,
     required bool hasOtherFonts,
   }) {
     if (_input != input || _typesetter != typesetter) {
@@ -46,7 +68,8 @@ class ViewLine() implements IVisibleLine {
       _input = input;
       _typesetter = typesetter;
     }
-    _isInvalid = false;
+    _conditions = conditions;
+    _known = .all;
   }
 
   /// Shows nothing until the next [update].
@@ -54,6 +77,7 @@ class ViewLine() implements IVisibleLine {
     _text?.dispose();
     _text = null;
     _input = null;
+    _known = .nothing;
   }
 
   /// The start of the text in a box of the width [boxWidth]. A line from right

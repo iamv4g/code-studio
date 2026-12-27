@@ -246,6 +246,7 @@ class EditorView(
     _isShown = value;
     scrollbar.isShown = value;
     _cursors.isShown = value;
+    wheel.isShown = value;
     if (!value) {
       wheel.stop();
       zoom.stop();

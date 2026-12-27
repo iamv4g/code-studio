@@ -113,7 +113,7 @@ jobs:
     if: needs.macos-plan.outputs.wanted == 'true'
     runs-on: macos-15
     timeout-minutes: 20
-    steps:
+    steps: &macos-tests
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -121,9 +121,47 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      - run: sw_vers && uname -m
       - run: flutter pub get --enforce-lockfile
       - run: flutter test --no-pub
         working-directory: packages/fonaco
+
+  # Whether no machine ever took the job before. GitHub has too few with an Apple
+  # chip: in December 2026 it gave up 15 of 41 jobs, each after 15 minutes.
+  macos-missed:
+    name: macOS missed
+    needs: fonaco-macos
+    if: ${{ !cancelled() && needs.fonaco-macos.result == 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    outputs:
+      missed: ${{ steps.ask.outputs.missed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask GitHub
+        id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          missed=$(tools/macos_missed.sh "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT")
+          echo "missed=$missed" | tee -a "$GITHUB_OUTPUT"
+
+  # The same tests, only when no machine took them before: what has begun there is
+  # never tried again. port/README.md says why Intel may stand for it, and until
+  # when GitHub has this image.
+  fonaco-macos-intel:
+    name: fonaco (macOS, Intel)
+    needs: macos-missed
+    if: ${{ !cancelled() && needs.macos-missed.outputs.missed == 'true' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps: *macos-tests
 
   # How many jobs the faults of this change need, none if it has none, and the
   # upstream results that all of them read. The results are made for each run and
@@ -361,15 +399,14 @@ jobs:
   # `main` requires this check. It must fail, not be skipped, when a part of
   # `parity`, of the faults or of the tests of `fonaco` fails, or `memory` or
   # `view`: GitHub takes a skipped check for a passed one. `tools/faults_gate.sh`
-  # tells the two apart for the faults, and the last step for macOS.
+  # tells the two apart for the faults, and `tools/macos_gate.sh` for macOS.
   gates:
-    needs: [parity, memory, view, fault-plan, faults, fonaco, macos-plan, fonaco-macos]
+    needs: [parity, memory, view, fault-plan, faults, fonaco, macos-plan, fonaco-macos, macos-missed, fonaco-macos-intel]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
         with:
           persist-credentials: false
       # Nothing of these names may come from the branch.
@@ -414,19 +451,14 @@ jobs:
         if: always()
         env:
           LINUX: ${{ needs.fonaco.result }}
+        run: test "$LINUX" = success
+      - name: The Flutter view passes its tests on macOS
+        if: always()
+        env:
           PLAN: ${{ needs.macos-plan.result }}
           WANTED: ${{ needs.macos-plan.outputs.wanted }}
           MACOS: ${{ needs.fonaco-macos.result }}
-        run: |
-          test "$LINUX" = success
-          test "$PLAN" = success
-          # Skipped is right only when the plan says so.
-          case "$WANTED" in
-            true)
-              if [[ "$MACOS" == cancelled ]]; then
-                echo "::error title=fonaco (macOS) was cancelled::Read the annotation of that job first. If GitHub had no runner (\"not acquired by Runner\"), nothing is wrong with the change: start the failed jobs again."
-              fi
-              test "$MACOS" = success ;;
-            false) test "$MACOS" = skipped ;;
-            *) exit 1 ;;
-          esac
+          MISSED_JOB: ${{ needs.macos-missed.result }}
+          MISSED: ${{ needs.macos-missed.outputs.missed }}
+          INTEL: ${{ needs.fonaco-macos-intel.result }}
+        run: tools/macos_gate.sh

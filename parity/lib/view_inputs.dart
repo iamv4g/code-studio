@@ -841,6 +841,25 @@ List<Map<String, Object?>> _createMouseSteps(Rng rng, int width, int height) {
         _createMouseTop(rng, height),
       );
     }
+    if (rng.below(4) == 0) {
+      final kind = _oneOf(rng, const ['tap', 'drag', 'hold']);
+      steps.add({
+        'kind': kind,
+        // Two taps are not the same on both sides.
+        'after': 1000,
+        'x': place.$1,
+        'y': place.$2,
+        'button': 0,
+        if (kind == 'drag')
+          'by': [
+            // The first is one for a drag in any case.
+            [0, rng.below(2) == 0 ? -40 : 40],
+            for (var i = rng.below(5); i > 0; i--)
+              [rng.below(60) - 30, rng.below(120) - 60],
+          ],
+      });
+      continue;
+    }
     final held = {
       'button': rng.below(8) == 0 ? 1 : 0,
       for (final key in const ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])
