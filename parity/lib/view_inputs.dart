@@ -166,8 +166,8 @@ const decorationLooks = <String, Map<String, Object?>>{
 /// The look of the class of decorations for the number of a line.
 const numberLook = {'color': '#c000c0', 'background': '#408040'};
 
-/// Inputs that once differed and that chance finds too seldom. Each comparison has
-/// them, behind the others.
+/// Inputs that once differed and that chance finds too seldom, and one of a kind
+/// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
   // A line is wrapped between a letter and its accent.
   {
@@ -476,6 +476,77 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'places': <Object?>[],
     'points': <Object?>[],
+  },
+  // Signs that are divided only because there are so many of them. It compares
+  // where the pieces are, not what is painted in them.
+  {
+    'text': '=' * 10000,
+    'width': 600,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 0,
+    },
+    'steps': <Object?>[
+      {'scrollLeft': 9000 - 200},
+      {'scrollLeft': 45000 - 200},
+      {
+        'reveal': [1, 10001],
+      },
+    ],
+    'places': [
+      [1, 1000],
+      [1, 1001],
+      [1, 5001],
+      [1, 9999],
+      [1, 10001],
+    ],
+    'points': [
+      [100, 10],
+      [301, 10],
+      [420, 10],
+    ],
+  },
+  // A file of ASCII with added texts that are not. The accents are characters of
+  // their own, but take no cell.
+  {
+    'text': 'final x = 1;\nab',
+    'width': 600,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 0,
+    },
+    'steps': <Object?>[
+      {
+        'inject': [
+          {
+            'at': [1, 8],
+            'text': 'e\u0301e\u0301',
+          },
+          {
+            'at': [2, 2],
+            'text': 'Vie\u0323\u0302t',
+          },
+        ],
+      },
+    ],
+    'places': [
+      [1, 7],
+      [1, 8],
+      [1, 13],
+      [2, 3],
+    ],
+    'points': [
+      for (final y in const [10, 30])
+        for (var x = 62; x < 220; x += 9) [x, y],
+    ],
   },
   for (final lineHeight in const [19, 26, 34])
     for (final hasFocus in const [true, false])

@@ -287,6 +287,7 @@ class const _WrappedLineProjection(ModelLineProjectionData super.projectionData)
           ? 0
           : _data.breakOffsetsVisibleColumn[outputLineIndex - 1],
       tokens: tokens,
+      hasInjectedText: _data.injections.isNotEmpty,
       inlineDecorations: inlineDecorations,
     );
   }
@@ -386,6 +387,7 @@ class const _IdentityLineProjection() extends VisibleLineProjection {
       minColumn: 1,
       startVisibleColumn: 0,
       tokens: tokens.inflate(),
+      hasInjectedText: false,
       inlineDecorations: const [],
     );
   }

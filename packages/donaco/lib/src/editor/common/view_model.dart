@@ -105,6 +105,10 @@ class const ViewLineData({
   required final double startVisibleColumn,
   required final IViewLineTokens tokens,
 
+  /// Whether a decoration adds a text to the line of the model, which can have
+  /// characters that the file has nowhere.
+  required final bool hasInjectedText,
+
   /// The decorations of the injected texts.
   required final List<InlineDecoration> inlineDecorations,
 }) {
