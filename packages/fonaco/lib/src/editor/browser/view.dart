@@ -3,8 +3,14 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart'
-    show ChangeNotifier, listEquals, visibleForTesting;
+    show
+        ChangeNotifier,
+        ValueListenable,
+        ValueNotifier,
+        listEquals,
+        visibleForTesting;
 import 'package:flutter/painting.dart' show PaintingBinding;
+import 'package:flutter/rendering.dart' show Matrix4, RenderBox;
 
 import '../../platform/colors.dart';
 import '../../platform/frames.dart';
@@ -64,6 +70,25 @@ class const _PaintedText(final ViewLines _lines, final ViewCursors _cursors)
   Iterable<PaintedCursor> get cursors => _cursors.painted;
 }
 
+/// Where the mouse is, as far as its pointer depends on it.
+enum PointerPlace {
+  onText,
+
+  /// In the margin, where a click puts the cursor into the text.
+  besideText,
+
+  /// Where the pointer is that of what is around the editor.
+  elsewhere;
+
+  /// The pointer here if [style] is the one for the text, or null for that of what
+  /// is around the editor.
+  MouseStyle? styleFor(MouseStyle style) => switch ((this, style)) {
+    (.onText, _) => style,
+    (.besideText, .text) => .text,
+    (.besideText || .elsewhere, _) => null,
+  };
+}
+
 /// What of an editor is painted together, and again when it changes.
 class EditorLayer(final void Function(Canvas canvas, Size size) paint)
     extends ChangeNotifier {
@@ -105,6 +130,12 @@ class EditorView(
   late final EditorScrollbar scrollbar;
   late final WheelScroller wheel;
   late final WheelZoom zoom;
+
+  /// The pointer over the text.
+  ValueListenable<MouseStyle> get mouseStyle => _mouseStyle;
+  late final ValueNotifier<MouseStyle> _mouseStyle = ValueNotifier(
+    _context.configuration.options.get(.mouseStyle),
+  );
 
   /// Selects with the mouse.
   late final MouseHandler? mouse;
@@ -165,6 +196,39 @@ class EditorView(
     cursorLayer,
     scrollLayer,
   ];
+
+  /// What it is shown in, while it is.
+  RenderBox? box;
+
+  /// Where [range], which is in one line of the view, was painted the last time,
+  /// or null if that is not in view. [transform] leads from the view to the window.
+  ({Size size, Matrix4 transform, Rect rect})? placeOf(Range range) {
+    final box = this.box;
+    final start = _lines.visibleRangeForPosition(range.startPosition);
+    final end = _lines.visibleRangeForPosition(range.endPosition);
+    if (box == null || !box.hasSize || start == null || end == null) {
+      return null;
+    }
+    final layout = _viewModel.viewLayout;
+    final lineNumber = range.startLineNumber;
+    final x =
+        _context.configuration.options.get(.layoutInfo).contentLeft -
+        layout.currentScrollLeft;
+    final y =
+        layout.getVerticalOffsetForLineNumber(lineNumber) -
+        layout.currentScrollTop;
+    return (
+      size: box.size,
+      transform: box.getTransformTo(null),
+      rect: Rect.fromPoints(
+        Offset(x + start.originalLeft, y.toDouble()),
+        Offset(
+          x + end.originalLeft,
+          (y + layout.getLineHeightForLineNumber(lineNumber)).toDouble(),
+        ),
+      ),
+    );
+  }
 
   /// Called when [render] has something to do before the next picture.
   void Function()? onNeedsRender;
@@ -249,6 +313,7 @@ class EditorView(
     wheel.dispose();
     zoom.dispose();
     mouse?.dispose();
+    _mouseStyle.dispose();
     _context
       ..removeEventHandler(this)
       ..removeEventHandler(_renderRequest);
@@ -269,8 +334,12 @@ class EditorView(
   void handleEvents(List<ViewEvent> events) {
     _hasFailed = false;
     for (final event in events) {
-      if (event case ViewThemeChangedEvent(:final theme)) {
-        _context.theme.value = theme;
+      switch (event) {
+        case ViewThemeChangedEvent(:final theme):
+          _context.theme.value = theme;
+        case ViewConfigurationChangedEvent():
+          _mouseStyle.value = _context.configuration.options.get(.mouseStyle);
+        case _:
       }
     }
   }
@@ -522,6 +591,16 @@ class EditorView(
       place.dy,
       isOnScrollbar: scrollbar.contains(place),
     );
+  }
+
+  PointerPlace getPointerPlaceAt(Offset place) {
+    if (mouse == null || scrollbar.contains(place)) {
+      return .elsewhere;
+    }
+    if (place.dx >= layoutInfo.contentLeft) {
+      return .onText;
+    }
+    return getTargetAt(place) is EmptyTarget ? .besideText : .elsewhere;
   }
 
   /// Where a place of the text is from the left, or null if it is not in view.

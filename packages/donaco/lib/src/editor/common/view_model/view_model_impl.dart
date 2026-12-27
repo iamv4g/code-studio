@@ -114,6 +114,7 @@ class ViewModel({
     _cursorConfig,
   );
 
+  @override
   late final viewLayout = ViewLayout(
     _configuration,
     lineCount,
@@ -800,6 +801,7 @@ class ViewModel({
       _toCompletelyVisible(viewLayout.getLinesViewportData());
 
   /// The lines that could be seen as a whole at another place.
+  @override
   Range getCompletelyVisibleViewRangeAtScrollTop(num scrollTop) =>
       _toCompletelyVisible(
         viewLayout.getLinesViewportDataAtScrollTop(scrollTop),
@@ -864,6 +866,7 @@ class ViewModel({
 
   /// The part of [viewRange] in which a cursor has the lines around it that the
   /// user wants to see, and none is below the sticky lines.
+  @override
   Range getViewRangeWithCursorPadding(Range viewRange) {
     final Range(:startLineNumber, :endLineNumber) = viewRange;
     final stickyScroll = _options.get(.stickyScroll);
@@ -959,6 +962,24 @@ class ViewModel({
     _decorations.getDecorationsViewportData(visibleRange),
     lineNumber - visibleRange.startLineNumber,
   );
+
+  /// The part of [getViewportViewLineRenderingData] that can change without an
+  /// event that names the line. It does not read the text.
+  ViewLineConditions getViewportLineConditions(
+    Range visibleRange,
+    int lineNumber,
+  ) {
+    final collection = _decorations.getDecorationsViewportData(visibleRange);
+    final index = lineNumber - visibleRange.startLineNumber;
+    return ViewLineConditions(
+      lineNumber: lineNumber,
+      inlineDecorations: collection.inlineDecorations[index],
+      textDirection: _getTextDirection(lineNumber, collection.decorations),
+      hasVariableFonts: collection.hasVariableFonts[index],
+      tabSize: model.options.tabSize,
+      mightContainRtl: model.mightContainRtl,
+    );
+  }
 
   /// What is drawn of a line that may be anywhere.
   ViewLineRenderingData getViewLineRenderingData(int lineNumber) =>
@@ -1341,6 +1362,7 @@ class ViewModel({
     scrollType: smooth ? .smooth : .immediate,
   );
 
+  @override
   void revealRange(
     String source,
     Range viewRange, {

@@ -1,5 +1,8 @@
 // Upstream: src/vs/editor/test/browser/controller/columnSelectionPaste.test.ts
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart';
+import 'package:donaco/src/editor/browser/core_commands.dart';
+import 'package:donaco/src/editor/browser/view/view_controller.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
 import 'package:test/test.dart';
 
@@ -651,4 +654,202 @@ void main() {
       ]);
     });
   });
+
+  group('clipboard metadata', () {
+    /// Selects a block of columns as the mouse does.
+    void selectColumn(TestCodeEditor editor, Position from, Position to) {
+      editor.selection = .fromPositions(from);
+      CoreNavigationCommands.columnSelect.execute(
+        editor,
+        ColumnSelectArguments(
+          position: to,
+          viewPosition: to,
+          mouseColumn: to.column,
+          continues: true,
+        ),
+      );
+    }
+
+    /// What is pasted after it was in a clipboard with the format of VS Code.
+    ClipboardContent copy(TestCodeEditor editor) {
+      final (:text, :metadata) = textToCopy(editor.viewModel)!;
+      return ClipboardContent(text: text, metadata: .parse(metadata.toJson()));
+    }
+
+    void expectRectangle({required bool isCut}) =>
+        withTestCodeEditor('<AA>\n<BB>\n<CC>', (editor) {
+          selectColumn(editor, const Position(1, 2), const Position(3, 4));
+          final ClipboardContent(:text, :metadata!) = copy(editor);
+          if (isCut) {
+            editor.viewModel.cut('keyboard');
+          }
+          expect(text, 'AA\nBB\nCC');
+          expect(metadata.isBlock, isTrue);
+          expect(metadata.multicursorText, ['AA', 'BB', 'CC']);
+          expect(metadata.isFromEmptySelection, isFalse);
+          expect(
+            editor.model.getLinesContent(),
+            isCut ? ['<>', '<>', '<>'] : ['<AA>', '<BB>', '<CC>'],
+          );
+        });
+
+    test(
+      'copy retains rectangular identity through clipboard serialization',
+      () {
+        expectRectangle(isCut: false);
+      },
+    );
+
+    test(
+      'cut retains rectangular identity through clipboard serialization',
+      () {
+        expectRectangle(isCut: true);
+      },
+    );
+
+    test('copies reversed rectangles in document order', () {
+      withTestCodeEditor('<AA>\n<BB>\n<CC>', (editor) {
+        selectColumn(editor, const Position(3, 4), const Position(1, 2));
+        final ClipboardContent(:text, :metadata!) = copy(editor);
+        expect(text, 'AA\nBB\nCC');
+        expect(metadata.isBlock, isTrue);
+      });
+    });
+
+    test(
+      'single-row column copies preserve the single-selection clipboard shape',
+      () {
+        withTestCodeEditor('<AA>', (editor) {
+          selectColumn(editor, const Position(1, 2), const Position(1, 4));
+          final ClipboardContent(:text, :metadata!) = copy(editor);
+          expect(text, 'AA');
+          expect(metadata.multicursorText, isNull);
+          expect(metadata.isBlock, isTrue);
+        });
+      },
+    );
+
+    test('aligned ordinary multi-selections are not rectangular copies', () {
+      withTestCodeEditor('<AA>\n<BB>\n<CC>', (editor) {
+        editor.selections = const [
+          Selection(1, 2, 1, 4),
+          Selection(2, 2, 2, 4),
+          Selection(3, 2, 3, 4),
+        ];
+        final ClipboardContent(:text, :metadata!) = copy(editor);
+        expect(text, 'AA\nBB\nCC');
+        expect(metadata.isBlock, isFalse);
+      });
+    });
+
+    for (final (os, eol) in <(OperatingSystem, String)>[
+      (.linux, '\n'),
+      (.windows, '\r\n'),
+    ]) {
+      test('zero-width column selections retain ordinary whole-line copying'
+          '${os == .windows ? ' (windows)' : ''}', () {
+        final previous = operatingSystem;
+        operatingSystem = os;
+        addTearDown(() => operatingSystem = previous);
+        withTestCodeEditor(
+          'AA\nBB\nCC',
+          options: EditorOptions(emptySelectionClipboard: true),
+          (editor) {
+            selectColumn(editor, const Position(1, 2), const Position(3, 2));
+            final metadata = copy(editor).metadata!;
+            expect(metadata.multicursorText, [
+              for (final line in ['AA', 'BB', 'CC']) '$line$eol',
+            ]);
+            expect(metadata.isBlock, isTrue);
+          },
+        );
+      });
+    }
+
+    test('changing the selection clears rectangular identity', () {
+      withTestCodeEditor('<AA>\n<BB>\n<CC>', (editor) {
+        selectColumn(editor, const Position(1, 2), const Position(3, 4));
+        editor.selection = const Selection(1, 2, 3, 4);
+        expect(copy(editor).metadata!.isBlock, isFalse);
+      });
+    });
+
+    test('in-memory clipboard fallback retains rectangular identity only for matching text', () async {
+      var system = '';
+      final clipboard = PlainTextClipboard(
+        read: () async => system,
+        write: (text) async => system = text,
+      );
+      late final ({String text, ClipboardMetadata metadata}) copied;
+      withTestCodeEditor('<AA>\n<BB>\n<CC>', (editor) {
+        selectColumn(editor, const Position(1, 2), const Position(3, 4));
+        copied = textToCopy(editor.viewModel)!;
+      });
+      await clipboard.write(copied.text, copied.metadata);
+      expect((await clipboard.read()).metadata?.isBlock, isTrue);
+      system = 'external text';
+      expect((await clipboard.read()).metadata, isNull);
+      // It is gone for good.
+      system = copied.text;
+      expect((await clipboard.read()).metadata, isNull);
+    });
+
+    test(
+      'pastes a copied rectangle into another editor using serialized metadata',
+      () {
+        late final ClipboardContent content;
+        withTestCodeEditor('<AA>\n<BB>\n<CC>', (editor) {
+          selectColumn(editor, const Position(1, 2), const Position(3, 4));
+          content = copy(editor);
+        });
+        _withEditor(['left--right', 'left--right', 'left--right'], (editor) {
+          editor.position = const Position(1, 5);
+          pasteContent(content, editor.viewModel, _Delegate(editor));
+          expect(editor.model.getLinesContent(), [
+            'leftAA--right',
+            'leftBB--right',
+            'leftCC--right',
+          ]);
+        });
+      },
+    );
+
+    test('older clipboard metadata without a block flag uses normal paste', () {
+      _withEditor(['left--right'], (editor) {
+        editor.position = const Position(1, 5);
+        pasteContent(
+          ClipboardContent(
+            text: _kBlock,
+            metadata: .parse(
+              '{"version": 1, "isFromEmptySelection": false, '
+              '"multicursorText": ["A", "BC", "D"], "mode": null}',
+            ),
+          ),
+          editor.viewModel,
+          _Delegate(editor),
+        );
+        expect(editor.model.getLinesContent(), ['leftA', 'BC', 'D--right']);
+      });
+    });
+  });
+}
+
+class _Delegate(final TestCodeEditor _editor) implements ICommandDelegate {
+  @override
+  void paste(
+    String text, {
+    required bool pasteOnNewLine,
+    List<String>? multicursorText,
+    String? mode,
+    bool isBlock = false,
+  }) => _editor.viewModel.paste(
+    text,
+    pasteOnNewLine: pasteOnNewLine,
+    multicursorText: multicursorText,
+    isBlock: isBlock,
+    source: 'keyboard',
+  );
+
+  @override
+  Never noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }

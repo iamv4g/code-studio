@@ -87,9 +87,9 @@ src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.CursorMoveCommandOp
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.EndCommandOptions	omitted		One switch, which is the argument of MoveToEndCommand.
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.MoveCommandOptions	value	MoveToArguments	The way to scroll is a bool: the commands only ask whether it is None.
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.SetSelectionCommandOptions	omitted		Only the selection, which is the argument of SetSelectionCommand.
-src/vs/editor/browser/coreCommands.ts	EditorScroll_.ParsedArguments	omitted		Belongs to editorScroll, which needs the view.
-src/vs/editor/browser/coreCommands.ts	EditorScroll_.RawArguments	omitted		Belongs to editorScroll, which needs the view.
-src/vs/editor/browser/coreCommands.ts	RevealLine_.RawArguments	omitted		Belongs to revealLine, which needs the view.
+src/vs/editor/browser/coreCommands.ts	EditorScroll_.ParsedArguments	omitted		The sealed class EditorScrollArguments takes its place, so that no unit can have a direction that does not go with it.
+src/vs/editor/browser/coreCommands.ts	EditorScroll_.RawArguments	omitted		What EditorScrollCommand.parseArguments reads.
+src/vs/editor/browser/coreCommands.ts	RevealLine_.RawArguments	value	RevealLineArguments	A record.
 src/vs/editor/browser/editorExtensions.ts	EditorControllerCommand	omitted		Belongs to the contributions of an editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	ICommandImplementationRegistration	omitted		Belongs to MultiCommand: the view decides who gets undo, redo and select all.
 src/vs/editor/browser/editorExtensions.ts	ICommandKeybindingsOptions	value	KeyBinding	Data that names the command, in a list of its own. The view reads it with findKeyBinding.
@@ -593,5 +593,16 @@ src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementCr
 src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementChangeOptions	merged	EditorScrollbarOptions	Upstream has it because these elements also serve lists and widgets. Here the parts of the view read the options of the editor.
 src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementResolvedOptions	merged	EditorScrollbarOptions	Upstream has it because these elements also serve lists and widgets. Here the parts of the view read the options of the editor.
 src/vs/base/browser/keyboardEvent.ts	IKeyboardEvent	omitted		The event of a page. The view gets the KeyEvent of Flutter, and meaningOf says what it is for the editor.
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	ClipboardDataToCopy	value	ClipboardMetadata	A record of the text and a ClipboardMetadata. html is for the text with its colors, and sourceRanges for contrib/dropOrPasteInto, its only reader.
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	ClipboardStoredMetadata	merged	ClipboardMetadata	Without id, which upstream only writes into its log. The version is a constant.
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IClipboardCopyEvent	omitted		For the events before copy and cut, with the first contribution that uses them.
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IClipboardPasteEvent	omitted		For the event before paste, with the first contribution that uses it.
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IReadableClipboardData	value	ClipboardContent	Read at once and not by format. An application makes one from its clipboard.
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IWritableClipboardData	omitted		IEditorClipboard.write gets the text and its ClipboardMetadata.
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	InMemoryClipboardMetadata	omitted		A record in PlainTextClipboard.
 src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts	ITextUpdateEvent	omitted		What the EditContext of a page tells of a change. Flutter has TextEditingDelta for it.
 src/vs/editor/browser/controller/editContext/native/nativeEditContextUtils.ts	ITypeData	omitted		The parameters of ViewModel.compositionType.
+src/vs/editor/common/services/languagesAssociations.ts	ILanguageAssociation	value	LanguageAssociation	
+src/vs/editor/common/services/languagesAssociations.ts	ILanguageAssociationItem	omitted		LanguageAssociations keeps names, endings, patterns and first lines apart, each with its LanguageAssociation, so that none needs marks of its own
+src/vs/editor/common/services/languagesAssociations.ts	IdAndMime	omitted		The result is the LanguageAssociation that was found, or null
+src/vs/editor/common/services/languagesRegistry.ts	IResolvedLanguage	omitted		The private class _Language of languages_registry.dart, which merges the definitions itself

@@ -8,7 +8,15 @@ import 'package:flutter/widgets.dart' show ClampingScrollSimulation;
 
 /// Chromium counts so many pixels of macOS as a notch of the wheel, also for a
 /// trackpad.
-const kPixelsPerNotch = 40.0;
+const _kPixelsPerNotch = 40.0;
+
+/// How many pixels Flutter tells of two fingers on a trackpad for a notch of the
+/// wheel.
+double get pixelsPerTrackpadNotch => switch (defaultTargetPlatform) {
+  .linux => 53,
+  .windows => 120,
+  _ => _kPixelsPerNotch,
+};
 
 /// Below this speed, in pixels per second, a movement does not go on.
 const _kMinimumSpeed = 50.0;
@@ -53,26 +61,29 @@ class WheelScroller(
         _options.get(.scrollbar);
     return handleMouseWheel &&
         (alwaysConsumeMouseWheel ||
-            _targetOf(pixels, turnsSideways: turnsSideways, isFast: isFast) !=
+            _targetOf(
+                  _notchesOf(pixels),
+                  turnsSideways: turnsSideways,
+                  isFast: isFast,
+                ) !=
                 null);
   }
+
+  /// Whether two fingers have not moved enough yet to scroll anything.
+  bool isTooLittle(Offset pixels) => _notchesOf(pixels) == Offset.zero;
 
   /// A turn of the wheel by so many [pixels] of the system, of which a notch has
   /// [pixelsPerNotch].
   void turnWheel(
     Offset pixels, {
-    double pixelsPerNotch = kPixelsPerNotch,
+    double pixelsPerNotch = _kPixelsPerNotch,
     bool turnsSideways = false,
     bool isFast = false,
   }) {
     stop();
     final notches = pixels / pixelsPerNotch;
     _classifier.accept(notches.dx, notches.dy);
-    if (_targetOf(
-          pixels * (kPixelsPerNotch / pixelsPerNotch),
-          turnsSideways: turnsSideways,
-          isFast: isFast,
-        )
+    if (_targetOf(notches, turnsSideways: turnsSideways, isFast: isFast)
         case (:final scrollLeft, :final scrollTop)?) {
       if (_classifier.isPhysicalMouseWheel) {
         // In steps, if the user has them switched on.
@@ -97,15 +108,27 @@ class WheelScroller(
   }) {
     stop();
     _rest = .zero;
-    _moveBy(pixels, turnsSideways: turnsSideways, isFast: isFast);
+    _moveBy(_notchesOf(pixels), turnsSideways: turnsSideways, isFast: isFast);
+  }
+
+  static Offset _notchesOf(Offset pixels) {
+    final notches = pixels / pixelsPerTrackpadNotch;
+    if (defaultTargetPlatform != .linux) {
+      return notches;
+    }
+    // Chromium tells a page of whole 120ths of a notch, and cuts off the rest.
+    // The pixels of Flutter are differences, which can be a little too small.
+    double cut(double value) =>
+        (value * 120 + value.sign * 1e-6).truncateToDouble() / 120;
+    return Offset(cut(notches.dx), cut(notches.dy));
   }
 
   void _moveBy(
-    Offset pixels, {
+    Offset notches, {
     required bool turnsSideways,
     required bool isFast,
   }) {
-    if (_targetOf(pixels, turnsSideways: turnsSideways, isFast: isFast)
+    if (_targetOf(notches, turnsSideways: turnsSideways, isFast: isFast)
         case (:final scrollLeft, :final scrollTop)?) {
       _scrollable.setScrollPositionNow(
         scrollLeft: scrollLeft,
@@ -135,8 +158,11 @@ class WheelScroller(
       // The numbers with which Flutter scrolls on macOS.
       FrictionSimulation(0.135, 0, speed, constantDeceleration: 1400),
       direction: pixelsPerSecond / speed,
-      move: (pixels) =>
-          _moveBy(pixels, turnsSideways: turnsSideways, isFast: isFast),
+      move: (pixels) => _moveBy(
+        pixels / pixelsPerTrackpadNotch,
+        turnsSideways: turnsSideways,
+        isFast: isFast,
+      ),
     );
   }
 
@@ -244,12 +270,12 @@ class WheelScroller(
   }
 
   ({double? scrollLeft, double? scrollTop})? _targetOf(
-    Offset pixels, {
+    Offset notches, {
     required bool turnsSideways,
     required bool isFast,
   }) => computeWheelScroll(
-    pixels.dx / kPixelsPerNotch,
-    pixels.dy / kPixelsPerNotch,
+    notches.dx,
+    notches.dy,
     state: _scrollable.futureState,
     options: _options,
     turnsSideways: turnsSideways,

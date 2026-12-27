@@ -53,6 +53,7 @@ import 'package:code_studio_tools/caught.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/mutants.dart';
 import 'package:code_studio_tools/process_tree.dart';
+import 'package:code_studio_tools/repository.dart';
 import 'package:code_studio_tools/test_report.dart';
 
 enum _Outcome { tests, parity, timeout, invalid, survived }
@@ -82,9 +83,6 @@ const _minimumLimit = Duration(seconds: 20);
 /// limit it takes more than a gigabyte each second, until the machine has none
 /// left. The unchanged files need about 400.
 const _heapLimit = 1024;
-
-/// Where the files are whose faults are tried.
-const _packages = ['packages/donaco/', _flutterPackage];
 
 /// Its tests need the engine of Flutter.
 const _flutterPackage = 'packages/fonaco/';
@@ -139,20 +137,11 @@ Future<void> main(List<String> allArguments) async {
     [for (final mutant in mutants) '${lineOf(unit, mutant)}\n'].join(),
     mode: .append,
   );
-  final ported = oncePerFile([
-    for (final unit in parseUnits(
-      File('port/ledger/units.tsv').readAsStringSync(),
-    ))
-      if (_packages.any(unit.dart.startsWith)) unit,
-  ]);
-  final units = [
-    ...ported,
-    for (final package in _packages)
-      ...ownUnits(ported, [
-        for (final entity in Directory(package).listSync(recursive: true))
-          if (entity is File) entity.path,
-      ], package: package),
-  ];
+  final units = unitsOfFiles(
+    parseUnits(File('port/ledger/units.tsv').readAsStringSync()),
+    [for (final file in dartFiles('packages')) file.path],
+    parseOtherTests(File('port/ledger/other_tests.tsv').readAsStringSync()),
+  );
   final selected = switch (arguments) {
     _ when change != null => units.where(change.concerns).toList(),
     [] => units,

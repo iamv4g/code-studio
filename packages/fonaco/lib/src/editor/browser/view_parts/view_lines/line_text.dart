@@ -16,6 +16,10 @@ class const PartStyle({
   final bool isBold = false,
   final bool isItalic = false,
   final bool isUnderlined = false,
+
+  /// If it is not the one of the characters.
+  final Color? underlineColor,
+  final bool isUnderlineThick = false,
   final bool isStruckThrough = false,
 
   /// The color of a line around the button behind a line that is too long. Only
@@ -36,6 +40,8 @@ class const PartStyle({
     isBold: isBold || other.isBold,
     isItalic: isItalic || other.isItalic,
     isUnderlined: isUnderlined || other.isUnderlined,
+    underlineColor: other.underlineColor ?? underlineColor,
+    isUnderlineThick: isUnderlineThick || other.isUnderlineThick,
     isStruckThrough: isStruckThrough || other.isStruckThrough,
     emptyWidth: math.max(emptyWidth, other.emptyWidth),
   );
@@ -60,6 +66,8 @@ class const PartStyle({
       isBold == other.isBold &&
       isItalic == other.isItalic &&
       isUnderlined == other.isUnderlined &&
+      underlineColor == other.underlineColor &&
+      isUnderlineThick == other.isUnderlineThick &&
       isStruckThrough == other.isStruckThrough &&
       emptyWidth == other.emptyWidth &&
       isImportant == other.isImportant;
@@ -72,6 +80,8 @@ class const PartStyle({
     isBold,
     isItalic,
     isUnderlined,
+    underlineColor,
+    isUnderlineThick,
     isStruckThrough,
     emptyWidth,
     isImportant,
@@ -194,6 +204,8 @@ class LineTypesetter({
                 if (style.isStruckThrough) .lineThrough,
               ])
             : null,
+        decorationColor: style.underlineColor,
+        decorationThickness: style.isUnderlineThick ? 2 : null,
         hasLetterSpacing: !isMark,
         hasTabularDigits: hasTabularDigits,
       );
@@ -916,7 +928,10 @@ class _Pieces._(
 ) {
   /// What ends a line for the engine, although it does not in the editor. It gets
   /// the look of another character that is not shown.
-  static final RegExp _lineBreak = RegExp('[\u000B\u000C]');
+  static const _verticalTab = '\u000B', _formFeed = '\u000C';
+
+  static String _withoutLineBreaks(String text) =>
+      text.replaceAll(_verticalTab, '\u0001').replaceAll(_formFeed, '\u0001');
 
   factory of(
     LineTypesetter typesetter,
@@ -924,6 +939,10 @@ class _Pieces._(
     RenderedLine line,
   ) {
     final parts = line.parts;
+    // Asked once, as a long line has thousands of parts.
+    final hasLineBreaks =
+        input.lineContent.contains(_verticalTab) ||
+        input.lineContent.contains(_formFeed);
     final result = _Pieces._([], Uint32List(parts.length + 1), {});
     final builder = _PieceBuilder(
       result.pieces,
@@ -949,7 +968,7 @@ class _Pieces._(
       } else if (text.isEmpty) {
         builder.addGap(_Gap(style.emptyWidth));
       } else {
-        builder.add(text.replaceAll(_lineBreak, '\u0001'), style);
+        builder.add(hasLineBreaks ? _withoutLineBreaks(text) : text, style);
       }
       if (containsRtl) {
         builder.add('\u2069', style);

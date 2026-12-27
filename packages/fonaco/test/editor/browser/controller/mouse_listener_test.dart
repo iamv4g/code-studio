@@ -866,6 +866,210 @@ void main() {
     );
   });
 
+  group('The pointer', () {
+    late TestGesture mouse;
+
+    /// Two lines, with nothing below them.
+    Future<void> showTwo(WidgetTester tester, [MouseStyle? style]) async {
+      await show(tester, 'one\ntwo', options: EditorOptions(mouseStyle: style));
+      mouse = await tester.createGesture(kind: .mouse, pointer: 1);
+      await mouse.addPointer(location: Offset.zero);
+    }
+
+    MouseCursor? cursor() =>
+        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+
+    Future<MouseCursor?> cursorAt(WidgetTester tester, Offset place) async {
+      await mouse.moveTo(corner(tester) + place);
+      await tester.pump();
+      return cursor();
+    }
+
+    testWidgets('is that of text where a click in the margin goes into it', (
+      tester,
+    ) async {
+      await showTwo(tester);
+      final EditorLayoutInfo(:decorationsLeft, :contentLeft) =
+          editor.view.layoutInfo;
+      expect(decorationsLeft, lessThan(contentLeft - 2));
+      for (final (place, expected) in [
+        (Offset(contentLeft - 1, 30), SystemMouseCursors.text),
+        (Offset(decorationsLeft + 1, 30), SystemMouseCursors.text),
+        // On the numbers of the lines
+        (Offset(decorationsLeft - 1, 30), SystemMouseCursors.basic),
+        // Below the last line
+        (Offset(contentLeft - 1, 100), SystemMouseCursors.basic),
+        (Offset(contentLeft + 1, 100), SystemMouseCursors.text),
+      ]) {
+        expect(await cursorAt(tester, place), expected, reason: '$place');
+      }
+      await mouse.moveTo(corner(tester) + Offset(contentLeft - 1, 30));
+      await mouse.down(corner(tester) + Offset(contentLeft - 1, 30));
+      await mouse.up();
+      expect(selection(), Selection.fromPositions(const Position(2, 1)));
+    });
+
+    testWidgets('is what the option says, but only on the text', (
+      tester,
+    ) async {
+      for (final (style, expected) in [
+        (MouseStyle.arrow, SystemMouseCursors.basic),
+        (MouseStyle.copy, SystemMouseCursors.copy),
+      ]) {
+        await showTwo(tester, style);
+        final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+        expect(await cursorAt(tester, Offset(contentLeft + 5, 30)), expected);
+        expect(
+          await cursorAt(tester, Offset(contentLeft - 1, 30)),
+          SystemMouseCursors.basic,
+        );
+        expect(
+          await cursorAt(tester, const Offset(395, 30)),
+          SystemMouseCursors.basic,
+        );
+        await mouse.removePointer();
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('is that of the place where the button is let go', (
+      tester,
+    ) async {
+      await showTwo(tester);
+      final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+      final text = corner(tester) + Offset(contentLeft + 5, 30);
+      final numbers = corner(tester) + const Offset(1, 30);
+      await mouse.moveTo(text);
+      await mouse.down(text);
+      await mouse.moveTo(numbers);
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.text);
+      await mouse.up();
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.basic);
+    });
+
+    testWidgets('is that of the place where a scrollbar is let go', (
+      tester,
+    ) async {
+      await showLong(tester);
+      editor.configuration.updateOptions(
+        EditorOptions(
+          scrollbar: const EditorScrollbarOptions(vertical: .visible),
+        ),
+      );
+      await tester.pump();
+      mouse = await tester.createGesture(kind: .mouse, pointer: 1);
+      await mouse.addPointer(location: Offset.zero);
+      expect(
+        await cursorAt(tester, const Offset(395, 5)),
+        SystemMouseCursors.basic,
+      );
+      await mouse.down(corner(tester) + const Offset(395, 5));
+      expect(
+        await cursorAt(tester, const Offset(200, 5)),
+        SystemMouseCursors.basic,
+      );
+      await mouse.up();
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.text);
+    });
+
+    testWidgets('asks nothing of an editor that ends with the button', (
+      tester,
+    ) async {
+      final other = TestEditor('one\ntwo');
+      await showView(tester, other);
+      final EditorLayoutInfo(:contentLeft) = other.view.layoutInfo;
+      other.view.mouse!.events.onUp.listen((_) => other.dispose());
+      final mouse = await tester.startGesture(
+        corner(tester) + Offset(contentLeft + 5, 30),
+        kind: .mouse,
+      );
+      await mouse.moveTo(corner(tester) + Offset(contentLeft - 1, 30));
+      await mouse.up();
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is not that of text when a view without a mouse comes', (
+      tester,
+    ) async {
+      await showTwo(tester);
+      final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+      await mouse.moveTo(corner(tester) + Offset(contentLeft + 5, 30));
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.text);
+      final other = TestEditor('one', hasEditor: false);
+      addTearDown(other.dispose);
+      await showView(tester, other);
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.basic);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('needs no frame between the text and the margin beside it', (
+      tester,
+    ) async {
+      await showLong(tester);
+      mouse = await tester.createGesture(kind: .mouse, pointer: 1);
+      await mouse.addPointer(location: Offset.zero);
+      final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+      await mouse.moveTo(corner(tester) + Offset(contentLeft + 5, 30));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(corner(tester) + Offset(contentLeft - 1, 30));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(cursor(), SystemMouseCursors.text);
+    });
+
+    testWidgets('is that of what is around the editor only beside the text', (
+      tester,
+    ) async {
+      await showTwo(tester, .arrow);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: EditorViewport(
+              view: editor.view,
+              configuration: editor.configuration,
+            ),
+          ),
+        ),
+      );
+      final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+      expect(
+        await cursorAt(tester, Offset(contentLeft + 5, 30)),
+        SystemMouseCursors.basic,
+      );
+      expect(
+        await cursorAt(tester, Offset(contentLeft - 1, 30)),
+        SystemMouseCursors.click,
+      );
+    });
+
+    testWidgets('changes with the option under a mouse that rests', (
+      tester,
+    ) async {
+      await showTwo(tester);
+      final EditorLayoutInfo(:contentLeft) = editor.view.layoutInfo;
+      expect(
+        await cursorAt(tester, Offset(contentLeft + 5, 30)),
+        SystemMouseCursors.text,
+      );
+      for (final (style, expected) in [
+        (MouseStyle.copy, SystemMouseCursors.copy),
+        (MouseStyle.arrow, SystemMouseCursors.basic),
+        (MouseStyle.text, SystemMouseCursors.text),
+      ]) {
+        editor.configuration.updateOptions(EditorOptions(mouseStyle: style));
+        await tester.pump();
+        expect(cursor(), expected);
+      }
+    });
+  });
+
   testWidgets('needs no frame for a mouse that only moves', (tester) async {
     await showLong(tester);
     final mouse = await tester.createGesture(kind: .mouse, pointer: 1);

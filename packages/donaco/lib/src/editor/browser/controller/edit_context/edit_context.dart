@@ -4,7 +4,11 @@ import '../../../../base/common/platform.dart';
 import '../../../../base/common/strings.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
+import '../../../common/core/ranges/offset_range.dart';
 import '../../../common/core/selection.dart';
+import '../../../common/editor_common.dart';
+import '../../../common/model.dart';
+import '../../../common/model/text_model.dart' show ModelDecorationOptions;
 import '../../../common/view_model/view_model_impl.dart';
 import '../../view/view_controller.dart';
 
@@ -22,7 +26,13 @@ class const TextInputChange({
   required final String text,
   required final int selectionStart,
   required final int selectionEnd,
+
+  /// What an input method composes in the new text, or null.
+  final OffsetRange? composing,
 }) {
+  /// The text after the change.
+  String get newText => oldText.replaceRange(start, end, text);
+
   /// The same new text and selection from another change.
   TextInputChange _of(int start, int end, String text) => TextInputChange(
     oldText: oldText,
@@ -31,6 +41,7 @@ class const TextInputChange({
     text: text,
     selectionStart: selectionStart,
     selectionEnd: selectionEnd,
+    composing: composing,
   );
 
   /// Whether only the selection has changed.
@@ -76,7 +87,35 @@ class const _Piece(
 
   /// Whether the middle of the selection is left out.
   required final bool isShortened,
-});
+
+  /// What an input method composes in it. Empty when it has just begun, or when
+  /// all of it is deleted again.
+  final OffsetRange? composing,
+
+  /// Where the cursor of the editor is, if the input method has it elsewhere, or
+  /// has selected a part of what it composes: that is not shown as a selection.
+  final int? cursor,
+}) {
+  int get selectionStart => cursor ?? state.selectionStart;
+  int get selectionEnd => cursor ?? state.selectionEnd;
+
+  bool get _hasComposition => !(composing?.isEmpty ?? true);
+}
+
+/// The class of a text that an input method composes.
+const kCompositionClassName = 'edit-context-composition-secondary';
+
+/// The class of the part of it that is chosen now.
+const kChosenCompositionClassName = 'edit-context-composition-primary';
+
+final _compositionDecoration = ModelDecorationOptions(
+  description: 'textFormatDecoration',
+  inlineClassName: kCompositionClassName,
+);
+final _chosenDecoration = ModelDecorationOptions(
+  description: 'textFormatDecoration',
+  inlineClassName: kChosenCompositionClassName,
+);
 
 /// Tells the system the text around the cursor, and turns what the system does to
 /// it into typing. It has no connection to the system itself.
@@ -89,6 +128,13 @@ class EditContext(
 
   /// The time in milliseconds, from any start.
   final int Function() _now = _elapsedMilliseconds,
+
+  /// Ends what the input method composes, which would go on otherwise. That takes
+  /// a new connection to the system, for which [update] is called then.
+  required final void Function() _stopInputMethod,
+
+  /// Calls something when the system has told all that one key has done.
+  required final void Function(void Function() callback) _runLater,
 }) {
   /// What the system has now, or null if that is not known.
   _Piece? _piece;
@@ -98,15 +144,48 @@ class EditContext(
   /// has none before that any more.
   final List<_SentState> _states = [];
 
+  /// Whether an input method composes a text.
+  bool get isComposing => _isComposing;
+  bool _isComposing = false;
+
+  /// What is composed, in the model, and the part of it that is chosen. Nothing
+  /// while it is empty.
+  List<String> _composition = const [];
+
+  /// Where a text will be composed while there is none.
+  Selection? _emptyComposition;
+
+  /// Whether the system may not have told all that a key has done. A letter in
+  /// Korean ends the composition of one syllable and begins that of the next one.
+  /// A new state in between would end that too.
+  bool _isWaiting = false;
+
   /// Called when nothing is left of what the system knew: it has a new connection
   /// or none.
   void reset() {
+    _isWaiting = false;
+    _endComposition();
     _piece = null;
     _states.clear();
   }
 
   /// Gives the system the text and the selection, unless it has them already.
+  ///
+  /// An input method keeps what it has while it composes, also when a program
+  /// changes the text around it: its changes count from the cursor. When the cursor
+  /// goes away or the composed text is another one, that is the end of it.
   void update() {
+    if (_isComposing) {
+      if (_isCompositionInPlace) {
+        return;
+      }
+      reset();
+      _stopInputMethod();
+      return;
+    }
+    if (_isWaiting) {
+      return;
+    }
     final piece = _cutPiece();
     if (piece.state != _piece?.state) {
       _remember(piece.state);
@@ -118,42 +197,99 @@ class EditContext(
   /// Does what the system did. Afterwards the system has what became of it, which
   /// can be something else: a second bracket, or nothing in a read-only editor.
   void apply(TextInputChange change) {
-    final piece = _piece;
-    if (_isHomeOrEnd(change)) {
-      _piece = null;
-      update();
-      return;
+    if (change.composing != null) {
+      _startComposition();
     }
-    final deletion = _findDeletion(change);
-    // A single character can also be typed late where the cursor was before.
-    final typed = deletion != null && _isLong(change.text)
-        ? null
-        : _findTyped(change);
-    final corrected = typed == null ? deletion ?? change : change;
-    if (piece != null &&
-        change.oldText == piece.state.text &&
+    final piece = _piece;
+    final isPresent = piece != null && change.oldText == piece.state.text;
+    final TextInputChange corrected;
+    ({TextInputState state, TextInputChange change})? typed;
+    if (piece?._hasComposition ?? false) {
+      // What is composed takes the place of what was composed before, and not that
+      // of the selection.
+      corrected = isPresent
+          ? _typeAgain(piece, _correctComposition(piece, change))
+          : change;
+    } else if (change.composing != null) {
+      corrected = isPresent
+          ? _typeAgain(piece, _correctBegin(piece, change))
+          : change;
+      typed = _findTyped(corrected);
+    } else {
+      final isHomeOrEnd = _isHomeOrEnd(change);
+      final deletion = isHomeOrEnd ? null : _findDeletion(change);
+      // A single character can also be typed late where the cursor was before.
+      typed = isHomeOrEnd || deletion != null && _isLong(change.text)
+          ? null
+          : _findTyped(change);
+      if (isHomeOrEnd ||
+          // The engine for Linux tells of the cursor as it has it when a
+          // composition ends. That is no wish of the user.
+          operatingSystem == .linux &&
+              change.isMove &&
+              deletion == null &&
+              // A text that is typed over the same text also ends so.
+              !(isPresent && change._endsAt(piece.selectionEnd))) {
+        _piece = null;
+        // What follows with the same key counts from there.
+        _remember((
+          text: change.oldText,
+          selectionStart: change.selectionStart,
+          selectionEnd: change.selectionEnd,
+        ));
+        _endComposition();
+        update();
+        return;
+      }
+      corrected = typed == null ? deletion ?? change : change;
+    }
+    final meant = typed?.change ?? corrected;
+    final isFullStop = _isFullStop(change);
+    if (isPresent &&
         (typed == null || typed.state == piece.state) &&
         // Of a long selection the system only has the ends: what another change would
         // leave of it is not known here.
-        (!piece.isShortened || typed != null)) {
-      final meant = typed?.change ?? corrected;
-      final TextInputChange(:oldText, :start, :end, :text) = meant;
+        (!piece.isShortened ||
+            typed != null ||
+            // An input method begins so, or with a text in the place of all of it.
+            meant.isMove ||
+            meant.composing != null &&
+                meant.start <= piece.selectionStart &&
+                piece.selectionEnd <= meant.end)) {
+      final TextInputChange(:start, :end, :text, :composing) = meant;
       final state = (
-        text: oldText.replaceRange(start, end, text),
+        text: meant.newText,
         selectionStart: meant.selectionStart,
         selectionEnd: meant.selectionEnd,
       );
       _states.clear();
       _remember(state);
-      _piece = _Piece(
+      final after = _piece = _Piece(
         state,
         startLineNumber: piece.startLineNumber,
         startColumn: piece.startColumn,
         endLineNumber: piece.endLineNumber,
         hiddenLength: piece.hiddenLength,
-        isShortened: piece.isShortened,
+        isShortened: piece.isShortened && meant.isMove,
+        composing: composing,
+        // While nothing is composed yet, a selection is the one of the editor. A
+        // text that takes its place has the cursor behind it.
+        cursor:
+            composing != null &&
+                !composing.isEmpty &&
+                (meant.selectionStart != meant.selectionEnd ||
+                    piece.selectionStart != piece.selectionEnd)
+            ? start + text.length
+            : null,
       );
-      _type(piece.state, meant);
+      _type(piece, isFullStop ? meant._of(end, end, ' ') : meant);
+      if (meant.isMove && piece._hasComposition) {
+        // The input method typed it again, and that is not told.
+        _viewModel.revealAllCursors(kKeyboardSource, horizontally: true);
+      }
+      if (composing != null) {
+        _markComposition(after, composing);
+      }
     } else {
       // The text or the cursor has changed since. What was typed is typed where
       // the cursor is now, but no other place is hit.
@@ -169,15 +305,174 @@ class EditContext(
       ));
       if (typed != null) {
         _delegate.type(typed.change.text);
-      } else if (change.oldText != piece?.state.text &&
+      } else if (isFullStop) {
+        _delegate.type(' ');
+      } else if (!isPresent &&
           corrected.start == corrected.end &&
           corrected.text.isNotEmpty) {
         // The state was one that it had long ago.
         _delegate.type(corrected.text);
       }
     }
+    if (change.composing == null && _isComposing) {
+      _endComposition();
+      _waitForMore();
+    }
     update();
   }
+
+  void _waitForMore() {
+    _isWaiting = true;
+    _runLater(() {
+      if (_isWaiting && !_viewModel.isDisposed) {
+        _isWaiting = false;
+        update();
+      }
+    });
+  }
+
+  // ---- Composition
+
+  void _startComposition() {
+    if (!_isComposing) {
+      _isComposing = true;
+      _delegate.startComposition();
+      _viewModel.onCompositionStart();
+    }
+  }
+
+  void _endComposition() {
+    if (_isComposing) {
+      _isComposing = false;
+      if (!_viewModel.model.isDisposed) {
+        _viewModel.model.deltaDecorations(_composition, const []);
+      }
+      _composition = const [];
+      if (!_viewModel.isDisposed) {
+        _delegate.endComposition();
+        _viewModel.onCompositionEnd();
+      }
+    }
+  }
+
+  /// Marks in the model what is composed in [piece], which the editor has just
+  /// typed.
+  void _markComposition(_Piece piece, OffsetRange composing) {
+    _emptyComposition = composing.isEmpty ? _viewModel.selection : null;
+    final Position(:lineNumber, :column) = _viewModel.selection.position;
+    ModelDeltaDecoration mark(
+      int start,
+      int end,
+      ModelDecorationOptions options,
+    ) => ModelDeltaDecoration(
+      range: Range(
+        lineNumber,
+        column + start - piece.selectionEnd,
+        lineNumber,
+        column + end - piece.selectionEnd,
+      ),
+      options: options,
+    );
+    final (text: _, :selectionStart, :selectionEnd) = piece.state;
+    _composition = _viewModel.model.deltaDecorations(_composition, [
+      if (!composing.isEmpty)
+        mark(composing.start, composing.endExclusive, _compositionDecoration),
+      if (!composing.isEmpty && selectionStart != selectionEnd)
+        mark(selectionStart, selectionEnd, _chosenDecoration),
+    ]);
+  }
+
+  /// Where the composed text is in the model, or null if there is none.
+  Range? get compositionRange => switch (_composition) {
+    [final id, ...] => _viewModel.model.getDecorationRange(id),
+    [] => null,
+  };
+
+  /// Whether the composed text is still there and the cursor is in it.
+  bool get _isCompositionInPlace {
+    final model = _viewModel.model;
+    if ((_piece, _composition) case (
+      final _Piece piece && _Piece(composing: final composing?),
+      [final id, ...],
+    )) {
+      final range = model.getDecorationRange(id);
+      final Selection(:isEmpty, :position) = _viewModel.selection;
+      return range != null &&
+          isEmpty &&
+          position.lineNumber == range.startLineNumber &&
+          position.column - range.startColumn ==
+              piece.selectionEnd - composing.start &&
+          model.getValueInRange(range) == composing.substring(piece.state.text);
+    }
+    return _piece?.composing != null &&
+        _emptyComposition == _viewModel.selection;
+  }
+
+  /// [change], with which an input method begins in [piece], as the system has made
+  /// it: on Windows and Linux the text takes the place of the selection, and that
+  /// is not told.
+  static TextInputChange _correctBegin(_Piece piece, TextInputChange change) {
+    final (text: _, :selectionStart, :selectionEnd) = piece.state;
+    final TextInputChange(:start, :end, :text) = change;
+    return start == end && start == selectionStart && text.isNotEmpty
+        ? change._of(start, selectionEnd, text)
+        : change;
+  }
+
+  /// [change] to a composed text as the system has made it to [piece].
+  static TextInputChange _correctComposition(
+    _Piece piece,
+    TextInputChange change,
+  ) {
+    final _Piece(:state, composing: composing!) = piece;
+    final (text: oldText, :selectionStart, :selectionEnd) = state;
+    final TextInputChange(:start, :end) = change;
+    // All of the composed text is new each time. When a part of it is selected, the
+    // engine for macOS names only that part.
+    final newComposing = change.composing;
+    if (operatingSystem == .macintosh &&
+        newComposing != null &&
+        selectionStart < selectionEnd &&
+        selectionStart + newComposing.length <= change.newText.length) {
+      return change._of(
+        composing.start,
+        composing.endExclusive,
+        change.newText.substring(
+          selectionStart,
+          selectionStart + newComposing.length,
+        ),
+      );
+    }
+    return change.isMove || !composing.containsRange(OffsetRange(start, end))
+        ? change
+        : change._of(
+            composing.start,
+            composing.endExclusive,
+            change.newText.substring(
+              composing.start,
+              change.newText.length - (oldText.length - composing.endExclusive),
+            ),
+          );
+  }
+
+  /// [change] with the text that is composed if it names none, because it is the
+  /// same as before, and the cursor of the editor has to go behind it: when a part
+  /// of it is chosen, or when it takes the place of a selection.
+  static TextInputChange _typeAgain(_Piece piece, TextInputChange change) {
+    final TextInputChange(:oldText, :composing) = change;
+    return change.isMove &&
+            composing != null &&
+            (change.selectionStart != change.selectionEnd ||
+                piece.selectionStart != piece.selectionEnd)
+        ? change._of(
+            composing.start,
+            composing.endExclusive,
+            composing.substring(oldText),
+          )
+        : change;
+  }
+
+  // ---- Typing
 
   /// The states with [text] to which a change can have been made, the newest first.
   Iterable<TextInputState> _statesOf(String text) sync* {
@@ -190,6 +485,22 @@ class EditContext(
         yield state;
       }
     }
+  }
+
+  /// Whether macOS has made a full stop of the first of two spaces, as it does
+  /// behind a word unless the user has turned that off. In code it is two spaces.
+  bool _isFullStop(TextInputChange change) {
+    final TextInputChange(:oldText, :start, :end, :text) = change;
+    return operatingSystem == .macintosh &&
+        // An input method shows it before it types it.
+        !_isComposing &&
+        text == '. ' &&
+        oldText.substring(start, end) == ' ' &&
+        change._endsAt(end + 1) &&
+        // It is behind the first space that the user has typed the second.
+        _statesOf(oldText).any(
+          (state) => state.selectionStart == end && state.selectionEnd == end,
+        );
   }
 
   /// Whether [text] has more than one character. Nobody types that at once where it
@@ -339,8 +650,8 @@ class EditContext(
     _states.add(_SentState(state));
   }
 
-  void _type(TextInputState state, TextInputChange change) {
-    final (text: _, :selectionStart, :selectionEnd) = state;
+  void _type(_Piece piece, TextInputChange change) {
+    final _Piece(:selectionStart, :selectionEnd) = piece;
     final hasSelection = selectionStart != selectionEnd;
     if (change.isMove) {
       if (!hasSelection && !change._endsAt(selectionStart)) {

@@ -55,6 +55,11 @@ void main() {
         const text = '"abcdefghijkl"';
         expect(search(text, 11, r'"[^"]*"|\w{2}', 4), (text, 1, 15));
       });
+
+      test('the search from the start of the text is the last one', () {
+        // One without the start of the one before would find 'bba'.
+        expect(search('baaaabba', 9, 'a.|b..', 2), null);
+      });
     });
 
     test('finds a word that is longer than the window', () {

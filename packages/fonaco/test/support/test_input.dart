@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
+import 'package:fonaco/src/editor/browser/view.dart';
 
 import 'test_editor.dart';
 
@@ -46,6 +47,7 @@ class TestSystem(final WidgetTester _tester) {
       SystemChannels.textInput,
       (call) async {
         calls.add(call.method);
+        arguments[call.method] = call.arguments;
         switch (call.method) {
           case 'TextInput.setClient':
             final [int client, Map<dynamic, dynamic> options] =
@@ -64,6 +66,9 @@ class TestSystem(final WidgetTester _tester) {
 
   /// The methods that the editor has called.
   final List<String> calls = [];
+
+  /// What each method was called with the last time.
+  final Map<String, Object?> arguments = {};
   int? _client;
   bool get isConnected => _client != null;
   Map<String, Object?> configuration = const {};
@@ -73,14 +78,72 @@ class TestSystem(final WidgetTester _tester) {
   Future<void> type(String text, {TextRange? range}) =>
       send([change(text, range: range)]);
 
+  /// Shows [text] as what the input method composes, in the place of what it has
+  /// composed already or of the selection.
+  /// The cursor is behind it, or [selected] is selected in it.
+  Future<void> compose(String text, {TextRange? selected}) {
+    final TextEditingValue(:composing, :selection) = value;
+    final range = composing.isValid ? composing : selection;
+    final isMac = operatingSystem == .macintosh;
+    final isLinux = operatingSystem == .linux;
+    return send([
+      {
+        ...change(
+          text,
+          range: range,
+          composing: isLinux && text.isEmpty
+              ? .empty
+              : TextRange(start: range.start, end: range.start + text.length),
+          selected: selected,
+        ),
+        // The engine for macOS names only this, and has replaced all of it.
+        if (isMac && !selection.isCollapsed) ...{
+          'deltaStart': selection.start,
+          'deltaEnd': selection.end,
+        },
+        // The others do not tell that the selection goes.
+        if (!isMac && !composing.isValid) 'deltaEnd': range.start,
+      },
+    ]);
+  }
+
+  /// Puts [text] in the place of what is composed, or leaves that as it is, and
+  /// composes no more. That is all of the key.
+  Future<void> commit([String? text]) async {
+    final TextEditingValue(:composing, :selection) = value;
+    final range = composing.isValid ? composing : selection;
+    await send([change(text ?? range.textInside(value.text), range: range)]);
+    if (operatingSystem == .linux) {
+      await send([unchanged()]);
+      await send([unchanged()]);
+    }
+    await _tester.idle();
+  }
+
+  /// What the engine for Linux tells after a composition: where the cursor is.
+  Map<String, Object?> unchanged() => {
+    ...change(''),
+    'deltaStart': -1,
+    'deltaEnd': -1,
+  };
+
   /// What the system tells the editor of a change, which it has made to its own
   /// text already.
-  Map<String, Object?> change(String text, {TextRange? range}) {
+  Map<String, Object?> change(
+    String text, {
+    TextRange? range,
+    TextRange composing = .empty,
+    TextRange? selected,
+  }) {
     final old = value;
     final TextRange(:start, :end) = range ?? old.selection;
     value = TextEditingValue(
       text: old.text.replaceRange(start, end, text),
-      selection: .collapsed(offset: start + text.length),
+      selection: TextSelection(
+        baseOffset: start + (selected?.start ?? text.length),
+        extentOffset: start + (selected?.end ?? text.length),
+      ),
+      composing: composing,
     );
     return {
       'oldText': old.text,
@@ -89,8 +152,8 @@ class TestSystem(final WidgetTester _tester) {
       'deltaEnd': end,
       'selectionBase': value.selection.baseOffset,
       'selectionExtent': value.selection.extentOffset,
-      'composingBase': -1,
-      'composingExtent': -1,
+      'composingBase': composing.start,
+      'composingExtent': composing.end,
     };
   }
 
@@ -154,17 +217,47 @@ class TestCommands(final TestEditor _editor) implements ICommandDelegate {
   void cut() => _editor.viewModel.cut(_source);
 }
 
+/// A clipboard of the test, never the one of the system.
+class TestClipboard() implements IEditorClipboard {
+  ClipboardContent content = const ClipboardContent();
+  int writeCount = 0;
+
+  /// What the reader waits for, as for another program.
+  Future<void> ready = Future.value();
+
+  /// What the writer waits for.
+  Future<void> written = Future.value();
+
+  @override
+  Future<void> write(String text, ClipboardMetadata metadata) async {
+    writeCount++;
+    content = ClipboardContent(text: text, metadata: metadata);
+    await written;
+  }
+
+  @override
+  Future<ClipboardContent> read() async {
+    await ready;
+    return content;
+  }
+}
+
 /// Gives the keyboard to [editor], which nothing else shows.
 Future<void> showInput(
   WidgetTester tester,
   TestEditor editor, {
   Widget child = const SizedBox(),
+  EditorView? view,
+  ICommandDelegate? commands,
+  IEditorClipboard? clipboard,
 }) async {
   await tester.pumpWidget(
     EditorInput(
       editor: TestCommandEditor(editor),
       viewModel: editor.viewModel,
-      commands: TestCommands(editor),
+      commands: commands ?? TestCommands(editor),
+      view: view,
+      clipboard: clipboard,
       keyBindings: kTestKeyBindings,
       autofocus: true,
       child: child,
@@ -220,4 +313,24 @@ Future<bool> pressKey(
     await tester.sendKeyUpEvent(it, platform: platform);
   }
   return isHandled;
+}
+
+/// A widget of an application that makes an editor and disposes of it.
+class const TestOwner({
+  required final void Function() onDispose,
+  required final Widget child,
+}) extends StatefulWidget {
+  @override
+  State<TestOwner> createState() => _TestOwnerState();
+}
+
+class _TestOwnerState extends State<TestOwner> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

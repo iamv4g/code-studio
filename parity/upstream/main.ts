@@ -35,6 +35,7 @@ import { indentation } from './indentation.js';
 import { intervalTree } from './intervalTree.js';
 import { languageFeatures } from './languageFeatures.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
+import { languageService } from './languageService.js';
 import { languageBrackets, languageSupports } from './languageSupports.js';
 import { lcsDiff } from './lcsDiff.js';
 import { legacyLinesDiff } from './legacyLinesDiff.js';
@@ -84,6 +85,7 @@ import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
 import { uri } from './uri.js';
 import { mouseTarget } from './mouseTarget.js';
+import { scrollCommands } from './scrollCommands.js';
 import { viewController } from './viewController.js';
 import { viewDecorations } from './viewDecorations.js';
 import { viewLayout } from './viewLayout.js';
@@ -139,6 +141,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	languageBrackets,
 	languageFeatures,
 	languageRegistry,
+	languageService,
 	languageSupports,
 	lcsDiff,
 	legacyLinesDiff,
@@ -198,6 +201,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	undoRedo,
 	unicode,
 	uri,
+	scrollCommands,
 	viewController,
 	mouseTarget,
 	viewDecorations,

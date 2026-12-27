@@ -35,6 +35,7 @@ import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
 import 'scenarios/language_registry.dart';
+import 'scenarios/language_service.dart';
 import 'scenarios/language_supports.dart';
 import 'scenarios/lcs_diff.dart';
 import 'scenarios/legacy_lines_diff.dart';
@@ -64,6 +65,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
+import 'scenarios/scroll_commands.dart';
 import 'scenarios/scrollable.dart';
 import 'scenarios/scrollbar.dart';
 import 'scenarios/selection.dart';
@@ -139,6 +141,7 @@ const scenarios = <Scenario>[
   LanguageBracketsScenario(),
   LanguageFeaturesScenario(),
   LanguageRegistryScenario(),
+  LanguageServiceScenario(),
   LanguageSupportsScenario(),
   LcsDiffScenario(),
   LegacyLinesDiffScenario(),
@@ -198,6 +201,7 @@ const scenarios = <Scenario>[
   UndoRedoScenario(),
   UnicodeScenario(),
   UriScenario(),
+  ScrollCommandsScenario(),
   ViewControllerScenario(),
   MouseTargetScenario(),
   ViewDecorationsScenario(),

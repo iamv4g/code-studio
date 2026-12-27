@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
+import 'package:meta/meta.dart';
 
 import '../../base/common/color.dart';
 import 'config/editor_options.dart';
@@ -13,6 +14,8 @@ import 'cursor_events.dart';
 import 'model.dart';
 import 'text_model_events.dart';
 import 'tokens/line_tokens.dart';
+import 'view_events.dart';
+import 'view_layout/view_layout.dart';
 import 'view_model/inline_decorations.dart';
 
 /// The part of the text that a view shows, in pixels.
@@ -63,6 +66,16 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   /// The lines of the view that can be seen as a whole.
   Range get completelyVisibleViewRange;
 
+  /// Those that could be seen as a whole with the view at [scrollTop].
+  Range getCompletelyVisibleViewRangeAtScrollTop(num scrollTop);
+
+  /// The part of [viewRange] in which a cursor has the lines around it that the
+  /// user wants to see.
+  Range getViewRangeWithCursorPadding(Range viewRange);
+
+  /// Where the lines are and where the view is scrolled to.
+  ViewLayout get viewLayout;
+
   /// The lines of the text that are folded away, in their order and without
   /// overlaps.
   List<Range> get hiddenAreas;
@@ -89,6 +102,14 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   });
   void revealTopMostCursor(String source);
   void revealBottomMostCursor(String source);
+
+  /// Scrolls smoothly to lines of the view.
+  void revealRange(
+    String source,
+    Range viewRange, {
+    required VerticalRevealType verticalType,
+    required bool horizontally,
+  });
 }
 
 /// What a line of the view shows, apart from the decorations of the text.
@@ -134,6 +155,48 @@ class const ViewLineRenderingData(
   /// Whether a decoration changes the font.
   required final bool hasVariableFonts,
 });
+
+/// All that goes into the look of a line and changes without an event that names
+/// the line, or that says that all lines have changed.
+///
+/// A view draws a line anew only for such an event or for other conditions. So
+/// what is added to [ViewLineRenderingData] and has no such event belongs here
+/// too: else a line keeps an old look.
+@immutable
+class const ViewLineConditions({
+  required final int _lineNumber,
+
+  /// The decorations of the text, whose ranges have numbers of lines.
+  required final List<InlineDecoration> _inlineDecorations,
+  required final EditorTextDirection _textDirection,
+  required final bool _hasVariableFonts,
+  required final int _tabSize,
+
+  /// Matters for texts that decorations add, which the text does not count.
+  required final bool _mightContainRtl,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      other is ViewLineConditions &&
+      (_inlineDecorations.isEmpty || _lineNumber == other._lineNumber) &&
+      _textDirection == other._textDirection &&
+      _hasVariableFonts == other._hasVariableFonts &&
+      _tabSize == other._tabSize &&
+      _mightContainRtl == other._mightContainRtl &&
+      const ListEquality<InlineDecoration>().equals(
+        _inlineDecorations,
+        other._inlineDecorations,
+      );
+
+  @override
+  int get hashCode => Object.hash(
+    _textDirection,
+    _hasVariableFonts,
+    _tabSize,
+    _mightContainRtl,
+    const ListEquality<InlineDecoration>().hash(_inlineDecorations),
+  );
+}
 
 /// The decorations of one color in the overview ruler.
 class OverviewRulerDecorationsGroup(

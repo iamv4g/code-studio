@@ -665,6 +665,23 @@ void main() {
       );
     });
 
+    test('puts new tokens between those before and behind them in a line', () {
+      final store = SparseTokensStore(TestLanguageIdCodec())
+        ..setPartial(const Range(1, 1, 1, 20), [
+          create(1, [0, 0, 2, 1, 0, 10, 15, 1]),
+        ])
+        ..setPartial(const Range(1, 5, 1, 8), [
+          create(1, [0, 5, 7, 1]),
+        ]);
+
+      final tokens = store.addSparseTokens(1, lineOf([20, 1], 'a' * 20));
+      // As above, only the first piece counts.
+      expect(
+        [for (var i = 0; i < tokens.count; i++) tokens.getEndOffset(i)],
+        [2, 20],
+      );
+    });
+
     SparseTokensStore storeOf(List<SparseMultilineTokens>? pieces) =>
         SparseTokensStore(TestLanguageIdCodec())..set(pieces, isComplete: true);
 
