@@ -427,6 +427,7 @@ void main() {
       .scrollBeyondLastColumn,
       .showFoldingControls,
       .smoothScrolling,
+      .mouseStyle,
       .mouseWheelScrollSensitivity,
       .fastScrollSensitivity,
       .mouseWheelZoom,
