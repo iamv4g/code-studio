@@ -129,6 +129,13 @@ class const KeyBinding(
   /// Whether it is left out on Windows while a screen reader is used, which
   /// expects other commands there.
   final bool isOffForScreenReaderOnWindows = false,
+
+  /// Whether it also holds while a widget inside of the editor has the focus, as
+  /// those of upstream that ask for `editorFocus` and not for `editorTextFocus`.
+  /// Only what listens at a focus inside of the editor hears the key before. If a
+  /// field for text uses it, such as Enter, the command or [when] has to say when it
+  /// is not for the field.
+  final bool whileInWidget = false,
 }) {
   List<KeyPress> keysOn(OperatingSystem system) => switch (system) {
     .macintosh => mac ?? keys,
@@ -140,19 +147,22 @@ class const KeyBinding(
 /// The binding to use for [key] in the present state of [editor]: the one with
 /// the greatest weight whose command is enabled. Null if there is none.
 ///
-/// The view asks when the text has the focus. Where another part of the
-/// application has it, that part decides, also about the keys of undo, redo
-/// and select all.
+/// Without [textHasFocus] a widget inside of the editor has it, and only the
+/// bindings with [KeyBinding.whileInWidget] hold. Where another part of the
+/// application has the focus, that part decides, also about the keys of undo,
+/// redo and select all.
 KeyBinding? findKeyBinding(
   Iterable<KeyBinding> bindings,
   KeyPress key,
   ICommandEditor editor, {
   bool hasScreenReader = false,
+  bool textHasFocus = true,
 }) {
   final leavesOut = hasScreenReader && isWindows;
   KeyBinding? result;
   for (final binding in bindings) {
-    if (binding.keysOn(operatingSystem).contains(key) &&
+    if ((textHasFocus || binding.whileInWidget) &&
+        binding.keysOn(operatingSystem).contains(key) &&
         !(leavesOut && binding.isOffForScreenReaderOnWindows) &&
         (result == null || _comesBefore(binding, result)) &&
         (binding.when?.call(editor) ?? true) &&
