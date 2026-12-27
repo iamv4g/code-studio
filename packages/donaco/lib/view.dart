@@ -12,6 +12,7 @@ export 'src/base/common/scrollable.dart'
     show ScrollEvent, ScrollState, Scrollable;
 export 'src/base/common/strings.dart'
     show getCharContainingOffset, isFullWidthCharacter;
+export 'src/editor/browser/controller/edit_context/edit_context.dart';
 export 'src/editor/browser/controller/mouse_handler.dart';
 export 'src/editor/browser/controller/mouse_target.dart';
 export 'src/editor/browser/controller/wheel_zoom.dart';
