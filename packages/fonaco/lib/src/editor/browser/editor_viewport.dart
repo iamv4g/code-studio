@@ -180,10 +180,6 @@ class _TrackpadRecognizer({super.debugOwner})
   /// Null before the first movement that the editor takes.
   _TrackpadUse? _use;
 
-  /// How many pixels Flutter tells of a notch.
-  static double get _pixelsPerNotch =>
-      defaultTargetPlatform == .linux ? 53 : kPixelsPerNotch;
-
   /// macOS turns it to the side itself.
   bool get _turnsSideways =>
       defaultTargetPlatform != .macOS && EditorViewport._isShiftPressed;
@@ -258,7 +254,7 @@ class _TrackpadRecognizer({super.debugOwner})
               );
             }
           case .zoom:
-            view.zoom.moveBy(panDelta.dy / _pixelsPerNotch);
+            view.zoom.moveBy(panDelta.dy / pixelsPerTrackpadNotch);
           case .pinch:
             view.zoom.pinchTo(scale);
         }

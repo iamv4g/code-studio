@@ -7,7 +7,12 @@ import 'package:flutter/physics.dart';
 
 /// Chromium counts so many pixels of macOS as a notch of the wheel, also for a
 /// trackpad.
-const kPixelsPerNotch = 40.0;
+const _kPixelsPerNotch = 40.0;
+
+/// How many pixels Flutter tells of two fingers on a trackpad for a notch of the
+/// wheel.
+double get pixelsPerTrackpadNotch =>
+    defaultTargetPlatform == .linux ? 53 : _kPixelsPerNotch;
 
 /// Below this speed, in pixels per second, a movement does not go on.
 const _kMinimumSpeed = 50.0;
@@ -44,7 +49,11 @@ class WheelScroller(
         _options.get(.scrollbar);
     return handleMouseWheel &&
         (alwaysConsumeMouseWheel ||
-            _targetOf(pixels, turnsSideways: turnsSideways, isFast: isFast) !=
+            _targetOf(
+                  pixels / pixelsPerTrackpadNotch,
+                  turnsSideways: turnsSideways,
+                  isFast: isFast,
+                ) !=
                 null);
   }
 
@@ -52,18 +61,14 @@ class WheelScroller(
   /// [pixelsPerNotch].
   void turnWheel(
     Offset pixels, {
-    double pixelsPerNotch = kPixelsPerNotch,
+    double pixelsPerNotch = _kPixelsPerNotch,
     bool turnsSideways = false,
     bool isFast = false,
   }) {
     stop();
     final notches = pixels / pixelsPerNotch;
     _classifier.accept(notches.dx, notches.dy);
-    if (_targetOf(
-          pixels * (kPixelsPerNotch / pixelsPerNotch),
-          turnsSideways: turnsSideways,
-          isFast: isFast,
-        )
+    if (_targetOf(notches, turnsSideways: turnsSideways, isFast: isFast)
         case (:final scrollLeft, :final scrollTop)?) {
       if (_classifier.isPhysicalMouseWheel) {
         // In steps, if the user has them switched on.
@@ -95,7 +100,11 @@ class WheelScroller(
     required bool turnsSideways,
     required bool isFast,
   }) {
-    if (_targetOf(pixels, turnsSideways: turnsSideways, isFast: isFast)
+    if (_targetOf(
+          pixels / pixelsPerTrackpadNotch,
+          turnsSideways: turnsSideways,
+          isFast: isFast,
+        )
         case (:final scrollLeft, :final scrollTop)?) {
       _scrollable.setScrollPositionNow(
         scrollLeft: scrollLeft,
@@ -172,12 +181,12 @@ class WheelScroller(
   }
 
   ({double? scrollLeft, double? scrollTop})? _targetOf(
-    Offset pixels, {
+    Offset notches, {
     required bool turnsSideways,
     required bool isFast,
   }) => computeWheelScroll(
-    pixels.dx / kPixelsPerNotch,
-    pixels.dy / kPixelsPerNotch,
+    notches.dx,
+    notches.dy,
     state: _scrollable.futureState,
     options: _options,
     turnsSideways: turnsSideways,

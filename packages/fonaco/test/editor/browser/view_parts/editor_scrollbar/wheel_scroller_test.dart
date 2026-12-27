@@ -62,6 +62,33 @@ void main() {
       expect(place(), (12, 11));
     });
 
+    test('moves the text on Linux as far as VS Code', () {
+      debugDefaultTargetPlatformOverride = .linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      // What Flutter tells of the movements that port/notes/view.md lists, and
+      // where the editor of VS Code is after them.
+      for (final (count, units, top) in [(10, 5, 250), (20, 1.5, 160)]) {
+        final wheel = create();
+        for (var i = 0; i < count; i++) {
+          wheel.moveBy(Offset(0, 53 * units / 10));
+        }
+        expect(place(), (0, top));
+        if (count == 10) {
+          editor.dispose();
+        }
+      }
+    });
+
+    test('goes on on Linux as fast as the fingers were', () {
+      debugDefaultTargetPlatformOverride = .linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      // 53 pixels are 50 of the text. The first frame comes after 16 milliseconds.
+      create(EditorOptions(inertialScroll: true))
+          .release(const Offset(0, 53000));
+      editor.nextFrame();
+      expect(place().$2, inInclusiveRange(770, 800));
+    });
+
     test('takes what scrolls, or all', () {
       final wheel = create();
       bool accepts(Offset pixels, {bool turnsSideways = false}) =>
