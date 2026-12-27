@@ -56,6 +56,12 @@ void main() {
   }
 
   problems.addAll(
+    checkTestPlaces(units, [
+      for (final file in dartFiles('packages')) file.path,
+    ], parseOtherTests(File('port/ledger/other_tests.tsv').readAsStringSync())),
+  );
+
+  problems.addAll(
     checkExplainedMutants(
       parseExplainedMutants(
         File('port/ledger/equivalent_mutants.tsv').readAsStringSync(),

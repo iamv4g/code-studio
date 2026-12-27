@@ -2,7 +2,7 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:test/test.dart';
 
-import '../../../test/browser/config/test_configuration.dart';
+import '../../config/test_configuration.dart';
 
 /// The scenario `viewLines` compares both functions with upstream. Here are the
 /// cases where the port differs, and what a caller has to know.

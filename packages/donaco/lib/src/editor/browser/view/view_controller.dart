@@ -297,7 +297,9 @@ class ViewController(final ICommandEditor _editor) {
     // Some themes and languages have the quotes in tokens of their own, or
     // divide the text.
     final line = _editor.viewModel.model.getLineContent(lineNumber);
-    if (!const ['"', "'", '`'].contains(line[start]) ||
+    // A faulty tokenizer says that it reaches beyond the line.
+    if (end > line.length ||
+        !const ['"', "'", '`'].contains(line[start]) ||
         line[end - 1] != line[start] ||
         containsRtl(line.substring(start, end))) {
       return null;
