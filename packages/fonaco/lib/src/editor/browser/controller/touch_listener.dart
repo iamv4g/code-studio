@@ -10,8 +10,8 @@ import '../view.dart';
 class const TouchListener({
   required final EditorView view,
 
-  /// Whether taps and long presses are left to what is in [child] and around.
-  final bool onlyScrolls = false,
+  /// Whether it is over the text, on which a tap puts the cursor.
+  final bool takesTaps = true,
   required final Widget child,
   super.key,
 }) extends StatefulWidget {
@@ -44,7 +44,7 @@ class _TouchListenerState() extends State<TouchListener> {
   Widget build(BuildContext context) {
     final settings = MediaQuery.maybeGestureSettingsOf(context);
     // Without a function for it a gesture is left to the widgets around.
-    final canSelect = widget.view.mouse != null && !widget.onlyScrolls;
+    final canSelect = widget.view.mouse != null;
     return Listener(
       onPointerDown: _onPointerDown,
       onPointerUp: (event) => _fingers.remove(event.pointer),
@@ -59,7 +59,9 @@ class _TouchListenerState() extends State<TouchListener> {
                   supportedDevices: _devices,
                 ),
                 (recognizer) => recognizer
-                  ..onSerialTapUp = canSelect ? _onTap : null
+                  ..onSerialTapUp = canSelect && widget.takesTaps
+                      ? _onTap
+                      : null
                   ..gestureSettings = settings,
               ),
           PanGestureRecognizer:

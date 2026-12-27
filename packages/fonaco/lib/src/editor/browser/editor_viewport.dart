@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart' show EditorConfiguration, EditorEnvironment;
-import 'package:donaco/view.dart' show WheelKeys;
+import 'package:donaco/view.dart' show MouseInput, WheelKeys;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -102,11 +102,18 @@ class const EditorViewport({
             if (zoneBuilder != null || zoneMarginBuilder != null)
               TouchListener(
                 view: view,
-                onlyScrolls: true,
-                child: ZoneWidgets(
-                  view: view,
-                  builder: zoneBuilder,
-                  marginBuilder: zoneMarginBuilder,
+                takesTaps: false,
+                // Any widget in the zone that wants the button gets it first.
+                child: GestureDetector(
+                  excludeFromSemantics: true,
+                  onSecondaryTapUp: view.mouse == null
+                      ? null
+                      : (details) => _askForMenu(details.localPosition),
+                  child: ZoneWidgets(
+                    view: view,
+                    builder: zoneBuilder,
+                    marginBuilder: zoneMarginBuilder,
+                  ),
                 ),
               ),
             IgnorePointer(child: _paint(view.scrollLayer)),
@@ -115,6 +122,14 @@ class const EditorViewport({
       ),
     ),
   );
+
+  void _askForMenu(Offset place) {
+    final input = MouseInput(x: place.dx, y: place.dy, button: .right);
+    view.mouse
+      ?..onMouseDown(input)
+      ..onMouseUp(input)
+      ..stop();
+  }
 
   static Widget _stack(List<Widget> children) =>
       Stack(fit: .expand, alignment: .topLeft, children: children);

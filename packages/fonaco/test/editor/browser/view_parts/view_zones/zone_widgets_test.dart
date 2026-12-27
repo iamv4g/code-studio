@@ -1,14 +1,18 @@
 @TestOn('vm')
 library;
 
-import 'package:donaco/donaco.dart' show Range;
-import 'package:donaco/view.dart';
+import 'package:donaco/donaco.dart'
+    show EditorLayoutInfo, Range, SingleEditOperation;
+import 'package:donaco/view.dart' hide Scrollable;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dart';
 
+import '../../../../../../donaco/test/base/test/common/utils.dart';
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
@@ -441,4 +445,443 @@ void main() {
       expect(editor.model.getLineContent(1), 'u${'x' * 100}');
     });
   });
+
+  group('without a zone', () {
+    testWidgets('nothing more happens in a frame', (tester) async {
+      await show(tester);
+      final zones = tester.renderObject(find.byType(ZoneWidgets));
+      final [zone] = add([ViewZone(afterLineNumber: 500, content: 'a')]);
+      await tester.pump();
+      editor.view.zones.changeZones((change) => change.remove(zone));
+      await tester.pump();
+      var asked = 0;
+      editor.view.onZonesNeedPlaces = () => asked++;
+      scrollTo(6000);
+      await tester.pump();
+      editor.viewModel.type('x', 'keyboard');
+      await tester.pump();
+      expect((asked, zones.isRepaintBoundary), (0, false));
+      expect(counts, isEmpty);
+    });
+
+    testWidgets('in view there is no layer', (tester) async {
+      await show(tester);
+      add([ViewZone(afterLineNumber: 1, content: 'a')]);
+      await tester.pump();
+      final zones = tester.renderObject(find.byType(ZoneWidgets));
+      expect(zones.isRepaintBoundary, isTrue);
+      scrollTo(6000);
+      await tester.pump();
+      expect(zones.isRepaintBoundary, isFalse);
+      expect(count('a gone'), 1);
+    });
+  });
+
+  group('a builder', () {
+    testWidgets('that fails leaves an empty zone', (tester) async {
+      final errors = expectReportedErrors();
+      await show(
+        tester,
+        builder: (context, zone) =>
+            zone.content == 'bad' ? throw 'fails' : probe(context, zone),
+      );
+      add([
+        ViewZone(afterLineNumber: 1, content: 'bad'),
+        ViewZone(afterLineNumber: 2, content: 'good'),
+      ]);
+      await tester.pump();
+      expect(errors, ['fails']);
+      expect(tester.getTopLeft(at('good')).dy, 72);
+      scrollTo(10);
+      await tester.pump();
+      expect(errors, ['fails']);
+    });
+
+    testWidgets('that changes the text is reported, and shown a frame later', (
+      tester,
+    ) async {
+      final errors = expectReportedErrors();
+      await show(
+        tester,
+        builder: (context, zone) {
+          editor.model.applyEdits(const [
+            SingleEditOperation(range: Range(1, 1, 1, 1), text: 'new\n'),
+          ]);
+          return probe(context, zone);
+        },
+      );
+      add([ViewZone(afterLineNumber: 1, content: 'a')]);
+      await tester.pump();
+      expect(errors, [isA<StateError>()]);
+      expect(tester.getTopLeft(at('a')).dy, 24);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump();
+      expect(tester.getTopLeft(at('a')).dy, 48);
+      await tester.pumpAndSettle();
+      expect((errors.length, count('a built')), (1, 1));
+      expect(editor.model.lineCount, 1001);
+    });
+
+    testWidgets('that takes away its zone and adds another does not go on for '
+        'ever', (tester) async {
+      final errors = expectReportedErrors();
+      final other = ViewZone(afterLineNumber: 4, content: 'other');
+      await show(
+        tester,
+        builder: (context, zone) {
+          if (zone != other) {
+            editor.view.zones.changeZones(
+              (change) => change
+                ..remove(zone)
+                ..add(other),
+            );
+          }
+          return probe(context, zone);
+        },
+      );
+      add([ViewZone(afterLineNumber: 1, content: 'a')]);
+      await tester.pumpAndSettle();
+      expect(errors, [isA<StateError>()]);
+      expect(at('a'), findsNothing);
+      expect(tester.getTopLeft(at('other')).dy, 96);
+    });
+
+    testWidgets('is asked again when it is another one', (tester) async {
+      await show(tester);
+      add([ViewZone(afterLineNumber: 1, content: 'a')]);
+      await tester.pump();
+      Widget viewport({
+        ZoneWidgetBuilder? builder,
+        ZoneWidgetBuilder? margin,
+      }) => Directionality(
+        textDirection: .ltr,
+        child: EditorViewport(
+          view: editor.view,
+          configuration: editor.configuration,
+          zoneBuilder: builder,
+          zoneMarginBuilder: margin,
+        ),
+      );
+      await tester.pumpWidget(viewport(builder: probe, margin: probe));
+      expect(count('a made'), 3);
+      await tester.pumpWidget(
+        viewport(
+          builder: (_, _) => const SizedBox(key: ValueKey<Object?>('b')),
+        ),
+      );
+      expect(count('a gone'), 3);
+      expect(at('b'), findsOneWidget);
+      await tester.pumpWidget(viewport());
+      expect(find.byType(ZoneWidgets), findsNothing);
+    });
+  });
+
+  testWidgets('a zone comes and goes in one frame', (tester) async {
+    await show(tester);
+    final [zone] = add([ViewZone(afterLineNumber: 1, content: 'a')]);
+    editor.view.zones.changeZones((change) => change.remove(zone));
+    await tester.pump();
+    expect(counts, isEmpty);
+  });
+
+  testWidgets('a zone is as wide as the view or the text, or as the margin', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      marginBuilder: (_, zone) =>
+          SizedBox(key: ValueKey<Object?>((zone.content,))),
+    );
+    add([
+      ViewZone(afterLineNumber: 1, content: 'view'),
+      ViewZone(afterLineNumber: 1, content: 'text', width: .text),
+    ]);
+    await tester.pump();
+    final EditorLayoutInfo(
+      :contentLeft,
+      :contentWidth,
+      :verticalScrollbarWidth,
+    ) = editor.configuration.options.get(
+      .layoutInfo,
+    );
+    final (left, width) = (
+      contentLeft.toDouble(),
+      (contentWidth - verticalScrollbarWidth).toDouble(),
+    );
+    final all = editor.layout.scrollWidth.toDouble();
+    expect(all, greaterThan(1000));
+    for (final scrollLeft in [0.0, 100.0]) {
+      editor.layout.setScrollPosition(.immediate, scrollLeft: scrollLeft);
+      await tester.pump();
+      expect(tester.getRect(at('view')), Rect.fromLTWH(left, 24, width, 24));
+      expect(
+        tester.getRect(at('text')),
+        Rect.fromLTWH(left - scrollLeft, 48, all, 24),
+      );
+      for (final (i, name) in ['view', 'text'].indexed) {
+        expect(
+          tester.getRect(at((name,))),
+          Rect.fromLTWH(0, 24.0 + 24 * i, left, 24),
+        );
+      }
+    }
+    // Neither covers the margin or the scrollbar.
+    final RenderBox box = tester.renderObject(find.byType(ZoneWidgets));
+    bool isHit(Offset place) =>
+        box.hitTest(BoxHitTestResult(), position: place);
+    expect(isHit(Offset(left - 1, 60)), isFalse);
+    expect(isHit(Offset(left + width + 1, 60)), isFalse);
+  });
+
+  testWidgets('a view that comes again shows the zones with new widgets', (
+    tester,
+  ) async {
+    await show(tester);
+    final content = Object();
+    add([ViewZone(afterLineNumber: 1, content: content, keepsWidget: true)]);
+    await tester.pump();
+    final view = tester.widget<EditorViewport>(find.byType(EditorViewport));
+    await tester.pumpWidget(const SizedBox());
+    expect(count('$content gone'), 1);
+    scrollTo(0);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: MediaQuery.fromView(view: tester.view, child: view),
+      ),
+    );
+    expect(count('$content made'), 2);
+    expect(tester.getTopLeft(at(content)).dy, 24);
+  });
+
+  group('over a zone', () {
+    /// A zone behind the first line, from 24 to 96, with [child].
+    Future<ViewZone> showZone(
+      WidgetTester tester, {
+      Widget? child,
+      bool sendsClicksToText = false,
+    }) async {
+      await show(tester, builder: (_, _) => child);
+      final [zone] = add([
+        ViewZone(
+          afterLineNumber: 1,
+          height: const .lines(3),
+          sendsClicksToText: sendsClicksToText,
+        ),
+      ]);
+      await tester.pump();
+      return zone;
+    }
+
+    const middle = Offset(200, 60);
+    const box = ColoredBox(color: Color(0xff00ff00));
+
+    /// The names of the events of the mouse, and whether they were on the zone.
+    List<(String, bool)> listen() {
+      final told = <(String, bool)>[];
+      void Function(EditorMouseEvent) add(String name) =>
+          (event) => told.add((name, event.target is ViewZoneTarget));
+      editor.view.mouse!.events
+        ..onDown.listen(add('down'))
+        ..onUp.listen(add('up'))
+        ..onContextMenu.listen(add('menu'));
+      return told;
+    }
+
+    testWidgets('a button takes the click, and the text hears nothing', (
+      tester,
+    ) async {
+      var clicks = 0;
+      await showZone(
+        tester,
+        child: GestureDetector(onTap: () => clicks++, child: box),
+      );
+      final told = listen();
+      final selection = editor.viewModel.selection;
+      await tester.tapAt(middle, kind: .mouse);
+      await tester.tapAt(middle);
+      await tester.pump(const Duration(seconds: 1));
+      expect(clicks, 2);
+      expect(told, isEmpty);
+      expect(text.hasFocus, isFalse);
+      expect(editor.viewModel.selection, selection);
+    });
+
+    for (final (name, child, sends) in [
+      ('is empty', null, false),
+      ('is one of the text', box, true),
+      ('has a button of the text', _button, true),
+    ]) {
+      testWidgets('that $name the text hears of the click', (tester) async {
+        await showZone(tester, child: child, sendsClicksToText: sends);
+        final told = listen();
+        await tester.tapAt(const Offset(200, 90), kind: .mouse);
+        await tester.pump();
+        expect(told, [('down', true), ('up', true)]);
+        expect(text.hasPrimaryFocus, sends);
+        expect(editor.viewModel.selection.positionLineNumber, sends ? 2 : 1);
+      });
+    }
+
+    for (final (name, child) in [('empty', null), ('coloured', box)]) {
+      testWidgets('that is $name the right button asks for the menu', (
+        tester,
+      ) async {
+        await showZone(tester, child: child);
+        final told = listen();
+        final gesture = await tester.startGesture(
+          middle,
+          kind: .mouse,
+          buttons: kSecondaryMouseButton,
+        );
+        await gesture.up();
+        await tester.pump();
+        expect(told.where((it) => it.$1 == 'menu'), [('menu', true)]);
+        await tester.longPressAt(middle);
+        expect(told.where((it) => it.$1 == 'menu'), hasLength(2));
+        expect(text.hasFocus, isFalse);
+      });
+    }
+
+    testWidgets('a widget can have a menu of its own', (tester) async {
+      var menus = 0;
+      await showZone(
+        tester,
+        child: GestureDetector(onSecondaryTapUp: (_) => menus++, child: box),
+      );
+      final told = listen();
+      await tester.tapAt(middle, kind: .mouse, buttons: kSecondaryMouseButton);
+      await tester.pump();
+      expect(menus, 1);
+      expect(told, isEmpty);
+    });
+
+    testWidgets('a selection goes on that began in the text', (tester) async {
+      await showZone(tester, child: _button);
+      final gesture = await tester.startGesture(
+        const Offset(120, 12),
+        kind: .mouse,
+      );
+      await gesture.moveTo(middle);
+      await tester.pump();
+      await gesture.moveTo(const Offset(120, 130));
+      await tester.pump();
+      expect(editor.viewModel.selection.startLineNumber, 1);
+      expect(editor.viewModel.selection.endLineNumber, 3);
+      await gesture.up();
+      expect(text.hasFocus, isTrue);
+    });
+
+    testWidgets('the wheel, a trackpad and a finger scroll the text', (
+      tester,
+    ) async {
+      await showZone(tester, child: _button);
+      double top() => editor.layout.currentScrollTop.toDouble();
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(position: middle, scrollDelta: Offset(0, 10)),
+      );
+      await tester.pump();
+      final afterWheel = top();
+      expect(afterWheel, greaterThan(0));
+
+      final fingers = await tester.createGesture(kind: .trackpad);
+      await fingers.panZoomStart(const Offset(200, 40));
+      await fingers.panZoomUpdate(
+        const Offset(200, 40),
+        pan: const Offset(0, -10),
+      );
+      await fingers.panZoomUpdate(
+        const Offset(200, 40),
+        pan: const Offset(0, -20),
+      );
+      await tester.pump();
+      final afterTrackpad = top();
+      expect(afterTrackpad, greaterThan(afterWheel));
+      await fingers.panZoomEnd();
+      scrollTo(0);
+      await tester.pumpAndSettle();
+
+      final finger = await tester.startGesture(middle);
+      await finger.moveBy(const Offset(0, -30));
+      await finger.moveBy(const Offset(0, -10));
+      await tester.pump();
+      expect(top(), 40);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(clicksOnButton, 0);
+    });
+
+    testWidgets('a list in it scrolls first', (tester) async {
+      await showZone(
+        tester,
+        child: ListView(
+          padding: .zero,
+          children: [for (var i = 0; i < 20; i++) const SizedBox(height: 20)],
+        ),
+      );
+      final list = tester.state<ScrollableState>(find.byType(Scrollable));
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(position: middle, scrollDelta: Offset(0, 10)),
+      );
+      await tester.pump();
+      expect((list.position.pixels, editor.layout.currentScrollTop), (10, 0));
+      final finger = await tester.startGesture(middle);
+      await finger.moveBy(const Offset(0, -30));
+      await finger.moveBy(const Offset(0, -10));
+      await tester.pump();
+      expect(list.position.pixels, greaterThan(10));
+      expect(editor.layout.currentScrollTop, 0);
+      await finger.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the pointer is that of the widget', (tester) async {
+      Future<MouseCursor?> cursorOver(
+        Widget? child, {
+        bool sends = false,
+      }) async {
+        await showZone(tester, child: child, sendsClicksToText: sends);
+        final mouse = await tester.createGesture(kind: .mouse);
+        await mouse.addPointer(location: middle);
+        await tester.pump();
+        final cursor = RendererBinding.instance.mouseTracker
+            .debugDeviceActiveCursor(1);
+        await mouse.removePointer();
+        await tester.pumpWidget(const SizedBox());
+        return cursor;
+      }
+
+      const hand = MouseRegion(cursor: SystemMouseCursors.click, child: box);
+      expect(await cursorOver(hand), SystemMouseCursors.click);
+      expect(await cursorOver(box), SystemMouseCursors.basic);
+      final empty = await cursorOver(null);
+      expect(await cursorOver(hand, sends: true), empty);
+    });
+
+    testWidgets('the scrollbars are above it', (tester) async {
+      var clicks = 0;
+      await show(
+        tester,
+        builder: (_, _) =>
+            GestureDetector(onTapDown: (_) => clicks++, child: box),
+      );
+      add([ViewZone(afterLineNumber: 1, height: const .lines(30))]);
+      await tester.pump();
+      final mouse = await tester.createGesture(kind: .mouse);
+      await mouse.addPointer(location: middle);
+      await tester.pumpAndSettle();
+      // On the horizontal one, over the zone
+      await mouse.down(const Offset(300, 235));
+      await tester.pumpAndSettle();
+      expect(editor.layout.currentScrollLeft, greaterThan(0));
+      expect(clicks, 0);
+      await mouse.up();
+    });
+  });
 }
+
+int clicksOnButton = 0;
+final Widget _button = GestureDetector(
+  onTap: () => clicksOnButton++,
+  child: const ColoredBox(color: Color(0xff0000ff)),
+);
