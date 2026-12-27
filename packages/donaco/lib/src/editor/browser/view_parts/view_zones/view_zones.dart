@@ -10,6 +10,10 @@ import '../../../common/view_events.dart';
 import '../../../common/view_layout/lines_layout.dart';
 import '../../../common/view_model/view_context.dart';
 
+/// The column of the end of a line that is not known yet, behind everything that a
+/// line can have.
+const _kUnknownEnd = 0x3fffffff;
+
 /// How high a [ViewZone] is.
 class const ViewZoneHeight._(final double _lines, final double _pixels) {
   /// As high as that many lines of the usual height, also when that changes.
@@ -64,9 +68,6 @@ class ViewZone({
   ViewZoneHeight _height = height;
   int _minWidth = minWidth;
   int? _givenOrdinal = ordinal;
-
-  /// Behind everything that a line can have.
-  static const _kUnknownEnd = 0x3fffffff;
 
   /// Those that it belongs to, and its room there.
   ViewZones? _owner;
@@ -142,7 +143,7 @@ class ViewZone({
 
 /// Changes the zones of an editor, as long as the callback of
 /// [ViewZones.changeZones] runs.
-abstract interface class ViewZoneChanges {
+abstract interface class IViewZoneChanges {
   /// Returns [zone].
   ViewZone add(ViewZone zone);
 
@@ -204,7 +205,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
 
   /// Adds, removes and changes zones together, so that all of it is one change for
   /// the view. Returns whether there was any.
-  bool changeZones(void Function(ViewZoneChanges change) callback) {
+  bool changeZones(void Function(IViewZoneChanges change) callback) {
     late bool hasChanged;
     _callbackCount++;
     _context.viewModel.changeWhitespace((accessor) {
@@ -394,7 +395,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
 class _Changes(
   final ViewZones _owner,
   final IWhitespaceChangeAccessor _accessor,
-) implements ViewZoneChanges {
+) implements IViewZoneChanges {
   bool _isValid = true;
   bool _hasChanged = false;
 
@@ -452,7 +453,7 @@ class _Changes(
     if (zone._owner == _owner) {
       zone
         .._lineNumber = afterLineNumber
-        .._column = afterColumn ?? ViewZone._kUnknownEnd
+        .._column = afterColumn ?? _kUnknownEnd
         .._isBehindLine = afterColumn == null
         .._affinity = affinity;
       _change(zone);

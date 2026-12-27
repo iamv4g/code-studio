@@ -253,7 +253,7 @@ void main() {
           ViewZone(afterLineNumber: 1, height: const .pixels(1)),
         );
         it.add(ViewZone(afterLineNumber: 1, height: const .pixels(2)));
-        void change(void Function(ViewZoneChanges change) callback) =>
+        void change(void Function(IViewZoneChanges change) callback) =>
             it.zones.changeZones(callback);
 
         change((it) => it.update(zone, ordinal: 20000));
@@ -311,7 +311,7 @@ void main() {
     test('that fails is reported, and what it did before holds', () {
       _withZones('one', (it) {
         final zone = ViewZone(afterLineNumber: 1, height: const .pixels(4));
-        late final ViewZoneChanges kept;
+        late final IViewZoneChanges kept;
         final errors = expectReportedErrors();
         final hasChanged = it.zones.changeZones((change) {
           kept = change;

@@ -274,7 +274,7 @@ class _Editor(
     _ => null,
   };
 
-  void _change(ViewZoneChanges changes, Map<String, Object?> change) {
+  void _change(IViewZoneChanges changes, Map<String, Object?> change) {
     if (change case {
       'place': {
         'line': final int line,
