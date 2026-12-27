@@ -343,6 +343,44 @@ void main() {
     }
   });
 
+  testWidgets('goes on with a finger that comes back to where it rested', (
+    tester,
+  ) async {
+    await show(tester);
+    final finger = await tester.startGesture(at(9, 10));
+    await tester.pump(const Duration(seconds: 1));
+    await finger.moveBy(const Offset(0, -50));
+    await finger.moveBy(const Offset(0, 50));
+    expect(place(), (0, 0));
+    // A second finger does not scroll beside it.
+    final second = await tester.startGesture(at(9, 5), pointer: 20);
+    await moveSlowly(second, const Offset(0, -25), 2);
+    await second.up();
+    expect(place(), (0, 0));
+    await finger.moveBy(const Offset(0, -5));
+    expect(place(), (0, 5));
+    await finger.up();
+    editor.view.wheel.stop();
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('goes on after a finger that is let go where it rested', (
+    tester,
+  ) async {
+    await show(tester);
+    final finger = await tester.startGesture(at(5, 10));
+    await tester.pump(const Duration(seconds: 1));
+    for (final (i, y) in const [40.0, 0.0, -20.0, -20.0].indexed) {
+      await finger.moveBy(
+        Offset(0, y),
+        timeStamp: Duration(milliseconds: 1010 + 10 * i),
+      );
+    }
+    await finger.up(timeStamp: const Duration(milliseconds: 1050));
+    expect(editor.view.wheel.isGoingOn, isTrue);
+    editor.view.wheel.stop();
+  });
+
   testWidgets('goes on after a finger that rests before', (tester) async {
     await show(tester);
     for (final (step, goesOn) in [(-20.0, true), (-3.0, false)]) {

@@ -33,8 +33,9 @@ class _TouchListenerState() extends State<TouchListener> {
   /// How many of the taps at this place did nothing.
   late int _lostTaps;
 
-  /// How far a finger that was held long has moved, up to now.
-  Offset _held = .zero;
+  /// How far a finger that was held long has dragged the text, up to now. It is null
+  /// until it drags, as a finger can also come back to where it rested.
+  Offset? _held;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +101,7 @@ class _TouchListenerState() extends State<TouchListener> {
     }
     if (_fingers.isEmpty) {
       final EditorView(:scrollbar, :wheel) = widget.view;
-      _held = .zero;
+      _held = null;
       _isOnScrollbar = scrollbar.contains(event.localPosition);
       _hasStopped = wheel.isGoingOn;
     }
@@ -127,13 +128,13 @@ class _TouchListenerState() extends State<TouchListener> {
 
   // A second finger does not scroll beside one that rested first.
   void _onDrag(DragUpdateDetails details) {
-    if (_held == .zero) {
+    if (_held == null) {
       _dragBy(details.delta);
     }
   }
 
   void _onDragEnd(DragEndDetails details) {
-    if (_held == .zero) {
+    if (_held == null) {
       _release(details.velocity);
     }
   }
@@ -159,15 +160,15 @@ class _TouchListenerState() extends State<TouchListener> {
   // A finger that rests before it drags still scrolls.
   void _onLongPressMove(LongPressMoveUpdateDetails details) {
     final moved = details.localOffsetFromOrigin;
-    if (_held != .zero || moved.distance > kTouchSlop) {
-      _dragBy(moved - _held);
+    if (_held != null || moved.distance > kTouchSlop) {
+      _dragBy(moved - (_held ?? .zero));
       _held = moved;
     }
   }
 
   void _onLongPressEnd(LongPressEndDetails details) {
-    if (_held != .zero) {
-      _held = .zero;
+    if (_held != null) {
+      _held = null;
       _release(details.velocity);
     }
   }
