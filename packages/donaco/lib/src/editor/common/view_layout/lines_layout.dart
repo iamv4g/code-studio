@@ -119,8 +119,7 @@ class LinesLayout(
     customLineHeights,
   );
 
-  /// Ordered by the line in front, and then by the ordinal, where the lines were
-  /// not deleted.
+  /// Ordered by the line in front, and then by the ordinal.
   List<EditorWhitespace> _whitespaces = [];
 
   /// The same ones, to find one without a search.
@@ -281,9 +280,8 @@ class LinesLayout(
       .._height = change.height
       .._minWidth = change.minWidth ?? whitespace._minWidth;
     _accumulatedCount = math.min(_accumulatedCount, index);
-    // With an order it can also stand in the wrong place because of the others.
     if (whitespace._afterLineNumber != change.afterLineNumber ||
-        change.ordinal != null) {
+        whitespace._ordinal != ordinal) {
       _whitespaces.removeAt(index);
       whitespace
         .._afterLineNumber = change.afterLineNumber
@@ -322,7 +320,24 @@ class LinesLayout(
         whitespace._afterLineNumber - count,
       );
     }
+    _sortWhitespacesBehind(fromLineNumber - 1);
     _lineHeights.onLinesDeleted(fromLineNumber, toLineNumber);
+  }
+
+  /// Puts those behind the line [lineNumber] into their order, which can have come
+  /// there from several lines.
+  void _sortWhitespacesBehind(int lineNumber) {
+    final start = _findFirstWhitespaceFrom(lineNumber);
+    final end = _findFirstWhitespaceFrom(lineNumber + 1);
+    if (end - start > 1) {
+      mergeSort(
+        _whitespaces,
+        start: start,
+        end: end,
+        compare: (a, b) => a._ordinal - b._ordinal,
+      );
+      _accumulatedCount = math.min(_accumulatedCount, start);
+    }
   }
 
   /// Notify the layouter that lines have been inserted (a continuous zone of

@@ -228,7 +228,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     if (_callbackCount == 0 && _hasTextChangedInCallback) {
       // The new rooms were still where the text was before.
       _hasTextChangedInCallback = false;
-      _placeAgain(_zones.keys, isOrderUnknown: true);
+      _placeAgain(_zones.keys);
     }
     return hasChanged;
   }
@@ -280,12 +280,12 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     final count = changes.length;
     // How many lines come with each change and those after it in the list.
     final newLines = List.filled(count + 1, 0);
-    var hasDeletedLines = false;
     for (var i = count - 1; i >= 0; i--) {
-      final range = changes[i].range;
-      final deleted = range.endLineNumber - range.startLineNumber;
-      hasDeletedLines |= deleted > 0;
-      newLines[i] = newLines[i + 1] + changes[i].lines.eolCount - deleted;
+      final ModelContentChange(:range, :lines) = changes[i];
+      newLines[i] =
+          newLines[i + 1] +
+          lines.eolCount -
+          (range.endLineNumber - range.startLineNumber);
     }
     final concerned = <WhitespaceId>[];
     for (final MapEntry(key: id, value: zone) in _zones.entries) {
@@ -309,8 +309,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
         concerned.add(id);
       }
     }
-    // The layout puts those of deleted lines together as they are.
-    _placeAgain(concerned, isOrderUnknown: hasDeletedLines);
+    _placeAgain(concerned);
   }
 
   /// The index of the first of [changes] that begins in [lineNumber] or above.
@@ -328,9 +327,8 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     return low;
   }
 
-  /// Computes the rooms [ids] again. With [isOrderUnknown] they are also put into
-  /// their order where they already stand behind the right lines.
-  void _placeAgain(Iterable<WhitespaceId> ids, {bool isOrderUnknown = false}) {
+  /// Computes the rooms [ids] again.
+  void _placeAgain(Iterable<WhitespaceId> ids) {
     if (ids.isEmpty) {
       return;
     }
@@ -343,8 +341,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
         }
         final zone = _zones[id]!;
         final (:afterLineNumber, :height) = _placeOf(zone);
-        if (isOrderUnknown ||
-            afterLineNumber != room.afterLineNumber ||
+        if (afterLineNumber != room.afterLineNumber ||
             height != room.height ||
             zone.ordinal != room.ordinal) {
           accessor.changeOneWhitespace(

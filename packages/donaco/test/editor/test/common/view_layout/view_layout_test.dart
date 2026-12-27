@@ -171,6 +171,18 @@ void main() {
     );
     // With it comes the horizontal scrollbar, which is a part of the height.
     expect((layout.contentWidth, layout.contentHeight), (500, 311));
+
+    // One that takes its place in the same change leaves the view where it is.
+    layout.setScrollPosition(.immediate, scrollLeft: 90);
+    expect(layout.currentScrollLeft, 90);
+    events.clear();
+    layout.changeWhitespace((accessor) {
+      accessor.removeWhitespace(id);
+      id = accessor.insertWhitespace(3, ordinal: 0, height: 5, minWidth: 500);
+    });
+    expect(layout.currentScrollLeft, 90);
+    expect(events, isEmpty);
+
     layout.changeWhitespace((accessor) => accessor.removeWhitespace(id));
     expect((layout.contentWidth, layout.contentHeight), (64, 300));
   });

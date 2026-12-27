@@ -353,7 +353,7 @@ class _Editor(
             spaces[k].zone < spaces[k - 1].zone;
         k--
       ) {
-        (spaces[k], spaces[k - 1]) = (spaces[k - 1], spaces[k]);
+        spaces.insert(k - 1, spaces.removeAt(k));
       }
     }
     return [

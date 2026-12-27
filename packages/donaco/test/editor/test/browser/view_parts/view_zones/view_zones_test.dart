@@ -445,6 +445,139 @@ void main() {
       ['one', 'two', 9, '5'],
     );
     check(
+      'and does not pass over the next line when its own is deleted',
+      '1\n2\n3\n4',
+      behind(2),
+      const Range(2, 1, 3, 1),
+      '',
+      ['1', 9, '3', '4'],
+    );
+    check(
+      'nor when fewer lines take the place of its own',
+      '1\n2\n3\n4',
+      behind(2),
+      const Range(1, 1, 3, 1),
+      'x\n',
+      ['x', 9, '3', '4'],
+    );
+    check(
+      'and does not go in front of the text with the first line',
+      '1\n2\n3',
+      behind(1),
+      const Range(1, 1, 2, 1),
+      '',
+      ['2', 9, '3'],
+    );
+    check(
+      'by its column to the end of the line above when its own is deleted',
+      '1\nabcdefgh\n3',
+      behind(2, 3),
+      const Range(2, 1, 3, 1),
+      '',
+      ['1', 9, '3'],
+      options: _wrapped,
+    );
+    check(
+      'by its column to the start of what was deleted in its line',
+      'abcdefghijklmnopqrst',
+      behind(1, 9),
+      const Range(1, 3, 1, 10),
+      '',
+      ['abjkl', 9, 'mnopq', 'rst'],
+      options: _wrapped,
+    );
+    check(
+      'by its column to the end of the shorter text in place of its own',
+      'abcdefghijklmnopqrst',
+      behind(1, 13),
+      const Range(1, 1, 1, 16),
+      'xyz',
+      ['xyzpq', 9, 'rst'],
+      options: _wrapped,
+    );
+    check(
+      'by its column in a line whose start is deleted',
+      '1\nabcdefgh\n3',
+      behind(2, 3),
+      const Range(2, 1, 2, 4),
+      '',
+      ['1', 'defgh', 9, '3'],
+      options: _wrapped,
+    );
+
+    test('through many changes at once', () {
+      _withZones('1\n2\n3\n4\n5\n6\n7', (it) {
+        final zones = [
+          for (var line = 1; line <= 7; line++)
+            it.add(
+              ViewZone(afterLineNumber: line, height: .pixels(line * 10.0)),
+            ),
+        ];
+        it.editor.executeEdits('test', const [
+          SingleEditOperation(range: Range(1, 1, 1, 1), text: 'a\nb\n'),
+          SingleEditOperation(range: Range(3, 1, 4, 1), text: ''),
+          SingleEditOperation(range: Range(5, 2, 5, 2), text: '\nc'),
+          SingleEditOperation(range: Range(7, 1, 7, 2), text: 'd'),
+        ]);
+        expect(it.picture, [
+          ...['a', 'b', '1', 10, '2', 20, 30, '4', 40],
+          ...['5', 50, 'c', '6', 60, 'd', 70],
+        ]);
+        expect(
+          [for (final zone in zones) zone.afterLineNumber],
+          [3, 4, 4, 5, 6, 8, 9],
+        );
+      });
+    });
+
+    test('and takes the order of its column with it', () {
+      _withZones('abcdefgh', (it) {
+        final first = it.add(
+          ViewZone(
+            afterLineNumber: 1,
+            afterColumn: 4,
+            height: const .pixels(4),
+          ),
+        );
+        it.edit(const Range(1, 1, 1, 1), '0123456789');
+        expect((first.afterColumn, first.ordinal), (14, 14));
+        final second = it.add(
+          ViewZone(
+            afterLineNumber: 1,
+            afterColumn: 8,
+            height: const .pixels(8),
+          ),
+        );
+        expect(it.picture, ['0123456789abcdefgh', 8, 4]);
+        // Behind the first one now.
+        it.edit(const Range(1, 9, 1, 9), 'x' * 9);
+        expect([second.ordinal, first.ordinal], [8, 23]);
+        it.zones.changeZones(
+          (change) => change.update(first, height: const .pixels(5)),
+        );
+        expect(it.picture.skip(1), [8, 5]);
+      });
+    });
+
+    test('also when it is changed while the zones are', () {
+      _withZones('one\ntwo', (it) {
+        final zone = ViewZone(afterLineNumber: 2, height: const .pixels(9));
+        final other = it.add(
+          ViewZone(afterLineNumber: 1, height: const .pixels(4)),
+        );
+        it.zones.changeZones((change) {
+          change
+            ..add(zone)
+            ..update(other, height: const .pixels(5));
+          it.edit(const Range(1, 1, 1, 1), 'new\n');
+        });
+        expect(it.picture, ['new', 'one', 5, 'two', 9]);
+        it.edit(const Range(1, 1, 1, 1), 'more\n');
+        expect(it.picture, ['more', 'new', 'one', 5, 'two', 9]);
+      });
+    });
+
+    check(
       'by its column also when its line has as many parts as before',
       'abcdef\nnext',
       behind(1, 4),
@@ -504,6 +637,9 @@ void main() {
         expect(it.picture, ['new', '1', '2', '3', 9, '4', '5']);
         it.editor.model.setValue('1');
         expect(it.picture, ['1', 9]);
+        // It keeps only a number that there is.
+        it.editor.model.setValue('1\n2\n3');
+        expect(it.picture, ['1', 9, '2', '3']);
       });
       _withZones('a\nb', options: _wrapped, (it) {
         it
@@ -541,11 +677,14 @@ void main() {
     });
   });
 
-  test('zones that are thrown away leave nothing in the text', () {
+  test('zones that are thrown away do not follow the text any more', () {
     withTestCodeEditor('one\ntwo', (editor) {
       final it = _Zones(editor);
       final zone = it.add(ViewZone(afterLineNumber: 1));
+      editor.viewModel.setHiddenAreas(const [Range(2, 1, 2, 1)]);
+      expect(zone.isHidden, true);
       it.zones.dispose();
+      expect(zone.isHidden, false);
       it.edit(const Range(1, 1, 1, 1), 'new\n');
       expect(zone.afterLineNumber, 1);
       expect(it.zones[editor.viewModel.viewLayout.whitespaces.single.id], null);
