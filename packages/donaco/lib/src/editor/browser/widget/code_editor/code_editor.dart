@@ -360,11 +360,11 @@ class CodeEditor(
     if (_isDisposed) {
       throw BugIndicatingError('The editor is disposed of');
     }
+    if (identical(newText, _openText)) {
+      return; // Also while it is being disposed of.
+    }
     if (newText != null && _isGone(newText)) {
       throw BugIndicatingError('The text is disposed of');
-    }
-    if (identical(newText, _openText)) {
-      return;
     }
     // The input method composes in the old text only. Who hears of it can show
     // another one, or dispose of the new one.

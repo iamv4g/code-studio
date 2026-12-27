@@ -55,6 +55,7 @@ How it is written:
 - **The options that it reads,** beside those that the lines, the layout and the cursors read, are `allowVariableFonts`, `allowVariableLineHeights`, `cursorSurroundingLines` and `stickyScroll`. Of `stickyScroll` there are `enabled` and `maxLineCount`.
 - **`BatchChanges` is a function,** upstream an interface with this one method. `batchEvents` and all changes of the cursors go through it.
 - **The regions of each source of hidden lines are a map from the source to its ranges.** Upstream merges them itself (`HiddenAreasModel`); here `setHiddenAreas` of the lines joins them in any case.
+- **A view model that is disposed of while it hides lines leaves none of their decorations in the text.** Who hears of the decorations can give the editor another text. Upstream has its new decorations only after that, so that nobody removes them. The scenario `codeEditor` gives upstream this rule.
 - **`setViewport` takes only the first line,** the one of its three numbers that upstream reads.
 - **`getPlainTextToCopy` gives the ranges with their texts.** Upstream gives a text or a list of texts, and the ranges beside it.
 - **`ViewState` has no form of older versions.** Upstream reads states without `firstPosition`, which VS Code stored years ago.

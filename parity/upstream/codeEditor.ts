@@ -234,6 +234,16 @@ export function codeEditor(input: Input): unknown {
 			// Or by who hears of the decorations of the hidden lines.
 			const { setHiddenAreas } = viewModel;
 			viewModel.setHiddenAreas = (...args) => ignoreIfDisposed(model, () => setHiddenAreas.apply(viewModel, args));
+			// The port leaves no decorations of them in a text that the editor has let go of meanwhile.
+			const lines = viewModel['_lines'] as any;
+			const { setHiddenAreas: setHiddenLines } = lines;
+			lines.setHiddenAreas = (ranges: Range[]) => {
+				const hasChanged = setHiddenLines.call(lines, ranges);
+				if (viewModel['_store'].isDisposed && !model.isDisposed()) {
+					lines.hiddenAreasDecorationIds = model.deltaDecorations(lines.hiddenAreasDecorationIds, []);
+				}
+				return hasChanged;
+			};
 			// The rule of the port: a view model that the editor has let go of in the middle of an edit does not count the
 			// lines for the editor any more. Upstream makes the line numbers as wide as the text needs that was left.
 			const configuration = viewModel['_configuration'] as any;

@@ -1077,6 +1077,19 @@ void main() {
       expect(editor.hasOpenText, isFalse);
     });
 
+    test('a text can be asked for again while it is let go of', () {
+      final editor = create('a')..startComposition();
+      final text = editor.text;
+      var hasAsked = false;
+      editor.onDidChangeComposition.listen((_) {
+        editor.setText(text);
+        hasAsked = text.isDisposing;
+      });
+      text.dispose();
+      expect(hasAsked, isTrue);
+      expect(editor.hasOpenText, isFalse);
+    });
+
     test('a text that is shown when the composition ends comes only once', () {
       final editor = create('one');
       final next = createText('two');
