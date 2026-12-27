@@ -1002,6 +1002,41 @@ void main() {
         await finish(tester);
       });
 
+      for (final (name, options, isWrapped) in [
+        ('a larger font', EditorOptions(fontSize: 19), false),
+        ('a smaller font', EditorOptions(fontSize: 13), false),
+        ('another layout', EditorOptions(glyphMargin: false), false),
+        ('wrapping', EditorOptions(wordWrap: .on), true),
+      ]) {
+        testWidgets('that also scrolls down, after $name', (tester) async {
+          editor = TestEditor(
+            _numbered(60, (_) => 'ă ' * 300),
+            hasOnlyLines: true,
+          );
+          editor.prepare();
+          await tester.pump(wait);
+          editor.layout.setScrollPosition(.immediate, scrollLeft: 2000);
+          editor.prepare();
+
+          editor.configuration.updateOptions(options);
+          editor.viewModel.revealRange(
+            'api',
+            const Range(50, 1, 50, 1),
+            horizontally: false,
+            scrollType: .immediate,
+          );
+          editor.prepare();
+          expect(editor.layout.currentScrollTop, greaterThan(500));
+          expect(editor.layout.currentScrollLeft, isWrapped ? 0 : 2000);
+          final width = editor.layout.scrollWidth;
+          expect(width, isWrapped ? lessThan(400) : greaterThan(600 * 7));
+          await finish(tester);
+          editor.prepare();
+          expect(editor.layout.scrollWidth, width);
+          expect(editor.layout.currentScrollLeft, isWrapped ? 0 : 2000);
+        });
+      }
+
       testWidgets('with the lines that it brings into view', (tester) async {
         // At the end of the text the long line is just above the view. The
         // scrollbar at the bottom goes, and the text moves down.
