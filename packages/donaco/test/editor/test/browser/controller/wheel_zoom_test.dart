@@ -3,8 +3,8 @@ import 'package:donaco/src/editor/browser/controller/wheel_zoom.dart';
 import 'package:donaco/src/editor/common/view_model/view_context.dart';
 import 'package:test/test.dart';
 
-import '../../../platform/theme/test/common/test_theme_service.dart';
-import '../../test/browser/test_code_editor.dart';
+import '../../../../platform/theme/test/common/test_theme_service.dart';
+import '../test_code_editor.dart';
 
 const WheelKeys kNone = (alt: false, ctrl: false, meta: false, shift: false);
 const WheelKeys kCtrl = (alt: false, ctrl: true, meta: false, shift: false);
