@@ -27,6 +27,12 @@ import { deleteLines, recompute } from './linesLayout.js';
 import { asIfOthersWereHidden, useRuleOfLastLine, withoutHidingAll } from './viewModelLines.js';
 import { tokenizer } from './viewDecorations.js';
 
+// VS Code takes a line for one of ASCII when the file has nothing else, also when
+// a decoration adds another text to it. It then divides a long one anywhere, also
+// inside an emoji. The port asks the text of the line, see port/notes/view.md.
+const isBasicASCII = ViewLineRenderingData.isBasicASCII;
+ViewLineRenderingData.isBasicASCII = line => isBasicASCII(line, true);
+
 type Settings = Record<string, unknown>;
 
 interface Step {
@@ -450,7 +456,7 @@ function createOptions(flags: number): IModelDecorationOptions {
 		isWholeLine: has(1),
 		inlineClassName: has(2) ? 'inline' : null,
 		className: has(4) ? 'squiggly-error' : null,
-		after: has(8) && has(16) ? { content: 'after' } : null,
+		after: has(8) && has(16) ? { content: has(4096) ? 'after' : 'aftér' } : null,
 		lineHeight: has(16) && has(32) ? (has(64) ? 1.5 : 2) : null,
 		textDirection: has(64) ? (has(128) ? TextDirection.RTL : TextDirection.LTR) : null,
 		overviewRuler: has(128) ? { color: has(256) ? '#ff0000' : '#00ff00', position: has(512) ? OverviewRulerLane.Left : OverviewRulerLane.Right } : null,

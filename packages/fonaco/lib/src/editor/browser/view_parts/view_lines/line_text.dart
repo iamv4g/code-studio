@@ -894,6 +894,13 @@ const _kPieceLength = 200;
 /// that joins a letter with the sign beside it.
 const _kLongPieceLength = 2 * _kPieceLength;
 
+/// From this length on it ends between any two signs, even if the font joins them.
+///
+/// The engine adds up the widths of the characters with a small error. After
+/// 10000 signs the last one can be 14 pixels beside its cell, after 1000 it is
+/// less than half a pixel.
+const _kLongestPieceLength = 1000;
+
 /// The pieces of a line, and where its parts are in them.
 ///
 /// The engine needs as long for a paragraph as it is long, also if only a few of
@@ -918,7 +925,11 @@ class _Pieces._(
   ) {
     final parts = line.parts;
     final result = _Pieces._([], Uint32List(parts.length + 1), {});
-    final builder = _PieceBuilder(result.pieces, canDivide: input.isLtr);
+    final builder = _PieceBuilder(
+      result.pieces,
+      canDivide: input.isLtr,
+      isAscii: input.isBasicAscii,
+    );
     for (final (i, part) in parts.indexed) {
       final RenderedPart(:text, :width, :containsRtl) = part;
       final style = typesetter._getStyle(part.className);
@@ -953,6 +964,9 @@ class _Pieces._(
 class _PieceBuilder(
   final List<_Piece> _pieces, {
   required final bool canDivide,
+
+  /// Whether the line has only ASCII, apart from what is shown for white space.
+  required final bool _isAscii,
 }) {
   /// The length of the shown text so far.
   int offset = 0;
@@ -973,7 +987,7 @@ class _PieceBuilder(
         if (_canDivideBetween(
           i == 0 ? _lastCharCode : text.codeUnitAt(i - 1),
           text.codeUnitAt(i),
-          isLate: _length + i - start >= _kLongPieceLength,
+          length: _length + i - start,
         )) {
           _addRun(text.substring(start, i), style);
           _startPiece();
@@ -1051,17 +1065,26 @@ class _PieceBuilder(
     return true;
   }
 
-  /// Whether two characters look the same when they are laid out apart. With
-  /// [isLate] also in places where few fonts join them.
-  static bool _canDivideBetween(int last, int next, {required bool isLate}) =>
+  /// Whether a piece of [length] characters can end between these two. That is
+  /// where they look the same when they are laid out apart, in a long one also
+  /// where few fonts join them, and in the longest between any two of ASCII. The
+  /// places in a line that has only ASCII are computed, so that none of its pieces
+  /// may be longer.
+  bool _canDivideBetween(int last, int next, {required int length}) =>
       switch (last) {
+        // It belongs to the sign for a space before it.
+        _ when _isAscii && next == _kZeroWidthNonJoiner => false,
+        CharCode.noBreakSpace || _kZeroWidthNonJoiner when _isAscii => true,
         CharCode.noBreakSpace => next < 0x300 || _standsAlone(next),
         _ when _standsAlone(last) => _standsAlone(next),
+        _ when last >= 0x7F || next >= 0x7F =>
+          _isAscii && length >= _kLongestPieceLength,
+        _ when length >= _kLongestPieceLength => true,
         _ =>
-          isLate &&
-              last < 0x7F &&
-              next < 0x7F &&
-              (_isAlphanumeric(last) || _isAlphanumeric(next)),
+          length >= _kLongPieceLength &&
+              (_isAlphanumeric(last) ||
+                  _isAlphanumeric(next) ||
+                  last != next && _isPunctuation(last) && _isPunctuation(next)),
       };
 
   static bool _standsAlone(int charCode) =>
@@ -1071,6 +1094,16 @@ class _PieceBuilder(
       !(charCode >= 0x302A && charCode <= 0x302F) &&
       charCode != 0x3099 &&
       charCode != 0x309A;
+
+  /// Whether it is a sign that fonts join with none of the others here.
+  static bool _isPunctuation(int charCode) => switch (charCode) {
+    CharCode.openParen || CharCode.closeParen => true,
+    CharCode.openSquareBracket || CharCode.closeSquareBracket => true,
+    CharCode.openCurlyBrace || CharCode.closeCurlyBrace => true,
+    CharCode.comma || CharCode.semicolon => true,
+    CharCode.singleQuote || CharCode.doubleQuote => true,
+    _ => false,
+  };
 
   static bool _isAlphanumeric(int charCode) =>
       charCode >= CharCode.digit0 && charCode <= CharCode.digit9 ||

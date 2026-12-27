@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -82,21 +84,27 @@ void main() {
   late FontInfo font;
   late LineTypesetter typesetter;
 
-  setUpAll(() async {
-    await loadTestFont();
+  FontInfo fontOf(double size) {
     final fonts = FontMeasurements(readCharWidths);
-    font = fonts.readFontInfo(
+    addTearDown(fonts.dispose);
+    return fonts.readFontInfo(
       BareFontInfo.fromOptions(
-        EditorOptions(fontFamily: kTestFontFamily, fontSize: 20).validate(),
+        EditorOptions(fontFamily: kTestFontFamily, fontSize: size).validate(),
         pixelRatio: 2,
       ),
     );
-    fonts.dispose();
-    typesetter = LineTypesetter(
-      font: font,
-      defaultStyle: const PartStyle(color: _kWhite),
-      styleOf: _styleOf,
-    );
+  }
+
+  LineTypesetter typesetterOf(FontInfo font) => LineTypesetter(
+    font: font,
+    defaultStyle: const PartStyle(color: _kWhite),
+    styleOf: _styleOf,
+  );
+
+  setUpAll(() async {
+    await loadTestFont();
+    font = fontOf(20);
+    typesetter = typesetterOf(font);
   });
 
   RenderLineInput inputOf(
@@ -113,9 +121,11 @@ void main() {
     EditorTextDirection? direction,
     double? spaceWidth,
     int indent = 0,
+    int tabSize = 4,
+    bool hasSmallArrow = true,
   }) => RenderLineInput(
     useMonospaceOptimizations: isMonospace,
-    canUseHalfwidthRightwardsArrow: true,
+    canUseHalfwidthRightwardsArrow: hasSmallArrow,
     lineContent: text,
     continuesWithWrappedLine: false,
     isBasicAscii: text.codeUnits.every((c) => c < 127),
@@ -123,7 +133,7 @@ void main() {
     fauxIndentLength: indent,
     lineTokens: _Tokens(tokens ?? [(text.length, 1)]),
     lineDecorations: decorations,
-    tabSize: 4,
+    tabSize: tabSize,
     startVisibleColumn: 0,
     spaceWidth: spaceWidth ?? font.spaceWidth,
     middotWidth: font.middotWidth,
@@ -300,6 +310,69 @@ void main() {
   test('leaves the digits as the font has them', () {
     // Only the numbers of the lines ask for some of one width.
     expect(typesetter.hasTabularDigits, isFalse);
+  });
+
+  test('draws the last of many signs in its cell', () async {
+    const scale = 8;
+    const margin = 20;
+    // Such a character has no place that a 32-bit number has exactly.
+    for (final size in [14.0, 16.0]) {
+      final cell = size * 0.6;
+      final small = typesetterOf(fontOf(size));
+
+      /// How far right of [left] the last character begins, which alone is red.
+      Future<double> inkFrom(double left, String text) async {
+        final line = small.typeset(
+          inputOf(
+            text,
+            // White space does not have the color of its token.
+            decorations: [
+              LineDecoration(text.length, text.length + 1, 'mtk2', .regular),
+            ],
+            spaceWidth: cell,
+            whitespace: .all,
+            tabSize: 2,
+          ),
+          hasOtherFonts: false,
+        );
+        addTearDown(line.dispose);
+        expect(line.getLeft(text.length), closeTo(left, 1e-6));
+        final from = left - margin;
+        const width = 2 * margin * scale;
+        final pixels = await draw(width, (canvas) {
+          canvas.scale(scale.toDouble());
+          line.paint(
+            canvas,
+            Offset(-from, 7),
+            from: from,
+            to: from + 2 * margin,
+          );
+        });
+        bool isRed(int color) => color & 0xFF != 0 && color & 0xFFFF00 == 0;
+        final first = [
+          for (var x = 0; x < width; x++)
+            if ([for (var y = 0; y < 30; y++) pixels[y * width + x]].any(isRed))
+              x,
+        ].first;
+        return first / scale - margin;
+      }
+
+      // Each with the cells it takes, and those in front of its last character
+      for (final (signs, cells, before) in [
+        ('=', 1, 0),
+        ('=-', 2, 1),
+        (' ', 1, 0),
+        ('\t', 2, 0),
+        (' \t', 2, 1),
+      ]) {
+        final count = 9998 ~/ cells;
+        expect(
+          await inkFrom(((count - 1) * cells + before) * cell, signs * count),
+          closeTo(await inkFrom(before * cell, signs), 0.5),
+          reason: '$size, "$signs"',
+        );
+      }
+    }
   });
 
   test('draws a character alone where it stands in a line', () async {
@@ -622,6 +695,41 @@ void main() {
       expect(measured.getColumnAt(5000, lastColumn: 2001), 418);
       expect(measured.laidOut, [0, 1]);
     });
+
+    test('in the middle of many signs, whose run is divided', () {
+      const size = 14.0;
+      const cell = size * 0.6;
+      final small = typesetterOf(fontOf(size));
+      for (final (text, whitespace) in [
+        ('=' * 9999, RenderWhitespace.none),
+        ('=-' * 5000, RenderWhitespace.none),
+        (' ' * 9999, RenderWhitespace.all),
+        // Its places are asked from the engine.
+        ('${'=' * 9999}é', RenderWhitespace.none),
+      ]) {
+        for (final hasOtherFonts in [false, true]) {
+          final line = small.typeset(
+            inputOf(text, spaceWidth: cell, whitespace: whitespace),
+            hasOtherFonts: hasOtherFonts,
+          );
+          addTearDown(line.dispose);
+          final reason = '${text.substring(0, 2)} $hasOtherFonts';
+          for (final column in [1, 999, 1000, 1001, 1002, 5000, 5001, 9999]) {
+            // In front of the middle of the character, and behind it
+            for (final (place, found) in [(0.3, 0), (0.7, 1)]) {
+              expect(
+                line.getColumnAt(
+                  (column - 1 + place) * cell,
+                  lastColumn: text.length + 1,
+                ),
+                column + found,
+                reason: '$reason $column $place',
+              );
+            }
+          }
+        }
+      }
+    });
   });
 
   test('keeps a picture of what is drawn a second time', () async {
@@ -862,6 +970,13 @@ void main() {
     expect(line.width, closeTo(7200 + note + 10, 0.1));
   });
 
+  test('has the places behind an accent', () {
+    // Two characters in one cell
+    final line = typeset(inputOf('a\u0301x'));
+    expect(line.getLeft(3), closeTo(12, 1e-3));
+    expect(line.width, closeTo(24, 1e-3));
+  });
+
   test('has several places where the direction changes', () {
     // Three letters from right to left between two from left to right
     final line = typeset(
@@ -1018,7 +1133,6 @@ void main() {
       check('x' * 801, [400, 400, 1]);
       // With ligatures it is one part, which is divided several times.
       expect(lengths(inputOf('x' * 801, hasLigatures: true)), [400, 400, 1]);
-      check('-' * 500, [500]);
       for (final char in '09AZaz'.split('')) {
         check('${'-' * 400}$char-', [400, 2]);
         check('${'-' * 399}$char-', [400, 1]);
@@ -1033,6 +1147,113 @@ void main() {
         expect(lengths(inputOf('${'-' * 399}$text', showsControls: false)), [
           401,
         ]);
+      }
+    });
+
+    test('from 400 characters on between two signs that no font joins', () {
+      const signs = '()[]{},;\'"';
+      for (final (i, sign) in signs.split('').indexed) {
+        final other = signs[(i + 1) % signs.length];
+        check('${'-' * 399}$sign$other-', [400, 2]);
+        check('${'-' * 398}$sign$other--', [402]);
+        check('${'-' * 399}$sign$sign-', [402]);
+        check('${'-' * 399}$sign--', [402]);
+        check('${'-' * 400}$sign-', [402]);
+      }
+      // A font can join any other with one of them.
+      for (final sign in r'!#$%&*+-./:<=>?@\^_`|~'.split('')) {
+        check('${'-' * 399}[$sign-', [402]);
+        check('${'-' * 399}$sign]-', [402]);
+      }
+    });
+
+    test('from 200 characters on behind shown white space', () {
+      List<int> shown(String text, {int tabSize = 2}) =>
+          lengths(inputOf(text, whitespace: .all, tabSize: tabSize));
+      // With the character behind it that has no width
+      expect(shown(' ' * 250), [200, 200, 100]);
+      expect(shown('${'-' * 199} b'), [201, 1]);
+      expect(shown('\t' * 250), [200, 200, 100]);
+      expect(shown(' \t' * 100, tabSize: 1), [200, 100]);
+      // One of the text itself, where fonts join what is around it
+      expect(lengths(inputOf('${'a' * 199}!\u200C=')), [202]);
+    });
+
+    test('from 1000 characters on between any two of ASCII', () {
+      check('=' * 1000, [1000]);
+      check('=' * 2001, [1000, 1000, 1]);
+      expect(lengths(inputOf('=' * 2001, hasLigatures: true)), [1000, 1000, 1]);
+      check('=-' * 600, [1000, 200]);
+      check('${'=' * 1000}\u0300', [1001]);
+      check('${'=' * 999}\u0300==', [1001, 1]);
+      for (final text in ['\u007F=', '=\u007F']) {
+        expect(lengths(inputOf('${'=' * 999}$text', showsControls: false)), [
+          1001,
+        ]);
+      }
+    });
+
+    test('from 1000 characters on beside the signs for a tab', () {
+      for (final hasSmallArrow in [true, false]) {
+        // Each takes one cell, so that nothing else is behind it.
+        List<int> shown(String text) => lengths(
+          inputOf(
+            text,
+            whitespace: .all,
+            tabSize: 1,
+            hasSmallArrow: hasSmallArrow,
+          ),
+        );
+        expect(shown('\t' * 1001), [1000, 1]);
+        expect(shown('=\t' * 501), [1000, 2]);
+        expect(shown('\t=' * 501), [1000, 2]);
+      }
+    });
+
+    test('but not as one of ASCII with another character', () {
+      List<int> of(String text, {bool hasLigatures = false}) =>
+          lengths(inputOf(text, hasLigatures: hasLigatures));
+      expect(of('${'=' * 999}\u{1F600}'), [1001]);
+      expect(of('${'=' * 1000}\u0300'), [1001]);
+      expect(of('${'a' * 199} \u0301x'), [202]);
+      expect(of('${'a' * 196} \u05D0\u05D1 \u05D2'), [201]);
+      expect(of('${'a' * 199}!\u200C=', hasLigatures: true), [202]);
+    });
+
+    test('so that no part is long in a line whose places are computed', () {
+      const signs = '\t\r !"#\$%&\'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~';
+      for (final (i, sign) in signs.split('').indexed) {
+        for (final other in signs.split('').skip(i)) {
+          for (final (tabSize, hasSmallArrow) in [
+            (1, true),
+            (1, false),
+            (2, true),
+            (3, true),
+          ]) {
+            final pieces = [
+              for (final texts in typeset(
+                inputOf(
+                  '$sign$other' * 1100,
+                  whitespace: .all,
+                  tabSize: tabSize,
+                  hasSmallArrow: hasSmallArrow,
+                ),
+              ).texts)
+                texts.join(),
+            ];
+            final reason = jsonEncode([sign, other, tabSize, hasSmallArrow]);
+            expect(
+              pieces.map((it) => it.length).reduce(math.max),
+              lessThanOrEqualTo(1001),
+              reason: reason,
+            );
+            expect(
+              pieces.where((it) => it.startsWith('\u200C')),
+              isEmpty,
+              reason: reason,
+            );
+          }
+        }
       }
     });
 

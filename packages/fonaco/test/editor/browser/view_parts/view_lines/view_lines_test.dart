@@ -343,6 +343,35 @@ void main() {
       ]);
     });
 
+    test('draws an emoji whole that a decoration adds to a file of ASCII', () {
+      // The renderer divides a part of more than 50 units of ASCII anywhere. An
+      // added text is a part of its own.
+      double widthWith(int unitsInFront) {
+        editor = TestEditor('ab', width: 2000, hasOnlyLines: true);
+        editor.model.deltaDecorations([], [
+          ModelDeltaDecoration(
+            range: const Range(1, 2, 1, 2),
+            options: ModelDecorationOptions(
+              description: 'test',
+              showIfCollapsed: true,
+              before: InjectedTextOptions(
+                content: '${'x' * unitsInFront}\u{1F600}'.padRight(110, 'x'),
+              ),
+            ),
+          ),
+        ]);
+        editor.prepare();
+        expect(editor.viewModel.getLineContent(1), hasLength(112));
+        return editor.lines.getLineWidth(1)!;
+      }
+
+      // The font of the tests has one sign for it, and would have two for its
+      // halves.
+      for (final units in [10, 49, 99]) {
+        expect(widthWith(units), closeTo(111 * 12, 0.1), reason: '$units');
+      }
+    });
+
     test('has no place left of the view', () {
       editor = TestEditor(
         'x' * 26,
@@ -858,6 +887,215 @@ void main() {
       expect(editor.layout.scrollWidth, lessThan(2000 * 12));
       await tester.pump(const Duration(milliseconds: 1));
       expect(editor.layout.scrollWidth, greaterThanOrEqualTo(2000 * 12));
+    });
+
+    testWidgets('is right at once where it was another one', (tester) async {
+      String textOf(int count) =>
+          [for (var i = 0; i < 100; i++) 'ă ' * count].join('\n');
+      void expectWidth(num width) {
+        editor.prepare();
+        // The width can scroll, and a frame ends when nothing is open.
+        while (editor.lines.shouldRender) {
+          editor.prepare();
+        }
+        expect(editor.layout.scrollWidth, inInclusiveRange(width, width + 100));
+      }
+
+      editor = TestEditor(textOf(300), hasOnlyLines: true);
+      // What changes before the first frame takes nothing away.
+      editor.lines.onFontsChanged();
+      editor.prepare();
+      expect(editor.layout.scrollWidth, editor.size.width);
+      await tester.pump(const Duration(milliseconds: 200));
+      expectWidth(600 * 12);
+
+      // Another layout, and lines that are made anew
+      editor.configuration.updateOptions(
+        EditorOptions(glyphMargin: false, renderControlCharacters: false),
+      );
+      expectWidth(600 * 12);
+      editor.configuration.updateOptions(EditorOptions(fontSize: 10));
+      expectWidth(600 * 6);
+      editor.model.setValue(textOf(200));
+      expectWidth(400 * 6);
+      // A font that comes late
+      editor.lines.onFontsChanged();
+      expectWidth(400 * 6);
+      // Only once: a letter does not wait for it.
+      replace(const Range(1, 1, 1, 1), 'ă ' * 200);
+      expectWidth(400 * 6);
+      await tester.pump(const Duration(milliseconds: 200));
+      expectWidth(800 * 6);
+
+      // Nor when the view scrolls to it, which takes another round.
+      replace(const Range(1, 1, 1, 1), 'ă ' * 100);
+      editor.viewModel.revealRange(
+        'api',
+        const Range(1, 300, 1, 300),
+        scrollType: .immediate,
+      );
+      expectWidth(800 * 6);
+      expect(editor.layout.currentScrollLeft, greaterThan(0));
+      await tester.pump(const Duration(milliseconds: 200));
+      expectWidth(1000 * 6);
+    });
+
+    group('is right in the first frame after it was lost', () {
+      const wait = Duration(milliseconds: 200);
+
+      /// Until nothing waits any more, as the test has to leave it.
+      Future<void> finish(WidgetTester tester) async {
+        await tester.pump(wait);
+        await tester.pump(wait);
+      }
+
+      testWidgets('that shows all lines', (tester) async {
+        var fails = false;
+        editor = TestEditor(
+          _numbered(60, (_) => 'ă ' * 300),
+          hasOnlyLines: true,
+          styleOfDecoration: (name) => fails ? throw name : null,
+        );
+        editor.model.deltaDecorations([], [
+          ModelDeltaDecoration(
+            range: const Range(1, 1, 60, 3),
+            options: ModelDecorationOptions(
+              description: 'test',
+              inlineClassName: 'some',
+            ),
+          ),
+        ]);
+        editor.prepare();
+        await tester.pump(wait);
+
+        fails = true;
+        editor.configuration.updateOptions(EditorOptions(fontSize: 10));
+        final errors = <Object>[];
+        final previous = errorHandler.unexpectedErrorHandler;
+        errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+        addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+        editor.prepare();
+        expect(errors, ['some']);
+        fails = false;
+        editor.prepare();
+        expect(editor.layout.scrollWidth, greaterThan(600 * 6));
+        await finish(tester);
+      });
+
+      testWidgets('and is not found from lines of before', (tester) async {
+        editor = TestEditor(
+          _numbered(60, (_) => 'ă ' * 300),
+          hasOnlyLines: true,
+        );
+        editor.prepare();
+        await tester.pump(wait);
+        editor.layout.setScrollPosition(.immediate, scrollLeft: 2000);
+        // The letter waits for its width.
+        replace(const Range(1, 1, 1, 1), 'ê');
+        editor.prepare();
+        await tester.pump(const Duration(milliseconds: 195));
+        editor.configuration.updateOptions(EditorOptions(fontSize: 19));
+        await tester.pump(wait);
+        expect(editor.layout.currentScrollLeft, 2000);
+        editor.prepare();
+        expect(editor.layout.currentScrollLeft, 2000);
+        await finish(tester);
+      });
+
+      for (final (name, options, isWrapped) in [
+        ('a larger font', EditorOptions(fontSize: 19), false),
+        ('a smaller font', EditorOptions(fontSize: 13), false),
+        ('another layout', EditorOptions(glyphMargin: false), false),
+        ('wrapping', EditorOptions(wordWrap: .on), true),
+      ]) {
+        testWidgets('that also scrolls down, after $name', (tester) async {
+          editor = TestEditor(
+            _numbered(60, (_) => 'ă ' * 300),
+            hasOnlyLines: true,
+          );
+          editor.prepare();
+          await tester.pump(wait);
+          editor.layout.setScrollPosition(.immediate, scrollLeft: 2000);
+          editor.prepare();
+
+          editor.configuration.updateOptions(options);
+          editor.viewModel.revealRange(
+            'api',
+            const Range(50, 1, 50, 1),
+            horizontally: false,
+            scrollType: .immediate,
+          );
+          editor.prepare();
+          expect(editor.layout.currentScrollTop, greaterThan(500));
+          expect(editor.layout.currentScrollLeft, isWrapped ? 0 : 2000);
+          final width = editor.layout.scrollWidth;
+          expect(width, isWrapped ? lessThan(400) : greaterThan(600 * 7));
+          await finish(tester);
+          editor.prepare();
+          expect(editor.layout.scrollWidth, width);
+          expect(editor.layout.currentScrollLeft, isWrapped ? 0 : 2000);
+        });
+      }
+
+      testWidgets('with the lines that it brings into view', (tester) async {
+        // At the end of the text the long line is just above the view. The
+        // scrollbar at the bottom goes, and the text moves down.
+        editor = TestEditor(
+          _numbered(100, (i) => i == 90 ? 'ă ' * 300 : 'x'),
+          height: 241,
+          options: EditorOptions(scrollBeyondLastLine: false),
+        );
+        for (final scrollTop in const [0.0, 1900.0, 9999.0]) {
+          editor.layout.setScrollPosition(.immediate, scrollTop: scrollTop);
+          editor.view.render();
+          await tester.pump(wait);
+        }
+        editor.view.render();
+        editor.configuration.updateOptions(
+          EditorOptions(glyphMargin: false, fontSize: 19),
+        );
+        editor.view.render();
+        final width = editor.layout.scrollWidth;
+        await tester.pump(wait);
+        expect(editor.layout.scrollWidth, width);
+        expect(width, greaterThan(600 * 11));
+        await finish(tester);
+      });
+    });
+
+    test('does not leave the view beside the text when that is wrapped', () {
+      editor = TestEditor('${'Việt ' * 2000}\n' * 3, width: 2600);
+      editor.view.render();
+      editor.layout.setScrollPosition(.immediate, scrollLeft: 1000);
+      editor.configuration.updateOptions(EditorOptions(wordWrap: .on));
+      editor.view.render();
+      expect(editor.layout.currentScrollLeft, 0);
+    });
+
+    test('has the room behind the text of the new options', () {
+      editor = TestEditor(_numbered(100, (_) => 'x' * 80), hasOnlyLines: true);
+      editor.prepare();
+      final width = editor.layout.scrollWidth;
+      editor.configuration.updateOptions(
+        EditorOptions(glyphMargin: false, scrollBeyondLastColumn: 20),
+      );
+      editor.prepare();
+      // It is 4 without the option.
+      expect(editor.layout.scrollWidth, width + 16 * 12);
+    });
+
+    test('is at least that of a zone', () {
+      editor = TestEditor(_numbered(100), hasOnlyLines: true);
+      editor.prepare();
+      editor.viewModel.changeWhitespace(
+        (accessor) => accessor.insertWhitespace(
+          1,
+          ordinal: 0,
+          height: 10,
+          minWidth: 2000,
+        ),
+      );
+      expect(editor.layout.scrollWidth, 2000);
     });
   });
 

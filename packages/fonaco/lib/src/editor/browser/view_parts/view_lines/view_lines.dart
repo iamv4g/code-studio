@@ -32,6 +32,9 @@ class ViewLines(
   /// The width of the widest line that was in view, or null if that has to be
   /// found again.
   double? _maxLineWidth;
+
+  /// Whether the text had a width that no longer holds.
+  bool _hasLostWidth = false;
   late final RunOnceScheduler _updateWidthsLater = registerDisposable(
     RunOnceScheduler(
       () => _updateWidths(all: true),
@@ -67,7 +70,7 @@ class ViewLines(
     switch (event) {
       case ViewConfigurationChangedEvent():
         if (event.hasChanged(.layoutInfo)) {
-          _maxLineWidth = null;
+          _forgetWidth();
         }
         if (event.hasChanged(.fontInfo)) {
           _typesetter = null;
@@ -89,7 +92,7 @@ class ViewLines(
         return true;
       case ViewFlushedEvent():
         _lines.clear();
-        _maxLineWidth = null;
+        _forgetWidth();
         return true;
       case ViewLinesChangedEvent(:final fromLineNumber, :final count):
         return _lines.invalidateLines(
@@ -137,7 +140,7 @@ class ViewLines(
   /// nothing of it has changed.
   void onFontsChanged() {
     _typesetter = null;
-    _maxLineWidth = null;
+    _forgetWidth();
     _invalidateAll();
     forceShouldRender();
   }
@@ -201,11 +204,16 @@ class ViewLines(
 
     // Not so important, it is just so the horizontal scrollbar doesn't get too
     // small.
-    if (_updateWidths(all: false)) {
+    // Where the text had another width, those that take long do not wait: the
+    // scrollbar would go and come back, and the text with it.
+    if (_updateWidths(all: _hasLostWidth)) {
       _updateWidthsLater.cancel();
     } else {
       _updateWidthsLater.schedule();
     }
+    // Not yet when the width brings other lines into view, which come in the next
+    // round, or when a line has failed.
+    _hasLostWidth = _hasLostWidth && shouldRender;
   }
 
   /// Draws the lines of the last [prepare] into the box that shows the text.
@@ -410,6 +418,13 @@ class ViewLines(
     if (widest != _maxLineWidth) {
       _layout.maxLineWidth = _maxLineWidth = widest;
     }
+  }
+
+  void _forgetWidth() {
+    _hasLostWidth = _hasLostWidth || _maxLineWidth != null;
+    _maxLineWidth = null;
+    // Before the next frame it would find only what is left of the lines.
+    _updateWidthsLater.cancel();
   }
 
   // ---- Scrolling to a place

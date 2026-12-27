@@ -1641,6 +1641,47 @@ void main() {
       });
     });
 
+    test('a text that a decoration adds is not one of ASCII with an emoji', () {
+      testViewModel(
+        ['ab', 'cd', 'ef', 'gh ij', 'kl mn'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 4),
+        (viewModel, model, _) {
+          expect(model.mightContainNonBasicAscii, isFalse);
+          model.deltaDecorations(const [], [
+            for (final (line, column, content) in [
+              (2, 1, 'x'),
+              (3, 1, '😀'),
+              (4, 1, '😀'),
+              (5, 5, '😀'),
+            ])
+              ModelDeltaDecoration(
+                range: Range(line, column, line, column + 1),
+                options: ModelDecorationOptions(
+                  description: 'i',
+                  before: InjectedTextOptions(content: content),
+                ),
+              ),
+          ]);
+          expect(
+            [
+              for (var line = 1; line <= viewModel.lineCount; line++)
+                viewModel.getViewLineRenderingData(line),
+            ].map((it) => (it.line.content, it.isBasicAscii)),
+            [
+              ('ab', true),
+              ('xcd', true),
+              ('😀ef', false),
+              // Each line of the view is asked for itself.
+              ('😀gh', false),
+              (' ij', true),
+              ('kl ', true),
+              ('m😀n', false),
+            ],
+          );
+        },
+      );
+    });
+
     test('what is drawn of a line', () {
       testViewModel(
         ['ab', 'שלום', 'é', 'x'],

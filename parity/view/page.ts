@@ -21,6 +21,7 @@ import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js'
 import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
 import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewContext.js';
+import { ViewLineRenderingData } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
@@ -174,6 +175,12 @@ numbers._getLineRenderLineNumber = function (viewLineNumber) {
 		? String(lineNumber)
 		: getLineNumber.call(this, viewLineNumber);
 };
+
+// VS Code takes a line for one of ASCII when the file has nothing else, also when
+// a decoration adds another text to it. It then divides a long one anywhere, also
+// inside an emoji. The port asks the text of the line, see port/notes/view.md.
+const isBasicASCII = ViewLineRenderingData.isBasicASCII;
+ViewLineRenderingData.isBasicASCII = line => isBasicASCII(line, true);
 
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
 // them. Until then it scrolls by the width that the text had before. Here it
