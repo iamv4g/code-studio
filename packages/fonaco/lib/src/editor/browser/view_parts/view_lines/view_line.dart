@@ -6,12 +6,12 @@ import 'package:donaco/view.dart';
 import 'line_text.dart';
 
 /// What of a line is known to be as it is drawn.
-enum _Known { all, allButDecorations, nothing }
+enum _Known { all, allButConditions, nothing }
 
 /// A line that the view shows.
 class ViewLine() implements IVisibleLine {
   _Known _known = .nothing;
-  ViewLineDecorations? _decorations;
+  ViewLineConditions? _conditions;
   RenderLineInput? _input;
   LineTypesetter? _typesetter;
   LineText? _text;
@@ -36,17 +36,17 @@ class ViewLine() implements IVisibleLine {
   @override
   void invalidate() => _known = .nothing;
 
-  /// Some decorations have changed, and nothing else that this line shows.
-  void invalidateDecorations() {
+  /// Its [ViewLineConditions] may be others, and nothing else has changed.
+  void invalidateConditions() {
     if (_known == .all) {
-      _known = .allButDecorations;
+      _known = .allButConditions;
     }
   }
 
-  /// Whether the line stays as it is, because only decorations have changed and
-  /// it has the same [decorations] as before.
-  bool keepsWith(ViewLineDecorations decorations) {
-    if (_known != .nothing && decorations == _decorations) {
+  /// Whether the line stays as it is: with the same text and tokens, and with
+  /// [conditions] that are those of before.
+  bool keepsWith(ViewLineConditions conditions) {
+    if (_known != .nothing && conditions == _conditions) {
       _known = .all;
       return true;
     }
@@ -58,7 +58,7 @@ class ViewLine() implements IVisibleLine {
   void update(
     RenderLineInput input,
     LineTypesetter typesetter, {
-    required ViewLineDecorations decorations,
+    required ViewLineConditions conditions,
     required bool hasOtherFonts,
   }) {
     if (_input != input || _typesetter != typesetter) {
@@ -68,7 +68,7 @@ class ViewLine() implements IVisibleLine {
       _input = input;
       _typesetter = typesetter;
     }
-    _decorations = decorations;
+    _conditions = conditions;
     _known = .all;
   }
 

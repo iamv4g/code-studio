@@ -275,6 +275,42 @@ void main() {
         await draw('back');
       });
 
+      test('is at the same place while the lines have moved', () async {
+        create();
+        final everywhere = [decoration(const Range(2, 5, 4, 3), 'red')];
+        final ids = editor.model.deltaDecorations([], everywhere);
+        await draw('before');
+        replace(const Range(1, 1, 1, 1), 'new\n');
+        editor.model.deltaDecorations(ids, everywhere);
+        await draw('after');
+      });
+
+      test('has the same class in another way', () async {
+        create();
+        ModelDecorationOptions options({required bool affectsLetterSpacing}) =>
+            ModelDecorationOptions(
+              description: 'test',
+              inlineClassName: 'red',
+              inlineClassNameAffectsLetterSpacing: affectsLetterSpacing,
+            );
+        final ids = editor.model.deltaDecorations([], [
+          ModelDeltaDecoration(
+            range: range,
+            options: options(affectsLetterSpacing: false),
+          ),
+        ]);
+        editor.prepare();
+        final read = editor.lines.readLineCount;
+        editor.model.deltaDecorations(ids, [
+          ModelDeltaDecoration(
+            range: range,
+            options: options(affectsLetterSpacing: true),
+          ),
+        ]);
+        editor.prepare();
+        expect(editor.lines.readLineCount - read, 1);
+      });
+
       test('has changed in any other way', () async {
         create();
         final random = math.Random(1);
@@ -285,6 +321,11 @@ void main() {
         }
 
         Range somewhere() => Range.fromPositions(place(), place());
+        final fixed = [
+          decoration(const Range(3, 2, 5, 2), 'green'),
+          decoration(const Range(8, 1, 8, 3), 'room', isBefore: true),
+        ];
+        var fixedIds = <String>[];
         var ids = <String>[];
         for (var i = 0; i < 150; i++) {
           for (var j = next(3); j >= 0; j--) {
@@ -308,12 +349,53 @@ void main() {
                 );
             }
           }
+          if (next(2) == 0) {
+            fixedIds = editor.model.deltaDecorations(fixedIds, fixed);
+          }
           await draw('step $i');
           if (editor.model.lineCount < 15) {
             replace(const Range(1, 1, 1, 1), 'more\n' * 10);
           }
         }
       });
+    });
+
+    test('sees another tab size, of which a large text does not tell', () {
+      editor = TestEditor('\ta\n' * 300001, hasOnlyLines: true);
+      editor.prepare();
+      expect(editor.lines.getLineWidth(1), 5 * 12);
+      editor.model.updateOptions(tabSize: 7);
+      // Whatever draws the next picture
+      replace(const Range(2, 3, 2, 3), 'b');
+      editor.prepare();
+      expect(
+        [
+          for (final line in [1, 2, 3]) editor.lines.getLineWidth(line),
+        ],
+        [8 * 12, 9 * 12, 8 * 12],
+      );
+    });
+
+    test('sees that the first text from right to left was typed', () {
+      editor = TestEditor(_numbered(5), hasOnlyLines: true);
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(2, 1, 2, 2),
+          options: ModelDecorationOptions(
+            description: 'test',
+            after: const InjectedTextOptions(content: 'אב'),
+          ),
+        ),
+      ]);
+      editor.prepare();
+      var read = editor.lines.readLineCount;
+      replace(const Range(5, 1, 5, 1), 'ש');
+      editor.prepare();
+      expect(editor.lines.readLineCount - read, 5);
+      read = editor.lines.readLineCount;
+      replace(const Range(5, 1, 5, 1), 'ש');
+      editor.prepare();
+      expect(editor.lines.readLineCount - read, 1);
     });
 
     test('knows the places of the characters in view', () {

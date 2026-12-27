@@ -1,9 +1,51 @@
 // Not in upstream, which has no test of these classes.
+import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/view_model.dart';
+import 'package:donaco/src/editor/common/view_model/inline_decorations.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('ViewLineConditions are equal if a line looks the same with them', () {
+    const decoration = InlineDecoration(Range(1, 1, 1, 3), 'a', .regular);
+    ViewLineConditions create({
+      int lineNumber = 1,
+      List<InlineDecoration> decorations = const [],
+      EditorTextDirection textDirection = .ltr,
+      bool hasVariableFonts = false,
+      int tabSize = 4,
+      bool mightContainRtl = false,
+    }) => ViewLineConditions(
+      lineNumber: lineNumber,
+      // Each time another list
+      inlineDecorations: [...decorations],
+      textDirection: textDirection,
+      hasVariableFonts: hasVariableFonts,
+      tabSize: tabSize,
+      mightContainRtl: mightContainRtl,
+    );
+
+    final plain = create();
+    // Without decorations the place of the line is of no matter.
+    for (final other in [create(), create(lineNumber: 2)]) {
+      expect((other, other.hashCode), (plain, plain.hashCode));
+    }
+    final decorated = create(decorations: [decoration]);
+    final same = create(decorations: [decoration]);
+    expect((same, same.hashCode), (decorated, decorated.hashCode));
+    // The part of the decoration in line 2 is another one.
+    expect(create(lineNumber: 2, decorations: [decoration]), isNot(decorated));
+    for (final other in [
+      decorated,
+      create(textDirection: .rtl),
+      create(hasVariableFonts: true),
+      create(tabSize: 5),
+      create(mightContainRtl: true),
+    ]) {
+      expect(other, isNot(plain));
+    }
+  });
+
   group('OverviewRulerDecorationsGroup', () {
     OverviewRulerDecorationsGroup create({
       String color = '#ff0000',

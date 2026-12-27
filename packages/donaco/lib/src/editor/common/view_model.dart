@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
+import 'package:meta/meta.dart';
 
 import '../../base/common/color.dart';
 import 'config/editor_options.dart';
@@ -154,6 +155,46 @@ class const ViewLineRenderingData(
   /// Whether a decoration changes the font.
   required final bool hasVariableFonts,
 });
+
+/// What goes into the look of a line beside its text and its tokens.
+///
+/// No event names the lines for which it has changed. Both are equal if a line
+/// with the same text and tokens looks the same with them.
+@immutable
+class const ViewLineConditions({
+  required final int _lineNumber,
+
+  /// The decorations of the text, whose ranges have numbers of lines.
+  required final List<InlineDecoration> _inlineDecorations,
+  required final EditorTextDirection _textDirection,
+  required final bool _hasVariableFonts,
+  required final int _tabSize,
+
+  /// Matters for texts that decorations add, which the text does not count.
+  required final bool _mightContainRtl,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      other is ViewLineConditions &&
+      (_inlineDecorations.isEmpty || _lineNumber == other._lineNumber) &&
+      _textDirection == other._textDirection &&
+      _hasVariableFonts == other._hasVariableFonts &&
+      _tabSize == other._tabSize &&
+      _mightContainRtl == other._mightContainRtl &&
+      const ListEquality<InlineDecoration>().equals(
+        _inlineDecorations,
+        other._inlineDecorations,
+      );
+
+  @override
+  int get hashCode => Object.hash(
+    _textDirection,
+    _hasVariableFonts,
+    _tabSize,
+    _mightContainRtl,
+    const ListEquality<InlineDecoration>().hash(_inlineDecorations),
+  );
+}
 
 /// The decorations of one color in the overview ruler.
 class OverviewRulerDecorationsGroup(

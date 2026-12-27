@@ -963,18 +963,21 @@ class ViewModel({
     lineNumber - visibleRange.startLineNumber,
   );
 
-  /// The part of [getViewportViewLineRenderingData] that a change of the
-  /// decorations can change. It does not read the text.
-  ViewLineDecorations getViewportLineDecorations(
+  /// The part of [getViewportViewLineRenderingData] that can change without an
+  /// event that names the line. It does not read the text.
+  ViewLineConditions getViewportLineConditions(
     Range visibleRange,
     int lineNumber,
   ) {
     final collection = _decorations.getDecorationsViewportData(visibleRange);
     final index = lineNumber - visibleRange.startLineNumber;
-    return ViewLineDecorations(
-      collection.inlineDecorations[index],
+    return ViewLineConditions(
+      lineNumber: lineNumber,
+      inlineDecorations: collection.inlineDecorations[index],
       textDirection: _getTextDirection(lineNumber, collection.decorations),
       hasVariableFonts: collection.hasVariableFonts[index],
+      tabSize: model.options.tabSize,
+      mightContainRtl: model.mightContainRtl,
     );
   }
 

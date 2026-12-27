@@ -1794,17 +1794,20 @@ void main() {
     styleOf: _styleOf,
   );
 
-  const noDecorations = ViewLineDecorations(
-    [],
+  const conditions = ViewLineConditions(
+    lineNumber: 1,
+    inlineDecorations: [],
     textDirection: .ltr,
     hasVariableFonts: false,
+    tabSize: 4,
+    mightContainRtl: false,
   );
 
   void update(String text, LineTypesetter typesetter, {int limit = -1}) =>
       line.update(
         inputOf(text, limit: limit),
         typesetter,
-        decorations: noDecorations,
+        conditions: conditions,
         hasOtherFonts: false,
       );
 

@@ -88,10 +88,10 @@ class ViewLines(
         }
         return needsRender;
       case ViewDecorationsChangedEvent():
-        // Comes with each change of the text. Lines with another text hear of
-        // that by an event of its own.
+        // Comes with each change of the text. Lines with another text or other
+        // tokens hear of that by events of their own.
         for (final line in _lines.lines) {
-          line.invalidateDecorations();
+          line.invalidateConditions();
         }
         return true;
       case ViewFlushedEvent():
@@ -181,8 +181,8 @@ class ViewLines(
       final line = _lines[i]!;
       if (line.isInvalid) {
         try {
-          final decorations = viewport.getLineDecorations(i);
-          if (line.keepsWith(decorations)) {
+          final conditions = viewport.getViewLineConditions(i);
+          if (line.keepsWith(conditions)) {
             continue;
           }
           readLineCount++;
@@ -190,7 +190,7 @@ class ViewLines(
           line.update(
             _options.inputOf(data, i, viewport.selections),
             typesetter,
-            decorations: decorations,
+            conditions: conditions,
             hasOtherFonts: data.hasVariableFonts,
           );
         } catch (error, stackTrace) {
