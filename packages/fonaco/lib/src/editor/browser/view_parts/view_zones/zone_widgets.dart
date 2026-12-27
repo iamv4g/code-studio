@@ -51,8 +51,8 @@ class _Child(final ViewZone zone, {required final bool isInMargin}) {
   bool isShown = true;
 
   /// Has the focus while something in it has.
-  FocusNode? node;
-  bool get hasFocus => node?.hasFocus ?? false;
+  late FocusNode node;
+  bool get hasFocus => node.hasFocus;
 
   /// Where it is, while it is in view.
   Rect place = .zero;
@@ -262,7 +262,7 @@ class const _ZoneContent({
   @override
   Widget build(BuildContext context) {
     final _Child(:zone) = child
-      ..node = Focus.maybeOf(context, createDependency: false);
+      ..node = Focus.of(context, createDependency: false);
     Widget? result;
     // It can have gone in the same frame in which something else makes this build.
     if (view.zones.idOf(zone) == null) {
