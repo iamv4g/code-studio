@@ -59,6 +59,24 @@ void main() {
 
 typedef _Json = Map<String, Object?>;
 
+/// A clipboard that shows what was written to it, and is read as that of the
+/// system is.
+class _Clipboard extends TestClipboard {
+  late final _plain = PlainTextClipboard(
+    read: () async => content.text,
+    write: (_) async {},
+  );
+
+  @override
+  Future<void> write(String text, ClipboardMetadata metadata) async {
+    await _plain.write(text, metadata);
+    await super.write(text, metadata);
+  }
+
+  @override
+  Future<ClipboardContent> read() => _plain.read();
+}
+
 /// The font of the tests has no full-width character, so that each system takes
 /// one from another font. [fullWidth] is that of Chrome.
 CharWidthReader _readWidths(double fullWidth) =>
@@ -321,6 +339,7 @@ Future<_Json> _answer(
   await read();
   final system = TestSystem(tester);
   final commands = TestCommands(editor);
+  final clipboard = _Clipboard();
   for (final step in input['steps']! as List<Object?>) {
     mouse = null;
     switch (step) {
@@ -392,9 +411,28 @@ Future<_Json> _answer(
         editor.viewModel.hasFocus = hasFocus;
       case {'keys': final List<Object?> keys}:
         // What is composed goes on in the next step.
-        await showInput(tester, editor, commands: commands);
+        await showInput(
+          tester,
+          editor,
+          commands: commands,
+          clipboard: clipboard,
+        );
         for (final key in keys.cast<_Json>()) {
-          if (key case {'text': final String text}) {
+          if (key case {'clipboard': final String action}) {
+            if (key case {'text': final String text}) {
+              clipboard.content = ClipboardContent(text: text);
+            }
+            await pressKey(
+              tester,
+              switch (action) {
+                'copy' => 'KeyC',
+                'cut' => 'KeyX',
+                _ => 'KeyV',
+              },
+              const ['ctrlCmd'],
+            );
+            await tester.idle();
+          } else if (key case {'text': final String text}) {
             await system.type(text);
           } else if (key case {
             'compose': final String text,
@@ -419,6 +457,15 @@ Future<_Json> _answer(
         editor.configuration.updateOptions(EditorOptions.fromJson(options));
     }
     await read();
+    if (step case {'keys': _}) {
+      final ClipboardContent(:text, :metadata) = clipboard.content;
+      results.last['clipboard'] = {
+        'text': text,
+        'isFromEmptySelection': metadata?.isFromEmptySelection ?? false,
+        'isBlock': metadata?.isBlock ?? false,
+        'multicursorText': metadata?.multicursorText,
+      };
+    }
   }
   final font = editor.configuration.options.get(.fontInfo);
   await tester.pumpWidget(const SizedBox());

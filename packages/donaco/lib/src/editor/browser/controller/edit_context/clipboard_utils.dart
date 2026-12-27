@@ -1,0 +1,190 @@
+import 'dart:convert';
+
+import '../../../../base/common/platform.dart';
+import '../../../common/view_model/view_model_impl.dart';
+import '../../key_binding.dart';
+import '../../view/view_controller.dart';
+
+/// What pasting needs to know of a text beside the text itself.
+class const ClipboardMetadata({
+  /// Whether it is a whole line, copied without a selection.
+  final bool isFromEmptySelection = false,
+
+  /// Whether it was selected as a block of columns.
+  final bool isBlock = false,
+
+  /// The text of each cursor if there were several texts.
+  final List<String>? multicursorText,
+
+  /// The language of the text if that is known.
+  final String? mode,
+}) {
+  /// The format under which VS Code has it in the clipboard, with [toJson] as text.
+  static const mimeType = 'vscode-editor-data';
+  static const _version = 1;
+
+  /// Reads what [toJson] or VS Code has written. Anything else is null.
+  static ClipboardMetadata? parse(String source) {
+    try {
+      if (jsonDecode(source)
+          case <String, Object?>{'version': _version} && final json) {
+        final rows = json['multicursorText'];
+        return .new(
+          isFromEmptySelection: json['isFromEmptySelection'] == true,
+          isBlock: json['isBlock'] == true,
+          multicursorText: rows is List<Object?>
+              ? rows.cast<String>().toList()
+              : null,
+          mode: switch (json['mode']) {
+            final String mode => mode,
+            _ => null,
+          },
+        );
+      }
+    } on FormatException {
+      // Something else wrote it.
+    } on TypeError {
+      // The same, with rows that are no texts.
+    }
+    return null;
+  }
+
+  String toJson() => jsonEncode({
+    'version': _version,
+    'isFromEmptySelection': isFromEmptySelection,
+    'isBlock': isBlock,
+    'multicursorText': multicursorText,
+    'mode': mode,
+  });
+
+  /// Whether pasting does the same without it.
+  bool get isPlain =>
+      !isFromEmptySelection &&
+      !isBlock &&
+      multicursorText == null &&
+      mode == null;
+}
+
+/// A file in the clipboard. Its path can be unknown.
+typedef ClipboardFile = ({String name, String? path});
+
+/// What is in a clipboard.
+class const ClipboardContent({
+  final String text = '',
+  final ClipboardMetadata? metadata,
+  final List<ClipboardFile> files = const [],
+}) {
+  /// What an editor pastes: for files their paths, if there is no text.
+  String get textToPaste => text.isEmpty && metadata == null
+      ? [for (final (:name, :path) in files) path ?? name].join('\n')
+      : text;
+}
+
+/// Where editors copy to and paste from.
+///
+/// An application can have one with more formats than text. It writes
+/// [ClipboardMetadata.toJson] as [ClipboardMetadata.mimeType], and other
+/// applications then get what belongs to the text.
+abstract interface class IEditorClipboard {
+  Future<void> write(String text, ClipboardMetadata metadata);
+  Future<ClipboardContent> read();
+}
+
+/// A clipboard that only has text, such as the one of Flutter. What belongs to the
+/// last text that was copied is known in this application only.
+class PlainTextClipboard({
+  required final Future<String?> Function() _read,
+  required final Future<void> Function(String text) _write,
+}) implements IEditorClipboard {
+  ({String text, ClipboardMetadata metadata})? _last;
+
+  @override
+  Future<void> write(String text, ClipboardMetadata metadata) {
+    // Most texts have none, and then nothing holds a long one.
+    _last = metadata.isPlain ? null : (text: text, metadata: metadata);
+    return _write(text);
+  }
+
+  @override
+  Future<ClipboardContent> read() async {
+    final before = _last;
+    final text = await _read() ?? '';
+    // Something else can be copied until the answer is there. It can be the text
+    // from before or after that.
+    final last = switch (text) {
+      _ when text == _last?.text => _last,
+      _ when text == before?.text => before,
+      _ => null,
+    };
+    if (identical(_last?.metadata, before?.metadata)) {
+      _last = last;
+    }
+    return ClipboardContent(text: text, metadata: last?.metadata);
+  }
+}
+
+/// What a key does with the clipboard.
+enum ClipboardAction {
+  copy,
+  cut,
+  paste;
+
+  /// What the systems do with [press]: a browser and Electron do it without a
+  /// command of the editor.
+  static ClipboardAction? of(KeyPress press) => switch (press) {
+    const KeyPress(.keyC, ctrlCmd: true) => .copy,
+    const KeyPress(.keyX, ctrlCmd: true) => .cut,
+    const KeyPress(.keyV, ctrlCmd: true) => .paste,
+    _ when operatingSystem == .macintosh => null,
+    const KeyPress(.insert, ctrlCmd: true) => .copy,
+    const KeyPress(.delete, shift: true) => .cut,
+    const KeyPress(.insert, shift: true) => .paste,
+    _ => null,
+  };
+}
+
+/// The text that [viewModel] copies, or null if there is nothing to copy.
+({String text, ClipboardMetadata metadata})? textToCopy(ViewModel viewModel) {
+  final selections = viewModel.selections;
+  final texts = [
+    for (final (range: _, :text) in viewModel.getPlainTextToCopy(
+      selections,
+      emptySelectionClipboard: viewModel.getEditorOption(
+        .emptySelectionClipboard,
+      ),
+      forceCrlf: operatingSystem == .windows,
+    ))
+      text,
+  ];
+  if (texts.isEmpty) {
+    return null;
+  }
+  return (
+    text: texts.length == 1 ? texts.single : texts.join(viewModel.model.eol),
+    metadata: ClipboardMetadata(
+      isFromEmptySelection: selections.length == 1 && selections.single.isEmpty,
+      isBlock: viewModel.cursorColumnSelectData.isReal,
+      multicursorText: texts.length == 1 ? null : texts,
+    ),
+  );
+}
+
+/// Pastes [content] into the editor of [viewModel] with [delegate].
+void pasteContent(
+  ClipboardContent content,
+  ViewModel viewModel,
+  ICommandDelegate delegate,
+) {
+  final ClipboardContent(textToPaste: text, :metadata) = content;
+  if (text.isNotEmpty) {
+    delegate.paste(
+      text,
+      pasteOnNewLine:
+          (metadata?.isFromEmptySelection ?? false) &&
+          viewModel.getEditorOption(.emptySelectionClipboard),
+      multicursorText: metadata?.multicursorText,
+      mode: metadata?.mode,
+      isBlock: metadata?.isBlock ?? false,
+    );
+  }
+}
