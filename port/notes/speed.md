@@ -443,11 +443,32 @@ The pictures of the lines: without them the code file takes 120 MB after the pag
 
 - **At rest only the cursor blinks.** The memory grows then by a second image of the window, which the engine lets go when nothing is drawn, and by what Dart has not collected yet. With 50 changes of the cursor in a second in place of 2, it stayed between 120 and 129 MB over three and a half minutes, so nothing is kept. The cursor of this measurement stood for the one that comes with the next group.
 
-**A step of the zoom with very long lines is behind.** With 45 to 50 rows of 10000 characters with Vietnamese in view, a new size of the font takes 133 ms and VS Code 65; with rows of 100 characters 8 and 5. On 2026-12-27, one series **under load**, on another machine than the tables above (Apple M1 Pro): the port in `flutter test`, so not compiled ahead and with its checks, up to the recorded picture; VS Code's code in a headless Chrome, up to its layout. To be replaced by a clean series of the compiled app.
+### Zoom, theme and a letter in long lines
 
-The reason: the widths of these lines hold no longer, and all have to be measured in the same frame, 2500 pieces of text; otherwise the scrollbar at the bottom goes and comes back, and the view with it. VS Code measures them in that frame, too. The engine lays the pieces in view out once more to draw them, 50 of the 2500. Before, the port took 49 ms for the frame and 106 more 200 ms later. A letter, a scroll and a change of the window's size measure none of the lines that were in view, and lines of ASCII in a font of fixed width are computed.
+On 2026-12-27, the compiled app and VS Code 1.151.1 on an Apple M1 with a screen of 60 Hz, five rounds in turns; medians in ms, from the step to the end of the drawing of the first picture that shows it. "Before" measured all widths again after each of these steps, "now" adds them up or takes them over, see "The width of a line is added up" in `view.md`. The window has 40 rows. "Long" is 200 lines of 9000 characters with Vietnamese, "comments" 10000 lines of up to 100 characters with Vietnamese, "code" 100000 lines.
 
-Since then the widths are mostly not measured any more, see "The width of a line is added up" in `view.md`. The times above are from before. Counted on 2026-12-27, how often the engine lays out a piece of about 200 characters, with 50 lines of 10000 characters of code with Vietnamese in view; the numbers of the lines are not counted:
+| | Before | Now | VS Code |
+|---|---:|---:|---:|
+| Long: a step of the zoom | 294 | 126 | 1704 |
+| Long: another theme | 160 | 163 | 4105 |
+| Long: a letter, the work of its frame | 11.5 | 8.8 | 27.6 |
+| Long: a letter, from the key | 17.3 | 16.6 | 49.0 |
+| Long: 99 of 100 frames of the wheel take less than | 30.7 | 9.2 | 180 |
+| Comments: a step of the zoom | 36 | 39 | 45 |
+| Comments: another theme | 32 | 32 | 35 |
+| Comments: a letter, the work of its frame | 6.6 | 6.7 | 4.9 |
+| Comments: a letter, from the key | 15.0 | 15.2 | 19.3 |
+| Code: a step of the zoom | 42 | 40 | 68 |
+| Code: another theme | 30 | 29 | 77 |
+| Code: a letter, the work of its frame | 5.8 | 5.5 | 4.2 |
+| Code: a letter, from the key | 14.3 | 13.9 | 18.4 |
+
+In the ordinary files the rounds of "before" and "now" overlap. The step of the zoom and the theme of VS Code in long lines are from four rounds, and its theme changes the whole window, not only the editor.
+
+- **Another theme gains nothing.** In long lines the command takes 31 ms, the build 129 and the drawing 3, as before. So the widths were not what it costs: in a profile of the app that was not compiled ahead, most of the build is spent on making the lines again and cutting them into pieces.
+- **A step of the zoom in an ordinary file** is 3 ms of command, 19 of build and 4 of drawing with the comments, and 11, 17 and 3 with 100000 lines. The rest is waiting for the next frame. What the build spends has no profile yet.
+
+Counted on 2026-12-27, how often the engine lays out a piece of about 200 characters, with 50 lines of 10000 characters of code with Vietnamese in view; the numbers of the lines are not counted:
 
 | | Before | Now |
 |---|---:|---:|
