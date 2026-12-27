@@ -212,10 +212,12 @@ class EditorView(
 
   /// The places of the zones that are in view. One that is folded away has none.
   Map<ViewZone, Rect> get zonesInView => {
-    for (final (:id, afterLineNumber: _, :verticalOffset, :height)
-        in _context.viewLayout.getWhitespaceViewportData())
-      if (zones[id] case final zone? when height > 0)
-        zone: _placeOfRoom(zone, verticalOffset, height),
+    // Else they would be in two widgets.
+    if (!isLeft)
+      for (final (:id, afterLineNumber: _, :verticalOffset, :height)
+          in _context.viewLayout.getWhitespaceViewportData())
+        if (zones[id] case final zone? when height > 0)
+          zone: _placeOfRoom(zone, verticalOffset, height),
   };
 
   /// The place of [zone], in view or not, or null if it has none. It is looked for

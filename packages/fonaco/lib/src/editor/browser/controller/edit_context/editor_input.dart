@@ -201,6 +201,12 @@ class _EditorInputState extends State<EditorInput> {
       _leaveNode(oldWidget);
       _node = widget.focusNode ?? FocusNode();
     }
+    if (oldWidget.view != widget.view &&
+        _node.hasFocus &&
+        !_node.hasPrimaryFocus) {
+      // What had it in a zone goes with the view.
+      _node.requestFocus();
+    }
     _FocusWatch.checkLater();
   }
 

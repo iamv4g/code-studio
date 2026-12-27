@@ -4,7 +4,7 @@ library;
 import 'dart:ui' show Tristate;
 
 import 'package:donaco/donaco.dart'
-    show EditorLayoutInfo, Range, SingleEditOperation;
+    show EditorLayoutInfo, Range, SingleEditOperation, ViewZone, ViewZoneWidth;
 import 'package:donaco/view.dart' hide Scrollable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';

@@ -14,9 +14,30 @@ import 'package:fonaco/src/editor/browser/widget/code_editor/code_editor_view.da
 import 'package:fonaco/src/platform/colors.dart';
 import 'package:fonaco/src/platform/frames.dart';
 
+import '../../../../../../donaco/test/base/test/common/utils.dart';
 import '../../../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
+
+/// A field with the focus of its own.
+class const _Field(final String name) extends StatefulWidget {
+  @override
+  State<_Field> createState() => _FieldState();
+}
+
+class _FieldState() extends State<_Field> {
+  final node = FocusNode();
+
+  @override
+  void dispose() {
+    node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: node, child: Text(widget.name));
+}
 
 void main() {
   setUpAll(loadTestFont);
@@ -455,6 +476,196 @@ void main() {
         expect(width(), 300);
       }
       await tester.pump(const Duration(seconds: 1));
+    });
+
+    group('and zones', () {
+      late List<String> built;
+      late CodeEditor editor;
+
+      Widget view(String name, {Key? key, FocusNode? focusNode}) => SizedBox(
+        key: key ?? ValueKey(name),
+        height: 240,
+        child: CodeEditorView(
+          editor: editor,
+          focusNode: focusNode,
+          zoneBuilder: (context, zone) {
+            DefaultTextStyle.of(context);
+            built.add('$name ${zone.content}');
+            return _Field('${zone.content}');
+          },
+          zoneMarginBuilder: (_, zone) => Text('${zone.content}!'),
+        ),
+      );
+
+      /// The texts in the zones and beside them, with the widget that shows them.
+      List<String> shown(WidgetTester tester) => [
+        for (final element in find.byType(CodeEditorView).evaluate())
+          for (final zone in ['a', 'b'])
+            if (find
+                .descendant(
+                  of: find.byElementPredicate((it) => it == element),
+                  matching: find.byWidgetPredicate(
+                    (it) => it is _Field && it.name == zone,
+                  ),
+                )
+                .evaluate()
+                .isNotEmpty)
+              '${(element.findAncestorWidgetOfExactType<SizedBox>()!.key! as ValueKey).value} $zone',
+      ];
+
+      setUp(() {
+        built = [];
+        editor = create('one\ntwo\nthree');
+        editor.zones.changeZones((change) {
+          for (final name in ['a', 'b']) {
+            change.add(
+              ViewZone(
+                afterLineNumber: 1,
+                content: name,
+                keepsWidget: name == 'b',
+              ),
+            );
+          }
+        });
+      });
+
+      testWidgets('are in the one that shows it, and are made once', (
+        tester,
+      ) async {
+        await show(tester, [view('1')]);
+        expect(shown(tester), ['1 a', '1 b']);
+        expect(built, ['1 a', '1 b']);
+        built.clear();
+        await show(tester, [view('1'), view('2')]);
+        expect(shown(tester), ['2 a', '2 b']);
+        expect(built, ['2 a', '2 b']);
+        expect(find.text('a!'), findsOneWidget);
+        built.clear();
+        editor
+          ..type('x')
+          ..zones.changeZones(
+            (change) => change.add(ViewZone(afterLineNumber: 2, content: 'c')),
+          );
+        await tester.pump();
+        expect(built, ['2 c']);
+        built.clear();
+        await show(tester, [view('1')]);
+        expect(shown(tester), ['1 a', '1 b']);
+        expect(built, ['1 a', '1 b', '1 c']);
+        await tester.pump(const Duration(seconds: 1));
+      });
+
+      testWidgets(
+        'are not made by the older one also in the frame in which the '
+        'other comes',
+        (tester) async {
+          final key = GlobalKey();
+          Widget page(List<Widget> views) => Directionality(
+            textDirection: .ltr,
+            child: DefaultTextStyle(
+              // The builder of the older one is asked again for it.
+              style: TextStyle(fontSize: 10.0 + views.length),
+              child: Column(children: views),
+            ),
+          );
+          addTearDown(() => tester.pumpWidget(const SizedBox()));
+          await tester.pumpWidget(page([view('1', key: key)]));
+          built.clear();
+          await tester.pumpWidget(
+            page([
+              Row(
+                children: [Expanded(child: view('1', key: key))],
+              ),
+              view('2'),
+            ]),
+          );
+          await tester.pumpAndSettle();
+          expect(built, ['2 a', '2 b']);
+          expect(find.byType(_Field), findsNWidgets(2));
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets('are reported when their builder opens another text', (
+        tester,
+      ) async {
+        final errors = expectReportedErrors();
+        final other = createText('other\ntext');
+        late EditorView left;
+        await show(tester, [
+          CodeEditorView(
+            editor: editor,
+            zoneBuilder: (context, _) {
+              left = context
+                  .findAncestorWidgetOfExactType<EditorViewport>()!
+                  .view;
+              editor.setText(other);
+              return const SizedBox();
+            },
+          ),
+        ]);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(errors, isNotEmpty);
+        expect(editor.text, other);
+        final view = tester
+            .widget<EditorViewport>(find.byType(EditorViewport))
+            .view;
+        expect((view.isLeft, view.isShown), (false, true));
+        expect((left.isLeft, left.onNeedsRender), (true, null));
+      });
+
+      testWidgets('leave the focus to the text beside them', (tester) async {
+        final text = FocusNode();
+        final before = FocusNode();
+        addTearDown(text.dispose);
+        addTearDown(before.dispose);
+        final second = ValueNotifier<Widget>(const SizedBox());
+        addTearDown(second.dispose);
+        Widget first() => Stack(
+          key: const ValueKey('first'),
+          children: [
+            Focus(focusNode: before, child: const SizedBox()),
+            view('1', focusNode: text),
+          ],
+        );
+        for (final change in <Future<void> Function()>[
+          () async => second.value = view('2'),
+          () => show(tester, [first(), view('2')]),
+          () async => editor.setText(createText('other')),
+          () async => editor.setText(null),
+        ]) {
+          second.value = const SizedBox();
+          await show(tester, [
+            first(),
+            // The first one is not built again for it.
+            ValueListenableBuilder(
+              valueListenable: second,
+              builder: (_, value, _) => value,
+            ),
+          ]);
+          before.requestFocus();
+          await tester.pump();
+          if (editor.zones.isEmpty) {
+            editor.zones.changeZones(
+              (change) =>
+                  change.add(ViewZone(afterLineNumber: 1, content: 'a')),
+            );
+            await tester.pump();
+          }
+          tester
+              .state<_FieldState>(find.byType(_Field).first)
+              .node
+              .requestFocus();
+          await tester.pump();
+          expect(text.hasPrimaryFocus, isFalse);
+          expect(editor.hasTextFocus, isFalse);
+          expect(editor.hasWidgetFocus, isTrue);
+          await change();
+          await tester.pumpAndSettle();
+          expect(text.hasPrimaryFocus, isTrue);
+        }
+      });
     });
 
     testWidgets('another text or theme changes nothing of that', (

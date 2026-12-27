@@ -12,6 +12,7 @@ import '../../editor_viewport.dart';
 import '../../view.dart';
 import '../../view_parts/decorations/decoration_style.dart';
 import '../../view_parts/view_lines/line_text.dart';
+import '../../view_parts/view_zones/zone_widgets.dart';
 
 /// Shows an [editor], and gives it the keyboard and the mouse.
 ///
@@ -31,6 +32,12 @@ class const CodeEditorView({
 
   /// The look of the boxes of decorations, by their class, asked at the same times.
   final DecorationStyle? Function(String className)? boxStyleOfDecoration,
+
+  /// What is shown in a zone of [CodeEditor.zones], or null for nothing.
+  final ZoneWidgetBuilder? zoneBuilder,
+
+  /// What is shown beside a zone, in the margin.
+  final ZoneWidgetBuilder? zoneMarginBuilder,
 
   /// Where it copies to and pastes from, or null for that of the system.
   final IEditorClipboard? clipboard,
@@ -192,7 +199,12 @@ class _CodeEditorViewState extends State<CodeEditorView> {
                     .toUi(),
                 child: const SizedBox.expand(),
               )
-            : EditorViewport(view: view, configuration: _editor.configuration),
+            : EditorViewport(
+                view: view,
+                configuration: _editor.configuration,
+                zoneBuilder: widget.zoneBuilder,
+                zoneMarginBuilder: widget.zoneMarginBuilder,
+              ),
       ),
     );
   }

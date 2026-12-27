@@ -1,5 +1,4 @@
-import 'package:donaco/donaco.dart' show onUnexpectedError;
-import 'package:donaco/view.dart';
+import 'package:donaco/donaco.dart' show ViewZone, onUnexpectedError;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -277,8 +276,9 @@ class const _ZoneContent({
     final _Child(:zone) = child
       ..node = Focus.of(context, createDependency: false);
     Widget? result;
-    // It can have gone in the same frame in which something else makes this build.
-    if (view.zones.idOf(zone) == null) {
+    // It can have gone in the same frame in which something else makes this build, or
+    // another widget shows it now.
+    if (view.isLeft || view.zones.idOf(zone) == null) {
       return const SizedBox();
     }
     view.whileBuilding(() {
