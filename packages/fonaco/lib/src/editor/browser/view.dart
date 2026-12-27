@@ -272,7 +272,7 @@ class EditorView(
   Offset reveal(Rect rect, {required bool isInText}) {
     final layout = _context.viewLayout;
     final area = zoneContentArea;
-    final down = _missing(rect.top - area.top, rect.bottom - area.bottom);
+    final down = _missing(rect.top, rect.bottom - area.bottom);
     final right = isInText
         ? _missing(rect.left - area.left, rect.right - area.right)
         : 0.0;
