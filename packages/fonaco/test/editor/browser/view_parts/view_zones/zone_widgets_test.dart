@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
+import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dart';
 
 import '../../../../../../donaco/test/base/test/common/utils.dart';
