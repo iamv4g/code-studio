@@ -89,7 +89,7 @@ class ViewZone({
 
   /// Whether the line in front of it is folded away. Its room is then behind an
   /// earlier line and does not move along with its own.
-  bool _isLineHidden = false;
+  late bool _isLineHidden;
 
   /// Has to be called when the line can have another end that is not known yet.
   void _forgetEnd() {
@@ -98,20 +98,15 @@ class ViewZone({
     }
   }
 
-  /// Follows the text through [change]. Returns whether its room has to be computed
-  /// anew. If not, it has moved along with the lines of the view.
-  bool _follow(ModelContentChange change) {
-    if (_lineNumber == 0) {
-      return false;
-    }
+  /// Follows the text through [change], which is not above the line in front of it.
+  void _follow(ModelContentChange change) {
     final Range(startPosition: start, endPosition: end, :isEmpty) =
         change.range;
     final line = _lineNumber;
     final place = Position(line, _column);
     final EolCount(:eolCount, :firstLineLength, :lastLineLength) = change.lines;
     if (place.isBefore(start)) {
-      // Its own line can be wrapped elsewhere, and the next one be hidden now.
-      return start.lineNumber <= line + 1;
+      return;
     }
     if (isEmpty && place == start) {
       if (_isBehindLine) {
@@ -142,7 +137,6 @@ class ViewZone({
         }
       }
     }
-    return line <= end.lineNumber;
   }
 }
 
@@ -211,7 +205,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
   /// Adds, removes and changes zones together, so that all of it is one change for
   /// the view. Returns whether there was any.
   bool changeZones(void Function(ViewZoneChanges change) callback) {
-    var hasChanged = false;
+    late bool hasChanged;
     _callbackCount++;
     _context.viewModel.changeWhitespace((accessor) {
       final changes = _Changes(this, accessor);
@@ -293,6 +287,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
       if (zone._lineNumber == 0) {
         continue;
       }
+      // A change in the line behind it can show or hide it.
       var isConcerned = zone._isLineHidden;
       for (
         var i = _findFirstUpTo(zone._lineNumber + 1, changes);
@@ -304,7 +299,8 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
           zone._lineNumber += newLines[i];
           break;
         }
-        isConcerned = zone._follow(changes[i]) || isConcerned;
+        zone._follow(changes[i]);
+        isConcerned = true;
       }
       if (isConcerned) {
         concerned.add(id);

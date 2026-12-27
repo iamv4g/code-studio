@@ -10,10 +10,26 @@ import '../../../../../base/test/common/utils.dart';
 import '../../../../../platform/theme/test/common/test_theme_service.dart';
 import '../../test_code_editor.dart';
 
+/// Counts how often the options are read, once for each zone that is placed.
+class _CountingConfiguration(final IEditorConfiguration _configuration)
+    implements IEditorConfiguration {
+  int count = 0;
+
+  @override
+  ComputedEditorOptions get options {
+    count++;
+    return _configuration.options;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// An editor with zones between its lines.
 class _Zones(final TestCodeEditor editor) {
+  late final _configuration = _CountingConfiguration(editor.configuration);
   late final ViewZones zones = ViewZones(
-    ViewContext(editor.configuration, TestColorTheme(), editor.viewModel),
+    ViewContext(_configuration, TestColorTheme(), editor.viewModel),
   );
 
   /// The lines of the view with the heights of the zones between them.
@@ -37,6 +53,13 @@ class _Zones(final TestCodeEditor editor) {
   void edit(Range range, String text) => editor.executeEdits('test', [
     SingleEditOperation(range: range, text: text),
   ]);
+
+  /// How many zones are placed by [action].
+  int countPlaced(void Function() action) {
+    final before = _configuration.count;
+    action();
+    return _configuration.count - before;
+  }
 
   /// How many events of zones [action] makes.
   int countEvents(void Function() action) {
@@ -80,6 +103,22 @@ void main() {
   });
 
   group('a zone', () {
+    test('has what is not given in the usual way', () {
+      _withZones('one\ntwo', (it) {
+        final zone = ViewZone(afterLineNumber: 1);
+        expect(
+          (zone.ordinal, zone.minWidth, zone.isHidden, zone.afterColumn),
+          (10000, 0, false, null),
+        );
+        expect(
+          (zone.sendsClicksToText, zone.showsInHiddenArea),
+          (false, false),
+        );
+        it.add(zone);
+        expect(it.picture, ['one', 19, 'two']);
+      });
+    });
+
     test('stands behind its line, or in front of the first one', () {
       _withZones('one\ntwo\nthree', (it) {
         it
@@ -684,6 +723,52 @@ void main() {
       // The room has moved along by itself.
       expect(it.countEvents(() => it.edit(const Range(2, 4, 2, 4), '\n')), 0);
       expect(it.countEvents(() => it.edit(const Range(1, 5, 1, 5), '\n')), 0);
+    });
+  });
+
+  test('only the zones at a change are placed again', () {
+    _withZones([for (var i = 1; i <= 1000; i++) '$i'].join('\n'), (it) {
+      late final ViewZone some;
+      final added = it.countPlaced(
+        () => it.zones.changeZones((change) {
+          for (var line = 0; line <= 1000; line++) {
+            final zone = change.add(ViewZone(afterLineNumber: line));
+            if (line == 700) {
+              some = zone;
+            }
+          }
+        }),
+      );
+      expect(added, 1001);
+      int edit(Range range, String text) =>
+          it.countPlaced(() => it.edit(range, text));
+
+      // The one in front of the line, and the one behind it, which is placed twice
+      // when the line itself has changed in the view
+      expect(edit(const Range(500, 1, 500, 1), 'x'), 3);
+      expect(edit(const Range(500, 1, 500, 1), '\n'), 2);
+      expect(edit(const Range(500, 1, 501, 1), ''), 3);
+      expect(
+        it.countPlaced(
+          () => it.editor.executeEdits('test', const [
+            SingleEditOperation(range: Range(100, 1, 100, 1), text: 'x'),
+            SingleEditOperation(range: Range(200, 1, 200, 1), text: '\n'),
+            SingleEditOperation(range: Range(300, 1, 300, 1), text: 'x'),
+          ]),
+        ),
+        3 + 2 + 3,
+      );
+      expect(some.afterLineNumber, 701);
+      expect(
+        it.countPlaced(
+          () => it.zones.changeZones(
+            (change) => change.update(some, height: const .pixels(9)),
+          ),
+        ),
+        1,
+      );
+      // Nothing of the text has changed.
+      expect(it.countPlaced(() => it.editor.model.setEol(.crlf)), 0);
     });
   });
 
