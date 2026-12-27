@@ -1076,6 +1076,40 @@ void main() {
         });
       }
 
+      testWidgets('and back when only the text of the other is gone', (
+        tester,
+      ) async {
+        final system = TestSystem(tester);
+        // It is not disposed of at the end, as its view model cannot be any more.
+        final broken = TestEditor('broken');
+        for (final nodes in [texts, widgets]) {
+          addTearDown((nodes[broken] = FocusNode()).dispose);
+        }
+        await show(
+          tester,
+          Column(
+            children: [
+              for (final it in [broken, editor]) Expanded(child: one(it)),
+            ],
+          ),
+        );
+        texts[editor]!.requestFocus();
+        await tester.pump();
+        final listener = editor.viewModel.onEvent.listen((event) {
+          if (event case FocusChangedEvent(hasFocus: false)) {
+            broken.model.dispose();
+          }
+        });
+        addTearDown(listener.dispose);
+        texts[broken]!.requestFocus();
+        await tester.pump();
+        expect(tester.takeException(), isNotNull);
+        texts[editor]!.requestFocus();
+        await tester.pump();
+        await system.type('x');
+        expect(editor.model.getLineContent(1), 'xone two');
+      });
+
       testWidgets('and nothing listens when all have gone', (tester) async {
         final manager = tester.binding.focusManager;
         // ignore: invalid_use_of_protected_member
