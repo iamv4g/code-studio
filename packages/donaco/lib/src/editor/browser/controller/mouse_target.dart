@@ -399,19 +399,20 @@ class const MouseTargetFinder(
         isOutsideLines: true,
       );
     }
+    final lineNumber = viewLayout.getLineNumberAtVerticalOffset(verticalOffset);
     if (viewLayout.isAfterLines(verticalOffset) ||
-        viewLayout.isInBottomPadding(verticalOffset)) {
+        viewLayout.isInBottomPadding(verticalOffset) ||
+        // The row of pixels below the text belongs to the last line, but not if a
+        // zone is between them.
+        verticalOffset >
+            viewLayout.getVerticalOffsetAfterLineNumber(lineNumber)) {
       return EmptyTarget(
         _endOf(viewModel.lineCount),
         mouseColumn: mouseColumn,
         isOutsideLines: true,
       );
     }
-    return _findInLine(
-      viewLayout.getLineNumberAtVerticalOffset(verticalOffset),
-      textOffset,
-      mouseColumn,
-    );
+    return _findInLine(lineNumber, textOffset, mouseColumn);
   }
 
   Position _endOf(int lineNumber) =>

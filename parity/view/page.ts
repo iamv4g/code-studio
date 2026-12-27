@@ -261,8 +261,16 @@ interface Hits { createMouseTargetFromHitTestPosition(context: any, request: any
 const hits = MouseTargetFactory as unknown as Hits;
 const createFromHit = hits.createMouseTargetFromHitTestPosition;
 hits.createMouseTargetFromHitTestPosition = function (context, request, span, position, injectedText) {
+	const { viewLayout, viewModel } = context._context;
+	const lastLine = viewModel.getLineCount();
+	if (position.lineNumber === lastLine && request.mouseVerticalOffset > viewLayout.getVerticalOffsetAfterLineNumber(lastLine)) {
+		// The row of pixels below a zone behind the last line. There the browser gives the
+		// letter above the zone or the end of the text, the port always the end, as VS Code
+		// does a pixel further down.
+		return request.fulfillContentEmpty(new Position(lastLine, viewModel.getLineMaxColumn(lastLine)));
+	}
 	if (span.classList.contains('mtkoverflow')) {
-		const { configuration, viewModel } = context._context;
+		const { configuration } = context._context;
 		const { lineNumber } = position;
 		if (request.mouseContentHorizontalOffset > context.getLineWidth(lineNumber)) {
 			// The first row of pixels below the last line still belongs to it. There the
@@ -292,7 +300,6 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 	if (target.type === MouseTargetType.CONTENT_TEXT && target.range) {
 		// VS Code finds the middle of a tab by the characters with which it is drawn, so
 		// that the injected text beside it is hit up to half a character too late.
-		const { viewModel } = context._context;
 		const { startLineNumber, startColumn, endColumn } = target.range;
 		if (viewModel.getLineContent(startLineNumber).slice(startColumn - 1, endColumn - 1) === '\t') {
 			const leftOf = (column: number): number => context.visibleRangeForPosition(startLineNumber, column).left;
@@ -941,6 +948,10 @@ async function answer(input: Input): Promise<unknown> {
 				range: { startLineNumber: lineNumber, startColumn: column, endLineNumber: lineNumber, endColumn: column },
 				options: { description: 'injected', after: { content: text }, showIfCollapsed: true },
 			})));
+			// When a text that is only shown wraps a line, a zone of VS Code stays at the
+			// number of its row until its owner places it again. The port does so itself, see
+			// port/notes/view.md.
+			editor.changeViewZones(accessor => zones.forEach(({ id }) => accessor.layoutZone(id)));
 		}
 		if (step.decorate) {
 			decorations = model.deltaDecorations(decorations, step.decorate.map(({ range: [startLineNumber, startColumn, endLineNumber, endColumn], ...options }) => ({
@@ -954,7 +965,7 @@ async function answer(input: Input): Promise<unknown> {
 				zones.forEach(({ id }) => accessor.removeZone(id));
 				zones = added.map(({ line, column, lines, pixels, minWidth, sendsClicks }, ordinal) => {
 					const [domNode, marginDomNode] = [document.createElement('div'), document.createElement('div')];
-					const id = accessor.addZone({ afterLineNumber: line, afterColumn: column, heightInLines: lines, heightInPx: pixels, minWidthInPx: minWidth, ordinal, suppressMouseDown: !sendsClicks, domNode, marginDomNode });
+					const id = accessor.addZone({ afterLineNumber: line, afterColumn: column, heightInLines: lines, heightInPx: pixels, minWidthInPx: minWidth, ordinal, suppressMouseDown: sendsClicks, domNode, marginDomNode });
 					return { id, domNode, marginDomNode };
 				});
 			});

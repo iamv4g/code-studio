@@ -582,7 +582,58 @@ final List<Map<String, Object?>> knownViewInputs = [
   for (final lineHeight in const [19, 26, 34])
     for (final hasFocus in const [true, false])
       _createEdgeInput(lineHeight, hasFocus: hasFocus),
+  // One and several lines, and a text that is higher than the view
+  for (final lineCount in const [1, 3, 30])
+    for (final hasPadding in const [true, false])
+      _createZoneEdgeInput(lineCount, hasPadding: hasPadding),
 ];
+
+/// Zones in front of the first line and behind the last one, and the mouse at each
+/// of their edges, when the text is scrolled to its start and to its end.
+Map<String, Object?> _createZoneEdgeInput(
+  int lineCount, {
+  required bool hasPadding,
+}) => {
+  'text': List.filled(lineCount, 'one two').join('\n'),
+  'width': 400,
+  'height': 200,
+  'theme': 'vs',
+  'colors': <String, String>{},
+  'options': {
+    'fontFamily': 'JetBrains Mono',
+    'fontSize': 15,
+    'lineHeight': 20,
+    'scrollBeyondLastLine': false,
+    'minimap': {'enabled': false},
+    if (hasPadding) 'padding': {'top': 10, 'bottom': 10},
+  },
+  'steps': [
+    for (final sendsClicks in const [true, false]) ...[
+      {
+        'zones': [
+          for (final line in [0, lineCount])
+            for (final pixels in const [1, 30])
+              {'line': line, 'pixels': pixels, 'sendsClicks': sendsClicks},
+        ],
+      },
+      for (final top in const [0, 10000]) ...[
+        {'scrollTop': top},
+        {
+          'mouse': [
+            for (final y in const [12, 30, 150, 170])
+              for (final (kind, after) in const [('down', 1000), ('up', 20)])
+                {'kind': kind, 'after': after, 'x': 100, 'y': y, 'button': 0},
+          ],
+        },
+      ],
+    ],
+  ],
+  'places': <Object?>[],
+  'points': [
+    for (final x in const [10, 100, 300])
+      for (var y = 5; y < 185; y++) [x, y],
+  ],
+};
 
 /// The mouse in the rows of pixels where one line ends and the next begins, and
 /// where the last one ends, beside cursors in the first and in the last line. A

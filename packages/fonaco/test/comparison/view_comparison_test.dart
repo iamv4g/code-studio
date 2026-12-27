@@ -264,7 +264,26 @@ Future<_Json> _answer(
     );
     final rows = painted.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
-    final lines = layout.getLinesViewportData();
+    final data = layout.getLinesViewportData();
+    final lines = [
+      for (final (i, top) in data.relativeVerticalOffset.indexed)
+        (
+          number: data.startLineNumber + i,
+          top: top + data.bigNumbersDelta - layout.currentScrollTop,
+        ),
+    ];
+    // Nobody sees the one above the view behind which a zone is seen.
+    final seen = [
+      for (final it in lines)
+        if (it.top + layout.getLineHeightForLineNumber(it.number) > 0) it,
+    ];
+    final shown = [
+      for (final it in lines)
+        (
+          _lineOf(editor, it.number, top: it.top, rows: rows),
+          seen.contains(it),
+        ),
+    ];
     final info = editor.configuration.options.get(.layoutInfo);
     results.add({
       'text': model.getValue(),
@@ -284,24 +303,17 @@ Future<_Json> _answer(
       'contentLeft': info.contentLeft,
       'contentWidth': info.contentWidth,
       'lines': [
-        for (final (i, top) in lines.relativeVerticalOffset.indexed)
-          _lineOf(
-            editor,
-            lines.startLineNumber + i,
-            top: top + lines.bigNumbersDelta - layout.currentScrollTop,
-            rows: rows,
-          ),
+        for (final (line, isSeen) in shown)
+          if (isSeen) line,
       ],
       'backgrounds': [
-        for (final (i, top) in lines.relativeVerticalOffset.indexed)
+        for (final (i, (:number, :top)) in seen.indexed)
           _backgroundsOf(
             colorOf.colorAt,
-            top: top + lines.bigNumbersDelta - layout.currentScrollTop,
-            lineHeight: layout.getLineHeightForLineNumber(
-              lines.startLineNumber + i,
-            ),
+            top: top,
+            lineHeight: layout.getLineHeightForLineNumber(number),
             isFirst: i == 0,
-            isLast: i == lines.relativeVerticalOffset.length - 1,
+            isLast: i == seen.length - 1,
             info: info,
           ),
       ],
@@ -1065,6 +1077,9 @@ Future<_Json> _marginOf(TestEditor editor, Color? numberBackground) async {
     final lineHeight = editor.layout.getLineHeightForLineNumber(
       startLineNumber + math.max(line, 0),
     );
+    if (line >= 0 && lineTops[line] + lineHeight <= 0) {
+      continue;
+    }
     final start = paragraph
         .getBoxesForRange(0, 1)
         .map((box) => box.left)

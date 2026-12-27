@@ -224,6 +224,29 @@ void main() {
     );
   });
 
+  test('the row of pixels below the text is of its last line, but not below a '
+      'zone', () {
+    _withText(['abc', 'def'], (find, _, viewModel, _) {
+      final bottom = viewModel.viewLayout
+          .getVerticalOffsetAfterLineNumber(2)
+          .toDouble();
+      expect(find(12, bottom), isA<TextTarget>());
+      expect(find(12, bottom).position, const Position(2, 2));
+      Matcher isBelow() => isA<EmptyTarget>()
+          .having((it) => it.position, 'position', const Position(2, 4))
+          .having((it) => it.isOutsideLines, 'isOutsideLines', isTrue);
+      expect(find(12, bottom + 1), isBelow());
+      viewModel.changeWhitespace(
+        (accessor) =>
+            accessor.insertWhitespace(2, ordinal: 0, height: 30, minWidth: 0),
+      );
+      expect(find(12, bottom), isA<ViewZoneTarget>());
+      expect(find(12, bottom + 29), isA<ViewZoneTarget>());
+      expect(find(12, bottom + 30), isBelow());
+      expect(find(12, bottom + 31), isBelow());
+    });
+  });
+
   test('above the edge is what stands at the edge', () {
     _withText(['abc'], (find, _, viewModel, _) {
       expect(find(12, -5).position, const Position(1, 2));
