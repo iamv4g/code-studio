@@ -101,6 +101,17 @@ Future<void> main(List<String> arguments) async {
     stderr.writeln('${expected.length} and ${actual.length} of $count answers');
     exit(2);
   }
+  var leftOut = 0;
+  for (final (index, answer) in expected.indexed) {
+    final results = (answer['results']! as List<Object?>).cast<_Json>();
+    final length = comparableResults(inputs[index], results);
+    if (length < results.length) {
+      leftOut += results.length - length;
+      for (final it in [answer, actual[index]]) {
+        it['results'] = (it['results']! as List<Object?>).sublist(0, length);
+      }
+    }
+  }
   final differences = [
     for (var i = 0; i < count; i++)
       if (findDifference(expected[i], actual[i], '') case final difference?)
@@ -115,6 +126,7 @@ Future<void> main(List<String> arguments) async {
   stdout.writeln(
     'view: $random inputs of seed $seed, $withKeys with keys and '
     '${knownViewInputs.length} known ones compared, ${differences.length} differ'
+    '${leftOut > 0 ? ', $leftOut steps left out' : ''}'
     '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',
   );
   if (differences.isNotEmpty) exit(1);

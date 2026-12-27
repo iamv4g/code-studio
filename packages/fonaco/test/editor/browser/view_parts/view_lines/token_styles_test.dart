@@ -19,6 +19,7 @@ void main() {
         'button.foreground': '#030303',
         'button.background': '#040404',
         'editor.selectionForeground': '#050505',
+        'editor.compositionBorder': '#060606',
       }),
     ),
     colorMap: [
@@ -46,6 +47,15 @@ void main() {
         border: Color(0xFF030303),
       ),
       'inline-selected-text': PartStyle(color: Color(0xFF050505)),
+      kCompositionClassName: PartStyle(
+        isUnderlined: true,
+        underlineColor: Color(0xFF060606),
+      ),
+      kChosenCompositionClassName: PartStyle(
+        isUnderlined: true,
+        underlineColor: Color(0xFF060606),
+        isUnderlineThick: true,
+      ),
     };
     for (final MapEntry(key: className, value: look) in looks.entries) {
       expect(styles[className], look, reason: className);

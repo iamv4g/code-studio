@@ -1087,6 +1087,34 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
+    testWidgets('knows where a text was painted', (tester) async {
+      await show(tester, options: EditorOptions(wordWrap: .off));
+      editor.layout.setScrollPosition(
+        .immediate,
+        scrollTop: 100,
+        scrollLeft: 30,
+      );
+      await tester.pump();
+      final left = editor.configuration.options.get(.layoutInfo).contentLeft;
+      const range = Range(7, 5, 7, 8);
+      final (:size, :transform, :rect) = editor.view.placeOf(range)!;
+      expect(size, const Size(400, 240));
+      expect(
+        MatrixUtils.transformPoint(transform, .zero),
+        tester.getTopLeft(viewport),
+      );
+      expect(rect, Rect.fromLTWH(left + 4 * 12 - 30, 6 * 24 - 100, 36, 24));
+      expect(editor.view.placeOf(const Range(900, 1, 900, 2)), isNull);
+
+      // Its place is not known yet, or no more.
+      final box = editor.view.box;
+      editor.view.box = RenderLimitedBox();
+      expect(editor.view.placeOf(range), isNull);
+      editor.view.box = box;
+      await tester.pumpWidget(const SizedBox());
+      expect(editor.view.placeOf(range), isNull);
+    });
+
     testWidgets('can go after its view', (tester) async {
       await show(tester);
       final other = TestEditor('other');

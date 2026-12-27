@@ -21,6 +21,15 @@ class TokenStyles(
     'mtki' => const PartStyle(isItalic: true),
     'mtkb' => const PartStyle(isBold: true),
     'mtku' => const PartStyle(isUnderlined: true),
+    kCompositionClassName => PartStyle(
+      isUnderlined: true,
+      underlineColor: _theme.getColor(kEditorCompositionBorder)?.toUi(),
+    ),
+    kChosenCompositionClassName => PartStyle(
+      isUnderlined: true,
+      underlineColor: _theme.getColor(kEditorCompositionBorder)?.toUi(),
+      isUnderlineThick: true,
+    ),
     'mtks' => const PartStyle(isStruckThrough: true),
     'mtkw' || 'mtkz' => PartStyle(
       color: _theme.getColor(kEditorWhitespaces)?.toUi(),

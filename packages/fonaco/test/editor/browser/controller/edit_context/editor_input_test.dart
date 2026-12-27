@@ -57,6 +57,7 @@ void main() {
     editor: TestCommandEditor(of ?? editor),
     viewModel: (of ?? editor).viewModel,
     commands: commands ?? TestCommands(of ?? editor),
+    view: null,
     keyBindings: keyBindings,
     onKeyEvent: onKeyEvent,
     focusNode: focusNode,
@@ -378,6 +379,7 @@ void main() {
           editor: TestCommandEditor(editor),
           viewModel: editor.viewModel,
           commands: TestCommands(editor),
+          view: null,
           keyBindings: kTestKeyBindings,
           child: const SizedBox(),
         ),
@@ -408,7 +410,7 @@ void main() {
         ..addViewEventHandler(viewEvents);
       await show(
         tester,
-        _Owner(
+        TestOwner(
           onDispose: own.dispose,
           child: input(of: own),
         ),
@@ -606,24 +608,4 @@ class _ViewEvents extends ViewEventHandler {
 
   @override
   void handleEvents(List<ViewEvent> events) => this.events.addAll(events);
-}
-
-/// A widget of an application that makes an editor and disposes of it.
-class const _Owner({
-  required final void Function() onDispose,
-  required final Widget child,
-}) extends StatefulWidget {
-  @override
-  State<_Owner> createState() => _OwnerState();
-}
-
-class _OwnerState extends State<_Owner> {
-  @override
-  void dispose() {
-    widget.onDispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

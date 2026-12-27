@@ -25,6 +25,98 @@ const _texts = [
   'é', 'ß', 'tiếng Việt', 'ở ',
 ];
 
+/// What an input method shows one after the other for a word.
+const _words = [
+  ['t', 'ti', 'tie', 'tiê', 'tiên', 'tiêng', 'tiếng'],
+  ['d', 'đ', 'đo', 'đơ', 'đời'],
+  ['´', 'é'],
+  ['a', 'ab', 'a', ''],
+  ['x', 'xin chào', 'xin'],
+  ['(', '(a'],
+];
+
+/// The steps in which a text is composed. It is compared before the end too.
+List<Map<String, Object?>> _compositionSteps(Rng rng) {
+  final word = _oneOf(rng, _words);
+  final last = word.last;
+  final committed = last.isEmpty ? 'a' : last;
+  final keys = <Map<String, Object?>>[
+    for (final text in word) ...[
+      {
+        'compose': text,
+        // Mostly the cursor is at the end. Some languages choose a part, or let it
+        // move in the text.
+        'selected': switch (rng.below(6)) {
+          0 => [rng.below(text.length + 1), text.length],
+          1 => List.filled(2, rng.below(text.length + 1)),
+          _ => [text.length, text.length],
+        },
+      },
+      // Another part of the same text is chosen.
+      if (text.isNotEmpty && rng.below(4) == 0)
+        {
+          'compose': text,
+          'selected': [0, 1 + rng.below(text.length)],
+        },
+    ],
+  ];
+  return [
+    {'keys': keys},
+    {
+      'keys': [
+        {'commit': rng.below(4) == 0 ? '$committed ' : committed},
+      ],
+    },
+  ];
+}
+
+/// How many results of [input] can be compared: all, or those before the first
+/// text that is composed while another cursor stands before the first one in its
+/// line.
+///
+/// VS Code changes other text then. The input method counts from the begin of the
+/// line, and what was typed at the other cursor has moved that.
+int comparableResults(
+  Map<String, Object?> input,
+  List<Map<String, Object?>> results,
+) {
+  final steps = (input['steps']! as List<Object?>).cast<Map<String, Object?>>();
+  // The first result is the one before all steps.
+  for (final (index, step) in steps.indexed) {
+    if (index < results.length &&
+        step['keys'] is List<Object?> &&
+        (step['keys']! as List<Object?>).any(
+          (key) => key is Map && key.containsKey('compose'),
+        )) {
+      final [first, ...others] = [
+        for (final it in results[index]['selections']! as List<Object?>)
+          (it! as List<Object?>).cast<int>(),
+      ];
+      final (start: (line, column), end: _) = _placesOf(first);
+      if (others
+          .map(_placesOf)
+          .any(
+            (it) =>
+                it.end.$1 == line &&
+                (it.start.$1 < line || it.start.$2 < column),
+          )) {
+        return index + 1;
+      }
+    }
+  }
+  return results.length;
+}
+
+({(int line, int column) start, (int line, int column) end}) _placesOf(
+  List<int> selection,
+) {
+  final [startLine, startColumn, line, column] = selection;
+  final (a, b) = ((startLine, startColumn), (line, column));
+  return startLine < line || startLine == line && startColumn < column
+      ? (start: a, end: b)
+      : (start: b, end: a);
+}
+
 T _oneOf<T>(Rng rng, List<T> values) => values[rng.below(values.length)];
 
 /// `ctrlCmd` is Cmd on macOS and Ctrl elsewhere, `winCtrl` the other of the two.
@@ -122,15 +214,18 @@ Map<String, Object?> createKeyInput(Rng rng, {required bool isMac}) {
         ],
       },
       for (var i = 0; i < 8; i++)
-        {
-          'keys': [
-            for (var n = 1 + rng.below(3); n > 0; n--)
-              if (rng.below(3) == 0)
-                {'text': _oneOf(rng, _texts)}
-              else
-                _key(rng, isMac: isMac),
-          ],
-        },
+        if (rng.below(4) == 0)
+          ..._compositionSteps(rng)
+        else
+          {
+            'keys': [
+              for (var n = 1 + rng.below(3); n > 0; n--)
+                if (rng.below(3) == 0)
+                  {'text': _oneOf(rng, _texts)}
+                else
+                  _key(rng, isMac: isMac),
+            ],
+          },
     ],
   };
 }

@@ -2,6 +2,8 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/edit_context/edit_context.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration.dart';
+import 'package:donaco/src/editor/common/view_event_handler.dart';
+import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:test/test.dart';
 
 import '../../test_code_editor.dart';
@@ -9,6 +11,18 @@ import '../../test_code_editor.dart';
 /// Types into an editor, and writes down how.
 class _Delegate(final TestCodeEditor _editor) implements ICommandDelegate {
   final List<Object> calls = [];
+
+  @override
+  void startComposition() {
+    calls.add('start');
+    _editor.viewModel.startComposition();
+  }
+
+  @override
+  void endComposition() {
+    calls.add('end');
+    _editor.viewModel.endComposition('keyboard');
+  }
 
   @override
   void type(String text) {
@@ -42,6 +56,11 @@ class _Delegate(final TestCodeEditor _editor) implements ICommandDelegate {
   Never noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
+class _Events(final List<ViewEvent> _events) extends ViewEventHandler {
+  @override
+  void handleEvents(List<ViewEvent> events) => _events.addAll(events);
+}
+
 /// A system with a text of its own, which only learns of others by [send].
 class _System {
   TextInputState state = (text: '', selectionStart: 0, selectionEnd: 0);
@@ -67,6 +86,79 @@ class _System {
       text: '',
       selectionStart: cursor,
       selectionEnd: cursor,
+    );
+  }
+
+  /// How often the input method was stopped.
+  int stopCount = 0;
+  void stop() => stopCount++;
+
+  final List<void Function()> _later = [];
+  void runLater(void Function() callback) => _later.add(callback);
+
+  /// Tells no more of the last key.
+  void settle() {
+    final callbacks = _later.toList();
+    _later.clear();
+    for (final callback in callbacks) {
+      callback();
+    }
+  }
+
+  OffsetRange? _composing;
+
+  /// Composes [text] in the place of what is composed or selected. The cursor is
+  /// behind [cursor] characters of it, or [selected] is selected. It can begin
+  /// [over] other characters.
+  TextInputChange compose(
+    String text, {
+    int? cursor,
+    OffsetRange? selected,
+    OffsetRange? over,
+  }) {
+    final old = state;
+    final OffsetRange(:start, :endExclusive) =
+        over ?? _composing ?? OffsetRange(old.selectionStart, old.selectionEnd);
+    final part = selected ?? OffsetRange.emptyAt(cursor ?? text.length);
+    state = (
+      text: old.text.replaceRange(start, endExclusive, text),
+      selectionStart: start + part.start,
+      selectionEnd: start + part.endExclusive,
+    );
+    // On Windows and Linux the selection goes, and that is not told.
+    final isBegin = over == null && _composing == null;
+    final end = isBegin && operatingSystem != .macintosh ? start : endExclusive;
+    // The engine for Linux does not tell that nothing is composed yet.
+    _composing = operatingSystem == .linux && text.isEmpty
+        ? null
+        : OffsetRange.ofStartAndLength(start, text.length);
+    // Flutter names nothing when the text stays the same.
+    final isSame = old.text.replaceRange(start, end, text) == old.text;
+    return .new(
+      oldText: old.text,
+      start: isSame ? 0 : start,
+      end: isSame ? 0 : end,
+      text: isSame ? '' : text,
+      selectionStart: state.selectionStart,
+      selectionEnd: state.selectionEnd,
+      composing: _composing,
+    );
+  }
+
+  /// Ends what is composed with [text], or leaves it as it is.
+  TextInputChange commit([String? text]) {
+    final change = text == null ? null : compose(text);
+    final old = state;
+    final end = _composing!.endExclusive;
+    _composing = null;
+    state = (text: old.text, selectionStart: end, selectionEnd: end);
+    return .new(
+      oldText: change?.oldText ?? old.text,
+      start: change?.start ?? 0,
+      end: change?.end ?? 0,
+      text: change?.text ?? '',
+      selectionStart: end,
+      selectionEnd: end,
     );
   }
 
@@ -161,11 +253,17 @@ void main() {
       (editor) {
         final system = _System();
         final delegate = _Delegate(editor);
-        final context = EditContext(
+        late final EditContext context;
+        context = EditContext(
           editor.viewModel,
           delegate,
           send: system.send,
           now: () => system.time,
+          stopInputMethod: () {
+            system.stop();
+            context.update();
+          },
+          runLater: system.runLater,
         )..update();
         body(editor, context, system, delegate);
       },
@@ -371,6 +469,23 @@ void main() {
         expect(editor.value, result);
       });
     }
+
+    testInput('are not meant by an input method that composes them', 'x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      operatingSystem = .macintosh;
+      editor.position = const Position(1, 2);
+      context
+        ..update()
+        ..apply(system.compose(' '))
+        ..apply(system.compose('. '));
+      expect(editor.value, 'x. ');
+      context.apply(system.commit());
+      expect(editor.value, 'x. ');
+    });
 
     testInput('are what the system says for another text or system', 'x y', (
       editor,
@@ -806,6 +921,9 @@ void main() {
       system,
       delegate,
     ) {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
       editor.position = const Position(1, 4);
       context
         ..update()
@@ -822,6 +940,9 @@ void main() {
       system,
       _,
     ) {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
       system.state = (text: 'abc', selectionStart: 0, selectionEnd: 2);
       context.apply(
         const TextInputChange(
@@ -843,6 +964,9 @@ void main() {
       system,
       _,
     ) {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
       editor.selection = const Selection(1, 1, 1, 2);
       context.update();
       editor.position = const Position(1, 4);
@@ -1376,7 +1500,7 @@ void main() {
       }
     });
 
-    testInput('is a move from the middle to the begin', 'abc def', (
+    testInput('is a move that nobody asked for', 'abc def', (
       editor,
       context,
       system,
@@ -1387,7 +1511,8 @@ void main() {
       system.time += 1001;
       context.apply(system.move(0));
       expect(editor.value, 'abc def');
-      expect(editor.position, const Position(1, 1));
+      expect(editor.position, const Position(1, 5));
+      expect(system.state.selectionEnd, 4);
     });
 
     testInput('is no deletion on another system', 'abc', (
@@ -1576,6 +1701,20 @@ void main() {
         ..update()
         ..apply(system.move(3));
       expect(editor.selection, const Selection(1, 4, 1, 4));
+    });
+
+    testInput('is a letter over the same letter on Linux too', 'cafe', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 4, 1, 5);
+      context
+        ..update()
+        ..apply(system.move(4));
+      expect(editor.value, 'cafe');
+      expect(editor.selection, const Selection(1, 5, 1, 5));
     });
 
     testInput('only moves the cursor in a long selection', 'x\n' * 9000, (
@@ -1835,5 +1974,1250 @@ void main() {
       expect(editor.value, 'tiến');
       expect(editor.position, const Position(1, 5));
     });
+  });
+
+  group('composition', () {
+    /// What the model shows as composed.
+    List<String> marked(TestCodeEditor editor) => [
+      for (final it in editor.model.getAllDecorations())
+        if (it.options.inlineClassName == kCompositionClassName)
+          editor.model.getValueInRange(it.range),
+    ];
+
+    /// What it shows as the part that is chosen now.
+    List<String> chosen(TestCodeEditor editor) => [
+      for (final it in editor.model.getAllDecorations())
+        if (it.options.inlineClassName == kChosenCompositionClassName)
+          editor.model.getValueInRange(it.range),
+    ];
+
+    testInput('types what the input method shows', 'a b', (
+      editor,
+      context,
+      system,
+      delegate,
+    ) {
+      editor.position = const Position(1, 3);
+      context.update();
+      // Telex: tieengs
+      for (final text in ['t', 'ti', 'tie', 'tiê', 'tiên', 'tiêng', 'tiếng']) {
+        context.apply(system.compose(text));
+        expect(editor.value, 'a ${text}b');
+        expect(marked(editor), [text]);
+        expect(context.isComposing, isTrue);
+      }
+      context.apply(system.commit());
+      expect(editor.value, 'a tiếngb');
+      expect(editor.position, const Position(1, 8));
+      expect(marked(editor), isEmpty);
+      expect(context.isComposing, isFalse);
+      expect(delegate.calls, [
+        'start', 't', ('ti', 1, 0, 0), ('tie', 2, 0, 0), ('tiê', 3, 0, 0), //
+        ('tiên', 3, 0, 0), ('tiêng', 4, 0, 0), ('tiếng', 5, 0, 0), 'end',
+      ]);
+      expect(system.sentCount, 2);
+      expect(system.stopCount, 0);
+    });
+
+    testInput('is one step to undo', 'a', (editor, context, system, _) {
+      for (final text in ['t', 'ti', 'tí']) {
+        context.apply(system.compose(text));
+      }
+      context.apply(system.commit('tí'));
+      editor.model.undo();
+      expect(editor.value, 'a');
+    });
+
+    testInput('takes the place of the selection', 'abc', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 2, 1, 3);
+      context
+        ..update()
+        ..apply(system.compose('k'))
+        ..apply(system.compose('か'))
+        ..apply(system.commit('下'));
+      expect(editor.value, 'a下c');
+    });
+
+    for (final begin in [true, false]) {
+      testInput(
+        'takes the place of a long selection${begin ? ', begun without text' : ''}',
+        'x\n' * 9000,
+        (editor, context, system, _) {
+          editor.selection = const Selection(1, 1, 9001, 1);
+          context.update();
+          if (begin) {
+            // The engine for Windows tells the begin alone.
+            context.apply(
+              .new(
+                oldText: system.state.text,
+                start: 0,
+                end: 0,
+                text: '',
+                selectionStart: system.state.selectionStart,
+                selectionEnd: system.state.selectionEnd,
+                composing: OffsetRange(0, 0),
+              ),
+            );
+          }
+          context
+            ..apply(system.compose('d'))
+            ..apply(system.compose('đ'))
+            ..apply(system.commit());
+          expect(editor.value, 'đ');
+          expect(system.stopCount, 0);
+        },
+      );
+    }
+
+    testInput('over a selection goes on where its cursor is not', 'a bc d', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 3, 1, 5);
+      context
+        ..update()
+        ..apply(system.compose('(', cursor: 0));
+      expect(editor.position, const Position(1, 4));
+      context.apply(system.compose('(a'));
+      expect(editor.value, 'a (a d');
+      expect(system.stopCount, 0);
+    });
+
+    testInput(
+      'scrolls to its end when it ends',
+      'a' * 200,
+      options: EditorOptions(wordWrap: .off),
+      (editor, context, system, _) {
+        final events = <ViewEvent>[];
+        final handler = _Events(events);
+        editor.viewModel.addViewEventHandler(handler);
+        context.apply(system.compose('tiếng', cursor: 1));
+        events.clear();
+        context.apply(system.commit());
+        expect(editor.position, const Position(1, 6));
+        expect(events.whereType<ViewRevealRangeRequestEvent>(), [
+          isA<ViewRevealRangeRequestEvent>().having(
+            (event) => event.revealsHorizontally,
+            'revealsHorizontally',
+            isTrue,
+          ),
+        ]);
+        system.settle();
+        events.clear();
+        // A cursor that only moves is left where it is, as in upstream.
+        final previous = operatingSystem;
+        operatingSystem = .macintosh;
+        addTearDown(() => operatingSystem = previous);
+        context.apply(system.move(2));
+        expect(editor.position, const Position(1, 3));
+        expect(events.whereType<ViewRevealRangeRequestEvent>(), isEmpty);
+        editor.viewModel.removeViewEventHandler(handler);
+        handler.dispose();
+      },
+    );
+
+    testInput('is over when the connection goes before the last message', 'x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      context
+        ..apply(system.compose('a'))
+        ..apply(system.commit())
+        ..reset();
+      final count = system.sentCount;
+      system.settle();
+      expect(system.sentCount, count);
+    });
+
+    // The engine for Linux tells all of the text when characters are deleted.
+    TextInputChange delete(_System system, String text, int cursor) {
+      final oldText = system.state.text;
+      system.state = (text: text, selectionStart: cursor, selectionEnd: cursor);
+      return .new(
+        oldText: oldText,
+        start: 0,
+        end: 0,
+        text: text,
+        selectionStart: cursor,
+        selectionEnd: cursor,
+      );
+    }
+
+    testInput('is followed by more of the same key', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      context
+        ..apply(system.compose('a'))
+        ..apply(system.commit());
+      // The system does not know of this yet.
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), '-'),
+      ]);
+      context.apply(system.type('b'));
+      expect(editor.value, '-abone');
+      context.apply(delete(system, 'aone', 1));
+      expect(editor.value, '-aone');
+      system.settle();
+      expect(system.state, (text: '-aone', selectionStart: 2, selectionEnd: 2));
+    });
+
+    testInput('is followed by a move and what counts from there', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      context
+        ..apply(system.compose('a'))
+        ..apply(system.commit())
+        ..apply(system.move(3))
+        ..apply(delete(system, 'aoe', 2));
+      expect(editor.value, 'aone');
+      system.settle();
+      expect(system.state, (text: 'aone', selectionStart: 1, selectionEnd: 1));
+    });
+
+    testInput('of which a part up to the end of the line is chosen', '', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
+      context
+        ..apply(system.compose('tieng', selected: OffsetRange(3, 5)))
+        ..apply(
+          // The engine names only the part that was chosen.
+          TextInputChange(
+            oldText: 'tieng',
+            start: 3,
+            end: 5,
+            text: 'tiengs',
+            selectionStart: 6,
+            selectionEnd: 6,
+            composing: OffsetRange(0, 6),
+          ),
+        );
+      expect(editor.value, 'tiengs');
+    });
+
+    testInput('an accent takes the place of the letter before', 'cafe x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      // The list of macOS opens while a key is held down.
+      editor.position = const Position(1, 5);
+      context.update();
+      for (final accent in ['è', 'é', 'e', 'ê']) {
+        final TextInputChange(:oldText) = system.type(accent, start: 3, end: 4);
+        context.apply(
+          .new(
+            oldText: oldText,
+            start: 3,
+            end: 4,
+            text: accent,
+            selectionStart: 4,
+            selectionEnd: 4,
+            composing: OffsetRange(3, 4),
+          ),
+        );
+        expect(editor.value, 'caf$accent x');
+      }
+      context.apply(
+        TextInputChange(
+          oldText: system.state.text,
+          start: 0,
+          end: 0,
+          text: '',
+          selectionStart: 4,
+          selectionEnd: 4,
+        ),
+      );
+      expect(editor.value, 'cafê x');
+      expect(editor.position, const Position(1, 5));
+      expect(system.stopCount, 0);
+    });
+
+    testInput('goes at each cursor', 'a\nb', (editor, context, system, _) {
+      editor.selections = const [Selection(1, 2, 1, 2), Selection(2, 2, 2, 2)];
+      context
+        ..update()
+        ..apply(system.compose('o'))
+        ..apply(system.compose('ô'))
+        ..apply(system.commit());
+      expect(editor.value, 'aô\nbô');
+    });
+
+    testInput('with the cursor inside', 'xy', (editor, context, system, _) {
+      editor.position = const Position(1, 2);
+      context
+        ..update()
+        ..apply(system.compose('abc', cursor: 1));
+      expect(editor.value, 'xabcy');
+      expect(editor.position, const Position(1, 3));
+      context.apply(system.compose('aXbc', cursor: 2));
+      expect(editor.value, 'xaXbcy');
+      expect(editor.position, const Position(1, 4));
+      expect(marked(editor), ['aXbc']);
+      context.apply(system.commit());
+      expect(editor.position, const Position(1, 6));
+      expect(system.stopCount, 0);
+    });
+
+    testInput('with a part selected', 'xy', (editor, context, system, _) {
+      // Japanese, which chooses one word after the other
+      editor.position = const Position(1, 2);
+      context
+        ..update()
+        ..apply(system.compose('わたしは'))
+        ..apply(system.compose('私は', selected: OffsetRange(0, 1)));
+      expect(editor.value, 'x私はy');
+      expect(editor.selection, const Selection(1, 4, 1, 4));
+      context
+        ..apply(system.compose('私は', selected: OffsetRange(1, 2)))
+        ..apply(system.compose('渡しは', selected: OffsetRange(0, 2)));
+      expect(editor.value, 'x渡しはy');
+      expect(marked(editor), ['渡しは']);
+      expect(chosen(editor), ['渡し']);
+      context.apply(system.commit('私は'));
+      expect(editor.value, 'x私はy');
+      expect(chosen(editor), isEmpty);
+      expect(system.stopCount, 0);
+    });
+
+    testInput('with a part of the same text selected', 'x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      context
+        ..apply(system.compose('かれは'))
+        ..apply(system.compose('かれは', selected: OffsetRange(0, 2)));
+      expect(editor.value, 'かれはx');
+      expect(editor.position, const Position(1, 4));
+      expect(chosen(editor), ['かれ']);
+      context.apply(system.compose('彼は', selected: OffsetRange(0, 1)));
+      expect(editor.value, '彼はx');
+      expect(system.stopCount, 0);
+    });
+
+    testInput('of the same text over the selection', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
+      editor.selection = const Selection(1, 1, 1, 3);
+      context
+        ..update()
+        ..apply(system.compose('on', selected: OffsetRange(0, 1)));
+      expect(editor.value, 'one');
+      expect(editor.selection, const Selection(1, 3, 1, 3));
+      context.apply(system.compose('o'));
+      expect(editor.value, 'oe');
+      context
+        ..apply(system.commit())
+        ..apply(system.type('', start: 0, end: 1));
+      system.settle();
+      editor.selection = const Selection(1, 1, 1, 2);
+      context
+        ..update()
+        ..apply(system.compose('e', cursor: 0));
+      expect(editor.value, 'e');
+      expect(editor.selection, const Selection(1, 2, 1, 2));
+      expect(system.stopCount, 0);
+    });
+
+    for (final os in OperatingSystem.values) {
+      testInput(
+        'over a selection, with the cursor before it (${os.name})',
+        'aaa b',
+        (editor, context, system, _) {
+          final previous = operatingSystem;
+          operatingSystem = os;
+          addTearDown(() => operatingSystem = previous);
+          editor.selection = const Selection(1, 1, 1, 4);
+          context
+            ..update()
+            ..apply(system.compose('ab', cursor: 0));
+          expect(editor.value, 'ab b');
+          expect(marked(editor), ['ab']);
+          expect(system.stopCount, 0);
+        },
+      );
+
+      testInput(
+        'of one syllable after the other at two cursors in a line (${os.name})',
+        'xy',
+        (editor, context, system, _) {
+          final previous = operatingSystem;
+          operatingSystem = os;
+          addTearDown(() => operatingSystem = previous);
+          editor.selections = const [
+            Selection(1, 2, 1, 2),
+            Selection(1, 1, 1, 1),
+          ];
+          context.update();
+          final count = system.sentCount;
+          // One key ends the first and begins the second.
+          for (final change in [
+            system.compose('한'),
+            system.commit('한'),
+            system.compose('ㄱ'),
+          ]) {
+            context.apply(change);
+          }
+          expect(system.sentCount, count);
+          system.settle();
+          expect(editor.value, '한ㄱx한ㄱy');
+          expect(system.sentCount, count);
+          context
+            ..apply(system.compose('글'))
+            ..apply(system.commit());
+          system.settle();
+          expect(editor.value, '한글x한글y');
+          expect(system.state.text, '한글x한글y');
+          expect(system.stopCount, 0);
+        },
+      );
+    }
+
+    testInput('tells the view when it begins and ends', 'x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final events = <ViewEvent>[];
+      final handler = _Events(events);
+      editor.viewModel.addViewEventHandler(handler);
+      context
+        ..apply(system.compose('a'))
+        ..apply(system.compose('ab'));
+      expect(events.whereType<ViewCompositionStartEvent>(), hasLength(1));
+      expect(events.whereType<ViewCompositionEndEvent>(), isEmpty);
+      context.apply(system.commit());
+      expect(events.whereType<ViewCompositionEndEvent>(), hasLength(1));
+      editor.viewModel.removeViewEventHandler(handler);
+      handler.dispose();
+    });
+
+    for (final (start, end, value) in [
+      (1, 4, 'xécy'),
+      (0, 2, 'éobcy'),
+      (2, 4, 'xaécy'),
+    ]) {
+      testInput('and a change from $start to $end, further than it', 'xabcy', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.position = const Position(1, 3);
+        context
+          ..update()
+          ..apply(system.compose('o'))
+          ..apply(
+            TextInputChange(
+              oldText: 'xaobcy',
+              start: start,
+              end: end,
+              text: 'é',
+              selectionStart: start + 1,
+              selectionEnd: start + 1,
+              composing: OffsetRange(start, start + 1),
+            ),
+          );
+        expect(editor.value, value);
+        expect(marked(editor), ['é']);
+        expect(system.stopCount, 0);
+      });
+    }
+
+    testInput('of which nothing is left goes on', 'x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
+      context
+        ..apply(system.compose('a'))
+        ..apply(system.compose(''));
+      expect(editor.value, 'x');
+      expect(context.isComposing, isTrue);
+      context
+        ..apply(system.compose('b'))
+        ..apply(system.commit());
+      expect(editor.value, 'bx');
+      expect(system.stopCount, 0);
+    });
+
+    testInput('of which nothing is left begins again on Linux', 'x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      final count = system.sentCount;
+      context
+        ..apply(system.compose('a'))
+        ..apply(system.compose(''));
+      system.settle();
+      expect(editor.value, 'x');
+      context
+        ..apply(system.compose('b'))
+        ..apply(system.commit());
+      system.settle();
+      expect(editor.value, 'bx');
+      expect(system.stopCount, 0);
+      expect(system.sentCount, count);
+    });
+
+    testInput(
+      'closes no bracket until it ends',
+      'a',
+      (editor, context, system, _) {
+        editor.position = const Position(1, 2);
+        context
+          ..update()
+          ..apply(system.compose('('));
+        expect(editor.value, 'a(');
+        context.apply(system.commit());
+        expect(editor.value, 'a()');
+        system.settle();
+        expect(system.state, (text: 'a()', selectionStart: 2, selectionEnd: 2));
+      },
+      configuration: const LanguageConfiguration(
+        brackets: [(open: '(', close: ')')],
+      ),
+    );
+
+    group('when something else happens', () {
+      testInput('a program can change the text around it', 'one\ntwo', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.position = const Position(2, 4);
+        context
+          ..update()
+          ..apply(system.compose('ti'));
+        final count = system.sentCount;
+        editor.model.applyEdits([
+          SingleEditOperation.insert(const Position(1, 1), 'zero\n'),
+          SingleEditOperation.insert(const Position(2, 1), '// '),
+        ]);
+        context
+          ..update()
+          ..apply(system.compose('tí'));
+        expect(editor.value, 'zero\none\n// twotí');
+        expect(system.sentCount, count);
+        expect(system.stopCount, 0);
+        context.apply(system.commit());
+        system.settle();
+        expect(system.state, (
+          text: '// twotí',
+          selectionStart: 8,
+          selectionEnd: 8,
+        ));
+      });
+
+      for (final (name, happen) in <(String, void Function(TestCodeEditor))>[
+        ('the cursor goes away', (it) => it.position = const Position(1, 1)),
+        ('the text is changed', (it) => it.model.setValue('other')),
+        (
+          'something is selected',
+          (it) => it.selection = const Selection(1, 1, 1, 3),
+        ),
+      ]) {
+        testInput('it ends when $name', 'one two', (
+          editor,
+          context,
+          system,
+          delegate,
+        ) {
+          editor.position = const Position(1, 8);
+          context
+            ..update()
+            ..apply(system.compose('ti'));
+          happen(editor);
+          final value = editor.value;
+          context.update();
+          expect(system.stopCount, 1);
+          expect(context.isComposing, isFalse);
+          expect(delegate.calls.last, 'end');
+          expect(marked(editor), isEmpty);
+          expect(editor.value, value);
+          expect(system.state.text, value);
+        });
+      }
+
+      for (final (name, text, happen)
+          in <(String, String, void Function(TestCodeEditor))>[
+            (
+              'the cursor goes to the same place of another line',
+              'one\ntwo',
+              (it) => it.position = const Position(2, 3),
+            ),
+            (
+              'a letter of it is another one',
+              'one',
+              (it) {
+                it.model.applyEdits([
+                  const SingleEditOperation(
+                    range: Range(1, 1, 1, 2),
+                    text: 'x',
+                  ),
+                ]);
+              },
+            ),
+          ]) {
+        testInput('it ends when $name', text, (editor, context, system, _) {
+          context.apply(system.compose('ti'));
+          happen(editor);
+          context.update();
+          expect(system.stopCount, 1);
+          expect(context.isComposing, isFalse);
+        });
+      }
+
+      testInput('it ends when the one before has just ended', 'one two', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        for (final change in [
+          system.compose('한'),
+          system.commit('한'),
+          system.compose('ㄱ'),
+        ]) {
+          context.apply(change);
+        }
+        editor.position = const Position(1, 6);
+        context.update();
+        expect(system.stopCount, 1);
+        expect(system.state, (
+          text: '한ㄱone two',
+          selectionStart: 5,
+          selectionEnd: 5,
+        ));
+      });
+
+      testInput('it ends without a text when the cursor goes away', 'one', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        final previous = operatingSystem;
+        operatingSystem = .macintosh;
+        addTearDown(() => operatingSystem = previous);
+        context
+          ..apply(system.compose('t'))
+          ..apply(system.compose(''))
+          ..update();
+        expect(system.stopCount, 0);
+        editor.position = const Position(1, 3);
+        context.update();
+        expect(system.stopCount, 1);
+      });
+
+      testInput('the middle of a long selection stays unknown', 'x\n' * 9000, (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        const selection = Selection(1, 2, 9001, 1);
+        editor.selection = selection;
+        context
+          ..update()
+          // It begins on Windows, with no text yet.
+          ..apply(
+            TextInputChange(
+              oldText: system.state.text,
+              start: 0,
+              end: 0,
+              text: '',
+              selectionStart: system.state.selectionStart,
+              selectionEnd: system.state.selectionEnd,
+              composing: OffsetRange(1, 1),
+            ),
+          )
+          ..apply(system.type('a', start: 1));
+        expect(editor.value, 'x\n' * 9000);
+        expect(editor.selection, selection);
+        // From its begin, in the middle, and up to its end. With the cursor
+        // behind the last one it would stand for all of the selection.
+        for (final (start, end) in [(1, 5), (5, 6), (5, 2049)]) {
+          system.settle();
+          expect(system.state.selectionEnd, 2049);
+          final over = OffsetRange(start, end);
+          context.apply(system.compose('a', over: over, cursor: 0));
+          expect(editor.value, 'x\n' * 9000);
+          expect(editor.selection, selection);
+        }
+      });
+
+      testInput('it ends in a read-only editor', 'one', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        context.apply(system.compose('t'));
+        expect(editor.value, 'one');
+        expect(system.stopCount, 1);
+        expect(system.state.text, 'one');
+      }, options: EditorOptions(readOnly: true));
+
+      testInput('what comes late is typed, and it ends', 'one', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        final change = system.compose('t');
+        editor.model.applyEdits([
+          SingleEditOperation.insert(const Position(1, 1), 'zero '),
+        ]);
+        context
+          ..update()
+          ..apply(change);
+        expect(editor.value, 'zero tone');
+        expect(system.stopCount, 1);
+      });
+
+      testInput('it ends with the connection', 'one', (
+        editor,
+        context,
+        system,
+        delegate,
+      ) {
+        context
+          ..apply(system.compose('t'))
+          ..reset();
+        expect(editor.value, 'tone');
+        expect(delegate.calls.last, 'end');
+        expect(marked(editor), isEmpty);
+      });
+    });
+
+    group('that an engine does not tell in full', () {
+      void testOn(
+        OperatingSystem os,
+        String name,
+        String text,
+        void Function(
+          TestCodeEditor editor,
+          EditContext context,
+          _System system,
+        )
+        body,
+      ) => testInput('$name (${os.name})', text, (editor, context, system, _) {
+        final previous = operatingSystem;
+        operatingSystem = os;
+        addTearDown(() => operatingSystem = previous);
+        body(editor, context, system);
+      });
+
+      for (final os in OperatingSystem.values) {
+        for (final (name, selected) in [
+          ('the cursor before it', OffsetRange.emptyAt(0)),
+          ('all of it chosen', OffsetRange(0, 1)),
+        ]) {
+          testOn(os, 'over a long selection, with $name', 'x\n' * 3000, (
+            editor,
+            context,
+            system,
+          ) {
+            editor.selection = .fromRange(editor.model.fullModelRange, .ltr);
+            context
+              ..update()
+              ..apply(system.compose('´', selected: selected));
+            expect(editor.value, '´');
+            expect(system.stopCount, 0);
+            context.apply(system.compose('é'));
+            expect(editor.value, 'é');
+            expect(editor.selection, const Selection(1, 2, 1, 2));
+          });
+        }
+      }
+
+      TextInputChange change(
+        _System system, {
+        required int start,
+        int? end,
+        String text = '',
+        required TextInputState state,
+        OffsetRange? composing,
+      }) {
+        final oldText = system.state.text;
+        system.state = state;
+        return .new(
+          oldText: oldText,
+          start: start,
+          end: end ?? start,
+          text: text,
+          selectionStart: state.selectionStart,
+          selectionEnd: state.selectionEnd,
+          composing: composing,
+        );
+      }
+
+      for (final os in <OperatingSystem>[.windows, .linux]) {
+        testOn(os, 'the selection goes when it begins', 'abc', (
+          TestCodeEditor editor,
+          EditContext context,
+          _System system,
+        ) {
+          editor.selection = const Selection(1, 2, 1, 3);
+          context.update();
+          if (os == .windows) {
+            context.apply(
+              change(
+                system,
+                start: 0,
+                state: system.state,
+                composing: OffsetRange(1, 1),
+              ),
+            );
+            expect(system.stopCount, 0);
+          }
+          context.apply(
+            change(
+              system,
+              start: 1,
+              text: 'k',
+              state: (text: 'akc', selectionStart: 2, selectionEnd: 2),
+              composing: OffsetRange(1, 2),
+            ),
+          );
+          expect(editor.value, 'akc');
+          expect(system.stopCount, 0);
+        });
+      }
+
+      testOn(.windows, 'the next syllable begins without an end', 'x', (
+        TestCodeEditor editor,
+        EditContext context,
+        _System system,
+      ) {
+        // Korean: 한 and then 글
+        context
+          ..apply(system.compose('한'))
+          ..apply(
+            change(
+              system,
+              start: 1,
+              text: 'ㄱ',
+              state: (text: '한ㄱx', selectionStart: 2, selectionEnd: 2),
+              composing: OffsetRange(1, 2),
+            ),
+          )
+          ..apply(
+            change(
+              system,
+              start: 1,
+              end: 2,
+              text: '글',
+              state: (text: '한글x', selectionStart: 2, selectionEnd: 2),
+              composing: OffsetRange(1, 2),
+            ),
+          );
+        expect(editor.value, '한글x');
+        expect(marked(editor), ['글']);
+        expect(system.stopCount, 0);
+      });
+
+      testOn(.macintosh, 'only the choice of a part ends', '', (
+        TestCodeEditor editor,
+        EditContext context,
+        _System system,
+      ) {
+        context
+          ..apply(system.compose('私は', selected: OffsetRange(1, 2)))
+          ..apply(
+            change(
+              system,
+              start: 0,
+              state: (text: '私は', selectionStart: 2, selectionEnd: 2),
+              composing: OffsetRange(0, 2),
+            ),
+          );
+        expect(editor.value, '私は');
+        expect(marked(editor), ['私は']);
+        expect(chosen(editor), isEmpty);
+        expect(editor.position, const Position(1, 3));
+        expect(system.stopCount, 0);
+      });
+
+      testOn(.macintosh, 'only the selected part is named', 'x', (
+        TestCodeEditor editor,
+        EditContext context,
+        _System system,
+      ) {
+        context
+          ..apply(system.compose('私は', selected: OffsetRange(0, 1)))
+          ..apply(
+            change(
+              system,
+              start: 0,
+              end: 1,
+              text: '渡しは',
+              state: (text: '渡しはx', selectionStart: 0, selectionEnd: 2),
+              composing: OffsetRange(0, 3),
+            ),
+          );
+        expect(editor.value, '渡しはx');
+        // The same as what was selected: nothing is named.
+        context.apply(
+          change(
+            system,
+            start: 0,
+            state: (text: '渡しx', selectionStart: 2, selectionEnd: 2),
+            composing: OffsetRange(0, 2),
+          ),
+        );
+        expect(editor.value, '渡しx');
+        expect(system.stopCount, 0);
+      });
+
+      testOn(.linux, 'where the cursor is, once more at the end', 'say ', (
+        TestCodeEditor editor,
+        EditContext context,
+        _System system,
+      ) {
+        editor.position = const Position(1, 5);
+        context
+          ..update()
+          ..apply(system.compose('hi'))
+          ..apply(system.commit('hi'))
+          ..apply(system.move(6))
+          ..apply(system.move(6));
+        expect(editor.value, 'say hi');
+        // A command that came in between
+        final change = system.move(6);
+        editor.position = const Position(1, 1);
+        system.settle();
+        context.apply(change);
+        expect(editor.value, 'say hi');
+        expect(editor.position, const Position(1, 1));
+        expect(system.state.selectionEnd, 0);
+      });
+
+      testOn(
+        .linux,
+        'characters that are deleted before the cursor',
+        'a tie b',
+        (TestCodeEditor editor, EditContext context, _System system) {
+          editor.position = const Position(1, 6);
+          context
+            ..update()
+            ..apply(
+              change(
+                system,
+                start: 0,
+                text: 'a ti b',
+                state: (text: 'a ti b', selectionStart: 4, selectionEnd: 4),
+              ),
+            );
+          expect(editor.value, 'a ti b');
+          expect(editor.position, const Position(1, 5));
+          context.apply(system.type('ê'));
+          expect(editor.value, 'a tiê b');
+        },
+      );
+    });
+  });
+
+  // What upstream has recorded of input methods in browsers, in
+  // textAreaInput.test.ts: what they do, and the text and the cursor at the end. Its
+  // events of the browser have no counterpart.
+  group('TextAreaInput', () {
+    void testRecording(
+      String name,
+      OperatingSystem system,
+      List<TextInputChange> Function(_System system) record,
+      String value,
+      int cursor,
+    ) => testInput(name, 'aaaa', (editor, context, input, _) {
+      final previous = operatingSystem;
+      operatingSystem = system;
+      addTearDown(() => operatingSystem = previous);
+      editor.position = const Position(1, 3);
+      context.update();
+      final sentCount = input.sentCount;
+      final changes = record(input);
+      final hasComposition = changes.any((it) => it.composing != null);
+      var wasComposing = false;
+      for (final change in changes) {
+        context.apply(change);
+        wasComposing |= context.isComposing;
+      }
+      input.settle();
+      expect(editor.value, value);
+      expect(
+        editor.selection,
+        Selection.fromPositions(editor.model.getPositionAt(cursor)),
+      );
+      expect(wasComposing, hasComposition);
+      expect(context.isComposing, isFalse);
+      // Nothing disturbed the input method. Only another line is a new state.
+      expect(input.sentCount, sentCount + (value.contains('\n') ? 1 : 0));
+      expect(input.stopCount, 0);
+    });
+
+    testRecording(
+      'macOS - Chrome - Korean using 2-Set Korean (1)',
+      .macintosh,
+      (it) => [
+        for (final text in ['ㅇ', '아', '악', '아']) it.compose(text),
+        it.commit(),
+        it.compose('가'),
+        it.commit(),
+      ],
+      'aa아가aa',
+      4,
+    );
+
+    testRecording(
+      'macOS - Chrome - Korean using 2-Set Korean (2)',
+      .macintosh,
+      (it) => [
+        for (final text in ['ㅂ', '벼', '병']) it.compose(text),
+        it.commit(),
+      ],
+      'aa병aa',
+      3,
+    );
+
+    testRecording(
+      'macOS - Chrome - Japanese using Hiragana (Google)',
+      .macintosh,
+      (it) => [
+        for (final text in ['ｓ', 'せ', 'せｎ', 'せん', 'せんｓ', 'せんせ', 'せんせい'])
+          it.compose(text),
+        it.commit('せんせい'),
+      ],
+      'aaせんせいaa',
+      6,
+    );
+
+    testRecording(
+      'macOS - Chrome - Chinese using Pinyin - Traditional',
+      .macintosh,
+      (it) => [
+        for (final text in ['x', 'xu', '需']) it.compose(text),
+        it.commit(),
+      ],
+      'aa需aa',
+      3,
+    );
+
+    testRecording(
+      'macOS - Chrome - long press with arrow keys',
+      .macintosh,
+      (it) => [
+        it.type('o'),
+        it.compose('ô', over: OffsetRange(2, 3), selected: OffsetRange(0, 1)),
+        it.compose('ö', selected: OffsetRange(0, 1)),
+        it.commit('ö'),
+      ],
+      'aaöaa',
+      3,
+    );
+
+    testRecording(
+      'macOS - Chrome - pressing quotes on US Intl',
+      .macintosh,
+      (it) => [
+        it.compose("'"),
+        it.commit("'"),
+        it.compose("'"),
+        it.commit("';"),
+      ],
+      "aa'';aa",
+      5,
+    );
+
+    testRecording(
+      'macOS - Chrome - inserting emoji using ctrl+cmd+space',
+      .macintosh,
+      (it) => [it.type('🥳')],
+      'aa🥳aa',
+      4,
+    );
+
+    testRecording(
+      'macOS - Firefox - long press with mouse',
+      .macintosh,
+      (it) => [it.type('e'), it.type('è', start: 2, end: 3)],
+      'aaèaa',
+      3,
+    );
+
+    testRecording(
+      'macOS - Firefox - inserting emojis',
+      .macintosh,
+      (it) => [it.type('😍')],
+      'aa😍aa',
+      4,
+    );
+
+    testRecording(
+      'macOS - Safari - Chinese - issue #119469',
+      .macintosh,
+      (it) => [
+        it.compose('f', selected: OffsetRange(0, 1)),
+        it.commit('f'),
+        it.type('\n'),
+      ],
+      'aaf\naa',
+      4,
+    );
+
+    testRecording(
+      'Windows - Chrome - Japanese using Hiragana',
+      .windows,
+      (it) => [
+        for (final text in ['ｓ', 'せ', 'せｎ', 'せん', 'せんｓ', 'せんせ', 'せんせい'])
+          it.compose(text),
+        it.commit('せんせい'),
+      ],
+      'aaせんせいaa',
+      6,
+    );
+
+    testRecording(
+      'Windows 11 - Chrome - Japanese using Hiragana',
+      .windows,
+      (it) => [
+        for (final text in ['ｓ', 'せ', 'せｎ', 'せん', 'せんｓ', 'せんせ', 'せんせい'])
+          it.compose(text),
+        it.commit('せんせい'),
+      ],
+      'aaせんせいaa',
+      6,
+    );
+
+    testRecording(
+      'Windows - Chrome - Korean (1)',
+      .windows,
+      (it) => [
+        for (final text in ['ㅇ', '아', '악', '아']) it.compose(text),
+        it.commit(),
+        it.compose('가'),
+        it.commit(),
+      ],
+      'aa아가aa',
+      4,
+    );
+
+    testRecording(
+      'Windows 11 - Chrome - Korean (1)',
+      .windows,
+      (it) => [
+        for (final text in ['ㅇ', '아', '악', '아']) it.compose(text),
+        it.commit(),
+        it.compose('가'),
+        it.commit(),
+        it.type('', start: 3, end: 4),
+        it.type('가'),
+      ],
+      'aa아가aa',
+      4,
+    );
+
+    testRecording(
+      'Windows - Chrome - Korean (2)',
+      .windows,
+      (it) => [
+        for (final text in ['ㅎ', '하', '한', '한']) it.compose(text),
+        it.commit(),
+        for (final text in ['ㄱ', '그', '글']) it.compose(text),
+        it.commit('글'),
+        it.type(' '),
+      ],
+      'aa한글 aa',
+      5,
+    );
+
+    testRecording(
+      'Windows 11 - Chrome - Korean (2)',
+      .windows,
+      (it) => [
+        for (final text in ['ㅎ', '하', '한', '한']) it.compose(text),
+        it.commit(),
+        for (final text in ['ㄱ', '그', '글']) it.compose(text),
+        it.commit(),
+        it.type('', start: 3, end: 4),
+        it.type('글'),
+      ],
+      'aa한글aa',
+      4,
+    );
+
+    testRecording(
+      'Windows - Chrome - Chinese',
+      .windows,
+      (it) => [
+        for (final text in ['n', 'ni', '你']) it.compose(text),
+        it.commit(),
+        for (final text in ['h', 'ha', 'hao', '好']) it.compose(text),
+        it.commit(),
+      ],
+      'aa你好aa',
+      4,
+    );
+
+    testRecording(
+      'Windows 11 - Chrome - Chinese',
+      .windows,
+      (it) => [
+        for (final text in ['n', 'ni', '你']) it.compose(text),
+        it.commit(),
+        for (final text in ['h', 'ha', 'hao', '好']) it.compose(text),
+        it.commit(),
+      ],
+      'aa你好aa',
+      4,
+    );
+
+    testRecording(
+      'Linux - Chrome - Korean',
+      .linux,
+      (it) => [
+        for (final text in ['ㄱ', '가', '각']) it.compose(text),
+        it.commit(),
+      ],
+      'aa각aa',
+      3,
+    );
   });
 }
