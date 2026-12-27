@@ -1488,7 +1488,11 @@ void main() {
     await tester.pump();
     final other = TestEditor(List.filled(1000, 'x').join('\n'));
     addTearDown(other.dispose);
-    final zone = ViewZone(afterLineNumber: 2, content: 'new');
+    final zone = ViewZone(
+      afterLineNumber: 2,
+      content: 'new',
+      keepsWidget: true,
+    );
     other.view.zones.changeZones((change) => change.add(zone));
     await tester.pumpWidget(
       wrap(
@@ -1505,6 +1509,21 @@ void main() {
     other.layout.setScrollPosition(.immediate, scrollTop: 10);
     await tester.pump();
     expect(tester.getTopLeft(at('new')).dy, 38);
+    other.layout.setScrollPosition(.immediate, scrollTop: 5000);
+    await tester.pump();
+    expect(count('new gone'), 0);
+    // A widget that is kept goes with its view.
+    Widget viewport(TestEditor editor) => wrap(
+      EditorViewport(
+        view: editor.view,
+        configuration: editor.configuration,
+        zoneBuilder: probe,
+      ),
+    );
+    await tester.pumpWidget(viewport(editor));
+    expect(count('new gone'), 1);
+    expect(at('old'), findsOneWidget);
+    await tester.pumpWidget(viewport(other));
     // The old one can be shown elsewhere, and then has nothing to do with this one.
     void elsewhere() {}
     other.view.onZonesNeedPlaces = elsewhere;

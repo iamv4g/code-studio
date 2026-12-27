@@ -197,7 +197,8 @@ class EditorView(
   void Function()? onZonesNeedPlaces;
   bool _hadZones = false;
 
-  /// Whether a zone has come, gone or been folded since the widgets were placed.
+  /// Whether a widget that is kept out of view may have to go: a zone has gone or been
+  /// folded since the widgets were placed, or one has lost the focus.
   bool haveZonesChanged = false;
 
   /// After [render]. Without a zone nobody hears of it, but once after the last one

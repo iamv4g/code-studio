@@ -67,9 +67,6 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
   /// Those in view. A frame looks at no others, as many can be kept.
   List<_Child> shown = const [];
 
-  /// Whether one that is kept out of view may have to go.
-  bool _looksAtAll = false;
-
   /// What had the focus in a zone that has gone in this frame.
   FocusNode? _left;
 
@@ -86,7 +83,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
     for (final child in children) {
       child.needsContent = true;
     }
-    _looksAtAll = true;
+    newWidget.view.haveZonesChanged = true;
     renderObject.markNeedsLayout();
   }
 
@@ -94,11 +91,9 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
   /// those of other zones that are not kept.
   void place(Map<ViewZone, Rect> places) => owner!.buildScope(this, () {
     final EditorView(:zones, :haveZonesChanged) = widget.view;
-    final looksAtAll = _looksAtAll || haveZonesChanged;
-    _looksAtAll = false;
     widget.view.haveZonesChanged = false;
     for (final zone
-        in looksAtAll
+        in haveZonesChanged
             ? _children.keys.toList()
             : {for (final child in shown) child.zone}) {
       if (places.containsKey(zone)) {
@@ -217,7 +212,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         onFocusChange: (_) {
           // One out of view is kept because of the focus, or loses it if folded.
           if (!child.isShown && child.box != null) {
-            _looksAtAll = true;
+            widget.view.haveZonesChanged = true;
             renderObject.markNeedsLayout();
           }
         },
