@@ -283,7 +283,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
       newLines[i] = sum;
     }
     final concerned = <WhitespaceId>[];
-    for (final MapEntry(key: id, value: zone) in _zones.entries) {
+    for (final zone in _zones.values) {
       if (zone._lineNumber == 0) {
         continue;
       }
@@ -303,7 +303,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
         isConcerned = true;
       }
       if (isConcerned) {
-        concerned.add(id);
+        concerned.add(zone._id!);
       }
     }
     _placeAgain(concerned);
