@@ -49,7 +49,10 @@ class _Child(final ViewZone zone, {required final bool isInMargin}) {
 
   /// Whether it is in view. It is not made before.
   bool isShown = true;
-  bool hasFocus = false;
+
+  /// Has the focus while something in it has.
+  FocusNode? node;
+  bool get hasFocus => node?.hasFocus ?? false;
 
   /// Where it is, while it is in view.
   Rect place = .zero;
@@ -144,14 +147,8 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
   /// a zone far away.
   void _passFocusOn() {
     final focused = FocusManager.instance.primaryFocus!;
-    // What has asked for the focus gets it after the frame, but its scopes have it
-    // as their last one at once.
-    var node = focused;
-    for (final scope in focused.ancestors.whereType<FocusScopeNode>()) {
-      if (scope.focusedChild != node) {
-        return;
-      }
-      node = scope;
+    if (!_isLast(focused)) {
+      return;
     }
     _left = focused;
     // The nearest one is that of the FocusTraversalGroup.
@@ -161,12 +158,25 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
     )?.ancestors.where((it) => it.canRequestFocus).firstOrNull?.requestFocus();
   }
 
+  /// Whether nothing has asked for the focus since [node]. What asks for it gets it
+  /// after the frame, but all scopes above have it as their last one at once.
+  static bool _isLast(FocusNode node) {
+    var last = node;
+    for (final scope in node.ancestors.whereType<FocusScopeNode>()) {
+      if (scope.focusedChild != last) {
+        return false;
+      }
+      last = scope;
+    }
+    return true;
+  }
+
   /// Lets a field keep the focus that has moved to another zone, by its key.
   void followFocus() {
     final left = _left;
     _left = null;
     if (left != null &&
-        left.enclosingScope?.focusedChild == left &&
+        _isLast(left) &&
         ((left.context as Element?)?.renderObject?.attached ?? false)) {
       left.requestFocus();
     }
@@ -182,7 +192,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         ..content = _ZoneContent(
           view: widget.view,
           builder: isInMargin ? widget.marginBuilder : widget.builder,
-          zone: zone,
+          child: child,
         )
         ..needsContent = false;
     }
@@ -190,8 +200,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
       child: Focus(
         canRequestFocus: false,
         includeSemantics: false,
-        onFocusChange: (hasFocus) {
-          child.hasFocus = hasFocus;
+        onFocusChange: (_) {
           // One out of view is kept because of the focus, or loses it if folded.
           if (!child.isShown && child.box != null) {
             renderObject.markNeedsLayout();
@@ -248,10 +257,12 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
 class const _ZoneContent({
   required final EditorView view,
   required final ZoneWidgetBuilder? builder,
-  required final ViewZone zone,
+  required final _Child child,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final _Child(:zone) = child
+      ..node = Focus.maybeOf(context, createDependency: false);
     Widget? result;
     // It can have gone in the same frame in which something else makes this build.
     if (view.zones.idOf(zone) == null) {
@@ -492,7 +503,11 @@ class ZoneTraversalPolicy() extends ReadingOrderTraversalPolicy {
     FocusNode currentNode,
   ) => super.sortDescendants([
     for (final node in descendants)
-      if (node == currentNode || _isShown(node)) node,
+      // Also the group that has the focus
+      if (node == currentNode ||
+          currentNode.ancestors.contains(node) ||
+          _isShown(node))
+        node,
   ], currentNode);
 
   static bool _isShown(FocusNode node) {

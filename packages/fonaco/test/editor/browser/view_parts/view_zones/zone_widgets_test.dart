@@ -464,7 +464,7 @@ void main() {
       expect(outside.hasPrimaryFocus, isTrue);
     });
 
-    testWidgets('lays nothing out again while the zone is in view', (
+    testWidgets('builds and lays out nothing while the zone is in view', (
       tester,
     ) async {
       await showFields(tester);
@@ -476,6 +476,7 @@ void main() {
         expect(zones.debugNeedsLayout, isFalse);
         await tester.pumpAndSettle();
       }
+      expect((count('a built'), count('b built')), (1, 1));
     });
 
     testWidgets('does not come by the Tab key to what is out of view', (
@@ -685,6 +686,73 @@ void main() {
       expect(nodes['a']!.hasPrimaryFocus, isTrue);
       expect(tester.getTopLeft(find.byKey(key)).dy, 72);
     });
+
+    testWidgets('goes on with a field that moves out of the editor', (
+      tester,
+    ) async {
+      final key = GlobalKey();
+      Widget keyed() => KeyedSubtree(key: key, child: bareField('a'));
+      await show(tester, builder: (_, _) => keyed());
+      addTearDown(() {
+        nodes['a']!.dispose();
+        controllers['a']!.dispose();
+      });
+      final [zone] = add([ViewZone(afterLineNumber: 2)]);
+      await tester.pump();
+      await focus(tester, 'a');
+      editor.view.zones.changeZones((change) => change.remove(zone));
+      beside = SizedBox(height: 20, child: keyed());
+      await tester.pumpWidget(wrap(tester.widget(find.byType(EditorViewport))));
+      await tester.pumpAndSettle();
+      expect(nodes['a']!.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('leaves a folded zone also from a scope of its own', (
+      tester,
+    ) async {
+      await show(tester, builder: (_, _) => FocusScope(child: bareField('a')));
+      addTearDown(() {
+        nodes['a']!.dispose();
+        controllers['a']!.dispose();
+      });
+      add([ViewZone(afterLineNumber: 3, keepsWidget: true)]);
+      await tester.pump();
+      await focus(tester, 'a');
+      fold(const [Range(2, 1, 5, 1)]);
+      await tester.pumpAndSettle();
+      expect(text.hasPrimaryFocus, isTrue);
+    });
+
+    for (final isForward in [true, false]) {
+      testWidgets('goes on by the Tab key from a group out of view, '
+          '${isForward ? 'forward' : 'back'}', (tester) async {
+        await show(
+          tester,
+          builder: (_, zone) =>
+              FocusTraversalGroup(child: bareField(zone.content)),
+        );
+        addTearDown(() {
+          for (final it in [...controllers.values, ...nodes.values]) {
+            it.dispose();
+          }
+        });
+        add([
+          for (final name in ['a', 'b'])
+            ViewZone(afterLineNumber: 3, content: name, keepsWidget: true),
+        ]);
+        await tester.pump();
+        await focus(tester, 'a');
+        scrollTo(6000);
+        await tester.pumpAndSettle();
+        expect(
+          isForward ? nodes['a']!.nextFocus() : nodes['a']!.previousFocus(),
+          isTrue,
+        );
+        await tester.pumpAndSettle();
+        expect((isForward ? outside : text).hasPrimaryFocus, isTrue);
+        expect(editor.layout.currentScrollTop, 6000);
+      });
+    }
 
     testWidgets('is the same in the margin', (tester) async {
       await show(tester, marginBuilder: field);
