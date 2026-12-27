@@ -180,10 +180,10 @@ typedef _Room = ({int afterLineNumber, int height});
 class ViewZones(final ViewContext _context) extends ViewEventHandler {
   final Map<WhitespaceId, ViewZone> _zones = {};
 
-  /// How many callbacks of [changeZones] run now, and whether the text was changed
-  /// in one of them.
+  /// How many callbacks of [changeZones] run now, and whether the text or its lines
+  /// in the view were changed in one of them.
   int _callbackCount = 0;
-  bool _hasTextChangedInCallback = false;
+  bool _hasViewChangedInCallback = false;
 
   this {
     _context.addEventHandler(this);
@@ -225,9 +225,9 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
         _callbackCount--;
       }
     });
-    if (_callbackCount == 0 && _hasTextChangedInCallback) {
-      // The new rooms were still where the text was before.
-      _hasTextChangedInCallback = false;
+    if (_callbackCount == 0 && _hasViewChangedInCallback) {
+      // What the callback said about rooms was still about the lines before.
+      _hasViewChangedInCallback = false;
       _placeAgain(_zones.keys);
     }
     return hasChanged;
@@ -238,6 +238,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     if (_zones.isEmpty) {
       return;
     }
+    _hasViewChangedInCallback |= _callbackCount > 0;
     if (events.any(_movesZones)) {
       _placeAgain(_zones.keys);
       return;
@@ -266,7 +267,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     if (event.isEolChange || _zones.isEmpty) {
       return;
     }
-    _hasTextChangedInCallback = _callbackCount > 0;
+    _hasViewChangedInCallback |= _callbackCount > 0;
     if (event.isFlush) {
       // Nothing is left of the old text. The numbers of the lines stay.
       for (final zone in _zones.values) {
@@ -336,10 +337,11 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     _context.viewModel.changeWhitespace((accessor) {
       for (final id in ids) {
         final room = layout.getWhitespaceById(id);
-        if (room == null) {
-          continue; // It is only added when a callback ends.
+        final zone = _zones[id];
+        if (room == null || zone == null) {
+          // A room is only added when a callback ends, and others can have some too.
+          continue;
         }
-        final zone = _zones[id]!;
         final (:afterLineNumber, :height) = _placeOf(zone);
         if (afterLineNumber != room.afterLineNumber ||
             height != room.height ||

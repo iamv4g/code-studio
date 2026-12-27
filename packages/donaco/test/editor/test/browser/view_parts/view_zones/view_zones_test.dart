@@ -66,6 +66,19 @@ final _wrapped = EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 5);
 void main() {
   ensureNoDisposablesAreLeakedInTestSuite();
 
+  // An error that is only reported would come after the end of a test.
+  late List<Object> errors;
+  late ErrorListener previousHandler;
+  setUp(() {
+    errors = [];
+    previousHandler = errorHandler.unexpectedErrorHandler;
+    errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+  });
+  tearDown(() {
+    errorHandler.unexpectedErrorHandler = previousHandler;
+    expect(errors, isEmpty);
+  });
+
   group('a zone', () {
     test('stands behind its line, or in front of the first one', () {
       _withZones('one\ntwo\nthree', (it) {
@@ -271,10 +284,6 @@ void main() {
 
     test('that fails is reported, and what it did before holds', () {
       _withZones('one', (it) {
-        final errors = <Object>[];
-        final previous = errorHandler.unexpectedErrorHandler;
-        errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
-        addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
         final zone = ViewZone(afterLineNumber: 1, height: const .pixels(4));
         late final ViewZoneChanges kept;
         final hasChanged = it.zones.changeZones((change) {
@@ -285,6 +294,7 @@ void main() {
         });
         expect(hasChanged, isTrue);
         expect(errors, [isA<StateError>()]);
+        errors.clear();
         expect(it.picture, ['one', 4]);
 
         for (final action in [
@@ -674,6 +684,38 @@ void main() {
       // The room has moved along by itself.
       expect(it.countEvents(() => it.edit(const Range(2, 4, 2, 4), '\n')), 0);
       expect(it.countEvents(() => it.edit(const Range(1, 5, 1, 5), '\n')), 0);
+    });
+  });
+
+  test('lines can be folded while the zones are changed', () {
+    _withZones('1\n2\n3\n4\n5', (it) {
+      final old = it.add(
+        ViewZone(afterLineNumber: 4, height: const .pixels(4)),
+      );
+      it.zones.changeZones((change) {
+        change
+          ..update(old, height: const .pixels(5))
+          ..add(ViewZone(afterLineNumber: 5, height: const .pixels(9)));
+        it.editor.viewModel.setHiddenAreas(const [Range(2, 1, 3, 1)]);
+      });
+      expect(it.picture, ['1', '4', 5, '5', 9]);
+      // The next change has nothing to do with it.
+      expect(it.countEvents(() => it.zones.changeZones((_) {})), 0);
+    });
+  });
+
+  test('rooms that belong to somebody else stay as they are', () {
+    _withZones('one\ntwo\nthree', (it) {
+      it.editor.viewModel.changeWhitespace(
+        (accessor) =>
+            accessor.insertWhitespace(1, ordinal: 0, height: 7, minWidth: 0),
+      );
+      it
+        ..add(ViewZone(afterLineNumber: 2, height: const .pixels(9)))
+        ..edit(const Range(1, 1, 1, 1), 'x')
+        ..edit(const Range(1, 1, 2, 4), '');
+      it.editor.configuration.lineHeight = 40;
+      expect(it.picture, ['', 7, 9, 'three']);
     });
   });
 
