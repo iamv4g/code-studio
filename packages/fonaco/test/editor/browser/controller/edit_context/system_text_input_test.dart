@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
@@ -334,7 +335,8 @@ void main() {
   ) async {
     editor.viewModel.setSelections('api', const [Selection(1, 1, 1, 4)]);
     await tester.idle();
-    expect(system.value.selection.extentOffset, 3);
+    expect(system.value.selection.start, 0);
+    expect(system.value.selection.end, 3);
     // The cursor stays where it is.
     editor.model.applyEdits([
       SingleEditOperation.insert(const Position(1, 8), ' three'),
@@ -350,6 +352,65 @@ void main() {
     await tester.idle();
     expect(system.value.text, 'new');
   });
+
+  for (final (os, selection) in <(OperatingSystem, TextSelection)>[
+    // An input method takes what is before the second offset for the word that is
+    // typed.
+    (.linux, const TextSelection(baseOffset: 7, extentOffset: 4)),
+    (.macintosh, const TextSelection(baseOffset: 4, extentOffset: 7)),
+    (.windows, const TextSelection(baseOffset: 4, extentOffset: 7)),
+  ]) {
+    testInput('the direction of a selection for ${os.name}', 'one two', (
+      tester,
+      editor,
+      system,
+    ) async {
+      final previous = operatingSystem;
+      operatingSystem = os;
+      addTearDown(() => operatingSystem = previous);
+      for (final it in const [Selection(1, 5, 1, 8), Selection(1, 8, 1, 5)]) {
+        editor.viewModel.setSelections('api', const [Selection(1, 1, 1, 1)]);
+        await tester.idle();
+        editor.viewModel.setSelections('api', [it]);
+        await tester.idle();
+        expect(system.value.selection, selection);
+      }
+      await system.type('x');
+      expect(editor.model.getValue(), 'one x');
+    });
+
+    testInput('only the system hears of it for ${os.name}', 'one two three', (
+      tester,
+      editor,
+      system,
+    ) async {
+      final previous = operatingSystem;
+      operatingSystem = os;
+      addTearDown(() => operatingSystem = previous);
+      for (final (from, to, longer) in [(5, 8, 9), (8, 5, 6)]) {
+        final it = Selection(1, from, 1, to);
+        editor.viewModel.setSelections('api', [it]);
+        await tester.idle();
+        expect(editor.viewModel.selections, [it]);
+        // The system says that nothing has changed, in its own direction.
+        final TextSelection(:baseOffset, :extentOffset) =
+            system.value.selection;
+        await system.send([
+          {
+            ...system.unchanged(),
+            'selectionBase': baseOffset,
+            'selectionExtent': extentOffset,
+          },
+        ]);
+        await tester.idle();
+        expect(editor.viewModel.selections, [it]);
+        // The keys move the end that the user has moved.
+        await pressKey(tester, 'ArrowRight', ['shift']);
+        expect(editor.viewModel.selections, [Selection(1, from, 1, longer)]);
+      }
+      expect(editor.model.getValue(), 'one two three');
+    });
+  }
 
   testWidgets('what follows is dropped when typing takes the focus away', (
     tester,
@@ -582,6 +643,99 @@ void main() {
       await tester.idle();
       expect(editor.viewModel.selections, const [Selection(1, 4, 1, 4)]);
       expect(system.value.selection.baseOffset, 3);
+    });
+
+    // Whether the module sends the key again, and when, is its own affair.
+    testOn(.linux, 'a key that comes again counts once', 'one two', (
+      tester,
+      editor,
+      system,
+    ) async {
+      Future<bool> press(LogicalKeyboardKey key) =>
+          tester.sendKeyDownEvent(key, platform: 'linux');
+      Future<bool> again(LogicalKeyboardKey key) =>
+          tester.sendKeyRepeatEvent(key, platform: 'linux');
+      Future<void> release(LogicalKeyboardKey key) =>
+          tester.sendKeyUpEvent(key, platform: 'linux');
+      void expectColumn(int column) => expect(editor.viewModel.selections, [
+        Selection(1, column, 1, column),
+      ]);
+
+      // Before the editor has run it
+      await system.compose('ti');
+      expect(await press(.arrowRight), isFalse);
+      await system.send([system.change('ti', range: system.value.composing)]);
+      expect(await again(.arrowRight), isTrue);
+      expectColumn(4);
+      await tester.idle();
+      expectColumn(4);
+      // The key is held down.
+      expect(await again(.arrowRight), isTrue);
+      expectColumn(5);
+      await release(.arrowRight);
+
+      // After that
+      await system.compose('x');
+      expect(await press(.arrowRight), isFalse);
+      await system.commit();
+      expectColumn(7);
+      expect(await again(.arrowRight), isTrue);
+      expectColumn(7);
+      expect(await again(.arrowRight), isTrue);
+      expectColumn(8);
+      await release(.arrowRight);
+
+      // Held down the next time, it loses nothing.
+      expect(await press(.arrowLeft), isTrue);
+      expect(await again(.arrowLeft), isTrue);
+      expectColumn(6);
+      await release(.arrowLeft);
+
+      // Never: it is a new one after it was let go, also when that was before the
+      // text came.
+      for (final isLetGoFirst in [false, true]) {
+        await system.compose('x');
+        expect(await press(.arrowLeft), isFalse);
+        if (isLetGoFirst) {
+          await release(.arrowLeft);
+        }
+        await system.commit();
+        if (!isLetGoFirst) {
+          await release(.arrowLeft);
+        }
+        final Selection(:startColumn) = editor.viewModel.selection;
+        expect(await press(.arrowLeft), isTrue);
+        expectColumn(startColumn - 1);
+        expect(await again(.arrowLeft), isTrue);
+        expectColumn(startColumn - 2);
+        await release(.arrowLeft);
+      }
+    });
+
+    testOn(.linux, 'a key comes again after others', 'one two', (
+      tester,
+      editor,
+      system,
+    ) async {
+      Future<bool> press(LogicalKeyboardKey key) =>
+          tester.sendKeyDownEvent(key, platform: 'linux');
+      Future<void> release(LogicalKeyboardKey key) =>
+          tester.sendKeyUpEvent(key, platform: 'linux');
+      await press(.keyN);
+      await system.compose('n');
+      expect(await press(.arrowRight), isFalse);
+      await system.commit();
+      expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
+      await release(.keyN);
+      expect(await press(.arrowLeft), isTrue);
+      expect(editor.viewModel.selections, const [Selection(1, 2, 1, 2)]);
+      expect(
+        await tester.sendKeyRepeatEvent(.arrowRight, platform: 'linux'),
+        isTrue,
+      );
+      expect(editor.viewModel.selections, const [Selection(1, 2, 1, 2)]);
+      await release(.arrowLeft);
+      await release(.arrowRight);
     });
 
     testOn(.linux, 'a key does not end the next one', 'one', (
