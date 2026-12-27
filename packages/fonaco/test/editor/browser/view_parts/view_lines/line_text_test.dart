@@ -50,6 +50,12 @@ PartStyle? _styleOf(String className) => switch (className) {
   'mtk2' => const PartStyle(color: _kRed),
   'mtk3' => const PartStyle(color: _kGreen),
   'mtk5' => const PartStyle(isUnderlined: true),
+  'mtk20' => const PartStyle(isUnderlined: true, underlineColor: _kRed),
+  'mtk21' => const PartStyle(
+    isUnderlined: true,
+    underlineColor: _kRed,
+    isUnderlineThick: true,
+  ),
   'mtk6' => const PartStyle(isBold: true),
   'mtk7' => const PartStyle(isItalic: true),
   'mtk8' => const PartStyle(isStruckThrough: true),
@@ -432,6 +438,43 @@ void main() {
 
     expect(await hasInk(5), true);
     expect(await hasInk(2), false);
+  });
+
+  test('draws the line in its own color, and a thick one', () async {
+    Future<int> countInk(int token) async {
+      final colors = await drawLine(
+        typeset(inputOf('a  b', tokens: [(1, 1), (3, token), (4, 1)])),
+        48,
+      );
+      final ink = [
+        for (var y = 0; y < 30; y++)
+          for (var x = 14; x < 34; x++)
+            if (colors[48 * y + x] case final color when color != 0) color,
+      ];
+      // The bytes are red, green, blue and the opacity.
+      expect(ink.map((color) => color & 0xFFFF00).toSet(), {0});
+      return ink.fold<int>(0, (sum, color) => sum + (color >>> 24));
+    }
+
+    final thickness = await countInk(21) / await countInk(20);
+    expect(thickness, closeTo(2, 0.05));
+  });
+
+  test('is another look with another line', () {
+    const line = PartStyle(isUnderlined: true, underlineColor: _kRed);
+    expect(const PartStyle().merge(line), line);
+    expect(line.merge(const PartStyle()), line);
+    expect(line, isNot(const PartStyle(isUnderlined: true)));
+    expect(
+      line,
+      isNot(
+        const PartStyle(
+          isUnderlined: true,
+          underlineColor: _kRed,
+          isUnderlineThick: true,
+        ),
+      ),
+    );
   });
 
   test('has room for what stands before and behind the text', () {

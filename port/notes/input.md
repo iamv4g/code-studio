@@ -43,9 +43,45 @@ The letters come through the text input of the system, and with them what an inp
 - **Enter is a text,** `\n`, on all systems. The action that comes with it is not used.
 - **Two halves of a character that come one after the other** are joined by upstream, for a browser that sends them so. The engines of Flutter send them together.
 
+## Composition (`edit_context.dart`, `system_text_input.dart`)
+
+An input method shows a text while it is still open what it will be: a word in Vietnamese with its accents, Latin letters that become Chinese characters, or an accent that waits for its letter. It is in the model from the first letter, as in upstream.
+
+- **Nothing goes to the system meanwhile.** A new state would end the input method, or give it a text that it did not make. Its changes count from the cursor, so that the text around it can change: a program, or the same letters at the other cursors. Upstream counts from the begin of the line, and with a second cursor in front of the first one in that line it changes letters that nobody has touched.
+- **What is composed is marked in the model.** The mark moves with the text, and it shows whether the text is still there. When it is another one, or the cursor goes away from it, by a click or a command of a program, the composition ends and what is there stays. Upstream goes on, and the next letter comes to where the cursor is then.
+- **To end it takes a new connection to the system.** The engines for macOS and Windows stop the input method when the client goes. The one for Linux only stops it when the input is hidden, and Flutter hides it only if there is no connection for a moment.
+- **While it goes on, each key is for the input method,** as in upstream, also one with Ctrl. On Windows Flutter only hears of keys that the input method did not want, so that they are run as usual.
+- **On macOS a key with Cmd runs its command at once,** and what is composed stays if the command ends it. The applications of macOS get such a key before the input method does. An input method such as Telex composes each word up to the space, and undo or paste right behind a word would do nothing otherwise. What the editor of VS Code does then was not tried.
+- **A key that the input method does not want runs its command after all.** In a browser it comes back by itself. The engine for macOS names a command of macOS for it, and the editor takes its own one for the key. The engine for Linux says nothing, so that only the keys that move the cursor are known: when one of them ends the composition, it was not for the list of the input method. Others, such as Ctrl+Z, do nothing then on Linux, and have to be pressed again.
+- **An underline shows the text, a thick one the part that is chosen.** Upstream has a border at the bottom, and a frame in the themes with high contrast. The lines have the color of `editor.compositionBorder`.
+- **When it ends, the system hears of it only after all that belongs to the key.** A letter in Korean ends one syllable and begins the next one, in two messages. A new state in between, for a second cursor in the line or a bracket that is closed, would end that one too. So the editor waits for the next turn, and so does a key on Linux that has ended the composition: with some input methods the text comes last.
+- **The engine for Linux tells the cursor once more when a composition ends,** as it was before the key. Outside of a composition a move of the cursor from this engine does nothing, unless it is a letter that is typed over the same letter, or all of the text is deleted.
+- **The list of the input method stands at the begin of the composed text,** or of its last line when it is wrapped, so that it does not move with each letter. Its place is told after a picture, and only when it is another one. The engine for Linux adds the width of the text to it, and so gets none.
+- **What the engines leave out is put back.** While a part of the text is chosen, the engine for macOS names only that part, though all of it is new. Those for Windows and Linux do not tell that the first letter takes the place of a selection.
+- **A text over a selection has the cursor behind it,** also when the input method has it elsewhere, as in upstream.
+- **The recordings of upstream** in `textAreaInput.test.ts` are tests of `EditContext`, all 19. They were made in browsers, for the hidden text area, which is not ported. What the input methods do is the same. The events of the browser between that have no counterpart.
+
+All about the engines is known from their sources. It was not tried with input methods on Windows and Linux.
+
+### A second cursor in front of the first one
+
+Upstream tells the input method the line once, before it begins, and takes the places in its answers as places in that line. The first letter is typed at both cursors. When the other cursor stands in front of the first one in its line, all behind it has moved by one letter then, and upstream replaces the characters beside the composed text. It goes on so with each letter.
+
+To try it: write `one two`, click at the end of the line, add a cursor at its begin with Alt, and type `tiên` with an input method that composes, such as the Vietnamese one of the system. After each composed text the line is
+
+| Composed | Upstream | Here |
+|---|---|---|
+| `t` | `tone twot` | `tone twot` |
+| `ti` | `tiione twtii` | `tione twoti` |
+| `tie` | `tieetione tieeti` | `tieone twotie` |
+| `tiê` | `tiêtieetiotiêtieeti` | `tiêone twotiê` |
+| `tiên` | `tiêtieetiênntiêtieet` | `tiênone twotiên` |
+
+With the cursors added the other way round, the first one at the begin, both have the right column. The left one is what the editor of VS Code did in Chrome, with the texts sent over its interface for tools. It was not tried in VS Code itself, nor with a real input method.
+
 ## The comparison with VS Code
 
-`parity/bin/view.dart` has inputs with keys, `parity/lib/key_inputs.dart`. The browser presses them as a keyboard does, over its interface for tools; the test of `fonaco` sends the same ones as Flutter's engine does. Texts are typed in between, a letter with its key and others as an input method gives them. After each step the text, the selections and all that is compared for the view have to be the same. A picture is drawn after each key.
+`parity/bin/view.dart` has inputs with keys, `parity/lib/key_inputs.dart`. The browser presses them as a keyboard does, over its interface for tools; the test of `fonaco` sends the same ones as Flutter's engine does. Texts are typed in between, a letter with its key and others as an input method gives them. Words are composed, and compared before their end too, with the cursor behind the text, in it, or with a part of it chosen. When another cursor is in front of the first one in its line, all is left out from there on, because upstream does it wrong, and the number of these steps is told. After each step the text, the selections and all that is compared for the view have to be the same. A picture is drawn after each key.
 
 Faults that were put in on purpose, with the inputs that noticed them, of 92 with 30 that have keys: Shift is lost 30, Alt is lost 24, Cmd and Ctrl are swapped 29, Page Up is taken for Page Down 12, Escape is not known 9, letters are moved by one 27.
 

@@ -5,6 +5,7 @@ import 'package:donaco/view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../view.dart';
 import 'key_press.dart';
 import 'system_text_input.dart';
 
@@ -19,6 +20,10 @@ class const EditorInput({
   /// Does what is typed. Another one opens a new connection to the system, so an
   /// application keeps the one that it has.
   required final ICommandDelegate commands,
+
+  /// What shows the editor in [child], so that the list of an input method opens
+  /// beside the text. Null if there is none.
+  required final EditorView? view,
 
   /// The keys of the commands; see [findKeyBinding].
   required final List<KeyBinding> keyBindings,
@@ -91,7 +96,8 @@ class _EditorInputState extends State<EditorInput> {
     super.didUpdateWidget(oldWidget);
     if (_hasFocus &&
         (oldWidget.viewModel != widget.viewModel ||
-            oldWidget.commands != widget.commands)) {
+            oldWidget.commands != widget.commands ||
+            oldWidget.view != widget.view)) {
       _tellLater(oldWidget.viewModel, hasFocus: false);
       _tellLater(widget.viewModel, hasFocus: true);
       _closeTextInput();
@@ -139,6 +145,7 @@ class _EditorInputState extends State<EditorInput> {
   void _openTextInput() => _textInput = SystemTextInput(
     widget.viewModel,
     widget.commands,
+    view: widget.view,
     viewId: View.of(context).viewId,
     onClosed: _node.unfocus,
   );
@@ -177,7 +184,34 @@ class _EditorInputState extends State<EditorInput> {
     if (event is KeyUpEvent) {
       return .ignored;
     }
-    switch (meaningOf(event, HardwareKeyboard.instance, isComposing: false)) {
+    final textInput = _textInput?..forgetKey();
+    // On Windows an input method has had the key already, and did not want it. On
+    // macOS a key with Cmd is for the application first.
+    final isForInputMethod =
+        textInput != null &&
+        textInput.isComposing &&
+        switch (operatingSystem) {
+          .windows => false,
+          .macintosh => !HardwareKeyboard.instance.isMetaPressed,
+          .linux => true,
+        };
+    if (isForInputMethod) {
+      final meaning = meaningOf(
+        event,
+        HardwareKeyboard.instance,
+        isComposing: false,
+      );
+      if (meaning case CommandKey(:final press)) {
+        if (_findBinding(press) case final binding?) {
+          textInput.leaveKey(press.key, () => _run(binding));
+        }
+      }
+    }
+    switch (meaningOf(
+      event,
+      HardwareKeyboard.instance,
+      isComposing: isForInputMethod,
+    )) {
       case OtherKey():
         // The application may know it.
         return .ignored;
@@ -186,14 +220,7 @@ class _EditorInputState extends State<EditorInput> {
         // would press a button or scroll.
         return .skipRemainingHandlers;
       case CommandKey(:final press, :final typesText):
-        final binding = findKeyBinding(
-          widget.keyBindings,
-          press,
-          widget.editor,
-          hasScreenReader:
-              widget.viewModel.getEditorOption(.accessibilitySupport) ==
-              .enabled,
-        );
+        final binding = _findBinding(press);
         if (binding == null) {
           return typesText ? .skipRemainingHandlers : .ignored;
         }
@@ -201,6 +228,14 @@ class _EditorInputState extends State<EditorInput> {
         return .handled;
     }
   }
+
+  KeyBinding? _findBinding(KeyPress press) => findKeyBinding(
+    widget.keyBindings,
+    press,
+    widget.editor,
+    hasScreenReader:
+        widget.viewModel.getEditorOption(.accessibilitySupport) == .enabled,
+  );
 
   void _run(KeyBinding binding) {
     try {

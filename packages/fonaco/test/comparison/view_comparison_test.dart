@@ -319,6 +319,8 @@ Future<_Json> _answer(
   }
 
   await read();
+  final system = TestSystem(tester);
+  final commands = TestCommands(editor);
   for (final step in input['steps']! as List<Object?>) {
     mouse = null;
     switch (step) {
@@ -389,11 +391,21 @@ Future<_Json> _answer(
       case {'focus': final bool hasFocus}:
         editor.viewModel.hasFocus = hasFocus;
       case {'keys': final List<Object?> keys}:
-        final system = TestSystem(tester);
-        await showInput(tester, editor);
+        // What is composed goes on in the next step.
+        await showInput(tester, editor, commands: commands);
         for (final key in keys.cast<_Json>()) {
           if (key case {'text': final String text}) {
             await system.type(text);
+          } else if (key case {
+            'compose': final String text,
+            'selected': [final int start, final int end],
+          }) {
+            await system.compose(
+              text,
+              selected: TextRange(start: start, end: end),
+            );
+          } else if (key case {'commit': final String text}) {
+            await system.commit(text);
           } else {
             await pressKey(
               tester,

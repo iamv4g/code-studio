@@ -5,6 +5,7 @@ import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart'
     show ChangeNotifier, listEquals, visibleForTesting;
 import 'package:flutter/painting.dart' show PaintingBinding;
+import 'package:flutter/rendering.dart' show Matrix4, RenderBox;
 
 import '../../platform/colors.dart';
 import '../../platform/frames.dart';
@@ -161,6 +162,39 @@ class EditorView(
     cursorLayer,
     scrollLayer,
   ];
+
+  /// What it is shown in, while it is.
+  RenderBox? box;
+
+  /// Where [range], which is in one line of the view, was painted the last time,
+  /// or null if that is not in view. [transform] leads from the view to the window.
+  ({Size size, Matrix4 transform, Rect rect})? placeOf(Range range) {
+    final box = this.box;
+    final start = _lines.visibleRangeForPosition(range.startPosition);
+    final end = _lines.visibleRangeForPosition(range.endPosition);
+    if (box == null || !box.hasSize || start == null || end == null) {
+      return null;
+    }
+    final layout = _viewModel.viewLayout;
+    final lineNumber = range.startLineNumber;
+    final x =
+        _context.configuration.options.get(.layoutInfo).contentLeft -
+        layout.currentScrollLeft;
+    final y =
+        layout.getVerticalOffsetForLineNumber(lineNumber) -
+        layout.currentScrollTop;
+    return (
+      size: box.size,
+      transform: box.getTransformTo(null),
+      rect: Rect.fromPoints(
+        Offset(x + start.originalLeft, y.toDouble()),
+        Offset(
+          x + end.originalLeft,
+          (y + layout.getLineHeightForLineNumber(lineNumber)).toDouble(),
+        ),
+      ),
+    );
+  }
 
   /// Called when [render] has something to do before the next picture.
   void Function()? onNeedsRender;

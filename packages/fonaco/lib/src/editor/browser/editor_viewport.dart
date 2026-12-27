@@ -305,6 +305,7 @@ class _RenderEditorLayout(
     }
     view
       ..onNeedsRender = markNeedsLayout
+      ..box = this
       ..isShown = _isVisible;
   }
 
@@ -312,6 +313,7 @@ class _RenderEditorLayout(
     if (_isOwner) {
       _view
         ..onNeedsRender = null
+        ..box = null
         ..isShown = false;
     }
   }
