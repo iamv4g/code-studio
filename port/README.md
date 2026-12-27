@@ -65,6 +65,14 @@ The row of a unit in `units.tsv` names each test file that covers it: `tools/mut
 
 CI tries the faults of a pull request only where it changes something: in the functions, methods and variables with a changed line, in the whole file when a line was removed from one of its tests, and those that lost their row in `equivalent_mutants.tsv`. A later round of the same pull request leaves out the faults that an earlier one caught, when neither the member with the fault nor what caught it, a test or a scenario with its inputs and upstream results, has changed since; `tools/lib/caught.dart` compares their content. It also leaves out a fault that did not compile, when its member has not changed. A change can also hide a fault elsewhere, for example in a caller, or when a scenario of the comparison loses inputs, and another type elsewhere can let a fault compile. The nightly run finds that, because it tries every fault. So look at it each morning: a survivor there needs its test before new work. The owner agreed to this on 2026-12-25.
 
+CI runs the tests of `fonaco` on macOS with an Apple chip. GitHub often has no such machine and gives the job up after 15 minutes, 15 times in 41 on 2026-12-26 and 27. Only then the same tests run on Intel, on `macos-15-intel`; `gates` needs one of the two to pass. A job that a machine has begun is never tried again, whatever its result: `tools/macos_missed.sh` tells the two apart by the note of GitHub. The job that nobody took stays "cancelled", and with it the whole round; what counts is `gates`. The owner agreed on 2026-12-27, on the condition that no number differs, which was tried that day at `dcff31c`:
+
+- The same 692 tests passed on both, with the same 2 skipped.
+- The answers to the 466 inputs of the view comparison, 27,080,847 bytes, were equal byte for byte.
+- So were the widths, the heights and the places of characters in 6 families, 9 sizes and each style, with all digits. The tests load only their own font, so that neither machine says anything about the fonts of the system.
+
+The tests take 2 minutes on Intel and 48 seconds on an Apple chip. GitHub has announced this image [until August 2027](https://github.com/actions/runner-images/issues/13045) and none for Intel after it.
+
 Parity and `check_tests.dart` need `dart run tools/fetch_upstream.dart` and `npm ci --prefix parity`. The tests of `donaco` that read the fixtures of the diff need only the first. Mutation uses the results the last parity run stored.
 
 A parity scenario is a pair: `parity/lib/scenarios/NAME.dart` and `parity/upstream/NAME.ts`. Both must call every public member in the same order. It is only as good as its inputs: check with the mutation gate that they reach the branches.
