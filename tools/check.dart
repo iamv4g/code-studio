@@ -70,6 +70,11 @@ const _groups = <String, List<_Step>>{
       command: ['flutter', 'test', '--no-pub'],
     ),
     (
+      name: 'example of fonaco',
+      directory: 'packages/fonaco/example',
+      command: ['flutter', 'test', '--no-pub'],
+    ),
+    (
       // With the files that are for the web, see `webTestsOf`.
       name: _kFonacoOnChrome,
       directory: 'packages/fonaco',
