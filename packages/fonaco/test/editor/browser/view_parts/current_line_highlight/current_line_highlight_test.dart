@@ -4,6 +4,8 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/current_line_highlight/current_line_highlight.dart';
@@ -327,6 +329,55 @@ void main() {
           reason: '$i',
         );
       }
+    });
+
+    test('is on other rows when the text of a wrapped line is gone', () {
+      // The rows stay, as a decoration has more text than the line.
+      create(
+        'a\nb',
+        options: EditorOptions(wordWrap: .on, renderLineHighlight: .all),
+      );
+      select(const [Selection(2, 1, 2, 1)]);
+      final margin = CurrentLineMarginHighlight(editor.context);
+      addTearDown(margin.dispose);
+      editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(2, 1, 2, 1),
+          options: ModelDecorationOptions(
+            description: 'test',
+            showIfCollapsed: true,
+            after: InjectedTextOptions(content: 'x' * 30),
+          ),
+        ),
+      ]);
+      Map<int, bool> rows() {
+        editor
+          ..prepare()
+          ..prepareParts([highlight, margin]);
+        expect(margin.lines, highlight.lines);
+        return highlight.lines;
+      }
+
+      expect(rows(), {2: true, 3: false});
+      editor.model.applyEdits([
+        const SingleEditOperation(range: Range(2, 1, 2, 2), text: ''),
+      ]);
+      expect(editor.viewModel.lineCount, 3);
+      expect(rows(), {2: true});
+      expect(highlight.hasChanged, isTrue);
+
+      // It is not painted again for a letter that leaves it where it is.
+      editor.model.applyEdits([
+        const SingleEditOperation(range: Range(2, 1, 2, 1), text: 'a'),
+      ]);
+      expect(rows(), {2: true});
+      expect(highlight.hasChanged, isFalse);
+
+      // Nor does it look again for one in a line of a single row.
+      editor.model.applyEdits([
+        const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'a'),
+      ]);
+      expect((highlight.shouldRender, margin.shouldRender), (false, false));
     });
 
     test('scrolls with the lines', () async {

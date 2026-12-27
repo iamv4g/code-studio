@@ -33,7 +33,10 @@ base mixin _LineHighlight on ViewOverlay {
     }
     return super.concerns(event) ||
         event is ViewCursorStateChangedEvent &&
-            _Cursors(event.selections) != _cursors;
+            _Cursors(event.selections) != _cursors ||
+        // Its text can end in another row, although there are as many rows: a
+        // decoration adds the others. That of a single row cannot.
+        event is ViewLinesChangedEvent && event.count > 1 && _isWrapping;
   }
 
   @override
@@ -68,11 +71,12 @@ base mixin _LineHighlight on ViewOverlay {
       isFocused || !_options.get(.renderLineHighlightOnlyWhenFocus);
 
   ComputedEditorOptions get _options => context.configuration.options;
+  bool get _isWrapping => _options.get(.layoutInfo).isViewportWrapping;
 
   Map<int, bool> _findLines(ViewportData viewport) {
     final ViewportData(:startLineNumber, :endLineNumber) = viewport;
     final result = <int, bool>{};
-    if (context.configuration.options.get(.layoutInfo).isViewportWrapping) {
+    if (_isWrapping) {
       for (final (first, last) in _wrappedLines ??= _findWrappedLines()) {
         // A line of the text can have any number of parts.
         for (
