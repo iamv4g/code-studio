@@ -166,7 +166,7 @@ KeyBinding? findKeyBinding(
         !(leavesOut && binding.isOffForScreenReaderOnWindows) &&
         (result == null || _comesBefore(binding, result)) &&
         (binding.when?.call(editor) ?? true) &&
-        binding.command.isEnabled(editor)) {
+        binding.command.canRun(editor)) {
       result = binding;
     }
   }

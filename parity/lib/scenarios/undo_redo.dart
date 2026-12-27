@@ -266,6 +266,12 @@ class _Run(final List<Object?> _log, final void Function() _settle)
   void error(Object error) => _log.add(error is _Thrown ? 'error' : 'other');
 
   @override
+  void warnWithChoices(
+    NotificationText message,
+    List<({String label, void Function() run})> choices,
+  ) => throw StateError('$message');
+
+  @override
   String getComparisonKey(ResourceUri uri) => 'shared';
 }
 

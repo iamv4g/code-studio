@@ -166,6 +166,63 @@ String? upstreamTestOf(String dartSource) => RegExp(
   multiLine: true,
 ).firstMatch(dartSource)?[1];
 
+/// A row of `excused_tests.tsv`: an upstream test that has no port.
+class const ExcusedTest({
+  /// The upstream test file.
+  required final String file,
+  required final String name,
+  required final String reason,
+
+  /// The upstream source file with whose port the test comes, or null if it can
+  /// never apply here.
+  final String? waitsFor,
+});
+
+/// Reads `excused_tests.tsv`. What is wrong with a row goes to [problems], also
+/// that it waits for a file whose port is complete.
+List<ExcusedTest> parseExcusedTests(
+  String content,
+  List<Unit> units,
+  List<String> problems,
+) {
+  final status = {for (final unit in units) unit.upstream: unit.status};
+  final result = <ExcusedTest>[];
+  for (final line in content.split('\n').skip(1)) {
+    if (line.isEmpty) continue;
+    final cells = line.split('\t');
+    if (cells.length < 3 ||
+        cells.length > 4 ||
+        cells.any((cell) => cell.trim().isEmpty)) {
+      problems.add(
+        'excused_tests.tsv: expected file, name, reason and perhaps the file '
+        'that it waits for: $line',
+      );
+      continue;
+    }
+    final test = ExcusedTest(
+      file: cells[0],
+      name: cells[1],
+      reason: cells[2],
+      waitsFor: cells.elementAtOrNull(3),
+    );
+    result.add(test);
+    if (test.waitsFor case final file?) {
+      final problem = switch (status[file]) {
+        .todo || .partial => null,
+        .verified => 'is verified: port the test',
+        .skip => 'is never ported',
+        null => 'has no row in units.tsv',
+      };
+      if (problem != null) {
+        problems.add(
+          'excused_tests.tsv: "${test.name}" waits for $file, which $problem',
+        );
+      }
+    }
+  }
+  return result;
+}
+
 /// Names of [upstream] that [dart] neither declares nor excuses.
 ///
 /// A name upstream declares twice must be declared twice.

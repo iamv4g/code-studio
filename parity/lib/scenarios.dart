@@ -10,6 +10,7 @@ import 'scenarios/bracket_tree.dart';
 import 'scenarios/cancellation.dart';
 import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
+import 'scenarios/code_editor.dart';
 import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
 import 'scenarios/completion_item_kinds.dart';
@@ -202,6 +203,7 @@ const scenarios = <Scenario>[
   UndoRedoScenario(),
   UnicodeScenario(),
   UriScenario(),
+  CodeEditorScenario(),
   ScrollCommandsScenario(),
   ViewControllerScenario(),
   MouseTargetScenario(),

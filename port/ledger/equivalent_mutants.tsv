@@ -114,6 +114,7 @@ packages/donaco/lib/src/editor/browser/view_parts/view_lines/reveal.dart	_comput
 packages/donaco/lib/src/editor/browser/view_parts/view_lines/reveal.dart	_computeMinimumScrolling: boxEnd > viewEnd => boxEnd >= viewEnd #1	If both are the same, atEnd is viewEnd - viewLength, which is viewStart, what the last branch returns.
 packages/donaco/lib/src/editor/browser/view_parts/view_zones/view_zones.dart	_kUnknownEnd: 0x3fffffff => 1073741824 #1	Stands for the end of a line that is not known yet. validatePosition cuts it down to the end of the line, and no line is that long.
 packages/donaco/lib/src/editor/browser/view_parts/view_zones/view_zones.dart	_followText: 0 => 1 #1	What newLines is filled with. The loop right after it writes every element before one is read.
+packages/donaco/lib/src/editor/browser/widget/code_editor/code_editor.dart	_lastId: 0 => 1 #1	The ids of editors are only compared with each other and with 0, which stands for no owner of a decoration. They start at 2 after the fault.
 packages/donaco/lib/src/editor/common/coordinates_converter.dart	convertModelPositionToViewPosition: false => true #1	The method does not read this parameter, which only its interface needs.
 packages/donaco/lib/src/editor/common/coordinates_converter.dart	convertModelPositionToViewPosition: false => true #2	The method does not read this parameter, which only its interface needs.
 packages/donaco/lib/src/editor/browser/key_binding.dart	_comesBefore: a.weight > b.weight => a.weight >= b.weight #1	Only for weights that are not equal.

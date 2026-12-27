@@ -9,11 +9,11 @@ import 'test_code_editor.dart';
 class _Command(
   super.id,
   final List<Object?> log, {
-  final bool Function()? canRun,
+  final bool Function()? isOn,
   final FutureOr<void> Function()? body,
 }) extends EditorCommand<int?> {
   @override
-  bool isEnabled(ICommandEditor editor) => canRun?.call() ?? true;
+  bool isEnabled(ICommandEditor editor) => isOn?.call() ?? true;
 
   @override
   ({int? arguments})? parseArguments(Object? json) =>
@@ -74,35 +74,45 @@ void main() {
     });
 
     testWithEditor('does not run while it is disabled', () {
-      final command = _Command('a', log, canRun: () => false);
+      final command = _Command('a', log, isOn: () => false);
       expect(command.execute(editor, 1).status, CommandStatus.disabled);
       expect(command.executeJson(editor, 1).status, CommandStatus.disabled);
       expect(command.executeJson(editor, 'x').status, CommandStatus.disabled);
       expect(log, isEmpty);
     });
 
-    testWithEditor(
-      'can take longer, and tells its end and its error',
-      () async {
-        final end = Completer<void>();
-        final slow = _Command('a', log, body: () => end.future);
-        final result = slow.execute(editor, null);
-        expect(result.status, CommandStatus.ran);
-        var ended = false;
-        final completion = result.completion!.then((_) => ended = true);
-        await Future<void>.value();
-        expect(ended, isFalse);
-        end.complete();
-        await completion;
-        expect(ended, isTrue);
+    testWithEditor('can take longer, and tells its end', () async {
+      final end = Completer<void>();
+      final slow = _Command('a', log, body: () => end.future);
+      final result = slow.execute(editor, null);
+      expect(result.status, CommandStatus.ran);
+      var ended = false;
+      final completion = result.completion!.then((_) => ended = true);
+      await Future<void>.value();
+      expect(ended, isFalse);
+      end.complete();
+      await completion;
+      expect(ended, isTrue);
+    });
 
-        final failing = _Command('b', log, body: () async => throw 'later');
-        await expectLater(
-          failing.execute(editor, null).completion,
-          throwsA('later'),
-        );
-      },
-    );
+    testWithEditor('tells its error if it takes longer', () async {
+      final failing = _Command('b', log, body: () async => throw 'later');
+      await expectLater(
+        failing.execute(editor, null).completion,
+        throwsA('later'),
+      );
+    });
+
+    testWithEditor('does not run in an editor that has ended', () async {
+      final command = _Command('a', log);
+      expect(command.execute(editor, null).status, CommandStatus.ran);
+      final calls = log.toList();
+      await Future<void>.value();
+      expect(editor.viewModel.isDisposed, isTrue);
+      expect(command.execute(editor, null).status, CommandStatus.disabled);
+      expect(command.executeJson(editor).status, CommandStatus.disabled);
+      expect(log, calls);
+    });
 
     testWithEditor('throws an error at once if it does not take longer', () {
       final command = _Command('a', log, body: () => throw 'now');

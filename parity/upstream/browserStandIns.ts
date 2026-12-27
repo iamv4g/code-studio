@@ -3,11 +3,14 @@
  * It has to be the first import of such a scenario.
  */
 const nothing = () => { };
-const element = () => ({ style: {}, classList: { add: nothing, remove: nothing }, appendChild: nothing, setAttribute: nothing, addEventListener: nothing });
+const element = () => ({ style: {}, classList: { add: nothing, remove: nothing }, append: nothing, appendChild: nothing, setAttribute: nothing, removeAttribute: nothing, addEventListener: nothing, getContext: () => ({}) });
+
+const page = { createElement: element, addEventListener: nothing, head: element(), body: element(), documentElement: element() };
 
 Object.assign(globalThis, {
+	document: page,
 	window: {
-		document: { createElement: element, addEventListener: nothing, head: element(), body: element(), documentElement: element() },
+		document: page,
 		navigator: { userAgent: 'node' },
 		location: { search: '' },
 		addEventListener: nothing,

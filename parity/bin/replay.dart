@@ -3,10 +3,11 @@
 /// `tools/mutate.dart` uses it to try many versions of the port quickly. It
 /// stops at the first difference and prints the name of its scenario.
 ///
-/// Usage: dart parity/bin/replay.dart CASES.jsonl RESULTS.jsonl [SCENARIO]
+/// Usage: dart parity/bin/replay.dart CASES.jsonl RESULTS.jsonl
+///     [--first=SCENARIO] [--only=SCENARIO,SCENARIO...]
 ///
-/// With the name of a scenario it reads everything first and tries this one
-/// before the others.
+/// With `--first` it reads everything first and tries this scenario before the
+/// others. With `--only` it leaves out all other scenarios.
 library;
 
 import 'dart:async';
@@ -24,8 +25,22 @@ Future<void> main(List<String> arguments) => runZoned(
 );
 
 Future<void> _replay(List<String> arguments) async {
-  final batches = readLines(arguments.sublist(0, 2));
-  if (arguments.length == 2) {
+  final [cases, results, ...options] = arguments;
+  String? first;
+  Set<String>? only;
+  for (final option in options) {
+    switch (option.split('=')) {
+      case ['--first', final name]:
+        first = name;
+      case ['--only', final names]:
+        only = names.split(',').toSet();
+      default:
+        throw ArgumentError('Unknown option $option');
+    }
+  }
+  final batches = readLines([cases, results])
+      .where((batch) => only == null || only.contains(_scenarioOf(batch)));
+  if (first == null) {
     await for (final batch in batches) {
       await _check(batch);
     }
@@ -34,13 +49,14 @@ Future<void> _replay(List<String> arguments) async {
   final all = await batches.toList();
   for (final isFirst in [true, false]) {
     for (final batch in all) {
-      // A line starts with the name of its scenario.
-      if (batch.first.startsWith('{"${arguments[2]}":') == isFirst) {
-        await _check(batch);
-      }
+      if ((_scenarioOf(batch) == first) == isFirst) await _check(batch);
     }
   }
 }
+
+/// A line starts with the name of its scenario: `{"range":[`.
+String _scenarioOf(List<String> batch) =>
+    batch.first.substring(2, batch.first.indexOf('":'));
 
 /// Ends the program at a difference.
 Future<void> _check(List<String> batch) async {

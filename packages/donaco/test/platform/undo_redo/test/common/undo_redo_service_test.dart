@@ -58,6 +58,12 @@ class _NotificationService implements INotificationService {
 
   @override
   void error(Object error) => messages.add(error);
+
+  @override
+  void warnWithChoices(
+    NotificationText message,
+    List<({String label, void Function() run})> choices,
+  ) => messages.add(message);
 }
 
 /// Counts its calls.

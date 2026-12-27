@@ -168,6 +168,28 @@ void main() {
       expect(model.getValue(), 'zyx');
     });
 
+    test('can end the model in the middle of an edit', () {
+      // Upstream throws `Model is disposed!` for the edit, and reports it for the
+      // undo.
+      final edits = [replace(1, 1, 1, 1, 'x')];
+      for (final change in <void Function(TextModel model)>[
+        (model) => expect(
+          model.pushEditOperations(null, edits, (_) => const []),
+          isNull,
+        ),
+        (model) => model.undo(),
+        (model) => model.applyEdits(edits),
+      ]) {
+        final model = create('a')..pushEditOperations(null, edits, (_) => null);
+        model
+          ..registerViewModel(_ViewModel('a', (_) => model.dispose()))
+          ..onDidChangeContent.hear((_) => fail('It is gone'));
+        change(model);
+        expect(model.isDisposed, isTrue);
+        expect(unexpected, isEmpty);
+      }
+    });
+
     test('do not go to a view model that an earlier one has unregistered', () {
       final model = create('x');
       final log = <String>[];

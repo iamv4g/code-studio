@@ -10,7 +10,7 @@
 ///
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
 ///     [--caught=DIRECTORY [--round=NAME]] [--earlier=DIRECTORY]
-///     [--changed=GIT_REF | --only=FILE | FILE...]
+///     [--changed=GIT_REF | --only=FILE | FILE...] [--called]
 ///
 /// Without a file it tries every file of `donaco` and `fonaco`. With `--part` it
 /// tries only one of N pieces of the list of faults, which take about the same
@@ -40,6 +40,11 @@
 /// directory of `--caught` again, for the round after it and for
 /// `tools/faults_gate.sh`. The NAME of the round stands beside each fault.
 ///
+/// With `--called`, as in the nightly run, it tries a fault in the body of a
+/// function only with the inputs of the scenarios that call this function, see
+/// `tools/lib/reach.dart`. If none does, only the tests can notice the fault, as
+/// without the option. A fault outside of a body is tried with all scenarios.
+///
 /// Only one run at a time works in all worktrees of the repository, others wait
 /// for it: together they would only make each other slow.
 library;
@@ -53,6 +58,7 @@ import 'package:code_studio_tools/caught.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/mutants.dart';
 import 'package:code_studio_tools/process_tree.dart';
+import 'package:code_studio_tools/reach.dart';
 import 'package:code_studio_tools/repository.dart';
 import 'package:code_studio_tools/test_report.dart';
 
@@ -96,6 +102,7 @@ Future<void> main(List<String> allArguments) async {
   const planOption = '--plan';
   final arguments = [...allArguments];
   final planOnly = arguments.remove(planOption);
+  final onlyCalling = arguments.remove('--called');
   String? take(String option) {
     final start = '--$option=';
     final value = arguments
@@ -218,9 +225,12 @@ Future<void> main(List<String> allArguments) async {
         _Worker('${temp.path}/$i', quick, all),
     ];
     // Once for all files: without a fault it is the same program for each.
-    final allInputsTime = chosen.every((fault) => _needsFlutter(fault.$1))
-        ? Duration.zero
-        : await _timeAllInputs(workers);
+    final (
+      time: allInputsTime,
+      :reach,
+    ) = chosen.every((fault) => _needsFlutter(fault.$1))
+        ? (time: Duration.zero, reach: null)
+        : await _timeAllInputs(workers, findsReach: onlyCalling);
     for (final unit in selected) {
       final mutants = [
         for (final (owner, mutant) in chosen)
@@ -232,6 +242,7 @@ Future<void> main(List<String> allArguments) async {
         workers,
         explained,
         allInputsTime,
+        reach,
         onCaught: (fault) =>
             caughtHere?.writeAsStringSync('$fault\n', mode: .append),
         round: round,
@@ -376,19 +387,31 @@ List<Mutant> _faultsOf(
 }
 
 /// Runs all stored inputs with the unchanged files and returns the time of the
-/// slowest worker.
+/// slowest worker, and with [findsReach] which scenarios call which function.
 ///
 /// All workers do it at the same time, because the limit for a fault needs the
-/// time that a step takes while the others are busy.
-Future<Duration> _timeAllInputs(List<_Worker> workers) async {
+/// time that a step takes while the others are busy. The one that finds the
+/// functions does it with marks, which make it a little slower.
+Future<({Duration time, Reach? reach})> _timeAllInputs(
+  List<_Worker> workers, {
+  required bool findsReach,
+}) async {
+  Reach? reach;
   final outcomes = await Future.wait([
-    for (final worker in workers) worker.tryAllInputs(),
+    for (final worker in workers)
+      if (findsReach && worker == workers.last)
+        worker.findReach().then((found) {
+          reach = found;
+          return null;
+        })
+      else
+        worker.tryAllInputs(),
   ]);
   _checkUnchanged('The unchanged files fail', workers, outcomes);
   final time = _slowest(workers, _allInputs);
   // Shows in the logs how near the step comes to its limit.
   stdout.writeln('The step "$_allInputs" takes ${time.inSeconds} s.');
-  return time;
+  return (time: time, reach: reach);
 }
 
 Duration _slowest(List<_Worker> workers, String step) =>
@@ -426,7 +449,8 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
   List<Mutant> mutants,
   List<_Worker> workers,
   Set<(String, String)> explained,
-  Duration allInputsTime, {
+  Duration allInputsTime,
+  Reach? reach, {
   required void Function(CaughtFault fault) onCaught,
   required String round,
 }) async {
@@ -461,6 +485,7 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
             unit,
             mutant.apply(source),
             limits: limits,
+            scenarios: reach?.scenariosFor(unit.dart, mutant.offset),
           );
           if (worker.caughtBy case final by?) {
             onCaught(
@@ -576,11 +601,51 @@ class _Worker {
     Unit unit,
     String source, {
     required Map<String, Duration> limits,
+    required Set<String>? scenarios,
   }) async {
     caughtBy = null;
-    return await tryFirstSteps(unit, source, limits: limits) ??
-        (_needsFlutter(unit) ? null : await _replay(_allInputs, all)) ??
+    return await tryFirstSteps(
+          unit,
+          source,
+          limits: limits,
+          scenarios: scenarios,
+        ) ??
+        (_needsFlutter(unit)
+            ? null
+            : await _replay(_allInputs, all, scenarios: scenarios)) ??
         _Outcome.survived;
+  }
+
+  /// Finds which scenarios call which function, with all stored inputs.
+  Future<Reach> findReach() async {
+    durations.clear();
+    final marker = FunctionMarker();
+    final sources = <File, String>{};
+    for (final entity in Directory(
+      '$root/packages/donaco/lib',
+    ).listSync(recursive: true)) {
+      if (entity is File && entity.path.endsWith('.dart')) {
+        final source = sources[entity] = entity.readAsStringSync();
+        final path = entity.path.substring(root.length + 1);
+        entity.writeAsStringSync(marker.mark(path, source));
+      }
+    }
+    final watch = Stopwatch()..start();
+    final result = await Process.run('dart', [
+      '--enable-asserts',
+      '--packages=.dart_tool/package_config.json',
+      'parity/bin/called.dart',
+      all.cases,
+      all.results,
+      '${marker.bodies.length}',
+    ], workingDirectory: root);
+    durations[_allInputs] = watch.elapsed;
+    sources.forEach((file, source) => file.writeAsStringSync(source));
+    if (result.exitCode != 0) {
+      stderr.writeln('The marked files fail:\n${result.stderr}');
+      exit(2);
+    }
+    return Reach(marker.bodies, result.stdout as String);
   }
 
   /// Tries all stored inputs with the files as they are.
@@ -595,6 +660,7 @@ class _Worker {
     Unit unit,
     String source, {
     required Map<String, Duration> limits,
+    Set<String>? scenarios,
   }) async {
     _limits = limits;
     durations.clear();
@@ -610,6 +676,7 @@ class _Worker {
         _firstInputs,
         quick,
         first: _lastScenario ?? '',
+        scenarios: scenarios,
       );
       if (early != null) return early;
       for (final test in core) {
@@ -622,14 +689,22 @@ class _Worker {
   }
 
   /// Tries [stored] inputs, with those of the scenario [first] at the start if
-  /// it is not null.
-  Future<_Outcome?> _replay(String step, _Stored stored, {String? first}) =>
-      _run(step, [
-        'parity/bin/replay.dart',
-        stored.cases,
-        stored.results,
-        ?first,
-      ], _Outcome.parity);
+  /// it is not null, and only those of [scenarios] if they are not null.
+  Future<_Outcome?> _replay(
+    String step,
+    _Stored stored, {
+    String? first,
+    Set<String>? scenarios,
+  }) async {
+    if (scenarios != null && scenarios.isEmpty) return null;
+    return await _run(step, [
+      'parity/bin/replay.dart',
+      stored.cases,
+      stored.results,
+      if (first != null) '--first=$first',
+      if (scenarios != null) '--only=${scenarios.join(',')}',
+    ], _Outcome.parity);
+  }
 
   /// Runs all of [tests], which are of `fonaco`, together: to start `flutter test`
   /// takes longer than most of them.

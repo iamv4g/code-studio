@@ -95,6 +95,8 @@
 
 ## The controller (`cursor.ts`)
 
+- **`executeEdits` inside of another edit of the same editor leaves that one its own.** A listener that hears of the edit can do that. Upstream sets `_isHandling` to false at the end of the inner one, takes the rest of the outer one for an edit of somebody else, looks for cursors that are not tracked then, and reports `Cannot read properties of null`. The scenario `codeEditor` gives upstream this rule.
+- **An edit ends without an error when somebody closes the text in the middle of it.** With two editors of an empty text, a listener of the first one types a new line into the second one when the decorations change, and closes the text when the cursor moves. A `(` in the second one is then in the middle of asking the tokens of a text that is gone. Upstream reports `Model is disposed!`.
 - **`CursorsController` gets a collector for the events with each call that can change something,** as upstream. Who calls it sends them when the change is complete. The view model does that.
 - **The events that the cursors send are** in `view_events.dart` and `view_model_event_dispatcher.dart`, as sealed classes, and `ReadOnlyEditAttemptEvent`, which the view model sends in place of an edit. The other events are those of the view model, see [view_model.md](view_model.md). An event to scroll is one of two classes, for a place or for selections; upstream has one with two fields, of which one is null.
 - **A call always says who asks for it.** Upstream lets the source be missing and takes `'keyboard'` then in some places only.
