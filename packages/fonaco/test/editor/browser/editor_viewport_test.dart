@@ -952,6 +952,48 @@ void main() {
         );
       }
 
+      for (final takesAll in [true, false]) {
+        testWidgets(
+          takesAll
+              ? 'keeps the page still whatever the fingers do'
+              : 'never scrolls together with the page',
+          (tester) async {
+            var gesture = await begin(tester, takesAll: takesAll);
+            await gesture.panZoomEnd();
+            final random = math.Random(1);
+            var moved = 0;
+            for (var i = 0; i < 80; i++) {
+              final start = const [0, 30, 1000, 1 << 30][random.nextInt(4)];
+              editor.layout.scrollable.setScrollPositionNow(
+                scrollTop: start.toDouble(),
+              );
+              around.jumpTo(700);
+              await tester.pump();
+              final from = top();
+              // Often slow at first, as only that takes long to decide.
+              final direction = random.nextBool() ? 1 : -1;
+              final steps = [
+                for (var j = random.nextInt(3) * random.nextInt(60); j > 0; j--)
+                  direction * (random.nextDouble() - 0.05) * 0.44,
+                for (var j = random.nextInt(12); j >= 0; j--)
+                  (random.nextDouble() - 0.3) *
+                      const [1, 12][random.nextInt(2)],
+              ];
+              gesture = await tester.createGesture(kind: .trackpad);
+              await gesture.panZoomStart(tester.getCenter(viewport));
+              await move(tester, gesture, steps);
+              final hasMoved = top() != from;
+              if (takesAll || hasMoved) {
+                expect(around.offset, 700, reason: '$i: $start $steps');
+              }
+              moved += hasMoved ? 1 : 0;
+            }
+            expect(moved, inInclusiveRange(15, 79));
+          },
+          variant: TargetPlatformVariant.desktop(),
+        );
+      }
+
       testWidgets('leaves the gesture to the page that begins where the text '
           'ends', (tester) async {
         final gesture = await begin(tester, takesAll: false);
