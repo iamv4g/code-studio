@@ -48,20 +48,15 @@ class LanguageIdCodec() implements ILanguageIdCodec {
 /// They are put together from the definitions when somebody asks for them, so
 /// that it costs little to register many one after the other.
 class LanguagesRegistry({
-  bool usesModesRegistry = true,
+  final bool _usesModesRegistry = true,
   final bool _warnsOnOverwrite = false,
 }) extends Disposable {
   this {
     registerDisposable(_onDidChange);
-    if (usesModesRegistry) {
-      void update() {
-        _definitions = [...modesRegistry.languages];
-        _update();
-      }
-
-      update();
+    if (_usesModesRegistry) {
+      _update();
       registerDisposable(
-        modesRegistry.onDidChangeLanguages.listen((_) => update()),
+        modesRegistry.onDidChangeLanguages.listen((_) => _update()),
       );
     }
   }
@@ -74,7 +69,7 @@ class LanguagesRegistry({
 
   final LanguageIdCodec languageIdCodec = LanguageIdCodec();
 
-  /// Those of [modesRegistry] when it changed last. It does not tell that one has
+  /// Those of [modesRegistry] at the last change. It does not tell that one has
   /// gone.
   List<LanguageExtensionPoint> _definitions = const [];
 
@@ -104,6 +99,9 @@ class LanguagesRegistry({
 
   void _update() {
     _known = null;
+    if (_usesModesRegistry) {
+      _definitions = [...modesRegistry.languages];
+    }
     for (final LanguageExtensionPoint(:id) in _definitions) {
       languageIdCodec.register(id);
     }
