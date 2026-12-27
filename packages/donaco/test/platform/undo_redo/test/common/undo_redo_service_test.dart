@@ -681,6 +681,28 @@ void main() {
       }
     });
 
+    test('redo is prepared also when a file is closed', () async {
+      var prepared = 0;
+      final notifications = _NotificationService();
+      final service = UndoRedoService(_DialogService(), notifications);
+      final element = _WorkspaceElement(
+        [resource1, resource2],
+        'rename',
+        prepare: () {
+          prepared++;
+          return null;
+        },
+      );
+      service.pushElement(element);
+      await service.undo(resource1);
+      service.setElementsValidFlag(resource2, (_) => true, isValid: false);
+      prepared = 0;
+      await service.redo(resource1);
+      expect(prepared, 1);
+      expect(notifications.messages, hasLength(1));
+      expect(element.redoCalls, 0);
+    });
+
     group('such a redo while another undo', () {
       final resource3 = ResourceUri.file('/3.txt');
 

@@ -572,6 +572,27 @@ void main() {
       expect(own.log, hasLength(2));
     });
 
+    test('that only verifies is asked for the same line', () {
+      late IBackgroundTokenizationStore store;
+      final own = _Background();
+      support
+        ..backgroundTokenizerShouldOnlyVerifyTokens = true
+        ..onCreateBackgroundTokenizer = (_, it) {
+          store = it;
+          return own;
+        };
+      final model = create('a\nb\nc');
+      final tokens = model.tokenization..forceTokenization(1);
+      final same = ContiguousMultilineTokensBuilder()
+        ..add(1, .fromList([1, tokens.getLineTokens(1).getMetadata(0)]));
+      store
+        ..setTokens(same.finalize())
+        ..setTokens(_comments({2: 1, 3: 1}))
+        ..setEndState(1, const CommentState(isOpen: false));
+      tokens.getLineTokens(1);
+      expect(own.log, isEmpty);
+    });
+
     test('that only verifies has to do only the lines that changed', () {
       late IBackgroundTokenizationStore store;
       final own = _Background();
