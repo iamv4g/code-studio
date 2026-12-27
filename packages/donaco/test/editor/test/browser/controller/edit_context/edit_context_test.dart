@@ -93,6 +93,52 @@ class _System {
   }
 }
 
+/// How the Telex of macOS types some words, as recorded from Flutter's engine. It
+/// composes nothing: a letter that changes the word replaces what is before the
+/// cursor, of which the number tells how much.
+const _kWords = <String, List<Object>>{
+  'tiếng': ['t', 'i', 'e', (3, 'tiê'), 'n', (4, 'tiến'), 'g'],
+  'Việt': ['V', 'i', 'e', (3, 'Viê'), (3, 'Việ'), 't'],
+  'có': ['c', 'o', (2, 'có')],
+  'đường': ['d', (1, 'đ'), 'u', 'o', (3, 'đươ'), 'n', 'g', (5, 'đường')],
+  'nghiêng': ['n', 'g', 'h', 'i', 'e', (5, 'nghiê'), 'n', 'g'],
+  'thuở': ['t', 'h', 'u', 'o', (4, 'thuơ'), (4, 'thuở')],
+  'ấy': ['a', (1, 'â'), 'y', (2, 'ấy')],
+  'nguyễn': ['n', 'g', 'u', 'y', 'e', (5, 'nguyê'), 'n', (6, 'nguyễn')],
+  'được': ['d', 'u', (2, 'đu'), 'o', (3, 'đươ'), (3, 'đượ'), 'c'],
+  'trường': ['t', 'r', 'u', 'o', (4, 'trươ'), 'n', 'g', (6, 'trường')],
+  'người': ['n', 'g', 'u', 'o', (4, 'ngươ'), 'i', (5, 'người')],
+  'rồi': ['r', 'o', (2, 'rô'), 'i', (3, 'rồi')],
+  // The mark is taken back.
+  'as': ['a', (1, 'á'), (1, 'as')],
+};
+
+extension on _System {
+  /// Types the words of [text] with [context] as Telex does, and all between them
+  /// letter by letter.
+  void telex(EditContext context, String text) {
+    for (final match in RegExp(
+      r'\p{L}+|\P{L}',
+      unicode: true,
+    ).allMatches(text)) {
+      final word = match[0]!;
+      for (final it in _kWords[word] ?? word.split('')) {
+        change(context, it);
+      }
+    }
+  }
+
+  void change(EditContext context, Object change) =>
+      context.apply(switch (change) {
+        (final int count, final String text) => type(
+          text,
+          start: state.selectionEnd - count,
+          end: state.selectionEnd,
+        ),
+        _ => type(change as String),
+      });
+}
+
 void main() {
   void testInput(
     String name,
@@ -125,6 +171,205 @@ void main() {
       },
     ),
   );
+
+  group('Telex', () {
+    late OperatingSystem previous;
+    setUp(() {
+      previous = operatingSystem;
+      operatingSystem = .macintosh;
+    });
+    tearDown(() => operatingSystem = previous);
+
+    for (final text in [
+      'đường nghiêng thuở ấy',
+      'nguyễn được trường người',
+      'tiếng Việt có, as',
+      'được\nrồi',
+    ]) {
+      testInput('types "$text" and sends nothing back', '', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        system.telex(context, text);
+        expect(editor.value, text);
+        expect(system.state.selectionEnd, system.state.text.length);
+        expect(system.sentCount, text.contains('\n') ? 2 : 1);
+      });
+    }
+
+    testInput('is undone and done again by words', '', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      system.telex(context, 'tiếng Việt có');
+      for (final text in ['tiếng Việt', 'tiếng', '']) {
+        editor.model.undo();
+        context.update();
+        expect(editor.value, text);
+      }
+      for (final text in ['tiếng', 'tiếng Việt']) {
+        editor.model.redo();
+        context.update();
+        expect(editor.value, text);
+      }
+      system.telex(context, ' ấy');
+      expect(editor.value, 'tiếng Việt ấy');
+    });
+
+    for (final (place, first, second, text) in [
+      (
+        'in another line',
+        const Selection(1, 4, 1, 4),
+        const Selection(2, 1, 2, 1),
+        'onetiếng Việt two\ntiếng Việtthree',
+      ),
+      (
+        'behind the first one',
+        const Selection(1, 1, 1, 1),
+        const Selection(1, 8, 1, 8),
+        'tiếng Việtone twotiếng Việt\nthree',
+      ),
+      (
+        'in front of the first one',
+        const Selection(1, 8, 1, 8),
+        const Selection(1, 1, 1, 1),
+        'tiếng Việtone twotiếng Việt\nthree',
+      ),
+    ]) {
+      testInput('types at a second cursor $place', 'one two\nthree', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.selections = [first, second];
+        context.update();
+        system.telex(context, 'tiếng Việt');
+        expect(editor.value, text);
+      });
+    }
+
+    for (final selected in ['one', 'tone', 'tiếng']) {
+      testInput('types over the selected "$selected"', '$selected two', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.selection = Selection(1, 1, 1, selected.length + 1);
+        context.update();
+        system.telex(context, 'tiếng');
+        expect(editor.value, 'tiếng two');
+        editor.model.undo();
+        expect(editor.value, '$selected two');
+      });
+    }
+
+    testInput(
+      'types between brackets that are closed by themselves',
+      '',
+      configuration: const LanguageConfiguration(
+        autoClosingPairs: [AutoClosingPairConditional(open: '(', close: ')')],
+      ),
+      (editor, context, system, _) {
+        system.telex(context, '(tiếng');
+        expect(editor.value, '(tiếng)');
+        system.telex(context, ')');
+        expect(editor.value, '(tiếng)');
+        expect(editor.position, const Position(1, 8));
+      },
+    );
+
+    testInput('knows only the letters since the last Backspace', '', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      system.telex(context, 'Tii');
+      editor.model.applyEdits([
+        const SingleEditOperation.delete(Range(1, 3, 1, 4)),
+      ]);
+      context.update();
+      for (final it in ['e', (1, 'ê'), 'n', (2, 'ến'), 'g']) {
+        system.change(context, it);
+      }
+      expect(editor.value, 'Tiếng');
+    });
+  });
+
+  group('two spaces behind a word', () {
+    late OperatingSystem previous;
+    setUp(() => previous = operatingSystem);
+    tearDown(() => operatingSystem = previous);
+
+    testInput('are no full stop on macOS', 'x\ny', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      operatingSystem = .macintosh;
+      editor.selections = const [Selection(1, 2, 1, 2), Selection(2, 2, 2, 2)];
+      context.update();
+      system
+        ..change(context, ' ')
+        ..change(context, (1, '. '));
+      expect(editor.value, 'x  \ny  ');
+      // The system hears of it, and goes on from there.
+      expect(system.state, (text: 'x  ', selectionStart: 3, selectionEnd: 3));
+      system.change(context, '=');
+      expect(editor.value, 'x  =\ny  =');
+    });
+
+    testInput('are none when the second comes late', 'x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      operatingSystem = .macintosh;
+      editor.position = const Position(1, 2);
+      context.update();
+      system.change(context, ' ');
+      final late = system.type('. ', start: 1, end: 2);
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), '-'),
+      ]);
+      context
+        ..update()
+        ..apply(late);
+      expect(editor.value, '-x  ');
+    });
+
+    testInput('are what the system says for another text or system', 'x y', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 3);
+      context.update();
+      operatingSystem = .linux;
+      system.change(context, (1, '. '));
+      expect(editor.value, 'x. y');
+      operatingSystem = .macintosh;
+      // Another text in the place of the space, or the same one in that of a sign
+      system.change(context, (1, '-'));
+      expect(editor.value, 'x.-y');
+      system.change(context, (1, '. '));
+      expect(editor.value, 'x.. y');
+      system.change(context, (1, '! '));
+      expect(editor.value, 'x..! y');
+      // The cursor is not behind it.
+      context.apply(system.type('. ', start: 4, end: 5, cursor: 5));
+      expect(editor.value, 'x..!. y');
+    });
+  });
 
   group('the piece of text', () {
     testInput('is the line of the cursor', 'one\ntwo\nthree', (
