@@ -26,14 +26,17 @@ const commands = new Map(Object.values(CoreNavigationCommands)
 	.map(command => [(command as CoreEditorCommand<unknown>).id, command as CoreEditorCommand<unknown>]));
 
 // The rule of the port: the last page is that of the view. Upstream takes the number of lines of the text, so that it
-// stops too early when lines wrap and too late when lines are folded away.
+// stops too early when lines wrap and too late when lines are folded away. And lines of the text upwards by a negative
+// number are those downwards; upstream goes to the end of the last line then, and not to its start.
 const editorScroll = CoreNavigationCommands.EditorScroll as unknown as {
 	_computeDesiredScrollTop(viewModel: IViewModel, args: EditorScroll_.ParsedArguments): number;
 };
 const computeDesiredScrollTop = editorScroll._computeDesiredScrollTop;
 editorScroll._computeDesiredScrollTop = (viewModel, args) => args.unit === EditorScroll_.Unit.Editor && args.direction === EditorScroll_.Direction.Down
 	? viewModel.viewLayout.getVerticalOffsetForLineNumber(viewModel.getLineCount() - viewModel.cursorConfig.pageSize)
-	: computeDesiredScrollTop.call(editorScroll, viewModel, args);
+	: computeDesiredScrollTop.call(editorScroll, viewModel, args.unit === EditorScroll_.Unit.Line && args.direction === EditorScroll_.Direction.Up && args.value < 0
+		? { ...args, direction: EditorScroll_.Direction.Down, value: -args.value }
+		: args);
 
 class Log extends ViewEventHandler {
 	entries: unknown[] = [];

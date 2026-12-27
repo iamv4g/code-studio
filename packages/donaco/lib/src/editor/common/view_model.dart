@@ -10,7 +10,6 @@ import 'core/range.dart';
 import 'core/selection.dart';
 import 'cursor_common.dart';
 import 'cursor_events.dart';
-import 'editor_common.dart';
 import 'model.dart';
 import 'text_model_events.dart';
 import 'tokens/line_tokens.dart';
@@ -103,13 +102,12 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
   void revealTopMostCursor(String source);
   void revealBottomMostCursor(String source);
 
-  /// Scrolls to lines of the view.
+  /// Scrolls smoothly to lines of the view.
   void revealRange(
     String source,
     Range viewRange, {
-    VerticalRevealType verticalType,
-    bool horizontally,
-    ScrollType scrollType,
+    required VerticalRevealType verticalType,
+    required bool horizontally,
   });
 }
 

@@ -667,6 +667,8 @@ void main() {
         ({'to': 'down', 'value': 0}, 214),
         ({'to': 'down', 'value': 2.9}, 233),
         ({'to': 'down', 'value': -1}, 176),
+        ({'to': 'up', 'by': 'line', 'value': -1}, 228),
+        ({'to': 'up', 'by': 'line', 'value': -99}, 931),
         ({'to': 'down', 'by': 'something'}, 214),
         ({'to': 'down', 'by': 'halfPage'}, 233),
         ({'to': 'up', 'by': 'page', 'value': 2}, 81),
@@ -758,6 +760,9 @@ void main() {
         ({'revealCursor': false}, Selection(12, 1, 12, 1)),
         ({'revealCursor': true}, Selection(14, 1, 14, 1)),
         ({'revealCursor': true, 'select': true}, Selection(12, 1, 14, 1)),
+        // Whatever JavaScript takes for true
+        ({'revealCursor': true, 'select': 1}, Selection(12, 1, 14, 1)),
+        ({'revealCursor': true, 'select': 0}, Selection(14, 1, 14, 1)),
       ]) {
         withLines(options: EditorOptions(stickyScroll: noStickyLines), (
           editor,
@@ -837,6 +842,12 @@ void main() {
           expect(target(), top);
           expect(viewModel.viewLayout.currentScrollTop, 0);
         }
+      }
+      viewModel.viewLayout.maxLineWidth = 1000;
+      for (var i = 0; i < 2; i++) {
+        CoreNavigationCommands.scrollRight.execute(editor);
+        expect(viewModel.viewLayout.futureViewport.left, 20);
+        expect(viewModel.viewLayout.currentScrollLeft, 0);
       }
       expect(frames, isNotEmpty);
     });
