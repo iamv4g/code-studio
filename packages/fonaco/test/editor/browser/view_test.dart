@@ -264,7 +264,7 @@ void main() {
 
     test('hears of nothing and asks for nothing after its end', () {
       create(List.filled(200, 'x').join('\n'));
-      final EditorView(:scrollbar, :layers, :wheel) = editor.view;
+      final EditorView(:scrollbar, :layers, :wheel, :mouseStyle) = editor.view;
       editor.view.render();
       final numbers = textsOf(editor.view.lineNumbers).keys.toList();
       expect(numbers, isNotEmpty);
@@ -278,8 +278,8 @@ void main() {
       ], everyElement(isTrue));
       editor.layout.setScrollPosition(.immediate, scrollTop: 100);
       expect(scrollbar.shouldRender, isFalse);
-      for (final layer in layers) {
-        expect(() => layer.addListener(() {}), throwsA(isA<Error>()));
+      for (final listenable in [...layers, mouseStyle]) {
+        expect(() => listenable.addListener(() {}), throwsA(isA<Error>()));
       }
     });
 

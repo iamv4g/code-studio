@@ -3,7 +3,12 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart'
-    show ChangeNotifier, listEquals, visibleForTesting;
+    show
+        ChangeNotifier,
+        ValueListenable,
+        ValueNotifier,
+        listEquals,
+        visibleForTesting;
 import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/rendering.dart' show Matrix4, RenderBox;
 
@@ -65,6 +70,25 @@ class const _PaintedText(final ViewLines _lines, final ViewCursors _cursors)
   Iterable<PaintedCursor> get cursors => _cursors.painted;
 }
 
+/// Where the mouse is, as far as its pointer depends on it.
+enum PointerPlace {
+  onText,
+
+  /// In the margin, where a click puts the cursor into the text.
+  besideText,
+
+  /// Where the pointer is that of what is around the editor.
+  elsewhere;
+
+  /// The pointer here if [style] is the one for the text, or null for that of what
+  /// is around the editor.
+  MouseStyle? styleFor(MouseStyle style) => switch ((this, style)) {
+    (.onText, _) => style,
+    (.besideText, .text) => .text,
+    (.besideText || .elsewhere, _) => null,
+  };
+}
+
 /// What of an editor is painted together, and again when it changes.
 class EditorLayer(final void Function(Canvas canvas, Size size) paint)
     extends ChangeNotifier {
@@ -106,6 +130,12 @@ class EditorView(
   late final EditorScrollbar scrollbar;
   late final WheelScroller wheel;
   late final WheelZoom zoom;
+
+  /// The pointer over the text.
+  ValueListenable<MouseStyle> get mouseStyle => _mouseStyle;
+  late final ValueNotifier<MouseStyle> _mouseStyle = ValueNotifier(
+    _context.configuration.options.get(.mouseStyle),
+  );
 
   /// Selects with the mouse.
   late final MouseHandler? mouse;
@@ -282,6 +312,7 @@ class EditorView(
     wheel.dispose();
     zoom.dispose();
     mouse?.dispose();
+    _mouseStyle.dispose();
     _context
       ..removeEventHandler(this)
       ..removeEventHandler(_renderRequest);
@@ -302,8 +333,12 @@ class EditorView(
   void handleEvents(List<ViewEvent> events) {
     _hasFailed = false;
     for (final event in events) {
-      if (event case ViewThemeChangedEvent(:final theme)) {
-        _context.theme.value = theme;
+      switch (event) {
+        case ViewThemeChangedEvent(:final theme):
+          _context.theme.value = theme;
+        case ViewConfigurationChangedEvent():
+          _mouseStyle.value = _context.configuration.options.get(.mouseStyle);
+        case _:
       }
     }
   }
@@ -555,6 +590,20 @@ class EditorView(
       place.dy,
       isOnScrollbar: scrollbar.contains(place),
     );
+  }
+
+  PointerPlace getPointerPlaceAt(Offset place) {
+    if (mouse == null || scrollbar.contains(place)) {
+      return .elsewhere;
+    }
+    final EditorLayoutInfo(:contentLeft, :decorationsLeft) = layoutInfo;
+    if (place.dx >= contentLeft) {
+      return .onText;
+    }
+    // Only beside the numbers does it depend on the line.
+    return place.dx >= decorationsLeft && getTargetAt(place) is EmptyTarget
+        ? .besideText
+        : .elsewhere;
   }
 
   /// Where a place of the text is from the left, or null if it is not in view.

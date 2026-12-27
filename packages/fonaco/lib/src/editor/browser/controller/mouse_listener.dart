@@ -1,3 +1,4 @@
+import 'package:donaco/donaco.dart' show MouseStyle;
 import 'package:donaco/view.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -18,7 +19,7 @@ class const MouseListener({
 }
 
 class _MouseListenerState() extends State<MouseListener> {
-  MouseCursor _cursor = MouseCursor.defer;
+  PointerPlace _place = .elsewhere;
 
   /// The press of the mouse whose button is held here. Until it is let go, no other
   /// one counts.
@@ -72,28 +73,32 @@ class _MouseListenerState() extends State<MouseListener> {
   }
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: _cursor,
-    onEnter: (event) {
-      _updateCursor(event.localPosition);
-      if (_counts(event)) {
-        widget.view.mouse?.onMouseEnter();
-      }
-    },
-    onHover: (event) {
-      _updateCursor(event.localPosition);
-      if (_counts(event)) {
-        // Another view can have come under the mouse meanwhile.
-        widget.view.mouse
-          ?..onMouseEnter()
-          ..onMouseMove(_read(event));
-      }
-    },
-    onExit: (event) {
-      if (_counts(event)) {
-        widget.view.mouse?.onMouseLeave(_read(event));
-      }
-    },
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.view.mouseStyle,
+    builder: (_, style, child) => MouseRegion(
+      cursor: _cursorOf(style),
+      onEnter: (event) {
+        _updateCursor(event.localPosition);
+        if (_counts(event)) {
+          widget.view.mouse?.onMouseEnter();
+        }
+      },
+      onHover: (event) {
+        _updateCursor(event.localPosition);
+        if (_counts(event)) {
+          // Another view can have come under the mouse meanwhile.
+          widget.view.mouse
+            ?..onMouseEnter()
+            ..onMouseMove(_read(event));
+        }
+      },
+      onExit: (event) {
+        if (_counts(event)) {
+          widget.view.mouse?.onMouseLeave(_read(event));
+        }
+      },
+      child: child,
+    ),
     child: Listener(
       onPointerDown: _onPointerDown,
       onPointerMove: _onPointerMove,
@@ -114,21 +119,18 @@ class _MouseListenerState() extends State<MouseListener> {
     null => true,
   };
 
-  void _updateCursor(Offset place) {
-    final cursor = _isOnText(place)
-        ? SystemMouseCursors.text
-        : MouseCursor.defer;
-    if (cursor != _cursor) {
-      setState(() => _cursor = cursor);
-    }
-  }
+  MouseCursor _cursorOf(MouseStyle style) => switch (_place.styleFor(style)) {
+    .text => SystemMouseCursors.text,
+    .arrow => SystemMouseCursors.basic,
+    .copy => SystemMouseCursors.copy,
+    null => MouseCursor.defer,
+  };
 
-  /// Whether a click there puts the cursor into the text.
-  bool _isOnText(Offset place) {
-    final view = widget.view;
-    return view.mouse != null &&
-        place.dx >= view.layoutInfo.contentLeft &&
-        !view.scrollbar.contains(place);
+  void _updateCursor(Offset offset) {
+    final place = widget.view.getPointerPlaceAt(offset);
+    if (place != _place) {
+      setState(() => _place = place);
+    }
   }
 
   static Set<MouseButton> _buttonsOf(PointerEvent event) => {

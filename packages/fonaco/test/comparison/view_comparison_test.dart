@@ -721,6 +721,11 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       injectedText.content
     else
       null,
+    editor.view
+            .getPointerPlaceAt(Offset(x, y))
+            .styleFor(editor.configuration.options.get(.mouseStyle))
+            ?.id ??
+        'default',
   ];
 }
 
