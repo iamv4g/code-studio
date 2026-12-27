@@ -1,3 +1,4 @@
+import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/repository.dart';
 import 'package:test/test.dart';
 
@@ -18,7 +19,7 @@ void main() {
       for (final name in names) "  $function('$name', () {});",
     ].join('\n');
     final problems = <String>[];
-    final (:complete, :matched) = matchPortedTests(
+    final (:complete, split: _, :matched) = matchPortedTests(
       {
         first: sourceOf('test', inFirst),
         second: sourceOf('testWidgets', inSecond),
@@ -77,4 +78,43 @@ void main() {
       expect(problems, ['$second: unknown upstream test src/vs/b.test.ts']);
     },
   );
+
+  test('only an upstream file with several Dart files is split', () {
+    final result = matchPortedTests(
+      {
+        first: '// Upstream: $upstream\n',
+        second: '// Upstream: $upstream\n',
+        'packages/donaco/test/b_test.dart': '// Upstream: src/vs/b.test.ts\n',
+      },
+      {upstream: [], 'src/vs/b.test.ts': []},
+      {},
+      [],
+    );
+    expect(result.split, {
+      upstream: [first, second],
+    });
+  });
+
+  test('one unit has to name all files of an upstream file', () {
+    List<String> check(List<String> rows) => checkSplitTests(
+      [
+        for (final tests in rows)
+          Unit(
+            upstream: 'src/vs/editor/a.ts',
+            package: 'donaco',
+            status: UnitStatus.verified,
+            tests: tests,
+          ),
+      ],
+      {
+        upstream: [first, second],
+      },
+    );
+    final problems = [
+      '$upstream: no unit names all of its files: $first, $second',
+    ];
+    expect(check([first]), problems);
+    expect(check([first, second]), problems);
+    expect(check([first, '$second;$first;c_test.dart']), isEmpty);
+  });
 }
