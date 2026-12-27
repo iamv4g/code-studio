@@ -796,17 +796,66 @@ void main() {
     });
   });
 
-  test('zones that are thrown away do not follow the text any more', () {
-    withTestCodeEditor('one\ntwo', (editor) {
-      final it = _Zones(editor);
-      final zone = it.add(ViewZone(afterLineNumber: 1));
-      editor.viewModel.setHiddenAreas(const [Range(2, 1, 2, 1)]);
-      expect(zone.isHidden, true);
-      it.zones.dispose();
-      expect(zone.isHidden, false);
-      it.edit(const Range(1, 1, 1, 1), 'new\n');
-      expect(zone.afterLineNumber, 1);
-      expect(it.zones[editor.viewModel.viewLayout.whitespaces.single.id], null);
+  group('zones that are thrown away', () {
+    test('leave no room and do not follow the text any more', () {
+      withTestCodeEditor('one\ntwo', (editor) {
+        final it = _Zones(editor);
+        editor.viewModel.changeWhitespace(
+          (accessor) =>
+              accessor.insertWhitespace(2, ordinal: 0, height: 5, minWidth: 0),
+        );
+        final zone = it.add(ViewZone(afterLineNumber: 1));
+        it.add(ViewZone(afterLineNumber: 0));
+        editor.viewModel.setHiddenAreas(const [Range(2, 1, 2, 1)]);
+        expect(zone.isHidden, true);
+        expect(it.countEvents(it.zones.dispose), 1);
+        expect(zone.isHidden, false);
+        editor.viewModel.setHiddenAreas(const []);
+        expect(it.picture, ['one', 'two', 5], reason: 'only that of others');
+        it.edit(const Range(1, 1, 1, 1), 'new\n');
+        expect(zone.afterLineNumber, 1);
+      });
+    });
+
+    test('make place for those of another view', () {
+      withTestCodeEditor('one\ntwo', (editor) {
+        final first = _Zones(editor);
+        final zone = ViewZone(afterLineNumber: 1, height: const .pixels(4));
+        first
+          ..add(zone)
+          ..add(ViewZone(afterLineNumber: 2, height: const .pixels(6)));
+        final second = _Zones(editor)
+          ..add(ViewZone(afterLineNumber: 1, height: const .pixels(8)));
+        expect(second.picture, ['one', 4, 8, 'two', 6]);
+        first.zones.dispose();
+        expect(second.picture, ['one', 8, 'two']);
+        second.add(zone);
+        expect(second.picture, ['one', 8, 4, 'two']);
+        second.zones.dispose();
+        expect(second.picture, ['one', 'two']);
+      });
+    });
+
+    test('inside of a callback leave none of what it adds', () {
+      withTestCodeEditor('one\ntwo', (editor) {
+        final it = _Zones(editor)..add(ViewZone(afterLineNumber: 1));
+        final before = ViewZone(afterLineNumber: 1);
+        final after = ViewZone(afterLineNumber: 2);
+        it.zones.changeZones((change) {
+          change.add(before);
+          it.zones
+            ..changeZones((_) {})
+            ..dispose()
+            ..changeZones((_) {});
+          change.add(after);
+        });
+        expect(it.picture, ['one', 'two']);
+        final other = _Zones(editor)
+          ..add(before)
+          ..add(after);
+        expect(other.picture, ['one', 19, 'two', 19]);
+        other.zones.dispose();
+      });
     });
   });
 }

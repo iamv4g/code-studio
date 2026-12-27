@@ -179,15 +179,28 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
   /// in the view were changed in one of them.
   int _callbackCount = 0;
   bool _hasViewChangedInCallback = false;
+  bool _isDisposed = false;
 
   this {
     _context.addEventHandler(this);
     registerDisposable(_context.viewModel.onDidFollowText.listen(_followText));
   }
 
+  /// Also takes the rooms of its zones out of the layout, which can outlive it. That
+  /// is why it has to come before the view model is disposed of.
   @override
   void dispose() {
     _context.removeEventHandler(this);
+    _isDisposed = true;
+    // Otherwise changeZones does it at the end, when the callback has added all.
+    if (_callbackCount == 0) {
+      _context.viewModel.changeWhitespace(_removeAll);
+    }
+    super.dispose();
+  }
+
+  void _removeAll(IWhitespaceChangeAccessor accessor) {
+    _zones.keys.forEach(accessor.removeWhitespace);
     for (final zone in _zones.values) {
       zone
         .._owner = null
@@ -195,7 +208,6 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
         .._isHidden = false;
     }
     _zones.clear();
-    super.dispose();
   }
 
   /// The zone with the room [id], as [ViewZoneTarget] has it.
@@ -218,6 +230,9 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
         changes._isValid = false;
         hasChanged = changes._hasChanged;
         _callbackCount--;
+        if (_isDisposed && _callbackCount == 0) {
+          _removeAll(accessor);
+        }
       }
     });
     if (_callbackCount == 0 && _hasViewChangedInCallback) {
