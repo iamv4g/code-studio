@@ -12,7 +12,9 @@
 /// change: "b" takes the place of what is between 3 and 4, the cursor is at 4, and
 /// what is between 3 and 4 is composed. `none` changes no text. With `!` at its end
 /// the text is all that is left, because the input method has deleted something.
-/// `ALL` is the whole text, for a Home or End. `gone` says that the engine had
+/// `ALL` is the whole text, for a Home or End that the application did not take. A
+/// log ends there, as what follows counts from a cursor that an editor does not have.
+/// `gone` says that the engine had
 /// removed what was selected without a word.
 library;
 
@@ -26,7 +28,8 @@ typedef LinuxRecording = ({
   int selectionEnd,
   String log,
 
-  /// The text of the editor in the end, with a `|` for the cursor.
+  /// The text of the editor with a `|` for the cursor, after the first key that has
+  /// a command there, or in the end if there is none.
   String expected,
 });
 

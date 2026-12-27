@@ -45,6 +45,15 @@ class _Replay(
 
   bool isComposing = false;
 
+  /// Where the engine has the cursor, or null before the first change.
+  int? _cursor;
+  int _composingEnd = -1;
+
+  /// Where the editor should have it. A text over a selection has it behind it,
+  /// wherever the input method has it.
+  int? get expectedCursor =>
+      _hasOldSelection && isComposing ? _composingEnd : _cursor;
+
   /// Whether the editor has taken a key, so that the engine did not get it.
   bool isTaken = false;
 
@@ -115,7 +124,7 @@ class _Replay(
   Future<void> _change(RegExpMatch match) async {
     final start = int.parse(match[5] ?? '-1');
     final end = int.parse(match[6] ?? '-1');
-    final cursor = int.parse(match[8]!);
+    final cursor = _cursor = int.parse(match[8]!);
     isMoved = match[7] == 'ALL';
     final deltaText = isMoved ? text : jsonDecode(match[7]!) as String;
     final oldText = text;
@@ -125,6 +134,7 @@ class _Replay(
       text = oldText.replaceRange(start, end, deltaText);
     }
     isComposing = match[9] != null;
+    _composingEnd = int.parse(match[10] ?? '-1');
     await _system.send([
       {
         'oldText': oldText,
@@ -134,7 +144,7 @@ class _Replay(
         'selectionBase': cursor,
         'selectionExtent': cursor,
         'composingBase': int.parse(match[9] ?? '-1'),
-        'composingExtent': int.parse(match[10] ?? '-1'),
+        'composingExtent': _composingEnd,
       },
     ]);
   }
@@ -167,6 +177,11 @@ void main() {
       editor,
       keyBindings: hasCommands ? kTestKeyBindings : const [],
     );
+    // As the engine had it when the cases over a selection were recorded.
+    expect(
+      system.value.selection,
+      TextSelection(baseOffset: selectionEnd, extentOffset: selectionStart),
+    );
     system.calls.clear();
     final replay = _Replay(
       tester,
@@ -188,11 +203,18 @@ void main() {
       hasCommands: false,
       onTurn: (editor, system, replay) {
         expect(editor.model.getValue(), replay.expectedText);
-        if (replay.isComposing) {
-          // It would stop the input method, or damage what it has.
-          expect(system.calls, isEmpty);
+        if (!replay.isMoved) {
+          if (replay.expectedCursor case final cursor?) {
+            expect(editor.viewModel.selections, [
+              Selection.fromPositions(editor.model.getPositionAt(cursor)),
+            ]);
+          }
+          // The engine has the text already, until there is another line. A state
+          // would stop the input method, or damage what it has.
+          if (!replay.text.contains('\n')) {
+            expect(system.calls, isEmpty);
+          }
         }
-        system.calls.clear();
       },
     );
 

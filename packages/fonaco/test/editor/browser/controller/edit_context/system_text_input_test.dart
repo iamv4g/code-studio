@@ -691,24 +691,51 @@ void main() {
       expectColumn(6);
       await release(.arrowLeft);
 
-      // Never: the next time it is another one.
-      for (final next in <LogicalKeyboardKey>[.arrowRight, .arrowLeft]) {
+      // Never: it is a new one after it was let go, also when that was before the
+      // text came.
+      for (final isLetGoFirst in [false, true]) {
         await system.compose('x');
         expect(await press(.arrowLeft), isFalse);
+        if (isLetGoFirst) {
+          await release(.arrowLeft);
+        }
         await system.commit();
+        if (!isLetGoFirst) {
+          await release(.arrowLeft);
+        }
         final Selection(:startColumn) = editor.viewModel.selection;
-        if (next == .arrowLeft) {
-          await release(.arrowLeft);
-        }
-        expect(await press(next), isTrue);
-        expectColumn(startColumn + (next == .arrowLeft ? -1 : 1));
-        await release(next);
-        if (next != .arrowLeft) {
-          expect(await again(.arrowLeft), isTrue);
-          expectColumn(startColumn);
-          await release(.arrowLeft);
-        }
+        expect(await press(.arrowLeft), isTrue);
+        expectColumn(startColumn - 1);
+        expect(await again(.arrowLeft), isTrue);
+        expectColumn(startColumn - 2);
+        await release(.arrowLeft);
       }
+    });
+
+    testOn(.linux, 'a key comes again after others', 'one two', (
+      tester,
+      editor,
+      system,
+    ) async {
+      Future<bool> press(LogicalKeyboardKey key) =>
+          tester.sendKeyDownEvent(key, platform: 'linux');
+      Future<void> release(LogicalKeyboardKey key) =>
+          tester.sendKeyUpEvent(key, platform: 'linux');
+      await press(.keyN);
+      await system.compose('n');
+      expect(await press(.arrowRight), isFalse);
+      await system.commit();
+      expect(editor.viewModel.selections, const [Selection(1, 3, 1, 3)]);
+      await release(.keyN);
+      expect(await press(.arrowLeft), isTrue);
+      expect(editor.viewModel.selections, const [Selection(1, 2, 1, 2)]);
+      expect(
+        await tester.sendKeyRepeatEvent(.arrowRight, platform: 'linux'),
+        isTrue,
+      );
+      expect(editor.viewModel.selections, const [Selection(1, 2, 1, 2)]);
+      await release(.arrowLeft);
+      await release(.arrowRight);
     });
 
     testOn(.linux, 'a key does not end the next one', 'one', (

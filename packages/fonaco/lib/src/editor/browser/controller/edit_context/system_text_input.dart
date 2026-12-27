@@ -47,7 +47,7 @@ class SystemTextInput(
   bool _isDisposed = false;
   _LeftKey? _leftKey;
 
-  /// The last key, if the editor has run its command without being asked again.
+  /// A key whose command the editor has run without being asked again.
   PhysicalKeyboardKey? _ownKey;
 
   this {
@@ -201,16 +201,19 @@ class SystemTextInput(
   /// Forgets the last key: there is another one.
   void forgetKey() => _leftKey = null;
 
-  /// Whether [event] is only the last key again, whose command the editor has run
-  /// already, or that key let go. To be asked once for each event.
+  /// Whether [event] is only a key again whose command the editor has run already.
+  /// To be asked once for each event.
   ///
   /// Of the modules for Linux some send a key a second time that the input method
   /// did not want, and others never do. So the editor does not wait for it. A key
-  /// that is held down looks the same, and is lost once.
+  /// that is held down looks the same, and is lost once. Other keys can come
+  /// between. If it was let go meanwhile, it is a new one.
   bool isOwnKeyAgain(KeyEvent event) {
-    final ownKey = _ownKey;
+    if (event.physicalKey != _ownKey) {
+      return false;
+    }
     _ownKey = null;
-    return event.physicalKey == ownKey;
+    return event is KeyRepeatEvent;
   }
 
   void _runLeftKey() {
