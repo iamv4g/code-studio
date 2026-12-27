@@ -1587,6 +1587,50 @@ void main() {
     expect(editor.view.placeOfZone(zone), isNull);
   });
 
+  testWidgets('to show something the editor scrolls by what is missing', (
+    tester,
+  ) async {
+    await show(tester, builder: (_, _) => const SizedBox());
+    add([ViewZone(afterLineNumber: 1, minWidth: 2000)]);
+    await tester.pump();
+    final EditorView(zoneContentArea: area, :reveal) = editor.view;
+    editor.layout.setScrollPosition(
+      .immediate,
+      scrollLeft: 100,
+      scrollTop: 200,
+    );
+    for (final (rect, by) in [
+      (area, Offset.zero),
+      (area.inflate(5), Offset.zero),
+      (area.deflate(5), Offset.zero),
+      (area.topLeft & const Size(10, 10), Offset.zero),
+      for (final by in const [
+        Offset(1, 0),
+        Offset(0, 1),
+        Offset(-1, 0),
+        Offset(0, -1),
+        Offset(-7, 30),
+      ])
+        (area.shift(by), by),
+      // Larger than the view: the end that is nearer.
+      (
+        Rect.fromLTRB(area.left, area.top + 3, area.right, area.bottom + 50),
+        const Offset(0, 3),
+      ),
+      (
+        Rect.fromLTRB(area.left, area.top - 50, area.right, area.bottom - 3),
+        const Offset(0, -3),
+      ),
+    ]) {
+      final layout = editor.layout;
+      final (left, top) = (layout.currentScrollLeft, layout.currentScrollTop);
+      expect(reveal(rect, isInText: true), by, reason: '$rect');
+      expect(layout.currentScrollLeft, left + by.dx);
+      expect(layout.currentScrollTop, top + by.dy);
+    }
+    await tester.pump();
+  });
+
   testWidgets('to show something the text moves to the side only if the zone '
       'moves with it', (tester) async {
     Widget far(BuildContext _, ViewZone zone) => Stack(

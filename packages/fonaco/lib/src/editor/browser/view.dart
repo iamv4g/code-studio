@@ -294,11 +294,8 @@ class EditorView(
   /// The shorter way to bring something into view that begins [start] behind the
   /// beginning of the view and ends [end] behind its end. There is none if it is
   /// all in view or fills the view.
-  static double _missing(double start, double end) => start * end <= 0
-      ? 0
-      : start.abs() < end.abs()
-      ? start
-      : end;
+  static double _missing(double start, double end) =>
+      clampDouble(0, math.min(start, end), math.max(start, end));
 
   /// Runs [build], which makes widgets while Flutter lays out. What it changes in the
   /// editor is shown with the next picture, and reported, as it belongs elsewhere.
@@ -331,20 +328,13 @@ class EditorView(
   }
 
   void _renderWithNextFrame() {
-    if (_isWaitingForFrame) {
-      return;
-    }
-    _isWaitingForFrame = true;
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      _isWaitingForFrame = false;
       if (needsRender && onNeedsRender != null) {
         onNeedsRender!();
         SchedulerBinding.instance.ensureVisualUpdate();
       }
     });
   }
-
-  bool _isWaitingForFrame = false;
 
   /// From the back to the front.
   late final List<EditorLayer> layers = [

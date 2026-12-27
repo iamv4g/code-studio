@@ -107,6 +107,26 @@ void main() {
       });
     });
 
+    test(
+      'is known by its room to the editor that it is in, and to no other',
+      () {
+        _withZones('one', (it) {
+          _withZones('one', (other) {
+            final zone = ViewZone(afterLineNumber: 1);
+            expect(it.zones.idOf(zone), isNull);
+            it.add(zone);
+            other.add(ViewZone(afterLineNumber: 1));
+            final id = it.zones.idOf(zone);
+            expect(id, it.editor.viewModel.viewLayout.whitespaces.single.id);
+            expect(it.zones[id!], same(zone));
+            expect(other.zones.idOf(zone), isNull);
+            it.zones.changeZones((change) => change.remove(zone));
+            expect(it.zones.idOf(zone), isNull);
+          });
+        });
+      },
+    );
+
     test('stands behind its line, or in front of the first one', () {
       _withZones('one\ntwo\nthree', (it) {
         it
