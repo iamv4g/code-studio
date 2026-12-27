@@ -212,8 +212,22 @@ See [input.md](input.md), also for how keys are compared with VS Code.
   - It is decided when the mouse moves without a button and when a button is let go. If the text scrolls or the margin becomes wider under a mouse that rests, the pointer stays until the next move. Chrome looks again by itself after a scroll, but did not after the margin had become wider, and for the margin beside the text VS Code too waits for the move.
 - **The value `default` of the option `mouseStyle` is `MouseStyle.arrow` in Dart,** where `default` is a reserved word. The settings keep the name of upstream. Only `contrib/dnd` changes the option.
 - **A click into a selection places the cursor at once.** VS Code waits there until the button is let go, because the text could be dragged elsewhere. That belongs to `contrib/dnd`, which is not ported, as the option `dragAndDrop`; without it VS Code does the same.
-- **A click on the space between two lines does nothing yet.** Which of those spaces takes a click is said by who has made it.
+- **A click on a zone between two lines does nothing, unless the zone has `sendsClicksToText`.** Then it goes to the end of the line above it or the start of the one below, and a drag from there takes the end that is farther from where it began. In the margin beside a zone it goes to the start of the next line. Both are as in upstream.
 - **Events for the application.** `MouseHandler.events` tells of a press, its end, a move, the menu and the mouse that leaves, with the places in the text. What is under the mouse is not looked for when nobody listens, so that a moving mouse costs nothing on the text. In the margin each move asks for the line, for the pointer. Upstream looks for it each time. The menu opens when the button is pressed, and on Windows when it is let go, which a browser decides upstream. A button that was pressed beside the editor is not told, also when it is let go on it: Flutter only tells the widget on which it was pressed. While a button is held only the mouse counts that holds it: a trackpad that scrolls meanwhile moves without a button, which would end the selection.
+
+## The zones (`viewZones.ts`)
+
+- **What a zone is, where it stands and how high it is, is in `donaco`,** as `ViewZone` and `ViewZones`. What it shows comes in `fonaco`.
+- **A zone follows its text by itself.** Upstream's keeps the number of its line, and its owner has to hear of each change and set it again; until then the zone stands at a wrong line as soon as the wrapping or the folding changes. Here it follows each change of the text:
+  - Behind a whole line it stays with the end of the line, also when somebody types there. A new line typed there comes below the zone.
+  - Behind a column it stays with what is in front of it.
+  - If its lines are replaced it keeps the number of its line, but does not leave what was put there. A formatter replaces many lines by as many others, and the marks that decorations have would all go to one end then.
+  - When all of the text is new, all zones keep their numbers. Zone 0, at the start of the text, never moves.
+- **No zone has a mark in the model.** It hears of a change through `ViewModel.onDidFollowText`, after the lines of the view and before the parts of the view, so that no picture shows a zone at its old line. Only the zones at the lines of a change are placed again; the others have moved along with the lines in the layout.
+- **A text that is only shown can move a zone,** if it wraps the line in front of the zone's column elsewhere. Upstream moves it with the next change of the wrapping.
+- **The order and the least width of a zone can change** with `ViewZoneChanges.update`, and the place with `move`. In upstream `layoutZone` reads neither of the first two again, so that the owner has to take the zone out and put it in anew.
+- **An object that is a zone stands in one editor at most.** Adding it twice is a `StateError`. In upstream it gets a second room, and whoever changes the zone changes only one of the two. As in upstream, using `ViewZoneChanges` after the callback is an error, and one inside of the callback is reported while what was done before it holds.
+- **The scenario `viewZones` does for upstream what an owner of a zone would do:** it sets the number of the line by the same rule as the port, and tells upstream to place the zone. The room, the order, the size of the content and the target of the mouse then come from upstream. Zones with the same line and the same order can stand in either order.
 
 ## The comparison with VS Code
 

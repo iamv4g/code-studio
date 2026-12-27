@@ -236,7 +236,7 @@ await runBatches(casesPath, resultsPath, async (line: string) => {
 				if (result instanceof Promise) {
 					result = await result;
 				}
-			} catch (e) { if (process.env.SHOW) { console.error(e); }
+			} catch {
 				result = { threw: true };
 			}
 			results[name].push(result ?? null);

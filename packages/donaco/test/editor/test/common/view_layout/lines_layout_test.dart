@@ -1594,6 +1594,44 @@ void main() {
       expect(layout.linesTotalHeight, 205);
     });
 
+    test('a space can get another order and another least width', () {
+      // One change is made in place, several are sorted together.
+      for (final others in [0, 1]) {
+        final layout = createLayout(10, 20);
+        final a = insertWhitespace(layout, 2, 1, 5, 30);
+        final b = insertWhitespace(layout, 2, 2, 6, 10);
+        final c = insertWhitespace(layout, 7, 0, 7, 0);
+        void change(WhitespaceId id, {int? ordinal, int? minWidth}) =>
+            layout.changeWhitespace((accessor) {
+              accessor.changeOneWhitespace(
+                id,
+                afterLineNumber: 2,
+                height: 5,
+                ordinal: ordinal,
+                minWidth: minWidth,
+              );
+              for (var i = 0; i < others; i++) {
+                accessor.changeOneWhitespace(c, afterLineNumber: 7, height: 7);
+              }
+            });
+        List<WhitespaceId> order() => [
+          for (final it in layout.whitespaces) it.id,
+        ];
+
+        expect((order(), layout.whitespaceMinWidth), ([a, b, c], 30));
+        change(a, ordinal: 3);
+        expect((order(), layout.whitespaceMinWidth), ([b, a, c], 30));
+        expect(layout.getWhitespaceAtVerticalOffset(41)?.id, b);
+        expect(layout.getWhitespaceAtVerticalOffset(46)?.id, a);
+        change(a, minWidth: 8);
+        expect((order(), layout.whitespaceMinWidth), ([b, a, c], 10));
+        change(b, minWidth: 40);
+        expect((order(), layout.whitespaceMinWidth), ([b, a, c], 40));
+        change(b);
+        expect((order(), layout.whitespaceMinWidth), ([b, a, c], 40));
+      }
+    });
+
     test('the lines of a viewport are kept until something changes', () {
       List<Object> describe(PartialViewLinesViewportData data) => [
         data.bigNumbersDelta,

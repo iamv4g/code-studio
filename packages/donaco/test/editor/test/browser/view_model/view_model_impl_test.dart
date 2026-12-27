@@ -133,6 +133,45 @@ void main() {
       model.dispose();
     });
 
+    test('what follows the text hears of a change before the view does', () {
+      testLines(['one', 'two'], (viewModel, model) {
+        final log = <String>[];
+        final handler = _Handler(() => log.add('view'));
+        viewModel.addViewEventHandler(handler);
+        final subscriptions = [
+          viewModel.onDidFollowText.listen((event) {
+            // The lines of the view are already those of the new text.
+            log.add('${event.changes.single.text} ${viewModel.lineCount}');
+          }),
+          model.onDidChangeContent.listen((_) => log.add('model')),
+        ];
+        model.applyEdits(const [
+          SingleEditOperation(range: Range(1, 1, 1, 1), text: 'a\nb'),
+        ]);
+        expect(log.first, 'a\nb 3');
+        expect(log.where((it) => it == 'a\nb 3'), hasLength(1));
+        expect(log, containsAllInOrder(['a\nb 3', 'view', 'model']));
+
+        log.clear();
+        model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 1, 1, 1),
+            options: ModelDecorationOptions(
+              description: 'test',
+              showIfCollapsed: true,
+              after: const InjectedTextOptions(content: 'x'),
+            ),
+          ),
+        ]);
+        expect(log.toSet(), {'view'}, reason: 'the text is the same');
+        for (final subscription in subscriptions) {
+          subscription.dispose();
+        }
+        viewModel.removeViewEventHandler(handler);
+        handler.dispose();
+      });
+    });
+
     test('issue #44805: No visible lines via API call', () {
       testLines(['line1', 'line2', 'line3'], (viewModel, model) {
         expect(viewModel.lineCount, 3);

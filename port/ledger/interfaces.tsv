@@ -102,6 +102,8 @@ src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted
 src/vs/editor/browser/controller/mouseTarget.ts	OffsetColumn	omitted		A column and its place while one is chosen, in one function. A record without a name.
 src/vs/editor/browser/controller/mouseTarget.ts	ResolvedHitTestRequest	omitted		A request that has an element of the page. There are none here, see port/notes/view.md.
 src/vs/editor/browser/controller/mouseHandler.ts	IPointerHandlerHelper	omitted		The elements of the page and what the view tells about them. MouseHandler gets functions, and MouseTargetFinder has IPaintedText.
+src/vs/editor/browser/viewParts/viewZones/viewZones.ts	IMyViewZone	omitted		A zone with its id, its place and its elements of the page. ViewZone itself knows the first two, and there are no elements here.
+src/vs/editor/browser/viewParts/viewZones/viewZones.ts	IComputedViewZoneProps	omitted		What is computed for a zone, between two functions. A record without a name outside.
 src/vs/editor/browser/controller/mouseHandler.ts	IViewLineHitTestProvider	omitted		Lets the GPU renderer find a character without the page. IPaintedText always does, see port/notes/view.md.
 src/vs/editor/browser/editorDom.ts	ClassNameReference	omitted		A class name that belongs to a rule of CSS made by a program. Comes with DynamicCssRules, which is not ported yet.
 src/vs/editor/browser/editorDom.ts	CssProperties	omitted		The properties of such a rule.
