@@ -81,7 +81,10 @@ void main() {
   late FocusNode text;
   late FocusNode outside;
   final counts = <String, int>{};
-  setUp(counts.clear);
+  setUp(() {
+    counts.clear();
+    clicksOnButton = 0;
+  });
 
   Widget probe(BuildContext context, ViewZone zone) => _Probe(
     '${zone.content}',
@@ -810,6 +813,8 @@ void main() {
       editor.view.mouse!.events
         ..onDown.listen(add('down'))
         ..onUp.listen(add('up'))
+        ..onMove.listen(add('move'))
+        ..onLeave.listen((_) => told.add(('leave', false)))
         ..onContextMenu.listen(add('menu'));
       return told;
     }
@@ -848,6 +853,54 @@ void main() {
         expect(editor.viewModel.selection.positionLineNumber, sends ? 2 : 1);
       });
     }
+
+    for (final (name, child) in [
+      ('is empty', null),
+      ('only has a color', box),
+      ('has a widget with a pointer', const MouseRegion(child: box)),
+    ]) {
+      testWidgets('that $name the application hears of the mouse', (
+        tester,
+      ) async {
+        await showZone(tester, child: child);
+        final told = listen();
+        final mouse = await tester.createGesture(kind: .mouse);
+        await mouse.addPointer(location: const Offset(200, 12));
+        await mouse.moveTo(middle);
+        await tester.pump();
+        expect(told, [('move', true)]);
+        told.clear();
+        for (final button in [kPrimaryMouseButton, kMiddleMouseButton]) {
+          await tester.tapAt(middle, kind: .mouse, buttons: button);
+        }
+        expect(told.where((it) => it.$1 != 'move'), [
+          for (var i = 0; i < 2; i++) ...[('down', true), ('up', true)],
+        ]);
+        expect(text.hasFocus, isFalse);
+        told.clear();
+        await mouse.moveTo(const Offset(500, 60));
+        expect(told, [('leave', false)]);
+        await mouse.removePointer();
+      });
+    }
+
+    testWidgets(
+      'the application hears of moves on a button, not of its click',
+      (tester) async {
+        await showZone(tester, child: _button);
+        final told = listen();
+        final mouse = await tester.createGesture(kind: .mouse);
+        await mouse.addPointer(location: const Offset(200, 12));
+        await mouse.moveTo(middle);
+        expect(told, [('move', true)]);
+        told.clear();
+        await mouse.down(middle);
+        await mouse.up();
+        expect(told, isEmpty);
+        expect(clicksOnButton, 1);
+        await mouse.removePointer();
+      },
+    );
 
     for (final (name, child) in [('empty', null), ('coloured', box)]) {
       testWidgets('that is $name the right button asks for the menu', (

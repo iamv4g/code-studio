@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart' show EditorConfiguration, EditorEnvironment;
-import 'package:donaco/view.dart' show MouseInput, WheelKeys;
+import 'package:donaco/view.dart' show WheelKeys;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'controller/mouse_listener.dart';
-import 'controller/touch_listener.dart';
 import 'view.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/view_zones/zone_widgets.dart';
@@ -92,44 +91,25 @@ class const EditorViewport({
           child: _stack([
             MouseListener(
               view: view,
+              // Without a builder nothing is added.
+              zones: zoneBuilder == null && zoneMarginBuilder == null
+                  ? null
+                  : ZoneWidgets(
+                      view: view,
+                      builder: zoneBuilder,
+                      marginBuilder: zoneMarginBuilder,
+                    ),
               child: _stack([
                 for (final layer in view.layers)
                   if (layer != view.scrollLayer) _paint(layer),
               ]),
             ),
-            // Beside the listener, which would win each press of a button in a zone.
-            // What a zone does not take goes to the text below.
-            if (zoneBuilder != null || zoneMarginBuilder != null)
-              TouchListener(
-                view: view,
-                takesTaps: false,
-                // Any widget in the zone that wants the button gets it first.
-                child: GestureDetector(
-                  excludeFromSemantics: true,
-                  onSecondaryTapUp: view.mouse == null
-                      ? null
-                      : (details) => _askForMenu(details.localPosition),
-                  child: ZoneWidgets(
-                    view: view,
-                    builder: zoneBuilder,
-                    marginBuilder: zoneMarginBuilder,
-                  ),
-                ),
-              ),
             IgnorePointer(child: _paint(view.scrollLayer)),
           ]),
         ),
       ),
     ),
   );
-
-  void _askForMenu(Offset place) {
-    final input = MouseInput(x: place.dx, y: place.dy, button: .right);
-    view.mouse
-      ?..onMouseDown(input)
-      ..onMouseUp(input)
-      ..stop();
-  }
 
   static Widget _stack(List<Widget> children) =>
       Stack(fit: .expand, alignment: .topLeft, children: children);
