@@ -839,4 +839,25 @@ class _View(final _Editor _editor, Map<String, Object?> input)
   @override
   void revealBottomMostCursor(String source) =>
       _editor._log.add(['bottom', '${_cursors.bottomMostViewPosition}']);
+
+  // Only the commands that scroll need these. The scenario scrollCommands has
+  // them, with a real view model.
+
+  @override
+  Never get viewLayout => throw UnsupportedError('It does not scroll');
+
+  @override
+  Never getCompletelyVisibleViewRangeAtScrollTop(num scrollTop) => viewLayout;
+
+  @override
+  Never getViewRangeWithCursorPadding(Range viewRange) => viewLayout;
+
+  @override
+  Never revealRange(
+    String source,
+    Range viewRange, {
+    VerticalRevealType verticalType = .simple,
+    bool horizontally = true,
+    ScrollType scrollType = .smooth,
+  }) => viewLayout;
 }

@@ -49,4 +49,4 @@ The letters come through the text input of the system, and with them what an inp
 
 Faults that were put in on purpose, with the inputs that noticed them, of 92 with 30 that have keys: Shift is lost 30, Alt is lost 24, Cmd and Ctrl are swapped 29, Page Up is taken for Page Down 12, Escape is not known 9, letters are moved by one 27.
 
-Left out are the keys that only scroll, whose commands are not ported yet, and Shift with Delete, which cuts. The machine that compares decides on the system: CI has the keys of Linux, a Mac those of macOS. Those of Windows, AltGr and the number pad are only in the tests of `key_press.dart`.
+Left out is Shift with Delete, which cuts. The machine that compares decides on the system: CI has the keys of Linux, a Mac those of macOS. Those of Windows, AltGr and the number pad are only in the tests of `key_press.dart`.

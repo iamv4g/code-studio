@@ -87,9 +87,9 @@ src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.CursorMoveCommandOp
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.EndCommandOptions	omitted		One switch, which is the argument of MoveToEndCommand.
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.MoveCommandOptions	value	MoveToArguments	The way to scroll is a bool: the commands only ask whether it is None.
 src/vs/editor/browser/coreCommands.ts	CoreNavigationCommands.SetSelectionCommandOptions	omitted		Only the selection, which is the argument of SetSelectionCommand.
-src/vs/editor/browser/coreCommands.ts	EditorScroll_.ParsedArguments	omitted		Belongs to editorScroll, which needs the view.
-src/vs/editor/browser/coreCommands.ts	EditorScroll_.RawArguments	omitted		Belongs to editorScroll, which needs the view.
-src/vs/editor/browser/coreCommands.ts	RevealLine_.RawArguments	omitted		Belongs to revealLine, which needs the view.
+src/vs/editor/browser/coreCommands.ts	EditorScroll_.ParsedArguments	omitted		The sealed class EditorScrollArguments takes its place, so that no unit can have a direction that does not go with it.
+src/vs/editor/browser/coreCommands.ts	EditorScroll_.RawArguments	omitted		What EditorScrollCommand.parseArguments reads.
+src/vs/editor/browser/coreCommands.ts	RevealLine_.RawArguments	value	RevealLineArguments	A record.
 src/vs/editor/browser/editorExtensions.ts	EditorControllerCommand	omitted		Belongs to the contributions of an editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	ICommandImplementationRegistration	omitted		Belongs to MultiCommand: the view decides who gets undo, redo and select all.
 src/vs/editor/browser/editorExtensions.ts	ICommandKeybindingsOptions	value	KeyBinding	Data that names the command, in a list of its own. The view reads it with findKeyBinding.
