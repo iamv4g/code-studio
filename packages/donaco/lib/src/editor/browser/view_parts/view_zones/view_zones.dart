@@ -1,7 +1,12 @@
+import 'dart:math' as math;
+
 import '../../../../base/common/errors.dart';
+import '../../../common/core/misc/eol_counter.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/model.dart';
+import '../../../common/model/mirror_text_model.dart';
+import '../../../common/text_model_events.dart';
 import '../../../common/view_event_handler.dart';
 import '../../../common/view_events.dart';
 import '../../../common/view_layout/lines_layout.dart';
@@ -22,7 +27,8 @@ class const ViewZoneHeight._(final double _lines, final double _pixels) {
 ///
 /// [ViewZones.changeZones] puts it into the editor and changes it there. The zone
 /// follows its text: behind the end of a line it stays with that end, and behind
-/// a column with what stands in front of it.
+/// a column with what stands in front of it. In a part of the text that is replaced
+/// it keeps the number of its line.
 class ViewZone({
   /// The line in front of it, 0 for the start of the text.
   required int afterLineNumber,
@@ -51,43 +57,80 @@ class ViewZone({
   /// nothing.
   final bool sendsClicksToText = false,
 }) {
-  int _afterLineNumber = afterLineNumber;
-  int? _afterColumn = afterColumn;
+  int _lineNumber = afterLineNumber;
+
+  /// The end of the line if the zone is behind all of it.
+  int _column = afterColumn ?? _kUnknownEnd;
+  bool _isBehindLine = afterColumn == null;
   PositionAffinity? _affinity = affinity;
   ViewZoneHeight _height = height;
   int _minWidth = minWidth;
   int? _givenOrdinal = ordinal;
   late int _ordinal = _computeOrdinal();
 
+  /// Behind everything that a line can have.
+  static const _kUnknownEnd = 0x3fffffff;
+
   /// Those that it belongs to, and its room there.
   ViewZones? _owner;
   WhitespaceId? _id;
 
-  /// Follows its place in the text.
-  String? _trackedRange;
-
   /// The line in front of it, as the text is now.
-  int get afterLineNumber {
-    _owner?._follow(this);
-    return _afterLineNumber;
-  }
+  int get afterLineNumber => _lineNumber;
 
   /// The place in the line, as the text is now, or null behind the whole line.
-  int? get afterColumn {
-    _owner?._follow(this);
-    return _afterColumn;
-  }
+  int? get afterColumn => _isBehindLine ? null : _column;
 
   PositionAffinity? get affinity => _affinity;
   ViewZoneHeight get height => _height;
   int get minWidth => _minWidth;
   int get ordinal => _ordinal;
 
-  int _computeOrdinal() => _givenOrdinal ?? _afterColumn ?? 10000;
+  int _computeOrdinal() => _givenOrdinal ?? afterColumn ?? 10000;
 
   /// Whether its line is folded away and the zone with it.
   bool get isHidden => _isHidden;
   bool _isHidden = false;
+
+  /// Whether the line in front of it is folded away. Its room is then behind an
+  /// earlier line and does not move along with its own.
+  bool _isLineHidden = false;
+
+  /// Follows the text through [change]. Returns whether its room has to be computed
+  /// anew. If not, it has moved along with the lines of the view.
+  bool _follow(ModelContentChange change) {
+    if (_lineNumber == 0) {
+      return false;
+    }
+    final Range(startPosition: start, endPosition: end, :isEmpty) =
+        change.range;
+    final line = _lineNumber;
+    final place = Position(line, _column);
+    final EolCount(:eolCount, :firstLineLength, :lastLineLength) = change.lines;
+    if (place.isBefore(start)) {
+      // Its own line can be wrapped elsewhere, and the next one be hidden now.
+      return start.lineNumber <= line + 1;
+    }
+    if (isEmpty && place == start) {
+      if (_isBehindLine) {
+        _column += firstLineLength;
+      }
+    } else if (place.isBefore(end)) {
+      _lineNumber = math.min(line, start.lineNumber + eolCount);
+      if (_isBehindLine) {
+        _column = _kUnknownEnd;
+      }
+    } else {
+      _lineNumber += eolCount - (end.lineNumber - start.lineNumber);
+      if (line == end.lineNumber) {
+        _column += lastLineLength - (end.column - 1);
+        if (eolCount == 0) {
+          _column += start.column - 1;
+        }
+      }
+    }
+    return line <= end.lineNumber;
+  }
 }
 
 /// Changes the zones of an editor, as long as the callback of
@@ -126,13 +169,16 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
 
   this {
     _context.addEventHandler(this);
+    registerDisposable(_context.viewModel.onDidFollowText.listen(_followText));
   }
 
   @override
   void dispose() {
     _context.removeEventHandler(this);
     for (final zone in _zones.values) {
-      _release(zone);
+      zone
+        .._owner = null
+        .._id = null;
     }
     _zones.clear();
     super.dispose();
@@ -142,8 +188,6 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
   ViewZone? operator [](WhitespaceId id) => _zones[id];
 
   double get _lineHeight => _context.configuration.options.get(.lineHeight);
-
-  ITextModel get _model => _context.viewModel.model;
 
   /// Adds, removes and changes zones together, so that all of it is one change for
   /// the view. Returns whether there was any.
@@ -165,75 +209,92 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
 
   @override
   void handleEvents(List<ViewEvent> events) {
-    if (_zones.isNotEmpty && events.any(_movesZones)) {
-      _placeAgain();
+    if (_zones.isEmpty) {
+      return;
+    }
+    if (events.any(_movesZones)) {
+      _placeAgain((_) => true);
+    } else if (events.any((event) => event is ViewLinesChangedEvent)) {
+      // A text that is only shown can part a wrapped line elsewhere.
+      _placeAgain((zone) => !zone._isBehindLine);
     }
   }
 
+  /// Changes of the text come from [_followText].
   static bool _movesZones(ViewEvent event) => switch (event) {
-    ViewFlushedEvent() ||
-    ViewLineMappingChangedEvent() ||
-    ViewLinesInsertedEvent() ||
-    ViewLinesDeletedEvent() => true,
+    ViewLineMappingChangedEvent() => true,
     ViewConfigurationChangedEvent() => event.hasChanged(.lineHeight),
     _ => false,
   };
 
-  void _placeAgain() => _context.viewModel.changeWhitespace((accessor) {
-    for (final whitespace in _context.viewLayout.whitespaces) {
-      if (_zones[whitespace.id] case final zone?) {
-        _follow(zone);
-        final room = _placeOf(zone);
-        if (room.afterLineNumber != whitespace.afterLineNumber ||
-            room.height != whitespace.height) {
-          accessor.changeOneWhitespace(
-            whitespace.id,
-            afterLineNumber: room.afterLineNumber,
-            height: room.height,
-          );
+  void _followText(ModelContentChangedEvent event) {
+    if (event.isFlush) {
+      // Nothing is left of the old text. The numbers of the lines stay.
+      for (final zone in _zones.values) {
+        if (zone._isBehindLine) {
+          zone._column = ViewZone._kUnknownEnd;
         }
       }
-    }
-  });
-
-  /// Reads where the text of [zone] is now. After a new text nothing is there to
-  /// read, and it keeps its last place.
-  void _follow(ViewZone zone) {
-    if (zone._trackedRange case final id?) {
-      if (_model.getTrackedRange(id)?.startPosition case final position?) {
-        zone._afterLineNumber = position.lineNumber;
-        if (zone._afterColumn != null) {
-          zone._afterColumn = position.column;
-        }
+      _placeAgain((_) => true);
+    } else if (!event.isEolChange) {
+      final concerned = {
+        for (final zone in _zones.values)
+          if (event.changes.fold(
+            zone._isLineHidden,
+            (isConcerned, change) => zone._follow(change) || isConcerned,
+          ))
+            zone,
+      };
+      if (concerned.isNotEmpty) {
+        _placeAgain(concerned.contains);
       }
     }
   }
 
-  /// Computes the room of [zone], and follows its place from now on.
+  void _placeAgain(bool Function(ViewZone zone) concerns) =>
+      _context.viewModel.changeWhitespace((accessor) {
+        for (final EditorWhitespace(:id, :afterLineNumber, :height)
+            in _context.viewLayout.whitespaces) {
+          if (_zones[id] case final zone? when concerns(zone)) {
+            final room = _placeOf(zone);
+            if (room.afterLineNumber != afterLineNumber ||
+                room.height != height) {
+              accessor.changeOneWhitespace(
+                id,
+                afterLineNumber: room.afterLineNumber,
+                height: room.height,
+              );
+            }
+          }
+        }
+      });
+
+  /// Computes the room of [zone]. Its place is then one that is in the text.
   _Room _placeOf(ViewZone zone) {
     final height = zone._height._toPixels(_lineHeight);
-    if (zone._afterLineNumber == 0) {
-      _track(zone, null);
-      zone._isHidden = false;
+    if (zone._lineNumber == 0) {
+      zone
+        .._isHidden = false
+        .._isLineHidden = false;
       return (afterLineNumber: 0, height: height);
     }
-    final model = _model;
-    var before = model.validatePosition(
-      Position(zone._afterLineNumber, zone._afterColumn ?? 1),
+    final model = _context.viewModel.model;
+    final before = model.validatePosition(
+      Position(zone._lineNumber, zone._column),
     );
-    final end = model.getLineMaxColumn(before.lineNumber);
-    if (zone._afterColumn == null) {
-      before = Position(before.lineNumber, end);
-    }
-    _track(zone, before);
+    zone
+      .._lineNumber = before.lineNumber
+      .._column = before.column;
     final after = model.validatePosition(
-      before.column == end
+      before.column == model.getLineMaxColumn(before.lineNumber)
           ? Position(before.lineNumber + 1, 1)
           : Position(before.lineNumber, before.column + 1),
     );
     final converter = _context.viewModel.coordinatesConverter;
-    zone._isHidden =
-        !zone.showsInHiddenArea && !converter.modelPositionIsVisible(after);
+    zone
+      .._isHidden =
+          !zone.showsInHiddenArea && !converter.modelPositionIsVisible(after)
+      .._isLineHidden = !converter.modelPositionIsVisible(before);
     return (
       afterLineNumber: converter
           .convertModelPositionToViewPosition(
@@ -244,31 +305,6 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
           .lineNumber,
       height: zone._isHidden ? 0 : height,
     );
-  }
-
-  void _track(ViewZone zone, Position? position) {
-    final id = zone._trackedRange;
-    if (position == null
-        ? id == null
-        : id != null && _model.getTrackedRange(id)?.startPosition == position) {
-      return;
-    }
-    // Only its start counts, and that stays where it is when something is typed
-    // there: a new line behind the end of a line comes below the zone.
-    zone._trackedRange = _model.setTrackedRange(
-      id,
-      position == null ? null : Range.fromPositions(position),
-      .growsOnlyWhenTypingBefore,
-    );
-  }
-
-  void _release(ViewZone zone) {
-    _follow(zone);
-    _track(zone, null);
-    zone
-      .._owner = null
-      .._id = null
-      .._isHidden = false;
   }
 }
 
@@ -314,7 +350,10 @@ class _Changes(
     _hasChanged = true;
     _accessor.removeWhitespace(zone._id!);
     _owner._zones.remove(zone._id);
-    _owner._release(zone);
+    zone
+      .._owner = null
+      .._id = null
+      .._isHidden = false;
   }
 
   @override
@@ -327,8 +366,9 @@ class _Changes(
     _assertValid();
     if (zone._owner == _owner) {
       zone
-        .._afterLineNumber = afterLineNumber
-        .._afterColumn = afterColumn
+        .._lineNumber = afterLineNumber
+        .._column = afterColumn ?? ViewZone._kUnknownEnd
+        .._isBehindLine = afterColumn == null
         .._affinity = affinity;
       _change(zone);
     }
@@ -343,7 +383,6 @@ class _Changes(
   }) {
     _assertValid();
     if (zone._owner == _owner) {
-      _owner._follow(zone);
       zone
         .._height = height ?? zone._height
         .._minWidth = minWidth ?? zone._minWidth

@@ -1,13 +1,15 @@
 import { errorHandler } from '../../upstream/src/vs/base/common/errors.js';
 import { Event } from '../../upstream/src/vs/base/common/event.js';
+import { IDisposable } from '../../upstream/src/vs/base/common/lifecycle.js';
 import { IViewZone, IViewZoneChangeAccessor } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { ViewZones } from '../../upstream/src/vs/editor/browser/viewParts/viewZones/viewZones.js';
 import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
 import { EditorOptions } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
-import { PositionAffinity, TrackedRangeStickiness } from '../../upstream/src/vs/editor/common/model.js';
+import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { IModelContentChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { ViewEventHandler } from '../../upstream/src/vs/editor/common/viewEventHandler.js';
 import * as view from '../../upstream/src/vs/editor/common/viewEvents.js';
 import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
@@ -28,7 +30,7 @@ type Change =
 	| { kind: 'update'; zone: number; size: Size };
 
 interface Step {
-	kind: 'zones' | 'edit' | 'undo' | 'hide' | 'configure' | 'value';
+	kind: 'zones' | 'edit' | 'undo' | 'hide' | 'inject' | 'configure' | 'value';
 	numbers: number[];
 	text: string;
 	settings: Record<string, unknown>;
@@ -44,10 +46,10 @@ interface Input {
 	steps: Step[];
 }
 
-/** A zone with what upstream leaves to its owner: its id, and where its text is now. */
+/** A zone with what upstream leaves to its owner: its id, and the end of its line if it is behind that. */
 interface OwnedZone extends IViewZone {
 	id: string | null;
-	tracked: string | null;
+	lineEnd: number;
 	order: number;
 }
 
@@ -76,6 +78,8 @@ class Editor extends ViewEventHandler {
 	private readonly viewModel: ViewModel;
 	private readonly viewZones: ViewZones;
 	private readonly zones: OwnedZone[] = [];
+	private injected: string[] = [];
+	private readonly textListener: IDisposable;
 
 	constructor(private readonly model: TextModel, input: Input) {
 		super();
@@ -89,9 +93,11 @@ class Editor extends ViewEventHandler {
 		correct(this.viewModel);
 		this.viewZones = new ViewZones(new ViewContext(configuration, { type: 'dark' } as unknown as IColorTheme, this.viewModel));
 		this.viewModel.addViewEventHandler(this);
+		this.textListener = model.onDidChangeContent(event => this.followText(event));
 	}
 
 	override dispose(): void {
+		this.textListener.dispose();
 		this.viewModel.removeViewEventHandler(this);
 		this.viewZones.dispose();
 		this.viewModel.dispose();
@@ -107,10 +113,8 @@ class Editor extends ViewEventHandler {
 		this.run(step);
 		const log = [...this.log];
 		this.placeAgain();
-		// In the port all zones are placed when lines come or go, and upstream has no event of its own then.
-		const result = [step.kind === 'zones' ? log : null, this.describe(step.probes)];
-		this.placeAgain();
-		return result;
+		// In the port zones are placed also when the text changes, and upstream has no event of its own then.
+		return [step.kind === 'zones' ? log : null, this.describe(step.probes)];
 	}
 
 	private run({ kind, numbers, text, settings, changes, fails }: Step): void {
@@ -141,6 +145,12 @@ class Editor extends ViewEventHandler {
 					const from = 1 + numbers[2 * i + 1] % model.getLineCount();
 					return new Range(from, 1, from + numbers[2 * i + 2] % 4, 1);
 				}).sort(Range.compareRangesUsingStarts), undefined, true);
+			case 'inject':
+				this.injected = model.deltaDecorations(this.injected, numbers.map(number => ({
+					range: Range.fromPositions(model.getPositionAt(number % (model.getValueLength() + 1))),
+					options: { description: 'injected', showIfCollapsed: true, after: { content: '123'.substring(number % 3) } },
+				})));
+				return;
 			case 'configure':
 				// Both have to hide the same lines before all are made anew.
 				viewModel.setHiddenAreas(viewModel.getHiddenAreas(), undefined, true);
@@ -152,7 +162,7 @@ class Editor extends ViewEventHandler {
 	private change(accessor: IViewZoneChangeAccessor, change: Change): void {
 		if (change.kind === 'add') {
 			const { showsInHiddenArea, sendsClicksToText } = change;
-			const zone = { domNode: element(), id: null, tracked: null, order: this.zones.length, showInHiddenAreas: showsInHiddenArea, suppressMouseDown: sendsClicksToText } as unknown as OwnedZone;
+			const zone = { domNode: element(), id: null, lineEnd: 0, order: this.zones.length, showInHiddenAreas: showsInHiddenArea, suppressMouseDown: sendsClicksToText } as unknown as OwnedZone;
 			this.zones.push(zone);
 			this.setPlace(zone, change.place);
 			this.setSize(zone, change.size);
@@ -173,23 +183,21 @@ class Editor extends ViewEventHandler {
 			accessor.removeZone('no zone');
 			return;
 		}
-		this.follow(zone);
 		switch (change.kind) {
 			case 'remove':
 				accessor.removeZone(zone.id);
 				zone.id = null;
-				zone.tracked = this.model._setTrackedRange(zone.tracked, null as unknown as Range, TrackedRangeStickiness.GrowsOnlyWhenTypingBefore);
 				return;
 			case 'move': this.setPlace(zone, change.place); break;
 			case 'update': this.setSize(zone, change.size); break;
 		}
 		accessor.layoutZone(zone.id);
-		this.track(zone);
+		this.validate(zone);
 	}
 
 	private add(accessor: IViewZoneChangeAccessor, zone: OwnedZone): void {
 		zone.id = accessor.addZone(zone);
-		this.track(zone);
+		this.validate(zone);
 	}
 
 	private setPlace(zone: OwnedZone, { line, column, affinity }: Place): void {
@@ -208,32 +216,62 @@ class Editor extends ViewEventHandler {
 	}
 
 	/** The number of a zone is its owner's to correct, which the port does by itself. */
-	private follow(zone: OwnedZone): void {
-		const position = zone.tracked && this.model._getTrackedRange(zone.tracked)?.getStartPosition();
-		if (position) {
-			zone.afterLineNumber = position.lineNumber;
-			if (zone.afterColumn !== undefined) {
-				zone.afterColumn = position.column;
+	private followText({ changes, isFlush, isEolChange }: IModelContentChangedEvent): void {
+		for (const zone of this.zones) {
+			if (zone.id === null || zone.afterLineNumber === 0 || isEolChange) {
+				continue;
 			}
+			for (const { range, text } of isFlush ? [] : changes) {
+				const { startLineNumber, startColumn, endLineNumber, endColumn } = range;
+				const lines = text.split(/\r\n|\r|\n/);
+				const line = zone.afterLineNumber;
+				const place = new Position(line, zone.afterColumn ?? zone.lineEnd);
+				let column = place.column;
+				if (place.isBefore(range.getStartPosition())) {
+					continue;
+				}
+				if (range.isEmpty() && place.equals(range.getStartPosition())) {
+					// What is typed there comes behind the zone, but is a part of the line.
+					column += zone.afterColumn === undefined ? lines[0].length : 0;
+				} else if (place.isBefore(range.getEndPosition())) {
+					// The lines keep their numbers when they are replaced.
+					zone.afterLineNumber = Math.min(line, startLineNumber + lines.length - 1);
+					column = zone.afterColumn ?? Number.MAX_SAFE_INTEGER;
+				} else {
+					zone.afterLineNumber += lines.length - 1 - (endLineNumber - startLineNumber);
+					if (line === endLineNumber) {
+						column += lines.at(-1)!.length - endColumn + (lines.length === 1 ? startColumn : 1);
+					}
+				}
+				if (zone.afterColumn === undefined) {
+					zone.lineEnd = column;
+				} else {
+					zone.afterColumn = column;
+				}
+			}
+			this.validate(zone);
 		}
 	}
 
-	private track(zone: OwnedZone): void {
+	/** Its place in the text, which it is counted from the next time. */
+	private validate(zone: OwnedZone): void {
+		if (zone.afterLineNumber === 0) {
+			return;
+		}
 		const { model } = this;
-		const { afterLineNumber, afterColumn } = zone;
-		const { lineNumber, column } = model.validatePosition(new Position(afterLineNumber, afterColumn ?? 1));
-		const place = new Position(lineNumber, afterColumn === undefined ? model.getLineMaxColumn(lineNumber) : column);
-		zone.tracked = model._setTrackedRange(zone.tracked, (afterLineNumber === 0 ? null : Range.fromPositions(place)) as Range, TrackedRangeStickiness.GrowsOnlyWhenTypingBefore);
+		const place = model.validatePosition(new Position(zone.afterLineNumber, zone.afterColumn ?? 1));
+		zone.afterLineNumber = place.lineNumber;
+		if (zone.afterColumn === undefined) {
+			zone.lineEnd = model.getLineMaxColumn(place.lineNumber);
+		} else {
+			zone.afterColumn = place.column;
+		}
 	}
 
 	private placeAgain(): void {
 		const { viewLayout } = this.viewModel;
 		const zones = this.zones.filter(({ id }) => id !== null);
-		this.viewZones.changeViewZones(accessor => zones.forEach(zone => {
-			this.follow(zone);
-			accessor.layoutZone(zone.id!);
-			this.track(zone);
-		}));
+		this.viewZones.changeViewZones(accessor => zones.forEach(({ id }) => accessor.layoutZone(id!)));
 		// It reads the least width of a zone only once.
 		const lines = viewLayout['_linesLayout'];
 		const width = lines.getWhitespaceMinWidth();

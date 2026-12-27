@@ -1,6 +1,7 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/view_parts/view_zones/view_zones.dart';
 import 'package:donaco/src/editor/common/model.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model/view_context.dart';
 import 'package:test/test.dart';
@@ -418,6 +419,50 @@ void main() {
       options: _wrapped,
     );
 
+    check(
+      'by the number when its lines are replaced',
+      '1\n2\n3\n4',
+      behind(2),
+      const Range(1, 1, 3, 1),
+      'one\ntwo\n',
+      ['one', 'two', 9, '3', '4'],
+    );
+    check(
+      'and does not leave the lines that were replaced',
+      '1\n2\n3\n4\n5',
+      behind(3),
+      const Range(1, 1, 4, 2),
+      'one\ntwo',
+      ['one', 'two', 9, '5'],
+    );
+    check(
+      'by its column also when its line has as many parts as before',
+      'abcdef\nnext',
+      behind(1, 4),
+      const Range(1, 1, 1, 1),
+      'xxx',
+      ['xxxab', 'cdef', 9, 'next'],
+      options: _wrapped,
+    );
+
+    test('by its column when a text that is only shown moves it', () {
+      _withZones('abcdef\nnext', options: _wrapped, (it) {
+        it.add(behind(1, 4));
+        expect(it.picture, ['abcde', 9, 'f', 'next']);
+        it.editor.model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 1, 1, 1),
+            options: ModelDecorationOptions(
+              description: 'test',
+              showIfCollapsed: true,
+              after: const InjectedTextOptions(content: '123'),
+            ),
+          ),
+        ]);
+        expect(it.picture, ['123ab', 'cdef', 9, 'next']);
+      });
+    });
+
     test('also while it is typed behind its end', () {
       _withZones('one\ntwo\nthree', (it) {
         final zone = it.add(behind(1));
@@ -450,6 +495,29 @@ void main() {
         expect(it.picture, ['new', '1', '2', '3', 9, '4', '5']);
         it.editor.model.setValue('1');
         expect(it.picture, ['1', 9]);
+      });
+      _withZones('a\nb', options: _wrapped, (it) {
+        it
+          ..add(behind(2))
+          ..editor.model.setValue('a\nabcdefg');
+        expect(it.picture, ['a', 'abcde', 'fg', 9], reason: 'the new end');
+      });
+    });
+
+    test('also when its line is folded away', () {
+      _withZones('one\ntwo\nthree\nfour', (it) {
+        it
+          ..add(
+            ViewZone(
+              afterLineNumber: 3,
+              height: const .pixels(9),
+              showsInHiddenArea: true,
+            ),
+          )
+          ..editor.viewModel.setHiddenAreas(const [Range(3, 1, 3, 1)]);
+        expect(it.picture, ['one', 'two', 9, 'four']);
+        it.edit(const Range(2, 2, 2, 2), '\n');
+        expect(it.picture, ['one', 't', 'wo', 9, 'four']);
       });
     });
   });

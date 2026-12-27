@@ -31,7 +31,7 @@ class ViewZonesScenario extends Scenario {
 
   static const _kinds = [
     ...['zones', 'zones', 'zones', 'zones', 'edit', 'edit', 'edit', 'edit'],
-    ...['undo', 'hide', 'hide', 'configure', 'configure', 'value'],
+    ...['undo', 'hide', 'hide', 'inject', 'configure', 'configure', 'value'],
   ];
 
   static String _text(Rng rng, int length) => [
@@ -151,6 +151,7 @@ class _Editor(
   Map<String, Object?> settings,
 ) extends ViewEventHandler {
   List<Object?> _log = [];
+  List<String> _injected = [];
   final List<ViewZone> _zones = [];
   final Set<ViewZone> _inEditor = {};
   final _configuration = ChangingConfiguration(settings, (_) {});
@@ -186,13 +187,10 @@ class _Editor(
   Object? perform(Map<String, Object?> step) {
     _log = [];
     _run(step);
-    final result = [
+    return [
       step['kind'] == 'zones' ? [..._log] : null,
       describe((step['probes']! as List<Object?>).cast()),
     ];
-    // A zone behind a whole line then begins at its new end.
-    _viewZones.changeZones((change) => _inEditor.forEach(change.update));
-    return result;
   }
 
   void _run(Map<String, Object?> step) {
@@ -237,6 +235,22 @@ class _Editor(
                 Range(from, 1, from + numbers[i + 1] % 4, 1),
           ]..sort(Range.compareRangesUsingStarts),
         );
+      case 'inject':
+        _injected = _model.deltaDecorations(_injected, [
+          for (final number in numbers)
+            ModelDeltaDecoration(
+              range: .fromPositions(
+                _model.getPositionAt(number % (_model.getValueLength() + 1)),
+              ),
+              options: ModelDecorationOptions(
+                description: 'injected',
+                showIfCollapsed: true,
+                after: InjectedTextOptions(
+                  content: '123'.substring(number % 3),
+                ),
+              ),
+            ),
+        ]);
       case 'configure':
         _viewModel.setHiddenAreas(_viewModel.hiddenAreas);
         _configuration.update(
