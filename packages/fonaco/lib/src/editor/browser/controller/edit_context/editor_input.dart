@@ -59,29 +59,108 @@ class _Focus(final ViewModel _viewModel) {
   /// The widget that has it for its text or for a widget inside.
   _EditorInputState? widgetOwner;
   bool _isTold = false;
-  bool _isWidgetTold = false;
+
+  /// Notes what [editor] has, which can have it no more only if it had it.
+  void setOwner(
+    _EditorInputState editor, {
+    required bool hasFocus,
+    required bool hasWidgetFocus,
+  }) {
+    _EditorInputState? next(_EditorInputState? now, {required bool has}) =>
+        has ? editor : (now == editor ? null : now);
+    owner = next(owner, has: hasFocus);
+    widgetOwner = next(widgetOwner, has: hasWidgetFocus);
+  }
 
   /// The text never has it without the widget, for those who hear of it.
-  void tell() {
-    if (widgetOwner != null) {
-      _tellOfWidget(hasFocus: true);
-    }
-    final hasFocus = owner != null;
-    // The widget around may have disposed of it in the same frame.
-    if (hasFocus != _isTold && !_viewModel.isDisposed) {
-      _isTold = hasFocus;
-      _viewModel.hasFocus = hasFocus;
+  void tellOfLoss() {
+    if (owner == null) {
+      _tellOfText(hasFocus: false);
     }
     if (widgetOwner == null) {
       _tellOfWidget(hasFocus: false);
     }
   }
 
+  void tellOfGain() {
+    if (widgetOwner != null) {
+      _tellOfWidget(hasFocus: true);
+    }
+    if (owner != null) {
+      _tellOfText(hasFocus: true);
+    }
+  }
+
+  void _tellOfText({required bool hasFocus}) {
+    // The widget around may have disposed of it in the same frame.
+    if (hasFocus != _isTold && !_viewModel.isDisposed) {
+      _isTold = hasFocus;
+      _viewModel.hasFocus = hasFocus;
+    }
+  }
+
   /// Nobody hears of it when the view model is disposed of, so it need not ask.
   void _tellOfWidget({required bool hasFocus}) {
-    if (hasFocus != _isWidgetTold) {
-      _isWidgetTold = hasFocus;
+    final told = _FocusWatch.told;
+    if (hasFocus ? told.add(this) : told.remove(this)) {
       _viewModel.hasWidgetFocus = hasFocus;
+    }
+  }
+}
+
+/// Watches the focus for all editors at once: Flutter calls its listeners in the
+/// order in which they came, but the editor that loses the focus has to hear of it
+/// before the one that gets it.
+abstract final class _FocusWatch {
+  static final _editors = <_EditorInputState>{};
+
+  /// Those that were told that the widget has the focus. Nothing may show them any
+  /// more.
+  static final told = <_Focus>{};
+
+  static void add(_EditorInputState editor) {
+    if (_editors.isEmpty) {
+      // The node of an editor does not hear that a widget inside is gone with the
+      // focus.
+      FocusManager.instance.addListener(_check);
+    }
+    _editors.add(editor);
+    checkLater();
+  }
+
+  static void remove(_EditorInputState editor) {
+    _editors.remove(editor);
+    if (_editors.isEmpty) {
+      FocusManager.instance.removeListener(_check);
+    }
+  }
+
+  static void leave(_EditorInputState editor, ViewModel viewModel) {
+    _Focus.of(viewModel)
+        .setOwner(editor, hasFocus: false, hasWidgetFocus: false);
+    checkLater();
+  }
+
+  /// Looks at the focus when Flutter has built all widgets. Those that hear of it
+  /// may want to change, and a widget that has the focus can have come or gone,
+  /// which Flutter tells nobody. What gets the focus of a widget that has gone is
+  /// not decided yet then.
+  static void checkLater() => scheduleMicrotask(() {
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    _check();
+  });
+
+  static void _check() {
+    final editors = _editors.toList();
+    final all = {...told, for (final editor in editors) editor.readFocus()};
+    for (final focus in all) {
+      focus.tellOfLoss();
+    }
+    for (final focus in all) {
+      focus.tellOfGain();
+    }
+    for (final editor in editors) {
+      editor.openOrClose();
     }
   }
 }
@@ -101,16 +180,14 @@ class _EditorInputState extends State<EditorInput> {
   void initState() {
     super.initState();
     _node = widget.focusNode ?? FocusNode();
-    // The node itself does not hear that a widget inside is gone with the focus.
-    FocusManager.instance.addListener(_checkFocus);
-    _checkFocusLater();
+    _FocusWatch.add(this);
   }
 
   @override
   void didUpdateWidget(EditorInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_hasWidgetFocus && oldWidget.viewModel != widget.viewModel) {
-      _leaveLater(oldWidget.viewModel);
+      _FocusWatch.leave(this, oldWidget.viewModel);
     }
     if (_hasFocus &&
         (oldWidget.viewModel != widget.viewModel ||
@@ -123,64 +200,36 @@ class _EditorInputState extends State<EditorInput> {
       _leaveNode(oldWidget);
       _node = widget.focusNode ?? FocusNode();
     }
-    _checkFocusLater();
+    _FocusWatch.checkLater();
   }
 
   @override
   void dispose() {
-    FocusManager.instance.removeListener(_checkFocus);
+    _FocusWatch.remove(this);
     _leaveNode(widget);
     _closeTextInput();
     if (_hasWidgetFocus) {
-      _leaveLater(widget.viewModel);
+      _FocusWatch.leave(this, widget.viewModel);
     }
     super.dispose();
   }
 
-  /// Looks at the focus when Flutter has built all widgets. Those that hear of it
-  /// may want to change, and a widget that has the focus can have come or gone,
-  /// which Flutter tells nobody. What gets the focus of a widget that has gone is
-  /// not decided yet then.
-  void _checkFocusLater() => scheduleMicrotask(() {
-    if (mounted) {
-      FocusManager.instance.applyFocusChangesIfNeeded();
-      _checkFocus();
-    }
-  });
-
   /// The text has the focus only while no widget inside of the editor has it.
-  void _checkFocus() {
-    final EditorInput(:viewModel) = widget;
+  _Focus readFocus() {
     _hasFocus = _node.hasPrimaryFocus;
     _hasWidgetFocus = _node.hasFocus;
-    _setFocus(
-      viewModel,
-      hasFocus: _hasFocus,
-      hasWidgetFocus: _hasWidgetFocus,
-    ).tell();
+    return _Focus.of(widget.viewModel)
+      ..setOwner(this, hasFocus: _hasFocus, hasWidgetFocus: _hasWidgetFocus);
+  }
+
+  void openOrClose() {
     if (!_hasFocus) {
       _closeTextInput();
-    } else if (_textInput == null && !viewModel.isDisposed) {
+    } else if (_textInput == null && !widget.viewModel.isDisposed) {
+      // Who heard of the focus may have disposed of the text.
       _openTextInput();
     }
   }
-
-  _Focus _setFocus(
-    ViewModel viewModel, {
-    required bool hasFocus,
-    required bool hasWidgetFocus,
-  }) {
-    _EditorInputState? owner(_EditorInputState? now, {required bool has}) =>
-        has ? this : (now == this ? null : now);
-    final focus = _Focus.of(viewModel);
-    return focus
-      ..owner = owner(focus.owner, has: hasFocus)
-      ..widgetOwner = owner(focus.widgetOwner, has: hasWidgetFocus);
-  }
-
-  void _leaveLater(ViewModel viewModel) => scheduleMicrotask(
-    _setFocus(viewModel, hasFocus: false, hasWidgetFocus: false).tell,
-  );
 
   void _openTextInput() => _textInput = SystemTextInput(
     widget.viewModel,
