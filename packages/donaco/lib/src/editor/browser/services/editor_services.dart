@@ -14,9 +14,11 @@ import '../../common/languages/modes_registry.dart';
 import '../../common/model.dart';
 import '../../common/model/text_model.dart';
 import '../../common/services/language_service.dart';
+import '../../contrib/word_operations/browser/word_operations.dart';
 import '../config/font_measurements.dart';
 import '../core_commands.dart';
 import '../editor_extensions.dart';
+import '../key_binding.dart';
 import '../widget/code_editor/code_editor.dart';
 
 /// What all editors of an application share.
@@ -42,6 +44,9 @@ class EditorServices({
   /// Runs a command of the application, by its name in VS Code. An editor asks
   /// for some that it does not have itself.
   final void Function(String id, [Object? arguments])? runApplicationCommand,
+
+  /// The keys of the commands. [findKeyBinding] says which one counts.
+  final List<KeyBinding> keyBindings = defaultKeyBindings,
 
   /// The settings for the languages, such as their brackets.
   IConfigurationService configuration = const _NoConfiguration(),
@@ -73,7 +78,15 @@ class EditorServices({
   final EditorCommandRegistry commands = EditorCommandRegistry([
     ...CoreNavigationCommands.all,
     ...CoreEditingCommands.all,
+    ...WordCommands.all,
   ]);
+
+  /// Those of VS Code.
+  static const defaultKeyBindings = [
+    ...CoreNavigationCommands.keyBindings,
+    ...CoreEditingCommands.keyBindings,
+    ...WordCommands.keyBindings,
+  ];
 
   /// Makes a text, which the caller disposes of after it was shown.
   ///

@@ -3,11 +3,9 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/interval_tree.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/rb_tree_base.dart'
     show NodeColor;
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:test/test.dart';
 
 /// Does the same as the tree in a simple way.

@@ -3,7 +3,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/trim_trailing_whitespace_command.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
-import 'package:donaco/src/editor/common/languages.dart';
 import 'package:test/test.dart';
 
 import '../../common/core/test_language_id_codec.dart';

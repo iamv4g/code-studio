@@ -15,6 +15,8 @@ import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.d
 import 'package:fonaco/src/editor/browser/controller/edit_context/system_clipboard.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 
+import '../../../../../../donaco/test/editor/test/browser/view_model/test_view_model.dart';
+import '../../../../../../donaco/test/editor/test/common/test_text_model.dart';
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
@@ -26,6 +28,20 @@ class _Command(final FutureOr<void> Function() _run)
   @override
   FutureOr<void> run(ICommandEditor editor, void arguments, String source) =>
       _run();
+}
+
+/// An editor whose view model is not let go when somebody disposes of its text, as
+/// it can happen to who does without [CodeEditor].
+class _EditorWithLostText(super.text) extends TestEditor {
+  final lost = createTextModel('lost');
+
+  @override
+  late final ViewModel viewModel = createTestViewModel(
+    lost,
+    configuration,
+    languageConfigurationService: editor.services.languageConfigurations,
+    themeService: editor.services.themes,
+  );
 }
 
 void main() {
@@ -1106,7 +1122,7 @@ void main() {
       ) async {
         final system = TestSystem(tester);
         // It is not disposed of at the end, as its view model cannot be any more.
-        final broken = TestEditor('broken');
+        final broken = _EditorWithLostText('broken');
         for (final nodes in [texts, widgets]) {
           addTearDown((nodes[broken] = FocusNode()).dispose);
         }
@@ -1122,7 +1138,7 @@ void main() {
         await tester.pump();
         final listener = editor.viewModel.onEvent.listen((event) {
           if (event case FocusChangedEvent(hasFocus: false)) {
-            broken.model.dispose();
+            broken.lost.dispose();
           }
         });
         addTearDown(listener.dispose);
@@ -1133,6 +1149,8 @@ void main() {
         await tester.pump();
         await system.type('x');
         expect(editor.model.getLineContent(1), 'xone two');
+        // The tokens of the line come a little later.
+        await tester.pump(const Duration(milliseconds: 50));
       });
 
       testWidgets('and nothing listens when all have gone', (tester) async {
@@ -1359,6 +1377,7 @@ void main() {
       expect(node.hasPrimaryFocus, isTrue);
       await system.type('x');
       expect(editor.model.getValue(), startsWith('xone two'));
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('has the commands of the present widget', (tester) async {
@@ -1369,6 +1388,7 @@ void main() {
       await system.type('x');
       expect(first.typed, isEmpty);
       expect(second.typed, ['x']);
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('of another node opens and closes the connection', (

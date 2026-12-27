@@ -1,4 +1,5 @@
 import '../../../../base/common/errors.dart';
+import '../../../common/config/editor_configuration.dart';
 import '../../../common/core/misc/eol_counter.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
@@ -8,7 +9,7 @@ import '../../../common/text_model_events.dart';
 import '../../../common/view_event_handler.dart';
 import '../../../common/view_events.dart';
 import '../../../common/view_layout/lines_layout.dart';
-import '../../../common/view_model/view_context.dart';
+import '../../../common/view_model/view_model_impl.dart';
 
 /// The column of the end of a line that is not known yet, behind everything that a
 /// line can have.
@@ -197,7 +198,10 @@ abstract interface class IViewZoneChanges {
 typedef _Room = ({int afterLineNumber, int height});
 
 /// The zones of an editor. Gives them their room and keeps it right.
-class ViewZones(final ViewContext _context) extends ViewEventHandler {
+class ViewZones(
+  final IEditorConfiguration _configuration,
+  final ViewModel _viewModel,
+) extends ViewEventHandler {
   final Map<WhitespaceId, ViewZone> _zones = {};
 
   /// How many callbacks of [changeZones] run now, and whether the text or its lines
@@ -207,19 +211,19 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
   bool _isDisposed = false;
 
   this {
-    _context.addEventHandler(this);
-    registerDisposable(_context.viewModel.onDidFollowText.listen(_followText));
+    _viewModel.addViewEventHandler(this);
+    registerDisposable(_viewModel.onDidFollowText.listen(_followText));
   }
 
   /// Also takes the rooms of its zones out of the layout, which can outlive it. That
   /// is why it has to come before the view model is disposed of.
   @override
   void dispose() {
-    _context.removeEventHandler(this);
+    _viewModel.removeViewEventHandler(this);
     _isDisposed = true;
     // Otherwise changeZones does it at the end, when the callback has added all.
     if (_callbackCount == 0) {
-      _context.viewModel.changeWhitespace(_removeAll);
+      _viewModel.changeWhitespace(_removeAll);
     }
     super.dispose();
   }
@@ -243,14 +247,14 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
   /// The zone with the room [id], as [ViewZoneTarget] has it.
   ViewZone? operator [](WhitespaceId id) => _zones[id];
 
-  double get _lineHeight => _context.configuration.options.get(.lineHeight);
+  double get _lineHeight => _configuration.options.get(.lineHeight);
 
   /// Adds, removes and changes zones together, so that all of it is one change for
   /// the view. Returns whether there was any.
   bool changeZones(void Function(IViewZoneChanges change) callback) {
     late bool hasChanged;
     _callbackCount++;
-    _context.viewModel.changeWhitespace((accessor) {
+    _viewModel.changeWhitespace((accessor) {
       final changes = _Changes(this, accessor);
       try {
         callback(changes);
@@ -285,7 +289,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
       return;
     }
     // A text that is only shown can part a wrapped line elsewhere.
-    final layout = _context.viewLayout;
+    final layout = _viewModel.viewLayout;
     _placeAgain({
       for (final event in events)
         if (event case ViewLinesChangedEvent(
@@ -374,8 +378,8 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     if (ids.isEmpty) {
       return;
     }
-    final layout = _context.viewLayout;
-    _context.viewModel.changeWhitespace((accessor) {
+    final layout = _viewModel.viewLayout;
+    _viewModel.changeWhitespace((accessor) {
       for (final id in ids) {
         final room = layout.getWhitespaceById(id);
         final zone = _zones[id];
@@ -405,7 +409,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
       zone._isHidden = false;
       return (afterLineNumber: 0, height: height);
     }
-    final model = _context.viewModel.model;
+    final model = _viewModel.model;
     final before = model.validatePosition(
       Position(zone._lineNumber, zone._column),
     );
@@ -417,7 +421,7 @@ class ViewZones(final ViewContext _context) extends ViewEventHandler {
     final after = before.column == model.getLineMaxColumn(before.lineNumber)
         ? model.validatePosition(before.delta(1))
         : before;
-    final converter = _context.viewModel.coordinatesConverter;
+    final converter = _viewModel.coordinatesConverter;
     zone
       .._isHidden =
           !zone.showsInHiddenArea && !converter.modelPositionIsVisible(after)

@@ -1,7 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/languages/auto_indent.dart';
 import 'package:donaco/src/editor/common/languages/enter_action.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/supports/indent_rules.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:test/test.dart';

@@ -1,5 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages/language.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
@@ -91,6 +90,20 @@ void main() {
     first.dispose();
     expect(services.focusedEditor, isNull);
     expect(services.activeEditor, isNull);
+  });
+
+  test('each command that has a key can be called by its name', () {
+    final editor = CodeEditor(services, text: services.createText('one'));
+    addTearDown(editor.text.dispose);
+    addTearDown(editor.dispose);
+    final ids = {
+      for (final binding in EditorServices.defaultKeyBindings)
+        binding.command.id,
+    };
+    expect(ids, contains('cursorWordEndRight'));
+    for (final id in ids) {
+      expect(editor.runCommand(id).status, isNot(CommandStatus.unknown));
+    }
   });
 
   test('nothing is agreed to when nobody can be asked', () async {

@@ -3,9 +3,6 @@ import 'package:donaco/src/editor/browser/controller/mouse_handler.dart';
 import 'package:donaco/src/editor/browser/controller/mouse_target.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
 import 'package:donaco/src/editor/browser/view/view_user_input_events.dart';
-import 'package:donaco/src/editor/browser/view_parts/view_zones/view_zones.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model/view_context.dart';
@@ -55,7 +52,10 @@ class _Mouse(final TestCodeEditor editor) {
   int searchCount = 0;
   late final MouseHandler handler;
   late final MouseTargetFinder targets;
-  late final ViewZones zones = ViewZones(_context);
+  late final ViewZones zones = ViewZones(
+    editor.configuration,
+    editor.viewModel,
+  );
   late final ViewContext _context = ViewContext(
     editor.configuration,
     TestColorTheme(),

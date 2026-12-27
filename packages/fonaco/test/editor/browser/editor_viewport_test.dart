@@ -4,9 +4,6 @@ library;
 import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
-import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';

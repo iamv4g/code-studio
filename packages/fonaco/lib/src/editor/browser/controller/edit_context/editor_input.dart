@@ -361,7 +361,9 @@ class _EditorInputState extends State<EditorInput> {
       );
 
   Future<void> _useClipboard(ClipboardAction action) async {
-    final EditorInput(:viewModel, :commands) = widget;
+    // The editor can have another text for which Flutter has not built it yet.
+    final EditorInput(:editor, :commands) = widget;
+    final viewModel = editor.viewModel as ViewModel;
     final clipboard = widget.clipboard ?? systemClipboard;
     switch (action) {
       case .copy || .cut:
@@ -378,7 +380,9 @@ class _EditorInputState extends State<EditorInput> {
         await written;
       case .paste:
         final content = await clipboard.read();
-        if (mounted && widget.viewModel == viewModel && !viewModel.isDisposed) {
+        if (mounted &&
+            widget.editor.viewModel == viewModel &&
+            !viewModel.isDisposed) {
           pasteContent(content, viewModel, widget.commands);
         }
     }

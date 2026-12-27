@@ -1,0 +1,224 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../../../platform/colors.dart';
+import '../../controller/edit_context/editor_input.dart';
+import '../../editor_viewport.dart';
+import '../../view.dart';
+import '../../view_parts/decorations/decoration_style.dart';
+import '../../view_parts/view_lines/line_text.dart';
+
+/// Shows an [editor], and gives it the keyboard and the mouse.
+///
+/// It takes all the room that it gets. The application keeps the editor and
+/// disposes of it, after this widget is gone.
+///
+/// An editor has one size and one scroll position, so only one widget can show it.
+/// If there are several, it is the newest. The others have only the background,
+/// until it goes.
+class const CodeEditorView({
+  required final CodeEditor editor,
+
+  /// The look of the classes of decorations, in the text and in the numbers of the
+  /// lines. It is asked when a line is drawn anew and by a change of the theme, but
+  /// not because it is another function.
+  final PartStyle? Function(String className)? styleOfDecoration,
+
+  /// The look of the boxes of decorations, by their class, asked at the same times.
+  final DecorationStyle? Function(String className)? boxStyleOfDecoration,
+
+  /// Where it copies to and pastes from, or null for that of the system.
+  final IEditorClipboard? clipboard,
+
+  /// Gets each key of the text before the editor, which only sees those that it
+  /// ignores.
+  final FocusOnKeyEventCallback? onKeyEvent,
+
+  /// Its own [FocusNode.onKeyEvent] is not called; [onKeyEvent] is for that.
+  final FocusNode? focusNode,
+  final bool autofocus = false,
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<CodeEditorView> createState() => _CodeEditorViewState();
+}
+
+class _CodeEditorViewState extends State<CodeEditorView> {
+  /// The widgets of each editor. The last one shows it.
+  static final _all = Expando<List<_CodeEditorViewState>>();
+
+  final _listeners = DisposableStore();
+
+  /// Null while no text is open or a newer widget shows the editor. Then only the
+  /// background is shown.
+  EditorView? _view;
+
+  /// Those that the widgets below may still have, until the next build is done.
+  final _leftViews = <EditorView>[];
+
+  CodeEditor get _editor => widget.editor;
+
+  @override
+  void initState() {
+    super.initState();
+    _attach();
+  }
+
+  @override
+  void didUpdateWidget(CodeEditorView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.editor != _editor) {
+      _listeners.clear();
+      _leaveView();
+      _leaveEditor(oldWidget.editor);
+      _attach();
+    }
+  }
+
+  @override
+  void dispose() {
+    _listeners.dispose();
+    _view?.dispose();
+    for (final view in _leftViews) {
+      view.dispose();
+    }
+    _leaveEditor(_editor);
+    super.dispose();
+  }
+
+  /// Whether no newer widget has the editor.
+  bool get _showsEditor => _all[_editor]?.lastOrNull == this;
+
+  void _leaveEditor(CodeEditor editor) {
+    final all = _all[editor]!;
+    final wasLast = all.last == this;
+    all.remove(this);
+    if (wasLast) {
+      all.lastOrNull?._updateLater();
+    }
+  }
+
+  /// Makes or leaves the view after this frame: Flutter is building it, and lets no
+  /// widget ask for another one.
+  void _updateLater() => SchedulerBinding.instance
+    ..addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          if (_showsEditor) {
+            _view ??= _createView();
+          }
+        });
+      }
+    })
+    ..ensureVisualUpdate();
+
+  void _attach() {
+    final all = _all[_editor] ??= [];
+    if (all.lastOrNull case final previous?) {
+      previous
+        .._leaveView()
+        .._updateLater();
+    }
+    all.add(this);
+    _view = _createView();
+    _listeners
+      ..add(
+        _editor.onDidChangeText.listen((_) {
+          _leaveView();
+          if (SchedulerBinding.instance.schedulerPhase ==
+              .persistentCallbacks) {
+            _updateLater();
+          } else {
+            setState(() => _view = _createView());
+          }
+        }),
+      )
+      ..add(
+        _editor.services.themes.onDidColorThemeChange.listen((_) {
+          if (_view == null) {
+            setState(() {}); // The view hears of it itself.
+          }
+        }),
+      );
+  }
+
+  EditorView? _createView() => !_editor.hasOpenText || !_showsEditor
+      ? null
+      : EditorView(
+          _editor.configuration,
+          _editor.services.themes.colorTheme,
+          _editor.viewModel,
+          zones: _editor.zones,
+          editor: _editor,
+          // The widget can get others.
+          styleOfDecoration: (className) =>
+              widget.styleOfDecoration?.call(className),
+          boxStyleOfDecoration: (className) =>
+              widget.boxStyleOfDecoration?.call(className),
+        );
+
+  /// The widgets have the view until they are built again.
+  void _leaveView() {
+    if (_view case final view?) {
+      _view = null;
+      _leftViews.add(view..leave());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_leftViews.isNotEmpty) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        for (final view in _leftViews) {
+          view.dispose();
+        }
+        _leftViews.clear();
+      });
+    }
+    final view = _view;
+    return EditorInput(
+      editor: _editor,
+      viewModel: _editor.viewModel,
+      commands: _editor,
+      view: view,
+      keyBindings: _editor.services.keyBindings,
+      clipboard: widget.clipboard,
+      onKeyEvent: widget.onKeyEvent,
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      child: _Gate(
+        isOpen: () => view == _view,
+        child: view == null
+            ? ColoredBox(
+                color: _editor.services.themes.colorTheme
+                    .getColor(kEditorBackground)!
+                    .toUi(),
+                child: const SizedBox.expand(),
+              )
+            : EditorViewport(view: view, configuration: _editor.configuration),
+      ),
+    );
+  }
+}
+
+/// Lets the mouse through to [child] while it [isOpen]. In between, when the
+/// editor has another text and Flutter has not built it yet, it goes to nobody.
+class const _Gate({required final bool Function() isOpen, required super.child})
+    extends SingleChildRenderObjectWidget {
+  @override
+  _RenderGate createRenderObject(BuildContext context) => _RenderGate(isOpen);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGate renderObject) =>
+      renderObject.isOpen = isOpen;
+}
+
+class _RenderGate(var bool Function() isOpen) extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => isOpen()
+      ? super.hitTest(result, position: position)
+      : size.contains(position);
+}

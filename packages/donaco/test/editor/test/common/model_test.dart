@@ -3,7 +3,6 @@ import 'package:donaco/src/editor/common/languages/supports/language_brackets_co
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/ast.dart';
 import 'package:donaco/src/editor/common/model/decoration_provider.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model/text_model_part.dart';
 import 'package:donaco/src/editor/common/text_model_bracket_pairs.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';

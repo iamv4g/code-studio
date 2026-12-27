@@ -1,7 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/browser/view_parts/view_zones/view_zones.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
@@ -160,7 +157,7 @@ class _Editor(
     _configuration,
     _configurations,
   );
-  late final _viewZones = ViewZones(_context);
+  late final _viewZones = ViewZones(_configuration, _viewModel);
 
   ViewModel get _viewModel => _context.viewModel;
 

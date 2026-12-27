@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/base/common/strings.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_base.dart';
 import 'package:test/test.dart';
 

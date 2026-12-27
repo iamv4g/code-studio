@@ -257,6 +257,13 @@ class SystemTextInput(
   @override
   void updateEditingValueWithDeltas(List<TextEditingDelta> deltas) {
     final wasComposing = isComposing;
+    if (_viewModel.isDisposed &&
+        (wasComposing || deltas.any((it) => !it.composing.isCollapsed))) {
+      // The editor has another text already, and the next frame ends this
+      // connection. What was composed was for the old one, and what begins now
+      // would have no end.
+      return;
+    }
     final connection = _connection;
     for (final delta in deltas) {
       // A command can take the focus away, and the end of a composition makes a

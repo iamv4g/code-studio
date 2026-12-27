@@ -1,8 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/languages/modes_registry.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_layout/view_lines_viewport_data.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 import 'package:test/test.dart';

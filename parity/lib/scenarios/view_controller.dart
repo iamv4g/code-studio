@@ -1,19 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/null_tokenize.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model/view_context.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
-import 'package:donaco/src/editor/common/view_model_event_dispatcher.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';

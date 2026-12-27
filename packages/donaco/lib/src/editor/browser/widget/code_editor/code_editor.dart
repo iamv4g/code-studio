@@ -20,6 +20,7 @@ import '../../config/editor_configuration.dart';
 import '../../editor_extensions.dart';
 import '../../services/editor_services.dart';
 import '../../view/view_controller.dart';
+import '../../view_parts/view_zones/view_zones.dart';
 
 const _kNls = Nls('vs/editor/browser/widget/codeEditor/codeEditorWidget');
 
@@ -46,6 +47,7 @@ class const EditorViewState({
 class _Shown(
   final ITextModel text,
   final ViewModel viewModel,
+  final ViewZones zones,
   final IAttachedView _attachedView, {
 
   /// Whether the text belongs to the editor, because none is open.
@@ -56,6 +58,7 @@ class _Shown(
   void detach() {
     listeners.dispose();
     text.onBeforeDetached(_attachedView);
+    zones.dispose();
     viewModel.dispose();
   }
 }
@@ -449,6 +452,7 @@ class CodeEditor(
     final shown = _Shown(
       text,
       viewModel,
+      ViewZones(configuration, viewModel),
       attachedView,
       isPlaceholder: openText == null,
     );
@@ -475,6 +479,10 @@ class CodeEditor(
   /// text has another one.
   @override
   ViewModel get viewModel => _shown.viewModel;
+
+  /// The room between the lines for something else. Another text has none at first,
+  /// and other [ViewZones].
+  ViewZones get zones => _shown.zones;
 
   // endregion
 

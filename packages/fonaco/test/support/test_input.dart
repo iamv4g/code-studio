@@ -1,6 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/contrib/word_operations/browser/word_operations.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/services.dart';

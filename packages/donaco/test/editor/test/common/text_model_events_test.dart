@@ -1,8 +1,5 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/mirror_text_model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
-import 'package:donaco/src/editor/common/text_model_edit_source.dart';
 import 'package:donaco/src/editor/common/text_model_events.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:test/test.dart';

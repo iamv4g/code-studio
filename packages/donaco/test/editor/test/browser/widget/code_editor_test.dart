@@ -3,14 +3,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
-import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/languages/language.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:test/test.dart';
@@ -607,6 +600,41 @@ void main() {
       expect(log.last, 'cursor');
       editor.viewModel.hasFocus = false;
       expect(log.last, false);
+    });
+
+    test('its zones follow the text without a view, and end with it', () {
+      final editor = create('one\ntwo\nthree');
+      final zones = editor.zones;
+      final zone = ViewZone(afterLineNumber: 2);
+      zones.changeZones((change) => change.add(zone));
+      int height() => editor.viewModel.viewLayout.scrollHeight;
+      final before = height();
+      editor.text.applyEdits([
+        const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'zero\n'),
+      ]);
+      expect(zone.afterLineNumber, 3);
+      expect(height(), greaterThan(before));
+
+      editor.setText(createText('one\ntwo\nthree\nfour'));
+      expect(editor.zones, isNot(same(zones)));
+      expect(editor.viewModel.viewLayout.whitespaces, isEmpty);
+      // It belongs to no editor any more, and can go into another one.
+      editor.zones.changeZones((change) => change.add(zone));
+      expect(editor.viewModel.viewLayout.whitespaces, hasLength(1));
+    });
+
+    test('who changes the zones can let go of the text', () {
+      final editor = create('one\ntwo');
+      final zone = ViewZone(afterLineNumber: 1);
+      editor.zones.changeZones((change) {
+        change.add(zone);
+        editor.text.dispose();
+      });
+      expect(editor.hasOpenText, isFalse);
+      expect(editor.viewModel.viewLayout.whitespaces, isEmpty);
+      editor.setText(createText('three'));
+      editor.zones.changeZones((change) => change.add(zone));
+      expect(editor.viewModel.viewLayout.whitespaces, hasLength(1));
     });
 
     test('its decorations leave the text with it', () {

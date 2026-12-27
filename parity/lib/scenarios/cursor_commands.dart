@@ -2,18 +2,12 @@ import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
-import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_collection.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_context.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_move_commands.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
-import 'package:donaco/src/editor/common/cursor_events.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
-import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model.dart';
 
 import '../cursor_setup.dart';

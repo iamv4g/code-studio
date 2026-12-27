@@ -1,7 +1,6 @@
 // Upstream: src/vs/editor/test/browser/controller/cursorMoveCommand.test.ts
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
-import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:test/test.dart';
 
 import '../test_code_editor.dart';

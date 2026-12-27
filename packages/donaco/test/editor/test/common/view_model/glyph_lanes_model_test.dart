@@ -1,6 +1,5 @@
 // Upstream: src/vs/editor/test/common/viewModel/glyphLanesModel.test.ts
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/view_model/glyph_lanes_model.dart';
 import 'package:test/test.dart';
 

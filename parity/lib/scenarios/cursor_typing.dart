@@ -3,10 +3,7 @@ import 'package:donaco/src/editor/common/cursor/command_executor.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_type_edit_operations.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_type_operations.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
-import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 
 import '../cursor_setup.dart';

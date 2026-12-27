@@ -107,6 +107,9 @@ class EditorView(
   IColorTheme theme,
   ViewModel viewModel, {
 
+  /// The room between the lines for something else. It belongs to the editor.
+  required final ViewZones zones,
+
   /// Carries out what the mouse does. Without it nothing can be selected.
   ICommandEditor? editor,
 
@@ -141,9 +144,6 @@ class EditorView(
 
   /// Selects with the mouse.
   late final MouseHandler? mouse;
-
-  /// The room between the lines for something else.
-  late final ViewZones zones;
 
   // The parts of each layer from the back to the front. The indent guides come
   // between the selections and the decorations, the signs for white space and for
@@ -387,6 +387,19 @@ class EditorView(
   bool _isRendering = false;
   late final _RenderRequest _renderRequest = _RenderRequest(this);
 
+  /// Whether another one shows the editor now. A widget that still has this one
+  /// paints it as it was, until it is built again.
+  bool get isLeft => _isLeft;
+  bool _isLeft = false;
+
+  /// For another one that shows the editor. What is left is to dispose of it.
+  void leave() {
+    _isLeft = true;
+    onNeedsRender = null;
+    box = null;
+    isShown = false;
+  }
+
   /// Whether it is on the screen. Otherwise nothing moves by itself in it, apart
   /// from a smooth scroll that has begun, which goes to its end.
   bool get isShown => _isShown;
@@ -444,7 +457,6 @@ class EditorView(
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
       now: _now,
     );
-    zones = ViewZones(_context);
     mouse = editor == null
         ? null
         : MouseHandler(
@@ -467,7 +479,6 @@ class EditorView(
     wheel.dispose();
     zoom.dispose();
     mouse?.dispose();
-    zones.dispose();
     _mouseStyle.dispose();
     _context
       ..removeEventHandler(this)

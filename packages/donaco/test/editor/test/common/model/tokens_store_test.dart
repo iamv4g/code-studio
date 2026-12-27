@@ -3,16 +3,12 @@ import 'dart:async';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
-import 'package:donaco/src/editor/common/languages/language.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
-import 'package:donaco/src/editor/common/languages/modes_registry.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/tokens/common.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_tokens_store.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/sparse_multiline_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/sparse_tokens_store.dart';
-import 'package:donaco/src/platform/configuration/common/configuration.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';

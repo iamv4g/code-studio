@@ -421,6 +421,9 @@ class _RenderEditorLayout(
   bool get _isOwner => _view.onNeedsRender == markNeedsLayout;
 
   void _show(EditorView view) {
+    if (view.isLeft) {
+      return;
+    }
     if (view.onNeedsRender != null) {
       // The mouse is where it was before.
       view.isShown = false;
@@ -452,6 +455,11 @@ class _RenderEditorLayout(
   void performLayout() {
     final EditorEnvironment(:accessibilitySupport, :emptySelectionClipboard) =
         _configuration.environment;
+    if (!_isOwner) {
+      // Two that set the size of one editor would lay out each other for ever.
+      child?.layout(BoxConstraints.tight(size));
+      return;
+    }
     // The view hears of the new size, and is prepared for it at once: with the
     // next picture it would show the old one for a moment.
     _view.onNeedsRender = null;

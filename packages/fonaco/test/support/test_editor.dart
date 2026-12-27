@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -14,8 +13,6 @@ import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_styl
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_lines.dart';
 
-import '../../../donaco/test/editor/test/browser/view_model/test_view_model.dart';
-import '../../../donaco/test/editor/test/common/modes/test_language_configuration_service.dart';
 import '../../../donaco/test/editor/test/common/test_text_model.dart';
 import '../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
 import 'test_font.dart';
@@ -42,12 +39,15 @@ class TestEditor(
   final FontMeasurements _fonts = readWidths == null
       ? SystemFontMeasurements()
       : FontMeasurements(readWidths);
-  final _languages = TestLanguageConfigurationService();
   final _themes = TestThemeService(DefaultColorTheme(colorRegistry, type));
   final List<void Function()> _frames = [];
-  late final EditorConfiguration configuration;
+  late final EditorServices _services;
+
+  /// What an application gets.
+  late final CodeEditor editor;
+  EditorConfiguration get configuration => editor.configuration;
   @override
-  late final ViewModel viewModel;
+  ViewModel get viewModel => editor.viewModel;
   late final ViewContext context;
   late final ViewLines lines;
   late final EditorView view;
@@ -56,27 +56,30 @@ class TestEditor(
   int now = 0;
 
   this {
-    configuration = EditorConfiguration(
-      EditorOptions(
+    IDisposable scheduleAtNextFrame(void Function() callback) {
+      _frames.add(callback);
+      return toDisposable(() => _frames.remove(callback));
+    }
+
+    _services = EditorServices(
+      fontMeasurements: _fonts,
+      themes: _themes,
+      scheduleAtNextAnimationFrame: scheduleAtNextFrame,
+    );
+    editor = CodeEditor(
+      _services,
+      options: EditorOptions(
         fontFamily: kTestFontFamily,
         fontSize: 20,
         lineHeight: 24,
       ).updatedWith(options ?? EditorOptions()),
-      fontMeasurements: _fonts,
-      environment: EditorEnvironment(
-        width: width,
-        height: height,
-        pixelRatio: pixelRatio,
-      ),
-      // As the widget does it when it gets a text
-    )..modelLineCount = model.lineCount;
-    viewModel = createTestViewModel(
-      model,
-      configuration,
-      languageConfigurationService: _languages,
-      themeService: _themes,
-      frames: _frames,
     );
+    configuration.environment = EditorEnvironment(
+      width: width,
+      height: height,
+      pixelRatio: pixelRatio,
+    );
+    editor.setText(model);
     context = ViewContext(configuration, _themes.colorTheme, viewModel);
     if (hasOnlyLines) {
       lines = ViewLines(context, styleOfDecoration: styleOfDecoration);
@@ -85,13 +88,11 @@ class TestEditor(
         configuration,
         _themes.colorTheme,
         viewModel,
-        editor: hasEditor ? this : null,
+        zones: editor.zones,
+        editor: hasEditor ? editor : null,
         styleOfDecoration: styleOfDecoration,
         boxStyleOfDecoration: boxStyleOfDecoration,
-        scheduleAtNextAnimationFrame: (callback) {
-          _frames.add(callback);
-          return toDisposable(() => _frames.remove(callback));
-        },
+        scheduleAtNextAnimationFrame: scheduleAtNextFrame,
         now: () => now,
       );
       if (isShown) {
@@ -102,11 +103,11 @@ class TestEditor(
   }
 
   @override
-  void pushUndoStop() => model.pushStackElement();
+  void pushUndoStop() => editor.pushUndoStop();
 
   @override
   void executeCommands(String source, List<ICommand?> commands) =>
-      viewModel.executeCommands(commands, source);
+      editor.executeCommands(source, commands);
 
   @override
   void announce(String message) {}
@@ -217,10 +218,9 @@ class TestEditor(
     } else if (hasView) {
       view.dispose();
     }
-    viewModel.dispose();
+    editor.dispose();
     model.dispose();
-    configuration.dispose();
-    _languages.dispose();
+    _services.dispose();
     _themes.dispose();
     _fonts.dispose();
   }

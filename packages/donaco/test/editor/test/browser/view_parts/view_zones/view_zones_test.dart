@@ -1,13 +1,8 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/browser/view_parts/view_zones/view_zones.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
-import 'package:donaco/src/editor/common/view_model/view_context.dart';
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
-import '../../../../../platform/theme/test/common/test_theme_service.dart';
 import '../../test_code_editor.dart';
 
 /// Counts how often the options are read, once for each zone that is placed.
@@ -28,9 +23,7 @@ class _CountingConfiguration(final IEditorConfiguration _configuration)
 /// An editor with zones between its lines.
 class _Zones(final TestCodeEditor editor) {
   late final _configuration = _CountingConfiguration(editor.configuration);
-  late final ViewZones zones = ViewZones(
-    ViewContext(_configuration, TestColorTheme(), editor.viewModel),
-  );
+  late final ViewZones zones = ViewZones(_configuration, editor.viewModel);
 
   /// The lines of the view with the heights of the zones between them.
   List<Object> get picture {

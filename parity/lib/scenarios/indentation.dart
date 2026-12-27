@@ -9,10 +9,8 @@ import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/languages/auto_indent.dart';
 import 'package:donaco/src/editor/common/languages/enter_action.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
 import 'package:donaco/src/editor/common/languages/supports/indentation_line_processor.dart';
-import 'package:donaco/src/editor/common/model.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';

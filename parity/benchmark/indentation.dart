@@ -3,7 +3,6 @@ import 'package:code_studio_parity/scenarios/indentation.dart';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/shift_command.dart';
 import 'package:donaco/src/editor/common/commands/trim_trailing_whitespace_command.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
 import 'package:donaco/src/editor/common/languages/auto_indent.dart';
 import 'package:donaco/src/editor/common/languages/enter_action.dart';
 

@@ -1,6 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/text_model_edit_source.dart';
 import 'package:test/test.dart';
 
 // No upstream test covers this file.

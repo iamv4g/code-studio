@@ -1,9 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:test/test.dart';
 
 import 'test_code_editor.dart';

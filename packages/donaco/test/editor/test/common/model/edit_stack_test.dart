@@ -3,9 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/edit_stack.dart';
-import 'package:donaco/src/editor/common/text_model_edit_source.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';

@@ -21,7 +21,11 @@ export 'src/editor/browser/config/char_width_reader.dart';
 export 'src/editor/browser/config/editor_configuration.dart';
 export 'src/editor/browser/config/font_measurements.dart';
 export 'src/editor/browser/config/tab_focus.dart';
+export 'src/editor/browser/editor_extensions.dart';
+export 'src/editor/browser/key_binding.dart'
+    show KeyBinding, KeyBindingWeight, KeyCode, KeyPress;
 export 'src/editor/browser/services/editor_services.dart';
+export 'src/editor/browser/view_parts/view_zones/view_zones.dart';
 export 'src/editor/browser/widget/code_editor/code_editor.dart';
 export 'src/editor/common/config/editor_configuration.dart';
 export 'src/editor/common/config/editor_layout_info.dart';
@@ -54,10 +58,54 @@ export 'src/editor/common/core/text/text_length.dart';
 export 'src/editor/common/core/text_change.dart';
 export 'src/editor/common/core/word_character_classifier.dart';
 export 'src/editor/common/core/word_helper.dart';
+export 'src/editor/common/cursor_events.dart' show CursorChangeReason;
 export 'src/editor/common/diff/lines_diff_computer.dart';
 export 'src/editor/common/diff/range_mapping.dart';
+export 'src/editor/common/editor_common.dart';
+export 'src/editor/common/languages.dart'
+    show
+        EncodedTokenizationResult,
+        IState,
+        ITokenizationSupport,
+        Token,
+        TokenizationResult,
+        tokenizationRegistry;
+export 'src/editor/common/languages/language.dart';
+export 'src/editor/common/languages/language_configuration.dart';
+export 'src/editor/common/languages/language_configuration_registry.dart'
+    show ILanguageConfigurationService;
+export 'src/editor/common/languages/modes_registry.dart'
+    show kPlaintextLanguageId;
+export 'src/editor/common/model.dart'
+    hide
+        IAttachedView,
+        ITextBuffer,
+        ITextBufferBuilder,
+        ITextBufferFactory,
+        IReadonlyTextBuffer,
+        InternalModelContentChange,
+        shouldSynchronizeModel,
+        kFirstLineDetectionLengthLimit;
+export 'src/editor/common/model/text_model.dart' show ModelDecorationOptions;
+export 'src/editor/common/text_model_edit_source.dart';
+export 'src/editor/common/text_model_events.dart'
+    show
+        ModelContentChangedEvent,
+        ModelDecorationsChangedEvent,
+        ModelFontChangedEvent,
+        ModelLanguageChangedEvent,
+        ModelLanguageConfigurationChangedEvent,
+        ModelLineHeightChangedEvent,
+        ModelOptionsChangedEvent,
+        ModelTokensChangedEvent;
+export 'src/editor/common/view_events.dart' show VerticalRevealType;
+export 'src/editor/common/view_layout/lines_layout.dart' show WhitespaceId;
+export 'src/editor/common/view_model/view_model_impl.dart' show ViewState;
+export 'src/editor/common/view_model_event_dispatcher.dart'
+    show ContentSizeChangedEvent, CursorStateChangedEvent, ScrollChangedEvent;
 export 'src/nls.dart' show MessageLookup, messageLookup;
 export 'src/platform/accessibility/common/accessibility.dart';
+export 'src/platform/configuration/common/configuration.dart';
 export 'src/platform/dialogs/common/dialogs.dart';
 export 'src/platform/notification/common/notification.dart';
 export 'src/platform/notification/common/notification_message.dart';

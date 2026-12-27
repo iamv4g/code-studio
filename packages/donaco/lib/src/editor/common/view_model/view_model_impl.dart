@@ -1192,6 +1192,9 @@ class ViewModel({
     required bool emptySelectionClipboard,
     required bool forceCrlf,
   }) {
+    if (_isPlaceholder) {
+      return const []; // Not the break of its empty line.
+    }
     final eol = forceCrlf ? '\r\n' : model.eol;
     ({Range range, String text}) copy(Range range, {bool isLine = false}) => (
       range: range,

@@ -1,11 +1,8 @@
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages/language.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
 import 'package:donaco/src/editor/common/languages/modes_registry.dart';
-import 'package:donaco/src/platform/configuration/common/configuration.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';

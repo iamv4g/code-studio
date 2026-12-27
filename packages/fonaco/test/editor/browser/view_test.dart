@@ -5,8 +5,6 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
@@ -262,27 +260,18 @@ void main() {
       expect(top, const Position(51, 1));
     });
 
-    test('leaves no room of its zones for the next view', () {
+    test('leaves the zones of the editor where they are', () {
       create('one\ntwo');
-      final height = editor.layout.scrollHeight;
       editor.view.zones.changeZones(
         (change) => change.add(ViewZone(afterLineNumber: 1)),
       );
-      expect(editor.layout.scrollHeight, height + 24);
+      final whitespaces = editor.layout.whitespaces;
+      expect(whitespaces, hasLength(1));
       editor.view
         ..render()
         ..dispose();
       isDisposed = true;
-      expect(editor.isWaitingForFrame, isFalse);
-      expect(editor.layout.scrollHeight, height);
-      final next = EditorView(
-        editor.configuration,
-        editor.context.theme.value,
-        editor.viewModel,
-      )..isShown = true;
-      addTearDown(next.dispose);
-      next.render();
-      expect(editor.layout.whitespaces, isEmpty);
+      expect(editor.layout.whitespaces, whitespaces);
     });
 
     test('hears of nothing and asks for nothing after its end', () {
