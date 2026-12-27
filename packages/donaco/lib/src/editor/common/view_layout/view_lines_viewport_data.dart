@@ -35,6 +35,10 @@ class ViewportData({
   ViewLineRenderingData getViewLineRenderingData(int lineNumber) =>
       _viewModel.getViewportViewLineRenderingData(visibleRange, lineNumber);
 
+  /// What goes into the look of a line beside its text, which it does not read.
+  ViewLineConditions getViewLineConditions(int lineNumber) =>
+      _viewModel.getViewportLineConditions(visibleRange, lineNumber);
+
   bool getViewLineContinuesWithWrappedLine(int lineNumber) =>
       _viewModel.getViewLineContinuesWithWrappedLine(lineNumber);
 
