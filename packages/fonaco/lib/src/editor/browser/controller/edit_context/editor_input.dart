@@ -174,9 +174,6 @@ class _EditorInputState extends State<EditorInput> {
   late FocusNode _node;
   bool _hasFocus = false;
 
-  /// Whether the text or a widget inside of the editor has the focus.
-  bool _hasWidgetFocus = false;
-
   /// While the editor has the focus.
   SystemTextInput? _textInput;
 
@@ -190,7 +187,7 @@ class _EditorInputState extends State<EditorInput> {
   @override
   void didUpdateWidget(EditorInput oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_hasWidgetFocus && oldWidget.viewModel != widget.viewModel) {
+    if (oldWidget.viewModel != widget.viewModel) {
       _FocusWatch.leave(this, oldWidget.viewModel);
     }
     if (_hasFocus &&
@@ -212,18 +209,15 @@ class _EditorInputState extends State<EditorInput> {
     _FocusWatch.remove(this);
     _leaveNode(widget);
     _closeTextInput();
-    if (_hasWidgetFocus) {
-      _FocusWatch.leave(this, widget.viewModel);
-    }
+    _FocusWatch.leave(this, widget.viewModel);
     super.dispose();
   }
 
   /// The text has the focus only while no widget inside of the editor has it.
   _Focus readFocus() {
     _hasFocus = _node.hasPrimaryFocus;
-    _hasWidgetFocus = _node.hasFocus;
     return _Focus.of(widget.viewModel)
-      ..setOwner(this, hasFocus: _hasFocus, hasWidgetFocus: _hasWidgetFocus);
+      ..setOwner(this, hasFocus: _hasFocus, hasWidgetFocus: _node.hasFocus);
   }
 
   void closeWithoutFocus() {
