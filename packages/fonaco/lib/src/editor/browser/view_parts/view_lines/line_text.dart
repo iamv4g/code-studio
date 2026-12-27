@@ -91,6 +91,10 @@ class const PartStyle({
 /// From where to where something reaches in a line, in pixels.
 typedef HorizontalExtent = ({double left, double width});
 
+/// What is known of the widths of texts in one font. When the font changes, or the
+/// engine gets another one for it, this begins anew.
+class FontWidths();
+
 /// Makes lines ready to be drawn in one font and with one set of colors.
 ///
 /// This file alone knows how a line is drawn.
@@ -105,7 +109,11 @@ class LineTypesetter({
 
   /// Whether all digits are as wide, also in a font that can have others.
   final bool hasTabularDigits = false,
+
+  /// The same object for all with the same font.
+  FontWidths? widths,
 }) {
+  final FontWidths widths = widths ?? FontWidths();
   final Map<String, PartStyle> _styles = {};
   final Map<({PartStyle style, bool isMark}), TextStyle> _textStyles = {};
 
@@ -307,6 +315,30 @@ class LineText._(
   /// side.
   double get _start => _direction == .rtl ? _overflow?.width ?? 0 : 0;
 
+  /// Takes over the widths of the pieces that are in [old] too, before and behind
+  /// what has changed. They need no layout then.
+  void reuseWidths(LineText old) {
+    final pieces = _all.pieces;
+    if (_isGrid ||
+        pieces.length < 2 ||
+        _typesetter.widths != old._typesetter.widths) {
+      return;
+    }
+    final others = old._all.pieces;
+    final count = math.min(pieces.length, others.length);
+    var start = 0;
+    while (start < count && pieces[start].reuseWidth(others[start])) {
+      start++;
+    }
+    for (
+      var i = 1;
+      i <= count - start &&
+          pieces[pieces.length - i].reuseWidth(others[others.length - i]);
+      i++
+    ) {}
+    _place(0);
+  }
+
   /// The texts of the pieces, each divided where the look changes. Room without
   /// a text is `\uFFFC`, as in the engine, or empty if it has no width.
   @visibleForTesting
@@ -320,6 +352,13 @@ class LineText._(
             _Gap() => '\uFFFC',
           },
       ],
+  ];
+
+  /// Of which pieces the width is known.
+  @visibleForTesting
+  List<int> get measured => [
+    for (final (i, piece) in _all.pieces.indexed)
+      if (piece._width != null) i,
   ];
 
   /// Which pieces are laid out now.
@@ -367,10 +406,16 @@ class LineText._(
       _input.spaceWidth * _mapping.getHorizontalOffset(column);
 
   /// Finds the place of the pieces up to [index], for which those before them
-  /// have to be measured.
+  /// have to be measured, and of those behind that need no measuring.
   void _place(int index) {
     final pieces = _all.pieces;
-    for (; _placedCount <= index; _placedCount++) {
+    for (
+      ;
+      _placedCount <= index ||
+          _placedCount < pieces.length &&
+              pieces[_placedCount - 1]._width != null;
+      _placedCount++
+    ) {
       final piece = pieces[_placedCount];
       final previous = pieces[_placedCount - 1];
       if (_isGrid) {
@@ -733,6 +778,63 @@ class _Piece(final int start) {
   // The longest line would leave out the space at its end.
   double widthWith(LineText line) =>
       _width ??= paragraphWith(line).maxIntrinsicWidth;
+
+  /// Takes over the width of [old] if that is the same, and returns whether it is.
+  bool reuseWidth(_Piece old) {
+    if (!_hasSameCharacters(old)) {
+      return false;
+    }
+    _width = old._width;
+    return true;
+  }
+
+  /// Whether both have the same characters in the same fonts. Their colors do not
+  /// matter: the engine joins letters also where the color changes.
+  bool _hasSameCharacters(_Piece other) {
+    final others = other.items;
+    var (i, j) = (0, 0);
+    // How much of the runs there is compared
+    var (start, otherStart) = (0, 0);
+    while (i < items.length && j < others.length) {
+      switch ((items[i], others[j])) {
+        case (_Gap(:final width), _Gap(width: final otherWidth)):
+          if (width != otherWidth) {
+            return false;
+          }
+          i++;
+          j++;
+        case (
+          _Run(:final text, :final style),
+          _Run(text: final otherText, style: final otherStyle),
+        ):
+          final length = math.min(
+            text.length - start,
+            otherText.length - otherStart,
+          );
+          if (style.isBold != otherStyle.isBold ||
+              style.isItalic != otherStyle.isItalic ||
+              !otherText.startsWith(
+                text.substring(start, start + length),
+                otherStart,
+              )) {
+            return false;
+          }
+          start += length;
+          if (start == text.length) {
+            i++;
+            start = 0;
+          }
+          otherStart += length;
+          if (otherStart == otherText.length) {
+            j++;
+            otherStart = 0;
+          }
+        default:
+          return false;
+      }
+    }
+    return i == items.length && j == others.length;
+  }
 
   /// How far right the engine puts its start. That is nothing if the first
   /// character is a mark without a width.

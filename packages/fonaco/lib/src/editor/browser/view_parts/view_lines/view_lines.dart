@@ -25,6 +25,7 @@ class ViewLines(
   final VisibleLines<ViewLine> _lines = VisibleLines(ViewLine.new);
   late _LineOptions _options = _LineOptions(_context);
   LineTypesetter? _typesetter;
+  FontWidths _fontWidths = FontWidths();
 
   /// The lines of the last [prepare], and where they are.
   ViewportData? _viewport;
@@ -74,6 +75,7 @@ class ViewLines(
         }
         if (event.hasChanged(.fontInfo)) {
           _typesetter = null;
+          _fontWidths = FontWidths();
         }
         _options = _LineOptions(_context);
         _invalidateAll();
@@ -144,6 +146,7 @@ class ViewLines(
   /// nothing of it has changed.
   void onFontsChanged() {
     _typesetter = null;
+    _fontWidths = FontWidths();
     _forgetWidth();
     _invalidateAll();
     forceShouldRender();
@@ -276,6 +279,7 @@ class ViewLines(
     return LineTypesetter(
       font: _editorOptions.get(.fontInfo),
       defaultStyle: styles.defaultStyle,
+      widths: _fontWidths,
       styleOf: (className) =>
           styles[className] ?? _styleOfDecoration?.call(className),
     );
