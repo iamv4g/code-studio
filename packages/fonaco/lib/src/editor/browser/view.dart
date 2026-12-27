@@ -197,6 +197,9 @@ class EditorView(
   void Function()? onZonesNeedPlaces;
   bool _hadZones = false;
 
+  /// Whether a zone has come, gone or been folded since the widgets were placed.
+  bool haveZonesChanged = false;
+
   /// After [render]. Without a zone nobody hears of it, but once after the last one
   /// has gone.
   void tellOfZones() {
@@ -490,6 +493,8 @@ class EditorView(
           _context.theme.value = theme;
         case ViewConfigurationChangedEvent():
           _mouseStyle.value = _context.configuration.options.get(.mouseStyle);
+        case ViewZonesChangedEvent():
+          haveZonesChanged = true;
         case _:
       }
     }

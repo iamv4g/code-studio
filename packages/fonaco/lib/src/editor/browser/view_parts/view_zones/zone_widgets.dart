@@ -64,6 +64,12 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
 
   Iterable<_Child> get children => _children.values.expand((it) => it);
 
+  /// Those in view. A frame looks at no others, as many can be kept.
+  List<_Child> shown = const [];
+
+  /// Whether one that is kept out of view may have to go.
+  bool _looksAtAll = false;
+
   /// What had the focus in a zone that has gone in this frame.
   FocusNode? _left;
 
@@ -80,18 +86,25 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
     for (final child in children) {
       child.needsContent = true;
     }
+    _looksAtAll = true;
     renderObject.markNeedsLayout();
   }
 
   /// Makes the widgets of the zones in [places] and moves them there. Throws away
   /// those of other zones that are not kept.
   void place(Map<ViewZone, Rect> places) => owner!.buildScope(this, () {
-    final EditorView(:zones) = widget.view;
-    for (final MapEntry(key: zone, value: children)
-        in _children.entries.toList()) {
+    final EditorView(:zones, :haveZonesChanged) = widget.view;
+    final looksAtAll = _looksAtAll || haveZonesChanged;
+    _looksAtAll = false;
+    widget.view.haveZonesChanged = false;
+    for (final zone
+        in looksAtAll
+            ? _children.keys.toList()
+            : {for (final child in shown) child.zone}) {
       if (places.containsKey(zone)) {
         continue;
       }
+      final children = _children[zone]!;
       final isThere = zones.idOf(zone) != null;
       final hasFocus = children.any((it) => it.hasFocus);
       // Nothing else asks for it, as many can be out of view.
@@ -140,6 +153,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         child.place = place;
       }
     }
+    shown = [for (final zone in places.keys) ..._children[zone]!];
   });
 
   /// Gives the text the focus of a zone that goes now. Otherwise keys would go to
@@ -203,6 +217,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
         onFocusChange: (_) {
           // One out of view is kept because of the focus, or loses it if folded.
           if (!child.isShown && child.box != null) {
+            _looksAtAll = true;
             renderObject.markNeedsLayout();
           }
         },
@@ -223,6 +238,7 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
   @override
   void insertRenderObjectChild(RenderBox child, _Child slot) {
     slot.box = child;
+    child.parentData = _ZoneParentData(slot);
     renderObject.add(child);
   }
 
@@ -252,6 +268,8 @@ class _ZonesElement(ZoneWidgets super.widget) extends RenderObjectElement {
     }
   }
 }
+
+class _ZoneParentData(final _Child child) extends BoxParentData;
 
 /// Calls the builder. One that fails leaves an empty zone.
 class const _ZoneContent({
@@ -333,7 +351,7 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
   void add(RenderBox child) => adoptChild(child);
   void remove(RenderBox child) => dropChild(child);
 
-  Iterable<_Child> get _shown => _element.children.where((it) => it.isShown);
+  List<_Child> get _shown => _element.shown;
 
   @override
   void visitChildrenForSemantics(RenderObjectVisitor visitor) {
@@ -431,8 +449,8 @@ class _RenderZones(var EditorView _view, final _ZonesElement _element)
             ),
       );
 
-  _Child _childOf(RenderObject box) =>
-      _element.children.firstWhere((it) => it.box == box);
+  static _Child _childOf(RenderObject box) =>
+      (box.parentData! as _ZoneParentData).child;
 
   /// The one that [descendant] is in.
   _Child _childAround(RenderObject descendant) {
@@ -515,7 +533,7 @@ class ZoneTraversalPolicy() extends ReadingOrderTraversalPolicy {
     while (box != null) {
       final parent = box.parent;
       if (parent is _RenderZones) {
-        return parent._childOf(box).isShown;
+        return _RenderZones._childOf(box).isShown;
       }
       box = parent;
     }
