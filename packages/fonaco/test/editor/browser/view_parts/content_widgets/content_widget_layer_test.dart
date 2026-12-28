@@ -1459,6 +1459,31 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets(
+      'comes and goes with the editor that is shown in the same place',
+      (tester) async {
+        final without = editorIn(tester);
+        final shown = editorIn(tester);
+        final widget = shown.add(overflowing(10));
+        for (var i = 0; i < 2; i++) {
+          await without.show();
+          await tester.pump();
+          expect(at('a'), findsNothing);
+          await shown.show();
+          await tester.pump();
+          expect(at('a'), findsOneWidget);
+        }
+        // Nothing of an editor that is not shown any more
+        without.add(overflowing(10, content: 'b'));
+        await tester.pump();
+        expect(at('b'), findsNothing);
+        shown.editor.view.contentWidgets.remove(widget);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(OverlayPortal), findsNothing);
+      },
+    );
+
     testWidgets('has nothing in the window while there is none', (
       tester,
     ) async {
