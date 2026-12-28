@@ -250,6 +250,43 @@ void main() {
         });
       }
 
+      testWidgets('is no command when Alt was pressed elsewhere', (
+        tester,
+      ) async {
+        final node = FocusNode();
+        addTearDown(node.dispose);
+        await show(tester, input(autofocus: false, focusNode: node));
+        const alt = 0x200000104;
+        await send(tester, .down, alt);
+        node.requestFocus();
+        await tester.pump();
+        await send(tester, .up, alt, synthesized: true);
+        await send(tester, .down, control);
+        await send(tester, .up, control, synthesized: true);
+        await send(tester, .down, 0x78);
+        await send(tester, .up, 0x78);
+        await tester.idle();
+        expect(editor.model.getValue(), 'one two\nthree');
+      });
+
+      testWidgets('is pasted also once the engine knows Alt', (tester) async {
+        final clipboard = TestClipboard()
+          ..content = const ClipboardContent(text: 'x');
+        await show(tester, input(clipboard: clipboard));
+        const alt = 0x200000104;
+        for (final text in ['x', 'xx']) {
+          await send(tester, .down, control);
+          await send(tester, .up, alt, synthesized: true);
+          await send(tester, .down, control, synthesized: true);
+          await send(tester, .up, alt, synthesized: true);
+          await send(tester, .down, keyV);
+          await send(tester, .up, alt, synthesized: true);
+          await tester.idle();
+          expect(editor.model.getValue(), '${text}one two\nthree');
+        }
+        await tester.pump(const Duration(seconds: 1));
+      });
+
       testWidgets('is a command of a widget inside too', (tester) async {
         final node = FocusNode();
         addTearDown(node.dispose);
