@@ -584,3 +584,4 @@ packages/fonaco/lib/src/editor/browser/view_parts/view_zones/zone_widgets.dart	_
 packages/fonaco/lib/src/editor/browser/view.dart	haveZonesChanged: false => true #1	Only the first frame of a view then looks at all widgets that are kept. There are none yet, or those of another view, for which the flag is set anyway.
 packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	write: plainStart < offset => plainStart <= offset #1	Where the two are equal it writes an empty text.
 packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	write: plainStart < offset => plainStart <= offset #2	Where the two are equal it writes an empty text.
+packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	write: _useNbsp && isAfterSpace => _useNbsp || isAfterSpace #1	A space that needs no change is then written alone, as the same space.
