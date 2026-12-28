@@ -1122,6 +1122,73 @@ void main() {
     });
   });
 
+  group('signs in the margin', () {
+    ModelDecorationOptions options({String? sign}) =>
+        ModelDecorationOptions(description: 'test', glyphMarginClassName: sign);
+    ModelDeltaDecoration at(int line, {String? sign}) => ModelDeltaDecoration(
+      range: Range(line, 1, line, 1),
+      options: options(sign: sign),
+    );
+
+    test('it knows whether there is one', () {
+      final model = create('a\nb');
+      expect(model.hasMarginDecorations, isFalse);
+      model.deltaDecorations([], [at(1)]);
+      expect(model.hasMarginDecorations, isFalse);
+
+      final ids = model.deltaDecorations([], [at(1, sign: 'x')]);
+      expect(model.hasMarginDecorations, isTrue);
+      model.deltaDecorations(ids, []);
+      expect(model.hasMarginDecorations, isFalse);
+    });
+
+    test('a decoration can get one and lose it', () {
+      final model = create('a\nb');
+      final [id] = model.deltaDecorations([], [at(1)]);
+      void change({String? sign}) => model.changeDecorations(
+        (accessor) => accessor.changeDecorationOptions(id, options(sign: sign)),
+      );
+
+      change(sign: 'x');
+      expect(model.hasMarginDecorations, isTrue);
+      change(sign: 'y');
+      expect(model.hasMarginDecorations, isTrue);
+      change();
+      expect(model.hasMarginDecorations, isFalse);
+    });
+
+    test('they have another version only when one can stand elsewhere', () {
+      final model = create('a\nb');
+      bool changes(Range range, String text) {
+        final before = model.marginDecorationsVersion;
+        model.applyEdits([SingleEditOperation(range: range, text: text)]);
+        return model.marginDecorationsVersion != before;
+      }
+
+      expect(
+        changes(const Range(1, 1, 1, 1), '\n'),
+        isFalse,
+        reason: 'no sign',
+      );
+      model.deltaDecorations([], [at(2, sign: 'x')]);
+      expect(
+        changes(const Range(1, 1, 1, 1), 'c'),
+        isFalse,
+        reason: 'a letter',
+      );
+      expect(
+        changes(const Range(1, 1, 1, 1), '\n'),
+        isTrue,
+        reason: 'a new line',
+      );
+      expect(
+        changes(const Range(1, 1, 2, 1), ''),
+        isTrue,
+        reason: 'one line less',
+      );
+    });
+  });
+
   group('attached editors', () {
     test('are counted, with an event for the first and the last', () {
       final model = create('');
