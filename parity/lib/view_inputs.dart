@@ -77,6 +77,18 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(4) == 0) 'overviewRulerLanes': rng.below(4),
   if (rng.below(4) == 0) 'overviewRulerBorder': rng.below(2) == 0,
   if (rng.below(6) == 0) 'hideCursorInOverviewRuler': rng.below(2) == 0,
+  if (rng.below(3) == 0) 'wordWrapIndicator': rng.below(4) > 0,
+  if (rng.below(5) == 0)
+    'rulers': [
+      for (var i = rng.below(4); i > 0; i--)
+        _oneOf(rng, [
+          rng.below(90),
+          {
+            'column': rng.below(90),
+            'color': _oneOf(rng, const ['#9030a0', '#c09010', null]),
+          },
+        ]),
+    ],
   if (rng.below(3) == 0)
     'guides': {
       'bracketPairs': _oneOf(rng, const [true, true, false, 'active']),
@@ -167,6 +179,7 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
     ]),
   if (rng.below(4) == 0) 'editorOverviewRuler.border': '#a0a0b0',
   'editorWhitespace.foreground': '#702050',
+  'editorRuler.foreground': '#30a090',
   if (rng.below(2) == 0) ...{
     'editorIndentGuide.background2': '#507020',
     if (rng.below(3) > 0) 'editorIndentGuide.activeBackground2': '#502070',
@@ -1431,6 +1444,13 @@ Map<String, Object?> createViewInput(Rng rng) {
         'firstLineDecorationClassName',
       ])
         if (rng.below(4) == 0) name: _oneOf(rng, classes),
+      if (rng.below(6) == 0) ...{
+        'blockClassName': _oneOf(rng, classes),
+        if (rng.below(3) == 0) 'blockIsAfterEnd': true,
+        if (rng.below(3) == 0) 'blockDoesNotCollapse': true,
+        if (rng.below(3) == 0)
+          'blockPadding': [for (var i = 0; i < 4; i++) rng.below(9)],
+      },
       if (rng.below(2) == 0)
         'overviewRuler': {
           'color': _oneOf(rng, const [

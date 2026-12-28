@@ -272,6 +272,8 @@ Future<_Json> _answer(
   marginLayer.addListener(() => margin = null);
   // The signs in the margin are in it.
   scrollLayer.addListener(() => margin = null);
+  List<Object?>? blocks;
+  editor.view.blockLayer.addListener(() => blocks = null);
   List<Object?>? cursors;
   cursorLayer.addListener(() => cursors = null);
 
@@ -300,6 +302,9 @@ Future<_Json> _answer(
       colorOf,
       editor.configuration.options.get(.layoutInfo),
     );
+    final blocksNow = blocks ??= (await tester.runAsync(
+      () => _blocksOf(editor, looks.values),
+    ))!;
     final (:lines, :seen, :more) = _linesOf(editor, texts.first.places);
     final info = editor.configuration.options.get(.layoutInfo);
     results.add({
@@ -327,6 +332,9 @@ Future<_Json> _answer(
       'whitespace': colorOf.signs,
       'guides': colorOf.guides,
       'ruler': _rulerOf(editor),
+      'rulers': colorOf.rulers,
+      'wraps': colorOf.wraps,
+      'blocks': blocksNow,
       ...marginNow,
       'cursors': cursorsNow,
       if (more.isNotEmpty) 'more': more,
@@ -1377,6 +1385,18 @@ ModelDeltaDecoration _decorationOf(_Json json) {
       showIfCollapsed: json['showIfCollapsed'] == true,
       shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
       zIndex: json['zIndex'] as int? ?? 0,
+      blockClassName: json['blockClassName'] as String?,
+      blockIsAfterEnd: json['blockIsAfterEnd'] == true,
+      blockDoesNotCollapse: json['blockDoesNotCollapse'] == true,
+      blockPadding: switch (json['blockPadding']) {
+        [final int top, final int right, final int bottom, final int left] => (
+          top: top.toDouble(),
+          right: right.toDouble(),
+          bottom: bottom.toDouble(),
+          left: left.toDouble(),
+        ),
+        _ => null,
+      },
       overviewRuler: switch (json['overviewRuler']) {
         {'color': final String color, 'position': final int position} =>
           ModelDecorationOverviewRulerOptions(
@@ -1468,6 +1488,13 @@ Future<_Painted> _paintBackground(
   final canvas = SignCanvas(
     Canvas(recorder),
     getColor(kEditorWhitespaces)!.toUi(),
+    rulerColors: {
+      ?getColor(kEditorRuler)?.toUi(),
+      for (final EditorRuler(:color) in editor.configuration.options.get(
+        .rulers,
+      ))
+        ?color?.toUi(),
+    },
     guideColors: {
       for (final color in const [
         ...[kEditorIndentGuide1, kEditorActiveIndentGuide1],
@@ -1517,6 +1544,8 @@ Future<_Painted> _paintBackground(
     colorAt: colorAt,
     decorationAt: decorationAt,
     signs: _whitespaceOf(editor, canvas),
+    rulers: _rulersOf(editor, canvas),
+    wraps: _wrapsOf(editor, canvas),
     guides: _guidesOf(editor, canvas),
   );
 }
@@ -1596,6 +1625,67 @@ class _BoxCanvas() extends TextCanvas {
 
   @override
   void drawRect(Rect rect, Paint paint) => boxes.add((rect, paint.color));
+}
+
+/// See `rulersOf` of `parity/view/page.ts`.
+List<Object?> _rulersOf(TestEditor editor, SignCanvas canvas) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  return [
+    for (final (Rect(:left, :top, :bottom), color) in canvas.rulers)
+      if (left >= contentLeft && left < contentLeft + contentWidth)
+        [left, top, bottom, _format(color)],
+  ];
+}
+
+/// See `wrapsOf` of `parity/view/page.ts`.
+List<Object?> _wrapsOf(TestEditor editor, SignCanvas canvas) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  final texts = textsOf(editor.view.wordWrapIndicator.texts);
+  double round(double value) => (value * 10).roundToDouble() / 10;
+  final signs = [
+    for (final (paragraph, offset) in canvas.paragraphs)
+      if (texts.containsKey(paragraph))
+        (
+          left: round(offset.dx + paragraph.getBoxesForRange(0, 1).first.left),
+          middle: round(
+            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+          ),
+        ),
+  ];
+  return [
+    for (final (:left, :middle) in signs)
+      if (left >= contentLeft &&
+          left < contentLeft + contentWidth &&
+          middle > 0 &&
+          middle < height)
+        [left, middle],
+  ];
+}
+
+/// The boxes around whole lines, as `_decorationsOf` has those behind the text.
+Future<List<Object?>> _blocksOf(
+  TestEditor editor,
+  Iterable<DecorationStyle> looks,
+) async {
+  final picture = await editor.drawLayer(editor.view.blockLayer);
+  final colors = {
+    for (final color in _colorsOf(looks)) color.toARGB32(): _format(color),
+  };
+  return _rowsOf(
+    (x, y) => switch (picture.colorAt(x, y)) {
+      Color(a: 0) => null,
+      final color => colors[color.toARGB32()] ?? 'mixed ${_format(color)}',
+    },
+    from: 0,
+    to: picture.width,
+    height: editor.configuration.options.get(.layoutInfo).height,
+  );
 }
 
 /// The guides in view, each with its box and color. See `guidesOf` of
@@ -1681,15 +1771,16 @@ List<Object?> _whitespaceOf(TestEditor editor, SignCanvas canvas) {
     for (final it in canvas.arrows) ('>', it, color),
     if (canvas.paragraphs.isNotEmpty)
       for (final (paragraph, offset) in canvas.paragraphs)
-        (
-          // Which arrow it is depends on the fonts of the machine.
-          texts[paragraph]!.replaceAll('\u{FFEB}', '\u{2192}'),
-          Offset(
-            offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
-            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+        if (texts[paragraph] case final text?)
+          (
+            // Which arrow it is depends on the fonts of the machine.
+            text.replaceAll('\u{FFEB}', '\u{2192}'),
+            Offset(
+              offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
+              _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+            ),
+            color,
           ),
-          color,
-        ),
   ];
   final inView = [
     for (final (sign, Offset(:dx, :dy), color) in found)
@@ -1886,6 +1977,8 @@ typedef _Painted = ({
   _ColorAt colorAt,
   String? Function(int x, int y) decorationAt,
   List<Object?> signs,
+  List<Object?> rulers,
+  List<Object?> wraps,
   List<Object?> guides,
 });
 
