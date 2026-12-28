@@ -37,7 +37,10 @@ class GlyphAtlas({
   static double roundX = 0.125;
   static double roundY = 0.5;
 
-  static const _columns = 64;
+  /// The tiles are small because the engine makes each with four samples for a pixel
+  /// and room for depth, and only the one that gets more characters is made again.
+  static const _columns = 16;
+  static const _tileSize = 256;
   static const _maxSlots = 4096;
 
   // A letter can reach beside its cell, one with two marks above the ascent.
@@ -48,26 +51,18 @@ class GlyphAtlas({
       _baseline + ((_descent + _fontSize * 0.15) * pixelRatio).ceil();
 
   final Map<GlyphStyle, Map<int, int>> _slots = {};
-  final List<(int slot, int charCode, GlyphStyle style)> _missing = [];
+  final List<_Tile> _tiles = [];
   int _slotCount = 0;
-  int _rows = 0;
-  Image? _image;
 
   /// Another number when the characters have other places.
   int _generation = 0;
 
-  // What is drawn with the next [flush].
-  int _count = 0;
-  Float32List _transforms = Float32List(4 * 1024);
-  Float32List _rects = Float32List(4 * 1024);
   double _dx = 0;
   double _dy = 0;
 
   /// For tests and measurements.
-  int get byteCount => switch (_image) {
-    null => 0,
-    final image => image.width * image.height * 4,
-  };
+  int get byteCount => _tiles.length * _columns * _width * _rows * _height * 4;
+  static const _rows = _tileSize ~/ _columns;
   int get slotCount => _slotCount;
   int renewals = 0;
 
@@ -76,18 +71,18 @@ class GlyphAtlas({
     final transform = canvas.getTransform();
     _dx = transform[12];
     _dy = transform[13];
-    _count = 0;
     if (_slotCount > _maxSlots) {
       clear();
     }
   }
 
   void clear() {
-    _image?.dispose();
-    _image = null;
+    for (final tile in _tiles) {
+      tile.image?.dispose();
+    }
+    _tiles.clear();
     _slots.clear();
-    _missing.clear();
-    _slotCount = _rows = 0;
+    _slotCount = 0;
     _generation++;
   }
 
@@ -97,45 +92,51 @@ class GlyphAtlas({
     final whole = x.floor();
     final y = ((_dy + origin.dy) * pixelRatio + roundY).floor() - _baseline;
     glyphs._prepare(this, x - whole);
-    final count = glyphs._places.length;
-    final needed = 4 * (_count + count);
-    if (needed > _rects.length) {
-      _rects = Float32List(2 * needed)..setRange(0, 4 * _count, _rects);
-      _transforms = Float32List(2 * needed)
-        ..setRange(0, 4 * _count, _transforms);
-    }
-    _rects.setRange(4 * _count, needed, glyphs._rects);
     final scale = 1 / pixelRatio;
     final top = y * scale - _dy;
-    final transforms = _transforms;
-    final places = glyphs._places;
-    for (var i = 0, to = 4 * _count; i < count; i++, to += 4) {
-      transforms[to] = scale;
-      transforms[to + 1] = 0;
-      transforms[to + 2] = (whole + places[i]) * scale - _dx;
-      transforms[to + 3] = top;
+    final GridGlyphs(:_places, :_slots) = glyphs;
+    final width = _width.toDouble();
+    final height = _height.toDouble();
+    for (var i = 0; i < _places.length; i++) {
+      final slot = _slots[i];
+      final tile = _tiles[slot >> 8];
+      final to = tile.reserve();
+      final left = (slot & 15) * width;
+      final upper = (slot >> 4 & 15) * height;
+      tile.rects
+        ..[to] = left
+        ..[to + 1] = upper
+        ..[to + 2] = left + width
+        ..[to + 3] = upper + height;
+      tile.transforms
+        ..[to] = scale
+        ..[to + 1] = 0
+        ..[to + 2] = (whole + _places[i]) * scale - _dx
+        ..[to + 3] = top;
     }
-    _count += count;
   }
 
   /// Draws what was added.
   void flush(Canvas canvas) {
-    if (_count == 0) {
-      return;
+    for (final tile in _tiles) {
+      if (tile.count == 0) {
+        continue;
+      }
+      if (tile.missing.isNotEmpty) {
+        _renew(tile);
+      }
+      canvas.drawRawAtlas(
+        tile.image!,
+        .sublistView(tile.transforms, 0, 4 * tile.count),
+        .sublistView(tile.rects, 0, 4 * tile.count),
+        null,
+        null,
+        null,
+        // A pixel of the image is one of the screen.
+        Paint()..filterQuality = .none,
+      );
+      tile.count = 0;
     }
-    if (_missing.isNotEmpty) {
-      _renew();
-    }
-    canvas.drawRawAtlas(
-      _image!,
-      .sublistView(_transforms, 0, 4 * _count),
-      .sublistView(_rects, 0, 4 * _count),
-      null,
-      null,
-      null,
-      // A pixel of the image is one of the screen.
-      Paint()..filterQuality = .none,
-    );
   }
 
   /// The place of a character that begins [quarter] quarters behind a whole pixel.
@@ -150,7 +151,10 @@ class GlyphAtlas({
       return slot;
     }
     void add(int key) => slots[key] ??= () {
-      _missing.add((_slotCount, key, style));
+      if (_slotCount % _tileSize == 0) {
+        _tiles.add(_Tile());
+      }
+      _tiles.last.missing.add((_slotCount, key, style));
       return _slotCount++;
     }();
     if (fill == 2 && slots.isEmpty) {
@@ -168,17 +172,17 @@ class GlyphAtlas({
   }
 
   /// Makes the image again with what is missing in it.
-  void _renew() {
+  void _renew(_Tile tile) {
     renewals++;
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder);
-    final old = _image;
+    final old = tile.image;
     if (old != null) {
       canvas.drawImage(old, .zero, Paint()..filterQuality = .none);
     }
     canvas.scale(pixelRatio);
     final paragraphs = <(int, GlyphStyle), Paragraph>{};
-    for (final (slot, key, style) in _missing) {
+    for (final (slot, key, style) in tile.missing) {
       final paragraph = paragraphs[(key >> 2, style)] ??= _layout(
         String.fromCharCode(key >> 2),
         style,
@@ -186,19 +190,15 @@ class GlyphAtlas({
       canvas.drawParagraph(
         paragraph,
         Offset(
-          (slot % _columns * _width + _left + (key & 3) / 4) / pixelRatio,
-          (slot ~/ _columns * _height + _baseline) / pixelRatio -
+          ((slot & 15) * _width + _left + (key & 3) / 4) / pixelRatio,
+          ((slot >> 4 & 15) * _height + _baseline) / pixelRatio -
               paragraph.alphabeticBaseline,
         ),
       );
     }
-    _missing.clear();
-    final rows = (_slotCount + _columns - 1) ~/ _columns;
-    if (rows > _rows) {
-      _rows = rows + rows ~/ 2;
-    }
+    tile.missing.clear();
     final picture = recorder.endRecording();
-    _image = picture.toImageSync(_columns * _width, _rows * _height);
+    tile.image = picture.toImageSync(_columns * _width, _rows * _height);
     picture.dispose();
     old?.dispose();
     for (final paragraph in paragraphs.values) {
@@ -207,10 +207,29 @@ class GlyphAtlas({
   }
 }
 
+/// A part of the atlas, with what is drawn from it next.
+class _Tile() {
+  Image? image;
+  final List<(int slot, int key, GlyphStyle style)> missing = [];
+  int count = 0;
+  Float32List transforms = Float32List(4 * 256);
+  Float32List rects = Float32List(4 * 256);
+
+  /// Makes room for one more and returns where it begins.
+  int reserve() {
+    final to = 4 * count++;
+    if (to == rects.length) {
+      rects = Float32List(2 * to)..setRange(0, to, rects);
+      transforms = Float32List(2 * to)..setRange(0, to, transforms);
+    }
+    return to;
+  }
+}
+
 /// Characters of one advance beside each other, with their places in the atlas.
 class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
   Int32List _places = Int32List(0);
-  Float32List _rects = Float32List(0);
+  Int32List _slots = Int32List(0);
   GlyphAtlas? _atlas;
   int _generation = -1;
   double _start = -1;
@@ -234,8 +253,8 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
       }
     }
     final places = _places = Int32List(count);
-    final rects = _rects = Float32List(4 * count);
-    final GlyphAtlas(:_width, :_height, :_left) = atlas;
+    final all = _slots = Int32List(count);
+    final GlyphAtlas(:_left) = atlas;
     final advance = atlas._cell * atlas.pixelRatio;
     var column = 0;
     var n = 0;
@@ -248,20 +267,13 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
         }
         final x = start + column * advance;
         final whole = x.floor();
-        final slot = atlas._slotOf(
+        all[n] = atlas._slotOf(
           slots,
           style,
           charCode,
           ((x - whole) * 4).floor(),
         );
-        places[n] = whole - _left;
-        final left = (slot % GlyphAtlas._columns * _width).toDouble();
-        final top = (slot ~/ GlyphAtlas._columns * _height).toDouble();
-        final to = 4 * n++;
-        rects[to] = left;
-        rects[to + 1] = top;
-        rects[to + 2] = left + _width;
-        rects[to + 3] = top + _height;
+        places[n++] = whole - _left;
       }
     }
   }
