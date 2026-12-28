@@ -484,14 +484,20 @@ function halfOf(color: string): string {
 	return `rgba(${red}, ${green}, ${blue}, ${+(Math.round(alpha * 255) / 510).toFixed(3)})`;
 }
 
+/**
+ * Whether VS Code puts the scrollbars where it means to. With less than no room for the text it gives them a negative
+ * width, which the browser drops: they keep the width from before and stand beside the editor, see port/notes/view.md.
+ */
+const isScrollbarPlaced = (contentWidth: number) => contentWidth >= 0;
+
 /** The size and the place of the ruler, and the boxes on it in pixels of the screen, each with its color. */
-function rulerOf(element: HTMLElement, origin: DOMRect): unknown {
+function rulerOf(element: HTMLElement, origin: DOMRect, contentWidth: number): unknown {
 	const canvas = element.querySelector<HTMLCanvasElement>('canvas.decorationsOverviewRuler')!;
 	if (canvas.style.display === 'none') {
 		return null;
 	}
 	const { left, top } = canvas.getBoundingClientRect();
-	return [left - origin.left, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
+	return [isScrollbarPlaced(contentWidth) ? left - origin.left : null, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
 }
 
 // In high contrast a cursor has borders at its sides while something is selected.
@@ -961,7 +967,7 @@ function styleOf(looks: Record<string, Look>): string {
 		];
 		const important = rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ');
 		return [
-			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr).${name} { ${important} }`,
+			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr, .blockDecorations-block).${name} { ${important} }`,
 			// A sign in the margin is always as wide as its lane.
 			`.monaco-editor :is(.cdr, .cldr, .cmdr).${name} { ${look.minWidth ? `min-width: ${look.minWidth}px !important; ` : ''}${look.width ? `width: ${look.width}px !important; ` : ''}}`,
 		].join('\n');
@@ -1085,6 +1091,28 @@ function guidesOf(element: HTMLElement, origin: DOMRect, view: { left: number; r
 		.map(({ left, top, right, bottom, color }) => [Math.max(left, view.left), Math.max(top, 0), Math.min(right, view.right), Math.min(bottom, view.height), color] as const)
 		.filter(([left, top, right, bottom]) => left < right && top < bottom)
 		.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || (a[4] < b[4] ? -1 : 1));
+}
+
+/** The lines of the option `rulers` in view: where each is, its color, and which part of the height it has. */
+function rulersOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	return [...element.querySelectorAll<HTMLElement>('.view-ruler')]
+		.map(ruler => {
+			const { left, top, bottom } = ruler.getBoundingClientRect();
+			return [Math.round(left - origin.left), Math.max(0, top - origin.top), Math.min(view.height, bottom - origin.top), getComputedStyle(ruler).boxShadow.match(/^rgba?\([^)]*\)/)![0]] as const;
+		})
+		.filter(([left]) => left >= view.left && left < view.right);
+}
+
+/** Where the signs of wrapped lines begin that are in view, and the middle of each line. */
+function wrapsOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	const round = (value: number) => Math.round(value * 10) / 10;
+	return [...element.querySelectorAll<HTMLElement>('.view-overlays .wwi')]
+		.map(sign => {
+			const { left, top, bottom } = sign.getBoundingClientRect();
+			return [round(left - origin.left), round((top + bottom) / 2 - origin.top)] as const;
+		})
+		.filter(([left, middle]) => left >= view.left && left < view.right && middle > 0 && middle < view.height)
+		.sort((a, b) => a[1] - b[1]);
 }
 
 /** The color that is painted at a pixel, or null for the background of the editor. */
@@ -1251,9 +1279,9 @@ function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolea
  * which is in front of the ruler but behind a scrollbar that is seen.
  */
 function isOnRuler(editor: IStandaloneCodeEditor, box: DOMRect, x: number, y: number): boolean {
-	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
+	const { width, height, contentWidth, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
 	const { viewLayout } = editor._getViewModel()!;
-	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
+	return isScrollbarPlaced(contentWidth) && editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
 		&& !viewLayout.getWhitespaceAtVerticalOffset(viewLayout.getCurrentScrollTop() + y)
 		&& !document.elementsFromPoint(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
 }
@@ -1429,7 +1457,13 @@ async function answer(input: Input): Promise<unknown> {
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			),
 			guides: guidesOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
-			ruler: rulerOf(element, box),
+			ruler: rulerOf(element, box, layout.contentWidth),
+			rulers: rulersOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			wraps: wrapsOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			// Theirs is the width without the scrollbar, and a negative one is dropped as in `isScrollbarPlaced`.
+			blocks: layout.contentWidth < layout.verticalScrollbarWidth
+				? null
+				: decorationsOf([...element.querySelectorAll<HTMLElement>('.blockDecorations-block')], box, { left: 0, right: input.width, height: layout.height }),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],

@@ -13,7 +13,7 @@ import '../decorations/decoration_style.dart';
 abstract class _MarginDecorations(
   super.context, {
   @override required final DecorationStyle? Function(String className)? styleOf,
-}) extends MarginOverlay with DecorationOverlay {
+}) extends MarginOverlay with DecorationPainter, DecorationOverlay {
   /// For each class that a line has its look, or null if it paints nothing.
   Map<int, List<DecorationStyle?>> _styles = const {};
 

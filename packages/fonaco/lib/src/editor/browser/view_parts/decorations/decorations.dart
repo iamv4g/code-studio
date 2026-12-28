@@ -25,7 +25,7 @@ class DecorationsOverlay(
   super.context, {
 
   @override required final DecorationStyle? Function(String className)? styleOf,
-}) extends ViewOverlay with DecorationOverlay {
+}) extends ViewOverlay with DecorationPainter, DecorationOverlay {
   /// The boxes of the lines in view.
   Map<int, List<_Box>> _boxes = const {};
 

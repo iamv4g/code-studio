@@ -56,7 +56,8 @@ Slower than it was in the port, but not than upstream: `getCharCode` takes 161 n
 For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
 - **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
-- **The guides have been measured only uncompiled,** and not beside VS Code, see "Guides of the indentation and of the brackets". Open are, compiled and in a window: a letter, Enter, the wheel and the cursor, with the usual setting and with the guides of the brackets. If those of the brackets are behind, the brackets of a line could be kept until an edit concerns them.
+- **The first table of the view has to be measured again,** each action in a new text that is not moved to the side: the cursor, a selection, Enter and the wheel in the code file, and one line and the wheel in "colors" and "Chinese". Why is under "The view of `fonaco`".
+- **A letter in a window on Windows is behind VS Code,** also without guides: 1.6 ms in the work of its frame and 4.5 ms from the key to the picture, see "Guides of the indentation and of the brackets". On the M1 the port was ahead from the key to the picture. Two thirds of the work are on the thread that draws. The reason has not been looked for.
 - **The marks at the scrollbar have not been measured in a window,** see "Marks at the scrollbar". Open is Enter with 1000 and with 10000 marks beside VS Code. The part that finds them is ahead of upstream, compiled.
 - **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
 - **A frame with widgets in view has not been measured compiled.** That is typing with the suggestions open, so it has to be known before the first widget of `contrib` comes. Open are, compiled and in a window: a letter and the wheel without a widget, with a list and a search box in the editor, with both over its edge, and with a list that each letter changes, beside VS Code without and with its suggestions and its search box. What is known is under "Content widgets and overlay widgets": nothing is lost without a widget, and what makes a debug build slow is fast when it is compiled, in a copy of that loop.
@@ -405,6 +406,17 @@ The view itself, in a window, beside VS Code 1.151.1 with the same files, on 202
 
 From the start to the first picture it took 331 ms, 314 of them for the text model.
 
+**The rows of the cursor, of the selection and of Enter do not hold.** This was found on 2026-12-28. In each round all actions ran in one text, one after the other and each round from another one on, and 100 times Enter leaves 100 empty lines in the middle, where the next action begins. So in four of five rounds the cursor went over an empty page. Only the fifth round moved the cursor before Enter:
+
+| Fifth round alone | Port | VS Code |
+|---|---:|---:|
+| the cursor down | 5.4 | 3.3 |
+| the cursor down, key | 14.1 | 18.4 |
+| a selection by one more line | 6.4 | 4.0 |
+| a selection by one more line, key | 15.0 | 18.1 |
+
+So from the key to the picture the port was ahead there as well, but the work of its frame was more and not less. One round is no proof. Enter came after the letters, with the text moved to the side, but in the fourth round: there the port took 6.2 and VS Code 4.6. The wheel took 6.3 and 6.4 in the two rounds in which no letters came before it, and VS Code 5.7 and 5.9.
+
 **The hard files.** "Long" has lines of 10000 characters, "colors" about 80 colors in a line of 140 characters, "Chinese" needs a second font.
 
 | | Port | VS Code | VS Code, GPU |
@@ -424,6 +436,8 @@ From the start to the first picture it took 331 ms, 314 of them for the text mod
 | Chinese: one line | 7.0 / 8.7 | 5.8 / 21.3 | 4.6 / 21.5 |
 | Chinese: the wheel | 7.3 / 9.3 | 4.5 / 20.5 | 4.6 / 21.3 |
 | Chinese: a page | 7.8 / 9.0 | 16.6 / 20.7 | 15.9 / 19.9 |
+
+**The rows of one line and of the wheel do not hold for "colors" and "Chinese".** The letters came before the wheel in all three rounds, and before one line in two. They move the text to the side, so that a part of the lines was out of view, in both programs. A letter came first of the two and holds.
 
 **The clock of the machine moves these numbers.** The same scroll by one line with many colors took 4.1 ms in one series of 2026-12-26 and 8.2 in another, where other work came before it. Compare only what ran in turn.
 
@@ -685,7 +699,7 @@ In the rows but the last nothing is selected. So without a sign in view they cos
 
 ### Guides of the indentation and of the brackets
 
-On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The runs of the sides took turns, 5 of each, and in each run 6 blocks of 300 frames after four blocks that do not count. A number is the median of the ratios of the runs to the version before the guides, and in brackets is their middle half. The text has 100000 lines, 40 of them in view. The load was between 2 and 5, but 6.7 to 8.6 for a letter, and it fell from 7.5 to 3.2 during Enter. Against VS Code this is open, on the second Mac.
+On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The runs of the sides took turns, 5 of each, and in each run 6 blocks of 300 frames after four blocks that do not count. A number is the median of the ratios of the runs to the version before the guides, and in brackets is their middle half. The text has 100000 lines, 40 of them in view. The load was between 2 and 5, but 6.7 to 8.6 for a letter, and it fell from 7.5 to 3.2 during Enter.
 
 | Instructions | without guides | the usual setting | with those of the brackets |
 |---|---:|---:|---:|
@@ -704,6 +718,31 @@ On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the
 With the usual setting a letter takes 4.89 million instructions and not 4.49. To ask for the guides of the 40 lines in view takes 0.09 of these 0.40 million, and the active one 0.007, when nothing has changed. The rest is to read the changed line again, to find the places of the guides and to compare them with those that are painted; how it divides was not measured. Nothing is painted for such a letter. Before the indentations of the lines were kept a letter took about 7 million.
 
 With the guides of the brackets a letter takes 3 million more, for the brackets of the lines in view, which are asked for again after each letter, as in upstream. This is not the usual setting.
+
+**Beside VS Code, in a window,** on 2026-12-28: Windows 11, 90 Hz, two pixels for each point, the port in profile mode and VS Code 1.151.1 in turn, 5 rounds, 200 frames for each action. The file has 100000 lines, and each run began with a new text. Medians in ms, the work for one frame and, behind the stroke, from the key to the end of the drawing:
+
+| | Port, without guides | the usual setting | with those of the brackets | VS Code, without guides | the usual setting | with those of the brackets |
+|---|---:|---:|---:|---:|---:|---:|
+| a letter | 10.2 / 17.1 | 10.9 / 17.7 | 11.4 / 18.3 | 8.6 / 12.6 | 9.0 / 13.0 | 8.9 / 13.3 |
+| Enter | 11.0 / 17.9 | 11.7 / 18.3 | 12.3 / 19.1 | 10.2 / 25.7 | 11.3 / 27.7 | 11.7 / 27.6 |
+| the cursor down | 12.2 / 18.9 | 12.5 / 18.7 | 13.2 / 19.3 | 13.6 / 18.1 | 14.9 / 20.1 | 15.1 / 20.7 |
+| the wheel | 10.6 | 11.4 | 11.1 | 15.6 | 16.5 | 16.1 |
+
+- **The guides are not what is behind.** With the usual setting they take 0.3 to 0.8 ms of a frame in the port and 0.4 to 1.3 in VS Code. Those of the brackets add 0.7 at most, so the brackets of a line are not kept until an edit concerns them.
+- **Compare the two programs with care.** The text of the port had about three colors and no colored brackets, that of VS Code more colors and colored brackets. So the port had less to draw, and what it is ahead by is too much. The guides themselves are compared within one program each.
+
+### Rulers, wrapped lines and blocks
+
+On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The sides took turns, 3 runs of each. The instructions are those of the whole process, as medians of the ratios to the version before these parts, with the smallest and the largest in brackets. The load was between 6 and 12, so there are no times here. Beside VS Code this has not been measured.
+
+| Instructions | none of them | with a block of two lines at every eighth line | with two rulers and the sign, lines wrapped at 30 |
+|---|---:|---:|---:|
+| a letter | 0.996 (0.995 to 0.998) | 1.039 (1.037 to 1.040) | 1.016 (0.999 to 1.024) |
+| Enter and undo | 0.995 (0.993 to 0.996) | 1.059 (1.059 to 1.070) | 1.057 (1.056 to 1.059) |
+| the wheel | 1.000 (0.999 to 1.000) | 1.059 (1.054 to 1.064) | 1.070 (1.066 to 1.073) |
+| the cursor to another line | 0.997 (0.994 to 1.003) | 1.077 (1.075 to 1.092) | 1.002 (0.999 to 1.004) |
+
+Without them they cost nothing. The last column is compared with the same wrapped text without rulers and sign.
 
 ### Marks at the scrollbar
 

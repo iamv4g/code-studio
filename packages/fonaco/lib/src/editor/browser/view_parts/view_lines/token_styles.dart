@@ -35,6 +35,9 @@ class TokenStyles(
       color: _theme.getColor(kEditorWhitespaces)?.toUi(),
       isImportant: true,
     ),
+    'wwi' => PartStyle(
+      color: _theme.getColor(kEditorWordWrapIndicator)?.toUi(),
+    ),
     'mtkcontrol' => const PartStyle(
       color: Color(0xFFFFFFFF),
       background: Color(0xFF960000),
