@@ -19,7 +19,7 @@ One session named `Coordinator` talks with the owner, divides the work of `loop.
 - A unit belongs to one session only. Files that import each other in a circle stay with one session: `ledger/dependencies.json` lists the imports.
 - One session follows the order of the stages. Another ports ahead what the first will need, above all from `src/vs/base` and `src/vs/platform`.
 - Run sessions side by side only when their units do not depend on each other. One session is right when nothing else is ready.
-- Two sessions are the usual number and three the most, infrastructure sessions included. Ask the owner before starting more.
+- Two port sessions are the usual number and three the most, with one infrastructure session beside them when it has a task. Ask the owner before starting more.
 - Write the assignments into a comment of the stage's issue and keep that comment up to date, so that a new coordinator can go on. An assignment is one group, with the one after it if it is known.
 
 ## Starting a port session
@@ -42,7 +42,7 @@ The session gets its own worktree in `.claude/worktrees/`. When the name was use
 Work on `tools/`, `parity/`, CI and the seeds goes to a session of its own, `CS-Infra-<task>`, which you start like a port session when there is such a task, and not before. The owner agreed on 2026-12-28 that it takes the place of the standing `Advisor`.
 
 - It works by the same rules as a port session: a worktree of its own, a review, one task, a handover. It reports to `Coordinator`, does not merge and does not ask the owner itself.
-- It counts with the port sessions: two are the usual number and three the most for both kinds together. When three run, the task waits for the end of a group, unless a check on `main` fails.
+- There is one at a time, beside the port sessions and not counted with them. A second task waits for its end, unless a check on `main` fails: that goes first.
 - The gates stay as they are: what loosens one, takes a check out of CI or changes the branch protection needs the owner's own agreement, which `Coordinator` asks for.
 - The nightly run and the output of the seeds are read by an agent that returns only the list of survivors and differences. Give what is a fault of the port to the session that knows the code, and what is a fault of a tool to an infrastructure session.
 - The owner may open a session of their own to ask for advice. It holds no units, gives no work to other sessions and does not merge.
