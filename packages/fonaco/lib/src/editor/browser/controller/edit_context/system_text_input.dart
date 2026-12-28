@@ -193,8 +193,8 @@ class SystemTextInput(
   // ---- Keys
 
   /// Remembers the key of [event], which the system gets, and [run], which does
-  /// what [key] does in the editor. No list of an input method takes a key
-  /// that [isForClipboard].
+  /// what [key] does in the editor. A key that [isForClipboard] counts as one
+  /// that no list of an input method takes, as nobody chooses with such keys.
   ///
   /// An input method that does not want it can only tell so afterwards.
   void leaveKey(

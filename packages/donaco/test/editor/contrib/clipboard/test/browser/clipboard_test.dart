@@ -248,6 +248,7 @@ void main() {
         KeyPress(.keyC),
         KeyPress(.keyC, ctrlCmd: true, shift: true),
         KeyPress(.keyV, winCtrl: true),
+        KeyPress(.delete),
         KeyPress(.insert),
       ]) {
         expect(find(key), isNot(startsWith('editor.action.clipboard')));
