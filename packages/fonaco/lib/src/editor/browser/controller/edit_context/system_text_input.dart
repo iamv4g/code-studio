@@ -10,7 +10,7 @@ import '../../view.dart';
 /// A key that was left to the system, and the command that it has.
 typedef _LeftKey = ({
   PhysicalKeyboardKey place,
-  KeyPress press,
+  bool isNotForList,
   void Function() run,
 });
 
@@ -193,11 +193,20 @@ class SystemTextInput(
   // ---- Keys
 
   /// Remembers the key of [event], which the system gets, and [run], which does
-  /// what it does in the editor as [press].
+  /// what [key] does in the editor. No list of an input method takes a key
+  /// that [isForClipboard].
   ///
   /// An input method that does not want it can only tell so afterwards.
-  void leaveKey(KeyEvent event, KeyPress press, void Function() run) =>
-      _leftKey = (place: event.physicalKey, press: press, run: run);
+  void leaveKey(
+    KeyEvent event,
+    KeyCode key,
+    void Function() run, {
+    required bool isForClipboard,
+  }) => _leftKey = (
+    place: event.physicalKey,
+    isNotForList: isForClipboard || _moves(key),
+    run: run,
+  );
 
   /// Forgets the last key: there is another one.
   void forgetKey() => _leftKey = null;
@@ -232,21 +241,15 @@ class SystemTextInput(
     }
   }
 
-  /// Whether [press] moves the cursor or is for the clipboard, which no list of an
-  /// input method takes to choose a text.
-  static bool _isNotForList(KeyPress press) => switch (press) {
-    KeyPress(
-      key: .leftArrow ||
-          .rightArrow ||
-          .upArrow ||
-          .downArrow ||
-          .pageUp ||
-          .pageDown ||
-          .home ||
-          .end,
-    ) ||
-    KeyPress(key: .keyC || .keyX || .keyV || .insert, ctrlCmd: true) ||
-    KeyPress(key: .insert || .delete, shift: true) => true,
+  static bool _moves(KeyCode key) => switch (key) {
+    .leftArrow ||
+    .rightArrow ||
+    .upArrow ||
+    .downArrow ||
+    .pageUp ||
+    .pageDown ||
+    .home ||
+    .end => true,
     _ => false,
   };
 
@@ -313,8 +316,8 @@ class SystemTextInput(
     // want. If one that is not for its list has ended the composition, it was not
     // wanted. If the composition goes on, the input method has used it.
     if (operatingSystem == .linux && wasComposing) {
-      if (_leftKey case (place: _, :final press, run: _)?
-          when !isComposing && _isNotForList(press)) {
+      if (_leftKey case (place: _, isNotForList: true, run: _)?
+          when !isComposing) {
         // The text can come after the end of the composition.
         Timer.run(() {
           if (isComposing) {

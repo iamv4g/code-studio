@@ -282,7 +282,12 @@ class _EditorInputState extends State<EditorInput> {
       );
       if (meaning case CommandKey(:final press)) {
         if (_findBinding(press) case final binding?) {
-          textInput.leaveKey(event, press, () => _run(binding));
+          textInput.leaveKey(
+            event,
+            press.key,
+            () => _run(binding),
+            isForClipboard: binding.command is ClipboardCommand,
+          );
         }
       }
     }
