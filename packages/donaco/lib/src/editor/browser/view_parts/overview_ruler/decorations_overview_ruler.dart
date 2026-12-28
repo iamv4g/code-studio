@@ -152,27 +152,16 @@ class const OverviewRulerLayout(
   /// Where [lane] begins and ends. The first pixel belongs to the border.
   (int left, int right) _sidesOf(OverviewRulerLane lane) {
     final room = width - 1;
-    final hasLeft = lane.contains(.left);
-    final hasRight = lane.contains(.right);
-    final (int from, int to) = switch (laneCount) {
-      1 => (0, room),
+    final half = room ~/ 2;
+    final third = room ~/ 3;
+    final (from, to) = switch ((laneCount, lane)) {
+      (1, _) || (_, .full) => (0, room),
+      (2, .right) => (half, room),
       // The one in the center has the room of the left one.
-      2 => (
-        hasLeft || lane.contains(.center) ? 0 : room ~/ 2,
-        hasRight ? room : room ~/ 2,
-      ),
-      _ => (
-        hasLeft
-            ? 0
-            : lane.contains(.center)
-            ? room ~/ 3
-            : room - room ~/ 3,
-        hasRight
-            ? room
-            : lane.contains(.center)
-            ? room - room ~/ 3
-            : room ~/ 3,
-      ),
+      (2, _) => (0, half),
+      (_, .left) => (0, third),
+      (_, .center) => (third, room - third),
+      _ => (room - third, room),
     };
     return (1 + from, 1 + to);
   }

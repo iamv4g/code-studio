@@ -40,8 +40,6 @@ extension type const OverviewRulerLane._(int value) {
   static const center = OverviewRulerLane._(2);
   static const right = OverviewRulerLane._(4);
   static const full = OverviewRulerLane._(7);
-
-  bool contains(OverviewRulerLane lane) => value & lane.value != 0;
 }
 
 /// Vertical Lane in the glyph margin of the editor.

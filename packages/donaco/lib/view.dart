@@ -32,6 +32,7 @@ export 'src/editor/browser/view_parts/content_widgets/content_widgets.dart'
 export 'src/editor/browser/view_parts/glyph_margin/glyph_margin.dart';
 export 'src/editor/browser/view_parts/indent_guides/indent_guides.dart';
 export 'src/editor/browser/view_parts/margin_decorations/margin_classes.dart';
+export 'src/editor/browser/view_parts/overview_ruler/decorations_overview_ruler.dart';
 export 'src/editor/browser/view_parts/view_lines/reveal.dart';
 export 'src/editor/browser/view_parts/whitespace/whitespace.dart';
 export 'src/editor/common/editor_theme.dart';
