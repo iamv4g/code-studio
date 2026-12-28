@@ -54,13 +54,12 @@ class TextAnchor(
     final line = _lineNumber;
     final place = Position(line, _column);
     final EolCount(:eolCount, :firstLineLength, :lastLineLength) = change.lines;
-    if (place.isBefore(start)) {
+    if (place.isBefore(start) || place == start && !_isBehindLine) {
+      // Nothing in front of it has changed.
       return;
     }
     if (isEmpty && place == start) {
-      if (_isBehindLine) {
-        _column += firstLineLength;
-      }
+      _column += firstLineLength;
     } else if (place.isBefore(end)) {
       var newEnd = Position(
         start.lineNumber + eolCount,
