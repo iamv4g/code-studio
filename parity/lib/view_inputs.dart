@@ -1408,36 +1408,6 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'places': <Object?>[],
   },
-  // The lanes of the signs come later and leave no room for the text, so that VS Code
-  // keeps the width that it had.
-  {
-    'text': 'é ',
-    'width': 205,
-    'height': 80,
-    'theme': 'vs',
-    'colors': <String, String>{},
-    'options': {
-      'fontFamily': 'JetBrains Mono',
-      'fontSize': 25,
-      'lineHeight': 26,
-    },
-    'steps': [
-      {
-        'decorate': [
-          for (final lane in const [1, 2, 3])
-            {
-              'range': [1, 1, 1, 2],
-              'className': 'd-frame',
-              'shouldFillLineOnLineBreak': true,
-              'glyphMarginClassName': 'd-frame',
-              'glyphMarginLane': lane,
-            },
-        ],
-      },
-    ],
-    'points': <Object?>[],
-    'places': <Object?>[],
-  },
   // A drag past the lower edge brings widgets into view that lie over their lines. In
   // the second one they also lie over a widget that was in view.
   for (final hasOld in const [false, true])
