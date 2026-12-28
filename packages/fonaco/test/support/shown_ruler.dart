@@ -54,9 +54,15 @@ class ShownRuler(final WidgetTester _tester) {
 
   static List<(Rect, Color)> paint(RenderOverviewRuler ruler) {
     final canvas = _BoxCanvas();
-    ruler.paint(TestRecordingPaintingContext(canvas), .zero);
+    paintOn(canvas, ruler, .zero);
     return canvas.boxes;
   }
+
+  static void paintOn(
+    Canvas canvas,
+    RenderOverviewRuler ruler,
+    Offset offset,
+  ) => ruler.paint(TestRecordingPaintingContext(canvas), offset);
 
   /// Has it hear [events].
   void tell(List<ViewEvent> events) => _tester

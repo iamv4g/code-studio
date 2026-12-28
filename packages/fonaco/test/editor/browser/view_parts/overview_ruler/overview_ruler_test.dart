@@ -2,6 +2,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart' hide Scrollable;
@@ -143,12 +144,35 @@ void main() {
 
     testRuler('ends at whole pixels of the screen', () async {
       await show([zone(41, 60)], width: 15, height: 101, pixelRatio: 1.25);
-      // Of 18.75 by 126.25 pixels it has 18 by 126.
+      // It has 126.25 of them from top to bottom, of which the last part is left out.
       final [(box, _)] = await ruler.read();
-      expect(
-        [box.left, box.top, box.right, box.bottom].map((it) => it * 1.25),
-        [0, 49, 18, 75],
-      );
+      expect((box.top * 1.25, box.bottom * 1.25), (49, 75));
+      expect((box.left, box.right), (0, 15));
+    });
+
+    testRuler('leaves nothing between itself and one beside it', () async {
+      final object = RenderOverviewRuler(editor.editor, [zone(1, 100)], 1.25)
+        ..layout(BoxConstraints.tight(const Size(15, 80)));
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder)..scale(1.25);
+      for (final left in const [0.0, 15.0]) {
+        // They meet at 18.75.
+        ShownRuler.paintOn(canvas, object, Offset(left, 0));
+      }
+      object.dispose();
+      final picture = (await tester.runAsync(
+        () => TestPicture.of(recorder, const Size(40, 100)),
+      ))!;
+      expect([
+        for (var x = 0; x < 37; x++) picture.colorAt(x, 50),
+      ], everyElement(const Color(0xFFFF0000)));
+      expect(picture.colorAt(38, 50).a, 0);
+    });
+
+    testRuler('has zones of lines with another height', () async {
+      editor.editor.updateOptions(EditorOptions(lineHeight: 30));
+      await show([zone(41, 60)]);
+      expect(await read(), ['ffff0000 96.0-144.0']);
     });
 
     testRuler('paints nothing beside itself when it is too low', () async {
@@ -338,6 +362,14 @@ void main() {
       expect(editor.layout.scrollHeight, 240);
     });
 
+    testRuler('the text when it gets higher by a scrollbar', () async {
+      await show([zone(41, 60)]);
+      final height = editor.layout.scrollHeight;
+      // The scrollbar at the lower edge needs room, and no line moves.
+      expect(await countPaints(() => editor.layout.maxLineWidth = 5000), 1);
+      expect(editor.layout.scrollHeight, greaterThan(height));
+    });
+
     testRuler('a zone that goes to another line', () async {
       final room = addZone(10, 240);
       await show([zone(56, 66)]);
@@ -399,14 +431,48 @@ void main() {
   });
 
   testRuler('An editor can end before its ruler', () async {
-    await show([zone(1, 10)]);
-    final own = createEditor();
-    final services = own.editor.services;
-    final short = CodeEditor(services);
+    final short = CodeEditor(editor.editor.services, text: editor.model);
     await ruler.show(short, [zone(1, 10)]);
+    expect(await read(), ['ffff0000 0.0-24.0']);
     short.dispose();
+    expect(await read(), isEmpty);
     await ruler.show(short, [zone(1, 20)]);
     expect(await read(), isEmpty);
+    await ruler.hide();
+    await ruler.show(short, [zone(1, 20)]);
+    expect(await read(), isEmpty);
+  });
+
+  testRuler('Nothing is missed while a ruler moves in the tree', () async {
+    final key = GlobalKey();
+    final zones = [zone(1, 10)];
+    Future<void> showIn({required bool isLast, void Function()? between}) =>
+        ruler.show(
+          editor.editor,
+          zones,
+          around: (child) {
+            final place = SizedBox(
+              width: 14,
+              child: KeyedSubtree(key: key, child: child),
+            );
+            return Row(
+              children: [
+                if (isLast) const SizedBox() else place,
+                Builder(
+                  builder: (_) {
+                    between?.call();
+                    return const SizedBox();
+                  },
+                ),
+                if (isLast) place else const SizedBox(),
+              ],
+            );
+          },
+        );
+    await showIn(isLast: false);
+    expect(await read(), ['ffff0000 0.0-24.0']);
+    await showIn(isLast: true, between: () => insert(1, '\n' * 100));
+    expect(await read(), ['ffff0000 0.0-12.0']);
   });
 
   testRuler('It has the new size of the text in the same frame', () async {

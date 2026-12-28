@@ -52,7 +52,7 @@ class RenderOverviewRuler(
 
   /// Whose lines it listens to, while it is on the screen.
   ViewModel? _viewModel;
-  IDisposable? _textListener;
+  final _editorListeners = DisposableStore();
 
   /// Of the layout, when the zones were painted the last time.
   int? _lineHeightChangeCount;
@@ -112,20 +112,25 @@ class RenderOverviewRuler(
 
   @override
   void dispose() {
+    _editorListeners.dispose();
     lineListener.dispose();
     super.dispose();
   }
 
   void _listenToEditor() {
-    _textListener = _editor.onDidChangeText.listen((_) {
-      _listenToLines(_editor.viewModel);
-      markNeedsPaint();
-    });
+    _editorListeners
+      ..add(
+        _editor.onDidChangeText.listen((_) {
+          _listenToLines(_editor.viewModel);
+          markNeedsPaint();
+        }),
+      )
+      ..add(_editor.onDidDispose.listen((_) => markNeedsPaint()));
     _listenToLines(_editor.viewModel);
   }
 
   void _leaveEditor() {
-    _textListener?.dispose();
+    _editorListeners.clear();
     _listenToLines(null);
   }
 
@@ -188,8 +193,9 @@ class RenderOverviewRuler(
       // sizes are the same.
       ..pixelRatio = _pixelRatio;
 
-    final width = _zoneManager.canvasWidth.floor() / _pixelRatio;
-    final paint = Paint();
+    // Two rulers beside each other can meet within a pixel of the screen. It belongs to
+    // one of them then, instead of a part of it to each, which would be a paler line.
+    final paint = Paint()..isAntiAlias = false;
     for (final ColorZone(:from, :to, :colorId) in _join(
       _zoneManager.resolveColorZones(),
     )) {
@@ -199,7 +205,7 @@ class RenderOverviewRuler(
             offset.dx,
             // In a ruler that is less high than a zone at least is
             offset.dy + math.max(0, from) / _pixelRatio,
-            offset.dx + width,
+            offset.dx + size.width,
             offset.dy + to / _pixelRatio,
           ),
           paint..color = color.toUi(),
