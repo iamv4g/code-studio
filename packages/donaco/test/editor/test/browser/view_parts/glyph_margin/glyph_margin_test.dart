@@ -454,6 +454,66 @@ void main() {
       },
     );
 
+    test('has the first line that a look at each line finds, also with wrapped '
+        'lines', () {
+      const lineCount = 6;
+      testViewModel(
+        // The second and the last one have several rows, and the second row of the last
+        // begins behind its first letter.
+        ['1', 'a bbbbbbbb cccccccc', '3', '4', '5', '\u3042bbbbbbbb'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+        (viewModel, _, _) {
+          widgets = GlyphMarginWidgets()..attachTo(viewModel);
+          for (final hidden in const [
+            <Range>[],
+            [Range(1, 1, 1, 1)],
+            [Range(2, 1, 3, 1)],
+            [Range(3, 1, 4, 1), Range(6, 1, 6, 1)],
+            [Range(4, 1, 5, 1)],
+            [Range(1, 1, 2, 1), Range(5, 1, 6, 1)],
+          ]) {
+            viewModel.setHiddenAreas(hidden);
+            // The line of the text of each row, and whether it begins there
+            final rows = [
+              for (var row = 1; row <= viewModel.lineCount; row++)
+                if (viewModel.coordinatesConverter
+                        .convertViewPositionToModelPosition(Position(row, 1))
+                    case Position(:final lineNumber, :final column))
+                  (line: lineNumber, isBegin: column == 1),
+            ];
+            if (hidden.isEmpty) {
+              expect(rows, hasLength(lineCount + 4));
+            }
+            for (var first = 1; first <= lineCount; first++) {
+              for (var last = first; last <= lineCount; last++) {
+                final widget = GlyphMarginWidget(
+                  lineNumber: first,
+                  endLineNumber: last,
+                );
+                for (var start = 1; start <= rows.length; start++) {
+                  final expected = rows.indexed
+                      .where(
+                        (it) =>
+                            it.$1 + 1 >= start &&
+                            it.$2.line >= first &&
+                            (it.$2.line < last ||
+                                it.$2.line == last && it.$2.isBegin),
+                      )
+                      .firstOrNull;
+                  expect(
+                    widgets.findLineOf(widget, startLineNumber: start),
+                    expected == null ? null : expected.$1 + 1,
+                    reason: '$hidden, $first to $last from $start',
+                  );
+                }
+              }
+            }
+          }
+          widgets.dispose();
+        },
+      );
+    });
+
     test('has no line without a text', () {
       withLines(9, (viewModel, model, lanes) {
         final widget = add('a', 3);

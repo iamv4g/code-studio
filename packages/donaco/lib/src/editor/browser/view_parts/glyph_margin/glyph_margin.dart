@@ -138,8 +138,8 @@ class GlyphMarginWidgets() extends WidgetsInText<GlyphMarginWidget> {
     if (first == null || first.inView >= startLineNumber) {
       return first?.inView;
     }
-    // It has rows above the start and in view. They are in view with a line below it.
-    return findFrom(first.line + 1) == null ? null : startLineNumber;
+    // The start is in one of its lines, but not in the first row of that.
+    return first.line < widget.endLineNumber ? startLineNumber : null;
   }
 }
 
