@@ -19,7 +19,7 @@ One session named `Coordinator` talks with the owner, divides the work of `loop.
 - A unit belongs to one session only. Files that import each other in a circle stay with one session: `ledger/dependencies.json` lists the imports.
 - One session follows the order of the stages. Another ports ahead what the first will need, above all from `src/vs/base` and `src/vs/platform`.
 - Run sessions side by side only when their units do not depend on each other. One session is right when nothing else is ready.
-- Two port sessions are the usual number and three the most. Ask the owner before starting more.
+- Two sessions are the usual number and three the most, infrastructure sessions included. Ask the owner before starting more.
 - Write the assignments into a comment of the stage's issue and keep that comment up to date, so that a new coordinator can go on. An assignment is one group, with the one after it if it is known.
 
 ## Starting a port session
@@ -37,12 +37,21 @@ The session gets its own worktree in `.claude/worktrees/`. When the name was use
 
 `claude logs`, `claude attach` and `claude stop` take the id that the command prints. Stop a session only when its work is merged or handed over, and only one that you started. `claude rm` deletes its worktree, and perhaps its directory under `~/.claude/jobs`, where other worktrees and recordings can be. So look at both first, and ask the owner when something is there that no note names.
 
+## Infrastructure
+
+Work on `tools/`, `parity/`, CI and the seeds goes to a session of its own, `CS-Infra-<task>`, which you start like a port session when there is such a task, and not before. The owner agreed on 2026-12-28 that it takes the place of the standing `Advisor`.
+
+- It works by the same rules as a port session: a worktree of its own, a review, one task, a handover. It reports to `Coordinator`, does not merge and does not ask the owner itself.
+- It counts with the port sessions: two are the usual number and three the most for both kinds together. When three run, the task waits for the end of a group, unless a check on `main` fails.
+- The gates stay as they are: what loosens one, takes a check out of CI or changes the branch protection needs the owner's own agreement, which `Coordinator` asks for.
+- The nightly run and the output of the seeds are read by an agent that returns only the list of survivors and differences. Give what is a fault of the port to the session that knows the code, and what is a fault of a tool to an infrastructure session.
+- The owner may open a session of their own to ask for advice. It holds no units, gives no work to other sessions and does not merge.
+
 ## Replacing sessions
 
 - **A port session** ends with its group, never in the middle of one, see "One session, one group" in `loop.md`. When it reports its handover, compare the note with the pull requests, stop the session, and start the next one with the note. Stop is enough: `claude attach` brings the old one back if something is missing.
 - **The coordinator** itself is replaced once a day, and before that when it has more than 200,000 tokens: its work has no groups that would have to be read again. Choose a moment without a running merge. Bring the assignments up to date, write the handover, at most 8 KB and anew each time, and ask the owner to open the new session. The handover has the open questions to the owner, their decisions that are in no file yet, and what is under way. The rest is in GitHub and in this file. The new one tells the port sessions that it has taken over.
-- **An advisor**, a session beside the coordinator for rules, tools and CI, is opened by the owner for one task and ends with it. What it leaves open becomes an issue.
-- **Long logs**, such as those of the nightly run, are read by an agent that returns only the list of survivors and differences.
+- **An infrastructure session** ends in the same way as a port session, when its task is merged or handed over.
 
 ## While sessions run
 
