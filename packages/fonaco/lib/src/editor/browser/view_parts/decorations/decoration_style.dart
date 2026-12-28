@@ -130,7 +130,11 @@ class const DecorationStyle({
   /// Like [widthOn], with the lines that make the box wider.
   double fullWidthOn(double rangeWidth, {required double pixelRatio}) =>
       widthOn(rangeWidth, pixelRatio: pixelRatio) +
-      (hasLinesOutside ? _widthOfLines(pixelRatio) : 0);
+      widthOfLinesOutside(pixelRatio: pixelRatio);
+
+  /// How much wider than its box the lines make it.
+  double widthOfLinesOutside({required double pixelRatio}) =>
+      hasLinesOutside ? _widthOfLines(pixelRatio) : 0;
 
   double _widthOfLines(double pixelRatio) =>
       ((left?._pixelsAt(pixelRatio) ?? 0) +

@@ -68,6 +68,18 @@ class GlyphMarginOverlay(
     if (styles == null) {
       return;
     }
+    for (final MapEntry(key: laneIndex, value: style) in styles.entries) {
+      final (left, width) = _placeOf(laneIndex);
+      paintStyle(
+        canvas,
+        style,
+        Rect.fromLTWH(left, box.top, width, box.height),
+      );
+    }
+  }
+
+  /// Where a lane begins and how wide it is, whatever the look of a sign says.
+  (double left, double width) _placeOf(int laneIndex) {
     final options = context.configuration.options;
     final EditorLayoutInfo(
       :glyphMarginLeft,
@@ -76,20 +88,21 @@ class GlyphMarginOverlay(
     ) = options.get(
       .layoutInfo,
     );
-    final width = (glyphMarginWidth / glyphMarginDecorationLaneCount)
-        .roundToDouble();
-    for (final MapEntry(key: laneIndex, value: style) in styles.entries) {
-      paintStyle(
-        canvas,
-        style,
-        Rect.fromLTWH(
-          (glyphMarginLeft + laneIndex * options.get(.lineHeight)).toDouble(),
-          box.top,
-          // A lane has its own width, whatever the look says.
-          width,
-          box.height,
-        ),
-      );
-    }
+    return (
+      (glyphMarginLeft + laneIndex * options.get(.lineHeight)).toDouble(),
+      (glyphMarginWidth / glyphMarginDecorationLaneCount).roundToDouble(),
+    );
+  }
+
+  /// Whether a sign of the line covers [x]. The lines around one can go beyond its
+  /// lane. The view has to be prepared.
+  bool covers(int lineNumber, double x) {
+    final FontInfo(:pixelRatio) = context.configuration.options.get(.fontInfo);
+    return (_styles[lineNumber] ?? const {}).entries.any((it) {
+      final (left, width) = _placeOf(it.key);
+      final end = left + width;
+      return x >= left &&
+          x < end + it.value.widthOfLinesOutside(pixelRatio: pixelRatio);
+    });
   }
 }

@@ -416,6 +416,44 @@ final List<Map<String, Object?>> knownViewInputs = [
       for (var x = 376; x < 396; x++) [x, 90],
     ],
   },
+  // The mouse where the lines around a sign cover a line decoration.
+  {
+    'text': 'one\ntwo\nthree',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+      'minimap': {'enabled': false},
+    },
+    'looks': decorationLooks,
+    'steps': [
+      {
+        'decorate': [
+          for (final (line, name) in const [
+            (1, 'd-outside'),
+            (2, 'd-frame'),
+            (3, null),
+          ])
+            {
+              'range': [line, 1, line, 1],
+              'className': 'none',
+              'glyphMarginClassName': ?name,
+              'linesDecorationsClassName': 'd-fill',
+            },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 14; x < 34; x++)
+        for (final y in [10, 30, 50]) [x, y],
+    ],
+  },
   // Signs in three lanes beside a zone, the mouse on each lane, and an edit after
   // which another line needs them.
   {

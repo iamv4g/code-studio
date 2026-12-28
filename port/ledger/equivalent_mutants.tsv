@@ -569,6 +569,7 @@ packages/fonaco/lib/src/editor/browser/view/view_overlay.dart	_hasMoved: true =>
 packages/fonaco/lib/src/editor/browser/view_parts/decorations/decoration_style.dart	_paintWave: i < end => i <= end #1	Draws one piece more beside those that are seen, where the clip leaves it out.
 packages/fonaco/lib/src/editor/browser/view_parts/decorations/decoration_style.dart	_paintWave: true => false #1	Says whether the polygon is closed, which only a stroke shows. Filled it is the same.
 packages/fonaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	_hadStyles: false => true #1	Read only until the first picture is painted, which has everything in it anyway.
+packages/fonaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	covers: x >= left => x > left #1	Asked only for places right of the glyph margin, where every lane has begun.
 packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	_layout: 1 => 2 #1	The height of the room for a text of its own. It stands on the line on which the characters stand, and they are higher, so that it changes no measure of the paragraph.
 packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	_leftAt: pieces[index].end <= offset => pieces[index].end < offset #1	Where a piece begins, the place is the end of the piece before it, from which _place counts it.
 packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	constructor.of: 1 => 2 #1	The list has one number more, which nobody reads.

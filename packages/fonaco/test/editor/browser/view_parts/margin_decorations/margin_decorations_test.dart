@@ -283,6 +283,39 @@ void main() {
       expect(at(1, 58), isNot(isOnDecoration));
     });
 
+    test('does not find it behind the lines around a sign', () {
+      const line = DecorationLine(_kRed, width: 2);
+      styles['outside'] = const DecorationStyle(
+        left: line,
+        right: line,
+        hasLinesOutside: true,
+      );
+      styles['inside'] = const DecorationStyle(left: line, right: line);
+      create('a\nb\nc', options: EditorOptions(lineNumbers: .off));
+      decorate(1, 3, lines: 'blue');
+      void sign(int lineNumber, String className) {
+        editor.model.deltaDecorations([], [
+          ModelDeltaDecoration(
+            range: Range(lineNumber, 1, lineNumber, 1),
+            options: ModelDecorationOptions(
+              description: 'test',
+              glyphMarginClassName: className,
+            ),
+          ),
+        ]);
+      }
+
+      sign(1, 'outside');
+      sign(2, 'inside');
+      // The lines go on for 4 pixels, of which the first is still the lane.
+      expect(at(0, 12), isNot(isOnDecoration));
+      expect(at(1, 12), isA<EmptyTarget>());
+      expect(at(3, 12), isA<EmptyTarget>());
+      expect(at(4, 12), isOnDecoration);
+      expect(at(1, 36), isOnDecoration);
+      expect(at(1, 60), isOnDecoration);
+    });
+
     test('finds it in a text that is scrolled, and in higher lines', () {
       create(List.filled(100, 'a').join('\n'));
       decorate(50, 50, lines: 'blue');
