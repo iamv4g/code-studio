@@ -34,6 +34,10 @@ class ViewLines(
   /// found again.
   double? _maxLineWidth;
 
+  /// The option `scrollBeyondLastColumn` with which the layout was last told of the
+  /// [_maxLineWidth].
+  int? _columnsBehindLines;
+
   /// Whether the text had a width that no longer holds.
   bool _hasLostWidth = false;
   late final RunOnceScheduler _updateWidthsLater = registerDisposable(
@@ -433,7 +437,12 @@ class ViewLines(
     // reason to scroll in a view of 900.
     final rounded = (width - 0.05).ceilToDouble();
     final widest = math.max(rounded, _maxLineWidth ?? rounded);
-    if (widest != _maxLineWidth) {
+    final columns = _editorOptions.get(.scrollBeyondLastColumn);
+    // Less room can scroll the view back, which would be taken for someone else who
+    // scrolls while it is on its way.
+    if (widest != _maxLineWidth ||
+        columns != _columnsBehindLines && _horizontalReveal == null) {
+      _columnsBehindLines = columns;
       _layout.maxLineWidth = _maxLineWidth = widest;
     }
   }

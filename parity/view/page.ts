@@ -170,6 +170,51 @@ reveals._computeScrollTopToRevealRange = function (viewport, source, minimalReve
 	return top === -1 && range ? 0 : top;
 };
 
+// With another `scrollBeyondLastColumn` VS Code scrolls as far as before until something
+// else makes it compute the width of the content again. The port does that with the next
+// picture, but not before it has scrolled to what it has to show; see port/notes/view.md.
+interface Columns {
+	_maxLineWidth: number;
+	_horizontalRevealRequest: unknown;
+	_context: ViewContext;
+	_ensureMaxLineWidth(width: number): void;
+}
+const columns = ViewLines.prototype as unknown as Columns;
+const { _ensureMaxLineWidth: ensureMaxLineWidth } = columns;
+const { onConfigurationChanged } = ViewLines.prototype;
+const haveOtherColumns = new WeakSet<object>();
+ViewLines.prototype.onConfigurationChanged = function (event) {
+	if (event.hasChanged(EditorOption.scrollBeyondLastColumn)) {
+		haveOtherColumns.add(this);
+	}
+	return onConfigurationChanged.call(this, event);
+};
+columns._ensureMaxLineWidth = function (width) {
+	ensureMaxLineWidth.call(this, width);
+	if (!this._horizontalRevealRequest && haveOtherColumns.delete(this)) {
+		this._context.viewModel.viewLayout.setMaxLineWidth(this._maxLineWidth);
+	}
+};
+
+// A limit for the length of a line cuts the indentation of a wrapped line too. VS Code
+// draws that in full, see port/notes/view_model.md, so that the button and the end of
+// the line are further to the right.
+const { renderLine } = ViewLine.prototype;
+ViewLine.prototype.renderLine = function (lineNumber, deltaTop, lineHeight, viewportData, sb) {
+	const limit = this['_options'].stopRenderingLineAfter;
+	const { getViewLineRenderingData } = viewportData;
+	viewportData.getViewLineRenderingData = number => {
+		const data = getViewLineRenderingData.call(viewportData, number);
+		return limit === -1 || data.minColumn <= limit + 1 ? data
+			: Object.assign(Object.create(ViewLineRenderingData.prototype), data, { minColumn: limit + 1 });
+	};
+	try {
+		return renderLine.call(this, lineNumber, deltaTop, lineHeight, viewportData, sb);
+	} finally {
+		viewportData.getViewLineRenderingData = getViewLineRenderingData;
+	}
+};
+
 // VS Code hears of the focus only while the line of the cursor is highlighted with
 // it alone, so that the highlight is gone when that is switched on later. The port
 // always knows of the focus, see port/notes/view.md.
@@ -279,7 +324,8 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 			// browser gives the end of the button, also when the mouse is far beside it.
 			return request.fulfillContentEmpty(new Position(lineNumber, viewModel.getLineMaxColumn(lineNumber)));
 		}
-		const end = new Position(lineNumber, configuration.options.get(EditorOption.stopRenderingLineAfter) + 1);
+		// The indentation of a wrapped line has no places.
+		const end = new Position(lineNumber, Math.max(configuration.options.get(EditorOption.stopRenderingLineAfter) + 1, viewModel.getLineMinColumn(lineNumber)));
 		const injectedText = viewModel.getInjectedTextAt(end);
 		const shown = viewModel.normalizePosition(end, PositionAffinity.None);
 		if (request.mouseContentHorizontalOffset === context.visibleRangeForPosition(lineNumber, end.column)?.left) {
