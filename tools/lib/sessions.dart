@@ -3,8 +3,8 @@ library;
 
 import 'dart:convert';
 
-/// From this many tokens on a session begins no new group, see "One session,
-/// one group" in `port/loop.md`.
+/// From this many tokens on a session begins no new group. It does not stop in
+/// the middle of one, see "One session, one group" in `port/loop.md`.
 const kRenewalLimit = 200000;
 
 /// A running session. [context] is null when its transcript does not tell it.
@@ -18,10 +18,10 @@ class const Session({
 
   bool get isWaiting => status == 'waiting';
 
-  /// Why somebody has to look at the session, or null.
-  String? get concern => switch (this) {
+  /// What the list says of the session, or null.
+  String? get remark => switch (this) {
     Session(isWaiting: true) => 'waits for an answer in its window',
-    Session(isFull: true) => 'is full: no new group, hand over',
+    Session(isFull: true) => 'is full: no new group after this one',
     _ => null,
   };
 }
@@ -83,14 +83,15 @@ int? contextTokens(List<String> lines) {
   return null;
 }
 
-/// The sessions of [now] with a concern that they did not have in [before].
-List<Session> newConcerns(List<Session> before, List<Session> now) {
-  final known = {for (final session in before) (session.id, session.concern)};
+/// The sessions of [now] that wait and did not in [before].
+List<Session> newlyWaiting(List<Session> before, List<Session> now) {
+  final known = {
+    for (final session in before)
+      if (session.isWaiting) session.id,
+  };
   return [
     for (final session in now)
-      if (session.concern != null &&
-          !known.contains((session.id, session.concern)))
-        session,
+      if (session.isWaiting && !known.contains(session.id)) session,
   ];
 }
 
@@ -99,14 +100,14 @@ String formatSessions(List<Session> sessions) {
   final sorted = [...sessions]
     ..sort((a, b) => (b.context ?? 0).compareTo(a.context ?? 0));
   return [
-    for (final Session(:name, :status, :context, :concern) in sorted)
+    for (final Session(:name, :status, :context, :remark) in sorted)
       [
         switch (context) {
           final tokens? => '${tokens ~/ 1000}k'.padLeft(5),
           null => '    ?',
         },
         status.padRight(8),
-        concern == null ? name : '$name $concern',
+        remark == null ? name : '$name $remark',
       ].join('  '),
   ].join('\n');
 }

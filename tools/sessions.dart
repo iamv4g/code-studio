@@ -1,11 +1,11 @@
 /// Lists the Claude Code sessions of this repository with the tokens in their
-/// context, and those that are full or wait for an answer.
+/// context, and says which are full or wait for an answer.
 ///
 /// Usage: dart run tools/sessions.dart [--wait]
 ///
 /// With `--wait` it lists them once, then looks every 30 seconds and ends when a
-/// session becomes full or begins to wait. It asks no model, so that it costs no
-/// tokens while it runs.
+/// session begins to wait. It asks no model, so that it costs no tokens while it
+/// runs.
 library;
 
 import 'dart:convert';
@@ -28,9 +28,9 @@ Future<void> main(List<String> arguments) async {
   while (true) {
     await Future<void>.delayed(_kInterval);
     final now = await _read(root);
-    final concerns = newConcerns(sessions, now);
-    if (concerns.isNotEmpty) {
-      stdout.writeln('\nNew:\n${formatSessions(concerns)}');
+    final waiting = newlyWaiting(sessions, now);
+    if (waiting.isNotEmpty) {
+      stdout.writeln('\nNew:\n${formatSessions(waiting)}');
       return;
     }
     sessions = now;

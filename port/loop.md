@@ -26,8 +26,9 @@ A row of `src/vs/base` or `src/vs/platform` is added to `units.tsv` when its por
 
 A session is made for one group and ends with it, so that it does not carry the work of the days before. What the next one needs is in the repository, in the pull requests and in a short handover.
 
-- `dart run tools/sessions.dart` shows the tokens in the context of each session. Look before you begin a group. Below 200,000 you may go on with the next group, one ahead at most, as described below. From 200,000 on begin no new group.
-- A session that becomes full in the middle of a group goes on to the next point where it can stop: the change is committed and pushed, and the review that runs has reported. It does not stop with a finding that only it understands.
+- **The end of a group is the only place to end a session.** Do not stop in the middle of one because the context is full: the next session would have to read the same code again, which can cost more than it saves. There, compaction is the better way. Measured in December 2026: a pull request takes a median of 280,000 new tokens, and only a third fit into a session that ends at 200,000.
+- When your group is ready, look at `dart run tools/sessions.dart`. If you are below 200,000 and were not compacted since the group began, you may go on with the next group, one ahead at most, as described below. Otherwise hand over.
+- A second compaction inside one group says that the group is too large. Cut it: bring the part that can be read alone to a pull request of its own, and go on with the rest.
 - **Hand over.** Write the note of your area in the memory of the project, at most 8 KB. Write it anew, do not add to an old one. It has: the branches and pull requests with their head commits, what is open in each, the next step, the decisions that are in no file yet with their reason, and the traps. It does not have what the notes, the ledger, a pull request or the history say already: name the place. What others need too belongs in `notes/`.
 - Then let the branches go, because git gives a branch to one worktree only: `git switch --detach` in each of your worktrees that has one. Report to `Coordinator` that you are finished, with the name of the note, and begin nothing more.
 - A red check or a finding that comes later on a pull request of an ended session belongs to the next session of the area.

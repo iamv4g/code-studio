@@ -32,7 +32,7 @@ Each call of a tool sends the whole context again. In December 2026 more than ha
 
 - **Few calls.** Put commands that do not depend on each other into one call, and also a chain whose steps need no decision between them: edit, format, analyze and the tests of the change. Do not ask at intervals for what reports by itself.
 - **Short output.** Let a command print what the next step needs: the failures of a test run, `git diff --stat` before a diff, `grep -c` or `-l` before the lines, a part of a file instead of all of it. This never applies to what has to be read in full, such as the upstream code of a port and the diff of a review.
-- **Short sessions.** Compaction leaves about 110,000 tokens, a new session has about 50,000. So a session ends with its work, see "One session, one group" in [port/loop.md](port/loop.md).
+- **Sessions that end.** A session ends with its work and does not take the days before into the next one, see "One session, one group" in [port/loop.md](port/loop.md).
 
 ## Commands
 

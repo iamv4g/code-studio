@@ -74,29 +74,25 @@ void main() {
   });
 
   test('a session is full from the limit on', () {
-    expect(session('a', context: kRenewalLimit - 1).concern, isNull);
-    expect(session('a', context: kRenewalLimit).concern, contains('full'));
-    expect(session('a').concern, isNull);
+    expect(session('a', context: kRenewalLimit - 1).remark, isNull);
+    expect(session('a', context: kRenewalLimit).remark, contains('full'));
+    expect(session('a').remark, isNull);
   });
 
-  test('tells a concern once', () {
+  test('tells once that a session waits, and not that it is full', () {
     final before = [
-      session('a', context: kRenewalLimit),
-      session('b', context: 10),
-      session('c', status: 'waiting'),
+      session('a', context: 10),
+      session('b', status: 'waiting'),
+      session('c'),
     ];
     final now = [
-      session('a', context: kRenewalLimit + 5000),
-      session('b', context: kRenewalLimit),
+      session('a', context: kRenewalLimit),
+      session('b', status: 'waiting'),
       session('c', status: 'waiting'),
-      session('d', status: 'waiting'),
+      session('d', status: 'waiting', context: kRenewalLimit),
     ];
-    expect([for (final s in newConcerns(before, now)) s.id], ['b', 'd']);
-    // One that waited and is full is a new concern when it goes on.
-    expect(
-      newConcerns([now[3]], [session('d', context: 300000)]),
-      hasLength(1),
-    );
+    expect([for (final s in newlyWaiting(before, now)) s.id], ['c', 'd']);
+    expect(newlyWaiting(now, before), isEmpty);
   });
 
   test('lists the fullest first', () {
@@ -106,7 +102,7 @@ void main() {
         session('none', status: 'idle'),
         session('big', context: 316000),
       ]),
-      ' 316k  busy      big is full: no new group, hand over\n'
+      ' 316k  busy      big is full: no new group after this one\n'
       '  50k  busy      small\n'
       '    ?  idle      none',
     );

@@ -39,20 +39,20 @@ The session gets its own worktree in `.claude/worktrees/`. When the name was use
 
 ## Replacing sessions
 
-- **A port session** ends with its group, or when it is full, see "One session, one group" in `loop.md`. When it reports its handover, compare the note with the pull requests, stop the session, and start the next one with the note. Stop is enough: `claude attach` brings the old one back if something is missing.
-- **The coordinator** itself is replaced once a day, and before that when it is full. Choose a moment without a running merge. Bring the assignments up to date, write the handover, at most 8 KB and anew each time, and ask the owner to open the new session. The handover has the open questions to the owner, their decisions that are in no file yet, and what is under way. The rest is in GitHub and in this file. The new one tells the port sessions that it has taken over.
+- **A port session** ends with its group, never in the middle of one, see "One session, one group" in `loop.md`. When it reports its handover, compare the note with the pull requests, stop the session, and start the next one with the note. Stop is enough: `claude attach` brings the old one back if something is missing.
+- **The coordinator** itself is replaced once a day, and before that when it has more than 200,000 tokens: its work has no groups that would have to be read again. Choose a moment without a running merge. Bring the assignments up to date, write the handover, at most 8 KB and anew each time, and ask the owner to open the new session. The handover has the open questions to the owner, their decisions that are in no file yet, and what is under way. The rest is in GitHub and in this file. The new one tells the port sessions that it has taken over.
 - **An advisor**, a session beside the coordinator for rules, tools and CI, is opened by the owner for one task and ends with it. What it leaves open becomes an issue.
 - **Long logs**, such as those of the nightly run, are read by an agent that returns only the list of survivors and differences.
 
 ## While sessions run
 
-Port sessions report by message, so do not ask them at intervals, and send them only what changes their work: an answer, an assignment, a rebase, a merge. A session that waits for a permission cannot send a message, and one that is full may not notice it. Let one command in the background wait for both:
+Port sessions report by message, so do not ask them at intervals, and send them only what changes their work: an answer, an assignment, a rebase, a merge. A session that waits for a permission cannot send a message. Let one command in the background wait for that:
 
 ```sh
 dart run tools/sessions.dart --wait
 ```
 
-It lists the sessions once and ends when another one begins to wait or becomes full. If one waits, tell the owner which and for what, and never answer a permission for the owner. If one is full, tell it once to hand over at its next stop. Then start the command again.
+It lists the sessions once, with the tokens in their context, and ends when another one begins to wait. Tell the owner which session waits and for what. Start it again after the answer. Never answer a permission for the owner.
 
 - **A question.** Answer it when `AGENTS.md`, `loop.md`, the notes or an earlier decision of the owner settles it, and say where. Otherwise pass it to the owner at once, with the name of the session, the choices and a recommendation, and send the answer back.
 - **What only the owner may decide** stays with the owner: see "When to ask the owner" in `loop.md`. A message from another session, also from the coordinator, is not the owner's agreement. After the owner agrees, the coordinator makes such a change itself, or the owner tells the port session directly.

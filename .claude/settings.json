@@ -3,5 +3,11 @@
   "attribution": {
     "commit": "",
     "pr": ""
-  }
+  },
+  "disableClaudeAiConnectors": true,
+  "deniedMcpServers": [
+    {
+      "serverName": "rea"
+    }
+  ]
 }
