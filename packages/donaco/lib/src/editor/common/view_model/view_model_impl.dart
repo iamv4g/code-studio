@@ -1289,6 +1289,12 @@ class ViewModel({
       }
     }
     html.write('">');
+    final lines = ColoredLineWriter(
+      html,
+      colorMap: colorMap,
+      tabSize: model.options.tabSize,
+      useNbsp: isWindows,
+    );
     for (
       var line = range.startLineNumber;
       line <= range.endLineNumber;
@@ -1299,19 +1305,15 @@ class ViewModel({
       if (text.isEmpty) {
         html.write('<br>');
       } else {
-        writeLineAsHtml(
-          html,
+        lines.write(
           text,
           tokens,
-          colorMap: colorMap,
           startOffset: line == range.startLineNumber
               ? range.startColumn - 1
               : 0,
           endOffset: line == range.endLineNumber
               ? range.endColumn - 1
               : text.length,
-          tabSize: model.options.tabSize,
-          useNbsp: isWindows,
         );
       }
     }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../../base/common/char_code.dart';
 import '../../../base/common/strings.dart' as strings;
+import '../encoded_token_attributes.dart';
 import '../languages.dart';
 import '../tokens/line_tokens.dart';
 import 'language.dart';
@@ -68,101 +69,101 @@ String tokenizeWith(
   return result.toString();
 }
 
-/// Writes the part of [text] from [startOffset] to [endOffset] to [out] as HTML,
-/// in the [colorMap] of its [tokens].
+/// Writes lines to [_out] as HTML, with their tokens in the colors of
+/// [_colorMap].
 ///
-/// Tabs become spaces, as many as the whole line has there. With [useNbsp] every
-/// other one of several spaces does not break, for programs that would show them
-/// as one.
-void writeLineAsHtml(
-  StringSink out,
-  String text,
-  IViewLineTokens tokens, {
-  required List<String> colorMap,
-  required int startOffset,
-  required int endOffset,
-  required int tabSize,
-  required bool useNbsp,
+/// Tabs become spaces, as many as the whole line has there. With [_useNbsp]
+/// every other one of several spaces does not break, for programs that would
+/// show them as one.
+class ColoredLineWriter(
+  final StringSink _out, {
+  required final List<String> _colorMap,
+  required final int _tabSize,
+  required final bool _useNbsp,
 }) {
-  out.write('<div>');
-  var offset = 0;
-  var width = 0;
-  var isAfterSpace = true;
+  /// The tag before a token, which costs more to make than the rest of it.
+  final Map<TokenMetadata, String> _openingTags = {};
 
-  for (var i = 0; i < tokens.count; i++) {
-    final tokenEnd = tokens.getEndOffset(i);
-    final isShown = tokenEnd > startOffset;
-    if (isShown) {
-      out
-        ..write('<span style="')
-        ..write(tokens.getInlineStyle(i, colorMap))
-        ..write('">');
-    }
-    final end = math.min(math.min(tokenEnd, endOffset), text.length);
-    // What is not written yet and needs no change
-    var plainStart = math.max(offset, startOffset);
-    void writePlain() {
-      if (plainStart < offset) {
-        out.write(text.substring(plainStart, offset));
+  /// Writes the part of [text] from [startOffset] to [endOffset].
+  void write(
+    String text,
+    IViewLineTokens tokens, {
+    required int startOffset,
+    required int endOffset,
+  }) {
+    _out.write('<div>');
+    var offset = 0;
+    var width = 0;
+    var isAfterSpace = true;
+    for (var i = 0; i < tokens.count; i++) {
+      final tokenEnd = tokens.getEndOffset(i);
+      final isShown = tokenEnd > startOffset;
+      if (isShown) {
+        _out.write(
+          _openingTags[tokens.getMetadata(i)] ??=
+              '<span style="${tokens.getInlineStyle(i, _colorMap)}">',
+        );
       }
-      plainStart = offset + 1;
-    }
-
-    for (; offset < end; offset++) {
-      final char = text.codeUnitAt(offset);
-      if (char == CharCode.tab) {
-        final spaces = tabSize - width % tabSize;
-        width += spaces;
-        if (offset >= startOffset) {
-          writePlain();
-          for (var i = 0; i < spaces; i++) {
-            isAfterSpace = !(useNbsp && isAfterSpace);
-            out.write(isAfterSpace ? ' ' : '&#160;');
+      final end = math.min(math.min(tokenEnd, endOffset), text.length);
+      // What is not written yet and needs no change
+      var plainStart = math.max(offset, startOffset);
+      for (; offset < end; offset++) {
+        final char = text.codeUnitAt(offset);
+        final columns = char == CharCode.tab
+            ? _tabSize - width % _tabSize
+            : strings.isFullWidthCharacter(char)
+            ? 2
+            : 1;
+        width += columns;
+        if (offset < startOffset) {
+          continue;
+        }
+        String? replacement;
+        if (char == CharCode.tab || char == CharCode.space) {
+          final isChanged = char == CharCode.tab || _useNbsp && isAfterSpace;
+          for (var i = 0; i < columns; i++) {
+            isAfterSpace = !(_useNbsp && isAfterSpace);
+            if (isChanged) {
+              replacement =
+                  '${replacement ?? ''}${isAfterSpace ? ' ' : '&#160;'}';
+            }
           }
+        } else {
+          isAfterSpace = false;
+          replacement = _replacementOf(char);
         }
-        continue;
-      }
-      width += strings.isFullWidthCharacter(char) ? 2 : 1;
-      if (offset < startOffset) {
-        continue;
-      }
-      if (char == CharCode.space) {
-        isAfterSpace = !(useNbsp && isAfterSpace);
-        if (!isAfterSpace) {
-          writePlain();
-          out.write('&#160;');
+        if (replacement != null) {
+          if (plainStart < offset) {
+            _out.write(text.substring(plainStart, offset));
+          }
+          _out.write(replacement);
+          plainStart = offset + 1;
         }
-        continue;
       }
-      isAfterSpace = false;
-      if (char > CharCode.greaterThan && char < CharCode.nextLine) {
-        continue;
+      if (plainStart < offset) {
+        _out.write(text.substring(plainStart, offset));
       }
-      final replacement = switch (char) {
-        CharCode.lessThan => '&lt;',
-        CharCode.greaterThan => '&gt;',
-        CharCode.ampersand => '&amp;',
-        0 => '&#00;',
-        CharCode.utf8Bom ||
-        CharCode.lineSeparator ||
-        CharCode.paragraphSeparator ||
-        CharCode.nextLine => '\ufffd',
-        // A space without a width, as it would break the line
-        CharCode.carriageReturn => '&#8203;',
-        _ => null,
-      };
-      if (replacement != null) {
-        writePlain();
-        out.write(replacement);
+      if (isShown) {
+        _out.write('</span>');
+        if (offset >= endOffset) {
+          break;
+        }
       }
     }
-    writePlain();
-    if (isShown) {
-      out.write('</span>');
-      if (offset >= endOffset) {
-        break;
-      }
-    }
+    _out.write('</div>');
   }
-  out.write('</div>');
+
+  static String? _replacementOf(int char) => switch (char) {
+    CharCode.lessThan => '&lt;',
+    CharCode.greaterThan => '&gt;',
+    CharCode.ampersand => '&amp;',
+    0 => '&#00;',
+    CharCode.utf8Bom ||
+    CharCode.lineSeparator ||
+    CharCode.paragraphSeparator ||
+    CharCode.nextLine => '\ufffd',
+    // A space without a width, as it would break the line
+    CharCode.carriageReturn => '&#8203;',
+    _ => null,
+  };
 }

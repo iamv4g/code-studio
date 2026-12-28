@@ -55,15 +55,16 @@ void main() {
     bool useNbsp = true,
   }) {
     final result = StringBuffer();
-    writeLineAsHtml(
+    ColoredLineWriter(
       result,
-      text,
-      TestLineTokens(tokens),
       colorMap: _kColorMap,
-      startOffset: startOffset,
-      endOffset: endOffset,
       tabSize: 4,
       useNbsp: useNbsp,
+    ).write(
+      text,
+      TestLineTokens(tokens),
+      startOffset: startOffset,
+      endOffset: endOffset,
     );
     return '$result';
   }

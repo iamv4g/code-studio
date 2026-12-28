@@ -123,15 +123,16 @@ class TextToHtmlScenario extends Scenario {
           .tokens;
       LineTokens.convertToEndOffset(tokens, line.length);
       final html = StringBuffer();
-      writeLineAsHtml(
+      ColoredLineWriter(
         html,
-        line,
-        LineTokens(tokens, line, codec),
         colorMap: [for (final color in colors) color.formatHex()],
-        startOffset: start,
-        endOffset: end,
         tabSize: tabSize,
         useNbsp: input['useNbsp']! as bool,
+      ).write(
+        line,
+        LineTokens(tokens, line, codec),
+        startOffset: start,
+        endOffset: end,
       );
       return [
         copied?.mode,
