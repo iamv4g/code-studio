@@ -1372,17 +1372,58 @@ void main() {
       tester.renderObject(at('a')).showOnScreen();
       await tester.pump();
       expect(shown.layout.currentScrollTop, 0);
-      shown.scrollTo(top: 5000);
+      shown.scrollTo(top: 5000, left: 100);
       await tester.pump();
       expect(field.hasPrimaryFocus, isTrue);
       expect(widget.side, isNull);
       tester.renderObject(at('a')).showOnScreen();
       await tester.pump();
       expect(shown.layout.currentScrollTop, 216);
+      // Only up and down, as its line is wider than the view
+      expect(shown.layout.currentScrollLeft, 100);
       expect(tester.getRect(at('a')).top, 24);
       shown.editor.view.contentWidgets.remove(widget);
       await tester.pump();
       expect(shown.textFocus.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('scrolls what is around the window to where it comes to', (
+      tester,
+    ) async {
+      final page = ScrollController(initialScrollOffset: 200);
+      addTearDown(page.dispose);
+      final shown = ShownEditor(tester, contentWidgetBuilder: probe);
+      await shown.show(
+        page: (child) => SingleChildScrollView(
+          controller: page,
+          child: SizedBox(
+            height: 2000,
+            child: Overlay.wrap(
+              child: Align(
+                alignment: .topLeft,
+                child: Padding(padding: const .only(top: 300), child: child),
+              ),
+            ),
+          ),
+        ),
+      );
+      final widget = shown.add(
+        _widgetAt(5, 1, overflowsEditor: true, keepsWidget: true),
+      );
+      await tester.pump();
+      expect(tester.getRect(at('a')).top, 300 - 200 + 5 * 24);
+      widget.position = const ContentWidgetPosition(
+        Position(60, 1),
+        preference: .below,
+      );
+      await tester.pump();
+      expect(widget.side, isNull);
+      tester.renderObject(at('a')).showOnScreen();
+      await tester.pumpAndSettle();
+      expect(shown.layout.currentScrollTop, 60 * 24 - 240);
+      // The page has it in view there.
+      expect(page.offset, 200);
+      expect(tester.getRect(at('a')).top, 300 - 200 + 240);
     });
 
     testWidgets('can come while something is built, and go with the editor', (

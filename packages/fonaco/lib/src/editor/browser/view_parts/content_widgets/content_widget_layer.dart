@@ -22,8 +22,8 @@ class const ContentWidgetLayer({
   required super.view,
   required final ContentWidgetBuilder builder,
 
-  /// Whether a [ContentWidgetLayer.inWindow] shows those that overflow the editor.
-  final bool leavesOverflowing = false,
+  /// Whether those that overflow the editor are shown, or the others. Null is both.
+  final bool? overflowing,
   super.key,
 }) extends WidgetLayer<ContentWidget> {
   /// Shows those that overflow the editor.
@@ -42,7 +42,7 @@ class const ContentWidgetLayer({
 
   /// Whether [owner] is for this layer.
   bool shows(ContentWidget owner) =>
-      !leavesOverflowing || !owner.overflowsEditor;
+      overflowing == null || owner.overflowsEditor == overflowing;
 
   @override
   bool contains(ContentWidget owner) =>
@@ -69,12 +69,11 @@ class const _ContentWidgetsInWindow({
   required super.builder,
   super.key,
 }) extends ContentWidgetLayer {
+  this : super(overflowing: true);
+
   @override
   WidgetLayerLink<ContentWidget> linkOf(EditorView view) =>
       view.contentWidgetsInWindow;
-
-  @override
-  bool shows(ContentWidget owner) => owner.overflowsEditor;
 
   @override
   RenderWidgetLayer<ContentWidget> createRenderObject(

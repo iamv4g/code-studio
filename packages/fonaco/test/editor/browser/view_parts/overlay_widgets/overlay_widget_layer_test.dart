@@ -499,6 +499,12 @@ void main() {
       await show(isVisible: true);
       expect(inView, findsOneWidget);
       expect(counts['a made'], 2);
+      // One that is taken away meanwhile is not kept with the others.
+      await show(isVisible: false);
+      expect(counts['a gone'], 1);
+      shown.editor.view.overlayWidgets.remove(widget);
+      await tester.pump();
+      expect(counts['a gone'], 2);
     });
 
     testWidgets(

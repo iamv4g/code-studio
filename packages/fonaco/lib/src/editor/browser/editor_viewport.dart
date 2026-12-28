@@ -114,7 +114,7 @@ class const EditorViewport({
                     ContentWidgetLayer(
                       view: view,
                       builder: builder,
-                      leavesOverflowing: hasWindow,
+                      overflowing: hasWindow ? false : null,
                     ),
                   ),
               ],
@@ -127,7 +127,7 @@ class const EditorViewport({
                   OverlayWidgetLayer(
                     view: view,
                     builder: builder,
-                    leavesOverflowing: hasWindow,
+                    overflowing: hasWindow ? false : null,
                   ),
                 ),
                 null => null,
@@ -181,7 +181,6 @@ class const EditorViewport({
   /// the text, and show the scrollbars, as those in the editor do.
   Widget _scrollOver(BuildContext context, Widget layer) => RawGestureDetector(
     key: ValueKey(layer.runtimeType),
-    excludeFromSemantics: true,
     gestures: _trackpad,
     child: Listener(
       onPointerSignal: (event) =>

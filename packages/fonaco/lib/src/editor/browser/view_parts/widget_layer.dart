@@ -638,12 +638,12 @@ mixin LayerInWindow<T extends Object> on RenderWidgetLayer<T> {
   Rect toWindow(Rect rect) => MatrixUtils.transformRect(_fromEditor, rect);
 
   /// How much larger the editor is shown than it is.
-  double get scale => toWindow(const .fromLTWH(0, 0, 1, 1)).width;
+  double get scale => toWindow(Offset.zero & const .square(1)).width;
 
   /// Where the editor is.
   Rect get editorPlace {
     final EditorLayoutInfo(:width, :height) = view.layoutInfo;
-    return toWindow(.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+    return toWindow(Offset.zero & Size(width.toDouble(), height.toDouble()));
   }
 
   /// Whether the editor is seen. In a tab that is hidden it can still have its place,

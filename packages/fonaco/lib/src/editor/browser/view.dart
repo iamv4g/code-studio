@@ -255,7 +255,7 @@ class EditorView(
   /// Whether one of them can be larger than the editor.
   ValueListenable<bool> get hasOverflowingWidgets => _hasOverflowingWidgets;
   late final _hasOverflowingWidgets = ValueNotifier(_findOverflowing());
-  int _widgetCount = -1;
+  int? _widgetCount;
 
   bool _findOverflowing() =>
       contentWidgets.all.any((it) => it.overflowsEditor) ||
@@ -274,18 +274,13 @@ class EditorView(
     _askForPicture();
   }
 
-  /// After [render], when it is known what is in view.
+  /// After [render], when it is known what is in view. The layers in the window look for
+  /// it in each frame.
   void askForPlaces() {
     _haveWidgetsChanged = false;
     zoneLayer.askForPlaces(isEmpty: zones.isEmpty);
     contentWidgetLayer.askForPlaces(isEmpty: contentWidgets.isEmpty);
     overlayWidgetLayer.askForPlaces(isEmpty: overlayWidgets.isEmpty);
-    contentWidgetsInWindow.askForPlaces(
-      isEmpty: !contentWidgets.all.any((it) => it.overflowsEditor),
-    );
-    overlayWidgetsInWindow.askForPlaces(
-      isEmpty: !overlayWidgets.all.any((it) => it.overflowsEditor),
-    );
     glyphMarginWidgetLayer.askForPlaces(isEmpty: glyphMarginWidgets.isEmpty);
   }
 

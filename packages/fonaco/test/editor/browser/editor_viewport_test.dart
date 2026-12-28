@@ -15,6 +15,7 @@ import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dart';
 
+import '../../support/shown_editor.dart';
 import '../../support/test_editor.dart';
 import '../../support/test_font.dart';
 
@@ -362,6 +363,40 @@ void main() {
         await mouse.removePointer();
         remove();
       }
+    });
+
+    testWidgets('does not light up a slider below an overlay widget', (
+      tester,
+    ) async {
+      final shown = ShownEditor(
+        tester,
+        overlayWidgetBuilder: (_, _) => const SizedBox(width: 400, height: 100),
+      );
+      await shown.show();
+      shown.addOverlay(OverlayWidget(place: const .at(left: 0, top: 0)));
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: .mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      Future<Color> colorOfSlider(Offset place, {required Offset at}) async {
+        await mouse.moveTo(at);
+        // Until the scrollbar is seen
+        shown.editor
+          ..nextFrame(200)
+          ..nextFrame();
+        final picture = await tester.runAsync(shown.editor.draw);
+        return picture!.colorAt(place.dx.toInt(), place.dy.toInt());
+      }
+
+      const below = Offset(395, 121);
+      const behind = Offset(395, 5);
+      const onText = Offset(200, 150);
+      final color = await colorOfSlider(behind, at: onText);
+      expect(await colorOfSlider(below, at: onText), isNot(color));
+      expect(await colorOfSlider(behind, at: behind), color);
+      shown.scrollTo(top: 12000);
+      expect(await colorOfSlider(below, at: onText), color);
+      expect(await colorOfSlider(below, at: below), isNot(color));
     });
 
     testWidgets('shows a zone that is wider than the text in one frame', (

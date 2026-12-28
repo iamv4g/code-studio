@@ -19,8 +19,8 @@ class const OverlayWidgetLayer({
   required super.view,
   required final OverlayWidgetBuilder builder,
 
-  /// Whether a [OverlayWidgetLayer.inWindow] shows those that overflow the editor.
-  final bool leavesOverflowing = false,
+  /// Whether those that overflow the editor are shown, or the others. Null is both.
+  final bool? overflowing,
   super.key,
 }) extends WidgetLayer<OverlayWidget> {
   /// Shows those that overflow the editor.
@@ -32,7 +32,7 @@ class const OverlayWidgetLayer({
 
   /// Whether [owner] is for this layer.
   bool shows(OverlayWidget owner) =>
-      !leavesOverflowing || !owner.overflowsEditor;
+      overflowing == null || owner.overflowsEditor == overflowing;
 
   @override
   List<OverlayWidgetBuilder?> get builders => [builder];
@@ -67,12 +67,11 @@ class const _OverlayWidgetsInWindow({
   required super.builder,
   super.key,
 }) extends OverlayWidgetLayer {
+  this : super(overflowing: true);
+
   @override
   WidgetLayerLink<OverlayWidget> linkOf(EditorView view) =>
       view.overlayWidgetsInWindow;
-
-  @override
-  bool shows(OverlayWidget owner) => owner.overflowsEditor;
 
   @override
   RenderWidgetLayer<OverlayWidget> createRenderObject(
@@ -110,9 +109,11 @@ class _RenderOverlayWidgets(super._view, super._element)
 
   @override
   void placeAll(List<LayerChild<OverlayWidget>> children) {
-    final constraints = BoxConstraints.loose(getAreaOf(0).size);
-    for (final LayerChild(:box) in children) {
-      box.layout(constraints, parentUsesSize: true);
+    for (final LayerChild(:box, :part) in children) {
+      box.layout(
+        BoxConstraints.loose(getAreaOf(part).size),
+        parentUsesSize: true,
+      );
     }
     final places = OverlayWidgets.placeAll([
       for (final LayerChild(:owner, box: RenderBox(:size)) in children)
