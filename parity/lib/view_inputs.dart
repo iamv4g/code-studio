@@ -747,6 +747,59 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // The text can be scrolled further, and nothing else changes. When all lines are
+  // in view, their widths are added up for each picture anyway.
+  {
+    'text': 'a line that is longer than the view is wide${'\n' * 9}',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'options': {'scrollBeyondLastColumn': 9},
+      },
+      {
+        'options': {'scrollBeyondLastColumn': 0},
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // The indentation of a wrapped line is longer than what is shown of a line.
+  {
+    'text': '\t\t\t\t\tone two three four five six',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'stopRenderingLineAfter': 20,
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 40,
+      'wrappingIndent': 'deepIndent',
+      'minimap': {'enabled': false},
+    },
+    'steps': <Object?>[],
+    'places': [
+      [1, 30],
+      [1, 36],
+    ],
+    // The second one is on the button behind the second row.
+    'points': [
+      [100, 20],
+      [250, 20],
+    ],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each

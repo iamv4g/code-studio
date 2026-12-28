@@ -1217,6 +1217,30 @@ void main() {
       expect(editor.layout.scrollWidth, widest);
     });
 
+    test('has other columns behind it with the next picture', () {
+      editor = TestEditor(
+        _numbered(100, (_) => 'x' * 200),
+        hasOnlyLines: true,
+        options: EditorOptions(scrollBeyondLastColumn: 3),
+      );
+      editor.prepare();
+      final width = editor.layout.scrollWidth;
+      for (final columns in [9, 0, 3]) {
+        editor.configuration.updateOptions(
+          EditorOptions(scrollBeyondLastColumn: columns),
+        );
+        expect(editor.lines.shouldRender, isTrue);
+        editor.prepare();
+        expect(editor.layout.scrollWidth, width + (columns - 3) * 12);
+      }
+
+      // The layout is told once, and not with each picture.
+      editor.layout.maxLineWidth = 1000;
+      final other = editor.layout.scrollWidth;
+      editor.prepare();
+      expect(editor.layout.scrollWidth, other);
+    });
+
     // A character is a little wider or less wide than in the font.
     for (final (:size, :width) in kInexactSizes) {
       // The places of the second cannot be computed, so that it is measured.
@@ -1745,6 +1769,42 @@ void main() {
         expect(editor.layout.currentScrollTop, top);
         editor.prepare();
         expect(editor.layout.currentScrollLeft, greaterThan(1000));
+      }
+    });
+
+    test('scrolls sideways also when less room is left there meanwhile', () {
+      // In the line that is in view, and in one that is reached in steps
+      for (final (line, isSmooth) in [(5, false), (50, true)]) {
+        editor = TestEditor(
+          _numbered(100, (_) => 'x' * 200),
+          height: 480,
+          options: EditorOptions(
+            smoothScrolling: isSmooth,
+            scrollBeyondLastColumn: 9,
+          ),
+          hasOnlyLines: true,
+        );
+        editor.prepare();
+        final width = editor.layout.scrollWidth;
+        editor.layout.setScrollPosition(
+          .immediate,
+          scrollLeft: width.toDouble(),
+        );
+        editor.prepare();
+        select(line, 1);
+        editor.configuration.updateOptions(
+          EditorOptions(scrollBeyondLastColumn: 0),
+        );
+        editor.prepare();
+        if (isSmooth) {
+          // It is on its way.
+          expect(editor.layout.currentScrollLeft, greaterThan(0));
+          scrollToEnd();
+          scrollToEnd();
+        }
+        expect(editor.layout.currentScrollLeft, 0, reason: '$line');
+        expect(editor.layout.scrollWidth, width - 9 * 12);
+        if (line == 5) editor.dispose();
       }
     });
 
