@@ -17,6 +17,7 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     AccessibilitySupport.enabled,
     'on',
   ),
+  .accessibilityPageSize: (500, 7, 7),
   .allowVariableLineHeights: (true, false, false),
   .allowVariableFontsInAccessibilityMode: (false, true, true),
   .allowVariableFonts: (true, false, false),
@@ -349,6 +350,7 @@ const _kFromFont = <EditorOption<Object>>{
 /// [_kSettable].
 final _allSet = EditorOptions(
   accessibilitySupport: .enabled,
+  accessibilityPageSize: 7,
   allowVariableLineHeights: false,
   allowVariableFontsInAccessibilityMode: true,
   allowVariableFonts: false,

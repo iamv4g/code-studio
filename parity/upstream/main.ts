@@ -81,6 +81,7 @@ import { modelOptions, textModelEditSource, textModelEvents } from './textModelE
 import { textModelSearch } from './textModelSearch.js';
 import { rangePriorityQueue, textModelTokens, tokenizationStates } from './textModelTokens.js';
 import { textToCopy } from './textToCopy.js';
+import { screenReaderPage } from './screenReaderPage.js';
 import { textToHtml } from './textToHtml.js';
 import { colorValues, modelColors, themeColors } from './themeColors.js';
 import { uint } from './uint.js';
@@ -168,6 +169,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	lineTokens,
 	textToHtml,
 	textToCopy,
+	screenReaderPage,
 	linkedList,
 	liveMap,
 	modelOptions,

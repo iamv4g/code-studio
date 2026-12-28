@@ -51,6 +51,17 @@ The letters come through the text input of the system, and with them what an inp
 - **Enter is a text,** `\n`, on all systems. The action that comes with it is not used.
 - **Two halves of a character that come one after the other** are joined by upstream, for a browser that sends them so. The engines of Flutter send them together.
 
+## The text for a screen reader (`screen_reader_page.dart`)
+
+- **It gets the page in which the selection is,** as in upstream: `accessibilityPageSize` lines of the view, counted from the start of the text. So a move within the page changes only the selection. A selection over more than two pages has the first and the last one, with `…` between them.
+- **The number of characters can have a limit too,** as upstream has one for a browser that does not know whether a screen reader listens. Then the text goes with the cursor when there is more on one side of it. The differences:
+  - The limit is a parameter, and no character of two halves is cut.
+  - It holds for each end of a selection. Upstream has it for both ends together, so that it can have two `…`, or 900 characters at one end and 50 at the other.
+  - It holds with folded lines too. Upstream finds no place within them: of those in front of the selection it gives all, and of those behind it none.
+  - With CRLF a cut selection is shorter, as the limit counts both characters. Upstream does the same for the text around the selection.
+- **A selection that the screen reader makes** counts the lines in its text and not the characters of the whole file, so that it needs no exception for CRLF. Behind a `…` it finds the right place. Upstream counts on as if nothing were left out, and selects a place that is too far up.
+- **An empty last line gets no `\n`.** Upstream adds one while the selection ends there, without a reason in the source. It is no part of the text.
+
 ## Composition (`edit_context.dart`, `system_text_input.dart`)
 
 An input method shows a text while it is still open what it will be: Latin letters that become Chinese characters, a syllable of Korean, or an accent that waits for its letter. It is in the model from the first letter, as in upstream.

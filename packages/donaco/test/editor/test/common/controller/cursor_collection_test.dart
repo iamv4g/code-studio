@@ -385,6 +385,7 @@ void main() {
       .selectOnLineNumbers,
       .selectionClipboard,
       // Only the view reads these.
+      .accessibilityPageSize,
       .accessibilitySupport,
       .cursorBlinking,
       .cursorHeight,
