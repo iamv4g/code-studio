@@ -67,6 +67,17 @@ The letters come through the text input of the system, and with them what an inp
 - **A selection that the screen reader makes** counts the lines in its text and not the characters of the whole file, so that it needs no exception for CRLF. Behind a `…` it finds the right place. Upstream counts on as if nothing were left out, and selects a place that is too far up.
 - **An empty last line gets no `\n`.** Upstream adds one while the selection ends there, without a reason in the source. It is no part of the text.
 
+### Whether somebody listens (`system_screen_reader.dart`)
+
+The option `accessibilitySupport` is `auto` by default, and then the platform has to say it. `on` and `off` count more than that, as in upstream, and what the application says counts more than the system.
+
+- **Flutter does not know it.** `semanticsEnabled` is on for each user of Linux, and on Windows from the first program on that looks at the window. Of the engines for a window on a desktop none sets `accessibleNavigation`. If the editor went by that, many would get other line breaks, and the input method the text for a screen reader.
+- **So the system is asked,** by `dart:ffi` or a socket and without a library of our own: `NSWorkspace.isVoiceOverEnabled` on macOS; `SPI_GETSCREENREADER` on Windows, which NVDA sets; `IsEnabled` of `org.a11y.Status` on Linux. In a browser nothing can be asked: there the semantics decide, which Flutter turns on with a button that only a screen reader finds. An application that turns them on by itself, with `ensureSemantics`, does it for each visitor, and all of them get the text for a screen reader. It can say with `CodeEditorView.hasScreenReader` who needs it.
+- **Narrator does not set the flag of Windows.** `RunningState` in the registry says that it runs. Chromium reads it too, but Microsoft says nothing of it, so it can go with any version.
+- **On Linux it can say too much.** Before at-spi2-core 2.61 the property went on with the first start of Orca and never off. `ScreenReaderEnabled` is gone since then. The question goes over D-Bus, for which `session_bus.dart` speaks as much of its protocol as one question needs: so nothing waits in the thread of the view, no library has to be there, and tests have a bus of their own. After two seconds there is no answer, which holds nothing up, and no service is started. In a Flatpak the question is not let through by default, so the answer is no there: it takes `--talk-name=org.a11y.Bus`, or the application says it. Tried against the `dbus-daemon` of Ubuntu 24.04 (at-spi2-core 2.52) and Debian sid (2.62): yes, no and nobody there come back in less than a millisecond. Not tried: `dbus-broker`, which Fedora and Arch use.
+- **What cannot be asked has no screen reader,** and an error is reported to nobody. Then the option is there.
+- **Nothing runs in between.** It is asked when the semantics go on, when the application comes to the front, and when a text gets the focus. So one that starts while the user types is found on macOS at once if nothing else had turned the semantics on, else with the next of these.
+
 ## Composition (`edit_context.dart`, `system_text_input.dart`)
 
 An input method shows a text while it is still open what it will be: Latin letters that become Chinese characters, a syllable of Korean, or an accent that waits for its letter. It is in the model from the first letter, as in upstream.

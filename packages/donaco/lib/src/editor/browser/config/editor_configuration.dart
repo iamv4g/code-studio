@@ -31,6 +31,19 @@ class const EditorEnvironment({
   /// Whether the platform can tell that a text was copied without a selection.
   final bool emptySelectionClipboard = true,
 }) {
+  EditorEnvironment copyWith({
+    double? width,
+    double? height,
+    double? pixelRatio,
+    AccessibilitySupport? accessibilitySupport,
+  }) => .new(
+    width: width ?? this.width,
+    height: height ?? this.height,
+    pixelRatio: pixelRatio ?? this.pixelRatio,
+    accessibilitySupport: accessibilitySupport ?? this.accessibilitySupport,
+    emptySelectionClipboard: emptySelectionClipboard,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is EditorEnvironment &&
