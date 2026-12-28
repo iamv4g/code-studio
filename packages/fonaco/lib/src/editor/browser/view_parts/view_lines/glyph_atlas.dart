@@ -28,6 +28,9 @@ class GlyphAtlas({
   /// Turns it on. Only for the trial.
   static bool isEnabled = false;
 
+  /// The one that was drawn last. Only for the trial.
+  static GlyphAtlas? last;
+
   static const _columns = 64;
   static const _maxSlots = 4096;
 
@@ -63,6 +66,7 @@ class GlyphAtlas({
   int renewals = 0;
 
   void begin(Canvas canvas) {
+    last = this;
     final transform = canvas.getTransform();
     _dx = transform[12];
     _dy = transform[13];
