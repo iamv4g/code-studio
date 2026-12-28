@@ -18,6 +18,8 @@ import 'package:flutter/widgets.dart'
         FocusNode,
         MediaQuery,
         MediaQueryData,
+        Overlay,
+        Padding,
         SizedBox,
         ValueKey,
         Widget;
@@ -242,7 +244,13 @@ Future<_Json> _answer(
   final widgets = steps.any((it) => (it! as _Json).containsKey('widgets'))
       ? _Widgets(tester, editor)
       : null;
-  await widgets?.show();
+  await widgets?.show(
+    (expected.first! as _Json)['widgets']! as _Json,
+    Offset(
+      (input['left'] as num? ?? 0).toDouble(),
+      (input['top'] as num? ?? 0).toDouble(),
+    ),
+  );
   final layout = editor.layout;
   final places = [
     for (final place in input['places']! as List<Object?>) _position(place),
@@ -671,17 +679,28 @@ Future<void> _render(WidgetTester tester, TestEditor editor) async {
   }
 }
 
-/// The widgets of an editor, which stands in the corner of the window with them.
+/// The widgets of an editor, which stands somewhere in the window with them.
 class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
   final FocusNode _textFocus = FocusNode();
   List<ContentWidget> _content = const [];
   List<OverlayWidget> _overlay = const [];
   List<GlyphMarginWidget> _margin = const [];
 
-  Future<void> show() async {
+  late final Offset _corner;
+  late final List<Object?> _window;
+
+  /// Puts the editor with its corner at [corner] into a window as large as that of
+  /// [expected].
+  Future<void> show(_Json expected, Offset corner) async {
+    _corner = corner;
+    _window = expected['window']! as List<Object?>;
     _tester.view
       ..devicePixelRatio = 2
-      ..physicalSize = const Size(2000, 2000);
+      ..physicalSize = switch (_window) {
+        [final num width, final num height] =>
+          Size(width.toDouble(), height.toDouble()) * 2,
+        _ => throw StateError('No window'),
+      };
     addTearDown(_tester.view.reset);
     Widget build(Object? content) {
       final (String name, _Json size) = content! as (String, _Json);
@@ -698,25 +717,32 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
         data: MediaQueryData.fromView(_tester.view),
         child: Directionality(
           textDirection: .ltr,
-          child: EditorInput(
-            editor: TestCommandEditor(_editor),
-            viewModel: _editor.viewModel,
-            commands: TestCommands(_editor),
-            view: _editor.view,
-            keyBindings: kTestKeyBindings,
-            focusNode: _textFocus,
-            child: Align(
-              alignment: .topLeft,
-              child: SizedBox(
-                width: width.toDouble(),
-                height: height.toDouble(),
-                child: EditorViewport(
-                  view: _editor.view,
-                  configuration: _editor.configuration,
-                  contentWidgetBuilder: (_, widget) => build(widget.content),
-                  overlayWidgetBuilder: (_, widget) => build(widget.content),
-                  glyphMarginWidgetBuilder: (_, widget) =>
-                      SizedBox.expand(key: ValueKey(widget.content)),
+          child: Overlay.wrap(
+            child: EditorInput(
+              editor: TestCommandEditor(_editor),
+              viewModel: _editor.viewModel,
+              commands: TestCommands(_editor),
+              view: _editor.view,
+              keyBindings: kTestKeyBindings,
+              focusNode: _textFocus,
+              child: Align(
+                alignment: .topLeft,
+                child: Padding(
+                  padding: .only(left: corner.dx, top: corner.dy),
+                  child: SizedBox(
+                    width: width.toDouble(),
+                    height: height.toDouble(),
+                    child: EditorViewport(
+                      view: _editor.view,
+                      configuration: _editor.configuration,
+                      contentWidgetBuilder: (_, widget) =>
+                          build(widget.content),
+                      overlayWidgetBuilder: (_, widget) =>
+                          build(widget.content),
+                      glyphMarginWidgetBuilder: (_, widget) =>
+                          SizedBox.expand(key: ValueKey(widget.content)),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -785,6 +811,7 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
         ContentWidget(
           position: _placeInText(it),
           focusesText: it['focusesText']! as bool,
+          overflowsEditor: it['overflows'] as bool? ?? false,
           content: ('content $i', it),
         ),
     ];
@@ -794,6 +821,7 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
         OverlayWidget(
           place: _placeInEditor(it['place']),
           minContentWidth: (it['minWidth'] as int? ?? 0).toDouble(),
+          overflowsEditor: it['overflows'] as bool? ?? false,
           content: ('overlay $i', it),
         ),
     ];
@@ -838,11 +866,14 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
       if (!_tester.any(finder)) {
         return null;
       }
-      final Rect(:left, :top, :width, :height) = _tester.getRect(finder);
+      final Rect(:left, :top, :width, :height) = _tester
+          .getRect(finder)
+          .shift(-_corner);
       return [left, top, width, height];
     }
 
     return {
+      'window': _window,
       'content': _like(expected['content'], [
         for (final (i, widget) in _content.indexed)
           if (rectOf(widget.content) case final place?)
@@ -931,7 +962,8 @@ Future<Object> _useMouse(
                 step['button'] == 0 &&
                 isHeld('ctrlKey'))) {
           final gesture = await tester.startGesture(
-            Offset(number('x'), number('y')),
+            tester.getTopLeft(find.byType(EditorViewport)) +
+                Offset(number('x'), number('y')),
             kind: .mouse,
             buttons: step['button'] == 1
                 ? kMiddleMouseButton

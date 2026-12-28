@@ -313,6 +313,28 @@ void main() {
       });
     });
 
+    test('has only those that are asked for', () {
+      _withWidgets('one\ntwo', (widgets, _) {
+        final [first, second] = [_widgetAt(1, 1), _widgetAt(2, 1)];
+        widgets
+          ..add(first)
+          ..add(second);
+        final asked = <Position>[];
+        final found = widgets.findInView(
+          startLineNumber: 1,
+          endLineNumber: 2,
+          where: (widget) => widget == second,
+          getLeftOf: (position) {
+            asked.add(position);
+            return 0;
+          },
+        );
+        expect([for (final it in found) it.widget], [second]);
+        // Nothing is computed for the others.
+        expect(asked, [const Position(2, 1)]);
+      });
+    });
+
     test('stands in front of a text that is only shown', () {
       _withWidgets('one', (widgets, editor) {
         editor.model.deltaDecorations(const [], [

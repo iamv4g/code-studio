@@ -220,13 +220,15 @@ class ContentWidgets() extends WidgetsInText<ContentWidget> {
             )
             .lineNumber;
 
-  /// Those whose place is in one of the lines of the view from [startLineNumber] to
-  /// [endLineNumber]. [getLeftOf] says where a cursor would stand in one of these
-  /// lines, from the start of the text, or null if nothing is shown there.
+  /// Those for which [where] holds and whose place is in one of the lines of the view
+  /// from [startLineNumber] to [endLineNumber]. [getLeftOf] says where a cursor would
+  /// stand in one of these lines, from the start of the text, or null if nothing is
+  /// shown there.
   List<ContentWidgetInView> findInView({
     required int startLineNumber,
     required int endLineNumber,
     required double? Function(Position position) getLeftOf,
+    bool Function(ContentWidget widget)? where,
   }) {
     final viewModel = this.viewModel;
     if (viewModel == null || isEmpty) {
@@ -262,6 +264,9 @@ class ContentWidgets() extends WidgetsInText<ContentWidget> {
 
     final result = <ContentWidgetInView>[];
     for (final widget in all) {
+      if (where != null && !where(widget)) {
+        continue;
+      }
       final ContentWidget(:_primary, :_secondary, :_affinity) = widget;
       final position = toView(_primary, _affinity);
       if (position == null) {
