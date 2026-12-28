@@ -24,6 +24,8 @@ void main() {
     ]) {
       expect(other, isNot(icon));
     }
+    // As large as the icons of VS Code, if nothing else is said.
+    expect(const DecorationIcon(star).size, 16);
   });
 
   /// What [style] paints on a box, as rows of letters: `r` and `b` for the
