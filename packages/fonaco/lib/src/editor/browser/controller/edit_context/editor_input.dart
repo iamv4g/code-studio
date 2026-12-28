@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../view.dart';
-import 'editor_clipboard.dart';
 import 'key_press.dart';
 import 'system_text_input.dart';
 
@@ -28,9 +27,6 @@ class const EditorInput({
 
   /// The keys of the commands; see [findKeyBinding].
   required final List<KeyBinding> keyBindings,
-
-  /// Where it copies to and pastes from, or null for the clipboard of the system.
-  final IEditorClipboard? clipboard,
 
   /// Gets each key of the text before the editor, which only sees those that it
   /// ignores. A key of a widget inside of the editor does not come here.
@@ -286,7 +282,12 @@ class _EditorInputState extends State<EditorInput> {
       );
       if (meaning case CommandKey(:final press)) {
         if (_findBinding(press) case final binding?) {
-          textInput.leaveKey(event, press.key, () => _run(binding));
+          textInput.leaveKey(
+            event,
+            press.key,
+            () => _run(binding),
+            isForClipboard: binding.command is ClipboardCommand,
+          );
         }
       }
     }
@@ -305,10 +306,6 @@ class _EditorInputState extends State<EditorInput> {
       case CommandKey(:final press, :final typesText):
         if (_findBinding(press) case final binding?) {
           _run(binding);
-          return .handled;
-        }
-        if (ClipboardAction.of(press) case final action?) {
-          _useClipboard(action).then<void>((_) {}, onError: onUnexpectedError);
           return .handled;
         }
         return typesText ? .skipRemainingHandlers : .ignored;
@@ -365,18 +362,6 @@ class _EditorInputState extends State<EditorInput> {
         hasScreenReader:
             widget.viewModel.getEditorOption(.accessibilitySupport) == .enabled,
       );
-
-  Future<void> _useClipboard(ClipboardAction action) {
-    // The editor can have another text for which Flutter has not built it yet.
-    final viewModel = widget.editor.viewModel as ViewModel;
-    return useClipboard(
-      action,
-      widget.clipboard,
-      viewModel,
-      widget.commands,
-      isWanted: () => mounted && widget.editor.viewModel == viewModel,
-    );
-  }
 
   void _run(KeyBinding binding) {
     try {

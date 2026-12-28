@@ -1,4 +1,6 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart'
+    as clipboard_utils;
 import 'package:donaco/src/editor/browser/core_commands.dart';
 import 'package:donaco/src/editor/contrib/word_operations/browser/word_operations.dart';
 import 'package:donaco/view.dart';
@@ -8,17 +10,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 
+import '../../../donaco/test/editor/test/browser/test_clipboard.dart';
 import 'test_editor.dart';
+
+export '../../../donaco/test/editor/test/browser/test_clipboard.dart';
 
 /// The keys of the commands that every editor has.
 const kTestKeyBindings = [
   ...CoreNavigationCommands.keyBindings,
   ...CoreEditingCommands.keyBindings,
   ...WordCommands.keyBindings,
+  ...ClipboardCommands.keyBindings,
 ];
 
 /// Lets commands change a [TestEditor].
-class TestCommandEditor(final TestEditor _editor) implements ICommandEditor {
+class TestCommandEditor(
+  final TestEditor _editor, {
+  IEditorClipboard? clipboard,
+  ICommandDelegate? commands,
+}) implements ICommandEditor {
+  final IEditorClipboard _clipboard = clipboard ?? TestClipboard();
+  final ICommandDelegate _commands = commands ?? TestCommands(_editor);
+
   @override
   ViewModel get viewModel => _editor.viewModel;
 
@@ -35,6 +48,10 @@ class TestCommandEditor(final TestEditor _editor) implements ICommandEditor {
 
   @override
   void announce(String message) {}
+
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      clipboard_utils.useClipboard(action, _clipboard, viewModel, _commands);
 }
 
 /// The system beside the application, with a text of its own. It answers as the
@@ -216,31 +233,6 @@ class TestCommands(final TestEditor _editor) implements ICommandDelegate {
   void cut() => _editor.viewModel.cut(_source);
 }
 
-/// A clipboard of the test, never the one of the system.
-class TestClipboard() implements IEditorClipboard {
-  ClipboardContent content = const ClipboardContent();
-  int writeCount = 0;
-
-  /// What the reader waits for, as for another program.
-  Future<void> ready = Future.value();
-
-  /// What the writer waits for.
-  Future<void> written = Future.value();
-
-  @override
-  Future<void> write(String text, ClipboardMetadata metadata) async {
-    writeCount++;
-    content = ClipboardContent(text: text, metadata: metadata);
-    await written;
-  }
-
-  @override
-  Future<ClipboardContent> read() async {
-    await ready;
-    return content;
-  }
-}
-
 /// Gives the keyboard to [editor], which nothing else shows.
 Future<void> showInput(
   WidgetTester tester,
@@ -253,11 +245,14 @@ Future<void> showInput(
 }) async {
   await tester.pumpWidget(
     EditorInput(
-      editor: TestCommandEditor(editor),
+      editor: TestCommandEditor(
+        editor,
+        clipboard: clipboard,
+        commands: commands,
+      ),
       viewModel: editor.viewModel,
       commands: commands ?? TestCommands(editor),
       view: view,
-      clipboard: clipboard,
       keyBindings: keyBindings,
       autofocus: true,
       child: child,
@@ -278,6 +273,7 @@ final Map<String, LogicalKeyboardKey> _keys = {
   'PageDown': .pageDown,
   'Backspace': .backspace,
   'Delete': .delete,
+  'Insert': .insert,
   'Tab': .tab,
   'Escape': .escape,
 };

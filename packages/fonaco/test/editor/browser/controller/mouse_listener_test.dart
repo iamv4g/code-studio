@@ -234,26 +234,29 @@ void main() {
                   focusNode: focusNode,
                   child: MouseListener(
                     view: view,
-                    zones: Stack(
-                      children: [
-                        const Positioned(
-                          left: 200,
-                          width: 200,
-                          height: 50,
-                          child: ColoredBox(color: Color(0xff00ff00)),
-                        ),
-                        Positioned(
-                          left: 200,
-                          top: 50,
-                          width: 200,
-                          height: 50,
-                          child: GestureDetector(
-                            behavior: .opaque,
-                            onTap: onButton ?? () {},
+                    scrollbars: const SizedBox(),
+                    widgets: [
+                      Stack(
+                        children: [
+                          const Positioned(
+                            left: 200,
+                            width: 200,
+                            height: 50,
+                            child: ColoredBox(color: Color(0xff00ff00)),
                           ),
-                        ),
-                      ],
-                    ),
+                          Positioned(
+                            left: 200,
+                            top: 50,
+                            width: 200,
+                            height: 50,
+                            child: GestureDetector(
+                              behavior: .opaque,
+                              onTap: onButton ?? () {},
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     child: const SizedBox.expand(),
                   ),
                 ),

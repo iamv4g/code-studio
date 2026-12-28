@@ -78,7 +78,7 @@ void main() {
       ..prepareParts([numbers]);
     final canvas = TextCanvas();
     numbers.paint(canvas, editor.size);
-    final texts = textsOf(numbers);
+    final texts = textsOf(numbers.texts);
     return [
       for (final (paragraph, offset) in canvas.paragraphs)
         (
@@ -407,7 +407,7 @@ void main() {
       ];
       Set<Paragraph> paragraphs() {
         places();
-        return textsOf(numbers).keys.toSet();
+        return textsOf(numbers.texts).keys.toSet();
       }
 
       final first = paragraphs();

@@ -27,6 +27,7 @@ import 'scenarios/edit_operation.dart';
 import 'scenarios/edit_stack.dart';
 import 'scenarios/editor_configuration.dart';
 import 'scenarios/editor_layout.dart';
+import 'scenarios/editor_widgets.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
@@ -67,6 +68,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
+import 'scenarios/screen_reader_page.dart';
 import 'scenarios/scroll_commands.dart';
 import 'scenarios/scrollable.dart';
 import 'scenarios/scrollbar.dart';
@@ -84,6 +86,8 @@ import 'scenarios/text_model_brackets.dart';
 import 'scenarios/text_model_events.dart';
 import 'scenarios/text_model_search.dart';
 import 'scenarios/text_model_tokens.dart';
+import 'scenarios/text_to_copy.dart';
+import 'scenarios/text_to_html.dart';
 import 'scenarios/theme_colors.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
@@ -100,6 +104,7 @@ import 'scenarios/view_model_events.dart';
 import 'scenarios/view_model_lines.dart';
 import 'scenarios/view_zones.dart';
 import 'scenarios/wheel_zoom.dart';
+import 'scenarios/whitespace.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
@@ -161,6 +166,9 @@ const scenarios = <Scenario>[
   PackageLinesDiffScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
+  TextToHtmlScenario(),
+  TextToCopyScenario(),
+  ScreenReaderPageScenario(),
   LinkedListScenario(),
   LiveMapScenario(),
   ModelOptionsScenario(),
@@ -208,7 +216,9 @@ const scenarios = <Scenario>[
   ScrollCommandsScenario(),
   ViewControllerScenario(),
   MarginDecorationsScenario(),
+  EditorWidgetsScenario(),
   MouseTargetScenario(),
+  WhitespaceScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),

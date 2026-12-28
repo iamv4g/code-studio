@@ -72,11 +72,16 @@ TextModel createModel(
   );
 }
 
-FontInfo createFontInfo(int lineHeight) => FontInfo(
+FontInfo createFontInfo(
+  int lineHeight, {
+  String family = 'mockFont',
+  String weight = 'normal',
+  double size = 14,
+}) => FontInfo(
   pixelRatio: 1,
-  fontFamily: 'mockFont',
-  fontWeight: 'normal',
-  fontSize: 14,
+  fontFamily: family,
+  fontWeight: weight,
+  fontSize: size,
   fontFeatureSettings: '"liga" off, "calt" off',
   fontVariationSettings: 'normal',
   lineHeight: lineHeight,
@@ -97,11 +102,12 @@ ComputedEditorOptions computeOptions(
   double height = 100,
   int lineHeight = 19,
   bool emptySelectionClipboard = true,
+  FontInfo? fontInfo,
 }) => EditorOptions.fromJson(settings).validate().compute(
   EnvironmentalOptions(
     outerWidth: 100,
     outerHeight: height,
-    fontInfo: createFontInfo(lineHeight),
+    fontInfo: fontInfo ?? createFontInfo(lineHeight),
     emptySelectionClipboard: emptySelectionClipboard,
   ),
 );
@@ -351,9 +357,10 @@ ViewContext createViewContext(
   Map<String, Object?> settings,
   ILanguageConfigurationService configurations, {
   double height = 100,
+  FontInfo? fontInfo,
 }) => createViewContextWith(
   model,
-  _Configuration(computeOptions(settings, height: height)),
+  _Configuration(computeOptions(settings, height: height, fontInfo: fontInfo)),
   configurations,
 );
 

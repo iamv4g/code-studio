@@ -48,6 +48,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
+- **To make the HTML of a very long line for a copy, ahead of time:** 0.70 ms instead of 0.53 ms for 20000 characters with a token at every fifth. `StringBuffer` takes longer than `+=` of V8 for each part. Ordinary code, in lines of 40 to 80 characters, takes 0.59 ms instead of 0.62 ms for 20000 characters and 2.04 instead of 2.00 ms for 65536, which is the most that a copy makes without being asked for it. With the hard spaces that only Windows needs it takes 0.67 instead of 0.63 ms and 2.7 instead of 2.0 ms. The smallest of 600 times each, in turns with upstream in Node, on an M1 Pro where others worked.
 - **A letter in the view, on macOS:** the work for its frame is 1.2 to 2.2 times that of VS Code, the most with many colors in a line. The engine draws the whole window for each picture, see "The view of `fonaco`". From the key to the end of the drawing the port is ahead.
 
 ## Open
@@ -72,6 +73,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **What a view of 50 lines asks for, on the VM** (`view_lines`, one run on 2026-12-25). Its decorations take 1.4 times as long as upstream after a scroll with 50 of them, 2.3 µs in total, and 1.8 times with 1000, 47 µs. After an edit it is 1.3 times on both platforms. Most of it is one look into the map of the places in the view for each decoration. The segments of a line with 200 decorations take 1.9 times as long, 87 µs, and with 8 less than upstream. 1000 zones of the overview ruler in another height take 1.6 times as long on the VM and 1.4 on the web, 53 and 43 µs for each step of a resize, if they come in the order of the lines (measured on 2026-12-26). In no order, as in `view_lines`, they take 5 to 6 times as long, 190 and 175 µs: the port sorts the zones by their color only and expects the order from who makes them, so that it then has to sort their places each time. The decorations of 3 injected texts take 1.7 times as long on the web, 40 ns more for each such line. No profile yet of the last three: the segments, the zones and the injected texts.
 - **To wrap lines whose characters are not all of one width,** such as Chinese, or with tabs inside. Chinese takes 0.91 times as long as what VS Code runs on the VM and 1.18 times on the web, lines with tabs inside 1.06 and 1.19 times. The second algorithm of upstream, which VS Code never runs (see [view_model.md](view_model.md)), needs only a quarter to a seventh of the time there. Idea for a change of the width: take the old breaks as a guess and check it, so that the result stays that of a fresh computation.
 - **To match a bracket, on the web:** 1.2 to 1.4 times as long, 0.3 to 0.4 µs. On the VM it takes 0.7 to 1.0 times as long. No profile yet.
+- **To guess the indentation of a text with very long lines, on the VM,** when it is opened: 5.6 ms more for 100 lines of 115000 characters, 27.7 instead of 22.1 ms. Upstream takes 28.5 ms with and without the guess, the port on the web 35.0 and 34.3. No profile yet; probably it is the copy of each line, see [model.md](model.md), of which only the first characters are needed. For 100000 short lines the guess takes 0.5 ms. Measured on 2026-12-28 on the Apple M1 Pro with a load of 60 to 75, so roughly: with and without the guess in turn in one program, the smallest value of two runs of 4 s.
 - **The guides of the indentation:** 1.2 to 1.5 times as long. On the VM each line is copied to read its first characters, see [model.md](model.md). It needs a new member of the text buffer. Not looked at on the web.
 - **Brackets in a text of more than 5 million characters,** which has no tree: 3 to 5 times as long on the VM. For the brackets around a position it is 5 times on the web too, 4 µs for each question. The search uses the regular expressions of `RichEditBrackets`.
 - **To select columns:** 1.11 times as long on the VM and 1.09 on the web, 0.1 µs for a line. No profile yet.
@@ -576,6 +578,19 @@ With the wheel they take less, as nothing is built when a zone comes back. Why a
 
 Before a frame looked only at the zones in view, it took 1.94 times the instructions and 1.64 times as long for the wheel, and 1.90 and 1.83 times for a letter.
 
+### Content widgets and overlay widgets
+
+On 2026-12-28, headless in a test and not compiled, on an M1 Pro: an editor that has none of them, against the version before them. The file has 100000 lines. 8 runs of each side in turns, each with 6 blocks of 300 frames for each row after four that do not count. The numbers are the medians of the ratios, and in brackets the smallest and the largest. Other programs ran at the same time, so only the instructions are given.
+
+| | Ratio of the instructions |
+|---|---:|
+| a letter | 0.998 (0.976 to 1.003) |
+| a scroll by the position | 1.000 (0.955 to 1.007) |
+| the wheel, as an event of the mouse | 1.000 (0.968 to 1.011) |
+| finding what is under the mouse | 1.000 (0.958 to 1.021) |
+
+What a frame takes with widgets in view has not been measured.
+
 ### Signs in the margin
 
 On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The runs of the sides took turns, 8 of each, and in each run 6 blocks of 300 frames for each row, after four blocks that do not count. A number is the median of the ratios of the runs to the version before the signs, with the middle half in brackets for the time. The middle half of the instructions, which are those of the whole process, is nowhere wider than 1% of its number.
@@ -599,6 +614,26 @@ On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the
 | the same 10000 in the version before | 1.11, 1.11 | 1.10, 1.11 | 1.02, 1.01 |
 
 A letter does not get slower with more signs in the file, because the lanes stay as they are when no sign gets another line. Enter gives all signs after the cursor another line, and then the lanes of the whole text are found again: 0.4 ms more with 1000 signs and 4 ms more with 10000, uncompiled. Upstream does this after each letter too. It has not been measured beside this.
+
+### Signs for spaces and tabs
+
+On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. One operation at a time, with the runs of all sides in turns, 5 of each, and in each run 6 blocks of 300 frames after four blocks that do not count. A number is the median of the ratios of the runs to the version before the signs, and in brackets is their middle half. The instructions are those of the whole process. The load was between 7 and 20, so the times are only a hint. Against VS Code this is open, on the second Mac.
+
+| Instructions | `none` | `selection`, the usual setting | `all` |
+|---|---:|---:|---:|
+| a letter | 0.984 (0.980 to 0.988) | 0.990 (0.980 to 0.991) | 1.152 (1.135 to 1.197) |
+| Enter and undo | 0.995 (0.988 to 0.996) | 0.997 (0.991 to 1.001) | 1.221 (1.216 to 1.222) |
+| the wheel | 0.998 (0.985 to 0.999) | 0.998 (0.990 to 0.998) | 1.214 (1.213 to 1.227) |
+| a drag over all lines in view | 0.984 (0.980 to 0.991) | 1.142 (1.135 to 1.146) | 1.068 (1.065 to 1.083) |
+
+| Time | `none` | `selection` | `all` |
+|---|---:|---:|---:|
+| a letter | 0.91 | 1.22 | 1.44 |
+| Enter and undo | 0.85 | 0.90 | 1.03 |
+| the wheel | 1.07 | 1.00 | 1.15 |
+| a drag over all lines in view | 0.98 | 0.96 | 1.12 |
+
+In the rows but the last nothing is selected. So without a sign in view they cost nothing, and with all signs of 40 lines in view 7% to 22% more. With `selection` a letter took 1.22 times as long with fewer instructions than before (middle half 1.12 to 1.34). The load can explain that, but it has not been measured again on a calm machine.
 
 ### The lines of the view
 

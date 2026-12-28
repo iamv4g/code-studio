@@ -80,6 +80,9 @@ import { textModelBrackets } from './textModelBrackets.js';
 import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
 import { textModelSearch } from './textModelSearch.js';
 import { rangePriorityQueue, textModelTokens, tokenizationStates } from './textModelTokens.js';
+import { textToCopy } from './textToCopy.js';
+import { screenReaderPage } from './screenReaderPage.js';
+import { textToHtml } from './textToHtml.js';
 import { colorValues, modelColors, themeColors } from './themeColors.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
@@ -99,7 +102,9 @@ import { viewModelEvents } from './viewModelEvents.js';
 import { viewModelLines } from './viewModelLines.js';
 import { viewLineRenderer } from './viewLineRenderer.js';
 import { viewZones } from './viewZones.js';
+import { editorWidgets } from './editorWidgets.js';
 import { glyphLanes, overviewZones } from './viewMargins.js';
+import { whitespace } from './whitespace.js';
 import { words } from './words.js';
 
 const scenarios: Record<string, (input: any) => unknown> = {
@@ -162,6 +167,9 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	defaultLinesDiff,
 	packageLinesDiff,
 	lineTokens,
+	textToHtml,
+	textToCopy,
+	screenReaderPage,
 	linkedList,
 	liveMap,
 	modelOptions,
@@ -214,10 +222,12 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	viewLines,
 	scrollbar,
 	wheelZoom,
+	whitespace,
 	viewModel,
 	viewModelEvents,
 	viewModelLines,
 	viewZones,
+	editorWidgets,
 	viewLineRenderer,
 	words,
 };

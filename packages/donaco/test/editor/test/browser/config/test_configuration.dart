@@ -25,11 +25,13 @@ class TestConfiguration._(
       );
 
   set lineHeight(int value) => _font.lineHeight = value;
+  set fontFamily(String value) => _font.fontFamily = value;
 }
 
 /// The same font for all settings.
 class _TestFont() extends FontMeasurements {
   int _lineHeight = 19;
+  String _fontFamily = 'mockFont';
 
   this : super((_, _) => const []);
 
@@ -38,7 +40,12 @@ class _TestFont() extends FontMeasurements {
     clearAllFontInfos();
   }
 
+  set fontFamily(String value) {
+    _fontFamily = value;
+    clearAllFontInfos();
+  }
+
   @override
   FontInfo readFontInfo(BareFontInfo font) =>
-      createTestFontInfo(lineHeight: _lineHeight);
+      createTestFontInfo(lineHeight: _lineHeight, fontFamily: _fontFamily);
 }

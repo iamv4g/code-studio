@@ -413,6 +413,10 @@ class _Editor(final Map<String, Object?> _input)
   @override
   void announce(String message) {}
 
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      throw UnimplementedError();
+
   Object? run() => [
     for (final step in _input['steps']! as List<Object?>)
       _runStep(step! as List<Object?>),

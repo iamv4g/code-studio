@@ -105,15 +105,16 @@ extension type const TokenMetadata(int value) implements int {
     if (fontStyle.contains(.strikethrough)) 'mtks',
   ].join(' ');
 
-  /// Returns the CSS for the foreground, a color of [colorMap], and the font
-  /// style.
+  /// Returns the CSS for the foreground, if [colorMap] has the color, and the
+  /// font style.
   String getInlineStyle(List<String> colorMap) {
     final textDecoration = [
       if (fontStyle.contains(.underline)) ' underline',
       if (fontStyle.contains(.strikethrough)) ' line-through',
     ].join();
     return [
-      'color: ${colorMap[foreground.value]};',
+      if (colorMap.elementAtOrNull(foreground.value) case final color?)
+        'color: $color;',
       if (fontStyle.contains(.italic)) 'font-style: italic;',
       if (fontStyle.contains(.bold)) 'font-weight: bold;',
       if (textDecoration.isNotEmpty) 'text-decoration:$textDecoration;',

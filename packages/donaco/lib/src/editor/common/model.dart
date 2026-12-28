@@ -425,18 +425,23 @@ class const TextModelCreationOptions({
   required final bool largeFileOptimizations,
   required final BracketPairColorizationOptions bracketPairColorizationOptions,
 }) {
-  TextModelCreationOptions copyWith({DefaultEndOfLine? defaultEol}) =>
-      TextModelCreationOptions(
-        tabSize: tabSize,
-        indentSize: indentSize,
-        insertSpaces: insertSpaces,
-        detectIndentation: detectIndentation,
-        trimAutoWhitespace: trimAutoWhitespace,
-        defaultEol: defaultEol ?? this.defaultEol,
-        isForSimpleWidget: isForSimpleWidget,
-        largeFileOptimizations: largeFileOptimizations,
-        bracketPairColorizationOptions: bracketPairColorizationOptions,
-      );
+  TextModelCreationOptions copyWith({
+    int? tabSize,
+    IndentSize? indentSize,
+    bool? insertSpaces,
+    bool? detectIndentation,
+    DefaultEndOfLine? defaultEol,
+  }) => TextModelCreationOptions(
+    tabSize: tabSize ?? this.tabSize,
+    indentSize: indentSize ?? this.indentSize,
+    insertSpaces: insertSpaces ?? this.insertSpaces,
+    detectIndentation: detectIndentation ?? this.detectIndentation,
+    trimAutoWhitespace: trimAutoWhitespace,
+    defaultEol: defaultEol ?? this.defaultEol,
+    isForSimpleWidget: isForSimpleWidget,
+    largeFileOptimizations: largeFileOptimizations,
+    bracketPairColorizationOptions: bracketPairColorizationOptions,
+  );
 }
 
 /// An edit whose range is in the text.

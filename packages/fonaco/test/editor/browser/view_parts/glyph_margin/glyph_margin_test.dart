@@ -4,6 +4,7 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
 import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart'
@@ -302,6 +303,52 @@ void main() {
     await PaintingBinding.instance.handleSystemMessage({'type': 'fontsChange'});
     editor.view.render();
     expect(paints, 1);
+  });
+
+  test('the lines around it take the mouse from what is beside the lane', () {
+    const line = DecorationLine(_kRed, width: 2);
+    styles['outside'] = const DecorationStyle(
+      left: line,
+      right: line,
+      hasLinesOutside: true,
+    );
+    styles['inside'] = const DecorationStyle(left: line, right: line);
+    create('a\nb\nc\nd', options: EditorOptions(lineNumbers: .off));
+    decorate([
+      sign(1, 'outside', lane: .left),
+      sign(2, 'inside', lane: .left),
+      sign(2, 'outside', lane: .right),
+      sign(3, 'inside', lane: .left),
+      sign(3, 'inside', lane: .right),
+      ModelDeltaDecoration(
+        range: const Range(1, 1, 4, 1),
+        options: ModelDecorationOptions(
+          description: 'test',
+          linesDecorationsClassName: 'blue',
+        ),
+      ),
+    ]);
+    editor.view.render();
+    final EditorLayoutInfo(:decorationsLeft, :contentLeft) = layoutInfo();
+
+    /// The places beside the lanes that do not belong to the line decorations.
+    List<int> taken(int lineNumber) => [
+      for (var x = decorationsLeft; x < contentLeft; x++)
+        if (editor.view.getTargetAt(Offset(x.toDouble(), lineNumber * 24 - 12))
+            case final target
+            when target is! MarginTarget || target.part != .lineDecorations)
+          x - decorationsLeft,
+    ];
+    // The first pixel is still the lane, in each line.
+    expect(
+      [for (var i = 1; i <= 4; i++) taken(i)],
+      [
+        [0],
+        [0, 1, 2, 3],
+        [0],
+        [0],
+      ],
+    );
   });
 
   test('it does not reach over the text', () async {

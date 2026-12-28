@@ -11,6 +11,9 @@ import '../../common/cursor/cursor_atomic_move_operations.dart';
 import '../../common/model.dart';
 import '../../common/view_layout/lines_layout.dart';
 import '../../common/view_model/view_context.dart';
+import '../view_parts/content_widgets/content_widgets.dart';
+import '../view_parts/editor_widgets.dart';
+import '../view_parts/overlay_widgets/overlay_widgets.dart';
 
 /// What is under the mouse. All places are those of the view.
 sealed class const MouseTarget({
@@ -33,7 +36,7 @@ sealed class const MouseTarget({
     Position convert(Position position) =>
         converter.convertViewPositionToModelPosition(position);
     return switch (this) {
-      UnknownTarget() => this,
+      UnknownTarget() || ContentWidgetTarget() || OverlayWidgetTarget() => this,
       TextTarget(:final position, :final range, :final injectedText) =>
         TextTarget(
           convert(position),
@@ -130,6 +133,24 @@ class const ViewZoneTarget(
   /// Whether the mouse is in the margin, and not beside it.
   required final bool isInMargin,
 }) extends MouseTarget;
+
+/// A widget at a place in the text.
+class const ContentWidgetTarget(
+  final ContentWidget widget, {
+  required super.mouseColumn,
+}) extends MouseTarget {
+  @override
+  Position? get position => null;
+}
+
+/// A widget at a place of the editor.
+class const OverlayWidgetTarget(
+  final OverlayWidget widget, {
+  required super.mouseColumn,
+}) extends MouseTarget {
+  @override
+  Position? get position => null;
+}
 
 /// The parts of the margin, from the left.
 enum MarginPart { glyphMargin, lineNumbers, lineDecorations }
@@ -345,11 +366,12 @@ class const MouseTargetFinder(
   /// What is at a place counted from the corner of the editor.
   ///
   /// The parts that lie above the text say themselves whether they are there:
-  /// [isOnScrollbar] and, for a sign beside the line numbers,
+  /// [isOnScrollbar], [widget] and, for a sign beside the line numbers,
   /// [isOnLineDecoration].
   MouseTarget find(
     double x,
     double y, {
+    EditorWidget? widget,
     bool isOnScrollbar = false,
     bool isOnLineDecoration = false,
   }) {
@@ -359,6 +381,12 @@ class const MouseTargetFinder(
     final textOffset = _toTextOffset(x);
     final mouseColumn = _mouseColumnAt(textOffset);
 
+    switch (widget) {
+      case ContentWidget():
+        return ContentWidgetTarget(widget, mouseColumn: mouseColumn);
+      case OverlayWidget():
+        return OverlayWidgetTarget(widget, mouseColumn: mouseColumn);
+    }
     if (isOnScrollbar) {
       final position = _endOf(
         viewLayout.getLineNumberAtVerticalOffset(verticalOffset),

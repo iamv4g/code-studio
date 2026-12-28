@@ -1,23 +1,20 @@
 import { errorHandler } from '../../upstream/src/vs/base/common/errors.js';
-import { Event } from '../../upstream/src/vs/base/common/event.js';
 import { IDisposable } from '../../upstream/src/vs/base/common/lifecycle.js';
 import { IViewZone, IViewZoneChangeAccessor } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { ViewZones } from '../../upstream/src/vs/editor/browser/viewParts/viewZones/viewZones.js';
 import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
-import { EditorOptions } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
-import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { IModelContentChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { ViewEventHandler } from '../../upstream/src/vs/editor/common/viewEventHandler.js';
 import * as view from '../../upstream/src/vs/editor/common/viewEvents.js';
-import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
 import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewContext.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
-import { IColorTheme, IThemeService } from '../../upstream/src/vs/platform/theme/common/themeService.js';
+import { IColorTheme } from '../../upstream/src/vs/platform/theme/common/themeService.js';
 import { createConfigurations, createModel } from './cursorSetup.js';
-import { Configuration, correct } from './viewModel.js';
+import { createChangingViewModel, followText, TextStep, TextSteps } from './textSteps.js';
+import { Configuration } from './viewModel.js';
 
 /** What is given for a zone: null where nothing is. */
 interface Place { line: number; column: number | null; affinity: PositionAffinity | null }
@@ -29,15 +26,12 @@ type Change =
 	| { kind: 'move'; zone: number; place: Place }
 	| { kind: 'update'; zone: number; size: Size };
 
-interface Step {
-	kind: 'zones' | 'edit' | 'undo' | 'hide' | 'inject' | 'configure' | 'value';
-	numbers: number[];
-	text: string;
-	settings: Record<string, unknown>;
+type Step = {
+	kind: 'zones';
 	changes: Change[];
 	fails: boolean;
 	probes: number[];
-}
+} | TextStep & { probes: number[] };
 
 interface Input {
 	text: string;
@@ -77,21 +71,16 @@ class Editor extends ViewEventHandler {
 	private readonly viewModel: ViewModel;
 	private readonly viewZones: ViewZones;
 	private readonly zones: OwnedZone[] = [];
-	private injected: string[] = [];
+	private readonly text: TextSteps;
 	private readonly textListener: IDisposable;
 
 	constructor(private readonly model: TextModel, input: Input) {
 		super();
 		this.configuration = new Configuration(input.settings, () => { });
-		const factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
-		const configuration = this.configuration as unknown as IEditorConfiguration;
-		this.viewModel = new ViewModel(
-			1, configuration, model, factory, factory, () => { throw new Error('No animation'); }, createConfigurations({}),
-			{ onDidColorThemeChange: Event.None } as unknown as IThemeService, { setVisibleLines() { } }, { batchChanges: callback => callback() },
-		);
-		correct(this.viewModel);
+		this.viewModel = createChangingViewModel(model, this.configuration);
+		this.text = new TextSteps(model, this.viewModel, this.configuration);
 		this.viewModel.viewLayout.setMaxLineWidth(40);
-		this.viewZones = new ViewZones(new ViewContext(configuration, { type: 'dark' } as unknown as IColorTheme, this.viewModel));
+		this.viewZones = new ViewZones(new ViewContext(this.configuration as unknown as IEditorConfiguration, { type: 'dark' } as unknown as IColorTheme, this.viewModel));
 		this.viewModel.addViewEventHandler(this);
 		this.textListener = model.onDidChangeContent(event => this.followText(event));
 	}
@@ -117,46 +106,17 @@ class Editor extends ViewEventHandler {
 		return [step.kind === 'zones' ? log : null, this.describe(step.probes)];
 	}
 
-	private run({ kind, numbers, text, settings, changes, fails }: Step): void {
-		const { model, viewModel } = this;
-		const [first, second, third] = numbers;
-		switch (kind) {
-			case 'zones':
-				this.log.push(this.viewZones.changeViewZones(accessor => {
-					changes.forEach(change => this.change(accessor, change));
-					if (fails) {
-						throw new Error('fails');
-					}
-				}));
-				return;
-			case 'edit': {
-				const offsets = numbers.map(number => number % (model.getValueLength() + 1)).sort((a, b) => a - b);
-				model.pushEditOperations(null, Array.from({ length: offsets.length >> 1 }, (_, i) => i)
-					.filter(i => i === 0 || offsets[2 * i] > offsets[2 * i - 1])
-					.map(i => ({
-						range: Range.fromPositions(model.getPositionAt(offsets[2 * i]), model.getPositionAt(first % 3 === 0 ? offsets[2 * i + 1] : offsets[2 * i])),
-						text: i % 2 === 0 ? text : 'x',
-					})), () => null);
-				return;
-			}
-			case 'undo': return void model.undo();
-			case 'hide':
-				return void viewModel.setHiddenAreas(Array.from({ length: (numbers.length - 1) >> 1 }, (_, i) => {
-					const from = 1 + numbers[2 * i + 1] % model.getLineCount();
-					return new Range(from, 1, from + numbers[2 * i + 2] % 4, 1);
-				}).sort(Range.compareRangesUsingStarts), undefined, true);
-			case 'inject':
-				this.injected = model.deltaDecorations(this.injected, numbers.map(number => ({
-					range: Range.fromPositions(model.getPositionAt(number % (model.getValueLength() + 1))),
-					options: { description: 'injected', showIfCollapsed: true, after: { content: '123'.substring(number % 3) } },
-				})));
-				return;
-			case 'configure':
-				// Both have to hide the same lines before all are made anew.
-				viewModel.setHiddenAreas(viewModel.getHiddenAreas(), undefined, true);
-				return void this.configuration.update(settings, 40 + first % 200, second % 2 === 0 ? 10 + third % 20 : 19);
-			case 'value': return void model.setValue(text);
+	private run(step: Step): void {
+		if (step.kind !== 'zones') {
+			this.text.run(step);
+			return;
 		}
+		this.log.push(this.viewZones.changeViewZones(accessor => {
+			step.changes.forEach(change => this.change(accessor, change));
+			if (step.fails) {
+				throw new Error('fails');
+			}
+		}));
 	}
 
 	private change(accessor: IViewZoneChangeAccessor, change: Change): void {
@@ -215,48 +175,19 @@ class Editor extends ViewEventHandler {
 		zone.ordinal = ordinal ?? zone.ordinal;
 	}
 
-	/** The number of a zone is its owner's to correct, which the port does by itself. */
-	private followText({ changes, isFlush, isEolChange }: IModelContentChangedEvent): void {
+	private followText(event: IModelContentChangedEvent): void {
 		for (const zone of this.zones) {
-			if (zone.id === null || zone.afterLineNumber === 0 || isEolChange) {
+			if (zone.id === null || zone.afterLineNumber === 0 || event.isEolChange) {
 				continue;
 			}
-			for (const { range, text } of isFlush ? [] : changes) {
-				const { startLineNumber, startColumn, endLineNumber, endColumn } = range;
-				const lines = text.split(/\r\n|\r|\n/);
-				const line = zone.afterLineNumber;
-				const place = new Position(line, zone.afterColumn ?? zone.lineEnd);
-				let column = place.column;
-				if (place.isBefore(range.getStartPosition())) {
-					continue;
-				}
-				if (range.isEmpty() && place.equals(range.getStartPosition())) {
-					// What is typed there comes behind the zone, but is a part of the line.
-					column += zone.afterColumn === undefined ? lines[0].length : 0;
-				} else if (place.isBefore(range.getEndPosition())) {
-					// It keeps its line and column, but not behind the text that is not new.
-					let lastLine = startLineNumber + lines.length - 1;
-					let lastColumn = lines.at(-1)!.length + (lines.length === 1 ? startColumn : 1);
-					if (lastColumn === 1 && lastLine > 1 && endLineNumber > startLineNumber) {
-						lastLine--;
-						lastColumn = Number.MAX_SAFE_INTEGER;
-					}
-					if (line > lastLine || line === lastLine && column > lastColumn) {
-						zone.afterLineNumber = lastLine;
-						column = lastColumn;
-					}
-					column = zone.afterColumn === undefined ? Number.MAX_SAFE_INTEGER : column;
-				} else {
-					zone.afterLineNumber += lines.length - 1 - (endLineNumber - startLineNumber);
-					if (line === endLineNumber) {
-						column += lines.at(-1)!.length - endColumn + (lines.length === 1 ? startColumn : 1);
-					}
-				}
-				if (zone.afterColumn === undefined) {
-					zone.lineEnd = column;
-				} else {
-					zone.afterColumn = column;
-				}
+			const isBehindLine = zone.afterColumn === undefined;
+			const anchor = { line: zone.afterLineNumber, column: zone.afterColumn ?? zone.lineEnd, isBehindLine };
+			followText(anchor, event);
+			zone.afterLineNumber = anchor.line;
+			if (isBehindLine) {
+				zone.lineEnd = anchor.column;
+			} else {
+				zone.afterColumn = anchor.column;
 			}
 			this.validate(zone);
 		}

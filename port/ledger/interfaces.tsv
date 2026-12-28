@@ -104,10 +104,12 @@ src/vs/editor/browser/controller/editContext/clipboardUtils.ts	ClipboardStoredMe
 src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IClipboardCopyEvent	omitted		For the events before copy and cut, with the first contribution that uses them.
 src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IClipboardPasteEvent	omitted		For the event before paste, with the first contribution that uses it.
 src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IReadableClipboardData	value	ClipboardContent	Read at once and not by format. An application makes one from its clipboard.
-src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IWritableClipboardData	omitted		IEditorClipboard.write gets the text and its ClipboardMetadata.
+src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IWritableClipboardData	omitted		IEditorClipboard.write gets the text, its ClipboardMetadata and the HTML.
 src/vs/editor/browser/controller/editContext/clipboardUtils.ts	InMemoryClipboardMetadata	omitted		A record in PlainTextClipboard.
 src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts	ITextUpdateEvent	omitted		What the EditContext of a page tells of a change. Flutter has TextEditingDelta for it.
 src/vs/editor/browser/controller/editContext/native/nativeEditContextUtils.ts	ITypeData	omitted		The parameters of ViewModel.compositionType.
+src/vs/editor/browser/controller/editContext/screenReaderUtils.ts	IPagedScreenReaderStrategy	omitted		Only one of its two classes is ported, as ScreenReaderPage.of. The other one draws lines for renderRichScreenReaderContent.
+src/vs/editor/browser/controller/editContext/screenReaderUtils.ts	ISimpleScreenReaderContentState	value	ScreenReaderPage	Without the selection and the number of lines before it, which only the textarea uses.
 src/vs/editor/browser/controller/mouseHandler.ts	IPointerHandlerHelper	omitted		The elements of the page and what the view tells about them. MouseHandler gets functions, and MouseTargetFinder has IPaintedText.
 src/vs/editor/browser/controller/mouseHandler.ts	IViewLineHitTestProvider	omitted		Lets the GPU renderer find a character without the page. IPaintedText always does, see port/notes/view.md.
 src/vs/editor/browser/controller/mouseTarget.ts	OffsetColumn	omitted		A column and its place while one is chosen, in one function. A record without a name.
@@ -125,9 +127,9 @@ src/vs/editor/browser/coreCommands.ts	RevealLine_.RawArguments	value	RevealLineA
 src/vs/editor/browser/editorBrowser.ts	IActiveCodeEditor	merged	CodeEditor	An editor that has a text. Here each has one, see port/notes/view.md.
 src/vs/editor/browser/editorBrowser.ts	IBaseMouseTarget	omitted		The sealed class MouseTarget has what all targets have.
 src/vs/editor/browser/editorBrowser.ts	ICodeEditor	merged	CodeEditor	There is one class of editors. What a command asks of it are the interfaces ICommandEditor and ICommandDelegate, which others can implement.
-src/vs/editor/browser/editorBrowser.ts	IContentWidget	omitted		Belongs to contentWidgets.ts, which is not ported yet.
-src/vs/editor/browser/editorBrowser.ts	IContentWidgetPosition	omitted		Belongs to contentWidgets.ts, which is not ported yet.
-src/vs/editor/browser/editorBrowser.ts	IContentWidgetRenderedCoordinate	omitted		Belongs to contentWidgets.ts, which is not ported yet.
+src/vs/editor/browser/editorBrowser.ts	IContentWidget	value	ContentWidget	An object that its owner makes and keeps. It has its place itself; what it shows, getDomNode, comes in fonaco, and so do beforeRender and afterRender. useDisplayNone belongs to a page. port/notes/view.md, The widgets.
+src/vs/editor/browser/editorBrowser.ts	IContentWidgetPosition	value	ContentWidgetPosition	The order of preferences is an enum: the five that src/vs/editor uses, and two with exact as the second one, which the widget for dictation of VS Code uses.
+src/vs/editor/browser/editorBrowser.ts	IContentWidgetRenderedCoordinate	merged	WidgetPlace	The place with its side. Counted from the corner of the text in view, or of the window.
 src/vs/editor/browser/editorBrowser.ts	IDiffEditor	omitted		Belongs to the diff editor.
 src/vs/editor/browser/editorBrowser.ts	IDiffEditorConstructionOptions	omitted		Belongs to the diff editor.
 src/vs/editor/browser/editorBrowser.ts	IEditorAriaOptions	omitted		For editors inside of other widgets, which are not ported yet.
@@ -138,20 +140,20 @@ src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentEmpty	merged	EmptyTarg
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentEmptyData	merged	EmptyTarget	Its fields are those of the target.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentText	merged	TextTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentTextData	merged	TextTarget	Its fields are those of the target.
-src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentWidget	omitted		Belongs to contentWidgets.ts, which is not ported yet.
+src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentWidget	merged	ContentWidgetTarget	A class for each kind of target, in mouse_target.dart. It has the widget itself in place of its id.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetMargin	merged	MarginTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetMarginData	merged	MarginTarget	Its fields are those of the target.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetOutsideEditor	merged	OutsideTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
-src/vs/editor/browser/editorBrowser.ts	IMouseTargetOverlayWidget	omitted		Belongs to overlayWidgets.ts, which is not ported yet.
+src/vs/editor/browser/editorBrowser.ts	IMouseTargetOverlayWidget	merged	OverlayWidgetTarget	A class for each kind of target, in mouse_target.dart. It has the widget itself in place of its id.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetOverviewRuler	omitted		Belongs to overviewRuler.ts, which is not ported yet.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetScrollbar	merged	ScrollbarTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetTextarea	omitted		There is no element of the page into which the user types.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetUnknown	merged	UnknownTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetViewZone	merged	ViewZoneTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetViewZoneData	merged	ViewZonePlace	The place of a view zone, in mouse_target.dart.
-src/vs/editor/browser/editorBrowser.ts	IOverlayWidget	omitted		Belongs to overlayWidgets.ts, which is not ported yet.
-src/vs/editor/browser/editorBrowser.ts	IOverlayWidgetPosition	omitted		Belongs to overlayWidgets.ts, which is not ported yet.
-src/vs/editor/browser/editorBrowser.ts	IOverlayWidgetPositionCoordinates	omitted		Belongs to overlayWidgets.ts, which is not ported yet.
+src/vs/editor/browser/editorBrowser.ts	IOverlayWidget	value	OverlayWidget	An object that its owner makes and keeps. It has its place itself; what it shows, getDomNode, comes in fonaco.
+src/vs/editor/browser/editorBrowser.ts	IOverlayWidgetPosition	value	OverlayWidgetPlace	A sealed class: a corner, which can have an ordinal, or a place.
+src/vs/editor/browser/editorBrowser.ts	IOverlayWidgetPositionCoordinates	merged	OverlayWidgetOffset	One of the two kinds of OverlayWidgetPlace.
 src/vs/editor/browser/editorBrowser.ts	IOverviewRuler	omitted		Belongs to overviewRuler.ts, which is not ported yet.
 src/vs/editor/browser/editorBrowser.ts	IPartialEditorMouseEvent	merged	MouseInput	It is sent only when the mouse leaves the editor, where there is no target. onMouseLeave gives what the mouse says.
 src/vs/editor/browser/editorBrowser.ts	IPasteEvent	value	PasteEvent	
@@ -169,18 +171,23 @@ src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		B
 src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omitted		Belongs to the contributions of a diff editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	IBoxLayoutResult	omitted		Both sides with their places and whether each fits. placeIn looks only at the side that it needs.
+src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	IInViewportRenderData	merged	WidgetPlace	The place with its side.
+src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	IOffViewportRenderData	omitted		A widget out of view, which upstream hides 1000 pixels above. Here it has no place.
 src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	IWidgetData	omitted		What the view keeps of an IGlyphMarginWidget, with its element of the page. There are no such widgets yet, and no elements here.
 src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	IRenderInfo	omitted		The line and the lane of such a widget in the picture that is made, a part of IWidgetData.
+src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.ts	IWidgetData	omitted		A widget with its place and its element of the page. OverlayWidget itself knows its place, and there are no elements here.
+src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.ts	IWidgetMap	omitted		Finds a widget by its id. The object itself is what its owner keeps.
 src/vs/editor/browser/viewParts/viewZones/viewZones.ts	IMyViewZone	omitted		A zone with its id, its place and its elements of the page. ViewZone itself knows the first two, and there are no elements here.
 src/vs/editor/browser/viewParts/viewZones/viewZones.ts	IComputedViewZoneProps	omitted		What is computed for a zone, between two functions. A record without a name outside.
 src/vs/editor/browser/services/abstractCodeEditorService.ts	IModelDecorationOptionsProvider	omitted		For types of decorations by a name, with their CSS, which have no counterpart, see port/notes/view.md.
 src/vs/editor/browser/services/abstractCodeEditorService.ts	ProviderArguments	omitted		For types of decorations by a name, with their CSS, which have no counterpart, see port/notes/view.md.
 src/vs/editor/browser/services/codeEditorService.ts	ICodeEditorOpenHandler	omitted		For openCodeEditor, which is not ported yet.
 src/vs/editor/browser/services/codeEditorService.ts	ICodeEditorService	merged	EditorServices	The application makes the only one there is. A list of editors has nothing that another class would do in another way.
-src/vs/editor/browser/view.ts	IContentWidgetData	omitted		Belongs to a part of view.ts that is not ported yet: the widgets in the text.
+src/vs/editor/browser/view.ts	IContentWidgetData	omitted		What view.ts keeps of a widget between it and its part of the view: the widget with its position. ContentWidget has its position itself.
 src/vs/editor/browser/view.ts	ICoordinatedRendering	omitted		Lets all editors of a page read from the page before one of them writes to it, since each change between makes the browser compute the layout again. The port has no page; Flutter lays out all editors before it paints one.
 src/vs/editor/browser/view.ts	IGlyphMarginWidgetData	omitted		Belongs to a part of view.ts that is not ported yet: the widgets in the margin.
-src/vs/editor/browser/view.ts	IOverlayWidgetData	omitted		Belongs to a part of view.ts that is not ported yet: the widgets over the text.
+src/vs/editor/browser/view.ts	IOverlayWidgetData	omitted		What view.ts keeps of a widget between it and its part of the view: the widget with its position. OverlayWidget has its position itself.
 src/vs/editor/browser/view/renderingContext.ts	ILinesVisibleRangesRequest	omitted		Lets a GPU renderer measure several ranges in one call. The GPU renderers are skipped, and linesVisibleRangesForRange is called for each range.
 src/vs/editor/browser/view/renderingContext.ts	IViewLines	merged	ViewLines	Only ViewLines implements it when the GPU renderers are skipped (port/notes/view.md).
 src/vs/editor/browser/view/viewController.ts	ICommandDelegate	contract	ICommandDelegate	The editor will implement it, and the text input call it.

@@ -9,7 +9,9 @@ import '../../../../platform/colors.dart';
 import '../../controller/edit_context/editor_input.dart';
 import '../../editor_viewport.dart';
 import '../../view.dart';
+import '../../view_parts/content_widgets/content_widget_layer.dart';
 import '../../view_parts/decorations/decoration_style.dart';
+import '../../view_parts/overlay_widgets/overlay_widget_layer.dart';
 import '../../view_parts/view_lines/line_text.dart';
 import '../../view_parts/view_zones/zone_widgets.dart';
 
@@ -37,6 +39,12 @@ class const CodeEditorView({
 
   /// What is shown beside a zone, in the margin.
   final ZoneWidgetBuilder? zoneMarginBuilder,
+
+  /// What is shown of a widget of [CodeEditor.contentWidgets].
+  final ContentWidgetBuilder? contentWidgetBuilder,
+
+  /// What is shown of a widget of [CodeEditor.overlayWidgets].
+  final OverlayWidgetBuilder? overlayWidgetBuilder,
 
   /// Gets each key of the text before the editor, which only sees those that it
   /// ignores.
@@ -149,6 +157,8 @@ class _CodeEditorViewState extends State<CodeEditorView> {
           _editor.services.themes.colorTheme,
           _editor.viewModel,
           zones: _editor.zones,
+          contentWidgets: _editor.contentWidgets,
+          overlayWidgets: _editor.overlayWidgets,
           editor: _editor,
           // The widget can get others.
           styleOfDecoration: (className) =>
@@ -183,7 +193,6 @@ class _CodeEditorViewState extends State<CodeEditorView> {
       commands: _editor,
       view: view,
       keyBindings: _editor.services.keyBindings,
-      clipboard: _editor.services.clipboard,
       onKeyEvent: widget.onKeyEvent,
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
@@ -201,6 +210,8 @@ class _CodeEditorViewState extends State<CodeEditorView> {
                 configuration: _editor.configuration,
                 zoneBuilder: widget.zoneBuilder,
                 zoneMarginBuilder: widget.zoneMarginBuilder,
+                contentWidgetBuilder: widget.contentWidgetBuilder,
+                overlayWidgetBuilder: widget.overlayWidgetBuilder,
               ),
       ),
     );

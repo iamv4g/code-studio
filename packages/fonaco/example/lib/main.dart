@@ -25,6 +25,7 @@ class _ExampleAppState extends State<ExampleApp> {
     fontMeasurements: _fonts,
     themes: _themes,
     scheduleAtNextAnimationFrame: scheduleAtNextFrame,
+    clipboard: systemClipboard,
   );
 
   /// Those that were opened. A text stays when another one is shown, with what was

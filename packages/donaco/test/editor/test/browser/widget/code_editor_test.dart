@@ -7,12 +7,14 @@ import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_util
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
+import 'package:donaco/view.dart' show ContentWidgetInView;
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
 import '../../../../platform/theme/test/common/test_theme_service.dart';
 import '../../common/test_font_info.dart';
 import '../../common/test_tokenization_support.dart';
+import '../test_clipboard.dart';
 
 class _Font() extends FontMeasurements {
   this : super((_, _) => const []);
@@ -99,6 +101,7 @@ void main() {
       fontMeasurements: font,
       themes: themes,
       scheduleAtNextAnimationFrame: (_) => Disposable.none,
+      clipboard: TestClipboard(),
       notifications: notifications,
       runApplicationCommand: (id, [arguments]) =>
           applicationCommands.add((id, arguments)),
@@ -623,6 +626,102 @@ void main() {
       // It belongs to no editor any more, and can go into another one.
       editor.zones.changeZones((change) => change.add(zone));
       expect(editor.viewModel.viewLayout.whitespaces, hasLength(1));
+    });
+
+    test('the width for its widgets is no event of the text before', () {
+      final editor = create('one');
+      final overlay = OverlayWidget(minContentWidth: 5000);
+      editor.overlayWidgets.add(overlay);
+      final other = createText('two');
+      final heard = <String>[];
+      void tell(String event) => heard.add('$event ${editor.text.getValue()}');
+      final listeners = [
+        editor.onDidScroll.listen((_) => tell('scroll')),
+        editor.onDidChangeContentSize.listen((_) => tell('size')),
+        editor.onDidChangeText.listen((_) => tell('text')),
+      ];
+      editor.setText(other);
+      expect(heard, ['text two']);
+      expect(editor.viewModel.viewLayout.scrollWidth, 5000);
+      heard.clear();
+      overlay.minContentWidth = 6000;
+      expect(heard, contains('size two'));
+      for (final listener in listeners) {
+        listener.dispose();
+      }
+    });
+
+    test('its widgets are where the text is now, not where it scrolls to', () {
+      final editor = create(
+        'one\n' * 200,
+        EditorOptions(smoothScrolling: true),
+      );
+      editor.contentWidgets.add(
+        ContentWidget(
+          position: const ContentWidgetPosition(
+            Position(1, 1),
+            preference: .below,
+          ),
+        ),
+      );
+      // The frames in which it goes there do not come.
+      final layout = editor.viewModel.viewLayout
+        ..setScrollPosition(.immediate, scrollTop: 10)
+        ..setScrollPosition(.smooth, scrollTop: 500);
+      expect(layout.futureViewport.top, 500);
+      final [it] = editor.contentWidgets.findInView(
+        startLineNumber: 1,
+        endLineNumber: 9,
+        getLeftOf: (_) => 0,
+      );
+      expect(it.top, -10);
+    });
+
+    test('its widgets stay with another text, and end with it', () {
+      final editor = create('one\ntwo\nthree');
+      final widget = ContentWidget(
+        position: const ContentWidgetPosition(
+          Position(3, 5),
+          preference: .below,
+        ),
+      );
+      final overlay = OverlayWidget(minContentWidth: 5000);
+      editor.contentWidgets.add(widget);
+      editor.overlayWidgets.add(overlay);
+      int width() => editor.viewModel.viewLayout.scrollWidth;
+      List<ContentWidgetInView> find() => editor.contentWidgets.findInView(
+        startLineNumber: 1,
+        endLineNumber: editor.viewModel.lineCount,
+        getLeftOf: (_) => 0,
+      );
+      expect(width(), 5000);
+      expect(find(), hasLength(1));
+      final first = editor.text
+        ..applyEdits([
+          const SingleEditOperation(range: Range(1, 1, 1, 1), text: 'zero\n'),
+        ]);
+      expect(widget.position!.position, const Position(4, 5));
+
+      editor.setText(createText('one\ntwo'));
+      expect(widget.position!.position, const Position(2, 4));
+      expect(width(), 5000);
+      expect(find(), hasLength(1));
+      first.setValue('');
+      expect(widget.position!.position, const Position(2, 4));
+
+      editor.setText(null);
+      expect(editor.contentWidgets.all, [widget]);
+      expect(find(), isEmpty);
+      expect(width(), lessThan(5000));
+      editor.setText(createText('one\ntwo'));
+      expect(find(), hasLength(1));
+      expect(width(), 5000);
+
+      editor.dispose();
+      final other = create('one\ntwo');
+      other.contentWidgets.add(widget);
+      other.overlayWidgets.add(overlay);
+      expect(other.contentWidgets.contains(widget), isTrue);
     });
 
     test('who changes the zones can let go of the text', () {

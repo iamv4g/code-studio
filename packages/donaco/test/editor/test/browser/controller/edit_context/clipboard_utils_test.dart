@@ -111,7 +111,7 @@ void main() {
     test('a selection is copied, and a line without one', () {
       withTestCodeEditor('one\ntwo', (editor) {
         editor.selection = const Selection(1, 2, 2, 2);
-        final (:text, :metadata) = textToCopy(editor.viewModel)!;
+        final (:text, :metadata, html: _) = textToCopy(editor.viewModel)!;
         expect(text, 'ne\nt');
         expect(metadata.isPlain, isTrue);
         editor.position = const Position(2, 2);
@@ -147,7 +147,7 @@ void main() {
           Selection(1, 1, 1, 1),
           Selection(1, 3, 1, 3),
         ];
-        final (:text, :metadata) = textToCopy(editor.viewModel)!;
+        final (:text, :metadata, html: _) = textToCopy(editor.viewModel)!;
         expect(text, 'one\n');
         expect(metadata.isFromEmptySelection, isFalse);
       });
@@ -201,7 +201,7 @@ void main() {
         (editor) {
           expect(textToCopy(editor.viewModel), isNull);
           editor.selection = const Selection(1, 1, 1, 2);
-          final (:text, :metadata) = textToCopy(editor.viewModel)!;
+          final (:text, :metadata, html: _) = textToCopy(editor.viewModel)!;
           expect(text, 'o');
           expect(metadata.isPlain, isTrue);
         },
@@ -214,6 +214,7 @@ void main() {
         read: () async => system,
         write: (text) async => system = text,
       );
+      expect(clipboard.takesHtml, isFalse);
       await clipboard.write('a\n', const .new(isFromEmptySelection: true));
       expect((await clipboard.read()).metadata!.isFromEmptySelection, isTrue);
       await clipboard.write('a\n', const .new());
@@ -256,37 +257,6 @@ void main() {
       expect((await clipboard.read()).metadata!.mode, 'dart');
       written.complete();
       await writing;
-    });
-
-    test('the keys are those of the system', () {
-      final previous = operatingSystem;
-      addTearDown(() => operatingSystem = previous);
-      const keys = [
-        (KeyPress(.keyC, ctrlCmd: true), ClipboardAction.copy),
-        (KeyPress(.keyX, ctrlCmd: true), ClipboardAction.cut),
-        (KeyPress(.keyV, ctrlCmd: true), ClipboardAction.paste),
-        (KeyPress(.insert, ctrlCmd: true), ClipboardAction.copy),
-        (KeyPress(.delete, shift: true), ClipboardAction.cut),
-        (KeyPress(.insert, shift: true), ClipboardAction.paste),
-      ];
-      for (final os in OperatingSystem.values) {
-        operatingSystem = os;
-        for (final (index, (key, action)) in keys.indexed) {
-          expect(
-            ClipboardAction.of(key),
-            os == .macintosh && index > 2 ? null : action,
-          );
-        }
-        for (final key in const [
-          KeyPress(.keyC),
-          KeyPress(.keyC, ctrlCmd: true, shift: true),
-          KeyPress(.keyV, winCtrl: true),
-          KeyPress(.delete),
-          KeyPress(.insert),
-        ]) {
-          expect(ClipboardAction.of(key), isNull);
-        }
-      }
     });
   });
 }

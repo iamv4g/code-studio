@@ -87,6 +87,8 @@ class MouseTargetScenario extends Scenario {
             'y': 1 + rng.below(393) / 4,
             'part': one(12)
                 ? 'scrollbar'
+                : one(12)
+                ? const ['contentWidget', 'overlayWidget'][rng.below(2)]
                 : one(3)
                 ? 'lineDecoration'
                 : 'none',
@@ -198,6 +200,11 @@ class MouseTargetScenario extends Scenario {
     final target = finder.find(
       x,
       y,
+      widget: switch (part) {
+        'contentWidget' => ContentWidget(),
+        'overlayWidget' => OverlayWidget(),
+        _ => null,
+      },
       isOnScrollbar: part == 'scrollbar',
       isOnLineDecoration: part == 'lineDecoration',
     );
@@ -217,6 +224,8 @@ class MouseTargetScenario extends Scenario {
       EmptyTarget() => 'empty',
       OutsideTarget() => throw StateError('$target'),
       ScrollbarTarget() => 'scrollbar',
+      ContentWidgetTarget() => 'contentWidget',
+      OverlayWidgetTarget() => 'overlayWidget',
     },
     target.mouseColumn,
     column,

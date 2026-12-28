@@ -3,6 +3,7 @@ import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
 import '../view_parts/view_lines/line_text.dart';
+import '../view_parts/view_lines/view_line.dart';
 import '../view_parts/view_lines/view_lines.dart';
 
 /// What the parts of the view are prepared with: what is in view, and where the
@@ -14,6 +15,9 @@ class const RenderingContext(
 ) {
   /// What draws the characters of the lines.
   LineTypesetter get typesetter => _lines.typesetter;
+
+  /// A line in view as it is drawn, or null for one that is not in view.
+  ViewLine? getLine(int lineNumber) => _lines.getLine(lineNumber);
 
   /// Where a cursor stands, or null if its line is not in view.
   HorizontalPosition? visibleRangeForPosition(Position position) =>

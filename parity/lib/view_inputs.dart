@@ -68,6 +68,12 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
       'trailing',
       'all',
     ]),
+  if (rng.below(4) == 0)
+    'experimentalWhitespaceRendering': _oneOf(rng, const [
+      'svg',
+      'font',
+      'off',
+    ]),
   if (rng.below(3) == 0) 'fontLigatures': rng.below(2) == 0,
   if (rng.below(3) == 0)
     'lineNumbers': _oneOf(rng, const ['on', 'off', 'relative', 'interval']),
@@ -130,6 +136,7 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(2) == 0) 'editor.inactiveLineHighlightBackground': '#ffff00',
   if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
   if (rng.below(2) == 0) 'editorGutter.background': '#404080',
+  'editorWhitespace.foreground': '#702050',
   'editorLineNumber.foreground': '#c06000',
   'editorLineNumber.activeForeground': '#00c060',
   'editorLineNumber.dimmedForeground': '#6000c0',
@@ -407,6 +414,44 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': [
       for (var x = 376; x < 396; x++) [x, 90],
+    ],
+  },
+  // The mouse where the lines around a sign cover a line decoration.
+  {
+    'text': 'one\ntwo\nthree',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+      'minimap': {'enabled': false},
+    },
+    'looks': decorationLooks,
+    'steps': [
+      {
+        'decorate': [
+          for (final (line, name) in const [
+            (1, 'd-outside'),
+            (2, 'd-frame'),
+            (3, null),
+          ])
+            {
+              'range': [line, 1, line, 1],
+              'className': 'none',
+              'glyphMarginClassName': ?name,
+              'linesDecorationsClassName': 'd-fill',
+            },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 14; x < 34; x++)
+        for (final y in [10, 30, 50]) [x, y],
     ],
   },
   // Signs in three lanes beside a zone, the mouse on each lane, and an edit after
@@ -985,6 +1030,145 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // A drag below the editor draws a long line only to find the text at the mouse, and
+  // scrolls on before anyone sees it. It has to end with `up`, as a page in which the
+  // button is still held goes on scrolling until it is read.
+  {
+    'text': [
+      'x\n' * 14,
+      '=== Việt fi  -> i  é xi value ở  !=  ß é  éconst!=  != { Việt fi=== ở │ fi ở=>  fi {i  } Việtconst => ',
+      '{ ();  const  ===} {ở  Việt ß -> =>i i } (); Việt  x -> ();  Tiếng ß Việt ß Tiếng ();->  fi === fi é { T',
+      '\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' * 5,
+    ].join(),
+    'width': 444,
+    'height': 121,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 32,
+      'cursorBlinking': 'solid',
+    },
+    'steps': [
+      {
+        'zones': [
+          {'line': 3, 'lines': 2, 'sendsClicks': false},
+        ],
+      },
+      {
+        'reveal': [5, 38],
+      },
+      {'zones': <Object?>[]},
+      {
+        'mouse': [
+          {'kind': 'down', 'after': 50, 'x': 356, 'y': 91, 'button': 1},
+          {'kind': 'move', 'after': 0, 'x': 183, 'y': 174, 'button': 1},
+          {'kind': 'frame', 'after': 17, 'x': 183, 'y': 174, 'button': 1},
+          {'kind': 'frame', 'after': 8, 'x': 183, 'y': 174, 'button': 1},
+          {'kind': 'frame', 'after': 100, 'x': 198, 'y': 113, 'button': 1},
+          {'kind': 'up', 'after': 20, 'x': 198, 'y': 113, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // Spaces and tabs with signs, all and then only the selected ones, where the first
+  // cursor stands right of the second one
+  {
+    'text': 'a b\tc d\ne  ',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': {
+      'editorWhitespace.foreground': '#702050',
+      'editor.selectionBackground': '#0000ff',
+      'editor.inactiveSelectionBackground': '#00ffff',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'renderWhitespace': 'all',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'options': {'renderWhitespace': 'selection'},
+      },
+      {
+        'select': [
+          [1, 4, 1, 8],
+          [1, 1, 1, 4],
+          [2, 1, 2, 4],
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // The mouse beside injected texts whose spaces have their signs in the text
+  {
+    'text': 'x yz\nx yz\nx yz',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 4],
+            'text': ' a b ',
+          },
+          {
+            'at': [2, 2],
+            'text': 'ab',
+          },
+          {
+            'at': [3, 3],
+            'text': 'ab',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (final y in [12, 36, 60])
+        for (var x = 60; x < 200; x += 3) [x, y],
+    ],
+  },
+  // A line so long that the error, which the engine on Linux adds to each character of
+  // this size, comes to more than a pixel in twenty
+  {
+    'text': 'x' * 1568,
+    'width': 611,
+    'height': 294,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 30,
+      'scrollBeyondLastColumn': 0,
+    },
+    'steps': [
+      {'scrollLeft': 100000},
+    ],
+    'places': [
+      [1, 1569],
+    ],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each
@@ -1148,7 +1332,8 @@ Map<String, Object?> createViewInput(Rng rng) {
         ? place()
         : [1 + rng.below(math.min(lines.length, 12)), 1 + rng.below(30)];
     if (rng.below(3) == 0) {
-      return [line, column, line, column];
+      final cursor = [line, pastAccent(line, column)];
+      return [...cursor, ...cursor];
     }
     final [startLine, startColumn, endLine, endColumn] = switch (rng.below(3)) {
       // Mostly of a few lines, so that both ends are in view
@@ -1351,6 +1536,115 @@ Map<String, Object?> createZoneInput(Rng rng) {
       change(isEmpty: true);
     } else if (!isEdit && (!hasZones || rng.below(4) == 0)) {
       change(isEmpty: hasZones && rng.below(4) == 0);
+    }
+    steps.add(step);
+  }
+  return {...input, 'steps': steps};
+}
+
+/// The same with widgets at places in the text and of the editor, in every other input
+/// with zones too. There are none while the text is edited: those of VS Code then stay
+/// at the number of their line, see port/notes/view.md.
+Map<String, Object?> createWidgetInput(Rng rng) {
+  final input =
+      _withWholeLetters(
+            rng.below(2) == 0 ? createViewInput(rng) : createZoneInput(rng),
+          )!
+          as Map<String, Object?>;
+  final lineCount = '\n'.allMatches(input['text']! as String).length + 1;
+  final width = input['width']! as int;
+  final height = input['height']! as int;
+  // The port makes none larger than the room, see port/notes/view.md, VS Code only one in
+  // the text not wider.
+  Map<String, Object?> size({required bool isInText}) => {
+    'width': math.min(
+      _oneOf(rng, const [1, 20, 90, 200, 1000]) + rng.below(30),
+      isInText ? 2000 : width,
+    ),
+    'height': math.min(
+      1 + rng.below(rng.below(3) == 0 ? 300 : 90),
+      height ~/ 2,
+    ),
+  };
+  Map<String, Object?> placeInText() {
+    // Most are at the top, where most of a view is.
+    final line = 1 + rng.below(rng.below(3) == 0 ? lineCount + 2 : 10);
+    int column() => 1 + rng.below(rng.below(3) == 0 ? 80 : 20);
+    return {
+      'at': rng.below(12) == 0 ? null : [line, column()],
+      if (rng.below(3) == 0)
+        'other': [rng.below(5) == 0 ? line + 1 : line, column()],
+      'preference': _oneOf(rng, const [
+        [1],
+        [2],
+        [1, 2],
+        [2, 1],
+        [1, 0],
+        [2, 0],
+        [0],
+      ]),
+      if (rng.below(3) == 0) 'affinity': rng.below(5),
+    };
+  }
+
+  Object? placeInEditor() => switch (rng.below(5)) {
+    0 => null,
+    // The minimap and the scrollbar are at the right. The one in the middle has
+    // another place at the side, see port/notes/view.md.
+    < 3 && final corner => {'corner': corner - 1},
+    _ => {'left': rng.below(width), 'top': rng.below(height)},
+  };
+  final steps = <Map<String, Object?>>[];
+  var [contentCount, overlayCount] = [0, 0];
+  void change({required bool isEmpty}) {
+    contentCount = isEmpty ? 0 : 1 + rng.below(5);
+    overlayCount = isEmpty ? 0 : rng.below(3);
+    steps.add({
+      'widgets': {
+        'content': [
+          for (var i = 0; i < contentCount; i++)
+            {
+              ...placeInText(),
+              ...size(isInText: true),
+              'focusesText': rng.below(2) == 0,
+            },
+        ],
+        'overlay': [
+          for (var i = 0; i < overlayCount; i++)
+            {
+              'place': placeInEditor(),
+              ...size(isInText: false),
+              if (rng.below(4) == 0) 'minWidth': rng.below(2000),
+            },
+        ],
+      },
+    });
+  }
+
+  void move() => steps.add({
+    'place': {
+      'content': [
+        {'index': rng.below(contentCount), ...placeInText()},
+      ],
+      'overlay': [
+        if (overlayCount > 0)
+          {'index': rng.below(overlayCount), 'place': placeInEditor()},
+      ],
+    },
+  });
+
+  change(isEmpty: false);
+  for (final step
+      in (input['steps']! as List<Object?>).cast<Map<String, Object?>>()) {
+    final isEdit = step.containsKey('insert') || step.containsKey('remove');
+    if (isEdit) {
+      if (contentCount > 0) {
+        change(isEmpty: true);
+      }
+    } else if (contentCount == 0 || rng.below(4) == 0) {
+      change(isEmpty: false);
+    } else if (rng.below(3) == 0) {
+      move();
     }
     steps.add(step);
   }

@@ -9,9 +9,22 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/gestures.dart'
+    show kMiddleMouseButton, kPrimaryMouseButton;
+import 'package:flutter/widgets.dart'
+    show
+        Align,
+        Directionality,
+        FocusNode,
+        MediaQuery,
+        MediaQueryData,
+        SizedBox,
+        ValueKey,
+        Widget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
+import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
+import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
@@ -33,6 +46,7 @@ void main() {
 
   // That of Chrome, on the same machine
   setUp(() {
+    if (Platform.environment.containsKey('VIEW_AS_LINUX')) return;
     if (Platform.isMacOS) operatingSystem = .macintosh;
     if (Platform.isWindows) operatingSystem = .windows;
   });
@@ -67,7 +81,11 @@ class _Clipboard extends TestClipboard {
   );
 
   @override
-  Future<void> write(String text, ClipboardMetadata metadata) async {
+  Future<void> write(
+    String text,
+    ClipboardMetadata metadata, {
+    String? html,
+  }) async {
     await _plain.write(text, metadata);
     await super.write(text, metadata);
   }
@@ -220,6 +238,11 @@ Future<_Json> _answer(
       ),
     _ => null,
   };
+  final steps = input['steps']! as List<Object?>;
+  final widgets = steps.any((it) => (it! as _Json).containsKey('widgets'))
+      ? _Widgets(tester, editor)
+      : null;
+  await widgets?.show();
   final layout = editor.layout;
   final places = [
     for (final place in input['places']! as List<Object?>) _position(place),
@@ -301,6 +324,7 @@ Future<_Json> _answer(
           ),
       ],
       'decorations': decoratedNow,
+      'whitespace': colorOf.signs,
       ...marginNow,
       'cursors': cursorsNow,
       if (more.isNotEmpty) 'more': more,
@@ -328,6 +352,9 @@ Future<_Json> _answer(
           ),
       ],
       'zones': _zonesOf(editor, zones),
+      'widgets': ?widgets?.read(
+        (expected[results.length]! as _Json)['widgets']! as _Json,
+      ),
       'mouse': ?mouse,
       if (other != null) 'other': _describe(other, texts.last),
     });
@@ -337,7 +364,7 @@ Future<_Json> _answer(
   final system = TestSystem(tester);
   final commands = TestCommands(editor);
   final clipboard = _Clipboard();
-  for (final step in input['steps']! as List<Object?>) {
+  for (final step in steps) {
     mouse = null;
     switch (step) {
       case {'scrollTop': final num top}:
@@ -420,6 +447,12 @@ Future<_Json> _answer(
           old.forEach(change.remove);
           zones.forEach(change.add);
         });
+      case {'widgets': final _Json added}:
+        widgets!.replace(added);
+      case {'place': final _Json moved}:
+        widgets!.move(moved);
+      case {'focus': final bool hasFocus} when widgets != null:
+        await widgets.focus(hasFocus);
       case {'focus': final bool hasFocus}:
         editor.viewModel.hasFocus = hasFocus;
       case {'keys': final List<Object?> keys}:
@@ -496,6 +529,7 @@ Future<_Json> _answer(
   }
   final font = editor.configuration.options.get(.fontInfo);
   await tester.pumpWidget(const SizedBox());
+  widgets?.dispose();
   other?.dispose();
   editor.dispose();
   return {
@@ -629,6 +663,199 @@ Future<void> _render(WidgetTester tester, TestEditor editor) async {
     await tester.pump(const Duration(milliseconds: 200));
     editor.view.render();
   }
+  if (tester.any(find.byType(EditorViewport))) {
+    // The widgets
+    await tester.pump();
+  }
+}
+
+/// The widgets of an editor, which stands in the corner of the window with them.
+class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
+  final FocusNode _textFocus = FocusNode();
+  List<ContentWidget> _content = const [];
+  List<OverlayWidget> _overlay = const [];
+
+  Future<void> show() async {
+    _tester.view
+      ..devicePixelRatio = 2
+      ..physicalSize = const Size(2000, 2000);
+    addTearDown(_tester.view.reset);
+    Widget build(Object? content) {
+      final (String name, _Json size) = content! as (String, _Json);
+      return SizedBox(
+        key: ValueKey(name),
+        width: (size['width']! as num).toDouble(),
+        height: (size['height']! as num).toDouble(),
+      );
+    }
+
+    final EditorLayoutInfo(:width, :height) = _editor.view.layoutInfo;
+    await _tester.pumpWidget(
+      MediaQuery(
+        data: MediaQueryData.fromView(_tester.view),
+        child: Directionality(
+          textDirection: .ltr,
+          child: EditorInput(
+            editor: TestCommandEditor(_editor),
+            viewModel: _editor.viewModel,
+            commands: TestCommands(_editor),
+            view: _editor.view,
+            keyBindings: kTestKeyBindings,
+            focusNode: _textFocus,
+            child: Align(
+              alignment: .topLeft,
+              child: SizedBox(
+                width: width.toDouble(),
+                height: height.toDouble(),
+                child: EditorViewport(
+                  view: _editor.view,
+                  configuration: _editor.configuration,
+                  contentWidgetBuilder: (_, widget) => build(widget.content),
+                  overlayWidgetBuilder: (_, widget) => build(widget.content),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> focus(bool hasFocus) async {
+    if (hasFocus) {
+      _textFocus.requestFocus();
+    } else {
+      _textFocus.unfocus();
+    }
+    await _tester.pump();
+    // A press on the text has set it by itself.
+    _editor.viewModel.hasFocus = hasFocus;
+  }
+
+  void dispose() => _textFocus.dispose();
+
+  static ContentWidgetPosition? _placeInText(_Json it) => it['at'] == null
+      ? null
+      : ContentWidgetPosition(
+          _position(it['at']),
+          secondaryPosition: it['other'] == null
+              ? null
+              : _position(it['other']),
+          preference: switch (it['preference']) {
+            [1] => .above,
+            [2] => .below,
+            [1, 2] => .aboveElseBelow,
+            [2, 1] => .belowElseAbove,
+            [1, 0] => .aboveElseExact,
+            [2, 0] => .belowElseExact,
+            _ => .exact,
+          },
+          affinity: switch (it['affinity']) {
+            final int index => PositionAffinity.values[index],
+            _ => null,
+          },
+        );
+
+  static OverlayWidgetPlace? _placeInEditor(Object? place) => switch (place) {
+    {'left': final num left, 'top': final num top} => .at(
+      left: left.toDouble(),
+      top: top.toDouble(),
+    ),
+    {'corner': final int corner} => .corner(
+      OverlayCorner.values[corner],
+      stackOrdinal: place['stackOrdinal'] as int?,
+    ),
+    _ => null,
+  };
+
+  void replace(_Json added) {
+    final EditorView(:contentWidgets, :overlayWidgets) = _editor.view;
+    _content.forEach(contentWidgets.remove);
+    _overlay.forEach(overlayWidgets.remove);
+    _content = [
+      for (final (i, it)
+          in (added['content']! as List<Object?>).cast<_Json>().indexed)
+        ContentWidget(
+          position: _placeInText(it),
+          focusesText: it['focusesText']! as bool,
+          content: ('content $i', it),
+        ),
+    ];
+    _overlay = [
+      for (final (i, it)
+          in (added['overlay']! as List<Object?>).cast<_Json>().indexed)
+        OverlayWidget(
+          place: _placeInEditor(it['place']),
+          minContentWidth: (it['minWidth'] as int? ?? 0).toDouble(),
+          content: ('overlay $i', it),
+        ),
+    ];
+    _content.forEach(contentWidgets.add);
+    _overlay.forEach(overlayWidgets.add);
+  }
+
+  void move(_Json moved) {
+    for (final it in (moved['content']! as List<Object?>).cast<_Json>()) {
+      _content[it['index']! as int].position = _placeInText(it);
+    }
+    for (final it in (moved['overlay']! as List<Object?>).cast<_Json>()) {
+      _overlay[it['index']! as int].place = _placeInEditor(it['place']);
+    }
+  }
+
+  /// Where those are that are shown. `Widgets.read` of page.ts does the same.
+  _Json read(_Json expected) {
+    List<num>? rectOf(Object? content) {
+      final (String name, _) = content! as (String, _Json);
+      final finder = find.byKey(ValueKey(name));
+      if (!_tester.any(finder)) {
+        return null;
+      }
+      final Rect(:left, :top, :width, :height) = _tester.getRect(finder);
+      return [left, top, width, height];
+    }
+
+    return {
+      'content': _like(expected['content'], [
+        for (final (i, widget) in _content.indexed)
+          if (rectOf(widget.content) case final place?)
+            [
+              i,
+              switch (widget.side) {
+                .exact => 0,
+                .above => 1,
+                .below => 2,
+                null => null,
+              },
+              if (_editor.view.layoutInfo.contentWidth > 0) ...place,
+            ],
+      ]),
+      'overlay': _like(expected['overlay'], [
+        for (final (i, widget) in _overlay.indexed)
+          if (rectOf(widget.content) case [final left, ...final others])
+            [
+              i,
+              if (widget.place case OverlayWidgetCorner(corner: .topCenter))
+                null
+              else
+                left,
+              ...others,
+            ],
+      ]),
+    };
+  }
+
+  /// [actual] with each number of [expected] that is as good as the same. A browser
+  /// has places in parts of 1/64 pixel.
+  static Object? _like(Object? expected, Object? actual) =>
+      switch ((expected, actual)) {
+        (final num wanted, final num got) =>
+          (wanted - got).abs() < 1 / 32 ? wanted : got,
+        (final List<Object?> wanted, final List<Object?> got)
+            when wanted.length == got.length =>
+          [for (final (i, it) in wanted.indexed) _like(it, got[i])],
+        _ => actual,
+      };
 }
 
 /// Lets the mouse do a step, and tells what is selected and shown then.
@@ -665,6 +892,23 @@ Future<Object> _useMouse(
   } else {
     editor.now += after;
     switch (step['kind']) {
+      case 'down'
+          when editor.view.widgetAt(Offset(number('x'), number('y'))) != null:
+        // They get it before the text.
+        if (_isCompared(editor, number('x'), number('y')) &&
+            !(operatingSystem == .macintosh &&
+                step['button'] == 0 &&
+                isHeld('ctrlKey'))) {
+          final gesture = await tester.startGesture(
+            Offset(number('x'), number('y')),
+            kind: .mouse,
+            buttons: step['button'] == 1
+                ? kMiddleMouseButton
+                : kPrimaryMouseButton,
+          );
+          await gesture.up();
+          await gesture.removePointer();
+        }
       case 'down':
         if (_isCompared(editor, number('x'), number('y')) &&
             mouse.onMouseDown(read())) {
@@ -678,7 +922,9 @@ Future<Object> _useMouse(
         mouse.stop();
       case final String kind
           when _isCompared(editor, number('x'), number('y')) &&
-              number('x') >= editor.view.layoutInfo.contentLeft:
+              number('x') >= editor.view.layoutInfo.contentLeft &&
+              // A tap on one does another thing in VS Code, see port/notes/view.md.
+              editor.view.widgetAt(Offset(number('x'), number('y'))) == null:
         switch (kind) {
           case 'tap':
             if (mouse.onTap(read(), count: 1)) {
@@ -770,6 +1016,26 @@ Object? _targetLike(
   if (jsonEncode(target) == wanted) {
     return target;
   }
+  // Chrome counts whole pixels at the edge of a widget.
+  bool isWidget(Object? target) =>
+      target is List<Object?> &&
+      const ['contentWidget', 'overlayWidget'].contains(target[0]);
+  if (isWidget(expected) || isWidget(target)) {
+    for (final beside in const [
+      Offset(-0.5, 0), Offset(0.5, 0), Offset(0, -0.5), Offset(0, 0.5), //
+      Offset(-0.5, -0.5),
+      Offset(0.5, -0.5),
+      Offset(-0.5, 0.5),
+      Offset(0.5, 0.5),
+    ]) {
+      final other = _targetAt(editor, x + beside.dx, y + beside.dy);
+      if (isWidget(other) != isWidget(target) && jsonEncode(other) == wanted) {
+        besides.count++;
+        return other;
+      }
+    }
+    return target;
+  }
   final reach = _widthBefore(editor, x) * _inexactness;
   for (final beside in [
     if (reach > 0) ...[-reach, reach],
@@ -809,6 +1075,45 @@ bool _isAtHiddenLine(TestEditor editor, num y) {
       middle >= height - horizontalScrollbarHeight;
 }
 
+/// Whether the mouse is on the right half of a space whose sign is part of the text,
+/// and which ends an injected text or stands beside one. `isOnSignBesideInjected` of
+/// `parity/view/page.ts` does the same.
+bool _isOnSignBesideInjected(TestEditor editor, num x, num y) {
+  final TestEditor(:layout, :viewModel, :view) = editor;
+  final line = layout.getLineNumberAtVerticalOffset(
+    layout.currentScrollTop + y.toDouble(),
+  );
+  final input = view.lines.getLineInput(line);
+  if (input == null) {
+    return false;
+  }
+  num leftOf(int column) =>
+      view.lines.visibleRangeForPosition(Position(line, column))?.left ??
+      double.nan;
+  bool hasInjected(int column) =>
+      viewModel.getInjectedTextAt(Position(line, column)) != null;
+  bool isInside(int column) =>
+      viewModel.normalizePosition(Position(line, column), .none).column !=
+      column;
+  final place = x - view.layoutInfo.contentLeft + layout.currentScrollLeft;
+  for (final i in input.findWhitespace(
+    input.renderWhitespace,
+    selected: input.selectionsOnLine ?? const [],
+  )) {
+    if (input.lineContent[i] != ' ' ||
+        isInside(i + 2) ||
+        !hasInjected(i + 1) && !hasInjected(i + 2)) {
+      continue;
+    }
+    final end = leftOf(i + 2);
+    final middle = (leftOf(i + 1) + end) / 2;
+    if (middle - 1 <= place && place <= end + 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// Whether both sides can tell what is under the mouse.
 bool _isCompared(TestEditor editor, num x, num y) {
   final EditorLayoutInfo(
@@ -822,7 +1127,8 @@ bool _isCompared(TestEditor editor, num x, num y) {
   return x < width - verticalScrollbarWidth &&
       y < height - horizontalScrollbarHeight &&
       !(minimapLeft <= x && x < minimapLeft + minimapWidth) &&
-      !_isAtHiddenLine(editor, y);
+      !_isAtHiddenLine(editor, y) &&
+      !_isOnSignBesideInjected(editor, x, y);
 }
 
 /// The same for a drag. Past an edge it is only asked where the mouse is to the
@@ -842,7 +1148,8 @@ bool _isDragCompared(TestEditor editor, num x, num y) {
   return !isOnLowerScrollbar &&
       !(isOnMinimap && y >= 0) &&
       !(isOnRightScrollbar && y > height) &&
-      !_isAtHiddenLine(editor, y);
+      !_isAtHiddenLine(editor, y) &&
+      !_isOnSignBesideInjected(editor, x, y);
 }
 
 /// A place of the view in the text.
@@ -891,6 +1198,8 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       TextTarget() => 'text',
       EmptyTarget() => 'empty',
       ViewZoneTarget(:final isInMargin) => isInMargin ? 'zoneMargin' : 'zone',
+      ContentWidgetTarget() => 'contentWidget',
+      OverlayWidgetTarget() => 'overlayWidget',
       ScrollbarTarget() || OutsideTarget() => '$target',
     },
     target.mouseColumn,
@@ -912,6 +1221,10 @@ Object? _targetAt(TestEditor editor, double x, double y) {
         _numbersOf(editor, zone.positionAfter),
       ],
       MarginTarget(:final lane?) => lane.index + 1,
+      ContentWidgetTarget(:final widget) =>
+        (widget.content! as (String, _Json)).$1,
+      OverlayWidgetTarget(:final widget) =>
+        (widget.content! as (String, _Json)).$1,
       _ => null,
     },
     editor.view
@@ -1003,7 +1316,7 @@ String? _textOf(TestEditor editor, int lineNumber) => editor.view.lines
     ?.texts
     .expand((piece) => piece)
     .join()
-    .replaceAll(RegExp(r'[\s·→\u200c\ufffc]+'), ' ');
+    .replaceAll(RegExp(r'[\s·→￫\u200c\ufffc]+'), ' ');
 
 /// The color that is painted at a pixel as in CSS, or null for the background of
 /// the editor.
@@ -1133,7 +1446,15 @@ Future<_Painted> _paintBackground(
     ])
       ?getColor(color)?.toUi(),
   ];
-  final picture = await editor.drawLayer(editor.view.backgroundLayer);
+  final recorder = PictureRecorder();
+  final canvas = SignCanvas(
+    Canvas(recorder),
+    getColor(kEditorWhitespaces)!.toUi(),
+  );
+  final EditorEnvironment(:width, :height) = editor.configuration.environment;
+  final size = Size(width, height);
+  editor.view.backgroundLayer.paint(canvas, size);
+  final picture = await TestPicture.of(recorder, size);
   final ofDecorations = {
     for (final color in _colorsOf(looks)) color.toARGB32(): _format(color),
   };
@@ -1156,7 +1477,79 @@ Future<_Painted> _paintBackground(
         : _format(color);
   }
 
-  return (colorAt: colorAt, decorationAt: decorationAt);
+  return (
+    colorAt: colorAt,
+    decorationAt: decorationAt,
+    signs: _whitespaceOf(editor, canvas),
+  );
+}
+
+/// The middle of the line that has its letters on [baseline].
+double _middleOfLine(TestEditor editor, double baseline) {
+  final typesetter = LineTypesetter(
+    font: editor.configuration.options.get(.fontInfo),
+    defaultStyle: const PartStyle(),
+    styleOf: (_) => null,
+  );
+  final data = editor.layout.getLinesViewportData();
+  for (final (i, offset) in data.relativeVerticalOffset.indexed) {
+    final top = (offset + data.bigNumbersDelta - editor.layout.currentScrollTop)
+        .toDouble();
+    final height = editor.layout.getLineHeightForLineNumber(
+      data.startLineNumber + i,
+    );
+    if ((top + typesetter.baselineIn(height.toDouble()) - baseline).abs() <
+        0.01) {
+      return top + height / 2;
+    }
+  }
+  throw StateError('No line has its letters at $baseline');
+}
+
+/// The signs for spaces and tabs whose middle is in view. `whitespaceOf` of
+/// `parity/view/page.ts` does the same.
+List<Object?> _whitespaceOf(TestEditor editor, SignCanvas canvas) {
+  final options = editor.configuration.options;
+  final spaceWidth = options.get(.fontInfo).spaceWidth;
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = options.get(
+    .layoutInfo,
+  );
+  double round(double value) => (value * 10).roundToDouble() / 10;
+  // A label does not tell its color.
+  final color = _format(canvas.color);
+  final texts = textsOf(editor.view.whitespace.texts);
+  final found = [
+    for (final it in canvas.dots)
+      (
+        '.',
+        it.translate(-spaceWidth / 2, 0),
+        _format(canvas.dotPaints.first.color),
+      ),
+    for (final it in canvas.arrows) ('>', it, color),
+    if (canvas.paragraphs.isNotEmpty)
+      for (final (paragraph, offset) in canvas.paragraphs)
+        (
+          // Which arrow it is depends on the fonts of the machine.
+          texts[paragraph]!.replaceAll('\u{FFEB}', '\u{2192}'),
+          Offset(
+            offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
+            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+          ),
+          color,
+        ),
+  ];
+  final inView = [
+    for (final (sign, Offset(:dx, :dy), color) in found)
+      if ((round(dx), round(dy)) case (final x, final y)
+          when x + spaceWidth / 2 > contentLeft &&
+              x + spaceWidth / 2 < contentLeft + contentWidth &&
+              y > 0 &&
+              y < height)
+        (sign, x: x, y: y, color: color),
+  ]..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.x.compareTo(b.x));
+  return [
+    for (final (sign, :x, :y, :color) in inView) [sign, x, y, color],
+  ];
 }
 
 /// What the layer of the margin paints: the numbers with their places and colors,
@@ -1173,7 +1566,7 @@ Future<_Json> _marginOf(
       editor.configuration.environment;
   final size = Size(fullWidth, fullHeight);
 
-  final texts = textsOf(lineNumbers);
+  final texts = textsOf(lineNumbers.texts);
   final canvas = TextCanvas();
   marginLayer.paint(canvas, size);
   final typesetter = LineTypesetter(
@@ -1325,15 +1718,21 @@ Future<List<Object?>> _cursorsOf(TestEditor editor) async {
 /// As a browser writes a color.
 String _format(Color color) {
   int part(double value) => (value * 255).round();
-  return color.a < 1
-      ? '$color'
-      : 'rgb(${part(color.r)}, ${part(color.g)}, ${part(color.b)})';
+  final rgb = '${part(color.r)}, ${part(color.g)}, ${part(color.b)}';
+  // A browser has as many digits as tell the 256 values apart.
+  final a = double.parse(color.a.toStringAsFixed(2));
+  return color.a == 1
+      ? 'rgb($rgb)'
+      : part(a) == part(color.a)
+      ? 'rgba($rgb, $a)'
+      : 'rgba($rgb, ${double.parse(color.a.toStringAsFixed(3))})';
 }
 
 /// What is painted behind the text, and what of it are decorations.
 typedef _Painted = ({
   _ColorAt colorAt,
   String? Function(int x, int y) decorationAt,
+  List<Object?> signs,
 });
 
 /// See `backgroundsOf` of `parity/view/page.ts`.

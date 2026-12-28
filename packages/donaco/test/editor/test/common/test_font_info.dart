@@ -5,9 +5,10 @@ FontInfo createTestFontInfo({
   int lineHeight = 19,
   double typicalHalfwidthCharacterWidth = 10,
   double maxDigitWidth = 10,
+  String fontFamily = 'mockFont',
 }) => FontInfo(
   pixelRatio: 1,
-  fontFamily: 'mockFont',
+  fontFamily: fontFamily,
   fontWeight: 'normal',
   fontSize: 14,
   fontFeatureSettings: '"liga" off, "calt" off',

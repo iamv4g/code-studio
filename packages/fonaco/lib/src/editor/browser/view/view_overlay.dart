@@ -39,7 +39,8 @@ abstract class ViewOverlay(super.context) extends ViewPart {
   bool handleEvent(ViewEvent event) {
     if (event case ViewScrollChangedEvent(:final source)
         when !source.scrollTopChanged &&
-            !(scrollsSideways && source.scrollWidthChanged)) {
+            !(scrollsSideways && source.scrollWidthChanged) &&
+            !(isCutAtSides && source.scrollLeftChanged)) {
       // The lines have the same, at another place.
       return scrollsSideways && source.scrollLeftChanged && (_hasMoved = true);
     }
@@ -124,6 +125,10 @@ abstract class ViewOverlay(super.context) extends ViewPart {
   /// Whether it goes with the text when that is scrolled sideways.
   @protected
   bool get scrollsSideways => true;
+
+  /// Whether it has left something out of a line because it is beside the view.
+  @protected
+  bool get isCutAtSides => false;
 
   /// Paints what it has for each line.
   @override

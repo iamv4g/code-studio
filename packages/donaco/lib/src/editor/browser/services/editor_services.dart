@@ -9,12 +9,14 @@ import '../../../platform/notification/common/notification_message.dart';
 import '../../../platform/theme/common/theme_service.dart';
 import '../../../platform/undo_redo/common/undo_redo.dart';
 import '../../../platform/undo_redo/common/undo_redo_service.dart';
+import '../../common/core/misc/text_model_defaults.dart';
 import '../../common/languages/language.dart';
 import '../../common/languages/language_configuration_registry.dart';
 import '../../common/languages/modes_registry.dart';
 import '../../common/model.dart';
 import '../../common/model/text_model.dart';
 import '../../common/services/language_service.dart';
+import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../config/font_measurements.dart';
 import '../controller/edit_context/clipboard_utils.dart';
@@ -36,6 +38,9 @@ class EditorServices({
   required final IDisposable Function(void Function() callback)
   scheduleAtNextAnimationFrame,
 
+  /// Where all editors copy to and paste from. A view has the one of the system.
+  required final IEditorClipboard clipboard,
+
   /// Without it nobody is asked: what needs an answer is not done.
   final IDialogService dialogs = const _NoDialogs(),
   final INotificationService notifications = const _NoNotifications(),
@@ -48,11 +53,10 @@ class EditorServices({
   final void Function(String id, [Object? arguments])? runApplicationCommand,
 
   /// The keys of the commands. [findKeyBinding] says which one counts.
+  ///
+  /// Those that copy, cut and paste are among them. So a list of the application
+  /// begins with [defaultKeyBindings], or has [ClipboardCommands.keyBindings].
   final List<KeyBinding> keyBindings = defaultKeyBindings,
-
-  /// Where all editors copy to and paste from, or null for the clipboard of the
-  /// system.
-  final IEditorClipboard? clipboard,
 
   /// The settings for the languages, such as their brackets.
   IConfigurationService configuration = const _NoConfiguration(),
@@ -85,6 +89,7 @@ class EditorServices({
     ...CoreNavigationCommands.all,
     ...CoreEditingCommands.all,
     ...WordCommands.all,
+    ...ClipboardCommands.all,
   ]);
 
   /// Those of VS Code.
@@ -92,13 +97,25 @@ class EditorServices({
     ...CoreNavigationCommands.keyBindings,
     ...CoreEditingCommands.keyBindings,
     ...WordCommands.keyBindings,
+    ...ClipboardCommands.keyBindings,
   ];
+
+  /// The options of a new text, as VS Code has them before a user changes a
+  /// setting. The indentation is guessed from the text, and one step of it is as
+  /// wide as a tab.
+  ///
+  /// The line ending is not among them: [createText] takes that of the system.
+  static final defaultTextOptions = kDefaultTextModelCreationOptions.copyWith(
+    indentSize: .tabSize,
+    detectIndentation: kEditorModelDefaults.detectIndentation,
+  );
 
   /// Makes a text, which the caller disposes of after it was shown.
   ///
-  /// It takes the [language] as soon as somebody registers it. [defaultEol] is the
-  /// line ending that it gets if it has none yet: that of the system unless the
-  /// caller or the [options] have another one.
+  /// It takes the [language] as soon as somebody registers it. The [options] count
+  /// as they are; to change some of them, begin with [defaultTextOptions].
+  /// [defaultEol] is the line ending that the text gets if it has none yet: that of
+  /// the system unless the caller or the [options] have another one.
   ITextModel createText(
     String text, {
     String language = kPlaintextLanguageId,
@@ -110,7 +127,7 @@ class EditorServices({
     return TextModel(
       source: createTextBufferFactory(text),
       languageId: selection.languageId,
-      creationOptions: (options ?? kDefaultTextModelCreationOptions).copyWith(
+      creationOptions: (options ?? defaultTextOptions).copyWith(
         defaultEol:
             defaultEol ??
             options?.defaultEol ??

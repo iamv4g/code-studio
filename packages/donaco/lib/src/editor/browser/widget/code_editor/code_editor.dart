@@ -17,9 +17,14 @@ import '../../../common/view_model/monospace_line_breaks_computer.dart';
 import '../../../common/view_model/view_model_impl.dart';
 import '../../../common/view_model_event_dispatcher.dart';
 import '../../config/editor_configuration.dart';
+import '../../controller/edit_context/clipboard_utils.dart' as clipboard_utils;
+import '../../controller/edit_context/clipboard_utils.dart'
+    show ClipboardAction;
 import '../../editor_extensions.dart';
 import '../../services/editor_services.dart';
 import '../../view/view_controller.dart';
+import '../../view_parts/content_widgets/content_widgets.dart';
+import '../../view_parts/overlay_widgets/overlay_widgets.dart';
 import '../../view_parts/view_zones/view_zones.dart';
 
 const _kNls = Nls('vs/editor/browser/widget/codeEditor/codeEditorWidget');
@@ -118,6 +123,8 @@ class CodeEditor(
     }
     _isDisposed = true;
     services.removeEditor(this);
+    contentWidgets.dispose();
+    overlayWidgets.dispose();
     _shown.detach();
     _forget(_shown);
     _isComposing = false;
@@ -456,6 +463,11 @@ class CodeEditor(
       attachedView,
       isPlaceholder: openText == null,
     );
+    // Before the editor listens: what they change in the new view is no event of an
+    // editor that still has the old one.
+    final openViewModel = openText == null ? null : viewModel;
+    contentWidgets.attachTo(openViewModel);
+    overlayWidgets.attachTo(openViewModel);
     shown.listeners
       ..add(
         text.onWillDispose.listen(
@@ -483,6 +495,13 @@ class CodeEditor(
   /// The room between the lines for something else. Another text has none at first,
   /// and other [ViewZones].
   ViewZones get zones => _shown.zones;
+
+  /// What stands at places in the text and scrolls with it. Another text keeps them,
+  /// at the same numbers of lines and columns.
+  final ContentWidgets contentWidgets = ContentWidgets();
+
+  /// What stands at places of the editor. Another text keeps them.
+  final OverlayWidgets overlayWidgets = OverlayWidgets();
 
   // endregion
 
@@ -674,6 +693,23 @@ class CodeEditor(
 
   @override
   void announce(String message) => services.announce(message);
+
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      clipboard_utils.useClipboard(action, services.clipboard, viewModel, this);
+
+  /// Copies what is selected. Without a selection it is the line of the cursor,
+  /// unless the option `emptySelectionClipboard` is off.
+  ///
+  /// This and the two below are for a menu. They do what the keys do, also while
+  /// the editor does not have the focus.
+  Future<void> copyToClipboard() => useClipboard(.copy);
+
+  /// Copies as [copyToClipboard] does, and deletes it at once.
+  Future<void> cutToClipboard() => useClipboard(.cut);
+
+  /// Pastes when the clipboard answers, if the editor still has the same text.
+  Future<void> pasteFromClipboard() => useClipboard(.paste);
 
   /// Runs the command with this name in VS Code. [arguments] is a value of JSON.
   CommandExecution runCommand(

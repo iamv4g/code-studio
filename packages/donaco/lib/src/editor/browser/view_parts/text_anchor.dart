@@ -1,0 +1,143 @@
+import '../../common/core/misc/eol_counter.dart';
+import '../../common/core/position.dart';
+import '../../common/core/range.dart';
+import '../../common/model.dart';
+import '../../common/model/mirror_text_model.dart';
+
+/// The column of the end of a line that is not known yet, behind everything that a
+/// line can have.
+const _kUnknownEnd = 0x3fffffff;
+
+/// A place in the text that follows it, for something that the editor shows there.
+///
+/// Behind the end of a line it stays with that end, and behind a column with what
+/// stands in front of it. In a part of the text that is replaced it keeps the number
+/// of its line, but does not leave what was put there.
+class TextAnchor(
+  int lineNumber,
+
+  /// Null is behind the whole line.
+  int? column,
+) {
+  int _lineNumber = lineNumber;
+  int _column = column ?? _kUnknownEnd;
+  bool _isBehindLine = column == null;
+
+  int get lineNumber => _lineNumber;
+  int? get column => _isBehindLine ? null : _column;
+
+  void moveTo(int lineNumber, int? column) {
+    _lineNumber = lineNumber;
+    _column = column ?? _kUnknownEnd;
+    _isBehindLine = column == null;
+  }
+
+  /// Has to be called when the line can have another end that is not known yet.
+  void forgetEnd() {
+    if (_isBehindLine) {
+      _column = _kUnknownEnd;
+    }
+  }
+
+  /// Where it is in [text], which it is counted from the next time.
+  Position validateIn(ITextModel text) {
+    final position = text.validatePosition(Position(_lineNumber, _column));
+    _lineNumber = position.lineNumber;
+    _column = position.column;
+    return position;
+  }
+
+  /// Follows the text through [change], which is not above its line.
+  void _follow(ModelContentChange change) {
+    final Range(startPosition: start, endPosition: end, :isEmpty) =
+        change.range;
+    final line = _lineNumber;
+    final place = Position(line, _column);
+    final EolCount(:eolCount, :firstLineLength, :lastLineLength) = change.lines;
+    if (place.isBefore(start)) {
+      return;
+    }
+    if (isEmpty && place == start) {
+      if (_isBehindLine) {
+        _column += firstLineLength;
+      }
+    } else if (place.isBefore(end)) {
+      var newEnd = Position(
+        start.lineNumber + eolCount,
+        lastLineLength + (eolCount == 0 ? start.column : 1),
+      );
+      if (newEnd.column == 1 &&
+          newEnd.lineNumber > 1 &&
+          end.lineNumber > start.lineNumber) {
+        // That line has only text that was behind the change.
+        newEnd = Position(newEnd.lineNumber - 1, _kUnknownEnd);
+      }
+      if (!place.isBefore(newEnd)) {
+        _lineNumber = newEnd.lineNumber;
+        _column = newEnd.column;
+      }
+      forgetEnd();
+    } else {
+      _lineNumber += eolCount - (end.lineNumber - start.lineNumber);
+      if (line == end.lineNumber) {
+        _column += lastLineLength - (end.column - 1);
+        if (eolCount == 0) {
+          _column += start.column - 1;
+        }
+      }
+    }
+  }
+}
+
+/// The changes of one edit, as anchors follow them. They go from the end of the text
+/// to its start.
+class TextAnchorChanges(final List<ModelContentChange> _changes) {
+  /// How many lines come with each change and those after it in the list.
+  late final List<int> _newLines = _countNewLines();
+
+  List<int> _countNewLines() {
+    final result = List.filled(_changes.length, 0);
+    var sum = 0;
+    for (var i = _changes.length - 1; i >= 0; i--) {
+      final ModelContentChange(:range, :lines) = _changes[i];
+      sum += lines.eolCount - (range.endLineNumber - range.startLineNumber);
+      result[i] = sum;
+    }
+    return result;
+  }
+
+  /// Moves [anchor] with the text. Returns whether a change was at its line or began
+  /// in the one behind it, and not only lines above it have come or gone.
+  bool move(TextAnchor anchor) {
+    var isConcerned = false;
+    for (
+      var i = _findFirstUpTo(anchor._lineNumber + 1);
+      i < _changes.length;
+      i++
+    ) {
+      if (_changes[i].range.endLineNumber < anchor._lineNumber) {
+        // This one and all others are above it.
+        anchor._lineNumber += _newLines[i];
+        break;
+      }
+      anchor._follow(_changes[i]);
+      isConcerned = true;
+    }
+    return isConcerned;
+  }
+
+  /// The index of the first change that begins in [lineNumber] or above.
+  int _findFirstUpTo(int lineNumber) {
+    var low = 0;
+    var high = _changes.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (_changes[middle].range.startLineNumber > lineNumber) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low;
+  }
+}

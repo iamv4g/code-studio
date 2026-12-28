@@ -2,7 +2,11 @@
 /// in view and where, how far the view has scrolled, and where characters are.
 /// Numbers are compared, not pictures.
 ///
-/// Usage: dart run parity/bin/view.dart [--cases=N] [--seed=N]
+/// Usage: dart run parity/bin/view.dart [--cases=N] [--seed=N] [--as-linux]
+///
+/// On macOS a press with Ctrl opens the menu and Cmd takes the place of Ctrl, so
+/// that some faults show only on Linux and Windows. With `--as-linux` both sides
+/// take the machine for one with Linux. The fonts stay those of the machine.
 ///
 /// The number of inputs defaults to `port/gates.json`. port/notes/view.md says what
 /// the inputs leave out and why.
@@ -30,12 +34,15 @@ Future<void> main(List<String> arguments) async {
   final gates = jsonDecode(File('port/gates.json').readAsStringSync()) as _Json;
   var random = (gates['view']! as _Json)['cases']! as int;
   var seed = 1;
+  var asLinux = false;
   for (final argument in arguments) {
     switch (argument.split('=')) {
       case ['--cases', final value]:
         random = int.parse(value);
       case ['--seed', final value]:
         seed = int.parse(value);
+      case ['--as-linux']:
+        asLinux = true;
       default:
         stderr.writeln('Unknown argument $argument');
         exit(64);
@@ -49,16 +56,32 @@ Future<void> main(List<String> arguments) async {
   final withKeys = (random + 1) ~/ 2;
   final zoneRng = Rng.forScenario(seed, 'viewZonesInView');
   final withZones = (random + 1) ~/ 2;
+  final widgetRng = Rng.forScenario(seed, 'viewWidgets');
+  final withWidgets = (random + 1) ~/ 2;
   final pairRng = Rng.forScenario(seed, 'viewPairs');
   final pairs = (random + 3) ~/ 4;
   final inputs = [
     for (var i = 0; i < random; i++) createViewInput(rng),
     for (var i = 0; i < withKeys; i++)
-      createKeyInput(keyRng, isMac: Platform.isMacOS),
+      createKeyInput(keyRng, isMac: Platform.isMacOS && !asLinux),
     for (var i = 0; i < withZones; i++) createZoneInput(zoneRng),
+    for (var i = 0; i < withWidgets; i++) createWidgetInput(widgetRng),
     for (var i = 0; i < pairs; i++) createPairInput(pairRng),
     ...knownViewInputs,
   ];
+  for (final (index, input) in inputs.indexed) {
+    for (final step in (input['steps']! as List<Object?>).cast<_Json>()) {
+      final mouse = step['mouse'] as List<Object?>?;
+      if ((mouse?.lastOrNull as _Json?)?['kind']
+          case 'down' || 'move' || 'frame') {
+        stderr.writeln(
+          'Input $index holds a button at the end of a step. How far the page '
+          'then scrolls depends on the time.',
+        );
+        exit(2);
+      }
+    }
+  }
   final count = inputs.length;
   final inputsFile = File(
     '${folder.path}/inputs.jsonl',
@@ -85,6 +108,7 @@ Future<void> main(List<String> arguments) async {
     'packages/fonaco/test/fonts/JetBrainsMono-Regular.ttf',
     inputsFile.path,
     upstream.path,
+    if (asLinux) '--as-linux',
   ]);
   await _run(
     Platform.isWindows ? 'flutter.bat' : 'flutter',
@@ -95,6 +119,7 @@ Future<void> main(List<String> arguments) async {
       'VIEW_INPUTS': inputsFile.absolute.path,
       'VIEW_UPSTREAM': upstream.absolute.path,
       'VIEW_OUTPUTS': port.absolute.path,
+      if (asLinux) 'VIEW_AS_LINUX': 'true',
     },
   );
 
@@ -135,8 +160,8 @@ Future<void> main(List<String> arguments) async {
   }
   stdout.writeln(
     'view: $random inputs of seed $seed, $withKeys with keys, $withZones with '
-    'zones, $pairs with two editors and ${knownViewInputs.length} known ones '
-    'compared, ${differences.length} differ'
+    'zones, $withWidgets with widgets, $pairs with two editors and ${knownViewInputs.length} known ones '
+    'compared${asLinux ? ' as on Linux' : ''}, ${differences.length} differ'
     '${leftOut > 0 ? ', $leftOut steps left out' : ''}'
     '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',
   );

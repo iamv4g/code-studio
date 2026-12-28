@@ -16,19 +16,10 @@ import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dart';
 
 import '../../../../../../donaco/test/base/test/common/utils.dart';
+import '../../../../support/probe.dart';
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
-
-/// Counts what happens to the widget in a zone.
-class const _Probe(
-  final String name, {
-  required final Map<String, int> counts,
-  final Widget? child,
-}) extends StatefulWidget {
-  @override
-  State<_Probe> createState() => _ProbeState();
-}
 
 /// One that is kept, and counts how often somebody asks for that.
 class _CountingZone() extends ViewZone {
@@ -41,51 +32,6 @@ class _CountingZone() extends ViewZone {
     count++;
     return true;
   }
-}
-
-class _ProbeState() extends State<_Probe> {
-  void _count(String what) => widget.counts.update(
-    '${widget.name} $what',
-    (count) => count + 1,
-    ifAbsent: () => 1,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _count('made');
-  }
-
-  @override
-  void dispose() {
-    _count('gone');
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _count('built');
-    return LayoutBuilder(
-      builder: (_, constraints) {
-        _count('laid out');
-        return CustomPaint(
-          painter: _Painter(() => _count('painted')),
-          child: widget.child,
-        );
-      },
-    );
-  }
-}
-
-class _Painter(final void Function() _onPaint) extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) => _onPaint();
-
-  @override
-  bool shouldRepaint(_Painter oldDelegate) => false;
-
-  @override
-  bool? hitTest(Offset position) => false;
 }
 
 /// Does something when it goes.
@@ -149,7 +95,7 @@ void main() {
     beside = null;
   });
 
-  Widget probe(BuildContext context, ViewZone zone) => _Probe(
+  Widget probe(BuildContext context, ViewZone zone) => Probe(
     '${zone.content}',
     counts: counts,
     child: SizedBox.expand(key: ValueKey(zone.content)),
@@ -183,7 +129,6 @@ void main() {
                 viewModel: editor.viewModel,
                 commands: TestCommands(editor),
                 view: editor.view,
-                clipboard: TestClipboard(),
                 keyBindings: kTestKeyBindings,
                 focusNode: text,
                 child: SizedBox(width: 400, height: 240, child: viewport),
@@ -360,7 +305,7 @@ void main() {
       final tickers = <Object?, bool>{};
       await show(
         tester,
-        builder: (context, zone) => _Probe(
+        builder: (context, zone) => Probe(
           '${zone.content}',
           counts: counts,
           child: Builder(
@@ -438,7 +383,7 @@ void main() {
     // The probe makes its child only when it is laid out, after all zones are built.
     Widget field(BuildContext _, ViewZone zone) => switch (zone.content) {
       'new' || 'auto' => bareField(zone.content),
-      final name => _Probe('$name', counts: counts, child: bareField(name)),
+      final name => Probe('$name', counts: counts, child: bareField(name)),
     };
 
     Future<List<ViewZone>> showFields(WidgetTester tester) async {
@@ -1015,21 +960,21 @@ void main() {
       addTearDown(editor.dispose);
       var asked = 0;
       editor.view
-        ..onZonesNeedPlaces = (() => asked++)
+        ..zoneLayer.onNeedsPlaces = (() => asked++)
         ..render()
-        ..tellOfZones();
+        ..askForPlaces();
       expect(asked, 0);
       final zone = ViewZone(afterLineNumber: 1);
       editor.view.zones.changeZones((change) => change.add(zone));
       editor.view
-        ..tellOfZones()
-        ..tellOfZones();
+        ..askForPlaces()
+        ..askForPlaces();
       expect(asked, 2);
       editor.view.zones.changeZones((change) => change.remove(zone));
       // Once more, so that it goes
       editor.view
-        ..tellOfZones()
-        ..tellOfZones();
+        ..askForPlaces()
+        ..askForPlaces();
       expect(asked, 3);
     });
 
@@ -1041,7 +986,7 @@ void main() {
       editor.view.zones.changeZones((change) => change.remove(zone));
       await tester.pump();
       var asked = 0;
-      editor.view.onZonesNeedPlaces = () => asked++;
+      editor.view.zoneLayer.onNeedsPlaces = () => asked++;
       scrollTo(6000);
       await tester.pump();
       editor.viewModel.type('x', 'keyboard');
@@ -1477,7 +1422,7 @@ void main() {
     expect(tester.getTopLeft(at('a')).dy, 14);
     // Nothing of it stays with a view that is not shown.
     await tester.pumpWidget(const SizedBox());
-    expect(editor.view.onZonesNeedPlaces, isNull);
+    expect(editor.view.zoneLayer.onNeedsPlaces, isNull);
   });
 
   testWidgets('another view in the same place shows its own zones', (
@@ -1505,7 +1450,7 @@ void main() {
     );
     expect(at('old'), findsNothing);
     expect(tester.getTopLeft(at('new')).dy, 48);
-    expect(editor.view.onZonesNeedPlaces, isNull);
+    expect(editor.view.zoneLayer.onNeedsPlaces, isNull);
     other.layout.setScrollPosition(.immediate, scrollTop: 10);
     await tester.pump();
     expect(tester.getTopLeft(at('new')).dy, 38);
@@ -1526,9 +1471,9 @@ void main() {
     await tester.pumpWidget(viewport(other));
     // The old one can be shown elsewhere, and then has nothing to do with this one.
     void elsewhere() {}
-    other.view.onZonesNeedPlaces = elsewhere;
+    other.view.zoneLayer.onNeedsPlaces = elsewhere;
     await tester.pumpWidget(const SizedBox());
-    expect(other.view.onZonesNeedPlaces, elsewhere);
+    expect(other.view.zoneLayer.onNeedsPlaces, elsewhere);
   });
 
   testWidgets('a zone has a place while it has a room', (tester) async {
