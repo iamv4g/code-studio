@@ -24,6 +24,7 @@ import '../../editor_extensions.dart';
 import '../../services/editor_services.dart';
 import '../../view/view_controller.dart';
 import '../../view_parts/content_widgets/content_widgets.dart';
+import '../../view_parts/glyph_margin/glyph_margin.dart';
 import '../../view_parts/overlay_widgets/overlay_widgets.dart';
 import '../../view_parts/view_zones/view_zones.dart';
 
@@ -125,6 +126,7 @@ class CodeEditor(
     services.removeEditor(this);
     contentWidgets.dispose();
     overlayWidgets.dispose();
+    glyphMarginWidgets.dispose();
     _shown.detach();
     _forget(_shown);
     _isComposing = false;
@@ -468,6 +470,7 @@ class CodeEditor(
     final openViewModel = openText == null ? null : viewModel;
     contentWidgets.attachTo(openViewModel);
     overlayWidgets.attachTo(openViewModel);
+    glyphMarginWidgets.attachTo(openViewModel);
     shown.listeners
       ..add(
         text.onWillDispose.listen(
@@ -502,6 +505,10 @@ class CodeEditor(
 
   /// What stands at places of the editor. Another text keeps them.
   final OverlayWidgets overlayWidgets = OverlayWidgets();
+
+  /// What stands in the margin beside lines of the text. Another text keeps them, at
+  /// the same numbers of lines.
+  final GlyphMarginWidgets glyphMarginWidgets = GlyphMarginWidgets();
 
   // endregion
 
