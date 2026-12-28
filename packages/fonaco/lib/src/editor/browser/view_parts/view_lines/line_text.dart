@@ -7,6 +7,7 @@ import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 
 import '../../config/font_style.dart';
+import 'glyph_atlas.dart';
 
 /// How the characters of a part of a line look.
 @immutable
@@ -103,6 +104,9 @@ class FontWidths() {
   /// Whether these letters are as wide as that.
   final Map<(int letter, _FontStyle), bool> _areCells = {};
 
+  /// The letters as images, with the same life: they do not depend on the theme.
+  GlyphAtlas? _atlas;
+
   @visibleForTesting
   int get letterCount => _areCells.length;
 }
@@ -154,6 +158,33 @@ class LineTypesetter({
     final baseline = (lineHeight + ascent - descent) / 2;
     return (baseline * font.pixelRatio).roundToDouble() / font.pixelRatio;
   }
+
+  /// What draws plain text, or null if the font joins letters or has space between
+  /// them, so that only the engine knows how it looks.
+  late final GlyphAtlas? atlas =
+      GlyphAtlas.isEnabled &&
+          !_hasSpace &&
+          font.isMonospace &&
+          _joinsNothing.hasMatch(font.fontFeatureSettings)
+      ? widths._atlas ??= GlyphAtlas(
+          pixelRatio: font.pixelRatio,
+          cell: _cell,
+          ascent: _metrics.ascent,
+          descent: _metrics.descent,
+          fontSize: font.fontSize.toDouble(),
+          layout: (text, look) => _layout([
+            _Run(
+              text,
+              PartStyle(
+                color: look.color,
+                isBold: look.isBold,
+                isItalic: look.isItalic,
+              ),
+            ),
+          ], .ltr),
+        )
+      : null;
+  static final _joinsNothing = RegExp(r'"liga" off.*"calt" off');
 
   /// [hasOtherFonts] tells that the places of the characters cannot be computed
   /// from the widths of [font].
@@ -777,6 +808,7 @@ class LineText._(
     Offset origin, {
     required double from,
     required double to,
+    GlyphAtlas? atlas,
   }) {
     final pieces = _all.pieces;
     for (var i = 0; i < pieces.length; i++) {
@@ -791,7 +823,14 @@ class LineText._(
           continue;
         }
       }
-      piece.paint(canvas, origin.translate(_start + piece.left, 0), this);
+      final place = origin.translate(_start + piece.left, 0);
+      if (atlas != null) {
+        if (piece.gridWith(this) case final grid?) {
+          atlas.add(grid, place);
+          continue;
+        }
+      }
+      piece.paint(canvas, place, this);
     }
     if (_overflow case final overflow?) {
       if (!isWidthKnown) {
@@ -954,6 +993,42 @@ class _Piece(final int start) {
             .map((box) => box.left)
             .reduce(math.min)
       : 0;
+
+  GridGlyphs? _grid;
+  bool _hasGrid = true;
+
+  /// The characters as those of an atlas, or null if one of them is not a cell with a
+  /// look of its own.
+  GridGlyphs? gridWith(LineText line) {
+    if (!_hasGrid || _grid != null) {
+      return _grid;
+    }
+    _hasGrid =
+        line._isMonospace &&
+        line._input.isLtr &&
+        line._typesetter._computeWidth(items) != null &&
+        items.every(
+          (item) =>
+              item is _Run &&
+              !item.style._isVisibleSpace &&
+              item.style.emptyWidth == 0,
+        );
+    if (_hasGrid) {
+      _grid = GridGlyphs([
+        for (final item in items)
+          if (item case _Run(:final text, :final style))
+            (
+              text,
+              (
+                color: style.color,
+                isBold: style.isBold,
+                isItalic: style.isItalic,
+              ),
+            ),
+      ]);
+    }
+    return _grid;
+  }
 
   Paragraph paragraphWith(LineText line) =>
       _paragraph ??= line._typesetter._layout(items, line._direction);

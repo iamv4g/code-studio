@@ -252,6 +252,7 @@ class ViewLines(
     final top = bigNumbersDelta - _layout.currentScrollTop;
     final scrollLeft = _layout.currentScrollLeft;
     final boxWidth = _layout.scrollWidth.toDouble();
+    final atlas = typesetter.atlas?..begin(canvas);
     for (final (i, offset) in relativeVerticalOffset.indexed) {
       final lineNumber = startLineNumber + i;
       final line = _lines[lineNumber];
@@ -268,8 +269,10 @@ class ViewLines(
         ),
         from: -left,
         to: size.width - left,
+        atlas: atlas,
       );
     }
+    atlas?.flush(canvas);
   }
 
   /// What draws the characters. Another one after a change of how they look.
