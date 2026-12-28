@@ -93,6 +93,22 @@ void main() {
     expect(widthOf(await draw(), textColor()), greaterThan(4));
   });
 
+  test('a box has its lines outside if its look says so', () async {
+    Future<Rect> boxWith({required bool hasLinesOutside}) async {
+      styles['framed'] = DecorationStyle.bordered(
+        const DecorationLine(_kGreen),
+        hasLinesOutside: hasLinesOutside,
+      );
+      create('a');
+      decorate('framed');
+      return (await draw()).inkIn(const Rect.fromLTWH(0, 0, 400, 240))!;
+    }
+
+    final Rect(:height) = await boxWith(hasLinesOutside: false);
+    // It is wider too, but the margin ends there.
+    expect((await boxWith(hasLinesOutside: true)).height, height + 2);
+  });
+
   test('an icon has a color and a size of its own', () async {
     styles['icon'] = const DecorationStyle(
       icon: DecorationIcon(_kBlock, color: _kGreen, size: 20),

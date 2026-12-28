@@ -309,9 +309,9 @@ Future<_Json> _answer(
       colorOf,
       editor.configuration.options.get(.layoutInfo),
     );
-    final blocksNow = blocks ??= (await tester.runAsync(
+    final blocksNow = blocks ??= await tester.runAsync<List<Object?>?>(
       () => _blocksOf(editor, looks.values),
-    ))!;
+    );
     final (:lines, :seen, :more) = _linesOf(editor, texts.first.places);
     final info = editor.configuration.options.get(.layoutInfo);
     results.add({
@@ -1353,7 +1353,9 @@ _Json _lineOf(
   var place = (left: expectedLeft.toDouble(), top: top.toDouble());
   // Lanes and wide numbers can leave no room for the text, of which nothing is
   // painted then.
-  final isCovered = contentLeft >= editor.configuration.environment.width;
+  final isCovered =
+      contentWidth <= 0 ||
+      contentLeft >= editor.configuration.environment.width;
   if (text != '' && !(isCovered && rows.isEmpty)) {
     if (rows.isEmpty) {
       return {'top': null, 'height': height, 'text': text};
@@ -1755,10 +1757,16 @@ List<Object?> _wrapsOf(TestEditor editor, SignCanvas canvas) {
 }
 
 /// The boxes around whole lines, as `_decorationsOf` has those behind the text.
-Future<List<Object?>> _blocksOf(
+/// With less than no room the browser gives them a wrong width.
+Future<List<Object?>?> _blocksOf(
   TestEditor editor,
   Iterable<DecorationStyle> looks,
 ) async {
+  final EditorLayoutInfo(:contentWidth, :verticalScrollbarWidth, :height) =
+      editor.configuration.options.get(.layoutInfo);
+  if (contentWidth < verticalScrollbarWidth) {
+    return null;
+  }
   // Without the scrollbars, which are in the same layer.
   final picture = await editor.drawPart(editor.view.blockDecorations);
   final colors = {
@@ -1771,7 +1779,7 @@ Future<List<Object?>> _blocksOf(
     },
     from: 0,
     to: picture.width,
-    height: editor.configuration.options.get(.layoutInfo).height,
+    height: height,
   );
 }
 

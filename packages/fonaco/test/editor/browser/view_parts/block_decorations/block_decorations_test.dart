@@ -185,6 +185,15 @@ void main() {
     expect(lines(2, 3), isNot(before));
   });
 
+  test('is gone when the margin leaves no room for the text', () async {
+    create();
+    add(2, 3);
+    expect(await draw(), lines(2, 3));
+    editor.configuration.updateOptions(EditorOptions(lineNumbersMinChars: 60));
+    expect(layout().contentWidth, isNegative);
+    expect(await draw(), isNull);
+  });
+
   test('goes down with a zone above it', () async {
     create();
     add(2, 3);

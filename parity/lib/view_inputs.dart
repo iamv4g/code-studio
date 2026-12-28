@@ -230,46 +230,48 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
-  // The margin gets more lanes and leaves less than no room for the text.
-  {
-    'text': 'a\nb\nc',
-    'width': 202,
-    'height': 186,
-    'theme': 'vs',
-    'colors': <String, String>{},
-    'options': {
-      'fontFamily': 'JetBrains Mono',
-      'fontSize': 25,
-      'lineHeight': 0,
-      'lineNumbersMinChars': 8,
-      'minimap': {'enabled': false},
-    },
-    'steps': [
-      {
-        'decorate': [
-          {
-            'range': [2, 1, 2, 2],
-            'className': 'd-fill',
-            'glyphMarginClassName': 'd-narrow',
-            'overviewRuler': {'color': '#c0b0a0', 'position': 7},
-          },
-          {
-            'range': [2, 1, 2, 2],
-            'className': 'd-fill',
-            'glyphMarginClassName': 'd-outside',
-            'glyphMarginLane': 3,
-          },
-        ],
+  // The margin gets more lanes and leaves less than no room for the text, in the last
+  // two up to the edge of the editor with the widths that Linux and macOS have.
+  for (final width in [202, 218, 226])
+    {
+      'text': 'a\nb\nc',
+      'width': width,
+      'height': 186,
+      'theme': 'vs',
+      'colors': <String, String>{},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 25,
+        'lineHeight': 0,
+        'lineNumbersMinChars': 8,
       },
-    ],
-    'places': <Object?>[],
-    'looks': decorationLooks,
-    'numberLook': numberLook,
-    'points': [
-      [195, 60],
-      [100, 30],
-    ],
-  },
+      'steps': [
+        {
+          'decorate': [
+            {
+              'range': [2, 1, 2, 2],
+              'className': 'd-fill',
+              'glyphMarginClassName': 'd-narrow',
+              'blockClassName': 'd-under',
+              'overviewRuler': {'color': '#c0b0a0', 'position': 7},
+            },
+            {
+              'range': [2, 1, 2, 2],
+              'className': 'd-fill',
+              'glyphMarginClassName': 'd-outside',
+              'glyphMarginLane': 3,
+            },
+          ],
+        },
+      ],
+      'places': <Object?>[],
+      'looks': decorationLooks,
+      'numberLook': numberLook,
+      'points': [
+        [195, 60],
+        [100, 30],
+      ],
+    },
   // The last line in view is injected text, which is wrapped behind the end of the
   // line, and has the active guide too.
   {
