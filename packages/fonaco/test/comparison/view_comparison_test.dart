@@ -895,7 +895,10 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       TextTarget() => 'text',
       EmptyTarget() => 'empty',
       ViewZoneTarget(:final isInMargin) => isInMargin ? 'zoneMargin' : 'zone',
-      ScrollbarTarget() || OutsideTarget() => '$target',
+      ScrollbarTarget() ||
+      OutsideTarget() ||
+      ContentWidgetTarget() ||
+      OverlayWidgetTarget() => '$target',
     },
     target.mouseColumn,
     if (position == null) null else [position.lineNumber, position.column],

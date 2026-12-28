@@ -293,10 +293,14 @@ ViewLineRenderingData.isBasicASCII = line => isBasicASCII(line, true);
 
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
 // them. Until then it scrolls by the width that the text had before. Here it
-// measures at once, so that the answer does not depend on the time.
+// measures at once, so that the answer does not depend on the time. Not so the lines
+// that a drag draws only to find the text at the mouse, before it scrolls on.
+let isDragScrolling = false;
 interface Widths { updateLineWidths(): void; _updateLineWidthsFast(): boolean }
 (ViewLines.prototype as unknown as Widths)._updateLineWidthsFast = function () {
-	this.updateLineWidths();
+	if (!isDragScrolling) {
+		this.updateLineWidths();
+	}
 	return true;
 };
 
@@ -468,9 +472,11 @@ verticalDrag._execute = function () {
 		this._viewHelper = Object.create(_viewHelper, { renderNow: { value: () => { } } });
 		this._mouseTargetFactory = { createMouseTarget: () => ({ position: null, element: null }) };
 	}
+	isDragScrolling = true;
 	try {
 		executeDrag.call(this);
 	} finally {
+		isDragScrolling = false;
 		Object.assign(this, { _viewHelper, _mouseTargetFactory });
 	}
 };

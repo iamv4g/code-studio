@@ -101,6 +101,7 @@ import { viewModelEvents } from './viewModelEvents.js';
 import { viewModelLines } from './viewModelLines.js';
 import { viewLineRenderer } from './viewLineRenderer.js';
 import { viewZones } from './viewZones.js';
+import { editorWidgets } from './editorWidgets.js';
 import { glyphLanes, overviewZones } from './viewMargins.js';
 import { words } from './words.js';
 
@@ -222,6 +223,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	viewModelEvents,
 	viewModelLines,
 	viewZones,
+	editorWidgets,
 	viewLineRenderer,
 	words,
 };

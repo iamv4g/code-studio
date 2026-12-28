@@ -45,6 +45,9 @@ class _Mouse(final TestCodeEditor editor) {
   int now = 1000;
   int frameCount = 0;
 
+  /// The widget under the mouse.
+  EditorWidget? widget;
+
   /// Who listens to its events.
   final listeners = DisposableStore();
 
@@ -75,7 +78,7 @@ class _Mouse(final TestCodeEditor editor) {
       zones: zones,
       getTargetAt: (x, y) {
         searchCount++;
-        return targets.find(x, y);
+        return targets.find(x, y, widget: widget);
       },
       scheduleAtNextAnimationFrame: (callback) {
         frames.add(callback);
@@ -280,6 +283,48 @@ void main() {
           },
         );
       }
+    });
+
+    test('leaves the text alone on a widget', () {
+      _withMouse('one two', (mouse, editor) {
+        final pressed = <MouseTarget>[];
+        mouse.listeners.add(
+          mouse.handler.events.onDown.listen(
+            (event) => pressed.add(event.target),
+          ),
+        );
+        final content = ContentWidget();
+        final focusing = ContentWidget(focusesText: true);
+        final overlay = OverlayWidget();
+        for (final (widget, button, focuses) in [
+          (content, MouseButton.left, false),
+          (focusing, MouseButton.left, true),
+          (focusing, MouseButton.right, true),
+          (overlay, MouseButton.left, false),
+        ]) {
+          mouse.widget = widget;
+          final input = mouse.at(1, 3, button: button);
+          expect(mouse.handler.onMouseDown(input), focuses);
+          expect(mouse.handler.isActive, isFalse);
+          mouse.handler.onMouseUp(input);
+          expect(mouse.handler.onTap(mouse.at(1, 3), count: 1), focuses);
+          expect(editor.selection, const Selection(1, 1, 1, 1));
+        }
+        expect(
+          [
+            for (final target in pressed)
+              switch (target) {
+                ContentWidgetTarget(:final widget) => widget,
+                OverlayWidgetTarget(:final widget) => widget,
+                _ => null,
+              },
+          ],
+          [
+            for (final widget in [content, focusing, focusing, overlay])
+              for (var i = 0; i < 2; i++) widget,
+          ],
+        );
+      });
     });
 
     test('begins to count anew after a while, and at another place', () {

@@ -32,6 +32,10 @@ export 'src/editor/browser/editor_extensions.dart';
 export 'src/editor/browser/key_binding.dart'
     show KeyBinding, KeyBindingWeight, KeyCode, KeyPress;
 export 'src/editor/browser/services/editor_services.dart';
+export 'src/editor/browser/view_parts/content_widgets/content_widgets.dart'
+    hide ContentWidgetInView, WidgetPlace, WidgetRoom;
+export 'src/editor/browser/view_parts/editor_widgets.dart';
+export 'src/editor/browser/view_parts/overlay_widgets/overlay_widgets.dart';
 export 'src/editor/browser/view_parts/view_zones/view_zones.dart';
 export 'src/editor/browser/widget/code_editor/code_editor.dart';
 export 'src/editor/common/config/editor_configuration.dart';

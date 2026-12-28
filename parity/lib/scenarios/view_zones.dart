@@ -7,6 +7,7 @@ import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';
+import '../text_steps.dart';
 import 'view_model.dart' show ChangingConfiguration;
 
 /// Covers `viewZones.ts`: the room of zones that are added, moved, changed and
@@ -21,37 +22,10 @@ class ViewZonesScenario extends Scenario {
   @override
   String get name => 'viewZones';
 
-  static const _texts = [
-    ...['a', 'bc ', 'def', ' ', '\t', '😀', '漢', 'abcdefgh'],
-    ...['\n', '\n', '\n', '\n\t', '\n  ', '\n\n'],
-  ];
-
   static const _kinds = [
     ...['zones', 'zones', 'zones', 'zones', 'edit', 'edit', 'edit', 'edit'],
     ...['undo', 'hide', 'hide', 'inject', 'configure', 'configure', 'value'],
   ];
-
-  static String _text(Rng rng, int length) => [
-    for (var i = rng.below(length); i > 0; i--)
-      _texts[rng.below(_texts.length)],
-  ].join();
-
-  static List<int> _numbers(Rng rng, int count) => [
-    for (var i = 0; i < count; i++) rng.below(1000000),
-  ];
-
-  static Map<String, Object?> _settings(Rng rng, int from) => {
-    for (final MapEntry(:key, value: values) in const <String, List<Object>>{
-      'wordWrap': ['off', 'wordWrapColumn', 'wordWrapColumn'],
-      'wordWrapColumn': [3, 5, 8],
-      'wrappingIndent': ['none', 'same', 'indent'],
-      'padding': [
-        {'top': 7, 'bottom': 3},
-        {'top': 0},
-      ],
-    }.entries)
-      if (rng.below(from) == 0) key: values[rng.below(values.length)],
-  };
 
   static Map<String, Object?> _place(Rng rng) => {
     'line': rng.below(12),
@@ -88,22 +62,20 @@ class ViewZonesScenario extends Scenario {
 
   static Map<String, Object?> _step(Rng rng, String kind) => {
     'kind': kind,
-    'numbers': _numbers(rng, 3 + 2 * rng.below(2)),
-    'text': _text(rng, kind == 'value' ? 30 : 6),
-    'settings': _settings(rng, 2),
+    ...TextSteps.generate(rng, kind),
     'changes': [
       if (kind == 'zones')
         for (var i = rng.below(5); i > 0; i--) _change(rng),
     ],
     'fails': kind == 'zones' && rng.below(8) == 0,
-    'probes': _numbers(rng, 6),
+    'probes': TextSteps.numbers(rng, 6),
   };
 
   @override
   Object? generate(Rng rng) => {
-    'text': _text(rng, 40),
+    'text': TextSteps.text(rng, 40),
     'tabSize': 1 + rng.below(4),
-    'settings': _settings(rng, 2),
+    'settings': TextSteps.settings(rng),
     'steps': [
       _step(rng, 'zones'),
       for (var i = 1 + rng.below(8); i > 0; i--)
@@ -148,7 +120,6 @@ class _Editor(
   Map<String, Object?> settings,
 ) extends ViewEventHandler {
   List<Object?> _log = [];
-  List<String> _injected = [];
   final List<ViewZone> _zones = [];
   final Set<ViewZone> _inEditor = {};
   final _configuration = ChangingConfiguration(settings, (_) {});
@@ -158,6 +129,7 @@ class _Editor(
     _configurations,
   );
   late final _viewZones = ViewZones(_configuration, _viewModel);
+  late final _text = TextSteps(_model, _viewModel, _configuration);
 
   ViewModel get _viewModel => _context.viewModel;
 
@@ -193,72 +165,23 @@ class _Editor(
   }
 
   void _run(Map<String, Object?> step) {
-    final numbers = (step['numbers']! as List<Object?>).cast<int>();
-    final [first, second, third, ...] = numbers;
-    switch (step['kind']) {
-      case 'zones':
-        _log.add(
-          _viewZones.changeZones((changes) {
-            for (final change
-                in (step['changes']! as List<Object?>)
-                    .cast<Map<String, Object?>>()) {
-              _change(changes, change);
-            }
-            if (step['fails']! as bool) {
-              throw StateError('fails');
-            }
-          }),
-        );
-      case 'edit':
-        final offsets = [
-          for (final number in numbers) number % (_model.getValueLength() + 1),
-        ]..sort();
-        _model.pushEditOperations(null, [
-          for (var i = 0; i + 1 < offsets.length; i += 2)
-            if (i == 0 || offsets[i] > offsets[i - 1])
-              SingleEditOperation(
-                range: .fromPositions(
-                  _model.getPositionAt(offsets[i]),
-                  _model.getPositionAt(offsets[first % 3 == 0 ? i + 1 : i]),
-                ),
-                text: i % 4 == 0 ? step['text']! as String : 'x',
-              ),
-        ], (_) => null);
-      case 'undo':
-        _model.undo();
-      case 'hide':
-        _viewModel.setHiddenAreas(
-          [
-            for (var i = 1; i + 1 < numbers.length; i += 2)
-              if (1 + numbers[i] % _model.lineCount case final from)
-                Range(from, 1, from + numbers[i + 1] % 4, 1),
-          ]..sort(Range.compareRangesUsingStarts),
-        );
-      case 'inject':
-        _injected = _model.deltaDecorations(_injected, [
-          for (final number in numbers)
-            ModelDeltaDecoration(
-              range: .fromPositions(
-                _model.getPositionAt(number % (_model.getValueLength() + 1)),
-              ),
-              options: ModelDecorationOptions(
-                description: 'injected',
-                showIfCollapsed: true,
-                after: InjectedTextOptions(
-                  content: '123'.substring(number % 3),
-                ),
-              ),
-            ),
-        ]);
-      case 'configure':
-        _viewModel.setHiddenAreas(_viewModel.hiddenAreas);
-        _configuration.update(
-          step['settings']! as Map<String, Object?>,
-          40 + first % 200,
-          second.isEven ? 10 + third % 20 : 19,
-        );
-      case 'value':
-        _model.setValue(step['text']! as String);
+    if (step case {
+      'kind': 'zones',
+      'changes': final List<Object?> changes,
+      'fails': final bool fails,
+    }) {
+      _log.add(
+        _viewZones.changeZones((accessor) {
+          for (final change in changes.cast<Map<String, Object?>>()) {
+            _change(accessor, change);
+          }
+          if (fails) {
+            throw StateError('fails');
+          }
+        }),
+      );
+    } else {
+      _text.run(step);
     }
   }
 

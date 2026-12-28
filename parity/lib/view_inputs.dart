@@ -985,6 +985,50 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // A drag below the editor draws a long line only to find the text at the mouse, and
+  // scrolls on before anyone sees it. It has to end with `up`, as a page in which the
+  // button is still held goes on scrolling until it is read.
+  {
+    'text': [
+      'x\n' * 14,
+      '=== Việt fi  -> i  é xi value ở  !=  ß é  éconst!=  != { Việt fi=== ở │ fi ở=>  fi {i  } Việtconst => ',
+      '{ ();  const  ===} {ở  Việt ß -> =>i i } (); Việt  x -> ();  Tiếng ß Việt ß Tiếng ();->  fi === fi é { T',
+      '\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' * 5,
+    ].join(),
+    'width': 444,
+    'height': 121,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 32,
+      'cursorBlinking': 'solid',
+    },
+    'steps': [
+      {
+        'zones': [
+          {'line': 3, 'lines': 2, 'sendsClicks': false},
+        ],
+      },
+      {
+        'reveal': [5, 38],
+      },
+      {'zones': <Object?>[]},
+      {
+        'mouse': [
+          {'kind': 'down', 'after': 50, 'x': 356, 'y': 91, 'button': 1},
+          {'kind': 'move', 'after': 0, 'x': 183, 'y': 174, 'button': 1},
+          {'kind': 'frame', 'after': 17, 'x': 183, 'y': 174, 'button': 1},
+          {'kind': 'frame', 'after': 8, 'x': 183, 'y': 174, 'button': 1},
+          {'kind': 'frame', 'after': 100, 'x': 198, 'y': 113, 'button': 1},
+          {'kind': 'up', 'after': 20, 'x': 198, 'y': 113, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each

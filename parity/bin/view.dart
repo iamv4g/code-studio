@@ -59,6 +59,19 @@ Future<void> main(List<String> arguments) async {
     for (var i = 0; i < pairs; i++) createPairInput(pairRng),
     ...knownViewInputs,
   ];
+  for (final (index, input) in inputs.indexed) {
+    for (final step in (input['steps']! as List<Object?>).cast<_Json>()) {
+      final mouse = step['mouse'] as List<Object?>?;
+      if ((mouse?.lastOrNull as _Json?)?['kind']
+          case 'down' || 'move' || 'frame') {
+        stderr.writeln(
+          'Input $index holds a button at the end of a step. How far the page '
+          'then scrolls depends on the time.',
+        );
+        exit(2);
+      }
+    }
+  }
   final count = inputs.length;
   final inputsFile = File(
     '${folder.path}/inputs.jsonl',
