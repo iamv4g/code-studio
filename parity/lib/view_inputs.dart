@@ -1315,7 +1315,7 @@ final List<Map<String, Object?>> knownViewInputs = [
   // Two cursors whose surrounding begins one pixel above the text: both scroll to what
   // is typed.
   {
-    'text': '\n\n\n\n\n\n',
+    'text': '\n\n\n\n\n\nx',
     'width': 300,
     'height': 300,
     'theme': 'vs',
@@ -1431,6 +1431,50 @@ final List<Map<String, Object?>> knownViewInputs = [
               'glyphMarginClassName': 'd-frame',
               'glyphMarginLane': lane,
             },
+        ],
+      },
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
+  // A drag past the lower edge brings widgets into view that lie over their lines.
+  {
+    'text': List.filled(30, 'x' * 60).join('\n'),
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+    },
+    'steps': [
+      {
+        'widgets': {
+          'content': [
+            for (var line = 7; line < 12; line++)
+              {
+                'at': [line, 1],
+                'preference': [0],
+                'width': 1000,
+                'height': 20,
+                'focusesText': false,
+              },
+          ],
+          'overlay': <Object?>[],
+          'margin': <Object?>[],
+        },
+      },
+      {
+        'mouse': [
+          for (final (kind, after, y) in const [
+            ('down', 50, 50),
+            ('move', 0, 120),
+            ('frame', 100, 120),
+            ('up', 20, 50),
+          ])
+            {'kind': kind, 'after': after, 'x': 170, 'y': y, 'button': 0},
         ],
       },
     ],

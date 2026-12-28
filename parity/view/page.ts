@@ -335,6 +335,11 @@ interface Input {
 	points: [x: number, y: number][];
 }
 
+// VS Code draws while it scrolls in a drag, and then finds a widget that has come into
+// view by that and that nobody has seen. In the port it takes no mouse before the next
+// picture, see port/notes/view.md.
+let widgetsBeforeDrag: Set<HTMLElement> | undefined;
+
 // The button behind a line that is too long is part of its width. VS Code leaves
 // it out if the line is plain ASCII with less than 300 characters, and then does
 // not scroll to it. The port always counts it, see port/notes/view.md.
@@ -693,7 +698,8 @@ MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos,
 	});
 	const { clientX, clientY } = pos.toClientCoordinates(window);
 	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
-	const widget = (target ?? document.elementFromPoint(Math.floor(clientX), Math.floor(clientY)))?.closest<HTMLElement>('[widgetId]');
+	const found = (target ?? document.elementFromPoint(Math.floor(clientX), Math.floor(clientY)))?.closest<HTMLElement>('[widgetId]');
+	const widget = found && widgetsBeforeDrag?.has(found) === false ? undefined : found;
 	// The button behind a line that is too long is higher than its line, and VS Code takes
 	// the mouse on it in the line above, too. In the port that belongs to the line above,
 	// see port/notes/view.md.
@@ -746,10 +752,12 @@ verticalDrag._execute = function () {
 		this._mouseTargetFactory = { createMouseTarget: () => ({ position: null, element: null }) };
 	}
 	isDragScrolling = true;
+	widgetsBeforeDrag = new Set([...document.querySelectorAll<HTMLElement>('[widgetId]')].filter(isSeen));
 	try {
 		executeDrag.call(this);
 	} finally {
 		isDragScrolling = false;
+		widgetsBeforeDrag = undefined;
 		Object.assign(this, { _viewHelper, _mouseTargetFactory });
 	}
 };
