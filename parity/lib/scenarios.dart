@@ -33,6 +33,7 @@ import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
 import 'scenarios/glob.dart';
 import 'scenarios/hierarchical_kind.dart';
+import 'scenarios/indent_guides.dart';
 import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
@@ -219,6 +220,7 @@ const scenarios = <Scenario>[
   EditorWidgetsScenario(),
   MouseTargetScenario(),
   WhitespaceScenario(),
+  IndentGuidesScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),

@@ -418,6 +418,7 @@ class TextModel({
     }
     _tokenization.handleDidChangeContent(change);
     _bracketPairs.handleDidChangeContent(change);
+    _guides.handleDidChangeContent(change);
     _fontDecorations.handleDidChangeContent(change);
     final event = InternalModelContentChangeEvent(
       ModelRawContentChangedEvent(

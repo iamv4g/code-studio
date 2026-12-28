@@ -1,5 +1,6 @@
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model/guides_text_model_part.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/text_model_guides.dart';
 import 'package:test/test.dart';
@@ -74,6 +75,15 @@ void main() {
       expect(create('      b\n\n   a').guides.getLinesIndentGuides(2, 2), [2]);
     });
 
+    test('of blank lines at the start and the end of the text are none', () {
+      expect(create('\n  a\n\n').guides.getLinesIndentGuides(1, 4), [
+        0,
+        1,
+        0,
+        0,
+      ]);
+    });
+
     test('do not depend on the size of a tab', () {
       for (final text in ['    a\n\n      b', '      b\n\n    a']) {
         final model = create(text, tabSize: 8);
@@ -127,6 +137,206 @@ void main() {
         guides.getActiveIndentGuide(55000, 1, 110000),
         _active(5000, 105000, 1),
       );
+    });
+  });
+
+  group('What is kept of the indentations', () {
+    test('is what a new model finds', () {
+      final random = math.Random(5);
+      const parts = ['  ', '    ', '\t', '\n', '\n', '\n  ', 'a', '\n    b'];
+      String text(int count) =>
+          [for (var i = 0; i < count; i++) parts[random.nextInt(parts.length)]]
+              .join();
+      for (var run = 0; run < 40; run++) {
+        // Some are longer than what is kept.
+        final size = run % 8 == 0 ? 9000 : 60;
+        final model = create(text(size));
+        Position place() =>
+            model.getPositionAt(random.nextInt(model.getValueLength() + 1));
+        for (var step = 0; step < 25; step++) {
+          switch (random.nextInt(12)) {
+            case 0:
+              model.undo();
+            case 1:
+              model.redo();
+            case 2:
+              model.updateOptions(tabSize: 1 + random.nextInt(8));
+            case 3:
+              model.setEol(random.nextBool() ? .crlf : .lf);
+            case 4 when random.nextInt(4) == 0:
+              model.setValue(text(size));
+            case 5 when random.nextInt(4) == 0:
+              // All lines of a text get longer, from the last one to the first.
+              model.pushEditOperations(null, [
+                for (var line = 1; line <= model.lineCount; line++)
+                  .new(range: Range(line, 1, line, 1), text: text(1)),
+              ], (_) => null);
+            case _:
+              // One edit, or two that do not touch.
+              final offsets = [
+                for (var i = 0; i < 4; i++)
+                  random.nextInt(model.getValueLength() + 1),
+              ]..sort();
+              final [a, b, c, d] = [...offsets.map(model.getPositionAt)];
+              model.pushEditOperations(null, [
+                if (random.nextBool())
+                  .new(range: Range.fromPositions(a, a), text: text(3))
+                else if (a.isBefore(b) && b.isBefore(c))
+                  .new(range: Range.fromPositions(a, b), text: text(6)),
+                if (b.isBefore(c))
+                  .new(
+                    range: Range.fromPositions(c, size > 100 ? c : d),
+                    text: text(random.nextInt(4)),
+                  ),
+              ], (_) => null);
+          }
+          final fresh = create(
+            model.getValue(),
+            tabSize: model.options.tabSize,
+          );
+          final first = place().lineNumber;
+          final last = math.min(first + random.nextInt(60), model.lineCount);
+          final cursor = random.nextBool() ? first : place().lineNumber;
+          expect(
+            model.guides.getLinesIndentGuides(first, last),
+            fresh.guides.getLinesIndentGuides(first, last),
+          );
+          expect(
+            model.guides.getActiveIndentGuide(cursor, first, last),
+            fresh.guides.getActiveIndentGuide(cursor, first, last),
+          );
+        }
+      }
+    });
+
+    test('is asked for before others hear of the change, too', () {
+      final model = create('a\n  b\n    c');
+      final found = <List<int>>[];
+      List<int> guides() => model.guides.getLinesIndentGuides(1, 3);
+      expect(guides(), [0, 1, 2]);
+      store.add(model.onDidChangeContent.listen((_) => found.add(guides())));
+      model
+        ..pushEditOperations(null, const [
+          .new(range: Range(3, 1, 3, 5), text: null),
+        ], (_) => null)
+        ..undo();
+      expect(found, [
+        [0, 1, 0],
+        [0, 1, 2],
+      ]);
+    });
+
+    test('leaves only the changed lines to be read again', () {
+      final model = _ReadModel(List.filled(100, '    a').join('\n'), languages);
+      store.add(model);
+      int countReads() {
+        model.readLines.clear();
+        model.guides
+          ..getLinesIndentGuides(40, 80)
+          ..getActiveIndentGuide(60, 40, 80);
+        return model.readLines.length;
+      }
+
+      void edit(Range range, String text) =>
+          model.applyEdits([.new(range: range, text: text)]);
+
+      expect(countReads(), 41);
+      expect(countReads(), 0);
+      edit(const Range(50, 5, 50, 5), 'b');
+      expect(countReads(), 1);
+      expect(model.readLines, [50]);
+      // Below, above, and lines that come and go
+      edit(const Range(90, 1, 90, 1), '\n');
+      expect(countReads(), 0);
+      edit(const Range(10, 1, 10, 1), '    x\n    y\n');
+      expect(countReads(), 2);
+      expect(model.readLines, unorderedEquals([40, 41]));
+      edit(const Range(50, 1, 52, 1), '');
+      expect(countReads(), 1);
+      expect(model.readLines, [50]);
+      model.updateOptions(tabSize: 3);
+      expect(countReads(), 41);
+      model.setValue(List.filled(100, 'a').join('\n'));
+      expect(countReads(), 41);
+    });
+
+    test('goes on beside an edit at its edges', () {
+      final model = _ReadModel('    a\n    b\n    c\n    d\n    e', languages);
+      store.add(model);
+      List<int> read(int from, int to) {
+        model.readLines.clear();
+        expect(
+          model.guides.getLinesIndentGuides(from, to),
+          List.filled(to - from + 1, 1),
+        );
+        return model.readLines;
+      }
+
+      void edit(Range range, String text) =>
+          model.applyEdits([.new(range: range, text: text)]);
+
+      expect(read(2, 3), [2, 3]);
+      edit(const Range(4, 5, 4, 5), 'x');
+      expect(read(2, 3), isEmpty, reason: 'behind the last line');
+      edit(const Range(2, 6, 2, 6), '\n    x');
+      expect(read(2, 4), [2, 3], reason: 'a line more behind the first one');
+      edit(const Range(3, 6, 4, 6), '');
+      expect(read(2, 3), [3], reason: 'the last line joins the one above');
+    });
+
+    test('is that of 2000 lines and no more', () {
+      final model = _ReadModel(List.filled(9000, '  a').join('\n'), languages);
+      store.add(model);
+      List<int> read(int lineNumber, [int? last]) {
+        model.readLines.clear();
+        model.guides.getLinesIndentGuides(lineNumber, last ?? lineNumber);
+        return [...model.readLines];
+      }
+
+      // From the first line to the last one are 2000 lines.
+      read(1000);
+      read(2999);
+      expect(read(1000), isEmpty);
+      read(3000);
+      expect(read(1000), [1000]);
+      read(3000);
+      read(2000);
+      read(1001);
+      expect(read(3000), isEmpty);
+      read(1000);
+      expect(read(3000), [3000]);
+
+      // Lines that come in between count too.
+      void insert(String text) => model.applyEdits([
+        .new(range: const Range(5500, 1, 5500, 1), text: text),
+      ]);
+      read(5000, 6998);
+      insert('  b\n');
+      expect(read(5000), isEmpty);
+      insert('  b\n');
+      expect(read(5000), [5000]);
+      read(5000, 6998);
+      insert('  b\n  b\n');
+      expect(read(5000), [5000]);
+
+      // There is room for no more above than what is left of them.
+      read(5000, 6499);
+      read(4999);
+      read(4000);
+      expect(read(6499), [6499]);
+      // Or of the text.
+      model.setValue(List.filled(9000, '  b').join('\n'));
+      read(100, 1599);
+      read(99);
+      read(2000);
+      expect(read(99), isEmpty);
+    });
+
+    test('goes by the rules of another language at once', () {
+      final model = create('a\n  b\n\nc');
+      expect(model.guides.getLinesIndentGuides(1, 4), [0, 1, 1, 0]);
+      model.setLanguage('offSide');
+      expect(model.guides.getLinesIndentGuides(1, 4), [0, 1, 0, 0]);
     });
   });
 
@@ -230,6 +440,17 @@ void main() {
 
     test('are sorted, those within one line first', () {
       expect(show(create('{\n(a)\n}'))[1], '@2 1 bottom 3, 1 0');
+      expect(
+        show(create('{\n(a)(b)\n}'))[1],
+        '@2 1 bottom 3, @5 1 bottom 6, 1 0',
+      );
+      expect(
+        show(create('{\n${'(a)' * 40}\n}'))[1],
+        [
+          for (var i = 0; i < 40; i++) '@${3 * i + 2} 1 bottom ${3 * i + 3}',
+          '1 0',
+        ].join(', '),
+      );
     });
 
     test('are at the column where a tab ends', () {
@@ -313,12 +534,45 @@ void main() {
     });
 
     test('repeat their colors', () {
-      expect(getBracketGuideClassName(29), 'bracket-indent-guide lvl-29');
-      expect(getBracketGuideClassName(30), 'bracket-indent-guide lvl-0');
-      expect(kActiveBracketGuideClassName, 'indent-active');
+      IndentGuide guide(int level, {bool isActive = false}) => IndentGuide(
+        visibleColumn: 1,
+        column: null,
+        level: level,
+        isActive: isActive,
+        horizontalLine: null,
+        forWrappedLinesAfterColumn: null,
+        forWrappedLinesBeforeOrAtColumn: null,
+      );
+      expect(guide(29).className, 'bracket-indent-guide lvl-29');
+      expect(
+        guide(30, isActive: true).className,
+        'bracket-indent-guide lvl-0 indent-active',
+      );
     });
   });
 }
 
 ActiveIndentGuideInfo _active(int start, int end, int indent) =>
     (startLineNumber: start, endLineNumber: end, indent: indent);
+
+/// Notes the lines whose text is asked for.
+class _ReadModel(String text, ILanguageConfigurationService languages)
+    extends TextModel {
+  this
+    : super(
+        source: createTextBufferFactory(text),
+        languageId: 'test',
+        creationOptions: kDefaultTextModelCreationOptions,
+        undoRedoService: createTestUndoRedoService(),
+        languageService: TestLanguageService(),
+        languageConfigurationService: languages,
+      );
+
+  final List<int> readLines = [];
+
+  @override
+  String getLineContent(int lineNumber) {
+    readLines.add(lineNumber);
+    return super.getLineContent(lineNumber);
+  }
+}

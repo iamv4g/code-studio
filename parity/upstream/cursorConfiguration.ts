@@ -10,7 +10,7 @@ export const settable = [
 	'accessibilitySupport', 'accessibilityPageSize', 'allowVariableLineHeights', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
 	'autoIndent', 'autoSurround', 'columnSelection', 'folding',
-	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'hover', 'letterSpacing',
+	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'guides', 'hover', 'letterSpacing',
 	'lineDecorationsWidth', 'lineHeight', 'lineNumbers',
 	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting',
 	'cursorBlinking', 'cursorHeight', 'cursorSmoothCaretAnimation', 'overtypeCursorStyle', 'effectiveCursorStyle', 'cursorSurroundingLines',
@@ -43,6 +43,7 @@ export function describeOption(options: IComputedEditorOptions, name: typeof set
 		case 'effectiveCursorStyle':
 		case 'overtypeCursorStyle': return cursorStyles[value as number];
 		case 'autoIndent': return autoIndents[value as number];
+		case 'guides': return pick('bracketPairs', 'bracketPairsHorizontal', 'highlightActiveBracketPair', 'indentation', 'highlightActiveIndentation');
 		case 'hover': return pick('enabled', 'delay', 'hidingDelay', 'sticky', 'above', 'showLongLineWarning');
 		case 'quickSuggestions': return pick('other', 'comments', 'strings');
 		case 'unicodeHighlighting': return [

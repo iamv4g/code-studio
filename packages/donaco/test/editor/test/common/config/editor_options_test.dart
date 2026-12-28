@@ -93,6 +93,23 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
       'showLongLineWarning': false,
     },
   ),
+  .guides: (
+    EditorGuidesOptions(),
+    EditorGuidesOptions(
+      bracketPairs: .active,
+      bracketPairsHorizontal: .all,
+      highlightActiveBracketPair: false,
+      indentation: false,
+      highlightActiveIndentation: .always,
+    ),
+    {
+      'bracketPairs': 'active',
+      'bracketPairsHorizontal': true,
+      'highlightActiveBracketPair': false,
+      'indentation': false,
+      'highlightActiveIndentation': 'always',
+    },
+  ),
   .letterSpacing: (0.0, 1.5, 1.5),
   .lineHeight: (0.0, 19.0, 30),
   .lineDecorationsWidth: (
@@ -378,6 +395,13 @@ final _allSet = EditorOptions(
     above: false,
     showLongLineWarning: false,
   ),
+  guides: const EditorGuidesOptions(
+    bracketPairs: .active,
+    bracketPairsHorizontal: .all,
+    highlightActiveBracketPair: false,
+    indentation: false,
+    highlightActiveIndentation: .always,
+  ),
   letterSpacing: 1.5,
   lineHeight: 30,
   lineDecorationsWidth: const .characters(1.5),
@@ -656,6 +680,10 @@ void main() {
       (.scrollBeyondLastColumn, 0, 1 << 30),
       (.revealHorizontalRightPadding, 0, 1000),
       (.stopRenderingLineAfter, -1, 1 << 30),
+      (.accessibilityPageSize, 1, 1 << 30),
+      (.cursorHeight, 0, 1 << 30),
+      (.cursorSurroundingLines, 0, 1 << 30),
+      (.cursorWidth, 0, 1 << 30),
     ]) {
       expect(option.validate(minimum - 1), minimum, reason: option.name);
       expect(option.validate(minimum), minimum, reason: option.name);
@@ -688,6 +716,51 @@ void main() {
         reason: '$input',
       );
     }
+  });
+
+  test('validation of the guides', () {
+    EditorGuidesOptions read(Object? value) => EditorOption.guides.validate({
+      'bracketPairs': value,
+      'bracketPairsHorizontal': value,
+      'highlightActiveIndentation': value,
+    });
+
+    for (final (value, pairs, horizontal, highlight)
+        in <
+          (
+            Object?,
+            BracketPairGuides,
+            BracketPairGuides,
+            ActiveIndentationHighlight,
+          )
+        >[
+          (true, .all, .all, .on),
+          (false, .none, .none, .off),
+          ('active', .active, .active, .on),
+          ('always', .none, .active, .always),
+          ('x', .none, .active, .on),
+          (null, .none, .active, .on),
+        ]) {
+      expect(
+        read(value),
+        EditorGuidesOptions(
+          bracketPairs: pairs,
+          bracketPairsHorizontal: horizontal,
+          highlightActiveIndentation: highlight,
+        ),
+        reason: '$value',
+      );
+    }
+  });
+
+  test('the numbers that an object has without settings', () {
+    const scrollbar = EditorScrollbarOptions();
+    expect(scrollbar.arrowSize, 11);
+    expect(scrollbar.horizontalScrollbarSize, 12);
+    expect(scrollbar.verticalScrollbarSize, 14);
+    const hover = EditorHoverOptions();
+    expect((hover.delay, hover.hidingDelay), (300, 300));
+    expect(const EditorMinimapOptions().maxColumn, 120);
   });
 
   test('validation of an object', () {

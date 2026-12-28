@@ -418,6 +418,9 @@ packages/donaco/lib/src/editor/common/model/guides_text_model_part.dart	_indentA
 packages/donaco/lib/src/editor/common/model/guides_text_model_part.dart	_indentBelow: 1 => 2 #1	The first blank line looks for the lines around it, because _lineBelow is 0, and this sets the value before it is read.
 packages/donaco/lib/src/editor/common/model/guides_text_model_part.dart	getLevel: lineNumber <= _lineAbove => lineNumber < _lineAbove #1	Differs only for the line _lineAbove itself. It has content or is outside of the text, and only a blank line comes here.
 packages/donaco/lib/src/editor/common/model/guides_text_model_part.dart	getLevel: lineNumber >= _lineBelow => lineNumber > _lineBelow #1	Differs only for the line _lineBelow itself. It has content or is outside of the text, and only a blank line comes here. At the start it is 0, which each line is above.
+packages/donaco/lib/src/editor/common/model/guides_text_model_part.dart	_versionId: 0 => 1 #1	Nothing is kept yet, so that it does not matter whether that would be forgotten.
+packages/donaco/lib/src/editor/common/model/guides_text_model_part.dart	_tabSize: 0 => 1 #1	Nothing is kept yet, so that it does not matter whether that would be forgotten.
+packages/donaco/lib/src/editor/common/model/guides_text_model_part.dart	_first: 1 => 2 #1	Set with the first line that is kept, before anything is found by it.
 packages/donaco/lib/src/base/common/live_map.dart	_maxLengthWithoutIndex: 8 => 9 #1	Only decides which of two searches with the same result is used, and when the gaps are taken out.
 packages/donaco/lib/src/base/common/live_map.dart	_last: 0 => 1 #1	Only decides where the next search looks first. Each place is compared before it is returned.
 packages/donaco/lib/src/base/common/live_map.dart	_indexed: 0 => 1 #1	_find sets it to 0 when it makes the index, and nothing reads it before.
@@ -572,6 +575,8 @@ packages/fonaco/lib/src/editor/browser/view_parts/decorations/decoration_style.d
 packages/fonaco/lib/src/editor/browser/view_parts/decorations/decoration_style.dart	_paintWave: true => false #1	Says whether the polygon is closed, which only a stroke shows. Filled it is the same.
 packages/fonaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	_hadStyles: false => true #1	Read only until the first picture is painted, which has everything in it anyway.
 packages/fonaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	covers: x >= left => x > left #1	Asked only for places right of the glyph margin, where every lane has begun.
+packages/fonaco/lib/src/editor/browser/view_parts/indent_guides/indent_guides.dart	_hadGuides: false => true #1	Read only until the first picture is painted, which has everything in it anyway.
+packages/fonaco/lib/src/editor/browser/view_parts/indent_guides/indent_guides.dart	_place: wrappingColumn > 0 => wrappingColumn >= 0 #1	The layout gives -1 for lines that are not wrapped and otherwise at least 1, never 0.
 packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	_layout: 1 => 2 #1	The height of the room for a text of its own. It stands on the line on which the characters stand, and they are higher, so that it changes no measure of the paragraph.
 packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	_leftAt: pieces[index].end <= offset => pieces[index].end < offset #1	Where a piece begins, the place is the end of the piece before it, from which _place counts it.
 packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	constructor.of: 1 => 2 #1	The list has one number more, which nobody reads.

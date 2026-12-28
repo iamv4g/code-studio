@@ -14,8 +14,8 @@ import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor
 import { ViewModelDecorations } from '../../upstream/src/vs/editor/common/viewModel/viewModelDecorations.js';
 import { IViewModelLines, ViewModelLinesFromModelAsIs, ViewModelLinesFromProjectedModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelLines.js';
 import { computeOptions, createConfigurations, createModel, EditorOption, EditorOptions } from './cursorSetup.js';
+import { useRuleOfLastLine } from './guideRules.js';
 import { describeViewLine } from './lineProjection.js';
-import { getLinesBracketGuides } from './textModelBrackets.js';
 import { tokenizer } from './viewDecorations.js';
 
 interface Step {
@@ -51,14 +51,6 @@ export function viewModelLines(input: Input): unknown {
 		model.dispose();
 		registration.dispose();
 	}
-}
-
-/** The guide of a pair that ends below the last line that is asked for; `getLinesBracketGuides` explains it. */
-export function useRuleOfLastLine(model: TextModel): void {
-	const { guides } = model;
-	const original = guides.getLinesBracketGuides.bind(guides);
-	const plain = { guides: { getLinesBracketGuides: original }, getLineCount: () => model.getLineCount() } as unknown as TextModel;
-	guides.getLinesBracketGuides = (start, end, position, options) => getLinesBracketGuides(plain, start, end, position as Position | null, options);
 }
 
 /** Applies the changes of the text as `viewModelImpl.ts` does. */

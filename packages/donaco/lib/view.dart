@@ -30,10 +30,13 @@ export 'src/editor/browser/view/view_user_input_events.dart';
 export 'src/editor/browser/view_parts/content_widgets/content_widgets.dart'
     show ContentWidgetInView, WidgetPlace, WidgetRoom;
 export 'src/editor/browser/view_parts/glyph_margin/glyph_margin.dart';
+export 'src/editor/browser/view_parts/indent_guides/indent_guides.dart';
 export 'src/editor/browser/view_parts/margin_decorations/margin_classes.dart';
 export 'src/editor/browser/view_parts/view_lines/reveal.dart';
 export 'src/editor/browser/view_parts/whitespace/whitespace.dart';
 export 'src/editor/common/editor_theme.dart';
+export 'src/editor/common/text_model_guides.dart'
+    show ActiveIndentGuideInfo, IndentGuide, IndentGuideHorizontalLine;
 export 'src/editor/common/tokens/line_tokens.dart' show IViewLineTokens;
 export 'src/editor/common/view_event_handler.dart';
 export 'src/editor/common/view_events.dart' hide VerticalRevealType;

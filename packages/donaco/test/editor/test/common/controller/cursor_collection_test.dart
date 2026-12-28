@@ -411,6 +411,7 @@ void main() {
       .fontVariations,
       .fontWeight,
       .glyphMargin,
+      .guides,
       .hover,
       .letterSpacing,
       .lineHeight,
