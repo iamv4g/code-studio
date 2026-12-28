@@ -194,6 +194,9 @@ void main() {
       'Left': .arrowLeft,
       // The engine has no name for a Shift without a scan code.
       '?': LogicalKeyboardKey(0x1600000000),
+      // The last key that is named by a character, and the first other one
+      'last': LogicalKeyboardKey(0x10ffff),
+      'other': LogicalKeyboardKey(0x110000),
     };
 
     /// Presses (+) and lets go (-) the keys of [row]. A key in brackets has a
@@ -302,6 +305,16 @@ void main() {
         'is replaced by a key that has a name',
         '+Ctrl -Ctrl! +Left -Left',
         ['+Left'],
+      ),
+      (
+        'counts behind a key that is named by its character',
+        '+last -last +Ctrl -Ctrl! +v',
+        ['+v'],
+      ),
+      (
+        'counts for no letter behind a key without a name',
+        '+other -other +Ctrl -Ctrl! +v',
+        <String>[],
       ),
       ('is over when a key is pressed', '+Ctrl -Ctrl! +(s) +v', <String>[]),
       ('is over behind a letter', '+Ctrl -Ctrl! +a -a +b', ['+a']),
