@@ -84,6 +84,7 @@ import 'scenarios/text_model_brackets.dart';
 import 'scenarios/text_model_events.dart';
 import 'scenarios/text_model_search.dart';
 import 'scenarios/text_model_tokens.dart';
+import 'scenarios/text_to_html.dart';
 import 'scenarios/theme_colors.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
@@ -161,6 +162,7 @@ const scenarios = <Scenario>[
   PackageLinesDiffScenario(),
   LineRangeScenario(),
   LineTokensScenario(),
+  TextToHtmlScenario(),
   LinkedListScenario(),
   LiveMapScenario(),
   ModelOptionsScenario(),
