@@ -10,7 +10,7 @@ import '../../view.dart';
 /// A key that was left to the system, and the command that it has.
 typedef _LeftKey = ({
   PhysicalKeyboardKey place,
-  KeyCode key,
+  bool isNotForList,
   void Function() run,
 });
 
@@ -193,11 +193,20 @@ class SystemTextInput(
   // ---- Keys
 
   /// Remembers the key of [event], which the system gets, and [run], which does
-  /// what [key] does in the editor.
+  /// what [key] does in the editor. A key that [isForClipboard] counts as one
+  /// that no list of an input method takes, as nobody chooses with such keys.
   ///
   /// An input method that does not want it can only tell so afterwards.
-  void leaveKey(KeyEvent event, KeyCode key, void Function() run) =>
-      _leftKey = (place: event.physicalKey, key: key, run: run);
+  void leaveKey(
+    KeyEvent event,
+    KeyCode key,
+    void Function() run, {
+    required bool isForClipboard,
+  }) => _leftKey = (
+    place: event.physicalKey,
+    isNotForList: isForClipboard || _moves(key),
+    run: run,
+  );
 
   /// Forgets the last key: there is another one.
   void forgetKey() => _leftKey = null;
@@ -304,11 +313,11 @@ class SystemTextInput(
       _context.apply(change);
     }
     // On Linux it can be that nobody tells of a key that the input method did not
-    // want. If a key that moves the cursor has ended the composition, it was not
-    // for the list. If the composition goes on, the input method has used it.
+    // want. If one that is not for its list has ended the composition, it was not
+    // wanted. If the composition goes on, the input method has used it.
     if (operatingSystem == .linux && wasComposing) {
-      if (_leftKey case (place: _, :final key, run: _)?
-          when !isComposing && _moves(key)) {
+      if (_leftKey case (place: _, isNotForList: true, run: _)?
+          when !isComposing) {
         // The text can come after the end of the composition.
         Timer.run(() {
           if (isComposing) {

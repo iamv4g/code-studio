@@ -15,6 +15,7 @@ import '../../common/languages/modes_registry.dart';
 import '../../common/model.dart';
 import '../../common/model/text_model.dart';
 import '../../common/services/language_service.dart';
+import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../config/font_measurements.dart';
 import '../controller/edit_context/clipboard_utils.dart';
@@ -36,6 +37,9 @@ class EditorServices({
   required final IDisposable Function(void Function() callback)
   scheduleAtNextAnimationFrame,
 
+  /// Where all editors copy to and paste from. A view has the one of the system.
+  required final IEditorClipboard clipboard,
+
   /// Without it nobody is asked: what needs an answer is not done.
   final IDialogService dialogs = const _NoDialogs(),
   final INotificationService notifications = const _NoNotifications(),
@@ -48,11 +52,10 @@ class EditorServices({
   final void Function(String id, [Object? arguments])? runApplicationCommand,
 
   /// The keys of the commands. [findKeyBinding] says which one counts.
+  ///
+  /// Those that copy, cut and paste are among them. So a list of the application
+  /// begins with [defaultKeyBindings], or has [ClipboardCommands.keyBindings].
   final List<KeyBinding> keyBindings = defaultKeyBindings,
-
-  /// Where all editors copy to and paste from, or null for the clipboard of the
-  /// system.
-  final IEditorClipboard? clipboard,
 
   /// The settings for the languages, such as their brackets.
   IConfigurationService configuration = const _NoConfiguration(),
@@ -85,6 +88,7 @@ class EditorServices({
     ...CoreNavigationCommands.all,
     ...CoreEditingCommands.all,
     ...WordCommands.all,
+    ...ClipboardCommands.all,
   ]);
 
   /// Those of VS Code.
@@ -92,6 +96,7 @@ class EditorServices({
     ...CoreNavigationCommands.keyBindings,
     ...CoreEditingCommands.keyBindings,
     ...WordCommands.keyBindings,
+    ...ClipboardCommands.keyBindings,
   ];
 
   /// Makes a text, which the caller disposes of after it was shown.

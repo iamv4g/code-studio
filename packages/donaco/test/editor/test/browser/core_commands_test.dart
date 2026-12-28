@@ -948,4 +948,7 @@ class _SmoothEditor(@override final ViewModel viewModel)
   void pushUndoStop() {}
   @override
   void executeCommands(String source, List<ICommand?> commands) {}
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      throw UnimplementedError();
 }

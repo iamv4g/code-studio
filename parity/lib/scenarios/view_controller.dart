@@ -231,6 +231,9 @@ class _Editor(@override final ViewModel viewModel) implements ICommandEditor {
   void pushUndoStop() {}
   @override
   void executeCommands(String source, List<ICommand?> commands) {}
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      throw UnimplementedError();
 }
 
 class _Log() extends ViewEventHandler {

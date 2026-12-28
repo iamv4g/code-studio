@@ -74,12 +74,15 @@ void main() {
     Key? key,
   }) => EditorInput(
     key: key,
-    editor: TestCommandEditor(of ?? editor),
+    editor: TestCommandEditor(
+      of ?? editor,
+      clipboard: clipboard,
+      commands: commands,
+    ),
     viewModel: (of ?? editor).viewModel,
     commands: commands ?? TestCommands(of ?? editor),
     view: null,
     keyBindings: keyBindings,
-    clipboard: clipboard,
     onKeyEvent: onKeyEvent,
     focusNode: focusNode,
     autofocus: autofocus,
@@ -157,26 +160,41 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('leaves its keys to a command that has them', (tester) async {
+    testWidgets('leaves its keys to a command with a greater weight', (
+      tester,
+    ) async {
       var count = 0;
       final clipboard = TestClipboard();
-      await show(
-        tester,
-        input(
-          clipboard: clipboard,
-          keyBindings: [
-            KeyBinding(_Command(() => count++), const [
-              KeyPress(.keyC, ctrlCmd: true),
-            ], weight: 0),
-          ],
-        ),
-      );
+      Future<void> copyWithOther(int weight) async {
+        await show(
+          tester,
+          input(
+            clipboard: clipboard,
+            keyBindings: [
+              ...kTestKeyBindings,
+              KeyBinding(_Command(() => count++), const [
+                KeyPress(.keyC, ctrlCmd: true),
+              ], weight: weight),
+            ],
+          ),
+        );
+        await pressKey(tester, 'KeyC', ['ctrlCmd']);
+      }
+
+      await copyWithOther(KeyBindingWeight.editorContrib - 1);
+      expect((count, clipboard.writeCount), (0, 1));
+      await copyWithOther(KeyBindingWeight.editorContrib + 1);
+      expect((count, clipboard.writeCount), (1, 1));
+    });
+
+    testWidgets('has no keys in a list without them', (tester) async {
+      final clipboard = TestClipboard();
+      await show(tester, input(clipboard: clipboard, keyBindings: const []));
       await pressKey(tester, 'KeyC', ['ctrlCmd']);
-      expect(count, 1);
       expect(clipboard.writeCount, 0);
     });
 
-    testWidgets('that answers when the editor is gone does nothing', (
+    testWidgets('that answers late is pasted where it was asked for', (
       tester,
     ) async {
       final ready = Completer<void>();
@@ -190,7 +208,7 @@ void main() {
       await show(tester, input(of: other, clipboard: clipboard));
       ready.complete();
       await tester.idle();
-      expect(editor.model.getValue(), 'one two\nthree');
+      expect(editor.model.getValue(), 'xone two\nthree');
       expect(other.model.getValue(), 'other');
 
       // Without the widget
@@ -200,8 +218,10 @@ void main() {
       await show(tester, const SizedBox());
       later.complete();
       await tester.idle();
-      expect(other.model.getValue(), 'other');
+      expect(other.model.getValue(), 'xother');
       expect(tester.takeException(), isNull);
+      // The change has begun a timer of the text.
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('that answers when the editor is disposed of does nothing', (
@@ -307,7 +327,7 @@ void main() {
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
       expect((await systemClipboard.read()).text, text);
-      await show(tester, input());
+      await show(tester, input(clipboard: systemClipboard));
       await pressKey(tester, 'KeyC', ['ctrlCmd']);
       expect(text, 'one two\n');
       final content = await systemClipboard.read();

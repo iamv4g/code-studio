@@ -1,4 +1,5 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
 
 import '../cursor_setup.dart' show createFontInfo;
@@ -231,6 +232,10 @@ class _Run(final Map<String, Object?> input) {
       fontMeasurements: _store.add(_Font()),
       themes: const _Theme(),
       scheduleAtNextAnimationFrame: (_) => Disposable.none,
+      clipboard: PlainTextClipboard(
+        read: () => throw UnimplementedError(),
+        write: (_) => throw UnimplementedError(),
+      ),
       notifications: _Notifications(_log),
     ),
   );

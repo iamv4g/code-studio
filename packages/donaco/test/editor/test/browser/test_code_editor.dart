@@ -106,6 +106,10 @@ class TestCodeEditor(
 
   @override
   void announce(String message) => announced.add(message);
+
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      throw UnimplementedError();
 }
 
 /// A view model that notes what it is asked for, and whose view can be said to

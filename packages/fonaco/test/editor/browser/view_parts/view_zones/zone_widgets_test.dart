@@ -183,7 +183,6 @@ void main() {
                 viewModel: editor.viewModel,
                 commands: TestCommands(editor),
                 view: editor.view,
-                clipboard: TestClipboard(),
                 keyBindings: kTestKeyBindings,
                 focusNode: text,
                 child: SizedBox(width: 400, height: 240, child: viewport),

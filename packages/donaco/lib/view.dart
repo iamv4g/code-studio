@@ -13,7 +13,12 @@ export 'src/base/common/scrollable.dart'
 export 'src/base/common/strings.dart'
     show getCharContainingOffset, isFullWidthCharacter;
 export 'src/editor/browser/controller/edit_context/clipboard_utils.dart'
-    hide ClipboardContent, ClipboardFile, ClipboardMetadata, IEditorClipboard;
+    hide
+        ClipboardAction,
+        ClipboardContent,
+        ClipboardFile,
+        ClipboardMetadata,
+        IEditorClipboard;
 export 'src/editor/browser/controller/edit_context/edit_context.dart';
 export 'src/editor/browser/controller/mouse_handler.dart';
 export 'src/editor/browser/controller/mouse_target.dart';

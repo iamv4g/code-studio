@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 import '../../base/common/lifecycle.dart';
 import '../common/editor_common.dart';
 import '../common/view_model.dart';
+import 'controller/edit_context/clipboard_utils.dart';
 
 /// What a command needs of the editor in which it runs. The view has the
 /// implementation.
@@ -20,6 +21,10 @@ abstract interface class ICommandEditor {
 
   /// Has a screen reader say [message] when it is free.
   void announce(String message);
+
+  /// Does [action] with the clipboard of the application. Ends when the clipboard
+  /// has answered, and has its error.
+  Future<void> useClipboard(ClipboardAction action);
 }
 
 /// Whether JavaScript takes a value from outside for true.

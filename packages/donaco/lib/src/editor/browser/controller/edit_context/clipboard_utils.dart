@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import '../../../../base/common/platform.dart';
 import '../../../common/view_model/view_model_impl.dart';
-import '../../key_binding.dart';
 import '../../view/view_controller.dart';
 
 /// What pasting needs to know of a text beside the text itself.
@@ -123,24 +122,42 @@ class PlainTextClipboard({
   }
 }
 
-/// What a key does with the clipboard.
-enum ClipboardAction {
-  copy,
-  cut,
-  paste;
+/// What a command does with the clipboard.
+enum ClipboardAction { copy, cut, paste }
 
-  /// What the systems do with [press]: a browser and Electron do it without a
-  /// command of the editor.
-  static ClipboardAction? of(KeyPress press) => switch (press) {
-    const KeyPress(.keyC, ctrlCmd: true) => .copy,
-    const KeyPress(.keyX, ctrlCmd: true) => .cut,
-    const KeyPress(.keyV, ctrlCmd: true) => .paste,
-    _ when operatingSystem == .macintosh => null,
-    const KeyPress(.insert, ctrlCmd: true) => .copy,
-    const KeyPress(.delete, shift: true) => .cut,
-    const KeyPress(.insert, shift: true) => .paste,
-    _ => null,
-  };
+/// Does [action] for the text of [viewModel], which [delegate] changes. Ends when
+/// the [clipboard] has answered, and has its error.
+///
+/// Nothing is pasted if that text is gone when the clipboard answers.
+Future<void> useClipboard(
+  ClipboardAction action,
+  IEditorClipboard clipboard,
+  ViewModel viewModel,
+  ICommandDelegate delegate,
+) async {
+  // What shows an editor can stay a moment longer than the editor.
+  if (viewModel.isDisposed) {
+    return;
+  }
+  switch (action) {
+    case .copy || .cut:
+      final copied = textToCopy(viewModel);
+      // Nothing to copy leaves what is in the clipboard.
+      final written = copied == null
+          ? null
+          : clipboard.write(copied.text, copied.metadata);
+      // Not after the clipboard has it, so that the next key finds it done.
+      // Without a text it still ends the step for undo.
+      if (action == .cut) {
+        delegate.cut();
+      }
+      await written;
+    case .paste:
+      final content = await clipboard.read();
+      if (!viewModel.isDisposed) {
+        pasteContent(content, viewModel, delegate);
+      }
+  }
 }
 
 /// The text that [viewModel] copies, or null if there is nothing to copy.

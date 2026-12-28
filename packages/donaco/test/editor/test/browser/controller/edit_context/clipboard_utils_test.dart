@@ -257,36 +257,5 @@ void main() {
       written.complete();
       await writing;
     });
-
-    test('the keys are those of the system', () {
-      final previous = operatingSystem;
-      addTearDown(() => operatingSystem = previous);
-      const keys = [
-        (KeyPress(.keyC, ctrlCmd: true), ClipboardAction.copy),
-        (KeyPress(.keyX, ctrlCmd: true), ClipboardAction.cut),
-        (KeyPress(.keyV, ctrlCmd: true), ClipboardAction.paste),
-        (KeyPress(.insert, ctrlCmd: true), ClipboardAction.copy),
-        (KeyPress(.delete, shift: true), ClipboardAction.cut),
-        (KeyPress(.insert, shift: true), ClipboardAction.paste),
-      ];
-      for (final os in OperatingSystem.values) {
-        operatingSystem = os;
-        for (final (index, (key, action)) in keys.indexed) {
-          expect(
-            ClipboardAction.of(key),
-            os == .macintosh && index > 2 ? null : action,
-          );
-        }
-        for (final key in const [
-          KeyPress(.keyC),
-          KeyPress(.keyC, ctrlCmd: true, shift: true),
-          KeyPress(.keyV, winCtrl: true),
-          KeyPress(.delete),
-          KeyPress(.insert),
-        ]) {
-          expect(ClipboardAction.of(key), isNull);
-        }
-      }
-    });
   });
 }
