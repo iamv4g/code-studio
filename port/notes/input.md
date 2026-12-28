@@ -51,6 +51,13 @@ The letters come through the text input of the system, and with them what an inp
 - **Enter is a text,** `\n`, on all systems. The action that comes with it is not used.
 - **Two halves of a character that come one after the other** are joined by upstream, for a browser that sends them so. The engines of Flutter send them together.
 
+## The text for a screen reader (`screen_reader_page.dart`)
+
+- **It gets the page in which the selection is,** as in upstream: `accessibilityPageSize` lines of the view, counted from the start of the text. So a move within the page changes only the selection. A selection over more than two pages has the first and the last one, with `…` between them.
+- **The number of characters can have a limit too,** as upstream has one for a browser that does not know whether a screen reader listens. The limit is a parameter. At a limit no character of two halves is cut, and there is only one `…`; upstream cuts between the halves, and can have two.
+- **A selection that the screen reader makes** counts the lines in its text and not the characters of the whole file, so that it needs no exception for CRLF. Behind a `…` it finds the right place. Upstream counts on as if nothing were left out, and selects a place that is too far up.
+- **The last line gets no `\n` when it is empty.** Upstream adds one, as a browser cannot show the cursor there otherwise. It is no part of the text.
+
 ## Composition (`edit_context.dart`, `system_text_input.dart`)
 
 An input method shows a text while it is still open what it will be: Latin letters that become Chinese characters, a syllable of Korean, or an accent that waits for its letter. It is in the model from the first letter, as in upstream.

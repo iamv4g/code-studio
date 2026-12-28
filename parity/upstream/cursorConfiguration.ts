@@ -7,7 +7,7 @@ import { computeOptions, createConfigurations, createModel, EditorOption } from 
 
 /** The options that the port has, in its order. It has the effective ones in place of those of the settings. */
 export const settable = [
-	'accessibilitySupport', 'allowVariableLineHeights', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
+	'accessibilitySupport', 'accessibilityPageSize', 'allowVariableLineHeights', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
 	'autoIndent', 'autoSurround', 'columnSelection', 'folding',
 	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'hover', 'letterSpacing',

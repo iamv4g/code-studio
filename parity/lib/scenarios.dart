@@ -68,6 +68,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/rgba.dart';
+import 'scenarios/screen_reader_page.dart';
 import 'scenarios/scroll_commands.dart';
 import 'scenarios/scrollable.dart';
 import 'scenarios/scrollbar.dart';
@@ -167,6 +168,7 @@ const scenarios = <Scenario>[
   LineTokensScenario(),
   TextToHtmlScenario(),
   TextToCopyScenario(),
+  ScreenReaderPageScenario(),
   LinkedListScenario(),
   LiveMapScenario(),
   ModelOptionsScenario(),

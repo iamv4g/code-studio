@@ -880,6 +880,11 @@ class const EnvironmentalOptions({
 /// of [EditorOptions] a parameter for it. Its name is the one in the settings.
 enum EditorOption<T> {
   accessibilitySupport<AccessibilitySupport>(_AccessibilitySupportOption()),
+
+  /// How many lines a screen reader gets at once.
+  accessibilityPageSize<int>(
+    _IntOption(500, minimum: 1, maximum: kMaxSafeSmallInteger),
+  ),
   allowVariableLineHeights<bool>(_BoolOption(true)),
 
   /// Takes the place of [allowVariableFonts] when a screen reader is attached.
@@ -1731,6 +1736,7 @@ class const _LayoutInfoOption() extends _ComputedOption<EditorLayoutInfo> {
 class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
   new({
     AccessibilitySupport? accessibilitySupport,
+    int? accessibilityPageSize,
     bool? allowVariableLineHeights,
     bool? allowVariableFontsInAccessibilityMode,
     bool? allowVariableFonts,
@@ -1822,6 +1828,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     WrappingStrategy? wrappingStrategy,
   }) : this._({
          .accessibilitySupport: ?accessibilitySupport,
+         .accessibilityPageSize: ?accessibilityPageSize,
          .allowVariableLineHeights: ?allowVariableLineHeights,
          .allowVariableFontsInAccessibilityMode:
              ?allowVariableFontsInAccessibilityMode,
