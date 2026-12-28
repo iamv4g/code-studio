@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../platform/colors.dart';
+import '../../../../platform/system_screen_reader.dart';
 import '../../controller/edit_context/editor_input.dart';
 import '../../editor_viewport.dart';
 import '../../view.dart';
@@ -53,6 +55,11 @@ class const CodeEditorView({
   /// Its own [FocusNode.onKeyEvent] is not called; [onKeyEvent] is for that.
   final FocusNode? focusNode,
   final bool autofocus = false,
+
+  /// Whether somebody listens with a screen reader, if the application knows it
+  /// better than the system, which is asked otherwise. The option
+  /// `accessibilitySupport` counts more than both.
+  final ValueListenable<bool>? hasScreenReader,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -74,15 +81,26 @@ class _CodeEditorViewState extends State<CodeEditorView> {
 
   CodeEditor get _editor => widget.editor;
 
+  ValueListenable<bool> get _hasScreenReader =>
+      widget.hasScreenReader ?? SystemScreenReader.instance;
+
   @override
   void initState() {
     super.initState();
+    _hasScreenReader.addListener(_updateLater);
     _attach();
   }
 
   @override
   void didUpdateWidget(CodeEditorView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.hasScreenReader != widget.hasScreenReader) {
+      (oldWidget.hasScreenReader ?? SystemScreenReader.instance).removeListener(
+        _updateLater,
+      );
+      _hasScreenReader.addListener(_updateLater);
+      _updateLater();
+    }
     if (oldWidget.editor != _editor) {
       _listeners.clear();
       _leaveView();
@@ -93,6 +111,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
 
   @override
   void dispose() {
+    _hasScreenReader.removeListener(_updateLater);
     _listeners.dispose();
     _view?.dispose();
     for (final view in _leftViews) {
@@ -110,7 +129,8 @@ class _CodeEditorViewState extends State<CodeEditorView> {
     all.lastOrNull?._updateLater();
   }
 
-  /// Makes the view that is missing, and builds the widget again.
+  /// Makes the view that is missing, tells the editor of a screen reader, and builds
+  /// the widget again.
   ///
   /// Not at once: if Flutter is building, in a frame or for `runApp`, it lets no
   /// widget ask for that. What builds has ended before the microtask, and the next
@@ -118,11 +138,25 @@ class _CodeEditorViewState extends State<CodeEditorView> {
   void _updateLater() {
     scheduleMicrotask(() {
       if (mounted) {
+        _tellOfScreenReader();
         setState(() => _view ??= _createView());
       }
     });
     // Now, so that one `pump` of a test is enough too.
     SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Not that there is none: not every one can be found.
+  AccessibilitySupport get _supportOfReader =>
+      _hasScreenReader.value ? .enabled : .unknown;
+
+  void _tellOfScreenReader() {
+    if (_showsEditor && !_editor.isDisposed) {
+      final configuration = _editor.configuration;
+      configuration.environment = configuration.environment.copyWith(
+        accessibilitySupport: _supportOfReader,
+      );
+    }
   }
 
   void _attach() {
@@ -147,7 +181,20 @@ class _CodeEditorViewState extends State<CodeEditorView> {
             _updateLater(); // A view hears of it itself.
           }
         }),
+      )
+      ..add(
+        _editor.onDidChangeTextFocus.listen((hasFocus) {
+          if (_hasScreenReader case final SystemScreenReader system
+              when hasFocus) {
+            system.refresh();
+          }
+        }),
       );
+    // Another widget may have told it something else.
+    if (_editor.configuration.environment.accessibilitySupport !=
+        _supportOfReader) {
+      _updateLater();
+    }
   }
 
   EditorView? _createView() => !_editor.hasOpenText || !_showsEditor

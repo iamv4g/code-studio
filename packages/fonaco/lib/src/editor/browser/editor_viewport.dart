@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:donaco/donaco.dart' show EditorConfiguration, EditorEnvironment;
+import 'package:donaco/donaco.dart' show EditorConfiguration;
 import 'package:donaco/view.dart' show WheelKeys;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
@@ -488,8 +488,6 @@ class _RenderEditorLayout(
 
   @override
   void performLayout() {
-    final EditorEnvironment(:accessibilitySupport, :emptySelectionClipboard) =
-        _configuration.environment;
     if (!_isOwner) {
       // Two that set the size of one editor would lay out each other for ever.
       child?.layout(BoxConstraints.tight(size));
@@ -501,12 +499,10 @@ class _RenderEditorLayout(
     _rendering = this;
     final bool goesOn;
     try {
-      _configuration.environment = EditorEnvironment(
+      _configuration.environment = _configuration.environment.copyWith(
         width: size.width,
         height: size.height,
         pixelRatio: _pixelRatio,
-        accessibilitySupport: accessibilitySupport,
-        emptySelectionClipboard: emptySelectionClipboard,
       );
       // Who hears of the size can show another text.
       goesOn = !_view.isLeft && _view.render();
