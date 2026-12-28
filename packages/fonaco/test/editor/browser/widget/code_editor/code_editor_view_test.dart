@@ -15,6 +15,7 @@ import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/widget/code_editor/code_editor_view.dart';
 import 'package:fonaco/src/platform/colors.dart';
 import 'package:fonaco/src/platform/frames.dart';
+import 'package:fonaco/src/platform/system_screen_reader.dart';
 
 import '../../../../../../donaco/test/base/test/common/utils.dart';
 import '../../../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
@@ -39,6 +40,13 @@ class _FieldState() extends State<_Field> {
   @override
   Widget build(BuildContext context) =>
       Focus(focusNode: node, child: Text(widget.name));
+}
+
+class _CountingScreenReader() extends SystemScreenReader {
+  int count = 0;
+
+  @override
+  void refresh() => count++;
 }
 
 void main() {
@@ -770,6 +778,109 @@ void main() {
       await tester.pumpAndSettle();
       expect(editor.getOption(.layoutInfo).width, 400);
       expect(viewsIn(tester).single!.isShown, isTrue);
+    });
+  });
+
+  group('a screen reader', () {
+    late ValueNotifier<bool> hasScreenReader;
+
+    setUp(() {
+      hasScreenReader = ValueNotifier(false);
+      addTearDown(hasScreenReader.dispose);
+    });
+
+    Widget viewOfEditor(CodeEditor editor, {Key? key}) => CodeEditorView(
+      key: key,
+      editor: editor,
+      hasScreenReader: hasScreenReader,
+    );
+
+    AccessibilitySupport supportOf(CodeEditor editor) =>
+        editor.getOption(.accessibilitySupport);
+
+    testWidgets('that comes and goes is told to the editor', (tester) async {
+      final editor = create('one');
+      await show(tester, [viewOfEditor(editor)]);
+      expect(supportOf(editor), AccessibilitySupport.unknown);
+      hasScreenReader.value = true;
+      await tester.pump();
+      expect(supportOf(editor), AccessibilitySupport.enabled);
+      // The size of the editor stays.
+      expect(editor.getOption(.layoutInfo).width, 400);
+      hasScreenReader.value = false;
+      await tester.pump();
+      expect(supportOf(editor), AccessibilitySupport.unknown);
+    });
+
+    testWidgets('that is there already is told too', (tester) async {
+      hasScreenReader.value = true;
+      final editor = create('one');
+      await show(tester, [viewOfEditor(editor)]);
+      expect(supportOf(editor), AccessibilitySupport.enabled);
+      // A second widget of the application that says something else
+      final other = ValueNotifier(false);
+      addTearDown(other.dispose);
+      await show(tester, [
+        CodeEditorView(editor: editor, hasScreenReader: other),
+      ]);
+      expect(supportOf(editor), AccessibilitySupport.unknown);
+      hasScreenReader.value = false;
+      other.value = true;
+      await tester.pump();
+      expect(supportOf(editor), AccessibilitySupport.enabled);
+    });
+
+    testWidgets('counts less than the option', (tester) async {
+      hasScreenReader.value = true;
+      final editor = create('one')
+        ..updateOptions(EditorOptions(accessibilitySupport: .disabled));
+      await show(tester, [viewOfEditor(editor)]);
+      expect(supportOf(editor), AccessibilitySupport.disabled);
+    });
+
+    testWidgets('is for the widget that shows the editor', (tester) async {
+      final editor = create('one');
+      final newer = ValueNotifier(false);
+      addTearDown(newer.dispose);
+      const key = ValueKey(1);
+      await show(tester, [viewOfEditor(editor, key: key)]);
+      await show(tester, [
+        viewOfEditor(editor, key: key),
+        CodeEditorView(
+          key: const ValueKey(2),
+          editor: editor,
+          hasScreenReader: newer,
+        ),
+      ]);
+      hasScreenReader.value = true;
+      await tester.pump();
+      expect(supportOf(editor), AccessibilitySupport.unknown);
+      await show(tester, [viewOfEditor(editor, key: key)]);
+      expect(supportOf(editor), AccessibilitySupport.enabled);
+    });
+
+    testWidgets('can come after the editor has gone', (tester) async {
+      final editor = CodeEditor(services, text: createText('one'));
+      await show(tester, [viewOfEditor(editor)]);
+      hasScreenReader.value = true;
+      editor.dispose();
+      await tester.pumpWidget(const SizedBox());
+      hasScreenReader.value = false;
+    });
+
+    testWidgets('is looked for when the text gets the focus', (tester) async {
+      final reader = _CountingScreenReader();
+      addTearDown(reader.dispose);
+      final editor = create('one');
+      await show(tester, [
+        CodeEditorView(editor: editor, hasScreenReader: reader),
+      ]);
+      final before = reader.count;
+      await tester.tapAt(placeOf(tester, editor, const Position(1, 1)));
+      await tester.pump(kDoubleTapTimeout);
+      expect(editor.hasTextFocus, isTrue);
+      expect(reader.count, before + 1);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

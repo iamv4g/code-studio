@@ -202,7 +202,7 @@ void main() {
     expect(next.getValue(), 'cnext');
   });
 
-  testInput('two spaces of macOS are no full stop', 'x', (
+  testInput('two spaces of macOS are a full stop', 'x', (
     tester,
     editor,
     system,
@@ -213,8 +213,8 @@ void main() {
     await pressKey(tester, 'End');
     await system.type(' ');
     await system.type('. ', range: const TextRange(start: 1, end: 2));
-    expect(editor.model.getValue(), 'x  ');
-    expect(system.value.text, 'x  ');
+    expect(editor.model.getValue(), 'x. ');
+    expect(system.value.text, 'x. ');
     expect(system.value.selection.baseOffset, 3);
   });
 

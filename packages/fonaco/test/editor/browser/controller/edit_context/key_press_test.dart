@@ -17,6 +17,7 @@ KeyMeaning _press(
   Set<LogicalKeyboardKey> held = const {},
   PhysicalKeyboardKey physicalKey = .keyA,
   bool isComposing = false,
+  bool mayHaveControl = false,
 }) => meaningOf(
   KeyDownEvent(
     physicalKey: physicalKey,
@@ -25,6 +26,7 @@ KeyMeaning _press(
     timeStamp: .zero,
   ),
   _Keyboard(held),
+  mayHaveControl: mayHaveControl,
   isComposing: isComposing,
 );
 
@@ -150,6 +152,178 @@ void main() {
       _command(_press(.keyE, held: held)),
       const KeyPress(.keyE, ctrlCmd: true, alt: true),
     );
+  });
+
+  group('a Ctrl that may be held', () {
+    testOn('is, for a letter or digit that types nothing', all, () {
+      for (final (key, code) in <(LogicalKeyboardKey, KeyCode)>[
+        (.keyV, .keyV),
+        (.digit0, .digit0),
+      ]) {
+        final press = _command(_press(key, mayHaveControl: true))!;
+        expect(press.key, code);
+        expect(press.ctrlCmd || press.winCtrl, isTrue);
+      }
+    });
+
+    testOn('is not, for a key that types', {.windows}, () {
+      final meaning = _press(.keyV, character: 'v', mayHaveControl: true);
+      expect(_command(meaning), const KeyPress(.keyV));
+      expect((meaning as CommandKey).typesText, isTrue);
+    });
+
+    testOn('is not, for a key that never types', {.windows}, () {
+      for (final (key, code) in <(LogicalKeyboardKey, KeyCode)>[
+        (.backspace, .backspace),
+        (.arrowLeft, .leftArrow),
+      ]) {
+        expect(_command(_press(key, mayHaveControl: true)), KeyPress(code));
+      }
+    });
+  });
+
+  // The rows that are said to be recorded are what Flutter's engine told on Windows
+  // 11, from a program that sent keys without scan codes, or from UniKey.
+  group('Ctrl without a place on Windows', () {
+    const names = <String, LogicalKeyboardKey>{
+      'Ctrl': .controlLeft,
+      'CtrlR': .controlRight,
+      'Alt': .altLeft,
+      'Shift': .shiftLeft,
+      'Back': .backspace,
+      'Left': .arrowLeft,
+      // The engine has no name for a Shift without a scan code.
+      '?': LogicalKeyboardKey(0x1600000000),
+      // The last key that is named by a character, and the first other one
+      'last': LogicalKeyboardKey(0x10ffff),
+      'other': LogicalKeyboardKey(0x110000),
+    };
+
+    /// Presses (+) and lets go (-) the keys of [row]. A key in brackets has a
+    /// place of its own, and one with a ! is synthesized by the engine. Returns
+    /// which of them have taken the place of Ctrl.
+    List<String> replacements(String row) {
+      final control = ControlWithoutPlace();
+      final replacements = <String>[];
+      for (final word in row.split(' ')) {
+        final name = word.substring(1).replaceAll(RegExp('[()!]'), '');
+        final key = names[name] ?? LogicalKeyboardKey(name.codeUnitAt(0));
+        final physicalKey = PhysicalKeyboardKey(
+          word.contains('(') ? key.keyId : 0x1600000000,
+        );
+        final create = word.startsWith('+') ? KeyDownEvent.new : KeyUpEvent.new;
+        final event = create(
+          physicalKey: physicalKey,
+          logicalKey: key,
+          timeStamp: .zero,
+          synthesized: word.endsWith('!'),
+        );
+        expect(control.hear(event), isFalse);
+        if (control.isReplacedBy(event)) {
+          replacements.add(word);
+        }
+      }
+      return replacements;
+    }
+
+    for (final (name, row, replaced) in [
+      (
+        'is replaced each time (recorded)',
+        '+(q) -(q) +Ctrl -Ctrl! +x -x +Ctrl! -Ctrl! '
+            '+(q) -(q) +Ctrl -Ctrl! +y -y +Ctrl! -Ctrl!',
+        ['+x', '+y'],
+      ),
+      (
+        'is replaced for each letter of UniKey, as in issue #266',
+        '+(a) -(a) +(Back) -(Back) +Ctrl -Ctrl! +u -u +Ctrl! -Ctrl! '
+            '+(d) -(d) +(Back) -(Back) +Ctrl -Ctrl! +v -v +Ctrl! -Ctrl!',
+        ['+u', '+v'],
+      ),
+      (
+        'is replaced for each letter once the engine knows Alt (recorded)',
+        '+(q) -(q) +(a) -(a) +(Back) -(Back) +Ctrl -Alt! +Ctrl! -Alt! +u -Alt! '
+            '+Ctrl! -Alt! +(d) -(d) +(Back) -(Back) +Ctrl -Alt! +Ctrl! -Alt! +v '
+            '-Alt! +Ctrl! -Alt! +(Back) -(Back) +Ctrl -Alt! +Ctrl! -Alt! +w -Alt!',
+        ['+u', '+v', '+w'],
+      ),
+      (
+        'counts for no letter while Alt is held (recorded)',
+        '+(q) -(q) +Alt -Ctrl! +Alt! -Alt! +Ctrl -Ctrl! +x -x +Ctrl! -Ctrl! +x '
+            '-x +Ctrl! -Ctrl! +Alt! -Alt +Alt! -Ctrl!',
+        <String>[],
+      ),
+      (
+        'counts for no letter while Shift is held (recorded)',
+        '+(q) -(q) +(Shift)! +? -Ctrl! +Ctrl -Alt! +Ctrl! -Alt! +x -Alt! +Ctrl! '
+            '-Alt! +Ctrl! -Alt! +x -Alt! +Ctrl! -Alt! -(Shift)!',
+        <String>[],
+      ),
+      (
+        'counts again behind Alt',
+        '+Alt -Ctrl! +Alt! -Alt! +Ctrl -Ctrl! +x -x +Ctrl! -Ctrl! +(q) -(q) '
+            '+Ctrl -Alt! +Ctrl! -Alt! +v',
+        ['+v'],
+      ),
+      // By reading: when many keys wait, the engine sees Alt let go too early.
+      (
+        'counts for no letter while Alt can be held',
+        '+Alt -Alt! +Ctrl -Alt! +x -Alt! +Ctrl -Alt! +x',
+        <String>[],
+      ),
+      (
+        'counts for no letter while Alt is held behind it',
+        '+Ctrl -Ctrl! +Alt -Alt! +x -x +Ctrl! -Ctrl! +x',
+        <String>[],
+      ),
+      (
+        'counts not yet while the engine finds Alt held',
+        '+Alt! +(q) -(q) -Alt! +Ctrl -Ctrl! +x',
+        <String>[],
+      ),
+      (
+        'counts not yet for a key that the engine presses',
+        '+Alt -Alt! +(Shift)! +Ctrl -Ctrl! +x',
+        <String>[],
+      ),
+      ('is replaced on the right too', '+CtrlR -CtrlR! +v', ['+v']),
+      (
+        'is replaced for each letter while it is held',
+        '+Ctrl -Ctrl! +a -a +Ctrl! -Ctrl! +c -c',
+        ['+a', '+c'],
+      ),
+      (
+        'is replaced though another key is let go',
+        '+(s) +Ctrl -(s) -Ctrl! +v',
+        ['+v'],
+      ),
+      (
+        'is replaced though the key before was held',
+        '+Back -Ctrl! +Ctrl -Ctrl! +u -Ctrl! +Back -Ctrl! +Ctrl -Ctrl! +v',
+        ['+u', '+v'],
+      ),
+      (
+        'is replaced by a key that has a name',
+        '+Ctrl -Ctrl! +Left -Left',
+        ['+Left'],
+      ),
+      (
+        'counts behind a key that is named by its character',
+        '+last -last +Ctrl -Ctrl! +v',
+        ['+v'],
+      ),
+      (
+        'counts for no letter behind a key without a name',
+        '+other -other +Ctrl -Ctrl! +v',
+        <String>[],
+      ),
+      ('is over when a key is pressed', '+Ctrl -Ctrl! +(s) +v', <String>[]),
+      ('is over behind a letter', '+Ctrl -Ctrl! +a -a +b', ['+a']),
+      ('has nothing to do with a key in its place', '+Ctrl +(v)', <String>[]),
+      ('with a place is none', '+(Ctrl) -(Ctrl) +v', <String>[]),
+      ('is needed', '+v -v +v', <String>[]),
+    ]) {
+      test(name, () => expect(replacements(row), replaced));
+    }
   });
 
   testOn('Ctrl with Alt is a command elsewhere', {.linux}, () {
