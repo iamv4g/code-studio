@@ -6,10 +6,7 @@ import 'package:donaco/src/editor/common/cursor/command_executor.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_delete_operations.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_word_operations.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:donaco/src/editor/common/languages/supports/character_pair.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 
 import '../cursor_setup.dart';

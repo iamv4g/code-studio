@@ -154,9 +154,10 @@ class SystemTextInput(
   }
 
   /// Flutter sends only what is new. Without a connection, which it has not after
-  /// [dispose] either, nothing is told.
+  /// [dispose] either, nothing is told. The application can dispose of the text
+  /// before the picture is there.
   void _tellPlace() {
-    if (!_connection.attached) {
+    if (!_connection.attached || _viewModel.isDisposed) {
       return;
     }
     final model = _viewModel.selection.position;
@@ -257,6 +258,13 @@ class SystemTextInput(
   @override
   void updateEditingValueWithDeltas(List<TextEditingDelta> deltas) {
     final wasComposing = isComposing;
+    if (_viewModel.isDisposed &&
+        (wasComposing || deltas.any((it) => !it.composing.isCollapsed))) {
+      // The editor has another text already, and the next frame ends this
+      // connection. What was composed was for the old one, and what begins now
+      // would have no end.
+      return;
+    }
     final connection = _connection;
     for (final delta in deltas) {
       // A command can take the focus away, and the end of a composition makes a

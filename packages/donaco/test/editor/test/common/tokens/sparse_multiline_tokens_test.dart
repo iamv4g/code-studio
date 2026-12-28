@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/tokens/common.dart';
 import 'package:donaco/src/editor/common/tokens/sparse_multiline_tokens.dart';
 import 'package:test/test.dart';

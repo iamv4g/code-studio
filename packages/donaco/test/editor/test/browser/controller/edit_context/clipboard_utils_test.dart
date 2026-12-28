@@ -3,7 +3,6 @@ import 'dart:async';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart';
-import 'package:donaco/src/editor/browser/key_binding.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
 import 'package:test/test.dart';
 

@@ -4,9 +4,6 @@ library;
 import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
-import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
@@ -1533,6 +1530,54 @@ void main() {
       await tester.pump();
       expect((paints, editor.view.needsRender), (5, false));
       await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('is laid out after another one that changes it', (
+      tester,
+    ) async {
+      final editors = [for (var i = 0; i < 2; i++) TestEditor('one\n' * 100)];
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox());
+        for (final editor in editors) {
+          editor.dispose();
+        }
+      });
+      Future<void> showBoth(double width) => tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Column(
+            children: [
+              for (final editor in editors)
+                SizedBox(
+                  width: width,
+                  height: 240,
+                  child: EditorViewport(
+                    view: editor.view,
+                    configuration: editor.configuration,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+      await showBoth(400);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      for (final (i, width) in [300.0, 350.0].indexed) {
+        // The new size of one scrolls the other, while Flutter lays out.
+        final (changing, changed) = (editors[i], editors[1 - i]);
+        final listener = changing.configuration.onDidChange.listen(
+          (_) => changed.layout.setScrollPosition(.immediate, scrollTop: 480),
+        );
+        await showBoth(width);
+        listener.dispose();
+        // The second one had its turn after that, and the first one before.
+        expect(tester.binding.hasScheduledFrame, i == 1);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(changed.view.needsRender, isFalse);
+        expect(changed.view.lines.getLineText(22), isNotNull);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      }
     });
 
     testWidgets('goes on after an error, with the next change', (tester) async {

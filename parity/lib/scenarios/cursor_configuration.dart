@@ -1,6 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';

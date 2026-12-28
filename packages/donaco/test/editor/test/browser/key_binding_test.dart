@@ -1,5 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 import 'package:test/test.dart';

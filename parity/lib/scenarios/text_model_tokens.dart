@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens_builder.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';

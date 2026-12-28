@@ -1,11 +1,7 @@
 // Upstream: src/vs/editor/test/browser/view/viewController.test.ts
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
-import 'package:donaco/src/editor/common/cursor_events.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
-import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/languages/modes_registry.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';

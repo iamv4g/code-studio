@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 
+import '../../../../../../donaco/test/editor/test/common/test_text_model.dart';
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
@@ -155,6 +156,51 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a text can be gone when a picture is done', (tester) async {
+    final editor = TestEditor('one', isShown: false);
+    addTearDown(editor.dispose);
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    final system = TestSystem(tester);
+    await showInput(
+      tester,
+      editor,
+      view: editor.view,
+      child: EditorViewport(
+        view: editor.view,
+        configuration: editor.configuration,
+      ),
+    );
+    final TestEditor(:viewModel) = editor;
+    tester.binding.addPostFrameCallback((_) => editor.model.dispose());
+    await system.type('x');
+    await tester.pump();
+    expect(viewModel.isDisposed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what is composed for a text that is gone is left out', (
+    tester,
+  ) async {
+    final editor = TestEditor('one');
+    final next = createTextModel('next');
+    addTearDown(next.dispose);
+    addTearDown(editor.dispose);
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    final system = TestSystem(tester);
+    await showInput(tester, editor, commands: editor.editor);
+    // The widget still has the view model of the first text.
+    editor.editor.setText(next);
+    await system.compose('a');
+    await system.compose('ab');
+    expect(editor.editor.isComposing, isFalse);
+    expect(next.getValue(), 'next');
+    expect(tester.takeException(), isNull);
+    // A letter goes to the next text.
+    await system.commit('ab');
+    await system.type('c');
+    expect(next.getValue(), 'cnext');
+  });
 
   testInput('two spaces of macOS are no full stop', 'x', (
     tester,

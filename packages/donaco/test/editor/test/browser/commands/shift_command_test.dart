@@ -3,8 +3,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/commands/shift_command.dart';
 import 'package:donaco/src/editor/common/languages/auto_indent.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
 import 'package:test/test.dart';
 
 import '../../common/modes/supports/on_enter_rules.dart';

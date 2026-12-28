@@ -1,6 +1,5 @@
 // Upstream: src/vs/editor/test/common/model/model.modes.test.ts
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:test/test.dart';
 

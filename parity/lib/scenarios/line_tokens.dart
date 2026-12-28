@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/tokenization_text_model_part.dart';
 import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/token_with_text_array.dart';

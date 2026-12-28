@@ -3,8 +3,6 @@
 import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model_line_projection_data.dart';
 import 'package:donaco/src/editor/common/text_model_events.dart';

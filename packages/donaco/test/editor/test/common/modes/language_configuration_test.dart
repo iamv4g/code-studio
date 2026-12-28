@@ -1,6 +1,5 @@
 // Upstream: src/vs/editor/test/common/modes/languageConfiguration.test.ts
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';

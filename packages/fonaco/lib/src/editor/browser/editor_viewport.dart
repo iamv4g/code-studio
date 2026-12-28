@@ -369,6 +369,9 @@ class _RenderEditorLayout(
   var EditorConfiguration _configuration,
   var double _pixelRatio,
 ) extends RenderProxyBox {
+  /// The one that renders its view right now.
+  static _RenderEditorLayout? _rendering;
+
   set view(EditorView value) {
     if (value != _view) {
       if (attached) {
@@ -416,9 +419,18 @@ class _RenderEditorLayout(
     super.detach();
   }
 
+  void _renderAgain() {
+    // What an editor finds out for its picture, such as the brackets of a text, can
+    // change another one of the same text. Flutter does not let the layout of one
+    // widget ask for that of another. The view asks again after the frame.
+    if (_rendering == null) {
+      markNeedsLayout();
+    }
+  }
+
   /// Whether this is the one that shows [_view]. When a view goes from one place
   /// to another, the new one can take it before the old one is gone.
-  bool get _isOwner => _view.onNeedsRender == markNeedsLayout;
+  bool get _isOwner => _view.onNeedsRender == _renderAgain;
 
   void _show(EditorView view) {
     if (view.onNeedsRender != null) {
@@ -426,7 +438,7 @@ class _RenderEditorLayout(
       view.isShown = false;
     }
     view
-      ..onNeedsRender = markNeedsLayout
+      ..onNeedsRender = _renderAgain
       ..box = this
       ..isShown = _isVisible;
   }
@@ -452,9 +464,15 @@ class _RenderEditorLayout(
   void performLayout() {
     final EditorEnvironment(:accessibilitySupport, :emptySelectionClipboard) =
         _configuration.environment;
+    if (!_isOwner) {
+      // Two that set the size of one editor would lay out each other for ever.
+      child?.layout(BoxConstraints.tight(size));
+      return;
+    }
     // The view hears of the new size, and is prepared for it at once: with the
     // next picture it would show the old one for a moment.
     _view.onNeedsRender = null;
+    _rendering = this;
     final bool goesOn;
     try {
       _configuration.environment = EditorEnvironment(
@@ -464,10 +482,14 @@ class _RenderEditorLayout(
         accessibilitySupport: accessibilitySupport,
         emptySelectionClipboard: emptySelectionClipboard,
       );
-      goesOn = _view.render();
+      // Who hears of the size can show another text.
+      goesOn = !_view.isLeft && _view.render();
     } finally {
-      // Else it would never ask for a picture again.
-      _view.onNeedsRender = markNeedsLayout;
+      _rendering = null;
+      if (!_view.isLeft) {
+        // Else it would never ask for a picture again.
+        _view.onNeedsRender = _renderAgain;
+      }
     }
     // Only now it is known which zones are in view.
     invokeLayoutCallback<BoxConstraints>((_) => _view.tellOfZones());

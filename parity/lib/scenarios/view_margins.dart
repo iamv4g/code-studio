@@ -1,5 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/view_model/glyph_lanes_model.dart';
 import 'package:donaco/src/editor/common/view_model/overview_zone_manager.dart';
 

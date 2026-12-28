@@ -3,8 +3,6 @@ import 'dart:math';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_layout/line_heights.dart';
 import 'package:test/test.dart';
 

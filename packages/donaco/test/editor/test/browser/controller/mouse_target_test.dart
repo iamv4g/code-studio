@@ -1,7 +1,6 @@
 // Upstream: src/vs/editor/test/browser/controller/mouseTarget.test.ts
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/mouse_target.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_model/view_context.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';

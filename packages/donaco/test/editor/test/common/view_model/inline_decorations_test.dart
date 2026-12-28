@@ -2,9 +2,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
-import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model_line_projection_data.dart';
 import 'package:donaco/src/editor/common/view_model/inline_decorations.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_decoration.dart';

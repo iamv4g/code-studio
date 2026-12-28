@@ -1,6 +1,5 @@
 // Not in upstream, which has no test of these classes.
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/view_model.dart';
 import 'package:donaco/src/editor/common/view_model/inline_decorations.dart';
 import 'package:test/test.dart';

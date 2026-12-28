@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model/text_model_tokens.dart';
 import 'package:donaco/src/editor/common/text_model_events.dart';

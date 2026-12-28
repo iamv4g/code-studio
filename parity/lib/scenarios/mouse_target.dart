@@ -1,9 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/mouse_target.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_model/view_context.dart';
 
 import '../cursor_setup.dart';

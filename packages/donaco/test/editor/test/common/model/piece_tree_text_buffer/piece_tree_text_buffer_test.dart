@@ -3,7 +3,6 @@
 import 'dart:math';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_base.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/rb_tree_base.dart';

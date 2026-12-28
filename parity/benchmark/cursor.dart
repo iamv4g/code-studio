@@ -7,7 +7,6 @@ import 'package:donaco/src/editor/common/cursor/cursor_context.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_move_operations.dart';
 import 'package:donaco/src/editor/common/cursor/cursor_word_operations.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
 
 import 'measure.dart';
 

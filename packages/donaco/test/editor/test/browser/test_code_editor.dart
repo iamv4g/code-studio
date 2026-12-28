@@ -1,14 +1,6 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/browser/editor_extensions.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
-import 'package:donaco/src/editor/common/cursor_events.dart';
-import 'package:donaco/src/editor/common/editor_common.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration_registry.dart';
-import 'package:donaco/src/editor/common/languages/modes_registry.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
-import 'package:donaco/src/editor/common/text_model_edit_source.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:donaco/src/editor/common/view_model/monospace_line_breaks_computer.dart';

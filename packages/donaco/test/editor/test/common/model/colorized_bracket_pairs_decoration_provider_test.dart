@@ -1,7 +1,5 @@
 // No upstream test covers colorizedBracketPairsDecorationProvider.ts.
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages/language_configuration.dart';
-import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/colorized_bracket_pairs_decoration_provider.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:test/test.dart';

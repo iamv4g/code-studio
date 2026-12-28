@@ -1,5 +1,4 @@
-import 'package:donaco/donaco.dart' show isWindows, operatingSystem;
-import 'package:donaco/view.dart';
+import 'package:donaco/donaco.dart';
 import 'package:flutter/services.dart';
 
 final Map<LogicalKeyboardKey, KeyCode> _keys = {

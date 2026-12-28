@@ -4,10 +4,7 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/cursor_events.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
-import 'package:donaco/src/editor/common/model.dart';
-import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/tokens/sparse_multiline_tokens.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -429,6 +426,7 @@ void main() {
         editor.configuration,
         editor.theme,
         editor.viewModel,
+        zones: editor.editor.zones,
         scheduleAtNextAnimationFrame: (_) => toDisposable(() {}),
         now: () => 0,
       );
