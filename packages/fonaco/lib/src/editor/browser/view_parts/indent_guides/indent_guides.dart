@@ -143,12 +143,11 @@ class IndentGuidesOverlay(super.context) extends ViewOverlay {
     // Without those of brackets a line has a guide for each level.
     final index = active.indent - 1;
     var hasGuide = false;
-    for (
-      var line = active.startLineNumber;
-      line <= active.endLineNumber;
-      line++
-    ) {
-      if (_guides[line] case final guides? when index < guides.length) {
+    // Not through the lines of the guide, which goes as far as the cursor.
+    for (final MapEntry(key: line, value: guides) in _guides.entries) {
+      if (active.startLineNumber <= line &&
+          line <= active.endLineNumber &&
+          index < guides.length) {
         final (:left, :width, :side, :color) = guides[index];
         guides[index] = (
           left: left,
