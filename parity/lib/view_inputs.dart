@@ -881,6 +881,58 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // The selected letter is composed over itself, so that nothing is left of the step.
+  // VS Code finds the way back of the second one only by the rule of the comparison.
+  for (final composed in const [
+    ['´', 'é'],
+    ['´'],
+  ])
+    {
+      'text': 'abé d',
+      'width': 400,
+      'height': 80,
+      'theme': 'vs',
+      'colors': <String, String>{},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 15,
+        'lineHeight': 20,
+      },
+      'steps': [
+        {'focus': true},
+        {
+          'select': [
+            [1, 3, 1, 4],
+          ],
+        },
+        {
+          'keys': [
+            for (final text in composed)
+              {
+                'compose': text,
+                'selected': [1, 1],
+              },
+          ],
+        },
+        {
+          'keys': [
+            {'commit': 'é'},
+          ],
+        },
+        for (final modifiers in const [
+          ['ctrlCmd'],
+          ['ctrlCmd', 'shift'],
+          ['ctrlCmd'],
+        ])
+          {
+            'keys': [
+              {'code': 'KeyZ', 'modifiers': modifiers},
+            ],
+          },
+      ],
+      'places': <Object?>[],
+      'points': <Object?>[],
+    },
   // The same with the selection in another line, and the cursor in front until the end.
   {
     'text': 'one\ntwo',
@@ -1367,6 +1419,209 @@ final List<Map<String, Object?>> knownViewInputs = [
       [1, 1569],
     ],
     'points': <Object?>[],
+  },
+  // Two cursors whose surrounding begins one pixel above the text: both scroll to what
+  // is typed. The last line has a letter, as the number of an empty one is dimmed on
+  // Linux.
+  {
+    'text': '\n\n\n\n\n\nx',
+    'width': 300,
+    'height': 300,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'padding': {'top': 19, 'bottom': 0},
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [5, 1, 5, 1],
+          [6, 1, 6, 1],
+        ],
+      },
+      {
+        'keys': [
+          {'text': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // A sign that a space has only because it is part of the text, at the end of an
+  // injected text.
+  {
+    'text': '\tab',
+    'width': 600,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'renderWhitespace': 'boundary',
+      'experimentalWhitespaceRendering': 'off',
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 1],
+            'text': ' x ',
+          },
+        ],
+      },
+    ],
+    'points': [
+      [60, 10],
+      [62, 10],
+      [64, 10],
+      [66, 10],
+      [68, 10],
+      [70, 10],
+      [72, 10],
+      [74, 10],
+      [76, 10],
+      [78, 10],
+      [80, 10],
+      [82, 10],
+      [84, 10],
+      [86, 10],
+      [88, 10],
+      [90, 10],
+      [92, 10],
+      [94, 10],
+      [96, 10],
+      [98, 10],
+      [100, 10],
+      [102, 10],
+      [104, 10],
+      [106, 10],
+      [108, 10],
+      [110, 10],
+      [112, 10],
+      [114, 10],
+      [116, 10],
+      [118, 10],
+      [120, 10],
+      [122, 10],
+      [124, 10],
+      [126, 10],
+      [128, 10],
+    ],
+    'places': <Object?>[],
+  },
+  // A drag past the lower edge brings widgets into view that lie over their lines. In
+  // the second one they also lie over a widget that was in view.
+  for (final hasOld in const [false, true])
+    {
+      'text': List.filled(30, 'x' * 60).join('\n'),
+      'width': 400,
+      'height': 100,
+      'theme': 'vs',
+      'colors': <String, String>{},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 15,
+        'lineHeight': 20,
+      },
+      'steps': [
+        {
+          'widgets': {
+            'content': [
+              if (hasOld)
+                {
+                  'at': [5, 1],
+                  'preference': [0],
+                  'width': 1000,
+                  'height': 90,
+                  'focusesText': false,
+                },
+              for (var line = 7; line < 12; line++)
+                {
+                  'at': [line, 1],
+                  'preference': [0],
+                  'width': 1000,
+                  'height': 20,
+                  'focusesText': false,
+                },
+            ],
+            'overlay': <Object?>[],
+            'margin': <Object?>[],
+          },
+        },
+        {
+          'mouse': [
+            for (final (kind, after, y) in const [
+              ('down', 50, 50),
+              ('move', 0, 120),
+              ('frame', 100, 120),
+              ('up', 20, 50),
+            ])
+              {'kind': kind, 'after': after, 'x': 170, 'y': y, 'button': 0},
+          ],
+        },
+      ],
+      'points': <Object?>[],
+      'places': <Object?>[],
+    },
+  // A finger taps where a block will stand as soon as the text has the focus.
+  {
+    'text': 'abc',
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': {
+      'editorCursor.foreground': '#ff00ff',
+      'editorCursor.background': '#ff00ff',
+      'editorMultiCursor.primary.foreground': '#800000',
+      'editorMultiCursor.primary.background': '#800000',
+      'editorMultiCursor.secondary.foreground': '#008000',
+      'editorMultiCursor.secondary.background': '#008000',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'cursorStyle': 'block',
+    },
+    'steps': [
+      {
+        'mouse': [
+          {'kind': 'tap', 'after': 1000, 'x': 97, 'y': 10, 'button': 0},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // The mouse is on the button behind a line that is too long, but in the line above.
+  {
+    'text': '\n\t← e\n \n\tx \n\n\t\n  =x \n \n  f);fi value\t-> i i  i│ ();\n    │ fi Việt Việ{\t} ← con    éở',
+    'width': 350,
+    'height': 518,
+    'theme': 'vs-dark',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 25,
+      'lineHeight': 26,
+      'cursorBlinking': 'solid',
+      'stopRenderingLineAfter': 27,
+    },
+    'steps': [
+      {'scrollLeft': 361},
+      {'scrollTop': 226},
+    ],
+    'points': [
+      [197, 5],
+    ],
+    'places': <Object?>[],
   },
 ];
 

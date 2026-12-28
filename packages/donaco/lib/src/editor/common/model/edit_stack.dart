@@ -395,6 +395,7 @@ class SingleModelEditStackElement._(
       data.beforeEol,
       data.beforeVersionId,
       data.beforeCursorState,
+      fromAlternativeVersionId: data.afterVersionId,
     );
   }
 
@@ -406,6 +407,7 @@ class SingleModelEditStackElement._(
       data.afterEol,
       data.afterVersionId,
       data.afterCursorState,
+      fromAlternativeVersionId: data.beforeVersionId,
     );
   }
 
