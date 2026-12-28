@@ -1,5 +1,6 @@
 import '../../../base/common/event.dart';
 import '../../../base/common/lifecycle.dart';
+import '../../../base/common/platform.dart';
 import '../../../base/common/uri.dart';
 import '../../../platform/configuration/common/configuration.dart';
 import '../../../platform/dialogs/common/dialogs.dart';
@@ -95,18 +96,26 @@ class EditorServices({
 
   /// Makes a text, which the caller disposes of after it was shown.
   ///
-  /// It takes the [language] as soon as somebody registers it.
+  /// It takes the [language] as soon as somebody registers it. [defaultEol] is the
+  /// line ending that it gets if it has none yet: that of the system unless the
+  /// caller or the [options] have another one.
   ITextModel createText(
     String text, {
     String language = kPlaintextLanguageId,
     ResourceUri? uri,
+    DefaultEndOfLine? defaultEol,
     TextModelCreationOptions? options,
   }) {
     final selection = languages.createById(language);
     return TextModel(
       source: createTextBufferFactory(text),
       languageId: selection.languageId,
-      creationOptions: options ?? kDefaultTextModelCreationOptions,
+      creationOptions: (options ?? kDefaultTextModelCreationOptions).copyWith(
+        defaultEol:
+            defaultEol ??
+            options?.defaultEol ??
+            (operatingSystem == .windows ? .crlf : .lf),
+      ),
       uri: uri,
       undoRedoService: undoRedo,
       languageService: languages,
