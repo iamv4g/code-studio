@@ -6,8 +6,10 @@ import { View } from '../../upstream/src/vs/editor/browser/view.js';
 import { GlyphMarginWidgets } from '../../upstream/src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.js';
 import { LinesDecorationsOverlay } from '../../upstream/src/vs/editor/browser/viewParts/linesDecorations/linesDecorations.js';
 import { MarginViewLineDecorationsOverlay } from '../../upstream/src/vs/editor/browser/viewParts/marginDecorations/marginDecorations.js';
+import { IGlyphMarginWidget } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
-import { EditorOptions } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
+import { EditorOption, EditorOptions } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
+import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { IGlyphMarginLanesModel, IModelDecorationOptions } from '../../upstream/src/vs/editor/common/model.js';
@@ -18,16 +20,21 @@ import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewC
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import { IColorTheme, IThemeService } from '../../upstream/src/vs/platform/theme/common/themeService.js';
 import { createConfigurations, createModel } from './cursorSetup.js';
+import { Anchor, followText } from './textSteps.js';
 import { Configuration, correct } from './viewModel.js';
+
+/** It belongs to `lineCount` lines from the line of `from` on. */
+interface Widget { from: number; lineCount: number; lane: number; zIndex: number }
 
 interface Decoration { from: number; to: number; options: Omit<IModelDecorationOptions, 'description'> }
 
 interface Step {
-	kind: 'decorate' | 'edit' | 'undo' | 'hide' | 'configure' | 'scroll' | 'value';
+	kind: 'decorate' | 'widgets' | 'edit' | 'undo' | 'hide' | 'configure' | 'scroll' | 'value';
 	numbers: number[];
 	text: string;
 	settings: Record<string, unknown>;
 	decorations: Decoration[];
+	widgets: Widget[];
 }
 
 interface Input {
@@ -62,6 +69,7 @@ class Editor {
 	private readonly context: ViewContext;
 	private readonly glyphs: GlyphMarginWidgets;
 	private decorations: string[] = [];
+	private widgets: { widget: IGlyphMarginWidget; lane: number; zIndex: number; start: Anchor; end: Anchor }[] = [];
 
 	constructor(private readonly model: TextModel, input: Input) {
 		this.configuration = new Configuration(input.settings, () => { });
@@ -75,6 +83,13 @@ class Editor {
 		const context = this.context = new ViewContext(configuration, { type: 'dark' } as unknown as IColorTheme, this.viewModel);
 		this.glyphs = new GlyphMarginWidgets(context);
 		this.overlays = [new MarginViewLineDecorationsOverlay(context), new LinesDecorationsOverlay(context)];
+		// The number of its line is its owner's to correct, which the port does by itself.
+		model.onDidChangeContent(event => {
+			for (const anchor of event.isEolChange ? [] : this.widgets.flatMap(({ start, end }) => [start, end])) {
+				followText(anchor, event);
+				this.validate(anchor);
+			}
+		});
 	}
 
 	dispose(): void {
@@ -83,7 +98,42 @@ class Editor {
 		this.viewModel.dispose();
 	}
 
-	run({ kind, numbers, text, settings, decorations }: Step): void {
+	private validate(anchor: Anchor): void {
+		({ lineNumber: anchor.line, column: anchor.column } = this.model.validatePosition({ lineNumber: anchor.line, column: anchor.column }));
+	}
+
+	private showWidgets(widgets: Widget[]): void {
+		this.widgets.forEach(({ widget }) => this.glyphs.removeWidget(widget));
+		this.widgets = widgets.map(({ from, lineCount, lane, zIndex }, i) => {
+			const line = 1 + from % this.model.getLineCount();
+			const widget: IGlyphMarginWidget = {
+				getId: () => `widget ${i}`,
+				getDomNode: () => Object.assign(document.createElement('div'), { remove() { } }),
+				getPosition: () => ({ lane, zIndex, range: new Range(1, 1, 1, 1) }),
+			};
+			this.glyphs.addWidget(widget);
+			const start = { line, column: 1, isBehindLine: false };
+			// One of a single line stays with that line.
+			const end = lineCount === 1 ? { ...start } : { line: line + lineCount - 1, column: Number.MAX_SAFE_INTEGER, isBehindLine: true };
+			this.validate(start);
+			this.validate(end);
+			return { widget, lane, zIndex, start, end };
+		});
+	}
+
+	/** Upstream shows one at a folded line beside the line above. The port only looks at those that are seen, see port/notes/view.md. */
+	private placeWidgets(onlyVisible: boolean): void {
+		for (const { widget, lane, zIndex, start, end } of this.widgets) {
+			// When all its lines are deleted, the one that comes in their place is its line.
+			const lines = Array.from({ length: Math.max(1, end.line - start.line + 1) }, (_, i) => start.line + i)
+				.filter(line => !onlyVisible || this.viewModel.coordinatesConverter.modelPositionIsVisible(new Position(line, 1)));
+			const range = lines.length === 0 ? new Range(0, 0, 0, 0) : new Range(lines[0], 1, lines.at(-1)!, 1);
+			this.glyphs.setWidgetPosition(widget, { lane, zIndex, range });
+			(this.glyphs['_widgets'][widget.getId()] as { isFolded?: boolean }).isFolded = lines.length === 0;
+		}
+	}
+
+	run({ kind, numbers, text, settings, decorations, widgets }: Step): void {
 		const { model, viewModel } = this;
 		const [first, second, third] = numbers;
 		const positionAt = (number: number) => model.getPositionAt(number % (model.getValueLength() + 1));
@@ -94,6 +144,7 @@ class Editor {
 					options: { description: 'compared', ...options },
 				})));
 				return;
+			case 'widgets': return this.showWidgets(widgets);
 			case 'edit': {
 				const range = Range.fromPositions(positionAt(first), positionAt(second));
 				return void model.pushEditOperations(null, [{ range: third % 2 === 0 ? range : Range.fromPositions(range.getStartPosition()), text }], () => null);
@@ -124,17 +175,26 @@ class Editor {
 
 	/**
 	 * The lanes, and the classes of each line in view: first those over the whole margin, then those beside the number,
-	 * then those of each lane that has a sign.
+	 * then those of each lane that has a sign. Before that the line and the lane of each widget that is seen.
 	 */
 	describe(): unknown {
 		const { viewModel, viewModel: { viewLayout } } = this;
+		this.placeWidgets(false);
 		const lanes = this.computeLanes();
+		this.placeWidgets(true);
 		const data = new ViewportData([], viewLayout.getLinesViewportData(), viewLayout.getWhitespaceViewportData(), viewModel);
 		const context = new RenderingContext(viewLayout, data, {} as unknown as IViewLines);
 		const { startLineNumber, endLineNumber } = data;
 		this.overlays.forEach(overlay => overlay.prepareRender(context));
+		const all = this.glyphs['_widgets'];
+		const inView = Object.fromEntries(Object.entries(all).filter(([, widget]) => !(widget as { isFolded?: boolean }).isFolded));
+		this.glyphs['_widgets'] = inView;
 		this.glyphs.prepareRender(context);
-		return [lanes, startLineNumber, ...Array.from({ length: endLineNumber - startLineNumber + 1 }, (_, i) => [
+		this.glyphs['_widgets'] = all;
+		const hasMargin = this.configuration.options.get(EditorOption.glyphMargin);
+		const widgets = Object.entries(inView)
+			.flatMap(([id, { renderInfo }]) => renderInfo && hasMargin ? [[renderInfo.lineNumber, renderInfo.laneIndex, id]] : []);
+		return [lanes, widgets, startLineNumber, ...Array.from({ length: endLineNumber - startLineNumber + 1 }, (_, i) => [
 			...this.overlays.map(overlay =>
 				[...overlay.render(startLineNumber, startLineNumber + i).matchAll(/class="\w+ ([^"]*)"/g)].map(([, className]) => className)
 			),
