@@ -112,6 +112,9 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
   /// Those in view. A frame looks at no others, as many can be kept.
   List<LayerChild<T>> _shown = const [];
 
+  /// Those that this frame puts out of view and keeps.
+  final List<LayerChild<T>> _hidden = [];
+
   /// What had the focus in a widget that has gone in this frame.
   FocusNode? _left;
 
@@ -188,6 +191,7 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
         if (child._isShown) {
           child._isShown = false;
           _update(child);
+          _hidden.add(child);
         }
       }
     } else {
@@ -383,6 +387,9 @@ abstract class RenderWidgetLayer<T extends Object>(
   /// away.
   Rect? findPlaceOf(LayerChild<T> child);
 
+  /// Where [child], which is in the picture, is if the editor has been scrolled since.
+  Rect? getPlaceNow(LayerChild<T> child) => child.place;
+
   /// Scrolls the editor until [part] of [child] is in view. Returns by how much.
   Offset reveal(LayerChild<T> child, Rect part);
 
@@ -461,6 +468,11 @@ abstract class RenderWidgetLayer<T extends Object>(
   @override
   void performLayout() => _view.whileBuilding(() {
     invokeLayoutCallback<BoxConstraints>((_) => _element._show(findInView()));
+    for (final LayerChild(:box) in _element._hidden) {
+      // The layer has used its size. From now on it lays itself out alone.
+      box.layout(box.constraints);
+    }
+    _element._hidden.clear();
     placeAll(_shown);
     _element._followFocus();
     final hasShown = _shown.isNotEmpty;
@@ -522,7 +534,7 @@ abstract class RenderWidgetLayer<T extends Object>(
 
   T? findAt(Offset place) =>
       _childrenAt(place)
-          .where((child) => child.place.contains(place))
+          .where((child) => getPlaceNow(child)?.contains(place) ?? false)
           .firstOrNull
           ?.owner;
 

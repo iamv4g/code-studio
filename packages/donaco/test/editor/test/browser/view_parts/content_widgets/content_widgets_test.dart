@@ -540,4 +540,105 @@ void main() {
       isNull,
     );
   });
+
+  group('the side of a widget', () {
+    late List<ContentWidgetSide?> told;
+    ContentWidget create() {
+      final widget = _widgetAt(1, 1);
+      told = [];
+      final listener = widget.onDidChangeSide.listen(told.add);
+      addTearDown(listener.dispose);
+      return widget;
+    }
+
+    test('is there at once, and told of when all are', () {
+      _withWidgets('one', (widgets, _) {
+        final widget = create();
+        final other = _widgetAt(1, 2);
+        widgets
+          ..add(widget)
+          ..add(other);
+        expect(widget.side, isNull);
+        expect(widgets.setSides(const {}), isFalse);
+        expect(widgets.setSides({widget: .below, other: .above}), isTrue);
+        expect(
+          (widget.side, other.side),
+          (ContentWidgetSide.below, ContentWidgetSide.above),
+        );
+        expect(told, isEmpty);
+        widgets
+          ..tellSides()
+          ..tellSides();
+        expect(told, [ContentWidgetSide.below]);
+        expect(widgets.setSides({widget: .below, other: .above}), isFalse);
+        expect(widgets.setSides({widget: .exact, other: .above}), isTrue);
+        // Nobody has heard of it, so nothing is left to be told.
+        expect(widgets.setSides({widget: .below, other: .above}), isFalse);
+      });
+    });
+
+    test('is null when it is not shown any more, or gone', () {
+      _withWidgets('one', (widgets, _) {
+        final widget = create();
+        widgets
+          ..add(widget)
+          ..setSides({widget: .below})
+          ..tellSides();
+        expect(widgets.setSides(const {}), isTrue);
+        expect(widget.side, isNull);
+        widgets
+          ..tellSides()
+          ..setSides({widget: .above})
+          ..tellSides()
+          ..remove(widget);
+        expect(widget.side, isNull);
+        expect(widgets.setSides(const {}), isFalse);
+        widgets.tellSides();
+        expect(told, [ContentWidgetSide.below, null, ContentWidgetSide.above]);
+      });
+    });
+
+    test('is that of another editor when it has gone there', () {
+      _withWidgets('one', (first, _) {
+        _withWidgets('two', (second, _) {
+          final widget = create();
+          final staying = _widgetAt(1, 1);
+          first
+            ..add(widget)
+            ..add(staying)
+            ..setSides({widget: .below, staying: .below})
+            ..tellSides()
+            ..remove(widget);
+          second
+            ..add(widget)
+            ..setSides({widget: .above});
+          expect(first.setSides(const {}), isTrue);
+          expect(widget.side, ContentWidgetSide.above);
+          expect(staying.side, isNull);
+          second.tellSides();
+          expect(told, [ContentWidgetSide.below, ContentWidgetSide.above]);
+        });
+      });
+    });
+
+    test('is null after the end of the editor', () {
+      final widget = create();
+      ContentWidgets()
+        ..add(widget)
+        ..setSides({widget: .below})
+        ..dispose();
+      expect(widget.side, isNull);
+    });
+  });
+
+  test('without a text every place is folded', () {
+    _withWidgets('one', (widgets, _) {
+      final widget = _widgetAt(1, 1);
+      widgets.add(widget);
+      expect(widgets.isFolded(widget), isFalse);
+      widgets.attachTo(null);
+      expect(widgets.isFolded(widget), isTrue);
+      expect(widgets.findLineOf(widget), isNull);
+    });
+  });
 }

@@ -115,6 +115,10 @@ class EditorView(
   /// The room between the lines for something else. It belongs to the editor.
   required final ViewZones zones,
 
+  /// What stands above the text, at its places and at those of the editor.
+  required final ContentWidgets contentWidgets,
+  required final OverlayWidgets overlayWidgets,
+
   /// Carries out what the mouse does. Without it nothing can be selected.
   ICommandEditor? editor,
 
@@ -212,8 +216,98 @@ class EditorView(
   /// What shows the widgets in the zones.
   final WidgetLayerLink<ViewZone> zoneLayer = WidgetLayerLink();
 
+  /// What shows the widgets.
+  final WidgetLayerLink<ContentWidget> contentWidgetLayer = WidgetLayerLink();
+  final WidgetLayerLink<OverlayWidget> overlayWidgetLayer = WidgetLayerLink();
+  late final _widgetListeners = DisposableStore();
+  bool _haveWidgetsChanged = false;
+
+  void _onWidgetsChanged(WidgetLayerLink<Object> layer) {
+    layer.haveSomeGone = true;
+    _haveWidgetsChanged = true;
+    _askForPicture();
+  }
+
   /// After [render], when it is known what is in view.
-  void askForPlaces() => zoneLayer.askForPlaces(isEmpty: zones.isEmpty);
+  void askForPlaces() {
+    _haveWidgetsChanged = false;
+    zoneLayer.askForPlaces(isEmpty: zones.isEmpty);
+    contentWidgetLayer.askForPlaces(isEmpty: contentWidgets.isEmpty);
+    overlayWidgetLayer.askForPlaces(isEmpty: overlayWidgets.isEmpty);
+  }
+
+  /// Where the content widgets are whose place is in view, counted from the corner of
+  /// [contentArea].
+  List<ContentWidgetInView> get contentWidgetsInView {
+    if (isLeft || contentWidgets.isEmpty) {
+      return const [];
+    }
+    final PartialViewLinesViewportData(:startLineNumber, :endLineNumber) =
+        _context.viewLayout.getLinesViewportData();
+    return contentWidgets.findInView(
+      startLineNumber: startLineNumber,
+      endLineNumber: endLineNumber,
+      getLeftOf: (position) =>
+          _lines.visibleRangeForPosition(position)?.left.toDouble(),
+    );
+  }
+
+  /// About where [widget] would be, which is out of view: in its line, at the left side.
+  ContentWidgetInView? findContentWidget(ContentWidget widget) {
+    final layout = _context.viewLayout;
+    return switch (contentWidgets.findLineOf(widget)) {
+      final lineNumber? => ContentWidgetInView(
+        widget,
+        left: 0,
+        secondaryLeft: null,
+        top:
+            (layout.getVerticalOffsetForLineNumber(lineNumber) -
+                    layout.currentScrollTop)
+                .toDouble(),
+        lineHeight: layout.getLineHeightForLineNumber(lineNumber).toDouble(),
+      ),
+      null => null,
+    };
+  }
+
+  /// The room for the content widgets.
+  WidgetRoom get widgetRoom {
+    final Rect(:width, :height) = contentArea;
+    return .inEditor(width: width, height: height);
+  }
+
+  /// How wide a widget is seen at least at its second place.
+  double get widgetCharacterWidth => _context.configuration.options
+      .get(.fontInfo)
+      .typicalFullwidthCharacterWidth;
+
+  /// The content widgets are on [sides] now. Who listens hears of it after the frame.
+  void setSidesOfWidgets(Map<ContentWidget, ContentWidgetSide> sides) {
+    if (contentWidgets.setSides(sides)) {
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => contentWidgets.tellSides(),
+      );
+    }
+  }
+
+  /// Where the text is seen, also below the scrollbar.
+  Rect get contentArea {
+    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = layoutInfo;
+    return Rect.fromLTWH(
+      contentLeft.toDouble(),
+      0,
+      contentWidth.toDouble(),
+      height.toDouble(),
+    );
+  }
+
+  /// The widget that is in front at [place], if there is one.
+  EditorWidget? widgetAt(Offset place) =>
+      overlayWidgetLayer.findAt?.call(place) ??
+      contentWidgetLayer.findAt?.call(place);
+
+  bool isOnOverlayWidget(Offset place) =>
+      overlayWidgetLayer.findAt?.call(place) != null;
 
   /// The places of the zones that are in view. One that is folded away has none.
   Map<ViewZone, Rect> get zonesInView => {
@@ -338,7 +432,7 @@ class EditorView(
 
   void _renderWithNextFrame() {
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (needsRender && onNeedsRender != null) {
+      if ((needsRender || _haveWidgetsChanged) && onNeedsRender != null) {
         onNeedsRender!();
         SchedulerBinding.instance.ensureVisualUpdate();
       }
@@ -400,6 +494,7 @@ class EditorView(
   /// For another one that shows the editor. What is left is to dispose of it.
   void leave() {
     _isLeft = true;
+    setSidesOfWidgets(const {});
     onNeedsRender = null;
     box = null;
     isShown = false;
@@ -482,12 +577,24 @@ class EditorView(
             now: _now,
           );
     _context.addEventHandler(_renderRequest);
+    _widgetListeners
+      ..add(
+        contentWidgets.onDidChange.listen(
+          (_) => _onWidgetsChanged(contentWidgetLayer),
+        ),
+      )
+      ..add(
+        overlayWidgets.onDidChange.listen(
+          (_) => _onWidgetsChanged(overlayWidgetLayer),
+        ),
+      );
     PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
   }
 
   @override
   void dispose() {
     onNeedsRender = null;
+    _widgetListeners.dispose();
     PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
     wheel.dispose();
     zoom.dispose();
@@ -592,7 +699,12 @@ class EditorView(
     }
   }
 
+  /// How often something was prepared. Until it changes, all is where it was.
+  int get preparedCount => _preparedCount;
+  int _preparedCount = 0;
+
   void _prepare() {
+    _preparedCount++;
     final ViewContext(:viewLayout, :configuration) = _context;
     // It can move the text, and wrap it at another place.
     configuration.glyphMarginDecorationLaneCount = _glyphLanes.update();
@@ -788,6 +900,7 @@ class EditorView(
     return _targets.find(
       place.dx,
       place.dy,
+      widget: widgetAt(place),
       isOnScrollbar: scrollbar.contains(place),
       isOnLineDecoration: _lineDecorations.contains(
         place,
@@ -797,7 +910,7 @@ class EditorView(
   }
 
   PointerPlace getPointerPlaceAt(Offset place) {
-    if (mouse == null || scrollbar.contains(place)) {
+    if (mouse == null || scrollbar.contains(place) || widgetAt(place) != null) {
       return .elsewhere;
     }
     if (place.dx >= layoutInfo.contentLeft) {

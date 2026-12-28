@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 
+import '../../../../base/common/event.dart';
 import '../../../../base/common/lifecycle.dart';
 import '../../../common/core/position.dart';
 import '../../../common/model.dart';
@@ -131,16 +132,72 @@ class ContentWidget({
       hasMoved();
     }
   }
+
+  /// The side on which it is shown, or null while it is not. It is known when the size
+  /// is: who paints something by it, such as an arrow, reads it while painting.
+  ContentWidgetSide? get side => _side;
+  ContentWidgetSide? _side;
+  ContentWidgetSide? _toldSide;
+
+  /// It is shown on another side, or not any more. This is told after the picture, but
+  /// not when it has been taken out of the editor.
+  Event<ContentWidgetSide?> get onDidChangeSide => _onDidChangeSide.event;
+  late final Emitter<ContentWidgetSide?> _onDidChangeSide = Emitter();
 }
 
 /// The widgets at places in the text of an editor.
 class ContentWidgets() extends EditorWidgets<ContentWidget> {
   final MutableDisposable<IDisposable> _listener = MutableDisposable();
 
+  /// Those that have a side.
+  Iterable<ContentWidget> _shown = const [];
+
   @override
   void dispose() {
     _listener.dispose();
+    setSides(const {});
     super.dispose();
+  }
+
+  @override
+  void remove(ContentWidget widget) {
+    if (contains(widget)) {
+      widget
+        .._side = null
+        .._toldSide = null;
+      // Another editor can show it from now on.
+      _shown = [
+        for (final it in _shown)
+          if (it != widget) it,
+      ];
+    }
+    super.remove(widget);
+  }
+
+  /// Has to be called by the view with those that it shows, before it paints them.
+  /// Returns whether [tellSides] has something to do.
+  bool setSides(Map<ContentWidget, ContentWidgetSide> sides) {
+    final before = _shown;
+    for (final widget in before) {
+      widget._side = null;
+    }
+    for (final MapEntry(key: widget, value: side) in sides.entries) {
+      widget._side = side;
+    }
+    _shown = sides.keys;
+    return before
+        .followedBy(_shown)
+        .any((widget) => widget._toldSide != widget._side);
+  }
+
+  /// Tells who listens of the sides that have changed since the last time.
+  void tellSides() {
+    for (final widget in all.toList()) {
+      if (widget._toldSide != widget._side) {
+        widget._toldSide = widget._side;
+        widget._onDidChangeSide.fire(widget._side);
+      }
+    }
   }
 
   @override
@@ -178,6 +235,25 @@ class ContentWidgets() extends EditorWidgets<ContentWidget> {
       }
     }
   }
+
+  /// Whether [widget] has no place that can be scrolled into view, as without a text.
+  bool isFolded(ContentWidget widget) => switch ((viewModel, widget._primary)) {
+    (final viewModel?, final primary?) =>
+      !viewModel.coordinatesConverter.modelPositionIsVisible(
+        ContentWidget._toPosition(primary),
+      ),
+    _ => true,
+  };
+
+  /// The first line of the view with the place of [widget], or null if it [isFolded].
+  int? findLineOf(ContentWidget widget) => isFolded(widget)
+      ? null
+      : viewModel!.coordinatesConverter
+            .convertModelPositionToViewPosition(
+              ContentWidget._toPosition(widget._primary!),
+              affinity: widget._affinity,
+            )
+            .lineNumber;
 
   /// Those whose place is in one of the lines of the view from [startLineNumber] to
   /// [endLineNumber]. [getLeftOf] says where a cursor would stand in one of these
