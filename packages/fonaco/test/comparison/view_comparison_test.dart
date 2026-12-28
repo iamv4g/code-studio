@@ -1253,12 +1253,14 @@ bool _isOnRuler(TestEditor editor, double x, double y) {
   final EditorLayoutInfo(
     :width,
     :height,
+    :contentWidth,
     :verticalScrollbarWidth,
     :horizontalScrollbarHeight,
   ) = view.layoutInfo;
   final ViewLayout(:currentScrollTop, :getWhitespaceAtVerticalOffset) =
       viewModel.viewLayout;
   return configuration.options.get(.overviewRulerLanes) > 0 &&
+      contentWidth >= 0 &&
       width - verticalScrollbarWidth <= x &&
       x < width &&
       y < height - horizontalScrollbarHeight &&
