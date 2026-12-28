@@ -9,9 +9,22 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/gestures.dart'
+    show kMiddleMouseButton, kPrimaryMouseButton;
+import 'package:flutter/widgets.dart'
+    show
+        Align,
+        Directionality,
+        FocusNode,
+        MediaQuery,
+        MediaQueryData,
+        SizedBox,
+        ValueKey,
+        Widget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
+import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
+import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
@@ -225,6 +238,11 @@ Future<_Json> _answer(
       ),
     _ => null,
   };
+  final steps = input['steps']! as List<Object?>;
+  final widgets = steps.any((it) => (it! as _Json).containsKey('widgets'))
+      ? _Widgets(tester, editor)
+      : null;
+  await widgets?.show();
   final layout = editor.layout;
   final places = [
     for (final place in input['places']! as List<Object?>) _position(place),
@@ -334,6 +352,9 @@ Future<_Json> _answer(
           ),
       ],
       'zones': _zonesOf(editor, zones),
+      'widgets': ?widgets?.read(
+        (expected[results.length]! as _Json)['widgets']! as _Json,
+      ),
       'mouse': ?mouse,
       if (other != null) 'other': _describe(other, texts.last),
     });
@@ -343,7 +364,7 @@ Future<_Json> _answer(
   final system = TestSystem(tester);
   final commands = TestCommands(editor);
   final clipboard = _Clipboard();
-  for (final step in input['steps']! as List<Object?>) {
+  for (final step in steps) {
     mouse = null;
     switch (step) {
       case {'scrollTop': final num top}:
@@ -426,6 +447,12 @@ Future<_Json> _answer(
           old.forEach(change.remove);
           zones.forEach(change.add);
         });
+      case {'widgets': final _Json added}:
+        widgets!.replace(added);
+      case {'place': final _Json moved}:
+        widgets!.move(moved);
+      case {'focus': final bool hasFocus} when widgets != null:
+        await widgets.focus(hasFocus);
       case {'focus': final bool hasFocus}:
         editor.viewModel.hasFocus = hasFocus;
       case {'keys': final List<Object?> keys}:
@@ -502,6 +529,7 @@ Future<_Json> _answer(
   }
   final font = editor.configuration.options.get(.fontInfo);
   await tester.pumpWidget(const SizedBox());
+  widgets?.dispose();
   other?.dispose();
   editor.dispose();
   return {
@@ -635,6 +663,199 @@ Future<void> _render(WidgetTester tester, TestEditor editor) async {
     await tester.pump(const Duration(milliseconds: 200));
     editor.view.render();
   }
+  if (tester.any(find.byType(EditorViewport))) {
+    // The widgets
+    await tester.pump();
+  }
+}
+
+/// The widgets of an editor, which stands in the corner of the window with them.
+class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
+  final FocusNode _textFocus = FocusNode();
+  List<ContentWidget> _content = const [];
+  List<OverlayWidget> _overlay = const [];
+
+  Future<void> show() async {
+    _tester.view
+      ..devicePixelRatio = 2
+      ..physicalSize = const Size(2000, 2000);
+    addTearDown(_tester.view.reset);
+    Widget build(Object? content) {
+      final (String name, _Json size) = content! as (String, _Json);
+      return SizedBox(
+        key: ValueKey(name),
+        width: (size['width']! as num).toDouble(),
+        height: (size['height']! as num).toDouble(),
+      );
+    }
+
+    final EditorLayoutInfo(:width, :height) = _editor.view.layoutInfo;
+    await _tester.pumpWidget(
+      MediaQuery(
+        data: MediaQueryData.fromView(_tester.view),
+        child: Directionality(
+          textDirection: .ltr,
+          child: EditorInput(
+            editor: TestCommandEditor(_editor),
+            viewModel: _editor.viewModel,
+            commands: TestCommands(_editor),
+            view: _editor.view,
+            keyBindings: kTestKeyBindings,
+            focusNode: _textFocus,
+            child: Align(
+              alignment: .topLeft,
+              child: SizedBox(
+                width: width.toDouble(),
+                height: height.toDouble(),
+                child: EditorViewport(
+                  view: _editor.view,
+                  configuration: _editor.configuration,
+                  contentWidgetBuilder: (_, widget) => build(widget.content),
+                  overlayWidgetBuilder: (_, widget) => build(widget.content),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> focus(bool hasFocus) async {
+    if (hasFocus) {
+      _textFocus.requestFocus();
+    } else {
+      _textFocus.unfocus();
+    }
+    await _tester.pump();
+    // A press on the text has set it by itself.
+    _editor.viewModel.hasFocus = hasFocus;
+  }
+
+  void dispose() => _textFocus.dispose();
+
+  static ContentWidgetPosition? _placeInText(_Json it) => it['at'] == null
+      ? null
+      : ContentWidgetPosition(
+          _position(it['at']),
+          secondaryPosition: it['other'] == null
+              ? null
+              : _position(it['other']),
+          preference: switch (it['preference']) {
+            [1] => .above,
+            [2] => .below,
+            [1, 2] => .aboveElseBelow,
+            [2, 1] => .belowElseAbove,
+            [1, 0] => .aboveElseExact,
+            [2, 0] => .belowElseExact,
+            _ => .exact,
+          },
+          affinity: switch (it['affinity']) {
+            final int index => PositionAffinity.values[index],
+            _ => null,
+          },
+        );
+
+  static OverlayWidgetPlace? _placeInEditor(Object? place) => switch (place) {
+    {'left': final num left, 'top': final num top} => .at(
+      left: left.toDouble(),
+      top: top.toDouble(),
+    ),
+    {'corner': final int corner} => .corner(
+      OverlayCorner.values[corner],
+      stackOrdinal: place['stackOrdinal'] as int?,
+    ),
+    _ => null,
+  };
+
+  void replace(_Json added) {
+    final EditorView(:contentWidgets, :overlayWidgets) = _editor.view;
+    _content.forEach(contentWidgets.remove);
+    _overlay.forEach(overlayWidgets.remove);
+    _content = [
+      for (final (i, it)
+          in (added['content']! as List<Object?>).cast<_Json>().indexed)
+        ContentWidget(
+          position: _placeInText(it),
+          focusesText: it['focusesText']! as bool,
+          content: ('content $i', it),
+        ),
+    ];
+    _overlay = [
+      for (final (i, it)
+          in (added['overlay']! as List<Object?>).cast<_Json>().indexed)
+        OverlayWidget(
+          place: _placeInEditor(it['place']),
+          minContentWidth: (it['minWidth'] as int? ?? 0).toDouble(),
+          content: ('overlay $i', it),
+        ),
+    ];
+    _content.forEach(contentWidgets.add);
+    _overlay.forEach(overlayWidgets.add);
+  }
+
+  void move(_Json moved) {
+    for (final it in (moved['content']! as List<Object?>).cast<_Json>()) {
+      _content[it['index']! as int].position = _placeInText(it);
+    }
+    for (final it in (moved['overlay']! as List<Object?>).cast<_Json>()) {
+      _overlay[it['index']! as int].place = _placeInEditor(it['place']);
+    }
+  }
+
+  /// Where those are that are shown. `Widgets.read` of page.ts does the same.
+  _Json read(_Json expected) {
+    List<num>? rectOf(Object? content) {
+      final (String name, _) = content! as (String, _Json);
+      final finder = find.byKey(ValueKey(name));
+      if (!_tester.any(finder)) {
+        return null;
+      }
+      final Rect(:left, :top, :width, :height) = _tester.getRect(finder);
+      return [left, top, width, height];
+    }
+
+    return {
+      'content': _like(expected['content'], [
+        for (final (i, widget) in _content.indexed)
+          if (rectOf(widget.content) case final place?)
+            [
+              i,
+              switch (widget.side) {
+                .exact => 0,
+                .above => 1,
+                .below => 2,
+                null => null,
+              },
+              if (_editor.view.layoutInfo.contentWidth > 0) ...place,
+            ],
+      ]),
+      'overlay': _like(expected['overlay'], [
+        for (final (i, widget) in _overlay.indexed)
+          if (rectOf(widget.content) case [final left, ...final others])
+            [
+              i,
+              if (widget.place case OverlayWidgetCorner(corner: .topCenter))
+                null
+              else
+                left,
+              ...others,
+            ],
+      ]),
+    };
+  }
+
+  /// [actual] with each number of [expected] that is as good as the same. A browser
+  /// has places in parts of 1/64 pixel.
+  static Object? _like(Object? expected, Object? actual) =>
+      switch ((expected, actual)) {
+        (final num wanted, final num got) =>
+          (wanted - got).abs() < 1 / 32 ? wanted : got,
+        (final List<Object?> wanted, final List<Object?> got)
+            when wanted.length == got.length =>
+          [for (final (i, it) in wanted.indexed) _like(it, got[i])],
+        _ => actual,
+      };
 }
 
 /// Lets the mouse do a step, and tells what is selected and shown then.
@@ -671,6 +892,23 @@ Future<Object> _useMouse(
   } else {
     editor.now += after;
     switch (step['kind']) {
+      case 'down'
+          when editor.view.widgetAt(Offset(number('x'), number('y'))) != null:
+        // They get it before the text.
+        if (_isCompared(editor, number('x'), number('y')) &&
+            !(operatingSystem == .macintosh &&
+                step['button'] == 0 &&
+                isHeld('ctrlKey'))) {
+          final gesture = await tester.startGesture(
+            Offset(number('x'), number('y')),
+            kind: .mouse,
+            buttons: step['button'] == 1
+                ? kMiddleMouseButton
+                : kPrimaryMouseButton,
+          );
+          await gesture.up();
+          await gesture.removePointer();
+        }
       case 'down':
         if (_isCompared(editor, number('x'), number('y')) &&
             mouse.onMouseDown(read())) {
@@ -684,7 +922,9 @@ Future<Object> _useMouse(
         mouse.stop();
       case final String kind
           when _isCompared(editor, number('x'), number('y')) &&
-              number('x') >= editor.view.layoutInfo.contentLeft:
+              number('x') >= editor.view.layoutInfo.contentLeft &&
+              // A tap on one does another thing in VS Code, see port/notes/view.md.
+              editor.view.widgetAt(Offset(number('x'), number('y'))) == null:
         switch (kind) {
           case 'tap':
             if (mouse.onTap(read(), count: 1)) {
@@ -774,6 +1014,26 @@ Object? _targetLike(
   final target = _targetAt(editor, x.toDouble(), y.toDouble());
   final wanted = jsonEncode(expected);
   if (jsonEncode(target) == wanted) {
+    return target;
+  }
+  // Chrome counts whole pixels at the edge of a widget.
+  bool isWidget(Object? target) =>
+      target is List<Object?> &&
+      const ['contentWidget', 'overlayWidget'].contains(target[0]);
+  if (isWidget(expected) || isWidget(target)) {
+    for (final beside in const [
+      Offset(-0.5, 0), Offset(0.5, 0), Offset(0, -0.5), Offset(0, 0.5), //
+      Offset(-0.5, -0.5),
+      Offset(0.5, -0.5),
+      Offset(-0.5, 0.5),
+      Offset(0.5, 0.5),
+    ]) {
+      final other = _targetAt(editor, x + beside.dx, y + beside.dy);
+      if (isWidget(other) != isWidget(target) && jsonEncode(other) == wanted) {
+        besides.count++;
+        return other;
+      }
+    }
     return target;
   }
   final reach = _widthBefore(editor, x) * _inexactness;
@@ -938,10 +1198,9 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       TextTarget() => 'text',
       EmptyTarget() => 'empty',
       ViewZoneTarget(:final isInMargin) => isInMargin ? 'zoneMargin' : 'zone',
-      ScrollbarTarget() ||
-      OutsideTarget() ||
-      ContentWidgetTarget() ||
-      OverlayWidgetTarget() => '$target',
+      ContentWidgetTarget() => 'contentWidget',
+      OverlayWidgetTarget() => 'overlayWidget',
+      ScrollbarTarget() || OutsideTarget() => '$target',
     },
     target.mouseColumn,
     if (position == null) null else [position.lineNumber, position.column],
@@ -962,6 +1221,10 @@ Object? _targetAt(TestEditor editor, double x, double y) {
         _numbersOf(editor, zone.positionAfter),
       ],
       MarginTarget(:final lane?) => lane.index + 1,
+      ContentWidgetTarget(:final widget) =>
+        (widget.content! as (String, _Json)).$1,
+      OverlayWidgetTarget(:final widget) =>
+        (widget.content! as (String, _Json)).$1,
       _ => null,
     },
     editor.view

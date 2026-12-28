@@ -3,7 +3,7 @@
 import { InMemoryClipboardMetadataManager } from '../../upstream/src/vs/editor/browser/controller/editContext/clipboardUtils.js';
 import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
-import { IMouseTarget, IMouseTargetOutsideEditor, MouseTargetType } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
+import { ContentWidgetPositionPreference, IContentWidget, IMouseTarget, IMouseTargetOutsideEditor, IOverlayWidget, MouseTargetType, OverlayWidgetPositionPreference } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { TopBottomDragScrollingOperation } from '../../upstream/src/vs/editor/browser/controller/dragScrolling.js';
 import { HorizontalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/horizontalScrollbar.js';
 import { VerticalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/verticalScrollbar.js';
@@ -81,6 +81,157 @@ interface Step {
 	decorate?: ({ range: [startLine: number, startColumn: number, endLine: number, endColumn: number]; glyphMarginLane?: number } & Omit<IModelDecorationOptions, 'description'>)[];
 	/** All zones between the lines from now on. */
 	zones?: { line: number; column?: number; lines?: number; pixels?: number; minWidth?: number; sendsClicks: boolean }[];
+	/** All widgets from now on. */
+	widgets?: { content: ContentWidgetInput[]; overlay: OverlayWidgetInput[] };
+	/** Other places for some of the widgets. */
+	place?: { content: ({ index: number } & ContentWidgetPlace)[]; overlay: { index: number; place: OverlayPlace }[] };
+}
+
+interface ContentWidgetPlace {
+	/** Without a place it is not shown. */
+	at: [line: number, column: number] | null;
+	other?: [line: number, column: number];
+	preference: ContentWidgetPositionPreference[];
+	affinity?: PositionAffinity;
+}
+interface ContentWidgetInput extends ContentWidgetPlace {
+	width: number;
+	height: number;
+	focusesText: boolean;
+}
+type OverlayPlace = { left: number; top: number } | { corner: OverlayWidgetPositionPreference; stackOrdinal?: number } | null;
+interface OverlayWidgetInput {
+	place: OverlayPlace;
+	width: number;
+	height: number;
+	minWidth?: number;
+}
+
+/** The widgets of an editor, each with its element and what VS Code tells of it. */
+class Widgets {
+	private content: { widget: IContentWidget; place: ContentWidgetPlace; side: ContentWidgetPositionPreference | null }[] = [];
+	private overlay: { widget: IOverlayWidget; place: OverlayPlace }[] = [];
+	private contentWidth = 0;
+
+	constructor(private readonly editor: IStandaloneCodeEditor) {
+		// Past an edge a drag scrolls. When the mouse comes back over a widget, VS Code goes on
+		// with that until it is on the text; the port stops, see port/notes/view.md.
+		const drag = (editor as any)._modelData.view._pointerHandler.handler._mouseDownOperation;
+		const findPosition = drag._findMousePosition;
+		drag._findMousePosition = function (...args: unknown[]) {
+			const position = findPosition.apply(this, args);
+			if (!position) {
+				this._topBottomDragScrolling.stop();
+				this._leftRightDragScrolling.stop();
+			}
+			return position;
+		};
+	}
+
+	/** Those of VS Code say in their CSS that they lie above the cursors, which else lie above them. */
+	private static createElement({ width, height }: { width: number; height: number }, zIndex: number): HTMLElement {
+		const element = document.createElement('div');
+		element.style.zIndex = `${zIndex}`;
+		element.style.width = `${width}px`;
+		element.style.height = `${height}px`;
+		return element;
+	}
+
+	show({ content, overlay }: NonNullable<Step['widgets']>): void {
+		this.content.forEach(({ widget }) => this.editor.removeContentWidget(widget));
+		this.overlay.forEach(({ widget }) => this.editor.removeOverlayWidget(widget));
+		this.content = content.map((place, i) => {
+			const element = Widgets.createElement(place, 1);
+			const entry: Widgets['content'][number] = {
+				place,
+				side: null,
+				widget: {
+					getId: () => `content ${i}`,
+					getDomNode: () => element,
+					getPosition: () => {
+						const { at, other, preference, affinity } = entry.place;
+						const toPosition = ([lineNumber, column]: [number, number]) => ({ lineNumber, column });
+						return at && { position: toPosition(at), secondaryPosition: other && toPosition(other), preference, positionAffinity: affinity };
+					},
+					suppressMouseDown: place.focusesText,
+					afterRender: side => entry.side = side,
+				},
+			};
+			this.editor.addContentWidget(entry.widget);
+			return entry;
+		});
+		this.overlay = overlay.map((input, i) => {
+			const element = Widgets.createElement(input, 2);
+			const entry: Widgets['overlay'][number] = {
+				place: input.place,
+				widget: {
+					getId: () => `overlay ${i}`,
+					getDomNode: () => element,
+					getPosition: () => {
+						const { place } = entry;
+						return place && ('corner' in place ? { preference: place.corner, stackOrdinal: place.stackOrdinal } : { preference: place });
+					},
+					getMinContentWidthInPx: () => input.minWidth ?? 0,
+				},
+			};
+			this.editor.addOverlayWidget(entry.widget);
+			Widgets.hideWithoutPlace(entry);
+			return entry;
+		});
+	}
+
+	/** VS Code leaves it to the owner to hide an overlay widget or to place it itself then. */
+	private static hideWithoutPlace({ widget, place }: Widgets['overlay'][number]): void {
+		widget.getDomNode().style.display = place ? '' : 'none';
+	}
+
+	place({ content, overlay }: NonNullable<Step['place']>): void {
+		for (const { index, ...place } of content) {
+			this.content[index].place = place;
+			this.editor.layoutContentWidget(this.content[index].widget);
+		}
+		for (const { index, place } of overlay) {
+			const entry = this.overlay[index];
+			entry.place = place;
+			// VS Code leaves the place at the side that it had before, which then counts too,
+			// see port/notes/view.md.
+			const { domNode } = (this.editor as any)._modelData.view._overlayWidgets._widgets[entry.widget.getId()];
+			domNode.setLeft('');
+			domNode.setRight('');
+			this.editor.layoutOverlayWidget(entry.widget);
+			Widgets.hideWithoutPlace(entry);
+		}
+	}
+
+	/** The owner has to ask for the place again when the size can have changed. */
+	followWidth(): void {
+		const { contentWidth } = this.editor.getLayoutInfo();
+		if (contentWidth !== this.contentWidth) {
+			this.contentWidth = contentWidth;
+			this.content.forEach(({ widget }) => this.editor.layoutContentWidget(widget));
+		}
+	}
+
+	/** Where those are that are shown. `_widgetsOf` of view_comparison_test.dart does the same. */
+	read(box: DOMRect): unknown {
+		const rect = (element: HTMLElement) => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			return [left - box.left, top - box.top, width, height];
+		};
+		// Without any room for the text nobody sees one, and the page keeps its last width.
+		const hasRoom = this.editor.getLayoutInfo().contentWidth > 0;
+		return {
+			content: this.content.flatMap(({ widget, side }, i) => {
+				const element = widget.getDomNode();
+				return element.hasAttribute('monaco-visible-content-widget') ? [[i, side, ...hasRoom ? rect(element) : []]] : [];
+			}),
+			// One in the middle has another place at the side, see port/notes/view.md.
+			overlay: this.overlay.flatMap(({ widget, place }, i) => {
+				const [left, ...others] = rect(widget.getDomNode());
+				return !place ? [] : [[i, 'corner' in place && place.corner === OverlayWidgetPositionPreference.TOP_CENTER ? null : left, ...others]];
+			}),
+		};
+	}
 }
 
 /** How the decorations of a class look. */
@@ -326,7 +477,7 @@ HTMLElement.prototype.focus = function () {
 // that a click on its six pixels does nothing. In the port it hits the line, see
 // port/notes/view.md.
 const style = document.createElement('style');
-style.textContent = '.monaco-editor .scroll-decoration { pointer-events: none; }';
+style.textContent = '.monaco-editor .scroll-decoration, .asks-for-text [widgetId] { pointer-events: none; }';
 document.head.appendChild(style);
 
 // On the button behind a line that is too long VS Code finds the place in front of
@@ -436,14 +587,26 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 // after that. They count here only if they were seen before.
 const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 'visible';
 let seenBeforePress: Set<HTMLElement> | undefined;
+//
+// VS Code looks for the text in the middle of the line at the mouse, where a widget can be
+// that the mouse is not on, or none although it is on one. The port asks at the mouse
+// itself, see port/notes/view.md.
 const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
-MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, ...rest) {
+MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, relativePos, target) {
 	const cursors = data.lastViewCursorsRenderData.flatMap(cursor => {
 		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
 		const isThere = (seenBeforePress?.has(cursor.domNode) ?? isSeen(cursor.domNode)) && top <= pos.y && pos.y < bottom;
 		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
 	});
-	return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, ...rest);
+	const { clientX, clientY } = pos.toClientCoordinates(window);
+	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
+	const widget = (target ?? document.elementFromPoint(Math.floor(clientX), Math.floor(clientY)))?.closest<HTMLElement>('[widgetId]');
+	document.body.classList.toggle('asks-for-text', !widget);
+	try {
+		return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, relativePos, widget ?? target);
+	} finally {
+		document.body.classList.remove('asks-for-text');
+	}
 };
 
 // VS Code gives a scrollbar whose size was changed that size only when it scrolls, and
@@ -548,6 +711,10 @@ function useFinger(editor: IStandaloneCodeEditor, box: DOMRect, { kind, x, y, by
 	}
 	let place = { clientX: box.left + x, clientY: box.top + y };
 	const target = document.elementFromPoint(place.clientX, place.clientY)!;
+	if (target.closest('[widgetId]')) {
+		// VS Code gives the text the focus after a tap, see port/notes/view.md.
+		return null;
+	}
 	const send = (type: string, after: number) => {
 		stoppedTime! += after;
 		const touch = new Touch({ identifier: 1, target, ...place, pageX: place.clientX, pageY: place.clientY });
@@ -894,6 +1061,7 @@ const targetNames = new Map([
 	[MouseTargetType.UNKNOWN, 'unknown'], [MouseTargetType.GUTTER_GLYPH_MARGIN, 'glyphMargin'], [MouseTargetType.GUTTER_LINE_NUMBERS, 'lineNumbers'],
 	[MouseTargetType.GUTTER_LINE_DECORATIONS, 'lineDecorations'], [MouseTargetType.CONTENT_TEXT, 'text'], [MouseTargetType.CONTENT_EMPTY, 'empty'],
 	[MouseTargetType.CONTENT_VIEW_ZONE, 'zone'], [MouseTargetType.GUTTER_VIEW_ZONE, 'zoneMargin'],
+	[MouseTargetType.CONTENT_WIDGET, 'contentWidget'], [MouseTargetType.OVERLAY_WIDGET, 'overlayWidget'],
 ]);
 
 /**
@@ -987,7 +1155,8 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 		const injected = type === MouseTargetType.CONTENT_TEXT ? target.detail.injectedText?.options.content ?? null
 			: type === MouseTargetType.CONTENT_VIEW_ZONE || type === MouseTargetType.GUTTER_VIEW_ZONE ? [zoneIds.indexOf(target.detail.viewZoneId), toNumbers(target.detail.positionBefore), toNumbers(target.detail.positionAfter)]
 				: type === MouseTargetType.GUTTER_GLYPH_MARGIN ? target.detail.glyphMarginLane ?? null
-					: null;
+					: type === MouseTargetType.CONTENT_WIDGET || type === MouseTargetType.OVERLAY_WIDGET ? target.detail
+						: null;
 		return [targetNames.get(type) ?? type, mouseColumn, position && [position.lineNumber, position.column], range && [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn], injected, pointer];
 	});
 	listener.dispose();
@@ -1073,9 +1242,11 @@ async function answer(input: Input): Promise<unknown> {
 	const results: unknown[] = [];
 	let decorations: string[] = [];
 	let zones: { id: string; domNode: HTMLElement; marginDomNode: HTMLElement }[] = [];
+	const widgets = input.steps.some(it => it.widgets) ? new Widgets(editor) : undefined;
 	let mouse: unknown[] | undefined;
 	const read = async () => {
 		await nextFrame();
+		widgets?.followWidth();
 		// Everything again: a change of the scroll position while VS Code renders is
 		// forgotten when it has rendered, and a line that came into view is missing
 		// until the next scroll.
@@ -1133,6 +1304,7 @@ async function answer(input: Input): Promise<unknown> {
 				const [text, margin] = [domNode, marginDomNode].map(it => it.getBoundingClientRect());
 				return text.height === 0 ? [] : [[i, ...[text, margin].flatMap(it => [it.left - box.left, it.top - box.top, it.width, it.height])]];
 			}),
+			widgets: widgets?.read(box),
 			mouse,
 			other: other && { selections: selectionsOf(other), scrollTop: other.getScrollTop(), scrollHeight: other.getScrollHeight(), lines: linesOf(otherElement!) },
 		});
@@ -1202,6 +1374,12 @@ async function answer(input: Input): Promise<unknown> {
 					return { id, domNode, marginDomNode };
 				});
 			});
+		}
+		if (step.widgets) {
+			widgets!.show(step.widgets);
+		}
+		if (step.place) {
+			widgets!.place(step.place);
 		}
 		if (step.focus) {
 			editor.focus();
