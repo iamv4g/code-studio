@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
@@ -475,6 +476,83 @@ void main() {
         expect(scrollbar().contains(Offset(right - 0.5, 100)), isTrue);
         expect(scrollbar().contains(Offset(right + 0.5, 100)), isFalse);
       }
+    });
+
+    test('is cut off where the text begins', () async {
+      create(
+        text: '${_lines()}\n${'x' * 1000}',
+        scrollbar: const EditorScrollbarOptions(
+          vertical: .visible,
+          horizontal: .visible,
+          verticalScrollbarSize: 390,
+          horizontalScrollbarSize: 1000,
+          verticalSliderSize: 390,
+          horizontalSliderSize: 1000,
+        ),
+      );
+      editor
+        ..configuration.updateOptions(
+          EditorOptions(minimap: const EditorMinimapOptions(enabled: false)),
+        )
+        ..nextFrame(100)
+        ..nextFrame();
+      Future<Rect?> paint() async =>
+          (await editor.drawPart(scrollbar()))
+              .inkIn(const Rect.fromLTWH(0, 0, 400, 240));
+
+      final EditorLayoutInfo(:contentLeft, :contentWidth) =
+          editor.view.layoutInfo;
+      expect(contentWidth, lessThan(390));
+      expect((await paint())!.left, contentLeft);
+      expect((await paint())!.top, 0);
+      expect(scrollbar().contains(Offset(contentLeft - 0.5, 1)), isFalse);
+      expect(scrollbar().contains(Offset(contentLeft + 0.5, 1)), isTrue);
+
+      editor.configuration.updateOptions(
+        EditorOptions(lineNumbersMinChars: 60),
+      );
+      expect(editor.view.layoutInfo.contentWidth, isNegative);
+      expect(await paint(), isNull);
+      for (final x in [1.0, 390.0, 399.5]) {
+        expect(scrollbar().contains(Offset(x, 1)), isFalse);
+      }
+    });
+
+    test('has a thin slider in its middle, also where it is cut off', () async {
+      create(
+        scrollbar: const EditorScrollbarOptions(
+          vertical: .visible,
+          verticalScrollbarSize: 60,
+          verticalSliderSize: 10,
+        ),
+      );
+      var cuts = 0;
+      for (var chars = 5; ; chars++) {
+        editor
+          ..configuration.updateOptions(
+            EditorOptions(
+              lineNumbersMinChars: chars,
+              overviewRulerLanes: 0,
+              minimap: const EditorMinimapOptions(enabled: false),
+            ),
+          )
+          ..nextFrame(100)
+          ..nextFrame();
+        final EditorLayoutInfo(:contentLeft, :contentWidth) =
+            editor.view.layoutInfo;
+        final picture = await editor.drawPart(scrollbar());
+        // The bar goes from 340 on.
+        expect(
+          [
+            for (var x = 300; x < 400; x++)
+              if (picture.colorAt(x, 5).a > 0) x,
+          ],
+          [for (var x = math.max(365, contentLeft); x < 375; x++) x],
+        );
+        if (contentLeft > 365 && contentLeft < 375) cuts++;
+        if (contentWidth <= 0) break;
+      }
+      expect(cuts, greaterThan(0));
     });
 
     test('has the sizes of the options', () async {

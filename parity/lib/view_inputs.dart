@@ -230,6 +230,26 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
+  // The text is narrower than its scrollbar, on which the mouse is not in the margin.
+  {
+    'text': 'abc',
+    'width': 110,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'minimap': {'enabled': false},
+      'scrollbar': {'verticalScrollbarSize': 40},
+    },
+    'steps': <Object?>[],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 66; x < 110; x += 4) [x, 50],
+    ],
+  },
   // The margin gets more lanes and leaves less than no room for the text, in the last
   // two up to the edge of the editor with the widths that Linux and macOS have.
   for (final width in [202, 218, 226])
