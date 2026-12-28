@@ -51,11 +51,6 @@ class const TextInputChange({
   /// Whether only the selection has changed.
   bool get isMove => start == end && text.isEmpty;
 
-  /// Whether it is right before or behind the cursor of [state], as what an input
-  /// method does, or takes the place of the selection.
-  bool _isAtCursor(TextInputState state) =>
-      start == state.selectionStart || end == state.selectionEnd;
-
   /// Whether the cursor stands at [offset] afterwards, and nothing is selected.
   bool _endsAt(int offset) =>
       selectionStart == offset && selectionEnd == offset;
@@ -91,7 +86,7 @@ class _SentState(
   /// Follows its first line in the model. Null if the system has changed a state that
   /// the editor did not have any more: what it typed is elsewhere then.
   required final String? line,
-  required final int startColumn,
+  required final int? startColumn,
 }) {
   /// When it got another one, or null for the last one.
   int? replaceTime;
@@ -166,12 +161,8 @@ class EditContext(
   _Piece? _piece;
 
   /// What the system may have, the newest at the end: its changes to a state before
-  /// the last one can still be on their way. A change to the last one tells that it
-  /// has none before that any more.
+  /// the last one can still be on their way.
   final List<_SentState> _states = [];
-
-  /// Whether the last change was surely one to the last state.
-  bool _isSure = true;
 
   /// Whether an input method composes a text.
   bool get isComposing => _isComposing;
@@ -240,7 +231,8 @@ class EditContext(
     final isPresent = piece != null && change.oldText == piece.state.text;
     final TextInputChange corrected;
     ({TextInputState state, TextInputChange change})? typed;
-    if ((piece?._hasComposition ?? false) &&
+    if (piece != null &&
+        piece._hasComposition &&
         (isPresent || change.composing != null)) {
       // What is composed takes the place of what was composed before, and not that
       // of the selection.
@@ -302,8 +294,6 @@ class EditContext(
         selectionStart: meant.selectionStart,
         selectionEnd: meant.selectionEnd,
       );
-      final newest = _states.lastOrNull?.state;
-      _forgetBefore(meant);
       _remember(state, _startOf(piece));
       final after = _piece = _Piece(
         state,
@@ -333,7 +323,7 @@ class EditContext(
       if (composing != null) {
         _markComposition(after, composing);
       }
-      if (late != null && state != newest) {
+      if (late != null) {
         // The system still has to hear of the newest state, and has that then.
         _piece = null;
       }
@@ -709,9 +699,10 @@ class EditContext(
     if (oldText != change.oldText ||
         !change.isMove &&
             (end != selectionEnd ||
-                start != selectionStart &&
-                    (start < selectionStart ||
-                        start != end && change.text.isNotEmpty))) {
+                start < selectionStart ||
+                start > selectionStart &&
+                    start != end &&
+                    change.text.isNotEmpty)) {
       return null;
     }
     final text = change.isMove
@@ -740,33 +731,16 @@ class EditContext(
           ).firstWhereOrNull((sent) => change.end == sent.state.selectionEnd);
   }
 
-  /// Forgets what the system had before [change], unless it can be for a state
-  /// before the last one too. Then the last ones can still be on their way, for what
-  /// follows as well.
-  void _forgetBefore(TextInputChange change) {
-    final now = _now();
-    _forget((sent) => now - (sent.replaceTime ?? now) > _kLongestWay);
-    bool isPossible(_SentState sent) =>
-        sent.state.text == change.oldText && change._isAtCursor(sent.state);
-    _isSure =
-        _states.length <= 1 ||
-        _isSure &&
-            isPossible(_states.last) &&
-            _states.where(isPossible).length == 1;
-    if (_isSure) {
-      _forget((_) => true);
-    }
-  }
-
   void _forget(bool Function(_SentState sent) test) {
     final forgotten = _states.where(test).toList();
     _states.removeWhere(test);
-    final model = _viewModel.model;
     for (final _SentState(:line) in forgotten) {
-      if (line != null &&
-          !model.isDisposed &&
-          !_states.any((sent) => sent.line == line)) {
-        model.setTrackedRange(line, null, .neverGrowsWhenTypingAtEdges);
+      if (!_states.any((sent) => sent.line == line)) {
+        _viewModel.model.setTrackedRange(
+          line,
+          null,
+          .neverGrowsWhenTypingAtEdges,
+        );
       }
     }
   }
@@ -790,7 +764,9 @@ class EditContext(
     if (isInPlace && last.state == state) {
       return;
     }
-    last?.replaceTime = _now();
+    final now = _now();
+    last?.replaceTime = now;
+    _forget((sent) => now - sent.replaceTime! > _kLongestWay);
     if (_states.length == _kMostStates) {
       final first = _states.first;
       _forget((sent) => sent == first);
@@ -817,13 +793,13 @@ class EditContext(
                 null,
                 Range(
                   start.lineNumber,
-                  1,
+                  start.column,
                   start.lineNumber,
                   model.getLineMaxColumn(start.lineNumber),
                 ),
                 .neverGrowsWhenTypingAtEdges,
               ),
-        startColumn: start?.column ?? 0,
+        startColumn: start?.column,
       ),
     );
   }

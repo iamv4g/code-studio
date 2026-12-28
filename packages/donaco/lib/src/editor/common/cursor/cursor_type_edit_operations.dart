@@ -1093,9 +1093,7 @@ class const ReplacedText({
     final Position(:lineNumber, :column) = position;
     final startColumn = column - before.length;
     final endColumn = column + after.length;
-    if (startColumn < 1 || endColumn > model.getLineMaxColumn(lineNumber)) {
-      return null;
-    }
+    // Beyond the ends of the line there is no more text.
     final range = Range(lineNumber, startColumn, lineNumber, endColumn);
     return model.getValueInRange(range) == '$before$after' ? range : null;
   }

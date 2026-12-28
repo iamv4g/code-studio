@@ -1040,11 +1040,11 @@ void main() {
         ),
         (
           'and does not move the cursor there',
-          'xb|\nyk|',
+          'xb|\nyk|zz',
           'cd',
           const ReplacedText(before: 'b', otherwise: '-'),
           -1,
-          'xc|d\nyk-|',
+          'xc|d\nyk-|zz',
         ),
         (
           'without the half of a character',
@@ -1053,6 +1053,14 @@ void main() {
           const ReplacedText(before: '😀'),
           0,
           '😁|\n😃|',
+        ),
+        (
+          'and another character of which a half is the same',
+          'x😀|\ny😀|\ny😃|',
+          'x😁',
+          const ReplacedText(before: 'x😀'),
+          0,
+          'x😁|\ny😁|\ny😃|',
         ),
         (
           'behind a character of two halves',
