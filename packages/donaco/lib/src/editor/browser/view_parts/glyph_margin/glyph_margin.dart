@@ -41,8 +41,11 @@ class GlyphMarginWidget({
 
   /// Only [lineNumber] without an [endLineNumber], also after that line has been split.
   void moveTo(int lineNumber, {int? endLineNumber}) {
-    if (lineNumber != this.lineNumber || endLineNumber != _end?.lineNumber) {
-      _start.moveTo(lineNumber, 1);
+    final isElsewhere =
+        lineNumber != this.lineNumber || endLineNumber != _end?.lineNumber;
+    // Its line can have been put behind this one, and it is parted from that now.
+    _start.moveTo(lineNumber, 1);
+    if (isElsewhere) {
       _end = endLineNumber == null ? null : TextAnchor(endLineNumber, null);
       hasMoved();
     }
@@ -117,28 +120,25 @@ class GlyphMarginWidgets() extends WidgetsInText<GlyphMarginWidget> {
         return null;
       }
       final position = Position(lineNumber, 1);
-      // For one that is folded away it is the line above, if there is one.
-      final near = converter
+      final isFirst =
+          lineNumber == widget.lineNumber &&
+          converter.modelPositionIsVisible(position);
+      final inView = converter
           .convertModelPositionToViewPosition(
             position,
             // An injected text at the start can fill whole rows. Several lines begin
             // behind it, as a sign on them does, and a single one with it, as upstream.
-            affinity:
-                lineNumber == widget.lineNumber &&
-                    lineNumber < widget.endLineNumber
+            affinity: isFirst && lineNumber < widget.endLineNumber
                 ? .right
                 : .left,
+            belowHiddenRanges: true,
           )
           .lineNumber;
-      if (converter.modelPositionIsVisible(position)) {
-        return (line: lineNumber, inView: near);
-      }
-      final inView = toModel(near) > lineNumber ? near : near + 1;
-      if (inView > viewModel.lineCount) {
-        return null;
-      }
       final line = toModel(inView);
-      return line > widget.endLineNumber ? null : (line: line, inView: inView);
+      // Without one below it is the line above.
+      return line < lineNumber || line > widget.endLineNumber
+          ? null
+          : (line: line, inView: inView);
     }
 
     final first = findFrom(
