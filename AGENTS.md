@@ -4,7 +4,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 
 ## Start of a session
 
-1. Read [port/STATUS.md](port/STATUS.md): progress, half-finished units and what is next. It is generated from the ledger and CI rejects an old one.
+1. Read the table at the top of [port/STATUS.md](port/STATUS.md) and its section "Next": progress and what is next. Of "Open problems", the half-finished units, read only the lines of the files you work on, with `grep`. The file is generated from the ledger and CI rejects an old one.
 2. `git status`, then `gh pr list` and `gh issue list --label blocked` and `--label needs-owner`: work in flight and open questions.
 3. Finish what is in flight before starting something new. Continue with [port/loop.md](port/loop.md), or with [port/coordinator.md](port/coordinator.md) if the session is named `Coordinator`.
 
@@ -26,6 +26,14 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 - Translated files carry no copyright header. Microsoft's notice is in `NOTICE`, and every package that contains ported code has its own copy of `LICENSE` and `NOTICE`.
 - Do not start porting a module the owner has not agreed to.
 
+## Tokens
+
+Each call of a tool sends the whole context again. In December 2026 more than half of the cost was this reading, not the work. The owner agreed to these rules on 2026-12-28.
+
+- **Few calls.** Put commands that do not depend on each other into one call, and also a chain whose steps need no decision between them: edit, format, analyze and the tests of the change. Do not ask at intervals for what reports by itself.
+- **Short output.** Let a command print what the next step needs: the failures of a test run, `git diff --stat` before a diff, `grep -c` or `-l` before the lines, a part of a file instead of all of it. This never applies to what has to be read in full, such as the upstream code of a port and the diff of a review.
+- **Short sessions.** Compaction leaves about 110,000 tokens, a new session has about 50,000. So a session ends with its work, see "One session, one group" in [port/loop.md](port/loop.md).
+
 ## Commands
 
 | Task | Command |
@@ -39,6 +47,7 @@ code-studio ports the VS Code 1.151.0 editor to Dart. Read [ARCHITECTURE.md](ARC
 | Show how upstream uses an interface | `dart run tools/scan_interfaces.dart NAME` |
 | Update `port/STATUS.md` | `dart run tools/status.dart` |
 | Refresh the ledger's lists | `dart run tools/sync_ledger.dart` |
+| Show how full the sessions are | `dart run tools/sessions.dart` |
 
 ## Skills
 

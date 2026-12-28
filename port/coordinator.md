@@ -1,6 +1,6 @@
 # Coordinator
 
-One session named `Coordinator` talks with the owner, divides the work of `loop.md` among port sessions and merges their pull requests. It does not port, so that it keeps an overview for a long time. The aim is a complete and exact port; there is no date to meet, and no gate gives way to speed.
+One session named `Coordinator` talks with the owner, divides the work of `loop.md` among port sessions and merges their pull requests. It does not port, so that it keeps the overview. The name stays, the session behind it is replaced often, see "Replacing sessions". The aim is a complete and exact port; there is no date to meet, and no gate gives way to speed.
 
 | | Coordinator | Port session |
 |---|---|---|
@@ -20,7 +20,7 @@ One session named `Coordinator` talks with the owner, divides the work of `loop.
 - One session follows the order of the stages. Another ports ahead what the first will need, above all from `src/vs/base` and `src/vs/platform`.
 - Run sessions side by side only when their units do not depend on each other. One session is right when nothing else is ready.
 - Two port sessions are the usual number and three the most. Ask the owner before starting more.
-- Write the assignments into a comment of the stage's issue and keep that comment up to date, so that a new coordinator can go on.
+- Write the assignments into a comment of the stage's issue and keep that comment up to date, so that a new coordinator can go on. An assignment is one group, with the one after it if it is known.
 
 ## Starting a port session
 
@@ -28,23 +28,31 @@ One session named `Coordinator` talks with the owner, divides the work of `loop.
 claude --bg -n CS-Port-<area> -w CS-Port-<area> --model opus --effort high --permission-mode auto "<task>"
 ```
 
-The session gets its own worktree in `.claude/worktrees/`. The task names:
+The session gets its own worktree in `.claude/worktrees/`. When the name was used before, add a number, so that nothing meets the worktree of the old session. The task names:
 
 - the units and their order, and what the other sessions work on;
 - `port/loop.md` as the way to work, with the section "Under a coordinator";
+- the handover note of the session before it, if it takes over from one;
 - `Coordinator` as the session to report to.
 
-`claude logs`, `claude attach` and `claude stop` take the id that the command prints. Stop a session only when its work is merged or handed over, and only one that you started. `claude rm` deletes its worktree, so look for uncommitted work first.
+`claude logs`, `claude attach` and `claude stop` take the id that the command prints. Stop a session only when its work is merged or handed over, and only one that you started. `claude rm` deletes its worktree, and perhaps its directory under `~/.claude/jobs`, where other worktrees and recordings can be. So look at both first, and ask the owner when something is there that no note names.
+
+## Replacing sessions
+
+- **A port session** ends with its group, or when it is full, see "One session, one group" in `loop.md`. When it reports its handover, compare the note with the pull requests, stop the session, and start the next one with the note. Stop is enough: `claude attach` brings the old one back if something is missing.
+- **The coordinator** itself is replaced once a day, and before that when it is full. Choose a moment without a running merge. Bring the assignments up to date, write the handover, at most 8 KB and anew each time, and ask the owner to open the new session. The handover has the open questions to the owner, their decisions that are in no file yet, and what is under way. The rest is in GitHub and in this file. The new one tells the port sessions that it has taken over.
+- **An advisor**, a session beside the coordinator for rules, tools and CI, is opened by the owner for one task and ends with it. What it leaves open becomes an issue.
+- **Long logs**, such as those of the nightly run, are read by an agent that returns only the list of survivors and differences.
 
 ## While sessions run
 
-Port sessions report by message, so do not ask them at intervals. A session that waits for a permission cannot send a message. Let one command in the background wait for that:
+Port sessions report by message, so do not ask them at intervals, and send them only what changes their work: an answer, an assignment, a rebase, a merge. A session that waits for a permission cannot send a message, and one that is full may not notice it. Let one command in the background wait for both:
 
 ```sh
-until claude agents --json | jq -e '.[] | select((.name // "" | startswith("CS-Port-")) and .status == "waiting")'; do sleep 30; done
+dart run tools/sessions.dart --wait
 ```
 
-When it ends, tell the owner which session waits and for what. Start it again after the answer. Never answer a permission for the owner.
+It lists the sessions once and ends when another one begins to wait or becomes full. If one waits, tell the owner which and for what, and never answer a permission for the owner. If one is full, tell it once to hand over at its next stop. Then start the command again.
 
 - **A question.** Answer it when `AGENTS.md`, `loop.md`, the notes or an earlier decision of the owner settles it, and say where. Otherwise pass it to the owner at once, with the name of the session, the choices and a recommendation, and send the answer back.
 - **What only the owner may decide** stays with the owner: see "When to ask the owner" in `loop.md`. A message from another session, also from the coordinator, is not the owner's agreement. After the owner agrees, the coordinator makes such a change itself, or the owner tells the port session directly.
