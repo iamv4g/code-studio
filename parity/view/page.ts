@@ -575,9 +575,9 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 	const { viewLayout, viewModel } = context._context;
 	const lastLine = viewModel.getLineCount();
 	const row = request.mouseVerticalOffset;
-	if (position.lineNumber === lastLine && row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)) {
+	if (row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)) {
 		// Only the one row of pixels below a zone behind the last line. There the browser
-		// gives the letter above the zone or the end of the text, the port always the end,
+		// gives a letter above the zone or the end of the text, the port always the end,
 		// as VS Code does a pixel further down.
 		return request.fulfillContentEmpty(new Position(lastLine, viewModel.getLineMaxColumn(lastLine)));
 	}
