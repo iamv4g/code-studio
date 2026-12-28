@@ -231,7 +231,7 @@ void main() {
         ['+x', '+y'],
       ),
       (
-        'is replaced for each letter of UniKey (recorded)',
+        'is replaced for each letter of UniKey, as in issue #266',
         '+(a) -(a) +(Back) -(Back) +Ctrl -Ctrl! +u -u +Ctrl! -Ctrl! '
             '+(d) -(d) +(Back) -(Back) +Ctrl -Ctrl! +v -v +Ctrl! -Ctrl!',
         ['+u', '+v'],
