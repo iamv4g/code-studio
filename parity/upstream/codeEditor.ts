@@ -431,7 +431,7 @@ export function codeEditor(input: Input): unknown {
 						// The rule of the port: also when the text is as high as before, as what is above can have moved below.
 						(scroll as any)._initialContentHeight = NaN;
 					}
-					const result = run(args[1] as Step);
+					const results = (args.slice(1) as Step[]).map(step => run(step) ?? null);
 					// The rule of the port: only in the same text.
 					if (!hasEnded && editor.getModel() === model) {
 						if (args[0] === 'place') {
@@ -440,7 +440,7 @@ export function codeEditor(input: Input): unknown {
 							scroll.restoreRelativeVerticalPositionOfCursor(editor);
 						}
 					}
-					return result;
+					return results;
 				}
 				case 'move':
 					CoreNavigationCommands.CursorDown.runEditorCommand(null!, editor, args[0]);

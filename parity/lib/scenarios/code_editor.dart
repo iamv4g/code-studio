@@ -22,6 +22,8 @@ class CodeEditorScenario extends Scenario {
   Object? generate(Rng rng) {
     // Both editors show a long text, of which the view of the second one was drawn.
     final isDrawn = rng.below(6) == 0;
+    // The place of a long text is kept, in the middle of which the cursor is.
+    final isKept = !isDrawn && rng.below(8) == 0;
     return {
       'texts': [
         for (var i = 0; i < 3; i++)
@@ -29,7 +31,7 @@ class CodeEditorScenario extends Scenario {
             for (
               // With more than 99 the numbers of the lines get wider.
               var lines = switch (rng.below(12)) {
-                _ when isDrawn => 60 + rng.below(40),
+                _ when isDrawn || isKept => 60 + rng.below(40),
                 0 => 95 + rng.below(10),
                 < 5 => 1 + rng.below(20),
                 _ => 1 + rng.below(4),
@@ -79,6 +81,37 @@ class CodeEditorScenario extends Scenario {
                   const ['', 'e\nf\n'][rng.below(2)],
                   null,
                 ],
+        ] else if (isKept) ...[
+          ['text', 0],
+          if (rng.below(2) == 0) ['space', _spaces(rng, 60)],
+          [
+            'select',
+            [
+              [
+                for (var i = 0, n = 1 + rng.below(50); i < 2; i++) ...[n, 1],
+              ],
+            ],
+          ],
+          ['scroll', 100 + rng.below(700), 0],
+          _keep(rng, [
+            for (var i = 1 + rng.below(2); i > 0; i--)
+              switch (rng.below(6)) {
+                0 => ['scroll', 100 + rng.below(700), 0],
+                1 => ['fold', 2, 2 + rng.below(30)],
+                2 || 3 => ['space', _spaces(rng, 60)],
+                _ => [
+                  'edit',
+                  [
+                    for (var i = 0, n = 1 + rng.below(50); i < 2; i++) ...[
+                      n + i * rng.below(3),
+                      1,
+                    ],
+                  ],
+                  const ['', 'e\n', 'e\nf\n'][rng.below(3)],
+                  null,
+                ],
+              },
+          ]),
         ] else if (rng.below(8) != 0)
           ['text', 0],
         if (rng.below(3) == 0) ['other', 'text', rng.below(2)],
@@ -117,9 +150,15 @@ class CodeEditorScenario extends Scenario {
   }
 
   /// The lines after which there is space, and its height.
-  static List<List<int>> _spaces(Rng rng) => [
+  static List<List<int>> _spaces(Rng rng, [int lines = 12]) => [
     for (var i = rng.below(3); i > 0; i--)
-      [rng.below(12), 10 * (1 + rng.below(3))],
+      [rng.below(lines), 10 * (1 + rng.below(3))],
+  ];
+
+  static List<Object?> _keep(Rng rng, List<Object?> steps) => [
+    'keep',
+    const ['place', 'cursor'][rng.below(2)],
+    ...steps,
   ];
 
   static List<Object?> _maybeOther(Rng rng, List<Object?> step) => [
@@ -177,15 +216,13 @@ class CodeEditorScenario extends Scenario {
     // The view stays where it is when another editor edits only after that.
     30 || 31 || 32 || 33 => ['draw'],
     34 => ['space', _spaces(rng)],
-    35 || 36 || 37 => [
-      'keep',
-      const ['place', 'cursor'][rng.below(2)],
+    35 || 36 || 37 => _keep(rng, [
       switch (rng.below(4)) {
         0 => ['space', _spaces(rng)],
         1 => ['fold', 2, 2 + rng.below(3)],
         _ => _stepOfOne(rng),
       },
-    ],
+    ]),
     _ => [
       'move',
       {'select': rng.below(2) == 0},
@@ -538,15 +575,15 @@ class _Editor(final _Run _run, final int _number) {
             ],
           );
         });
-      case ['keep', final String what, final List<Object?> step]:
+      case ['keep', final String what, ...final steps]:
         final scroll = StableEditorScroll(_editor);
-        final result = run(step);
+        final results = [for (final step in steps) run(step! as List<Object?>)];
         if (what == 'place') {
           scroll.restore();
         } else {
           scroll.restoreCursor();
         }
-        return result;
+        return results;
       case ['move', final Map<String, Object?> arguments]:
         CoreNavigationCommands.cursorDown.executeJson(
           _editor,

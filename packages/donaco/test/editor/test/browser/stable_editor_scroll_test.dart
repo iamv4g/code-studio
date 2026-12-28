@@ -48,7 +48,9 @@ void main() {
     lineHeight = editor.getTopForPosition(const Position(2, 1));
     addTearDown(() {
       editor.dispose();
-      text.dispose();
+      if (!text.isDisposed) {
+        text.dispose();
+      }
       services.dispose();
       font.dispose();
       themes.dispose();
@@ -107,6 +109,98 @@ void main() {
     addSpace(90, 70);
     scroll.restore();
     expect(editor.scrollTop, 20 * lineHeight + 5);
+  });
+
+  test('space in the middle of the view moves only what is below it', () {
+    create();
+    scrollTo(20 * lineHeight + 5);
+    final first = placeOf(22);
+    final scroll = StableEditorScroll(editor);
+    addSpace(23, 70);
+    scroll.restore();
+    expect(placeOf(22), first);
+  });
+
+  test('a line of which the end is in view stays', () {
+    create();
+    editor.updateOptions(
+      EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 1),
+    );
+    // Within the line, which has seven rows.
+    final top = editor.getTopForPosition(const Position(20, 4));
+    scrollTo(top + 5);
+    final scroll = StableEditorScroll(editor);
+    addSpace(3, 70);
+    scroll.restore();
+    expect(editor.getTopForPosition(const Position(20, 4)) - top, 70);
+    expect(editor.scrollTop, top + 70 + 5);
+  });
+
+  test('a place within a line stays when the line is wrapped anew', () {
+    create();
+    void wrapAt(int column) => editor.updateOptions(
+      EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: column),
+    );
+    wrapAt(1);
+    const place = Position(20, 5);
+    scrollTo(editor.getTopForPosition(place));
+    final scroll = StableEditorScroll(editor);
+    wrapAt(2);
+    scroll.restore();
+    expect(editor.scrollTop, editor.getTopForPosition(place));
+  });
+
+  test('an editor that has ended is left alone', () {
+    create();
+    scrollTo(20 * lineHeight);
+    final scroll = StableEditorScroll(editor);
+    final text = editor.text;
+    editor.dispose();
+    text.dispose();
+    scroll
+      ..restore()
+      ..restoreCursor();
+  });
+
+  test('a smooth scroll that began meanwhile goes on', () {
+    create(smoothScrolling: true);
+    scrollTo(20 * lineHeight);
+    final scroll = StableEditorScroll(editor);
+    editor.scrollTo(top: 40.0 * lineHeight, scrollType: .smooth);
+    scroll
+      ..restore()
+      ..restoreCursor();
+    expect(editor.viewModel.viewLayout.hasPendingScrollAnimation, isTrue);
+  });
+
+  test('a smooth scroll that began meanwhile ends if the text has moved', () {
+    create(smoothScrolling: true);
+    scrollTo(20 * lineHeight);
+    final scroll = StableEditorScroll(editor);
+    editor.scrollTo(top: 40.0 * lineHeight, scrollType: .smooth);
+    addSpace(3, 70);
+    scroll.restore();
+    expect(editor.scrollTop, 20 * lineHeight + 70);
+    expect(editor.viewModel.viewLayout.hasPendingScrollAnimation, isFalse);
+  });
+
+  test('the end of the text does not follow a text that grows', () {
+    create();
+    // As far as it goes, which is kept until the next scroll.
+    scrollTo(1000 * lineHeight);
+    final end = editor.scrollTop;
+    StableEditorScroll(editor).restore();
+    addSpace(100, 70);
+    expect(editor.scrollTop, end);
+  });
+
+  test('the place is there at once, also with smooth scrolling', () {
+    create(smoothScrolling: true);
+    scrollTo(20 * lineHeight);
+    final scroll = StableEditorScroll(editor);
+    addSpace(3, 70);
+    scroll.restore();
+    expect(editor.scrollTop, 20 * lineHeight + 70);
   });
 
   test('the start of the text stays in view', () {
@@ -176,6 +270,24 @@ void main() {
       editor.setSelections(const [Selection(27, 1, 27, 1)], source: 'test');
       scroll.restoreCursor();
       expect(editor.scrollTop, 20 * lineHeight + 5);
+    });
+
+    test('moves with its line also after somebody has scrolled', () {
+      final scroll = StableEditorScroll(editor);
+      scrollTo(30 * lineHeight);
+      editor.setSelections(const [Selection(29, 1, 29, 1)], source: 'test');
+      scroll.restoreCursor();
+      expect(editor.scrollTop, 34 * lineHeight);
+    });
+
+    test('moves at once with smooth scrolling', () {
+      editor.updateOptions(EditorOptions(smoothScrolling: true));
+      final scroll = StableEditorScroll(editor);
+      editor.edit([
+        const SingleEditOperation(range: Range(2, 1, 2, 1), text: 'a\n'),
+      ], source: 'test');
+      scroll.restoreCursor();
+      expect(editor.scrollTop, 21 * lineHeight + 5);
     });
 
     // A line that breaks behind its first letter, and an empty one.

@@ -39,16 +39,16 @@ class StableEditorScroll(final CodeEditor _editor) {
   /// text as it was, such as one of view zones or of folded lines.
   void restore() {
     if (_first case (:final position, :final distance)? when _hasSameText) {
-      _editor.scrollTo(
-        top: (_editor.getTopForPosition(position) + distance).toDouble(),
-      );
+      _scrollTo(_editor.getTopForPosition(position) + distance);
     }
   }
 
   /// Scrolls as far as the line of the cursor has moved, after an edit that can
   /// have added lines above it.
   ///
-  /// If the text is as high as before, the cursor has only gone to another line.
+  /// It does nothing if the text is as high as before and nobody has scrolled: a
+  /// cursor that has only gone to another line cannot be told then from a line that
+  /// has moved, because as many lines were added above it as deleted below.
   void restoreCursor() {
     if (_cursor case final cursor?
         when _hasSameText &&
@@ -57,7 +57,16 @@ class StableEditorScroll(final CodeEditor _editor) {
       final moved =
           _editor.getTopForPosition(Position(_editor.position.lineNumber, 1)) -
           _editor.getTopForPosition(Position(cursor.lineNumber, 1));
-      _editor.scrollTo(top: (_editor.scrollTop + moved).toDouble());
+      _scrollTo(_editor.scrollTop + moved);
     }
+  }
+
+  void _scrollTo(int top) {
+    // Someone has begun a smooth scroll meanwhile, and nothing has moved yet.
+    if (top == _editor.scrollTop &&
+        _editor.viewModel.viewLayout.hasPendingScrollAnimation) {
+      return;
+    }
+    _editor.scrollTo(top: top.toDouble());
   }
 }
