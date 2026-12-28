@@ -261,7 +261,7 @@ class ViewZones(
       _placeAgain(_zones.keys);
       return;
     }
-    final changes = TextAnchorChanges(event.changes);
+    final changes = TextAnchorChanges(event.changes, _viewModel.model);
     _placeAgain([
       for (final zone in _zones.values)
         if (zone.afterLineNumber != 0 &&

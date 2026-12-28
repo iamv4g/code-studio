@@ -173,6 +173,7 @@ class _View(final TextModel _model, final Map<String, Object?> _input)
         rawContentChangedEvent.versionId,
       ),
       ModelInjectedTextChangedEvent(:final changes) => (changes, null),
+      ModelSelectionsRestoredEvent() => (const <ModelRawChange>[], null),
     };
     final computer = _lines.createLineBreaksComputer();
     for (final change in changes) {

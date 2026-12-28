@@ -155,20 +155,40 @@ void main() {
       expect(empty.clip?.isEmpty, isTrue);
     });
 
-    test('stays at the edge when the margin leaves no room', () async {
+    test('is cut off where the text begins', () async {
       create(options: EditorOptions(hideCursorInOverviewRuler: true));
       mark(1, 100);
       final Rect(:left, :right) = (await draw()).inkIn(_kAll)!;
-      editor.configuration.updateOptions(
-        EditorOptions(lineNumbersMinChars: 60),
-      );
-      expect(editor.view.layoutInfo.contentWidth, isNegative);
-      expect(
-        (await draw()).inkIn(_kAll),
-        isA<Rect>()
-            .having((it) => it.left, 'left', left)
-            .having((it) => it.right, 'right', right),
-      );
+      final ruler = editor.view.overviewRuler;
+      var hasRoom = false;
+      // The margin gets a little wider each time, until it leaves nothing.
+      for (var chars = 5; ; chars++) {
+        editor.configuration.updateOptions(
+          EditorOptions(
+            lineNumbersMinChars: chars,
+            minimap: const EditorMinimapOptions(enabled: false),
+          ),
+        );
+        final EditorLayoutInfo(:contentLeft, :contentWidth) =
+            editor.view.layoutInfo;
+        final ink = (await draw()).inkIn(_kAll);
+        if (contentWidth <= 0) {
+          expect(ink, isNull);
+          expect(ruler.contains(Offset(right / 2 - 0.5, 100)), isFalse);
+          break;
+        }
+        expect(ink!.right, right);
+        // Two pixels of the screen for each of the editor.
+        if (contentLeft * 2 > left) {
+          hasRoom = true;
+          expect(ink.left, contentLeft * 2);
+          expect(ruler.contains(Offset(contentLeft - 0.5, 100)), isFalse);
+          expect(ruler.contains(Offset(contentLeft + 0.5, 100)), isTrue);
+        } else {
+          expect(ink.left, left);
+        }
+      }
+      expect(hasRoom, isTrue);
     });
 
     test('begins at a whole pixel of the screen', () {

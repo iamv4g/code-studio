@@ -306,6 +306,118 @@ void main() {
     });
   });
 
+  group('a step whose changes cancel each other out', () {
+    /// What a view model hears of its undo and its redo.
+    List<String> run(
+      void Function(TextModel model) prepare, {
+      List<Selection>? selections = const [Selection(1, 1, 1, 2)],
+    }) {
+      final log = <String>[];
+      final model = create('a')
+        ..pushEditOperations(selections, [
+          replace(1, 1, 1, 2, 'b'),
+        ], (_) => selections)
+        ..pushEditOperations(selections, [
+          replace(1, 1, 1, 2, 'a'),
+        ], (_) => selections);
+      prepare(model);
+      model
+        ..registerViewModel(_LoggingViewModel(log.add))
+        ..undo()
+        ..redo();
+      return log;
+    }
+
+    test('tells where the cursors were, and nothing else', () {
+      expect(run((_) {}), [
+        'emits undo [[1,1 -> 1,2]]',
+        'emits redo [[1,1 -> 1,2]]',
+      ]);
+    });
+
+    test('tells nothing without cursors', () {
+      expect(run((_) {}, selections: null), isEmpty);
+      expect(run((_) {}, selections: const []), isEmpty);
+    });
+
+    test('tells only of the line endings if those have changed', () {
+      expect(run((model) => model.pushEol(.crlf)), [
+        for (final version in [5, 6]) ...[
+          'follows $version',
+          'tells',
+          'emits $version',
+        ],
+      ]);
+    });
+
+    test('tells of the text if that has changed', () {
+      const selections = [Selection(1, 1, 1, 2)];
+      final log = <String>[];
+      create('a')
+        ..pushEditOperations(selections, [
+          replace(1, 1, 1, 2, 'b'),
+        ], (_) => selections)
+        ..registerViewModel(_LoggingViewModel(log.add))
+        ..undo();
+      expect(log, ['follows 3', 'tells', 'emits 3']);
+    });
+
+    test('tells nothing if it had none', () {
+      const selections = [Selection(1, 1, 1, 2)];
+      final log = <String>[];
+      create('a')
+        ..pushEditOperations(selections, [], (_) => selections)
+        ..registerViewModel(_LoggingViewModel(log.add))
+        ..undo()
+        ..redo();
+      expect(log, isEmpty);
+    });
+
+    test('tells nothing while an edit is under way that it does not know', () {
+      expect(
+        run((model) {
+          var hasUndone = false;
+          final viewModel = _LoggingViewModel((call) {
+            if (call == 'tells' && !hasUndone) {
+              hasUndone = true;
+              model.undo();
+            }
+          });
+          final log = <String>[];
+          model
+            ..registerViewModel(viewModel)
+            ..registerViewModel(_LoggingViewModel(log.add))
+            ..pushEditOperations(
+              const [Selection(1, 1, 1, 2)],
+              [replace(1, 1, 1, 2, 'c')],
+              (_) => null,
+            )
+            ..unregisterViewModel(viewModel);
+          expect(log, ['follows 4', 'tells', 'emits 4']);
+          expect(model.getValue(), 'c');
+        }),
+        isNotNull,
+      );
+    });
+
+    test('tells nothing while the model is being disposed', () {
+      const selections = [Selection(1, 1, 1, 2)];
+      final log = <String>[];
+      final model = create('a');
+      model
+        ..pushEditOperations(selections, [
+          replace(1, 1, 1, 2, 'b'),
+        ], (_) => selections)
+        ..pushEditOperations(selections, [
+          replace(1, 1, 1, 2, 'a'),
+        ], (_) => selections)
+        ..registerViewModel(_LoggingViewModel(log.add))
+        ..onWillDispose.hear((_) => model.undo())
+        ..dispose();
+      expect(log, isEmpty);
+    });
+  });
+
   group('an edit in the middle of another one', () {
     void insert(TextModel model, String text) => model.applyEdits([
       SingleEditOperation(range: const Range(1, 1, 1, 1), text: text),
@@ -1490,7 +1602,11 @@ class _LoggingViewModel(final void Function(String) _told)
 
   @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
-      _told('emits ${_versionOf(event)}');
+      _told(switch (event) {
+        ModelSelectionsRestoredEvent(:final selections, :final isUndoing) =>
+          'emits ${isUndoing ? 'undo' : 'redo'} $selections',
+        _ => 'emits ${_versionOf(event)}',
+      });
 }
 
 /// Counts the lines of a model by its events, as the layout of a view does.

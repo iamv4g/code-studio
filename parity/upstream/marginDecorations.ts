@@ -86,7 +86,7 @@ class Editor {
 		// The number of its line is its owner's to correct, which the port does by itself.
 		model.onDidChangeContent(event => {
 			for (const anchor of event.isEolChange ? [] : this.widgets.flatMap(({ start, end }) => [start, end])) {
-				followText(anchor, event);
+				followText(anchor, event, model);
 				if (event.isFlush && anchor.isBehindLine) {
 					// The new line can have another end.
 					anchor.column = Number.MAX_SAFE_INTEGER;

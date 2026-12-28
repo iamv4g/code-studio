@@ -54,7 +54,8 @@ class TextAnchor(
   }
 
   /// Follows the text through [change], which is not above its line.
-  void _follow(ModelContentChange change) {
+  /// [linesAbove] come with the changes above it, which are in [text] already.
+  void _follow(ModelContentChange change, int linesAbove, ITextModel text) {
     final Range(startPosition: start, endPosition: end, :isEmpty) =
         change.range;
     final line = _lineNumber;
@@ -76,8 +77,11 @@ class TextAnchor(
       if (!_isForLine &&
           newEnd.column == 1 &&
           newEnd.lineNumber > 1 &&
-          end.lineNumber > start.lineNumber) {
-        // That line has only text that was behind the change.
+          end.lineNumber > start.lineNumber &&
+          (eolCount > 0 ||
+              text.getLineLength(newEnd.lineNumber + linesAbove) > 0)) {
+        // That line has only text that was behind the change. An empty line that is
+        // left where lines are deleted can be the own one: it is after an undo.
         newEnd = Position(newEnd.lineNumber - 1, _kUnknownEnd);
       }
       if (!place.isBefore(newEnd)) {
@@ -98,16 +102,86 @@ class TextAnchor(
 }
 
 /// The changes of one edit, as anchors follow them. They go from the end of the text
-/// to its start.
-class TextAnchorChanges(final List<ModelContentChange> _changes) {
-  /// How many lines come with each change and those after it in the list.
-  late final List<int> _newLines = _countNewLines();
+/// to its start, and all are in [_text] already.
+class TextAnchorChanges._(
+  final List<ModelContentChange> _changes,
+  final ITextModel _text,
+) {
+  new(List<ModelContentChange> changes, ITextModel text)
+    : this._(_join(changes, text.eol), text);
 
-  List<int> _countNewLines() {
-    final result = List.filled(_changes.length, 0);
+  /// How many lines come with each change and those after it in the list, and 0 at
+  /// the end.
+  final List<int> _newLines = _countNewLines(_changes);
+
+  /// The line in which the uppermost change begins, or one behind everything.
+  final int _firstLine =
+      _changes.lastOrNull?.range.startLineNumber ?? _kUnknownEnd;
+
+  /// The line in which the lowest change ends.
+  final int _lastLine = _changes.firstOrNull?.range.endLineNumber ?? 0;
+
+  /// Makes one change of a deletion and what is put or deleted right in front of it.
+  /// Alone the deletion would not tell on which side of the other an anchor is.
+  static List<ModelContentChange> _join(
+    List<ModelContentChange> changes,
+    String eol,
+  ) {
+    if (changes.length < 2) {
+      return changes;
+    }
+    final result = [changes.first];
+    for (final above in changes.skip(1)) {
+      final joined = _joinToDeletion(above, result.last, eol);
+      if (joined == null) {
+        result.add(above);
+      } else {
+        result.last = joined;
+      }
+    }
+    return result;
+  }
+
+  static ModelContentChange? _joinToDeletion(
+    ModelContentChange above,
+    ModelContentChange below,
+    String eol,
+  ) {
+    if (below.text.isNotEmpty) {
+      return null;
+    }
+    final Range(startPosition: start, endPosition: end) = below.range;
+    final between = below.rangeOffset - above.rangeOffset - above.rangeLength;
+    if (between == 0 && (above.range.isEmpty || above.text.isEmpty)) {
+      return ModelContentChange(
+        range: Range.fromPositions(above.range.startPosition, end),
+        rangeOffset: above.rangeOffset,
+        rangeLength: above.rangeLength + below.rangeLength,
+        text: above.text,
+      );
+    }
+    if (between == eol.length &&
+        start.column == 1 &&
+        end.lineNumber > start.lineNumber &&
+        above.range.isEmpty &&
+        above.text.startsWith(eol)) {
+      // New lines behind the end of a line are the same as new ones in front of the
+      // next, which is replaced by them here.
+      return ModelContentChange(
+        range: below.range,
+        rangeOffset: below.rangeOffset,
+        rangeLength: below.rangeLength,
+        text: above.text.substring(eol.length) + eol,
+      );
+    }
+    return null;
+  }
+
+  static List<int> _countNewLines(List<ModelContentChange> changes) {
+    final result = List.filled(changes.length + 1, 0);
     var sum = 0;
-    for (var i = _changes.length - 1; i >= 0; i--) {
-      final ModelContentChange(:range, :lines) = _changes[i];
+    for (var i = changes.length - 1; i >= 0; i--) {
+      final ModelContentChange(:range, :lines) = changes[i];
       sum += lines.eolCount - (range.endLineNumber - range.startLineNumber);
       result[i] = sum;
     }
@@ -117,21 +191,32 @@ class TextAnchorChanges(final List<ModelContentChange> _changes) {
   /// Moves [anchor] with the text. Returns whether a change was at its line or began
   /// in the one behind it, and not only lines above it have come or gone.
   bool move(TextAnchor anchor) {
-    var isConcerned = false;
-    for (
-      var i = _findFirstUpTo(anchor._lineNumber + 1);
-      i < _changes.length;
-      i++
-    ) {
-      if (_changes[i].range.endLineNumber < anchor._lineNumber) {
-        // This one and all others are above it.
-        anchor._lineNumber += _newLines[i];
-        break;
-      }
-      anchor._follow(_changes[i]);
-      isConcerned = true;
+    final line = anchor._lineNumber;
+    if (line + 1 < _firstLine) {
+      return false;
     }
-    return isConcerned;
+    if (line > _lastLine) {
+      anchor._lineNumber += _newLines[0];
+      return false;
+    }
+    var i = _findFirstUpTo(line + 1);
+    if (_moveWithLinesAbove(anchor, i)) {
+      return false;
+    }
+    do {
+      anchor._follow(_changes[i], _newLines[++i], _text);
+    } while (i < _changes.length && !_moveWithLinesAbove(anchor, i));
+    return true;
+  }
+
+  /// Whether the change [i] and all that follow it are above the line of [anchor],
+  /// which has moved with them then.
+  bool _moveWithLinesAbove(TextAnchor anchor, int i) {
+    if (_changes[i].range.endLineNumber >= anchor._lineNumber) {
+      return false;
+    }
+    anchor._lineNumber += _newLines[i];
+    return true;
   }
 
   /// The index of the first change that begins in [lineNumber] or above.
