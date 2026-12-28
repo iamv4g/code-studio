@@ -2,7 +2,11 @@
 /// in view and where, how far the view has scrolled, and where characters are.
 /// Numbers are compared, not pictures.
 ///
-/// Usage: dart run parity/bin/view.dart [--cases=N] [--seed=N]
+/// Usage: dart run parity/bin/view.dart [--cases=N] [--seed=N] [--as-linux]
+///
+/// On macOS a press with Ctrl opens the menu and Cmd takes the place of Ctrl, so
+/// that some faults show only on Linux and Windows. With `--as-linux` both sides
+/// take the machine for one with Linux. The fonts stay those of the machine.
 ///
 /// The number of inputs defaults to `port/gates.json`. port/notes/view.md says what
 /// the inputs leave out and why.
@@ -30,12 +34,15 @@ Future<void> main(List<String> arguments) async {
   final gates = jsonDecode(File('port/gates.json').readAsStringSync()) as _Json;
   var random = (gates['view']! as _Json)['cases']! as int;
   var seed = 1;
+  var asLinux = false;
   for (final argument in arguments) {
     switch (argument.split('=')) {
       case ['--cases', final value]:
         random = int.parse(value);
       case ['--seed', final value]:
         seed = int.parse(value);
+      case ['--as-linux']:
+        asLinux = true;
       default:
         stderr.writeln('Unknown argument $argument');
         exit(64);
@@ -54,7 +61,7 @@ Future<void> main(List<String> arguments) async {
   final inputs = [
     for (var i = 0; i < random; i++) createViewInput(rng),
     for (var i = 0; i < withKeys; i++)
-      createKeyInput(keyRng, isMac: Platform.isMacOS),
+      createKeyInput(keyRng, isMac: Platform.isMacOS && !asLinux),
     for (var i = 0; i < withZones; i++) createZoneInput(zoneRng),
     for (var i = 0; i < pairs; i++) createPairInput(pairRng),
     ...knownViewInputs,
@@ -98,6 +105,7 @@ Future<void> main(List<String> arguments) async {
     'packages/fonaco/test/fonts/JetBrainsMono-Regular.ttf',
     inputsFile.path,
     upstream.path,
+    if (asLinux) '--as-linux',
   ]);
   await _run(
     Platform.isWindows ? 'flutter.bat' : 'flutter',
@@ -108,6 +116,7 @@ Future<void> main(List<String> arguments) async {
       'VIEW_INPUTS': inputsFile.absolute.path,
       'VIEW_UPSTREAM': upstream.absolute.path,
       'VIEW_OUTPUTS': port.absolute.path,
+      if (asLinux) 'VIEW_AS_LINUX': 'true',
     },
   );
 
@@ -149,7 +158,7 @@ Future<void> main(List<String> arguments) async {
   stdout.writeln(
     'view: $random inputs of seed $seed, $withKeys with keys, $withZones with '
     'zones, $pairs with two editors and ${knownViewInputs.length} known ones '
-    'compared, ${differences.length} differ'
+    'compared${asLinux ? ' as on Linux' : ''}, ${differences.length} differ'
     '${leftOut > 0 ? ', $leftOut steps left out' : ''}'
     '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',
   );

@@ -33,6 +33,7 @@ void main() {
 
   // That of Chrome, on the same machine
   setUp(() {
+    if (Platform.environment.containsKey('VIEW_AS_LINUX')) return;
     if (Platform.isMacOS) operatingSystem = .macintosh;
     if (Platform.isWindows) operatingSystem = .windows;
   });

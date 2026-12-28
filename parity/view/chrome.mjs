@@ -1,14 +1,14 @@
 // Runs the page of `page.ts` in the browser of `port/chrome.json`, which has no
 // window, and lets it answer the inputs of a file, one in each line.
 //
-// Usage: node parity/view/chrome.mjs PROGRAM FOLDER FONT INPUTS OUTPUTS
+// Usage: node parity/view/chrome.mjs PROGRAM FOLDER FONT INPUTS OUTPUTS [--as-linux]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [executable, folder, font, inputs, outputs] = process.argv.slice(2);
+const [executable, folder, font, inputs, outputs, asLinux] = process.argv.slice(2);
 
 writeFileSync(join(folder, 'page.html'), `<!doctype html><meta charset="utf-8">
 <link rel="stylesheet" href="page.css"><style>
@@ -23,6 +23,8 @@ const chrome = spawn(executable, [
 	'--force-device-scale-factor=2', '--font-render-hinting=none', '--enable-font-subpixel-positioning',
 	// The runners do not let a program build a sandbox. The page is our own.
 	...(process.env.CI ? ['--no-sandbox'] : []),
+	// Upstream reads from it which system it runs on.
+	...(asLinux ? ['--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'] : []),
 	'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'] });
 
@@ -43,7 +45,7 @@ const failed = ended.then(reason => {
 	throw new Error(`The browser ${executable} cannot be used: ${reason}\n${written}`);
 });
 
-const isMac = process.platform === 'darwin';
+const isMac = process.platform === 'darwin' && !asLinux;
 // The numbers of the keys that the browser wants. A letter has that of its sign.
 const keyCodes = {
 	Backspace: 8, Tab: 9, Escape: 27, PageUp: 33, PageDown: 34, End: 35, Home: 36,
