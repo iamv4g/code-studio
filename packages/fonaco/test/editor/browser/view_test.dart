@@ -278,7 +278,7 @@ void main() {
       create(List.filled(200, 'x').join('\n'));
       final EditorView(:scrollbar, :layers, :wheel, :mouseStyle) = editor.view;
       editor.view.render();
-      final numbers = textsOf(editor.view.lineNumbers).keys.toList();
+      final numbers = textsOf(editor.view.lineNumbers.texts).keys.toList();
       expect(numbers, isNotEmpty);
       wheel.release(const Offset(0, 1000));
       expect(editor.isWaitingForFrame, isTrue);

@@ -299,6 +299,9 @@ class ViewLines(
   @visibleForTesting
   RenderLineInput? getLineInput(int lineNumber) => _lines[lineNumber]?.input;
 
+  /// A line in view, or null for one that is not.
+  ViewLine? getLine(int lineNumber) => _lines[lineNumber];
+
   /// The width of a line in view, or null for one that is not.
   double? getLineWidth(int lineNumber) => _lines[lineNumber]?.width;
 
