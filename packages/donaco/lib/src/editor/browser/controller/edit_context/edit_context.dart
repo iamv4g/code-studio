@@ -84,13 +84,10 @@ const TrackedRangeStickiness _kStickiness = .alwaysGrowsWhenTypingAtEdges;
 int _elapsedMilliseconds() => _clock.elapsedMilliseconds;
 final _clock = Stopwatch()..start();
 
-/// Where the first letter of a state is in the text.
-typedef _Start = ({int lineNumber, int column});
-
-/// A state that the system has or had, and where it was in the text. That is null
+/// A state that the system has or had, and where it began in the text. That is null
 /// if the system has changed a state that the editor did not have any more: what it
 /// typed is elsewhere then.
-class _SentState(final TextInputState state, final _Start? start) {
+class _SentState(final TextInputState state, final Position? start) {
   /// When it got another one, or null for the last one.
   int? replaceTime;
 }
@@ -123,7 +120,7 @@ class const _Piece(
   int get selectionStart => cursor ?? state.selectionStart;
   int get selectionEnd => cursor ?? state.selectionEnd;
 
-  _Start get start => (lineNumber: startLineNumber, column: startColumn);
+  Position get start => Position(startLineNumber, startColumn);
 
   bool get _hasComposition => !(composing?.isEmpty ?? true);
 }
@@ -756,8 +753,11 @@ class EditContext(
     }
   }
 
-  void _remember(TextInputState state, _Start? start) {
+  void _remember(TextInputState state, Position? start) {
     final last = _states.lastOrNull;
+    if (last?.state == state && last?.start == start) {
+      return;
+    }
     last?.replaceTime = _now();
     if (_states.length == _kMostStates) {
       _states.removeAt(0);

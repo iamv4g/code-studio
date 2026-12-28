@@ -287,7 +287,13 @@ class _System(
     if (isTyping &&
         _insertedLength != selections.length * length &&
         // Behind what is selected now, Flutter tells it as what is typed over that.
-        _insertedLength != selections.length * (selectedLength + length)) {
+        _insertedLength != selections.length * (selectedLength + length) &&
+        // Over a selection from before that ends at the cursor it is taken for an
+        // accent for what stands there, and comes to the cursors behind the same.
+        !(change.start < change.end &&
+            selections.first.isEmpty &&
+            selections.length > 1 &&
+            _insertedLength > 0)) {
       fail('$kind types $_insertedLength letters');
     }
   }
@@ -514,13 +520,15 @@ class _System(
     }
   }
 
-  /// Whatever came late, with the next letter both have the same text.
+  /// Whatever came late, with the next letter both have the same text. The engine
+  /// for Linux can tell two things for one key, and the editor can send a text for
+  /// the first one.
   void end() {
     finish();
     if (isComposing) {
       return;
     }
-    if (_kind.isLate) {
+    if (_kind.isLate || operatingSystem == .linux) {
       _change('last', _start, _end, 'x', isTyping: true);
       finish();
     }
