@@ -101,6 +101,7 @@ interface ContentWidgetInput extends ContentWidgetPlace {
 	width: number;
 	height: number;
 	focusesText: boolean;
+	overflows?: boolean;
 }
 type OverlayPlace = { left: number; top: number } | { corner: OverlayWidgetPositionPreference; stackOrdinal?: number } | null;
 interface OverlayWidgetInput {
@@ -108,6 +109,7 @@ interface OverlayWidgetInput {
 	width: number;
 	height: number;
 	minWidth?: number;
+	overflows?: boolean;
 }
 
 /** The widgets of an editor, each with its element and what VS Code tells of it. */
@@ -132,7 +134,10 @@ class Widgets {
 		};
 	}
 
-	/** Those of VS Code say in their CSS that they lie above the cursors, which else lie above them. */
+	/**
+	 * Those of VS Code say in their CSS that they lie above the cursors, which else lie above them.
+	 * One that overflows the editor lies above all others here, see port/notes/view.md.
+	 */
 	private static createElement({ width, height }: { width: number; height: number }, zIndex: number): HTMLElement {
 		const element = document.createElement('div');
 		element.style.zIndex = `${zIndex}`;
@@ -145,7 +150,7 @@ class Widgets {
 		this.content.forEach(({ widget }) => this.editor.removeContentWidget(widget));
 		this.overlay.forEach(({ widget }) => this.editor.removeOverlayWidget(widget));
 		this.content = content.map((place, i) => {
-			const element = Widgets.createElement(place, 1);
+			const element = Widgets.createElement(place, place.overflows ? 3 : 1);
 			const entry: Widgets['content'][number] = {
 				place,
 				side: null,
@@ -158,6 +163,7 @@ class Widgets {
 						return at && { position: toPosition(at), secondaryPosition: other && toPosition(other), preference, positionAffinity: affinity };
 					},
 					suppressMouseDown: place.focusesText,
+					allowEditorOverflow: place.overflows,
 					afterRender: side => entry.side = side,
 				},
 			};
@@ -165,7 +171,7 @@ class Widgets {
 			return entry;
 		});
 		this.overlay = overlay.map((input, i) => {
-			const element = Widgets.createElement(input, 2);
+			const element = Widgets.createElement(input, input.overflows ? 4 : 2);
 			const entry: Widgets['overlay'][number] = {
 				place: input.place,
 				widget: {
@@ -176,6 +182,7 @@ class Widgets {
 						return place && ('corner' in place ? { preference: place.corner, stackOrdinal: place.stackOrdinal } : { preference: place });
 					},
 					getMinContentWidthInPx: () => input.minWidth ?? 0,
+					allowEditorOverflow: input.overflows,
 				},
 			};
 			this.editor.addOverlayWidget(entry.widget);
@@ -209,11 +216,12 @@ class Widgets {
 		for (const { index, place } of overlay) {
 			const entry = this.overlay[index];
 			entry.place = place;
-			// VS Code leaves the place at the side that it had before, which then counts too,
-			// see port/notes/view.md.
+			// VS Code leaves the place at the side that it had before, which then counts too, and
+			// one that overflows fixed to the window, see port/notes/view.md.
 			const { domNode } = (this.editor as any)._modelData.view._overlayWidgets._widgets[entry.widget.getId()];
 			domNode.setLeft('');
 			domNode.setRight('');
+			domNode.setPosition('absolute');
 			this.editor.layoutOverlayWidget(entry.widget);
 			Widgets.hideWithoutPlace(entry);
 		}
@@ -237,6 +245,8 @@ class Widgets {
 		// Without any room for the text nobody sees one, and the page keeps its last width.
 		const hasRoom = this.editor.getLayoutInfo().contentWidth > 0;
 		return {
+			// The port takes one of the same size.
+			window: [window.innerWidth, window.innerHeight],
 			content: this.content.flatMap(({ widget, side }, i) => {
 				const element = widget.getDomNode();
 				return element.hasAttribute('monaco-visible-content-widget') ? [[i, side, ...hasRoom ? rect(element) : []]] : [];
@@ -318,6 +328,9 @@ const pressKeys = (keys: object[]) => new Promise<void>((resolve, reject) => {
 
 interface Input {
 	text: string;
+	/** Where its corner is in the window. */
+	left?: number;
+	top?: number;
 	width: number;
 	height: number;
 	theme: BuiltinTheme;
@@ -1292,8 +1305,10 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 }
 
 /** Where an editor stands in the page. */
-function createPlace({ width, height }: { width: number; height: number }): HTMLElement {
+function createPlace({ width, height, left = 0, top = 0 }: { width: number; height: number; left?: number; top?: number }): HTMLElement {
 	const element = document.createElement('div');
+	element.style.left = `${left}px`;
+	element.style.top = `${top}px`;
 	element.style.width = `${width}px`;
 	element.style.height = `${height}px`;
 	element.style.position = 'relative';
@@ -1359,7 +1374,7 @@ async function answer(input: Input): Promise<unknown> {
 	// The light theme of the page is not quite white, unlike that of VS Code and the port.
 	const colors = { ...input.theme === 'vs' && { 'editor.background': '#ffffff' }, ...input.colors };
 	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors });
-	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, dragAndDrop: false, ...input.options });
+	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, dragAndDrop: false, fixedOverflowWidgets: true, ...input.options });
 	const model = editor.getModel()!;
 	const otherElement = input.other && createPlace(input.other);
 	const other = otherElement && create(otherElement, { model, theme: 'compared', dragAndDrop: false, ...input.other!.options });
