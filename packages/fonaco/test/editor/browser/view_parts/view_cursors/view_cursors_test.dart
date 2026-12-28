@@ -427,6 +427,8 @@ void main() {
         editor.theme,
         editor.viewModel,
         zones: editor.editor.zones,
+        contentWidgets: editor.editor.contentWidgets,
+        overlayWidgets: editor.editor.overlayWidgets,
         scheduleAtNextAnimationFrame: (_) => toDisposable(() {}),
         now: () => 0,
       );

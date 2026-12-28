@@ -4,7 +4,11 @@ library;
 export 'src/editor/browser/config/char_width_reader.dart';
 export 'src/editor/browser/config/system_font_measurements.dart';
 export 'src/editor/browser/controller/edit_context/system_clipboard.dart';
+export 'src/editor/browser/view_parts/content_widgets/content_widget_layer.dart'
+    show ContentWidgetBuilder;
 export 'src/editor/browser/view_parts/decorations/decoration_style.dart';
+export 'src/editor/browser/view_parts/overlay_widgets/overlay_widget_layer.dart'
+    show OverlayWidgetBuilder;
 export 'src/editor/browser/view_parts/view_lines/line_text.dart' show PartStyle;
 export 'src/editor/browser/view_parts/view_zones/zone_widgets.dart'
     show ZoneWidgetBuilder;

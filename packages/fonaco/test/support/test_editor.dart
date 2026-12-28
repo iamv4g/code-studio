@@ -96,6 +96,8 @@ class TestEditor(
         _themes.colorTheme,
         viewModel,
         zones: editor.zones,
+        contentWidgets: editor.contentWidgets,
+        overlayWidgets: editor.overlayWidgets,
         editor: hasEditor ? editor : null,
         styleOfDecoration: styleOfDecoration,
         boxStyleOfDecoration: boxStyleOfDecoration,

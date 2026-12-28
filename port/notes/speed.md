@@ -578,6 +578,19 @@ With the wheel they take less, as nothing is built when a zone comes back. Why a
 
 Before a frame looked only at the zones in view, it took 1.94 times the instructions and 1.64 times as long for the wheel, and 1.90 and 1.83 times for a letter.
 
+### Content widgets and overlay widgets
+
+On 2026-12-28, headless in a test and not compiled, on an M1 Pro: an editor that has none of them, against the version before them. The file has 100000 lines. 8 runs of each side in turns, each with 6 blocks of 300 frames for each row after four that do not count. The numbers are the medians of the ratios, and in brackets the smallest and the largest. Other programs ran at the same time, so only the instructions are given.
+
+| | Ratio of the instructions |
+|---|---:|
+| a letter | 0.998 (0.976 to 1.003) |
+| a scroll by the position | 1.000 (0.955 to 1.007) |
+| the wheel, as an event of the mouse | 1.000 (0.968 to 1.011) |
+| finding what is under the mouse | 1.000 (0.958 to 1.021) |
+
+What a frame takes with widgets in view has not been measured.
+
 ### Signs in the margin
 
 On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The runs of the sides took turns, 8 of each, and in each run 6 blocks of 300 frames for each row, after four blocks that do not count. A number is the median of the ratios of the runs to the version before the signs, with the middle half in brackets for the time. The middle half of the instructions, which are those of the whole process, is nowhere wider than 1% of its number.

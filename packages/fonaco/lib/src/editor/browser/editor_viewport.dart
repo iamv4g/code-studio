@@ -11,8 +11,11 @@ import 'package:flutter/widgets.dart';
 
 import 'controller/mouse_listener.dart';
 import 'view.dart';
+import 'view_parts/content_widgets/content_widget_layer.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
+import 'view_parts/overlay_widgets/overlay_widget_layer.dart';
 import 'view_parts/view_zones/zone_widgets.dart';
+import 'view_parts/widget_layer.dart';
 
 /// Shows a [view], scrolls and zooms it with the mouse and with a trackpad, and
 /// selects with the mouse.
@@ -29,6 +32,10 @@ class const EditorViewport({
 
   /// What is shown beside a zone, in the margin.
   final ZoneWidgetBuilder? zoneMarginBuilder,
+
+  /// What is shown of a content widget and of an overlay widget.
+  final ContentWidgetBuilder? contentWidgetBuilder,
+  final OverlayWidgetBuilder? overlayWidgetBuilder,
   super.key,
 }) extends StatelessWidget {
   static bool get _isAltPressed => HardwareKeyboard.instance.isAltPressed;
@@ -68,8 +75,8 @@ class const EditorViewport({
           ),
     },
     child: MouseRegion(
-      onEnter: (event) => view.scrollbar.onMouseOver(event.localPosition),
-      onHover: (event) => view.scrollbar.onMouseOver(event.localPosition),
+      onEnter: (event) => _onMouseOver(event.localPosition),
+      onHover: (event) => _onMouseOver(event.localPosition),
       onExit: (_) => view.scrollbar.onMouseLeave(),
       child: Listener(
         behavior: .opaque,
@@ -88,27 +95,33 @@ class const EditorViewport({
               Visibility.of(context) && TickerMode.valuesOf(context).enabled,
           configuration: configuration,
           pixelRatio: MediaQuery.devicePixelRatioOf(context),
-          child: _stack([
-            MouseListener(
-              view: view,
-              // Without a builder nothing is added.
-              zones: zoneBuilder == null && zoneMarginBuilder == null
-                  ? null
-                  : FocusTraversalGroup(
-                      policy: ZoneTraversalPolicy(),
-                      child: ZoneWidgets(
-                        view: view,
-                        builder: zoneBuilder,
-                        marginBuilder: zoneMarginBuilder,
-                      ),
-                    ),
-              child: _stack([
-                for (final layer in view.layers)
-                  if (layer != view.scrollLayer) _paint(layer),
-              ]),
-            ),
-            IgnorePointer(child: _paint(view.scrollLayer)),
-          ]),
+          child: MouseListener(
+            view: view,
+            // Without a builder nothing is added.
+            widgets: [
+              if (zoneBuilder != null || zoneMarginBuilder != null)
+                _group(
+                  ZoneWidgets(
+                    view: view,
+                    builder: zoneBuilder,
+                    marginBuilder: zoneMarginBuilder,
+                  ),
+                ),
+              if (contentWidgetBuilder case final builder?)
+                _group(ContentWidgetLayer(view: view, builder: builder)),
+            ],
+            scrollbars: _paint(view.scrollLayer),
+            overlay: switch (overlayWidgetBuilder) {
+              final builder? => _group(
+                OverlayWidgetLayer(view: view, builder: builder),
+              ),
+              null => null,
+            },
+            child: _stack([
+              for (final layer in view.layers)
+                if (layer != view.scrollLayer) _paint(layer),
+            ]),
+          ),
         ),
       ),
     ),
@@ -117,12 +130,25 @@ class const EditorViewport({
   static Widget _stack(List<Widget> children) =>
       Stack(fit: .expand, alignment: .topLeft, children: children);
 
+  // With a key each layer keeps its widgets when another one comes or goes.
+  static Widget _group(Widget layer) => FocusTraversalGroup(
+    key: ValueKey(layer.runtimeType),
+    policy: LayerTraversalPolicy(),
+    child: layer,
+  );
+
   static Widget _paint(EditorLayer layer) =>
       RepaintBoundary(child: CustomPaint(painter: _LayerPainter(layer)));
 
+  // An overlay widget lies above the scrollbars.
+  void _onMouseOver(Offset place) => view.isOnOverlayWidget(place)
+      ? view.scrollbar.onMouseLeave()
+      : view.scrollbar.onMouseOver(place);
+
   void _onPointerDown(PointerDownEvent event) {
     view.wheel.stop();
-    if (event.buttons == kPrimaryButton) {
+    if (event.buttons == kPrimaryButton &&
+        !view.isOnOverlayWidget(event.localPosition)) {
       view.scrollbar.onPointerDown(event.localPosition, pointer: event.pointer);
     }
   }
@@ -491,8 +517,7 @@ class _RenderEditorLayout(
         _view.onNeedsRender = _renderAgain;
       }
     }
-    // Only now it is known which zones are in view.
-    invokeLayoutCallback<BoxConstraints>((_) => _view.tellOfZones());
+    invokeLayoutCallback<BoxConstraints>((_) => _view.askForPlaces());
     child?.layout(BoxConstraints.tight(size));
     if (goesOn) {
       // It scrolled again and again. The next picture has the rest.

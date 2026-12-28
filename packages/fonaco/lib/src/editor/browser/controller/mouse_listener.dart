@@ -13,9 +13,15 @@ import 'touch_listener.dart';
 class const MouseListener({
   required final EditorView view,
 
-  /// What lies above the [child] and gets the mouse and the finger before the text,
-  /// or null for nothing.
-  final Widget? zones,
+  /// What lies above the [child] and gets the mouse and the finger before the text, from
+  /// the back to the front.
+  final List<Widget> widgets = const [],
+
+  /// Are painted above the [widgets]. What the mouse does on them is known by its place.
+  required final Widget scrollbars,
+
+  /// What lies above all and does not scroll with the text, or null for nothing.
+  final Widget? overlay,
   required final Widget child,
   super.key,
 }) extends StatefulWidget {
@@ -102,31 +108,36 @@ class _MouseListenerState() extends State<MouseListener> {
         widget.view.mouse?.onMouseLeave(_read(event));
       }
     },
-    child: switch (widget.zones) {
-      null => _buildText(),
-      final zones => Stack(
-        fit: .expand,
-        alignment: .topLeft,
-        children: [_buildText(), _listenBehind(zones)],
-      ),
-    },
+    child: Stack(
+      fit: .expand,
+      alignment: .topLeft,
+      children: [
+        _buildText(),
+        for (final it in widget.widgets)
+          TouchListener(
+            // Its widgets stay when another layer comes or goes.
+            key: it.key,
+            view: widget.view,
+            takesTaps: false,
+            child: _listenBehind(it),
+          ),
+        IgnorePointer(child: widget.scrollbars),
+        if (widget.overlay case final overlay?) _listenBehind(overlay),
+      ],
+    ),
   );
 
-  /// Hears what no widget in the [zones] has taken.
-  Widget _listenBehind(Widget zones) => TouchListener(
-    view: widget.view,
-    takesTaps: false,
-    child: widget.view.mouse == null
-        ? zones
-        : GestureDetector(
-            excludeFromSemantics: true,
-            supportedDevices: const {.mouse, .stylus, .invertedStylus},
-            onTapUp: (details) => _tellClick(details, .left),
-            onSecondaryTapUp: (details) => _tellClick(details, .right),
-            onTertiaryTapUp: (details) => _tellClick(details, .middle),
-            child: zones,
-          ),
-  );
+  /// Hears what no widget in [layer] has taken.
+  Widget _listenBehind(Widget layer) => widget.view.mouse == null
+      ? layer
+      : GestureDetector(
+          excludeFromSemantics: true,
+          supportedDevices: const {.mouse, .stylus, .invertedStylus},
+          onTapUp: (details) => _tellClick(details, .left),
+          onSecondaryTapUp: (details) => _tellClick(details, .right),
+          onTertiaryTapUp: (details) => _tellClick(details, .middle),
+          child: layer,
+        );
 
   void _tellClick(TapUpDetails details, MouseButton button) {
     final input = _readAt(details.globalPosition, button);
