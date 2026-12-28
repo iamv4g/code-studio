@@ -140,6 +140,7 @@ class _System(
       },
       runLater: _later.add,
       linesPerPage: () => _kind.hasPage ? 500 : null,
+      isInBrowser: false,
     )..update();
     _hear();
   }

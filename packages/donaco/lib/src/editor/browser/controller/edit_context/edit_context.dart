@@ -225,7 +225,7 @@ class EditContext(
   /// Whether the changes come from a browser. That tells each move of the cursor for
   /// a screen reader, and nothing of what the engine for Linux tells in a way of its
   /// own.
-  final bool _isInBrowser = false,
+  required final bool _isInBrowser,
 }) {
   bool get _hasEngineForLinux => !_isInBrowser && operatingSystem == .linux;
 

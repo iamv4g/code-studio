@@ -336,6 +336,7 @@ void _composeAtRandom(
     final system = _System();
     late final EditContext context;
     context = EditContext(
+      isInBrowser: false,
       editor.viewModel,
       _Delegate(editor),
       send: system.send,
@@ -4139,6 +4140,23 @@ void main() {
     });
   });
 
+  testWith(
+    'a letter over an old selection comes during a composition',
+    'to x',
+    (editor, context, system, _) {
+      editor.selection = const Selection(1, 1, 1, 3);
+      context.update();
+      // The "t" of "to" stays, so the system names only the "o".
+      final late = system.type('', start: 1, end: 2);
+      editor.position = const Position(1, 5);
+      context
+        ..update()
+        ..apply(system.compose('é'))
+        ..apply(late);
+      expect(editor.value, 'to xét');
+    },
+  );
+
   group('a long line', () {
     late OperatingSystem previous;
     setUp(() {
@@ -4275,6 +4293,7 @@ void main() {
         final system = _System();
         int? linesPerPage;
         final context = EditContext(
+          isInBrowser: false,
           editor.viewModel,
           _Delegate(editor),
           send: system.send,
@@ -5419,22 +5438,22 @@ void main() {
       expect(editor.value, 'one\ntwó\n-x');
     }, isInBrowser: true);
 
-    testPage('takes no late accent when something else is selected', 'ab\nxy', (
-      editor,
-      context,
-      system,
-      _,
-    ) {
-      editor.position = const Position(1, 3);
-      context.update();
-      final late = system.type('ß', start: 1, end: 2);
-      editor.selection = const Selection(2, 1, 2, 3);
-      context
-        ..update()
-        ..apply(late);
-      expect(editor.value, 'ab\nxy');
-      expect(editor.selection, const Selection(2, 1, 2, 3));
-    });
+    testPage(
+      'takes no late accent when something else is selected',
+      'ab c\nxy',
+      (editor, context, system, _) {
+        editor.position = const Position(1, 3);
+        context.update();
+        final late = system.type('ß', start: 1, end: 2);
+        // It begins in the same line.
+        editor.selection = const Selection(1, 4, 2, 2);
+        context
+          ..update()
+          ..apply(late);
+        expect(editor.value, 'ab c\nxy');
+        expect(editor.selection, const Selection(1, 4, 2, 2));
+      },
+    );
 
     for (final (name, change, value, selection) in [
       (
