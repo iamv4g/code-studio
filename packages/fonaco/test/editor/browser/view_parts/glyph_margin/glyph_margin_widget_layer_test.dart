@@ -180,6 +180,25 @@ void main() {
       });
     }
 
+    testWidgets('gives it to the text when it is covered in the last line in '
+        'view', (tester) async {
+      await showField(tester);
+      final endLineNumber = shown.layout.getLinesViewportData().endLineNumber;
+      shown.editor.view.glyphMarginWidgets.all.single.moveTo(endLineNumber);
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+      shown.addToMargin(
+        GlyphMarginWidget(
+          lineNumber: endLineNumber,
+          zIndex: 1,
+          content: 'other',
+        ),
+      );
+      await tester.pump();
+      expect(at('field'), findsNothing);
+      expect(shown.textFocus.hasPrimaryFocus, isTrue);
+    });
+
     testWidgets('gives it to the text when the glyph margin goes while it is '
         'out of view', (tester) async {
       await showField(tester);
