@@ -10,7 +10,7 @@ import '../../view.dart';
 /// A key that was left to the system, and the command that it has.
 typedef _LeftKey = ({
   PhysicalKeyboardKey place,
-  KeyCode key,
+  KeyPress press,
   void Function() run,
 });
 
@@ -193,11 +193,11 @@ class SystemTextInput(
   // ---- Keys
 
   /// Remembers the key of [event], which the system gets, and [run], which does
-  /// what [key] does in the editor.
+  /// what it does in the editor as [press].
   ///
   /// An input method that does not want it can only tell so afterwards.
-  void leaveKey(KeyEvent event, KeyCode key, void Function() run) =>
-      _leftKey = (place: event.physicalKey, key: key, run: run);
+  void leaveKey(KeyEvent event, KeyPress press, void Function() run) =>
+      _leftKey = (place: event.physicalKey, press: press, run: run);
 
   /// Forgets the last key: there is another one.
   void forgetKey() => _leftKey = null;
@@ -232,15 +232,21 @@ class SystemTextInput(
     }
   }
 
-  static bool _moves(KeyCode key) => switch (key) {
-    .leftArrow ||
-    .rightArrow ||
-    .upArrow ||
-    .downArrow ||
-    .pageUp ||
-    .pageDown ||
-    .home ||
-    .end => true,
+  /// Whether [press] moves the cursor or is for the clipboard, which no list of an
+  /// input method takes to choose a text.
+  static bool _isNotForList(KeyPress press) => switch (press) {
+    KeyPress(
+      key: .leftArrow ||
+          .rightArrow ||
+          .upArrow ||
+          .downArrow ||
+          .pageUp ||
+          .pageDown ||
+          .home ||
+          .end,
+    ) ||
+    KeyPress(key: .keyC || .keyX || .keyV || .insert, ctrlCmd: true) ||
+    KeyPress(key: .insert || .delete, shift: true) => true,
     _ => false,
   };
 
@@ -304,11 +310,11 @@ class SystemTextInput(
       _context.apply(change);
     }
     // On Linux it can be that nobody tells of a key that the input method did not
-    // want. If a key that moves the cursor has ended the composition, it was not
-    // for the list. If the composition goes on, the input method has used it.
+    // want. If one that is not for its list has ended the composition, it was not
+    // wanted. If the composition goes on, the input method has used it.
     if (operatingSystem == .linux && wasComposing) {
-      if (_leftKey case (place: _, :final key, run: _)?
-          when !isComposing && _moves(key)) {
+      if (_leftKey case (place: _, :final press, run: _)?
+          when !isComposing && _isNotForList(press)) {
         // The text can come after the end of the composition.
         Timer.run(() {
           if (isComposing) {

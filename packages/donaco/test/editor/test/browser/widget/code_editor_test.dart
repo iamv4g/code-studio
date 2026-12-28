@@ -13,6 +13,7 @@ import '../../../../base/test/common/utils.dart';
 import '../../../../platform/theme/test/common/test_theme_service.dart';
 import '../../common/test_font_info.dart';
 import '../../common/test_tokenization_support.dart';
+import '../test_clipboard.dart';
 
 class _Font() extends FontMeasurements {
   this : super((_, _) => const []);
@@ -99,6 +100,7 @@ void main() {
       fontMeasurements: font,
       themes: themes,
       scheduleAtNextAnimationFrame: (_) => Disposable.none,
+      clipboard: TestClipboard(),
       notifications: notifications,
       runApplicationCommand: (id, [arguments]) =>
           applicationCommands.add((id, arguments)),

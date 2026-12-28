@@ -183,7 +183,6 @@ class _CodeEditorViewState extends State<CodeEditorView> {
       commands: _editor,
       view: view,
       keyBindings: _editor.services.keyBindings,
-      clipboard: _editor.services.clipboard,
       onKeyEvent: widget.onKeyEvent,
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,

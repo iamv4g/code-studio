@@ -265,6 +265,10 @@ class _Editor(@override final _View viewModel) implements ICommandEditor {
 
   @override
   void executeCommands(String source, List<ICommand?> commands) {}
+
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      throw UnimplementedError();
 }
 
 class _View(

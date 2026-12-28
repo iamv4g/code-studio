@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import '../../../../base/test/common/utils.dart';
 import '../../../../platform/theme/test/common/test_theme_service.dart';
 import '../../common/test_font_info.dart';
+import '../test_clipboard.dart';
 
 class _Font() extends FontMeasurements {
   this : super((_, _) => const []);
@@ -28,6 +29,7 @@ void main() {
       fontMeasurements: font,
       themes: themes,
       scheduleAtNextAnimationFrame: (_) => Disposable.none,
+      clipboard: TestClipboard(),
     );
     addTearDown(services.dispose);
   });

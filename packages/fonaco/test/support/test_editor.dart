@@ -13,6 +13,7 @@ import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_styl
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_lines.dart';
 
+import '../../../donaco/test/editor/test/browser/test_clipboard.dart';
 import '../../../donaco/test/editor/test/common/test_text_model.dart';
 import '../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
 import 'test_font.dart';
@@ -70,6 +71,7 @@ class TestEditor(
       fontMeasurements: _fonts,
       themes: _themes,
       scheduleAtNextAnimationFrame: scheduleAtNextFrame,
+      clipboard: TestClipboard(),
     );
     editor = CodeEditor(
       _services,
@@ -116,6 +118,10 @@ class TestEditor(
 
   @override
   void announce(String message) {}
+
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      editor.useClipboard(action);
 
   ViewLayout get layout => viewModel.viewLayout;
 

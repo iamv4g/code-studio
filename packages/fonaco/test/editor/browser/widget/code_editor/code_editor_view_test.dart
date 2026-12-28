@@ -1048,6 +1048,7 @@ void main() {
         fontMeasurements: services.fontMeasurements,
         themes: themes,
         scheduleAtNextAnimationFrame: scheduleAtNextFrame,
+        clipboard: clipboard,
         keyBindings: keyBindings,
       );
       final text = own.createText('one two');

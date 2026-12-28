@@ -691,6 +691,43 @@ void main() {
       expect(system.value.selection.baseOffset, 3);
     });
 
+    testOn(.linux, 'a key of the clipboard goes on after the text too', 'one', (
+      tester,
+      editor,
+      system,
+    ) async {
+      final clipboard = TestClipboard();
+      await showInput(tester, editor, clipboard: clipboard);
+      Future<void> pressWhileComposing(String code, String modifier) async {
+        clipboard.writeCount = 0;
+        await system.compose('x');
+        expect(await pressKey(tester, code, [modifier]), isFalse);
+        expect(clipboard.writeCount, 0);
+        await system.commit();
+        await tester.idle();
+      }
+
+      await pressWhileComposing('KeyC', 'ctrlCmd');
+      expect((clipboard.writeCount, clipboard.content.text), (1, 'xone\n'));
+      await pressWhileComposing('Insert', 'ctrlCmd');
+      expect((clipboard.writeCount, clipboard.content.text), (1, 'xxone\n'));
+      clipboard.content = const ClipboardContent(text: 'yz');
+      await pressWhileComposing('KeyV', 'ctrlCmd');
+      expect(editor.model.getValue(), 'xxxyzone');
+      await pressWhileComposing('Insert', 'shift');
+      expect(editor.model.getValue(), 'xxxyzxyzone');
+      await pressWhileComposing('Delete', 'shift');
+      expect(
+        (clipboard.content.text, editor.model.getValue()),
+        ('xxxyzxyzxone\n', ''),
+      );
+      await pressWhileComposing('KeyX', 'ctrlCmd');
+      expect((clipboard.content.text, editor.model.getValue()), ('x\n', ''));
+      // Delete alone can have chosen from the list.
+      await pressWhileComposing('Delete', 'alt');
+      expect(editor.model.getValue(), 'x');
+    });
+
     // Whether the module sends the key again, and when, is its own affair.
     testOn(.linux, 'a key that comes again counts once', 'one two', (
       tester,
