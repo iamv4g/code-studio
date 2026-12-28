@@ -602,6 +602,26 @@ On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the
 
 A letter does not get slower with more signs in the file, because the lanes stay as they are when no sign gets another line. Enter gives all signs after the cursor another line, and then the lanes of the whole text are found again: 0.4 ms more with 1000 signs and 4 ms more with 10000, uncompiled. Upstream does this after each letter too. It has not been measured beside this.
 
+### Signs for spaces and tabs
+
+On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. One operation at a time, with the runs of all sides in turns, 5 of each, and in each run 6 blocks of 300 frames after four blocks that do not count. A number is the median of the ratios of the runs to the version before the signs, and in brackets is their middle half. The instructions are those of the whole process. The load was between 7 and 20, so the times are only a hint. Against VS Code this is open, on the second Mac.
+
+| Instructions | `none` | `selection`, the usual setting | `all` |
+|---|---:|---:|---:|
+| a letter | 0.984 (0.980 to 0.988) | 0.990 (0.980 to 0.991) | 1.152 (1.135 to 1.197) |
+| Enter and undo | 0.995 (0.988 to 0.996) | 0.997 (0.991 to 1.001) | 1.221 (1.216 to 1.222) |
+| the wheel | 0.998 (0.985 to 0.999) | 0.998 (0.990 to 0.998) | 1.214 (1.213 to 1.227) |
+| a drag over all lines in view | 0.984 (0.980 to 0.991) | 1.142 (1.135 to 1.146) | 1.068 (1.065 to 1.083) |
+
+| Time | `none` | `selection` | `all` |
+|---|---:|---:|---:|
+| a letter | 0.91 | 1.22 | 1.44 |
+| Enter and undo | 0.85 | 0.90 | 1.03 |
+| the wheel | 1.07 | 1.00 | 1.15 |
+| a drag over all lines in view | 0.98 | 0.96 | 1.12 |
+
+In the rows but the last nothing is selected. So without a sign in view they cost nothing, and with all signs of 40 lines in view 7% to 22% more. With `selection` a letter took 1.22 times as long with fewer instructions than before (middle half 1.12 to 1.34). The load can explain that, but it has not been measured again on a calm machine.
+
 ### The lines of the view
 
 `view_model_lines`, three runs on 2026-12-25, after `e1aaeef`, load 2 to 5. In each cell: upstream in Node, in ns where nothing else is said, and how many times as long the port takes on the VM and on the web. "The data", "the guides" and "places" are for one line and one place. The wrapped lines are broken at 60 columns. "Many" folds each tenth line, at most 2000. The three rows of the folds were measured again the same evening, after the last change of `setHiddenAreas`, load 6 to 8, and the row of the places after `validatePosition` goes through the tree once, load 4 to 8. In that run the places took 1.40 to 1.97 times as long on the VM before the change and 1.96 to 2.16 times on the web.
