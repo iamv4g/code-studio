@@ -986,7 +986,8 @@ final List<Map<String, Object?>> knownViewInputs = [
     'points': <Object?>[],
   },
   // A drag below the editor draws a long line only to find the text at the mouse, and
-  // scrolls on before anyone sees it.
+  // scrolls on before anyone sees it. It has to end with `up`, as a page in which the
+  // button is still held goes on scrolling until it is read.
   {
     'text': [
       'x\n' * 14,
@@ -1021,6 +1022,7 @@ final List<Map<String, Object?>> knownViewInputs = [
           {'kind': 'frame', 'after': 17, 'x': 183, 'y': 174, 'button': 1},
           {'kind': 'frame', 'after': 8, 'x': 183, 'y': 174, 'button': 1},
           {'kind': 'frame', 'after': 100, 'x': 198, 'y': 113, 'button': 1},
+          {'kind': 'up', 'after': 20, 'x': 198, 'y': 113, 'button': 1},
         ],
       },
     ],
