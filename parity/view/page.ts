@@ -947,7 +947,7 @@ function styleOf(looks: Record<string, Look>): string {
 		];
 		const important = rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ');
 		return [
-			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr).${name} { ${important} }`,
+			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr, .blockDecorations-block).${name} { ${important} }`,
 			// A sign in the margin is always as wide as its lane.
 			`.monaco-editor :is(.cdr, .cldr, .cmdr).${name} { ${look.minWidth ? `min-width: ${look.minWidth}px !important; ` : ''}${look.width ? `width: ${look.width}px !important; ` : ''}}`,
 		].join('\n');
@@ -1071,6 +1071,28 @@ function guidesOf(element: HTMLElement, origin: DOMRect, view: { left: number; r
 		.map(({ left, top, right, bottom, color }) => [Math.max(left, view.left), Math.max(top, 0), Math.min(right, view.right), Math.min(bottom, view.height), color] as const)
 		.filter(([left, top, right, bottom]) => left < right && top < bottom)
 		.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || (a[4] < b[4] ? -1 : 1));
+}
+
+/** The lines of the option `rulers` in view: where each is, its color, and which part of the height it has. */
+function rulersOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	return [...element.querySelectorAll<HTMLElement>('.view-ruler')]
+		.map(ruler => {
+			const { left, top, bottom } = ruler.getBoundingClientRect();
+			return [Math.round(left - origin.left), Math.max(0, top - origin.top), Math.min(view.height, bottom - origin.top), getComputedStyle(ruler).boxShadow.match(/^rgba?\([^)]*\)/)![0]] as const;
+		})
+		.filter(([left]) => left >= view.left && left < view.right);
+}
+
+/** Where the signs of wrapped lines begin that are in view, and the middle of each line. */
+function wrapsOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	const round = (value: number) => Math.round(value * 10) / 10;
+	return [...element.querySelectorAll<HTMLElement>('.view-overlays .wwi')]
+		.map(sign => {
+			const { left, top, bottom } = sign.getBoundingClientRect();
+			return [round(left - origin.left), round((top + bottom) / 2 - origin.top)] as const;
+		})
+		.filter(([left, middle]) => left >= view.left && left < view.right && middle > 0 && middle < view.height)
+		.sort((a, b) => a[1] - b[1]);
 }
 
 /** The color that is painted at a pixel, or null for the background of the editor. */
@@ -1414,6 +1436,9 @@ async function answer(input: Input): Promise<unknown> {
 			),
 			guides: guidesOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
 			ruler: rulerOf(element, box),
+			rulers: rulersOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			wraps: wrapsOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			blocks: decorationsOf([...element.querySelectorAll<HTMLElement>('.blockDecorations-block')], box, { left: 0, right: input.width, height: layout.height }),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],

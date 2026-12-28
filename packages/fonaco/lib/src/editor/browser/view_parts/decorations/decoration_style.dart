@@ -143,7 +143,14 @@ class const DecorationStyle({
 
   /// Paints the look of a decoration that takes [box], whose edges are whole
   /// pixels of the screen. The icon is left to who paints decorations.
-  void paint(Canvas canvas, Rect box, {required double pixelRatio}) {
+  ///
+  /// With [keepsBox] the lines lie inside, whatever [hasLinesOutside] says.
+  void paint(
+    Canvas canvas,
+    Rect box, {
+    required double pixelRatio,
+    bool keepsBox = false,
+  }) {
     final sides = _Sides(
       left: left,
       top: top,
@@ -151,7 +158,9 @@ class const DecorationStyle({
       bottom: bottom,
       pixelRatio: pixelRatio,
     );
-    final outer = hasLinesOutside ? box.topLeft & sides.inflate(box).size : box;
+    final outer = hasLinesOutside && !keepsBox
+        ? box.topLeft & sides.inflate(box).size
+        : sides.expandToHold(box);
     if (background case final color?) {
       canvas.drawRect(outer, Paint()..color = color);
     }
@@ -284,6 +293,19 @@ class const _Sides({
   Rect inflate(Rect box) => _widths.inflateRect(box);
 
   Rect deflate(Rect box) => _widths.deflateRect(box);
+
+  /// [box], but not smaller than the lines inside of it, as in a browser. A box around
+  /// nothing still shows them.
+  Rect expandToHold(Rect box) {
+    final Rect(:left, :top, :right, :bottom) = box;
+    final EdgeInsets(:horizontal, :vertical) = _widths;
+    return Rect.fromLTRB(
+      left,
+      top,
+      math.max(right, left + horizontal),
+      math.max(bottom, top + vertical),
+    );
+  }
 
   /// Paints them inside of [box].
   void paint(Canvas canvas, Rect box) {

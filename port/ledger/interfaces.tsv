@@ -239,7 +239,7 @@ src/vs/editor/common/config/editorOptions.ts	IInlineSuggestOptions	omitted		Belo
 src/vs/editor/common/config/editorOptions.ts	IMinimapLayoutInput	merged	_MinimapInput	Only what the function that computes the minimap reads.
 src/vs/editor/common/config/editorOptions.ts	IPasteAsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IQuickSuggestionsOptions	value	EditorQuickSuggestionsOptions	
-src/vs/editor/common/config/editorOptions.ts	IRulerOption	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IRulerOption	value	EditorRuler	
 src/vs/editor/common/config/editorOptions.ts	ISmartSelectOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	ISuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IUnicodeHighlightOptions	value	EditorUnicodeHighlightOptions	

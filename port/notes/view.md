@@ -153,6 +153,15 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **Of two marks at the same place with the same `zIndex` the colors decide which is in front,** by their texts as in VS Code, but in the form in which the port writes a color. VS Code compares them as the application wrote them. So a color that is written in another way than `#rrggbb` in small letters, such as `#FF0000`, `red` or `#rrggbbaa`, can have another place in that order.
 - **The border is half as strong as its color.** In VS Code half of each of its lines lies outside of the canvas.
 
+## Rulers, wrapped lines and blocks (`rulers`, `wordWrapIndicator`, `blockDecorations`)
+
+- **A ruler whose color is no color has that of the theme,** as in VS Code, where the browser drops it. The option says so already: it has no color then. When the ruler at the same place in the list had a color before, VS Code keeps that one, because its element still has it. Here it is the theme's then too. So is a color that only a browser can make out, such as `color-mix()`.
+- **The rulers never ask for a new picture.** They are painted with the layer behind the text, when another part of it asks: each change that concerns them concerns such a part as well. Upstream finds that they have changed with each change of the options, as it compares their objects and makes new ones each time.
+- **The sign of a wrapped line is looked for when the lines in view change,** and painted again when another line has one or when the lines stand elsewhere. Without the option or without wrapping no line is looked at.
+- **Where the blocks are is found without a screen,** by `findBlocks` in `block_decorations.dart` of `donaco`. The scenario `blockDecorations` compares it. `BlockDecorations` of `fonaco` paints them with the `DecorationStyle` that the application gives for the class.
+- **A block without room still shows its lines,** for example behind the last line of a file where no zone is. In CSS a box is never smaller than its borders, and `DecorationStyle` has it so for each box whose lines lie inside. The lines of a block always do.
+- **The blocks are in front of the text, the margin and the content widgets,** as in VS Code, behind the scrollbars, and the mouse goes through them. They are cut off at the edges of the editor. They are behind all overlay widgets. In VS Code they are in front of one without a `z-index`, but the search box, the lines that stay at the top and the hover of the margin have one.
+
 ## The margin (`margin`, `lineNumbers`)
 
 - **The margin is a layer of its own.** A letter does not paint it, nor does scrolling sideways. It is painted when a line comes into view, when the cursor goes to another line, when the numbers themselves change, with what decorations have there, and with the line of the cursor: its border at the text depends on whether something is selected and on the focus.

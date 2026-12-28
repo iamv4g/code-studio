@@ -56,6 +56,7 @@ Slower than it was in the port, but not than upstream: `getCharCode` takes 161 n
 For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
 - **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
+- **The first table of the view has to be measured again,** each action in a new text that is not moved to the side: the cursor, a selection, Enter and the wheel in the code file, and one line and the wheel in "colors" and "Chinese". Why is under "The view of `fonaco`".
 - **The guides have been measured only uncompiled,** and not beside VS Code, see "Guides of the indentation and of the brackets". Open are, compiled and in a window: a letter, Enter, the wheel and the cursor, with the usual setting and with the guides of the brackets. If those of the brackets are behind, the brackets of a line could be kept until an edit concerns them.
 - **The marks at the scrollbar have not been measured in a window,** see "Marks at the scrollbar". Open is Enter with 1000 and with 10000 marks beside VS Code. The part that finds them is ahead of upstream, compiled.
 - **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
@@ -404,6 +405,17 @@ The view itself, in a window, beside VS Code 1.151.1 with the same files, on 202
 
 From the start to the first picture it took 331 ms, 314 of them for the text model.
 
+**The rows of the cursor, of the selection and of Enter do not hold.** This was found on 2026-12-28. In each round all actions ran in one text, one after the other and each round from another one on, and 100 times Enter leaves 100 empty lines in the middle, where the next action begins. So in four of five rounds the cursor went over an empty page. Only the fifth round moved the cursor before Enter:
+
+| Fifth round alone | Port | VS Code |
+|---|---:|---:|
+| the cursor down | 5.4 | 3.3 |
+| the cursor down, key | 14.1 | 18.4 |
+| a selection by one more line | 6.4 | 4.0 |
+| a selection by one more line, key | 15.0 | 18.1 |
+
+So from the key to the picture the port was ahead there as well, but the work of its frame was more and not less. One round is no proof. Enter came after the letters, with the text moved to the side, but in the fourth round: there the port took 6.2 and VS Code 4.6. The wheel took 6.3 and 6.4 in the two rounds in which no letters came before it, and VS Code 5.7 and 5.9.
+
 **The hard files.** "Long" has lines of 10000 characters, "colors" about 80 colors in a line of 140 characters, "Chinese" needs a second font.
 
 | | Port | VS Code | VS Code, GPU |
@@ -423,6 +435,8 @@ From the start to the first picture it took 331 ms, 314 of them for the text mod
 | Chinese: one line | 7.0 / 8.7 | 5.8 / 21.3 | 4.6 / 21.5 |
 | Chinese: the wheel | 7.3 / 9.3 | 4.5 / 20.5 | 4.6 / 21.3 |
 | Chinese: a page | 7.8 / 9.0 | 16.6 / 20.7 | 15.9 / 19.9 |
+
+**The rows of one line and of the wheel do not hold for "colors" and "Chinese".** The letters came before the wheel in all three rounds, and before one line in two. They move the text to the side, so that a part of the lines was out of view, in both programs. A letter came first of the two and holds.
 
 **The clock of the machine moves these numbers.** The same scroll by one line with many colors took 4.1 ms in one series of 2026-12-26 and 8.2 in another, where other work came before it. Compare only what ran in turn.
 
@@ -658,6 +672,19 @@ On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the
 With the usual setting a letter takes 4.89 million instructions and not 4.49. To ask for the guides of the 40 lines in view takes 0.09 of these 0.40 million, and the active one 0.007, when nothing has changed. The rest is to read the changed line again, to find the places of the guides and to compare them with those that are painted; how it divides was not measured. Nothing is painted for such a letter. Before the indentations of the lines were kept a letter took about 7 million.
 
 With the guides of the brackets a letter takes 3 million more, for the brackets of the lines in view, which are asked for again after each letter, as in upstream. This is not the usual setting.
+
+### Rulers, wrapped lines and blocks
+
+On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The sides took turns, 3 runs of each. The instructions are those of the whole process, as medians of the ratios to the version before these parts, with the smallest and the largest in brackets. The load was between 6 and 12, so there are no times here. Beside VS Code this has not been measured.
+
+| Instructions | none of them | with a block of two lines at every eighth line | with two rulers and the sign, lines wrapped at 30 |
+|---|---:|---:|---:|
+| a letter | 0.996 (0.995 to 0.998) | 1.039 (1.037 to 1.040) | 1.016 (0.999 to 1.024) |
+| Enter and undo | 0.995 (0.993 to 0.996) | 1.059 (1.059 to 1.070) | 1.057 (1.056 to 1.059) |
+| the wheel | 1.000 (0.999 to 1.000) | 1.059 (1.054 to 1.064) | 1.070 (1.066 to 1.073) |
+| the cursor to another line | 0.997 (0.994 to 1.003) | 1.077 (1.075 to 1.092) | 1.002 (0.999 to 1.004) |
+
+Without them they cost nothing. The last column is compared with the same wrapped text without rulers and sign.
 
 ### Marks at the scrollbar
 

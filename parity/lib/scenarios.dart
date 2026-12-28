@@ -5,6 +5,7 @@ import 'scenario.dart';
 import 'scenarios/annotations.dart';
 import 'scenarios/arrays.dart';
 import 'scenarios/arrays_find.dart';
+import 'scenarios/block_decorations.dart';
 import 'scenarios/bracket_parser.dart';
 import 'scenarios/bracket_tree.dart';
 import 'scenarios/cancellation.dart';
@@ -223,6 +224,7 @@ const scenarios = <Scenario>[
   WhitespaceScenario(),
   IndentGuidesScenario(),
   OverviewMarksScenario(),
+  BlockDecorationsScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),
