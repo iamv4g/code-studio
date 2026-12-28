@@ -800,6 +800,63 @@ final List<Map<String, Object?>> knownViewInputs = [
       [250, 20],
     ],
   },
+  // A composed text is committed as it is while the cursor is in front of it. Redo
+  // has the cursor behind it.
+  {
+    'text': 'ab',
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [1, 2, 1, 2],
+        ],
+      },
+      {
+        'keys': [
+          {
+            'compose': 'x',
+            'selected': [1, 1],
+          },
+          {
+            'compose': 'xin',
+            'selected': [0, 0],
+          },
+        ],
+      },
+      {
+        'keys': [
+          {'commit': 'xin'},
+        ],
+      },
+      {
+        'keys': [
+          {
+            'code': 'KeyZ',
+            'modifiers': ['ctrlCmd'],
+          },
+        ],
+      },
+      {
+        'keys': [
+          {
+            'code': 'KeyZ',
+            'modifiers': ['ctrlCmd', 'shift'],
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each

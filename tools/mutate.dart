@@ -15,7 +15,8 @@
 /// Without a file it tries every file of `donaco` and `fonaco`. With `--part` it
 /// tries only one of N pieces of the list of faults, which take about the same
 /// time, for CI, which tries the parts side by side. Run
-/// `dart run parity/bin/parity.dart` first; it stores the upstream results.
+/// `dart run parity/bin/parity.dart --upstream-only` first, which stores the
+/// upstream results, or compare with `--keep`.
 ///
 /// With `--plan` it tries nothing and prints the parts that the faults need, as
 /// a JSON list for the matrix of a workflow: `["1/2","2/2"]`.
@@ -267,7 +268,9 @@ _Stored _findStored() {
     results: File('parity/build/upstream.jsonl').absolute.path,
   );
   if (!File(all.cases).existsSync() || !File(all.results).existsSync()) {
-    stderr.writeln('Run `dart run parity/bin/parity.dart` first.');
+    stderr.writeln(
+      'Run `dart run parity/bin/parity.dart --upstream-only` first.',
+    );
     exit(2);
   }
   return all;

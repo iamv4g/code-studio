@@ -95,6 +95,10 @@ class const _Piece(
   /// Where the cursor of the editor is, if the input method has it elsewhere, or
   /// has selected a part of what it composes: that is not shown as a selection.
   final int? cursor,
+
+  /// Whether the input method has typed something. Until then it has at most marked
+  /// a text that was there.
+  final bool isTyped = false,
 }) {
   int get selectionStart => cursor ?? state.selectionStart;
   int get selectionEnd => cursor ?? state.selectionEnd;
@@ -281,6 +285,8 @@ class EditContext(
                     piece.selectionStart != piece.selectionEnd)
             ? start + text.length
             : null,
+        // Another composition can begin before a new piece is cut.
+        isTyped: composing != null && (!meant.isMove || piece.isTyped),
       );
       _type(piece, isFullStop ? meant._of(end, end, ' ') : meant);
       if (meant.isMove && piece._hasComposition) {
@@ -456,20 +462,26 @@ class EditContext(
   }
 
   /// [change] with the text that is composed if it names none, because it is the
-  /// same as before, and the cursor of the editor has to go behind it: when a part
-  /// of it is chosen, or when it takes the place of a selection.
+  /// same as before, and the cursor of the editor has to go to another place. A
+  /// move alone is not in the step for undo, and redo would leave the cursor where
+  /// it was before.
   static TextInputChange _typeAgain(_Piece piece, TextInputChange change) {
-    final TextInputChange(:oldText, :composing) = change;
-    return change.isMove &&
-            composing != null &&
-            (change.selectionStart != change.selectionEnd ||
-                piece.selectionStart != piece.selectionEnd)
-        ? change._of(
+    final TextInputChange(:oldText, :selectionStart, :selectionEnd) = change;
+    final composing = change.composing ?? piece.composing;
+    final isCursor =
+        selectionStart == selectionEnd &&
+        piece.selectionStart == piece.selectionEnd;
+    return composing == null ||
+            !change.isMove ||
+            // A text that is only marked would come to the other cursors too.
+            isCursor && !piece.isTyped ||
+            isCursor && selectionEnd == piece.selectionEnd
+        ? change
+        : change._of(
             composing.start,
             composing.endExclusive,
             composing.substring(oldText),
-          )
-        : change;
+          );
   }
 
   // ---- Typing

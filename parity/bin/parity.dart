@@ -1,7 +1,7 @@
 /// Compares the Dart port with the original TypeScript on generated inputs.
 ///
 /// Usage: dart run parity/bin/parity.dart [--seed=N] [--cases=N] [--part=I/N]
-///     [--upstream-only]
+///     [--keep | --upstream-only]
 ///
 /// The number of inputs per scenario defaults to `port/gates.json`. Needs
 /// `upstream/` and `npm ci --prefix parity`.
@@ -12,6 +12,10 @@
 ///
 /// With `--part` it compares only one of N parts of the inputs, for CI, which
 /// compares the parts side by side.
+///
+/// When all results are identical it removes the inputs and the results, which
+/// take up to 8 GB; with `--keep` they stay, for `tools/mutate.dart`. When some
+/// differ they stay as well.
 ///
 /// With `--upstream-only` it stores the inputs and the upstream results for
 /// `tools/mutate.dart` and compares nothing.
@@ -38,6 +42,7 @@ Future<void> main(List<String> arguments) async {
   var count = gate['casesPerScenario']! as int;
   var part = const Part.whole();
   var upstreamOnly = false;
+  var keep = false;
   for (final argument in arguments) {
     switch (argument.split('=')) {
       case ['--seed', final value]:
@@ -48,6 +53,8 @@ Future<void> main(List<String> arguments) async {
         part = Part.parse(value);
       case ['--upstream-only']:
         upstreamOnly = true;
+      case ['--keep']:
+        keep = true;
       default:
         stderr.writeln('Unknown argument $argument');
         exit(64);
@@ -150,6 +157,11 @@ Future<void> main(List<String> arguments) async {
     '${failed ? 'DIFFERENT' : 'identical to upstream on the VM and the web'}.',
   );
   if (failed) exit(1);
+  if (!keep) {
+    for (final path in [casesPath, expectedPath, webPath]) {
+      File(path).deleteSync();
+    }
+  }
 }
 
 Future<void> _run(String executable, List<String> arguments) async {
