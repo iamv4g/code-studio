@@ -73,6 +73,12 @@ List<Map<String, Object?>> _compositionSteps(Rng rng) {
           'compose': text,
           'selected': [0, 1 + rng.below(text.length)],
         },
+      // Or only the cursor moves in it.
+      if (text.isNotEmpty && rng.below(4) == 0)
+        {
+          'compose': text,
+          'selected': List.filled(2, rng.below(text.length + 1)),
+        },
     ],
   ];
   return [
@@ -82,6 +88,17 @@ List<Map<String, Object?>> _compositionSteps(Rng rng) {
         {'commit': rng.below(4) == 0 ? '$committed ' : committed},
       ],
     },
+    // Where the cursors are then is what the step for undo has kept.
+    if (rng.below(3) == 0)
+      for (final modifiers in const [
+        ['ctrlCmd'],
+        ['ctrlCmd', 'shift'],
+      ])
+        {
+          'keys': [
+            {'code': 'KeyZ', 'modifiers': modifiers},
+          ],
+        },
   ];
 }
 

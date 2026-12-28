@@ -2152,6 +2152,113 @@ void main() {
       },
     );
 
+    // The input method moves its cursor in the text without another change.
+    for (final cursors in [
+      [0],
+      [0, 3],
+      [3, 1],
+      [2, 1, 3],
+    ]) {
+      testInput(
+        'has the cursor behind it after undo and redo, when it was at $cursors',
+        'ab ab',
+        (editor, context, system, _) {
+          editor.selections = const [
+            Selection(1, 2, 1, 2),
+            Selection(1, 5, 1, 5),
+          ];
+          context.update();
+          for (final cursor in cursors) {
+            context.apply(system.compose('xin', cursor: cursor));
+          }
+          context.apply(system.commit('xin'));
+          const after = [Selection(1, 5, 1, 5), Selection(1, 11, 1, 11)];
+          expect(editor.selections, after);
+          editor.model.undo();
+          expect(editor.value, 'ab ab');
+          editor.model.redo();
+          expect(editor.value, 'axinb axinb');
+          expect(editor.selections, after);
+          expect(system.stopCount, 0);
+        },
+      );
+    }
+
+    testInput(
+      'changes nothing when it only marks a text that is there',
+      'cafe\nwxyz',
+      (editor, context, system, _) {
+        editor.selection = const Selection(1, 5, 1, 5);
+        context
+          ..update()
+          ..apply(system.type('Z'));
+        editor.model.undo();
+        editor.selections = const [
+          Selection(1, 3, 1, 3),
+          Selection(2, 3, 2, 3),
+        ];
+        void expectSame(int column) {
+          expect(editor.value, 'cafe\nwxyz');
+          expect(editor.selections, [
+            Selection(1, column, 1, column),
+            Selection(2, column, 2, column),
+          ]);
+          expect(editor.model.canRedo, isTrue);
+        }
+
+        context
+          ..update()
+          ..apply(system.compose('cafe', over: OffsetRange(0, 4), cursor: 2));
+        expectSame(3);
+        context.apply(system.compose('cafe', cursor: 1));
+        expectSame(2);
+        context.apply(system.compose('cafe', cursor: 3));
+        expectSame(4);
+        context.apply(system.commit('cafe'));
+        expectSame(5);
+        editor.model.redo();
+        expect(editor.value, 'cafeZ\nwxyz');
+      },
+    );
+
+    testInput(
+      'changes nothing when it marks a text at once after another one',
+      'cafe\nwxyz',
+      (editor, context, system, _) {
+        editor.selections = const [
+          Selection(1, 5, 1, 5),
+          Selection(2, 5, 2, 5),
+        ];
+        // Without `settle`, so that it is still the same key.
+        context
+          ..update()
+          ..apply(system.compose('é'))
+          ..apply(system.commit('é'))
+          ..apply(system.compose('cafe', over: OffsetRange(0, 4), cursor: 2))
+          ..apply(system.compose('cafe', cursor: 1));
+        expect(editor.value, 'cafeé\nwxyzé');
+      },
+    );
+
+    testInput(
+      'has the cursor after redo where it ended, also not behind it',
+      'ab',
+      (editor, context, system, _) {
+        editor.selection = const Selection(1, 2, 1, 2);
+        context
+          ..update()
+          ..apply(system.compose('xin'))
+          // It composes no more after this.
+          ..apply(system.move(2));
+        expect(editor.selection, const Selection(1, 3, 1, 3));
+        editor.model
+          ..undo()
+          ..redo();
+        expect(editor.value, 'axinb');
+        expect(editor.selection, const Selection(1, 3, 1, 3));
+      },
+    );
+
     testInput(
       'changes no read-only text at a selection',
       'abc',
@@ -2225,38 +2332,40 @@ void main() {
       expect(system.stopCount, 0);
     });
 
-    testInput(
-      'scrolls to its end when it ends',
-      'a' * 200,
-      options: EditorOptions(wordWrap: .off),
-      (editor, context, system, _) {
-        final events = <ViewEvent>[];
-        final handler = _Events(events);
-        editor.viewModel.addViewEventHandler(handler);
-        context.apply(system.compose('tiếng', cursor: 1));
-        events.clear();
-        context.apply(system.commit());
-        expect(editor.position, const Position(1, 6));
-        expect(events.whereType<ViewRevealRangeRequestEvent>(), [
-          isA<ViewRevealRangeRequestEvent>().having(
-            (event) => event.revealsHorizontally,
-            'revealsHorizontally',
-            isTrue,
-          ),
-        ]);
-        system.settle();
-        events.clear();
-        // A cursor that only moves is left where it is, as in upstream.
-        final previous = operatingSystem;
-        operatingSystem = .macintosh;
-        addTearDown(() => operatingSystem = previous);
-        context.apply(system.move(2));
-        expect(editor.position, const Position(1, 3));
-        expect(events.whereType<ViewRevealRangeRequestEvent>(), isEmpty);
-        editor.viewModel.removeViewEventHandler(handler);
-        handler.dispose();
-      },
-    );
+    for (final cursor in [1, 5]) {
+      testInput(
+        'scrolls to its end when it ends with the cursor at $cursor',
+        'a' * 200,
+        options: EditorOptions(wordWrap: .off),
+        (editor, context, system, _) {
+          final events = <ViewEvent>[];
+          final handler = _Events(events);
+          editor.viewModel.addViewEventHandler(handler);
+          context.apply(system.compose('tiếng', cursor: cursor));
+          events.clear();
+          context.apply(system.commit());
+          expect(editor.position, const Position(1, 6));
+          expect(events.whereType<ViewRevealRangeRequestEvent>(), [
+            isA<ViewRevealRangeRequestEvent>().having(
+              (event) => event.revealsHorizontally,
+              'revealsHorizontally',
+              isTrue,
+            ),
+          ]);
+          system.settle();
+          events.clear();
+          // A cursor that only moves is left where it is, as in upstream.
+          final previous = operatingSystem;
+          operatingSystem = .macintosh;
+          addTearDown(() => operatingSystem = previous);
+          context.apply(system.move(2));
+          expect(editor.position, const Position(1, 3));
+          expect(events.whereType<ViewRevealRangeRequestEvent>(), isEmpty);
+          editor.viewModel.removeViewEventHandler(handler);
+          handler.dispose();
+        },
+      );
+    }
 
     testInput('is over when the connection goes before the last message', 'x', (
       editor,
