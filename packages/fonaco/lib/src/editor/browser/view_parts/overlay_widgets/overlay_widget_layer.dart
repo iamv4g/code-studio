@@ -134,9 +134,6 @@ class _RenderOverlayWidgets(super._view, super._element)
     return Offset.zero & Size(width.toDouble(), height.toDouble());
   }
 
-  @override
-  bool get isBelowScrollbar => false;
-
   // None is kept while it is not shown.
   @override
   Rect findPlaceOf(LayerChild<OverlayWidget> child) => child.place;
