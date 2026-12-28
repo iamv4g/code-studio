@@ -1,6 +1,8 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
+import 'package:donaco/src/editor/browser/stable_editor_scroll.dart';
+import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 
 import '../cursor_setup.dart' show createFontInfo;
 import '../scenario.dart';
@@ -20,6 +22,8 @@ class CodeEditorScenario extends Scenario {
   Object? generate(Rng rng) {
     // Both editors show a long text, of which the view of the second one was drawn.
     final isDrawn = rng.below(6) == 0;
+    // The place of a long text is kept, in the middle of which the cursor is.
+    final isKept = !isDrawn && rng.below(8) == 0;
     return {
       'texts': [
         for (var i = 0; i < 3; i++)
@@ -27,7 +31,7 @@ class CodeEditorScenario extends Scenario {
             for (
               // With more than 99 the numbers of the lines get wider.
               var lines = switch (rng.below(12)) {
-                _ when isDrawn => 60 + rng.below(40),
+                _ when isDrawn || isKept => 60 + rng.below(40),
                 0 => 95 + rng.below(10),
                 < 5 => 1 + rng.below(20),
                 _ => 1 + rng.below(4),
@@ -77,6 +81,37 @@ class CodeEditorScenario extends Scenario {
                   const ['', 'e\nf\n'][rng.below(2)],
                   null,
                 ],
+        ] else if (isKept) ...[
+          ['text', 0],
+          if (rng.below(2) == 0) ['space', _spaces(rng, 60)],
+          [
+            'select',
+            [
+              [
+                for (var i = 0, n = 1 + rng.below(50); i < 2; i++) ...[n, 1],
+              ],
+            ],
+          ],
+          ['scroll', 100 + rng.below(700), 0],
+          _keep(rng, [
+            for (var i = 1 + rng.below(2); i > 0; i--)
+              switch (rng.below(6)) {
+                0 => ['scroll', 100 + rng.below(700), 0],
+                1 => ['fold', 2, 2 + rng.below(30)],
+                2 || 3 => ['space', _spaces(rng, 60)],
+                _ => [
+                  'edit',
+                  [
+                    for (var i = 0, n = 1 + rng.below(50); i < 2; i++) ...[
+                      n + i * rng.below(3),
+                      1,
+                    ],
+                  ],
+                  const ['', 'e\n', 'e\nf\n'][rng.below(3)],
+                  null,
+                ],
+              },
+          ]),
         ] else if (rng.below(8) != 0)
           ['text', 0],
         if (rng.below(3) == 0) ['other', 'text', rng.below(2)],
@@ -114,6 +149,18 @@ class CodeEditorScenario extends Scenario {
         : [line, column, endLine, endColumn];
   }
 
+  /// The lines after which there is space, and its height.
+  static List<List<int>> _spaces(Rng rng, [int lines = 12]) => [
+    for (var i = rng.below(3); i > 0; i--)
+      [rng.below(lines), 10 * (1 + rng.below(3))],
+  ];
+
+  static List<Object?> _keep(Rng rng, List<Object?> steps) => [
+    'keep',
+    const ['place', 'cursor'][rng.below(2)],
+    ...steps,
+  ];
+
   static List<Object?> _maybeOther(Rng rng, List<Object?> step) => [
     if (rng.below(4) == 0) 'other',
     ...step,
@@ -121,7 +168,7 @@ class CodeEditorScenario extends Scenario {
 
   static List<Object?> _step(Rng rng) => _maybeOther(rng, _stepOfOne(rng));
 
-  static List<Object?> _stepOfOne(Rng rng) => switch (rng.below(35)) {
+  static List<Object?> _stepOfOne(Rng rng) => switch (rng.below(39)) {
     0 || 1 || 2 => ['text', rng.below(5) == 0 ? null : rng.below(3)],
     3 || 4 => ['options', _settings(rng)],
     5 => ['dispose'],
@@ -168,6 +215,14 @@ class CodeEditorScenario extends Scenario {
     29 => [if (rng.below(3) == 0) 'end' else 'cut'],
     // The view stays where it is when another editor edits only after that.
     30 || 31 || 32 || 33 => ['draw'],
+    34 => ['space', _spaces(rng)],
+    35 || 36 || 37 => _keep(rng, [
+      switch (rng.below(4)) {
+        0 => ['space', _spaces(rng)],
+        1 => ['fold', 2, 2 + rng.below(3)],
+        _ => _stepOfOne(rng),
+      },
+    ]),
     _ => [
       'move',
       {'select': rng.below(2) == 0},
@@ -326,6 +381,7 @@ class _Editor(final _Run _run, final int _number) {
   );
   final Map<ITextModel, EditorViewState> _states = {};
   List<String> _decorations = [];
+  ({ViewModel owner, List<WhitespaceId> ids})? _spaces;
 
   this {
     _editor.configuration.environment = const EditorEnvironment(
@@ -495,6 +551,39 @@ class _Editor(final _Run _run, final int _number) {
           _editor.getTopForPosition(Position(line, column)),
           _editor.getBottomForLineNumber(line),
         ];
+      case ['space', final List<Object?> spaces]:
+        final viewModel = _editor.viewModel;
+        final before = identical(_spaces?.owner, viewModel)
+            ? _spaces!.ids
+            : const <WhitespaceId>[];
+        viewModel.viewLayout.changeWhitespace((accessor) {
+          before.forEach(accessor.removeWhitespace);
+          _spaces = (
+            owner: viewModel,
+            ids: [
+              for (final space in spaces)
+                if (space! as List<Object?> case [
+                  final int line,
+                  final int height,
+                ])
+                  accessor.insertWhitespace(
+                    line < viewModel.lineCount ? line : viewModel.lineCount,
+                    ordinal: 0,
+                    height: height,
+                    minWidth: 0,
+                  ),
+            ],
+          );
+        });
+      case ['keep', final String what, ...final steps]:
+        final scroll = StableEditorScroll(_editor);
+        final results = [for (final step in steps) run(step! as List<Object?>)];
+        if (what == 'place') {
+          scroll.restore();
+        } else {
+          scroll.restoreCursor();
+        }
+        return results;
       case ['move', final Map<String, Object?> arguments]:
         CoreNavigationCommands.cursorDown.executeJson(
           _editor,
