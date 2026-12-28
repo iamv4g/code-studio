@@ -810,6 +810,15 @@ class LineText._(
     required double to,
     GlyphAtlas? atlas,
   }) {
+    if (GlyphAtlas.snaps) {
+      final transform = canvas.getTransform();
+      final dy = transform[13] / transform[5];
+      final ratio = _typesetter.font.pixelRatio;
+      origin = Offset(
+        origin.dx,
+        ((dy + origin.dy) * ratio + 0.5).floor() / ratio - dy,
+      );
+    }
     final pieces = _all.pieces;
     for (var i = 0; i < pieces.length; i++) {
       _place(i);

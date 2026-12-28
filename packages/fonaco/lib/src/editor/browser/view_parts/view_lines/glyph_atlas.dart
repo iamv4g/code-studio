@@ -34,6 +34,8 @@ class GlyphAtlas({
   /// How much comes with a missing character: 0 only that, 1 it at all four places,
   /// 2 with the first of a style all of ASCII.
   static int fill = 0;
+  /// Puts the baseline of all text on a whole pixel, drawn from here or not.
+  static bool snaps = false;
   static double roundX = 0.125;
   static double roundY = 0.5;
 
