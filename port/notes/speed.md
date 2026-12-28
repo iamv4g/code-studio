@@ -59,6 +59,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **The guides have been measured only uncompiled,** and not beside VS Code, see "Guides of the indentation and of the brackets". Open are, compiled and in a window: a letter, Enter, the wheel and the cursor, with the usual setting and with the guides of the brackets. If those of the brackets are behind, the brackets of a line could be kept until an edit concerns them.
 - **The marks at the scrollbar have not been measured in a window,** see "Marks at the scrollbar". Open is Enter with 1000 and with 10000 marks beside VS Code. The part that finds them is ahead of upstream, compiled.
 - **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
+- **A frame with widgets in view has not been measured compiled.** That is typing with the suggestions open, so it has to be known before the first widget of `contrib` comes. Open are, compiled and in a window: a letter and the wheel without a widget, with a list and a search box in the editor, with both over its edge, and with a list that each letter changes, beside VS Code without and with its suggestions and its search box. What is known is under "Content widgets and overlay widgets": nothing is lost without a widget, and what makes a debug build slow is fast when it is compiled, in a copy of that loop.
 - **7 to 8 MB more after scrolling, in the view,** since there is a picture for each line, in the code file and not with many colors. See "The view of `fonaco`". The pictures are let go with their lines, and nothing grows at rest.
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text of more than one character.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
@@ -602,9 +603,41 @@ On the same day, an editor that has a builder for both kinds and an `Overlay` bu
 
 Finding what is under the mouse passes one more element, where these widgets would be. It takes a few microseconds, once for each event of the mouse.
 
-**In a debug build an editor with a widget that overflows is slow, and that is Flutter.** A letter takes about five times the instructions and finding what is under the mouse more than two hundred times, as soon as an `OverlayPortal` is shown: the two nested `sync*` functions with which Flutter goes through what is in an `Overlay` get slow in the JIT of Dart. Flutter does so without this editor too, and a copy of that loop is fast when it is compiled. So nothing is in the `Overlay` while no widget overflows.
+**In a debug build an editor with a widget that overflows is slow, and that is Flutter.** A letter takes about five times the instructions and finding what is under the mouse more than two hundred times. `_RenderTheater._childrenInHitTestOrder` in `overlay.dart` is a `sync*` function that goes through the iterator of another one, `_createChildIterable`, which has something to give once an `OverlayPortal` is shown. In the JIT of Dart that gets slow after a while. A compiled copy of the two functions takes 167 ns. So nothing is in the `Overlay` while no widget overflows. It has not been reported to Flutter. The smallest example, with Flutter 3.50.3 on macOS, as a test and without this editor:
 
-What a frame takes with widgets in view has not been measured in a compiled app.
+```dart
+testWidgets('hit tests with a portal', (tester) async {
+  final controller = OverlayPortalController()..show();
+  await tester.pumpWidget(
+    Directionality(
+      textDirection: .ltr,
+      child: Overlay.wrap(
+        child: OverlayPortal(
+          controller: controller,
+          overlayChildBuilder: (_) => const SizedBox(),
+          child: const ColoredBox(
+            color: Color(0xff000000),
+            child: SizedBox.expand(),
+          ),
+        ),
+      ),
+    ),
+  );
+  for (var block = 0; block < 16; block++) {
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < 2000; i++) {
+      tester.binding.hitTestInView(
+        HitTestResult(),
+        const Offset(60, 40),
+        tester.view.viewId,
+      );
+    }
+    print('${watch.elapsedMicroseconds / 2000} µs');
+  }
+});
+```
+
+A hit test takes 0.7 to 1.3 µs in the blocks 5 to 14 and 356 µs in the last one. Without `show()` it takes 0.5 µs at the end.
 
 ### Signs in the margin
 
