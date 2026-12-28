@@ -105,6 +105,41 @@ void main() {
     checkIn(const Selection(1, 14, 1, 14), 'klmnop', 3, 3);
   });
 
+  test('what is left out can grow in steps', () {
+    testViewModel(['abcdefghijklmnop'], EditorOptions(), (viewModel, _, _) {
+      ScreenReaderPage of(int from, int to) => .of(
+        viewModel,
+        Selection(1, from + 1, 1, to + 1),
+        linesPerPage: 10,
+        maximumLength: 5,
+        lengthStep: 3,
+      );
+      for (final (cursor, text) in [
+        (0, 'abcd'),
+        (5, 'abcdefghij'),
+        (6, 'defghij'),
+        (7, 'defghij'),
+        (8, 'defghijklm'),
+        (9, 'ghijklm'),
+        (10, 'ghijklm'),
+        (11, 'ghijklmnop'),
+        (16, 'mnop'),
+      ]) {
+        final page = of(cursor, cursor);
+        expect(page.text, text, reason: '$cursor');
+        expect(
+          page.selectionBetween(page.anchorOffset, page.cursorOffset),
+          Selection(1, cursor + 1, 1, cursor + 1),
+        );
+        expect(page.gapOffset, isNull);
+      }
+      // The ends of a selection have no steps.
+      final page = of(2, 14);
+      expect(page.text, 'abcdefg…jklmnop');
+      expect(page.gapOffset, 7);
+    });
+  });
+
   test('a length is the limit for each end over many pages', () {
     check(
       ['abcdefgh', '', '', 'ijklmnop'],
@@ -253,7 +288,7 @@ void main() {
   });
 
   test('nothing is cut of what is as long as the limit, also with CRLF', () {
-    // To cut it would count both characters of the line end.
+    // Both characters of the line end count.
     testViewModel(['ab', 'cd'], EditorOptions(), (viewModel, model, _) {
       model.pushEol(.crlf);
       ScreenReaderPage page(Position position, int maximumLength) => .of(
@@ -263,10 +298,10 @@ void main() {
         maximumLength: maximumLength,
       );
       const start = Position(1, 1), end = Position(2, 3);
-      expect(page(end, 5).text, 'ab\ncd');
-      expect(page(start, 5).text, 'ab\ncd');
-      expect(page(end, 4).text, hasLength(lessThan(5)));
-      expect(page(start, 4).text, hasLength(lessThan(5)));
+      expect(page(end, 6).text, 'ab\ncd');
+      expect(page(start, 6).text, 'ab\ncd');
+      expect(page(end, 5).text, hasLength(lessThan(5)));
+      expect(page(start, 5).text, hasLength(lessThan(5)));
     });
   });
 

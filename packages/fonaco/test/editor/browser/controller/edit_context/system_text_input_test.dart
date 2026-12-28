@@ -73,6 +73,67 @@ void main() {
     expect(system.configuration, containsPair('viewId', tester.view.viewId));
   });
 
+  testInput('a screen reader gets a page while it listens', 'one\ntwo', (
+    tester,
+    editor,
+    system,
+  ) async {
+    final previous = operatingSystem;
+    operatingSystem = .macintosh;
+    addTearDown(() => operatingSystem = previous);
+    void set(AccessibilitySupport support, [int size = 500]) =>
+        editor.configuration.updateOptions(
+          EditorOptions(
+            accessibilitySupport: support,
+            accessibilityPageSize: size,
+          ),
+        );
+    expect(system.value.text, 'one');
+    set(.enabled);
+    await tester.pump();
+    expect(system.value.text, 'one\ntwo');
+
+    // It moves the cursor and selects.
+    const cursor = TextRange.collapsed(5);
+    const one = TextRange(start: 0, end: 1);
+    await system.send([
+      {
+        ...system.change('', range: cursor, selected: one),
+        'deltaStart': -1,
+        'deltaEnd': -1,
+      },
+    ]);
+    expect(editor.viewModel.selections, const [Selection(2, 2, 2, 3)]);
+
+    set(.enabled, 1);
+    await tester.pump();
+    expect(system.value.text, 'two');
+    set(.disabled);
+    await tester.pump();
+    expect(system.value.text, 'two');
+    system.calls.clear();
+    editor.configuration.updateOptions(EditorOptions(fontSize: 30));
+    await tester.pump();
+    expect(system.calls, isEmpty);
+  });
+
+  testInput('the system gets a change of a program after its key', 'one', (
+    tester,
+    editor,
+    system,
+  ) async {
+    await system.compose('é');
+    // No more of this key may come, which the system does not tell.
+    final commit = system.commit();
+    editor.model.applyEdits([
+      SingleEditOperation.insert(const Position(1, 1), '-'),
+    ]);
+    await commit;
+    await tester.pump();
+    expect(editor.model.getValue(), '-éone');
+    expect(system.value.text, '-éone');
+  });
+
   testInput('typing changes the text', 'one', (tester, editor, system) async {
     system.calls.clear();
     for (final letter in ['t', 'w', 'ô', '😀', ' ']) {
