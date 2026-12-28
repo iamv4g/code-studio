@@ -2,6 +2,8 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart'
     as clipboard_utils;
 import 'package:donaco/src/editor/browser/core_commands.dart';
+import 'package:donaco/src/editor/common/cursor/cursor_type_edit_operations.dart'
+    show ReplacedText;
 import 'package:donaco/src/editor/contrib/word_operations/browser/word_operations.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/services.dart';
@@ -200,11 +202,13 @@ class TestCommands(final TestEditor _editor) implements ICommandDelegate {
     required int replacePrevCharCount,
     required int replaceNextCharCount,
     required int positionDelta,
+    ReplacedText? replaced,
   }) => _editor.viewModel.compositionType(
     text,
     replacePrevCharCount: replacePrevCharCount,
     replaceNextCharCount: replaceNextCharCount,
     positionDelta: positionDelta,
+    replaced: replaced,
     source: _source,
   );
 

@@ -93,11 +93,10 @@ class SystemTextInput(
   void dispose() {
     _isDisposed = true;
     _viewModel.removeViewEventHandler(this);
-    if (isComposing) {
-      // Who hears of the end may want to change a widget, while Flutter still
-      // builds the frame in which this one goes.
-      scheduleMicrotask(_context.reset);
-    }
+    // Who hears of the end of a composition may want to change a widget, while
+    // Flutter still builds the frame in which this one goes. And typing can have
+    // taken the focus away, which is not over yet.
+    scheduleMicrotask(_context.reset);
     _connection.close();
     super.dispose();
   }
@@ -111,6 +110,9 @@ class SystemTextInput(
   }
 
   void _send(TextInputState state) {
+    if (!_connection.attached) {
+      return; // Typing has taken the focus away.
+    }
     final (:text, :selectionStart, :selectionEnd) = state;
     // An input method that changes the word before the cursor would take the
     // selected text for that word. The engine for Linux has the cursor at the
