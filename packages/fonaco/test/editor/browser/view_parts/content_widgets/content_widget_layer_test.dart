@@ -7,12 +7,15 @@ import 'package:donaco/donaco.dart'
         ContentWidgetPosition,
         ContentWidgetPreference,
         ContentWidgetSide,
+        EditorMinimapOptions,
+        EditorOptions,
         Position,
         Range,
         SingleEditOperation;
 import 'package:donaco/view.dart'
     show ContentWidgetTarget, ScrollbarTarget, TextTarget;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
@@ -348,6 +351,63 @@ void main() {
       expect(presses, 0);
       await tester.tapAt(Offset(left + 50, 50), kind: .mouse);
       expect(presses, 1);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('is behind the ruler under the scrollbar', (tester) async {
+      const white = Color(0xffffffff);
+      var presses = 0;
+      final shown = ShownEditor(
+        tester,
+        // With it their room ends before the ruler.
+        options: EditorOptions(
+          minimap: const EditorMinimapOptions(enabled: false),
+        ),
+        contentWidgetBuilder: (_, _) => Listener(
+          behavior: .opaque,
+          onPointerDown: (_) => presses++,
+          child: const ColoredBox(
+            color: white,
+            child: SizedBox(width: 9999, height: 100),
+          ),
+        ),
+      );
+      await shown.show();
+      final view = shown.editor.view;
+      shown.add(_widgetAt(1, 1, preference: .exact));
+      // Until the scrollbar is not seen any more.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final width = view.layoutInfo.width.toDouble();
+      final onRuler = Offset(width - 5, 0);
+      final besideIt = Offset(width - 40, 0);
+      expect(view.scrollbar.contains(onRuler), isFalse);
+      expect(view.getTargetAt(onRuler), isA<ScrollbarTarget>());
+      expect(view.getTargetAt(besideIt), isA<ContentWidgetTarget>());
+      await tester.tapAt(onRuler, kind: .mouse);
+      expect(presses, 0);
+      await tester.tapAt(besideIt, kind: .mouse);
+      expect(presses, 1);
+
+      // The mark of the cursor in the first line is seen.
+      final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+      // In pixels of the screen.
+      final scale = tester.view.devicePixelRatio;
+      final image = layer.toImageSync(Offset.zero & Size(width * scale, 1));
+      final bytes = (await tester.runAsync(image.toByteData))!;
+      image.dispose();
+      Color colorAt(Offset place) {
+        final at = (place.dx * scale).toInt() * 4;
+        return Color.fromARGB(
+          bytes.getUint8(at + 3),
+          bytes.getUint8(at),
+          bytes.getUint8(at + 1),
+          bytes.getUint8(at + 2),
+        );
+      }
+
+      expect(colorAt(besideIt), white);
+      expect(colorAt(onRuler), isNot(white));
       await tester.pumpAndSettle();
     });
 

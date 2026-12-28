@@ -110,6 +110,7 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
       'highlightActiveIndentation': 'always',
     },
   ),
+  .hideCursorInOverviewRuler: (false, true, true),
   .letterSpacing: (0.0, 1.5, 1.5),
   .lineHeight: (0.0, 19.0, 30),
   .lineDecorationsWidth: (
@@ -216,6 +217,8 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .selectionClipboard: (true, false, false),
   .selectOnLineNumbers: (true, false, false),
   .overtypeOnPaste: (true, false, false),
+  .overviewRulerBorder: (true, false, false),
+  .overviewRulerLanes: (3, 1, 1),
   .padding: (
     EditorPadding(),
     EditorPadding(top: 7, bottom: 8),
@@ -402,6 +405,7 @@ final _allSet = EditorOptions(
     indentation: false,
     highlightActiveIndentation: .always,
   ),
+  hideCursorInOverviewRuler: true,
   letterSpacing: 1.5,
   lineHeight: 30,
   lineDecorationsWidth: const .characters(1.5),
@@ -451,6 +455,8 @@ final _allSet = EditorOptions(
   selectionClipboard: false,
   selectOnLineNumbers: false,
   overtypeOnPaste: false,
+  overviewRulerBorder: false,
+  overviewRulerLanes: 1,
   padding: const EditorPadding(top: 7, bottom: 8),
   quickSuggestions: const EditorQuickSuggestionsOptions(
     other: .off,

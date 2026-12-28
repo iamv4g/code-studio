@@ -116,7 +116,10 @@ class const EditorViewport({
               if (contentWidgetBuilder case final builder?)
                 _group(ContentWidgetLayer(view: view, builder: builder)),
             ],
-            scrollbars: _paint(view.scrollLayer),
+            scrollbars: _stack([
+              for (final layer in view.layers)
+                if (_isOverWidgets(layer)) _paint(layer),
+            ]),
             overlay: switch (overlayWidgetBuilder) {
               final builder? => _group(
                 OverlayWidgetLayer(view: view, builder: builder),
@@ -125,13 +128,17 @@ class const EditorViewport({
             },
             child: _stack([
               for (final layer in view.layers)
-                if (layer != view.scrollLayer) _paint(layer),
+                if (!_isOverWidgets(layer)) _paint(layer),
             ]),
           ),
         ),
       ),
     ),
   );
+
+  /// Whether [layer] is in front of the widgets that are not overlay widgets.
+  bool _isOverWidgets(EditorLayer layer) =>
+      layer == view.overviewRulerLayer || layer == view.scrollLayer;
 
   static Widget _stack(List<Widget> children) =>
       Stack(fit: .expand, alignment: .topLeft, children: children);

@@ -1108,6 +1108,7 @@ class ViewModel({
     IColorTheme theme,
   ) {
     final groups = <EditorColor?, OverviewRulerDecorationsGroup>{};
+    OverviewRulerDecorationsGroup? group;
     int viewLineOf(Position position) => coordinatesConverter
         .getViewLineNumberOfModelPosition(position.lineNumber, position.column);
     for (final ModelDecoration(:range, :options)
@@ -1118,10 +1119,14 @@ class ViewModel({
         )) {
       if (options.overviewRuler case final ruler?) {
         final color = ruler.getColor(theme);
-        (groups[color] ??= OverviewRulerDecorationsGroup(
-          color,
-          options.zIndex,
-        )).add(
+        // Most have the color of the one before them.
+        if (group == null || !identical(color, group.color)) {
+          group = groups[color] ??= OverviewRulerDecorationsGroup(
+            color,
+            options.zIndex,
+          );
+        }
+        group.add(
           ruler.position,
           viewLineOf(range.startPosition),
           viewLineOf(range.endPosition),

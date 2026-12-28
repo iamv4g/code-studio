@@ -499,6 +499,7 @@ class TextModel({
     _decorations.clear();
     _decorationsTrees = _DecorationsTrees(this);
     _marginDecorationsVersion++;
+    _onDidChangeDecorations.overviewRulerVersion++;
 
     // Destroy the edit history and settings
     _commandManager.clear();
@@ -1359,11 +1360,13 @@ class TextModel({
       // The listeners read the decorations, so that these have to be right
       // before the first event.
       changes.forEach(_decorationsTrees.acceptChange);
-      if (hasMarginDecorations &&
-          changes.any(
-            (it) => it.range.spansMultipleLines || it.lines.eolCount > 0,
-          )) {
-        _marginDecorationsVersion++;
+      if (changes.any(
+        (it) => it.range.spansMultipleLines || it.lines.eolCount > 0,
+      )) {
+        _onDidChangeDecorations.overviewRulerVersion++;
+        if (hasMarginDecorations) {
+          _marginDecorationsVersion++;
+        }
       }
 
       _increaseVersionId();
@@ -1930,6 +1933,10 @@ class TextModel({
   int _marginDecorationsVersion = 0;
 
   @override
+  int get overviewRulerDecorationsVersion =>
+      _onDidChangeDecorations.overviewRulerVersion;
+
+  @override
   List<ModelDecoration> getOverviewRulerDecorations({
     int ownerId = 0,
     bool filterOutValidation = false,
@@ -2352,13 +2359,16 @@ class _DecorationsTrees(final TextModel _model) {
   ];
 
   void acceptChange(InternalModelContentChange change) {
-    for (final tree in _trees) {
-      tree.acceptReplace(
+    for (final (kind, tree) in _trees.indexed) {
+      final hasOtherOrder = tree.acceptReplace(
         change.rangeOffset,
         change.rangeLength,
         change.text.length,
         forceMoveMarkers: change.forceMoveMarkers,
       );
+      if (hasOtherOrder && kind == _DecorationKind.overviewRuler.index) {
+        _model._onDidChangeDecorations.overviewRulerVersion++;
+      }
     }
   }
 
@@ -2414,6 +2424,9 @@ class _DidChangeDecorationsEmitter(final _TellWhatDecorationsAffect _beforeFire)
   bool _affectsGlyphMargin = false;
   bool _affectsLineNumber = false;
 
+  /// See [TextModel.overviewRulerDecorationsVersion].
+  int overviewRulerVersion = 0;
+
   /// The lines whose injected text changes with the next event.
   final injectedTextLines = <int>{};
 
@@ -2444,7 +2457,10 @@ class _DidChangeDecorationsEmitter(final _TellWhatDecorationsAffect _beforeFire)
 
   void checkAffectedAndFire(ModelDecorationOptions options) {
     _affectsMinimap |= options.minimap != null;
-    _affectsOverviewRuler |= options._isInOverviewRuler;
+    if (options._isInOverviewRuler) {
+      _affectsOverviewRuler = true;
+      overviewRulerVersion++;
+    }
     _affectsGlyphMargin |= options.glyphMarginClassName != null;
     _affectsLineNumber |= options.lineNumberClassName != null;
     _tryFire();

@@ -68,6 +68,11 @@ class ViewLayout(
   final Scrollable _scrollable;
   late _ScrollDimensions _dimensions;
   double _maxLineWidth = 0;
+
+  /// How often [changeLineHeights] has changed something. No event of the view tells of
+  /// it, only one of the decorations comes after it.
+  int get lineHeightChangeCount => _lineHeightChangeCount;
+  int _lineHeightChangeCount = 0;
   double _overlayWidgetsMinWidth = 0;
 
   late final Emitter<ContentSizeChangedEvent> _onDidContentSizeChange =
@@ -322,6 +327,7 @@ class ViewLayout(
   ) {
     final hasChanged = _lines.changeLineHeights(callback);
     if (hasChanged) {
+      _lineHeightChangeCount++;
       onHeightMaybeChanged();
     }
     return hasChanged;

@@ -57,6 +57,7 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 
 - **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
 - **The guides have been measured only uncompiled,** and not beside VS Code, see "Guides of the indentation and of the brackets". Open are, compiled and in a window: a letter, Enter, the wheel and the cursor, with the usual setting and with the guides of the brackets. If those of the brackets are behind, the brackets of a line could be kept until an edit concerns them.
+- **The marks at the scrollbar have not been measured in a window,** see "Marks at the scrollbar". Open is Enter with 1000 and with 10000 marks beside VS Code. The part that finds them is ahead of upstream, compiled.
 - **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
 - **7 to 8 MB more after scrolling, in the view,** since there is a picture for each line, in the code file and not with many colors. See "The view of `fonaco`". The pictures are let go with their lines, and nothing grows at rest.
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text of more than one character.
@@ -657,6 +658,33 @@ On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the
 With the usual setting a letter takes 4.89 million instructions and not 4.49. To ask for the guides of the 40 lines in view takes 0.09 of these 0.40 million, and the active one 0.007, when nothing has changed. The rest is to read the changed line again, to find the places of the guides and to compare them with those that are painted; how it divides was not measured. Nothing is painted for such a letter. Before the indentations of the lines were kept a letter took about 7 million.
 
 With the guides of the brackets a letter takes 3 million more, for the brackets of the lines in view, which are asked for again after each letter, as in upstream. This is not the usual setting.
+
+### Marks at the scrollbar
+
+On 2026-12-28, on an M1 Pro. The benchmark `overview_marks` finds the marks of a text with 20000 lines, compiled, 3 runs. Painting is in neither side. In milliseconds for one Enter or one undo, the smallest and the largest run in brackets:
+
+| Marks | Upstream, Node | Port, compiled | |
+|---|---:|---:|---:|
+| 100 | 0.117 (0.103 to 0.180) | 0.034 (0.033 to 0.044) | 0.29 |
+| 1000 | 0.526 (0.523 to 0.548) | 0.328 (0.324 to 0.373) | 0.62 |
+| 10000 | 4.79 (4.47 to 4.83) | 3.34 (3.33 to 3.96) | 0.70 |
+| 100, lines wrapped | 0.191 (0.183 to 0.199) | 0.047 (0.046 to 0.047) | 0.24 |
+| 1000, lines wrapped | 0.664 (0.610 to 0.672) | 0.416 (0.394 to 0.437) | 0.63 |
+| 10000, lines wrapped | 6.01 (5.99 to 8.36) | 4.46 (4.00 to 4.90) | 0.74 |
+
+- **Upstream does this with each letter and each step of the cursor,** the port only with other lines, other marks or a letter in a wrapped line.
+- **Asked again with nothing changed, the port takes 1.3 to 2.2 times as long** with 100 and 1000 marks, and 0.9 to 1.3 times with 10000: with 1000 marks 0.12 ms and not 0.09. It does not ask then.
+- **Compiled to JavaScript** Enter takes 0.4 to 1.0 times as long as upstream with up to 1000 marks. With 10000 it takes 1.3 to 1.7 times as long. The aim is the compiled app, so this was left.
+- **Nothing of the decorations is kept,** only the marks as they are painted. Those of one color that follow each other in one lane and touch are one, so that marks in one lane are not many more than the ruler has pixels. Marks that take turns between two lanes stay apart, as upstream.
+
+The whole view, headless in a test and uncompiled, so that only the ratios count: instructions against the version without the ruler, 3 runs in turns, a text of 100000 lines. The load was between 5 and 14.
+
+| | no mark | 1000 marks | 10000 marks |
+|---|---:|---:|---:|
+| a letter | 1.00 | 0.99 | 1.00 |
+| scrolling | 1.00 | 1.00 | 1.00 |
+| the cursor to another line | 1.05 | 1.02 | 1.04 |
+| Enter and undo | 1.01 | 2.47 | 15.8 |
 
 ### The lines of the view
 

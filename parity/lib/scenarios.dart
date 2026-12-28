@@ -60,6 +60,7 @@ import 'scenarios/mouse_target.dart';
 import 'scenarios/multiline_tokens.dart';
 import 'scenarios/observables.dart';
 import 'scenarios/offset_range.dart';
+import 'scenarios/overview_marks.dart';
 import 'scenarios/path.dart';
 import 'scenarios/piece_tree.dart';
 import 'scenarios/piece_tree_search.dart';
@@ -221,6 +222,7 @@ const scenarios = <Scenario>[
   MouseTargetScenario(),
   WhitespaceScenario(),
   IndentGuidesScenario(),
+  OverviewMarksScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),
