@@ -1,14 +1,12 @@
-import '../../../common/coordinates_converter.dart';
 import '../../../common/core/position.dart';
-import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
-import '../../../common/view_model/screen_reader_simple_model.dart';
+import '../../../common/view_model/view_model_impl.dart';
 
 /// The part of the text that a screen reader gets, and what is selected in it.
 ///
 /// It is the page in which the selection is. Pages are counted from the start of
 /// the text, so that a cursor that moves within one changes nothing but the
-/// selection. A line ends with `\n`.
+/// selection, unless the length has a limit. A line ends with `\n`.
 class const ScreenReaderPage._(
   final String text, {
 
@@ -17,7 +15,7 @@ class const ScreenReaderPage._(
   required final int anchorOffset,
   required final int cursorOffset,
 
-  /// Where [text] begins in the lines of the view.
+  /// Where [text] begins in the text of the editor.
   required final Position _start,
 
   /// Where it goes on behind the sign for what is left out of a long selection.
@@ -25,72 +23,82 @@ class const ScreenReaderPage._(
 }) {
   /// The page of [linesPerPage] lines of the view around [selection], which is in
   /// the view too. A selection over several pages has the first and the last one.
+  /// Lines that are folded are in the text, and do not count.
   ///
   /// Not more than [maximumLength] characters are there on each side of the
-  /// selection, and at each end of a long one.
+  /// selection, and at each end of a long one, but for one more where a character
+  /// of two halves is cut. Where a line ends with CRLF it can be up to a half less,
+  /// as the limit counts both.
   factory of(
-    ISimpleModel model,
+    ViewModel viewModel,
     Selection selection, {
     required int linesPerPage,
     int? maximumLength,
   }) {
-    int firstLineOfPage(int lineNumber) =>
-        (lineNumber - 1) ~/ linesPerPage * linesPerPage + 1;
+    final model = viewModel.model;
+    // A place in the view cannot be in what is folded, but a cut can.
+    Position inText(Position position) => viewModel.coordinatesConverter
+        .convertViewPositionToModelPosition(position);
+    String read(Position start, Position end) =>
+        model.getValueInRange(.fromPositions(start, end), .lf);
     int lengthOf(Position start, Position end) =>
         model.getValueLengthInRange(.fromPositions(start, end), .lf);
     bool isTooLong(Position start, Position end) =>
         maximumLength != null && lengthOf(start, end) > maximumLength;
 
-    final Selection(startPosition: selectionStart, endPosition: selectionEnd) =
-        selection;
+    // Not within a character or CRLF, where what is read would begin elsewhere.
+    Position cut(Position position, int length) =>
+        model.validatePosition(model.modifyPosition(position, length));
+
+    int firstLineOfPage(int lineNumber) =>
+        (lineNumber - 1) ~/ linesPerPage * linesPerPage + 1;
     final startPage = firstLineOfPage(selection.startLineNumber);
     final endPage = firstLineOfPage(selection.endLineNumber);
+    final selectionStart = inText(selection.startPosition);
+    final selectionEnd = inText(selection.endPosition);
 
-    var start = Position(startPage, 1);
+    var start = inText(Position(startPage, 1));
     if (isTooLong(start, selectionStart)) {
-      start = model.modifyPosition(selectionStart, -maximumLength!);
+      start = cut(selectionStart, -maximumLength!);
     }
-    final lineCount = model.lineCount;
-    var end = endPage + linesPerPage <= lineCount
-        ? Position(endPage + linesPerPage, 1)
-        : Position(lineCount, model.getLineMaxColumn(lineCount));
+    final lineCount = viewModel.lineCount;
+    var end = inText(
+      endPage + linesPerPage <= lineCount
+          ? Position(endPage + linesPerPage, 1)
+          : Position(lineCount, viewModel.getLineMaxColumn(lineCount)),
+    );
     if (isTooLong(selectionEnd, end)) {
-      end = model.modifyPosition(selectionEnd, maximumLength!);
+      end = cut(selectionEnd, maximumLength!);
     }
 
     // The part of the selection that is left out.
-    Range? gap;
+    (Position, Position)? gap;
     if (endPage - startPage > linesPerPage) {
-      var gapStart = Position(startPage + linesPerPage, 1);
-      var gapEnd = Position(endPage, 1);
+      var gapStart = inText(Position(startPage + linesPerPage, 1));
+      var gapEnd = inText(Position(endPage, 1));
       if (isTooLong(selectionStart, gapStart)) {
-        gapStart = model.modifyPosition(selectionStart, maximumLength!);
+        gapStart = cut(selectionStart, maximumLength!);
       }
       if (isTooLong(gapEnd, selectionEnd)) {
-        gapEnd = model.modifyPosition(selectionEnd, -maximumLength!);
+        gapEnd = cut(selectionEnd, -maximumLength!);
       }
-      gap = .fromPositions(gapStart, gapEnd);
+      gap = (gapStart, gapEnd);
     } else if (maximumLength != null &&
         lengthOf(selectionStart, selectionEnd) > 2 * maximumLength) {
-      gap = .fromPositions(
-        model.modifyPosition(selectionStart, maximumLength),
-        model.modifyPosition(selectionEnd, -maximumLength),
+      gap = (
+        cut(selectionStart, maximumLength),
+        cut(selectionEnd, -maximumLength),
       );
     }
 
     final String text;
     ({int offset, Position start})? rest;
-    if (gap == null) {
-      text = model.getValueInRange(.fromPositions(start, end), .lf);
+    if (gap case (final gapStart, final gapEnd)) {
+      final first = '${read(start, gapStart)}$_leftOut';
+      text = '$first${read(gapEnd, end)}';
+      rest = (offset: first.length, start: gapEnd);
     } else {
-      final first = model.getValueInRange(
-        .fromPositions(start, gap.startPosition),
-        .lf,
-      );
-      text =
-          '$first$_leftOut'
-          '${model.getValueInRange(.fromPositions(gap.endPosition, end), .lf)}';
-      rest = (offset: first.length + _leftOut.length, start: gap.endPosition);
+      text = read(start, end);
     }
     final from = lengthOf(start, selectionStart);
     final to = text.length - lengthOf(selectionEnd, end);
@@ -106,27 +114,18 @@ class const ScreenReaderPage._(
 
   static const _leftOut = '…';
 
-  /// The selection of the text between two offsets of [this.text], for a screen
-  /// reader that moves the cursor itself.
-  Selection selectionBetween(
-    int anchorOffset,
-    int cursorOffset,
-    ICoordinatesConverter converter,
-  ) => .fromPositions(
-    _positionAt(anchorOffset, converter),
-    _positionAt(cursorOffset, converter),
-  );
+  /// The selection in the text of the editor between two offsets of [this.text],
+  /// for a screen reader that moves the cursor itself.
+  Selection selectionBetween(int anchorOffset, int cursorOffset) =>
+      .fromPositions(_positionAt(anchorOffset), _positionAt(cursorOffset));
 
-  Position _positionAt(int offset, ICoordinatesConverter converter) {
+  Position _positionAt(int offset) {
     offset = offset.clamp(0, text.length);
     final (offset: from, :start) = switch (_rest) {
       final rest? when offset >= rest.offset => rest,
       _ => (offset: 0, start: _start),
     };
-    // The text of the view has all that is folded, and no line ends where one is
-    // only wrapped. So the lines are counted in the text itself.
-    var Position(:lineNumber, :column) = converter
-        .convertViewPositionToModelPosition(start);
+    var Position(:lineNumber, :column) = start;
     var lineStart = from;
     for (
       var next = text.indexOf('\n', from);

@@ -22,14 +22,14 @@ class ScreenReaderPageScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) {
-    final isLimited = rng.below(6) == 0;
+    final isLimited = rng.below(4) == 0;
     // Of a long selection the port cuts a text with other line ends elsewhere,
-    // and never within a character.
+    // never within a character, and also where lines are folded.
     final parts = isLimited
         ? ['x' * 100, 'y' * 330, 'ab ', '\n', 'c' * 251]
         : _texts;
     var text = [
-      for (var i = rng.below(isLimited ? 12 : 40); i > 0; i--)
+      for (var i = rng.below(isLimited ? 20 : 40); i > 0; i--)
         parts[rng.below(parts.length)],
     ].join();
     if (!isLimited && rng.below(4) == 0) {
@@ -43,12 +43,14 @@ class ScreenReaderPageScenario extends Scenario {
           : null,
       // The first line and the number of lines that are folded
       'hidden': !isLimited && rng.below(3) == 0
-          ? [2 + rng.below(6), rng.below(4)]
+          ? [1 + rng.below(7), rng.below(4)]
           : null,
       'isLimited': isLimited,
-      // The parts of a selection over more pages are too long together there
+      // Over more pages the port limits each end, and upstream both together.
       'linesPerPage': isLimited ? 100 : 1 + rng.below(8),
-      'selection': [offset(), if (rng.below(3) == 0) null else offset()],
+      'selection': isLimited && rng.below(3) == 0
+          ? [0, text.length]
+          : [offset(), if (rng.below(3) == 0) null else offset()],
       // Between 0 and 1 of the page
       'back': [rng.below(101) / 100, rng.below(101) / 100],
     };
@@ -93,7 +95,6 @@ class ScreenReaderPageScenario extends Scenario {
             page.selectionBetween(
               (from * text.length).floor(),
               (to * text.length).floor(),
-              converter,
             ),
           ),
       ];

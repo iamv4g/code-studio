@@ -1,6 +1,8 @@
 // Upstream: src/vs/editor/test/browser/controller/textAreaState.test.ts, the suite
 // SimplePagedScreenReaderStrategy. The other tests there are about the textarea,
 // which the port does not have.
+import 'dart:math';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/edit_context/screen_reader_page.dart';
 import 'package:test/test.dart';
@@ -119,6 +121,137 @@ void main() {
     check(['a😀b'], const Selection(1, 5, 1, 5), '😀b', 3, 3, maximumLength: 2);
   });
 
+  test('a limit holds with folded lines too', () {
+    testViewModel(
+      ['x', for (var i = 0; i < 100; i++) 'h' * 9, 'y'],
+      EditorOptions(),
+      (viewModel, _, _) {
+        viewModel.setHiddenAreas([const Range(2, 1, 101, 1)]);
+        ScreenReaderPage of(Selection selection) =>
+            .of(viewModel, selection, linesPerPage: 100, maximumLength: 5);
+        expect(viewModel.lineCount, 2);
+        final page = of(const Selection(1, 1, 2, 2));
+        expect(page.text, 'x\nhhh…hhh\ny');
+        // The place between the letters is within what is folded.
+        expect(page.selectionBetween(4, 8), const Selection(2, 3, 101, 9));
+        expect(of(const Selection(1, 1, 1, 1)).text, 'x\nhhh');
+        expect(of(const Selection(2, 1, 2, 1)).text, 'hhhh\ny');
+      },
+    );
+  });
+
+  test('a page begins at a wrap, and behind folded lines', () {
+    testViewModel(
+      ['abcdef', 'one', 'two', 'end'],
+      EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 3),
+      (viewModel, _, _) {
+        ScreenReaderPage of(int lineNumber) => .of(
+          viewModel,
+          Selection(lineNumber, 2, lineNumber, 2),
+          linesPerPage: 1,
+        );
+        final wrapped = of(2);
+        expect(wrapped.text, 'def\n');
+        expect(wrapped.selectionBetween(1, 4), const Selection(1, 5, 2, 1));
+        viewModel.setHiddenAreas([const Range(2, 1, 3, 1)]);
+        final behind = of(3);
+        expect(behind.text, 'end');
+        expect(behind.selectionBetween(0, 2), const Selection(4, 1, 4, 3));
+      },
+    );
+  });
+
+  test('the ends of a selection over many pages are cut with folded lines', () {
+    testViewModel(
+      ['ab', 'cd', 'folded', 'ef', 'gh', 'ijklmn', 'op'],
+      EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 3),
+      (viewModel, _, _) {
+        viewModel.setHiddenAreas([const Range(3, 1, 3, 1)]);
+        const selection = Selection(1, 2, 6, 2);
+        ScreenReaderPage of(int? maximumLength) => .of(
+          viewModel,
+          selection,
+          linesPerPage: 2,
+          maximumLength: maximumLength,
+        );
+        final whole = of(null);
+        expect(whole.text, 'ab\ncd\nfolded\n…ijklmn\n');
+        expect(whole.selectionBetween(14, 15), const Selection(6, 1, 6, 2));
+        final limited = of(5);
+        expect(limited.text, 'ab\ncd\n…ijklmn\n');
+        expect(limited.selectionBetween(7, 8), const Selection(6, 1, 6, 2));
+      },
+    );
+  });
+
+  test('a cut page gives its selection back', () {
+    const parts = ['a', 'bcd', '😀', '\n', '\n'];
+    final random = Random(1);
+    for (var i = 0; i < 2000; i++) {
+      String text() => [
+        for (var i = random.nextInt(30); i > 0; i--)
+          parts[random.nextInt(parts.length)],
+      ].join();
+      testViewModel(
+        text().split('\n'),
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 4),
+        (viewModel, model, _) {
+          if (random.nextBool()) {
+            model.pushEol(.crlf);
+          }
+          if (random.nextBool() && model.lineCount > 3) {
+            viewModel.setHiddenAreas([const Range(2, 1, 3, 1)]);
+          }
+          final converter = viewModel.coordinatesConverter;
+          Position somewhere() => converter.convertModelPositionToViewPosition(
+            model.validatePosition(
+              model.getPositionAt(random.nextInt(model.getValueLength() + 1)),
+            ),
+          );
+          final from = somewhere(), to = somewhere();
+          final page = ScreenReaderPage.of(
+            viewModel,
+            .fromPositions(from, to),
+            linesPerPage: 1 + random.nextInt(6),
+            maximumLength: 1 + random.nextInt(6),
+          );
+          final expected = Selection.fromPositions(
+            converter.convertViewPositionToModelPosition(from),
+            converter.convertViewPositionToModelPosition(to),
+          );
+          final ScreenReaderPage(:text, :anchorOffset, :cursorOffset) = page;
+          expect(
+            page.selectionBetween(anchorOffset, cursorOffset),
+            expected,
+            reason: '$i: "$text"',
+          );
+          for (var offset = 0; offset <= text.length; offset++) {
+            final place = page.selectionBetween(offset, offset).position;
+            expect(
+              place.column,
+              lessThanOrEqualTo(model.getLineMaxColumn(place.lineNumber)),
+              reason: '$i: $offset in "$text"',
+            );
+          }
+        },
+      );
+    }
+  });
+
+  test('CRLF counts as one character in it', () {
+    testViewModel(lines, EditorOptions(), (viewModel, model, _) {
+      model.pushEol(.crlf);
+      const selection = Selection(3, 2, 8, 3);
+      final page = ScreenReaderPage.of(viewModel, selection, linesPerPage: 2);
+      expect(page.text, 'L3\nL4\n…L7\nL8\n');
+      expect((page.anchorOffset, page.cursorOffset), (1, 12));
+      expect(page.selectionBetween(1, 12), selection);
+      final both = ScreenReaderPage.of(viewModel, selection, linesPerPage: 9);
+      expect(both.text, lines.join('\n'));
+      expect((both.anchorOffset, both.cursorOffset), (7, 23));
+    });
+  });
+
   group('back to the text', () {
     test('in a wrapped line, and behind folded ones', () {
       testViewModel(
@@ -132,14 +265,8 @@ void main() {
             linesPerPage: 500,
           );
           expect(page.text, 'abcdef\none\ntwo\nthree');
-          expect(
-            page.selectionBetween(5, 17, viewModel.coordinatesConverter),
-            const Selection(1, 6, 4, 3),
-          );
-          expect(
-            page.selectionBetween(17, 5, viewModel.coordinatesConverter),
-            const Selection(4, 3, 1, 6),
-          );
+          expect(page.selectionBetween(5, 17), const Selection(1, 6, 4, 3));
+          expect(page.selectionBetween(17, 5), const Selection(4, 3, 1, 6));
         },
       );
     });
@@ -157,9 +284,8 @@ void main() {
           linesPerPage: 2,
         );
         expect(page.text, 'three\nfour');
-        Position at(int offset) => page
-            .selectionBetween(offset, offset, viewModel.coordinatesConverter)
-            .position;
+        Position at(int offset) =>
+            page.selectionBetween(offset, offset).position;
         expect(at(0), const Position(3, 1));
         expect(at(5), const Position(3, 6));
         expect(at(6), const Position(4, 1));
@@ -177,10 +303,7 @@ void main() {
           const Selection(1, 1, 1, 1),
           linesPerPage: 500,
         );
-        expect(
-          page.selectionBetween(0, 1, viewModel.coordinatesConverter),
-          const Selection(1, 1, 2, 1),
-        );
+        expect(page.selectionBetween(0, 1), const Selection(1, 1, 2, 1));
       });
     });
 
@@ -189,19 +312,11 @@ void main() {
         const selection = Selection(3, 2, 8, 3);
         final page = ScreenReaderPage.of(viewModel, selection, linesPerPage: 2);
         expect(page.text, 'L3\nL4\n…L7\nL8\n');
-        final converter = viewModel.coordinatesConverter;
         expect(
-          page.selectionBetween(
-            page.anchorOffset,
-            page.cursorOffset,
-            converter,
-          ),
+          page.selectionBetween(page.anchorOffset, page.cursorOffset),
           selection,
         );
-        expect(
-          page.selectionBetween(6, 7, converter),
-          const Selection(5, 1, 7, 1),
-        );
+        expect(page.selectionBetween(6, 7), const Selection(5, 1, 7, 1));
       });
     });
   });
