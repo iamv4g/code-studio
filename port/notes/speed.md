@@ -56,8 +56,7 @@ Slower than it was in the port, but not than upstream: `getCharCode` takes 161 n
 For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
 - **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
-- **The first table of the view has to be measured again,** each action in a new text that is not moved to the side: the cursor, a selection, Enter and the wheel in the code file, and one line and the wheel in "colors" and "Chinese". Why is under "The view of `fonaco`".
-- **A letter in a window on Windows is behind VS Code,** also without guides: 1.6 ms in the work of its frame and 4.5 ms from the key to the picture, see "Guides of the indentation and of the brackets". On the M1 the port was ahead from the key to the picture. Two thirds of the work are on the thread that draws. The reason has not been looked for.
+- **A letter in a window on Windows is behind VS Code,** also without guides. The reason is known since 2026-12-29: the engine needs a draw command for each run of one color, and on Windows most of the time goes into them. Real code takes about 9 ms on the thread that draws, a page of many colors 16. The newest Flutter takes 10 to 20% less. What helps is a change of the way that text is drawn, which waits for the owner. See "A letter on Windows".
 - **The marks at the scrollbar have not been measured in a window,** see "Marks at the scrollbar". Open is Enter with 1000 and with 10000 marks beside VS Code. The part that finds them is ahead of upstream, compiled.
 - **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
 - **A frame with widgets in view has not been measured compiled.** That is typing with the suggestions open, so it has to be known before the first widget of `contrib` comes. Open are, compiled and in a window: a letter and the wheel without a widget, with a list and a search box in the editor, with both over its edge, and with a list that each letter changes, beside VS Code without and with its suggestions and its search box. What is known is under "Content widgets and overlay widgets": nothing is lost without a widget, and what makes a debug build slow is fast when it is compiled, in a copy of that loop.
@@ -386,58 +385,55 @@ Behind upstream are scrolling in a small file on the VM, by 0.1 µs, and a longe
 
 ### The view of `fonaco`
 
-The view itself, in a window, beside VS Code 1.151.1 with the same files, on 2026-12-27: Apple M1, 1920x1080 at 60 Hz, one pixel for each point, in profile mode, 1200x840 of text. The port and VS Code ran in turn. Medians in ms, five rounds for the code file and three for the others: the work for one frame, then, behind the stroke, what 99 of 100 frames stay below. "Key" is from the key to the end of the drawing. "GPU" is VS Code with `editor.experimentalGpuAcceleration`. The port is `71166b9c`, before the widths of long lines were added up; what that changed is under "Zoom, theme and a letter in long lines". The program that measured is not in this repository.
+The view itself, in a window, beside VS Code 1.151.1 with the same files, in the night to 2026-12-29: Apple M1, its built-in screen of 1440x900 points at 60 Hz, in profile mode, 1200x740 of text, without guides on both sides. The columns with two pixels for each point are what this screen shows. For the others both programs drew one pixel for each point on the same screen. The port and VS Code ran in turn. Each action began in a new text that is not moved to the side, and the letters were typed at the start of a line, 70 for each run, of which the first 10 do not count. Medians in ms, five rounds for the code file and three for the others: the work for one frame, then, behind the stroke, what 99 of 100 frames stay below. "Key" is from the key to the end of the drawing. "GPU" is VS Code with `editor.experimentalGpuAcceleration`. The port is `2f1f0e13`. The program that measured is not in this repository.
 
-**The code file,** 100000 lines with about ten colors in each:
+**The code file,** 100000 lines of TypeScript, with 3 to 5 runs of one color in a line in the port and 3 to 5 in VS Code:
 
-| | Port | VS Code | VS Code, GPU |
-|---|---:|---:|---:|
-| a letter | 5.5 / 7.4 | 4.5 / 19.4 | 4.6 / 21.6 |
-| a letter, key | 14.0 | 19.3 | 19.4 |
-| Enter | 5.2 / 6.7 | 4.5 / 17.0 | 9.3 / 15.0 |
-| Enter, key | 13.7 | 12.5 | 14.9 |
-| the cursor down | 3.7 / 4.6 | 5.3 / 21.4 | 5.5 / 21.6 |
-| the cursor down, key | 11.9 | 19.9 | 19.7 |
-| a selection by one more line | 3.8 / 4.7 | 4.3 / 20.6 | 4.2 / 21.6 |
-| a selection by one more line, key | 12.1 | 18.5 | 18.6 |
-| a scroll by one line | 5.5 / 7.2 | 5.9 / 21.1 | 4.5 / 24.1 |
-| a turn of the wheel | 5.3 / 8.3 | 5.8 / 23.6 | 4.4 / 21.3 |
-| a scroll by a page | 7.8 / 17.9 | 15.9 / 20.3 | 5.7 / 21.5 |
+| | Port, 2 pixels | VS Code | VS Code, GPU | Port, 1 pixel | VS Code |
+|---|---:|---:|---:|---:|---:|
+| a letter | 4.7 / 5.8 | 4.4 / 19.9 | 5.0 / 21.6 | 5.5 / 6.5 | 4.2 / 19.7 |
+| a letter, key | 13.0 | 19.4 | 19.2 | 13.8 | 18.6 |
+| Enter | 4.7 / 6.0 | 4.9 / 21.6 | 11.8 / 22.7 | 5.5 / 6.8 | 4.9 / 21.7 |
+| Enter, key | 14.0 | 12.8 | 16.9 | 14.6 | 11.9 |
+| the cursor down | 4.4 / 5.3 | 5.6 / 21.7 | 5.4 / 22.0 | 5.1 / 6.1 | 5.7 / 21.7 |
+| the cursor down, key | 12.4 | 19.9 | 18.9 | 12.7 | 19.7 |
+| a selection by one more line | 4.6 / 5.8 | 5.5 / 21.6 | 5.4 / 21.4 | 5.3 / 6.7 | 5.6 / 21.7 |
+| a selection by one more line, key | 13.0 | 20.4 | 19.6 | 13.0 | 20.1 |
+| a scroll by one line | 4.7 / 5.7 | 4.8 / 21.6 | 4.1 / 21.6 | 5.3 / 6.7 | 4.7 / 20.8 |
+| a turn of the wheel | 5.1 / 6.1 | 5.1 / 21.6 | 4.4 / 20.1 | 5.7 / 6.8 | 4.9 / 21.6 |
+| a scroll by a page | 7.6 / 18.7 | 17.2 / 20.6 | 15.9 / 20.4 | 7.5 / 23.8 | 17.6 / 20.4 |
 
-From the start to the first picture it took 331 ms, 314 of them for the text model.
+**The hard files.** "Colors" has 97 characters without the spaces in a line, in 56 runs of one color in the port and 42 in VS Code, so the port has a third more to draw. "Chinese" needs a second font. "Long" has lines of 10000 characters.
 
-**The rows of the cursor, of the selection and of Enter do not hold.** This was found on 2026-12-28. In each round all actions ran in one text, one after the other and each round from another one on, and 100 times Enter leaves 100 empty lines in the middle, where the next action begins. So in four of five rounds the cursor went over an empty page. Only the fifth round moved the cursor before Enter:
+| | Port, 2 pixels | VS Code | Port, 1 pixel | VS Code |
+|---|---:|---:|---:|---:|
+| colors: a letter | 8.5 / 11.0 | 3.6 / 4.5 | 8.3 / 13.2 | 3.6 / 4.2 |
+| colors: a letter, key | 16.3 | 19.3 | 16.0 | 18.9 |
+| colors: Enter | 8.3 / 13.3 | 3.8 / 5.8 | 8.9 / 12.0 | 3.6 / 4.9 |
+| colors: Enter, key | 16.8 | 19.2 | 17.0 | 18.5 |
+| colors: the cursor down | 7.9 / 13.6 | 5.8 / 21.6 | 8.4 / 13.4 | 5.8 / 21.4 |
+| colors: one line | 8.2 / 9.4 | 8.9 / 19.3 | 8.1 / 9.4 | 8.9 / 21.2 |
+| colors: the wheel | 8.0 / 9.1 | 9.0 / 14.2 | 7.8 / 8.8 | 9.0 / 11.8 |
+| colors: a page | 13.9 / 14.3 | 21.0 / 44.5 | 13.8 / 14.4 | 20.4 / 45.7 |
+| Chinese: a letter | 5.9 / 7.0 | 4.7 / 21.7 | 6.7 / 8.2 | 4.6 / 16.0 |
+| Chinese: a letter, key | 14.5 | 20.4 | 14.6 | 19.1 |
+| Chinese: Enter | 4.8 / 6.2 | 4.6 / 9.2 | 5.6 / 6.8 | 4.8 / 20.9 |
+| Chinese: the cursor down | 4.8 / 5.8 | 5.5 / 21.9 | 5.5 / 6.8 | 5.7 / 21.9 |
+| Chinese: one line | 6.0 / 7.3 | 6.1 / 21.7 | 6.8 / 8.1 | 18.0 / 22.4 |
+| Chinese: the wheel | 6.5 / 8.1 | 6.4 / 22.6 | 7.4 / 8.8 | 18.2 / 22.3 |
+| Chinese: a page | 8.1 / 9.8 | 17.1 / 20.3 | 8.0 / 9.2 | 16.6 / 20.6 |
+| long: a letter | 8.6 / 11.2 | 7.2 / 9.5 | 8.8 / 12.0 | 7.1 / 8.7 |
+| long: a letter, key | 17.4 | 19.7 | 16.6 | 19.4 |
+| long: Enter | 8.7 / 12.4 | 4.4 / 22.9 | 8.6 / 12.0 | 4.4 / 21.1 |
+| long: one line | 7.4 / 10.3 | 18.8 / 52.8 | 7.5 / 9.8 | 18.3 / 47.0 |
+| long: the wheel | 7.5 / 9.7 | 18.9 / 52.7 | 7.5 / 9.7 | 18.5 / 44.6 |
+| long: a page | 1.7 / 2.6 | 50 / 525 | 2.1 / 3.3 | 25 / 525 |
 
-| Fifth round alone | Port | VS Code |
-|---|---:|---:|
-| the cursor down | 5.4 | 3.3 |
-| the cursor down, key | 14.1 | 18.4 |
-| a selection by one more line | 6.4 | 4.0 |
-| a selection by one more line, key | 15.0 | 18.1 |
+In "long" the port did not run in turn with VS Code but later in the same night, because the program that measures had failed there.
 
-So from the key to the picture the port was ahead there as well, but the work of its frame was more and not less. One round is no proof. Enter came after the letters, with the text moved to the side, but in the fourth round: there the port took 6.2 and VS Code 4.6. The wheel took 6.3 and 6.4 in the two rounds in which no letters came before it, and VS Code 5.7 and 5.9.
-
-**The hard files.** "Long" has lines of 10000 characters, "colors" about 80 colors in a line of 140 characters, "Chinese" needs a second font.
-
-| | Port | VS Code | VS Code, GPU |
-|---|---:|---:|---:|
-| long: a letter | 8.3 / 11.7 | 6.9 / 9.5 | 4.1 / 6.4 |
-| long: a letter, key | 16.4 | 20.6 | 19.7 |
-| long: one line | 7.3 / 28.2 | 18.5 / 52.0 | 17.4 / 83.0 |
-| long: the wheel | 6.8 / 22.6 | 18.3 / 57.5 | 17.7 / 68.8 |
-| long: a page | 2.1 / 2.6 | 170 / 523 | 4.4 / 505 |
-| colors: a letter | 8.4 / 12.9 | 3.5 / 20.3 | 3.4 / 20.6 |
-| colors: a letter, key | 16.7 | 18.6 | 18.6 |
-| colors: one line | 8.0 / 10.0 | 8.7 / 19.5 | 16.4 / 22.3 |
-| colors: the wheel | 8.2 / 9.8 | 7.3 / 19.1 | 2.6 / 19.6 |
-| colors: a page | 15.0 / 15.4 | 25.5 / 49.4 | 5.7 / 21.3 |
-| Chinese: a letter | 7.2 / 10.5 | 4.7 / 21.1 | 4.9 / 21.4 |
-| Chinese: a letter, key | 15.1 | 19.5 | 20.2 |
-| Chinese: one line | 7.0 / 8.7 | 5.8 / 21.3 | 4.6 / 21.5 |
-| Chinese: the wheel | 7.3 / 9.3 | 4.5 / 20.5 | 4.6 / 21.3 |
-| Chinese: a page | 7.8 / 9.0 | 16.6 / 20.7 | 15.9 / 19.9 |
-
-**The rows of one line and of the wheel do not hold for "colors" and "Chinese".** The letters came before the wheel in all three rounds, and before one line in two. They move the text to the side, so that a part of the lines was out of view, in both programs. A letter came first of the two and holds.
+- **From the key to the picture the port is ahead,** by 1.5 to 9 ms, in each file and with each key, but for Enter in the code file: 1.2 ms behind with two pixels and 2.7 with one.
+- **At 120 Hz each thread has 8.3 ms for a picture.** With two pixels the thread that draws took longer in none of the 2097 pictures of the code file, and the one that builds in 27 of 300 pages. With many colors the one that draws took longer in 40 of 720 pictures with a key, and the one that builds in each page.
+- **This table takes the place of one of 2026-12-27,** in which rounds followed each other in one text: the cursor went over lines that Enter had left empty, and the letters had moved the text to the side before the wheel. Its rows of the cursor, of the selection, of Enter and of the wheel did not hold. It was measured on another screen, 1920x1080 with one pixel for each point and 1200x840 of text, so the two do not compare.
 
 **The clock of the machine moves these numbers.** The same scroll by one line with many colors took 4.1 ms in one series of 2026-12-26 and 8.2 in another, where other work came before it. Compare only what ran in turn.
 
@@ -445,10 +441,11 @@ So from the key to the picture the port was ahead there as well, but the work of
 
 | | Behind by | Reason |
 |---|---|---|
-| a letter, the work of its frame, in each file | 1.0 to 4.9 ms | The engine draws all of the window again for each picture, 3.4 of 5.5 ms in the code file. About a quarter of that thread is spent on waiting for Metal and another on text. With many colors there are more runs of text to draw. From the key to the picture the port is ahead |
-| Enter in the code file | 0.7 ms, key 1.2 | The engine draws all of the window again, as for a letter, and a third of the build were the line numbers. Two things that this profile showed are done since, see "Enter computes no options" below: 0.35 ms less for each Enter, three quarters of it before the frame. It is still behind |
-| Chinese: one line and the wheel | 1.2 and 2.8 ms | The new lines are laid out with a second font, and all of the window is drawn again. Not profiled on its own |
-| colors: the wheel | 0.9 ms | As a letter: all runs of the window are drawn again. The slowest frames are ahead |
+| a letter, the work of its frame, in each file | 0.3 to 4.9 ms with two pixels | The engine draws all of the window again for each picture. About a quarter of that thread is spent on waiting for Metal and another on text. With many colors there are more runs of text to draw. From the key to the picture the port is ahead |
+| Enter, from the key, in the code file | 1.2 ms | The engine draws all of the window again, as for a letter. The work of the frame is not behind any more. Two things that the profile showed are done, see "Enter computes no options" below |
+| colors and long: Enter, the work of its frame | 4.3 to 4.5 ms | As a letter: all runs of the window are drawn again. In long lines 5.4 ms are the build. Not profiled on its own. From the key the port is ahead |
+| colors: the cursor down and a selection; long: the cursor down | 2.1, 3.0 and 2.3 ms | As a letter |
+| Chinese: a selection | 0.6 ms | As a letter |
 
 - **A letter is behind VS Code for the work of a frame, and ahead from the key to the end of the drawing.** On macOS the engine draws the whole window for each picture, while Chrome draws only what has changed. What the port does itself is one line: all others keep their paragraph and their picture.
 - **A picture for each line,** measured on 2026-12-26, took a letter from 5.9 to 5.0 ms in the code file, from 8.5 to 7.8 with many colors, from 7.2 to 6.5 in Chinese and from 9.3 to 8.6 in long lines, in every round. Before, each frame recorded all runs of all lines again: 2.3 ms for 40 lines with 100 colors each, and 0.08 with pictures. A line gets one when it is drawn for the second time, so that scrolling by pages makes none.
@@ -481,6 +478,74 @@ The window alone takes less than the port for one line, because what draws for i
 The pictures of the lines: without them the code file takes 120 MB after the pages and 101 a little later, which is 7 or 8 less; with many colors there is no difference. Where they come from is open. They are let go with their lines: 7500 frames of scrolling left as much memory with them as without. With many colors a letter takes 32% fewer instructions and 46% less energy with them, and a scroll by a line 25% and 35% less, although its time was not always shorter: 8.2 ms with them and 7.9 without when it was measured once more.
 
 - **At rest only the cursor blinks.** The memory grows then by a second image of the window, which the engine lets go when nothing is drawn, and by what Dart has not collected yet. With 50 changes of the cursor in a second in place of 2, it stayed between 120 and 129 MB over three and a half minutes, so nothing is kept. The cursor of this measurement stood for the one that comes with the next group.
+
+### A letter on Windows
+
+In the night to 2026-12-29: Windows 11, 90 Hz, two pixels for each point, a window of 2406x1407 pixels, Flutter 3.50.3 in profile mode with Impeller, which draws with OpenGL ES over Direct3D there. 70 letters at the start of a line, about one in 17 ms, of which the first 10 do not count. Medians in ms of the thread that draws, one number for each round:
+
+| | Runs in a line | Letters in a line | a letter | the wheel |
+|---|---:|---:|---:|---:|
+| real code, the code file of "The view of `fonaco`" | 5 | 31 | 8.7, 8.5 | 5.6, 5.9 |
+| dense lines, made by a program | 15 | 55 | 12.6, 12.0 | 7.5, 7.9 |
+| "colors" | 56 | 97 | 16.5, 15.4 | 16.1, 15.7 |
+
+VS Code itself has 3 to 5 runs in a line of the code file and 17 in the dense one, so 9 ms are what a user gets with TypeScript, a little more than the 8.3 of 120 Hz. The table of the widgets was made with the dense file.
+
+**The reason is one draw command for each run of one color.** In a trace of 12.3 ms for a letter in the dense file, 7.2 went into handing the commands to OpenGL (`RenderPassGLES::EncodeCommandsInReactor`), 3.4 into preparing them and 0.6 into showing the picture. The same page with other ways to draw:
+
+| A letter in the dense file | Drawing |
+|---|---:|
+| as it is | 12.1 |
+| all text in one color | 6.6 |
+| and without line numbers | 5.7 |
+| a quarter of the pixels, one round | 8.7 |
+| Skia in place of Impeller | 3.8 |
+
+So it is the work for the commands, and pixels count less. **The wheel is faster because its frames follow each other:** with a letter in every frame the letter takes 6.9 ms, and the wheel at the pace of the letters 11.5. That fits a processor that slows down between two letters. Its clock was not measured.
+
+**The smallest example** needs no editor: a page of 34 lines in a `CustomPainter`, each a picture of one paragraph, painted again for each letter.
+
+```dart
+void paint(Canvas canvas, Size size) {
+  for (final (i, line) in lines.indexed) {
+    canvas
+      ..save()
+      ..translate(0, i * 21)
+      // A paragraph with 8 or with 20 parts, each of another color than the last
+      ..drawPicture(line)
+      ..restore();
+  }
+}
+```
+
+| A letter, drawing | 8 parts | 20 parts |
+|---|---:|---:|
+| Flutter 3.50.3 | 8.5 | 11.6 |
+| Flutter `f3407dd0ad`, the master of 2026-12-28 | 7.0 | 10.3 |
+| 3.50.3 with Skia | 2.9 | |
+| the page without text | 1.8 | |
+
+**The newest Flutter takes 10 to 20% less** and does not solve it: in the editor, one round, 7.5 ms for a letter in real code and 14.3 in "colors". On the M1, with Metal, the sample page with 8 parts takes 2.7 ms, so there it is no problem.
+
+**Tried on the sample page and dropped:**
+
+- One paragraph for each color of a line, with spaces for the rest: 11.4 ms with 8 parts and 12.7 with 20, so slower. The parts were joined where they could be, but the engine lays a command for each run of each line in any case.
+- One image of all lines but the changed one: 2.5 for a letter, but 14.2 for the wheel.
+- An image for each 8 lines, or for each line: 2.3 and 3.1 for a letter, 5.9 and 6.5 for the wheel, but the whole frame of the wheel then takes 43 and 76 ms.
+- The other way of Impeller to draw shapes, `impeller-use-sdfs`: no difference.
+- Skia is a switch of the application and not of the view. It is a control here and no way out.
+
+**A trial that waits for a decision:** plain letters drawn once into an image, from which the page is drawn with one command, and paragraphs for all other text. It is not in this repository's main branch. It changes how text is drawn, so the owner decides. In the editor, today and with it, on Windows and on the M1:
+
+| Drawing, today and with the trial | Windows | M1, 2 pixels |
+|---|---:|---:|
+| real code: a letter | 8.7 and 4.7 | 2.7 and 1.4 |
+| real code: the wheel | 5.9 and 4.1 | 2.1 and 1.2 |
+| dense lines: a letter | 11.8 and 4.7 | not measured |
+| colors: a letter | 16.0 and 4.6 | 6.7 and 1.4 |
+| colors: the wheel | 15.7 and 4.0 | 5.7 and 1.3 |
+
+It takes more memory, also at rest: 40 to 55 MB beside about 350 on Windows and 3 to 5 beside about 200 on the M1. Half as many changes of the image do not lower that, and a larger image raises it.
 
 ### Zoom, theme and a letter in long lines
 
