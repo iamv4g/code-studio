@@ -252,7 +252,8 @@ class ViewLines(
     final top = bigNumbersDelta - _layout.currentScrollTop;
     final scrollLeft = _layout.currentScrollLeft;
     final boxWidth = _layout.scrollWidth.toDouble();
-    final atlas = typesetter.atlas?..begin(canvas);
+    final all = typesetter.atlas;
+    final atlas = all != null && all.fits ? (all..begin(canvas)) : null;
     for (final (i, offset) in relativeVerticalOffset.indexed) {
       final lineNumber = startLineNumber + i;
       final line = _lines[lineNumber];

@@ -11,10 +11,12 @@ import 'package:flutter/widgets.dart';
 
 import 'controller/mouse_listener.dart';
 import 'view.dart';
+import 'view/placed_paint.dart';
 import 'view_parts/content_widgets/content_widget_layer.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/glyph_margin/glyph_margin_widget_layer.dart';
 import 'view_parts/overlay_widgets/overlay_widget_layer.dart';
+import 'view_parts/view_lines/glyph_atlas.dart';
 import 'view_parts/view_zones/zone_widgets.dart';
 import 'view_parts/widget_layer.dart';
 
@@ -196,8 +198,10 @@ class const EditorViewport({
     ),
   );
 
-  static Widget _paint(EditorLayer layer) =>
-      RepaintBoundary(child: CustomPaint(painter: _LayerPainter(layer)));
+  Widget _paint(EditorLayer layer) =>
+      GlyphAtlas.isEnabled && layer == view.textLayer
+      ? PlacedPaint(layer)
+      : RepaintBoundary(child: CustomPaint(painter: _LayerPainter(layer)));
 
   // An overlay widget lies above the scrollbars, which stay seen beside it.
   void _onMouseOver(Offset place) => view.scrollbar.onMouseOver(

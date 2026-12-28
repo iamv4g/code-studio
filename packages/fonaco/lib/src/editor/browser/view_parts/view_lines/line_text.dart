@@ -156,7 +156,9 @@ class LineTypesetter({
   double baselineIn(double lineHeight) {
     final (:ascent, :descent) = _metrics;
     final baseline = (lineHeight + ascent - descent) / 2;
-    return (baseline * font.pixelRatio).roundToDouble() / font.pixelRatio;
+    return ((baseline * font.pixelRatio).roundToDouble() +
+            (GlyphAtlas.snaps ? 1 / 64 : 0)) /
+        font.pixelRatio;
   }
 
   /// What draws plain text, or null if the font joins letters or has space between
@@ -810,15 +812,6 @@ class LineText._(
     required double to,
     GlyphAtlas? atlas,
   }) {
-    if (GlyphAtlas.snaps) {
-      final transform = canvas.getTransform();
-      final dy = transform[13] / transform[5];
-      final ratio = _typesetter.font.pixelRatio;
-      origin = Offset(
-        origin.dx,
-        ((dy + origin.dy) * ratio + 0.5).floor() / ratio - dy,
-      );
-    }
     final pieces = _all.pieces;
     for (var i = 0; i < pieces.length; i++) {
       _place(i);

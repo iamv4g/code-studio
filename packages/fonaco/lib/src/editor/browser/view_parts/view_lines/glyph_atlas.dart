@@ -34,8 +34,16 @@ class GlyphAtlas({
   /// How much comes with a missing character: 0 only that, 1 it at all four places,
   /// 2 with the first of a style all of ASCII.
   static int fill = 0;
-  /// Puts the baseline of all text on a whole pixel, drawn from here or not.
+
+  /// Moves all text by a 64th of a pixel, drawn from here or not, so that no baseline
+  /// lies just between two pixels.
   static bool snaps = false;
+
+  /// Where the picture that is painted now lies in the window, in pixels of the screen,
+  /// and how many of them a point has there. Null if letters of an atlas cannot stand
+  /// for those of the engine there.
+  static ({Offset offset, double scale})? place = _unknown;
+  static const _unknown = (offset: Offset.zero, scale: 0.0);
   static double roundX = 0.125;
   static double roundY = 0.5;
 
@@ -68,15 +76,27 @@ class GlyphAtlas({
   int get slotCount => _slotCount;
   int renewals = 0;
 
+  /// How often one was used.
+  static int uses = 0;
+
   void begin(Canvas canvas) {
+    uses++;
     last = this;
     final transform = canvas.getTransform();
-    _dx = transform[12] / transform[0];
-    _dy = transform[13] / transform[5];
+    final offset = place!.offset / pixelRatio;
+    _dx = transform[12] / transform[0] + offset.dx;
+    _dy = transform[13] / transform[5] + offset.dy;
     if (_slotCount > _maxSlots) {
       clear();
     }
   }
+
+  /// Whether it can be used at [place].
+  bool get fits => switch (place) {
+    null => false,
+    // A test that paints without a window
+    (:final scale, offset: _) => scale == 0 || scale == pixelRatio,
+  };
 
   void clear() {
     for (final tile in _tiles) {
