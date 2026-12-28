@@ -49,11 +49,14 @@ Future<void> main(List<String> arguments) async {
   final withKeys = (random + 1) ~/ 2;
   final zoneRng = Rng.forScenario(seed, 'viewZonesInView');
   final withZones = (random + 1) ~/ 2;
+  final pairRng = Rng.forScenario(seed, 'viewPairs');
+  final pairs = (random + 3) ~/ 4;
   final inputs = [
     for (var i = 0; i < random; i++) createViewInput(rng),
     for (var i = 0; i < withKeys; i++)
       createKeyInput(keyRng, isMac: Platform.isMacOS),
     for (var i = 0; i < withZones; i++) createZoneInput(zoneRng),
+    for (var i = 0; i < pairs; i++) createPairInput(pairRng),
     ...knownViewInputs,
   ];
   final count = inputs.length;
@@ -132,7 +135,8 @@ Future<void> main(List<String> arguments) async {
   }
   stdout.writeln(
     'view: $random inputs of seed $seed, $withKeys with keys, $withZones with '
-    'zones and ${knownViewInputs.length} known ones compared, ${differences.length} differ'
+    'zones, $pairs with two editors and ${knownViewInputs.length} known ones '
+    'compared, ${differences.length} differ'
     '${leftOut > 0 ? ', $leftOut steps left out' : ''}'
     '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',
   );

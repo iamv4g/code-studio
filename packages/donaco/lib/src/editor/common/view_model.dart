@@ -25,9 +25,14 @@ typedef Viewport = ({int top, int left, int width, int height});
 ///
 /// Only what the text model calls. All others take the class `ViewModel`.
 abstract interface class IViewModel {
+  /// Follows [event], and tells nobody of it: other views have not yet.
   void onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   );
+
+  /// Tells what has changed in the view since the last call. The options hear of
+  /// the number of lines only here, as they can change the layout.
+  void emitFollowedChanges();
 
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event);
 }

@@ -1,7 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
-import 'package:donaco/src/editor/common/text_model_events.dart';
-import 'package:donaco/src/editor/common/view_model.dart';
 
 import '../cursor_setup.dart' show createFontInfo;
 import '../scenario.dart';
@@ -18,43 +16,73 @@ class CodeEditorScenario extends Scenario {
   String get name => 'codeEditor';
 
   @override
-  Object? generate(Rng rng) => {
-    'texts': [
-      for (var i = 0; i < 3; i++)
-        [
-          for (
-            // With more than 99 the numbers of the lines get wider.
-            var lines = switch (rng.below(12)) {
-              0 => 95 + rng.below(10),
-              < 5 => 1 + rng.below(20),
-              _ => 1 + rng.below(4),
-            };
-            lines > 0;
-            lines--
-          )
-            ['', 'ab', '(a) bc', '\tab cd ef gh ij'][rng.below(4)],
-        ].join('\n'),
-    ],
-    'settings': _settings(rng),
-    'reactions': {
-      if (rng.below(2) == 0)
-        for (var i = 1 + rng.below(3); i > 0; i--)
-          _events[rng.below(_events.length)]: _step(rng),
-      // An edit within another one throws in upstream too.
-      if (rng.below(4) == 0)
-        'raw': _maybeOther(rng, switch (rng.below(5)) {
-          0 => ['dispose'],
-          1 => ['end'],
-          2 => ['options', _settings(rng)],
-          _ => ['text', rng.below(5) == 0 ? null : rng.below(3)],
-        }),
-    },
-    'steps': [
-      if (rng.below(8) != 0) ['text', 0],
-      if (rng.below(3) == 0) ['other', 'text', rng.below(2)],
-      for (var i = 2 + rng.below(12); i > 0; i--) _step(rng),
-    ],
-  };
+  Object? generate(Rng rng) {
+    // Both editors show a long text, of which the view of the second one was drawn.
+    final isDrawn = rng.below(6) == 0;
+    return {
+      'texts': [
+        for (var i = 0; i < 3; i++)
+          [
+            for (
+              // With more than 99 the numbers of the lines get wider.
+              var lines = switch (rng.below(12)) {
+                _ when isDrawn => 60 + rng.below(40),
+                0 => 95 + rng.below(10),
+                < 5 => 1 + rng.below(20),
+                _ => 1 + rng.below(4),
+              };
+              lines > 0;
+              lines--
+            )
+              ['', 'ab', '(a) bc', '\tab cd ef gh ij'][rng.below(4)],
+          ].join('\n'),
+      ],
+      'settings': _settings(rng),
+      'reactions': {
+        if (rng.below(2) == 0)
+          for (var i = 1 + rng.below(3); i > 0; i--)
+            _events[rng.below(_events.length)]: _step(rng),
+        // An edit within another one throws in upstream too.
+        if (rng.below(4) == 0)
+          'raw': _maybeOther(rng, switch (rng.below(5)) {
+            0 => ['dispose'],
+            1 => ['end'],
+            2 => ['options', _settings(rng)],
+            _ => ['text', rng.below(5) == 0 ? null : rng.below(3)],
+          }),
+      },
+      'steps': [
+        if (isDrawn) ...[
+          ['text', 0],
+          ['other', 'text', 0],
+          ['other', 'scroll', 100 + rng.below(700), 0],
+          ['other', 'draw'],
+          if (rng.below(2) == 0) ['draw'],
+          [
+            'react',
+            const ['contentSize', 'scroll', 'options'][rng.below(3)],
+            _maybeOther(
+              rng,
+              rng.below(3) == 0
+                  ? ['options', _settings(rng)]
+                  : ['scroll', 100 + rng.below(900), 0],
+            ),
+          ],
+          rng.below(2) == 0
+              ? ['type', '\n']
+              : [
+                  'edit',
+                  [1, 1, 1 + rng.below(9), 1],
+                  const ['', 'e\nf\n'][rng.below(2)],
+                  null,
+                ],
+        ] else if (rng.below(8) != 0)
+          ['text', 0],
+        if (rng.below(3) == 0) ['other', 'text', rng.below(2)],
+        for (var i = 2 + rng.below(12); i > 0; i--) _step(rng),
+      ],
+    };
+  }
 
   static const _events = [
     ...['willText', 'text', 'content', 'content', 'language', 'textOptions'],
@@ -92,7 +120,7 @@ class CodeEditorScenario extends Scenario {
 
   static List<Object?> _step(Rng rng) => _maybeOther(rng, _stepOfOne(rng));
 
-  static List<Object?> _stepOfOne(Rng rng) => switch (rng.below(31)) {
+  static List<Object?> _stepOfOne(Rng rng) => switch (rng.below(35)) {
     0 || 1 || 2 => ['text', rng.below(5) == 0 ? null : rng.below(3)],
     3 || 4 => ['options', _settings(rng)],
     5 => ['dispose'],
@@ -137,6 +165,8 @@ class CodeEditorScenario extends Scenario {
     ],
     28 => ['top', rng.below(8) - 1, rng.below(8)],
     29 => [if (rng.below(3) == 0) 'end' else 'cut'],
+    // The view stays where it is when another editor edits only after that.
+    30 || 31 || 32 || 33 => ['draw'],
     _ => [
       'move',
       {'select': rng.below(2) == 0},
@@ -193,47 +223,6 @@ const _textOptions = TextModelCreationOptions(
   ),
 );
 
-/// Notices when a text tells its view models of two edits in the wrong order.
-///
-/// That happens when a listener edits while the text still tells of another edit:
-/// the view models that have not heard of the first one hear of the second one
-/// before it. Upstream does the same. From then on they can have lines that the
-/// text does not have, and what they do with them is not compared. The step in
-/// which it happens is part of the result, so that both sides have to agree on it.
-///
-/// This goes, and the rest of the input is compared, when the text lets all view
-/// models follow an edit before it tells anybody: port/notes/model.md, "Open".
-class _OrderOfEdits() implements IViewModel {
-  /// Of the last edit that the view models followed, and that they told of.
-  int _followed = 0, _told = 0;
-  bool isWrong = false;
-
-  /// Makes it the last one of [text], which hears whatever another one misses.
-  void moveToEnd(ITextModel text) => text
-    ..unregisterViewModel(this)
-    ..registerViewModel(this);
-
-  @override
-  void onDidChangeContentOrInjectedText(
-    ModelContentOrInjectedTextChangedEvent event,
-  ) {
-    if (event is InternalModelContentChangeEvent) {
-      final versionId = event.contentChangedEvent.versionId;
-      isWrong |= versionId < _followed;
-      _followed = versionId;
-    }
-  }
-
-  @override
-  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {
-    if (event is InternalModelContentChangeEvent) {
-      final versionId = event.contentChangedEvent.versionId;
-      isWrong |= versionId < _told;
-      _told = versionId;
-    }
-  }
-}
-
 class _Run(final Map<String, Object?> input) {
   final _store = DisposableStore();
   final List<Object?> _log = [];
@@ -254,7 +243,6 @@ class _Run(final Map<String, Object?> input) {
         options: _textOptions,
       ),
   ];
-  late final _orders = [for (final _ in _texts) _OrderOfEdits()];
   late final _reactions = {...input['reactions']! as Map<String, Object?>};
   late final _editors = [for (var i = 0; i < 2; i++) _Editor(this, i)];
 
@@ -284,25 +272,9 @@ class _Run(final Map<String, Object?> input) {
     errorHandler.unexpectedErrorHandler = (error, stackTrace) =>
         _log.add(['error']);
     try {
-      final results = <Object?>[];
-      for (final step in input['steps']! as List<Object?>) {
-        for (final (i, text) in _texts.indexed) {
-          _orders[i].moveToEnd(text);
-        }
-        Object? result;
-        try {
-          result = _describe(step);
-        } on Object {
-          if (!_isOrderWrong) {
-            rethrow;
-          }
-        }
-        if (_isOrderWrong) {
-          return results..add('told in the wrong order');
-        }
-        results.add(result);
-      }
-      return results;
+      return [
+        for (final step in input['steps']! as List<Object?>) _describe(step),
+      ];
     } finally {
       for (final editor in _editors) {
         editor.dispose();
@@ -316,8 +288,6 @@ class _Run(final Map<String, Object?> input) {
       errorHandler.unexpectedErrorHandler = onError;
     }
   }
-
-  bool get _isOrderWrong => _orders.any((order) => order.isWrong);
 
   Object? _describe(Object? step) {
     _log.clear();
@@ -507,6 +477,14 @@ class _Editor(final _Run _run, final int _number) {
         if (_states[text] case final state?) {
           _editor.restoreViewState(state);
         }
+      case ['react', final String name, final List<Object?> step]:
+        // From now on: the events of the start have gone by.
+        _run._reactions[name] = step;
+      case ['draw']:
+        final CodeEditor(:viewModel) = _editor;
+        viewModel.setViewport(
+          viewModel.viewLayout.getLinesViewportData().startLineNumber,
+        );
       case ['top', final int line, final int column]:
         return [
           _editor.getTopForPosition(Position(line, column)),

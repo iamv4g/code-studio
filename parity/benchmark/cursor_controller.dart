@@ -124,6 +124,9 @@ class _Editor(final TextModel model, final CursorConfiguration config)
   ) {}
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
       _collect((events) => cursors.onModelContentChanged(events, event));
 

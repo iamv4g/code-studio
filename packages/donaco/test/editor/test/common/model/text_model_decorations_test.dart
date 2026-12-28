@@ -901,6 +901,9 @@ class _ViewModel(final List<Object> _log) implements IViewModel {
   }
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {
     if (event is ModelInjectedTextChangedEvent) {
       _log.add('told');

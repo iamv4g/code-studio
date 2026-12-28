@@ -428,33 +428,40 @@ class TextModel({
       )..resultingSelection = resultingSelection,
       change,
     );
-    _onDidChangeContentOrInjectedText(event);
-    _contentEmitter.fire(event);
+    _onDidChangeContentOrInjectedText(event, () => _contentEmitter.fire(event));
   }
 
+  /// The changes that are being told, in their order.
+  final Queue<_Announcement> _untold = Queue();
+
   void _onDidChangeContentOrInjectedText(
-    ModelContentOrInjectedTextChangedEvent event,
-  ) {
-    if (_viewModels.isEmpty) {
-      return;
+    ModelContentOrInjectedTextChangedEvent event, [
+    void Function()? tellOthers,
+  ]) {
+    final change = _Announcement(this, event, tellOthers);
+    // First all follow, so that whoever hears of the change finds no view with the
+    // old text.
+    try {
+      change.letFollow();
+    } finally {
+      // Who hears of it can change the text again. The others hear of this change
+      // first then, and nobody hears of two in the wrong order.
+      _untold.add(change);
+      _tellAll();
     }
-    // One that is registered meanwhile already knows the new text.
-    final viewModels = _viewModels.toList();
-    for (final notify in [
-      (IViewModel viewModel) =>
-          viewModel.onDidChangeContentOrInjectedText(event),
-      (IViewModel viewModel) => viewModel.emitContentChangeEvent(event),
-    ]) {
-      for (final viewModel in viewModels) {
-        // One that an earlier one has unregistered is not told any more.
-        if (!_viewModels.contains(viewModel)) {
-          continue;
-        }
-        try {
-          notify(viewModel);
-        } on Object catch (error, stackTrace) {
-          onUnexpectedError(error, stackTrace);
-        }
+  }
+
+  void _tellAll() {
+    try {
+      while (_untold.isNotEmpty) {
+        final change = _untold.first..tellRest();
+        // An edit in between can have told it to the end and taken it out already.
+        _untold.remove(change);
+      }
+    } finally {
+      // The application throws when an error is reported to it.
+      if (_untold.isNotEmpty) {
+        _tellAll();
       }
     }
   }
@@ -2746,4 +2753,61 @@ extension on InjectedTextOptions {
     attachedData: attachedData,
     cursorStops: cursorStops,
   );
+}
+
+/// A change of the text on its way to the view models of [_model] and to all others.
+class _Announcement(
+  final TextModel _model,
+  final ModelContentOrInjectedTextChangedEvent _event,
+  final void Function()? _tellOthers,
+) {
+  /// One that is registered meanwhile already knows the new text.
+  final List<IViewModel> _viewModels = _model._viewModels.toList();
+
+  /// How many calls have begun, of three for each view model and the last for the
+  /// others.
+  int _count = 0;
+
+  void letFollow() => _callUntil(_viewModels.length);
+
+  /// Tells whoever is not told yet. When one of them changes the text, that change
+  /// tells the others first.
+  void tellRest() => _callUntil(3 * _viewModels.length + 1);
+
+  void _callUntil(int end) {
+    try {
+      while (_count < end) {
+        _call(_count++);
+      }
+    } finally {
+      // The application throws when an error is reported to it.
+      if (_count < end) {
+        _callUntil(end);
+      }
+    }
+  }
+
+  void _call(int index) {
+    if (index == 3 * _viewModels.length) {
+      _tellOthers?.call();
+      return;
+    }
+    final viewModel = _viewModels[index % _viewModels.length];
+    // One that an earlier one has unregistered is not told any more.
+    if (!_model._viewModels.contains(viewModel)) {
+      return;
+    }
+    try {
+      switch (index ~/ _viewModels.length) {
+        case 0:
+          viewModel.onDidChangeContentOrInjectedText(_event);
+        case 1:
+          viewModel.emitFollowedChanges();
+        default:
+          viewModel.emitContentChangeEvent(_event);
+      }
+    } on Object catch (error, stackTrace) {
+      onUnexpectedError(error, stackTrace);
+    }
+  }
 }

@@ -105,7 +105,8 @@ class ViewModel({
 
   /// Tells of each change of the text as soon as the lines of the view have followed
   /// it, before anybody else hears of it. It is for what has a place in the text and
-  /// has to follow it too.
+  /// has to follow it too. A listener may not change the text: other views have not
+  /// followed it yet.
   Event<ModelContentChangedEvent> get onDidFollowText => _onDidFollowText.event;
   late final _onDidFollowText = registerDisposable(
     Emitter<ModelContentChangedEvent>(),
@@ -350,6 +351,7 @@ class ViewModel({
   void onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   ) {
+    _dispatcher.hold();
     _dispatcher.collectViewEvents((events) {
       switch (event) {
         case InternalModelContentChangeEvent(
@@ -366,6 +368,11 @@ class ViewModel({
           _followChanges(events, changes, null);
       }
     });
+  }
+
+  @override
+  void emitFollowedChanges() {
+    _dispatcher.release();
     if (_isDisposed) {
       return; // By who heard of the new size of the text.
     }

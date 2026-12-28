@@ -306,6 +306,210 @@ void main() {
     });
   });
 
+  group('an edit in the middle of another one', () {
+    void insert(TextModel model, String text) => model.applyEdits([
+      SingleEditOperation(range: const Range(1, 1, 1, 1), text: text),
+    ]);
+
+    /// The calls of two view models, of which the first one edits in [editingCall].
+    List<String> run(String editingCall) {
+      final log = <String>[];
+      final model = create('a');
+      var hasEdited = false;
+      for (final name in ['a', 'b']) {
+        model.registerViewModel(
+          _LoggingViewModel((call) {
+            log.add('$name $call');
+            if ('$name $call' == editingCall && !hasEdited) {
+              hasEdited = true;
+              insert(model, 'y\n');
+              log.add('edited');
+            }
+          }),
+        );
+      }
+      model.onDidChangeContent.hear((event) => log.add('${event.versionId}'));
+      insert(model, 'x\n');
+      return log;
+    }
+
+    test('comes to all view models after they have followed the first', () {
+      expect(run('a tells'), [
+        ...['a follows 2', 'b follows 2', 'a tells'],
+        ...['a follows 3', 'b follows 3'],
+        ...['b tells', 'a emits 2', 'b emits 2'],
+        ...['a tells', 'b tells', 'a emits 3', 'b emits 3'],
+        'edited',
+        '3',
+      ]);
+      expect(run('a emits 2'), [
+        ...['a follows 2', 'b follows 2', 'a tells', 'b tells', 'a emits 2'],
+        ...['a follows 3', 'b follows 3'],
+        'b emits 2',
+        ...['a tells', 'b tells', 'a emits 3', 'b emits 3'],
+        'edited',
+        '3',
+      ]);
+    });
+
+    test('does not come to a view model that has gone meanwhile', () {
+      final log = <String>[];
+      final model = create('a');
+      final second = _LoggingViewModel((call) => log.add('b $call'));
+      model
+        ..registerViewModel(
+          _LoggingViewModel((call) {
+            log.add('a $call');
+            if (call == 'tells') {
+              model.unregisterViewModel(second);
+            }
+          }),
+        )
+        ..registerViewModel(second);
+      insert(model, 'x');
+      expect(log, ['a follows 2', 'b follows 2', 'a tells', 'a emits 2']);
+    });
+
+    test('waits for the one before it when no view model is left', () {
+      final model = create('a');
+      late final _LoggingViewModel viewModel;
+      viewModel = _LoggingViewModel((call) {
+        if (call == 'tells') {
+          model.unregisterViewModel(viewModel);
+          insert(model, 'new');
+        }
+      });
+      model.registerViewModel(viewModel);
+      var copy = 'a';
+      model.onDidChangeContent.hear((event) {
+        for (final change in event.changes) {
+          copy = copy.replaceRange(
+            change.rangeOffset,
+            change.rangeOffset + change.rangeLength,
+            change.text,
+          );
+        }
+      });
+      insert(model, 'x');
+      expect(copy, 'newxa');
+    });
+
+    test('leaves nobody out when the application throws an error on', () {
+      final previous = errorHandler.unexpectedErrorHandler;
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      for (final failing in ['a follows 2', 'a tells', 'b tells']) {
+        final log = <String>[];
+        final model = create('a');
+        for (final name in ['a', 'b']) {
+          model.registerViewModel(
+            _LoggingViewModel((call) {
+              log.add('$name $call');
+              if (log.last == failing) {
+                throw StateError(failing);
+              }
+            }),
+          );
+        }
+        model.onDidChangeContent.hear((event) => log.add('${event.versionId}'));
+        errorHandler.unexpectedErrorHandler = Error.throwWithStackTrace;
+        expect(() => insert(model, 'x'), throwsStateError);
+        expect(log, [
+          ...['a follows 2', 'b follows 2', 'a tells', 'b tells'],
+          ...['a emits 2', 'b emits 2', '2'],
+        ]);
+      }
+    });
+
+    test('lets all follow first when the application throws an error on', () {
+      final previous = errorHandler.unexpectedErrorHandler;
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      errorHandler.unexpectedErrorHandler = Error.throwWithStackTrace;
+      final log = <String>[];
+      final model = create('a');
+      for (final name in ['a', 'b']) {
+        model.registerViewModel(
+          _LoggingViewModel((call) {
+            log.add('$name $call');
+            switch (log.last) {
+              case 'a follows 2':
+                throw StateError(log.last);
+              // Not allowed, but it shows that nobody was told before.
+              case 'b follows 2':
+                model.setValue('c');
+            }
+          }),
+        );
+      }
+      expect(() => model.setValue('b'), throwsStateError);
+      expect(log, [
+        ...['a follows 2', 'b follows 2', 'a follows 3', 'b follows 3'],
+        ...['a tells', 'b tells', 'a emits 3', 'b emits 3'],
+        ...['a tells', 'b tells', 'a emits 2', 'b emits 2'],
+      ]);
+    });
+
+    test('is told although the application throws an error of the other', () {
+      final previous = errorHandler.unexpectedErrorHandler;
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      errorHandler.unexpectedErrorHandler = Error.throwWithStackTrace;
+      final log = <String>[];
+      final model = create('a');
+      var hasEdited = false;
+      for (final name in ['a', 'b']) {
+        model.registerViewModel(
+          _LoggingViewModel((call) {
+            log.add('$name $call');
+            if (log.last == 'a tells' && !hasEdited) {
+              hasEdited = true;
+              model.setValue('c');
+            } else if (log.last == 'b emits 2') {
+              throw StateError(log.last);
+            }
+          }),
+        );
+      }
+      model.onDidChangeContent.hear((event) => log.add('${event.versionId}'));
+      expect(() => model.setValue('b'), throwsStateError);
+      expect(log, [
+        ...['a follows 2', 'b follows 2', 'a tells'],
+        ...['a follows 3', 'b follows 3'],
+        ...['b tells', 'a emits 2', 'b emits 2', '2'],
+        ...['a tells', 'b tells', 'a emits 3', 'b emits 3', '3'],
+      ]);
+    });
+
+    test('comes to whoever follows the text by its changes in their order', () {
+      for (final editingCall in ['a tells', 'a emits', 'b emits']) {
+        final model = create('a');
+        var hasEdited = false;
+        for (final name in ['a', 'b']) {
+          model.registerViewModel(
+            _LoggingViewModel((call) {
+              if ('$name $call'.startsWith(editingCall) && !hasEdited) {
+                hasEdited = true;
+                insert(model, 'new\n');
+              }
+            }),
+          );
+        }
+        var copy = 'a';
+        model.onDidChangeContent.hear((event) {
+          expect(event.versionId, model.versionId);
+          for (final change in event.changes) {
+            copy = copy.replaceRange(
+              change.rangeOffset,
+              change.rangeOffset + change.rangeLength,
+              change.text,
+            );
+          }
+        });
+        insert(model, 'q');
+        expect(model.getValue(), 'new\nqa');
+        expect(copy, 'new\nqa', reason: editingCall);
+      }
+    });
+  });
+
   group('trims the automatic whitespace of the line before', () {
     TextModel withIndent({bool? trimAutoWhitespace}) =>
         create('a\nb', trimAutoWhitespace: trimAutoWhitespace)
@@ -1126,8 +1330,30 @@ class _ViewModel(final String _name, final void Function(String) _told)
   ) => _told(_name);
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
       _told('$_name emit');
+}
+
+/// Says what the text calls, with the version.
+class _LoggingViewModel(final void Function(String) _told)
+    implements IViewModel {
+  static int _versionOf(ModelContentOrInjectedTextChangedEvent event) =>
+      (event as InternalModelContentChangeEvent).contentChangedEvent.versionId;
+
+  @override
+  void onDidChangeContentOrInjectedText(
+    ModelContentOrInjectedTextChangedEvent event,
+  ) => _told('follows ${_versionOf(event)}');
+
+  @override
+  void emitFollowedChanges() => _told('tells');
+
+  @override
+  void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) =>
+      _told('emits ${_versionOf(event)}');
 }
 
 /// Counts the lines of a model by its events, as the layout of a view does.
@@ -1148,6 +1374,9 @@ class _LineCounter(var int count) implements IViewModel {
   }
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
 }
 
@@ -1157,6 +1386,9 @@ class _RawViewModel(final void Function(ModelRawContentChangedEvent) _told)
   void onDidChangeContentOrInjectedText(
     ModelContentOrInjectedTextChangedEvent event,
   ) => _told((event as InternalModelContentChangeEvent).rawContentChangedEvent);
+
+  @override
+  void emitFollowedChanges() {}
 
   @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}

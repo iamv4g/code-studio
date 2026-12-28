@@ -1157,6 +1157,195 @@ void main() {
       expect(editor.text.getValue(), 'xone');
     });
 
+    test('who hears of the size of the text can scroll an editor', () {
+      for (final listensToOther in [true, false]) {
+        final editor = create('x\n' * 200);
+        final other = create(null)..setText(editor.text);
+        for (final it in [editor, other]) {
+          it.configuration.environment = const EditorEnvironment(
+            width: 300,
+            height: 100,
+          );
+        }
+        other
+          ..scrollTo(top: 400)
+          ..viewModel.setViewport(
+            other.viewModel.viewLayout.getLinesViewportData().startLineNumber,
+          );
+        // Without a listener it stays at its line, one line further down.
+        final before = other.scrollTop;
+        (listensToOther ? other : editor).onDidChangeContentSize.listen(
+          (_) => other.scrollTo(top: 1000),
+        );
+        editor.text.applyEdits(const [
+          SingleEditOperation(range: Range(1, 1, 1, 1), text: 'new\n'),
+        ]);
+        expect(before, 400);
+        expect(other.scrollTop, 1000, reason: '$listensToOther');
+      }
+    });
+
+    test('who hears of the size of the text can wrap it anew', () {
+      final editor = create(
+        'aaaa bbbb cccc dddd\n' * 200,
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 12),
+      );
+      editor.configuration.environment = const EditorEnvironment(
+        width: 300,
+        height: 100,
+      );
+      final CodeEditor(:viewModel) = editor;
+      final converter = viewModel.coordinatesConverter;
+      final line = converter
+          .convertModelPositionToViewPosition(const Position(50, 1))
+          .lineNumber;
+      editor.scrollTo(
+        top: viewModel.viewLayout
+            .getVerticalOffsetForLineNumber(line)
+            .toDouble(),
+      );
+      viewModel.setViewport(line);
+      editor.onDidChangeContentSize.listen(
+        (_) => editor.updateOptions(EditorOptions(wordWrapColumn: 6)),
+      );
+      editor.text.applyEdits(const [
+        SingleEditOperation(range: Range(201, 1, 201, 1), text: 'new\n'),
+      ]);
+      final top = viewModel.viewLayout.getLinesViewportData().startLineNumber;
+      expect(
+        converter
+            .convertViewPositionToModelPosition(Position(top, 1))
+            .lineNumber,
+        50,
+      );
+    });
+
+    test('the size of the text is told before the options that follow', () {
+      final editor = create('x\n' * 98, EditorOptions(lineNumbersMinChars: 1));
+      final log = <String>[];
+      editor
+        ..onDidChangeContentSize.listen((_) => log.add('size'))
+        ..onDidChangeOptions.listen((_) => log.add('options'))
+        ..text.applyEdits(const [
+          SingleEditOperation(range: Range(1, 1, 1, 1), text: 'new\n'),
+        ]);
+      expect(log, ['size', 'options']);
+    });
+
+    test('who hears of an edit can replace the whole text', () {
+      for (final event in ['size', 'content', 'cursor']) {
+        final editor = create('one\ntwo');
+        final other = create(null)..setText(editor.text);
+        editor
+          ..viewModel.hasFocus = true
+          ..type('q\n');
+        var hasReplaced = false;
+        void replace(_) {
+          if (!hasReplaced) {
+            hasReplaced = true;
+            editor.text.setValue('new');
+          }
+        }
+
+        switch (event) {
+          case 'size':
+            editor.onDidChangeContentSize.listen(replace);
+          case 'content':
+            editor.onDidChangeContent.listen(replace);
+          case 'cursor':
+            editor.onDidChangeCursor.listen(replace);
+        }
+        final versions = <int>[];
+        other.onDidChangeContent.listen((event) {
+          versions.add(event.versionId);
+        });
+        editor.text.undo();
+        expect(hasReplaced, isTrue);
+        expect(versions, [
+          editor.text.versionId - 1,
+          editor.text.versionId,
+        ], reason: event);
+        expect(other.selection, const Selection(1, 1, 1, 1));
+      }
+    });
+
+    test('an edit within another one comes to all editors in order', () {
+      for (final event in ['size', 'content', 'cursor', 'scroll']) {
+        for (final how in ['type', 'undo', 'other types']) {
+          final editor = create('a\nb');
+          final text = editor.text;
+          final other = create(null)..setText(text);
+          var copy = '';
+          final versions = [
+            for (final editor in [editor, other]) (editor, <int>[]),
+          ];
+          var hasEdited = false;
+          void edit(_) {
+            if (!hasEdited) {
+              hasEdited = true;
+              text.applyEdits(const [
+                SingleEditOperation(range: Range(1, 1, 1, 1), text: 'new\n'),
+              ]);
+            }
+          }
+
+          if (how == 'undo') {
+            editor.type('1\n2');
+          }
+          copy = text.getValue();
+          text.onDidChangeContent.listen((event) {
+            for (final change in event.changes) {
+              copy = copy.replaceRange(
+                change.rangeOffset,
+                change.rangeOffset + change.rangeLength,
+                change.text,
+              );
+            }
+          });
+          for (final (editor, heard) in versions) {
+            editor.onDidChangeContent.listen((event) {
+              heard.add(event.versionId);
+            });
+          }
+          switch (event) {
+            case 'size':
+              editor.onDidChangeContentSize.listen(edit);
+            case 'content':
+              editor.onDidChangeContent.listen(edit);
+            case 'cursor':
+              editor.onDidChangeCursor.listen(edit);
+            case 'scroll':
+              editor.onDidScroll.listen(edit);
+          }
+          switch (how) {
+            case 'type':
+              editor.type('q\n');
+            case 'undo':
+              text.undo();
+            case 'other types':
+              other.type('q\n');
+          }
+
+          final reason = '$event, $how';
+          expect(hasEdited, isTrue, reason: reason);
+          expect(copy, text.getValue(), reason: reason);
+          for (final (editor, heard) in versions) {
+            expect(heard, [...heard]..sort(), reason: reason);
+            expect(heard.last, text.versionId, reason: reason);
+            final CodeEditor(:viewModel) = editor;
+            expect(
+              [
+                for (var line = 1; line <= viewModel.lineCount; line++)
+                  viewModel.getLineContent(line),
+              ].join('\n'),
+              text.getValue(),
+              reason: reason,
+            );
+          }
+        }
+      }
+    });
+
     test('whoever hears of an edit within another one can close the text', () {
       final editor = create('');
       var isTyping = false;

@@ -61,9 +61,13 @@ class Cursor(CursorContext context) {
   CursorState asCursorState() => CursorState(_modelState, _viewState);
 
   /// The selection where the edits of the text moved it. Only while the cursor
-  /// tracks it.
-  Selection readSelectionFromMarkers(CursorContext context) {
-    final range = context.model.getTrackedRange(_selTrackedRange!)!;
+  /// tracks it. Null if its range was taken out of the text, as by
+  /// [ITextModel.setValue].
+  Selection? readSelectionFromMarkers(CursorContext context) {
+    final range = context.model.getTrackedRange(_selTrackedRange!);
+    if (range == null) {
+      return null;
+    }
     final selection = _modelState.selection;
 
     return Selection.fromRange(

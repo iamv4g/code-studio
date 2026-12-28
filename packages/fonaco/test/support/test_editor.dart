@@ -35,8 +35,12 @@ class TestEditor(
   CharWidthReader? readWidths,
   bool isShown = true,
   DefaultEndOfLine? defaultEol,
+  TextModel? sharedModel,
 }) implements ICommandEditor {
-  final TextModel model = createTextModel(text, defaultEol: defaultEol);
+  /// Its own, or that of another editor, which then ends it.
+  final TextModel model =
+      sharedModel ?? createTextModel(text, defaultEol: defaultEol);
+  final bool _hasOwnModel = sharedModel == null;
   final FontMeasurements _fonts = readWidths == null
       ? SystemFontMeasurements()
       : FontMeasurements(readWidths);
@@ -220,7 +224,9 @@ class TestEditor(
       view.dispose();
     }
     editor.dispose();
-    model.dispose();
+    if (_hasOwnModel) {
+      model.dispose();
+    }
     _services.dispose();
     _themes.dispose();
     _fonts.dispose();

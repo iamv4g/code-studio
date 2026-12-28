@@ -7,7 +7,6 @@ import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
 import { ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
-import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { ICodeEditorViewState, ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { INotificationService } from '../../upstream/src/vs/platform/notification/common/notification.js';
@@ -18,6 +17,7 @@ import { DisposableStore } from '../../upstream/src/vs/base/common/lifecycle.js'
 import { createCodeEditorServices, instantiateTestCodeEditor, TestCodeEditor } from '../../upstream/src/vs/editor/test/browser/testCodeEditor.js';
 import { instantiateTextModel } from '../../upstream/src/vs/editor/test/common/testTextModel.js';
 import { describeSelection } from './cursors.js';
+import { followBeforeTelling, holdWhileFollowing } from './editsWithinEdits.js';
 import { endQuietly, ignoreIfDisposed } from './textModel.js';
 import { correct } from './viewModel.js';
 
@@ -29,64 +29,6 @@ interface Input {
 	/** What the first of two listeners does the first time that it hears of an event. */
 	reactions: Record<string, Step>;
 	steps: Step[];
-}
-
-/**
- * Notices when a text tells its view models of two edits in the wrong order, because a listener edits while the text
- * still tells of another edit. The scenario of the port says why nothing is compared from then on.
- */
-class OrderOfEdits {
-	isWrong = false;
-	/** Of the last edit that the view models followed, and that they told of. */
-	private followed = 0;
-	private told = 0;
-
-	constructor(private readonly text: TextModel) { }
-
-	/** Makes it the last one, which hears whatever another one misses. */
-	moveToEnd(): void {
-		this.text.unregisterViewModel(this as any);
-		this.text.registerViewModel(this as any);
-	}
-
-	onDidChangeContentOrInjectedText(e: InternalModelContentChangeEvent | ModelInjectedTextChangedEvent): void {
-		if (e instanceof InternalModelContentChangeEvent) {
-			const { versionId } = e.contentChangedEvent;
-			this.isWrong ||= versionId < this.followed;
-			this.followed = versionId;
-		}
-	}
-
-	emitContentChangeEvent(e: InternalModelContentChangeEvent | ModelInjectedTextChangedEvent): void {
-		if (e instanceof InternalModelContentChangeEvent) {
-			const { versionId } = e.contentChangedEvent;
-			this.isWrong ||= versionId < this.told;
-			this.told = versionId;
-		}
-	}
-}
-
-/** The rule of the port: a view model that is made while the text tells of an edit does not hear of that edit. */
-function tellThoseThatWereThere(text: TextModel): void {
-	const viewModels = text['_viewModels'];
-	let told: unknown[] | null = null;
-	viewModels[Symbol.iterator] = function* () {
-		for (const viewModel of told ?? [...viewModels.values()]) {
-			if (viewModels.has(viewModel as any)) {
-				yield viewModel as any;
-			}
-		}
-	};
-	const { _onDidChangeContentOrInjectedText: tell } = text as any;
-	(text as any)['_onDidChangeContentOrInjectedText'] = (e: unknown) => {
-		const outer = told;
-		told = [...viewModels.values()];
-		try {
-			tell.call(text, e);
-		} finally {
-			told = outer;
-		}
-	};
 }
 
 /**
@@ -165,9 +107,8 @@ export function codeEditor(input: Input): unknown {
 	})));
 	for (const text of texts) {
 		endQuietly(text);
-		tellThoseThatWereThere(text);
+		followBeforeTelling(text);
 	}
-	const orders = texts.map(text => new OrderOfEdits(text));
 	const indexOf = (text: ITextModel | null) => text && texts.indexOf(text as any);
 	const reactions = { ...input.reactions };
 	const editors: Editor[] = [];
@@ -189,24 +130,7 @@ export function codeEditor(input: Input): unknown {
 		editors.push(createEditor(i));
 	}
 	try {
-		const results: unknown[] = [];
-		for (const step of input.steps) {
-			orders.forEach(order => order.moveToEnd());
-			let result: unknown;
-			try {
-				result = describe(step);
-			} catch (error) {
-				if (!orders.some(order => order.isWrong)) {
-					throw error;
-				}
-			}
-			if (orders.some(order => order.isWrong)) {
-				results.push('told in the wrong order');
-				break;
-			}
-			results.push(result);
-		}
-		return results;
+		return input.steps.map(describe);
 	} finally {
 		store.dispose();
 		setUnexpectedErrorHandler(onError);
@@ -231,6 +155,9 @@ export function codeEditor(input: Input): unknown {
 			// The same when it is disposed of by who hears of the size of the text, before the change is worked through.
 			const { model, onDidChangeContentOrInjectedText } = viewModel;
 			viewModel.onDidChangeContentOrInjectedText = e => ignoreIfDisposed(model, () => onDidChangeContentOrInjectedText.call(viewModel, e));
+			holdWhileFollowing(viewModel);
+			const { emitFollowedChanges } = viewModel as any;
+			(viewModel as any).emitFollowedChanges = () => ignoreIfDisposed(model, emitFollowedChanges);
 			// Or by who hears of the decorations of the hidden lines.
 			const { setHiddenAreas } = viewModel;
 			viewModel.setHiddenAreas = (...args) => ignoreIfDisposed(model, () => setHiddenAreas.apply(viewModel, args));
@@ -472,6 +399,14 @@ export function codeEditor(input: Input): unknown {
 						viewModel.viewLayout.setScrollPosition(viewModel.reduceRestoreState(state.viewState), ScrollType.Immediate);
 						viewModel.visibleLinesStabilized();
 					}
+					return;
+				}
+				case 'react':
+					reactions[args[0]] = args[1];
+					return;
+				case 'draw': {
+					const viewModel = editor.getViewModel();
+					viewModel?.setViewport(viewModel.viewLayout.getLinesViewportData().startLineNumber, 0, 0);
 					return;
 				}
 				case 'top':

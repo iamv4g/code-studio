@@ -528,6 +528,28 @@ The widths of the font are three short texts and one for each letter that is not
 
 In long lines the port takes 3 to 11 MB more in most states, for the widths that it keeps, and 7 less after the wheel. The 13 MB more in the code file when the cursor begins to blink are the moment of one collection and nothing that is kept: with the collections of the VM written down beside the states, three times in each build, the same idle collection came before this state without the change and after it with it. The heap of Dart was equal, 31.7 of 35.2 MB, and so were the graphics; after the collection both had 113.5 to 114 MB.
 
+### The whole widget
+
+On 2026-12-28, headless in a test and not compiled, on an M1 Pro, so that only the ratios count: `CodeEditorView`, which an application uses, against `EditorViewport` in `EditorInput`, with the same `CodeEditor`. The text has 100000 lines. 12 runs of each side in turns, each with 6 blocks of 300 frames after four that do not count. The numbers are the median of the ratios and their middle half.
+
+| | Time | Instructions |
+|---|---:|---:|
+| a letter | 0.990 (0.985 to 1.007) | 1.002 (1.001 to 1.003) |
+| a scroll by the position | 1.008 (1.003 to 1.012) | 1.002 (1.002 to 1.002) |
+| the wheel, as an event of the mouse | 1.002 (0.994 to 1.016) | 0.998 (0.997 to 0.998) |
+| finding what is under the mouse | not measured | 1.016 (1.008 to 1.021) |
+
+So the widget adds no more than a trace. What is under the mouse takes some 260 instructions more, of 16100 each time.
+
+### A letter, with edits told in their order
+
+On 2026-12-28, compiled, on an M1 Pro: a letter in the first of one or two `CodeEditor`s that show one text of 100000 lines, without a picture. After against before the change with which all view models follow an edit before anybody hears of it, see [model.md](model.md), "Text model". 12 runs of each side in turns, each with 9 blocks of 3000 letters after four that do not count. The numbers are the medians, and in brackets the smallest and the largest ratio. Other programs ran at the same time, so only the instructions are given.
+
+| | Ratio of the instructions |
+|---|---:|
+| one editor | 1.004 (0.988 to 1.026) |
+| two editors | 1.002 (1.001 to 1.003) |
+
 ### Zones between the lines
 
 On 2026-12-28, headless in a test and not compiled, on an M1 Pro, so that only the ratios count. The file has 100000 lines, the frames come one after the other, and the runs of the two sides take turns. In each run 6 blocks of 300 frames for each row, after four blocks that do not count. A number is the median of the ratios of the runs, and in brackets is their middle half. The instructions are those of the whole process.

@@ -544,6 +544,9 @@ class _SpyViewModel implements IViewModel {
   }
 
   @override
+  void emitFollowedChanges() {}
+
+  @override
   void emitContentChangeEvent(ModelContentOrInjectedTextChangedEvent event) {}
 }
 

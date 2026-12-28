@@ -25,6 +25,9 @@ import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewC
 import { ViewLineRenderingData } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
+import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
+import { followBeforeTelling, holdWhileFollowing } from '../upstream/editsWithinEdits.js';
 import '../upstream/composition.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
@@ -48,6 +51,9 @@ interface MouseStep {
 	shiftKey?: boolean;
 }
 
+/** One of two editors that show the same text. */
+type Which = 'first' | 'other';
+
 interface Step {
 	scrollTop?: number;
 	scrollLeft?: number;
@@ -58,6 +64,12 @@ interface Step {
 	/** Where each selection begins, and where its cursor is. */
 	select?: [startLine: number, startColumn: number, line: number, column: number][];
 	focus?: boolean;
+	/** What happens to the other one of two editors. */
+	other?: Pick<Step, 'scrollTop' | 'select' | 'options'>;
+	/** What a user types into one of them. */
+	type?: { into: Which; text: string };
+	/** What a listener does once in the middle of the edit of this step: it adds a text, or scrolls an editor. */
+	reply?: { from: Which; on: 'size' | 'cursor' | 'content' } & ({ line: number; text: string } | { scroll: Which; top: number });
 	/** `chrome.mjs` presses them in the browser, but for those of the clipboard. */
 	keys?: (object | ClipboardKey)[];
 	mouse?: MouseStep[];
@@ -138,6 +150,8 @@ interface Input {
 	theme: BuiltinTheme;
 	colors: Record<string, string>;
 	options: object;
+	/** A second editor with the same text. */
+	other?: { width: number; height: number; options: object };
 	looks?: Record<string, Look>;
 	/** Of the class for the number of a line. */
 	numberLook?: { color: string; background: string };
@@ -802,20 +816,28 @@ function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; is
 		if (!color) {
 			return [end, null];
 		}
+		// What is out of view does not show how it ends.
+		const hasTop = !isFirst && top >= 0;
+		const hasBottom = !isLast && bottom <= view.height;
+		const reach = (x: number, last: number) => {
+			let y = middle;
+			for (const step = Math.sign(last - y); y !== last && colorAt(x, y + step) === color; y += step) { }
+			return y;
+		};
+		const [first, last] = [Math.max(top, 0), Math.min(bottom, view.height) - 1];
 		const x = Math.floor((start + end) / 2);
-		let [from, to] = [middle, middle];
-		while (from > Math.max(top, 0) && colorAt(x, from - 1) === color) { from--; }
-		while (to < Math.min(bottom, view.height) - 1 && colorAt(x, to + 1) === color) { to++; }
+		// Two selections can meet there, with their corners. This place is in none then.
+		const beside = Math.min(x + 6, end - 1);
+		const from = Math.min(reach(x, first), hasTop ? middle : reach(beside, first));
+		const to = Math.max(reach(x, last), hasBottom ? middle : reach(beside, last));
 		// Where nothing else is beside it: whether the pixel in the corner is painted,
-		// and the one beside that. What is out of view does not show how it ends.
+		// and the one beside that.
 		const cornersAt = (y: number) => [
 			i > 0 && !runs[i - 1].color ? [colorAt(start, y) === color, colorAt(start - 1, y) === color] : null,
 			i + 1 < runs.length && !runs[i + 1].color ? [colorAt(end - 1, y) === color, colorAt(end, y) === color] : null,
 		];
 		// The middle of so narrow a piece lies in its corners.
 		const isNarrow = end - start < 6;
-		const hasTop = !isFirst && top >= 0;
-		const hasBottom = !isLast && bottom <= view.height;
 		return [end, color, hasTop || !isNarrow ? from : null, hasBottom || !isNarrow ? to : null, hasTop ? cornersAt(from) : null, hasBottom ? cornersAt(to) : null];
 	});
 }
@@ -892,18 +914,82 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 	return results;
 }
 
-async function answer(input: Input): Promise<unknown> {
+/** Where an editor stands in the page. */
+function createPlace({ width, height }: { width: number; height: number }): HTMLElement {
 	const element = document.createElement('div');
-	element.style.width = `${input.width}px`;
-	element.style.height = `${input.height}px`;
+	element.style.width = `${width}px`;
+	element.style.height = `${height}px`;
 	element.style.position = 'relative';
 	document.body.appendChild(element);
+	return element;
+}
+
+/** The lines that are seen, from the top to the bottom. */
+function linesOf(element: HTMLElement): { top: number; left: number; height: number; text: string }[] {
+	const box = element.getBoundingClientRect();
+	return [...element.querySelectorAll<HTMLElement>('.view-lines > .view-line')]
+		// VS Code can keep one above the view that it made before the text
+		// scrolled in the same frame. Nobody sees it.
+		.filter(line => line.getBoundingClientRect().bottom > box.top)
+		.map(line => {
+			const { top, left, height } = line.getBoundingClientRect();
+			return { top: Math.round(top - box.top), left: left - box.left, height, text: textOf(line) };
+		})
+		.sort((a, b) => a.top - b.top);
+}
+
+function selectionsOf(editor: IStandaloneCodeEditor): unknown {
+	return editor.getSelections()!.map(it => [it.selectionStartLineNumber, it.selectionStartColumn, it.positionLineNumber, it.positionColumn]);
+}
+
+function select(editor: IStandaloneCodeEditor, selections: NonNullable<Step['select']>): void {
+	editor.setSelections(selections.map(([selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn]) => ({ selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn })));
+}
+
+/** Does the edit of a step, in the middle of which a listener can do another one. */
+function editWithReply(editors: Record<Which, IStandaloneCodeEditor>, { type, reply }: Step): void {
+	const listeners: { dispose(): void }[] = [];
+	if (reply) {
+		const { from, on } = reply;
+		const model = editors.first.getModel()!;
+		let isDone = false;
+		const answer = () => {
+			if (!isDone) {
+				isDone = true;
+				if ('scroll' in reply) {
+					editors[reply.scroll].setScrollTop(reply.top);
+				} else {
+					const line = Math.min(reply.line, model.getLineCount());
+					model.applyEdits([{ range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 }, text: reply.text }]);
+				}
+			}
+		};
+		listeners.push(on === 'size' ? editors[from].onDidContentSizeChange(answer)
+			: on === 'cursor' ? editors[from].onDidChangeCursorPosition(answer)
+				: editors[from].onDidChangeModelContent(answer));
+	}
+	if (type) {
+		editors[type.into].trigger('keyboard', 'type', { text: type.text });
+	}
+	listeners.forEach(it => it.dispose());
+}
+
+async function answer(input: Input): Promise<unknown> {
+	const element = createPlace(input);
 	const looks = document.createElement('style');
 	looks.textContent = styleOf(input.looks ?? {}) + (input.numberLook ? `.monaco-editor .line-numbers.n-mark { color: ${input.numberLook.color} !important; background: ${input.numberLook.background}; }` : '');
 	document.head.appendChild(looks);
 	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors: input.colors });
 	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, dragAndDrop: false, ...input.options });
 	const model = editor.getModel()!;
+	const otherElement = input.other && createPlace(input.other);
+	const other = otherElement && create(otherElement, { model, theme: 'compared', dragAndDrop: false, ...input.other!.options });
+	if (other) {
+		// In what order two editors hear of an edit within an edit is one of the
+		// differences, see port/notes/model.md.
+		followBeforeTelling(model as unknown as TextModel);
+		[editor, other].forEach(it => holdWhileFollowing(it._getViewModel() as ViewModel));
+	}
 	const results: unknown[] = [];
 	let decorations: string[] = [];
 	let zones: { id: string; domNode: HTMLElement; marginDomNode: HTMLElement }[] = [];
@@ -914,21 +1000,14 @@ async function answer(input: Input): Promise<unknown> {
 		// forgotten when it has rendered, and a line that came into view is missing
 		// until the next scroll.
 		editor.render(true);
+		other?.render(true);
 		const layout = editor.getLayoutInfo();
 		const box = element.getBoundingClientRect();
-		const lines = [...element.querySelectorAll<HTMLElement>('.view-lines > .view-line')]
-			// VS Code can keep one above the view that it made before the text
-			// scrolled in the same frame. Nobody sees it.
-			.filter(line => line.getBoundingClientRect().bottom > box.top)
-			.map(line => {
-				const { top, left, height } = line.getBoundingClientRect();
-				return { top: Math.round(top - box.top), left: left - box.left, height, text: textOf(line) };
-			})
-			.sort((a, b) => a.top - b.top);
+		const lines = linesOf(element);
 		const colorAt = colorsOf([...element.querySelectorAll<HTMLElement>('.view-overlays .current-line, .view-overlays .cslr, .view-overlays .cdr')], box, getComputedStyle(element.querySelector('.monaco-editor-background')!).backgroundColor);
 		results.push({
 			text: model.getValue(),
-			selections: editor.getSelections()!.map(it => [it.selectionStartLineNumber, it.selectionStartColumn, it.positionLineNumber, it.positionColumn]),
+			selections: selectionsOf(editor),
 			scrollTop: editor.getScrollTop(),
 			scrollLeft: editor.getScrollLeft(),
 			scrollWidth: editor.getScrollWidth(),
@@ -971,6 +1050,7 @@ async function answer(input: Input): Promise<unknown> {
 				return text.height === 0 ? [] : [[i, ...[text, margin].flatMap(it => [it.left - box.left, it.top - box.top, it.width, it.height])]];
 			}),
 			mouse,
+			other: other && { selections: selectionsOf(other), scrollTop: other.getScrollTop(), scrollHeight: other.getScrollHeight(), lines: linesOf(otherElement!) },
 		});
 	};
 	await read();
@@ -995,7 +1075,22 @@ async function answer(input: Input): Promise<unknown> {
 			model.applyEdits([{ range: { startLineNumber, startColumn, endLineNumber, endColumn }, text: '' }]);
 		}
 		if (step.select) {
-			editor.setSelections(step.select.map(([selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn]) => ({ selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn })));
+			select(editor, step.select);
+		}
+		if (step.other) {
+			const { scrollTop, select: selections, options } = step.other;
+			if (scrollTop !== undefined) {
+				other!.setScrollTop(scrollTop);
+			}
+			if (selections) {
+				select(other!, selections);
+			}
+			if (options) {
+				other!.updateOptions(options);
+			}
+		}
+		if (step.type) {
+			editWithReply({ first: editor, other: other! }, step);
 		}
 		if (step.inject) {
 			model.deltaDecorations([], step.inject.map(({ at: [lineNumber, column], text }) => ({
@@ -1050,6 +1145,8 @@ async function answer(input: Input): Promise<unknown> {
 		}
 	}
 	const font = editor.getOption(EditorOption.fontInfo);
+	other?.dispose();
+	otherElement?.remove();
 	editor.dispose();
 	model.dispose();
 	element.remove();

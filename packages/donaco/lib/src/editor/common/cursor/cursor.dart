@@ -335,14 +335,10 @@ class CursorsController._(
       )) {
         revealAll(events, source);
       }
-    } else {
-      setSelections(
-        events,
-        source,
-        _cursors.readSelectionFromMarkers(),
-        .recoverFromMarkers,
-      );
-    }
+    } else if (_cursors.readSelectionFromMarkers() case final selections
+        when selections.isNotEmpty) {
+      setSelections(events, source, selections, .recoverFromMarkers);
+    } // Else whoever heard of it first has replaced the text, which is told next.
   }
 
   // region Events
