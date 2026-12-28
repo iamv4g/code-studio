@@ -248,6 +248,16 @@ class _System(
         '${_editor.selections.join(' ')} of $startLineNumber-$endLineNumber';
   }
 
+  /// The letters before and behind each cursor, or null at the ends of the text.
+  List<(_Letter?, _Letter?)> get _lettersBesideCursors => [
+    for (final selection in _editor.selections)
+      if (_editor.model.getOffsetAt(selection.position) case final offset)
+        (
+          offset == 0 ? null : _letters[offset - 1],
+          _letters.elementAtOrNull(offset),
+        ),
+  ];
+
   /// The editor gets a change.
   void _apply() {
     final (:number, :kind, :change, removed: named, :isTyping) = _toEditor
@@ -262,6 +272,7 @@ class _System(
         ),
     };
     final selectedLength = model.getValueInRange(selections.first).length;
+    final besides = _lettersBesideCursors;
     _removed.clear();
     _insertedLength = 0;
     _toldChange = number;
@@ -280,6 +291,27 @@ class _System(
             !(letter.change != 0 &&
                 named.any((other) => other.text == letter.text))) {
           fail('$kind takes "${letter.text}", which it does not name');
+        }
+      }
+    }
+    final besidesNow = _lettersBesideCursors;
+    if (besidesNow.length == besides.length) {
+      for (final (i, (before, after)) in besidesNow.indexed) {
+        final first = selections.first.position;
+        final position = selections[i].position;
+        // From the change to the first cursor the line is typed again, and a cursor
+        // between them has no place in that. On Linux what is typed instead of what
+        // is deleted comes next.
+        if ((position.lineNumber != first.lineNumber ||
+                !position.isBefore(first)) &&
+            kind != 'delete' &&
+            before != besides[i].$1 &&
+            after != besides[i].$2 &&
+            before?.change != number &&
+            // The same letter was there.
+            !selected.contains(before) &&
+            !named.contains(before)) {
+          fail('$kind moves a cursor');
         }
       }
     }

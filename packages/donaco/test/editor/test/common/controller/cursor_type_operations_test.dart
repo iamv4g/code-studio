@@ -980,6 +980,150 @@ void main() {
       );
     });
 
+    group('replaces only what it names', () {
+      for (final (name, before, text, replaced, delta, after) in [
+        (
+          'at each cursor with the same text',
+          'xtie|\ntie|',
+          'tiê',
+          const ReplacedText(before: 'tie'),
+          0,
+          'xtiê|\ntiê|',
+        ),
+        (
+          'and nothing at a cursor with other text or less of it',
+          'tie|\nabc|\nie|\n|',
+          'xyz',
+          const ReplacedText(before: 'tie'),
+          0,
+          'xyz|\nabc|\nie|\n|',
+        ),
+        (
+          'where the begin that stays can be another one',
+          'tie|\nabe|\ne|',
+          'tiê',
+          const ReplacedText(before: 'tie'),
+          0,
+          'tiê|\nabê|\nê|',
+        ),
+        (
+          'with what is behind the cursor',
+          'ab|cd\nab|xd\nab|c',
+          'X',
+          const ReplacedText(before: 'b', after: 'c'),
+          0,
+          'aX|d\nab|xd\naX|',
+        ),
+        (
+          'only behind the cursor',
+          'ab|cd\n|cd\n|xcd\n|',
+          '',
+          const ReplacedText(after: 'cd'),
+          0,
+          'ab|\n|\n|xcd\n|',
+        ),
+        (
+          'and moves the cursor',
+          'abc|\nxbc|',
+          'dc',
+          const ReplacedText(before: 'bc'),
+          -1,
+          'ad|c\nxd|c',
+        ),
+        (
+          'and types something else where it is not',
+          'x |\nyk|\n|',
+          '. ',
+          const ReplacedText(before: ' ', otherwise: '-'),
+          0,
+          'x. |\nyk-|\n-|',
+        ),
+        (
+          'and does not move the cursor there',
+          'xb|\nyk|',
+          'cd',
+          const ReplacedText(before: 'b', otherwise: '-'),
+          -1,
+          'xc|d\nyk-|',
+        ),
+        (
+          'without the half of a character',
+          '😀|\n😃|',
+          '😁',
+          const ReplacedText(before: '😀'),
+          0,
+          '😁|\n😃|',
+        ),
+        (
+          'behind a character of two halves',
+          '😀e|\nxe|',
+          '😀ê',
+          const ReplacedText(before: '😀e'),
+          0,
+          '😀ê|\nxê|',
+        ),
+        (
+          'and leaves what is selected',
+          'ka|‹a›',
+          'か',
+          const ReplacedText(before: 'ka', otherwise: 'x'),
+          0,
+          'か|‹a›',
+        ),
+        (
+          'in the place of any selection',
+          '‹ab›\n‹c›\n|',
+          'x',
+          const ReplacedText(),
+          0,
+          'x|\nx|\nx|',
+        ),
+        (
+          'in the place of the same selection',
+          '‹a\nb›\n‹c›\n|\n‹a\nb›',
+          'x',
+          const ReplacedText(selected: 'a\nb'),
+          0,
+          'x|\n‹c›\n|\nx|',
+        ),
+      ]) {
+        test(name, () {
+          final editor = _Editor(before);
+          final result = editor.operations.compositionType(
+            .other,
+            editor.selections,
+            text,
+            replacePrevCharCount: 0,
+            replaceNextCharCount: 0,
+            positionDelta: delta,
+            replaced: replaced,
+          );
+          editor.execute(result);
+          expect(editor.marked, after);
+          expect(result.type, EditOperationType.typingOther);
+          expect(result.shouldPushStackElementBefore, isTrue);
+          expect(result.shouldPushStackElementAfter, isFalse);
+        });
+      }
+
+      test('with line ends of Windows in the selection', () {
+        final editor = _Editor('‹a\r\nb›');
+        editor.execute(
+          editor.operations.compositionType(
+            .typingOther,
+            editor.selections,
+            'x',
+            replacePrevCharCount: 0,
+            replaceNextCharCount: 0,
+            positionDelta: 0,
+            replaced: const ReplacedText(selected: 'a\nb'),
+          ),
+        );
+        expect(editor.marked, 'x|');
+        expect(editor.last!.shouldPushStackElementBefore, isFalse);
+      });
+    });
+
     test('types over a closing character, but closes no pair at first', () {
       EditOperationResult type(_Editor editor, String character) =>
           editor.operations.type(

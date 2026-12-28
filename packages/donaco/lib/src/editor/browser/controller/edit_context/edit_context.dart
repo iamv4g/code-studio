@@ -322,7 +322,7 @@ class EditContext(
         // Another composition can begin before a new piece is cut.
         isTyped: composing != null && (!meant.isMove || piece.isTyped),
       );
-      _type(piece, meant, isTyped: typed != null);
+      _type(piece, meant, isTyped: typed != null, isLate: late != null);
       if (meant.isMove && piece._hasComposition) {
         // The input method typed it again, and that is not told.
         _viewModel.revealAllCursors(kKeyboardSource, horizontally: true);
@@ -721,16 +721,24 @@ class EditContext(
   /// The state before that of [piece] for whose cursor [change] was made, or null if
   /// it was made for that of [piece] or for none.
   ///
-  /// An input method replaces what is at its cursor. What is dictated can be
-  /// elsewhere.
+  /// An input method replaces what is at its cursor, and mostly what is before it.
+  /// What is dictated can be elsewhere.
   _SentState? _findLate(_Piece piece, TextInputChange change) {
     if (change.isMove) {
       return null;
     }
-    return change._isAtCursor(piece.state)
-        ? null
-        : _sentStatesOf(change.oldText)
-              .firstWhereOrNull((sent) => change._isAtCursor(sent.state));
+    if (change.end == piece.selectionEnd) {
+      return null;
+    }
+    final sentStates = _sentStatesOf(change.oldText);
+    return sentStates.firstWhereOrNull(
+          (sent) => change.end == sent.state.selectionEnd,
+        ) ??
+        (change._isAtCursor(piece.state)
+            ? null
+            : sentStates.firstWhereOrNull(
+                (sent) => change._isAtCursor(sent.state),
+              ));
   }
 
   /// Forgets what the system had before [change], unless it can be for a state
@@ -773,7 +781,12 @@ class EditContext(
     _states.add(_SentState(state, start));
   }
 
-  void _type(_Piece piece, TextInputChange change, {required bool isTyped}) {
+  void _type(
+    _Piece piece,
+    TextInputChange change, {
+    required bool isTyped,
+    required bool isLate,
+  }) {
     final _Piece(:selectionStart, :selectionEnd) = piece;
     final hasSelection = selectionStart != selectionEnd;
     if (change.isMove) {
@@ -803,10 +816,18 @@ class EditContext(
     if (hasSelection && (before.isNotEmpty || after.isNotEmpty)) {
       return; // As upstream, see typeComposition. So no other cursor gets it.
     }
+    // Since a late change the user has moved the cursor, and it stays there. But an
+    // input method on Linux types where it has just deleted something.
+    final newEnd = start + change.text.length;
+    final cursor = !isLate || change.text.isEmpty || text.contains('\n')
+        ? change.selectionEnd
+        : selectionStart < end
+        ? math.min(selectionStart, newEnd)
+        : selectionStart - end + newEnd;
     final positionDelta =
         hasSelection || change.selectionStart != change.selectionEnd
         ? 0
-        : change.selectionEnd - (math.min(selectionStart, start) + text.length);
+        : cursor - (math.min(selectionStart, start) + text.length);
     // What replaces a part of the selection says nothing of another one.
     final selected = isTyped || change.composing != null
         ? ''

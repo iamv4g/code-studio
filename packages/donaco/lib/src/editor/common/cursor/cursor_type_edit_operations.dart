@@ -21,6 +21,7 @@ import '../languages/language_configuration.dart';
 import '../languages/language_configuration_registry.dart';
 import '../languages/supports.dart';
 import '../model.dart';
+import 'command_executor.dart' show SkipCommand;
 
 /// The text that opens a pair, and what is inserted to close it.
 typedef _ClosingPair = ({String open, String close});
@@ -1056,7 +1057,7 @@ class const ReplacedText({
   /// What is typed where other text is.
   final String otherwise = '',
 }) {
-  ICommand? _getCommand(
+  ICommand _getCommand(
     ITextModel model,
     Selection selection,
     String text,
@@ -1066,10 +1067,10 @@ class const ReplacedText({
       return selected.isEmpty ||
               model.getValueInRange(selection, .lf) == selected
           ? _replace(selection, text, positionDelta)
-          : null;
+          : SkipCommand(selection);
     }
     if (!selection.isEmpty) {
-      return null; // As without it, see typeComposition.
+      return SkipCommand(selection); // As without it, see typeComposition.
     }
     // What stays the same can be anything at another cursor.
     var same = strings.commonPrefixLength(before, text);
@@ -1082,7 +1083,9 @@ class const ReplacedText({
         return _replace(range, text.substring(length), positionDelta);
       }
     }
-    return otherwise.isEmpty ? null : _replace(selection, otherwise, 0);
+    return otherwise.isEmpty
+        ? SkipCommand(selection)
+        : _replace(selection, otherwise, 0);
   }
 
   /// Where [before] and [after] are around [position], or null.
