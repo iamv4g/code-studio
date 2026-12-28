@@ -523,6 +523,49 @@ void main() {
       });
     });
 
+    // The lines have one letter each. In the order: what is deleted, the text in its
+    // place, the lines of a widget that had those from 4 to 6, and that of one in line 4.
+    for (final (range, text, several, one)
+        in const <(Range, String, (int, int), int)>[
+          // From above, with whole lines and into them
+          (Range(3, 1, 5, 1), '', (3, 4), 3),
+          (Range(3, 1, 6, 1), '', (3, 3), 3),
+          (Range(3, 2, 5, 1), '', (3, 4), 3),
+          (Range(3, 2, 4, 1), '', (3, 5), 3),
+          // From below
+          (Range(6, 1, 8, 1), '', (4, 5), 4),
+          (Range(5, 1, 8, 1), '', (4, 4), 4),
+          (Range(5, 2, 7, 1), '', (4, 5), 4),
+          (Range(4, 2, 9, 2), '', (4, 4), 4),
+          // In the middle
+          (Range(5, 1, 6, 1), '', (4, 5), 4),
+          (Range(4, 2, 6, 1), '', (4, 4), 4),
+          (Range(4, 1, 5, 1), '', (4, 5), 4),
+          // All of them, and then it is the line in their place
+          (Range(4, 1, 7, 1), '', (4, 4), 4),
+          (Range(2, 1, 8, 1), '', (2, 2), 2),
+          (Range(3, 2, 6, 2), '', (3, 3), 3),
+          (Range(3, 2, 9, 2), '', (3, 3), 3),
+          (Range(4, 1, 9, 2), '', (4, 4), 4),
+          // Other lines come in their place.
+          (Range(4, 1, 7, 1), 'x\ny\n', (4, 5), 4),
+          (Range(4, 1, 6, 2), 'x', (4, 4), 4),
+          (Range(3, 1, 5, 1), 'x\n', (4, 5), 4),
+        ]) {
+      test(
+        'has the right lines after $range is "${text.replaceAll('\n', r'\n')}"',
+        () {
+          withLines(9, (viewModel, model, lanes) {
+            final widget = add('a', 4, last: 6);
+            final other = add('b', 4);
+            model.applyEdits([SingleEditOperation(range: range, text: text)]);
+            expect((widget.lineNumber, widget.endLineNumber), several);
+            expect((other.lineNumber, other.endLineNumber), (one, one));
+          });
+        },
+      );
+    }
+
     test('has all of a last line that is new or was changed meanwhile', () {
       withLines(2, (viewModel, model, lanes) {
         final widget = add('a', 1, last: 1);

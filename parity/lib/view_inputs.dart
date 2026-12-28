@@ -1147,6 +1147,40 @@ final List<Map<String, Object?>> knownViewInputs = [
         for (var x = 60; x < 200; x += 3) [x, y],
     ],
   },
+  // The mouse on both halves of a space that begins an injected text behind another one
+  {
+    'text': 'xyz',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 2],
+            'text': 'ab',
+          },
+          {
+            'at': [1, 2],
+            'text': ' cd',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 60; x < 200; x += 2) [x, 12],
+    ],
+  },
   // A line so long that the error, which the engine on Linux adds to each character of
   // this size, comes to more than a pixel in twenty
   {

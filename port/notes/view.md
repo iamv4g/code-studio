@@ -355,7 +355,7 @@ What is called VS Code here is its editor, built from the sources in `upstream/`
 
 **The cursors** are read as pixels of the screen, two for each logical one: which rows of the layer have which colors, from where to where. A character in a cursor has its color in the inputs, so that it is not seen; `view_cursors_test.dart` compares it with the text. Blinking is off, as it is a matter of time.
 
-Seven rules of the port are given to VS Code in the page, see above for each:
+Eight rules of the port are given to VS Code in the page, see above for each:
 
 - **The button behind a line that is too long is always part of its width.** So these lines are compared like all others, with their width, how far the view scrolls and the places behind the button. What is not compared by it is that VS Code cannot scroll to some of these buttons; besides, the words on the button are left out.
 - **A line whose surrounding begins at -1 is revealed.** With that, no scroll position is left out. An input shows it only where the numbers meet: with a padding of 27 pixels, line 4 and five lines above it that sticky scroll keeps free, it takes a line of 14 pixels, the height without a setting on Linux for a font of 10. On macOS that is 15, and VS Code scrolls.
@@ -365,6 +365,7 @@ Seven rules of the port are given to VS Code in the page, see above for each:
 - **A cursor with borders at its sides is at least 3 pixels wide.**
 - **With `interval` the last line has its number,** also when the view has more lines than the text.
 - **All selections of a line have their signs for spaces and tabs,** also without the minimap.
+- **On a space that begins an injected text behind another one the mouse is on that text,** also where the sign of the space is part of the text.
 
 VS Code is also asked in a way that hides two of its faults and one doing of the browser:
 
@@ -384,7 +385,7 @@ Not compared are the colors of the text, the signs for white space that are part
 | in front of an injected text | on the space | on that text, as between any letter and an injected text |
 | at the end of an injected text | on the text, at its left side | on the text, at its right side, which is nearer |
 
-All other places of such a line are compared. A tab that ends an injected text is like the last row in VS Code, with a sign or without one, as a tab is always drawn as several characters. No input has one.
+All other places of such a line are compared. Among them is the right half of a space with a sign that begins an injected text directly behind another one: there VS Code answers with the text before, on which the mouse is not, and the page gives it the right one. A tab that ends an injected text is like the last row in VS Code, with a sign or without one, as a tab is always drawn as several characters. No input has one.
 
 **The zones between the lines** are in half as many inputs again, and in six with zones in front of the first line and behind the last one. Compared are where each zone in view is and how large, in the text and in the margin, and for the mouse on it which zone it is and the places in front of it and behind it. While the text is edited there are none, as those of VS Code keep the number of their line then, see above. After a text that is only shown has wrapped a line, the page lets VS Code place its zones again, as their owner has to. In the row of pixels directly below a zone behind the last line VS Code asks the browser, which gives the end of the text or the letter above the zone; the page always takes the end, as the port does and as VS Code does a pixel further down. What a zone shows is in the tests of `fonaco`.
 
