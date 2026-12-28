@@ -1063,7 +1063,7 @@ class _Piece(final int start) {
     final paragraph = paragraphWith(line);
     canvas.drawParagraph(
       paragraph,
-      Offset(-indentWith(line), -paragraph.alphabeticBaseline),
+      Offset(-indentWith(line), -GlyphAtlas.baselineOf(paragraph)),
     );
     final gaps = [
       for (final item in items)
@@ -1083,7 +1083,7 @@ class _Piece(final int start) {
           text,
           Offset(
             boxes[i].left + indent - indentWith(line) - typesetter._indent,
-            -text.alphabeticBaseline,
+            -GlyphAtlas.baselineOf(text),
           ),
         );
         text.dispose();
@@ -1156,7 +1156,7 @@ class _OverflowButton(
       _paragraph,
       origin.translate(
         _margin - _typesetter._indent,
-        -_paragraph.alphabeticBaseline,
+        -GlyphAtlas.baselineOf(_paragraph),
       ),
     );
   }
@@ -1181,7 +1181,8 @@ class LineLabel._(
         _paragraph,
         origin.translate(
           -_typesetter._indent,
-          _typesetter.baselineIn(lineHeight) - _paragraph.alphabeticBaseline,
+          _typesetter.baselineIn(lineHeight) -
+              GlyphAtlas.baselineOf(_paragraph),
         ),
       );
 

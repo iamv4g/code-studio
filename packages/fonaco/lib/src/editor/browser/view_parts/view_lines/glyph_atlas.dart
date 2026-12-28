@@ -39,6 +39,12 @@ class GlyphAtlas({
   /// lies just between two pixels.
   static bool snaps = false;
 
+  /// Where the engine draws the baseline of [paragraph]: at a whole point, although it
+  /// tells one between two.
+  static double baselineOf(Paragraph paragraph) => snaps
+      ? paragraph.alphabeticBaseline.roundToDouble()
+      : paragraph.alphabeticBaseline;
+
   /// Where the picture that is painted now lies in the window, in pixels of the screen,
   /// and how many of them a point has there. Null if letters of an atlas cannot stand
   /// for those of the engine there.
@@ -214,7 +220,7 @@ class GlyphAtlas({
         Offset(
           ((slot & 15) * _width + _left + (key & 3) / 4) / pixelRatio,
           ((slot >> 4 & 15) * _height + _baseline) / pixelRatio -
-              paragraph.alphabeticBaseline,
+              baselineOf(paragraph),
         ),
       );
     }
