@@ -253,10 +253,12 @@ class EditorColor._(final Rgba rgba, final Hsla? _hsla, final Hsva? _hsva) {
 
   @override
   bool operator ==(Object other) =>
+      identical(this, other) ||
       other is EditorColor &&
-      rgba == other.rgba &&
-      hsla == other.hsla &&
-      hsva == other.hsva;
+          rgba == other.rgba &&
+          // Those that were not kept follow from [rgba].
+          (_hsla == null && other._hsla == null || hsla == other.hsla) &&
+          (_hsva == null && other._hsva == null || hsva == other.hsva);
 
   @override
   int get hashCode => rgba.hashCode;

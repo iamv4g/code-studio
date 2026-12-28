@@ -70,6 +70,7 @@ Future<void> main(List<String> arguments) async {
     ...knownViewInputs,
   ];
   for (final (index, input) in inputs.indexed) {
+    input['colors'] = {...guideColors, ...input['colors']! as _Json};
     for (final step in (input['steps']! as List<Object?>).cast<_Json>()) {
       final mouse = step['mouse'] as List<Object?>?;
       if ((mouse?.lastOrNull as _Json?)?['kind']

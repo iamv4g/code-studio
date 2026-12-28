@@ -430,6 +430,86 @@ class const EditorStickyScrollOptions({
   };
 }
 
+/// Of which pairs of brackets something is shown.
+enum BracketPairGuides {
+  none(false),
+
+  /// Of the pair around the cursor.
+  active('active'),
+  all(true);
+
+  new(this._setting);
+
+  /// As it is written in the settings.
+  final Object _setting;
+}
+
+/// Whether the guide of the block with the cursor is highlighted.
+enum ActiveIndentationHighlight {
+  /// Not in a line that has a guide of brackets.
+  on(true),
+  always('always'),
+  off(false);
+
+  new(this._setting);
+
+  /// As it is written in the settings.
+  final Object _setting;
+}
+
+/// The thin lines that show the indentation and the pairs of brackets.
+class const EditorGuidesOptions({
+  final BracketPairGuides bracketPairs = .none,
+
+  /// The pairs that have horizontal lines too, among those of [bracketPairs].
+  final BracketPairGuides bracketPairsHorizontal = .active,
+  final bool highlightActiveBracketPair = true,
+  final bool indentation = true,
+  final ActiveIndentationHighlight highlightActiveIndentation = .on,
+}) extends _Parts {
+  factory _fromSettings(_Settings settings) => EditorGuidesOptions(
+    bracketPairs: _readPairs(settings, 'bracketPairs', .none),
+    bracketPairsHorizontal: _readPairs(
+      settings,
+      'bracketPairsHorizontal',
+      .active,
+    ),
+    highlightActiveBracketPair: settings.getBool(
+      'highlightActiveBracketPair',
+      true,
+    ),
+    indentation: settings.getBool('indentation', true),
+    highlightActiveIndentation:
+        switch (settings._values['highlightActiveIndentation']) {
+          final value => ActiveIndentationHighlight.values.firstWhere(
+            (it) => value == it || value == it._setting,
+            orElse: () => .on,
+          ),
+        },
+  );
+
+  static BracketPairGuides _readPairs(
+    _Settings settings,
+    String name,
+    BracketPairGuides defaultValue,
+  ) {
+    final value = settings._values[name];
+    return BracketPairGuides.values.firstWhere(
+      (it) => value == it || value == it._setting,
+      orElse: () => defaultValue,
+    );
+  }
+
+  @override
+  Map<String, Object> get _parts => {
+    'bracketPairs': bracketPairs,
+    'bracketPairsHorizontal': bracketPairsHorizontal,
+    'highlightActiveBracketPair': highlightActiveBracketPair,
+    'indentation': indentation,
+    'highlightActiveIndentation': highlightActiveIndentation,
+  };
+}
+
 enum MinimapSide { left, right }
 
 /// How high the minimap is.
@@ -930,7 +1010,15 @@ enum EditorOption<T> {
     _FullwidthCharacterWidthOption(),
   ),
   glyphMargin<bool>(_BoolOption(true)),
+  guides<EditorGuidesOptions>(
+    _ObjectOption(
+      EditorGuidesOptions(),
+      fromSettings: EditorGuidesOptions._fromSettings,
+    ),
+  ),
 
+  /// Whether the cursors have no marks in the overview ruler.
+  hideCursorInOverviewRuler<bool>(_BoolOption(false)),
   hover<EditorHoverOptions>(
     _ObjectOption(
       EditorHoverOptions(),
@@ -1047,6 +1135,13 @@ enum EditorOption<T> {
   selectOnLineNumbers<bool>(_BoolOption(true)),
 
   overtypeOnPaste<bool>(_BoolOption(true)),
+
+  /// Whether there is a line at the left and at the top of the overview ruler.
+  overviewRulerBorder<bool>(_BoolOption(true)),
+
+  /// How many marks have room beside each other in the overview ruler. With 0 it
+  /// has none.
+  overviewRulerLanes<int>(_IntOption(3, minimum: 0, maximum: 3)),
   padding<EditorPadding>(
     _ObjectOption(
       EditorPadding(),
@@ -1756,6 +1851,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     String? fontWeight,
     FullwidthCharacterWidth? fullwidthCharacterWidth,
     bool? glyphMargin,
+    EditorGuidesOptions? guides,
+    bool? hideCursorInOverviewRuler,
     EditorHoverOptions? hover,
     double? letterSpacing,
     LineDecorationsWidth? lineDecorationsWidth,
@@ -1793,6 +1890,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? selectionClipboard,
     bool? selectOnLineNumbers,
     bool? overtypeOnPaste,
+    bool? overviewRulerBorder,
+    int? overviewRulerLanes,
     EditorPadding? padding,
     EditorQuickSuggestionsOptions? quickSuggestions,
     bool? readOnly,
@@ -1849,6 +1948,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .fontWeight: ?fontWeight,
          .fullwidthCharacterWidth: ?fullwidthCharacterWidth,
          .glyphMargin: ?glyphMargin,
+         .guides: ?guides,
+         .hideCursorInOverviewRuler: ?hideCursorInOverviewRuler,
          .hover: ?hover,
          .letterSpacing: ?letterSpacing,
          .lineDecorationsWidth: ?lineDecorationsWidth,
@@ -1886,6 +1987,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .selectionClipboard: ?selectionClipboard,
          .selectOnLineNumbers: ?selectOnLineNumbers,
          .overtypeOnPaste: ?overtypeOnPaste,
+         .overviewRulerBorder: ?overviewRulerBorder,
+         .overviewRulerLanes: ?overviewRulerLanes,
          .padding: ?padding,
          .quickSuggestions: ?quickSuggestions,
          .readOnly: ?readOnly,

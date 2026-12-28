@@ -13,6 +13,7 @@ import 'controller/mouse_listener.dart';
 import 'view.dart';
 import 'view_parts/content_widgets/content_widget_layer.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
+import 'view_parts/glyph_margin/glyph_margin_widget_layer.dart';
 import 'view_parts/overlay_widgets/overlay_widget_layer.dart';
 import 'view_parts/view_zones/zone_widgets.dart';
 import 'view_parts/widget_layer.dart';
@@ -36,6 +37,9 @@ class const EditorViewport({
   /// What is shown of a content widget and of an overlay widget.
   final ContentWidgetBuilder? contentWidgetBuilder,
   final OverlayWidgetBuilder? overlayWidgetBuilder,
+
+  /// What is shown of a widget in the glyph margin.
+  final GlyphMarginWidgetBuilder? glyphMarginWidgetBuilder,
   super.key,
 }) extends StatelessWidget {
   static bool get _isAltPressed => HardwareKeyboard.instance.isAltPressed;
@@ -107,10 +111,15 @@ class const EditorViewport({
                     marginBuilder: zoneMarginBuilder,
                   ),
                 ),
+              if (glyphMarginWidgetBuilder case final builder?)
+                _group(GlyphMarginWidgetLayer(view: view, builder: builder)),
               if (contentWidgetBuilder case final builder?)
                 _group(ContentWidgetLayer(view: view, builder: builder)),
             ],
-            scrollbars: _paint(view.scrollLayer),
+            scrollbars: _stack([
+              for (final layer in view.layers)
+                if (_isOverWidgets(layer)) _paint(layer),
+            ]),
             overlay: switch (overlayWidgetBuilder) {
               final builder? => _group(
                 OverlayWidgetLayer(view: view, builder: builder),
@@ -119,13 +128,17 @@ class const EditorViewport({
             },
             child: _stack([
               for (final layer in view.layers)
-                if (layer != view.scrollLayer) _paint(layer),
+                if (!_isOverWidgets(layer)) _paint(layer),
             ]),
           ),
         ),
       ),
     ),
   );
+
+  /// Whether [layer] is in front of the widgets that are not overlay widgets.
+  bool _isOverWidgets(EditorLayer layer) =>
+      layer == view.overviewRulerLayer || layer == view.scrollLayer;
 
   static Widget _stack(List<Widget> children) =>
       Stack(fit: .expand, alignment: .topLeft, children: children);

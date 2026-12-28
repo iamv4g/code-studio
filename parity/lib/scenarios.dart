@@ -33,6 +33,7 @@ import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
 import 'scenarios/glob.dart';
 import 'scenarios/hierarchical_kind.dart';
+import 'scenarios/indent_guides.dart';
 import 'scenarios/indentation.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
@@ -59,6 +60,7 @@ import 'scenarios/mouse_target.dart';
 import 'scenarios/multiline_tokens.dart';
 import 'scenarios/observables.dart';
 import 'scenarios/offset_range.dart';
+import 'scenarios/overview_marks.dart';
 import 'scenarios/path.dart';
 import 'scenarios/piece_tree.dart';
 import 'scenarios/piece_tree_search.dart';
@@ -219,6 +221,8 @@ const scenarios = <Scenario>[
   EditorWidgetsScenario(),
   MouseTargetScenario(),
   WhitespaceScenario(),
+  IndentGuidesScenario(),
+  OverviewMarksScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),

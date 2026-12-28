@@ -89,6 +89,7 @@ void main() {
               autofocus: true,
               contentWidgetBuilder: (_, widget) => probe(widget.content),
               overlayWidgetBuilder: (_, widget) => probe(widget.content),
+              glyphMarginWidgetBuilder: (_, widget) => probe(widget.content),
             ),
           ),
         ),
@@ -113,7 +114,6 @@ void main() {
   FocusNode focusOf(WidgetTester tester, Object content) =>
       Focus.of(tester.element(at(content)));
 
-  // The widget in the margin comes with what shows it.
   testWidgets(
     'issue #146841: widgets do not keep the DOM of a detached view alive',
     (tester) async {
@@ -125,25 +125,46 @@ void main() {
         ..contentWidgets.add(contentWidget(1, keepsWidget: true))
         ..overlayWidgets.add(
           OverlayWidget(place: const .corner(.topRight), content: 'overlay'),
+        )
+        ..glyphMarginWidgets.add(
+          GlyphMarginWidget(lineNumber: 1, content: 'margin'),
         );
       await tester.pump();
-      for (final content in ['content', 'overlay']) {
+      for (final content in ['content', 'overlay', 'margin']) {
         expect(at(content), findsOneWidget);
       }
       editor.setText(null);
       await tester.pump();
-      for (final content in ['content', 'overlay']) {
+      for (final content in ['content', 'overlay', 'margin']) {
         expect(at(content), findsNothing);
         expect(counts['$content gone'], 1);
       }
       editor.setText(text);
       await tester.pump();
-      for (final content in ['content', 'overlay']) {
+      for (final content in ['content', 'overlay', 'margin']) {
         expect(at(content), findsOneWidget);
         expect(counts['$content made'], 2);
       }
     },
   );
+
+  testWidgets('one in the margin gives the focus to the text when that is '
+      'closed', (tester) async {
+    final editor = create('one\ntwo');
+    editor.glyphMarginWidgets.add(
+      GlyphMarginWidget(lineNumber: 2, content: 'margin'),
+    );
+    await show(tester, editor);
+    focusOf(tester, 'margin').requestFocus();
+    await tester.pump();
+    expect(editor.hasTextFocus, isFalse);
+    editor.setText(null);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(at('margin'), findsNothing);
+    expect(editor.hasTextFocus, isTrue);
+  });
 
   for (final (name, end) in <(String, void Function(CodeEditor editor))>[
     ('another text comes', (editor) => editor.setText(createText('other'))),

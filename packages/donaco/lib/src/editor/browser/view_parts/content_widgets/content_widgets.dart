@@ -3,10 +3,8 @@ import 'dart:math' as math;
 import 'package:meta/meta.dart';
 
 import '../../../../base/common/event.dart';
-import '../../../../base/common/lifecycle.dart';
 import '../../../common/core/position.dart';
 import '../../../common/model.dart';
-import '../../../common/text_model_events.dart';
 import '../../../common/view_model/view_model_impl.dart';
 import '../editor_widgets.dart';
 import '../text_anchor.dart';
@@ -146,15 +144,18 @@ class ContentWidget({
 }
 
 /// The widgets at places in the text of an editor.
-class ContentWidgets() extends EditorWidgets<ContentWidget> {
-  final MutableDisposable<IDisposable> _listener = MutableDisposable();
-
+class ContentWidgets() extends WidgetsInText<ContentWidget> {
   /// Those that have a side.
   Iterable<ContentWidget> _shown = const [];
 
   @override
+  Iterable<TextAnchor> anchorsOf(ContentWidget widget) => [
+    ?widget._primary,
+    ?widget._secondary,
+  ];
+
+  @override
   void dispose() {
-    _listener.dispose();
     setSides(const {});
     super.dispose();
   }
@@ -196,42 +197,6 @@ class ContentWidgets() extends EditorWidgets<ContentWidget> {
       if (widget._toldSide != widget._side) {
         widget._toldSide = widget._side;
         widget._onDidChangeSide.fire(widget._side);
-      }
-    }
-  }
-
-  @override
-  void attachTo(ViewModel? viewModel) {
-    super.attachTo(viewModel);
-    _listener.value = viewModel?.onDidFollowText.listen(_followText);
-  }
-
-  /// Each place is then one that is in the text.
-  @override
-  void update(Iterable<ContentWidget> widgets) {
-    if (viewModel?.model case final text?) {
-      for (final ContentWidget(:_primary, :_secondary) in widgets) {
-        _primary?.validateIn(text);
-        _secondary?.validateIn(text);
-      }
-    }
-  }
-
-  void _followText(ModelContentChangedEvent event) {
-    if (event.isEolChange || isEmpty) {
-      return;
-    }
-    if (event.isFlush) {
-      update(all);
-      return;
-    }
-    final text = viewModel!.model;
-    final changes = TextAnchorChanges(event.changes);
-    for (final ContentWidget(:_primary, :_secondary) in all) {
-      for (final anchor in [?_primary, ?_secondary]) {
-        if (changes.move(anchor)) {
-          anchor.validateIn(text);
-        }
       }
     }
   }

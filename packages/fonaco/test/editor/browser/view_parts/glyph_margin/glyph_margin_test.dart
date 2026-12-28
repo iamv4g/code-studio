@@ -351,6 +351,38 @@ void main() {
     );
   });
 
+  test('the lines around a sign behind a widget do not take the mouse', () {
+    const line = DecorationLine(_kRed, width: 2);
+    styles['outside'] = const DecorationStyle(
+      left: line,
+      right: line,
+      hasLinesOutside: true,
+    );
+    create('a', options: EditorOptions(lineNumbers: .off));
+    decorate([
+      sign(1, 'outside'),
+      ModelDeltaDecoration(
+        range: const Range(1, 1, 1, 1),
+        options: ModelDecorationOptions(
+          description: 'test',
+          linesDecorationsClassName: 'blue',
+        ),
+      ),
+    ]);
+    bool isOnLineDecorations() {
+      editor.view.render();
+      final place = Offset(layoutInfo().decorationsLeft + 2, 12);
+      return editor.view.getTargetAt(place) is MarginTarget;
+    }
+
+    expect(isOnLineDecorations(), isFalse);
+    final widget = GlyphMarginWidget(lineNumber: 1);
+    editor.editor.glyphMarginWidgets.add(widget);
+    expect(isOnLineDecorations(), isTrue);
+    editor.editor.glyphMarginWidgets.remove(widget);
+    expect(isOnLineDecorations(), isFalse);
+  });
+
   test('it does not reach over the text', () async {
     create('a', options: EditorOptions(lineNumbers: .off, folding: false));
     styles['red'] = const DecorationStyle(

@@ -74,6 +74,23 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
       'font',
       'off',
     ]),
+  if (rng.below(4) == 0) 'overviewRulerLanes': rng.below(4),
+  if (rng.below(4) == 0) 'overviewRulerBorder': rng.below(2) == 0,
+  if (rng.below(6) == 0) 'hideCursorInOverviewRuler': rng.below(2) == 0,
+  if (rng.below(3) == 0)
+    'guides': {
+      'bracketPairs': _oneOf(rng, const [true, true, false, 'active']),
+      if (rng.below(2) == 0)
+        'bracketPairsHorizontal': _oneOf(rng, const [true, false, 'active']),
+      if (rng.below(3) == 0) 'highlightActiveBracketPair': rng.below(2) == 0,
+      if (rng.below(3) == 0) 'indentation': rng.below(2) == 0,
+      if (rng.below(3) == 0)
+        'highlightActiveIndentation': _oneOf(rng, const [
+          true,
+          false,
+          'always',
+        ]),
+    },
   if (rng.below(3) == 0) 'fontLigatures': rng.below(2) == 0,
   if (rng.below(3) == 0)
     'lineNumbers': _oneOf(rng, const ['on', 'off', 'relative', 'interval']),
@@ -113,6 +130,13 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
     'mouseStyle': _oneOf(rng, const ['text', 'default', 'copy']),
 };
 
+/// The colors of the guides where an input has none. The page of VS Code has others
+/// for them than VS Code itself.
+const guideColors = {
+  'editorIndentGuide.background1': '#205070',
+  'editorIndentGuide.activeBackground1': '#207050',
+};
+
 /// Colors that nothing shines through, each far from the others.
 ///
 /// With [hasCursorText] a character has the color of the cursor over it, so that
@@ -136,7 +160,21 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(2) == 0) 'editor.inactiveLineHighlightBackground': '#ffff00',
   if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
   if (rng.below(2) == 0) 'editorGutter.background': '#404080',
+  if (rng.below(4) == 0)
+    'editorOverviewRuler.background': _oneOf(rng, const [
+      '#405060',
+      '#40506080',
+    ]),
+  if (rng.below(4) == 0) 'editorOverviewRuler.border': '#a0a0b0',
   'editorWhitespace.foreground': '#702050',
+  if (rng.below(2) == 0) ...{
+    'editorIndentGuide.background2': '#507020',
+    if (rng.below(3) > 0) 'editorIndentGuide.activeBackground2': '#502070',
+  },
+  if (rng.below(2) == 0) ...{
+    'editorBracketPairGuide.background1': '#705020',
+    'editorBracketPairGuide.activeBackground1': '#a05020',
+  },
   'editorLineNumber.foreground': '#c06000',
   'editorLineNumber.activeForeground': '#00c060',
   'editorLineNumber.dimmedForeground': '#6000c0',
@@ -178,6 +216,35 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
+  // The last line in view is injected text, which is wrapped behind the end of the
+  // line, and has the active guide too.
+  {
+    'text': '    a\n    b\n    c',
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 10,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [2, 6],
+            'text': ' word word word word',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A line is wrapped between a letter and its accent.
   {
     'text': ' =>(); Tiếnge\u0301 │ ',
@@ -1147,6 +1214,82 @@ final List<Map<String, Object?>> knownViewInputs = [
         for (var x = 60; x < 200; x += 3) [x, y],
     ],
   },
+  // The mouse on both halves of a space that begins an injected text behind another one
+  {
+    'text': 'xyz',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 2],
+            'text': 'ab',
+          },
+          {
+            'at': [1, 2],
+            'text': ' cd',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 60; x < 200; x += 2) [x, 12],
+    ],
+  },
+  // Widgets in the margin beside a line that begins with rows of injected text. One of
+  // several lines stands beside the first row with text of the line itself.
+  {
+    'text': 'one\ntwo\nthree\nfour',
+    'width': 300,
+    'height': 240,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 8,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [2, 1],
+            'text': 'aaaaaaa bbbbbbb ',
+          },
+        ],
+      },
+      for (final (line, lineCount) in const [(2, 3), (2, 1), (1, 2)]) ...[
+        {'scrollTop': 0},
+        {
+          'widgets': {
+            'content': <Object?>[],
+            'overlay': <Object?>[],
+            'margin': [
+              {'line': line, 'lineCount': lineCount, 'lane': 1, 'zIndex': 0},
+            ],
+          },
+        },
+        {'scrollTop': 60},
+      ],
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A line so long that the error, which the engine on Linux adds to each character of
   // this size, comes to more than a pixel in twenty
   {
@@ -1393,6 +1536,16 @@ Map<String, Object?> createViewInput(Rng rng) {
         'firstLineDecorationClassName',
       ])
         if (rng.below(4) == 0) name: _oneOf(rng, classes),
+      if (rng.below(2) == 0)
+        'overviewRuler': {
+          'color': _oneOf(rng, const [
+            '#a0b0c0',
+            '#c0b0a0',
+            'rgba(176, 192, 160, 0.5)',
+          ]),
+          // The lanes from the left, and all of them
+          'position': _oneOf(rng, const [1, 2, 4, 7]),
+        },
       if (rng.below(3) == 0) ...{
         'glyphMarginClassName': _oneOf(rng, classes),
         // The lanes from the left, the middle one without a word
@@ -1616,6 +1769,16 @@ Map<String, Object?> createWidgetInput(Rng rng) {
               ...size(isInText: false),
               if (rng.below(4) == 0) 'minWidth': rng.below(2000),
             },
+        ],
+        'margin': [
+          if (!isEmpty)
+            for (var i = rng.below(4); i > 0; i--)
+              {
+                'line': 1 + rng.below(math.min(lineCount, 12)),
+                'lineCount': rng.below(3) == 0 ? 1 + rng.below(8) : 1,
+                'lane': 1 + rng.below(3),
+                'zIndex': rng.below(3),
+              },
         ],
       },
     });

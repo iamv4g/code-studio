@@ -136,7 +136,10 @@ void main() {
       editor = TestEditor(
         '',
         width: 800,
-        options: EditorOptions(renderLineHighlight: .none),
+        options: EditorOptions(
+          renderLineHighlight: .none,
+          overviewRulerLanes: 0,
+        ),
       );
       expect(
         editor.configuration.options.get(.layoutInfo).minimap.minimapWidth,
@@ -615,11 +618,14 @@ void main() {
                 final MapEntry(key: ownLayer, value: picture) = shown.entries
                     .elementAt(i);
                 final now = colorsOf(picture ?? await own.drawLayer(ownLayer));
-                expect(
-                  listEquals(now, before[i]),
-                  isFalse,
-                  reason: 'layer $i has not changed',
-                );
+                // The marks can stay where they are in so small a ruler.
+                if (layer != fresh.view.overviewRulerLayer) {
+                  expect(
+                    listEquals(now, before[i]),
+                    isFalse,
+                    reason: 'layer $i has not changed',
+                  );
+                }
                 expect(
                   listEquals(now, colorsOf(await fresh.drawLayer(layer))),
                   isTrue,
@@ -645,12 +651,15 @@ void main() {
             ]);
       editor.layout.setScrollPosition(.immediate, scrollTop: 250);
 
-      /// The colors of all but the scrollbars.
+      /// The colors of all but the scrollbars and the marks, which are where the lines
+      /// are in the whole text.
       Future<List<List<Color>>> draw() async {
         editor.view.render();
         final result = <List<Color>>[];
-        for (final layer in editor.view.layers) {
-          if (layer != editor.view.scrollLayer) {
+        final EditorView(:layers, :scrollLayer, :overviewRulerLayer) =
+            editor.view;
+        for (final layer in layers) {
+          if (layer != scrollLayer && layer != overviewRulerLayer) {
             final picture = await editor.drawLayer(layer);
             result.add([
               for (var y = 0; y < picture.height; y++)
@@ -689,10 +698,10 @@ void main() {
     group('makes no more than has changed', () {
       const lineCount = 10;
 
-      /// Of what is behind the text, of the margin, the text, the cursors and the
-      /// scrollbars.
+      /// Of what is behind the text, of the margin, the text, the cursors, the
+      /// ruler and the scrollbars.
       late List<int> paints;
-      setUp(() => paints = [0, 0, 0, 0, 0]);
+      setUp(() => paints = [0, 0, 0, 0, 0, 0]);
 
       void createText({EditorOptions? options}) {
         create(List.filled(100, 'ab cd').join('\n'), options: options);
@@ -720,11 +729,11 @@ void main() {
         createText();
         editor.viewModel.setSelections('test', const [Selection(3, 2, 3, 2)]);
         editor.view.render();
-        paints.fillRange(0, 5, 0);
+        paints.fillRange(0, 6, 0);
         editor.viewModel.type('x', 'keyboard');
         expect(editor.model.getLineContent(3), 'axb cd');
         expect(madeLines(), [3]);
-        expect(paints, [0, 0, 1, 0, 0]);
+        expect(paints, [0, 0, 1, 0, 0, 0]);
         expect(editor.view.needsRender, isFalse);
       });
 
@@ -733,17 +742,17 @@ void main() {
         editor.viewModel.hasFocus = true;
         editor.viewModel.setSelections('test', const [Selection(3, 2, 3, 2)]);
         editor.view.render();
-        paints.fillRange(0, 5, 0);
+        paints.fillRange(0, 6, 0);
         editor.viewModel.type('x', 'keyboard');
         expect(madeLines(), [3]);
-        expect(paints, [0, 0, 1, 1, 0]);
+        expect(paints, [0, 0, 1, 1, 0, 0]);
       });
 
       test('for a scroll by a line', () {
         createText();
         editor.layout.setScrollPosition(.immediate, scrollTop: 24);
         expect(madeLines(), [lineCount + 1]);
-        expect(paints, [1, 1, 1, 0, 1]);
+        expect(paints, [1, 1, 1, 0, 0, 1]);
         // The margin stays when the text goes to the side.
         editor.layout.setScrollPosition(.immediate, scrollLeft: 1);
         editor.view.render();
@@ -754,13 +763,14 @@ void main() {
         createText();
         editor.viewModel.setSelections('test', const [Selection(2, 1, 4, 3)]);
         expect(madeLines(), isEmpty);
-        expect(paints, [1, 1, 0, 0, 0]);
+        // The cursor has its mark at another place.
+        expect(paints, [1, 1, 0, 0, 1, 0]);
         // The cursor alone, without its line
         editor.viewModel.setSelections('test', const [Selection(4, 3, 4, 3)]);
         editor.view.render();
         editor.viewModel.setSelections('test', const [Selection(4, 4, 4, 4)]);
         expect(madeLines(), isEmpty);
-        expect(paints, [2, 1, 0, 0, 0]);
+        expect(paints, [2, 1, 0, 0, 1, 0]);
       });
 
       test('for a selection with its white space', () {
@@ -774,7 +784,7 @@ void main() {
         expect(madeLines(), [2, 3, 4]);
         editor.viewModel.setSelections('test', const [Selection(2, 1, 5, 5)]);
         expect(madeLines(), [4, 5]);
-        expect(paints, [2, 2, 2, 0, 0]);
+        expect(paints, [2, 2, 2, 0, 2, 0]);
       });
 
       test('for a selection with a color of its own for the text', () {
@@ -784,21 +794,21 @@ void main() {
           colors: const {'editor.selectionForeground': '#ff0000'},
         );
         editor.view.render();
-        paints.fillRange(0, 5, 0);
+        paints.fillRange(0, 6, 0);
         editor.viewModel.setSelections('test', const [Selection(2, 1, 4, 5)]);
         expect(madeLines(), [2, 3, 4]);
-        expect(paints, [1, 1, 1, 0, 0]);
+        expect(paints, [1, 1, 1, 0, 1, 0]);
       });
 
       test('at rest', () {
         createText();
         editor.viewModel.hasFocus = true;
         editor.view.render();
-        paints.fillRange(0, 5, 0);
+        paints.fillRange(0, 6, 0);
         expect(editor.isWaitingForFrame, isFalse);
         expect(editor.view.needsRender, isFalse);
         expect(editor.view.render(), isFalse);
-        expect(paints, [0, 0, 0, 0, 0]);
+        expect(paints, [0, 0, 0, 0, 0, 0]);
       });
     });
 
@@ -919,7 +929,8 @@ void main() {
         errors.clear();
         create(
           List.filled(100, 'abc').join('\n'),
-          options: EditorOptions(roundedSelection: true),
+          // The ruler asks the theme too.
+          options: EditorOptions(roundedSelection: true, overviewRulerLanes: 0),
         );
         editor.setTheme(theme = _FragileTheme());
         editor.viewModel.setSelections('test', const [Selection(1, 1, 3, 1)]);
@@ -1146,7 +1157,11 @@ void main() {
       });
 
       test('in a line from right to left, which stands on the right', () {
-        create('\u05D0\u05D1\u05D2');
+        create(
+          '\u05D0\u05D1\u05D2',
+          // The text begins beside the ruler.
+          options: EditorOptions(overviewRulerLanes: 0),
+        );
         editor.model.deltaDecorations(const [], [
           ModelDeltaDecoration(
             range: const Range(1, 1, 1, 1),

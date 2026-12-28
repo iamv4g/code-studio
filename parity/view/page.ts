@@ -11,9 +11,11 @@ import { isMacintosh } from '../../upstream/src/vs/base/common/platform.js';
 import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
 import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOverlays.js';
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
+import { IndentGuidesOverlay } from '../../upstream/src/vs/editor/browser/viewParts/indentGuides/indentGuides.js';
 import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
+import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
 import { WhitespaceOverlay } from '../../upstream/src/vs/editor/browser/viewParts/whitespace/whitespace.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
@@ -31,6 +33,7 @@ import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.j
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import { followBeforeTelling, holdWhileFollowing } from '../upstream/editsWithinEdits.js';
 import '../upstream/composition.js';
+import { useRuleOfLastLine, useRuleOfWrappedLines } from '../upstream/guideRules.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 // The pointers of the option mouseStyle
@@ -82,7 +85,7 @@ interface Step {
 	/** All zones between the lines from now on. */
 	zones?: { line: number; column?: number; lines?: number; pixels?: number; minWidth?: number; sendsClicks: boolean }[];
 	/** All widgets from now on. */
-	widgets?: { content: ContentWidgetInput[]; overlay: OverlayWidgetInput[] };
+	widgets?: { content: ContentWidgetInput[]; overlay: OverlayWidgetInput[]; margin: { line: number; lineCount: number; lane: number; zIndex: number }[] };
 	/** Other places for some of the widgets. */
 	place?: { content: ({ index: number } & ContentWidgetPlace)[]; overlay: { index: number; place: OverlayPlace }[] };
 }
@@ -111,6 +114,7 @@ interface OverlayWidgetInput {
 class Widgets {
 	private content: { widget: IContentWidget; place: ContentWidgetPlace; side: ContentWidgetPositionPreference | null }[] = [];
 	private overlay: { widget: IOverlayWidget; place: OverlayPlace }[] = [];
+	private margin: IGlyphMarginWidget[] = [];
 	private contentWidth = 0;
 
 	constructor(private readonly editor: IStandaloneCodeEditor) {
@@ -137,7 +141,7 @@ class Widgets {
 		return element;
 	}
 
-	show({ content, overlay }: NonNullable<Step['widgets']>): void {
+	show({ content, overlay, margin }: NonNullable<Step['widgets']>): void {
 		this.content.forEach(({ widget }) => this.editor.removeContentWidget(widget));
 		this.overlay.forEach(({ widget }) => this.editor.removeOverlayWidget(widget));
 		this.content = content.map((place, i) => {
@@ -177,6 +181,18 @@ class Widgets {
 			this.editor.addOverlayWidget(entry.widget);
 			Widgets.hideWithoutPlace(entry);
 			return entry;
+		});
+		this.margin.forEach(widget => this.editor.removeGlyphMarginWidget(widget));
+		const lineCount = this.editor.getModel()!.getLineCount();
+		this.margin = margin.map(({ line, lineCount: count, lane, zIndex }, i) => {
+			const element = document.createElement('div');
+			const widget: IGlyphMarginWidget = {
+				getId: () => `margin ${i}`,
+				getDomNode: () => element,
+				getPosition: () => ({ lane, zIndex, range: { startLineNumber: Math.min(line, lineCount), startColumn: 1, endLineNumber: Math.min(line + count - 1, lineCount), endColumn: 1 } }),
+			};
+			this.editor.addGlyphMarginWidget(widget);
+			return widget;
 		});
 	}
 
@@ -229,6 +245,10 @@ class Widgets {
 			overlay: this.overlay.flatMap(({ widget, place }, i) => {
 				const [left, ...others] = rect(widget.getDomNode());
 				return !place ? [] : [[i, 'corner' in place && place.corner === OverlayWidgetPositionPreference.TOP_CENTER ? null : left, ...others]];
+			}),
+			margin: this.margin.flatMap((widget, i) => {
+				const place = rect(widget.getDomNode());
+				return place[2] && place[3] ? [[i, ...place]] : [];
 			}),
 		};
 	}
@@ -412,6 +432,54 @@ WhitespaceOverlay.prototype.onCursorStateChanged = function (event) {
 	return onCursorStateChanged.call(this, { ...event, selections: [...event.selections].sort(Range.compareRangesUsingStarts) });
 };
 
+// What the canvas of the ruler under the scrollbar was told to paint the last time.
+const paintedRulers = new WeakMap<HTMLCanvasElement, unknown[]>();
+interface Ruler { _render(): void; getDomNode(): HTMLCanvasElement }
+const ruler = DecorationsOverviewRuler.prototype as unknown as Ruler;
+const renderRuler = ruler._render;
+ruler._render = function () {
+	const canvas = this.getDomNode();
+	const context = canvas.getContext('2d')!;
+	let boxes: unknown[] | undefined;
+	Object.assign(context, {
+		clearRect: () => { boxes = []; },
+		fillRect: (...box: number[]) => { (boxes ??= []).push([colorOf(context.fillStyle), ...box]); },
+		// Half of the line around it lies outside, and so its pixels are half as strong. The line at the top begins
+		// beside the one at the left.
+		stroke: () => {
+			const color = halfOf(colorOf(context.strokeStyle));
+			(boxes ??= []).push([color, 0, 0, 1, canvas.height], [color, 1, 0, canvas.width - 1, 1]);
+		},
+	});
+	renderRuler.call(this);
+	if (boxes) {
+		paintedRulers.set(canvas, boxes);
+	}
+};
+
+/** A color of a canvas as the style of an element has it. */
+function colorOf(color: string | CanvasGradient | CanvasPattern): string {
+	const element = document.createElement('span');
+	element.style.color = color as string;
+	return element.style.color;
+}
+
+/** The same with half of the alpha. */
+function halfOf(color: string): string {
+	const [red, green, blue, alpha = 1] = color.match(/[\d.]+/g)!.map(Number);
+	return `rgba(${red}, ${green}, ${blue}, ${+(Math.round(alpha * 255) / 510).toFixed(3)})`;
+}
+
+/** The size and the place of the ruler, and the boxes on it in pixels of the screen, each with its color. */
+function rulerOf(element: HTMLElement, origin: DOMRect): unknown {
+	const canvas = element.querySelector<HTMLCanvasElement>('canvas.decorationsOverviewRuler')!;
+	if (canvas.style.display === 'none') {
+		return null;
+	}
+	const { left, top } = canvas.getBoundingClientRect();
+	return [left - origin.left, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
+}
+
 // In high contrast a cursor has borders at its sides while something is selected.
 // They leave nothing of one that is 2 pixels wide; in the port there is always a
 // pixel between them.
@@ -428,6 +496,15 @@ const prepareOverlays = overlays.prepareRender;
 overlays.prepareRender = function (context) {
 	this._dynamicOverlays.forEach(overlay => overlay.forceShouldRender());
 	prepareOverlays.call(this, context);
+};
+
+// VS Code highlights the guide around the cursor only when that has moved once. The
+// port always does, see port/notes/view.md.
+const guides = IndentGuidesOverlay.prototype as unknown as { _primaryPosition: Position | null; prepareRender(context: unknown): void };
+const prepareGuides = guides.prepareRender;
+guides.prepareRender = function (context) {
+	this._primaryPosition ??= new Position(1, 1);
+	prepareGuides.call(this, context);
 };
 
 // With `interval` VS Code shows the number of the last line only if the text has as
@@ -534,6 +611,18 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 			const isInFront = request.mouseContentHorizontalOffset - leftOf(startColumn) <= leftOf(endColumn) - request.mouseContentHorizontalOffset;
 			const injectedText = viewModel.getInjectedTextAt(new Position(startLineNumber, isInFront ? startColumn : endColumn));
 			return { ...target, detail: { mightBeForeignElement: !!injectedText, injectedText } };
+		}
+		// A space whose sign is part of the text is drawn as two characters. On its right
+		// half the browser gives the place between them, which VS Code takes for the left
+		// side. Where the space begins an injected text behind another one, it then
+		// answers with that one, on which the mouse is not.
+		const isSpace = startLineNumber === target.range.endLineNumber && viewModel.getLineContent(startLineNumber).slice(startColumn - 1, endColumn - 1) === ' ';
+		if (isSpace && span.matches('.mtkw, .mtkz')) {
+			const [before, own] = [startColumn, endColumn].map(column => viewModel.getInjectedTextAt(new Position(startLineNumber, column)));
+			const [left, right] = [startColumn, endColumn].map(column => context.visibleRangeForPosition(startLineNumber, column).left);
+			if (before && own && before.options !== own.options && request.mouseContentHorizontalOffset > (left + right) / 2) {
+				return { ...target, detail: { mightBeForeignElement: true, injectedText: own } };
+			}
 		}
 	}
 	return target;
@@ -959,6 +1048,31 @@ function whitespaceOf(element: HTMLElement, origin: DOMRect, spaceWidth: number,
 		.sort((a, b) => a[2] - b[2] || a[1] - b[1]);
 }
 
+/**
+ * The guides of the indentation and of pairs of brackets in view: the box of each line
+ * that is seen, with its color. The port paints one that goes on in the next line of the
+ * text as one box, which its side of the comparison divides.
+ */
+function guidesOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	const boxes: { left: number; top: number; right: number; bottom: number; color: string }[] = [];
+	for (const guide of element.querySelectorAll<HTMLElement>('.view-overlays .core-guide')) {
+		const rect = guide.getBoundingClientRect();
+		const [left, top, right, bottom] = [rect.left - origin.left, rect.top - origin.top, rect.right - origin.left, rect.bottom - origin.top].map(Math.round);
+		const { boxShadow, borderTopWidth, borderTopColor, borderBottomWidth, borderBottomColor } = getComputedStyle(guide);
+		if (borderTopWidth !== '0px') {
+			boxes.push({ left, top, right, bottom: top + 1, color: borderTopColor });
+		} else if (borderBottomWidth !== '0px') {
+			boxes.push({ left, top: bottom - 1, right, bottom, color: borderBottomColor });
+		} else if (boxShadow !== 'none') {
+			boxes.push({ left, top, right: left + 1, bottom, color: boxShadow.match(/^rgba?\([^)]*\)/)![0] });
+		}
+	}
+	return boxes
+		.map(({ left, top, right, bottom, color }) => [Math.max(left, view.left), Math.max(top, 0), Math.min(right, view.right), Math.min(bottom, view.height), color] as const)
+		.filter(([left, top, right, bottom]) => left < right && top < bottom)
+		.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || (a[4] < b[4] ? -1 : 1));
+}
+
 /** The color that is painted at a pixel, or null for the background of the editor. */
 type ColorAt = (x: number, y: number) => string | null;
 
@@ -1062,6 +1176,7 @@ const targetNames = new Map([
 	[MouseTargetType.GUTTER_LINE_DECORATIONS, 'lineDecorations'], [MouseTargetType.CONTENT_TEXT, 'text'], [MouseTargetType.CONTENT_EMPTY, 'empty'],
 	[MouseTargetType.CONTENT_VIEW_ZONE, 'zone'], [MouseTargetType.GUTTER_VIEW_ZONE, 'zoneMargin'],
 	[MouseTargetType.CONTENT_WIDGET, 'contentWidget'], [MouseTargetType.OVERLAY_WIDGET, 'overlayWidget'],
+	[MouseTargetType.SCROLLBAR, 'scrollbar'],
 ]);
 
 /**
@@ -1117,6 +1232,19 @@ function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolea
 }
 
 /**
+ * Whether the mouse is on the ruler under the scrollbar, which is the scrollbar for it whether that is seen or not.
+ * Not beside a zone, where the ruler is the zone in VS Code, see port/notes/view.md, and not on an overlay widget,
+ * which is in front of the ruler but behind a scrollbar that is seen.
+ */
+function isOnRuler(editor: IStandaloneCodeEditor, box: DOMRect, x: number, y: number): boolean {
+	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
+	const { viewLayout } = editor._getViewModel()!;
+	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
+		&& !viewLayout.getWhitespaceAtVerticalOffset(viewLayout.getCurrentScrollTop() + y)
+		&& !document.elementsFromPoint(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
+}
+
+/**
  * The same for a drag. Past an edge it is only asked where the mouse is to the side
  * of it: below the text VS Code looks at what is straight above the mouse.
  */
@@ -1133,7 +1261,7 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 	let target: IMouseTarget | undefined;
 	const listener = editor.onMouseMove(event => target = event.target);
 	const results = points.map(([x, y]) => {
-		if (!isCompared(editor, x, y)) {
+		if (!isCompared(editor, x, y) && !isOnRuler(editor, box, x, y)) {
 			return null;
 		}
 		const place = { clientX: box.left + x, clientY: box.top + y };
@@ -1228,7 +1356,9 @@ async function answer(input: Input): Promise<unknown> {
 	const looks = document.createElement('style');
 	looks.textContent = styleOf(input.looks ?? {}) + (input.numberLook ? `.monaco-editor .line-numbers.n-mark { color: ${input.numberLook.color} !important; background: ${input.numberLook.background}; }` : '');
 	document.head.appendChild(looks);
-	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors: input.colors });
+	// The light theme of the page is not quite white, unlike that of VS Code and the port.
+	const colors = { ...input.theme === 'vs' && { 'editor.background': '#ffffff' }, ...input.colors };
+	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors });
 	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, dragAndDrop: false, ...input.options });
 	const model = editor.getModel()!;
 	const otherElement = input.other && createPlace(input.other);
@@ -1239,6 +1369,8 @@ async function answer(input: Input): Promise<unknown> {
 		followBeforeTelling(model as unknown as TextModel);
 		[editor, other].forEach(it => holdWhileFollowing(it._getViewModel() as ViewModel));
 	}
+	useRuleOfLastLine(model as unknown as TextModel);
+	[editor, other].forEach(it => it && useRuleOfWrappedLines(it._getViewModel()!));
 	const results: unknown[] = [];
 	let decorations: string[] = [];
 	let zones: { id: string; domNode: HTMLElement; marginDomNode: HTMLElement }[] = [];
@@ -1280,6 +1412,8 @@ async function answer(input: Input): Promise<unknown> {
 				element, box, editor.getOption(EditorOption.fontInfo).spaceWidth,
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			),
+			guides: guidesOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			ruler: rulerOf(element, box),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],

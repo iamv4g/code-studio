@@ -134,8 +134,8 @@ src/vs/editor/browser/editorBrowser.ts	IDiffEditor	omitted		Belongs to the diff 
 src/vs/editor/browser/editorBrowser.ts	IDiffEditorConstructionOptions	omitted		Belongs to the diff editor.
 src/vs/editor/browser/editorBrowser.ts	IEditorAriaOptions	omitted		For editors inside of other widgets, which are not ported yet.
 src/vs/editor/browser/editorBrowser.ts	IEditorMouseEvent	merged	EditorMouseEvent	In view_user_input_events.dart, with the unit that sends it.
-src/vs/editor/browser/editorBrowser.ts	IGlyphMarginWidget	omitted		Only the diff editor has one, a button that takes a change back. Comes with it; see the row of glyphMargin.ts in units.tsv.
-src/vs/editor/browser/editorBrowser.ts	IGlyphMarginWidgetPosition	omitted		The place of an IGlyphMarginWidget, and comes with it.
+src/vs/editor/browser/editorBrowser.ts	IGlyphMarginWidget	value	GlyphMarginWidget	An object that its owner makes and keeps. It has its place itself; what it shows, getDomNode, comes in fonaco. port/notes/view.md, The widgets.
+src/vs/editor/browser/editorBrowser.ts	IGlyphMarginWidgetPosition	merged	GlyphMarginWidget	Its lines, lane and zIndex are in the widget itself. It belongs to whole lines; the column of the range, which the diff editor sets to 1, has no counterpart.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentEmpty	merged	EmptyTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentEmptyData	merged	EmptyTarget	Its fields are those of the target.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentText	merged	TextTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
@@ -174,8 +174,8 @@ src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted
 src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	IBoxLayoutResult	omitted		Both sides with their places and whether each fits. placeIn looks only at the side that it needs.
 src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	IInViewportRenderData	merged	WidgetPlace	The place with its side.
 src/vs/editor/browser/viewParts/contentWidgets/contentWidgets.ts	IOffViewportRenderData	omitted		A widget out of view, which upstream hides 1000 pixels above. Here it has no place.
-src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	IWidgetData	omitted		What the view keeps of an IGlyphMarginWidget, with its element of the page. There are no such widgets yet, and no elements here.
-src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	IRenderInfo	omitted		The line and the lane of such a widget in the picture that is made, a part of IWidgetData.
+src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	IWidgetData	omitted		What the view keeps of a widget, with its element of the page. GlyphMarginWidget has its place itself, and the layer in fonaco keeps the Flutter widget.
+src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	IRenderInfo	merged	GlyphWidgetInView	The line and the lane of a widget in the picture that is made.
 src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.ts	IWidgetData	omitted		A widget with its place and its element of the page. OverlayWidget itself knows its place, and there are no elements here.
 src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.ts	IWidgetMap	omitted		Finds a widget by its id. The object itself is what its owner keeps.
 src/vs/editor/browser/viewParts/viewZones/viewZones.ts	IMyViewZone	omitted		A zone with its id, its place and its elements of the page. ViewZone itself knows the first two, and there are no elements here.
@@ -186,7 +186,7 @@ src/vs/editor/browser/services/codeEditorService.ts	ICodeEditorOpenHandler	omitt
 src/vs/editor/browser/services/codeEditorService.ts	ICodeEditorService	merged	EditorServices	The application makes the only one there is. A list of editors has nothing that another class would do in another way.
 src/vs/editor/browser/view.ts	IContentWidgetData	omitted		What view.ts keeps of a widget between it and its part of the view: the widget with its position. ContentWidget has its position itself.
 src/vs/editor/browser/view.ts	ICoordinatedRendering	omitted		Lets all editors of a page read from the page before one of them writes to it, since each change between makes the browser compute the layout again. The port has no page; Flutter lays out all editors before it paints one.
-src/vs/editor/browser/view.ts	IGlyphMarginWidgetData	omitted		Belongs to a part of view.ts that is not ported yet: the widgets in the margin.
+src/vs/editor/browser/view.ts	IGlyphMarginWidgetData	omitted		What view.ts keeps of a widget between it and its part of the view: the widget with its position. GlyphMarginWidget has its position itself.
 src/vs/editor/browser/view.ts	IOverlayWidgetData	omitted		What view.ts keeps of a widget between it and its part of the view: the widget with its position. OverlayWidget has its position itself.
 src/vs/editor/browser/view/renderingContext.ts	ILinesVisibleRangesRequest	omitted		Lets a GPU renderer measure several ranges in one call. The GPU renderers are skipped, and linesVisibleRangesForRange is called for each range.
 src/vs/editor/browser/view/renderingContext.ts	IViewLines	merged	ViewLines	Only ViewLines implements it when the GPU renderers are skipped (port/notes/view.md).
@@ -198,6 +198,8 @@ src/vs/editor/browser/view/viewLayer.ts	IRendererContext	omitted		What ViewLayer
 src/vs/editor/browser/view/viewLayer.ts	IVisibleLine	contract	IVisibleLine	Without the methods that write HTML and move the element of a line.
 src/vs/editor/browser/view/viewUserInputEvents.ts	EventCallback	omitted		The type of a function. EditorMouseEvents has an Event for each kind.
 src/vs/editor/browser/viewParts/decorations/decorations.ts	INormalDecoration	value	_Merged	One or more decorations of one class that touch each other. Its range grows while they are joined.
+src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	IOverviewRulerPainter	omitted		Paints on the GPU, which upstream does only with an experimental option. Flutter does it by itself.
+src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	IOverviewRulerPainterFrame	omitted		What the painter on the GPU gets.
 src/vs/editor/browser/viewParts/selections/selections.ts	IVisibleRangeEndPointStyle	value	_Corners	Only the two corners on one side of a selected piece. A record.
 src/vs/editor/browser/viewParts/viewCursors/viewCursor.ts	IViewCursorRenderData	omitted		Only the pointer reads it, to find the cursor under the mouse. It gets the record PaintedCursor of mouse_target.dart, which has no element of a page.
 src/vs/editor/browser/viewParts/viewLines/viewLine.ts	IRenderedViewLine	merged	LineText	Upstream has three classes for it: by the width of a character, by the elements of the page, and that for WebKit. LineText decides for each part of a line whether it can count or asks the engine.
@@ -232,7 +234,7 @@ src/vs/editor/common/config/editorOptions.ts	IEditorScrollbarOptions	value	Edito
 src/vs/editor/common/config/editorOptions.ts	IEditorStickyScrollOptions	value	EditorStickyScrollOptions	
 src/vs/editor/common/config/editorOptions.ts	IEnvironmentalOptions	value	EnvironmentalOptions	
 src/vs/editor/common/config/editorOptions.ts	IGotoLocationOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
-src/vs/editor/common/config/editorOptions.ts	IGuidesOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IGuidesOptions	value	EditorGuidesOptions	
 src/vs/editor/common/config/editorOptions.ts	IInlineSuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IMinimapLayoutInput	merged	_MinimapInput	Only what the function that computes the minimap reads.
 src/vs/editor/common/config/editorOptions.ts	IPasteAsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
