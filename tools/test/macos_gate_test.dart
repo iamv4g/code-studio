@@ -1,3 +1,7 @@
+// The gates are shell scripts, which CI runs on Linux.
+@TestOn('posix')
+library;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -162,6 +166,5 @@ jq -r "\$4" "${directory.path}/\$file"
       expect(isMissed(notes: []), 'false');
       expect(isMissed(notes: ['The run was canceled.']), 'false');
     });
-    // It needs `jq`, and runs in CI on Linux.
-  }, testOn: 'posix');
+  });
 }

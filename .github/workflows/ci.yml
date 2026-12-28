@@ -408,7 +408,7 @@ jobs:
 
   # What a user of Windows gets: the tests, and the view beside that of VS Code.
   # The comparison has fewer inputs than on Linux, because it takes longer here.
-  # `gates` does not ask for this job.
+  # `gates` does not ask for this job, and one round shows all that is red.
   windows:
     name: Windows (${{ matrix.part }})
     needs: macos-plan
@@ -438,18 +438,18 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: npm ci --prefix parity --no-audit --no-fund
       - run: dart run tools/fetch_upstream.dart
-      - if: matrix.part == 'tests'
+      - if: ${{ !cancelled() && matrix.part == 'tests' }}
         run: dart test
         working-directory: tools
-      - if: matrix.part == 'tests'
+      - if: ${{ !cancelled() && matrix.part == 'tests' }}
         run: dart test
         working-directory: parity
-      - if: matrix.part == 'tests'
+      - if: ${{ !cancelled() && matrix.part == 'tests' }}
         run: dart run tools/check.dart vm
-      - if: matrix.part == 'tests'
+      - if: ${{ !cancelled() && matrix.part == 'tests' }}
         run: flutter test --no-pub
         working-directory: packages/fonaco
-      - if: matrix.part == 'tests'
+      - if: ${{ !cancelled() && matrix.part == 'tests' }}
         run: flutter test --no-pub
         working-directory: packages/fonaco/example
       - if: matrix.part == 'view'
