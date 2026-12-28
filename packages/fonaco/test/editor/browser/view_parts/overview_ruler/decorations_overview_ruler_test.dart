@@ -155,6 +155,22 @@ void main() {
       expect(empty.clip?.isEmpty, isTrue);
     });
 
+    test('stays at the edge when the margin leaves no room', () async {
+      create(options: EditorOptions(hideCursorInOverviewRuler: true));
+      mark(1, 100);
+      final Rect(:left, :right) = (await draw()).inkIn(_kAll)!;
+      editor.configuration.updateOptions(
+        EditorOptions(lineNumbersMinChars: 60),
+      );
+      expect(editor.view.layoutInfo.contentWidth, isNegative);
+      expect(
+        (await draw()).inkIn(_kAll),
+        isA<Rect>()
+            .having((it) => it.left, 'left', left)
+            .having((it) => it.right, 'right', right),
+      );
+    });
+
     test('begins at a whole pixel of the screen', () {
       create(pixelRatio: 1.25);
       editor.view.render();

@@ -189,8 +189,9 @@ class _Model(
     List<TextChange> changes,
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
-    List<Selection>? resultingSelection,
-  ) => _log.add([
+    List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
+  }) => _log.add([
     'undo $uri',
     changes.join(', '),
     eol.index,
@@ -203,8 +204,9 @@ class _Model(
     List<TextChange> changes,
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
-    List<Selection>? resultingSelection,
-  ) => _log.add([
+    List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
+  }) => _log.add([
     'redo $uri',
     changes.join(', '),
     eol.index,

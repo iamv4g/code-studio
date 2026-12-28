@@ -306,6 +306,28 @@ class CursorsController._(
         if (_isHandling) return;
         prevEditOperationType = .other;
         _followChange(events, rawContentChangedEvent);
+
+      case ModelSelectionsRestoredEvent(:final selections, :final isUndoing):
+        if (_isHandling || !hasFocus) return;
+        prevEditOperationType = .other;
+        _restore(events, selections, isUndoing ? .undo : .redo);
+    }
+  }
+
+  /// Puts the cursors where they were before or after a step of the history.
+  void _restore(
+    ViewModelEventsCollector events,
+    List<Selection> selections,
+    CursorChangeReason reason,
+  ) {
+    const source = 'modelChange';
+    if (setStates(
+      events,
+      source,
+      reason,
+      PartialModelCursorState.fromSelections(selections),
+    )) {
+      revealAll(events, source);
     }
   }
 
@@ -327,14 +349,7 @@ class CursorsController._(
           : event.isRedoing
           ? .redo
           : .recoverFromMarkers;
-      if (setStates(
-        events,
-        source,
-        reason,
-        PartialModelCursorState.fromSelections(selections),
-      )) {
-        revealAll(events, source);
-      }
+      _restore(events, selections, reason);
     } else if (_cursors.readSelectionFromMarkers() case final selections
         when selections.isNotEmpty) {
       setSelections(events, source, selections, .recoverFromMarkers);
@@ -675,6 +690,7 @@ class CursorsController._(
     required int replacePrevCharCount,
     required int replaceNextCharCount,
     required int positionDelta,
+    ReplacedText? replaced,
   }) {
     if (text.isEmpty &&
         replacePrevCharCount == 0 &&
@@ -700,6 +716,7 @@ class CursorsController._(
           replacePrevCharCount: replacePrevCharCount,
           replaceNextCharCount: replaceNextCharCount,
           positionDelta: positionDelta,
+          replaced: replaced,
         ),
         .cursor(.compositionType, detailedSource: source),
       ),

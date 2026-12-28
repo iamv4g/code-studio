@@ -101,6 +101,7 @@ interface ContentWidgetInput extends ContentWidgetPlace {
 	width: number;
 	height: number;
 	focusesText: boolean;
+	overflows?: boolean;
 }
 type OverlayPlace = { left: number; top: number } | { corner: OverlayWidgetPositionPreference; stackOrdinal?: number } | null;
 interface OverlayWidgetInput {
@@ -108,6 +109,7 @@ interface OverlayWidgetInput {
 	width: number;
 	height: number;
 	minWidth?: number;
+	overflows?: boolean;
 }
 
 /** The widgets of an editor, each with its element and what VS Code tells of it. */
@@ -132,7 +134,11 @@ class Widgets {
 		};
 	}
 
-	/** Those of VS Code say in their CSS that they lie above the cursors, which else lie above them. */
+	/**
+	 * Those of VS Code say in their CSS that they lie above the cursors, which else lie above them.
+	 * One that overflows the editor lies above all others here, also above a scrollbar, which
+	 * has 11 while it is seen, see port/notes/view.md.
+	 */
 	private static createElement({ width, height }: { width: number; height: number }, zIndex: number): HTMLElement {
 		const element = document.createElement('div');
 		element.style.zIndex = `${zIndex}`;
@@ -145,7 +151,7 @@ class Widgets {
 		this.content.forEach(({ widget }) => this.editor.removeContentWidget(widget));
 		this.overlay.forEach(({ widget }) => this.editor.removeOverlayWidget(widget));
 		this.content = content.map((place, i) => {
-			const element = Widgets.createElement(place, 1);
+			const element = Widgets.createElement(place, place.overflows ? 12 : 1);
 			const entry: Widgets['content'][number] = {
 				place,
 				side: null,
@@ -158,6 +164,7 @@ class Widgets {
 						return at && { position: toPosition(at), secondaryPosition: other && toPosition(other), preference, positionAffinity: affinity };
 					},
 					suppressMouseDown: place.focusesText,
+					allowEditorOverflow: place.overflows,
 					afterRender: side => entry.side = side,
 				},
 			};
@@ -165,7 +172,7 @@ class Widgets {
 			return entry;
 		});
 		this.overlay = overlay.map((input, i) => {
-			const element = Widgets.createElement(input, 2);
+			const element = Widgets.createElement(input, input.overflows ? 13 : 2);
 			const entry: Widgets['overlay'][number] = {
 				place: input.place,
 				widget: {
@@ -176,6 +183,7 @@ class Widgets {
 						return place && ('corner' in place ? { preference: place.corner, stackOrdinal: place.stackOrdinal } : { preference: place });
 					},
 					getMinContentWidthInPx: () => input.minWidth ?? 0,
+					allowEditorOverflow: input.overflows,
 				},
 			};
 			this.editor.addOverlayWidget(entry.widget);
@@ -209,11 +217,12 @@ class Widgets {
 		for (const { index, place } of overlay) {
 			const entry = this.overlay[index];
 			entry.place = place;
-			// VS Code leaves the place at the side that it had before, which then counts too,
-			// see port/notes/view.md.
+			// VS Code leaves the place at the side that it had before, which then counts too, and
+			// one that overflows fixed to the window, see port/notes/view.md.
 			const { domNode } = (this.editor as any)._modelData.view._overlayWidgets._widgets[entry.widget.getId()];
 			domNode.setLeft('');
 			domNode.setRight('');
+			domNode.setPosition('absolute');
 			this.editor.layoutOverlayWidget(entry.widget);
 			Widgets.hideWithoutPlace(entry);
 		}
@@ -237,6 +246,8 @@ class Widgets {
 		// Without any room for the text nobody sees one, and the page keeps its last width.
 		const hasRoom = this.editor.getLayoutInfo().contentWidth > 0;
 		return {
+			// The port takes one of the same size.
+			window: [window.innerWidth, window.innerHeight],
 			content: this.content.flatMap(({ widget, side }, i) => {
 				const element = widget.getDomNode();
 				return element.hasAttribute('monaco-visible-content-widget') ? [[i, side, ...hasRoom ? rect(element) : []]] : [];
@@ -318,6 +329,9 @@ const pressKeys = (keys: object[]) => new Promise<void>((resolve, reject) => {
 
 interface Input {
 	text: string;
+	/** Where its corner is in the window. */
+	left?: number;
+	top?: number;
 	width: number;
 	height: number;
 	theme: BuiltinTheme;
@@ -478,14 +492,20 @@ function halfOf(color: string): string {
 	return `rgba(${red}, ${green}, ${blue}, ${+(Math.round(alpha * 255) / 510).toFixed(3)})`;
 }
 
+/**
+ * Whether VS Code puts the scrollbars where it means to. With less than no room for the text it gives them a negative
+ * width, which the browser drops: they keep the width from before and stand beside the editor, see port/notes/view.md.
+ */
+const isScrollbarPlaced = (contentWidth: number) => contentWidth >= 0;
+
 /** The size and the place of the ruler, and the boxes on it in pixels of the screen, each with its color. */
-function rulerOf(element: HTMLElement, origin: DOMRect): unknown {
+function rulerOf(element: HTMLElement, origin: DOMRect, contentWidth: number): unknown {
 	const canvas = element.querySelector<HTMLCanvasElement>('canvas.decorationsOverviewRuler')!;
 	if (canvas.style.display === 'none') {
 		return null;
 	}
 	const { left, top } = canvas.getBoundingClientRect();
-	return [left - origin.left, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
+	return [isScrollbarPlaced(contentWidth) ? left - origin.left : null, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
 }
 
 // In high contrast a cursor has borders at its sides while something is selected.
@@ -969,7 +989,7 @@ function styleOf(looks: Record<string, Look>): string {
 		];
 		const important = rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ');
 		return [
-			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr).${name} { ${important} }`,
+			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr, .blockDecorations-block).${name} { ${important} }`,
 			// A sign in the margin is always as wide as its lane.
 			`.monaco-editor :is(.cdr, .cldr, .cmdr).${name} { ${look.minWidth ? `min-width: ${look.minWidth}px !important; ` : ''}${look.width ? `width: ${look.width}px !important; ` : ''}}`,
 		].join('\n');
@@ -1093,6 +1113,28 @@ function guidesOf(element: HTMLElement, origin: DOMRect, view: { left: number; r
 		.map(({ left, top, right, bottom, color }) => [Math.max(left, view.left), Math.max(top, 0), Math.min(right, view.right), Math.min(bottom, view.height), color] as const)
 		.filter(([left, top, right, bottom]) => left < right && top < bottom)
 		.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || (a[4] < b[4] ? -1 : 1));
+}
+
+/** The lines of the option `rulers` in view: where each is, its color, and which part of the height it has. */
+function rulersOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	return [...element.querySelectorAll<HTMLElement>('.view-ruler')]
+		.map(ruler => {
+			const { left, top, bottom } = ruler.getBoundingClientRect();
+			return [Math.round(left - origin.left), Math.max(0, top - origin.top), Math.min(view.height, bottom - origin.top), getComputedStyle(ruler).boxShadow.match(/^rgba?\([^)]*\)/)![0]] as const;
+		})
+		.filter(([left]) => left >= view.left && left < view.right);
+}
+
+/** Where the signs of wrapped lines begin that are in view, and the middle of each line. */
+function wrapsOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	const round = (value: number) => Math.round(value * 10) / 10;
+	return [...element.querySelectorAll<HTMLElement>('.view-overlays .wwi')]
+		.map(sign => {
+			const { left, top, bottom } = sign.getBoundingClientRect();
+			return [round(left - origin.left), round((top + bottom) / 2 - origin.top)] as const;
+		})
+		.filter(([left, middle]) => left >= view.left && left < view.right && middle > 0 && middle < view.height)
+		.sort((a, b) => a[1] - b[1]);
 }
 
 /** The color that is painted at a pixel, or null for the background of the editor. */
@@ -1259,9 +1301,9 @@ function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolea
  * which is in front of the ruler but behind a scrollbar that is seen.
  */
 function isOnRuler(editor: IStandaloneCodeEditor, box: DOMRect, x: number, y: number): boolean {
-	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
+	const { width, height, contentWidth, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
 	const { viewLayout } = editor._getViewModel()!;
-	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
+	return isScrollbarPlaced(contentWidth) && editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
 		&& !viewLayout.getWhitespaceAtVerticalOffset(viewLayout.getCurrentScrollTop() + y)
 		&& !document.elementsFromPoint(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
 }
@@ -1314,8 +1356,10 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 }
 
 /** Where an editor stands in the page. */
-function createPlace({ width, height }: { width: number; height: number }): HTMLElement {
+function createPlace({ width, height, left = 0, top = 0 }: { width: number; height: number; left?: number; top?: number }): HTMLElement {
 	const element = document.createElement('div');
+	element.style.left = `${left}px`;
+	element.style.top = `${top}px`;
 	element.style.width = `${width}px`;
 	element.style.height = `${height}px`;
 	element.style.position = 'relative';
@@ -1381,7 +1425,7 @@ async function answer(input: Input): Promise<unknown> {
 	// The light theme of the page is not quite white, unlike that of VS Code and the port.
 	const colors = { ...input.theme === 'vs' && { 'editor.background': '#ffffff' }, ...input.colors };
 	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors });
-	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, dragAndDrop: false, ...input.options });
+	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, dragAndDrop: false, fixedOverflowWidgets: true, ...input.options });
 	const model = editor.getModel()!;
 	const otherElement = input.other && createPlace(input.other);
 	const other = otherElement && create(otherElement, { model, theme: 'compared', dragAndDrop: false, ...input.other!.options });
@@ -1435,7 +1479,13 @@ async function answer(input: Input): Promise<unknown> {
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			),
 			guides: guidesOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
-			ruler: rulerOf(element, box),
+			ruler: rulerOf(element, box, layout.contentWidth),
+			rulers: rulersOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			wraps: wrapsOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			// Theirs is the width without the scrollbar, and a negative one is dropped as in `isScrollbarPlaced`.
+			blocks: layout.contentWidth < layout.verticalScrollbarWidth
+				? null
+				: decorationsOf([...element.querySelectorAll<HTMLElement>('.blockDecorations-block')], box, { left: 0, right: input.width, height: layout.height }),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],

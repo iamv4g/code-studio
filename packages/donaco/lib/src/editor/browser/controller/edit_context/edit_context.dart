@@ -1,11 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
+
 import '../../../../base/common/platform.dart';
 import '../../../../base/common/strings.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/core/ranges/offset_range.dart';
 import '../../../common/core/selection.dart';
+import '../../../common/cursor/cursor_type_edit_operations.dart'
+    show ReplacedText;
 import '../../../common/editor_common.dart';
 import '../../../common/model.dart';
 import '../../../common/model/text_model.dart' show ModelDecorationOptions;
@@ -66,11 +70,24 @@ const _kMost = 2048;
 /// in milliseconds.
 const _kLongestWay = 1000;
 
+/// How many states are kept for that.
+const _kMostStates = 16;
+
+/// As the cursor itself has it.
+const TrackedRangeStickiness _kStickiness = .alwaysGrowsWhenTypingAtEdges;
+
 int _elapsedMilliseconds() => _clock.elapsedMilliseconds;
 final _clock = Stopwatch()..start();
 
-/// A state that the system has or had.
-class _SentState(final TextInputState state) {
+/// A state that the system has or had, and where it began in the text.
+class _SentState(
+  final TextInputState state, {
+
+  /// Follows its first line in the model. Null if the system has changed a state that
+  /// the editor did not have any more: what it typed is elsewhere then.
+  required final String? line,
+  required final int? startColumn,
+}) {
   /// When it got another one, or null for the last one.
   int? replaceTime;
 }
@@ -144,9 +161,12 @@ class EditContext(
   _Piece? _piece;
 
   /// What the system may have, the newest at the end: its changes to a state before
-  /// the last one can still be on their way. A change to the last one tells that it
-  /// has none before that any more.
+  /// the last one can still be on their way.
   final List<_SentState> _states = [];
+
+  /// The version of the model for which it is known in which line the last state
+  /// begins, and this line. After each letter it saves the search for it.
+  ({int versionId, int lineNumber})? _lastLine;
 
   /// Whether an input method composes a text.
   bool get isComposing => _isComposing;
@@ -162,15 +182,18 @@ class EditContext(
   /// Whether the system may not have told all that a key has done. A letter in
   /// Korean ends the composition of one syllable and begins that of the next one.
   /// A new state in between would end that too.
-  bool _isWaiting = false;
+  bool get _isWaiting => _place != null;
+
+  /// Follows the cursor while the editor waits.
+  String? _place;
 
   /// Called when nothing is left of what the system knew: it has a new connection
   /// or none.
   void reset() {
-    _isWaiting = false;
+    _stopWaiting();
     _endComposition();
     _piece = null;
-    _states.clear();
+    _forget(_states.length);
   }
 
   /// Gives the system the text and the selection, unless it has them already.
@@ -188,11 +211,15 @@ class EditContext(
       return;
     }
     if (_isWaiting) {
-      return;
+      if (_isCursorInPlace) {
+        return;
+      }
+      // The user has clicked elsewhere: what follows is for that place.
+      _stopWaiting();
     }
     final piece = _cutPiece();
     if (piece.state != _piece?.state) {
-      _remember(piece.state);
+      _remember(piece.state, _startOf(piece));
       _send(piece.state);
     }
     _piece = piece;
@@ -208,7 +235,9 @@ class EditContext(
     final isPresent = piece != null && change.oldText == piece.state.text;
     final TextInputChange corrected;
     ({TextInputState state, TextInputChange change})? typed;
-    if (piece?._hasComposition ?? false) {
+    if (piece != null &&
+        piece._hasComposition &&
+        (isPresent || change.composing != null)) {
       // What is composed takes the place of what was composed before, and not that
       // of the selection.
       corrected = isPresent
@@ -240,7 +269,7 @@ class EditContext(
           text: change.oldText,
           selectionStart: change.selectionStart,
           selectionEnd: change.selectionEnd,
-        ));
+        ), isPresent ? _startOf(piece) : null);
         _endComposition();
         update();
         return;
@@ -248,7 +277,11 @@ class EditContext(
       corrected = typed == null ? deletion ?? change : change;
     }
     final meant = typed?.change ?? corrected;
+    final late = typed == null && isPresent && !piece._hasComposition
+        ? _findLate(piece, meant)
+        : null;
     if (isPresent &&
+        (late == null || _beginsAt(late, _startOf(piece))) &&
         (typed == null || typed.state == piece.state) &&
         // Of a long selection the system only has the ends: what another change would
         // leave of it is not known here.
@@ -265,8 +298,7 @@ class EditContext(
         selectionStart: meant.selectionStart,
         selectionEnd: meant.selectionEnd,
       );
-      _states.clear();
-      _remember(state);
+      _remember(state, _startOf(piece));
       final after = _piece = _Piece(
         state,
         startLineNumber: piece.startLineNumber,
@@ -287,13 +319,25 @@ class EditContext(
         // Another composition can begin before a new piece is cut.
         isTyped: composing != null && (!meant.isMove || piece.isTyped),
       );
-      _type(piece, meant);
+      final ITextModel(:versionId, :lineCount) = _viewModel.model;
+      _type(piece, meant, isTyped: typed != null, isLate: late != null);
+      if (_lastLine case (versionId: _, :final lineNumber)
+          when !text.contains('\n') &&
+              _viewModel.model.versionId == versionId + 1 &&
+              _viewModel.model.lineCount == lineCount) {
+        // A single edit, and no cursor has put in or taken out a line.
+        _lastLine = (versionId: versionId + 1, lineNumber: lineNumber);
+      }
       if (meant.isMove && piece._hasComposition) {
         // The input method typed it again, and that is not told.
         _viewModel.revealAllCursors(kKeyboardSource, horizontally: true);
       }
       if (composing != null) {
         _markComposition(after, composing);
+      }
+      if (late != null) {
+        // The system still has to hear of the newest state, and has that then.
+        _piece = null;
       }
     } else {
       // The text or the cursor has changed since. What was typed is typed where
@@ -307,7 +351,7 @@ class EditContext(
         ),
         selectionStart: corrected.selectionStart,
         selectionEnd: corrected.selectionEnd,
-      ));
+      ), null);
       if (typed != null) {
         _delegate.type(typed.change.text);
       } else if (!isPresent &&
@@ -320,18 +364,49 @@ class EditContext(
     if (change.composing == null && _isComposing) {
       _endComposition();
       _waitForMore();
+    } else if (_isWaiting) {
+      _followCursor();
     }
     update();
   }
 
   void _waitForMore() {
-    _isWaiting = true;
+    if (_viewModel.isDisposed) {
+      return; // Who heard of the end of the composition has done that.
+    }
+    _followCursor();
     _runLater(() {
       if (_isWaiting && !_viewModel.isDisposed) {
-        _isWaiting = false;
+        _stopWaiting();
         update();
       }
     });
+  }
+
+  void _stopWaiting() {
+    if (_place case final place? when !_viewModel.model.isDisposed) {
+      _viewModel.model.setTrackedRange(place, null, _kStickiness);
+    }
+    _place = null;
+  }
+
+  void _followCursor() => _place = _viewModel.model.setTrackedRange(
+    _place,
+    _viewModel.selection,
+    _kStickiness,
+  );
+
+  /// Whether the cursor is where the system has left it, but for what a program has
+  /// changed around it.
+  bool get _isCursorInPlace {
+    final selection = _viewModel.selection;
+    final range = _viewModel.model.getTrackedRange(_place!);
+    if (range == null) {
+      return false; // The model has got another text as a whole.
+    }
+    return selection.isEmpty
+        ? range.endPosition == selection.position
+        : range.equalsRange(selection);
   }
 
   // ---- Composition
@@ -484,17 +559,18 @@ class EditContext(
   // ---- Typing
 
   /// The states with [text] to which a change can have been made, the newest first.
-  Iterable<TextInputState> _statesOf(String text) sync* {
+  Iterable<_SentState> _sentStatesOf(String text) {
     final now = _now();
-    for (final _SentState(:state, :replaceTime) in _states.reversed) {
-      if (replaceTime != null && now - replaceTime > _kLongestWay) {
-        return;
-      }
-      if (state.text == text) {
-        yield state;
-      }
-    }
+    return _states.reversed.where(
+      (sent) =>
+          sent.state.text == text &&
+          now - (sent.replaceTime ?? now) <= _kLongestWay,
+    );
   }
+
+  /// The states of [_sentStatesOf].
+  Iterable<TextInputState> _statesOf(String text) =>
+      _sentStatesOf(text).map((sent) => sent.state);
 
   /// Whether [text] has more than one character. Nobody types that at once where it
   /// is there already.
@@ -588,6 +664,7 @@ class EditContext(
     TextInputChange change,
   ) {
     final piece = _piece;
+    ({TextInputState state, TextInputChange change})? shortened;
     for (final state in _statesOf(change.oldText)) {
       final isPresent = state == piece?.state;
       if (change.isMove && (!isPresent || piece!.isShortened)) {
@@ -595,8 +672,15 @@ class EditContext(
         // comes late, but none is typed that nobody has typed.
         break;
       }
-      if (_restore(change, state) case final change?) {
-        return (state: state, change: change);
+      if (_restore(change, state) case final restored?) {
+        final typed = (state: state, change: restored);
+        if (isPresent ||
+            change.start == state.selectionStart &&
+                change.end == state.selectionEnd) {
+          return typed;
+        }
+        // A letter behind the same text is more likely than all of it again.
+        shortened ??= typed;
       }
       if (isPresent &&
           state.selectionStart == state.selectionEnd &&
@@ -605,7 +689,7 @@ class EditContext(
         break;
       }
     }
-    return null;
+    return shortened;
   }
 
   /// [change] as the system made it if it was typed over what is selected in
@@ -614,7 +698,7 @@ class EditContext(
   /// Flutter leaves out what the typed text and the selection have in common at
   /// the begin. A "to" in the place of a selected "t" is only an "o" behind it, a
   /// "t" in the place of "to" deletes an "o", and a "t" in the place of a "t" only
-  /// moves the cursor.
+  /// moves the cursor. It names no other part of the selection.
   static TextInputChange? _restore(
     TextInputChange change,
     TextInputState state,
@@ -622,7 +706,12 @@ class EditContext(
     final (text: oldText, :selectionStart, :selectionEnd) = state;
     final TextInputChange(:start, :end) = change;
     if (oldText != change.oldText ||
-        !change.isMove && (start < selectionStart || selectionEnd < end)) {
+        !change.isMove &&
+            (end != selectionEnd ||
+                start < selectionStart ||
+                start > selectionStart &&
+                    start != end &&
+                    change.text.isNotEmpty)) {
       return null;
     }
     final text = change.isMove
@@ -635,15 +724,107 @@ class EditContext(
         : null;
   }
 
-  void _remember(TextInputState state) {
-    _states.lastOrNull?.replaceTime = _now();
-    if (_states.length == 8) {
-      _states.removeAt(0);
+  /// The state before that of [piece] for whose cursor [change] was made, or null if
+  /// it was made for that of [piece] or for none.
+  ///
+  /// An input method replaces what is before its cursor, or what is selected.
+  /// What is dictated can be elsewhere.
+  _SentState? _findLate(_Piece piece, TextInputChange change) {
+    if (change.isMove) {
+      return null;
     }
-    _states.add(_SentState(state));
+    return change.end == piece.selectionEnd
+        ? null
+        : _sentStatesOf(
+            change.oldText,
+          ).firstWhereOrNull((sent) => change.end == sent.state.selectionEnd);
   }
 
-  void _type(_Piece piece, TextInputChange change) {
+  /// Forgets the [count] oldest states.
+  void _forget(int count) {
+    for (var i = 0; i < count; i++) {
+      // Only states beside each other have the same one.
+      final line = _states[i].line;
+      if (line != null && line != _states.elementAtOrNull(i + 1)?.line) {
+        _viewModel.model.setTrackedRange(
+          line,
+          null,
+          .neverGrowsWhenTypingAtEdges,
+        );
+      }
+    }
+    _states.removeRange(0, count);
+  }
+
+  /// Where [piece] begins now. A program can have changed what is above it.
+  Position _startOf(_Piece piece) =>
+      Position(_viewModel.selection.startLineNumber, piece.startColumn);
+
+  /// Whether what [sent] has the text of begins at [start] now.
+  bool _beginsAt(_SentState sent, Position start) {
+    final _SentState(:line, :startColumn) = sent;
+    if (line == null || startColumn != start.column) {
+      return false;
+    }
+    final model = _viewModel.model;
+    final lineNumber = switch (_lastLine) {
+      (:final versionId, :final lineNumber)
+          when sent == _states.last && versionId == model.versionId =>
+        lineNumber,
+      _ => model.getTrackedRange(line)?.startLineNumber,
+    };
+    return lineNumber == start.lineNumber;
+  }
+
+  void _remember(TextInputState state, Position? start) {
+    final last = _states.lastOrNull;
+    final isInPlace = last != null && start != null && _beginsAt(last, start);
+    final model = _viewModel.model;
+    _lastLine = start == null
+        ? null
+        : (versionId: model.versionId, lineNumber: start.lineNumber);
+    if (isInPlace && last.state == state) {
+      return;
+    }
+    final now = _now();
+    last?.replaceTime = now;
+    var oldCount = _states.length == _kMostStates ? 1 : 0;
+    while (oldCount < _states.length &&
+        now - _states[oldCount].replaceTime! > _kLongestWay) {
+      oldCount++;
+    }
+    _forget(oldCount);
+    if (last != null && last.state.text == state.text) {
+      // Only the cursor has moved. A page is not kept once for each step.
+      state = (
+        text: last.state.text,
+        selectionStart: state.selectionStart,
+        selectionEnd: state.selectionEnd,
+      );
+    }
+    _states.add(
+      _SentState(
+        state,
+        line: start == null
+            ? null
+            : isInPlace
+            ? last.line
+            : model.setTrackedRange(
+                null,
+                Range.fromPositions(start),
+                .neverGrowsWhenTypingAtEdges,
+              ),
+        startColumn: start?.column,
+      ),
+    );
+  }
+
+  void _type(
+    _Piece piece,
+    TextInputChange change, {
+    required bool isTyped,
+    required bool isLate,
+  }) {
     final _Piece(:selectionStart, :selectionEnd) = piece;
     final hasSelection = selectionStart != selectionEnd;
     if (change.isMove) {
@@ -665,20 +846,58 @@ class EditContext(
       change.text,
       oldText.substring(end, math.max(end, selectionEnd)),
     ].join();
-    final replacePrevCharCount = math.max(0, selectionStart - start);
-    final replaceNextCharCount = math.max(0, end - selectionEnd);
+    final before = oldText.substring(
+      math.min(start, selectionStart),
+      selectionStart,
+    );
+    final after = oldText.substring(selectionEnd, math.max(end, selectionEnd));
+    if (hasSelection && (before.isNotEmpty || after.isNotEmpty)) {
+      return; // As upstream, see typeComposition. So no other cursor gets it.
+    }
+    // Since a late change the user has moved the cursor, and it stays there. But an
+    // input method on Linux types where it has just deleted something.
+    final newEnd = start + change.text.length;
+    final cursor = !isLate || change.text.isEmpty || text.contains('\n')
+        ? change.selectionEnd
+        : selectionStart < end
+        ? math.min(selectionStart, newEnd)
+        : selectionStart - end + newEnd;
     final positionDelta =
         hasSelection || change.selectionStart != change.selectionEnd
         ? 0
-        : change.selectionEnd - (math.min(selectionStart, start) + text.length);
-    if (replacePrevCharCount != 0 ||
-        replaceNextCharCount != 0 ||
+        : cursor - (math.min(selectionStart, start) + text.length);
+    // What replaces a part of the selection says nothing of another one.
+    final selected = isTyped || change.composing != null
+        ? ''
+        : oldText.substring(selectionStart, selectionEnd);
+    if (before.isNotEmpty ||
+        after.isNotEmpty ||
+        selected.isNotEmpty ||
         positionDelta != 0) {
       _delegate.compositionType(
         text,
-        replacePrevCharCount: replacePrevCharCount,
-        replaceNextCharCount: replaceNextCharCount,
+        replacePrevCharCount: before.length,
+        replaceNextCharCount: after.length,
         positionDelta: positionDelta,
+        // A single cursor is where the system knows the text, but for what a program
+        // changes while the system is left alone.
+        replaced:
+            _viewModel.selections.length == 1 && !_isComposing && !_isWaiting
+            ? null
+            : ReplacedText(
+                before: before,
+                after: after,
+                selected: selected,
+                // macOS makes a full stop of two spaces. Where the first one is
+                // not, the user has typed the second one.
+                otherwise:
+                    operatingSystem == .macintosh &&
+                        before == ' ' &&
+                        after.isEmpty &&
+                        text == '. '
+                    ? ' '
+                    : '',
+              ),
       );
     } else if (text.isNotEmpty) {
       _delegate.type(text);

@@ -425,6 +425,7 @@ void main() {
       .padding,
       .quickSuggestions,
       .roundedSelection,
+      .rulers,
       .scrollbar,
       .scrollBeyondLastLine,
       .scrollBeyondLastColumn,
