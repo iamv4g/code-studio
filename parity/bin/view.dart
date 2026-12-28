@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_studio_parity/compare.dart';
+import 'package:code_studio_parity/esbuild.dart';
 import 'package:code_studio_parity/key_inputs.dart';
 import 'package:code_studio_parity/scenario.dart';
 import 'package:code_studio_parity/view_inputs.dart';
@@ -62,7 +63,7 @@ Future<void> main(List<String> arguments) async {
   final upstream = File('${folder.path}/upstream.jsonl');
   final port = File('${folder.path}/port.jsonl');
 
-  await _run('parity/node_modules/.bin/esbuild', [
+  await _run(esbuild, [
     'parity/view/page.ts',
     '--bundle',
     '--format=iife',
@@ -83,7 +84,7 @@ Future<void> main(List<String> arguments) async {
     upstream.path,
   ]);
   await _run(
-    'flutter',
+    Platform.isWindows ? 'flutter.bat' : 'flutter',
     // One test answers all inputs, and would have 10 minutes for any number.
     ['test', '--no-pub', '--ignore-timeouts', 'test/comparison'],
     directory: 'packages/fonaco',

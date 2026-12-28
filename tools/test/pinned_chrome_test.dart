@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:code_studio_tools/pinned_chrome.dart';
+import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -19,9 +20,11 @@ void main() {
     final program = File('${folder.path}/shell-linux64/shell')
       ..createSync(recursive: true)
       ..writeAsStringSync('program');
-    final zip = await Process.run('zip', [
-      '-q',
-      '-r',
+    final [zipper, ...arguments] = Platform.isWindows
+        ? ['${Platform.environment['SystemRoot']}/System32/tar.exe', '-acf']
+        : ['zip', '-q', '-r'];
+    final zip = await Process.run(zipper, [
+      ...arguments,
       'it.zip',
       'shell-linux64',
     ], workingDirectory: folder.path);
@@ -29,8 +32,7 @@ void main() {
     program.parent.deleteSync(recursive: true);
     final file = File('${folder.path}/it.zip');
     archive = file.readAsBytesSync();
-    final result = await Process.run('shasum', ['-a', '256', file.path]);
-    hash = (result.stdout as String).split(' ').first;
+    hash = '${sha256.convert(archive)}';
 
     requests = 0;
     isSilent = false;

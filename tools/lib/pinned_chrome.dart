@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
+
 /// Why the browser cannot be used.
 class const ChromeException(final String message) implements Exception {
   @override
@@ -33,6 +35,7 @@ class const PinnedChrome({
     final platform = switch (Abi.current()) {
       .macosArm64 => 'mac-arm64',
       .linuxX64 => 'linux64',
+      .windowsX64 => 'win64',
       final other => throw ChromeException('No browser is pinned for $other.'),
     };
     if (pin case {
@@ -55,7 +58,8 @@ class const PinnedChrome({
   String get url => '$source/$version/$platform/$name-$platform.zip';
 
   String get _home => '$folder/$version/$platform';
-  String get executable => '$_home/$name-$platform/$name';
+  String get executable =>
+      '$_home/$name-$platform/$name${platform == 'win64' ? '.exe' : ''}';
 
   /// What a cache may keep. It is compared at each use.
   File get archive => File('$folder/$name-$version-$platform.zip');
@@ -92,13 +96,24 @@ class const PinnedChrome({
       home.deleteSync(recursive: true);
     }
     home.createSync(recursive: true);
-    await _run('unzip', ['-q', archive.path, '-d', _home]);
+    if (Platform.isWindows) {
+      // Its tar knows zip archives, and one of Git that comes first does not.
+      final system = Platform.environment['SystemRoot'];
+      await _run('$system/System32/tar.exe', [
+        '-xf',
+        archive.path,
+        '-C',
+        _home,
+      ]);
+    } else {
+      await _run('unzip', ['-q', archive.path, '-d', _home]);
+    }
     _mark.writeAsStringSync(hash);
     return executable;
   }
 
   Future<String> _hashArchive() async =>
-      (await _run('shasum', ['-a', '256', archive.path])).split(' ').first;
+      '${await crypto.sha256.bind(archive.openRead()).first}';
 
   Future<void> _download(File target) async {
     final client = HttpClient()
@@ -120,11 +135,10 @@ class const PinnedChrome({
     }
   }
 
-  static Future<String> _run(String program, List<String> arguments) async {
+  static Future<void> _run(String program, List<String> arguments) async {
     final result = await Process.run(program, arguments);
     if (result.exitCode != 0) {
       throw ChromeException('$program failed: ${result.stderr}');
     }
-    return result.stdout as String;
   }
 }

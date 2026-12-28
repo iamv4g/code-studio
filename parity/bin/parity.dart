@@ -27,6 +27,7 @@ import 'dart:math' as math;
 
 import 'package:code_studio_parity/batches.dart';
 import 'package:code_studio_parity/compare.dart';
+import 'package:code_studio_parity/esbuild.dart';
 import 'package:code_studio_parity/scenario.dart';
 import 'package:code_studio_parity/scenarios.dart';
 
@@ -69,7 +70,7 @@ Future<void> main(List<String> arguments) async {
 
   final build = Directory('parity/build')..createSync(recursive: true);
   await Future.wait([
-    _run('parity/node_modules/.bin/esbuild', [
+    _run(esbuild, [
       'parity/upstream/main.ts',
       '--bundle',
       '--platform=node',

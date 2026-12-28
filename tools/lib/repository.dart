@@ -8,6 +8,7 @@ import 'interfaces.dart';
 import 'ledger.dart';
 import 'status.dart';
 import 'test_names.dart';
+import 'windows.dart';
 
 /// How the Dart tests cover the upstream tests.
 class PortedTests {
@@ -203,6 +204,7 @@ Iterable<File> dartFiles(String root) =>
     Directory(root)
         .listSync(recursive: true)
         .whereType<File>()
+        .map((file) => File(withSlashes(file.path)))
         .where((file) => file.path.endsWith('.dart'))
         .where((file) => !file.path.contains('/.dart_tool/'))
         .where((file) => !file.path.contains('/build/'));

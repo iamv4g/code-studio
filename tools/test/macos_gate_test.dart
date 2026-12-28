@@ -162,5 +162,6 @@ jq -r "\$4" "${directory.path}/\$file"
       expect(isMissed(notes: []), 'false');
       expect(isMissed(notes: ['The run was canceled.']), 'false');
     });
-  });
+    // It needs `jq`, and runs in CI on Linux.
+  }, testOn: 'posix');
 }
