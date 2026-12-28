@@ -1310,6 +1310,7 @@ class TextModel({
   }) => _deferEvents(() {
     _isUndoing = isUndoing;
     _isRedoing = !isUndoing;
+    final versionId = _versionId;
     try {
       _doApplyEdits(
         [for (final edit in edits) _validateEditOperation(edit)],
@@ -1317,6 +1318,17 @@ class TextModel({
         computeUndoEdits: false,
         resultingSelection: resultingSelection,
       );
+      if (_versionId == versionId &&
+          eol == endOfLineSequence &&
+          resultingSelection != null &&
+          resultingSelection.isNotEmpty) {
+        _onDidChangeContentOrInjectedText(
+          ModelSelectionsRestoredEvent(
+            resultingSelection,
+            isUndoing: isUndoing,
+          ),
+        );
+      }
       if (_isDisposed) {
         return; // By who heard of a cursor that has moved.
       }
@@ -2848,6 +2860,9 @@ class _Announcement(
     }
     try {
       switch (index ~/ _viewModels.length) {
+        case 0 || 1 when _event is ModelSelectionsRestoredEvent:
+          // The lines are the same.
+          break;
         case 0:
           viewModel.onDidChangeContentOrInjectedText(_event);
         case 1:

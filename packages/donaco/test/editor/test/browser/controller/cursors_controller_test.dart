@@ -380,6 +380,97 @@ void main() {
     });
   });
 
+  group('a step whose changes cancel each other out', () {
+    /// Composes an accent over the selected `é`, and then the same letter.
+    void compose(TestCodeEditor editor) => editor
+      ..selection = const Selection(1, 3, 1, 4)
+      ..viewModel.startComposition()
+      ..viewModel.type('´')
+      ..viewModel.compositionType(
+        'é',
+        replacePrevCharCount: 1,
+        replaceNextCharCount: 0,
+        positionDelta: 0,
+      )
+      ..viewModel.endComposition();
+
+    test('brings the cursors back, and only those', () {
+      withTestCodeEditor('abé d', (editor) {
+        compose(editor);
+        final TestCodeEditor(:model, :viewModel) = editor;
+        final versionId = model.versionId;
+        final alternativeVersionId = model.alternativeVersionId;
+        var changes = 0;
+        final listeners = [
+          model.onDidChangeContent.listen((_) => changes++),
+          model.onDidChangeDecorations.listen((_) => changes++),
+          model.onDidChangeTokens.listen((_) => changes++),
+          viewModel.onEvent.listen((event) {
+            if (event is OutgoingModelContentChangedEvent) changes++;
+          }),
+        ];
+        expect(_eventsOf(editor, model.undo), [
+          'cursors [1,3 -> 1,4], undo',
+          'reveal [1,4 -> 1,4], modelChange, simple, horizontally, smooth',
+          'changed [1,4 -> 1,4] to [1,3 -> 1,4], '
+              'version $versionId to $versionId, modelChange, undo',
+        ]);
+        final undone = model.alternativeVersionId;
+        expect(undone, lessThan(alternativeVersionId));
+        expect(_eventsOf(editor, model.redo), [
+          'cursors [1,4 -> 1,4], redo',
+          'reveal [1,4 -> 1,4], modelChange, simple, horizontally, smooth',
+          'changed [1,3 -> 1,4] to [1,4 -> 1,4], '
+              'version $versionId to $versionId, modelChange, redo',
+        ]);
+        expect(model.alternativeVersionId, alternativeVersionId);
+        model.undo();
+        expect(editor.selection, const Selection(1, 3, 1, 4));
+        expect(model.versionId, versionId);
+        expect(editor.value, 'abé d');
+        expect(changes, 0);
+        for (final it in listeners) {
+          it.dispose();
+        }
+      });
+    });
+
+    test('ends the typing', () {
+      withTestCodeEditor('abé d', (editor) {
+        compose(editor);
+        final cursors = editor.viewModel.cursors
+          ..prevEditOperationType = .typingOther;
+        editor.model.undo();
+        expect(cursors.prevEditOperationType, EditOperationType.other);
+      });
+    });
+
+    test('leaves the cursors of an editor without the focus', () {
+      withTestCodeEditor('abé d', (editor) {
+        compose(editor);
+        final cursors = editor.viewModel.cursors
+          ..hasFocus = false
+          ..prevEditOperationType = .typingOther;
+        expect(_eventsOf(editor, editor.model.undo), isEmpty);
+        expect(editor.selection, _at(1, 4));
+        expect(cursors.prevEditOperationType, EditOperationType.typingOther);
+      });
+    });
+
+    test('moves only the cursors of one of two editors', () {
+      withTestCodeEditor('abé d', (editor) {
+        final second = TestCodeEditor(editor.model, editor.configurations)
+          ..selection = _at(1, 2);
+        second.viewModel.cursors.hasFocus = false;
+        compose(editor);
+        expect(_eventsOf(second, editor.model.undo), isEmpty);
+        expect(editor.selection, const Selection(1, 3, 1, 4));
+        expect(second.selection, _at(1, 2));
+        second.dispose();
+      });
+    });
+  });
+
   test('a controller has no focus at first', () {
     withTestCodeEditor(_kText, (editor) {
       final cursors = CursorsController(

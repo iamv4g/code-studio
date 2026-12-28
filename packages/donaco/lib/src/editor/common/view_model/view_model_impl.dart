@@ -371,6 +371,8 @@ class ViewModel({
           _onDidFollowText.fire(contentChangedEvent);
         case ModelInjectedTextChangedEvent(:final changes):
           _followChanges(events, changes, null);
+        case ModelSelectionsRestoredEvent():
+          break; // No line has changed.
       }
     });
   }

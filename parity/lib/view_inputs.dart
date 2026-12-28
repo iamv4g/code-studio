@@ -825,6 +825,58 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // The selected letter is composed over itself, so that nothing is left of the step.
+  // VS Code finds the way back of the second one only by the rule of the comparison.
+  for (final composed in const [
+    ['´', 'é'],
+    ['´'],
+  ])
+    {
+      'text': 'abé d',
+      'width': 400,
+      'height': 80,
+      'theme': 'vs',
+      'colors': <String, String>{},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 15,
+        'lineHeight': 20,
+      },
+      'steps': [
+        {'focus': true},
+        {
+          'select': [
+            [1, 3, 1, 4],
+          ],
+        },
+        {
+          'keys': [
+            for (final text in composed)
+              {
+                'compose': text,
+                'selected': [1, 1],
+              },
+          ],
+        },
+        {
+          'keys': [
+            {'commit': 'é'},
+          ],
+        },
+        for (final modifiers in const [
+          ['ctrlCmd'],
+          ['ctrlCmd', 'shift'],
+          ['ctrlCmd'],
+        ])
+          {
+            'keys': [
+              {'code': 'KeyZ', 'modifiers': modifiers},
+            ],
+          },
+      ],
+      'places': <Object?>[],
+      'points': <Object?>[],
+    },
   // The same with the selection in another line, and the cursor in front until the end.
   {
     'text': 'one\ntwo',
