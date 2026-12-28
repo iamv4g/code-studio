@@ -114,30 +114,42 @@ class TextAnchorChanges._(
   /// the end.
   final List<int> _newLines = _countNewLines(_changes);
 
-  /// Makes one change of those with nothing between them. Each alone would not tell
-  /// on which side of the other an anchor is.
+  /// The line in which the uppermost change begins, or one behind everything.
+  final int _firstLine =
+      _changes.lastOrNull?.range.startLineNumber ?? _kUnknownEnd;
+
+  /// The line in which the lowest change ends.
+  final int _lastLine = _changes.firstOrNull?.range.endLineNumber ?? 0;
+
+  /// Makes one change of a deletion and the change right in front of it. Alone the
+  /// deletion would not tell on which side of the other an anchor is.
   static List<ModelContentChange> _join(
     List<ModelContentChange> changes,
     String eol,
   ) {
-    List<ModelContentChange>? result;
-    for (var i = 1; i < changes.length; i++) {
-      final last = result?.last ?? changes[i - 1];
-      final joined = _joinTwo(changes[i], last, eol);
-      if (joined != null) {
-        (result ??= [...changes.take(i)]).last = joined;
+    if (changes.length < 2) {
+      return changes;
+    }
+    final result = [changes.first];
+    for (final above in changes.skip(1)) {
+      final joined = _joinToDeletion(above, result.last, eol);
+      if (joined == null) {
+        result.add(above);
       } else {
-        result?.add(changes[i]);
+        result.last = joined;
       }
     }
-    return result ?? changes;
+    return result;
   }
 
-  static ModelContentChange? _joinTwo(
+  static ModelContentChange? _joinToDeletion(
     ModelContentChange above,
     ModelContentChange below,
     String eol,
   ) {
+    if (below.text.isNotEmpty) {
+      return null;
+    }
     final Range(startPosition: start, endPosition: end) = below.range;
     final between = below.rangeOffset - above.rangeOffset - above.rangeLength;
     if (between == 0) {
@@ -145,7 +157,7 @@ class TextAnchorChanges._(
         range: Range.fromPositions(above.range.startPosition, end),
         rangeOffset: above.rangeOffset,
         rangeLength: above.rangeLength + below.rangeLength,
-        text: above.text + below.text,
+        text: above.text,
       );
     }
     if (between == eol.length &&
@@ -159,7 +171,7 @@ class TextAnchorChanges._(
         range: below.range,
         rangeOffset: below.rangeOffset,
         rangeLength: below.rangeLength,
-        text: above.text.substring(eol.length) + eol + below.text,
+        text: above.text.substring(eol.length) + eol,
       );
     }
     return null;
@@ -179,11 +191,18 @@ class TextAnchorChanges._(
   /// Moves [anchor] with the text. Returns whether a change was at its line or began
   /// in the one behind it, and not only lines above it have come or gone.
   bool move(TextAnchor anchor) {
-    final first = _findFirstUpTo(anchor._lineNumber + 1);
-    if (first == _changes.length || _moveWithLinesAbove(anchor, first)) {
+    final line = anchor._lineNumber;
+    if (line + 1 < _firstLine) {
       return false;
     }
-    var i = first;
+    if (line > _lastLine) {
+      anchor._lineNumber += _newLines[0];
+      return false;
+    }
+    var i = _findFirstUpTo(line + 1);
+    if (_moveWithLinesAbove(anchor, i)) {
+      return false;
+    }
     do {
       anchor._follow(_changes[i], _newLines[++i], _text);
     } while (i < _changes.length && !_moveWithLinesAbove(anchor, i));

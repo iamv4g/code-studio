@@ -295,6 +295,40 @@ void main() {
       }
     });
 
+    test('keeps its line when each line is replaced by a change', () {
+      int followed(String text, List<(Range, String)> edits) =>
+          follow(text, TextAnchor(2, null), [
+            for (final (range, text) in edits)
+              SingleEditOperation(range: range, text: text),
+          ]).$1;
+      expect(
+        followed('a\nb\nc', const [
+          (Range(1, 1, 2, 1), 'x\nx2\n'),
+          (Range(2, 1, 3, 1), 'y\n'),
+        ]),
+        3,
+      );
+      expect(
+        followed('a\nb\nc\nd', const [
+          (Range(1, 1, 2, 1), ''),
+          (Range(2, 1, 3, 1), 'B\n'),
+          (Range(3, 1, 4, 1), 'C\n'),
+        ]),
+        1,
+      );
+    });
+
+    test('is at the same place with other line endings', () {
+      const line = SingleEditOperation(range: Range(2, 1, 3, 1), text: '');
+      expect(
+        follow('a\r\nb\r\n\r\nd', TextAnchor(2, null), [
+          edit(1, 2, 2, '\r\nx'),
+          line,
+        ]),
+        (2, null, isConcerned: true),
+      );
+    });
+
     test('joins only new lines with a deleted line behind them', () {
       // Letters behind the first line are its own.
       expect(
@@ -451,22 +485,19 @@ Iterable<List<_Edit>> _smallEdits(int length) sync* {
   }
 }
 
-/// The one change that is the same as [edits], if there is nothing between them, or
-/// if the first puts new lines behind a line and the other deletes the next one.
+/// The one change that is the same as [edits], if the second one deletes what is
+/// right behind the first, or the line behind the end of which that puts new lines.
 _Edit? _asOne(String text, List<_Edit> edits) => switch (edits) {
-  [
-    (final from, final middle, final first),
-    (final start, final to, final second),
-  ]
+  [(final from, final middle, final first), (final start, final to, '')]
       when middle == start =>
-    (from, to, first + second),
-  [(final from, final to, final first), (final start, final end, final second)]
+    (from, to, first),
+  [(final from, final to, final first), (final start, final end, '')]
       when from == to &&
           start == to + 1 &&
           first.startsWith('\n') &&
           text[to] == '\n' &&
           text.substring(start, end).contains('\n') =>
-    (start, end, '${first.substring(1)}\n$second'),
+    (start, end, '${first.substring(1)}\n'),
   _ => null,
 };
 

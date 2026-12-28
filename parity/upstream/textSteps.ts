@@ -80,19 +80,19 @@ export interface Anchor {
 	readonly isForLine?: boolean;
 }
 
-/** One change for those with nothing between them, and for new lines behind the end of a line whose next line they replace. */
+/** One change for a deletion and the change right in front of it, also if that is new lines behind the line in front. */
 function joinChanges(changes: IModelContentChange[], eol: string): IModelContentChange[] {
 	const result: IModelContentChange[] = [];
 	for (const above of changes) {
 		const below = result.at(-1);
-		const between = below && below.rangeOffset - above.rangeOffset - above.rangeLength;
+		const between = below?.text === '' ? below.rangeOffset - above.rangeOffset - above.rangeLength : undefined;
 		if (between === 0) {
 			result[result.length - 1] = {
 				range: Range.plusRange(above.range, below!.range), rangeOffset: above.rangeOffset,
-				rangeLength: above.rangeLength + below!.rangeLength, text: above.text + below!.text,
+				rangeLength: above.rangeLength + below!.rangeLength, text: above.text,
 			};
 		} else if (between === eol.length && below!.range.startColumn === 1 && below!.range.endLineNumber > below!.range.startLineNumber && above.rangeLength === 0 && above.text.startsWith(eol)) {
-			result[result.length - 1] = { ...below!, text: above.text.substring(eol.length) + eol + below!.text };
+			result[result.length - 1] = { ...below!, text: above.text.substring(eol.length) + eol };
 		} else {
 			result.push(above);
 		}
