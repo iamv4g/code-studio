@@ -255,7 +255,7 @@ class EditorView(
   /// Whether one of them can be larger than the editor.
   ValueListenable<bool> get hasOverflowingWidgets => _hasOverflowingWidgets;
   late final _hasOverflowingWidgets = ValueNotifier(_findOverflowing());
-  int? _widgetCount;
+  (int, int)? _widgetCounts;
 
   bool _findOverflowing() =>
       contentWidgets.all.any((it) => it.overflowsEditor) ||
@@ -266,9 +266,9 @@ class EditorView(
       layer.haveSomeGone = true;
     }
     _haveWidgetsChanged = true;
-    final count = contentWidgets.all.length + overlayWidgets.all.length;
-    if (count != _widgetCount) {
-      _widgetCount = count;
+    final counts = (contentWidgets.all.length, overlayWidgets.all.length);
+    if (counts != _widgetCounts) {
+      _widgetCounts = counts;
       _hasOverflowingWidgets.value = _findOverflowing();
     }
     _askForPicture();
