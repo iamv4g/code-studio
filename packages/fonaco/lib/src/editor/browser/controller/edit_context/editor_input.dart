@@ -180,6 +180,7 @@ class _EditorInputState extends State<EditorInput> {
     super.initState();
     _node = widget.focusNode ?? FocusNode();
     _FocusWatch.add(this);
+    HardwareKeyboard.instance.addHandler(_control.hear);
   }
 
   @override
@@ -210,6 +211,7 @@ class _EditorInputState extends State<EditorInput> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_control.hear);
     _FocusWatch.remove(this);
     _leaveNode(widget);
     _closeTextInput();
