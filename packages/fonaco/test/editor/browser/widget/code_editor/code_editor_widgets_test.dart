@@ -73,25 +73,33 @@ void main() {
   Finder at(Object content) =>
       find.byKey(ValueKey<Object?>(content), skipOffstage: false);
 
-  /// In the corner of the window, 400 by 240 pixels.
-  Future<void> show(WidgetTester tester, CodeEditor editor) async {
+  /// In the corner of the window, 240 pixels high. With [hasWindow] there is an
+  /// [Overlay], as in each application.
+  Future<void> show(
+    WidgetTester tester,
+    CodeEditor editor, {
+    double width = 400,
+    bool hasWindow = false,
+  }) async {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
+    final child = Align(
+      alignment: .topLeft,
+      child: SizedBox(
+        width: width,
+        height: 240,
+        child: CodeEditorView(
+          editor: editor,
+          autofocus: true,
+          contentWidgetBuilder: (_, widget) => probe(widget.content),
+          overlayWidgetBuilder: (_, widget) => probe(widget.content),
+          glyphMarginWidgetBuilder: (_, widget) => probe(widget.content),
+        ),
+      ),
+    );
     await tester.pumpWidget(
       Directionality(
         textDirection: .ltr,
-        child: Align(
-          alignment: .topLeft,
-          child: SizedBox(
-            width: 400,
-            height: 240,
-            child: CodeEditorView(
-              editor: editor,
-              autofocus: true,
-              contentWidgetBuilder: (_, widget) => probe(widget.content),
-              overlayWidgetBuilder: (_, widget) => probe(widget.content),
-            ),
-          ),
-        ),
+        child: hasWindow ? Overlay.wrap(child: child) : child,
       ),
     );
     await tester.pump();
@@ -101,49 +109,100 @@ void main() {
     int lineNumber, {
     Object content = 'content',
     bool keepsWidget = false,
+    bool overflowsEditor = false,
   }) => ContentWidget(
     position: ContentWidgetPosition(
       Position(lineNumber, 1),
       preference: .below,
     ),
     keepsWidget: keepsWidget,
+    overflowsEditor: overflowsEditor,
     content: content,
   );
 
   FocusNode focusOf(WidgetTester tester, Object content) =>
       Focus.of(tester.element(at(content)));
 
-  // The widget in the margin comes with what shows it.
   testWidgets(
     'issue #146841: widgets do not keep the DOM of a detached view alive',
     (tester) async {
       final editor = create('line1\nline2');
       final text = editor.text;
-      await show(tester, editor);
+      const all = ['content', 'overflowing', 'overlay', 'margin'];
+      await show(tester, editor, hasWindow: true);
       // One without a place is not there at all, so these have one.
       editor
         ..contentWidgets.add(contentWidget(1, keepsWidget: true))
+        ..contentWidgets.add(
+          contentWidget(
+            1,
+            content: 'overflowing',
+            keepsWidget: true,
+            overflowsEditor: true,
+          ),
+        )
         ..overlayWidgets.add(
           OverlayWidget(place: const .corner(.topRight), content: 'overlay'),
+        )
+        ..glyphMarginWidgets.add(
+          GlyphMarginWidget(lineNumber: 1, content: 'margin'),
         );
       await tester.pump();
-      for (final content in ['content', 'overlay']) {
+      for (final content in all) {
         expect(at(content), findsOneWidget);
       }
       editor.setText(null);
       await tester.pump();
-      for (final content in ['content', 'overlay']) {
+      for (final content in all) {
         expect(at(content), findsNothing);
         expect(counts['$content gone'], 1);
       }
       editor.setText(text);
       await tester.pump();
-      for (final content in ['content', 'overlay']) {
+      for (final content in all) {
         expect(at(content), findsOneWidget);
         expect(counts['$content made'], 2);
       }
     },
   );
+
+  testWidgets(
+    'issue #271597: an overflowing content widget as wide as the window keeps clear of both window edges',
+    (tester) async {
+      final windowWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      size = Size(windowWidth, 20);
+      final editor = create('line1\nline2\nline3')
+        ..updateOptions(
+          EditorOptions.fromJson(const {
+            'minimap': {'enabled': false},
+          }),
+        );
+      await show(tester, editor, width: windowWidth, hasWindow: true);
+      editor.contentWidgets.add(contentWidget(2, overflowsEditor: true));
+      await tester.pump();
+      final Rect(:left, :right) = tester.getRect(at('content'));
+      expect((left, right), (15, windowWidth - 15));
+    },
+  );
+
+  testWidgets('one in the margin gives the focus to the text when that is '
+      'closed', (tester) async {
+    final editor = create('one\ntwo');
+    editor.glyphMarginWidgets.add(
+      GlyphMarginWidget(lineNumber: 2, content: 'margin'),
+    );
+    await show(tester, editor);
+    focusOf(tester, 'margin').requestFocus();
+    await tester.pump();
+    expect(editor.hasTextFocus, isFalse);
+    editor.setText(null);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(at('margin'), findsNothing);
+    expect(editor.hasTextFocus, isTrue);
+  });
 
   for (final (name, end) in <(String, void Function(CodeEditor editor))>[
     ('another text comes', (editor) => editor.setText(createText('other'))),
@@ -299,6 +358,138 @@ void main() {
     editor.overlayWidgets.all.single.place = null;
     expect(contentWidgetLayer.haveSomeGone, isFalse);
     expect(overlayWidgetLayer.haveSomeGone, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('those that overflow go with their text, their editor and the '
+      'view that shows them', (tester) async {
+    Future<void> show(CodeEditor? editor) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Overlay.wrap(
+            child: Align(
+              alignment: .topLeft,
+              child: SizedBox(
+                width: 400,
+                height: 240,
+                child: editor == null
+                    ? null
+                    : CodeEditorView(
+                        editor: editor,
+                        contentWidgetBuilder: (_, widget) =>
+                            probe(widget.content),
+                        overlayWidgetBuilder: (_, widget) =>
+                            probe(widget.content),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    CodeEditor createWith(String name) => create('one\ntwo')
+      ..contentWidgets.add(
+        contentWidget(2, content: '$name content', overflowsEditor: true),
+      )
+      ..overlayWidgets.add(
+        OverlayWidget(
+          place: const .at(left: 390, top: 10),
+          content: '$name overlay',
+          overflowsEditor: true,
+        ),
+      );
+    final first = createWith('first');
+    final second = createWith('second');
+    void expectShown(String? name) {
+      expect(tester.takeException(), isNull);
+      for (final it in ['first', 'second']) {
+        for (final what in ['content', 'overlay']) {
+          expect(at('$it $what'), it == name ? findsOneWidget : findsNothing);
+        }
+      }
+    }
+
+    final plain = create('three');
+    await show(plain);
+    expectShown(null);
+    await show(first);
+    expectShown('first');
+    expect(tester.getRect(at('first overlay')).left, 390);
+    await show(plain);
+    expectShown(null);
+    // The view hears of the editor that it shows now.
+    final late = contentWidget(1, content: 'late', overflowsEditor: true);
+    plain.contentWidgets.add(late);
+    await tester.pump();
+    expect(at('late'), findsOneWidget);
+    await show(first);
+    expectShown('first');
+    expect(at('late'), findsNothing);
+    await show(second);
+    expectShown('second');
+    focusOf(tester, 'second overlay').requestFocus();
+    await tester.pump();
+    second.setText(createText('other'));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(second.hasTextFocus, isTrue);
+    await show(first);
+    expectShown('first');
+    focusOf(tester, 'first content').requestFocus();
+    await tester.pump();
+    first.dispose();
+    await tester.pump();
+    await show(null);
+    expectShown(null);
+  });
+
+  testWidgets('of two views of one editor the older one drops those that '
+      'overflow', (tester) async {
+    final editor = create('one\ntwo');
+    editor.contentWidgets.add(contentWidget(2, overflowsEditor: true));
+    final names = <String>['first'];
+    final states = <String, GlobalKey>{};
+    Future<void> show() async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Overlay.wrap(
+            child: Column(
+              children: [
+                for (final name in names)
+                  SizedBox(
+                    key: ValueKey(name),
+                    width: 400,
+                    height: 200,
+                    child: CodeEditorView(
+                      editor: editor,
+                      contentWidgetBuilder: (_, _) => SizedBox(
+                        key: states.putIfAbsent(name, GlobalKey.new),
+                        width: 50,
+                        height: 30,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    await show();
+    expect(states['first']!.currentContext, isNotNull);
+    names.add('second');
+    await show();
+    expect(states['first']!.currentContext, isNull);
+    expect(states['second']!.currentContext, isNotNull);
     expect(tester.takeException(), isNull);
   });
 

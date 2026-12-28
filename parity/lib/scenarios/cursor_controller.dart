@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
 import 'package:donaco/src/editor/common/commands/replace_command.dart';
 import 'package:donaco/src/editor/common/coordinates_converter.dart';
 import 'package:donaco/src/editor/common/cursor/cursor.dart';
+import 'package:donaco/src/editor/common/cursor/cursor_type_edit_operations.dart'
+    show ReplacedText;
 import 'package:donaco/src/editor/common/cursor_common.dart';
 import 'package:donaco/src/editor/common/input_mode.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
@@ -171,6 +175,8 @@ class CursorControllerScenario extends Scenario {
         rng.below(5),
         rng.below(5),
         rng.below(5) - 2,
+        // Whether the port is also told what stands there. Upstream only counts.
+        rng.below(2) == 0,
       ],
       5 || 6 || 7 => ['move', offsets()],
       8 => [
@@ -528,8 +534,9 @@ class _Editor(final Map<String, Object?> _input)
         final int before,
         final int after,
         final int delta,
+        final bool isNamed,
       ]:
-        _replace(text, before, after, delta);
+        _replace(text, before, after, delta, isNamed: isNamed);
       case ['move', final List<Object?> offsets]:
         _collect(
           (events) => _cursors.setSelections(
@@ -687,7 +694,51 @@ class _Editor(final Map<String, Object?> _input)
     }
   }
 
-  void _replace(String text, int before, int after, int delta) => _edit(
+  /// The text that is replaced can only be named for a single cursor. At others
+  /// the port leaves other text alone, see port/notes/input.md.
+  ReplacedText? _nameReplaced(int before, int after) {
+    if (_cursors.selections case [final selection]) {
+      if (before == 0 && after == 0) {
+        return ReplacedText(
+          selected: model.getValueInRange(selection, .lf),
+          otherwise: '?',
+        );
+      }
+      final Position(:lineNumber, :column) = selection.position;
+      // Null if an end is within a character, of which the model gives no half.
+      String? read(int start, int end) {
+        final text = model.getValueInRange(
+          Range(lineNumber, start, lineNumber, end),
+        );
+        return text.length == end - start ? text : null;
+      }
+
+      final textBefore = read(math.max(1, column - before), column);
+      final textAfter = read(
+        column,
+        math.min(model.getLineMaxColumn(lineNumber), column + after),
+      );
+      // Beyond the ends of a line there is nothing to name.
+      if (textBefore != null &&
+          textAfter != null &&
+          (textBefore.isNotEmpty || textAfter.isNotEmpty)) {
+        return ReplacedText(
+          before: textBefore,
+          after: textAfter,
+          otherwise: '?',
+        );
+      }
+    }
+    return null;
+  }
+
+  void _replace(
+    String text,
+    int before,
+    int after,
+    int delta, {
+    bool isNamed = false,
+  }) => _edit(
     (events) => _cursors.compositionType(
       events,
       text,
@@ -695,6 +746,7 @@ class _Editor(final Map<String, Object?> _input)
       replacePrevCharCount: before,
       replaceNextCharCount: after,
       positionDelta: delta,
+      replaced: isNamed ? _nameReplaced(before, after) : null,
     ),
   );
 

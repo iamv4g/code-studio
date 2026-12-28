@@ -74,6 +74,36 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
       'font',
       'off',
     ]),
+  if (rng.below(4) == 0) 'overviewRulerLanes': rng.below(4),
+  if (rng.below(4) == 0) 'overviewRulerBorder': rng.below(2) == 0,
+  if (rng.below(6) == 0) 'hideCursorInOverviewRuler': rng.below(2) == 0,
+  if (rng.below(3) == 0) 'wordWrapIndicator': rng.below(4) > 0,
+  if (rng.below(5) == 0)
+    'rulers': [
+      for (var i = rng.below(4); i > 0; i--)
+        _oneOf(rng, [
+          rng.below(90),
+          {
+            'column': rng.below(90),
+            // One that is no color is left out, see port/notes/view.md.
+            'color': _oneOf(rng, const ['#9030a0', '#c09010', null]),
+          },
+        ]),
+    ],
+  if (rng.below(3) == 0)
+    'guides': {
+      'bracketPairs': _oneOf(rng, const [true, true, false, 'active']),
+      if (rng.below(2) == 0)
+        'bracketPairsHorizontal': _oneOf(rng, const [true, false, 'active']),
+      if (rng.below(3) == 0) 'highlightActiveBracketPair': rng.below(2) == 0,
+      if (rng.below(3) == 0) 'indentation': rng.below(2) == 0,
+      if (rng.below(3) == 0)
+        'highlightActiveIndentation': _oneOf(rng, const [
+          true,
+          false,
+          'always',
+        ]),
+    },
   if (rng.below(3) == 0) 'fontLigatures': rng.below(2) == 0,
   if (rng.below(3) == 0)
     'lineNumbers': _oneOf(rng, const ['on', 'off', 'relative', 'interval']),
@@ -113,6 +143,13 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
     'mouseStyle': _oneOf(rng, const ['text', 'default', 'copy']),
 };
 
+/// The colors of the guides where an input has none. The page of VS Code has others
+/// for them than VS Code itself.
+const guideColors = {
+  'editorIndentGuide.background1': '#205070',
+  'editorIndentGuide.activeBackground1': '#207050',
+};
+
 /// Colors that nothing shines through, each far from the others.
 ///
 /// With [hasCursorText] a character has the color of the cursor over it, so that
@@ -136,7 +173,22 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(2) == 0) 'editor.inactiveLineHighlightBackground': '#ffff00',
   if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
   if (rng.below(2) == 0) 'editorGutter.background': '#404080',
+  if (rng.below(4) == 0)
+    'editorOverviewRuler.background': _oneOf(rng, const [
+      '#405060',
+      '#40506080',
+    ]),
+  if (rng.below(4) == 0) 'editorOverviewRuler.border': '#a0a0b0',
   'editorWhitespace.foreground': '#702050',
+  'editorRuler.foreground': '#30a090',
+  if (rng.below(2) == 0) ...{
+    'editorIndentGuide.background2': '#507020',
+    if (rng.below(3) > 0) 'editorIndentGuide.activeBackground2': '#502070',
+  },
+  if (rng.below(2) == 0) ...{
+    'editorBracketPairGuide.background1': '#705020',
+    'editorBracketPairGuide.activeBackground1': '#a05020',
+  },
   'editorLineNumber.foreground': '#c06000',
   'editorLineNumber.activeForeground': '#00c060',
   'editorLineNumber.dimmedForeground': '#6000c0',
@@ -178,6 +230,77 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
+  // The margin gets more lanes and leaves less than no room for the text, in the last
+  // two up to the edge of the editor with the widths that Linux and macOS have.
+  for (final width in [202, 218, 226])
+    {
+      'text': 'a\nb\nc',
+      'width': width,
+      'height': 186,
+      'theme': 'vs',
+      'colors': <String, String>{},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 25,
+        'lineHeight': 0,
+        'lineNumbersMinChars': 8,
+      },
+      'steps': [
+        {
+          'decorate': [
+            {
+              'range': [2, 1, 2, 2],
+              'className': 'd-fill',
+              'glyphMarginClassName': 'd-narrow',
+              'blockClassName': 'd-under',
+              'overviewRuler': {'color': '#c0b0a0', 'position': 7},
+            },
+            {
+              'range': [2, 1, 2, 2],
+              'className': 'd-fill',
+              'glyphMarginClassName': 'd-outside',
+              'glyphMarginLane': 3,
+            },
+          ],
+        },
+      ],
+      'places': <Object?>[],
+      'looks': decorationLooks,
+      'numberLook': numberLook,
+      'points': [
+        [195, 60],
+        [100, 30],
+      ],
+    },
+  // The last line in view is injected text, which is wrapped behind the end of the
+  // line, and has the active guide too.
+  {
+    'text': '    a\n    b\n    c',
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 10,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [2, 6],
+            'text': ' word word word word',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A line is wrapped between a letter and its accent.
   {
     'text': ' =>(); Tiếnge\u0301 │ ',
@@ -1147,6 +1270,82 @@ final List<Map<String, Object?>> knownViewInputs = [
         for (var x = 60; x < 200; x += 3) [x, y],
     ],
   },
+  // The mouse on both halves of a space that begins an injected text behind another one
+  {
+    'text': 'xyz',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 2],
+            'text': 'ab',
+          },
+          {
+            'at': [1, 2],
+            'text': ' cd',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 60; x < 200; x += 2) [x, 12],
+    ],
+  },
+  // Widgets in the margin beside a line that begins with rows of injected text. One of
+  // several lines stands beside the first row with text of the line itself.
+  {
+    'text': 'one\ntwo\nthree\nfour',
+    'width': 300,
+    'height': 240,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 8,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [2, 1],
+            'text': 'aaaaaaa bbbbbbb ',
+          },
+        ],
+      },
+      for (final (line, lineCount) in const [(2, 3), (2, 1), (1, 2)]) ...[
+        {'scrollTop': 0},
+        {
+          'widgets': {
+            'content': <Object?>[],
+            'overlay': <Object?>[],
+            'margin': [
+              {'line': line, 'lineCount': lineCount, 'lane': 1, 'zIndex': 0},
+            ],
+          },
+        },
+        {'scrollTop': 60},
+      ],
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A line so long that the error, which the engine on Linux adds to each character of
   // this size, comes to more than a pixel in twenty
   {
@@ -1393,6 +1592,23 @@ Map<String, Object?> createViewInput(Rng rng) {
         'firstLineDecorationClassName',
       ])
         if (rng.below(4) == 0) name: _oneOf(rng, classes),
+      if (rng.below(6) == 0) ...{
+        'blockClassName': _oneOf(rng, classes),
+        if (rng.below(3) == 0) 'blockIsAfterEnd': true,
+        if (rng.below(3) == 0) 'blockDoesNotCollapse': true,
+        if (rng.below(3) == 0)
+          'blockPadding': [for (var i = 0; i < 4; i++) rng.below(9)],
+      },
+      if (rng.below(2) == 0)
+        'overviewRuler': {
+          'color': _oneOf(rng, const [
+            '#a0b0c0',
+            '#c0b0a0',
+            'rgba(176, 192, 160, 0.5)',
+          ]),
+          // The lanes from the left, and all of them
+          'position': _oneOf(rng, const [1, 2, 4, 7]),
+        },
       if (rng.below(3) == 0) ...{
         'glyphMarginClassName': _oneOf(rng, classes),
         // The lanes from the left, the middle one without a word
@@ -1555,18 +1771,26 @@ Map<String, Object?> createWidgetInput(Rng rng) {
   final width = input['width']! as int;
   final height = input['height']! as int;
   // The port makes none larger than the room, see port/notes/view.md, VS Code only one in
-  // the text not wider.
-  Map<String, Object?> size({required bool isInText}) => {
+  // the text not wider. The window has more than 1200 by 800 pixels.
+  Map<String, Object?> size({
+    required bool isInText,
+    required bool overflows,
+  }) => {
     'width': math.min(
       _oneOf(rng, const [1, 20, 90, 200, 1000]) + rng.below(30),
-      isInText ? 2000 : width,
+      isInText
+          ? 2000
+          : overflows
+          ? 1200
+          : width,
     ),
     'height': math.min(
       1 + rng.below(rng.below(3) == 0 ? 300 : 90),
-      height ~/ 2,
+      overflows ? 300 : height ~/ 2,
     ),
+    if (overflows) 'overflows': true,
   };
-  Map<String, Object?> placeInText() {
+  Map<String, Object?> placeInText({required bool overflows}) {
     // Most are at the top, where most of a view is.
     final line = 1 + rng.below(rng.below(3) == 0 ? lineCount + 2 : 10);
     int column() => 1 + rng.below(rng.below(3) == 0 ? 80 : 20);
@@ -1574,14 +1798,17 @@ Map<String, Object?> createWidgetInput(Rng rng) {
       'at': rng.below(12) == 0 ? null : [line, column()],
       if (rng.below(3) == 0)
         'other': [rng.below(5) == 0 ? line + 1 : line, column()],
-      'preference': _oneOf(rng, const [
-        [1],
-        [2],
-        [1, 2],
-        [2, 1],
-        [1, 0],
-        [2, 0],
-        [0],
+      'preference': _oneOf(rng, [
+        const [1],
+        const [2],
+        const [1, 2],
+        const [2, 1],
+        // Has another place in VS Code when it overflows, see port/notes/view.md
+        if (!overflows) ...const [
+          [1, 0],
+          [2, 0],
+          [0],
+        ],
       ]),
       if (rng.below(3) == 0) 'affinity': rng.below(5),
     };
@@ -1595,60 +1822,84 @@ Map<String, Object?> createWidgetInput(Rng rng) {
     _ => {'left': rng.below(width), 'top': rng.below(height)},
   };
   final steps = <Map<String, Object?>>[];
-  var [contentCount, overlayCount] = [0, 0];
+  // Whether each overflows the editor
+  var [content, overlay] = [<bool>[], <bool>[]];
   void change({required bool isEmpty}) {
-    contentCount = isEmpty ? 0 : 1 + rng.below(5);
-    overlayCount = isEmpty ? 0 : rng.below(3);
+    [content, overlay] = [
+      for (final count in [
+        if (isEmpty) ...[0, 0] else ...[1 + rng.below(5), rng.below(3)],
+      ])
+        [for (var i = 0; i < count; i++) rng.below(3) == 0],
+    ];
     steps.add({
       'widgets': {
         'content': [
-          for (var i = 0; i < contentCount; i++)
+          for (final overflows in content)
             {
-              ...placeInText(),
-              ...size(isInText: true),
+              ...placeInText(overflows: overflows),
+              ...size(isInText: true, overflows: overflows),
               'focusesText': rng.below(2) == 0,
             },
         ],
         'overlay': [
-          for (var i = 0; i < overlayCount; i++)
+          for (final overflows in overlay)
             {
               'place': placeInEditor(),
-              ...size(isInText: false),
+              ...size(isInText: false, overflows: overflows),
               if (rng.below(4) == 0) 'minWidth': rng.below(2000),
             },
+        ],
+        'margin': [
+          if (!isEmpty)
+            for (var i = rng.below(4); i > 0; i--)
+              {
+                'line': 1 + rng.below(math.min(lineCount, 12)),
+                'lineCount': rng.below(3) == 0 ? 1 + rng.below(8) : 1,
+                'lane': 1 + rng.below(3),
+                'zIndex': rng.below(3),
+              },
         ],
       },
     });
   }
 
-  void move() => steps.add({
-    'place': {
-      'content': [
-        {'index': rng.below(contentCount), ...placeInText()},
-      ],
-      'overlay': [
-        if (overlayCount > 0)
-          {'index': rng.below(overlayCount), 'place': placeInEditor()},
-      ],
-    },
-  });
+  void move() {
+    final index = rng.below(content.length);
+    steps.add({
+      'place': {
+        'content': [
+          {'index': index, ...placeInText(overflows: content[index])},
+        ],
+        'overlay': [
+          if (overlay.isNotEmpty)
+            {'index': rng.below(overlay.length), 'place': placeInEditor()},
+        ],
+      },
+    });
+  }
 
   change(isEmpty: false);
   for (final step
       in (input['steps']! as List<Object?>).cast<Map<String, Object?>>()) {
     final isEdit = step.containsKey('insert') || step.containsKey('remove');
     if (isEdit) {
-      if (contentCount > 0) {
+      if (content.isNotEmpty) {
         change(isEmpty: true);
       }
-    } else if (contentCount == 0 || rng.below(4) == 0) {
+    } else if (content.isEmpty || rng.below(4) == 0) {
       change(isEmpty: false);
     } else if (rng.below(3) == 0) {
       move();
     }
     steps.add(step);
   }
-  return {...input, 'steps': steps};
+  return {
+    ...input,
+    // Those that overflow have room at each side of the editor.
+    'left': rng.below(300),
+    'top': rng.below(300),
+    'steps': steps,
+  };
 }
 
 /// Two editors that show the same text, in different sizes and with different options.

@@ -3,10 +3,8 @@ import 'dart:math' as math;
 import 'package:meta/meta.dart';
 
 import '../../../../base/common/event.dart';
-import '../../../../base/common/lifecycle.dart';
 import '../../../common/core/position.dart';
 import '../../../common/model.dart';
-import '../../../common/text_model_events.dart';
 import '../../../common/view_model/view_model_impl.dart';
 import '../editor_widgets.dart';
 import '../text_anchor.dart';
@@ -146,15 +144,18 @@ class ContentWidget({
 }
 
 /// The widgets at places in the text of an editor.
-class ContentWidgets() extends EditorWidgets<ContentWidget> {
-  final MutableDisposable<IDisposable> _listener = MutableDisposable();
-
+class ContentWidgets() extends WidgetsInText<ContentWidget> {
   /// Those that have a side.
   Iterable<ContentWidget> _shown = const [];
 
   @override
+  Iterable<TextAnchor> anchorsOf(ContentWidget widget) => [
+    ?widget._primary,
+    ?widget._secondary,
+  ];
+
+  @override
   void dispose() {
-    _listener.dispose();
     setSides(const {});
     super.dispose();
   }
@@ -200,42 +201,6 @@ class ContentWidgets() extends EditorWidgets<ContentWidget> {
     }
   }
 
-  @override
-  void attachTo(ViewModel? viewModel) {
-    super.attachTo(viewModel);
-    _listener.value = viewModel?.onDidFollowText.listen(_followText);
-  }
-
-  /// Each place is then one that is in the text.
-  @override
-  void update(Iterable<ContentWidget> widgets) {
-    if (viewModel?.model case final text?) {
-      for (final ContentWidget(:_primary, :_secondary) in widgets) {
-        _primary?.validateIn(text);
-        _secondary?.validateIn(text);
-      }
-    }
-  }
-
-  void _followText(ModelContentChangedEvent event) {
-    if (event.isEolChange || isEmpty) {
-      return;
-    }
-    if (event.isFlush) {
-      update(all);
-      return;
-    }
-    final text = viewModel!.model;
-    final changes = TextAnchorChanges(event.changes);
-    for (final ContentWidget(:_primary, :_secondary) in all) {
-      for (final anchor in [?_primary, ?_secondary]) {
-        if (changes.move(anchor)) {
-          anchor.validateIn(text);
-        }
-      }
-    }
-  }
-
   /// Whether [widget] has no place that can be scrolled into view, as without a text.
   bool isFolded(ContentWidget widget) => switch ((viewModel, widget._primary)) {
     (final viewModel?, final primary?) =>
@@ -255,13 +220,15 @@ class ContentWidgets() extends EditorWidgets<ContentWidget> {
             )
             .lineNumber;
 
-  /// Those whose place is in one of the lines of the view from [startLineNumber] to
-  /// [endLineNumber]. [getLeftOf] says where a cursor would stand in one of these
-  /// lines, from the start of the text, or null if nothing is shown there.
+  /// Those for which [where] holds and whose place is in one of the lines of the view
+  /// from [startLineNumber] to [endLineNumber]. [getLeftOf] says where a cursor would
+  /// stand in one of these lines, from the start of the text, or null if nothing is
+  /// shown there.
   List<ContentWidgetInView> findInView({
     required int startLineNumber,
     required int endLineNumber,
     required double? Function(Position position) getLeftOf,
+    bool Function(ContentWidget widget)? where,
   }) {
     final viewModel = this.viewModel;
     if (viewModel == null || isEmpty) {
@@ -297,6 +264,9 @@ class ContentWidgets() extends EditorWidgets<ContentWidget> {
 
     final result = <ContentWidgetInView>[];
     for (final widget in all) {
+      if (where != null && !where(widget)) {
+        continue;
+      }
       final ContentWidget(:_primary, :_secondary, :_affinity) = widget;
       final position = toView(_primary, _affinity);
       if (position == null) {

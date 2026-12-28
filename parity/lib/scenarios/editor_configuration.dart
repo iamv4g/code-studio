@@ -273,6 +273,18 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'letterSpacing': () => number(24),
     'lineHeight': () => _oneOf(rng, [0, 1.2, 1.5, 7.9, 8, 18, 20.5, 200]),
     'roundedSelection': boolean,
+    'rulers': () => [
+      for (var i = rng.below(4); i > 0; i--)
+        rng.below(2) == 0
+            ? number(200)
+            : parts({
+                'column': () => number(200),
+                'color': () => _oneOf(rng, ['#123456', '#abcdef80']),
+              }),
+    ],
+    'overviewRulerBorder': boolean,
+    'overviewRulerLanes': () => number(5),
+    'hideCursorInOverviewRuler': boolean,
     'hover': () => parts({
       'enabled': () => _oneOf(rng, ['on', 'off', 'onKeyboardModifier', true]),
       'delay': () => _oneOf(rng, [0, 100, 10001]),
@@ -378,7 +390,14 @@ Map<String, Object?> _settings(Rng rng, int share) {
         },
     // Upstream throws if it has to write into something else.
     if (rng.below(4) == 0) ...{
-      'guides': parts({'indentation': boolean}),
+      'guides': parts({
+        'bracketPairs': () => _oneOf(rng, [true, false, 'active']),
+        'bracketPairsHorizontal': () => _oneOf(rng, [true, false, 'active']),
+        'highlightActiveBracketPair': boolean,
+        'indentation': boolean,
+        'highlightActiveIndentation': () =>
+            _oneOf(rng, [true, false, 'always']),
+      }),
       'suggest': {
         'filteredTypes': parts({
           for (final name in const ['method', 'text', 'x']) name: boolean,

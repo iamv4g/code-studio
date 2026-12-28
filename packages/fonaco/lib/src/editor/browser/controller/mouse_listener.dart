@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:donaco/donaco.dart' show MouseStyle;
 import 'package:donaco/view.dart';
 import 'package:flutter/gestures.dart';
@@ -5,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../view.dart';
+import '../view_parts/widget_layer.dart';
 import 'touch_listener.dart';
 
 /// Tells the [view] what the mouse, a pen or a finger does on it, and shows the
@@ -22,6 +25,10 @@ class const MouseListener({
 
   /// What lies above all and does not scroll with the text, or null for nothing.
   final Widget? overlay,
+
+  /// What can lie outside of the editor, in front of the whole window, from the back to
+  /// the front. It is there while the [view] has a widget for it.
+  final List<Widget> inWindow = const [],
   required final Widget child,
   super.key,
 }) extends StatefulWidget {
@@ -43,6 +50,9 @@ class _MouseListenerState() extends State<MouseListener> {
   /// Whether nobody hears of the button that is held: the scrollbar has taken it, or
   /// the view on which it was pressed has gone.
   late bool _isTaken;
+
+  /// Has left the editor, unless it comes to another part of it at once.
+  PointerExitEvent? _leaving;
 
   /// Hears of the window while the mouse selects.
   AppLifecycleListener? _lifecycle;
@@ -90,24 +100,13 @@ class _MouseListenerState() extends State<MouseListener> {
   Widget build(BuildContext context) => MouseRegion(
     onEnter: (event) {
       _updateCursor(event.localPosition);
-      if (_counts(event)) {
-        widget.view.mouse?.onMouseEnter();
-      }
+      _onEnter(event);
     },
     onHover: (event) {
       _updateCursor(event.localPosition);
-      if (_counts(event)) {
-        // Another view can have come under the mouse meanwhile.
-        widget.view.mouse
-          ?..onMouseEnter()
-          ..onMouseMove(_read(event));
-      }
+      _onHover(event);
     },
-    onExit: (event) {
-      if (_counts(event)) {
-        widget.view.mouse?.onMouseLeave(_read(event));
-      }
-    },
+    onExit: _onExit,
     child: Stack(
       fit: .expand,
       alignment: .topLeft,
@@ -123,9 +122,57 @@ class _MouseListenerState() extends State<MouseListener> {
           ),
         IgnorePointer(child: widget.scrollbars),
         if (widget.overlay case final overlay?) _listenBehind(overlay),
+        if (widget.inWindow.isNotEmpty)
+          WindowLayers(
+            isNeeded: widget.view.hasOverflowingWidgets,
+            layers: [
+              for (final it in widget.inWindow)
+                MouseRegion(
+                  key: it.key,
+                  hitTestBehavior: .deferToChild,
+                  onEnter: _onEnter,
+                  onHover: _onHover,
+                  onExit: _onExit,
+                  child: _listenBehind(it),
+                ),
+            ],
+          ),
       ],
     ),
   );
+
+  void _onEnter(PointerEnterEvent event) {
+    _leaving = null;
+    if (_counts(event)) {
+      widget.view.mouse?.onMouseEnter();
+    }
+  }
+
+  void _onHover(PointerHoverEvent event) {
+    if (_counts(event)) {
+      // Another view can have come under the mouse meanwhile.
+      widget.view.mouse
+        ?..onMouseEnter()
+        ..onMouseMove(_read(event));
+    }
+  }
+
+  /// The mouse goes from the text to a widget in front of the window without leaving the
+  /// editor. Flutter tells at once where it has come, after where it has left.
+  void _onExit(PointerExitEvent event) {
+    if (!_counts(event)) {
+      return;
+    }
+    final EditorView(:mouse) = widget.view;
+    final input = _read(event);
+    _leaving = event;
+    scheduleMicrotask(() {
+      if (_leaving == event) {
+        _leaving = null;
+        mouse?.onMouseLeave(input);
+      }
+    });
+  }
 
   /// Hears what no widget in [layer] has taken.
   Widget _listenBehind(Widget layer) => widget.view.mouse == null

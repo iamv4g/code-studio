@@ -18,6 +18,8 @@ import 'package:flutter/widgets.dart'
         FocusNode,
         MediaQuery,
         MediaQueryData,
+        Overlay,
+        Padding,
         SizedBox,
         ValueKey,
         Widget;
@@ -242,7 +244,13 @@ Future<_Json> _answer(
   final widgets = steps.any((it) => (it! as _Json).containsKey('widgets'))
       ? _Widgets(tester, editor)
       : null;
-  await widgets?.show();
+  await widgets?.show(
+    (expected.first! as _Json)['widgets']! as _Json,
+    Offset(
+      (input['left'] as num? ?? 0).toDouble(),
+      (input['top'] as num? ?? 0).toDouble(),
+    ),
+  );
   final layout = editor.layout;
   final places = [
     for (final place in input['places']! as List<Object?>) _position(place),
@@ -271,7 +279,8 @@ Future<_Json> _answer(
   _Json? margin;
   marginLayer.addListener(() => margin = null);
   // The signs in the margin are in it.
-  scrollLayer.addListener(() => margin = null);
+  List<Object?>? blocks;
+  scrollLayer.addListener(() => margin = blocks = null);
   List<Object?>? cursors;
   cursorLayer.addListener(() => cursors = null);
 
@@ -300,6 +309,9 @@ Future<_Json> _answer(
       colorOf,
       editor.configuration.options.get(.layoutInfo),
     );
+    final blocksNow = blocks ??= await tester.runAsync<List<Object?>?>(
+      () => _blocksOf(editor, looks.values),
+    );
     final (:lines, :seen, :more) = _linesOf(editor, texts.first.places);
     final info = editor.configuration.options.get(.layoutInfo);
     results.add({
@@ -325,6 +337,11 @@ Future<_Json> _answer(
       ],
       'decorations': decoratedNow,
       'whitespace': colorOf.signs,
+      'guides': colorOf.guides,
+      'ruler': _rulerOf(editor),
+      'rulers': colorOf.rulers,
+      'wraps': colorOf.wraps,
+      'blocks': blocksNow,
       ...marginNow,
       'cursors': cursorsNow,
       if (more.isNotEmpty) 'more': more,
@@ -669,16 +686,28 @@ Future<void> _render(WidgetTester tester, TestEditor editor) async {
   }
 }
 
-/// The widgets of an editor, which stands in the corner of the window with them.
+/// The widgets of an editor, which stands somewhere in the window with them.
 class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
   final FocusNode _textFocus = FocusNode();
   List<ContentWidget> _content = const [];
   List<OverlayWidget> _overlay = const [];
+  List<GlyphMarginWidget> _margin = const [];
 
-  Future<void> show() async {
+  late final Offset _corner;
+  late final List<Object?> _window;
+
+  /// Puts the editor with its corner at [corner] into a window as large as that of
+  /// [expected].
+  Future<void> show(_Json expected, Offset corner) async {
+    _corner = corner;
+    _window = expected['window']! as List<Object?>;
     _tester.view
       ..devicePixelRatio = 2
-      ..physicalSize = const Size(2000, 2000);
+      ..physicalSize = switch (_window) {
+        [final num width, final num height] =>
+          Size(width.toDouble(), height.toDouble()) * 2,
+        _ => throw StateError('No window'),
+      };
     addTearDown(_tester.view.reset);
     Widget build(Object? content) {
       final (String name, _Json size) = content! as (String, _Json);
@@ -695,23 +724,32 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
         data: MediaQueryData.fromView(_tester.view),
         child: Directionality(
           textDirection: .ltr,
-          child: EditorInput(
-            editor: TestCommandEditor(_editor),
-            viewModel: _editor.viewModel,
-            commands: TestCommands(_editor),
-            view: _editor.view,
-            keyBindings: kTestKeyBindings,
-            focusNode: _textFocus,
-            child: Align(
-              alignment: .topLeft,
-              child: SizedBox(
-                width: width.toDouble(),
-                height: height.toDouble(),
-                child: EditorViewport(
-                  view: _editor.view,
-                  configuration: _editor.configuration,
-                  contentWidgetBuilder: (_, widget) => build(widget.content),
-                  overlayWidgetBuilder: (_, widget) => build(widget.content),
+          child: Overlay.wrap(
+            child: EditorInput(
+              editor: TestCommandEditor(_editor),
+              viewModel: _editor.viewModel,
+              commands: TestCommands(_editor),
+              view: _editor.view,
+              keyBindings: kTestKeyBindings,
+              focusNode: _textFocus,
+              child: Align(
+                alignment: .topLeft,
+                child: Padding(
+                  padding: .only(left: corner.dx, top: corner.dy),
+                  child: SizedBox(
+                    width: width.toDouble(),
+                    height: height.toDouble(),
+                    child: EditorViewport(
+                      view: _editor.view,
+                      configuration: _editor.configuration,
+                      contentWidgetBuilder: (_, widget) =>
+                          build(widget.content),
+                      overlayWidgetBuilder: (_, widget) =>
+                          build(widget.content),
+                      glyphMarginWidgetBuilder: (_, widget) =>
+                          SizedBox.expand(key: ValueKey(widget.content)),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -769,7 +807,9 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
   };
 
   void replace(_Json added) {
-    final EditorView(:contentWidgets, :overlayWidgets) = _editor.view;
+    final EditorView(:contentWidgets, :overlayWidgets, :glyphMarginWidgets) =
+        _editor.view;
+    _margin.forEach(glyphMarginWidgets.remove);
     _content.forEach(contentWidgets.remove);
     _overlay.forEach(overlayWidgets.remove);
     _content = [
@@ -778,6 +818,7 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
         ContentWidget(
           position: _placeInText(it),
           focusesText: it['focusesText']! as bool,
+          overflowsEditor: it['overflows'] as bool? ?? false,
           content: ('content $i', it),
         ),
     ];
@@ -787,11 +828,24 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
         OverlayWidget(
           place: _placeInEditor(it['place']),
           minContentWidth: (it['minWidth'] as int? ?? 0).toDouble(),
+          overflowsEditor: it['overflows'] as bool? ?? false,
           content: ('overlay $i', it),
         ),
     ];
     _content.forEach(contentWidgets.add);
     _overlay.forEach(overlayWidgets.add);
+    _margin = [
+      for (final (i, it)
+          in (added['margin']! as List<Object?>).cast<_Json>().indexed)
+        GlyphMarginWidget(
+          lineNumber: it['line']! as int,
+          endLineNumber: (it['line']! as int) + (it['lineCount']! as int) - 1,
+          lane: .values[(it['lane']! as int) - 1],
+          zIndex: it['zIndex']! as int,
+          content: 'margin $i',
+        ),
+    ];
+    _margin.forEach(glyphMarginWidgets.add);
   }
 
   void move(_Json moved) {
@@ -806,16 +860,27 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
   /// Where those are that are shown. `Widgets.read` of page.ts does the same.
   _Json read(_Json expected) {
     List<num>? rectOf(Object? content) {
-      final (String name, _) = content! as (String, _Json);
-      final finder = find.byKey(ValueKey(name));
+      final name = switch (content) {
+        (final String name, _) => name,
+        _ => content,
+      };
+      final finder = find.byWidgetPredicate(
+        (it) => switch (it.key) {
+          ValueKey(:final value) => value == name,
+          _ => false,
+        },
+      );
       if (!_tester.any(finder)) {
         return null;
       }
-      final Rect(:left, :top, :width, :height) = _tester.getRect(finder);
+      final Rect(:left, :top, :width, :height) = _tester
+          .getRect(finder)
+          .shift(-_corner);
       return [left, top, width, height];
     }
 
     return {
+      'window': _window,
       'content': _like(expected['content'], [
         for (final (i, widget) in _content.indexed)
           if (rectOf(widget.content) case final place?)
@@ -841,6 +906,10 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
                 left,
               ...others,
             ],
+      ]),
+      'margin': _like(expected['margin'], [
+        for (final (i, widget) in _margin.indexed)
+          if (rectOf(widget.content) case final place?) [i, ...place],
       ]),
     };
   }
@@ -900,7 +969,8 @@ Future<Object> _useMouse(
                 step['button'] == 0 &&
                 isHeld('ctrlKey'))) {
           final gesture = await tester.startGesture(
-            Offset(number('x'), number('y')),
+            tester.getTopLeft(find.byType(EditorViewport)) +
+                Offset(number('x'), number('y')),
             kind: .mouse,
             buttons: step['button'] == 1
                 ? kMiddleMouseButton
@@ -1177,8 +1247,30 @@ List<Object?> _zonesOf(TestEditor editor, List<ViewZone> zones) {
 }
 
 /// What is under the mouse, in lines and columns of the text.
+/// See `isOnRuler` of `parity/view/page.ts`.
+bool _isOnRuler(TestEditor editor, double x, double y) {
+  final TestEditor(:view, :configuration, :viewModel) = editor;
+  final EditorLayoutInfo(
+    :width,
+    :height,
+    :contentWidth,
+    :verticalScrollbarWidth,
+    :horizontalScrollbarHeight,
+  ) = view.layoutInfo;
+  final ViewLayout(:currentScrollTop, :getWhitespaceAtVerticalOffset) =
+      viewModel.viewLayout;
+  return configuration.options.get(.overviewRulerLanes) > 0 &&
+      contentWidth >= 0 &&
+      width - verticalScrollbarWidth <= x &&
+      x < width &&
+      y < height - horizontalScrollbarHeight &&
+      !_isAtHiddenLine(editor, y) &&
+      getWhitespaceAtVerticalOffset(currentScrollTop + y) == null &&
+      !view.isOnOverlayWidget(Offset(x, y));
+}
+
 Object? _targetAt(TestEditor editor, double x, double y) {
-  if (!_isCompared(editor, x, y)) {
+  if (!_isCompared(editor, x, y) && !_isOnRuler(editor, x, y)) {
     return null;
   }
   final target = editor.view.getTargetAt(Offset(x, y));
@@ -1200,7 +1292,8 @@ Object? _targetAt(TestEditor editor, double x, double y) {
       ViewZoneTarget(:final isInMargin) => isInMargin ? 'zoneMargin' : 'zone',
       ContentWidgetTarget() => 'contentWidget',
       OverlayWidgetTarget() => 'overlayWidget',
-      ScrollbarTarget() || OutsideTarget() => '$target',
+      ScrollbarTarget() => 'scrollbar',
+      OutsideTarget() => '$target',
     },
     target.mouseColumn,
     if (position == null) null else [position.lineNumber, position.column],
@@ -1260,7 +1353,9 @@ _Json _lineOf(
   var place = (left: expectedLeft.toDouble(), top: top.toDouble());
   // Lanes and wide numbers can leave no room for the text, of which nothing is
   // painted then.
-  final isCovered = contentLeft >= editor.configuration.environment.width;
+  final isCovered =
+      contentWidth <= 0 ||
+      contentLeft >= editor.configuration.environment.width;
   if (text != '' && !(isCovered && rows.isEmpty)) {
     if (rows.isEmpty) {
       return {'top': null, 'height': height, 'text': text};
@@ -1372,6 +1467,31 @@ ModelDeltaDecoration _decorationOf(_Json json) {
       showIfCollapsed: json['showIfCollapsed'] == true,
       shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
       zIndex: json['zIndex'] as int? ?? 0,
+      blockClassName: json['blockClassName'] as String?,
+      blockIsAfterEnd: json['blockIsAfterEnd'] == true,
+      blockDoesNotCollapse: json['blockDoesNotCollapse'] == true,
+      blockPadding: switch (json['blockPadding']) {
+        [final int top, final int right, final int bottom, final int left] => (
+          top: top.toDouble(),
+          right: right.toDouble(),
+          bottom: bottom.toDouble(),
+          left: left.toDouble(),
+        ),
+        _ => null,
+      },
+      overviewRuler: switch (json['overviewRuler']) {
+        {'color': final String color, 'position': final int position} =>
+          ModelDecorationOverviewRulerOptions(
+            color: FixedDecorationColor(.parse(color)!),
+            position: switch (position) {
+              1 => .left,
+              2 => .center,
+              4 => .right,
+              _ => .full,
+            },
+          ),
+        _ => null,
+      },
       lineHeight: (json['lineHeight'] as num?)?.toDouble(),
     ),
   );
@@ -1450,6 +1570,31 @@ Future<_Painted> _paintBackground(
   final canvas = SignCanvas(
     Canvas(recorder),
     getColor(kEditorWhitespaces)!.toUi(),
+    rulerColors: {
+      ?getColor(kEditorRuler)?.toUi(),
+      for (final EditorRuler(:color) in editor.configuration.options.get(
+        .rulers,
+      ))
+        ?color?.toUi(),
+    },
+    guideColors: {
+      for (final color in const [
+        ...[kEditorIndentGuide1, kEditorActiveIndentGuide1],
+        ...[kEditorIndentGuide2, kEditorActiveIndentGuide2],
+        kEditorBracketPairGuideBackground1,
+        kEditorBracketPairGuideActiveBackground1,
+      ])
+        ?getColor(color)?.toUi(),
+      for (final color in const [
+        kEditorBracketHighlightingForeground1,
+        kEditorBracketHighlightingForeground2,
+        kEditorBracketHighlightingForeground3,
+      ])
+        if (getColor(color) case final color?) ...[
+          color.toUi(),
+          color.fade(0.3).toUi(),
+        ],
+    },
   );
   final EditorEnvironment(:width, :height) = editor.configuration.environment;
   final size = Size(width, height);
@@ -1481,6 +1626,9 @@ Future<_Painted> _paintBackground(
     colorAt: colorAt,
     decorationAt: decorationAt,
     signs: _whitespaceOf(editor, canvas),
+    rulers: _rulersOf(editor, canvas),
+    wraps: _wrapsOf(editor, canvas),
+    guides: _guidesOf(editor, canvas),
   );
 }
 
@@ -1506,6 +1654,196 @@ double _middleOfLine(TestEditor editor, double baseline) {
   throw StateError('No line has its letters at $baseline');
 }
 
+/// See `rulerOf` of `parity/view/page.ts`.
+List<Object?>? _rulerOf(TestEditor editor) {
+  final options = editor.configuration.options;
+  if (options.get(.overviewRulerLanes) == 0) {
+    return null;
+  }
+  final canvas = _BoxCanvas();
+  editor.view.overviewRulerLayer.paint(canvas, editor.size);
+  final EditorLayoutInfo(:width, :contentWidth, :overviewRuler) = options.get(
+    .layoutInfo,
+  );
+  final FontInfo(:pixelRatio) = options.get(.fontInfo);
+  final pixelWidth = (overviewRuler.width * pixelRatio).toInt();
+  final pixelHeight = (overviewRuler.height * pixelRatio).toInt();
+  // The two lines of the border lie half beside the canvas in VS Code.
+  final borderColor = options.get(.overviewRulerBorder)
+      ? editor.theme.getColor(kEditorOverviewRulerBorder)
+      : null;
+  final half = borderColor?.fade(0.5).toUi();
+  final border = [
+    if (half != null) ...[
+      (Rect.fromLTWH(0, 0, 1, pixelHeight.toDouble()), half),
+      (Rect.fromLTWH(1, 0, pixelWidth - 1, 1), half),
+    ],
+  ];
+  final count = canvas.boxes.length - border.length;
+  final hasBorder = listEquals(canvas.boxes.sublist(count), border);
+  return [
+    // With less than no room for the text the browser has it at a wrong place.
+    if (contentWidth >= 0)
+      width - overviewRuler.right - overviewRuler.width
+    else
+      null,
+    overviewRuler.top,
+    pixelWidth,
+    pixelHeight,
+    [
+      for (final (box, color) in canvas.boxes.take(
+        hasBorder ? count : canvas.boxes.length,
+      ))
+        [_format(color), box.left, box.top, box.width, box.height],
+      if (borderColor != null && hasBorder)
+        [_format(borderColor.toUi()), 'border'],
+    ],
+  ];
+}
+
+/// Keeps the boxes in the pixels of the canvas, wherever that is.
+class _BoxCanvas() extends TextCanvas {
+  final List<(Rect, Color)> boxes = [];
+
+  @override
+  void translate(double dx, double dy) {}
+
+  @override
+  void scale(double sx, [double? sy]) {}
+
+  @override
+  void drawRect(Rect rect, Paint paint) => boxes.add((rect, paint.color));
+}
+
+/// See `rulersOf` of `parity/view/page.ts`.
+List<Object?> _rulersOf(TestEditor editor, SignCanvas canvas) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  return [
+    for (final (Rect(:left, :top, :bottom), color) in canvas.rulers)
+      if (left >= contentLeft && left < contentLeft + contentWidth)
+        [left, top, bottom, _format(color)],
+  ];
+}
+
+/// See `wrapsOf` of `parity/view/page.ts`.
+List<Object?> _wrapsOf(TestEditor editor, SignCanvas canvas) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  final texts = textsOf(editor.view.wordWrapIndicator.texts);
+  double round(double value) => (value * 10).roundToDouble() / 10;
+  final signs = [
+    for (final (paragraph, offset) in canvas.paragraphs)
+      if (texts.containsKey(paragraph))
+        (
+          left: round(offset.dx + paragraph.getBoxesForRange(0, 1).first.left),
+          middle: round(
+            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+          ),
+        ),
+  ];
+  return [
+    for (final (:left, :middle) in signs)
+      if (left >= contentLeft &&
+          left < contentLeft + contentWidth &&
+          middle > 0 &&
+          middle < height)
+        [left, middle],
+  ];
+}
+
+/// The boxes around whole lines, as `_decorationsOf` has those behind the text.
+/// With less than no room the browser gives them a wrong width.
+Future<List<Object?>?> _blocksOf(
+  TestEditor editor,
+  Iterable<DecorationStyle> looks,
+) async {
+  final EditorLayoutInfo(:contentWidth, :verticalScrollbarWidth, :height) =
+      editor.configuration.options.get(.layoutInfo);
+  if (contentWidth < verticalScrollbarWidth) {
+    return null;
+  }
+  // Without the scrollbars, which are in the same layer.
+  final picture = await editor.drawPart(editor.view.blockDecorations);
+  final colors = {
+    for (final color in _colorsOf(looks)) color.toARGB32(): _format(color),
+  };
+  return _rowsOf(
+    (x, y) => switch (picture.colorAt(x, y)) {
+      Color(a: 0) => null,
+      final color => colors[color.toARGB32()] ?? 'mixed ${_format(color)}',
+    },
+    from: 0,
+    to: picture.width,
+    height: height,
+  );
+}
+
+/// The guides in view, each with its box and color. See `guidesOf` of
+/// `parity/view/page.ts`.
+List<Object?> _guidesOf(TestEditor editor, SignCanvas canvas) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  final view = Rect.fromLTWH(
+    contentLeft.toDouble(),
+    0,
+    contentWidth.toDouble(),
+    height.toDouble(),
+  );
+  // One box can go through several lines, and VS Code has one for each.
+  final data = editor.layout.getLinesViewportData();
+  final tops = [
+    for (final offset in data.relativeVerticalOffset)
+      offset.toDouble() + data.bigNumbersDelta - editor.layout.currentScrollTop,
+  ];
+  final boxes = [
+    for (final (box, color) in canvas.guides)
+      for (final top in [
+        box.top,
+        for (final top in tops)
+          if (box.top < top && top < box.bottom) top,
+      ])
+        if ([
+              for (final other in tops)
+                if (top < other && other < box.bottom) other,
+              box.bottom,
+            ].first
+            case final bottom)
+          (Rect.fromLTRB(box.left, top, box.right, bottom), color),
+  ];
+  final guides = [
+    for (final (box, color) in boxes)
+      if (box.intersect(view)
+          case Rect(:final left, :final top, :final right, :final bottom)
+          when left < right && top < bottom)
+        (places: [left, top, right, bottom], color: _format(color)),
+  ];
+  int compare(List<double> a, List<double> b) {
+    for (final (i, value) in a.indexed) {
+      if (value != b[i]) {
+        return value.compareTo(b[i]);
+      }
+    }
+    return 0;
+  }
+
+  guides.sort(
+    (a, b) => switch (compare(a.places, b.places)) {
+      0 => a.color.compareTo(b.color),
+      final order => order,
+    },
+  );
+  return [
+    for (final (:places, :color) in guides) [...places, color],
+  ];
+}
+
 /// The signs for spaces and tabs whose middle is in view. `whitespaceOf` of
 /// `parity/view/page.ts` does the same.
 List<Object?> _whitespaceOf(TestEditor editor, SignCanvas canvas) {
@@ -1528,15 +1866,16 @@ List<Object?> _whitespaceOf(TestEditor editor, SignCanvas canvas) {
     for (final it in canvas.arrows) ('>', it, color),
     if (canvas.paragraphs.isNotEmpty)
       for (final (paragraph, offset) in canvas.paragraphs)
-        (
-          // Which arrow it is depends on the fonts of the machine.
-          texts[paragraph]!.replaceAll('\u{FFEB}', '\u{2192}'),
-          Offset(
-            offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
-            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+        if (texts[paragraph] case final text?)
+          (
+            // Which arrow it is depends on the fonts of the machine.
+            text.replaceAll('\u{FFEB}', '\u{2192}'),
+            Offset(
+              offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
+              _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+            ),
+            color,
           ),
-          color,
-        ),
   ];
   final inView = [
     for (final (sign, Offset(:dx, :dy), color) in found)
@@ -1733,6 +2072,9 @@ typedef _Painted = ({
   _ColorAt colorAt,
   String? Function(int x, int y) decorationAt,
   List<Object?> signs,
+  List<Object?> rulers,
+  List<Object?> wraps,
+  List<Object?> guides,
 });
 
 /// See `backgroundsOf` of `parity/view/page.ts`.

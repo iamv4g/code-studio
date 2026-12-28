@@ -6,7 +6,8 @@ void main() {
     IndentGuide guide({int? visibleColumn, int? column}) => IndentGuide(
       visibleColumn: visibleColumn,
       column: column,
-      className: '',
+      level: 0,
+      isActive: false,
       horizontalLine: null,
       forWrappedLinesAfterColumn: null,
       forWrappedLinesBeforeOrAtColumn: null,

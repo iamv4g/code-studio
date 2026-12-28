@@ -573,14 +573,16 @@ class IntervalTree {
 
   /// Moves the intervals as the replacement of [length] characters at [offset]
   /// by [textLength] others does.
-  void acceptReplace(
+  ///
+  /// Returns whether the nodes are in another order than before.
+  bool acceptReplace(
     int offset,
     int length,
     int textLength, {
     required bool forceMoveMarkers,
   }) {
     if (root == kSentinel) {
-      return;
+      return false;
     }
     // Our strategy is to remove all directly impacted nodes, and then add them
     // back to the tree.
@@ -598,6 +600,8 @@ class IntervalTree {
     _normalizeDeltaIfNecessary();
 
     // (4) edit the nodes of interest and insert them back in the tree
+    var hasOtherOrder = false;
+    var lastStart = 0, lastEnd = 0;
     for (final node in nodesOfInterest) {
       node
         ..start = node.cachedAbsoluteStart
@@ -609,9 +613,18 @@ class IntervalTree {
           forceMoveMarkers: forceMoveMarkers,
         )
         ..maxEnd = node.end;
+      // Each one is put behind those with an equal range, so that only one that comes
+      // before the one in front of it changes the order. Of the other nodes none can
+      // have the range of one of these.
+      hasOtherOrder =
+          hasOtherOrder ||
+          intervalCompare(lastStart, lastEnd, node.start, node.end) > 0;
+      lastStart = node.start;
+      lastEnd = node.end;
       _insert(node);
     }
     _normalizeDeltaIfNecessary();
+    return hasOtherOrder;
   }
 
   List<IntervalNode> getAllInOrder() => search(

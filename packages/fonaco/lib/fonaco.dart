@@ -7,6 +7,8 @@ export 'src/editor/browser/controller/edit_context/system_clipboard.dart';
 export 'src/editor/browser/view_parts/content_widgets/content_widget_layer.dart'
     show ContentWidgetBuilder;
 export 'src/editor/browser/view_parts/decorations/decoration_style.dart';
+export 'src/editor/browser/view_parts/glyph_margin/glyph_margin_widget_layer.dart'
+    show GlyphMarginWidgetBuilder;
 export 'src/editor/browser/view_parts/overlay_widgets/overlay_widget_layer.dart'
     show OverlayWidgetBuilder;
 export 'src/editor/browser/view_parts/view_lines/line_text.dart' show PartStyle;

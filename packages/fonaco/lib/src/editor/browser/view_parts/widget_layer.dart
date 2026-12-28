@@ -1,5 +1,10 @@
-import 'package:donaco/donaco.dart' show onUnexpectedError;
+import 'dart:math' as math;
+import 'dart:ui' show FlutterView;
+
+import 'package:donaco/donaco.dart' show EditorLayoutInfo, onUnexpectedError;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../view.dart';
@@ -112,6 +117,10 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
   /// Those in view. A frame looks at no others, as many can be kept.
   List<LayerChild<T>> _shown = const [];
 
+  /// The one that is kept out of view because it has the focus. Something can hide it
+  /// for good there.
+  T? _keptForFocus;
+
   /// Those that this frame puts out of view and keeps.
   final List<LayerChild<T>> _hidden = [];
 
@@ -145,7 +154,8 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
     final link = _link;
     final candidates = link.haveSomeGone
         ? _children.keys.toList()
-        : {for (final child in _shown) child.owner};
+        : {for (final child in _shown) child.owner, ?_keptForFocus};
+    _keptForFocus = null;
     link.haveSomeGone = false;
     for (final owner in candidates) {
       if (!inView.contains(owner)) {
@@ -186,7 +196,13 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
     if (isGone) {
       _passFocusOn();
     }
-    if (isThere && (widget.keepsWidget(owner) || hasFocus && !isGone)) {
+    if (isThere &&
+        (renderObject.keepsAll ||
+            widget.keepsWidget(owner) ||
+            hasFocus && !isGone)) {
+      if (hasFocus && !isGone) {
+        _keptForFocus = owner;
+      }
       for (final child in children) {
         if (child._isShown) {
           child._isShown = false;
@@ -353,6 +369,9 @@ abstract class RenderWidgetLayer<T extends Object>(
   var EditorView _view,
   final LayerElement<T> _element,
 ) extends RenderBox {
+  /// What shows them.
+  WidgetLayer<T> get widget => _element.widget;
+
   /// Clip the widgets of each part.
   final Map<int, LayerHandle<ClipRectLayer>> _clips = {};
   bool _hasShown = false;
@@ -373,6 +392,9 @@ abstract class RenderWidgetLayer<T extends Object>(
 
   /// Those in view, from the back to the front.
   Iterable<T> findInView();
+
+  /// Whether the widgets of all owners keep their state while none is in view.
+  bool get keepsAll => false;
 
   /// Lays [children] out, which are in view, and gives each its place.
   void placeAll(List<LayerChild<T>> children);
@@ -515,7 +537,7 @@ abstract class RenderWidgetLayer<T extends Object>(
 
   /// Those in view that can have the mouse at [position], from the front.
   Iterable<LayerChild<T>> _childrenAt(Offset position) =>
-      isBelowScrollbar && _view.scrollbar.contains(position)
+      isBelowScrollbar && _view.isOnScrollbar(position)
       ? const []
       : _shown.reversed.where(
           (child) => getAreaOf(child.part).contains(position),
@@ -592,6 +614,212 @@ abstract class RenderWidgetLayer<T extends Object>(
     }
     super.showOnScreen(rect: rect, duration: duration, curve: curve);
   }
+}
+
+/// A layer over the whole window, for what can be larger than the editor. Its places are
+/// counted from the corner of the [Overlay].
+///
+/// It is below the box that shows the view in the tree of widgets, so that Flutter lays
+/// it out after the editor in the same frame.
+mixin LayerInWindow<T extends Object> on RenderWidgetLayer<T> {
+  /// Leads from the editor to the window, since they were placed.
+  Matrix4 _fromEditor = .identity();
+
+  int? _frameCallback;
+
+  /// The window of the system that has the layer.
+  late FlutterView window;
+
+  /// How much of the layer is covered at its edges, such as by the keyboard of a phone.
+  EdgeInsets get covered => _covered;
+  EdgeInsets _covered = .zero;
+
+  /// The place of [rect], which is counted from the corner of the editor.
+  Rect toWindow(Rect rect) => MatrixUtils.transformRect(_fromEditor, rect);
+
+  /// How much larger the editor is shown than it is.
+  double get scale => toWindow(Offset.zero & const .square(1)).width;
+
+  /// Where the editor is.
+  Rect get editorPlace {
+    final EditorLayoutInfo(:width, :height) = view.layoutInfo;
+    return toWindow(Offset.zero & Size(width.toDouble(), height.toDouble()));
+  }
+
+  /// Whether the editor is seen. In a tab that is hidden it can still have its place,
+  /// and Flutter paints what it has in the window.
+  bool _isEditorSeen = false;
+
+  void _findEditor() {
+    final wasSeen = _isEditorSeen;
+    _isEditorSeen = false;
+    final box = view.box;
+    if (!view.isShown || box == null || !box.hasSize) {
+      return;
+    }
+    for (
+      RenderObject child = box;
+      child.parent != null;
+      child = child.parent!
+    ) {
+      if (!child.parent!.paintsChild(child)) {
+        return;
+      }
+    }
+    final fromEditor = box.getTransformTo(this);
+    final determinant = fromEditor.determinant();
+    if (determinant == 0 || !determinant.isFinite) {
+      return;
+    }
+    _fromEditor = fromEditor;
+    _covered = _findCovered();
+    _isEditorSeen = true;
+    if (!wasSeen) {
+      // The text can have been scrolled or folded meanwhile.
+      linkOf(view).haveSomeGone = true;
+    }
+  }
+
+  /// The [Overlay] can be a part of the window, and a [MediaQuery] around the editor can
+  /// leave out what something else has made room for already.
+  EdgeInsets _findCovered() {
+    final FlutterView(
+      :devicePixelRatio,
+      :physicalSize,
+      viewPadding: padding,
+      viewInsets: insets,
+    ) = window;
+    final place = MatrixUtils.transformRect(
+      getTransformTo(null),
+      Offset.zero & size,
+    );
+    final Size(:width, :height) = physicalSize / devicePixelRatio;
+    double cover(double padding, double inset, double beside) =>
+        math.max(0, math.max(padding, inset) / devicePixelRatio - beside);
+    return .fromLTRB(
+      cover(padding.left, insets.left, place.left),
+      cover(padding.top, insets.top, place.top),
+      cover(padding.right, insets.right, width - place.right),
+      cover(padding.bottom, insets.bottom, height - place.bottom),
+    );
+  }
+
+  /// Like [findInView], while the editor is seen.
+  Iterable<T> findInWindow();
+
+  @override
+  Iterable<T> findInView() => _isEditorSeen ? findInWindow() : const [];
+
+  // They are only hidden while a tab or another page is in front.
+  @override
+  bool get keepsAll => !_isEditorSeen;
+
+  @override
+  Rect getAreaOf(int part) => Offset.zero & size;
+
+  @override
+  bool get isBelowScrollbar => false;
+
+  @override
+  T? findAt(Offset place) => _shown.isEmpty
+      ? null
+      : super.findAt(MatrixUtils.transformPoint(_fromEditor, place));
+
+  @override
+  void performLayout() {
+    // What is around the editor may be asked for its size only there.
+    invokeLayoutCallback<BoxConstraints>((_) => _findEditor());
+    super.performLayout();
+    // Nothing tells that something around the editor has moved or hidden it. So it looks
+    // in each frame, but asks for none.
+    _frameCallback ??= SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _frameCallback = null;
+      markNeedsLayout();
+    }, scheduleNewFrame: false);
+  }
+
+  @override
+  void dispose() {
+    if (_frameCallback case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
+    super.dispose();
+  }
+}
+
+/// Shows [layers] over the whole window, from the back to the front.
+class const WindowLayers({
+  /// Whether something is in them. Otherwise nothing is in the [Overlay].
+  required final ValueListenable<bool> isNeeded,
+  required final List<Widget> layers,
+  super.key,
+}) extends StatefulWidget {
+  /// Whether there is something to show them in.
+  static bool canShowIn(BuildContext context) =>
+      Overlay.maybeOf(context) != null;
+
+  @override
+  State<WindowLayers> createState() => _WindowLayersState();
+}
+
+class _WindowLayersState() extends State<WindowLayers> {
+  /// Null while nothing is shown. An [OverlayPortal] takes over what its controller was
+  /// told before, so that each one needs another.
+  OverlayPortalController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _showOrHide();
+    widget.isNeeded.addListener(_update);
+  }
+
+  @override
+  void didUpdateWidget(WindowLayers oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isNeeded != oldWidget.isNeeded) {
+      oldWidget.isNeeded.removeListener(_update);
+      widget.isNeeded.addListener(_update);
+      _showOrHide();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.isNeeded.removeListener(_update);
+    super.dispose();
+  }
+
+  void _update() {
+    final SchedulerBinding(:schedulerPhase) = .instance;
+    if (widget.isNeeded.value && schedulerPhase != .persistentCallbacks) {
+      _follow();
+    } else {
+      // The last widget passes the focus on while its layer is laid out once more.
+      SchedulerBinding.instance.addPostFrameCallback((_) => _follow());
+    }
+  }
+
+  void _follow() {
+    if (mounted && widget.isNeeded.value != (_controller != null)) {
+      setState(_showOrHide);
+    }
+  }
+
+  void _showOrHide() => _controller = widget.isNeeded.value
+      ? _controller ?? (OverlayPortalController()..show())
+      : null;
+
+  @override
+  Widget build(BuildContext context) => switch (_controller) {
+    null => const SizedBox.shrink(),
+    final controller => OverlayPortal(
+      key: ObjectKey(controller),
+      controller: controller,
+      overlayChildBuilder: (_) =>
+          Stack(fit: .expand, alignment: .topLeft, children: widget.layers),
+    ),
+  };
 }
 
 /// Lets the Tab key pass over the widgets that are out of view.

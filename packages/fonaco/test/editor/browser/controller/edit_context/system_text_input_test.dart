@@ -157,6 +157,21 @@ void main() {
     });
   }
 
+  testWidgets('an input that goes leaves nothing in the text', (tester) async {
+    final editor = TestEditor('one');
+    addTearDown(editor.dispose);
+    int count() => editor.model.getAllDecorations().length;
+    final before = count();
+    final system = TestSystem(tester);
+    await showInput(tester, editor);
+    await system.type('x');
+    await tester.idle();
+    expect(count(), greaterThan(before));
+    await tester.pumpWidget(const SizedBox());
+    await tester.idle();
+    expect(count(), before);
+  });
+
   testWidgets('a text can be gone when a picture is done', (tester) async {
     final editor = TestEditor('one', isShown: false);
     addTearDown(editor.dispose);
@@ -475,6 +490,34 @@ void main() {
     await system.send([system.change('a'), system.change('b')]);
     expect(system.isConnected, isFalse);
     expect(editor.model.getValue(), 'aone');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the system hears nothing of a text that takes the focus away', (
+    tester,
+  ) async {
+    final editor = TestEditor('one');
+    addTearDown(editor.dispose);
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    final system = TestSystem(tester);
+    await showInput(tester, editor);
+    var isFirst = true;
+    final listener = editor.model.onDidChangeContent.listen((_) {
+      if (isFirst) {
+        isFirst = false;
+        FocusManager.instance
+          ..primaryFocus?.unfocus()
+          ..applyFocusChangesIfNeeded();
+        // So the text is not the one that the system has.
+        editor.model.applyEdits([
+          SingleEditOperation.insert(const Position(1, 1), '-'),
+        ]);
+      }
+    });
+    addTearDown(listener.dispose);
+    await system.type('a');
+    expect(tester.takeException(), isNull);
+    expect(editor.model.getValue(), '-aone');
     await tester.pump(const Duration(seconds: 1));
   });
 

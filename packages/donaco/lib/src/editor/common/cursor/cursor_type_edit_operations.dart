@@ -21,6 +21,7 @@ import '../languages/language_configuration.dart';
 import '../languages/language_configuration_registry.dart';
 import '../languages/supports.dart';
 import '../model.dart';
+import 'command_executor.dart' show SkipCommand;
 
 /// The text that opens a pair, and what is inserted to close it.
 typedef _ClosingPair = ({String open, String close});
@@ -1041,9 +1042,72 @@ EditOperationResult typeText(
   );
 }
 
+/// The text around a cursor that an input method replaces. At another cursor it
+/// is only replaced where the same is, as the system knows nothing of that one.
+class const ReplacedText({
+  /// What ends at the cursor.
+  final String before = '',
+
+  /// What begins there.
+  final String after = '',
+
+  /// What is selected, or empty if that can be any text.
+  final String selected = '',
+
+  /// What is typed where other text is.
+  final String otherwise = '',
+}) {
+  ICommand _getCommand(
+    ITextModel model,
+    Selection selection,
+    String text,
+    int positionDelta,
+  ) {
+    if (before.isEmpty && after.isEmpty) {
+      return selected.isEmpty ||
+              model.getValueInRange(selection, .lf) == selected
+          ? _replace(selection, text, positionDelta)
+          : SkipCommand(selection);
+    }
+    if (!selection.isEmpty) {
+      return SkipCommand(selection); // As without it, see typeComposition.
+    }
+    // What stays the same can be anything at another cursor. Half a character is
+    // never found.
+    final same = strings.commonPrefixLength(before, text);
+    for (final length in {0, same}) {
+      if (_find(model, selection.position, before.substring(length))
+          case final range?) {
+        return _replace(range, text.substring(length), positionDelta);
+      }
+    }
+    return otherwise.isEmpty
+        ? SkipCommand(selection)
+        : _replace(selection, otherwise, 0);
+  }
+
+  /// Where [before] and [after] are around [position], or null.
+  Range? _find(ITextModel model, Position position, String before) {
+    final Position(:lineNumber, :column) = position;
+    final startColumn = column - before.length;
+    final endColumn = column + after.length;
+    // Beyond the ends of the line there is no more text.
+    final range = Range(lineNumber, startColumn, lineNumber, endColumn);
+    return model.getValueInRange(range) == '$before$after' ? range : null;
+  }
+
+  static ICommand _replace(Range range, String text, int positionDelta) =>
+      ReplaceCommandWithOffsetCursorState(
+        range,
+        text,
+        lineNumberDeltaOffset: 0,
+        columnDeltaOffset: positionDelta,
+      );
+}
+
 /// Replaces the text around each cursor with what an input method shows at this
 /// moment. If that replaces no character beside the cursors, as at the begin, it
-/// takes the place of what is selected.
+/// takes the place of what is selected. With [replaced] it replaces only that.
 EditOperationResult typeComposition(
   EditOperationType prevEditOperationType,
   ITextModel model,
@@ -1052,7 +1116,22 @@ EditOperationResult typeComposition(
   required int replacePrevCharCount,
   required int replaceNextCharCount,
   required int positionDelta,
+  ReplacedText? replaced,
 }) {
+  if (replaced != null) {
+    return EditOperationResult(
+      .typingOther,
+      [
+        for (final selection in selections)
+          replaced._getCommand(model, selection, text, positionDelta),
+      ],
+      shouldPushStackElementBefore: _startsNewStep(
+        prevEditOperationType,
+        .typingOther,
+      ),
+      shouldPushStackElementAfter: false,
+    );
+  }
   ICommand replace(Range range) => ReplaceCommandWithOffsetCursorState(
     range,
     text,

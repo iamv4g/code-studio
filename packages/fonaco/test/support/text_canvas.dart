@@ -48,8 +48,36 @@ class TextCanvas([final Canvas? _canvas]) implements Canvas {
       throw UnimplementedError('${invocation.memberName}');
 }
 
-/// Keeps the signs for spaces and tabs, which have [color], and paints the rest.
-class SignCanvas(Canvas super._canvas, final Color color) extends TextCanvas {
+/// Keeps the signs for spaces and tabs, which have [color], and the guides, which
+/// have one of [guideColors], with the lines that have one of [rulerColors], and
+/// paints the rest.
+class SignCanvas(
+  Canvas super._canvas,
+  final Color color, {
+  Iterable<Color> guideColors = const [],
+  Iterable<Color> rulerColors = const [],
+}) extends TextCanvas {
+  final Set<int> _guideColors = {for (final it in guideColors) it.toARGB32()};
+
+  final Set<int> _rulerColors = {for (final it in rulerColors) it.toARGB32()};
+
+  /// The lines of the option `rulers`.
+  final List<(Rect, Color)> rulers = [];
+
+  /// The lines of the guides.
+  final List<(Rect, Color)> guides = [];
+
+  @override
+  void drawRect(Rect rect, Paint paint) {
+    if (_guideColors.contains(paint.color.toARGB32())) {
+      guides.add((rect, paint.color));
+    } else if (_rulerColors.contains(paint.color.toARGB32())) {
+      rulers.add((rect, paint.color));
+    } else {
+      super.drawRect(rect, paint);
+    }
+  }
+
   /// The middle of each.
   final List<Offset> dots = [];
 

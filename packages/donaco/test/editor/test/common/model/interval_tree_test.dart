@@ -160,6 +160,47 @@ void main() {
     operations.forEach(state.acceptOperation);
   }
 
+  test(
+    'acceptReplace tells whether the order is another one, not in upstream',
+    () {
+      expect(
+        IntervalTree().acceptReplace(0, 1, 0, forceMoveMarkers: false),
+        isFalse,
+      );
+      final random = Random(3);
+      final counts = {true: 0, false: 0};
+      for (var run = 0; run < 400; run++) {
+        final tree = IntervalTree();
+        for (var i = random.nextInt(12); i >= 0; i--) {
+          final start = random.nextInt(30);
+          tree.insert(
+            IntervalNode('$i', start, start + random.nextInt(8))
+              ..options = ModelDecorationOptions(
+                description: 'test',
+                stickiness: TrackedRangeStickiness.values[random.nextInt(4)],
+                collapseOnReplaceEdit: random.nextBool(),
+              ),
+          );
+        }
+        for (var step = 0; step < 5; step++) {
+          List<String> order() => [
+            for (final it in tree.getAllInOrder()) it.id,
+          ];
+          final before = order();
+          final hasOtherOrder = tree.acceptReplace(
+            random.nextInt(30),
+            random.nextInt(6),
+            random.nextInt(4),
+            forceMoveMarkers: random.nextBool(),
+          );
+          expect(hasOtherOrder, order().join(',') != before.join(','));
+          counts.update(hasOtherOrder, (it) => it + 1);
+        }
+      }
+      expect(counts.values, everyElement(greaterThan(50)), reason: '$counts');
+    },
+  );
+
   test('takeApart and build give the same tree as single changes, '
       'not in upstream', () {
     final random = Random(1);

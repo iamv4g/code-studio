@@ -98,6 +98,7 @@ class TestEditor(
         zones: editor.zones,
         contentWidgets: editor.contentWidgets,
         overlayWidgets: editor.overlayWidgets,
+        glyphMarginWidgets: editor.glyphMarginWidgets,
         editor: hasEditor ? editor : null,
         styleOfDecoration: styleOfDecoration,
         boxStyleOfDecoration: boxStyleOfDecoration,

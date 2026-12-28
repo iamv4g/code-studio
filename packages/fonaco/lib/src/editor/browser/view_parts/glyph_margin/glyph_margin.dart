@@ -16,9 +16,16 @@ import '../decorations/decoration_style.dart';
 class GlyphMarginOverlay(
   super.context, {
   @override required final DecorationStyle? Function(String className)? styleOf,
-}) extends MarginOverlay with DecorationOverlay {
+
+  /// Those in the lanes, which are shown by a layer of their own.
+  required final GlyphMarginWidgets widgets,
+}) extends MarginOverlay with DecorationPainter, DecorationOverlay {
   /// What each line has in its lanes, with those that paint something.
   Map<int, Map<int, DecorationStyle>> _styles = const {};
+
+  /// Those that are seen, since it was prepared.
+  List<GlyphWidgetInView> get widgetsInView => _widgetsInView;
+  List<GlyphWidgetInView> _widgetsInView = const [];
 
   /// Whether it had something the last time that it was painted.
   bool _hadStyles = false;
@@ -39,14 +46,20 @@ class GlyphMarginOverlay(
   @override
   bool prepareLines(RenderingContext context) {
     final before = _styles;
+    final ViewContext(:configuration, :viewModel) = this.context;
+    final (
+      :signs,
+      widgets: widgetsInView,
+    ) = configuration.options.get(.glyphMargin)
+        ? context.viewport.findGlyphs(viewModel, widgets)
+        : const (signs: <int, List<Glyph>>{}, widgets: <GlyphWidgetInView>[]);
+    _widgetsInView = widgetsInView;
     _styles = {
-      if (this.context.configuration.options.get(.glyphMargin))
-        for (final MapEntry(key: line, value: glyphs)
-            in context.viewport.findGlyphs(this.context.viewModel).entries)
-          line: {
-            for (final Glyph(:laneIndex, :className) in glyphs)
-              laneIndex: ?findStyle(className),
-          },
+      for (final MapEntry(key: line, value: glyphs) in signs.entries)
+        line: {
+          for (final Glyph(:laneIndex, :className) in glyphs)
+            laneIndex: ?findStyle(className),
+        },
     }..removeWhere((_, styles) => styles.isEmpty);
     return before.length != _styles.length ||
         !_styles.entries.every((it) => mapEquals(it.value, before[it.key]));
@@ -69,13 +82,18 @@ class GlyphMarginOverlay(
       return;
     }
     for (final MapEntry(key: laneIndex, value: style) in styles.entries) {
-      final (left, width) = _placeOf(laneIndex);
       paintStyle(
         canvas,
         style,
-        Rect.fromLTWH(left, box.top, width, box.height),
+        placeOf(laneIndex, top: box.top, height: box.height),
       );
     }
+  }
+
+  /// Where a sign or a widget of a line is.
+  Rect placeOf(int laneIndex, {required double top, required double height}) {
+    final (left, width) = _placeOf(laneIndex);
+    return Rect.fromLTWH(left, top, width, height);
   }
 
   /// Where a lane begins and how wide it is, whatever the look of a sign says.

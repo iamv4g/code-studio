@@ -17,8 +17,8 @@ import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import '../../platform/colors.dart';
 import '../../platform/frames.dart';
 import 'view/rendering_context.dart';
-import 'view/view_overlay.dart';
 import 'view/view_part.dart';
+import 'view_parts/block_decorations/block_decorations.dart';
 import 'view_parts/current_line_highlight/current_line_highlight.dart';
 import 'view_parts/decorations/decoration_overlay.dart';
 import 'view_parts/decorations/decoration_style.dart';
@@ -26,9 +26,12 @@ import 'view_parts/decorations/decorations.dart';
 import 'view_parts/editor_scrollbar/editor_scrollbar.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/glyph_margin/glyph_margin.dart';
+import 'view_parts/indent_guides/indent_guides.dart';
 import 'view_parts/line_numbers/line_numbers.dart';
 import 'view_parts/margin/margin.dart';
 import 'view_parts/margin_decorations/margin_decorations.dart';
+import 'view_parts/overview_ruler/decorations_overview_ruler.dart';
+import 'view_parts/rulers/rulers.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
 import 'view_parts/selections/selections.dart';
 import 'view_parts/view_cursors/view_cursors.dart';
@@ -36,6 +39,7 @@ import 'view_parts/view_lines/line_text.dart';
 import 'view_parts/view_lines/view_lines.dart';
 import 'view_parts/whitespace/whitespace.dart';
 import 'view_parts/widget_layer.dart';
+import 'view_parts/word_wrap_indicator/word_wrap_indicator.dart';
 
 /// How often the parts are prepared for one picture. The lines can scroll while
 /// they are prepared, which concerns the other parts; that ends by itself.
@@ -119,6 +123,9 @@ class EditorView(
   required final ContentWidgets contentWidgets,
   required final OverlayWidgets overlayWidgets,
 
+  /// What stands in the margin beside the text.
+  required final GlyphMarginWidgets glyphMarginWidgets,
+
   /// Carries out what the mouse does. Without it nothing can be selected.
   ICommandEditor? editor,
 
@@ -155,12 +162,20 @@ class EditorView(
   /// Selects with the mouse.
   late final MouseHandler? mouse;
 
-  // The parts of each layer from the back to the front. The indent guides come
-  // between the selections and the decorations, the signs for white space and for
-  // wrapped lines in front of these.
-  late final List<ViewOverlay> _backgroundParts;
+  // The parts of each layer from the back to the front.
+  late final List<ViewPart> _backgroundParts;
+  @visibleForTesting
+  late final IndentGuidesOverlay indentGuides = IndentGuidesOverlay(_context);
   @visibleForTesting
   late final WhitespaceOverlay whitespace = WhitespaceOverlay(_context);
+  @visibleForTesting
+  late final WordWrapIndicatorOverlay wordWrapIndicator =
+      WordWrapIndicatorOverlay(_context);
+  @visibleForTesting
+  late final BlockDecorations blockDecorations = BlockDecorations(
+    _context,
+    styleOf: _boxStyleOfDecoration,
+  );
   late final LineNumbersOverlay _lineNumbers;
   late final LineDecorationsOverlay _lineDecorations;
   @visibleForTesting
@@ -170,7 +185,10 @@ class EditorView(
   @visibleForTesting
   GlyphMarginOverlay get glyphMargin => _glyphMargin;
   late final List<ViewPart> _scrollParts;
-  late final GlyphLanes _glyphLanes = GlyphLanes(_viewModel);
+  late final GlyphLanes _glyphLanes = GlyphLanes(
+    _viewModel,
+    glyphMarginWidgets,
+  );
   late final ViewCursors _cursors;
 
   @visibleForTesting
@@ -180,6 +198,7 @@ class EditorView(
     ..._marginParts,
     _cursors,
     _glyphMargin,
+    overviewRuler,
     ..._scrollParts,
   ];
 
@@ -206,11 +225,28 @@ class EditorView(
         _clipToContent(canvas, () => _paintParts([_cursors], canvas, size)),
   );
 
-  /// What lies above all, also above the zones: the signs in the margin, and what
-  /// is painted more often than it changes the text.
+  @visibleForTesting
+  late final DecorationsOverviewRuler overviewRuler = DecorationsOverviewRuler(
+    _context,
+  );
+
+  /// The marks under the scrollbar. They are apart from it, so that scrolling does not
+  /// paint them again.
+  late final EditorLayer overviewRulerLayer = EditorLayer(
+    (canvas, size) => _paintParts([overviewRuler], canvas, size),
+  );
+
+  /// What lies above all, also above the zones: the signs in the margin, the boxes
+  /// around whole lines, and what is painted more often than it changes the text.
   late final EditorLayer scrollLayer = EditorLayer((canvas, size) {
     _clipToMargin(canvas, () => _paintParts([_glyphMargin], canvas, size));
-    _paintParts(_scrollParts, canvas, size);
+    // A block can begin above the view and end below it.
+    final EditorLayoutInfo(:width, :height) = layoutInfo;
+    _clip(
+      canvas,
+      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+      () => _paintParts(_scrollParts, canvas, size),
+    );
   });
 
   /// What shows the widgets in the zones.
@@ -219,26 +255,54 @@ class EditorView(
   /// What shows the widgets.
   final WidgetLayerLink<ContentWidget> contentWidgetLayer = WidgetLayerLink();
   final WidgetLayerLink<OverlayWidget> overlayWidgetLayer = WidgetLayerLink();
+
+  /// What shows those that can be larger than the editor, if there is a window for it.
+  final WidgetLayerLink<ContentWidget> contentWidgetsInWindow =
+      WidgetLayerLink();
+  final WidgetLayerLink<OverlayWidget> overlayWidgetsInWindow =
+      WidgetLayerLink();
+  final WidgetLayerLink<GlyphMarginWidget> glyphMarginWidgetLayer =
+      WidgetLayerLink();
   late final _widgetListeners = DisposableStore();
   bool _haveWidgetsChanged = false;
 
-  void _onWidgetsChanged(WidgetLayerLink<Object> layer) {
-    layer.haveSomeGone = true;
+  /// Whether one of them can be larger than the editor.
+  ValueListenable<bool> get hasOverflowingWidgets => _hasOverflowingWidgets;
+  late final _hasOverflowingWidgets = ValueNotifier(_findOverflowing());
+  (int, int)? _widgetCounts;
+
+  bool _findOverflowing() =>
+      contentWidgets.all.any((it) => it.overflowsEditor) ||
+      overlayWidgets.all.any((it) => it.overflowsEditor);
+
+  void _onWidgetsChanged(List<WidgetLayerLink<Object>> layers) {
+    for (final layer in layers) {
+      layer.haveSomeGone = true;
+    }
     _haveWidgetsChanged = true;
+    final counts = (contentWidgets.all.length, overlayWidgets.all.length);
+    if (counts != _widgetCounts) {
+      _widgetCounts = counts;
+      _hasOverflowingWidgets.value = _findOverflowing();
+    }
     _askForPicture();
   }
 
-  /// After [render], when it is known what is in view.
+  /// After [render], when it is known what is in view. The layers in the window look for
+  /// it in each frame.
   void askForPlaces() {
     _haveWidgetsChanged = false;
     zoneLayer.askForPlaces(isEmpty: zones.isEmpty);
     contentWidgetLayer.askForPlaces(isEmpty: contentWidgets.isEmpty);
     overlayWidgetLayer.askForPlaces(isEmpty: overlayWidgets.isEmpty);
+    glyphMarginWidgetLayer.askForPlaces(isEmpty: glyphMarginWidgets.isEmpty);
   }
 
-  /// Where the content widgets are whose place is in view, counted from the corner of
-  /// [contentArea].
-  List<ContentWidgetInView> get contentWidgetsInView {
+  /// Where the content widgets are for which [test] holds and whose place is in view,
+  /// counted from the corner of [contentArea].
+  List<ContentWidgetInView> findContentWidgets(
+    bool Function(ContentWidget widget) test,
+  ) {
     if (isLeft || contentWidgets.isEmpty) {
       return const [];
     }
@@ -247,6 +311,7 @@ class EditorView(
     return contentWidgets.findInView(
       startLineNumber: startLineNumber,
       endLineNumber: endLineNumber,
+      where: test,
       getLeftOf: (position) =>
           _lines.visibleRangeForPosition(position)?.left.toDouble(),
     );
@@ -270,6 +335,42 @@ class EditorView(
     };
   }
 
+  /// The widgets that are seen in the lanes of the glyph margin.
+  List<GlyphWidgetInView> get glyphMarginWidgetsInView =>
+      isLeft ? const [] : _glyphMargin.widgetsInView;
+
+  /// Whether something else than a scroll hides [widget]: there is no glyph margin, its
+  /// lines are folded away, or something else has its lane in the line where it would be
+  /// now.
+  bool isHiddenInGlyphMargin(GlyphMarginWidget widget) {
+    if (!_context.configuration.options.get(.glyphMargin) ||
+        glyphMarginWidgets.findLineOf(widget) == null) {
+      return true;
+    }
+    final lines = _context.viewLayout.getLinesViewportData();
+    final line = glyphMarginWidgets.findLineOf(
+      widget,
+      startLineNumber: lines.startLineNumber,
+    );
+    return line != null &&
+        line <= lines.endLineNumber &&
+        !glyphMarginWidgetsInView.any((it) => it.widget == widget);
+  }
+
+  /// Where a widget is in a lane of a line of the view. It is as high as a line without
+  /// a height of its own, as in upstream.
+  Rect getPlaceInGlyphMargin(int lineNumber, int laneIndex) {
+    final ViewContext(:viewLayout, :configuration) = _context;
+    return _glyphMargin.placeOf(
+      laneIndex,
+      top:
+          (viewLayout.getVerticalOffsetForLineNumber(lineNumber) -
+                  viewLayout.currentScrollTop)
+              .toDouble(),
+      height: configuration.options.get(.lineHeight).toDouble(),
+    );
+  }
+
   /// The room for the content widgets.
   WidgetRoom get widgetRoom {
     final Rect(:width, :height) = contentArea;
@@ -281,8 +382,26 @@ class EditorView(
       .get(.fontInfo)
       .typicalFullwidthCharacterWidth;
 
-  /// The content widgets are on [sides] now. Who listens hears of it after the frame.
-  void setSidesOfWidgets(Map<ContentWidget, ContentWidgetSide> sides) {
+  /// The sides of those that each layer shows.
+  final Map<Object, Map<ContentWidget, ContentWidgetSide>> _sides = {};
+
+  /// The content widgets in [layer] are on [sides] now. Who listens hears of it after
+  /// the frame.
+  void setSidesOfWidgets(
+    WidgetLayerLink<ContentWidget> layer,
+    Map<ContentWidget, ContentWidgetSide> sides,
+  ) {
+    _sides[layer] = sides;
+    _tellSides();
+  }
+
+  void _tellSides() {
+    final sides = {
+      for (final ofLayer in _sides.values)
+        for (final MapEntry(key: widget, value: side) in ofLayer.entries)
+          // The other layer has perhaps not heard yet that it has gone.
+          if (contentWidgets.contains(widget)) widget: side,
+    };
     if (contentWidgets.setSides(sides)) {
       SchedulerBinding.instance.addPostFrameCallback(
         (_) => contentWidgets.tellSides(),
@@ -303,6 +422,8 @@ class EditorView(
 
   /// The widget that is in front at [place], if there is one.
   EditorWidget? widgetAt(Offset place) =>
+      overlayWidgetsInWindow.findAt?.call(place) ??
+      contentWidgetsInWindow.findAt?.call(place) ??
       overlayWidgetLayer.findAt?.call(place) ??
       contentWidgetLayer.findAt?.call(place);
 
@@ -445,6 +566,7 @@ class EditorView(
     marginLayer,
     textLayer,
     cursorLayer,
+    overviewRulerLayer,
     scrollLayer,
   ];
 
@@ -494,7 +616,8 @@ class EditorView(
   /// For another one that shows the editor. What is left is to dispose of it.
   void leave() {
     _isLeft = true;
-    setSidesOfWidgets(const {});
+    _sides.clear();
+    _tellSides();
     onNeedsRender = null;
     box = null;
     isShown = false;
@@ -505,7 +628,12 @@ class EditorView(
   bool get isShown => _isShown;
   bool _isShown = false;
   set isShown(bool value) {
-    _isShown = value;
+    if (value != _isShown) {
+      _isShown = value;
+      // The window does not hide what belongs to a tab that is hidden.
+      contentWidgetsInWindow.onNeedsPlaces?.call();
+      overlayWidgetsInWindow.onNeedsPlaces?.call();
+    }
     scrollbar.isShown = value;
     _cursors.isShown = value;
     wheel.isShown = value;
@@ -523,8 +651,11 @@ class EditorView(
     _backgroundParts = [
       CurrentLineHighlight(_context),
       SelectionsOverlay(_context),
+      indentGuides,
       DecorationsOverlay(_context, styleOf: _boxStyleOfDecoration),
       whitespace,
+      wordWrapIndicator,
+      Rulers(_context),
     ];
     _lineNumbers = LineNumbersOverlay(
       _context,
@@ -553,8 +684,12 @@ class EditorView(
       now: _now,
       onNeedsPaint: scrollLayer.needsPaint,
     );
-    _glyphMargin = GlyphMarginOverlay(_context, styleOf: _boxStyleOfDecoration);
-    _scrollParts = [ScrollDecoration(_context), scrollbar];
+    _glyphMargin = GlyphMarginOverlay(
+      _context,
+      styleOf: _boxStyleOfDecoration,
+      widgets: glyphMarginWidgets,
+    );
+    _scrollParts = [ScrollDecoration(_context), blockDecorations, scrollbar];
     wheel = WheelScroller(
       _context,
       scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
@@ -580,13 +715,22 @@ class EditorView(
     _widgetListeners
       ..add(
         contentWidgets.onDidChange.listen(
-          (_) => _onWidgetsChanged(contentWidgetLayer),
+          (_) =>
+              _onWidgetsChanged([contentWidgetLayer, contentWidgetsInWindow]),
         ),
       )
       ..add(
         overlayWidgets.onDidChange.listen(
-          (_) => _onWidgetsChanged(overlayWidgetLayer),
+          (_) =>
+              _onWidgetsChanged([overlayWidgetLayer, overlayWidgetsInWindow]),
         ),
+      )
+      ..add(
+        glyphMarginWidgets.onDidChange.listen((_) {
+          // They can need other lanes, and hide a sign.
+          _glyphMargin.forceShouldRender();
+          _onWidgetsChanged([glyphMarginWidgetLayer]);
+        }),
       );
     PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
   }
@@ -595,6 +739,7 @@ class EditorView(
   void dispose() {
     onNeedsRender = null;
     _widgetListeners.dispose();
+    _hasOverflowingWidgets.dispose();
     PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
     wheel.dispose();
     zoom.dispose();
@@ -640,7 +785,7 @@ class EditorView(
     for (final part in [..._backgroundParts, _cursors]) {
       part.forceShouldRender();
     }
-    for (final part in _parts.whereType<DecorationOverlay>()) {
+    for (final part in _parts.whereType<DecorationPainter>()) {
       part.forgetIcons();
     }
     backgroundLayer.needsPaint();
@@ -743,6 +888,7 @@ class EditorView(
         ..._marginParts,
         _cursors,
         _glyphMargin,
+        blockDecorations,
       ]) {
         part.forceShouldRender();
       }
@@ -760,6 +906,9 @@ class EditorView(
     _prepareParts([_cursors], context);
     if (_failedParts.contains(_cursors)) {
       cursorLayer.needsPaint();
+    }
+    if (_prepareParts([overviewRuler], context)) {
+      overviewRulerLayer.needsPaint();
     }
     if (_prepareParts([_glyphMargin, ..._scrollParts], context) ||
         hasMoved && _glyphMargin.hasSigns) {
@@ -901,7 +1050,7 @@ class EditorView(
       place.dx,
       place.dy,
       widget: widgetAt(place),
-      isOnScrollbar: scrollbar.contains(place),
+      isOnScrollbar: isOnScrollbar(place),
       isOnLineDecoration: _lineDecorations.contains(
         place,
         isCovered: _glyphMargin.covers,
@@ -909,8 +1058,12 @@ class EditorView(
     );
   }
 
+  /// Also on the ruler, which belongs to the scrollbar while that is not seen too.
+  bool isOnScrollbar(Offset place) =>
+      scrollbar.contains(place) || overviewRuler.contains(place);
+
   PointerPlace getPointerPlaceAt(Offset place) {
-    if (mouse == null || scrollbar.contains(place) || widgetAt(place) != null) {
+    if (mouse == null || isOnScrollbar(place) || widgetAt(place) != null) {
       return .elsewhere;
     }
     if (place.dx >= layoutInfo.contentLeft) {

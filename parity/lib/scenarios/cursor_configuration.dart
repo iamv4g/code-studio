@@ -32,6 +32,19 @@ class CursorConfigurationScenario extends Scenario {
     ...[
       {'enabled': false, 'size': 'fit', 'maxColumn': 60},
       {'top': 7, 'horizontal': 'hidden', 'scale': 2},
+      [
+        80,
+        {'column': 7.9, 'color': '#123456'},
+        {'column': 80, 'color': '#abcdef80'},
+        {'color': 'x'},
+        'x',
+        null,
+        -3,
+        10001,
+      ],
+      {'bracketPairs': 'active', 'bracketPairsHorizontal': true},
+      {'bracketPairs': true, 'highlightActiveIndentation': 'always'},
+      {'indentation': false, 'highlightActiveBracketPair': 'false'},
       {'ignoreHorizontalScrollbarInContentHeight': true},
       {'maxLineCount': 7, 'defaultModel': 'indentationModel'},
       {'maxLineCount': 21, 'scrollWithEditor': false},
@@ -256,6 +269,21 @@ Object? describeEditorOption(
     minimap.maxColumn,
     minimap.scale,
   ],
+  final EditorGuidesOptions guides => [
+    for (final pairs in [guides.bracketPairs, guides.bracketPairsHorizontal])
+      switch (pairs) {
+        .none => false,
+        .active => 'active',
+        .all => true,
+      },
+    guides.highlightActiveBracketPair,
+    guides.indentation,
+    switch (guides.highlightActiveIndentation) {
+      .off => false,
+      .on => true,
+      .always => 'always',
+    },
+  ],
   final EditorHoverOptions hover => [
     hover.enabled.name,
     hover.delay,
@@ -306,6 +334,10 @@ Object? describeEditorOption(
   ],
   CursorSurroundingLinesStyle.exceptMouse => 'default',
   final EditorLineNumbers numbers => '$numbers'.split('.').last,
+  final List<EditorRuler> rulers => [
+    for (final EditorRuler(:column, :color) in rulers)
+      [column, color?.formatHexA()],
+  ],
   final value => value is Enum ? value.name : value,
 };
 
