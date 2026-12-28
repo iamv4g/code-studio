@@ -2413,6 +2413,41 @@ void main() {
       expect(editor.value, 'xgy\nxy');
     });
 
+    testInput('finds its line in the same text behind an edit', 'xy', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 2);
+      context
+        ..update()
+        ..apply(system.type('e'));
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), 'xey\n'),
+      ]);
+      editor.position = const Position(1, 3);
+      typeLate(editor, context, system, const Position(1, 5));
+      expect(editor.value, 'xegy\nxey');
+    });
+
+    testInput(
+      'is not made in the same text elsewhere behind another late change',
+      'xy\nq\nxafy',
+      (editor, context, system, _) {
+        editor.position = const Position(2, 2);
+        context.update();
+        final change = system.type('a');
+        editor.position = const Position(1, 2);
+        context
+          ..update()
+          ..apply(change);
+        expect(editor.value, 'xay\nq\nxafy');
+        typeLate(editor, context, system, const Position(3, 5));
+        expect(editor.value, 'xafy\nq\nxafy');
+      },
+    );
+
     testInput(
       'finds its line in the same text when another cursor takes out lines',
       'a\nb\nc\nxy\n\nxey',
