@@ -14,7 +14,7 @@
 ///
 /// Without a file it tries every file of `donaco` and `fonaco`. With `--part` it
 /// tries only one of N pieces of the list of faults, which take about the same
-/// time, for CI, which tries the parts side by side. Run
+/// time by `tools/fault_times.tsv`, for CI, which tries the parts side by side. Run
 /// `dart run parity/bin/parity.dart --upstream-only` first, which stores the
 /// upstream results, or compare with `--keep`.
 ///
@@ -56,6 +56,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:code_studio_tools/caught.dart';
+import 'package:code_studio_tools/fault_times.dart';
+import 'package:code_studio_tools/imports.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/mutants.dart';
 import 'package:code_studio_tools/process_tree.dart';
@@ -64,14 +66,6 @@ import 'package:code_studio_tools/repository.dart';
 import 'package:code_studio_tools/test_report.dart';
 
 enum _Outcome { tests, parity, timeout, invalid, survived }
-
-/// How many other faults take as long as one with a row in
-/// `equivalent_mutants.tsv`.
-///
-/// It survives, so that it runs every test file and all stored inputs. In the
-/// nightly run of 2026-12-24 that took about 146 seconds, and other faults took
-/// 3 to 6 on average.
-const _explainedCost = 30;
 
 /// The limit for each step with the unchanged files.
 ///
@@ -200,11 +194,25 @@ Future<void> main(List<String> allArguments) async {
 
   // A part gets neighbors, not each Nth fault: each file starts with a run of its
   // tests without a fault, and each part repeats it.
+  final times = FaultTimes.parse(
+    File('tools/fault_times.tsv').readAsStringSync(),
+  );
   final chosen = part.of(
     faults,
-    cost: ((Unit, Mutant) fault) =>
-        explained.contains((fault.$1.dart, fault.$2.id)) ? _explainedCost : 1,
+    cost: ((Unit, Mutant) fault) => times.secondsFor(
+      fault.$1.dart,
+      hasRow: explained.contains((fault.$1.dart, fault.$2.id)),
+    ),
   );
+  // A run that is stopped says so what it has not tried.
+  final counts = <String, int>{};
+  for (final (unit, _) in chosen) {
+    counts.update(unit.dart, (count) => count + 1, ifAbsent: () => 1);
+  }
+  stdout.writeln(
+    'Part $part has ${chosen.length} faults in ${counts.length} files:',
+  );
+  counts.forEach((file, count) => stdout.writeln('  $count in $file'));
 
   final lock = await _waitForTurn();
   final temp = Directory.systemTemp.createTempSync('mutate');
@@ -459,6 +467,7 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
 }) async {
   final source = File(unit.dart).readAsStringSync();
   if (mutants.isEmpty) return (open: 0, tried: const <Mutant>[]);
+  stdout.writeln('${unit.dart}: begins.');
   // At the same time, as in [_timeAllInputs].
   final unchanged = await Future.wait([
     for (final worker in workers)
@@ -479,6 +488,12 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
 
   final outcomes = <Mutant, _Outcome>{};
   final queue = mutants.reversed.toList();
+  final progress = Timer.periodic(const Duration(minutes: 5), (_) {
+    stdout.writeln(
+      '  ${outcomes.length} of ${mutants.length} tried, the last at line '
+      '${outcomes.keys.lastOrNull?.line}',
+    );
+  });
   await Future.wait([
     for (final worker in workers)
       () async {
@@ -521,7 +536,7 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
         }
         worker.restore(unit, source);
       }(),
-  ]);
+  ]).whenComplete(progress.cancel);
 
   int count(_Outcome outcome) =>
       outcomes.values.where((value) => value == outcome).length;
@@ -538,6 +553,19 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
   );
   if (_needsFlutter(unit)) {
     stdout.writeln('  Tried by its tests alone, not compared with upstream.');
+  }
+  if (open.isNotEmpty) {
+    final beside = testsBeside(unit.dart, {
+      for (final file in dartFiles('packages'))
+        if (file.path.endsWith('_test.dart'))
+          file.path: file.readAsStringSync(),
+    }, known: unit.testPaths);
+    if (beside.isNotEmpty) {
+      stdout.writeln(
+        '  Not tried, as the row of the file does not name them, although they '
+        'import it:\n    ${beside.join('\n    ')}',
+      );
+    }
   }
   return (open: open.length, tried: outcomes.keys);
 }
