@@ -158,42 +158,51 @@ void main() {
     bool isSecondKeyLate = false,
     void Function(TestEditor editor, TestSystem system, _Replay replay)? onTurn,
     void Function(TestEditor editor)? atEnd,
-  }) => testWidgets('$name: ${recording.name} (${recording.from.join('; ')})', (
-    tester,
-  ) async {
-    final previous = operatingSystem;
-    operatingSystem = .linux;
-    addTearDown(() => operatingSystem = previous);
-    final LinuxRecording(:text, :selectionStart, :selectionEnd) = recording;
-    final editor = TestEditor(text);
-    addTearDown(editor.dispose);
-    addTearDown(() => tester.pumpWidget(const SizedBox()));
-    final system = TestSystem(tester);
-    editor.viewModel.setSelections('test', [
-      Selection(1, selectionStart + 1, 1, selectionEnd + 1),
-    ]);
-    await showInput(
-      tester,
-      editor,
-      keyBindings: hasCommands ? kTestKeyBindings : const [],
-    );
-    // Most cases were recorded with the other direction. For them it makes no
-    // difference, which was recorded too; for those `around` the cursor it does.
-    expect(
-      system.value.selection,
-      TextSelection(baseOffset: selectionEnd, extentOffset: selectionStart),
-    );
-    system.calls.clear();
-    final replay = _Replay(
-      tester,
-      system,
-      recording,
-      isSecondKeyLate: isSecondKeyLate,
-    );
-    await replay.run(() => onTurn?.call(editor, system, replay));
-    atEnd?.call(editor);
-    await tester.pump(const Duration(seconds: 1));
-  });
+  }) {
+    // The second is what a screen reader makes of it, for an application that wants
+    // more lines than one on Linux too.
+    for (final options in [
+      null,
+      EditorOptions(accessibilitySupport: .enabled, accessibilityPageSize: 100),
+    ]) {
+      final from = recording.from.join('; ');
+      final end = options == null ? '' : ', with a page';
+      testWidgets('$name: ${recording.name} ($from)$end', (tester) async {
+        final previous = operatingSystem;
+        operatingSystem = .linux;
+        addTearDown(() => operatingSystem = previous);
+        final LinuxRecording(:text, :selectionStart, :selectionEnd) = recording;
+        final editor = TestEditor(text, options: options);
+        addTearDown(editor.dispose);
+        addTearDown(() => tester.pumpWidget(const SizedBox()));
+        final system = TestSystem(tester);
+        editor.viewModel.setSelections('test', [
+          Selection(1, selectionStart + 1, 1, selectionEnd + 1),
+        ]);
+        await showInput(
+          tester,
+          editor,
+          keyBindings: hasCommands ? kTestKeyBindings : const [],
+        );
+        // Most cases were recorded with the other direction. For them it makes no
+        // difference, which was recorded too; for those `around` the cursor it does.
+        expect(
+          system.value.selection,
+          TextSelection(baseOffset: selectionEnd, extentOffset: selectionStart),
+        );
+        system.calls.clear();
+        final replay = _Replay(
+          tester,
+          system,
+          recording,
+          isSecondKeyLate: isSecondKeyLate,
+        );
+        await replay.run(() => onTurn?.call(editor, system, replay));
+        atEnd?.call(editor);
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
+  }
 
   for (final recording in kLinuxRecordings) {
     // Without a command for any key the editor is like the application of the
