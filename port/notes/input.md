@@ -111,6 +111,24 @@ What stays wrong:
 - **A cursor in a folded line is told where it is.** Upstream tells the end of the line that is shown.
 - **What only deletes the selection does nothing,** with a page too. That is also so for a selection of more than 2048 characters without a page: before, a deletion of its last character typed the rest of what was shown over the whole selection. A letter that comes late behind a move to the end of such a selection did the same, and nothing happens now; with a page it is typed.
 
+### The field that a screen reader finds (`screen_reader_content.dart`, `screen_reader_field.dart`)
+
+Upstream has an element with the role of a text field, moves it to the cursor and writes the page into it. Here `ScreenReaderField` is a text field of Flutter's semantics, as large as the editor, behind the text. It paints nothing and takes no mouse. `ScreenReaderContent` in `donaco` says what is in it.
+
+- **Nothing is made until Flutter asks.** A change only says that there is something new, and only while somebody listens and the editor has the focus. Flutter then asks once in a frame. While nobody listens a letter makes no page, no widget and no message to the system, also on Linux, where the semantics are always on. A test counts all three. There the time of a frame with a letter is the same with and without the field.
+- **It is there while nobody listens too,** with its name and no text. A screen reader that starts finds it, and in a browser with semantics Flutter types only into such a field.
+- **Without the focus the text stays as it was,** as in upstream. Before the first focus there is none. Another editor of the same text so tells nothing twice. There is one more reason: the engine for macOS gives the keyboard to a field whose value changes while nothing has the focus, which is read in its source.
+- **A screen reader that comes to it gives it the focus,** as with the `TextField` of Flutter. A press does the same and leaves the cursor where it is.
+- **A selection by the screen reader counts at once,** if the page is still the same, and the view scrolls to it. Upstream leaves out what comes within 100 ms after its own change, and one of two that come within 5 ms, as a browser tells its own changes too. Flutter tells only what the screen reader has asked for. Of the engines for the desktop only the one for Linux passes it on. In a browser it comes as a move over the text input.
+- **On Linux a place behind an emoji is wrong by one,** as in each text field of Flutter: the engine takes our numbers for characters, and they count halves.
+- **It comes before the widgets in the editor,** wherever they are. Flutter sorts by place, and would read a widget at the top left first. So the editor is a group with two parts then, the field and the group of its widgets. Without builders for widgets there is only the field.
+- **What Flutter has no word for** is left out: the description "editor" of the role, and whether there are suggestions. Upstream also moves its element to the cursor, for the list of an input method and for magnifiers. The list has its own way here (`SystemTextInput`). What a magnifier follows was not tried.
+- **The field takes no text from the semantics,** and has no steps by letter or word there. Only the engine for Linux can send them, and Orca is not known to do it. Keys and the input method come as always.
+- **When the support is off,** the name says only that the editor is not accessible. Upstream adds the key that turns it on. That command belongs to the workbench.
+- **Sentences** such as "Removed secondary cursors" go through `EditorServices.announce`. `announceToScreenReader` of `fonaco` is the function for it. The application hands it in, as it does with the clipboard.
+
+Nobody has heard any of this yet.
+
 ### Whether somebody listens (`system_screen_reader.dart`)
 
 The option `accessibilitySupport` is `auto` by default, and then the platform has to say it. `on` and `off` count more than that, as in upstream, and what the application says counts more than the system.

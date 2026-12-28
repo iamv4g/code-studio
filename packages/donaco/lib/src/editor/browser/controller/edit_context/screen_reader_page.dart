@@ -2,6 +2,10 @@ import '../../../common/core/position.dart';
 import '../../../common/core/selection.dart';
 import '../../../common/view_model/view_model_impl.dart';
 
+/// More on one side of the cursor, or at one end of a long selection, is not told: the
+/// system gets all of it for each letter.
+const _kMostAtOnce = 25000;
+
 /// The part of the text that a screen reader gets, and what is selected in it.
 ///
 /// It is the page in which the selection is. Pages are counted from the start of
@@ -21,10 +25,24 @@ class const ScreenReaderPage._(
   /// Where it goes on behind the sign for what is left out of a long selection.
   final ({int offset, Position start})? _rest,
 }) {
+  /// As much of [viewModel] as a screen reader gets at once: the page of
+  /// [linesPerPage] lines where the cursor is, or only the lines of the selection.
+  factory ofCursor(ViewModel viewModel, {required int? linesPerPage}) => .of(
+    viewModel,
+    viewModel.primaryCursorState.viewState.selection,
+    modelSelection: viewModel.selection,
+    linesPerPage: linesPerPage,
+    maximumLength: _kMostAtOnce,
+    lengthStep: _kMostAtOnce ~/ 2,
+  );
+
   /// The page of [linesPerPage] lines of the view around [selection], which is in
   /// the view too. A selection over several pages has the first and the last one.
   /// Lines that are folded are in the text, and do not count. Behind the last line
   /// that is shown there are none.
+  ///
+  /// Without [linesPerPage] it is all lines of the selection, without the line break
+  /// behind them.
   ///
   /// Not more than [maximumLength] characters are there on each side of the
   /// selection, and at each end of a long one, but for one more where a character
@@ -39,7 +57,7 @@ class const ScreenReaderPage._(
   factory of(
     ViewModel viewModel,
     Selection selection, {
-    required int linesPerPage,
+    required int? linesPerPage,
     int? maximumLength,
     int lengthStep = 1,
     Selection? modelSelection,
@@ -65,8 +83,9 @@ class const ScreenReaderPage._(
     Position cut(Position position, int length) =>
         model.validatePosition(model.modifyPosition(position, length));
 
+    final pageSize = linesPerPage ?? 1;
     int firstLineOfPage(int lineNumber) =>
-        (lineNumber - 1) ~/ linesPerPage * linesPerPage + 1;
+        (lineNumber - 1) ~/ pageSize * pageSize + 1;
     final startPage = firstLineOfPage(selection.startLineNumber);
     final endPage = firstLineOfPage(selection.endLineNumber);
     final selectionStart =
@@ -83,11 +102,12 @@ class const ScreenReaderPage._(
       start = cut(start, lengthToLeaveOut(start, selectionStart));
     }
     final lineCount = viewModel.lineCount;
+    final lastLine = linesPerPage == null ? endPage : lineCount;
     var end = last(
       inText(
-        endPage + linesPerPage <= lineCount
+        linesPerPage != null && endPage + linesPerPage <= lineCount
             ? Position(endPage + linesPerPage, 1)
-            : Position(lineCount, viewModel.getLineMaxColumn(lineCount)),
+            : Position(lastLine, viewModel.getLineMaxColumn(lastLine)),
       ),
       selectionEnd,
     );
@@ -97,7 +117,7 @@ class const ScreenReaderPage._(
 
     // The part of the selection that is left out.
     (Position, Position)? gap;
-    if (endPage - startPage > linesPerPage) {
+    if (linesPerPage != null && endPage - startPage > linesPerPage) {
       var gapStart = last(
         inText(Position(startPage + linesPerPage, 1)),
         selectionStart,

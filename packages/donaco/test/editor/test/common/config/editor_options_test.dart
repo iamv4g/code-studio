@@ -12,7 +12,7 @@ import '../test_font_info.dart';
 
 /// For each option that can be set: its default, another value and how the
 /// settings write that one.
-const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
+const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
   .accessibilitySupport: (
     AccessibilitySupport.unknown,
     AccessibilitySupport.enabled,
@@ -22,6 +22,8 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .allowVariableLineHeights: (true, false, false),
   .allowVariableFontsInAccessibilityMode: (false, true, true),
   .allowVariableFonts: (true, false, false),
+  .ariaLabel: (null, 'Search', 'Search'),
+  .ariaRequired: (false, true, true),
   .autoClosingBrackets: (
     EditorAutoClosingStrategy.languageDefined,
     EditorAutoClosingStrategy.beforeWhitespace,
@@ -376,6 +378,8 @@ final _allSet = EditorOptions(
   allowVariableLineHeights: false,
   allowVariableFontsInAccessibilityMode: true,
   allowVariableFonts: false,
+  ariaLabel: 'Search',
+  ariaRequired: true,
   autoClosingBrackets: .beforeWhitespace,
   autoClosingComments: .never,
   autoClosingDelete: .always,

@@ -868,6 +868,29 @@ void main() {
       hasScreenReader.value = false;
     });
 
+    testWidgets('finds another text in the same field', (tester) async {
+      final editor = create('one');
+      await show(tester, [viewOfEditor(editor)]);
+      final field = find.semantics.byPredicate(
+        (node) => node.flagsCollection.isTextField,
+      );
+      String value() => field.evaluate().single.value;
+      await tester.tapAt(placeOf(tester, editor, const Position(1, 1)));
+      await tester.pump(kDoubleTapTimeout);
+      expect(value(), isEmpty);
+      hasScreenReader.value = true;
+      await tester.pump();
+      expect(value(), 'one');
+      final id = field.evaluate().single.id;
+      editor.setText(createText('next'));
+      await tester.pump();
+      expect(value(), 'next');
+      expect(field.evaluate().single.id, id);
+      hasScreenReader.value = false;
+      await tester.pump();
+      expect(value(), isEmpty);
+    });
+
     testWidgets('is looked for when the text gets the focus', (tester) async {
       final reader = _CountingScreenReader();
       addTearDown(reader.dispose);
