@@ -89,11 +89,6 @@ void writeLineAsHtml(
   var width = 0;
   var isAfterSpace = true;
 
-  void writeSpace() {
-    isAfterSpace = !(useNbsp && isAfterSpace);
-    out.write(isAfterSpace ? ' ' : '&#160;');
-  }
-
   for (var i = 0; i < tokens.count; i++) {
     final tokenEnd = tokens.getEndOffset(i);
     final isShown = tokenEnd > startOffset;
@@ -121,7 +116,8 @@ void writeLineAsHtml(
         if (offset >= startOffset) {
           writePlain();
           for (var i = 0; i < spaces; i++) {
-            writeSpace();
+            isAfterSpace = !(useNbsp && isAfterSpace);
+            out.write(isAfterSpace ? ' ' : '&#160;');
           }
         }
         continue;
@@ -131,11 +127,17 @@ void writeLineAsHtml(
         continue;
       }
       if (char == CharCode.space) {
-        writePlain();
-        writeSpace();
+        isAfterSpace = !(useNbsp && isAfterSpace);
+        if (!isAfterSpace) {
+          writePlain();
+          out.write('&#160;');
+        }
         continue;
       }
       isAfterSpace = false;
+      if (char > CharCode.greaterThan && char < CharCode.nextLine) {
+        continue;
+      }
       final replacement = switch (char) {
         CharCode.lessThan => '&lt;',
         CharCode.greaterThan => '&gt;',

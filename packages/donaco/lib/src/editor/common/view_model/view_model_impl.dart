@@ -1248,9 +1248,7 @@ class ViewModel({
     required bool emptySelectionClipboard,
   }) {
     final languageId = model.languageId;
-    if (_isPlaceholder ||
-        languageId == kPlaintextLanguageId ||
-        modelRanges.length != 1) {
+    if (languageId == kPlaintextLanguageId || modelRanges.length != 1) {
       return null;
     }
     var range = modelRanges.single;

@@ -1,7 +1,7 @@
 # common/tokens
 
 - **`TokenMetadata` is an extension type over `int`**, which costs nothing. It takes the place of upstream's class of static functions and of its two aliases of `number`. `LanguageId`, `ColorId` and `FontStyle` are extension types too, because new values are given out at runtime or combined. `StandardTokenType` is an enum: its two bits have no other value.
-- **`getInlineStyle` throws for a color that is not in the color map**, where upstream writes `color: undefined`.
+- **`getInlineStyle` leaves out a color that is not in the color map**, where upstream writes `color: undefined`.
 - **`LineTokens` has `equals`, not `==`.** The comparison reads the whole text, and the list that it was made of can change.
 - **Tokens may not fit the text of their line.** `LineTokens` reports it with `onUnexpectedError` and goes on, as upstream. Its texts are therefore cut as `substring` of JavaScript does it, which also swaps reversed ends. A line can also be without tokens: the token at any of its offsets has the index 0 and the metadata 0. `getMetadata` and what reads it therefore return 0 after the last token, where `getMetadata` of upstream returns `undefined`. The offsets of such a token still throw.
 - **The tokens of one line outside of a text model are always a `Uint32List?`.** Upstream also keeps an `ArrayBuffer`, to save the memory of a typed array.
