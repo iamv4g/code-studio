@@ -801,7 +801,10 @@ class EditorView(
       place.dx,
       place.dy,
       isOnScrollbar: scrollbar.contains(place),
-      isOnLineDecoration: _lineDecorations.contains(place),
+      isOnLineDecoration: _lineDecorations.contains(
+        place,
+        isCovered: _glyphMargin.covers,
+      ),
     );
   }
 

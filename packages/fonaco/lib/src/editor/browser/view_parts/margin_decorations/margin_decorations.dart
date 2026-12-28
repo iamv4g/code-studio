@@ -101,7 +101,12 @@ class LineDecorationsOverlay(super.context, {required super.styleOf})
 
   /// Whether a decoration is at [place], also one that paints nothing. The place
   /// is between the numbers and the text, and the view has to be prepared.
-  bool contains(Offset place) {
+  ///
+  /// [isCovered] says whether something in front of it is there in a line.
+  bool contains(
+    Offset place, {
+    required bool Function(int lineNumber, double x) isCovered,
+  }) {
     if (_styles.isEmpty) {
       return false;
     }
@@ -122,9 +127,10 @@ class LineDecorationsOverlay(super.context, {required super.styleOf})
     }
     final width = decorationsWidth.toDouble();
     return (_styles[lineNumber] ?? const <DecorationStyle?>[]).any(
-      (style) =>
-          place.dx - decorationsLeft <
-          (style?.fullWidthOn(width, pixelRatio: pixelRatio) ?? width),
-    );
+          (style) =>
+              place.dx - decorationsLeft <
+              (style?.fullWidthOn(width, pixelRatio: pixelRatio) ?? width),
+        ) &&
+        !isCovered(lineNumber, place.dx);
   }
 }
