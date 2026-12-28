@@ -34,8 +34,9 @@ class TestEditor(
   bool hasEditor = true,
   CharWidthReader? readWidths,
   bool isShown = true,
+  DefaultEndOfLine? defaultEol,
 }) implements ICommandEditor {
-  final TextModel model = createTextModel(text);
+  final TextModel model = createTextModel(text, defaultEol: defaultEol);
   final FontMeasurements _fonts = readWidths == null
       ? SystemFontMeasurements()
       : FontMeasurements(readWidths);

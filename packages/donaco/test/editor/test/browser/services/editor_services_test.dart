@@ -1,4 +1,5 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
@@ -39,6 +40,52 @@ void main() {
       const LanguageExtensionPoint(id: 'dart'),
     );
     expect(text.languageId, 'dart');
+  });
+
+  for (final (system, eol) in [
+    (OperatingSystem.windows, '\r\n'),
+    (OperatingSystem.macintosh, '\n'),
+    (OperatingSystem.linux, '\n'),
+  ]) {
+    test('a text without a line ending gets that of ${system.name}', () {
+      addTearDown(() => operatingSystem = .linux);
+      operatingSystem = system;
+      final text = services.createText('ab');
+      addTearDown(text.dispose);
+      final editor = CodeEditor(services, text: text);
+      addTearDown(editor.dispose);
+      editor
+        ..setSelections([const Selection(1, 2, 1, 2)])
+        ..type('\n');
+      expect(text.getValue(), 'a${eol}b');
+
+      final own = services.createText('a\nb');
+      addTearDown(own.dispose);
+      expect(own.eol, '\n');
+      final other = services.createText('a\r\nb');
+      addTearDown(other.dispose);
+      expect(other.eol, '\r\n');
+    });
+  }
+
+  test('a caller chooses the line ending of a text without one', () {
+    addTearDown(() => operatingSystem = .linux);
+    for (operatingSystem in OperatingSystem.values) {
+      for (final (eol, expected) in [
+        (DefaultEndOfLine.lf, '\n'),
+        (DefaultEndOfLine.crlf, '\r\n'),
+      ]) {
+        final text = services.createText('a', defaultEol: eol);
+        addTearDown(text.dispose);
+        expect(text.eol, expected);
+        final options = services.createText(
+          'a',
+          options: kDefaultTextModelCreationOptions.copyWith(defaultEol: eol),
+        );
+        addTearDown(options.dispose);
+        expect(options.eol, expected);
+      }
+    }
   });
 
   test('texts share what can be undone', () {

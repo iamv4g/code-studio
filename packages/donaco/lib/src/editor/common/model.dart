@@ -424,7 +424,20 @@ class const TextModelCreationOptions({
   required final bool isForSimpleWidget,
   required final bool largeFileOptimizations,
   required final BracketPairColorizationOptions bracketPairColorizationOptions,
-});
+}) {
+  TextModelCreationOptions copyWith({DefaultEndOfLine? defaultEol}) =>
+      TextModelCreationOptions(
+        tabSize: tabSize,
+        indentSize: indentSize,
+        insertSpaces: insertSpaces,
+        detectIndentation: detectIndentation,
+        trimAutoWhitespace: trimAutoWhitespace,
+        defaultEol: defaultEol ?? this.defaultEol,
+        isForSimpleWidget: isForSimpleWidget,
+        largeFileOptimizations: largeFileOptimizations,
+        bracketPairColorizationOptions: bracketPairColorizationOptions,
+      );
+}
 
 /// An edit whose range is in the text.
 class const ValidAnnotatedEditOperation({

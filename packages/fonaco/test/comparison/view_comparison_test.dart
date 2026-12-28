@@ -34,6 +34,7 @@ void main() {
   // That of Chrome, on the same machine
   setUp(() {
     if (Platform.isMacOS) operatingSystem = .macintosh;
+    if (Platform.isWindows) operatingSystem = .windows;
   });
   tearDown(() => operatingSystem = .linux);
 
@@ -193,6 +194,7 @@ Future<_Json> _answer(
     height: (input['height']! as num).toDouble(),
     options: EditorOptions.fromJson(input['options']! as _Json),
     readWidths: _readWidths(fullWidth),
+    defaultEol: operatingSystem == .windows ? .crlf : .lf,
     boxStyleOfDecoration: (className) => looks[className],
     styleOfDecoration: (className) => className == 'n-mark'
         ? PartStyle(

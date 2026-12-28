@@ -7,8 +7,8 @@ import 'set_timeout_native.dart'
 /// Tells `donaco` what pure Dart cannot find out: on which system the user
 /// works, and how to call a function soon.
 ///
-/// Call it once, before anything of the editor is used. Without it file paths
-/// and keys follow the conventions of Linux.
+/// Call it once, before anything of the editor is used. Without it file paths,
+/// keys and the line ending of a new text follow the conventions of Linux.
 void initializePlatform() {
   donaco.operatingSystem = operatingSystemOf(defaultTargetPlatform);
   if (kPlatformSetTimeout0 case final setTimeout0?) {
