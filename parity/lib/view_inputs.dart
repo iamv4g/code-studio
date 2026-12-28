@@ -1109,6 +1109,28 @@ final List<Map<String, Object?>> knownViewInputs = [
         for (var x = 60; x < 200; x += 3) [x, y],
     ],
   },
+  // A line so long that the error, which the engine on Linux adds to each character of
+  // this size, comes to more than a pixel in twenty
+  {
+    'text': 'x' * 1568,
+    'width': 611,
+    'height': 294,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 30,
+      'scrollBeyondLastColumn': 0,
+    },
+    'steps': [
+      {'scrollLeft': 100000},
+    ],
+    'places': [
+      [1, 1569],
+    ],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each
