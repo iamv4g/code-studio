@@ -75,17 +75,18 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart run tools/check.dart flutter
 
-  # Whether the change concerns what runs on macOS. There are few of these
-  # runners and they are slow, so that other changes do not wait for one. The
-  # change is the difference to the first parent of the merge commit, as in
-  # `fault-plan`. A push to `main` always runs it, so that each `main` has a
-  # result.
+  # Whether the change concerns what runs on macOS and what runs on Windows. There
+  # are few of the macOS runners, and both are slow, so that other changes do not
+  # wait for them. The change is the difference to the first parent of the merge
+  # commit, as in `fault-plan`. A push to `main` always runs both, so that each
+  # `main` has a result.
   macos-plan:
     name: macOS plan
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       wanted: ${{ steps.plan.outputs.wanted }}
+      windows: ${{ steps.plan.outputs.windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,6 +98,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           wanted=true
+          windows=true
           if [[ "$EVENT" == pull_request ]]; then
             # Only a merge commit has a second parent.
             git rev-parse --verify 'HEAD^2'
@@ -104,8 +106,13 @@ jobs:
               packages/fonaco packages/donaco pubspec.yaml pubspec.lock \
               .github/workflows/ci.yml)
             if [[ -z "$changed" ]]; then wanted=false; fi
+            changed=$(git diff --name-only 'HEAD^1' HEAD -- \
+              packages parity tools port/chrome.json port/upstream.json \
+              pubspec.yaml pubspec.lock .github/workflows/ci.yml)
+            if [[ -z "$changed" ]]; then windows=false; fi
           fi
           echo "wanted=$wanted" | tee -a "$GITHUB_OUTPUT"
+          echo "windows=$windows" | tee -a "$GITHUB_OUTPUT"
 
   # The tests that Linux runs too. The engine finds and measures fonts in another
   # way here. No times are measured: they differ too much between two runs.
@@ -398,6 +405,61 @@ jobs:
       - run: dart run tools/fetch_upstream.dart
       - name: The view is where that of upstream is
         run: dart run parity/bin/view.dart
+
+  # What a user of Windows gets: the tests, and the view beside that of VS Code.
+  # The comparison has fewer inputs than on Linux, because it takes longer here.
+  # `gates` does not ask for this job.
+  windows:
+    name: Windows (${{ matrix.part }})
+    needs: macos-plan
+    if: needs.macos-plan.outputs.windows == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tests, view]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Otherwise Git writes the files with the line ending of Windows.
+      - run: git config --global core.autocrlf false && git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: flutter pub get --enforce-lockfile
+      - run: npm ci --prefix parity --no-audit --no-fund
+      - run: dart run tools/fetch_upstream.dart
+      - if: matrix.part == 'tests'
+        run: dart test
+        working-directory: tools
+      - if: matrix.part == 'tests'
+        run: dart test
+        working-directory: parity
+      - if: matrix.part == 'tests'
+        run: dart run tools/check.dart vm
+      - if: matrix.part == 'tests'
+        run: flutter test --no-pub
+        working-directory: packages/fonaco
+      - if: matrix.part == 'tests'
+        run: flutter test --no-pub
+        working-directory: packages/fonaco/example
+      - if: matrix.part == 'view'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: parity/build/chrome/*.zip
+          key: chrome-${{ runner.os }}-${{ hashFiles('port/chrome.json') }}
+      - name: The view is where that of upstream is
+        if: matrix.part == 'view'
+        run: dart run parity/bin/view.dart --cases=100
 
   # `main` requires this check. It must fail, not be skipped, when a part of
   # `parity`, of the faults or of the tests of `fonaco` fails, or `memory` or
