@@ -71,6 +71,35 @@ void main() {
     for (final column in columns) Selection(1, column, 1, column),
   ];
 
+  test('a cursor that is skipped stays in its place', () {
+    const selections = [
+      Selection(1, 1, 1, 4),
+      Selection(1, 5, 1, 5),
+      Selection(1, 14, 1, 9),
+    ];
+    List<Selection>? run(List<ICommand?> commands) =>
+        executeCommands(model, selections, commands);
+
+    const replace = ReplaceCommand(Range(1, 1, 1, 4), 'eleven');
+    expect(
+      run([replace, for (final it in selections.skip(1)) SkipCommand(it)]),
+      const [
+        Selection(1, 7, 1, 7),
+        Selection(1, 8, 1, 8),
+        Selection(1, 17, 1, 12),
+      ],
+    );
+    model.undo();
+    // Without a command it has the numbers from before, as upstream.
+    expect(run([replace, null, null]), [
+      const Selection(1, 7, 1, 7),
+      ...selections.skip(1),
+    ]);
+    model.undo();
+    expect(run([for (final it in selections) SkipCommand(it)]), isNull);
+    expect(model.getValue(), 'one two three');
+  });
+
   test('a command that overlaps itself leaves the others alone', () {
     // Upstream asks for a first edit too, although there is none left.
     expect(
