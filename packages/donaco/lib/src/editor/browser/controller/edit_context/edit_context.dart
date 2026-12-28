@@ -248,7 +248,6 @@ class EditContext(
       corrected = typed == null ? deletion ?? change : change;
     }
     final meant = typed?.change ?? corrected;
-    final isFullStop = _isFullStop(change);
     if (isPresent &&
         (typed == null || typed.state == piece.state) &&
         // Of a long selection the system only has the ends: what another change would
@@ -288,7 +287,7 @@ class EditContext(
         // Another composition can begin before a new piece is cut.
         isTyped: composing != null && (!meant.isMove || piece.isTyped),
       );
-      _type(piece, isFullStop ? meant._of(end, end, ' ') : meant);
+      _type(piece, meant);
       if (meant.isMove && piece._hasComposition) {
         // The input method typed it again, and that is not told.
         _viewModel.revealAllCursors(kKeyboardSource, horizontally: true);
@@ -311,8 +310,6 @@ class EditContext(
       ));
       if (typed != null) {
         _delegate.type(typed.change.text);
-      } else if (isFullStop) {
-        _delegate.type(' ');
       } else if (!isPresent &&
           corrected.start == corrected.end &&
           corrected.text.isNotEmpty) {
@@ -497,22 +494,6 @@ class EditContext(
         yield state;
       }
     }
-  }
-
-  /// Whether macOS has made a full stop of the first of two spaces, as it does
-  /// behind a word unless the user has turned that off. In code it is two spaces.
-  bool _isFullStop(TextInputChange change) {
-    final TextInputChange(:oldText, :start, :end, :text) = change;
-    return operatingSystem == .macintosh &&
-        // An input method shows it before it types it.
-        !_isComposing &&
-        text == '. ' &&
-        oldText.substring(start, end) == ' ' &&
-        change._endsAt(end + 1) &&
-        // It is behind the first space that the user has typed the second.
-        _statesOf(oldText).any(
-          (state) => state.selectionStart == end && state.selectionEnd == end,
-        );
   }
 
   /// Whether [text] has more than one character. Nobody types that at once where it
