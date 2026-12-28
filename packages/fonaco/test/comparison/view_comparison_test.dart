@@ -1093,6 +1093,13 @@ double _widthBefore(TestEditor editor, num x) {
   return math.max(0, inText.toDouble());
 }
 
+/// The column at [x] if the line went on for ever.
+int _mouseColumnAt(TestEditor editor, num x) {
+  final FontInfo(:typicalHalfwidthCharacterWidth) = editor.configuration.options
+      .get(.fontInfo);
+  return (_widthBefore(editor, x) / typicalHalfwidthCharacterWidth).round() + 1;
+}
+
 /// Whether the text has another place a hair to the left of [x] than to the right.
 /// Above and below the editor the nearest line in view counts.
 bool _isAtBorder(TestEditor editor, double x, double y, double reach) {
@@ -1122,11 +1129,13 @@ Object? _targetLike(
   if (jsonEncode(target) == wanted) {
     return target;
   }
-  // Chrome counts whole pixels at the edge of a widget.
-  bool isWidget(Object? target) =>
-      target is List<Object?> &&
-      const ['contentWidget', 'overlayWidget'].contains(target[0]);
-  if (isWidget(expected) || isWidget(target)) {
+  // Chrome counts whole pixels at the edge of a widget, below which another one can be.
+  // The column at a widget is that of the mouse itself.
+  String? widgetIn(Object? target) => switch (target) {
+    ['contentWidget' || 'overlayWidget', _, _, _, final String name, _] => name,
+    _ => null,
+  };
+  if (widgetIn(expected) != null || widgetIn(target) != null) {
     for (final beside in const [
       Offset(-0.5, 0), Offset(0.5, 0), Offset(0, -0.5), Offset(0, 0.5), //
       Offset(-0.5, -0.5),
@@ -1135,9 +1144,20 @@ Object? _targetLike(
       Offset(0.5, 0.5),
     ]) {
       final other = _targetAt(editor, x + beside.dx, y + beside.dy);
-      if (isWidget(other) != isWidget(target) && jsonEncode(other) == wanted) {
+      if (widgetIn(other) == widgetIn(target)) {
+        continue;
+      }
+      final here = switch (other) {
+        [final kind, _, ...final rest] when widgetIn(other) != null => [
+          kind,
+          _mouseColumnAt(editor, x),
+          ...rest,
+        ],
+        _ => other,
+      };
+      if (jsonEncode(here) == wanted) {
         besides.count++;
-        return other;
+        return here;
       }
     }
     return target;

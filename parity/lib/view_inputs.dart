@@ -1622,6 +1622,112 @@ final List<Map<String, Object?>> knownViewInputs = [
       'points': <Object?>[],
       'places': <Object?>[],
     },
+  // A drag below the editor passes a line whose width the port knows without a layout. It
+  // counts, although nobody has seen that line.
+  {
+    'text': [for (var line = 1; line <= 60; line++) 'x' * (line == 7 ? 60 : 5)]
+        .join('\n'),
+    'width': 244,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'mouse': [
+          for (final (kind, after, x, y) in const [
+            ('down', 1000, 100, 30),
+            ('move', 0, 78, 150),
+            ('frame', 100, 78, 150),
+            ('frame', 100, 78, 150),
+            ('frame', 17, 78, 150),
+            ('up', 20, 78, 150),
+          ])
+            {'kind': kind, 'after': after, 'x': x, 'y': y, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // Cursors behind the ruler and beside it. The mouse there is on the ruler.
+  {
+    'text': 'x' * 40,
+    'width': 213,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          for (var column = 20; column < 40; column += 2)
+            [1, column, 1, column],
+        ],
+      },
+    ],
+    'points': [
+      for (var x = 180; x < 213; x++) [x, 10],
+    ],
+    'places': <Object?>[],
+  },
+  // A widget that begins within a pixel, over another one and below that over the text,
+  // where the mouse is in the middle between two columns
+  {
+    'text': List.filled(10, 'x' * 40).join('\n'),
+    'width': 400,
+    'height': 200,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+    },
+    'steps': [
+      {
+        'widgets': {
+          'content': [
+            {
+              'at': [1, 1],
+              'preference': [2],
+              'width': 300,
+              'height': 50,
+              'focusesText': false,
+            },
+            {
+              'at': [1, 20],
+              'other': [1, 2],
+              'preference': [2],
+              'width': 101,
+              'height': 150,
+              'focusesText': false,
+            },
+          ],
+          'overlay': <Object?>[],
+          'margin': <Object?>[],
+        },
+      },
+    ],
+    'points': [
+      for (final y in const [45, 130])
+        for (var x = 120; x < 240; x++) [x, y],
+    ],
+    'places': <Object?>[],
+  },
   // A finger taps where a block will stand as soon as the text has the focus.
   {
     'text': 'abc',

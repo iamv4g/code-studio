@@ -595,16 +595,39 @@ ViewLineRenderingData.isBasicASCII = line => isBasicASCII(line, true);
 
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
 // them. Until then it scrolls by the width that the text had before. Here it
-// measures at once, so that the answer does not depend on the time. Not so the lines
-// that a drag draws only to find the text at the mouse, before it scrolls on.
+// measures at once, so that the answer does not depend on the time. Of the lines that a
+// drag draws only to find the text at the mouse, before it scrolls on, it takes those
+// whose width the port knows without a layout, see port/notes/view.md.
 let isDragScrolling = false;
-interface Widths { updateLineWidths(): void; _updateLineWidthsFast(): boolean }
+interface Widths {
+	updateLineWidths(): void;
+	_updateLineWidthsFast(): boolean;
+	_ensureMaxLineWidth(width: number): void;
+	readonly _visibleLines: { getStartLineNumber(): number; getEndLineNumber(): number; getVisibleLine(lineNumber: number): ViewLine };
+}
 (ViewLines.prototype as unknown as Widths)._updateLineWidthsFast = function () {
 	if (!isDragScrolling) {
 		this.updateLineWidths();
+		return true;
+	}
+	const lines = this._visibleLines;
+	for (let lineNumber = lines.getStartLineNumber(); lineNumber <= lines.getEndLineNumber(); lineNumber++) {
+		const line = lines.getVisibleLine(lineNumber);
+		if (line.getWidthIsFast() || isWidthKnown(line.getDomNode()?.textContent ?? '')) {
+			this._ensureMaxLineWidth(line.getWidth(null));
+		}
 	}
 	return true;
 };
+
+/**
+ * Whether the port knows the width of a line that shows this text: a short one is laid out as
+ * a whole, and in a long one it adds up ASCII and the letters that `_isLetter` in
+ * `line_text.dart` names.
+ */
+function isWidthKnown(text: string): boolean {
+	return text.length <= 200 || /^[\x20-\x7e\xa0\xc0-\xd6\xd8-\xf6\xf8-\u024f\u0388-\u03ce\u0400-\u045f\u1e00-\u1eff]*$/.test(text);
+}
 
 // A browser scrolls to the element that gets the focus. That of the input stands at
 // the cursor, and VS Code scrolls by as much.
@@ -736,7 +759,9 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 // the top of the line, also where no cursor is seen. In the port the whole cursor
 // takes the mouse, and only where it is; see port/notes/view.md. A press that gives
 // the editor the focus shows its cursors, and VS Code looks for the place once more
-// after that. They count here only if they were seen before.
+// after that. They count here only if they were seen before. Behind the ruler and the
+// scrollbars VS Code finds a cursor too, although a letter there is not found. In the
+// port the mouse is on what lies in front.
 const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 'visible';
 let seenBeforePress: Set<HTMLElement> | undefined;
 const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
@@ -746,16 +771,17 @@ const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.curs
 // itself, see port/notes/view.md.
 const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
 MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, relativePos, target) {
-	const cursors = data.lastViewCursorsRenderData.flatMap(cursor => {
-		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
-		const isThere = (seenBeforePress?.has(cursor.domNode) ?? isSeen(cursor.domNode)) && top <= pos.y && pos.y < bottom;
-		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
-	});
 	const { clientX, clientY } = pos.toClientCoordinates(window);
 	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
 	const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]');
 	const isNew = (widget: HTMLElement | null) => widget !== null && widgetsBeforeDrag?.has(widget) === false;
 	const found = target ?? document.elementsFromPoint(Math.floor(clientX), Math.floor(clientY)).find(element => !isNew(widgetOf(element)));
+	const isBehindRuler = !!found?.closest('.decorationsOverviewRuler, .scrollbar');
+	const cursors = isBehindRuler ? [] : data.lastViewCursorsRenderData.flatMap(cursor => {
+		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
+		const isThere = (seenBeforePress?.has(cursor.domNode) ?? isSeen(cursor.domNode)) && top <= pos.y && pos.y < bottom;
+		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
+	});
 	const widget = found && widgetOf(found);
 	// The button behind a line that is too long is higher than its line, and VS Code takes
 	// the mouse on it in the line above, too. In the port that belongs to the line above,
