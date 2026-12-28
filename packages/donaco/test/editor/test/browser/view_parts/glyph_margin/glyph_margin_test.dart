@@ -478,8 +478,8 @@ void main() {
         edit(const Range(4, 2, 4, 2), '\n');
         expect([widget.lineNumber, widget.endLineNumber], [4, 6]);
         edit(const Range(2, 1, 7, 1), '');
-        // None of its lines is left.
-        expect([widget.lineNumber, widget.endLineNumber], [1, 1]);
+        // None of its lines is left, and it has the one in their place.
+        expect([widget.lineNumber, widget.endLineNumber], [2, 2]);
         model.setValue('x');
         expect([widget.lineNumber, widget.endLineNumber], [1, 1]);
         expect(lanes.update(), 1);
@@ -508,6 +508,47 @@ void main() {
         widget.moveTo(3);
         edit(const Range(3, 1, 3, 1), 'x\n');
         expect(widget.endLineNumber, 3);
+      });
+    });
+
+    test('has the lines that are left of its own', () {
+      withLines(9, (viewModel, model, lanes) {
+        final widget = add('a', 4, last: 6);
+        final other = add('b', 4);
+        model.applyEdits([
+          const SingleEditOperation(range: Range(3, 1, 5, 1), text: ''),
+        ]);
+        expect([widget.lineNumber, widget.endLineNumber], [3, 4]);
+        expect(other.lineNumber, 3);
+      });
+    });
+
+    test('has all of a last line that is new or was changed meanwhile', () {
+      withLines(2, (viewModel, model, lanes) {
+        final widget = add('a', 1, last: 1);
+        void split() {
+          final end = model.getLineMaxColumn(1) - 1;
+          model.applyEdits([
+            SingleEditOperation(range: Range(1, end, 1, end), text: '\n'),
+          ]);
+        }
+
+        model.setValue('longer\nb');
+        split();
+        expect(widget.endLineNumber, 2);
+        widgets.remove(widget);
+        model.setValue('longer than before\nb');
+        widget.moveTo(1, endLineNumber: 1);
+        widgets.add(widget);
+        split();
+        expect(widget.endLineNumber, 2);
+        widget
+          ..moveTo(1, endLineNumber: 1)
+          ..moveTo(1, endLineNumber: 1);
+        model.applyEdits([
+          const SingleEditOperation(range: Range(2, 1, 2, 1), text: '\n'),
+        ]);
+        expect(widget.endLineNumber, 1);
       });
     });
 

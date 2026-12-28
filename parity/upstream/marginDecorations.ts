@@ -87,6 +87,10 @@ class Editor {
 		model.onDidChangeContent(event => {
 			for (const anchor of event.isEolChange ? [] : this.widgets.flatMap(({ start, end }) => [start, end])) {
 				followText(anchor, event);
+				if (event.isFlush && anchor.isBehindLine) {
+					// The new line can have another end.
+					anchor.column = Number.MAX_SAFE_INTEGER;
+				}
 				this.validate(anchor);
 			}
 		});
@@ -113,7 +117,7 @@ class Editor {
 				getPosition: () => ({ lane, zIndex, range: new Range(1, 1, 1, 1) }),
 			};
 			this.glyphs.addWidget(widget);
-			const start = { line, column: 1, isBehindLine: false };
+			const start = { line, column: 1, isBehindLine: false, isForLine: true };
 			// One of a single line stays with that line.
 			const end = lineCount === 1 ? { ...start } : { line: line + lineCount - 1, column: Number.MAX_SAFE_INTEGER, isBehindLine: true };
 			this.validate(start);

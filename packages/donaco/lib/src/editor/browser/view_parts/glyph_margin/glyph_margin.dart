@@ -26,7 +26,7 @@ class GlyphMarginWidget({
   int zIndex = 0,
   super.content,
 }) extends EditorWidget {
-  final TextAnchor _start = TextAnchor(lineNumber, 1);
+  final TextAnchor _start = .forLine(lineNumber);
   TextAnchor? _end = endLineNumber == null
       ? null
       : TextAnchor(endLineNumber, null);
@@ -41,12 +41,9 @@ class GlyphMarginWidget({
 
   /// Only [lineNumber] without an [endLineNumber], also after that line has been split.
   void moveTo(int lineNumber, {int? endLineNumber}) {
-    final hasOtherLines =
-        lineNumber != this.lineNumber ||
-        (endLineNumber ?? lineNumber) != this.endLineNumber;
-    _start.moveTo(lineNumber, 1);
-    _end = endLineNumber == null ? null : TextAnchor(endLineNumber, null);
-    if (hasOtherLines) {
+    if (lineNumber != this.lineNumber || endLineNumber != _end?.lineNumber) {
+      _start.moveTo(lineNumber, 1);
+      _end = endLineNumber == null ? null : TextAnchor(endLineNumber, null);
       hasMoved();
     }
   }
