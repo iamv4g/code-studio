@@ -180,7 +180,10 @@ void main() {
     GlyphAtlas.isEnabled = GlyphAtlas.snaps = PlacedLayer.isInFrame = false;
   });
 
-  for (final ratio in [1.0, 1.25, 1.5, 2.0]) {
+  final only = Platform.environment['RATIO'];
+  for (final ratio in [
+    if (only != null) double.parse(only) else ...[1.0, 1.25, 1.5, 2.0],
+  ]) {
     for (final MapEntry(:key, value: (usesAtlas, parent)) in _parents.entries) {
       testWidgets('$key at $ratio', (tester) async {
         tester.view.devicePixelRatio = ratio;
