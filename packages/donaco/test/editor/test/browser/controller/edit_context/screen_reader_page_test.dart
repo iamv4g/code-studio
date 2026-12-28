@@ -252,6 +252,24 @@ void main() {
     });
   });
 
+  test('nothing is cut of what is as long as the limit, also with CRLF', () {
+    // To cut it would count both characters of the line end.
+    testViewModel(['ab', 'cd'], EditorOptions(), (viewModel, model, _) {
+      model.pushEol(.crlf);
+      ScreenReaderPage page(Position position, int maximumLength) => .of(
+        viewModel,
+        .fromPositions(position),
+        linesPerPage: 10,
+        maximumLength: maximumLength,
+      );
+      const start = Position(1, 1), end = Position(2, 3);
+      expect(page(end, 5).text, 'ab\ncd');
+      expect(page(start, 5).text, 'ab\ncd');
+      expect(page(end, 4).text, hasLength(lessThan(5)));
+      expect(page(start, 4).text, hasLength(lessThan(5)));
+    });
+  });
+
   group('back to the text', () {
     test('in a wrapped line, and behind folded ones', () {
       testViewModel(
