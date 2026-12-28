@@ -200,9 +200,12 @@ void main() {
       await mouse.up();
       expect(shown.layout.currentScrollTop, 0);
       await mouse.moveTo(onIt);
-      // It fades as if the mouse were outside.
+      // It stays seen, as with the mouse on the text.
       await tester.pump(const Duration(seconds: 2));
-      expect(view.scrollbar.contains(onIt), isFalse);
+      expect(view.scrollbar.contains(onIt), isTrue);
+      await mouse.down(onIt);
+      await mouse.up();
+      expect(shown.layout.currentScrollTop, 0);
       await mouse.moveTo(below);
       await mouse.down(below);
       await mouse.up();

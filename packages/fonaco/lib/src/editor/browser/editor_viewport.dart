@@ -136,17 +136,7 @@ class const EditorViewport({
                 if (contentWidgetBuilder case final builder? when hasWindow)
                   _scrollOver(
                     context,
-                    // The scrollbars are seen as with the mouse on one in the editor, but
-                    // are not under it.
-                    MouseRegion(
-                      hitTestBehavior: .deferToChild,
-                      onEnter: (_) => view.scrollbar.onMouseOver(.infinite),
-                      onExit: (_) => view.scrollbar.onMouseLeave(),
-                      child: ContentWidgetLayer.inWindow(
-                        view: view,
-                        builder: builder,
-                      ),
-                    ),
+                    ContentWidgetLayer.inWindow(view: view, builder: builder),
                   ),
                 if (overlayWidgetBuilder case final builder? when hasWindow)
                   _scrollOver(
@@ -188,7 +178,7 @@ class const EditorViewport({
   };
 
   /// A [layer] in front of the window, whose widgets leave the wheel and the trackpad to
-  /// the text as those in the editor do.
+  /// the text, and show the scrollbars, as those in the editor do.
   Widget _scrollOver(BuildContext context, Widget layer) => RawGestureDetector(
     key: ValueKey(layer.runtimeType),
     excludeFromSemantics: true,
@@ -197,17 +187,23 @@ class const EditorViewport({
       onPointerSignal: (event) =>
           _onPointerSignal(event, MediaQuery.devicePixelRatioOf(context)),
       onPointerDown: (_) => view.wheel.stop(),
-      child: _group(layer),
+      // The scrollbars are seen as with the mouse in the editor, but are not under it.
+      child: MouseRegion(
+        hitTestBehavior: .deferToChild,
+        onEnter: (_) => view.scrollbar.onMouseOver(.infinite),
+        onExit: (_) => view.scrollbar.onMouseLeave(),
+        child: _group(layer),
+      ),
     ),
   );
 
   static Widget _paint(EditorLayer layer) =>
       RepaintBoundary(child: CustomPaint(painter: _LayerPainter(layer)));
 
-  // An overlay widget lies above the scrollbars.
-  void _onMouseOver(Offset place) => view.isOnOverlayWidget(place)
-      ? view.scrollbar.onMouseLeave()
-      : view.scrollbar.onMouseOver(place);
+  // An overlay widget lies above the scrollbars, which stay seen beside it.
+  void _onMouseOver(Offset place) => view.scrollbar.onMouseOver(
+    view.isOnOverlayWidget(place) ? .infinite : place,
+  );
 
   void _onPointerDown(PointerDownEvent event) {
     view.wheel.stop();

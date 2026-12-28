@@ -291,11 +291,11 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('shows the scrollbars while the mouse is on a content widget', (
-      tester,
-    ) async {
+    testWidgets('shows the scrollbars while the mouse is on a widget, in the '
+        'editor or beside it', (tester) async {
       await show(tester);
       final view = editor.view;
+      const box = SizedBox(key: ValueKey('widget'), width: 90, height: 60);
       await tester.pumpWidget(
         Directionality(
           textDirection: .ltr,
@@ -308,11 +308,8 @@ void main() {
                 child: EditorViewport(
                   view: view,
                   configuration: editor.configuration,
-                  contentWidgetBuilder: (_, _) => const SizedBox(
-                    key: ValueKey('widget'),
-                    width: 90,
-                    height: 60,
-                  ),
+                  contentWidgetBuilder: (_, _) => box,
+                  overlayWidgetBuilder: (_, _) => box,
                 ),
               ),
             ),
@@ -320,15 +317,31 @@ void main() {
         ),
       );
       const slider = Offset(395, 5);
-      for (final overflows in [false, true]) {
-        final widget = ContentWidget(
-          position: ContentWidgetPosition(
-            Position(overflows ? 10 : 3, 5),
-            preference: .below,
-          ),
-          overflowsEditor: overflows,
-        );
-        view.contentWidgets.add(widget);
+      for (final (isOverlay, overflows) in const [
+        (false, false),
+        (false, true),
+        (true, false),
+        (true, true),
+      ]) {
+        final void Function() remove;
+        if (isOverlay) {
+          final widget = OverlayWidget(
+            place: .at(left: 150, top: overflows ? 250 : 80),
+            overflowsEditor: overflows,
+          );
+          view.overlayWidgets.add(widget);
+          remove = () => view.overlayWidgets.remove(widget);
+        } else {
+          final widget = ContentWidget(
+            position: ContentWidgetPosition(
+              Position(overflows ? 10 : 3, 5),
+              preference: .below,
+            ),
+            overflowsEditor: overflows,
+          );
+          view.contentWidgets.add(widget);
+          remove = () => view.contentWidgets.remove(widget);
+        }
         await tester.pumpAndSettle(const Duration(seconds: 1));
         expect(view.scrollbar.contains(slider), isFalse);
         final onWidget = tester.getCenter(find.byKey(const ValueKey('widget')));
@@ -347,7 +360,7 @@ void main() {
           expect(view.scrollbar.contains(slider), isSeen, reason: '$place');
         }
         await mouse.removePointer();
-        view.contentWidgets.remove(widget);
+        remove();
       }
     });
 
