@@ -1,3 +1,6 @@
+@TestOn('vm')
+library;
+
 import 'dart:ui' show Tristate;
 
 import 'package:donaco/donaco.dart';
