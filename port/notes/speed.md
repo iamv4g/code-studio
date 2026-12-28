@@ -57,10 +57,10 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 
 - **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
 - **The first table of the view has to be measured again,** each action in a new text that is not moved to the side: the cursor, a selection, Enter and the wheel in the code file, and one line and the wheel in "colors" and "Chinese". Why is under "The view of `fonaco`".
-- **A letter in a window on Windows is behind VS Code,** also without guides: 1.6 ms in the work of its frame and 4.5 ms from the key to the picture, see "Guides of the indentation and of the brackets". On the M1 the port was ahead from the key to the picture. Two thirds of the work are on the thread that draws. The reason has not been looked for.
+- **A letter in a window on Windows is clearly behind VS Code,** also without guides and widgets: with a full page 15.6 ms and not 6.1 in the work of its frame, and 21.6 ms and not 9.7 from the key to the picture, see "Widgets beside VS Code, in a window". On this screen of 90 Hz nearly every frame of a letter takes longer than one picture. To draw it takes 12.2 of the 15.6 ms, and a picture of the wheel only 8.2 with the same page. The reason has not been looked for. On the M1 the port was ahead from the key to the picture.
 - **The marks at the scrollbar have not been measured in a window,** see "Marks at the scrollbar". Open is Enter with 1000 and with 10000 marks beside VS Code. The part that finds them is ahead of upstream, compiled.
 - **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
-- **A frame with widgets in view has not been measured compiled.** That is typing with the suggestions open, so it has to be known before the first widget of `contrib` comes. Open are, compiled and in a window: a letter and the wheel without a widget, with a list and a search box in the editor, with both over its edge, and with a list that each letter changes, beside VS Code without and with its suggestions and its search box. What is known is under "Content widgets and overlay widgets": nothing is lost without a widget, and what makes a debug build slow is fast when it is compiled, in a copy of that loop.
+- **Why a letter takes so long to draw on Windows is not known,** see "Widgets beside VS Code, in a window". The first questions are why it takes 4 ms more than a picture of the wheel, and why the app of the widgets drew slower than that of the guides, by 1.5 ms with the wheel and by 2.4 with 200 letters. The `Overlay` around the editor is not the reason, and neither is the change that lets widgets overflow the editor.
 - **7 to 8 MB more after scrolling, in the view,** since there is a picture for each line, in the code file and not with many colors. See "The view of `fonaco`". The pictures are let go with their lines, and nothing grows at rest.
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text of more than one character.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
@@ -653,6 +653,29 @@ testWidgets('hit tests with a portal', (tester) async {
 
 A hit test takes 0.7 to 1.3 µs in the blocks 5 to 14 and 356 µs in the last one. Without `show()` it takes 0.5 µs at the end.
 
+### Widgets beside VS Code, in a window
+
+In the night to 2026-12-29: Windows 11, 90 Hz, two pixels for each point, the port in profile mode and VS Code 1.151.1 in turns, 6 rounds, every second one in the other order. The file has 100000 lines. 70 letters are typed for each run, because more would push the text out of view, and the wheel turns 70 times; the first ten do not count. VS Code shows the file with colors only, without a server for the language. The widgets are a list of 12 rows at the cursor and a search box in the corner, in VS Code its own suggestions and its own search box. Medians in ms, the work for one frame and, behind the stroke, from the key to the end of the drawing:
+
+| | Port, no widget | both in the editor | both over its edge | over its edge, each letter changes the list | VS Code, no widget | with both |
+|---|---:|---:|---:|---:|---:|---:|
+| a letter | 15.6 / 21.6 | 16.0 / 22.3 | 16.5 / 22.8 | 17.6 / 24.2 | 6.1 / 9.7 | 9.3 / 16.4 |
+| the wheel | 12.9 | 12.6 | 12.5 | 12.6 | 20.6 | 22.7 |
+
+Without a widget the two threads take, in ms:
+
+| | Port, build | Port, drawing | VS Code, main thread | VS Code, drawing |
+|---|---:|---:|---:|---:|
+| a letter | 1.9 | 12.2 | 3.7 | 0.7 |
+| the wheel | 2.3 | 8.2 | 7.2 | 3.7 |
+
+- **The widgets are not what is behind.** A list that changes with each letter adds 2.0 ms to a frame and 2.6 from the key to the picture, in VS Code 3.2 and 6.7. With the wheel they add nothing in the port. The list of the port has plain rows, without icons and without what finds and sorts the suggestions, so that the difference is too large.
+- **A letter is behind, and that is the drawing.** Its frame took longer than the 11.1 ms of one picture in 231 of 240 cases without a widget, and in 162 of them one thread alone did. In VS Code it was 61 of 403, and with its widgets 194 of 521.
+- **At 120 Hz, as on an M1 Pro, one thread has 8.3 ms for a picture,** and on this machine the port would miss that often. Without a widget its drawing alone takes longer for a letter in at least 342 of 600 frames, and for the wheel in 132 to 383 of 600. These are bounds, because only the percentiles of each run were kept. In VS Code the main thread takes longer in 84 of 1290 frames of the letters and in 111 of 529 of the wheel, and drawing in none of 369 and in 12 of 537. With the widgets a letter takes longer in at least 331 of 600 in the port, and in 705 of 1180 on the main thread of VS Code. An M1 Pro was not measured here.
+- **The wheel is ahead.** 4 of 240 pictures came late in the port and 6 of 784 in VS Code.
+- **Memory,** all processes: 369 MB in the port without a widget and 365 with the list that changes, 1549 and 1687 MB in VS Code.
+- **To let widgets overflow the editor costs nothing without one,** also in a window: against the version before, 6 runs of each in turns, a letter takes 15.8 ms and not 16.0, and the wheel 12.1 and not 12.6. The `Overlay` around the editor costs nothing either: 15.6 with it and 15.7 without, 4 runs of each.
+
 ### Signs in the margin
 
 On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The runs of the sides took turns, 8 of each, and in each run 6 blocks of 300 frames for each row, after four blocks that do not count. A number is the median of the ratios of the runs to the version before the signs, with the middle half in brackets for the time. The middle half of the instructions, which are those of the whole process, is nowhere wider than 1% of its number.
@@ -729,6 +752,8 @@ With the guides of the brackets a letter takes 3 million more, for the brackets 
 | the wheel | 10.6 | 11.4 | 11.1 | 15.6 | 16.5 | 16.1 |
 
 - **The guides are not what is behind.** With the usual setting they take 0.3 to 0.8 ms of a frame in the port and 0.4 to 1.3 in VS Code. Those of the brackets add 0.7 at most, so the brackets of a line are not kept until an edit concerns them.
+- **The row of a letter does not hold for a full page.** The 200 letters were typed in one line, and after about 70 the text leaves the view to the side, so that most of them were measured on a page that was almost empty. The same holds for what the guides add to a letter. In the port alone, in another app, 200 letters took 13.0 ms a frame and 70 took 15.6. VS Code typed in the same way there, but was not compared for it. For a full page see "Widgets beside VS Code, in a window".
+- **The server of TypeScript ran beside VS Code,** in spite of the flag to disable it. In one run each, VS Code took 3386 MB with it and 1571 without it. What it does to the frames is not known.
 - **Compare the two programs with care.** The text of the port had about three colors and no colored brackets, that of VS Code more colors and colored brackets. So the port had less to draw, and what it is ahead by is too much. The guides themselves are compared within one program each.
 
 ### Rulers, wrapped lines and blocks
