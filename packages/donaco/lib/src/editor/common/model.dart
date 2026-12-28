@@ -920,6 +920,13 @@ abstract interface class ITextModel
   /// [getDecorationsInRange] explains the parameters.
   List<ModelDecoration> getAllMarginDecorations({int ownerId});
 
+  /// Another number as soon as [getAllMarginDecorations] may have others, or the
+  /// same in other lines. An edit within a line leaves it as it is.
+  int get marginDecorationsVersion;
+
+  /// Whether [getAllMarginDecorations] has any, without looking for them.
+  bool get hasMarginDecorations;
+
   /// Gets all the decorations that should be rendered in the overview ruler as
   /// a list.
   ///

@@ -206,6 +206,9 @@ class ChangingConfiguration(
   set viewLineCount(int value) => _log(['viewLines', value]);
 
   @override
+  set glyphMarginDecorationLaneCount(int value) => _log(['lanes', value]);
+
+  @override
   void dispose() => _onDidChange.dispose();
 }
 

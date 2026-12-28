@@ -1,4 +1,5 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart';
 import 'package:donaco/src/editor/browser/view_parts/margin_decorations/margin_classes.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_layout/view_lines_viewport_data.dart';
@@ -8,9 +9,9 @@ import '../cursor_setup.dart';
 import '../scenario.dart';
 import 'view_model.dart' show ChangingConfiguration;
 
-/// Covers `marginDecorations.ts` and `linesDecorations.ts`: which classes each
-/// line in view has in the margin, among edits, other wrapping, folded lines and
-/// scrolls.
+/// Covers `marginDecorations.ts`, `linesDecorations.ts` and `glyphMargin.ts`:
+/// which classes each line in view has in the margin, and which lanes are there for
+/// the signs, among edits, other wrapping, folded lines and scrolls.
 class MarginDecorationsScenario extends Scenario {
   const MarginDecorationsScenario();
 
@@ -40,6 +41,7 @@ class MarginDecorationsScenario extends Scenario {
       'wordWrap': ['off', 'wordWrapColumn', 'wordWrapColumn'],
       'wordWrapColumn': [3, 5, 8],
       'wrappingIndent': ['none', 'same', 'indent'],
+      'glyphMargin': [true, true, true, false],
     }.entries)
       if (rng.below(2) == 0) key: values[rng.below(values.length)],
   };
@@ -55,9 +57,15 @@ class MarginDecorationsScenario extends Scenario {
           'marginClassName',
           'linesDecorationsClassName',
           'firstLineDecorationClassName',
+          'glyphMarginClassName',
         ])
           if (rng.below(2) == 0)
             name: _classNames[rng.below(_classNames.length)],
+        if (rng.below(2) == 0)
+          'glyphMargin': {
+            'position': 1 + rng.below(3),
+            if (rng.below(6) == 0) 'persistLane': rng.below(4) > 0,
+          },
         if (rng.below(4) == 0) 'isWholeLine': true,
         if (rng.below(3) == 0) 'zIndex': rng.below(5),
         if (rng.below(3) == 0) 'stickiness': rng.below(4),
@@ -130,6 +138,7 @@ class _Editor(
   final ChangingConfiguration _configuration,
 ) {
   List<String> _decorations = [];
+  late final GlyphLanes _lanes = GlyphLanes(_viewModel);
 
   Position _positionAt(int number) =>
       _model.getPositionAt(number % (_model.getValueLength() + 1));
@@ -195,6 +204,15 @@ class _Editor(
             options['linesDecorationsClassName'] as String?,
         firstLineDecorationClassName:
             options['firstLineDecorationClassName'] as String?,
+        glyphMarginClassName: options['glyphMarginClassName'] as String?,
+        glyphMargin: switch (options['glyphMargin']) {
+          {'position': final int position} && final Map<String, Object?> it =>
+            ModelDecorationGlyphMarginOptions(
+              position: .values[position - 1],
+              persistLane: it['persistLane'] as bool? ?? false,
+            ),
+          _ => const ModelDecorationGlyphMarginOptions(),
+        },
         isWholeLine: options['isWholeLine'] as bool? ?? false,
         zIndex: options['zIndex'] as int? ?? 0,
         stickiness:
@@ -202,6 +220,7 @@ class _Editor(
       );
 
   Object? describe() {
+    final requiredLanes = _lanes.update();
     final layout = _viewModel.viewLayout;
     final viewport = ViewportData(
       selections: const [],
@@ -211,10 +230,30 @@ class _Editor(
     );
     final ofMargin = viewport.findMarginClasses();
     final ofLines = viewport.findLineDecorationClasses();
+    final glyphs = _configuration.options.get(.glyphMargin)
+        ? viewport.findGlyphs(_viewModel)
+        : const <int, List<Glyph>>{};
     return [
+      [
+        requiredLanes,
+        [
+          for (var i = 1; i <= _model.lineCount; i++)
+            [
+              for (final it in _viewModel.glyphLanes.getLanesAtLine(i))
+                it.index + 1,
+            ],
+        ],
+      ],
       viewport.startLineNumber,
       for (var i = viewport.startLineNumber; i <= viewport.endLineNumber; i++)
-        [ofMargin[i] ?? const <String>[], ofLines[i] ?? const <String>[]],
+        [
+          ofMargin[i] ?? const <String>[],
+          ofLines[i] ?? const <String>[],
+          [
+            for (final Glyph(:laneIndex, :className) in glyphs[i] ?? const [])
+              [laneIndex, className],
+          ],
+        ],
     ];
   }
 }

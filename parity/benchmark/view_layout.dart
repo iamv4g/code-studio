@@ -20,6 +20,8 @@ class _Configuration(@override final ComputedEditorOptions options)
 
   @override
   set viewLineCount(int value) {}
+  @override
+  set glyphMarginDecorationLaneCount(int value) {}
 
   @override
   void dispose() {}

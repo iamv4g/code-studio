@@ -142,18 +142,13 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
 /// the line beside it, and in VS Code chance decides which one is in front.
 const decorationLooks = <String, Map<String, Object?>>{
   'd-fill': {'background': '#a01b2c'},
-  // This class alone has the ends of the lines.
-  'findMatch': {'background': '#1ba02c'},
   'd-frame': {
     'line': '#2c1ba0',
     'sides': ['left', 'top', 'right', 'bottom'],
     'lineWidth': 1,
   },
-  'd-under': {
-    'line': '#a08c1b',
-    'sides': ['bottom'],
-    'lineWidth': 3,
-  },
+  'd-min': {'background': '#5c3a1b', 'minWidth': 20},
+  'd-narrow': {'background': '#3a5c8c', 'width': 3},
   'd-outside': {
     'background': '#1b8ca0',
     'line': '#8c1ba0',
@@ -161,8 +156,13 @@ const decorationLooks = <String, Map<String, Object?>>{
     'lineWidth': 2,
     'hasLinesOutside': true,
   },
-  'd-min': {'background': '#5c3a1b', 'minWidth': 20},
-  'd-narrow': {'background': '#3a5c8c', 'width': 3},
+  'd-under': {
+    'line': '#a08c1b',
+    'sides': ['bottom'],
+    'lineWidth': 3,
+  },
+  // This class alone has the ends of the lines.
+  'findMatch': {'background': '#1ba02c'},
 };
 
 /// The look of the class of decorations for the number of a line.
@@ -407,6 +407,70 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': [
       for (var x = 376; x < 396; x++) [x, 90],
+    ],
+  },
+  // Signs in three lanes beside a zone, the mouse on each lane, and an edit after
+  // which another line needs them.
+  {
+    'text': 'one\ntwo\nthree\nfour',
+    'width': 400,
+    'height': 200,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'minimap': {'enabled': false},
+    },
+    'looks': decorationLooks,
+    'steps': [
+      {
+        'decorate': [
+          for (final (line, lane, name) in const [
+            (2, 1, 'd-fill'),
+            (2, 2, 'd-frame'),
+            (2, 3, 'd-under'),
+            (3, 3, 'd-fill'),
+            (4, 1, 'findMatch'),
+          ])
+            {
+              'range': [line, 1, line, 1],
+              'className': 'none',
+              'glyphMarginClassName': name,
+              'glyphMarginLane': lane,
+            },
+        ],
+      },
+      {
+        'zones': [
+          for (final line in [1, 2])
+            {'line': line, 'pixels': 30, 'sendsClicks': true},
+        ],
+      },
+      {
+        'mouse': [
+          for (final x in [10, 30, 50])
+            for (final y in [40, 60, 80])
+              for (final (kind, after) in const [('down', 1000), ('up', 20)])
+                {'kind': kind, 'after': after, 'x': x, 'y': y, 'button': 0},
+        ],
+      },
+      {'zones': <Object?>[]},
+      {
+        'insert': {
+          'at': [1, 2],
+          'text': '\n',
+        },
+      },
+      {
+        'remove': [1, 1, 3, 1],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 0; x < 75; x += 3)
+        for (final y in [10, 40, 60, 80]) [x, y],
     ],
   },
   // The mouse in the middle of a tab beside an injected text, where on Linux the
@@ -1144,6 +1208,11 @@ Map<String, Object?> createViewInput(Rng rng) {
         'firstLineDecorationClassName',
       ])
         if (rng.below(4) == 0) name: _oneOf(rng, classes),
+      if (rng.below(3) == 0) ...{
+        'glyphMarginClassName': _oneOf(rng, classes),
+        // The lanes from the left, the middle one without a word
+        if (rng.below(4) > 0) 'glyphMarginLane': 1 + rng.below(3),
+      },
     };
   }
 

@@ -151,7 +151,7 @@ class EditorConfiguration(
     }
   }
 
-  /// How many signs stand beside each other in the glyph margin.
+  @override
   set glyphMarginDecorationLaneCount(int value) {
     if (value != _glyphMarginDecorationLaneCount) {
       _glyphMarginDecorationLaneCount = value;

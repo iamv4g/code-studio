@@ -76,7 +76,7 @@ interface Step {
 	/** Texts that are only shown, each in front of a character. */
 	inject?: { at: [line: number, column: number]; text: string }[];
 	/** All decorations from now on. */
-	decorate?: ({ range: [startLine: number, startColumn: number, endLine: number, endColumn: number] } & Omit<IModelDecorationOptions, 'description'>)[];
+	decorate?: ({ range: [startLine: number, startColumn: number, endLine: number, endColumn: number]; glyphMarginLane?: number } & Omit<IModelDecorationOptions, 'description'>)[];
 	/** All zones between the lines from now on. */
 	zones?: { line: number; column?: number; lines?: number; pixels?: number; minWidth?: number; sendsClicks: boolean }[];
 }
@@ -671,10 +671,13 @@ function styleOf(looks: Record<string, Look>): string {
 			look.background && `background: ${look.background}`,
 			...(look.sides ?? []).map(side => `border-${side}: ${look.lineWidth}px solid ${look.line}`),
 			look.line && !look.hasLinesOutside && 'box-sizing: border-box',
-			look.minWidth && `min-width: ${look.minWidth}px`,
-			look.width && `width: ${look.width}px`,
 		];
-		return `.monaco-editor :is(.cdr, .cldr, .cmdr).${name} { ${rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ')} }`;
+		const important = rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ');
+		return [
+			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr).${name} { ${important} }`,
+			// A sign in the margin is always as wide as its lane.
+			`.monaco-editor :is(.cdr, .cldr, .cmdr).${name} { ${look.minWidth ? `min-width: ${look.minWidth}px !important; ` : ''}${look.width ? `width: ${look.width}px !important; ` : ''}}`,
+		].join('\n');
 	}).join('\n');
 }
 
@@ -907,7 +910,8 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 		const toNumbers = (it: Position | null) => it && [it.lineNumber, it.column];
 		const injected = type === MouseTargetType.CONTENT_TEXT ? target.detail.injectedText?.options.content ?? null
 			: type === MouseTargetType.CONTENT_VIEW_ZONE || type === MouseTargetType.GUTTER_VIEW_ZONE ? [zoneIds.indexOf(target.detail.viewZoneId), toNumbers(target.detail.positionBefore), toNumbers(target.detail.positionAfter)]
-				: null;
+				: type === MouseTargetType.GUTTER_GLYPH_MARGIN ? target.detail.glyphMarginLane ?? null
+					: null;
 		return [targetNames.get(type) ?? type, mouseColumn, position && [position.lineNumber, position.column], range && [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn], injected, pointer];
 	});
 	listener.dispose();
@@ -1027,9 +1031,9 @@ async function answer(input: Input): Promise<unknown> {
 			),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
-				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers)')],
+				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],
 				box,
-				{ left: 0, right: layout.contentLeft, height: layout.height },
+				{ left: 0, right: Math.min(layout.contentLeft, input.width), height: layout.height },
 				getComputedStyle(element.querySelector('.monaco-editor-background')!).backgroundColor,
 			),
 			cursors: cursorsOf(
@@ -1103,9 +1107,9 @@ async function answer(input: Input): Promise<unknown> {
 			editor.changeViewZones(accessor => zones.forEach(({ id }) => accessor.layoutZone(id)));
 		}
 		if (step.decorate) {
-			decorations = model.deltaDecorations(decorations, step.decorate.map(({ range: [startLineNumber, startColumn, endLineNumber, endColumn], ...options }) => ({
+			decorations = model.deltaDecorations(decorations, step.decorate.map(({ range: [startLineNumber, startColumn, endLineNumber, endColumn], glyphMarginLane, ...options }) => ({
 				range: { startLineNumber, startColumn, endLineNumber, endColumn },
-				options: { description: 'compared', ...options },
+				options: { description: 'compared', ...options, ...(glyphMarginLane && { glyphMargin: { position: glyphMarginLane } }) },
 			})));
 		}
 		if (step.zones) {

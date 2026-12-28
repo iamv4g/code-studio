@@ -17,4 +17,7 @@ abstract interface class IEditorConfiguration implements IDisposable {
 
   /// The number of lines of the view, for the scale of the minimap.
   set viewLineCount(int value);
+
+  /// How many signs stand beside each other in the glyph margin.
+  set glyphMarginDecorationLaneCount(int value);
 }
