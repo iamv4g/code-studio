@@ -9,6 +9,7 @@ import '../../../platform/notification/common/notification_message.dart';
 import '../../../platform/theme/common/theme_service.dart';
 import '../../../platform/undo_redo/common/undo_redo.dart';
 import '../../../platform/undo_redo/common/undo_redo_service.dart';
+import '../../common/core/misc/text_model_defaults.dart';
 import '../../common/languages/language.dart';
 import '../../common/languages/language_configuration_registry.dart';
 import '../../common/languages/modes_registry.dart';
@@ -99,11 +100,22 @@ class EditorServices({
     ...ClipboardCommands.keyBindings,
   ];
 
+  /// The options of a new text, as VS Code has them before a user changes a
+  /// setting. The indentation is guessed from the text, and one step of it is as
+  /// wide as a tab.
+  ///
+  /// The line ending is not among them: [createText] takes that of the system.
+  static final defaultTextOptions = kDefaultTextModelCreationOptions.copyWith(
+    indentSize: .tabSize,
+    detectIndentation: kEditorModelDefaults.detectIndentation,
+  );
+
   /// Makes a text, which the caller disposes of after it was shown.
   ///
-  /// It takes the [language] as soon as somebody registers it. [defaultEol] is the
-  /// line ending that it gets if it has none yet: that of the system unless the
-  /// caller or the [options] have another one.
+  /// It takes the [language] as soon as somebody registers it. The [options] count
+  /// as they are; to change some of them, begin with [defaultTextOptions].
+  /// [defaultEol] is the line ending that the text gets if it has none yet: that of
+  /// the system unless the caller or the [options] have another one.
   ITextModel createText(
     String text, {
     String language = kPlaintextLanguageId,
@@ -115,7 +127,7 @@ class EditorServices({
     return TextModel(
       source: createTextBufferFactory(text),
       languageId: selection.languageId,
-      creationOptions: (options ?? kDefaultTextModelCreationOptions).copyWith(
+      creationOptions: (options ?? defaultTextOptions).copyWith(
         defaultEol:
             defaultEol ??
             options?.defaultEol ??

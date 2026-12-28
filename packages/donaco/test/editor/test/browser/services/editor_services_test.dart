@@ -90,6 +90,64 @@ void main() {
     }
   });
 
+  for (final (name, value, tabSize, insertSpaces, typed) in [
+    ('two spaces', 'a\n  b\n    c\n  d\n', 2, true, '  '),
+    ('tabs', 'a\n\tb\n\t\tc\n\td\n', 4, false, '\t'),
+    ('no indentation', 'a\nb\n', 4, true, '    '),
+    ('no text', '', 4, true, '    '),
+  ]) {
+    test('a text goes on with the indentation that it has: $name', () {
+      final text = services.createText(value);
+      addTearDown(text.dispose);
+      expect(text.options.tabSize, tabSize);
+      expect(text.options.indentSize, tabSize);
+      expect(text.options.insertSpaces, insertSpaces);
+
+      final editor = CodeEditor(services, text: text)
+        ..setSelections([const Selection(1, 1, 1, 1)])
+        ..runCommand('tab');
+      addTearDown(editor.dispose);
+      expect(text.getLineContent(1), startsWith(typed));
+      expect(text.getValue(), '$typed$value');
+    });
+  }
+
+  test('one step of the indentation is as wide as a tab', () {
+    final text = services.createText('a')..updateOptions(tabSize: 3);
+    addTearDown(text.dispose);
+    expect(text.options.indentSize, 3);
+  });
+
+  test('a caller chooses the indentation of a text', () {
+    const value = 'a\n  b\n    c\n  d\n';
+    final defaults = EditorServices.defaultTextOptions;
+    for (final (options, tabSize, indentSize, insertSpaces) in [
+      (defaults.copyWith(detectIndentation: false), 4, 4, true),
+      (defaults.copyWith(detectIndentation: false, tabSize: 3), 3, 3, true),
+      (
+        defaults.copyWith(
+          detectIndentation: false,
+          tabSize: 8,
+          indentSize: const IndentSize(5),
+          insertSpaces: false,
+        ),
+        8,
+        5,
+        false,
+      ),
+      // The guess is stronger than a size, as in VS Code.
+      (defaults.copyWith(tabSize: 8), 2, 2, true),
+      // As they are, also those that the class itself has.
+      (kDefaultTextModelCreationOptions, 4, 4, true),
+    ]) {
+      final text = services.createText(value, options: options);
+      addTearDown(text.dispose);
+      expect(text.options.tabSize, tabSize);
+      expect(text.options.indentSize, indentSize);
+      expect(text.options.insertSpaces, insertSpaces);
+    }
+  });
+
   test('texts share what can be undone', () {
     final uri = ResourceUri.parse('file:///a');
     final text = services.createText('a', uri: uri);
