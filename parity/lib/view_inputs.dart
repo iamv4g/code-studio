@@ -1312,6 +1312,175 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'points': <Object?>[],
   },
+  // Two cursors whose surrounding begins one pixel above the text: both scroll to what
+  // is typed.
+  {
+    'text': '\n\n\n\n\n\n',
+    'width': 300,
+    'height': 300,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'padding': {'top': 19, 'bottom': 0},
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [5, 1, 5, 1],
+          [6, 1, 6, 1],
+        ],
+      },
+      {
+        'keys': [
+          {'text': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // A sign that a space has only because it is part of the text, at the end of an
+  // injected text.
+  {
+    'text': '\tab',
+    'width': 600,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'renderWhitespace': 'boundary',
+      'experimentalWhitespaceRendering': 'off',
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 1],
+            'text': ' x ',
+          },
+        ],
+      },
+    ],
+    'points': [
+      [60, 10],
+      [62, 10],
+      [64, 10],
+      [66, 10],
+      [68, 10],
+      [70, 10],
+      [72, 10],
+      [74, 10],
+      [76, 10],
+      [78, 10],
+      [80, 10],
+      [82, 10],
+      [84, 10],
+      [86, 10],
+      [88, 10],
+      [90, 10],
+      [92, 10],
+      [94, 10],
+      [96, 10],
+      [98, 10],
+      [100, 10],
+      [102, 10],
+      [104, 10],
+      [106, 10],
+      [108, 10],
+      [110, 10],
+      [112, 10],
+      [114, 10],
+      [116, 10],
+      [118, 10],
+      [120, 10],
+      [122, 10],
+      [124, 10],
+      [126, 10],
+      [128, 10],
+    ],
+    'places': <Object?>[],
+  },
+  // The margin leaves no room for the text.
+  {
+    'text': 'abc',
+    'width': 120,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'lineNumbersMinChars': 9,
+    },
+    'steps': [
+      {'focus': true},
+    ],
+    'points': [
+      [110, 10],
+    ],
+    'places': <Object?>[],
+  },
+  // A finger taps where a block will stand as soon as the text has the focus.
+  {
+    'text': 'abc',
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': {
+      'editorCursor.foreground': '#ff00ff',
+      'editorCursor.background': '#ff00ff',
+      'editorMultiCursor.primary.foreground': '#800000',
+      'editorMultiCursor.primary.background': '#800000',
+      'editorMultiCursor.secondary.foreground': '#008000',
+      'editorMultiCursor.secondary.background': '#008000',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'cursorStyle': 'block',
+    },
+    'steps': [
+      {
+        'mouse': [
+          {'kind': 'tap', 'after': 1000, 'x': 97, 'y': 10, 'button': 0},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // The mouse is on the button behind a line that is too long, but in the line above.
+  {
+    'text': '\n\t← e\n \n\tx \n\n\t\n  =x \n \n  f);fi value\t-> i i  i│ ();\n    │ fi Việt Việ{\t} ← con    éở',
+    'width': 350,
+    'height': 518,
+    'theme': 'vs-dark',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 25,
+      'lineHeight': 26,
+      'cursorBlinking': 'solid',
+      'stopRenderingLineAfter': 27,
+    },
+    'steps': [
+      {'scrollLeft': 361},
+      {'scrollTop': 226},
+    ],
+    'points': [
+      [197, 5],
+    ],
+    'places': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each

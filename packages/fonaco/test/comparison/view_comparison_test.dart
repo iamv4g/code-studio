@@ -1127,13 +1127,18 @@ bool _isOnSignBesideInjected(TestEditor editor, num x, num y) {
       viewModel.normalizePosition(Position(line, column), .none).column !=
       column;
   final place = x - view.layoutInfo.contentLeft + layout.currentScrollLeft;
-  for (final i in input.findWhitespace(
-    input.renderWhitespace,
-    selected: input.selectionsOnLine ?? const [],
-  )) {
+  final RenderedLine(:parts, :characterMapping) = input.render();
+  // Not `findWhitespace`, which is for the signs behind the text: only here a single
+  // space in front of a tab has one with `boundary`.
+  bool hasSign(int column) =>
+      parts[characterMapping.getPartPosition(column).partIndex].className
+          .split(' ')
+          .any(const {'mtkw', 'mtkz'}.contains);
+  for (var i = 0; i < characterMapping.length - 1; i++) {
     if (input.lineContent[i] != ' ' ||
         isInside(i + 2) ||
-        !hasInjected(i + 1) && !hasInjected(i + 2)) {
+        !hasInjected(i + 1) && !hasInjected(i + 2) ||
+        !hasSign(i + 1)) {
       continue;
     }
     final end = leftOf(i + 2);
@@ -1288,10 +1293,10 @@ Object? _targetAt(TestEditor editor, double x, double y) {
 }
 
 /// Whether the view measures one of these lines later: one that shows more than
-/// 200 characters, with up to 4 for a tab.
-bool _areLong(TestEditor editor, int from, int to) =>
-    [for (var i = from; i <= to; i++) editor.viewModel.getLineContent(i)]
-        .any((text) => text.replaceAll('\t', ' ' * 4).length > 200);
+/// 200 characters. A sign for a space that is part of the text counts as two.
+bool _areLong(TestEditor editor, int from, int to) => [
+  for (var i = from; i <= to; i++) ?editor.view.lines.getLineInput(i)?.render(),
+].any((line) => line.parts.fold(0, (sum, it) => sum + it.text.length) > 200);
 
 /// The line at [lineNumber]. Where it is comes from the first of the [rows], which
 /// are what was painted and is not taken yet; nothing is painted of an empty one,

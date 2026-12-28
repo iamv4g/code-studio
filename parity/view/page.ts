@@ -26,7 +26,7 @@ import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js'
 import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
 import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewContext.js';
-import { ViewLineRenderingData } from '../../upstream/src/vs/editor/common/viewModel.js';
+import { ViewLineRenderingData, Viewport } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
@@ -348,13 +348,16 @@ ViewLine.prototype.getWidth = function (context) {
 
 // VS Code takes -1 for "do not scroll", so that it does not reveal a line whose
 // surrounding begins exactly there. The port reveals it, see port/notes/view.md.
-// For one range nothing else gives -1.
-interface Reveals { _computeScrollTopToRevealRange(viewport: unknown, source: unknown, minimalReveal: unknown, range: unknown, ...rest: unknown[]): number }
+// For one range nothing else gives -1. Several cursors also get it when they do not fit
+// into the view together, and then wherever the view is.
+interface Reveals { _computeScrollTopToRevealRange(viewport: Viewport, ...rest: unknown[]): number }
 const reveals = ViewLines.prototype as unknown as Reveals;
 const computeScrollTop = reveals._computeScrollTopToRevealRange;
-reveals._computeScrollTopToRevealRange = function (viewport, source, minimalReveal, range, ...rest) {
-	const top = computeScrollTop.call(this, viewport, source, minimalReveal, range, ...rest);
-	return top === -1 && range ? 0 : top;
+reveals._computeScrollTopToRevealRange = function (viewport, ...rest) {
+	const topIn = (viewportTop: number) => computeScrollTop.call(this, new Viewport(viewportTop, viewport.left, viewport.width, viewport.height), ...rest);
+	const top = topIn(viewport.top);
+	const [, , range] = rest;
+	return top === -1 && (range || topIn(-1e6) !== -1) ? 0 : top;
 };
 
 // With another `scrollBeyondLastColumn` VS Code scrolls as far as before until something
@@ -676,6 +679,7 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 // after that. They count here only if they were seen before.
 const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 'visible';
 let seenBeforePress: Set<HTMLElement> | undefined;
+const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
 //
 // VS Code looks for the text in the middle of the line at the mouse, where a widget can be
 // that the mouse is not on, or none although it is on one. The port asks at the mouse
@@ -690,11 +694,17 @@ MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos,
 	const { clientX, clientY } = pos.toClientCoordinates(window);
 	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
 	const widget = (target ?? document.elementFromPoint(Math.floor(clientX), Math.floor(clientY)))?.closest<HTMLElement>('[widgetId]');
+	// The button behind a line that is too long is higher than its line, and VS Code takes
+	// the mouse on it in the line above, too. In the port that belongs to the line above,
+	// see port/notes/view.md.
+	const below = [...document.querySelectorAll<HTMLElement>('.mtkoverflow')].filter(button => clientY < button.closest('.view-line')!.getBoundingClientRect().top);
+	below.forEach(button => button.style.pointerEvents = 'none');
 	document.body.classList.toggle('asks-for-text', !widget);
 	try {
 		return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, relativePos, widget ?? target);
 	} finally {
 		document.body.classList.remove('asks-for-text');
+		below.forEach(button => button.style.removeProperty('pointer-events'));
 	}
 };
 
@@ -823,7 +833,9 @@ function useFinger(editor: IStandaloneCodeEditor, box: DOMRect, { kind, x, y, by
 			send('touchmove', 1000);
 		}
 	}
+	seenBeforePress = findSeen();
 	send('touchend', kind === 'hold' ? 700 : 20);
+	seenBeforePress = undefined;
 	listener.dispose();
 	// In VS Code a drag that ends near its start also counts as a hold, see port/notes/view.md.
 	return kind === 'hold' ? menu : null;
@@ -854,7 +866,7 @@ function useMouse(editor: IStandaloneCodeEditor, box: DOMRect, steps: MouseStep[
 				clicks = isRepeated ? clicks + 1 : 1;
 				last = { x, y, button, time: stoppedTime! };
 				const target = document.elementFromPoint(place.clientX, place.clientY)!;
-				seenBeforePress = new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
+				seenBeforePress = findSeen();
 				target.dispatchEvent(new PointerEvent('pointerdown', { ...place, button, buttons }));
 				target.dispatchEvent(new MouseEvent('mousedown', { ...place, button, buttons, detail: clicks }));
 				seenBeforePress = undefined;
