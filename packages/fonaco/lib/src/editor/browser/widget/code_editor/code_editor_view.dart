@@ -11,6 +11,7 @@ import '../../editor_viewport.dart';
 import '../../view.dart';
 import '../../view_parts/content_widgets/content_widget_layer.dart';
 import '../../view_parts/decorations/decoration_style.dart';
+import '../../view_parts/glyph_margin/glyph_margin_widget_layer.dart';
 import '../../view_parts/overlay_widgets/overlay_widget_layer.dart';
 import '../../view_parts/view_lines/line_text.dart';
 import '../../view_parts/view_zones/zone_widgets.dart';
@@ -45,6 +46,9 @@ class const CodeEditorView({
 
   /// What is shown of a widget of [CodeEditor.overlayWidgets].
   final OverlayWidgetBuilder? overlayWidgetBuilder,
+
+  /// What is shown of a widget of [CodeEditor.glyphMarginWidgets].
+  final GlyphMarginWidgetBuilder? glyphMarginWidgetBuilder,
 
   /// Gets each key of the text before the editor, which only sees those that it
   /// ignores.
@@ -159,6 +163,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
           zones: _editor.zones,
           contentWidgets: _editor.contentWidgets,
           overlayWidgets: _editor.overlayWidgets,
+          glyphMarginWidgets: _editor.glyphMarginWidgets,
           editor: _editor,
           // The widget can get others.
           styleOfDecoration: (className) =>
@@ -212,6 +217,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
                 zoneMarginBuilder: widget.zoneMarginBuilder,
                 contentWidgetBuilder: widget.contentWidgetBuilder,
                 overlayWidgetBuilder: widget.overlayWidgetBuilder,
+                glyphMarginWidgetBuilder: widget.glyphMarginWidgetBuilder,
               ),
       ),
     );

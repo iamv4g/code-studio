@@ -429,6 +429,7 @@ void main() {
         zones: editor.editor.zones,
         contentWidgets: editor.editor.contentWidgets,
         overlayWidgets: editor.editor.overlayWidgets,
+        glyphMarginWidgets: editor.editor.glyphMarginWidgets,
         scheduleAtNextAnimationFrame: (_) => toDisposable(() {}),
         now: () => 0,
       );

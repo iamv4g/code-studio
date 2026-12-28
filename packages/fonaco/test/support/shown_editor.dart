@@ -1,10 +1,12 @@
-import 'package:donaco/donaco.dart' show ContentWidget, OverlayWidget;
+import 'package:donaco/donaco.dart'
+    show ContentWidget, EditorOptions, GlyphMarginWidget, OverlayWidget;
 import 'package:donaco/view.dart' hide Scrollable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view_parts/content_widgets/content_widget_layer.dart';
+import 'package:fonaco/src/editor/browser/view_parts/glyph_margin/glyph_margin_widget_layer.dart';
 import 'package:fonaco/src/editor/browser/view_parts/overlay_widgets/overlay_widget_layer.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dart';
 
@@ -12,17 +14,19 @@ import 'test_editor.dart';
 import 'test_input.dart';
 
 /// An editor in the corner of the window, 400 by 240 pixels, with lines of 24 pixels and
-/// characters of 12. Its widgets are shown by [contentWidgetBuilder] and
-/// [overlayWidgetBuilder].
+/// characters of 12. Its widgets are shown by the builders.
 class ShownEditor(
   final WidgetTester _tester, {
   String? text,
   var ContentWidgetBuilder? contentWidgetBuilder,
   var OverlayWidgetBuilder? overlayWidgetBuilder,
+  var GlyphMarginWidgetBuilder? glyphMarginWidgetBuilder,
   var ZoneWidgetBuilder? zoneBuilder,
+  EditorOptions? options,
 }) {
   final TestEditor editor = TestEditor(
     text ?? List.filled(1000, 'x' * 100).join('\n'),
+    options: options,
   );
   final FocusNode textFocus = FocusNode(debugLabel: 'text');
 
@@ -75,6 +79,7 @@ class ShownEditor(
                       zoneBuilder: zoneBuilder,
                       contentWidgetBuilder: contentWidgetBuilder,
                       overlayWidgetBuilder: overlayWidgetBuilder,
+                      glyphMarginWidgetBuilder: glyphMarginWidgetBuilder,
                     ),
                   ),
                 ),
@@ -95,6 +100,11 @@ class ShownEditor(
 
   OverlayWidget addOverlay(OverlayWidget widget) {
     editor.view.overlayWidgets.add(widget);
+    return widget;
+  }
+
+  GlyphMarginWidget addToMargin(GlyphMarginWidget widget) {
+    editor.view.glyphMarginWidgets.add(widget);
     return widget;
   }
 

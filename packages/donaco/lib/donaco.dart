@@ -35,6 +35,8 @@ export 'src/editor/browser/services/editor_services.dart';
 export 'src/editor/browser/view_parts/content_widgets/content_widgets.dart'
     hide ContentWidgetInView, WidgetPlace, WidgetRoom;
 export 'src/editor/browser/view_parts/editor_widgets.dart';
+export 'src/editor/browser/view_parts/glyph_margin/glyph_margin.dart'
+    show GlyphMarginWidget, GlyphMarginWidgets;
 export 'src/editor/browser/view_parts/overlay_widgets/overlay_widgets.dart';
 export 'src/editor/browser/view_parts/view_zones/view_zones.dart';
 export 'src/editor/browser/widget/code_editor/code_editor.dart';

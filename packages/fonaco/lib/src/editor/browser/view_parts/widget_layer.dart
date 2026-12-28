@@ -112,6 +112,10 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
   /// Those in view. A frame looks at no others, as many can be kept.
   List<LayerChild<T>> _shown = const [];
 
+  /// The one that is kept out of view because it has the focus. Something can hide it
+  /// for good there.
+  T? _keptForFocus;
+
   /// Those that this frame puts out of view and keeps.
   final List<LayerChild<T>> _hidden = [];
 
@@ -145,7 +149,8 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
     final link = _link;
     final candidates = link.haveSomeGone
         ? _children.keys.toList()
-        : {for (final child in _shown) child.owner};
+        : {for (final child in _shown) child.owner, ?_keptForFocus};
+    _keptForFocus = null;
     link.haveSomeGone = false;
     for (final owner in candidates) {
       if (!inView.contains(owner)) {
@@ -187,6 +192,9 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
       _passFocusOn();
     }
     if (isThere && (widget.keepsWidget(owner) || hasFocus && !isGone)) {
+      if (hasFocus && !isGone) {
+        _keptForFocus = owner;
+      }
       for (final child in children) {
         if (child._isShown) {
           child._isShown = false;
