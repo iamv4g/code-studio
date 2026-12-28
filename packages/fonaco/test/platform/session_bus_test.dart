@@ -1,4 +1,5 @@
-@TestOn('vm && !windows')
+@TestOn('vm')
+@OnPlatform({'windows': Skip('There is no such bus.')})
 @Timeout(Duration(seconds: 10))
 library;
 
