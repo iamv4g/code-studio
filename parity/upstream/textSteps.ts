@@ -80,13 +80,13 @@ export interface Anchor {
 	readonly isForLine?: boolean;
 }
 
-/** One change for a deletion and the change right in front of it, also if that is new lines behind the line in front. */
+/** One change for a deletion and what is put or deleted right in front of it, also if that is new lines behind the line in front. */
 function joinChanges(changes: IModelContentChange[], eol: string): IModelContentChange[] {
 	const result: IModelContentChange[] = [];
 	for (const above of changes) {
 		const below = result.at(-1);
 		const between = below?.text === '' ? below.rangeOffset - above.rangeOffset - above.rangeLength : undefined;
-		if (between === 0) {
+		if (between === 0 && (above.rangeLength === 0 || above.text === '')) {
 			result[result.length - 1] = {
 				range: Range.plusRange(above.range, below!.range), rangeOffset: above.rangeOffset,
 				rangeLength: above.rangeLength + below!.rangeLength, text: above.text,

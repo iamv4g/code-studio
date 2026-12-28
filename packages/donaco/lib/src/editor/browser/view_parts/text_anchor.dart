@@ -121,8 +121,8 @@ class TextAnchorChanges._(
   /// The line in which the lowest change ends.
   final int _lastLine = _changes.firstOrNull?.range.endLineNumber ?? 0;
 
-  /// Makes one change of a deletion and the change right in front of it. Alone the
-  /// deletion would not tell on which side of the other an anchor is.
+  /// Makes one change of a deletion and what is put or deleted right in front of it.
+  /// Alone the deletion would not tell on which side of the other an anchor is.
   static List<ModelContentChange> _join(
     List<ModelContentChange> changes,
     String eol,
@@ -152,7 +152,7 @@ class TextAnchorChanges._(
     }
     final Range(startPosition: start, endPosition: end) = below.range;
     final between = below.rangeOffset - above.rangeOffset - above.rangeLength;
-    if (between == 0) {
+    if (between == 0 && (above.range.isEmpty || above.text.isEmpty)) {
       return ModelContentChange(
         range: Range.fromPositions(above.range.startPosition, end),
         rangeOffset: above.rangeOffset,

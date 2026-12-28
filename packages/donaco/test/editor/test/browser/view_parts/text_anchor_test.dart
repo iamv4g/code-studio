@@ -117,6 +117,16 @@ void main() {
       ));
     });
 
+    test('is not concerned by changes above and further below', () {
+      expect(
+        follow('a\nb\nc\nd\ne', TextAnchor(3, 2), [
+          edit(1, 1, 1, '\n'),
+          edit(5, 1, 1, '\n'),
+        ]),
+        (4, 2, isConcerned: false),
+      );
+    });
+
     test('stays in its line when the start of that is deleted around it', () {
       expect(follow('a\nbcde', TextAnchor(2, 2), [edit(2, 1, 4, '')]), (
         2,
@@ -320,10 +330,22 @@ void main() {
 
     test('is at the same place with other line endings', () {
       const line = SingleEditOperation(range: Range(2, 1, 3, 1), text: '');
+      for (final (lineNumber, isConcerned) in const [(2, true), (4, false)]) {
+        expect(
+          follow('a\r\nb\r\n\r\nd', TextAnchor(lineNumber, null), [
+            edit(1, 2, 2, '\r\nx'),
+            line,
+          ]),
+          (lineNumber, null, isConcerned: isConcerned),
+        );
+      }
+    });
+
+    test('goes behind a new text when what is behind that is deleted', () {
       expect(
-        follow('a\r\nb\r\n\r\nd', TextAnchor(2, null), [
-          edit(1, 2, 2, '\r\nx'),
-          line,
+        follow('a\nb\nc', TextAnchor(1, null), [
+          edit(1, 1, 2, 'x\ny'),
+          const SingleEditOperation(range: Range(1, 2, 2, 2), text: ''),
         ]),
         (2, null, isConcerned: true),
       );
@@ -489,7 +511,7 @@ Iterable<List<_Edit>> _smallEdits(int length) sync* {
 /// right behind the first, or the line behind the end of which that puts new lines.
 _Edit? _asOne(String text, List<_Edit> edits) => switch (edits) {
   [(final from, final middle, final first), (final start, final to, '')]
-      when middle == start =>
+      when middle == start && (from == middle || first.isEmpty) =>
     (from, to, first),
   [(final from, final to, final first), (final start, final end, '')]
       when from == to &&
@@ -526,7 +548,13 @@ bool _isBetweenTheSame(
     return false;
   }
   final end = behind < 0 ? result.length : behind;
-  if (after == end &&
+  // An anchor behind a text that is replaced goes behind the new one, and with that
+  // into another line.
+  final isReplaced = edits.any(
+    (edit) => edit.$1 < edit.$2 && edit.$2 <= before && edit.$3.isNotEmpty,
+  );
+  if (!isReplaced &&
+      after == end &&
       after > 0 &&
       result[after - 1] == ('\n', -1) &&
       (behind < 0 ? text.length : result[behind].$2) > before) {
@@ -540,5 +568,5 @@ bool _isBetweenTheSame(
   // the first one all that is left there.
   return isBehindLine &&
       !result.sublist(behind, after).any((it) => it.$1 == '\n') &&
-      (behind == 0 || result[behind - 1].$1 != '\n');
+      (isReplaced || behind == 0 || result[behind - 1].$1 != '\n');
 }
