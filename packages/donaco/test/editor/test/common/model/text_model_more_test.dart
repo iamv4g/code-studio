@@ -420,6 +420,64 @@ void main() {
       }
     });
 
+    test('lets all follow first when the application throws an error on', () {
+      final previous = errorHandler.unexpectedErrorHandler;
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      errorHandler.unexpectedErrorHandler = Error.throwWithStackTrace;
+      final log = <String>[];
+      final model = create('a');
+      for (final name in ['a', 'b']) {
+        model.registerViewModel(
+          _LoggingViewModel((call) {
+            log.add('$name $call');
+            switch (log.last) {
+              case 'a follows 2':
+                throw StateError(log.last);
+              // Not allowed, but it shows that nobody was told before.
+              case 'b follows 2':
+                model.setValue('c');
+            }
+          }),
+        );
+      }
+      expect(() => model.setValue('b'), throwsStateError);
+      expect(log, [
+        ...['a follows 2', 'b follows 2', 'a follows 3', 'b follows 3'],
+        ...['a tells', 'b tells', 'a emits 3', 'b emits 3'],
+        ...['a tells', 'b tells', 'a emits 2', 'b emits 2'],
+      ]);
+    });
+
+    test('is told although the application throws an error of the other', () {
+      final previous = errorHandler.unexpectedErrorHandler;
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      errorHandler.unexpectedErrorHandler = Error.throwWithStackTrace;
+      final log = <String>[];
+      final model = create('a');
+      var hasEdited = false;
+      for (final name in ['a', 'b']) {
+        model.registerViewModel(
+          _LoggingViewModel((call) {
+            log.add('$name $call');
+            if (log.last == 'a tells' && !hasEdited) {
+              hasEdited = true;
+              model.setValue('c');
+            } else if (log.last == 'b emits 2') {
+              throw StateError(log.last);
+            }
+          }),
+        );
+      }
+      model.onDidChangeContent.hear((event) => log.add('${event.versionId}'));
+      expect(() => model.setValue('b'), throwsStateError);
+      expect(log, [
+        ...['a follows 2', 'b follows 2', 'a tells'],
+        ...['a follows 3', 'b follows 3'],
+        ...['b tells', 'a emits 2', 'b emits 2', '2'],
+        ...['a tells', 'b tells', 'a emits 3', 'b emits 3', '3'],
+      ]);
+    });
+
     test('comes to whoever follows the text by its changes in their order', () {
       for (final editingCall in ['a tells', 'a emits', 'b emits']) {
         final model = create('a');

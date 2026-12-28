@@ -543,14 +543,12 @@ So the widget adds no more than a trace. What is under the mouse takes some 260 
 
 ### A letter, with edits told in their order
 
-On 2026-12-28, compiled, on an M1 Pro: a letter in the first of one or two `CodeEditor`s that show one text of 100000 lines, without a picture. Before and after the change with which all view models follow an edit before anybody hears of it, see [model.md](model.md), "Text model". 30 runs of each side in turns, each with 9 blocks of 3000 letters after four that do not count. The numbers are the medians, and in brackets the smallest and the largest ratio.
+On 2026-12-28, compiled, on an M1 Pro: a letter in the first of one or two `CodeEditor`s that show one text of 100000 lines, without a picture. After against before the change with which all view models follow an edit before anybody hears of it, see [model.md](model.md), "Text model". 12 runs of each side in turns, each with 9 blocks of 3000 letters after four that do not count. The numbers are the medians, and in brackets the smallest and the largest ratio. Other programs ran at the same time, so only the instructions are given.
 
-| | Before | After | Ratio of the time | Ratio of the instructions |
-|---|---:|---:|---:|---:|
-| one editor | 19.9 µs | 20.3 µs | 1.020 (0.981 to 1.100) | 1.010 (1.002 to 1.037) |
-| two editors | 20.5 µs | 20.8 µs | 1.015 (0.994 to 1.042) | 1.015 (1.014 to 1.015) |
-
-It is the price for editors that show the right text when a listener edits in the middle of an edit.
+| | Ratio of the instructions |
+|---|---:|
+| one editor | 1.004 (0.988 to 1.026) |
+| two editors | 1.002 (1.001 to 1.003) |
 
 ### Zones between the lines
 
