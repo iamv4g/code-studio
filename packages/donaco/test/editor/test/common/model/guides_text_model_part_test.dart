@@ -140,6 +140,78 @@ void main() {
     });
   });
 
+  group('The block around the cursor', () {
+    test('is the one that begins or ends beside it, also at the ends', () {
+      final guides = create('  a\nb\n  c').guides;
+      expect(guides.getActiveIndentGuide(2, 1, 3), _active(3, 3, 1));
+      final ends = create('  a\nb').guides;
+      expect(ends.getActiveIndentGuide(2, 1, 2), _active(1, 1, 1));
+    });
+
+    test('is followed only as far as somebody asks', () {
+      final model = _ReadModel(
+        ['a', ...List.filled(8000, '  b'), 'c'].join('\n'),
+        languages,
+      );
+      store.add(model);
+      List<int> read(int first, int last, ActiveIndentGuideInfo expected) {
+        model.readLines.clear();
+        expect(model.guides.getActiveIndentGuide(10, first, last), expected);
+        return [...model.readLines];
+      }
+
+      read(1, 5000, _active(2, 5000, 1));
+      expect(read(4000, 4040, _active(9, 4040, 1)), isEmpty);
+      expect(read(5000, 5003, _active(9, 5003, 1)), [5001, 5002, 5003]);
+      expect(read(1, 20, _active(2, 20, 1)), isEmpty);
+      // Where it ends is found once.
+      read(8000, 8002, _active(9, 8001, 1));
+      model.guides.getLinesIndentGuides(1, 1);
+      expect(read(8000, 8002, _active(9, 8001, 1)), isEmpty);
+      expect(read(1, 8002, _active(2, 8001, 1)), isEmpty);
+    });
+
+    test('is the same whatever was asked for before', () {
+      final random = math.Random(7);
+      const lines = ['a', '  b', '  b', '    c', '    c', '      d', '', ''];
+      for (var run = 0; run < 60; run++) {
+        final text = [
+          for (var i = 0; i < 30; i++) lines[random.nextInt(lines.length)],
+        ].join('\n');
+        final model = create(text);
+        for (var cursor = 1; cursor <= 30; cursor++) {
+          for (var i = 0; i < 4; i++) {
+            final first = 1 + random.nextInt(30);
+            final last = math.min(30, first + random.nextInt(12));
+            expect(
+              model.guides.getActiveIndentGuide(cursor, first, last),
+              create(text).guides.getActiveIndentGuide(cursor, first, last),
+            );
+          }
+        }
+      }
+    });
+
+    test('is found again when anything that decides it changes', () {
+      final model = create('a\n    b\n\nc');
+      ActiveIndentGuideInfo find() =>
+          model.guides.getActiveIndentGuide(2, 1, 4);
+      expect(find(), _active(2, 2, 2));
+      model.updateOptions(indentSize: const .new(4));
+      expect(find(), _active(2, 3, 1));
+      model.setLanguage('offSide');
+      expect(find(), _active(2, 2, 1));
+      model.applyEdits(const [
+        .new(range: Range(3, 1, 3, 1), text: '\t'),
+        .new(range: Range(4, 1, 4, 1), text: '\t'),
+      ]);
+      // A tab of 2 columns is a part of an indentation, one of 8 has two of them.
+      expect(find(), _active(2, 4, 1));
+      model.updateOptions(tabSize: 8);
+      expect(find(), _active(3, 4, 2));
+    });
+  });
+
   group('What is kept of the indentations', () {
     test('is what a new model finds', () {
       final random = math.Random(5);

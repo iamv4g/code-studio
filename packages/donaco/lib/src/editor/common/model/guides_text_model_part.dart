@@ -56,70 +56,58 @@ class GuidesTextModelPart(
 
     final lineCount = _textModel.lineCount;
     final levels = _createIndentLevels();
+    final TextModelResolvedOptions(:tabSize, :indentSize) = _textModel.options;
+    final key = (
+      lineNumber: lineNumber,
+      versionId: _textModel.versionId,
+      tabSize: tabSize,
+      indentSize: indentSize,
+      offSide: levels.offSide,
+    );
+    var block = _activeBlock;
+    if (block == null || block.key != key) {
+      block = _activeBlock = _findActiveBlock(key, levels);
+    }
 
     // The lines next to this one count even if they are outside of the range.
-    final firstLineNumber = math.max(
-      math.max(1, lineNumber - _kMaxActiveGuideLines),
-      math.min(minLineNumber, lineNumber - 1),
+    return block.within(
+      math.max(
+        math.max(1, lineNumber - _kMaxActiveGuideLines),
+        math.min(minLineNumber, lineNumber - 1),
+      ),
+      math.min(
+        math.min(lineCount, lineNumber + _kMaxActiveGuideLines),
+        math.max(maxLineNumber, lineNumber + 1),
+      ),
+      levels,
     );
-    final lastLineNumber = math.min(
-      math.min(lineCount, lineNumber + _kMaxActiveGuideLines),
-      math.max(maxLineNumber, lineNumber + 1),
-    );
+  }
 
-    int findStart(int from, int indent) {
-      while (from > firstLineNumber && levels.getLevel(from - 1) >= indent) {
-        from--;
-      }
-      return from;
-    }
+  /// The block whose active guide was asked for last. It stays the same while the
+  /// view scrolls, also when the cursor is thousands of lines away.
+  _ActiveBlock? _activeBlock;
 
-    int findEnd(int from, int indent) {
-      while (from < lastLineNumber && levels.getLevel(from + 1) >= indent) {
-        from++;
-      }
-      return from;
-    }
-
+  _ActiveBlock _findActiveBlock(_ActiveBlockKey key, _IndentLevels levels) {
+    final lineNumber = key.lineNumber;
     final indent = levels.getLevel(lineNumber);
     final childIndent = indent + 1;
 
     final nextLineNumber = lineNumber + 1;
-    if (nextLineNumber <= lineCount &&
+    if (nextLineNumber <= _textModel.lineCount &&
         levels.getLevel(nextLineNumber) == childIndent) {
       // This is the beginning of a scope, we have special handling here, since
       // we want the child scope indent to be active, not the parent scope
-      return (
-        startLineNumber: nextLineNumber,
-        endLineNumber: findEnd(nextLineNumber, childIndent),
-        indent: childIndent,
-      );
+      return _ActiveBlock(key, nextLineNumber, indent: childIndent);
     }
 
     final previousLineNumber = lineNumber - 1;
     if (previousLineNumber >= 1 &&
         levels.getLevel(previousLineNumber) == childIndent) {
       // This is the end of a scope, just like above
-      return (
-        startLineNumber: findStart(previousLineNumber, childIndent),
-        endLineNumber: previousLineNumber,
-        indent: childIndent,
-      );
+      return _ActiveBlock(key, previousLineNumber, indent: childIndent);
     }
 
-    if (indent == 0) {
-      // No need to continue
-      return (
-        startLineNumber: lineNumber,
-        endLineNumber: lineNumber,
-        indent: indent,
-      );
-    }
-    return (
-      startLineNumber: findStart(lineNumber, indent),
-      endLineNumber: findEnd(lineNumber, indent),
-      indent: indent,
-    );
+    return _ActiveBlock(key, lineNumber, indent: indent);
   }
 
   @override
@@ -339,6 +327,55 @@ class GuidesTextModelPart(
       for (var line = startLineNumber; line <= endLineNumber; line++)
         levels.getLevel(line),
     ];
+  }
+}
+
+/// All that decides which block has the active guide.
+typedef _ActiveBlockKey = ({
+  int lineNumber,
+  int versionId,
+  int tabSize,
+  int indentSize,
+  bool offSide,
+});
+
+/// The lines around the cursor whose guide is highlighted, as far as they were
+/// followed until now.
+class _ActiveBlock(
+  final _ActiveBlockKey key,
+  int lineNumber, {
+  required final int indent,
+}) {
+  int _start = lineNumber;
+  int _end = lineNumber;
+
+  /// Whether the block is known not to go on above [_start], and below [_end].
+  /// Without an indentation nobody asks how far it goes.
+  bool _hasStart = indent == 0;
+  bool _hasEnd = indent == 0;
+
+  /// The part of it from [first] to [last], which have the line that it was found
+  /// from between them.
+  ActiveIndentGuideInfo within(int first, int last, _IndentLevels levels) {
+    while (!_hasStart && _start > first) {
+      if (levels.getLevel(_start - 1) >= indent) {
+        _start--;
+      } else {
+        _hasStart = true;
+      }
+    }
+    while (!_hasEnd && _end < last) {
+      if (levels.getLevel(_end + 1) >= indent) {
+        _end++;
+      } else {
+        _hasEnd = true;
+      }
+    }
+    return (
+      startLineNumber: math.max(_start, first),
+      endLineNumber: math.min(_end, last),
+      indent: indent,
+    );
   }
 }
 
