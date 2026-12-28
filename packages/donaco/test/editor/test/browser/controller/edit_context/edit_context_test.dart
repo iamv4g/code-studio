@@ -3880,6 +3880,50 @@ void main() {
       });
     }
 
+    for (final (name, text, selection, change, value)
+        in <
+          (
+            String,
+            String,
+            Selection,
+            TextInputChange Function(_System system),
+            String,
+          )
+        >[
+          (
+            'around a word',
+            'one xy\nz',
+            const Selection(1, 1, 1, 4),
+            (system) => system.type('Q', start: 2, end: 5),
+            '"one" Qz',
+          ),
+          (
+            'in front of a space',
+            'one  xy\nz',
+            const Selection(1, 5, 1, 5),
+            (system) => system.type('Q', start: 6, end: 9),
+            'one "" Qz',
+          ),
+        ]) {
+      testPage(
+        'changes what is meant when a composed quote is closed $name',
+        text,
+        (editor, context, system, _) {
+          editor.selection = selection;
+          context
+            ..update()
+            ..apply(system.compose('"'))
+            ..apply(change(system));
+          expect(editor.value, value);
+          expect(context.isComposing, isFalse);
+        },
+        configuration: const LanguageConfiguration(
+          autoClosingPairs: [AutoClosingPairConditional(open: '"', close: '"')],
+          surroundingPairs: [AutoClosingPair(open: '"', close: '"')],
+        ),
+      );
+    }
+
     testPage(
       'closes a composed quote before the cursor goes',
       'one \n\nthree',
