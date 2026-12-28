@@ -181,6 +181,30 @@ class _FollowedSelection(final ITextModel _model, final Selection _selection) {
   }
 }
 
+/// Replaces [_range] and has [_cursor] afterwards, which follows the text.
+class _ReplaceElsewhereCommand(
+  final Range _range,
+  final String _text,
+  final Selection _cursor,
+) implements ICommand {
+  late final String _id;
+
+  @override
+  void getEditOperations(ITextModel model, IEditOperationBuilder builder) {
+    builder.addEditOperation(_range, _text);
+    _id = builder.trackSelection(_cursor);
+  }
+
+  @override
+  Selection computeCursorState(
+    ITextModel model,
+    ICursorStateComputerData helper,
+  ) => helper.getTrackedSelection(_id);
+
+  @override
+  bool get insertsAutoWhitespace => false;
+}
+
 /// Tells the system the text around the cursor, and turns what the system does to
 /// it into typing. It has no connection to the system itself.
 class EditContext(
@@ -329,7 +353,10 @@ class EditContext(
             selectionStart: change.selectionStart,
             selectionEnd: change.selectionEnd,
           ),
-          isPresent ? _startOf(piece) : null,
+          isPresent ||
+                  piece != null && piece.isPage && _isInLineOfCursor(change)
+              ? _startOf(piece)
+              : null,
           gap: null,
         );
         _endComposition();
@@ -426,9 +453,6 @@ class EditContext(
           change.composing == null &&
           _isInLineOfCursor(corrected);
       final inLine = isInLine ? _changeInLine(piece, corrected) : null;
-      // In a page it names another place, if the text is one that the system had.
-      final isLostPlace =
-          (piece?.isPage ?? false) && _statesOf(corrected.oldText).isNotEmpty;
       _remember(
         (
           text: corrected.oldText.replaceRange(
@@ -452,7 +476,6 @@ class EditContext(
           isLate: change.end != piece.selectionEnd,
         );
       } else if (!isPresent &&
-          !isLostPlace &&
           corrected.start == corrected.end &&
           corrected.text.isNotEmpty) {
         // The state was one that it had long ago.
@@ -1172,9 +1195,9 @@ class EditContext(
         : _FollowedSelection(model, cursor);
     _endComposition();
     final target = namedPlace.take();
+    final selection = cursorPlace?.take();
     // Null if the model is gone, or has got another text as a whole.
     if (target == null || _viewModel.isDisposed) {
-      cursorPlace?.take();
       return;
     }
     model.pushStackElement();
@@ -1183,16 +1206,15 @@ class EditContext(
         ..setSelections(kKeyboardSource, [target])
         ..revealAllCursors(kKeyboardSource, horizontally: true);
     } else if (!_viewModel.cursorConfig.readOnly) {
-      _viewModel.executeCommand(ReplaceCommand(target, text), kKeyboardSource);
-      final selection = cursorPlace?.take();
-      if (selection != null && !_viewModel.isDisposed) {
-        _viewModel.setSelections(kKeyboardSource, [selection]);
-      }
+      _viewModel.executeCommand(
+        selection == null
+            ? ReplaceCommand(target, text)
+            : _ReplaceElsewhereCommand(target, text, selection),
+        kKeyboardSource,
+      );
       if (!model.isDisposed) {
         model.pushStackElement();
       }
-    } else {
-      cursorPlace?.take();
     }
   }
 

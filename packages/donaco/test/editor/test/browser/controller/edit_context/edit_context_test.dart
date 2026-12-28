@@ -204,6 +204,19 @@ class _System {
   }
 }
 
+TextInputChange _tell(_System system, TextInputState state, [int start = 0]) {
+  final oldText = system.state.text;
+  system.state = state;
+  return .new(
+    oldText: oldText,
+    start: start,
+    end: start,
+    text: state.text,
+    selectionStart: state.selectionStart,
+    selectionEnd: state.selectionEnd,
+  );
+}
+
 /// How the Telex of macOS types some words, as recorded from Flutter's engine. It
 /// composes nothing: a letter that changes the word replaces what is before the
 /// cursor, of which the number tells how much.
@@ -1466,23 +1479,6 @@ void main() {
       addTearDown(() => operatingSystem = previous);
     });
 
-    TextInputChange tell(
-      _System system,
-      TextInputState state, [
-      int start = 0,
-    ]) {
-      final oldText = system.state.text;
-      system.state = state;
-      return .new(
-        oldText: oldText,
-        start: start,
-        end: start,
-        text: state.text,
-        selectionStart: state.selectionStart,
-        selectionEnd: state.selectionEnd,
-      );
-    }
-
     testInput('deletes before the cursor', 'let tie b', (
       editor,
       context,
@@ -1493,7 +1489,7 @@ void main() {
       context
         ..update()
         ..apply(
-          tell(system, (text: 'let ti b', selectionStart: 6, selectionEnd: 6)),
+          _tell(system, (text: 'let ti b', selectionStart: 6, selectionEnd: 6)),
         )
         ..apply(system.type('ê'));
       expect(editor.value, 'let tiê b');
@@ -1509,7 +1505,7 @@ void main() {
       editor.position = const Position(1, 8);
       context.update();
       final changes = [
-        tell(system, (text: 'let ti b', selectionStart: 6, selectionEnd: 6)),
+        _tell(system, (text: 'let ti b', selectionStart: 6, selectionEnd: 6)),
         system.type('ê'),
       ];
       editor.position = const Position(1, 3);
@@ -1520,7 +1516,7 @@ void main() {
 
     testInput('deletes behind the cursor', 'abc', (editor, context, system, _) {
       context.apply(
-        tell(system, (text: 'bc', selectionStart: 0, selectionEnd: 0)),
+        _tell(system, (text: 'bc', selectionStart: 0, selectionEnd: 0)),
       );
       expect(editor.value, 'bc');
     });
@@ -1537,7 +1533,7 @@ void main() {
           context
             ..update()
             ..apply(
-              tell(system, (text: 'ba', selectionStart: 1, selectionEnd: 1)),
+              _tell(system, (text: 'ba', selectionStart: 1, selectionEnd: 1)),
             );
           expect(editor.value, 'ba\n$expected');
         },
@@ -1550,7 +1546,7 @@ void main() {
       context.update();
       system.time += 1001;
       context.apply(
-        tell(system, (text: '', selectionStart: 0, selectionEnd: 0)),
+        _tell(system, (text: '', selectionStart: 0, selectionEnd: 0)),
       );
       expect(editor.value, '');
     });
@@ -1594,7 +1590,7 @@ void main() {
       context.update();
       for (final (cursor, start) in [(7, 2), (0, 2)]) {
         context.apply(
-          tell(system, (
+          _tell(system, (
             text: 'one two',
             selectionStart: cursor,
             selectionEnd: cursor,
@@ -1695,7 +1691,7 @@ void main() {
     ) {
       editor.position = const Position(1, 2);
       context.update();
-      final change = tell(system, (
+      final change = _tell(system, (
         text: 'abde',
         selectionStart: 1,
         selectionEnd: 1,
@@ -1755,7 +1751,7 @@ void main() {
       context
         ..update()
         ..apply(
-          tell(system, (text: 'let ti', selectionStart: 6, selectionEnd: 6)),
+          _tell(system, (text: 'let ti', selectionStart: 6, selectionEnd: 6)),
         )
         ..apply(system.type('ê'));
       expect(editor.value, 'let tiê');
@@ -1770,7 +1766,7 @@ void main() {
       editor.position = const Position(1, 2);
       context.update();
       context
-        ..apply(tell(system, (text: '', selectionStart: 0, selectionEnd: 0)))
+        ..apply(_tell(system, (text: '', selectionStart: 0, selectionEnd: 0)))
         ..apply(system.type('á'));
       expect(editor.value, 'á');
     });
@@ -1945,7 +1941,7 @@ void main() {
       context
         ..update()
         ..apply(
-          tell(system, (
+          _tell(system, (
             text: system.state.text.replaceFirst('a', ''),
             selectionStart: 1,
             selectionEnd: 1,
@@ -1964,7 +1960,7 @@ void main() {
       context
         ..update()
         ..apply(
-          tell(system, (text: 'abde', selectionStart: 1, selectionEnd: 1)),
+          _tell(system, (text: 'abde', selectionStart: 1, selectionEnd: 1)),
         );
       expect(editor.value, 'abde');
       expect(editor.position, const Position(1, 2));
@@ -1979,7 +1975,7 @@ void main() {
     ) {
       editor.position = const Position(1, 4);
       context.update();
-      final change = tell(system, (
+      final change = _tell(system, (
         text: 'ab',
         selectionStart: 2,
         selectionEnd: 2,
@@ -4840,24 +4836,96 @@ void main() {
       expect(editor.value, 'ba\n-x\nba');
     });
 
-    testPage('types no late text that is for another line', 'one\ntwo\nthree', (
-      editor,
-      context,
-      system,
-      _,
-    ) {
-      editor.position = const Position(3, 6);
-      context.update();
-      final late = system.type(' said', start: 3, end: 3);
-      editor.model.applyEdits([
-        SingleEditOperation.insert(const Position(2, 1), '-'),
-      ]);
-      context
-        ..update()
-        ..apply(late);
-      expect(editor.value, 'one\n-two\nthree');
-      expect(system.state.text, editor.value);
-    });
+    testPage(
+      'types a late text at the cursor if its line has changed',
+      'one\ntwo\nthree',
+      (editor, context, system, _) {
+        editor.position = const Position(3, 6);
+        context.update();
+        // An input method can begin so, with its cursor in front of what it writes.
+        final late = system.type(' ka', cursor: system.state.selectionEnd);
+        editor.model.applyEdits([
+          SingleEditOperation.insert(const Position(2, 1), '-'),
+        ]);
+        context
+          ..update()
+          ..apply(late);
+        expect(editor.value, 'one\n-two\nthree ka');
+      },
+    );
+
+    testPage(
+      'has a letter once that Linux deletes and writes again',
+      'one\ntwo',
+      (editor, context, system, _) {
+        operatingSystem = .linux;
+        editor.selections = const [
+          Selection(1, 4, 1, 4),
+          Selection(2, 4, 2, 4),
+        ];
+        context.update();
+        final before = system.state;
+        final changes = [
+          system.type('e'),
+          system.move(4),
+          _tell(system, before),
+          system.type('ê'),
+          system.move(4),
+          system.type('x'),
+        ];
+        changes.forEach(context.apply);
+        expect(editor.value, 'oneêx\ntwoêx');
+      },
+    );
+
+    testPage(
+      'types a letter behind a move out of a long selection',
+      'x\n' * 60000,
+      (editor, context, system, _) {
+        editor.selection = const Selection(2, 1, 59000, 1);
+        context.update();
+        final changes = [
+          system.move(system.state.selectionEnd),
+          system.type('a'),
+        ];
+        changes.forEach(context.apply);
+        expect(editor.model.getLineContent(59000), 'ax');
+        expect(editor.position, const Position(59000, 2));
+      },
+      isInBrowser: true,
+    );
+
+    testPage(
+      'shows the cursor and not a change that is elsewhere, also in redo',
+      'teh\n${'x\n' * 400}end',
+      (editor, context, system, _) {
+        editor.position = const Position(402, 4);
+        context.update();
+        final events = <ViewEvent>[];
+        final handler = _Events(events);
+        editor.viewModel.addViewEventHandler(handler);
+        addTearDown(handler.dispose);
+        context.apply(
+          system.type(
+            'the',
+            start: 0,
+            end: 3,
+            cursor: system.state.text.length,
+          ),
+        );
+        expect(editor.model.getLineContent(1), 'the');
+        expect(editor.position, const Position(402, 4));
+        expect([
+          for (final it in events.whereType<ViewRevealRangeRequestEvent>())
+            it.range.startLineNumber,
+        ], everyElement(402));
+        editor.model
+          ..undo()
+          ..redo();
+        expect(editor.model.getLineContent(1), 'the');
+        expect(editor.position, const Position(402, 4));
+      },
+    );
 
     testPage(
       'takes a late accent where the page begins within a wrapped line',
