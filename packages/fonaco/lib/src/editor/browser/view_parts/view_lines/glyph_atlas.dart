@@ -30,6 +30,10 @@ class GlyphAtlas({
 
   /// The one that was drawn last. Only for the trial.
   static GlyphAtlas? last;
+
+  /// How much comes with a missing character: 0 only that, 1 it at all four places,
+  /// 2 with the first of a style all of ASCII.
+  static int fill = 0;
   static double roundX = 0.125;
   static double roundY = 0.5;
 
@@ -140,10 +144,28 @@ class GlyphAtlas({
     GlyphStyle style,
     int charCode,
     int quarter,
-  ) => slots[charCode * 4 + quarter] ??= () {
-    _missing.add((_slotCount, charCode * 4 + quarter, style));
-    return _slotCount++;
-  }();
+  ) {
+    final key = charCode * 4 + quarter;
+    if (slots[key] case final slot?) {
+      return slot;
+    }
+    void add(int key) => slots[key] ??= () {
+      _missing.add((_slotCount, key, style));
+      return _slotCount++;
+    }();
+    if (fill == 2 && slots.isEmpty) {
+      for (var key = 0x21 * 4; key < 0x7F * 4; key++) {
+        add(key);
+      }
+    }
+    if (fill > 0) {
+      for (var i = 0; i < 4; i++) {
+        add(charCode * 4 + i);
+      }
+    }
+    add(key);
+    return slots[key]!;
+  }
 
   /// Makes the image again with what is missing in it.
   void _renew() {
