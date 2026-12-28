@@ -60,8 +60,8 @@ final Map<LogicalKeyboardKey, KeyCode> _numpadKeys = {
 class ControlWithoutPlace() {
   static const _place = PhysicalKeyboardKey(0x1600000000);
 
-  /// Whether a key has the place now.
-  bool _isTaken = false;
+  /// The last event there. The place is free when that let a key go.
+  KeyEvent? _last;
 
   /// Whether Ctrl was pressed there since the last other key.
   bool _isPressed = false;
@@ -90,14 +90,14 @@ class ControlWithoutPlace() {
       if (!synthesized && event is KeyDownEvent) {
         _isPressed = false;
       }
-      if (!synthesized && !_isTaken) {
+      if (!synthesized && _last is KeyUpEvent) {
         // The engine would have pressed what is held.
         _isInDoubt = false;
       }
       return false;
     }
-    _isTaken = event is! KeyUpEvent;
-    if (!_isTaken) {
+    _last = event;
+    if (event is KeyUpEvent) {
       return false;
     }
     if (logicalKey == .controlLeft || logicalKey == .controlRight) {
@@ -137,7 +137,7 @@ class const OtherKey() extends KeyMeaning;
 KeyMeaning meaningOf(
   KeyEvent event,
   HardwareKeyboard keyboard, {
-  bool mayHaveControl = false,
+  required bool mayHaveControl,
   required bool isComposing,
 }) {
   if (isComposing) {
