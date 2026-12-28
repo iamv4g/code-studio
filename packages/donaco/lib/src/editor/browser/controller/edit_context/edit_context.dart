@@ -1093,10 +1093,10 @@ class EditContext(
   /// to a page.
   bool _isInLineOfCursor(TextInputChange change) {
     final states = _sentStatesOf(change.oldText);
+    // A move names no place of the text but the cursor.
+    final end = change.isMove ? change.selectionEnd : change.end;
     final sent =
-        states.firstWhereOrNull(
-          (sent) => sent.state.selectionEnd == change.end,
-        ) ??
+        states.firstWhereOrNull((sent) => sent.state.selectionEnd == end) ??
         states.firstOrNull;
     return switch (sent?.line) {
       final line? =>

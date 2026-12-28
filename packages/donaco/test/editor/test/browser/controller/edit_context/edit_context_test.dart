@@ -4855,6 +4855,30 @@ void main() {
     );
 
     testPage(
+      'takes nothing that Linux deletes late in a line with the same text',
+      'ba\nx\nba',
+      (editor, context, system, _) {
+        operatingSystem = .linux;
+        editor.position = const Position(3, 3);
+        context.update();
+        final changes = [
+          system.move(7),
+          _tell(system, (text: 'ba\nx\nb', selectionStart: 6, selectionEnd: 6)),
+          system.type('á'),
+        ];
+        editor.position = const Position(1, 3);
+        context.update();
+        editor.model.applyEdits([
+          SingleEditOperation.insert(const Position(2, 1), '-'),
+        ]);
+        context.update();
+        changes.forEach(context.apply);
+        // The letter goes to the cursor.
+        expect(editor.value, 'baá\n-x\nba');
+      },
+    );
+
+    testPage(
       'has a letter once that Linux deletes and writes again',
       'one\ntwo',
       (editor, context, system, _) {

@@ -23,7 +23,8 @@ class const ScreenReaderPage._(
 }) {
   /// The page of [linesPerPage] lines of the view around [selection], which is in
   /// the view too. A selection over several pages has the first and the last one.
-  /// Lines that are folded are in the text, and do not count.
+  /// Lines that are folded are in the text, and do not count. Behind the last line
+  /// that is shown there are none.
   ///
   /// Not more than [maximumLength] characters are there on each side of the
   /// selection, and at each end of a long one, but for one more where a character
