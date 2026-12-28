@@ -184,6 +184,8 @@ class _Configuration(var ComputedEditorOptions _options)
 
   @override
   set viewLineCount(int value) {}
+  @override
+  set glyphMarginDecorationLaneCount(int value) {}
 
   @override
   void dispose() {}

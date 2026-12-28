@@ -25,6 +25,7 @@ import 'view_parts/decorations/decoration_style.dart';
 import 'view_parts/decorations/decorations.dart';
 import 'view_parts/editor_scrollbar/editor_scrollbar.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
+import 'view_parts/glyph_margin/glyph_margin.dart';
 import 'view_parts/line_numbers/line_numbers.dart';
 import 'view_parts/margin/margin.dart';
 import 'view_parts/margin_decorations/margin_decorations.dart';
@@ -157,7 +158,11 @@ class EditorView(
   @visibleForTesting
   LineNumbersOverlay get lineNumbers => _lineNumbers;
   late final List<ViewPart> _marginParts;
+  late final GlyphMarginOverlay _glyphMargin;
+  @visibleForTesting
+  GlyphMarginOverlay get glyphMargin => _glyphMargin;
   late final List<ViewPart> _scrollParts;
+  late final GlyphLanes _glyphLanes = GlyphLanes(_viewModel);
   late final ViewCursors _cursors;
 
   @visibleForTesting
@@ -166,6 +171,7 @@ class EditorView(
     ..._backgroundParts,
     ..._marginParts,
     _cursors,
+    _glyphMargin,
     ..._scrollParts,
   ];
 
@@ -192,10 +198,12 @@ class EditorView(
         _clipToContent(canvas, () => _paintParts([_cursors], canvas, size)),
   );
 
-  /// What lies above all, and is painted more often than it changes the text.
-  late final EditorLayer scrollLayer = EditorLayer(
-    (canvas, size) => _paintParts(_scrollParts, canvas, size),
-  );
+  /// What lies above all, also above the zones: the signs in the margin, and what
+  /// is painted more often than it changes the text.
+  late final EditorLayer scrollLayer = EditorLayer((canvas, size) {
+    _clipToMargin(canvas, () => _paintParts([_glyphMargin], canvas, size));
+    _paintParts(_scrollParts, canvas, size);
+  });
 
   /// Called when what shows the widgets in the zones has to look for their places.
   void Function()? onZonesNeedPlaces;
@@ -458,6 +466,7 @@ class EditorView(
       now: _now,
       onNeedsPaint: scrollLayer.needsPaint,
     );
+    _glyphMargin = GlyphMarginOverlay(_context, styleOf: _boxStyleOfDecoration);
     _scrollParts = [ScrollDecoration(_context), scrollbar];
     wheel = WheelScroller(
       _context,
@@ -537,6 +546,7 @@ class EditorView(
     }
     backgroundLayer.needsPaint();
     marginLayer.needsPaint();
+    scrollLayer.needsPaint();
     _askForPicture();
   }
 
@@ -591,7 +601,9 @@ class EditorView(
   }
 
   void _prepare() {
-    final ViewContext(:viewLayout) = _context;
+    final ViewContext(:viewLayout, :configuration) = _context;
+    // It can move the text, and wrap it at another place.
+    configuration.glyphMarginDecorationLaneCount = _glyphLanes.update();
     final lines = viewLayout.getLinesViewportData();
     _viewModel.setViewport(lines.startLineNumber);
     final viewport = ViewportData(
@@ -622,7 +634,12 @@ class EditorView(
     // found no characters.
     if (hasMoved || hadFailed) {
       _linePlaces = linePlaces;
-      for (final part in [..._backgroundParts, ..._marginParts, _cursors]) {
+      for (final part in [
+        ..._backgroundParts,
+        ..._marginParts,
+        _cursors,
+        _glyphMargin,
+      ]) {
         part.forceShouldRender();
       }
     }
@@ -640,7 +657,8 @@ class EditorView(
     if (_failedParts.contains(_cursors)) {
       cursorLayer.needsPaint();
     }
-    if (_prepareParts(_scrollParts, context)) {
+    if (_prepareParts([_glyphMargin, ..._scrollParts], context) ||
+        hasMoved && _glyphMargin.hasSigns) {
       scrollLayer.needsPaint();
     }
   }
@@ -706,7 +724,11 @@ class EditorView(
     _clipToContent(canvas, () => _paintParts(_backgroundParts, canvas, size));
   }
 
-  void _paintMargin(Canvas canvas, Size size) {
+  void _paintMargin(Canvas canvas, Size size) =>
+      _clipToMargin(canvas, () => _paintParts(_marginParts, canvas, size));
+
+  /// Leaves out what [paint] paints beside the margin.
+  void _clipToMargin(Canvas canvas, void Function() paint) {
     final EditorLayoutInfo(:contentLeft, :height) = _context
         .configuration
         .options
@@ -714,7 +736,7 @@ class EditorView(
     _clip(
       canvas,
       Rect.fromLTWH(0, 0, contentLeft.toDouble(), height.toDouble()),
-      () => _paintParts(_marginParts, canvas, size),
+      paint,
     );
   }
 

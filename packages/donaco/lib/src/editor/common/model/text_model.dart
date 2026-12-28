@@ -496,6 +496,7 @@ class TextModel({
 
     _decorations.clear();
     _decorationsTrees = _DecorationsTrees(this);
+    _marginDecorationsVersion++;
 
     // Destroy the edit history and settings
     _commandManager.clear();
@@ -1356,6 +1357,12 @@ class TextModel({
       // The listeners read the decorations, so that these have to be right
       // before the first event.
       changes.forEach(_decorationsTrees.acceptChange);
+      if (hasMarginDecorations &&
+          changes.any(
+            (it) => it.range.spansMultipleLines || it.lines.eolCount > 0,
+          )) {
+        _marginDecorationsVersion++;
+      }
 
       _increaseVersionId();
       _onDidChangeDecorations.fire();
@@ -1716,7 +1723,9 @@ class TextModel({
         ..options = options;
       _decorationsTrees.insert(node);
     } else {
+      _decorationsTrees.countInMargin(node, -1);
       node.options = options;
+      _decorationsTrees.countInMargin(node, 1);
     }
     if (oldOptions._affectsLines || options._affectsLines) {
       _recordAffected(
@@ -1906,7 +1915,17 @@ class TextModel({
 
   @override
   List<ModelDecoration> getAllMarginDecorations({int ownerId = 0}) =>
-      _decorationsTrees.all(ownerId: ownerId, onlyMarginDecorations: true);
+      // Many others can be there, such as what a search has found.
+      hasMarginDecorations
+      ? _decorationsTrees.all(ownerId: ownerId, onlyMarginDecorations: true)
+      : [];
+
+  @override
+  bool get hasMarginDecorations => _decorationsTrees.marginDecorationCount > 0;
+
+  @override
+  int get marginDecorationsVersion => _marginDecorationsVersion;
+  int _marginDecorationsVersion = 0;
 
   @override
   List<ModelDecoration> getOverviewRulerDecorations({
@@ -2217,7 +2236,18 @@ class _DecorationsTrees(final TextModel _model) {
 
   IntervalTree _treeOf(IntervalNode node) => _trees[node.options._kind.index];
 
+  /// How many decorations have something in the glyph margin.
+  int marginDecorationCount = 0;
+
+  void countInMargin(IntervalNode node, int count) {
+    if (node.options.glyphMarginClassName != null) {
+      marginDecorationCount += count;
+      _model._marginDecorationsVersion++;
+    }
+  }
+
   void insert(IntervalNode node) {
+    countInMargin(node, 1);
     if (_changes case final changes?) {
       changes.insert(node);
     } else {
@@ -2226,6 +2256,7 @@ class _DecorationsTrees(final TextModel _model) {
   }
 
   void delete(IntervalNode node) {
+    countInMargin(node, -1);
     if (_changes case final changes? when !node.isInChanges) {
       changes.delete(node);
     } else {

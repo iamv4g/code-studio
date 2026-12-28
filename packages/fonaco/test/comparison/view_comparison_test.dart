@@ -237,7 +237,8 @@ Future<_Json> _answer(
     'hc-black' => .highContrastDark,
     _ => .highContrastLight,
   }, colors: colors);
-  final EditorView(:backgroundLayer, :marginLayer, :cursorLayer) = editor.view;
+  final EditorView(:backgroundLayer, :marginLayer, :cursorLayer, :scrollLayer) =
+      editor.view;
   final texts = [
     for (final it in [editor, ?other]) _TextPicture(it),
   ];
@@ -246,6 +247,8 @@ Future<_Json> _answer(
   backgroundLayer.addListener(() => colorAt = decorated = null);
   _Json? margin;
   marginLayer.addListener(() => margin = null);
+  // The signs in the margin are in it.
+  scrollLayer.addListener(() => margin = null);
   List<Object?>? cursors;
   cursorLayer.addListener(() => cursors = null);
 
@@ -908,6 +911,7 @@ Object? _targetAt(TestEditor editor, double x, double y) {
         _numbersOf(editor, zone.positionBefore),
         _numbersOf(editor, zone.positionAfter),
       ],
+      MarginTarget(:final lane?) => lane.index + 1,
       _ => null,
     },
     editor.view
@@ -941,7 +945,10 @@ _Json _lineOf(
   final text = _textOf(editor, lineNumber);
   final expectedLeft = contentLeft - editor.layout.currentScrollLeft;
   var place = (left: expectedLeft.toDouble(), top: top.toDouble());
-  if (text != '') {
+  // Lanes and wide numbers can leave no room for the text, of which nothing is
+  // painted then.
+  final isCovered = contentLeft >= editor.configuration.environment.width;
+  if (text != '' && !(isCovered && rows.isEmpty)) {
     if (rows.isEmpty) {
       return {'top': null, 'height': height, 'text': text};
     }
@@ -1044,6 +1051,10 @@ ModelDeltaDecoration _decorationOf(_Json json) {
       linesDecorationsClassName: json['linesDecorationsClassName'] as String?,
       firstLineDecorationClassName:
           json['firstLineDecorationClassName'] as String?,
+      glyphMarginClassName: json['glyphMarginClassName'] as String?,
+      glyphMargin: ModelDecorationGlyphMarginOptions(
+        position: .values[(json['glyphMarginLane'] as int? ?? 2) - 1],
+      ),
       isWholeLine: json['isWholeLine'] == true,
       showIfCollapsed: json['showIfCollapsed'] == true,
       shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
@@ -1149,13 +1160,13 @@ Future<_Painted> _paintBackground(
 }
 
 /// What the layer of the margin paints: the numbers with their places and colors,
-/// and what is behind them. See `numbersOf` of `parity/view/page.ts`.
+/// what is behind them, and the signs beside them. See `numbersOf` of `parity/view/page.ts`.
 Future<_Json> _marginOf(
   TestEditor editor,
   Color? numberBackground,
   Iterable<DecorationStyle> looks,
 ) async {
-  final EditorView(:marginLayer, :lineNumbers) = editor.view;
+  final EditorView(:marginLayer, :lineNumbers, :glyphMargin) = editor.view;
   final options = editor.configuration.options;
   final EditorLayoutInfo(:contentLeft, :height) = options.get(.layoutInfo);
   final EditorEnvironment(width: fullWidth, height: fullHeight) =
@@ -1218,7 +1229,9 @@ Future<_Json> _marginOf(
         color.toARGB32(): _format(color),
   };
   final recorder = PictureRecorder();
-  marginLayer.paint(TextCanvas(Canvas(recorder)), size);
+  final behindNumbers = TextCanvas(Canvas(recorder));
+  marginLayer.paint(behindNumbers, size);
+  glyphMargin.paint(behindNumbers, size);
   final picture = await TestPicture.of(recorder, size);
   String? colorAt(int x, int y) {
     final color = picture.colorAt(x, y);
@@ -1232,7 +1245,13 @@ Future<_Json> _marginOf(
 
   return {
     'numbers': numbers,
-    'margin': _rowsOf(colorAt, from: 0, to: contentLeft, height: height),
+    'margin': _rowsOf(
+      colorAt,
+      from: 0,
+      // Its lanes can make it wider than the editor.
+      to: math.min(contentLeft, picture.width),
+      height: height,
+    ),
   };
 }
 

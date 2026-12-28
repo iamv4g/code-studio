@@ -1,13 +1,16 @@
+import './browserStandIns.js';
 import { errorHandler } from '../../upstream/src/vs/base/common/errors.js';
 import { Event } from '../../upstream/src/vs/base/common/event.js';
 import { IViewLines, RenderingContext } from '../../upstream/src/vs/editor/browser/view/renderingContext.js';
+import { View } from '../../upstream/src/vs/editor/browser/view.js';
+import { GlyphMarginWidgets } from '../../upstream/src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.js';
 import { LinesDecorationsOverlay } from '../../upstream/src/vs/editor/browser/viewParts/linesDecorations/linesDecorations.js';
 import { MarginViewLineDecorationsOverlay } from '../../upstream/src/vs/editor/browser/viewParts/marginDecorations/marginDecorations.js';
 import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
 import { EditorOptions } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
-import { IModelDecorationOptions } from '../../upstream/src/vs/editor/common/model.js';
+import { IGlyphMarginLanesModel, IModelDecorationOptions } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { ViewportData } from '../../upstream/src/vs/editor/common/viewLayout/viewLinesViewportData.js';
 import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
@@ -56,6 +59,8 @@ class Editor {
 	private readonly configuration: Configuration;
 	private readonly viewModel: ViewModel;
 	private readonly overlays: (MarginViewLineDecorationsOverlay | LinesDecorationsOverlay)[];
+	private readonly context: ViewContext;
+	private readonly glyphs: GlyphMarginWidgets;
 	private decorations: string[] = [];
 
 	constructor(private readonly model: TextModel, input: Input) {
@@ -67,12 +72,14 @@ class Editor {
 			{ onDidColorThemeChange: Event.None } as unknown as IThemeService, { setVisibleLines() { } }, { batchChanges: callback => callback() },
 		);
 		correct(this.viewModel);
-		const context = new ViewContext(configuration, { type: 'dark' } as unknown as IColorTheme, this.viewModel);
+		const context = this.context = new ViewContext(configuration, { type: 'dark' } as unknown as IColorTheme, this.viewModel);
+		this.glyphs = new GlyphMarginWidgets(context);
 		this.overlays = [new MarginViewLineDecorationsOverlay(context), new LinesDecorationsOverlay(context)];
 	}
 
 	dispose(): void {
 		this.overlays.forEach(overlay => overlay.dispose());
+		this.glyphs.dispose();
 		this.viewModel.dispose();
 	}
 
@@ -105,15 +112,35 @@ class Editor {
 		}
 	}
 
-	/** The classes of each line in view, first those over the whole margin. */
+	/** Which lanes each line of the text has, and how many the margin needs. */
+	private computeLanes(): unknown {
+		const view = { _context: this.context, _glyphMarginWidgets: this.glyphs };
+		const compute = (): IGlyphMarginLanesModel => View.prototype['_computeGlyphMarginLanes'].call(view as unknown as View);
+		// A lane that all lines have counts in those above its sign only from the second time on, port/notes/view.md.
+		compute();
+		const lanes = compute();
+		return [lanes.requiredLanes, Array.from({ length: this.model.getLineCount() }, (_, i) => lanes.getLanesAtLine(i + 1))];
+	}
+
+	/**
+	 * The lanes, and the classes of each line in view: first those over the whole margin, then those beside the number,
+	 * then those of each lane that has a sign.
+	 */
 	describe(): unknown {
 		const { viewModel, viewModel: { viewLayout } } = this;
+		const lanes = this.computeLanes();
 		const data = new ViewportData([], viewLayout.getLinesViewportData(), viewLayout.getWhitespaceViewportData(), viewModel);
 		const context = new RenderingContext(viewLayout, data, {} as unknown as IViewLines);
 		const { startLineNumber, endLineNumber } = data;
 		this.overlays.forEach(overlay => overlay.prepareRender(context));
-		return [startLineNumber, ...Array.from({ length: endLineNumber - startLineNumber + 1 }, (_, i) => this.overlays.map(overlay =>
-			[...overlay.render(startLineNumber, startLineNumber + i).matchAll(/class="\w+ ([^"]*)"/g)].map(([, className]) => className)
-		))];
+		this.glyphs.prepareRender(context);
+		return [lanes, startLineNumber, ...Array.from({ length: endLineNumber - startLineNumber + 1 }, (_, i) => [
+			...this.overlays.map(overlay =>
+				[...overlay.render(startLineNumber, startLineNumber + i).matchAll(/class="\w+ ([^"]*)"/g)].map(([, className]) => className)
+			),
+			this.glyphs['_decorationGlyphsToRender']
+				.filter(glyph => glyph.lineNumber === startLineNumber + i)
+				.map(glyph => [glyph.laneIndex, glyph.combinedClassName]),
+		])];
 	}
 }

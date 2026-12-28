@@ -132,8 +132,8 @@ src/vs/editor/browser/editorBrowser.ts	IDiffEditor	omitted		Belongs to the diff 
 src/vs/editor/browser/editorBrowser.ts	IDiffEditorConstructionOptions	omitted		Belongs to the diff editor.
 src/vs/editor/browser/editorBrowser.ts	IEditorAriaOptions	omitted		For editors inside of other widgets, which are not ported yet.
 src/vs/editor/browser/editorBrowser.ts	IEditorMouseEvent	merged	EditorMouseEvent	In view_user_input_events.dart, with the unit that sends it.
-src/vs/editor/browser/editorBrowser.ts	IGlyphMarginWidget	omitted		Belongs to glyphMargin.ts, which is not ported yet.
-src/vs/editor/browser/editorBrowser.ts	IGlyphMarginWidgetPosition	omitted		Belongs to glyphMargin.ts, which is not ported yet.
+src/vs/editor/browser/editorBrowser.ts	IGlyphMarginWidget	omitted		Only the diff editor has one, a button that takes a change back. Comes with it; see the row of glyphMargin.ts in units.tsv.
+src/vs/editor/browser/editorBrowser.ts	IGlyphMarginWidgetPosition	omitted		The place of an IGlyphMarginWidget, and comes with it.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentEmpty	merged	EmptyTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentEmptyData	merged	EmptyTarget	Its fields are those of the target.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetContentText	merged	TextTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
@@ -169,6 +169,8 @@ src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		B
 src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omitted		Belongs to the contributions of a diff editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	IWidgetData	omitted		What the view keeps of an IGlyphMarginWidget, with its element of the page. There are no such widgets yet, and no elements here.
+src/vs/editor/browser/viewParts/glyphMargin/glyphMargin.ts	IRenderInfo	omitted		The line and the lane of such a widget in the picture that is made, a part of IWidgetData.
 src/vs/editor/browser/viewParts/viewZones/viewZones.ts	IMyViewZone	omitted		A zone with its id, its place and its elements of the page. ViewZone itself knows the first two, and there are no elements here.
 src/vs/editor/browser/viewParts/viewZones/viewZones.ts	IComputedViewZoneProps	omitted		What is computed for a zone, between two functions. A record without a name outside.
 src/vs/editor/browser/services/abstractCodeEditorService.ts	IModelDecorationOptionsProvider	omitted		For types of decorations by a name, with their CSS, which have no counterpart, see port/notes/view.md.
