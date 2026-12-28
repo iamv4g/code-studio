@@ -55,6 +55,7 @@ Slower than it was in the port, but not than upstream: `getCharCode` takes 161 n
 For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
 - **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
+- **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
 - **7 to 8 MB more after scrolling, in the view,** since there is a picture for each line, in the code file and not with many colors. See "The view of `fonaco`". The pictures are let go with their lines, and nothing grows at rest.
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text of more than one character.
 - **An expression in a piece of the text buffer, on the VM:** the rest of the piece is still copied for each search, 37 µs in 10000 lines and 250 µs in 100000. An expression can see where its text ends. Nothing in the editor searches for the next match this way: `TextModel` goes line by line for an expression, or, as upstream, copies the rest of the text for one over several lines.
@@ -574,6 +575,30 @@ The 0.9% more for an event of the wheel are small but no noise. The zones lie be
 With the wheel they take less, as nothing is built when a zone comes back. Why a letter takes less too was not looked at. 1000 zones that are not kept take as many instructions as 60, 0.998 for the wheel in a series before this one.
 
 Before a frame looked only at the zones in view, it took 1.94 times the instructions and 1.64 times as long for the wheel, and 1.90 and 1.83 times for a letter.
+
+### Signs in the margin
+
+On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The runs of the sides took turns, 8 of each, and in each run 6 blocks of 300 frames for each row, after four blocks that do not count. A number is the median of the ratios of the runs to the version before the signs, with the middle half in brackets for the time. The middle half of the instructions, which are those of the whole process, is nowhere wider than 1% of its number.
+
+**An editor without a decoration:**
+
+| | Time | Instructions |
+|---|---:|---:|
+| a letter | 0.997 (0.991 to 1.002) | 1.003 |
+| Enter | 1.006 (1.000 to 1.006) | 1.003 |
+| the wheel | 1.001 (0.996 to 1.009) | 1.003 |
+
+**With decorations, one in each of the 40 lines in view,** against an editor without any in the version before:
+
+| | A letter: time, instructions | Enter | The wheel |
+|---|---:|---:|---:|
+| 1000 icons beside the line numbers | 1.15, 1.14 | 1.24, 1.31 | 1.17, 1.20 |
+| 1000 signs in the glyph margin | 1.32, 1.31 | 2.36, 2.55 | 1.24, 1.27 |
+| 10000 signs in the glyph margin | 1.32, 1.33 | 13.5, 14.2 | 1.26, 1.29 |
+| 10000 decorations of another kind | 1.11, 1.10 | 1.12, 1.12 | 1.03, 1.02 |
+| the same 10000 in the version before | 1.11, 1.11 | 1.10, 1.11 | 1.02, 1.01 |
+
+A letter does not get slower with more signs in the file, because the lanes stay as they are when no sign gets another line. Enter gives all signs after the cursor another line, and then the lanes of the whole text are found again: 0.4 ms more with 1000 signs and 4 ms more with 10000, uncompiled. Upstream does this after each letter too. It has not been measured beside this.
 
 ### The lines of the view
 
