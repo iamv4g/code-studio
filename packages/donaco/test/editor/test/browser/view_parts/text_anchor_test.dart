@@ -1,0 +1,132 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/view_parts/text_anchor.dart';
+import 'package:test/test.dart';
+
+import '../../../../base/test/common/utils.dart';
+import '../test_code_editor.dart';
+
+void main() {
+  ensureNoDisposablesAreLeakedInTestSuite();
+
+  /// Where [anchor] is after [edits], and whether one of them was at its line.
+  (int, int?, {bool isConcerned}) follow(
+    String text,
+    TextAnchor anchor,
+    List<SingleEditOperation> edits,
+  ) {
+    late bool isConcerned;
+    withTestCodeEditor(text, (editor) {
+      anchor.validateIn(editor.model);
+      final listener = editor.model.onDidChangeContent.listen((event) {
+        isConcerned = TextAnchorChanges(event.changes).move(anchor);
+      });
+      editor.model.applyEdits(edits);
+      listener.dispose();
+    });
+    return (anchor.lineNumber, anchor.column, isConcerned: isConcerned);
+  }
+
+  SingleEditOperation edit(int line, int from, int to, String text) =>
+      SingleEditOperation(range: Range(line, from, line, to), text: text);
+
+  group('TextAnchor', () {
+    test('knows its line and its column', () {
+      final anchor = TextAnchor(2, 3);
+      expect((anchor.lineNumber, anchor.column), (2, 3));
+      anchor.moveTo(4, null);
+      expect((anchor.lineNumber, anchor.column), (4, null));
+      anchor.moveTo(1, 5);
+      expect((anchor.lineNumber, anchor.column), (1, 5));
+    });
+
+    test('goes to the nearest place that is in the text', () {
+      withTestCodeEditor('one\nfour', (editor) {
+        for (final (lineNumber, column, expected) in const [
+          (1, 2, Position(1, 2)),
+          (1, 9, Position(1, 4)),
+          (1, 0, Position(1, 1)),
+          (0, 3, Position(1, 1)),
+          (7, 1, Position(2, 5)),
+          (2, null, Position(2, 5)),
+        ]) {
+          final anchor = TextAnchor(lineNumber, column);
+          expect(anchor.validateIn(editor.model), expected);
+          expect(anchor.lineNumber, expected.lineNumber);
+          expect(anchor.column, column == null ? null : expected.column);
+        }
+      });
+    });
+
+    test('stays with what stands in front of it', () {
+      TextAnchor at(int? column) => TextAnchor(2, column);
+      // In front of it
+      expect(follow('a\nbcd', at(3), [edit(2, 1, 1, 'xy')]), (
+        2,
+        5,
+        isConcerned: true,
+      ));
+      // At its place, which is behind it
+      expect(follow('a\nbcd', at(3), [edit(2, 3, 3, 'xy')]), (
+        2,
+        3,
+        isConcerned: true,
+      ));
+      // A line that is broken in front of it takes it along.
+      expect(follow('a\nbcd', at(3), [edit(2, 2, 2, '\nx')]), (
+        3,
+        3,
+        isConcerned: true,
+      ));
+    });
+
+    test('stays behind a line that gets longer', () {
+      expect(follow('a\nbcd', TextAnchor(2, null), [edit(2, 4, 4, 'xy\nz')]), (
+        2,
+        null,
+        isConcerned: true,
+      ));
+    });
+
+    test('is not concerned by lines above it that come or go', () {
+      expect(
+        follow('a\nb\nc\nd', TextAnchor(4, 2), [
+          edit(1, 1, 1, '\n\n\n'),
+          const SingleEditOperation(range: Range(2, 1, 3, 1), text: ''),
+        ]),
+        (6, 2, isConcerned: false),
+      );
+    });
+
+    test('is not concerned by what is further below than the next line', () {
+      expect(follow('a\nb\nc', TextAnchor(1, 2), [edit(3, 1, 1, '\n')]), (
+        1,
+        2,
+        isConcerned: false,
+      ));
+    });
+
+    test('stays in its line when the start of that is deleted around it', () {
+      expect(follow('a\nbcde', TextAnchor(2, 2), [edit(2, 1, 4, '')]), (
+        2,
+        1,
+        isConcerned: true,
+      ));
+    });
+
+    test('does not leave what is put in place of its text', () {
+      const all = Range(1, 1, 4, 2);
+      expect(
+        follow('a\nb\nc\nd', TextAnchor(3, 1), const [
+          SingleEditOperation(range: all, text: 'x\nyz'),
+        ]),
+        (2, 3, isConcerned: true),
+      );
+      expect(
+        follow('a\nb\nc\nd', TextAnchor(3, 1), const [
+          SingleEditOperation(range: all, text: 'x\ny\nz\nz'),
+        ]),
+        (3, 1, isConcerned: true),
+      );
+    });
+  });
+}
