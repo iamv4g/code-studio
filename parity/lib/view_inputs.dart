@@ -1617,6 +1617,16 @@ Map<String, Object?> createWidgetInput(Rng rng) {
               if (rng.below(4) == 0) 'minWidth': rng.below(2000),
             },
         ],
+        'margin': [
+          if (!isEmpty)
+            for (var i = rng.below(4); i > 0; i--)
+              {
+                'line': 1 + rng.below(math.min(lineCount, 12)),
+                'lineCount': rng.below(3) == 0 ? 1 + rng.below(8) : 1,
+                'lane': 1 + rng.below(3),
+                'zIndex': rng.below(3),
+              },
+        ],
       },
     });
   }

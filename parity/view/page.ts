@@ -82,7 +82,7 @@ interface Step {
 	/** All zones between the lines from now on. */
 	zones?: { line: number; column?: number; lines?: number; pixels?: number; minWidth?: number; sendsClicks: boolean }[];
 	/** All widgets from now on. */
-	widgets?: { content: ContentWidgetInput[]; overlay: OverlayWidgetInput[] };
+	widgets?: { content: ContentWidgetInput[]; overlay: OverlayWidgetInput[]; margin: { line: number; lineCount: number; lane: number; zIndex: number }[] };
 	/** Other places for some of the widgets. */
 	place?: { content: ({ index: number } & ContentWidgetPlace)[]; overlay: { index: number; place: OverlayPlace }[] };
 }
@@ -111,6 +111,7 @@ interface OverlayWidgetInput {
 class Widgets {
 	private content: { widget: IContentWidget; place: ContentWidgetPlace; side: ContentWidgetPositionPreference | null }[] = [];
 	private overlay: { widget: IOverlayWidget; place: OverlayPlace }[] = [];
+	private margin: IGlyphMarginWidget[] = [];
 	private contentWidth = 0;
 
 	constructor(private readonly editor: IStandaloneCodeEditor) {
@@ -137,7 +138,7 @@ class Widgets {
 		return element;
 	}
 
-	show({ content, overlay }: NonNullable<Step['widgets']>): void {
+	show({ content, overlay, margin }: NonNullable<Step['widgets']>): void {
 		this.content.forEach(({ widget }) => this.editor.removeContentWidget(widget));
 		this.overlay.forEach(({ widget }) => this.editor.removeOverlayWidget(widget));
 		this.content = content.map((place, i) => {
@@ -177,6 +178,18 @@ class Widgets {
 			this.editor.addOverlayWidget(entry.widget);
 			Widgets.hideWithoutPlace(entry);
 			return entry;
+		});
+		this.margin.forEach(widget => this.editor.removeGlyphMarginWidget(widget));
+		const lineCount = this.editor.getModel()!.getLineCount();
+		this.margin = margin.map(({ line, lineCount: count, lane, zIndex }, i) => {
+			const element = document.createElement('div');
+			const widget: IGlyphMarginWidget = {
+				getId: () => `margin ${i}`,
+				getDomNode: () => element,
+				getPosition: () => ({ lane, zIndex, range: { startLineNumber: Math.min(line, lineCount), startColumn: 1, endLineNumber: Math.min(line + count - 1, lineCount), endColumn: 1 } }),
+			};
+			this.editor.addGlyphMarginWidget(widget);
+			return widget;
 		});
 	}
 
@@ -229,6 +242,10 @@ class Widgets {
 			overlay: this.overlay.flatMap(({ widget, place }, i) => {
 				const [left, ...others] = rect(widget.getDomNode());
 				return !place ? [] : [[i, 'corner' in place && place.corner === OverlayWidgetPositionPreference.TOP_CENTER ? null : left, ...others]];
+			}),
+			margin: this.margin.flatMap((widget, i) => {
+				const place = rect(widget.getDomNode());
+				return place[2] && place[3] ? [[i, ...place]] : [];
 			}),
 		};
 	}

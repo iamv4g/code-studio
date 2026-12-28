@@ -674,6 +674,7 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
   final FocusNode _textFocus = FocusNode();
   List<ContentWidget> _content = const [];
   List<OverlayWidget> _overlay = const [];
+  List<GlyphMarginWidget> _margin = const [];
 
   Future<void> show() async {
     _tester.view
@@ -712,6 +713,8 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
                   configuration: _editor.configuration,
                   contentWidgetBuilder: (_, widget) => build(widget.content),
                   overlayWidgetBuilder: (_, widget) => build(widget.content),
+                  glyphMarginWidgetBuilder: (_, widget) =>
+                      SizedBox.expand(key: ValueKey(widget.content)),
                 ),
               ),
             ),
@@ -769,7 +772,9 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
   };
 
   void replace(_Json added) {
-    final EditorView(:contentWidgets, :overlayWidgets) = _editor.view;
+    final EditorView(:contentWidgets, :overlayWidgets, :glyphMarginWidgets) =
+        _editor.view;
+    _margin.forEach(glyphMarginWidgets.remove);
     _content.forEach(contentWidgets.remove);
     _overlay.forEach(overlayWidgets.remove);
     _content = [
@@ -792,6 +797,18 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
     ];
     _content.forEach(contentWidgets.add);
     _overlay.forEach(overlayWidgets.add);
+    _margin = [
+      for (final (i, it)
+          in (added['margin']! as List<Object?>).cast<_Json>().indexed)
+        GlyphMarginWidget(
+          lineNumber: it['line']! as int,
+          endLineNumber: (it['line']! as int) + (it['lineCount']! as int) - 1,
+          lane: .values[(it['lane']! as int) - 1],
+          zIndex: it['zIndex']! as int,
+          content: 'margin $i',
+        ),
+    ];
+    _margin.forEach(glyphMarginWidgets.add);
   }
 
   void move(_Json moved) {
@@ -806,8 +823,16 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
   /// Where those are that are shown. `Widgets.read` of page.ts does the same.
   _Json read(_Json expected) {
     List<num>? rectOf(Object? content) {
-      final (String name, _) = content! as (String, _Json);
-      final finder = find.byKey(ValueKey(name));
+      final name = switch (content) {
+        (final String name, _) => name,
+        _ => content,
+      };
+      final finder = find.byWidgetPredicate(
+        (it) => switch (it.key) {
+          ValueKey(:final value) => value == name,
+          _ => false,
+        },
+      );
       if (!_tester.any(finder)) {
         return null;
       }
@@ -841,6 +866,10 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
                 left,
               ...others,
             ],
+      ]),
+      'margin': _like(expected['margin'], [
+        for (final (i, widget) in _margin.indexed)
+          if (rectOf(widget.content) case final place?) [i, ...place],
       ]),
     };
   }

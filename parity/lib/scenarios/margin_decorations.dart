@@ -11,7 +11,7 @@ import 'view_model.dart' show ChangingConfiguration;
 
 /// Covers `marginDecorations.ts`, `linesDecorations.ts` and `glyphMargin.ts`:
 /// which classes each line in view has in the margin, and which lanes are there for
-/// the signs, among edits, other wrapping, folded lines and scrolls.
+/// the signs and the widgets, among edits, other wrapping, folded lines and scrolls.
 class MarginDecorationsScenario extends Scenario {
   const MarginDecorationsScenario();
 
@@ -24,6 +24,8 @@ class MarginDecorationsScenario extends Scenario {
   ];
 
   static const _kinds = [
+    'widgets',
+    'widgets',
     ...['decorate', 'decorate', 'decorate', 'edit', 'edit', 'edit', 'undo'],
     ...['hide', 'configure', 'scroll', 'scroll', 'value'],
   ];
@@ -82,6 +84,16 @@ class MarginDecorationsScenario extends Scenario {
       if (kind == 'decorate')
         for (var i = rng.below(8); i > 0; i--) _decoration(rng),
     ],
+    'widgets': [
+      if (kind == 'widgets')
+        for (var i = rng.below(5); i > 0; i--)
+          {
+            'from': rng.below(1000000),
+            'lineCount': rng.below(3) == 0 ? 1 + rng.below(6) : 1,
+            'lane': 1 + rng.below(3),
+            'zIndex': rng.below(5),
+          },
+    ],
   };
 
   @override
@@ -91,6 +103,7 @@ class MarginDecorationsScenario extends Scenario {
     'settings': _settings(rng),
     'steps': [
       _step(rng, 'decorate'),
+      if (rng.below(2) == 0) _step(rng, 'widgets'),
       for (var i = 1 + rng.below(8); i > 0; i--)
         _step(rng, _kinds[rng.below(_kinds.length)]),
     ],
@@ -124,6 +137,7 @@ class MarginDecorationsScenario extends Scenario {
           (editor..perform(step)).describe(),
       ];
     } finally {
+      editor.dispose();
       viewModel.dispose();
       configuration.dispose();
       model.dispose();
@@ -138,7 +152,11 @@ class _Editor(
   final ChangingConfiguration _configuration,
 ) {
   List<String> _decorations = [];
-  late final GlyphLanes _lanes = GlyphLanes(_viewModel);
+  late final GlyphMarginWidgets _widgets = GlyphMarginWidgets()
+    ..attachTo(_viewModel);
+  late final GlyphLanes _lanes = GlyphLanes(_viewModel, _widgets);
+
+  void dispose() => _widgets.dispose();
 
   Position _positionAt(int number) =>
       _model.getPositionAt(number % (_model.getValueLength() + 1));
@@ -161,6 +179,26 @@ class _Editor(
               options: _optionsOf(it['options']! as Map<String, Object?>),
             ),
         ]);
+      case 'widgets':
+        _widgets.all.toList().forEach(_widgets.remove);
+        for (final (i, it)
+            in (step['widgets']! as List<Object?>)
+                .cast<Map<String, Object?>>()
+                .indexed) {
+          final line = 1 + (it['from']! as int) % _model.lineCount;
+          _widgets.add(
+            GlyphMarginWidget(
+              lineNumber: line,
+              endLineNumber: switch (it['lineCount']! as int) {
+                1 => null,
+                final count => line + count - 1,
+              },
+              lane: .values[(it['lane']! as int) - 1],
+              zIndex: it['zIndex']! as int,
+              content: 'widget $i',
+            ),
+          );
+        }
       case 'edit':
         final range = Range.fromPositions(
           _positionAt(first),
@@ -230,9 +268,9 @@ class _Editor(
     );
     final ofMargin = viewport.findMarginClasses();
     final ofLines = viewport.findLineDecorationClasses();
-    final glyphs = _configuration.options.get(.glyphMargin)
-        ? viewport.findGlyphs(_viewModel)
-        : const <int, List<Glyph>>{};
+    final (signs: glyphs, :widgets) = _configuration.options.get(.glyphMargin)
+        ? viewport.findGlyphs(_viewModel, _widgets)
+        : const (signs: <int, List<Glyph>>{}, widgets: <GlyphWidgetInView>[]);
     return [
       [
         requiredLanes,
@@ -243,6 +281,12 @@ class _Editor(
                 it.index + 1,
             ],
         ],
+      ],
+      [
+        for (final widget in _widgets.all)
+          for (final it in widgets)
+            if (it.widget == widget)
+              [it.lineNumber, it.laneIndex, widget.content],
       ],
       viewport.startLineNumber,
       for (var i = viewport.startLineNumber; i <= viewport.endLineNumber; i++)
