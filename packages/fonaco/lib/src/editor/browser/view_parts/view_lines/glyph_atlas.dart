@@ -30,6 +30,8 @@ class GlyphAtlas({
 
   /// The one that was drawn last. Only for the trial.
   static GlyphAtlas? last;
+  static double roundX = 0.125;
+  static double roundY = 0.5;
 
   static const _columns = 64;
   static const _maxSlots = 4096;
@@ -87,9 +89,9 @@ class GlyphAtlas({
 
   /// Adds the characters of [glyphs], the first at [origin] on the baseline.
   void add(GridGlyphs glyphs, Offset origin) {
-    final x = (_dx + origin.dx) * pixelRatio + 0.125;
+    final x = (_dx + origin.dx) * pixelRatio + roundX;
     final whole = x.floor();
-    final y = ((_dy + origin.dy) * pixelRatio + 0.5).floor() - _baseline;
+    final y = ((_dy + origin.dy) * pixelRatio + roundY).floor() - _baseline;
     glyphs._prepare(this, x - whole);
     final count = glyphs._places.length;
     final needed = 4 * (_count + count);
