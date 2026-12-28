@@ -38,13 +38,11 @@ class IndentGuidesOverlay(super.context) extends ViewOverlay {
   /// which depend on the cursor too.
   ActiveIndentGuideInfo? _active;
 
-  /// Of the text when the guides were found. No event tells of another one as long as
-  /// the size of a tab stays.
+  /// Of the text when the guides were found, or null when something else than the
+  /// cursor has changed since. No event tells of another one as long as the size of a
+  /// tab stays.
   int? _indentSize;
   int get _modelIndentSize => context.viewModel.model.options.indentSize;
-
-  /// Whether nothing but the cursor has changed since the guides were found.
-  bool _onlyCursorMoved = false;
 
   EditorGuidesOptions get _options =>
       context.configuration.options.get(.guides);
@@ -56,8 +54,7 @@ class IndentGuidesOverlay(super.context) extends ViewOverlay {
       _colors.clear();
     }
     if (event is ViewCursorStateChangedEvent) {
-      if (_indentSize != _modelIndentSize) {
-        _onlyCursorMoved = false;
+      if (_indentSize case final size? when size != _modelIndentSize) {
         return true;
       }
       final cursor = event.selections.first.position;
@@ -75,14 +72,16 @@ class IndentGuidesOverlay(super.context) extends ViewOverlay {
             event is ViewDecorationsChangedEvent ||
             event is ViewLanguageConfigurationEvent ||
             event is ViewLinesChangedEvent);
-    _onlyCursorMoved = _onlyCursorMoved && !isConcerned;
+    if (isConcerned) {
+      _indentSize = null;
+    }
     return isConcerned;
   }
 
   @override
   void forceShouldRender() {
     super.forceShouldRender();
-    _onlyCursorMoved = false;
+    _indentSize = null;
   }
 
   /// Without a guide there is nothing that could be seen at another place.
@@ -106,16 +105,13 @@ class IndentGuidesOverlay(super.context) extends ViewOverlay {
       cursor: cursor,
       options: options,
     );
-    if (_onlyCursorMoved &&
-        options.bracketPairs == .none &&
-        _indentSize == _modelIndentSize) {
+    if (options.bracketPairs == .none && _indentSize == _modelIndentSize) {
       if (active == activeBefore) {
         return false;
       }
       final hadOne = _highlight(activeBefore, isActive: false);
       return _highlight(active, isActive: true) || hadOne;
     }
-    _indentSize = _modelIndentSize;
     final before = _guides;
     // Should this fail, nothing is left of what was there.
     _guides = const {};
@@ -132,7 +128,7 @@ class IndentGuidesOverlay(super.context) extends ViewOverlay {
             startLineNumber + i: _place(context, startLineNumber + i, guides),
       };
     }
-    _onlyCursorMoved = true;
+    _indentSize = _modelIndentSize;
     return before.length != _guides.length ||
         _guides.entries.any((it) => !listEquals(before[it.key], it.value));
   }
