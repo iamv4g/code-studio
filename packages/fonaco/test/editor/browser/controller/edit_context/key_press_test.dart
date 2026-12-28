@@ -184,6 +184,8 @@ void main() {
 
   group('Ctrl without a place on Windows', () {
     const place = PhysicalKeyboardKey(0x1600000000);
+    // The engine has no name for it.
+    const shift = LogicalKeyboardKey(0x1600000000);
     KeyEvent down(
       LogicalKeyboardKey key, {
       PhysicalKeyboardKey at = place,
@@ -204,79 +206,156 @@ void main() {
       timeStamp: .zero,
       synthesized: synthesized,
     );
+    List<KeyEvent> tap(
+      LogicalKeyboardKey key, {
+      PhysicalKeyboardKey at = place,
+    }) => [down(key, at: at), up(key, at: at, synthesized: false)];
+    final pressed = [down(.controlLeft), up(.controlLeft)];
+    // The engine finds it held.
+    final pressedByEngine = [
+      down(.controlLeft, synthesized: true),
+      up(.controlLeft),
+    ];
 
-    void testLast(
+    /// Of [events] only those at [replaced] have taken the place of Ctrl.
+    void testRow(
       String name,
       List<KeyEvent> events, {
-      required bool isReplaced,
+      Set<int> replaced = const {},
     }) => test(name, () {
       final control = ControlWithoutPlace();
-      for (final event in events.take(events.length - 1)) {
-        expect(control.isReplacedBy(event), isFalse, reason: '$event');
-      }
-      expect(control.isReplacedBy(events.last), isReplaced);
+      expect({
+        for (final (index, event) in events.indexed)
+          if (control.isReplacedBy(event)) index,
+      }, replaced);
     });
 
     for (final control in <LogicalKeyboardKey>[.controlLeft, .controlRight]) {
-      testLast('is replaced by a key: $control', isReplaced: true, [
-        down(control),
-        up(control),
+      testRow(
+        'is replaced by a key: ${control.debugName}',
+        [down(control), up(control), ...tap(.keyV)],
+        replaced: {2},
+      );
+    }
+    testRow(
+      'is replaced for each letter of UniKey',
+      [
+        for (var i = 0; i < 5; i++) ...[
+          ...tap(.backspace),
+          ...pressed,
+          ...tap(.keyV),
+          ...pressedByEngine,
+          up(.keyS, at: .keyS, synthesized: false),
+        ],
+      ],
+      replaced: {for (var i = 0; i < 5; i++) i * 9 + 4},
+    );
+    testRow(
+      'is replaced though the key before is still held',
+      [
+        down(.backspace),
+        up(.backspace),
+        ...pressed,
+        down(.period),
+        up(.period),
+        ...pressed,
         down(.keyV),
+      ],
+      replaced: {4, 8},
+    );
+    testRow(
+      'is replaced though another key is let go',
+      [
+        down(.keyS, at: .keyS),
+        down(.controlLeft),
+        up(.keyS, at: .keyS, synthesized: false),
+        up(.controlLeft),
+        down(.keyV),
+      ],
+      replaced: {4},
+    );
+
+    for (final (name, other) in [
+      ('Alt', LogicalKeyboardKey.altLeft),
+      ('Shift', shift),
+    ]) {
+      final otherPressed = [down(other), up(other)];
+      testRow('counts for no letter while $name is held', [
+        ...otherPressed,
+        ...pressed,
+        ...tap(.keyX),
+        ...pressedByEngine,
+        ...tap(.keyX),
+        // The engine does not find it held any more when many keys wait.
+        ...pressed,
+        ...tap(.keyX),
+      ]);
+      testRow('counts for no letter with $name behind it', [
+        ...pressed,
+        down(other),
+        up(other),
+        ...tap(.keyX),
+        ...pressedByEngine,
+        ...tap(.keyX),
+        ...pressed,
+        ...tap(.keyX),
+      ]);
+      testRow('counts for no letter when $name was pressed elsewhere', [
+        up(other),
+        ...pressed,
+        ...tap(.keyX),
+      ]);
+      testRow(
+        'counts again when a key shows that $name is not held',
+        [...otherPressed, ...tap(.keyS, at: .keyS), ...pressed, ...tap(.keyX)],
+        replaced: {6},
+      );
+      testRow('counts not yet when the engine has $name for held', [
+        ...otherPressed,
+        down(other, synthesized: true),
+        ...tap(.keyS, at: .keyS),
+        up(other),
+        ...pressed,
+        ...tap(.keyX),
+      ]);
+      testRow('counts not yet for a key that the engine lets go: $name', [
+        ...otherPressed,
+        down(.shiftLeft, at: .shiftLeft, synthesized: true),
+        ...pressed,
+        ...tap(.keyX),
       ]);
     }
-    testLast('is replaced again after it was let go', isReplaced: true, [
-      down(.keyV),
-      up(.keyV, synthesized: false),
-      down(.controlLeft, synthesized: true),
-      up(.controlLeft),
-      down(.controlLeft),
-      up(.controlLeft),
-      down(.keyV),
+    testRow('counts for no letter behind a key that was pressed elsewhere', [
+      up(.keyF),
+      ...pressed,
+      ...tap(.keyX),
     ]);
-    testLast(
-      'is nothing beside a modifier that was replaced',
-      isReplaced: false,
-      [
-        down(.altLeft),
-        up(.altLeft),
-        down(.controlLeft),
-        up(.controlLeft),
-        down(.keyX),
-      ],
+    testRow(
+      'counts only for the first letter',
+      [...pressed, ...tap(.keyA), ...pressedByEngine, ...tap(.keyC)],
+      replaced: {2},
     );
-    testLast('counts again behind the next key', isReplaced: true, [
-      down(.altLeft),
-      up(.altLeft),
-      down(.keyF),
-      up(.keyF, synthesized: false),
-      down(.controlLeft),
-      up(.controlLeft),
-      down(.keyX),
-    ]);
-    testLast('is nothing when another key comes between', isReplaced: false, [
-      down(.controlLeft),
-      up(.controlLeft),
+    testRow('is nothing when another key comes between', [
+      ...pressed,
       down(.keyS, at: .keyS),
       down(.keyV),
     ]);
-    testLast('is nothing for a key with a place', isReplaced: false, [
-      down(.controlLeft),
-      up(.controlLeft),
+    testRow('is nothing for a key with a place', [
+      ...pressed,
       down(.keyV, at: .keyV),
     ]);
-    testLast('with a place is let go', isReplaced: false, [
+    testRow('with a place is let go', [
       down(.controlLeft, at: .controlLeft),
       up(.controlLeft, at: .controlLeft),
       down(.keyV),
     ]);
-    testLast('is let go when the system says so', isReplaced: false, [
+    testRow('is let go when the system says so', [
       down(.controlLeft),
       up(.controlLeft, synthesized: false),
       down(.keyV),
     ]);
-    testLast('is not replaced by a key that is let go', isReplaced: false, [
-      down(.controlLeft),
-      up(.controlLeft),
+    testRow('is not replaced by a key that is let go', [
+      ...pressed,
       up(.keyV, synthesized: false),
     ]);
   });

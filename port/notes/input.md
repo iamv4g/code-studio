@@ -15,7 +15,8 @@ What `fonaco` does with a key and with a typed text: `src/vs/editor/browser/cont
 - **AltGr on Windows** comes as Ctrl with Alt. If it types a character, it is no command.
 - **Keys without a scan code on Windows** come from programs that type for the user, such as UniKey with its option to use the clipboard: it sends Backspace and Ctrl+V for a letter. The engine gives all of them one place, so that V takes the place of Ctrl, and Ctrl goes before V comes. It tells of that as it does when Ctrl is really let go. So Ctrl counts as held then only for a letter or digit without a character, which it always has without Ctrl. The rest does not work without scan codes, and does in VS Code:
   - Ctrl with Backspace, an arrow or another key that types nothing. Nothing tells the two cases apart there, and UniKey does send Backspace right behind such a Ctrl, where Ctrl+Backspace would delete a word.
-  - Ctrl with Shift or Alt, if that has no scan code either. One of the two is not known then, and Ctrl+Alt+X must not cut.
+  - Ctrl with Shift or Alt, if that has no scan code either. The engine does not say then that both are held, and Ctrl+Alt+X must not cut. Such a Shift or Alt counts as held until a key with a scan code comes without it, so that a paste of UniKey right behind it is lost.
+  - A second letter while Ctrl stays held, as in Ctrl+A and then C. UniKey presses Ctrl for each letter.
 
   To ask Windows for the state of Ctrl is no way: the engine keeps keys waiting until the one before is answered, and Ctrl can be up by then.
 - **The number pad** has the same names for its keys whether it types or moves. It moves when the key types nothing. On Windows it has no commands with Ctrl or Alt: the engine names no character then, and Flutter tells only the changes of Num Lock since the start, and to take Ctrl with the decimal point for Ctrl with Delete would delete a word. VS Code moves there when Num Lock is off.

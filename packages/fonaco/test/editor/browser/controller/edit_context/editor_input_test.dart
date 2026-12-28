@@ -201,6 +201,8 @@ void main() {
         for (final (letters, text) in const [
           ('á', 'one twá'),
           ('à', 'one twà'),
+          ('ả', 'one twả'),
+          ('ã', 'one twã'),
         ]) {
           clipboard.content = ClipboardContent(text: letters);
           // It comes right behind the Ctrl of the letter before, and is no
@@ -225,19 +227,28 @@ void main() {
         expect(editor.model.getValue(), 'one two\nthree');
       });
 
-      testWidgets('is no command when Alt is held too', (tester) async {
-        await show(tester, input());
-        const alt = 0x200000104;
-        await send(tester, .down, alt);
-        await send(tester, .up, alt, synthesized: true);
-        await send(tester, .down, control);
-        await send(tester, .up, control, synthesized: true);
-        await send(tester, .down, 0x78);
-        await send(tester, .up, 0x78);
-        await tester.idle();
-        // Ctrl+X would cut the line.
-        expect(editor.model.getValue(), 'one two\nthree');
-      });
+      for (final (name, other) in [
+        ('Alt', 0x200000104),
+        // The engine has no name for it.
+        ('Shift', 0x1600000000),
+      ]) {
+        testWidgets('is no command while $name is held too', (tester) async {
+          await show(tester, input());
+          await send(tester, .down, other);
+          await send(tester, .up, other, synthesized: true);
+          await send(tester, .down, control);
+          await send(tester, .up, control, synthesized: true);
+          for (var i = 0; i < 2; i++) {
+            await send(tester, .down, 0x78);
+            await send(tester, .up, 0x78);
+            await send(tester, .down, control, synthesized: true);
+            await send(tester, .up, control, synthesized: true);
+          }
+          await tester.idle();
+          // Ctrl+X would cut the line.
+          expect(editor.model.getValue(), 'one two\nthree');
+        });
+      }
 
       testWidgets('is a command of a widget inside too', (tester) async {
         final node = FocusNode();

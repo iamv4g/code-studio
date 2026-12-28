@@ -50,36 +50,60 @@ final Map<LogicalKeyboardKey, KeyCode> _numpadKeys = {
 ///
 /// The engine gives every key without a scan code the same place, and holds only
 /// one of them for pressed at a time: with Ctrl+V, the V takes the place of Ctrl.
-/// UniKey pastes in this way.
+/// UniKey pastes in this way. In doubt Ctrl is not held: Ctrl+Alt+X must not cut.
 class ControlWithoutPlace() {
   static const _place = PhysicalKeyboardKey(0x1600000000);
 
-  /// Whether Ctrl was let go right before.
+  /// The key that has the place now.
+  LogicalKeyboardKey? _held;
+
+  /// Whether the last Ctrl was pressed by a program, and not by the engine, which
+  /// finds it held behind a letter.
+  bool _isPressed = false;
+
+  /// Whether that Ctrl was let go right before.
   bool _isGone = false;
 
-  /// Whether another key has given its place away too since the last key that was
-  /// pressed. It can be a modifier that is still held.
-  bool _hasOther = false;
+  /// Whether another modifier can be held too. It loses the place as well, and
+  /// nothing tells that from letting it go.
+  bool _isInDoubt = false;
 
   /// Whether [event] has taken the place of Ctrl, or comes right after Ctrl was
   /// really let go: the engine tells of both in the same way. To be asked once for
   /// each event.
   bool isReplacedBy(KeyEvent event) {
     final KeyEvent(:logicalKey, :physicalKey, :synthesized) = event;
-    final isInPlace = physicalKey == _place;
-    final isControl = logicalKey == .controlLeft || logicalKey == .controlRight;
-    final isReplaced =
-        _isGone &&
-        !_hasOther &&
-        isInPlace &&
-        !isControl &&
-        event is KeyDownEvent;
-    final isGone = isInPlace && synthesized && event is KeyUpEvent;
-    _isGone = isGone && isControl;
-    if (!isControl) {
-      _hasOther = isGone;
+    final wasGone = _isGone;
+    _isGone = false;
+    if (physicalKey != _place) {
+      // Before such a key the engine presses each modifier that is held, if the
+      // place is free.
+      if (!synthesized && _held == null) {
+        _isInDoubt = false;
+      }
+      return false;
     }
-    return isReplaced;
+    final isControl = logicalKey == .controlLeft || logicalKey == .controlRight;
+    if (event is KeyUpEvent) {
+      if (_held == logicalKey) {
+        _isGone = isControl && synthesized && _isPressed;
+      } else {
+        // It was pressed while something else had the focus, and maybe not alone.
+        _isInDoubt = true;
+      }
+      _held = null;
+      return false;
+    }
+    _held = logicalKey;
+    if (isControl) {
+      _isPressed = !synthesized;
+      return false;
+    }
+    // The engine has no name for Shift without a scan code.
+    if (logicalKey.keyId > 0x10ffff && !_keys.containsKey(logicalKey)) {
+      _isInDoubt = true;
+    }
+    return wasGone && !_isInDoubt;
   }
 }
 
