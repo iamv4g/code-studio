@@ -1,5 +1,6 @@
 import './browserStandIns.js';
 import { CoreNavigationCommands } from '../../upstream/src/vs/editor/browser/coreCommands.js';
+import { StableEditorScrollState } from '../../upstream/src/vs/editor/browser/stableEditorScroll.js';
 import { IdentityCoordinatesConverter } from '../../upstream/src/vs/editor/common/coordinatesConverter.js';
 import { CursorContext } from '../../upstream/src/vs/editor/common/cursor/cursorContext.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
@@ -286,6 +287,7 @@ export function codeEditor(input: Input): unknown {
 		};
 		const states = new Map<string, ICodeEditorViewState | null>();
 		let decorations: string[] = [];
+		let spaces: { owner: unknown; ids: string[] } | undefined;
 
 		const run = ([name, ...args]: Step): unknown => {
 			if (name === 'other') {
@@ -411,6 +413,35 @@ export function codeEditor(input: Input): unknown {
 				}
 				case 'top':
 					return [editor.getTopForPosition(args[0], args[1]), editor.getBottomForLineNumber(args[0])];
+				case 'space': {
+					const viewModel = editor.getViewModel()!;
+					const before = spaces?.owner === viewModel ? spaces.ids : [];
+					viewModel.viewLayout.changeWhitespace(accessor => {
+						before.forEach(id => accessor.removeWhitespace(id));
+						spaces = {
+							owner: viewModel,
+							ids: (args[0] as [number, number][]).map(([line, height]) => accessor.insertWhitespace(Math.min(line, viewModel.getLineCount()), 0, height, 0)),
+						};
+					});
+					return;
+				}
+				case 'keep': {
+					const scroll = StableEditorScrollState.capture(editor);
+					if (args[0] === 'place') {
+						// The rule of the port: also when the text is as high as before, as what is above can have moved below.
+						(scroll as any)._initialContentHeight = NaN;
+					}
+					const result = run(args[1] as Step);
+					// The rule of the port: only in the same text.
+					if (!hasEnded && editor.getModel() === model) {
+						if (args[0] === 'place') {
+							scroll.restore(editor);
+						} else {
+							scroll.restoreRelativeVerticalPositionOfCursor(editor);
+						}
+					}
+					return result;
+				}
 				case 'move':
 					CoreNavigationCommands.CursorDown.runEditorCommand(null!, editor, args[0]);
 					return;
