@@ -80,12 +80,13 @@ export function followText(anchor: Anchor, { changes, isFlush }: IModelContentCh
 		const lines = text.split(/\r\n|\r|\n/);
 		const { line } = anchor;
 		const place = new Position(line, anchor.column);
-		if (place.isBefore(range.getStartPosition())) {
+		if (place.isBefore(range.getStartPosition()) || place.equals(range.getStartPosition()) && !anchor.isBehindLine) {
+			// Nothing in front of it has changed.
 			continue;
 		}
 		if (range.isEmpty() && place.equals(range.getStartPosition())) {
-			// What is typed there comes behind the place, but is a part of the line.
-			anchor.column += anchor.isBehindLine ? lines[0].length : 0;
+			// What is typed behind a line is a part of it.
+			anchor.column += lines[0].length;
 		} else if (place.isBefore(range.getEndPosition())) {
 			// It keeps its line and column, but not behind the text that is not new.
 			let lastLine = startLineNumber + lines.length - 1;

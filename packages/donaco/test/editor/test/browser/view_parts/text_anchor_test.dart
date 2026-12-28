@@ -121,6 +121,39 @@ void main() {
       ));
     });
 
+    test(
+      'stays where a part begins that is deleted, unless it is behind a line',
+      () {
+        const line = SingleEditOperation(range: Range(2, 1, 3, 1), text: '');
+        expect(follow('a\nb\nc', TextAnchor(2, 1), [line]), (
+          2,
+          1,
+          isConcerned: true,
+        ));
+        expect(follow('a\nb\nc', TextAnchor(2, null), [line]), (
+          1,
+          null,
+          isConcerned: true,
+        ));
+      },
+    );
+
+    test('is where it was after an empty line has come in front and gone', () {
+      withTestCodeEditor('a\nb\nc', (editor) {
+        final anchor = TextAnchor(2, 1)..validateIn(editor.model);
+        final listener = editor.model.onDidChangeContent.listen(
+          (event) => TextAnchorChanges(event.changes).move(anchor),
+        );
+        editor.model
+          ..applyEdits([edit(2, 1, 1, '\n')])
+          ..applyEdits([
+            const SingleEditOperation(range: Range(2, 1, 3, 1), text: ''),
+          ]);
+        expect((anchor.lineNumber, anchor.column), (2, 1));
+        listener.dispose();
+      });
+    });
+
     test('does not leave what is put in place of its text', () {
       const all = Range(1, 1, 4, 2);
       expect(
