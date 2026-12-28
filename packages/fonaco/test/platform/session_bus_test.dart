@@ -29,8 +29,15 @@ void main() {
     timeout: timeout,
   );
 
-  for (final (value, expected) in [(1, true), (0, false)]) {
-    test('reads a flag that is $expected', () async {
+  for (final (value, expected) in [
+    (0, false),
+    (1, true),
+    // Not allowed, and yet not 0
+    (0x100, true),
+    (0x10000, true),
+    (0x1000000, true),
+  ]) {
+    test('reads the flag $value', () async {
       bus.answer([
         [...kBusAccepts, ...kBusName, ...busFlag(value)],
       ]);
@@ -153,6 +160,15 @@ void main() {
         kBusAccepts,
         kBusName,
         busMessage(2, [...List.filled(8, 0), 1, 0x62, 0, 0, 1, 0, 0, 0]),
+      ],
+    ),
+    (
+      'one behind a message that is too long',
+      [
+        kBusAccepts,
+        kBusName,
+        busMessage(4, List.filled(16385, 1), fields: 16),
+        busFlag(1),
       ],
     ),
     (

@@ -271,7 +271,7 @@ class _Reader(Stream<Uint8List> stream) {
   Future<String> readLine() async {
     const lineFeed = 0x0a;
     var end = _bytes.indexOf(lineFeed);
-    while (end < 0) {
+    while (end == -1) {
       _check(_bytes.length);
       await _readMore();
       end = _bytes.indexOf(lineFeed);
