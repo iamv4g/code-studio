@@ -132,6 +132,23 @@ void main() {
       });
     });
 
+    test('are followed as far as the line behind the last one', () {
+      testViewModel(List.filled(9, '    a'), EditorOptions(), (
+        viewModel,
+        _,
+        _,
+      ) {
+        ActiveIndentGuideInfo? find(int to) => viewModel.findActiveIndentGuide(
+          2,
+          to,
+          cursor: const Position(3, 1),
+          options: const EditorGuidesOptions(),
+        );
+        expect(find(5)?.endLineNumber, 6);
+        expect(find(9)?.endLineNumber, 9);
+      });
+    });
+
     test('know their level', () {
       testViewModel(['            a'], EditorOptions(), (viewModel, _, _) {
         final guides = viewModel.getGuides(
