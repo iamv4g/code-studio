@@ -1044,19 +1044,23 @@ abstract interface class ITextModel
   /// preferred way.
   void setEol(EndOfLineSequence eol);
 
+  /// Takes back the [changes] of a step of the history after which the text had the
+  /// version [fromAlternativeVersionId].
   void applyUndo(
     List<TextChange> changes,
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
-    List<Selection>? resultingSelection,
-  );
+    List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
+  });
 
   void applyRedo(
     List<TextChange> changes,
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
-    List<Selection>? resultingSelection,
-  );
+    List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
+  });
 
   /// Undo edit operations until the previous undo/redo point.
   /// The inverse edit operations will be pushed on the redo stack.

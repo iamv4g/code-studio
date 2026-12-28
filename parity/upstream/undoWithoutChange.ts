@@ -1,8 +1,10 @@
+import { onUnexpectedError } from '../../upstream/src/vs/base/common/errors.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { CursorsController } from '../../upstream/src/vs/editor/common/cursor/cursor.js';
 import { CursorState, EditOperationType } from '../../upstream/src/vs/editor/common/cursorCommon.js';
 import { CursorChangeReason } from '../../upstream/src/vs/editor/common/cursorEvents.js';
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
+import { SingleModelEditStackData, SingleModelEditStackElement } from '../../upstream/src/vs/editor/common/model/editStack.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { VerticalRevealType } from '../../upstream/src/vs/editor/common/viewEvents.js';
 
@@ -17,12 +19,26 @@ export class SelectionsRestored {
 
 const text = TextModel.prototype as any;
 const { _applyUndoRedoEdits: undoOrRedo, _doApplyEdits: applyEdits, _onDidChangeContentOrInjectedText: tell } = text;
+const step = SingleModelEditStackElement.prototype as any;
+const { undo, redo } = step;
+let stepVersion: unknown;
+const readStep = ({ _data: data }: any) => data instanceof SingleModelEditStackData ? data : SingleModelEditStackData.deserialize(data);
+step.undo = function () {
+	stepVersion = readStep(this).afterVersionId;
+	undo.call(this);
+};
+step.redo = function () {
+	stepVersion = readStep(this).beforeVersionId;
+	redo.call(this);
+};
 let nextEol: unknown;
-text._applyUndoRedoEdits = function (edits: unknown, eol: unknown, ...others: unknown[]) {
+text._applyUndoRedoEdits = function (edits: unknown, eol: unknown, isUndoing: unknown, isRedoing: unknown, resultingVersion: unknown, ...others: unknown[]) {
 	const old = nextEol;
-	nextEol = eol;
+	// Not while an edit is under way that the step does not know yet, nor if it had no change at all.
+	const hadChanges = this.getAlternativeVersionId() === stepVersion && stepVersion !== resultingVersion;
+	nextEol = hadChanges && !this._isDisposing() ? eol : undefined;
 	try {
-		undoOrRedo.call(this, edits, eol, ...others);
+		undoOrRedo.call(this, edits, eol, isUndoing, isRedoing, resultingVersion, ...others);
 	} finally {
 		nextEol = old;
 	}
@@ -39,8 +55,12 @@ text._onDidChangeContentOrInjectedText = function (change: unknown) {
 	if (!(change instanceof SelectionsRestored)) {
 		return tell.call(this, change);
 	}
-	for (const viewModel of [...this._viewModels]) {
-		viewModel.emitContentChangeEvent(change);
+	for (const viewModel of this._viewModels) {
+		try {
+			viewModel.emitContentChangeEvent(change);
+		} catch (error) {
+			onUnexpectedError(error);
+		}
 	}
 };
 
@@ -50,7 +70,7 @@ cursors.onModelContentChanged = function (events: unknown, change: unknown) {
 	if (!(change instanceof SelectionsRestored)) {
 		return onModelContentChanged.call(this, events, change);
 	}
-	if (this._isHandling || !this._hasFocus) {
+	if (!this._hasFocus) {
 		return;
 	}
 	this._prevEditOperationType = EditOperationType.Other;

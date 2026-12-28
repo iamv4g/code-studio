@@ -349,6 +349,73 @@ void main() {
         ],
       ]);
     });
+
+    test('tells of the text if that has changed', () {
+      const selections = [Selection(1, 1, 1, 2)];
+      final log = <String>[];
+      create('a')
+        ..pushEditOperations(selections, [
+          replace(1, 1, 1, 2, 'b'),
+        ], (_) => selections)
+        ..registerViewModel(_LoggingViewModel(log.add))
+        ..undo();
+      expect(log, ['follows 3', 'tells', 'emits 3']);
+    });
+
+    test('tells nothing if it had none', () {
+      const selections = [Selection(1, 1, 1, 2)];
+      final log = <String>[];
+      create('a')
+        ..pushEditOperations(selections, [], (_) => selections)
+        ..registerViewModel(_LoggingViewModel(log.add))
+        ..undo()
+        ..redo();
+      expect(log, isEmpty);
+    });
+
+    test('tells nothing while an edit is under way that it does not know', () {
+      expect(
+        run((model) {
+          var hasUndone = false;
+          final viewModel = _LoggingViewModel((call) {
+            if (call == 'tells' && !hasUndone) {
+              hasUndone = true;
+              model.undo();
+            }
+          });
+          final log = <String>[];
+          model
+            ..registerViewModel(viewModel)
+            ..registerViewModel(_LoggingViewModel(log.add))
+            ..pushEditOperations(
+              const [Selection(1, 1, 1, 2)],
+              [replace(1, 1, 1, 2, 'c')],
+              (_) => null,
+            )
+            ..unregisterViewModel(viewModel);
+          expect(log, ['follows 4', 'tells', 'emits 4']);
+          expect(model.getValue(), 'c');
+        }),
+        isNotNull,
+      );
+    });
+
+    test('tells nothing while the model is being disposed', () {
+      const selections = [Selection(1, 1, 1, 2)];
+      final log = <String>[];
+      final model = create('a');
+      model
+        ..pushEditOperations(selections, [
+          replace(1, 1, 1, 2, 'b'),
+        ], (_) => selections)
+        ..pushEditOperations(selections, [
+          replace(1, 1, 1, 2, 'a'),
+        ], (_) => selections)
+        ..registerViewModel(_LoggingViewModel(log.add))
+        ..onWillDispose.hear((_) => model.undo())
+        ..dispose();
+      expect(log, isEmpty);
+    });
   });
 
   group('an edit in the middle of another one', () {

@@ -1263,8 +1263,9 @@ class TextModel({
     List<TextChange> changes,
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
-    List<Selection>? resultingSelection,
-  ) => _applyUndoRedoEdits(
+    List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
+  }) => _applyUndoRedoEdits(
     [
       for (final change in changes)
         SingleEditOperation(
@@ -1275,6 +1276,7 @@ class TextModel({
     eol,
     resultingAlternativeVersionId,
     resultingSelection,
+    fromAlternativeVersionId: fromAlternativeVersionId,
     isUndoing: true,
   );
 
@@ -1283,8 +1285,9 @@ class TextModel({
     List<TextChange> changes,
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
-    List<Selection>? resultingSelection,
-  ) => _applyUndoRedoEdits(
+    List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
+  }) => _applyUndoRedoEdits(
     [
       for (final change in changes)
         SingleEditOperation(
@@ -1295,6 +1298,7 @@ class TextModel({
     eol,
     resultingAlternativeVersionId,
     resultingSelection,
+    fromAlternativeVersionId: fromAlternativeVersionId,
     isUndoing: false,
   );
 
@@ -1306,11 +1310,16 @@ class TextModel({
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
     List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
     required bool isUndoing,
   }) => _deferEvents(() {
     _isUndoing = isUndoing;
     _isRedoing = !isUndoing;
     final versionId = _versionId;
+    // An edit can be under way that the step does not know yet.
+    final hadChanges =
+        fromAlternativeVersionId == _alternativeVersionId &&
+        fromAlternativeVersionId != resultingAlternativeVersionId;
     try {
       _doApplyEdits(
         [for (final edit in edits) _validateEditOperation(edit)],
@@ -1318,7 +1327,9 @@ class TextModel({
         computeUndoEdits: false,
         resultingSelection: resultingSelection,
       );
-      if (_versionId == versionId &&
+      if (hadChanges &&
+          !_isDisposing &&
+          _versionId == versionId &&
           eol == endOfLineSequence &&
           resultingSelection != null &&
           resultingSelection.isNotEmpty) {

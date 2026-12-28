@@ -308,7 +308,7 @@ class CursorsController._(
         _followChange(events, rawContentChangedEvent);
 
       case ModelSelectionsRestoredEvent(:final selections, :final isUndoing):
-        if (_isHandling || !hasFocus) return;
+        if (!hasFocus) return;
         prevEditOperationType = .other;
         _restore(events, selections, isUndoing ? .undo : .redo);
     }
