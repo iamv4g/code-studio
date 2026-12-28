@@ -26,7 +26,7 @@ import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js'
 import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
 import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewContext.js';
-import { ViewLineRenderingData } from '../../upstream/src/vs/editor/common/viewModel.js';
+import { ViewLineRenderingData, Viewport } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
@@ -349,6 +349,11 @@ interface Input {
 	points: [x: number, y: number][];
 }
 
+// VS Code draws while it scrolls in a drag, and then finds a widget that has come into
+// view by that and that nobody has seen. In the port it takes no mouse before the next
+// picture, see port/notes/view.md.
+let widgetsBeforeDrag: Set<HTMLElement> | undefined;
+
 // The button behind a line that is too long is part of its width. VS Code leaves
 // it out if the line is plain ASCII with less than 300 characters, and then does
 // not scroll to it. The port always counts it, see port/notes/view.md.
@@ -362,13 +367,16 @@ ViewLine.prototype.getWidth = function (context) {
 
 // VS Code takes -1 for "do not scroll", so that it does not reveal a line whose
 // surrounding begins exactly there. The port reveals it, see port/notes/view.md.
-// For one range nothing else gives -1.
-interface Reveals { _computeScrollTopToRevealRange(viewport: unknown, source: unknown, minimalReveal: unknown, range: unknown, ...rest: unknown[]): number }
+// For one range nothing else gives -1. Several cursors also get it when they do not fit
+// into the view together, and then wherever the view is.
+interface Reveals { _computeScrollTopToRevealRange(viewport: Viewport, ...rest: unknown[]): number }
 const reveals = ViewLines.prototype as unknown as Reveals;
 const computeScrollTop = reveals._computeScrollTopToRevealRange;
-reveals._computeScrollTopToRevealRange = function (viewport, source, minimalReveal, range, ...rest) {
-	const top = computeScrollTop.call(this, viewport, source, minimalReveal, range, ...rest);
-	return top === -1 && range ? 0 : top;
+reveals._computeScrollTopToRevealRange = function (viewport, ...rest) {
+	const topIn = (viewportTop: number) => computeScrollTop.call(this, new Viewport(viewportTop, viewport.left, viewport.width, viewport.height), ...rest);
+	const top = topIn(viewport.top);
+	const [, , range] = rest;
+	return top === -1 && (range || topIn(-1e6) !== -1) ? 0 : top;
 };
 
 // With another `scrollBeyondLastColumn` VS Code scrolls as far as before until something
@@ -587,9 +595,9 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 	const { viewLayout, viewModel } = context._context;
 	const lastLine = viewModel.getLineCount();
 	const row = request.mouseVerticalOffset;
-	if (position.lineNumber === lastLine && row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)) {
+	if (row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)) {
 		// Only the one row of pixels below a zone behind the last line. There the browser
-		// gives the letter above the zone or the end of the text, the port always the end,
+		// gives a letter above the zone or the end of the text, the port always the end,
 		// as VS Code does a pixel further down.
 		return request.fulfillContentEmpty(new Position(lastLine, viewModel.getLineMaxColumn(lastLine)));
 	}
@@ -696,6 +704,7 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 // after that. They count here only if they were seen before.
 const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 'visible';
 let seenBeforePress: Set<HTMLElement> | undefined;
+const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
 //
 // VS Code looks for the text in the middle of the line at the mouse, where a widget can be
 // that the mouse is not on, or none although it is on one. The port asks at the mouse
@@ -709,12 +718,21 @@ MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos,
 	});
 	const { clientX, clientY } = pos.toClientCoordinates(window);
 	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
-	const widget = (target ?? document.elementFromPoint(Math.floor(clientX), Math.floor(clientY)))?.closest<HTMLElement>('[widgetId]');
+	const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]');
+	const isNew = (widget: HTMLElement | null) => widget !== null && widgetsBeforeDrag?.has(widget) === false;
+	const found = target ?? document.elementsFromPoint(Math.floor(clientX), Math.floor(clientY)).find(element => !isNew(widgetOf(element)));
+	const widget = found && widgetOf(found);
+	// The button behind a line that is too long is higher than its line, and VS Code takes
+	// the mouse on it in the line above, too. In the port that belongs to the line above,
+	// see port/notes/view.md.
+	const below = [...document.querySelectorAll<HTMLElement>('.mtkoverflow')].filter(button => clientY < button.closest('.view-line')!.getBoundingClientRect().top);
+	below.forEach(button => button.style.pointerEvents = 'none');
 	document.body.classList.toggle('asks-for-text', !widget);
 	try {
 		return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, relativePos, widget ?? target);
 	} finally {
 		document.body.classList.remove('asks-for-text');
+		below.forEach(button => button.style.removeProperty('pointer-events'));
 	}
 };
 
@@ -756,10 +774,12 @@ verticalDrag._execute = function () {
 		this._mouseTargetFactory = { createMouseTarget: () => ({ position: null, element: null }) };
 	}
 	isDragScrolling = true;
+	widgetsBeforeDrag = new Set([...document.querySelectorAll<HTMLElement>('[widgetId]')].filter(isSeen));
 	try {
 		executeDrag.call(this);
 	} finally {
 		isDragScrolling = false;
+		widgetsBeforeDrag = undefined;
 		Object.assign(this, { _viewHelper, _mouseTargetFactory });
 	}
 };
@@ -843,7 +863,9 @@ function useFinger(editor: IStandaloneCodeEditor, box: DOMRect, { kind, x, y, by
 			send('touchmove', 1000);
 		}
 	}
+	seenBeforePress = findSeen();
 	send('touchend', kind === 'hold' ? 700 : 20);
+	seenBeforePress = undefined;
 	listener.dispose();
 	// In VS Code a drag that ends near its start also counts as a hold, see port/notes/view.md.
 	return kind === 'hold' ? menu : null;
@@ -874,7 +896,7 @@ function useMouse(editor: IStandaloneCodeEditor, box: DOMRect, steps: MouseStep[
 				clicks = isRepeated ? clicks + 1 : 1;
 				last = { x, y, button, time: stoppedTime! };
 				const target = document.elementFromPoint(place.clientX, place.clientY)!;
-				seenBeforePress = new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
+				seenBeforePress = findSeen();
 				target.dispatchEvent(new PointerEvent('pointerdown', { ...place, button, buttons }));
 				target.dispatchEvent(new MouseEvent('mousedown', { ...place, button, buttons, detail: clicks }));
 				seenBeforePress = undefined;
@@ -1268,9 +1290,9 @@ function isOnSignBesideInjected(editor: IStandaloneCodeEditor, x: number, y: num
 
 /** Whether both sides can tell what is under the mouse. */
 function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolean {
-	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
-	// Whether a scrollbar is seen depends on the time, and the minimap is not ported.
-	return x < width - verticalScrollbarWidth && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
+	const { width, height, contentLeft, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
+	// Whether a scrollbar is seen depends on the time, and the minimap is not ported. In the margin there is never one.
+	return x < Math.min(width, Math.max(contentLeft, width - verticalScrollbarWidth)) && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
 }
 
 /**
@@ -1279,9 +1301,9 @@ function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolea
  * which is in front of the ruler but behind a scrollbar that is seen.
  */
 function isOnRuler(editor: IStandaloneCodeEditor, box: DOMRect, x: number, y: number): boolean {
-	const { width, height, contentWidth, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
+	const { width, height, contentLeft, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
 	const { viewLayout } = editor._getViewModel()!;
-	return isScrollbarPlaced(contentWidth) && editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
+	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && contentLeft <= x && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
 		&& !viewLayout.getWhitespaceAtVerticalOffset(viewLayout.getCurrentScrollTop() + y)
 		&& !document.elementsFromPoint(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
 }

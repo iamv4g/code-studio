@@ -411,14 +411,22 @@ class const MouseTargetFinder(
         isOnLineDecoration: isOnLineDecoration,
       );
     }
+    PaintedCursor? endingHere;
     for (final cursor in _text.cursors) {
       if (cursor.left <= textOffset &&
           textOffset <= cursor.left + cursor.width &&
           cursor.top <= verticalOffset &&
           // The next row can belong to a cursor in the line below.
           verticalOffset < cursor.top + cursor.height) {
-        return _createText(cursor.position, null, null, mouseColumn);
+        if (textOffset < cursor.left + cursor.width) {
+          return _createText(cursor.position, null, null, mouseColumn);
+        }
+        // Another one can begin where this one ends.
+        endingHere ??= cursor;
       }
+    }
+    if (endingHere case PaintedCursor(:final position)) {
+      return _createText(position, null, null, mouseColumn);
     }
     if (viewLayout.isInTopPadding(verticalOffset)) {
       return EmptyTarget(
