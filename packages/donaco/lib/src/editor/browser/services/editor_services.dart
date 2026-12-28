@@ -16,6 +16,7 @@ import '../../common/model/text_model.dart';
 import '../../common/services/language_service.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../config/font_measurements.dart';
+import '../controller/edit_context/clipboard_utils.dart';
 import '../core_commands.dart';
 import '../editor_extensions.dart';
 import '../key_binding.dart';
@@ -47,6 +48,10 @@ class EditorServices({
 
   /// The keys of the commands. [findKeyBinding] says which one counts.
   final List<KeyBinding> keyBindings = defaultKeyBindings,
+
+  /// Where all editors copy to and paste from, or null for the clipboard of the
+  /// system.
+  final IEditorClipboard? clipboard,
 
   /// The settings for the languages, such as their brackets.
   IConfigurationService configuration = const _NoConfiguration(),
