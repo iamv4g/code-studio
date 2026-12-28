@@ -8,6 +8,25 @@ import '../editor_common.dart';
 import '../model.dart';
 import '../text_model_edit_source.dart';
 
+/// Leaves the text at a cursor as it is. Unlike without a command, the cursor stays
+/// in its place when others change what is in front of it.
+class SkipCommand(final Selection _selection) implements ICommand {
+  late final String _id;
+
+  @override
+  void getEditOperations(ITextModel model, IEditOperationBuilder builder) =>
+      _id = builder.trackSelection(_selection);
+
+  @override
+  Selection computeCursorState(
+    ITextModel model,
+    ICursorStateComputerData helper,
+  ) => helper.getTrackedSelection(_id);
+
+  @override
+  bool get insertsAutoWhitespace => false;
+}
+
 /// Runs [commands] on [model] as one edit. Each belongs to the selection at the
 /// same place of [selectionsBefore]; null is a cursor that does nothing.
 ///
@@ -88,7 +107,13 @@ List<Selection>? _execute(
           for (var i = 0; i < selectionsBefore.length; i++)
             if (!losers.contains(i))
               switch (editsOf[i]) {
-                null => selectionsBefore[i],
+                null => switch (commands[i]) {
+                  final SkipCommand command => command.computeCursorState(
+                    model,
+                    _CursorStateComputerData(const [], tracked),
+                  ),
+                  _ => selectionsBefore[i],
+                },
                 final edits => commands[i]!.computeCursorState(
                   model,
                   _CursorStateComputerData(

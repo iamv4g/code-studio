@@ -21,6 +21,7 @@ import '../core/position.dart';
 import '../core/range.dart';
 import '../core/selection.dart';
 import '../cursor/cursor.dart';
+import '../cursor/cursor_type_edit_operations.dart' show ReplacedText;
 import '../cursor_common.dart';
 import '../cursor_events.dart';
 import '../editor_common.dart';
@@ -1384,7 +1385,7 @@ class ViewModel({
   @override
   List<Selection> get selections => _cursors.selections;
 
-  Selection get selection => selections.first;
+  Selection get selection => primaryCursorState.modelState.selection;
 
   void setSelections(
     String source,
@@ -1441,6 +1442,7 @@ class ViewModel({
     required int replacePrevCharCount,
     required int replaceNextCharCount,
     required int positionDelta,
+    ReplacedText? replaced,
     required String source,
   }) => _edit(
     (events) => _cursors.compositionType(
@@ -1450,6 +1452,7 @@ class ViewModel({
       replacePrevCharCount: replacePrevCharCount,
       replaceNextCharCount: replaceNextCharCount,
       positionDelta: positionDelta,
+      replaced: replaced,
     ),
   );
 

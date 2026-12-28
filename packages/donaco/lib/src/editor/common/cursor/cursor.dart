@@ -690,6 +690,7 @@ class CursorsController._(
     required int replacePrevCharCount,
     required int replaceNextCharCount,
     required int positionDelta,
+    ReplacedText? replaced,
   }) {
     if (text.isEmpty &&
         replacePrevCharCount == 0 &&
@@ -715,6 +716,7 @@ class CursorsController._(
           replacePrevCharCount: replacePrevCharCount,
           replaceNextCharCount: replaceNextCharCount,
           positionDelta: positionDelta,
+          replaced: replaced,
         ),
         .cursor(.compositionType, detailedSource: source),
       ),

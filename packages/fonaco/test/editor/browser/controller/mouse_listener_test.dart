@@ -325,6 +325,112 @@ void main() {
       await mouse.removePointer();
     });
 
+    testWidgets(
+      'can be in front of the window, and tells the editor what it does '
+      'not take',
+      (tester) async {
+        Future<void> show({
+          required bool hasEditor,
+          required List<Widget> inWindow,
+        }) async {
+          editor = TestEditor('one\ntwo', hasEditor: hasEditor);
+          editor.view.overlayWidgets.add(OverlayWidget(overflowsEditor: true));
+          addTearDown(editor.dispose);
+          addTearDown(() => tester.pumpWidget(const SizedBox()));
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: .ltr,
+              child: Overlay.wrap(
+                child: Center(
+                  child: SizedBox(
+                    width: 400,
+                    height: 240,
+                    child: MouseListener(
+                      view: editor.view,
+                      scrollbars: const SizedBox(),
+                      inWindow: inWindow,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          editor.view.render();
+        }
+
+        const box = Align(
+          alignment: .topLeft,
+          child: SizedBox(
+            width: 40,
+            height: 30,
+            child: ColoredBox(color: Color(0xff00ff00)),
+          ),
+        );
+        // The mouse goes from the text to the box without leaving the editor.
+        await show(hasEditor: true, inWindow: const [box]);
+        final log = <String>[];
+        editor.view.mouse!.events
+          ..onMove.listen((event) => log.add('move ${event.input.x}'))
+          ..onLeave.listen((input) => log.add('leave ${input.x}'));
+        final mouse = await tester.createGesture(kind: .mouse, pointer: 100);
+        await mouse.addPointer(location: const Offset(300, 200));
+        for (final place in const [
+          Offset(301, 200),
+          Offset(20, 10),
+          Offset(21, 10),
+          Offset(302, 200),
+          Offset(20, 10),
+          Offset(20, 90),
+          Offset(20, 91),
+        ]) {
+          await mouse.moveTo(place);
+        }
+        expect(log, [
+          'move 101.0',
+          'move -180.0',
+          'move -179.0',
+          'move 102.0',
+          'move -180.0',
+          'leave -180.0',
+        ]);
+        await mouse.removePointer();
+
+        for (final hasEditor in [true, false]) {
+          await show(hasEditor: hasEditor, inWindow: const [box]);
+          // In the corner of the window, far from the editor
+          expect(tester.getTopLeft(find.byType(ColoredBox)), Offset.zero);
+          final log = <String>[];
+          void add(String name, MouseInput input) =>
+              log.add('$name ${input.button?.name} ${input.x} ${input.y}');
+          editor.view.mouse?.events
+            ?..onDown.listen((event) => add('down', event.input))
+            ..onUp.listen((event) => add('up', event.input));
+          for (final button in [
+            kPrimaryMouseButton,
+            kMiddleMouseButton,
+            kSecondaryMouseButton,
+          ]) {
+            await tester.tapAt(
+              const Offset(20, 10),
+              kind: .mouse,
+              buttons: button,
+            );
+          }
+          await tester.tapAt(const Offset(20, 10));
+          expect(log, [
+            if (hasEditor)
+              for (final name in ['left', 'middle', 'right']) ...[
+                'down $name -180.0 -170.0',
+                'up $name -180.0 -170.0',
+              ],
+          ]);
+        }
+        await show(hasEditor: true, inWindow: const []);
+        expect(find.byType(OverlayPortal), findsNothing);
+      },
+    );
+
     testWidgets('is no button for a screen reader because of the mouse', (
       tester,
     ) async {

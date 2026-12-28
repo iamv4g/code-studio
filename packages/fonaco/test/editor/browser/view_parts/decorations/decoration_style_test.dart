@@ -675,6 +675,36 @@ void main() {
       );
     });
 
+    test('is never smaller than the lines inside of it', () async {
+      const lines = DecorationStyle(
+        background: _kRed,
+        left: DecorationLine(_kBlue, width: 2),
+        top: _kLine,
+        right: _kLine,
+        bottom: _kLine,
+      );
+      // Around nothing, too low and too narrow
+      expect(await paint(lines, box: const Rect.fromLTWH(2, 2, 0, 0)), [
+        '..........',
+        '..........',
+        for (var i = 0; i < 2; i++) '..bbb.....',
+        for (var i = 0; i < 5; i++) '..........',
+      ]);
+      expect(await paint(lines, box: const Rect.fromLTWH(2, 2, 6, 1)), [
+        '..........',
+        '..........',
+        for (var i = 0; i < 2; i++) '..bbbbbb..',
+        for (var i = 0; i < 5; i++) '..........',
+      ]);
+      expect(await paint(lines, box: const Rect.fromLTWH(2, 2, 1, 5)), [
+        '..........',
+        '..........',
+        for (var i = 0; i < 5; i++) '..bbb.....',
+        '..........',
+        '..........',
+      ]);
+    });
+
     test('has three dots at the bottom left', () async {
       final rows = await paint(
         const DecorationStyle(dots: _kBlue),

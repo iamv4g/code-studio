@@ -128,8 +128,11 @@ function describe(configuration: EditorConfiguration): unknown {
 	];
 }
 
-/** The port does not have all parts of these yet, and so tells of no change of the others. */
-const partlyPorted = ['minimap'] as const;
+/**
+ * What is compared by its parts: the port does not have all of the minimap yet, and so tells of no change of the others.
+ * Upstream finds the same rulers changed with each update, as their objects are new ones.
+ */
+const partlyPorted = ['minimap', 'rulers'] as const;
 const partsOf = (configuration: EditorConfiguration) => Object.fromEntries(partlyPorted.map(name =>
 	[name, JSON.stringify(describeOption(configuration.options, name))])) as Record<typeof partlyPorted[number], string>;
 

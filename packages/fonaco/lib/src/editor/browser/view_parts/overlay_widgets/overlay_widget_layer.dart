@@ -7,8 +7,8 @@ import '../widget_layer.dart';
 
 /// Makes what is shown of [widget]. Null is nothing.
 ///
-/// It is as large as it wants, up to the size of the editor, and may not change the
-/// editor.
+/// It is as large as it wants, up to the size of the editor, or of the window if it
+/// [OverlayWidget.overflowsEditor], and may not change the editor.
 typedef OverlayWidgetBuilder = Widget? Function(
   BuildContext context,
   OverlayWidget widget,
@@ -18,8 +18,22 @@ typedef OverlayWidgetBuilder = Widget? Function(
 class const OverlayWidgetLayer({
   required super.view,
   required final OverlayWidgetBuilder builder,
+
+  /// Whether those that overflow the editor are shown, or the others. Null is both.
+  final bool? overflowing,
   super.key,
 }) extends WidgetLayer<OverlayWidget> {
+  /// Shows those that overflow the editor.
+  const factory inWindow({
+    required EditorView view,
+    required OverlayWidgetBuilder builder,
+    Key? key,
+  }) = _OverlayWidgetsInWindow;
+
+  /// Whether [owner] is for this layer.
+  bool shows(OverlayWidget owner) =>
+      overflowing == null || owner.overflowsEditor == overflowing;
+
   @override
   List<OverlayWidgetBuilder?> get builders => [builder];
 
@@ -28,7 +42,8 @@ class const OverlayWidgetLayer({
       view.overlayWidgetLayer;
 
   @override
-  bool contains(OverlayWidget owner) => view.overlayWidgets.contains(owner);
+  bool contains(OverlayWidget owner) =>
+      shows(owner) && view.overlayWidgets.contains(owner);
 
   @override
   bool isFolded(OverlayWidget owner) => owner.place == null;
@@ -47,34 +62,74 @@ class const OverlayWidgetLayer({
   ) => _RenderOverlayWidgets(view, context);
 }
 
+class const _OverlayWidgetsInWindow({
+  required super.view,
+  required super.builder,
+  super.key,
+}) extends OverlayWidgetLayer {
+  this : super(overflowing: true);
+
+  @override
+  WidgetLayerLink<OverlayWidget> linkOf(EditorView view) =>
+      view.overlayWidgetsInWindow;
+
+  @override
+  RenderWidgetLayer<OverlayWidget> createRenderObject(
+    LayerElement<OverlayWidget> context,
+  ) => _RenderOverlayWidgetsInWindow(view, context)..window = View.of(context);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderOverlayWidgetsInWindow renderObject,
+  ) {
+    super.updateRenderObject(context, renderObject);
+    renderObject.window = View.of(context);
+  }
+}
+
 class _RenderOverlayWidgets(super._view, super._element)
     extends RenderWidgetLayer<OverlayWidget> {
-  @override
-  Iterable<OverlayWidget> findInView() => [
+  List<OverlayWidget> _find() => [
     if (!view.isLeft)
       for (final widget in view.overlayWidgets.all)
-        if (widget.place != null) widget,
+        if (widget.place != null &&
+            (this.widget as OverlayWidgetLayer).shows(widget))
+          widget,
   ];
 
   @override
+  Iterable<OverlayWidget> findInView() => _find();
+
+  /// Where something is that has its corner at [offset] in the editor.
+  Offset _toPlace(Offset offset) => offset;
+
+  /// How much larger the editor is shown than it is, if the widgets are not.
+  double get _scale => 1;
+
+  @override
   void placeAll(List<LayerChild<OverlayWidget>> children) {
-    final constraints = BoxConstraints.loose(_area.size);
-    for (final LayerChild(:box) in children) {
-      box.layout(constraints, parentUsesSize: true);
+    for (final LayerChild(:box, :part) in children) {
+      box.layout(
+        BoxConstraints.loose(getAreaOf(part).size),
+        parentUsesSize: true,
+      );
     }
     final places = OverlayWidgets.placeAll([
       for (final LayerChild(:owner, box: RenderBox(:size)) in children)
-        (place: owner.place!, width: size.width, height: size.height),
+        (
+          place: owner.place!,
+          width: size.width / _scale,
+          height: size.height / _scale,
+        ),
     ], view.layoutInfo);
     for (final (i, (:left, :top)) in places.indexed) {
-      children[i].place = Offset(left, top) & children[i].size;
+      children[i].place = _toPlace(Offset(left, top)) & children[i].size;
     }
   }
 
   @override
-  Rect getAreaOf(int part) => _area;
-
-  Rect get _area {
+  Rect getAreaOf(int part) {
     final EditorLayoutInfo(:width, :height) = view.layoutInfo;
     return Offset.zero & Size(width.toDouble(), height.toDouble());
   }
@@ -88,4 +143,17 @@ class _RenderOverlayWidgets(super._view, super._element)
 
   @override
   Offset reveal(LayerChild<OverlayWidget> child, Rect part) => .zero;
+}
+
+class _RenderOverlayWidgetsInWindow(super._view, super._element)
+    extends _RenderOverlayWidgets
+    with LayerInWindow<OverlayWidget> {
+  @override
+  Iterable<OverlayWidget> findInWindow() => _find();
+
+  @override
+  Offset _toPlace(Offset offset) => toWindow(offset & .zero).topLeft;
+
+  @override
+  double get _scale => scale;
 }

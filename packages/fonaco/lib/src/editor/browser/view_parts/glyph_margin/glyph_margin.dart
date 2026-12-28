@@ -19,7 +19,7 @@ class GlyphMarginOverlay(
 
   /// Those in the lanes, which are shown by a layer of their own.
   required final GlyphMarginWidgets widgets,
-}) extends MarginOverlay with DecorationOverlay {
+}) extends MarginOverlay with DecorationPainter, DecorationOverlay {
   /// What each line has in its lanes, with those that paint something.
   Map<int, Map<int, DecorationStyle>> _styles = const {};
 
