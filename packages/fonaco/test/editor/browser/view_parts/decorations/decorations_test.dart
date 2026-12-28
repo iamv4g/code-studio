@@ -152,6 +152,22 @@ void main() {
   int width() => editor.configuration.options.get(.layoutInfo).contentWidth;
 
   group('DecorationsOverlay', () {
+    test('has its lines outside if its look says so', () async {
+      styles['outside'] = const DecorationStyle.bordered(
+        DecorationLine(_kGreen),
+        hasLinesOutside: true,
+      );
+      create('text text text\ntext text text');
+      decorate([
+        decoration(const Range(1, 6, 1, 10), 'outside'),
+        decoration(const Range(2, 6, 2, 10), 'framed'),
+      ]);
+      final (_, inside, _) = (await row(2)).last;
+      // It begins at the same place and is wider by both lines.
+      final (_, outside, _) = (await row(1)).last;
+      expect(outside, inside + 2);
+    });
+
     test('is behind the characters of a range', () async {
       create('abcd\nabcd\nabcd');
       decorate([decoration(const Range(1, 3, 3, 2), 'red')]);

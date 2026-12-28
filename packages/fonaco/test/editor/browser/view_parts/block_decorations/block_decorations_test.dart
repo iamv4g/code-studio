@@ -257,7 +257,7 @@ void main() {
 
   test('ends at the edges of the editor', () async {
     create();
-    add(2, 100, padding: (top: 0, right: 100, bottom: 0, left: 0));
+    add(2, 100, padding: (top: 0, right: 100, bottom: 0, left: 200));
     editor.view.render();
     editor.layout.setScrollPosition(.immediate, scrollTop: 100);
     editor.view.render();
@@ -277,9 +277,9 @@ void main() {
     expect(
       [
         for (final y in [19, 20, bottom - 1, bottom]) around.colorAt(x, y).a,
-        for (final x in [right - 1, right]) around.colorAt(x, 100).a,
+        for (final x in [19, 20, right - 1, right]) around.colorAt(x, 100).a,
       ],
-      [0, 1, 1, 0, 1, 0],
+      [0, 1, 1, 0, 0, 1, 1, 0],
     );
   });
 
