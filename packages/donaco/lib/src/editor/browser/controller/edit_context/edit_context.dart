@@ -325,9 +325,6 @@ class EditContext(
         isTyped: composing != null && (!meant.isMove || piece.isTyped),
       );
       if (page != null) {
-        if (leavesComposition) {
-          _endComposition();
-        }
         _changeElsewhere(page, meant);
       } else {
         _type(piece, isFullStop ? meant._of(end, end, ' ') : meant);
@@ -769,7 +766,6 @@ class EditContext(
 
   // ---- A page
 
-  /// Whether [change] reaches another line than that of the cursor in [piece].
   /// Whether [change] ends a composition by going to another line of the page, as a
   /// click does in a browser.
   static bool _leavesComposition(_Piece piece, TextInputChange change) =>
@@ -782,6 +778,7 @@ class EditContext(
             : change,
       );
 
+  /// Whether [change] reaches another line than that of the cursor in [piece].
   static bool _leavesLine(_Piece piece, TextInputChange change) {
     bool hasLineBreak(int from, int to) =>
         from < to && change.oldText.substring(from, to).contains('\n');
@@ -818,19 +815,36 @@ class EditContext(
 
   /// Makes [change] to [page] in the text, for one cursor and as one step for undo.
   void _changeElsewhere(ScreenReaderPage page, TextInputChange change) {
-    final model = _viewModel.model..pushStackElement();
+    final model = _viewModel.model;
+    final named = change.isMove
+        ? page.selectionBetween(change.selectionStart, change.selectionEnd)
+        : page.selectionBetween(change.start, change.end);
+    // The end of a composition can close a quote, which moves what is behind it.
+    final id = model.setTrackedRange(
+      null,
+      named,
+      .neverGrowsWhenTypingAtEdges,
+    )!;
+    _endComposition();
+    if (model.isDisposed) {
+      return;
+    }
+    final target = Selection.fromRange(
+      model.getTrackedRange(id)!,
+      named.direction,
+    );
+    model.setTrackedRange(id, null, .neverGrowsWhenTypingAtEdges);
+    if (_viewModel.isDisposed) {
+      return;
+    }
+    model.pushStackElement();
     if (change.isMove) {
       _viewModel
-        ..setSelections(kKeyboardSource, [
-          page.selectionBetween(change.selectionStart, change.selectionEnd),
-        ])
+        ..setSelections(kKeyboardSource, [target])
         ..revealAllCursors(kKeyboardSource, horizontally: true);
     } else if (!_viewModel.cursorConfig.readOnly) {
       _viewModel.executeCommand(
-        ReplaceCommand(
-          page.selectionBetween(change.start, change.end),
-          change.text,
-        ),
+        ReplaceCommand(target, change.text),
         kKeyboardSource,
       );
       if (!model.isDisposed) {
