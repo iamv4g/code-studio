@@ -81,6 +81,8 @@ What stays wrong:
 - What is dictated comes late, and the user has just clicked where it begins or ends: it counts as said there. Over a selection from before a letter can be lost. The random test has no late dictation for that reason.
 - A letter comes late when the user has selected something since that stands right before it: Flutter tells it as that text and the letter. The other cursors get both.
 - The user moves the cursor to a line with the same text and to the same column, and a replacement for the first line comes late: nobody can tell the two apart, and it is made in the second one.
+- The user clicks right after a composition, and two or more changes of the next one are already on their way: the first one is typed at the click, and then the input method is stopped. So a `k` stays of `ka`, on Linux and Windows.
+- On Linux a whole line is selected, the cursor goes to its end, and within a second a letter is typed there and an input method deletes the whole line to write it again: the deletion is taken for End, and the line stays in front of the new one.
 - On Linux an input method deletes characters while it composes. By its source the engine tells the whole text that is left, and which part is composed after that. The editor takes this for more of the composed text. None of the 135 recordings has such a deletion, and no input method is known that does it.
 
 ## The text for a screen reader (`screen_reader_page.dart`)

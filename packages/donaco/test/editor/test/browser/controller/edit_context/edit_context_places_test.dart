@@ -423,7 +423,7 @@ class _System(
           'type',
           _start,
           _end,
-          _choose(['e', 'o', 'd', 'w', ' ']),
+          _choose(['e', 'o', 'd', 'w', ' ', '\n']),
           isTyping: true,
         );
         _tellCursor();
@@ -455,7 +455,7 @@ class _System(
     var length = 0;
     while (length < _start &&
         _known[_start - length - 1].change != 0 &&
-        _known[_start - length - 1].text != ' ') {
+        !' \n'.contains(_known[_start - length - 1].text)) {
       length++;
     }
     if (length == 0) {
@@ -471,6 +471,9 @@ class _System(
     };
     final text = '${word.substring(0, word.length - 1)}$last';
     if (operatingSystem == .linux) {
+      if (_known.sublist(_start).text == text && start == 0) {
+        return; // The engine tells the same for End.
+      }
       _change('delete', start, _start, '');
       _change('type', _start, _start, text, isTyping: true);
       _tellCursor();
@@ -515,7 +518,7 @@ class _System(
           model.getPositionAt(offset),
           model.getPositionAt(offset + length),
         ),
-        length == 0 ? '-' : '',
+        length == 0 ? _choose(['-', '\n', '-\n']) : '',
       ),
     ]);
     log.add('program: $_shown');

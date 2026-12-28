@@ -1017,8 +1017,6 @@ void main() {
         (editor, context, system, _) {
           editor.position = Position(1, column);
           context.update();
-          // So long after it that it is not for a cursor from before.
-          system.time += 1001;
           final count = system.sentCount;
           context.apply(
             system.type(text, start: start, end: end, cursor: cursor),
@@ -2172,6 +2170,69 @@ void main() {
       expect(editor.position, const Position(1, 1));
     });
 
+    for (final os in [OperatingSystem.macintosh, OperatingSystem.linux]) {
+      testInput('is made though a line came above (${os.name})', '(abc x', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        final previous = operatingSystem;
+        operatingSystem = os;
+        addTearDown(() => operatingSystem = previous);
+        editor.position = const Position(1, 5);
+        context.update();
+        final changes = [
+          if (os == .linux) ...[
+            // The engine tells all that is left.
+            const TextInputChange(
+              oldText: '(abc x',
+              start: 0,
+              end: 0,
+              text: '( x',
+              selectionStart: 1,
+              selectionEnd: 1,
+            ),
+            const TextInputChange(
+              oldText: '( x',
+              start: 1,
+              end: 1,
+              text: 'abâ',
+              selectionStart: 4,
+              selectionEnd: 4,
+            ),
+          ] else
+            system.type('abâ', start: 1, end: 4),
+        ];
+        editor.model.applyEdits([
+          SingleEditOperation.insert(const Position(1, 1), '-\n(abc x\n'),
+        ]);
+        editor.position = const Position(3, 7);
+        context.update();
+        changes.forEach(context.apply);
+        expect(editor.value, '-\n(abc x\n(abâ x');
+      });
+    }
+
+    testInput('follows nothing when the system has no text any more', 'one', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      int count() => editor.model.getAllDecorations().length;
+      final before = count();
+      for (var column = 1; column < 5; column++) {
+        editor.position = Position(1, column);
+        context.update();
+      }
+      context
+        ..apply(system.compose('e'))
+        ..apply(system.commit())
+        ..reset();
+      expect(count(), before - 1);
+    });
+
     testInput('replaces nothing in a line with the same text', 'cafe\ncafe', (
       editor,
       context,
@@ -2775,6 +2836,31 @@ void main() {
       expect(editor.value, '- abcés');
       expect(system.state.text, '- abcés');
     });
+
+    for (final (name, next) in [
+      (
+        'a move of the system',
+        (EditContext it, _System of) => it.apply(of.move(1)),
+      ),
+      ('a look at the editor', (EditContext it, _System _) => it.update()),
+    ]) {
+      testInput('is followed by another whole text and $name', 'one', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        context
+          ..apply(system.compose('e'))
+          ..apply(system.commit('ê'));
+        editor.model.setValue('two');
+        next(context, system);
+        system.settle();
+        expect(system.state, (text: 'two', selectionStart: 0, selectionEnd: 0));
+        context.apply(system.type('x'));
+        expect(editor.value, 'xtwo');
+      });
+    }
 
     testInput('is over for a text that comes late', 'one', (
       editor,

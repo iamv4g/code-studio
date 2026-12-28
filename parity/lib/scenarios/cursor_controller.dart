@@ -698,22 +698,34 @@ class _Editor(final Map<String, Object?> _input)
   /// the port leaves other text alone, see port/notes/input.md.
   ReplacedText? _nameReplaced(int before, int after) {
     if (_cursors.selections case [final selection]) {
+      if (before == 0 && after == 0) {
+        return ReplacedText(
+          selected: model.getValueInRange(selection, .lf),
+          otherwise: '?',
+        );
+      }
       String read(Position start, Position end) =>
           model.getValueInRange(.fromPositions(start, end), .lf);
       final Position(:lineNumber, :column) = selection.position;
-      return ReplacedText(
-        before: read(
-          Position(lineNumber, math.max(1, column - before)),
-          selection.position,
-        ),
-        after: read(
-          selection.position,
-          Position(
-            lineNumber,
-            math.min(model.getLineMaxColumn(lineNumber), column + after),
-          ),
+      final textBefore = read(
+        Position(lineNumber, math.max(1, column - before)),
+        selection.position,
+      );
+      final textAfter = read(
+        selection.position,
+        Position(
+          lineNumber,
+          math.min(model.getLineMaxColumn(lineNumber), column + after),
         ),
       );
+      // Beyond the ends of a line there is nothing to name.
+      if (textBefore.isNotEmpty || textAfter.isNotEmpty) {
+        return ReplacedText(
+          before: textBefore,
+          after: textAfter,
+          otherwise: '?',
+        );
+      }
     }
     return null;
   }

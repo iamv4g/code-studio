@@ -84,10 +84,15 @@ const TrackedRangeStickiness _kStickiness = .alwaysGrowsWhenTypingAtEdges;
 int _elapsedMilliseconds() => _clock.elapsedMilliseconds;
 final _clock = Stopwatch()..start();
 
-/// A state that the system has or had, and where it began in the text. That is null
-/// if the system has changed a state that the editor did not have any more: what it
-/// typed is elsewhere then.
-class _SentState(final TextInputState state, final Position? start) {
+/// A state that the system has or had, and where it began in the text.
+class _SentState(
+  final TextInputState state, {
+
+  /// Follows its first line in the model. Null if the system has changed a state that
+  /// the editor did not have any more: what it typed is elsewhere then.
+  required final String? line,
+  required final int startColumn,
+}) {
   /// When it got another one, or null for the last one.
   int? replaceTime;
 }
@@ -119,8 +124,6 @@ class const _Piece(
 }) {
   int get selectionStart => cursor ?? state.selectionStart;
   int get selectionEnd => cursor ?? state.selectionEnd;
-
-  Position get start => Position(startLineNumber, startColumn);
 
   bool get _hasComposition => !(composing?.isEmpty ?? true);
 }
@@ -195,7 +198,7 @@ class EditContext(
     _stopWaiting();
     _endComposition();
     _piece = null;
-    _states.clear();
+    _forget((_) => true);
   }
 
   /// Gives the system the text and the selection, unless it has them already.
@@ -221,7 +224,7 @@ class EditContext(
     }
     final piece = _cutPiece();
     if (piece.state != _piece?.state) {
-      _remember(piece.state, piece.start);
+      _remember(piece.state, _startOf(piece));
       _send(piece.state);
     }
     _piece = piece;
@@ -270,7 +273,7 @@ class EditContext(
           text: change.oldText,
           selectionStart: change.selectionStart,
           selectionEnd: change.selectionEnd,
-        ), isPresent ? piece.start : null);
+        ), isPresent ? _startOf(piece) : null);
         _endComposition();
         update();
         return;
@@ -282,7 +285,7 @@ class EditContext(
         ? _findLate(piece, meant)
         : null;
     if (isPresent &&
-        (late == null || late.start == piece.start) &&
+        (late == null || _beginsAt(late, _startOf(piece))) &&
         (typed == null || typed.state == piece.state) &&
         // Of a long selection the system only has the ends: what another change would
         // leave of it is not known here.
@@ -301,7 +304,7 @@ class EditContext(
       );
       final newest = _states.lastOrNull?.state;
       _forgetBefore(meant);
-      _remember(state, piece.start);
+      _remember(state, _startOf(piece));
       final after = _piece = _Piece(
         state,
         startLineNumber: piece.startLineNumber,
@@ -395,7 +398,10 @@ class EditContext(
   /// changed around it.
   bool get _isCursorInPlace {
     final selection = _viewModel.selection;
-    final range = _viewModel.model.getTrackedRange(_place!)!;
+    final range = _viewModel.model.getTrackedRange(_place!);
+    if (range == null) {
+      return false; // The model has got another text as a whole.
+    }
     return selection.isEmpty
         ? range.endPosition == selection.position
         : range.equalsRange(selection);
@@ -721,24 +727,17 @@ class EditContext(
   /// The state before that of [piece] for whose cursor [change] was made, or null if
   /// it was made for that of [piece] or for none.
   ///
-  /// An input method replaces what is at its cursor, and mostly what is before it.
+  /// An input method replaces what is before its cursor, or what is selected.
   /// What is dictated can be elsewhere.
   _SentState? _findLate(_Piece piece, TextInputChange change) {
     if (change.isMove) {
       return null;
     }
-    if (change.end == piece.selectionEnd) {
-      return null;
-    }
-    final sentStates = _sentStatesOf(change.oldText);
-    return sentStates.firstWhereOrNull(
-          (sent) => change.end == sent.state.selectionEnd,
-        ) ??
-        (change._isAtCursor(piece.state)
-            ? null
-            : sentStates.firstWhereOrNull(
-                (sent) => change._isAtCursor(sent.state),
-              ));
+    return change.end == piece.selectionEnd
+        ? null
+        : _sentStatesOf(
+            change.oldText,
+          ).firstWhereOrNull((sent) => change.end == sent.state.selectionEnd);
   }
 
   /// Forgets what the system had before [change], unless it can be for a state
@@ -746,9 +745,7 @@ class EditContext(
   /// follows as well.
   void _forgetBefore(TextInputChange change) {
     final now = _now();
-    _states.removeWhere(
-      (sent) => now - (sent.replaceTime ?? now) > _kLongestWay,
-    );
+    _forget((sent) => now - (sent.replaceTime ?? now) > _kLongestWay);
     bool isPossible(_SentState sent) =>
         sent.state.text == change.oldText && change._isAtCursor(sent.state);
     _isSure =
@@ -757,18 +754,46 @@ class EditContext(
             isPossible(_states.last) &&
             _states.where(isPossible).length == 1;
     if (_isSure) {
-      _states.clear();
+      _forget((_) => true);
     }
+  }
+
+  void _forget(bool Function(_SentState sent) test) {
+    final forgotten = _states.where(test).toList();
+    _states.removeWhere(test);
+    final model = _viewModel.model;
+    for (final _SentState(:line) in forgotten) {
+      if (line != null &&
+          !model.isDisposed &&
+          !_states.any((sent) => sent.line == line)) {
+        model.setTrackedRange(line, null, .neverGrowsWhenTypingAtEdges);
+      }
+    }
+  }
+
+  /// Where [piece] begins now. A program can have changed what is above it.
+  Position _startOf(_Piece piece) =>
+      Position(_viewModel.selection.startLineNumber, piece.startColumn);
+
+  /// Whether what [sent] has the text of begins at [start] now.
+  bool _beginsAt(_SentState sent, Position start) {
+    final _SentState(:line, :startColumn) = sent;
+    return line != null &&
+        startColumn == start.column &&
+        _viewModel.model.getTrackedRange(line)?.startLineNumber ==
+            start.lineNumber;
   }
 
   void _remember(TextInputState state, Position? start) {
     final last = _states.lastOrNull;
-    if (last?.state == state && last?.start == start) {
+    final isInPlace = last != null && start != null && _beginsAt(last, start);
+    if (isInPlace && last.state == state) {
       return;
     }
     last?.replaceTime = _now();
     if (_states.length == _kMostStates) {
-      _states.removeAt(0);
+      final first = _states.first;
+      _forget((sent) => sent == first);
     }
     if (last != null && last.state.text == state.text) {
       // Only the cursor has moved. A page is not kept once for each step.
@@ -778,7 +803,29 @@ class EditContext(
         selectionEnd: state.selectionEnd,
       );
     }
-    _states.add(_SentState(state, start));
+    final model = _viewModel.model;
+    _states.add(
+      _SentState(
+        state,
+        line: start == null
+            ? null
+            : isInPlace
+            ? last.line
+            // What is typed at the begin of the line stays in it, and a line that is
+            // put in front of it does not get into the range.
+            : model.setTrackedRange(
+                null,
+                Range(
+                  start.lineNumber,
+                  1,
+                  start.lineNumber,
+                  model.getLineMaxColumn(start.lineNumber),
+                ),
+                .neverGrowsWhenTypingAtEdges,
+              ),
+        startColumn: start?.column ?? 0,
+      ),
+    );
   }
 
   void _type(
