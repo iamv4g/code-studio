@@ -97,6 +97,14 @@ void main() {
       );
     });
 
+    test('is concerned by what begins in the next line, but stays', () {
+      expect(follow('a\nb\nc', TextAnchor(1, 2), [edit(2, 1, 2, '')]), (
+        1,
+        2,
+        isConcerned: true,
+      ));
+    });
+
     test('is not concerned by what is further below than the next line', () {
       expect(follow('a\nb\nc', TextAnchor(1, 2), [edit(3, 1, 1, '\n')]), (
         1,
