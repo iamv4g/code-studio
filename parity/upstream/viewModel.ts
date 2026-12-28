@@ -24,7 +24,8 @@ import { changedOptions } from './cursorConfiguration.js';
 import { computeOptions, createConfigurations, createModel } from './cursorSetup.js';
 import { describeViewLine } from './lineProjection.js';
 import { deleteLines, recompute, useWidthOfSpaces } from './linesLayout.js';
-import { asIfOthersWereHidden, useRuleOfLastLine, withoutHidingAll } from './viewModelLines.js';
+import { useRuleOfLastLine } from './guideRules.js';
+import { asIfOthersWereHidden, withoutHidingAll } from './viewModelLines.js';
 import { tokenizer } from './viewDecorations.js';
 
 // VS Code takes a line for one of ASCII when the file has nothing else, also when

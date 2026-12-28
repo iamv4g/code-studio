@@ -378,7 +378,14 @@ Map<String, Object?> _settings(Rng rng, int share) {
         },
     // Upstream throws if it has to write into something else.
     if (rng.below(4) == 0) ...{
-      'guides': parts({'indentation': boolean}),
+      'guides': parts({
+        'bracketPairs': () => _oneOf(rng, [true, false, 'active']),
+        'bracketPairsHorizontal': () => _oneOf(rng, [true, false, 'active']),
+        'highlightActiveBracketPair': boolean,
+        'indentation': boolean,
+        'highlightActiveIndentation': () =>
+            _oneOf(rng, [true, false, 'always']),
+      }),
       'suggest': {
         'filteredTypes': parts({
           for (final name in const ['method', 'text', 'x']) name: boolean,

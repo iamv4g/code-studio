@@ -232,7 +232,7 @@ src/vs/editor/common/config/editorOptions.ts	IEditorScrollbarOptions	value	Edito
 src/vs/editor/common/config/editorOptions.ts	IEditorStickyScrollOptions	value	EditorStickyScrollOptions	
 src/vs/editor/common/config/editorOptions.ts	IEnvironmentalOptions	value	EnvironmentalOptions	
 src/vs/editor/common/config/editorOptions.ts	IGotoLocationOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
-src/vs/editor/common/config/editorOptions.ts	IGuidesOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IGuidesOptions	value	EditorGuidesOptions	
 src/vs/editor/common/config/editorOptions.ts	IInlineSuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IMinimapLayoutInput	merged	_MinimapInput	Only what the function that computes the minimap reads.
 src/vs/editor/common/config/editorOptions.ts	IPasteAsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.

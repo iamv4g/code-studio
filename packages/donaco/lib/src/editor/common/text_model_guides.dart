@@ -35,11 +35,18 @@ class const BracketGuideOptions({
   required final bool highlightActive,
 });
 
-/// A guide has either a [visibleColumn] or a [column].
+/// A guide of the indentation or of a pair of brackets in one line. It has either a
+/// [visibleColumn] or a [column].
 class IndentGuide({
   required final int? visibleColumn,
   required final int? column,
-  required final String className,
+
+  /// How many guides or pairs are around it, which gives it its color.
+  required final int level,
+
+  /// Whether it is that of the cursor.
+  required final bool isActive,
+  final bool isOfBrackets = true,
 
   /// If set, this indent guide is a horizontal guide (no vertical part).
   /// It starts at [visibleColumn] and continues until its end column.
@@ -55,6 +62,17 @@ class IndentGuide({
       throw ArgumentError('Either visibleColumn or column must be set');
     }
   }
+
+  /// The classes that upstream gives it.
+  String get className => [
+    isOfBrackets ? 'bracket-indent-guide' : 'core-guide-indent',
+    'lvl-$colorLevel',
+    if (isActive) 'indent-active',
+  ].join(' ');
+
+  /// [level] with an end, as upstream has it: with 1, 2, 3, 5 or 6 colors these
+  /// go on evenly behind it.
+  int get colorLevel => level % 30;
 }
 
 class const IndentGuideHorizontalLine({

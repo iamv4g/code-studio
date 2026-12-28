@@ -9,7 +9,9 @@ import '../core/position.dart';
 import '../core/range.dart';
 import '../languages/language_configuration_registry.dart';
 import '../model.dart';
+import '../text_model_events.dart';
 import '../text_model_guides.dart';
+import 'mirror_text_model.dart';
 import 'text_model_part.dart';
 import 'utils.dart';
 
@@ -22,8 +24,15 @@ class GuidesTextModelPart(
   final ITextModel _textModel,
   final ILanguageConfigurationService _languageConfigurationService,
 ) extends TextModelPart implements IGuidesTextModelPart {
+  final _keptIndents = _KeptIndents();
+
+  /// Has to be called after each change of the text, before anybody hears of it.
+  void handleDidChangeContent(ModelContentChangedEvent change) =>
+      _keptIndents.acceptChange(change);
+
   _IndentLevels _createIndentLevels() => _IndentLevels(
     _textModel,
+    _keptIndents..prepareFor(_textModel),
     offSide: _languageConfigurationService
         .getLanguageConfiguration(_textModel.languageId)
         .foldingRules
@@ -196,14 +205,10 @@ class GuidesTextModelPart(
         continue;
       }
 
-      final levelClassName = getBracketGuideClassName(
-        independentColorPoolPerBracketType
-            ? pair.nestingLevelOfEqualBracketType
-            : pair.nestingLevel,
-      );
-      final className = options.highlightActive && isActive
-          ? '$levelClassName $kActiveBracketGuideClassName'
-          : levelClassName;
+      final level = independentColorPoolPerBracketType
+          ? pair.nestingLevelOfEqualBracketType
+          : pair.nestingLevel;
+      final isHighlighted = options.highlightActive && isActive;
 
       final start = pair.openingBracketRange.startPosition;
       final end = closingBracketRange.startPosition;
@@ -220,7 +225,8 @@ class GuidesTextModelPart(
             IndentGuide(
               visibleColumn: null,
               column: pair.openingBracketRange.endColumn,
-              className: className,
+              level: level,
+              isActive: isHighlighted,
               horizontalLine: IndentGuideHorizontalLine(
                 top: false,
                 endColumn: end.column,
@@ -258,7 +264,8 @@ class GuidesTextModelPart(
           IndentGuide(
             visibleColumn: guideVisibleColumn,
             column: null,
-            className: className,
+            level: level,
+            isActive: isHighlighted,
             horizontalLine: null,
             forWrappedLinesAfterColumn: line == start.lineNumber
                 ? start.column
@@ -278,7 +285,8 @@ class GuidesTextModelPart(
             IndentGuide(
               visibleColumn: guideVisibleColumn,
               column: null,
-              className: className,
+              level: level,
+              isActive: isHighlighted,
               horizontalLine: IndentGuideHorizontalLine(
                 top: top,
                 endColumn: endColumn,
@@ -336,10 +344,10 @@ class GuidesTextModelPart(
 
 /// Computes how many guides the lines of a text have.
 class _IndentLevels(
-  final ITextModel _textModel, {
+  final ITextModel _textModel,
+  final _KeptIndents _keptIndents, {
   required final bool offSide,
 }) {
-  final int _tabSize = _textModel.options.tabSize;
   final int _indentSize = _textModel.options.indentSize;
 
   // The next lines with text around the blank line that was asked for last.
@@ -350,7 +358,7 @@ class _IndentLevels(
   int _indentBelow = -1;
 
   int getLevel(int lineNumber) {
-    final indent = _computeIndent(lineNumber);
+    final indent = _indentOf(lineNumber);
     if (indent >= 0) {
       // This line has content (besides whitespace)
       // Use the line's indent
@@ -382,30 +390,122 @@ class _IndentLevels(
   int _levelsIn(int indent) => (indent + _indentSize - 1) ~/ _indentSize;
 
   /// Returns -1 for a blank line.
-  int _computeIndent(int lineNumber) =>
-      computeIndentLevel(_textModel.getLineContent(lineNumber), _tabSize);
+  int _indentOf(int lineNumber) => _keptIndents.getOf(_textModel, lineNumber);
 
   void _findContentAround(int lineNumber) {
     _indentAbove = -1;
     _lineAbove = lineNumber;
     while (_indentAbove == -1 && --_lineAbove >= 1) {
-      _indentAbove = _computeIndent(_lineAbove);
+      _indentAbove = _indentOf(_lineAbove);
     }
 
     final lineCount = _textModel.lineCount;
     _indentBelow = -1;
     _lineBelow = lineNumber;
     while (_indentBelow == -1 && ++_lineBelow <= lineCount) {
-      _indentBelow = _computeIndent(_lineBelow);
+      _indentBelow = _indentOf(_lineBelow);
     }
   }
 }
 
-/// The class of the guide of the pair of brackets around the cursor.
-const kActiveBracketGuideClassName = 'indent-active';
+/// The indentations of the lines around those that were asked for last.
+///
+/// To read a line costs much more in a text that was edited often, and the guides
+/// ask for the same lines after each letter.
+class _KeptIndents() {
+  static const _maxLines = 2000;
 
-/// The classes of the guide of a pair of brackets with [level] pairs around it.
-String getBracketGuideClassName(int level) =>
-    // To support a dynamic amount of colors up to 6 colors,
-    // we use a number that is a lcm of all numbers from 1 to 6.
-    'bracket-indent-guide lvl-${level % 30}';
+  int _versionId = 0;
+  int _tabSize = 0;
+
+  /// The line of the first one in [_indents].
+  int _first = 1;
+
+  /// Null for a line that was not read, and -1 for a blank one.
+  final List<int?> _indents = [];
+
+  /// Forgets all if somebody asks between a change of the text and its event, or with
+  /// another size of a tab.
+  void prepareFor(ITextModel model) {
+    final versionId = model.versionId;
+    final tabSize = model.options.tabSize;
+    if (versionId != _versionId || tabSize != _tabSize) {
+      _indents.clear();
+      _versionId = versionId;
+      _tabSize = tabSize;
+    }
+  }
+
+  void acceptChange(ModelContentChangedEvent event) {
+    final ModelContentChangedEvent(:changes, :versionId) = event;
+    if (_versionId != versionId - 1) {
+      _indents.clear();
+    } else if (_indents.isNotEmpty) {
+      changes.forEach(_acceptChange);
+    }
+    _versionId = versionId;
+  }
+
+  void _acceptChange(ModelContentChange change) {
+    final Range(:startLineNumber, :endLineNumber) = change.range;
+    final inserted = change.lines.eolCount;
+    final start = startLineNumber - _first;
+    final end = endLineNumber - _first;
+    if (start >= _indents.length) {
+      return;
+    }
+    if (end < 0) {
+      _first += inserted - (end - start);
+    } else if (start == end && inserted == 0) {
+      _indents[start] = null;
+    } else if (start >= 0 &&
+        end < _indents.length &&
+        _indents.length + inserted <= _maxLines) {
+      _indents.replaceRange(
+        start,
+        end + 1,
+        Iterable.generate(inserted + 1, (_) => null),
+      );
+    } else {
+      _indents.clear();
+    }
+  }
+
+  int getOf(ITextModel model, int lineNumber) {
+    var index = lineNumber - _first;
+    if (index.isNegative || index >= _indents.length) {
+      index = _makeRoomFor(lineNumber);
+    }
+    return _indents[index] ??= computeIndentLevel(
+      model.getLineContent(lineNumber),
+      _tabSize,
+    );
+  }
+
+  /// Returns the index of the line in [_indents].
+  int _makeRoomFor(int lineNumber) {
+    final index = lineNumber - _first;
+    if (index >= _maxLines || _indents.length - index > _maxLines) {
+      _indents.clear();
+    }
+    if (_indents.isEmpty) {
+      _first = lineNumber;
+      _indents.add(null);
+      return 0;
+    }
+    if (index.isNegative) {
+      // As many again, so that going up line by line does not move them each time.
+      final added = math.min(
+        math.max(-index, _indents.length),
+        math.min(_first - 1, _maxLines - _indents.length),
+      );
+      _indents.insertAll(0, Iterable.generate(added, (_) => null));
+      _first -= added;
+      return lineNumber - _first;
+    }
+    _indents.addAll(
+      Iterable.generate(index + 1 - _indents.length, (_) => null),
+    );
+    return index;
+  }
+}
