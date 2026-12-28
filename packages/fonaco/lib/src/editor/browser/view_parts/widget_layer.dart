@@ -402,8 +402,8 @@ abstract class RenderWidgetLayer<T extends Object>(
   /// What of the editor the widgets of [part] can cover.
   Rect getAreaOf(int part);
 
-  /// Whether the scrollbars are above it.
-  bool get isBelowScrollbar;
+  /// Whether the scrollbars are above it. They never reach into the margin.
+  bool get isBelowScrollbar => false;
 
   /// Where [child] is in the next picture, also out of view, or null if it is folded
   /// away.

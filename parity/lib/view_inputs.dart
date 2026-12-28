@@ -230,6 +230,26 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
+  // The text is narrower than its scrollbar, on which the mouse is not in the margin.
+  {
+    'text': 'abc',
+    'width': 110,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'minimap': {'enabled': false},
+      'scrollbar': {'verticalScrollbarSize': 40},
+    },
+    'steps': <Object?>[],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 66; x < 110; x += 4) [x, 50],
+    ],
+  },
   // The margin gets more lanes and leaves less than no room for the text, in the last
   // two up to the edge of the editor with the widths that Linux and macOS have.
   for (final width in [202, 218, 226])
@@ -1513,6 +1533,38 @@ final List<Map<String, Object?>> knownViewInputs = [
       [124, 10],
       [126, 10],
       [128, 10],
+    ],
+    'places': <Object?>[],
+  },
+  // Where one block cursor ends, the next one begins.
+  {
+    'text': 'abcdefgh',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': {
+      for (final part in const ['foreground', 'background'])
+        for (final kind in const ['primary', 'secondary'])
+          'editorMultiCursor.$kind.$part': '#008000',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'letterSpacing': 1,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+      'cursorStyle': 'block',
+    },
+    'steps': [
+      {
+        'select': [
+          for (var column = 2; column < 6; column++) [1, column, 1, column],
+        ],
+      },
+      {'focus': true},
+    ],
+    'points': [
+      for (var x = 20; x < 80; x++) [x, 10],
     ],
     'places': <Object?>[],
   },

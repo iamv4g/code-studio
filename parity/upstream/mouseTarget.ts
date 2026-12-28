@@ -136,7 +136,6 @@ export function mouseTarget(input: Input): unknown {
 			getLineWidth: (line: number) => placesOf(line).at(-1),
 		} as unknown as IPointerHandlerHelper;
 		const factory = new MouseTargetFactory(new ViewContext(configuration, { type: 'dark' } as unknown as IColorTheme, viewModel), helper);
-		const data = new PointerHandlerLastRenderData(cursors, null);
 
 		const isAfterLines = viewLayout.isAfterLines.bind(viewLayout);
 		return input.places.map(({ x, y, part }) => {
@@ -155,6 +154,10 @@ export function mouseTarget(input: Input): unknown {
 			const isBesideLines = viewLayout.isAfterLines(top) || viewLayout.isInTopPadding(top) || viewLayout.isInBottomPadding(top) || viewLayout.getWhitespaceAtVerticalOffset(top) !== null;
 			const element = part === 'contentWidget' ? contentWidget : part === 'overlayWidget' ? overlayWidget : part === 'scrollbar' ? slider : x < contentLeft ? part === 'lineDecoration' ? lineDecoration : margin : isBesideLines ? viewLines : viewLine;
 			const place = new CoordinatesRelativeToEditor(x, y);
+			// The browser finds the element of a cursor, to which its right edge does not
+			// belong. Another cursor can begin there.
+			const endsHere = ({ contentLeft: left, width }: IViewCursorRenderData) => Number(x - contentLeft + viewLayout.getCurrentScrollLeft() === left + width);
+			const data = new PointerHandlerLastRenderData(cursors.toSorted((a, b) => endsHere(a) - endsHere(b)), null);
 			const target = factory.createMouseTarget(data, new EditorPagePosition(0, 0, size, size), new PageCoordinates(x, y), place, element as unknown as HTMLElement);
 			const describe = (target: IMouseTarget) => {
 				const detail = ('detail' in target ? target.detail : {}) as any;

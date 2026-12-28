@@ -1230,12 +1230,18 @@ bool _isCompared(TestEditor editor, num x, num y) {
   final EditorLayoutInfo(
     :width,
     :height,
+    :contentLeft,
     :verticalScrollbarWidth,
     :horizontalScrollbarHeight,
     minimap: EditorMinimapLayoutInfo(:minimapLeft, :minimapWidth),
   ) = editor.view.layoutInfo;
   // Whether a scrollbar is seen depends on the time, and the minimap is not ported.
-  return x < width - verticalScrollbarWidth &&
+  // In the margin there is never one.
+  return x <
+          math.min(
+            width,
+            math.max(contentLeft, width - verticalScrollbarWidth),
+          ) &&
       y < height - horizontalScrollbarHeight &&
       !(minimapLeft <= x && x < minimapLeft + minimapWidth) &&
       !_isAtHiddenLine(editor, y) &&
@@ -1294,14 +1300,14 @@ bool _isOnRuler(TestEditor editor, double x, double y) {
   final EditorLayoutInfo(
     :width,
     :height,
-    :contentWidth,
+    :contentLeft,
     :verticalScrollbarWidth,
     :horizontalScrollbarHeight,
   ) = view.layoutInfo;
   final ViewLayout(:currentScrollTop, :getWhitespaceAtVerticalOffset) =
       viewModel.viewLayout;
   return configuration.options.get(.overviewRulerLanes) > 0 &&
-      contentWidth >= 0 &&
+      contentLeft <= x &&
       width - verticalScrollbarWidth <= x &&
       x < width &&
       y < height - horizontalScrollbarHeight &&

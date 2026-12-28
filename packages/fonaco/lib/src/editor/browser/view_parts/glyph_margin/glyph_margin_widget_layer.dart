@@ -68,9 +68,6 @@ class _RenderGlyphMarginWidgets(super._view, super._element)
   }
 
   @override
-  bool get isBelowScrollbar => true;
-
-  @override
   Rect? findPlaceOf(LayerChild<GlyphMarginWidget> child) {
     if (child.isShown) {
       return child.place;

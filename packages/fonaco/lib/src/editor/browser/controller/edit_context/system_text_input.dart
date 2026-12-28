@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../view.dart';
+import 'screen_reader_page_size.dart';
 
 /// A key that was left to the system, and the command that it has.
 typedef _LeftKey = ({
@@ -39,6 +41,8 @@ class SystemTextInput(
         callback();
       }
     }),
+    linesPerPage: () => screenReaderPageSizeOf(_viewModel.options),
+    isInBrowser: kIsWeb,
   );
 
   /// Whether the system will hear of a change when all of it is done.
@@ -263,6 +267,10 @@ class SystemTextInput(
     ViewLinesChangedEvent() ||
     ViewLinesInsertedEvent() ||
     ViewLinesDeletedEvent() => true,
+    // A screen reader has come or gone.
+    ViewConfigurationChangedEvent() =>
+      event.hasChanged(.accessibilitySupport) ||
+          event.hasChanged(.accessibilityPageSize),
     _ => false,
   };
 

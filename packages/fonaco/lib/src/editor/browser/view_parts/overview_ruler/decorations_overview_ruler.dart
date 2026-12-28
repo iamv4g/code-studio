@@ -125,7 +125,19 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
   int searchCount = 0;
 
   /// Whether the ruler is at [place], with a mark there or not.
-  bool contains(Offset place) => _isOn && _box.contains(place);
+  bool contains(Offset place) => _isOn && _visibleBox.contains(place);
+
+  /// As much of it as lies beside the margin, which it never covers.
+  Rect get _visibleBox {
+    final Rect(:left, :top, :right, :bottom) = _box;
+    final EditorLayoutInfo(:contentLeft) = _options.get(.layoutInfo);
+    return Rect.fromLTRB(
+      contentLeft.clamp(left, right).toDouble(),
+      top,
+      right,
+      bottom,
+    );
+  }
 
   Rect get _box {
     final EditorLayoutInfo(width: fullWidth, :overviewRuler) = _options.get(
@@ -180,7 +192,12 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
       // Without a scrollbar it has no width, and with lines that are less high than
       // the others marks can end below it.
       ..clipRect(
-        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        Rect.fromLTRB(
+          ((snap(_visibleBox).left - corner.dx) * pixelRatio).roundToDouble(),
+          0,
+          width.toDouble(),
+          height.toDouble(),
+        ),
         doAntiAlias: false,
       );
     final paint = Paint();

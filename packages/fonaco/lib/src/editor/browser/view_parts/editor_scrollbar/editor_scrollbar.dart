@@ -326,7 +326,15 @@ class _Bar(final EditorScrollbar _parent, final _Axis _axis) {
   double along(Offset position) => _isVertical ? position.dy : position.dx;
   double across(Offset position) => _isVertical ? position.dx : position.dy;
 
-  Rect get track {
+  /// As much of [box] as there is room for, so that it never covers the margin.
+  Rect _cutOff(Rect box) {
+    final rest = box.intersect(_parent._bounds);
+    return rest.isEmpty ? .zero : rest;
+  }
+
+  Rect get track => _cutOff(_wholeTrack);
+
+  Rect get _wholeTrack {
     final bounds = _parent._bounds;
     final length = state.size.toDouble();
     return _isVertical
@@ -344,13 +352,13 @@ class _Bar(final EditorScrollbar _parent, final _Axis _axis) {
   Rect get slider {
     final ScrollbarState(:sliderPosition, :sliderSize) = state;
     final inset = ((_size - _sliderSize) / 2).floorToDouble();
-    final Rect(:topLeft) = track;
+    final Rect(:topLeft) = _wholeTrack;
     final box = _isVertical
         ? topLeft + Offset(inset, sliderPosition.toDouble()) &
               Size(_sliderSize.toDouble(), sliderSize.toDouble())
         : topLeft + Offset(sliderPosition.toDouble(), inset) &
               Size(sliderSize.toDouble(), _sliderSize.toDouble());
-    return box.intersect(_parent._bounds);
+    return _cutOff(box);
   }
 
   bool isOnSlider(Offset position) =>

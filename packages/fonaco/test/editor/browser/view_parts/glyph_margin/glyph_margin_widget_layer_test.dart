@@ -323,8 +323,8 @@ void main() {
     expect(shown.editor.viewModel.selections, before);
   });
 
-  testWidgets('leaves the mouse to the scrollbar of an editor that is hardly '
-      'wider than it', (tester) async {
+  testWidgets('has the mouse in all of the margin of an editor that is hardly '
+      'wider than its scrollbar', (tester) async {
     final shown = ShownEditor(tester, glyphMarginWidgetBuilder: probe);
     await shown.show(
       around: (child) => Align(
@@ -335,10 +335,12 @@ void main() {
     final widget = shown.addToMargin(widgetAt(2));
     await tester.pump();
     final view = shown.editor.view;
-    const onBoth = Offset(20, 36);
-    expect(view.scrollbar.contains(onBoth), isTrue);
-    expect(view.glyphMarginWidgetLayer.findAt!(onBoth), isNull);
-    expect(view.glyphMarginWidgetLayer.findAt!(const Offset(5, 36)), widget);
+    expect(view.layoutInfo.contentLeft, greaterThan(20));
+    // Without its limit the scrollbar would begin at 16.
+    for (final x in [5.0, 20.0]) {
+      expect(view.scrollbar.contains(Offset(x, 36)), isFalse);
+      expect(view.glyphMarginWidgetLayer.findAt!(Offset(x, 36)), widget);
+    }
     await tester.pumpAndSettle();
   });
 
