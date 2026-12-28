@@ -17,8 +17,8 @@ import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import '../../platform/colors.dart';
 import '../../platform/frames.dart';
 import 'view/rendering_context.dart';
-import 'view/view_overlay.dart';
 import 'view/view_part.dart';
+import 'view_parts/block_decorations/block_decorations.dart';
 import 'view_parts/current_line_highlight/current_line_highlight.dart';
 import 'view_parts/decorations/decoration_overlay.dart';
 import 'view_parts/decorations/decoration_style.dart';
@@ -31,6 +31,7 @@ import 'view_parts/line_numbers/line_numbers.dart';
 import 'view_parts/margin/margin.dart';
 import 'view_parts/margin_decorations/margin_decorations.dart';
 import 'view_parts/overview_ruler/decorations_overview_ruler.dart';
+import 'view_parts/rulers/rulers.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
 import 'view_parts/selections/selections.dart';
 import 'view_parts/view_cursors/view_cursors.dart';
@@ -38,6 +39,7 @@ import 'view_parts/view_lines/line_text.dart';
 import 'view_parts/view_lines/view_lines.dart';
 import 'view_parts/whitespace/whitespace.dart';
 import 'view_parts/widget_layer.dart';
+import 'view_parts/word_wrap_indicator/word_wrap_indicator.dart';
 
 /// How often the parts are prepared for one picture. The lines can scroll while
 /// they are prepared, which concerns the other parts; that ends by itself.
@@ -157,14 +159,20 @@ class EditorView(
   /// Selects with the mouse.
   late final MouseHandler? mouse;
 
-  // The parts of each layer from the back to the front. The indent guides come
-  // between the selections and the decorations, the signs for white space and for
-  // wrapped lines in front of these.
-  late final List<ViewOverlay> _backgroundParts;
+  // The parts of each layer from the back to the front.
+  late final List<ViewPart> _backgroundParts;
   @visibleForTesting
   late final IndentGuidesOverlay indentGuides = IndentGuidesOverlay(_context);
   @visibleForTesting
   late final WhitespaceOverlay whitespace = WhitespaceOverlay(_context);
+  @visibleForTesting
+  late final WordWrapIndicatorOverlay wordWrapIndicator =
+      WordWrapIndicatorOverlay(_context);
+  @visibleForTesting
+  late final BlockDecorations blockDecorations = BlockDecorations(
+    _context,
+    styleOf: _boxStyleOfDecoration,
+  );
   late final LineNumbersOverlay _lineNumbers;
   late final LineDecorationsOverlay _lineDecorations;
   @visibleForTesting
@@ -186,6 +194,7 @@ class EditorView(
     _glyphMargin,
     overviewRuler,
     ..._scrollParts,
+    blockDecorations,
   ];
 
   /// The number of the first line in view, and for each line where it begins and
@@ -228,6 +237,11 @@ class EditorView(
     _clipToMargin(canvas, () => _paintParts([_glyphMargin], canvas, size));
     _paintParts(_scrollParts, canvas, size);
   });
+
+  /// The boxes around whole lines. They lie above all else, also above the widgets.
+  late final EditorLayer blockLayer = EditorLayer(
+    (canvas, size) => _paintParts([blockDecorations], canvas, size),
+  );
 
   /// What shows the widgets in the zones.
   final WidgetLayerLink<ViewZone> zoneLayer = WidgetLayerLink();
@@ -463,6 +477,7 @@ class EditorView(
     cursorLayer,
     overviewRulerLayer,
     scrollLayer,
+    blockLayer,
   ];
 
   /// What it is shown in, while it is.
@@ -543,6 +558,8 @@ class EditorView(
       indentGuides,
       DecorationsOverlay(_context, styleOf: _boxStyleOfDecoration),
       whitespace,
+      wordWrapIndicator,
+      Rulers(_context),
     ];
     _lineNumbers = LineNumbersOverlay(
       _context,
@@ -658,12 +675,13 @@ class EditorView(
     for (final part in [..._backgroundParts, _cursors]) {
       part.forceShouldRender();
     }
-    for (final part in _parts.whereType<DecorationOverlay>()) {
+    for (final part in _parts.whereType<DecorationPainter>()) {
       part.forgetIcons();
     }
     backgroundLayer.needsPaint();
     marginLayer.needsPaint();
     scrollLayer.needsPaint();
+    blockLayer.needsPaint();
     _askForPicture();
   }
 
@@ -761,6 +779,7 @@ class EditorView(
         ..._marginParts,
         _cursors,
         _glyphMargin,
+        blockDecorations,
       ]) {
         part.forceShouldRender();
       }
@@ -781,6 +800,9 @@ class EditorView(
     }
     if (_prepareParts([overviewRuler], context)) {
       overviewRulerLayer.needsPaint();
+    }
+    if (_prepareParts([blockDecorations], context)) {
+      blockLayer.needsPaint();
     }
     if (_prepareParts([_glyphMargin, ..._scrollParts], context) ||
         hasMoved && _glyphMargin.hasSigns) {

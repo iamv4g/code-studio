@@ -95,33 +95,37 @@ class const EditorViewport({
               Visibility.of(context) && TickerMode.valuesOf(context).enabled,
           configuration: configuration,
           pixelRatio: MediaQuery.devicePixelRatioOf(context),
-          child: MouseListener(
-            view: view,
-            // Without a builder nothing is added.
-            widgets: [
-              if (zoneBuilder != null || zoneMarginBuilder != null)
-                _group(
-                  ZoneWidgets(
-                    view: view,
-                    builder: zoneBuilder,
-                    marginBuilder: zoneMarginBuilder,
+          child: _stack([
+            MouseListener(
+              view: view,
+              // Without a builder nothing is added.
+              widgets: [
+                if (zoneBuilder != null || zoneMarginBuilder != null)
+                  _group(
+                    ZoneWidgets(
+                      view: view,
+                      builder: zoneBuilder,
+                      marginBuilder: zoneMarginBuilder,
+                    ),
                   ),
+                if (contentWidgetBuilder case final builder?)
+                  _group(ContentWidgetLayer(view: view, builder: builder)),
+              ],
+              scrollbars: _paint(view.scrollLayer),
+              overlay: switch (overlayWidgetBuilder) {
+                final builder? => _group(
+                  OverlayWidgetLayer(view: view, builder: builder),
                 ),
-              if (contentWidgetBuilder case final builder?)
-                _group(ContentWidgetLayer(view: view, builder: builder)),
-            ],
-            scrollbars: _paint(view.scrollLayer),
-            overlay: switch (overlayWidgetBuilder) {
-              final builder? => _group(
-                OverlayWidgetLayer(view: view, builder: builder),
-              ),
-              null => null,
-            },
-            child: _stack([
-              for (final layer in view.layers)
-                if (layer != view.scrollLayer) _paint(layer),
-            ]),
-          ),
+                null => null,
+              },
+              child: _stack([
+                for (final layer in view.layers)
+                  if (layer != view.scrollLayer && layer != view.blockLayer)
+                    _paint(layer),
+              ]),
+            ),
+            IgnorePointer(child: _paint(view.blockLayer)),
+          ]),
         ),
       ),
     ),

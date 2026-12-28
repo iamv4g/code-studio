@@ -27,6 +27,7 @@ export 'src/editor/browser/key_binding.dart' show findKeyBinding;
 export 'src/editor/browser/view/view_controller.dart';
 export 'src/editor/browser/view/view_layer.dart';
 export 'src/editor/browser/view/view_user_input_events.dart';
+export 'src/editor/browser/view_parts/block_decorations/block_decorations.dart';
 export 'src/editor/browser/view_parts/content_widgets/content_widgets.dart'
     show ContentWidgetInView, WidgetPlace, WidgetRoom;
 export 'src/editor/browser/view_parts/glyph_margin/glyph_margin.dart';

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
+import '../../../base/common/color.dart';
 import '../../../base/common/platform.dart';
 import '../../../base/common/scrollable.dart';
 import '../../../base/common/uint.dart';
@@ -590,6 +591,25 @@ class const EditorMinimapOptions({
   };
 }
 
+/// A line from the top to the bottom, behind [column] characters of the usual width.
+@immutable
+class const EditorRuler(
+  final int column, {
+
+  /// Without it that of the theme.
+  final EditorColor? color,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      other is EditorRuler && column == other.column && color == other.color;
+
+  @override
+  int get hashCode => Object.hash(column, color);
+
+  @override
+  String toString() => 'EditorRuler($column, color: $color)';
+}
+
 /// The scrollbars of the editor, with their sizes in pixels.
 class const EditorScrollbarOptions({
   final ScrollbarVisibility vertical = .auto,
@@ -1157,6 +1177,9 @@ enum EditorOption<T> {
 
   /// Whether the corners of a selection are round.
   roundedSelection<bool>(_BoolOption(true)),
+
+  /// Lines from the top to the bottom, each behind a number of characters.
+  rulers<List<EditorRuler>>(_RulersOption()),
   scrollbar<EditorScrollbarOptions>(
     _ObjectOption(
       EditorScrollbarOptions(),
@@ -1666,6 +1689,49 @@ class const _WordSegmenterLocales() extends _OptionDefinition<List<String>> {
       const ListEquality<String>().equals(a, b);
 }
 
+class const _RulersOption() extends _OptionDefinition<List<EditorRuler>> {
+  this : super(const []);
+
+  static const _column = _IntOption(0, minimum: 0, maximum: 10000);
+
+  @override
+  List<EditorRuler> validate(Object? input) {
+    if (input is! List<Object?>) {
+      return defaultValue;
+    }
+    final rulers = [
+      for (final ruler in input)
+        if (switch (ruler) {
+              EditorRuler(:final column, :final color) => (column, color),
+              final num column => (column, null),
+              final Map<Object?, Object?> it => (
+                it['column'],
+                _parseColor(it['color']),
+              ),
+              _ => null,
+            }
+            case (final column, final color)?)
+          EditorRuler(_column.validate(column), color: color),
+    ];
+    // It keeps the order of those in the same column.
+    mergeSort(rulers, compare: (a, b) => a.column.compareTo(b.column));
+    return rulers;
+  }
+
+  /// What is not a color counts as none.
+  static EditorColor? _parseColor(Object? css) {
+    try {
+      return css is String ? EditorColor.parse(css) : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  bool areEqual(List<EditorRuler> a, List<EditorRuler> b) =>
+      const ListEquality<EditorRuler>().equals(a, b);
+}
+
 class const _TabFocusModeOption() extends _BoolOption {
   this : super(false);
 
@@ -1897,6 +1963,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? readOnly,
     RenderValidationDecorations? renderValidationDecorations,
     bool? roundedSelection,
+    List<EditorRuler>? rulers,
     EditorScrollbarOptions? scrollbar,
     bool? scrollBeyondLastLine,
     int? scrollBeyondLastColumn,
@@ -1994,6 +2061,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .readOnly: ?readOnly,
          .renderValidationDecorations: ?renderValidationDecorations,
          .roundedSelection: ?roundedSelection,
+         .rulers: ?rulers,
          .scrollbar: ?scrollbar,
          .scrollBeyondLastLine: ?scrollBeyondLastLine,
          .scrollBeyondLastColumn: ?scrollBeyondLastColumn,

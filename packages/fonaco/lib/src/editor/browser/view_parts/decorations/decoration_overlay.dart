@@ -5,12 +5,13 @@ import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
 import '../../../../platform/colors.dart';
 import '../../view/view_overlay.dart';
+import '../../view/view_part.dart';
 import 'decoration_style.dart';
 
 typedef _IconKey = (DecorationIcon icon, Color? color);
 
-/// An overlay that paints decorations by their looks.
-mixin DecorationOverlay on ViewOverlay {
+/// A part of the view that paints decorations by their looks.
+mixin DecorationPainter on ViewPart {
   /// The look of a class of decorations, or null if it paints nothing.
   DecorationStyle? Function(String className)? get styleOf;
 
@@ -40,12 +41,13 @@ mixin DecorationOverlay on ViewOverlay {
     _icons = {};
   }
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  /// Runs [paint], in which all is painted that this part has. What it does not paint
+  /// again is forgotten.
+  void paintAll(void Function() paint) {
     _iconsBefore = _icons;
     _icons = {};
     try {
-      super.paint(canvas, size);
+      paint();
     } finally {
       for (final painter in _iconsBefore.values) {
         painter.dispose();
@@ -90,4 +92,11 @@ mixin DecorationOverlay on ViewOverlay {
       textDirection: .ltr,
     )..layout();
   }
+}
+
+/// An overlay that paints decorations by their looks.
+mixin DecorationOverlay on ViewOverlay, DecorationPainter {
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintAll(() => super.paint(canvas, size));
 }

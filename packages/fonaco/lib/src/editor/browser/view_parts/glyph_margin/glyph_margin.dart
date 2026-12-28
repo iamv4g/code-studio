@@ -16,7 +16,7 @@ import '../decorations/decoration_style.dart';
 class GlyphMarginOverlay(
   super.context, {
   @override required final DecorationStyle? Function(String className)? styleOf,
-}) extends MarginOverlay with DecorationOverlay {
+}) extends MarginOverlay with DecorationPainter, DecorationOverlay {
   /// What each line has in its lanes, with those that paint something.
   Map<int, Map<int, DecorationStyle>> _styles = const {};
 
