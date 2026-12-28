@@ -13,6 +13,7 @@ import 'test_names.dart';
 class PortedTests {
   PortedTests({
     required this.complete,
+    required this.split,
     required this.matched,
     required this.total,
     required this.problems,
@@ -21,6 +22,9 @@ class PortedTests {
   /// Dart test files that miss nothing of the upstream file they name.
   final Set<String> complete;
   final int matched;
+
+  /// The Dart files of each upstream test file that is ported in several.
+  final Map<String, List<String>> split;
 
   /// Upstream tests in scope that have a literal name, without those that can
   /// never apply.
@@ -40,31 +44,20 @@ PortedTests readPortedTests() {
     }
   }
   final excused = excusedNames(rows);
-  final complete = <String>{};
-  var matched = 0;
-  for (final file in dartFiles('packages')) {
-    if (!file.path.endsWith('_test.dart')) continue;
-    final source = file.readAsStringSync();
-    final upstream = upstreamTestOf(source);
-    if (upstream == null) {
-      complete.add(file.path);
-      continue;
-    }
-    final entry = upstreamTests[upstream] as Map<String, Object?>?;
-    if (entry == null) {
-      problems.add('${file.path}: unknown upstream test $upstream');
-      continue;
-    }
-    final names = (entry['active']! as List<Object?>).cast<String>();
-    final ported = readTestNames(source).active;
-    final missing = missingTests(names, ported, excused[upstream] ?? const []);
-    // An excused test is not a ported one.
-    matched += names.length - missingTests(names, ported, const []).length;
-    if (missing.isEmpty) complete.add(file.path);
-    for (final name in missing) {
-      problems.add('${file.path}: missing upstream test "$name"');
-    }
-  }
+  final (:complete, :split, :matched) = matchPortedTests(
+    {
+      for (final file in dartFiles('packages'))
+        if (file.path.endsWith('_test.dart'))
+          file.path: file.readAsStringSync(),
+    },
+    {
+      for (final MapEntry(:key, :value) in upstreamTests.entries)
+        key: ((value! as Map<String, Object?>)['active']! as List<Object?>)
+            .cast<String>(),
+    },
+    excused,
+    problems,
+  );
   // One that waits for a port is work that is left.
   final never = excusedNames(rows.where((row) => row.waitsFor == null));
   var total = 0;
@@ -76,11 +69,72 @@ PortedTests readPortedTests() {
   }
   return PortedTests(
     complete: complete,
+    split: split,
     matched: matched,
     total: total,
     problems: problems,
   );
 }
+
+/// Finds the names of [upstream], by file, in the Dart test files [sources], by
+/// path, and adds each that is missing to [problems].
+///
+/// One upstream file can have its tests in several Dart files, such as those of
+/// the widget in both packages. Together they need each name as often as upstream
+/// has it.
+({Set<String> complete, Map<String, List<String>> split, int matched})
+matchPortedTests(
+  Map<String, String> sources,
+  Map<String, List<String>> upstream,
+  Map<String, List<String>> excused,
+  List<String> problems,
+) {
+  final complete = <String>{};
+  final ports = <String, ({List<String> paths, List<String> names})>{};
+  for (final MapEntry(key: path, value: source) in sources.entries) {
+    final test = upstreamTestOf(source);
+    if (test == null) {
+      complete.add(path);
+    } else if (!upstream.containsKey(test)) {
+      problems.add('$path: unknown upstream test $test');
+    } else {
+      ports.putIfAbsent(test, () => (paths: [], names: []))
+        ..paths.add(path)
+        ..names.addAll(readTestNames(source).active);
+    }
+  }
+  var matched = 0;
+  for (final MapEntry(key: test, value: (:paths, names: ported))
+      in ports.entries) {
+    final names = upstream[test]!;
+    final missing = missingTests(names, ported, excused[test] ?? const []);
+    // An excused test is not a ported one.
+    matched += names.length - missingTests(names, ported, const []).length;
+    if (missing.isEmpty) complete.addAll(paths);
+    for (final name in missing) {
+      problems.add('${paths.join(', ')}: missing upstream test "$name"');
+    }
+  }
+  final split = {
+    for (final MapEntry(:key, value: (:paths, names: _)) in ports.entries)
+      if (paths.length > 1) key: paths,
+  };
+  return (complete: complete, split: split, matched: matched);
+}
+
+/// Checks that for each upstream test file in [split] one of [units] names all
+/// of its Dart files.
+///
+/// Without that a verified row could name only one of them, and nothing would say
+/// that some of the tests are in another file.
+List<String> checkSplitTests(
+  List<Unit> units,
+  Map<String, List<String>> split,
+) => [
+  for (final MapEntry(key: test, value: paths) in split.entries)
+    if (!units.any((unit) => unit.testPaths.toSet().containsAll(paths)))
+      '$test: no unit names all of its files: ${paths.join(', ')}',
+];
 
 /// Builds the content of `port/STATUS.md`.
 String buildStatus(List<Unit> units, PortedTests tests) {

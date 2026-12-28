@@ -1,3 +1,5 @@
+// Upstream: src/vs/editor/test/browser/widget/codeEditorWidget.test.ts
+
 @TestOn('vm')
 library;
 
@@ -371,8 +373,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  // This one is upstream's, from codeEditorWidget.test.ts. The others of that file that
-  // are ported are in code_editor_test.dart of donaco.
+  // The only one of upstream here. The others that are ported are in
+  // code_editor_test.dart of donaco.
   testWidgets(
     'mouse down just below an empty line at a sub-pixel editor offset targets that line',
     (tester) async {

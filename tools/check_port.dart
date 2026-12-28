@@ -55,6 +55,7 @@ void main() {
     }
   }
 
+  problems.addAll(checkSplitTests(units, tests.split));
   problems.addAll(
     checkTestPlaces(units, [
       for (final file in dartFiles('packages')) file.path,
