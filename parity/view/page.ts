@@ -11,6 +11,7 @@ import { isMacintosh } from '../../upstream/src/vs/base/common/platform.js';
 import { AbstractLineHighlightOverlay } from '../../upstream/src/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
 import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOverlays.js';
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
+import { IndentGuidesOverlay } from '../../upstream/src/vs/editor/browser/viewParts/indentGuides/indentGuides.js';
 import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
@@ -31,6 +32,7 @@ import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.j
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import { followBeforeTelling, holdWhileFollowing } from '../upstream/editsWithinEdits.js';
 import '../upstream/composition.js';
+import { useRuleOfLastLine, useRuleOfWrappedLines } from '../upstream/guideRules.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 // The pointers of the option mouseStyle
@@ -428,6 +430,15 @@ const prepareOverlays = overlays.prepareRender;
 overlays.prepareRender = function (context) {
 	this._dynamicOverlays.forEach(overlay => overlay.forceShouldRender());
 	prepareOverlays.call(this, context);
+};
+
+// VS Code highlights the guide around the cursor only when that has moved once. The
+// port always does, see port/notes/view.md.
+const guides = IndentGuidesOverlay.prototype as unknown as { _primaryPosition: Position | null; prepareRender(context: unknown): void };
+const prepareGuides = guides.prepareRender;
+guides.prepareRender = function (context) {
+	this._primaryPosition ??= new Position(1, 1);
+	prepareGuides.call(this, context);
 };
 
 // With `interval` VS Code shows the number of the last line only if the text has as
@@ -959,6 +970,31 @@ function whitespaceOf(element: HTMLElement, origin: DOMRect, spaceWidth: number,
 		.sort((a, b) => a[2] - b[2] || a[1] - b[1]);
 }
 
+/**
+ * The guides of the indentation and of pairs of brackets in view: the box of each line
+ * that is seen, with its color. The port paints one that goes on in the next line of the
+ * text as one box, which its side of the comparison divides.
+ */
+function guidesOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	const boxes: { left: number; top: number; right: number; bottom: number; color: string }[] = [];
+	for (const guide of element.querySelectorAll<HTMLElement>('.view-overlays .core-guide')) {
+		const rect = guide.getBoundingClientRect();
+		const [left, top, right, bottom] = [rect.left - origin.left, rect.top - origin.top, rect.right - origin.left, rect.bottom - origin.top].map(Math.round);
+		const { boxShadow, borderTopWidth, borderTopColor, borderBottomWidth, borderBottomColor } = getComputedStyle(guide);
+		if (borderTopWidth !== '0px') {
+			boxes.push({ left, top, right, bottom: top + 1, color: borderTopColor });
+		} else if (borderBottomWidth !== '0px') {
+			boxes.push({ left, top: bottom - 1, right, bottom, color: borderBottomColor });
+		} else if (boxShadow !== 'none') {
+			boxes.push({ left, top, right: left + 1, bottom, color: boxShadow.match(/^rgba?\([^)]*\)/)![0] });
+		}
+	}
+	return boxes
+		.map(({ left, top, right, bottom, color }) => [Math.max(left, view.left), Math.max(top, 0), Math.min(right, view.right), Math.min(bottom, view.height), color] as const)
+		.filter(([left, top, right, bottom]) => left < right && top < bottom)
+		.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || (a[4] < b[4] ? -1 : 1));
+}
+
 /** The color that is painted at a pixel, or null for the background of the editor. */
 type ColorAt = (x: number, y: number) => string | null;
 
@@ -1239,6 +1275,8 @@ async function answer(input: Input): Promise<unknown> {
 		followBeforeTelling(model as unknown as TextModel);
 		[editor, other].forEach(it => holdWhileFollowing(it._getViewModel() as ViewModel));
 	}
+	useRuleOfLastLine(model as unknown as TextModel);
+	[editor, other].forEach(it => it && useRuleOfWrappedLines(it._getViewModel()!));
 	const results: unknown[] = [];
 	let decorations: string[] = [];
 	let zones: { id: string; domNode: HTMLElement; marginDomNode: HTMLElement }[] = [];
@@ -1280,6 +1318,7 @@ async function answer(input: Input): Promise<unknown> {
 				element, box, editor.getOption(EditorOption.fontInfo).spaceWidth,
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			),
+			guides: guidesOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],

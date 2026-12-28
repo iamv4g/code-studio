@@ -74,6 +74,20 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
       'font',
       'off',
     ]),
+  if (rng.below(3) == 0)
+    'guides': {
+      'bracketPairs': _oneOf(rng, const [true, true, false, 'active']),
+      if (rng.below(2) == 0)
+        'bracketPairsHorizontal': _oneOf(rng, const [true, false, 'active']),
+      if (rng.below(3) == 0) 'highlightActiveBracketPair': rng.below(2) == 0,
+      if (rng.below(3) == 0) 'indentation': rng.below(2) == 0,
+      if (rng.below(3) == 0)
+        'highlightActiveIndentation': _oneOf(rng, const [
+          true,
+          false,
+          'always',
+        ]),
+    },
   if (rng.below(3) == 0) 'fontLigatures': rng.below(2) == 0,
   if (rng.below(3) == 0)
     'lineNumbers': _oneOf(rng, const ['on', 'off', 'relative', 'interval']),
@@ -113,6 +127,13 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
     'mouseStyle': _oneOf(rng, const ['text', 'default', 'copy']),
 };
 
+/// The colors of the guides where an input has none. The page of VS Code has others
+/// for them than VS Code itself.
+const guideColors = {
+  'editorIndentGuide.background1': '#205070',
+  'editorIndentGuide.activeBackground1': '#207050',
+};
+
 /// Colors that nothing shines through, each far from the others.
 ///
 /// With [hasCursorText] a character has the color of the cursor over it, so that
@@ -137,6 +158,14 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
   if (rng.below(2) == 0) 'editorGutter.background': '#404080',
   'editorWhitespace.foreground': '#702050',
+  if (rng.below(2) == 0) ...{
+    'editorIndentGuide.background2': '#507020',
+    if (rng.below(3) > 0) 'editorIndentGuide.activeBackground2': '#502070',
+  },
+  if (rng.below(2) == 0) ...{
+    'editorBracketPairGuide.background1': '#705020',
+    'editorBracketPairGuide.activeBackground1': '#a05020',
+  },
   'editorLineNumber.foreground': '#c06000',
   'editorLineNumber.activeForeground': '#00c060',
   'editorLineNumber.dimmedForeground': '#6000c0',

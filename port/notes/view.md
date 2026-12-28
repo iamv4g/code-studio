@@ -125,6 +125,18 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **All selections of a line have their signs.** Upstream takes the selected parts of a line in the order in which the cursors came. With the first cursor in `d e` of `a b c d e` and a second one in `a b`, the space between `a` and `b` has none. Seen in VS Code in Chrome with the minimap switched off. With it the sign is there, because the minimap sorts the list that both have.
 - **In a text from right to left a sign stands in its own cell.** Upstream takes the place of a cursor in front of the space. That is its right side there, so that the dot is on the letter beside it, and between a Hebrew word and a Latin one it can be at the other end of the Hebrew. Seen in VS Code in Chrome.
 
+## The guides (`indentGuides`)
+
+- **Which guides a line has is found without a screen,** by `getGuides` in `indent_guides.dart` of `donaco`. The scenario `indentGuides` compares it. `IndentGuidesOverlay` of `fonaco` finds where they are and paints them.
+- **They are painted only when one of them changes.** Upstream makes the elements of all lines in view anew for each letter, each decoration and each step of the cursor. Here they are looked for as often, but most letters and steps change none, and then nothing behind the text is painted.
+- **A cursor that changes no guide is not heard:** without guides of brackets only another line counts, and without a highlighted guide nothing. Upstream looks for them at each step.
+- **A guide is one line for all lines of the text that it goes through,** also where it would be one for each line in VS Code. Of two at the same place the later one is in front, as there, and so is one along a line where one from the top begins.
+- **A color belongs to a level by the theme,** as in upstream: a level counts only if the theme has both of its colors, and the levels go around those that count.
+- **The guides keep two rules of the port,** see [model.md](model.md) for the last line that is asked for, and [view_model.md](view_model.md) for wrapped lines. The comparison in the browser gives both to VS Code, as the scenario does.
+- **The guide around the cursor is always highlighted.** VS Code highlights none until the cursor has moved for the first time. In the port the view is made anew when its widget is shown again, and the highlight would be gone until the next move. The comparison gives the rule to VS Code.
+- **When only the cursor has moved, the lines are not asked for again,** without guides of brackets: only which guide is highlighted is looked for.
+- **In text from right to left a guide along the line goes from the bracket to the guide,** to the left. VS Code gives it a negative width there, which the browser takes for none, so that nothing is seen. The comparison has no such text with guides.
+
 ## The margin (`margin`, `lineNumbers`)
 
 - **The margin is a layer of its own.** A letter does not paint it, nor does scrolling sideways. It is painted when a line comes into view, when the cursor goes to another line, when the numbers themselves change, with what decorations have there, and with the line of the cursor: its border at the text depends on whether something is selected and on the focus.
@@ -343,7 +355,7 @@ What is called VS Code here is its editor, built from the sources in `upstream/`
 
 **The cursors** are read as pixels of the screen, two for each logical one: which rows of the layer have which colors, from where to where. A character in a cursor has its color in the inputs, so that it is not seen; `view_cursors_test.dart` compares it with the text. Blinking is off, as it is a matter of time.
 
-Seven rules of the port are given to VS Code in the page, see above for each:
+Nine rules of the port are given to VS Code in the page, see above for each:
 
 - **The button behind a line that is too long is always part of its width.** So these lines are compared like all others, with their width, how far the view scrolls and the places behind the button. What is not compared by it is that VS Code cannot scroll to some of these buttons; besides, the words on the button are left out.
 - **A line whose surrounding begins at -1 is revealed.** With that, no scroll position is left out. An input shows it only where the numbers meet: with a padding of 27 pixels, line 4 and five lines above it that sticky scroll keeps free, it takes a line of 14 pixels, the height without a setting on Linux for a font of 10. On macOS that is 15, and VS Code scrolls.
@@ -353,6 +365,8 @@ Seven rules of the port are given to VS Code in the page, see above for each:
 - **A cursor with borders at its sides is at least 3 pixels wide.**
 - **With `interval` the last line has its number,** also when the view has more lines than the text.
 - **All selections of a line have their signs for spaces and tabs,** also without the minimap.
+- **The guide around the cursor is highlighted before that has moved.**
+- **The guide of a pair of brackets is in the last line that is asked for, and those of the indentation do not depend on the first one.**
 
 VS Code is also asked in a way that hides two of its faults and one doing of the browser:
 
@@ -363,6 +377,8 @@ VS Code is also asked in a way that hides two of its faults and one doing of the
 The page computes the heights that decorations give to lines again after each deletion and each change of them, as the scenario `linesLayout` does: VS Code gives some lines a wrong one, see [view_model.md](view_model.md). A line of VS Code that lies wholly above the view is left out, and so is its number. It can keep one there for a step, which it made before the text scrolled in the same frame, and nobody sees it. `fonaco` has none.
 
 Not compared are the colors of the text, the signs for white space that are part of it, how high the characters stand in their line, where the text is cut off at the edge, the button behind a line that is too long, the scrollbars, and a frame that has to go on in the next one. No input has a decoration that changes the look of the text, several tokens on a line, an emoji, or an editor that changes its size. The tests of `fonaco` have these, without VS Code beside them. A font whose characters are not all as wide is in neither.
+
+**The guides** are compared for each line: where each is, how wide and high, and its color. In the inputs are the options for them with all their values, and a theme with some colors of its own, which has the others from VS Code. The theme of the page has other colors for the guides of the indentation than VS Code, so that an input always sets them. No input has another size of a tab; the scenario has it.
 
 **The signs for spaces and tabs** that lie behind the text are compared one by one: a dot, an arrow or the character that is drawn, where its cell begins, how high it stands, and its color. Which of two arrows a font has depends on the fonts of the machine, so they count as the same. The height is that of the middle of the line, and the color of a character is not compared, as a paragraph does not tell it; `whitespace_test.dart` looks at its pixels. With `experimentalWhitespaceRendering: off` the signs are in the text, and one place is not compared: the right half of a space that has such a sign and that ends an injected text or stands beside one. VS Code draws such a space as two characters and finds the place between them there, which it takes for the left side of the space. A user gets the same place in the text in both. What differs is which injected text the mouse is on, and at which side of it:
 
