@@ -90,7 +90,8 @@ abstract interface class IEditorClipboard {
   bool get takesHtml;
 
   /// Writes [text], and beside it [html], which is the same in its colors for
-  /// other programs. It is null for a text without colors.
+  /// other programs. It is null for a text without colors. It is there already,
+  /// as a cut changes the text of the editor right after this call.
   Future<void> write(String text, ClipboardMetadata metadata, {String? html});
   Future<ClipboardContent> read();
 }
@@ -161,7 +162,8 @@ Future<void> useClipboard(
       final copied = textToCopy(
         viewModel,
         takesHtml: clipboard.takesHtml,
-        alwaysInColors: action == .copyWithSyntaxHighlighting,
+        alwaysInColors:
+            clipboard.takesHtml && action == .copyWithSyntaxHighlighting,
       );
       // Nothing to copy leaves what is in the clipboard.
       final written = copied == null

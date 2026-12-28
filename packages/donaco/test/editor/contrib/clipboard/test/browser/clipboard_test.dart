@@ -328,6 +328,15 @@ void main() {
         expect(clipboard.content.text, 'one');
         expect(clipboard.content.metadata!.mode, language);
       }
+      // There the command is a copy, and has nothing of its own.
+      final clipboard = await run(
+        copyInColors,
+        'one two',
+        takesHtml: false,
+        copyWithSyntaxHighlighting: false,
+      );
+      expect(clipboard.content.text, 'one');
+      expect(clipboard.content.metadata!.isPlain, isTrue);
     });
 
     test('a text without a language has none', () async {
@@ -342,13 +351,15 @@ void main() {
     });
 
     test('without the option only its command makes them', () async {
-      final copied = await run(
-        ClipboardCommands.copy,
-        'one two',
-        copyWithSyntaxHighlighting: false,
-      );
-      expect(copied.html, isNull);
-      expect(copied.content.metadata!.mode, isNull);
+      for (final command in [ClipboardCommands.copy, ClipboardCommands.cut]) {
+        final copied = await run(
+          command,
+          'one two',
+          copyWithSyntaxHighlighting: false,
+        );
+        expect(copied.html, isNull);
+        expect(copied.content.metadata!.mode, isNull);
+      }
       final inColors = await run(
         copyInColors,
         'one two',
@@ -368,6 +379,28 @@ void main() {
       expect(copied.content.text, long);
       expect(copied.content.metadata!.isPlain, isTrue);
       expect((await copy(copyInColors, 65536)).html, contains(long));
+    });
+
+    test('the command has the name of upstream', () async {
+      final clipboard = TestClipboard(takesHtml: true);
+      final editor = create(
+        createServices(clipboard),
+        'one',
+        languageId: language,
+      );
+      await editor
+          .runCommand('editor.action.clipboardCopyWithSyntaxHighlightingAction')
+          .completion;
+      expect(clipboard.html, contains(text));
+    });
+
+    test('are not asked for by default', () {
+      withTestCodeEditor(
+        'one',
+        languageId: language,
+        options: EditorOptions(copyWithSyntaxHighlighting: false),
+        (editor) => expect(textToCopy(editor.viewModel)!.metadata.mode, isNull),
+      );
     });
 
     test('are not made for a clipboard that does not take them', () {

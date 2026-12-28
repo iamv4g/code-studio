@@ -214,6 +214,7 @@ void main() {
         read: () async => system,
         write: (text) async => system = text,
       );
+      expect(clipboard.takesHtml, isFalse);
       await clipboard.write('a\n', const .new(isFromEmptySelection: true));
       expect((await clipboard.read()).metadata!.isFromEmptySelection, isTrue);
       await clipboard.write('a\n', const .new());
