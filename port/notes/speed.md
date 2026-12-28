@@ -56,6 +56,7 @@ Slower than it was in the port, but not than upstream: `getCharCode` takes 161 n
 For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
 - **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
+- **The guides have been measured only uncompiled,** and not beside VS Code, see "Guides of the indentation and of the brackets". Open are, compiled and in a window: a letter, Enter, the wheel and the cursor, with the usual setting and with the guides of the brackets. If those of the brackets are behind, the brackets of a line could be kept until an edit concerns them.
 - **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
 - **7 to 8 MB more after scrolling, in the view,** since there is a picture for each line, in the code file and not with many colors. See "The view of `fonaco`". The pictures are let go with their lines, and nothing grows at rest.
 - **The next match of a text, on the VM,** in the piece tree alone, 1.6 to 2.1 times as long as upstream in a large file and up to 3.8 times in 100 lines. Through the text model it takes as long as upstream. What is left has no profile yet. The search uses a `RegExp` also for a plain text of more than one character.
@@ -633,7 +634,29 @@ On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the
 | the wheel | 1.07 | 1.00 | 1.15 |
 | a drag over all lines in view | 0.98 | 0.96 | 1.12 |
 
-In the rows but the last nothing is selected. So without a sign in view they cost nothing, and with all signs of 40 lines in view 7% to 22% more. With `selection` a letter took 1.22 times as long with fewer instructions than before (middle half 1.12 to 1.34). The load can explain that, but it has not been measured again on a calm machine.
+In the rows but the last nothing is selected. So without a sign in view they cost nothing, and with all signs of 40 lines in view 7% to 22% more. The 1.22 for a letter with `selection` was the load: measured again the same day with 8 runs of each side and a load of 2.5 to 4, it took 1.003 times as long (middle half 0.983 to 1.011).
+
+### Guides of the indentation and of the brackets
+
+On 2026-12-28, headless in a test and uncompiled, on an M1 Pro, so that only the ratios count. The runs of the sides took turns, 5 of each, and in each run 6 blocks of 300 frames after four blocks that do not count. A number is the median of the ratios of the runs to the version before the guides, and in brackets is their middle half. The text has 100000 lines, 40 of them in view. The load was between 2 and 5, but 6.7 to 8.6 for a letter, and it fell from 7.5 to 3.2 during Enter. Against VS Code this is open, on the second Mac.
+
+| Instructions | without guides | the usual setting | with those of the brackets |
+|---|---:|---:|---:|
+| a letter | 1.002 (0.998 to 1.005) | 1.091 (1.083 to 1.094) | 1.682 (1.675 to 1.685) |
+| Enter and undo | 0.995 (0.990 to 0.998) | 1.140 (1.137 to 1.153) | 1.360 (1.360 to 1.362) |
+| the wheel | 1.016 (1.014 to 1.016) | 1.113 (1.100 to 1.114) | 1.209 (1.208 to 1.215) |
+| the cursor to another line | 1.015 (1.012 to 1.020) | 1.174 (1.173 to 1.181) | 1.557 (1.556 to 1.558) |
+
+| Time | without guides | the usual setting | with those of the brackets |
+|---|---:|---:|---:|
+| a letter | 1.01 | 1.10 | 1.69 |
+| Enter and undo | 1.05 | 1.13 | 1.46 |
+| the wheel | 1.02 | 1.10 | 1.20 |
+| the cursor to another line | 1.00 | 1.15 | 1.47 |
+
+With the usual setting a letter takes 4.89 million instructions and not 4.49. To ask for the guides of the 40 lines in view takes 0.09 of these 0.40 million, and the active one 0.007, when nothing has changed. The rest is to read the changed line again, to find the places of the guides and to compare them with those that are painted; how it divides was not measured. Nothing is painted for such a letter. Before the indentations of the lines were kept a letter took about 7 million.
+
+With the guides of the brackets a letter takes 3 million more, for the brackets of the lines in view, which are asked for again after each letter, as in upstream. This is not the usual setting.
 
 ### The lines of the view
 

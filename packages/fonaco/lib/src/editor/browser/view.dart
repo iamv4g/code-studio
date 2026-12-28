@@ -26,6 +26,7 @@ import 'view_parts/decorations/decorations.dart';
 import 'view_parts/editor_scrollbar/editor_scrollbar.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/glyph_margin/glyph_margin.dart';
+import 'view_parts/indent_guides/indent_guides.dart';
 import 'view_parts/line_numbers/line_numbers.dart';
 import 'view_parts/margin/margin.dart';
 import 'view_parts/margin_decorations/margin_decorations.dart';
@@ -162,6 +163,8 @@ class EditorView(
   // between the selections and the decorations, the signs for white space and for
   // wrapped lines in front of these.
   late final List<ViewOverlay> _backgroundParts;
+  @visibleForTesting
+  late final IndentGuidesOverlay indentGuides = IndentGuidesOverlay(_context);
   @visibleForTesting
   late final WhitespaceOverlay whitespace = WhitespaceOverlay(_context);
   late final LineNumbersOverlay _lineNumbers;
@@ -567,6 +570,7 @@ class EditorView(
     _backgroundParts = [
       CurrentLineHighlight(_context),
       SelectionsOverlay(_context),
+      indentGuides,
       DecorationsOverlay(_context, styleOf: _boxStyleOfDecoration),
       whitespace,
     ];
