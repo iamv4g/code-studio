@@ -189,6 +189,9 @@ void main() {
         tester.view.devicePixelRatio = ratio;
         tester.view.physicalSize = Size(600 * ratio, 400 * ratio);
         addTearDown(tester.view.reset);
+        // In an application the page would be scaled into the window.
+        await tester.binding.setSurfaceSize(const Size(600, 400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
         Future<List<Uint8List>> pictures({required bool isEnabled}) async {
           GlyphAtlas.isEnabled = isEnabled;
