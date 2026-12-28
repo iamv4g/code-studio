@@ -1348,14 +1348,29 @@ Object? _backgroundsOf(
     if (color == null) {
       return [end, null];
     }
+    final hasTop = !isFirst && top >= 0;
+    final hasBottom = !isLast && bottom <= height;
+    int reach(int x, int last) {
+      var y = middle;
+      final step = (last - y).sign;
+      while (y != last && colorAt(x, y + step) == color) {
+        y += step;
+      }
+      return y;
+    }
+
+    final (first, last) = (math.max(top, 0), math.min(bottom, height) - 1);
     final x = (start + end) ~/ 2;
-    var (from, to) = (middle, middle);
-    while (from > math.max(top, 0) && colorAt(x, from - 1) == color) {
-      from--;
-    }
-    while (to < math.min(bottom, height) - 1 && colorAt(x, to + 1) == color) {
-      to++;
-    }
+    // Two selections can meet there, with their corners. This place is in none then.
+    final beside = math.min(x + 6, end - 1);
+    final from = math.min(
+      reach(x, first),
+      hasTop ? middle : reach(beside, first),
+    );
+    final to = math.max(
+      reach(x, last),
+      hasBottom ? middle : reach(beside, last),
+    );
     List<Object?> cornersAt(int y) => [
       if (i > 0 && runs[i - 1].color == null)
         [colorAt(start, y) == color, colorAt(start - 1, y) == color]
@@ -1368,8 +1383,6 @@ Object? _backgroundsOf(
     ];
     // The middle of so narrow a piece lies in its corners.
     final isNarrow = end - start < 6;
-    final hasTop = !isFirst && top >= 0;
-    final hasBottom = !isLast && bottom <= height;
     return [
       ...[end, color],
       if (hasTop || !isNarrow) from else null,

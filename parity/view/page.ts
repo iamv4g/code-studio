@@ -816,20 +816,28 @@ function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; is
 		if (!color) {
 			return [end, null];
 		}
+		// What is out of view does not show how it ends.
+		const hasTop = !isFirst && top >= 0;
+		const hasBottom = !isLast && bottom <= view.height;
+		const reach = (x: number, last: number) => {
+			let y = middle;
+			for (const step = Math.sign(last - y); y !== last && colorAt(x, y + step) === color; y += step) { }
+			return y;
+		};
+		const [first, last] = [Math.max(top, 0), Math.min(bottom, view.height) - 1];
 		const x = Math.floor((start + end) / 2);
-		let [from, to] = [middle, middle];
-		while (from > Math.max(top, 0) && colorAt(x, from - 1) === color) { from--; }
-		while (to < Math.min(bottom, view.height) - 1 && colorAt(x, to + 1) === color) { to++; }
+		// Two selections can meet there, with their corners. This place is in none then.
+		const beside = Math.min(x + 6, end - 1);
+		const from = Math.min(reach(x, first), hasTop ? middle : reach(beside, first));
+		const to = Math.max(reach(x, last), hasBottom ? middle : reach(beside, last));
 		// Where nothing else is beside it: whether the pixel in the corner is painted,
-		// and the one beside that. What is out of view does not show how it ends.
+		// and the one beside that.
 		const cornersAt = (y: number) => [
 			i > 0 && !runs[i - 1].color ? [colorAt(start, y) === color, colorAt(start - 1, y) === color] : null,
 			i + 1 < runs.length && !runs[i + 1].color ? [colorAt(end - 1, y) === color, colorAt(end, y) === color] : null,
 		];
 		// The middle of so narrow a piece lies in its corners.
 		const isNarrow = end - start < 6;
-		const hasTop = !isFirst && top >= 0;
-		const hasBottom = !isLast && bottom <= view.height;
 		return [end, color, hasTop || !isNarrow ? from : null, hasBottom || !isNarrow ? to : null, hasTop ? cornersAt(from) : null, hasBottom ? cornersAt(to) : null];
 	});
 }

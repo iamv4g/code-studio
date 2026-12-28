@@ -896,6 +896,31 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // Two selections meet in the middle of the row at the lower edge of the view, below
+  // which the second one goes on. Its corner there is round in VS Code only.
+  {
+    'text': 'abcdefghi\njk',
+    'width': 300,
+    'height': 20,
+    'theme': 'vs',
+    'colors': {'editor.selectionBackground': '#0000ff'},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [1, 1, 1, 6],
+          [1, 6, 2, 2],
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each
