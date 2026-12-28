@@ -14,6 +14,9 @@ import '../../test_code_editor.dart';
 class _Delegate(final TestCodeEditor _editor) implements ICommandDelegate {
   final List<Object> calls = [];
 
+  /// What a listener to the end of a composition does.
+  void Function()? whenEnded;
+
   @override
   void startComposition() {
     calls.add('start');
@@ -24,6 +27,7 @@ class _Delegate(final TestCodeEditor _editor) implements ICommandDelegate {
   void endComposition() {
     calls.add('end');
     _editor.viewModel.endComposition('keyboard');
+    whenEnded?.call();
   }
 
   @override
@@ -4767,6 +4771,130 @@ void main() {
       expect(editor.value, 'được\nrồi');
       expect(system.sentCount, sentCount);
     });
+
+    for (final (cursor, text, value) in [
+      (9, 'the', 'the/x/end!'),
+      (4, 'the', 'the/!x/end'),
+      (4, 'th', 'th/x!/end'),
+      (5, 'them', 'them/!x/end'),
+    ]) {
+      testPage(
+        'has the cursor at $cursor behind "$text" in another line',
+        'teh\nx\nend',
+        (editor, context, system, _) {
+          editor.position = const Position(3, 4);
+          context
+            ..update()
+            ..apply(system.type(text, start: 0, end: 3, cursor: cursor))
+            // On its way before the editor hears of the other one.
+            ..apply(system.type('!'));
+          expect(editor.value, value.replaceAll('/', '\n'));
+          expect(system.state.text, editor.value);
+        },
+      );
+    }
+
+    testPage(
+      'has the selection of the system in front of a change',
+      'ab\nteh',
+      (editor, context, system, _) {
+        editor.position = const Position(1, 1);
+        context.update();
+        final state = (text: 'ab\nthe', selectionStart: 0, selectionEnd: 1);
+        system.state = state;
+        context.apply(
+          const TextInputChange(
+            oldText: 'ab\nteh',
+            start: 3,
+            end: 6,
+            text: 'the',
+            selectionStart: 0,
+            selectionEnd: 1,
+          ),
+        );
+        expect(editor.value, 'ab\nthe');
+        expect(editor.selection, const Selection(1, 1, 1, 2));
+        expect(system.state, state);
+        editor.model.undo();
+        expect(editor.value, 'ab\nteh');
+      },
+    );
+
+    testPage('takes no late accent in a line with the same text', 'ba\nx\nba', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 3);
+      context.update();
+      final late = system.type('á', start: 1, end: 2);
+      editor.position = const Position(3, 1);
+      context.update();
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(2, 1), '-'),
+      ]);
+      context
+        ..update()
+        ..apply(late);
+      expect(editor.value, 'ba\n-x\nba');
+    });
+
+    testPage('types no late text that is for another line', 'one\ntwo\nthree', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(3, 6);
+      context.update();
+      final late = system.type(' said', start: 3, end: 3);
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(2, 1), '-'),
+      ]);
+      context
+        ..update()
+        ..apply(late);
+      expect(editor.value, 'one\n-two\nthree');
+      expect(system.state.text, editor.value);
+    });
+
+    testPage(
+      'takes a late accent where the page begins within a wrapped line',
+      '${'word ' * 30}cafe\nx',
+      (editor, context, system, _) {
+        editor.position = const Position(1, 155);
+        context.update();
+        final end = system.state.selectionEnd;
+        expect(system.state.text, isNot(startsWith('word ' * 30)));
+        final late = system.type('é', start: end - 1, end: end);
+        editor.model.applyEdits([
+          SingleEditOperation.insert(const Position(2, 1), '-'),
+        ]);
+        context
+          ..update()
+          ..apply(late);
+        expect(editor.value, '${'word ' * 30}café\n-x');
+      },
+      linesPerPage: 3,
+      options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 20),
+    );
+
+    testPage(
+      'loses a move when the text is another one behind a composition',
+      'one\ntwo',
+      (editor, context, system, delegate) {
+        editor.position = const Position(1, 4);
+        context
+          ..update()
+          ..apply(system.compose('é'));
+        delegate.whenEnded = () => editor.model.setValue('new');
+        context.apply(system.move(6));
+        expect(editor.value, 'new');
+        expect(system.state.text, 'new');
+      },
+      isInBrowser: true,
+    );
 
     testPage('takes words of Telex that come late at two cursors', '\nx', (
       editor,

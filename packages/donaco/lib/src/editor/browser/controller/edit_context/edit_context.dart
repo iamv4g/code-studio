@@ -160,6 +160,27 @@ final _chosenDecoration = ModelDecorationOptions(
   inlineClassName: kChosenCompositionClassName,
 );
 
+/// A selection that follows the text until it is taken.
+class _FollowedSelection(final ITextModel _model, final Selection _selection) {
+  final _id = _model.setTrackedRange(
+    null,
+    _selection,
+    .neverGrowsWhenTypingAtEdges,
+  );
+
+  /// The selection now, or null if the model has another text as a whole or none.
+  Selection? take() {
+    if (_model.isDisposed) {
+      return null;
+    }
+    final range = _model.getTrackedRange(_id!);
+    _model.setTrackedRange(_id, null, .neverGrowsWhenTypingAtEdges);
+    return range == null
+        ? null
+        : Selection.fromRange(range, _selection.direction);
+  }
+}
+
 /// Tells the system the text around the cursor, and turns what the system does to
 /// it into typing. It has no connection to the system itself.
 class EditContext(
@@ -403,8 +424,11 @@ class EditContext(
           piece.isPage &&
           !isPresent &&
           change.composing == null &&
-          _isInLineOfCursor(corrected.oldText);
-      final inLine = isInLine ? _changeInLine(corrected) : null;
+          _isInLineOfCursor(corrected);
+      final inLine = isInLine ? _changeInLine(piece, corrected) : null;
+      // In a page it names another place, if the text is one that the system had.
+      final isLostPlace =
+          (piece?.isPage ?? false) && _statesOf(corrected.oldText).isNotEmpty;
       _remember(
         (
           text: corrected.oldText.replaceRange(
@@ -428,6 +452,7 @@ class EditContext(
           isLate: change.end != piece.selectionEnd,
         );
       } else if (!isPresent &&
+          !isLostPlace &&
           corrected.start == corrected.end &&
           corrected.text.isNotEmpty) {
         // The state was one that it had long ago.
@@ -748,7 +773,7 @@ class EditContext(
       }
       if (gap != null && gap < change.start) {
         // Nobody has typed the begin of a long selection and the sign for the rest.
-        break;
+        continue;
       }
       if (_restore(change, state) case final restored?) {
         final typed = (state: state, change: restored);
@@ -1041,18 +1066,27 @@ class EditContext(
             : _leavesLine(piece, change));
   }
 
-  /// Whether the cursor is in the line where the system had it with the page [text].
-  bool _isInLineOfCursor(String text) =>
-      switch (_sentStatesOf(text).firstOrNull?.line) {
-        final line? =>
-          _viewModel.model.getTrackedRange(line)?.startLineNumber ==
-              _viewModel.selection.startLineNumber,
-        null => false,
-      };
+  /// Whether the cursor is in the line where the system had it when it made [change]
+  /// to a page.
+  bool _isInLineOfCursor(TextInputChange change) {
+    final states = _sentStatesOf(change.oldText);
+    final sent =
+        states.firstWhereOrNull(
+          (sent) => sent.state.selectionEnd == change.end,
+        ) ??
+        states.firstOrNull;
+    return switch (sent?.line) {
+      final line? =>
+        _viewModel.model.getTrackedRange(line)?.startLineNumber ==
+            _viewModel.selection.startLineNumber,
+      null => false,
+    };
+  }
 
   /// [change] as one to the line of the cursor, if it replaces something in that and
   /// the line is still the same: all else of the page can be another text since.
   ({_Piece piece, TextInputChange change})? _changeInLine(
+    _Piece page,
     TextInputChange change,
   ) {
     final TextInputChange(:oldText, :start, :end) = change;
@@ -1069,14 +1103,23 @@ class EditContext(
       final to => to,
     };
     final text = oldText.substring(from, to);
-    if (text != _viewModel.model.getLineContent(selection.startLineNumber)) {
+    // The page can begin within a line that is wrapped or long.
+    final hiddenLength = switch (page.pageStart) {
+      Position(:final lineNumber, :final column)
+          when from == 0 && lineNumber == selection.startLineNumber =>
+        column - 1,
+      _ => 0,
+    };
+    final line = _viewModel.model.getLineContent(selection.startLineNumber);
+    if (hiddenLength > selection.startColumn - 1 ||
+        text != line.substring(hiddenLength)) {
       return null;
     }
     return (
       piece: _Piece((
         text: text,
-        selectionStart: selection.startColumn - 1,
-        selectionEnd: selection.endColumn - 1,
+        selectionStart: selection.startColumn - 1 - hiddenLength,
+        selectionEnd: selection.endColumn - 1 - hiddenLength,
       ), gap: null),
       change: TextInputChange(
         oldText: text,
@@ -1096,6 +1139,7 @@ class EditContext(
     final start = Position(_viewModel.selection.startLineNumber, 1);
     if (last != null && last.state == state && !_beginsAt(last, start)) {
       _states.removeLast();
+      _lastLine = null;
       _release(last.line, _states.lastOrNull);
       _remember(state, start, gap: gap);
     }
@@ -1104,25 +1148,33 @@ class EditContext(
   /// Makes [change] to [page] in the text, for one cursor and as one step for undo.
   void _changeElsewhere(ScreenReaderPage page, TextInputChange change) {
     final model = _viewModel.model;
+    final TextInputChange(:start, :end, :text) = change;
     final named = change.isMove
         ? page.selectionBetween(change.selectionStart, change.selectionEnd)
-        : page.selectionBetween(change.start, change.end);
+        : page.selectionBetween(start, end);
+    // Where the system has its cursor then, if that is not behind the new text.
+    int offsetBefore(int offset) => offset <= start
+        ? offset
+        : math.max(end, offset - text.length + end - start);
+    final cursor =
+        change.isMove ||
+            start <= change.selectionEnd &&
+                change.selectionEnd <= start + text.length
+        ? null
+        : page.selectionBetween(
+            offsetBefore(change.selectionStart),
+            offsetBefore(change.selectionEnd),
+          );
     // The end of a composition can close a quote, which moves what is behind it.
-    final id = model.setTrackedRange(
-      null,
-      named,
-      .neverGrowsWhenTypingAtEdges,
-    )!;
+    final namedPlace = _FollowedSelection(model, named);
+    final cursorPlace = cursor == null
+        ? null
+        : _FollowedSelection(model, cursor);
     _endComposition();
-    if (model.isDisposed) {
-      return;
-    }
-    final target = Selection.fromRange(
-      model.getTrackedRange(id)!,
-      named.direction,
-    );
-    model.setTrackedRange(id, null, .neverGrowsWhenTypingAtEdges);
-    if (_viewModel.isDisposed) {
+    final target = namedPlace.take();
+    // Null if the model is gone, or has got another text as a whole.
+    if (target == null || _viewModel.isDisposed) {
+      cursorPlace?.take();
       return;
     }
     model.pushStackElement();
@@ -1131,13 +1183,16 @@ class EditContext(
         ..setSelections(kKeyboardSource, [target])
         ..revealAllCursors(kKeyboardSource, horizontally: true);
     } else if (!_viewModel.cursorConfig.readOnly) {
-      _viewModel.executeCommand(
-        ReplaceCommand(target, change.text),
-        kKeyboardSource,
-      );
+      _viewModel.executeCommand(ReplaceCommand(target, text), kKeyboardSource);
+      final selection = cursorPlace?.take();
+      if (selection != null && !_viewModel.isDisposed) {
+        _viewModel.setSelections(kKeyboardSource, [selection]);
+      }
       if (!model.isDisposed) {
         model.pushStackElement();
       }
+    } else {
+      cursorPlace?.take();
     }
   }
 
