@@ -9,6 +9,7 @@ library;
 import 'dart:io';
 
 import 'package:code_studio_tools/web_tests.dart';
+import 'package:code_studio_tools/windows.dart';
 
 typedef _Step = ({String name, String directory, List<String> command});
 
@@ -117,7 +118,7 @@ Future<void> main(List<String> arguments) async {
 
 Future<({String name, bool passed})> _run(_Step step) async {
   final watch = Stopwatch()..start();
-  final result = await Process.run(step.command.first, [
+  final result = await Process.run(programOf(step.command.first), [
     ...step.command.sublist(1),
     if (step.name == _kFonacoOnChrome) ...webTestsOf(Directory(step.directory)),
   ], workingDirectory: step.directory);

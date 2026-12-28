@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_font.dart';
@@ -49,8 +50,7 @@ void main() {
   test('the font is the one of the release', () {
     final readme = File('test/fonts/README.md').readAsStringSync();
     final expected = RegExp('SHA-256: `([0-9a-f]{64})`').firstMatch(readme)![1];
-    final result = Process.runSync('shasum', ['-a', '256', testFontFile.path]);
-    expect((result.stdout as String).split(' ').first, expected);
+    expect('${sha256.convert(testFontFile.readAsBytesSync())}', expected);
   });
 
   test('all characters of the font are of one width', () {

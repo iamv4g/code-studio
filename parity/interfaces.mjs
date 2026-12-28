@@ -12,11 +12,12 @@
 // not see a type that only reaches the interface inside another named type.
 
 import { readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
 
 const { root, units, skipped } = JSON.parse(readFileSync(0, 'utf8'));
-const absolute = (path) => join(root, path);
+// As TypeScript names the files, also on Windows
+const absolute = (path) => join(root, path).replaceAll(sep, '/');
 const inScope = new Set(units.map(absolute));
 const ignored = new Set(skipped.map(absolute));
 

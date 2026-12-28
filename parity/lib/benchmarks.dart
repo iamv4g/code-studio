@@ -4,10 +4,12 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'esbuild.dart';
+
 /// Bundles the TypeScript at [source] for Node, with [only] as the constant of
 /// that name.
 Future<void> bundle(String source, String target, {String only = ''}) =>
-    runProgram('parity/node_modules/.bin/esbuild', [
+    runProgram(esbuild, [
       source,
       '--bundle',
       '--platform=node',

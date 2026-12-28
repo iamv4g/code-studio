@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/repository.dart';
 import 'package:code_studio_tools/test_report.dart';
+import 'package:code_studio_tools/windows.dart';
 
 Future<void> main() async {
   // One upstream file can have its tests in several Dart files.
@@ -99,7 +100,7 @@ Future<String> _run(
   String? directory,
 }) async {
   final result = await Process.run(
-    executable,
+    programOf(executable),
     arguments,
     workingDirectory: directory,
     stdoutEncoding: utf8,

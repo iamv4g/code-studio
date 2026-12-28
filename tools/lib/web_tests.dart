@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'windows.dart';
+
 final _vmOnly = RegExp(r'''^@TestOn\(['"]vm['"]\)''', multiLine: true);
 
 /// The files with tests in [package] that do not say that they run only on the
@@ -14,5 +16,6 @@ List<String> webTestsOf(Directory package) =>
         .where((file) => file.path.endsWith('_test.dart'))
         .where((file) => !_vmOnly.hasMatch(file.readAsStringSync()))
         .map((file) => file.path.substring(package.path.length + 1))
+        .map(withSlashes)
         .toList()
       ..sort();
