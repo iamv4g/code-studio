@@ -106,7 +106,9 @@ class IndentGuidesOverlay(super.context) extends ViewOverlay {
       cursor: cursor,
       options: options,
     );
-    if (_onlyCursorMoved && options.bracketPairs == .none) {
+    if (_onlyCursorMoved &&
+        options.bracketPairs == .none &&
+        _indentSize == _modelIndentSize) {
       if (active == activeBefore) {
         return false;
       }

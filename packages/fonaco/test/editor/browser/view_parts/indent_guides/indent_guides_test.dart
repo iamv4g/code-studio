@@ -200,6 +200,10 @@ void main() {
       editor.model.updateOptions(indentSize: const IndentSize(2));
       select(3);
       expect(verticals(), {'i0 2-3', 'I2 2-3', 'i4 2-2', 'i6 2-2'});
+      // Also if it changes after the cursor has moved.
+      select(1);
+      editor.model.updateOptions(indentSize: const IndentSize(4));
+      expect(verticals(), {'i0 2-3', 'i4 2-2'});
     });
 
     test('are in lines with other heights and beside zones', () {

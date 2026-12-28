@@ -27,8 +27,10 @@ class GuidesTextModelPart(
   final _keptIndents = _KeptIndents();
 
   /// Has to be called after each change of the text, before anybody hears of it.
-  void handleDidChangeContent(ModelContentChangedEvent change) =>
-      _keptIndents.acceptChange(change);
+  void handleDidChangeContent(ModelContentChangedEvent change) {
+    _activeBlock = null;
+    _keptIndents.acceptChange(change);
+  }
 
   _IndentLevels _createIndentLevels() => _IndentLevels(
     _textModel,
@@ -59,7 +61,6 @@ class GuidesTextModelPart(
     final TextModelResolvedOptions(:tabSize, :indentSize) = _textModel.options;
     final key = (
       lineNumber: lineNumber,
-      versionId: _textModel.versionId,
       tabSize: tabSize,
       indentSize: indentSize,
       offSide: levels.offSide,
@@ -330,10 +331,9 @@ class GuidesTextModelPart(
   }
 }
 
-/// All that decides which block has the active guide.
+/// All that decides which block of a text has the active guide.
 typedef _ActiveBlockKey = ({
   int lineNumber,
-  int versionId,
   int tabSize,
   int indentSize,
   bool offSide,
@@ -452,7 +452,6 @@ class _IndentLevels(
 class _KeptIndents() {
   static const _maxLines = 2000;
 
-  int _versionId = 0;
   int _tabSize = 0;
 
   /// The line of the first one in [_indents].
@@ -461,26 +460,19 @@ class _KeptIndents() {
   /// Null for a line that was not read, and -1 for a blank one.
   final List<int?> _indents = [];
 
-  /// Forgets all if somebody asks between a change of the text and its event, or with
-  /// another size of a tab.
+  /// Forgets all if a tab has another size now.
   void prepareFor(ITextModel model) {
-    final versionId = model.versionId;
     final tabSize = model.options.tabSize;
-    if (versionId != _versionId || tabSize != _tabSize) {
+    if (tabSize != _tabSize) {
       _indents.clear();
-      _versionId = versionId;
       _tabSize = tabSize;
     }
   }
 
   void acceptChange(ModelContentChangedEvent event) {
-    final ModelContentChangedEvent(:changes, :versionId) = event;
-    if (_versionId != versionId - 1) {
-      _indents.clear();
-    } else if (_indents.isNotEmpty) {
-      changes.forEach(_acceptChange);
+    if (_indents.isNotEmpty) {
+      event.changes.forEach(_acceptChange);
     }
-    _versionId = versionId;
   }
 
   void _acceptChange(ModelContentChange change) {

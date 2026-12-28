@@ -9,6 +9,34 @@ import '../../../../base/test/common/utils.dart';
 import '../modes/test_language_configuration_service.dart';
 import '../test_text_model.dart';
 
+/// The active guide by the [levels] of all lines, step by step.
+ActiveIndentGuideInfo _findActive(
+  List<int> levels,
+  int cursor,
+  int first,
+  int last,
+) {
+  int levelOf(int line) => levels.elementAtOrNull(line - 1) ?? -1;
+  first = math.max(1, math.min(first, cursor - 1));
+  last = math.min(levels.length, math.max(last, cursor + 1));
+  final indent = levelOf(cursor);
+  final (from, level) = levelOf(cursor + 1) == indent + 1
+      ? (cursor + 1, indent + 1)
+      : cursor > 1 && levelOf(cursor - 1) == indent + 1
+      ? (cursor - 1, indent + 1)
+      : (cursor, indent);
+  var start = from, end = from;
+  if (level > 0) {
+    while (start > first && levelOf(start - 1) >= level) {
+      start--;
+    }
+    while (end < last && levelOf(end + 1) >= level) {
+      end++;
+    }
+  }
+  return _active(start, end, level);
+}
+
 // These are our own tests, for what the tests of upstream do not look at.
 void main() {
   final store = ensureNoDisposablesAreLeakedInTestSuite();
@@ -171,7 +199,7 @@ void main() {
       expect(read(1, 8002, _active(2, 8001, 1)), isEmpty);
     });
 
-    test('is the same whatever was asked for before', () {
+    test('is what the levels of the lines say, whatever was asked before', () {
       final random = math.Random(7);
       const lines = ['a', '  b', '  b', '    c', '    c', '      d', '', ''];
       for (var run = 0; run < 60; run++) {
@@ -179,17 +207,30 @@ void main() {
           for (var i = 0; i < 30; i++) lines[random.nextInt(lines.length)],
         ].join('\n');
         final model = create(text);
+        final levels = create(text).guides.getLinesIndentGuides(1, 30);
         for (var cursor = 1; cursor <= 30; cursor++) {
           for (var i = 0; i < 4; i++) {
             final first = 1 + random.nextInt(30);
             final last = math.min(30, first + random.nextInt(12));
             expect(
               model.guides.getActiveIndentGuide(cursor, first, last),
-              create(text).guides.getActiveIndentGuide(cursor, first, last),
+              _findActive(levels, cursor, first, last),
             );
           }
         }
       }
+    });
+
+    test('is found again when somebody sets an old version', () {
+      final model = create('a\n    b\n    c\n    d\ne');
+      final version = model.versionId;
+      ActiveIndentGuideInfo find() =>
+          model.guides.getActiveIndentGuide(3, 1, 5);
+      expect(find(), _active(2, 4, 2));
+      model
+        ..applyEdits(const [.new(range: Range(4, 1, 4, 5), text: null)])
+        ..overwriteVersionId(version);
+      expect(find(), _active(2, 3, 2));
     });
 
     test('is found again when anything that decides it changes', () {
