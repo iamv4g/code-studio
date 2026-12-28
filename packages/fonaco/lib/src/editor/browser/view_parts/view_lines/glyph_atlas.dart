@@ -26,7 +26,7 @@ class GlyphAtlas({
   required final Paragraph Function(String character, GlyphStyle style) _layout,
 }) {
   /// Turns it on. Only for the trial.
-  static bool isEnabled = false;
+  static bool isEnabled = const bool.fromEnvironment('ATLAS');
 
   /// The one that was drawn last. Only for the trial.
   static GlyphAtlas? last;
@@ -69,8 +69,8 @@ class GlyphAtlas({
   void begin(Canvas canvas) {
     last = this;
     final transform = canvas.getTransform();
-    _dx = transform[12];
-    _dy = transform[13];
+    _dx = transform[12] / transform[0];
+    _dy = transform[13] / transform[5];
     if (_slotCount > _maxSlots) {
       clear();
     }
