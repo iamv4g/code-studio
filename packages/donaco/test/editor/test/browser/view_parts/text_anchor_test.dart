@@ -548,8 +548,9 @@ bool _isBetweenTheSame(
     return false;
   }
   final end = behind < 0 ? result.length : behind;
-  // An anchor behind a text that is replaced goes behind the new one, and with that
-  // into another line.
+  // An anchor right behind a text that is replaced goes behind the new one, and with
+  // that into another line. A deletion can lie between the two, so each replacement
+  // in front of it counts, also one that is further away.
   final isReplaced = edits.any(
     (edit) => edit.$1 < edit.$2 && edit.$2 <= before && edit.$3.isNotEmpty,
   );
