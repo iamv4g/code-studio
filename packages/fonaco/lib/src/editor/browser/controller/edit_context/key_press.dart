@@ -51,35 +51,66 @@ final Map<LogicalKeyboardKey, KeyCode> _numpadKeys = {
 /// The engine gives every key without a scan code the same place, and holds only
 /// one of them for pressed at a time: with Ctrl+V, the V takes the place of Ctrl.
 /// UniKey pastes in this way.
+///
+/// Before each key the engine compares Ctrl and Alt with what Windows says. When
+/// one is held and the place is free, it presses it there, and when it is not held
+/// and the place is taken, it lets it go, whatever has the place. So that Alt is
+/// let go says little, and that a key is pressed there is what counts. In doubt
+/// Ctrl is not held: Ctrl+Alt+X must not cut.
 class ControlWithoutPlace() {
   static const _place = PhysicalKeyboardKey(0x1600000000);
 
-  /// Whether Ctrl was let go right before.
-  bool _isGone = false;
+  /// Whether a key has the place now.
+  bool _isTaken = false;
 
-  /// Whether another key has given its place away too since the last key that was
-  /// pressed. It can be a modifier that is still held.
-  bool _hasOther = false;
+  /// Whether Ctrl was pressed there since the last other key.
+  bool _isPressed = false;
 
-  /// Whether [event] has taken the place of Ctrl, or comes right after Ctrl was
-  /// really let go: the engine tells of both in the same way. To be asked once for
-  /// each event.
-  bool isReplacedBy(KeyEvent event) {
-    final KeyEvent(:logicalKey, :physicalKey, :synthesized) = event;
-    final isInPlace = physicalKey == _place;
-    final isControl = logicalKey == .controlLeft || logicalKey == .controlRight;
-    final isReplaced =
-        _isGone &&
-        !_hasOther &&
-        isInPlace &&
-        !isControl &&
-        event is KeyDownEvent;
-    final isGone = isInPlace && synthesized && event is KeyUpEvent;
-    _isGone = isGone && isControl;
-    if (!isControl) {
-      _hasOther = isGone;
+  /// Whether another modifier can be held too.
+  bool _isInDoubt = false;
+
+  KeyEvent? _replacement;
+
+  /// Has to hear of every event, also while something else has the focus, and
+  /// before [isReplacedBy] is asked. For [HardwareKeyboard.addHandler].
+  bool hear(KeyEvent event) {
+    if (_replaces(event)) {
+      _replacement = event;
     }
-    return isReplaced;
+    return false;
+  }
+
+  /// Whether [event] has taken the place of Ctrl. It can also come after Ctrl was
+  /// really let go: the engine tells of both in the same way.
+  bool isReplacedBy(KeyEvent event) => identical(event, _replacement);
+
+  bool _replaces(KeyEvent event) {
+    final KeyEvent(:logicalKey, :physicalKey, :synthesized) = event;
+    if (physicalKey != _place) {
+      if (!synthesized && event is KeyDownEvent) {
+        _isPressed = false;
+      }
+      if (!synthesized && !_isTaken) {
+        // The engine would have pressed what is held.
+        _isInDoubt = false;
+      }
+      return false;
+    }
+    _isTaken = event is! KeyUpEvent;
+    if (!_isTaken) {
+      return false;
+    }
+    if (logicalKey == .controlLeft || logicalKey == .controlRight) {
+      _isPressed = true;
+      return false;
+    }
+    // Alt, or Shift, for which the engine has no name there.
+    if (logicalKey.keyId > 0x10ffff && !_keys.containsKey(logicalKey)) {
+      _isInDoubt = true;
+    }
+    final wasPressed = _isPressed;
+    _isPressed = false;
+    return wasPressed && !_isInDoubt;
   }
 }
 
