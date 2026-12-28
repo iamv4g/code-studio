@@ -32,6 +32,16 @@ class CursorConfigurationScenario extends Scenario {
     ...[
       {'enabled': false, 'size': 'fit', 'maxColumn': 60},
       {'top': 7, 'horizontal': 'hidden', 'scale': 2},
+      [
+        80,
+        {'column': 7.9, 'color': '#123456'},
+        {'column': 80, 'color': '#abcdef80'},
+        {'color': 'x'},
+        'x',
+        null,
+        -3,
+        10001,
+      ],
       {'bracketPairs': 'active', 'bracketPairsHorizontal': true},
       {'bracketPairs': true, 'highlightActiveIndentation': 'always'},
       {'indentation': false, 'highlightActiveBracketPair': 'false'},
@@ -324,6 +334,10 @@ Object? describeEditorOption(
   ],
   CursorSurroundingLinesStyle.exceptMouse => 'default',
   final EditorLineNumbers numbers => '$numbers'.split('.').last,
+  final List<EditorRuler> rulers => [
+    for (final EditorRuler(:column, :color) in rulers)
+      [column, color?.formatHexA()],
+  ],
   final value => value is Enum ? value.name : value,
 };
 

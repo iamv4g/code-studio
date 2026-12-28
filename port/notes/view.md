@@ -149,6 +149,14 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **Of two marks at the same place with the same `zIndex` the colors decide which is in front,** by their texts as in VS Code, but in the form in which the port writes a color. VS Code compares them as the application wrote them. Only a color like `#rrggbbaa` can have another place in that order.
 - **The border is half as strong as its color.** In VS Code half of each of its lines lies outside of the canvas.
 
+## Rulers, wrapped lines and blocks (`rulers`, `wordWrapIndicator`, `blockDecorations`)
+
+- **A ruler whose color is no color has that of the theme,** as in VS Code, where the browser drops it. The option says so already: it has no color then.
+- **The rulers are painted only when an option, the colors or the place of the text at the side changes.** Upstream finds that they have changed with each change of the options, as it compares their objects and makes new ones each time.
+- **The sign of a wrapped line is looked for when the lines in view change,** and painted only when another line has one. Without the option or without wrapping nothing is done.
+- **Where the blocks are is found without a screen,** by `findBlocks` in `block_decorations.dart` of `donaco`. The scenario `blockDecorations` compares it. `BlockDecorations` of `fonaco` paints them with the `DecorationStyle` that the application gives for the class.
+- **The blocks are above all else, also above the widgets,** as in VS Code, and the mouse goes through them. They are a layer of their own, which is painted when one of them changes or moves.
+
 ## The margin (`margin`, `lineNumbers`)
 
 - **The margin is a layer of its own.** A letter does not paint it, nor does scrolling sideways. It is painted when a line comes into view, when the cursor goes to another line, when the numbers themselves change, with what decorations have there, and with the line of the cursor: its border at the text depends on whether something is selected and on the focus.
