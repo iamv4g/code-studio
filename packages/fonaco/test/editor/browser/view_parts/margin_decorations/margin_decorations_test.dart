@@ -299,6 +299,15 @@ void main() {
       expect(at(1, 72), isNot(isOnDecoration));
     });
 
+    test('goes to the text where no line has one', () {
+      create('a\nb');
+      expect(at(1, 12), isA<EmptyTarget>());
+      final ids = decorate(1, 1, lines: 'blue');
+      expect(at(1, 12), isOnDecoration);
+      editor.model.deltaDecorations(ids, []);
+      expect(at(1, 12), isA<EmptyTarget>());
+    });
+
     test('is over the text pointer only without a decoration', () {
       create('a\nb');
       decorate(1, 1, lines: 'blue');
