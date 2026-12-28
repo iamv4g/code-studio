@@ -99,35 +99,50 @@ class GlyphMarginWidgets() extends WidgetsInText<GlyphMarginWidget> {
   }
 
   /// The first line of the view that belongs to [widget] and is not above
-  /// [startLineNumber], or null if all are above it or folded away, or
-  /// without a text. The last line of
-  /// the text that belongs to it counts only where it begins, as for a decoration.
+  /// [startLineNumber]. Null if all are above it or folded away, or without a text.
+  ///
+  /// The last line of the text that belongs to it counts only where it begins, as for a
+  /// decoration.
   int? findLineOf(GlyphMarginWidget widget, {int startLineNumber = 1}) {
-    final converter = viewModel?.coordinatesConverter;
-    if (converter == null) {
+    final viewModel = this.viewModel;
+    if (viewModel == null) {
       return null;
     }
-    final from = converter
-        .convertViewPositionToModelPosition(Position(startLineNumber, 1))
+    final converter = viewModel.coordinatesConverter;
+    int toModel(int lineNumber) => converter
+        .convertViewPositionToModelPosition(Position(lineNumber, 1))
         .lineNumber;
-    var isAbove = false;
-    for (
-      var line = math.max(widget.lineNumber, from);
-      line <= widget.endLineNumber;
-      line++
-    ) {
-      final position = Position(line, 1);
-      if (converter.modelPositionIsVisible(position)) {
-        final inView = converter
-            .convertModelPositionToViewPosition(position)
-            .lineNumber;
-        if (inView >= startLineNumber) {
-          return isAbove ? startLineNumber : inView;
-        }
-        isAbove = true;
+
+    /// Where the first line of the text from [lineNumber] on begins that is not folded
+    /// away, if it belongs to the widget.
+    ({int line, int inView})? findFrom(int lineNumber) {
+      if (lineNumber > widget.endLineNumber) {
+        return null;
       }
+      final position = Position(lineNumber, 1);
+      // For one that is folded away it is the line above, if there is one.
+      final near = converter
+          .convertModelPositionToViewPosition(position)
+          .lineNumber;
+      if (converter.modelPositionIsVisible(position)) {
+        return (line: lineNumber, inView: near);
+      }
+      final inView = toModel(near) > lineNumber ? near : near + 1;
+      if (inView > viewModel.lineCount) {
+        return null;
+      }
+      final line = toModel(inView);
+      return line > widget.endLineNumber ? null : (line: line, inView: inView);
     }
-    return null;
+
+    final first = findFrom(
+      math.max(widget.lineNumber, toModel(startLineNumber)),
+    );
+    if (first == null || first.inView >= startLineNumber) {
+      return first?.inView;
+    }
+    // It has rows above the start and in view. They are in view with a line below it.
+    return findFrom(first.line + 1) == null ? null : startLineNumber;
   }
 }
 

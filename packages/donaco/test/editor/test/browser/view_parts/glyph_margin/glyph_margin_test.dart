@@ -434,6 +434,26 @@ void main() {
       });
     });
 
+    test(
+      'goes on behind lines that are folded away at the start or the end',
+      () {
+        withLines(9, (viewModel, _, _) {
+          int? find(int first, int last) => widgets.findLineOf(
+            GlyphMarginWidget(lineNumber: first, endLineNumber: last),
+          );
+          viewModel.setHiddenAreas([
+            const Range(1, 1, 3, 1),
+            const Range(7, 1, 9, 1),
+          ]);
+          expect(find(1, 3), isNull);
+          expect(find(1, 4), 1);
+          expect(find(2, 9), 1);
+          expect(find(6, 9), 3);
+          expect(find(7, 9), isNull);
+        });
+      },
+    );
+
     test('has no line without a text', () {
       withLines(9, (viewModel, model, lanes) {
         final widget = add('a', 3);
