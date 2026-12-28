@@ -1,4 +1,4 @@
-# The seconds for a fault of a file, where they are far from 11. From 38 parts of the nightly run 52157849423.
+# The seconds for a fault of a file, where they are far from 11. From 48 parts of the nightly run 52157849423.
 packages/donaco/lib/src/base/browser/ui/scrollbar/mouse_wheel.dart	5
 packages/donaco/lib/src/base/common/char_code.dart	7
 packages/donaco/lib/src/base/common/color.dart	9
@@ -6,6 +6,7 @@ packages/donaco/lib/src/base/common/diff/diff.dart	8
 packages/donaco/lib/src/base/common/event.dart	8
 packages/donaco/lib/src/base/common/glob.dart	7
 packages/donaco/lib/src/base/common/lifecycle.dart	4
+packages/donaco/lib/src/base/common/live_map.dart	15
 packages/donaco/lib/src/base/common/path.dart	8
 packages/donaco/lib/src/base/common/strings.dart	13
 packages/donaco/lib/src/base/common/uint.dart	32
@@ -13,12 +14,16 @@ packages/donaco/lib/src/base/common/uri.dart	3
 packages/donaco/lib/src/editor/browser/config/editor_configuration.dart	30
 packages/donaco/lib/src/editor/browser/config/migrate_options.dart	6
 packages/donaco/lib/src/editor/browser/controller/edit_context/clipboard_utils.dart	26
+packages/donaco/lib/src/editor/browser/controller/edit_context/edit_context.dart	44
 packages/donaco/lib/src/editor/browser/controller/mouse_handler.dart	25
 packages/donaco/lib/src/editor/browser/controller/mouse_target.dart	14
 packages/donaco/lib/src/editor/browser/core_commands.dart	21
+packages/donaco/lib/src/editor/browser/key_binding.dart	30
 packages/donaco/lib/src/editor/browser/view/view_controller.dart	7
+packages/donaco/lib/src/editor/browser/view_parts/view_lines/reveal.dart	22
 packages/donaco/lib/src/editor/common/commands/column_selection_paste_command.dart	40
 packages/donaco/lib/src/editor/common/commands/shift_command.dart	7
+packages/donaco/lib/src/editor/common/config/editor_layout_info.dart	8
 packages/donaco/lib/src/editor/common/config/editor_options.dart	4
 packages/donaco/lib/src/editor/common/core/edits/line_edit.dart	5
 packages/donaco/lib/src/editor/common/core/edits/string_edit.dart	6
@@ -74,13 +79,32 @@ packages/donaco/lib/src/editor/common/tokens/line_tokens.dart	4
 packages/donaco/lib/src/editor/common/tokens/sparse_multiline_tokens.dart	6
 packages/donaco/lib/src/editor/common/tokens/sparse_tokens_store.dart	3
 packages/donaco/lib/src/editor/common/view_layout/line_decorations.dart	6
+packages/donaco/lib/src/editor/common/view_layout/line_heights.dart	8
+packages/donaco/lib/src/editor/common/view_layout/lines_layout.dart	7
+packages/donaco/lib/src/editor/common/view_layout/view_layout.dart	16
+packages/donaco/lib/src/editor/common/view_layout/view_line_renderer.dart	10
+packages/donaco/lib/src/editor/common/view_model/inline_decorations.dart	7
+packages/donaco/lib/src/editor/common/view_model/line_projections.dart	9
+packages/donaco/lib/src/editor/common/view_model/model_line_projection.dart	6
+packages/donaco/lib/src/editor/common/view_model/monospace_line_breaks_computer.dart	12
+packages/donaco/lib/src/editor/common/view_model/view_model_decorations.dart	26
+packages/donaco/lib/src/editor/common/view_model/view_model_impl.dart	8
+packages/donaco/lib/src/editor/contrib/word_operations/browser/word_operations.dart	18
+packages/donaco/lib/src/platform/undo_redo/common/undo_redo_service.dart	5
 packages/fonaco/lib/src/editor/browser/controller/edit_context/editor_input.dart	2
+packages/fonaco/lib/src/editor/browser/controller/edit_context/system_text_input.dart	2
+packages/fonaco/lib/src/editor/browser/controller/mouse_listener.dart	1
+packages/fonaco/lib/src/editor/browser/editor_viewport.dart	3
 packages/fonaco/lib/src/editor/browser/view.dart	5
 packages/fonaco/lib/src/editor/browser/view/view_overlay.dart	1
 packages/fonaco/lib/src/editor/browser/view_parts/current_line_highlight/current_line_highlight.dart	1
+packages/fonaco/lib/src/editor/browser/view_parts/decorations/decoration_style.dart	1
 packages/fonaco/lib/src/editor/browser/view_parts/decorations/decorations.dart	2
 packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/editor_scrollbar.dart	4
+packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/wheel_scroller.dart	2
 packages/fonaco/lib/src/editor/browser/view_parts/line_numbers/line_numbers.dart	2
 packages/fonaco/lib/src/editor/browser/view_parts/selections/selections.dart	6
+packages/fonaco/lib/src/editor/browser/view_parts/view_cursors/cursor_blink.dart	1
 packages/fonaco/lib/src/editor/browser/view_parts/view_cursors/view_cursors.dart	1
+packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	1
 packages/fonaco/lib/src/editor/browser/view_parts/view_lines/view_lines.dart	3
