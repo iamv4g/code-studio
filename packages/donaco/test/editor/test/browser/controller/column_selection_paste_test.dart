@@ -672,7 +672,7 @@ void main() {
 
     /// What is pasted after it was in a clipboard with the format of VS Code.
     ClipboardContent copy(TestCodeEditor editor) {
-      final (:text, :metadata) = textToCopy(editor.viewModel)!;
+      final (:text, :metadata, html: _) = textToCopy(editor.viewModel)!;
       return ClipboardContent(text: text, metadata: .parse(metadata.toJson()));
     }
 
@@ -780,7 +780,8 @@ void main() {
         read: () async => system,
         write: (text) async => system = text,
       );
-      late final ({String text, ClipboardMetadata metadata}) copied;
+      late final ({String text, ClipboardMetadata metadata, String? html})
+      copied;
       withTestCodeEditor('<AA>\n<BB>\n<CC>', (editor) {
         selectColumn(editor, const Position(1, 2), const Position(3, 4));
         copied = textToCopy(editor.viewModel)!;

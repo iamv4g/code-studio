@@ -111,7 +111,7 @@ void main() {
     test('a selection is copied, and a line without one', () {
       withTestCodeEditor('one\ntwo', (editor) {
         editor.selection = const Selection(1, 2, 2, 2);
-        final (:text, :metadata) = textToCopy(editor.viewModel)!;
+        final (:text, :metadata, html: _) = textToCopy(editor.viewModel)!;
         expect(text, 'ne\nt');
         expect(metadata.isPlain, isTrue);
         editor.position = const Position(2, 2);
@@ -147,7 +147,7 @@ void main() {
           Selection(1, 1, 1, 1),
           Selection(1, 3, 1, 3),
         ];
-        final (:text, :metadata) = textToCopy(editor.viewModel)!;
+        final (:text, :metadata, html: _) = textToCopy(editor.viewModel)!;
         expect(text, 'one\n');
         expect(metadata.isFromEmptySelection, isFalse);
       });
@@ -201,7 +201,7 @@ void main() {
         (editor) {
           expect(textToCopy(editor.viewModel), isNull);
           editor.selection = const Selection(1, 1, 1, 2);
-          final (:text, :metadata) = textToCopy(editor.viewModel)!;
+          final (:text, :metadata, html: _) = textToCopy(editor.viewModel)!;
           expect(text, 'o');
           expect(metadata.isPlain, isTrue);
         },
@@ -214,6 +214,7 @@ void main() {
         read: () async => system,
         write: (text) async => system = text,
       );
+      expect(clipboard.takesHtml, isFalse);
       await clipboard.write('a\n', const .new(isFromEmptySelection: true));
       expect((await clipboard.read()).metadata!.isFromEmptySelection, isTrue);
       await clipboard.write('a\n', const .new());

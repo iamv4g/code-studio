@@ -2,12 +2,14 @@
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
 import '../../../../../platform/theme/test/common/test_theme_service.dart';
 import '../../../../test/browser/test_clipboard.dart';
+import '../../../../test/browser/test_code_editor.dart';
 import '../../../../test/common/test_font_info.dart';
 
 class _Font() extends FontMeasurements {
@@ -20,6 +22,8 @@ class _Font() extends FontMeasurements {
 void main() {
   ensureNoErrorsAreReportedInTestSuite();
 
+  const language = 'clipboardLanguage';
+
   EditorServices createServices(TestClipboard clipboard) {
     final font = _Font();
     final themes = TestThemeService();
@@ -29,7 +33,11 @@ void main() {
       scheduleAtNextAnimationFrame: (_) => Disposable.none,
       clipboard: clipboard,
     );
+    final registration = services.languages.registerLanguage(
+      const LanguageExtensionPoint(id: language),
+    );
     addTearDown(() {
+      registration.dispose();
       services.dispose();
       themes.dispose();
       font.dispose();
@@ -40,12 +48,14 @@ void main() {
   CodeEditor create(
     EditorServices services,
     String? text, {
+    String languageId = kPlaintextLanguageId,
     bool readOnly = false,
     bool emptySelectionClipboard = true,
+    bool copyWithSyntaxHighlighting = true,
   }) {
     ITextModel? model;
     if (text != null) {
-      model = services.createText(text);
+      model = services.createText(text, language: languageId);
       addTearDown(model.dispose);
     }
     final editor = CodeEditor(
@@ -54,6 +64,7 @@ void main() {
       options: EditorOptions(
         readOnly: readOnly,
         emptySelectionClipboard: emptySelectionClipboard,
+        copyWithSyntaxHighlighting: copyWithSyntaxHighlighting,
       ),
     );
     addTearDown(editor.dispose);
@@ -270,5 +281,153 @@ void main() {
     )!;
     await binding.command.executeJson(editor).completion;
     expect(clipboard.content.text, 'one\n');
+  });
+
+  group('in colors', () {
+    const copyInColors = ClipboardCommands.copyWithSyntaxHighlighting;
+    const text = '<div><span style="">one</span></div>';
+
+    Future<TestClipboard> run(
+      EditorCommand<Object?> command,
+      String text, {
+      String languageId = language,
+      bool takesHtml = true,
+      bool copyWithSyntaxHighlighting = true,
+      Selection selection = const Selection(1, 1, 1, 4),
+    }) async {
+      final clipboard = TestClipboard(takesHtml: takesHtml);
+      final editor = create(
+        createServices(clipboard),
+        text,
+        languageId: languageId,
+        copyWithSyntaxHighlighting: copyWithSyntaxHighlighting,
+      )..selection = selection;
+      await command.executeJson(editor).completion;
+      return clipboard;
+    }
+
+    test('a clipboard gets them if it takes them', () async {
+      // The text is gone from the editor when a cut has been written.
+      for (final command in [
+        ClipboardCommands.copy,
+        ClipboardCommands.cut,
+        copyInColors,
+      ]) {
+        final clipboard = await run(command, 'one two');
+        expect(clipboard.html, contains(text));
+        expect(clipboard.content.text, 'one');
+        expect(clipboard.content.metadata!.mode, language);
+        expect(clipboard.writeCount, 1);
+      }
+    });
+
+    test('a clipboard for text gets the language only', () async {
+      for (final command in [ClipboardCommands.copy, copyInColors]) {
+        final clipboard = await run(command, 'one two', takesHtml: false);
+        expect(clipboard.html, isNull);
+        expect(clipboard.content.text, 'one');
+        expect(clipboard.content.metadata!.mode, language);
+      }
+      // There the command is a copy, and has nothing of its own.
+      final clipboard = await run(
+        copyInColors,
+        'one two',
+        takesHtml: false,
+        copyWithSyntaxHighlighting: false,
+      );
+      expect(clipboard.content.text, 'one');
+      expect(clipboard.content.metadata!.isPlain, isTrue);
+    });
+
+    test('a text without a language has none', () async {
+      final clipboard = await run(
+        copyInColors,
+        'one two',
+        languageId: kPlaintextLanguageId,
+      );
+      expect(clipboard.html, isNull);
+      expect(clipboard.content.text, 'one');
+      expect(clipboard.content.metadata!.isPlain, isTrue);
+    });
+
+    test('without the option only its command makes them', () async {
+      for (final command in [ClipboardCommands.copy, ClipboardCommands.cut]) {
+        final copied = await run(
+          command,
+          'one two',
+          copyWithSyntaxHighlighting: false,
+        );
+        expect(copied.html, isNull);
+        expect(copied.content.metadata!.mode, isNull);
+      }
+      final inColors = await run(
+        copyInColors,
+        'one two',
+        copyWithSyntaxHighlighting: false,
+      );
+      expect(inColors.html, contains(text));
+      expect(inColors.content.metadata!.mode, language);
+    });
+
+    test('a long text has them only by the command', () async {
+      final long = 'a' * 65536;
+      Future<TestClipboard> copy(EditorCommand<Object?> command, int length) =>
+          run(command, long, selection: Selection(1, 1, 1, length + 1));
+      expect((await copy(ClipboardCommands.copy, 65535)).html, isNotNull);
+      final copied = await copy(ClipboardCommands.copy, 65536);
+      expect(copied.html, isNull);
+      expect(copied.content.text, long);
+      expect(copied.content.metadata!.isPlain, isTrue);
+      expect((await copy(copyInColors, 65536)).html, contains(long));
+    });
+
+    test('the command has the name of upstream', () async {
+      final clipboard = TestClipboard(takesHtml: true);
+      final editor = create(
+        createServices(clipboard),
+        'one',
+        languageId: language,
+      );
+      await editor
+          .runCommand('editor.action.clipboardCopyWithSyntaxHighlightingAction')
+          .completion;
+      expect(clipboard.html, contains(text));
+    });
+
+    test('are not asked for by default', () {
+      withTestCodeEditor(
+        'one',
+        languageId: language,
+        options: EditorOptions(copyWithSyntaxHighlighting: false),
+        (editor) => expect(textToCopy(editor.viewModel)!.metadata.mode, isNull),
+      );
+    });
+
+    test('are not made for a clipboard that does not take them', () {
+      withTestCodeEditor('one', languageId: language, (editor) {
+        expect(textToCopy(editor.viewModel)!.metadata.mode, language);
+        textToCopy(editor.viewModel, alwaysInColors: true);
+        expect(editor.viewModel.htmlCount, 0);
+        textToCopy(editor.viewModel, takesHtml: true);
+        expect(editor.viewModel.htmlCount, 1);
+      });
+    });
+
+    test('a pasted text brings its language', () async {
+      final clipboard = TestClipboard();
+      final editor = create(
+        createServices(clipboard),
+        'one',
+        languageId: language,
+      );
+      final pasted = <String?>[];
+      final listener = editor.onDidPaste.listen(
+        (event) => pasted.add(event.languageId),
+      );
+      addTearDown(listener.dispose);
+      await editor.copyToClipboard();
+      await editor.pasteFromClipboard();
+      expect(pasted, [language]);
+    });
   });
 }

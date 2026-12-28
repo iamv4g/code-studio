@@ -136,7 +136,7 @@ class TextToHtmlScenario extends Scenario {
       );
       return [
         copied?.mode,
-        copied?.html.replaceAll(defaultFontFamily, 'D'),
+        copied?.toHtml().replaceAll(defaultFontFamily, 'D'),
         '$html',
         tokenizeWith(registration == null ? null : support, text, codec),
       ];

@@ -2117,10 +2117,13 @@ void main() {
           configuration.fontFamily = fontFamily;
         }
         model.tokenization.forceTokenization(model.lineCount);
-        result = viewModel.getRichTextToCopy(
+        final copied = viewModel.getRichTextToCopy(
           ranges,
           emptySelectionClipboard: emptySelectionClipboard,
         );
+        if (copied case (:final mode, :final toHtml)?) {
+          result = (html: toHtml(), mode: mode);
+        }
       });
       model.dispose();
       return result;

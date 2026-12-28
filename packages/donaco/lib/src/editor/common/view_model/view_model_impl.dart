@@ -1239,11 +1239,12 @@ class ViewModel({
     return result;
   }
 
-  /// The text of [modelRanges] in its colors, as HTML, and its language.
+  /// The language of the text of [modelRanges], and what makes the text in its
+  /// colors as HTML, as long as nobody changes it.
   ///
   /// Null if there is nothing to copy, for several ranges and for a text without
   /// a language.
-  ({String html, String mode})? getRichTextToCopy(
+  ({String mode, String Function() toHtml})? getRichTextToCopy(
     List<Range> modelRanges, {
     required bool emptySelectionClipboard,
   }) {
@@ -1264,7 +1265,10 @@ class ViewModel({
         model.getLineMaxColumn(line),
       );
     }
+    return (mode: languageId, toHtml: () => _toHtml(range));
+  }
 
+  String _toHtml(Range range) {
     final fontInfo = _options.get(.fontInfo);
     final colorMap = [
       '#000000',
@@ -1318,7 +1322,7 @@ class ViewModel({
       }
     }
     html.write('</div>');
-    return (html: html.toString(), mode: languageId);
+    return html.toString();
   }
 
   /// The names of [fontFamily] and then those of the default, for an attribute
