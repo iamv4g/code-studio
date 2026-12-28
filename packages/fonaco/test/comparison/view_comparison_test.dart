@@ -325,6 +325,7 @@ Future<_Json> _answer(
       ],
       'decorations': decoratedNow,
       'whitespace': colorOf.signs,
+      'guides': colorOf.guides,
       ...marginNow,
       'cursors': cursorsNow,
       if (more.isNotEmpty) 'more': more,
@@ -1479,6 +1480,24 @@ Future<_Painted> _paintBackground(
   final canvas = SignCanvas(
     Canvas(recorder),
     getColor(kEditorWhitespaces)!.toUi(),
+    guideColors: {
+      for (final color in const [
+        ...[kEditorIndentGuide1, kEditorActiveIndentGuide1],
+        ...[kEditorIndentGuide2, kEditorActiveIndentGuide2],
+        kEditorBracketPairGuideBackground1,
+        kEditorBracketPairGuideActiveBackground1,
+      ])
+        ?getColor(color)?.toUi(),
+      for (final color in const [
+        kEditorBracketHighlightingForeground1,
+        kEditorBracketHighlightingForeground2,
+        kEditorBracketHighlightingForeground3,
+      ])
+        if (getColor(color) case final color?) ...[
+          color.toUi(),
+          color.fade(0.3).toUi(),
+        ],
+    },
   );
   final EditorEnvironment(:width, :height) = editor.configuration.environment;
   final size = Size(width, height);
@@ -1510,6 +1529,7 @@ Future<_Painted> _paintBackground(
     colorAt: colorAt,
     decorationAt: decorationAt,
     signs: _whitespaceOf(editor, canvas),
+    guides: _guidesOf(editor, canvas),
   );
 }
 
@@ -1533,6 +1553,67 @@ double _middleOfLine(TestEditor editor, double baseline) {
     }
   }
   throw StateError('No line has its letters at $baseline');
+}
+
+/// The guides in view, each with its box and color. See `guidesOf` of
+/// `parity/view/page.ts`.
+List<Object?> _guidesOf(TestEditor editor, SignCanvas canvas) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  final view = Rect.fromLTWH(
+    contentLeft.toDouble(),
+    0,
+    contentWidth.toDouble(),
+    height.toDouble(),
+  );
+  // One box can go through several lines, and VS Code has one for each.
+  final data = editor.layout.getLinesViewportData();
+  final tops = [
+    for (final offset in data.relativeVerticalOffset)
+      offset.toDouble() + data.bigNumbersDelta - editor.layout.currentScrollTop,
+  ];
+  final boxes = [
+    for (final (box, color) in canvas.guides)
+      for (final top in [
+        box.top,
+        for (final top in tops)
+          if (box.top < top && top < box.bottom) top,
+      ])
+        if ([
+              for (final other in tops)
+                if (top < other && other < box.bottom) other,
+              box.bottom,
+            ].first
+            case final bottom)
+          (Rect.fromLTRB(box.left, top, box.right, bottom), color),
+  ];
+  final guides = [
+    for (final (box, color) in boxes)
+      if (box.intersect(view)
+          case Rect(:final left, :final top, :final right, :final bottom)
+          when left < right && top < bottom)
+        (places: [left, top, right, bottom], color: _format(color)),
+  ];
+  int compare(List<double> a, List<double> b) {
+    for (final (i, value) in a.indexed) {
+      if (value != b[i]) {
+        return value.compareTo(b[i]);
+      }
+    }
+    return 0;
+  }
+
+  guides.sort(
+    (a, b) => switch (compare(a.places, b.places)) {
+      0 => a.color.compareTo(b.color),
+      final order => order,
+    },
+  );
+  return [
+    for (final (:places, :color) in guides) [...places, color],
+  ];
 }
 
 /// The signs for spaces and tabs whose middle is in view. `whitespaceOf` of
@@ -1762,6 +1843,7 @@ typedef _Painted = ({
   _ColorAt colorAt,
   String? Function(int x, int y) decorationAt,
   List<Object?> signs,
+  List<Object?> guides,
 });
 
 /// See `backgroundsOf` of `parity/view/page.ts`.

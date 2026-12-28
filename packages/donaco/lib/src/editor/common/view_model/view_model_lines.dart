@@ -586,7 +586,8 @@ class ViewModelLinesFromProjectedModel({
     return IndentGuide(
       visibleColumn: guide.visibleColumn,
       column: column,
-      className: guide.className,
+      level: guide.level,
+      isActive: guide.isActive,
       horizontalLine: IndentGuideHorizontalLine(
         top: horizontalLine.top,
         endColumn: endsHere

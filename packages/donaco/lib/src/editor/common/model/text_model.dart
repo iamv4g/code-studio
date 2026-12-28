@@ -416,6 +416,8 @@ class TextModel({
       // Do not confuse listeners by emitting any event after disposing
       return;
     }
+    // First, as whoever hears of the others can ask for the guides.
+    _guides.handleDidChangeContent(change);
     _tokenization.handleDidChangeContent(change);
     _bracketPairs.handleDidChangeContent(change);
     _fontDecorations.handleDidChangeContent(change);
