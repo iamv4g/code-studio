@@ -60,9 +60,10 @@ void main() {
     String color = _kRed,
     OverviewRulerLane position = .full,
     List<String> instead = const [],
+    int column = 1,
   }) => editor.model.deltaDecorations(instead, [
     ModelDeltaDecoration(
-      range: Range(from, 1, to, 1),
+      range: Range(from, column, to, column),
       options: ModelDecorationOptions(
         description: 'test',
         overviewRuler: ModelDecorationOverviewRulerOptions(
@@ -256,6 +257,32 @@ void main() {
       }
     });
 
+    test('are asked for when a decoration or its line can be another one', () {
+      create(lines: 200, options: EditorOptions(wordWrap: .on));
+      final ruler = editor.view.overviewRuler;
+      mark(41, 60);
+      void insert(int lineNumber, String text) {
+        final at = Range(lineNumber, 1, lineNumber, 1);
+        editor.model.applyEdits([.new(range: at, text: text)]);
+      }
+
+      bool asks(void Function() change) {
+        editor.view.render();
+        final before = ruler.searchCount;
+        change();
+        editor.view.render();
+        return ruler.searchCount != before;
+      }
+
+      expect(asks(() => insert(50, 'a')), isFalse, reason: 'a letter');
+      expect(asks(() => insert(50, '\n')), isTrue, reason: 'a new line');
+      expect(asks(() => mark(1, 1)), isTrue, reason: 'a decoration');
+      // From now on the line is wrapped.
+      expect(asks(() => insert(50, 'word ' * 100)), isTrue);
+      expect(asks(() => insert(50, 'a')), isTrue, reason: 'in a wrapped line');
+      expect(asks(() => insert(49, 'a')), isFalse, reason: 'beside it');
+    });
+
     test('follow the lines', () async {
       create(options: EditorOptions(hideCursorInOverviewRuler: true));
       mark(51, 60);
@@ -300,7 +327,7 @@ void main() {
       ViewZone? zone;
       int line() => 1 + random.nextInt(own.model.lineCount);
       for (var step = 0; step < 15; step++) {
-        switch (random.nextInt(10)) {
+        switch (random.nextInt(11)) {
           case 0 || 1:
             final [from, to] = [line(), line()]..sort();
             ids = mark(
@@ -313,6 +340,7 @@ void main() {
                 .right,
               ][random.nextInt(3)],
               instead: random.nextBool() ? ids : const [],
+              column: 1 + random.nextInt(200),
             );
           case 2:
             final at = own.model.getPositionAt(
@@ -351,6 +379,14 @@ void main() {
             final [from, to] = [line(), line()]..sort();
             own.viewModel.setHiddenAreas([if (from > 1) Range(from, 1, to, 1)]);
           case 8:
+            final at = Position(line(), 1);
+            own.model.pushEditOperations(null, [
+              .new(
+                range: Range.fromPositions(at, at),
+                text: 'word ' * random.nextInt(80),
+              ),
+            ], (_) => null);
+          case 9:
             final at = line();
             heights = own.model.deltaDecorations(heights, [
               ModelDeltaDecoration(

@@ -15,6 +15,12 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
   /// The decorations by their color, in the order in which they are painted. Null when
   /// they have to be asked for: that goes through all of the text.
   List<OverviewRulerDecorationsGroup>? _groups;
+
+  /// Of the decorations when they were asked for.
+  int _version = -1;
+  int get _modelVersion =>
+      context.viewModel.model.overviewRulerDecorationsVersion;
+
   bool _needsMarks = true;
   bool _needsCursors = true;
 
@@ -48,10 +54,11 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
           ViewConfigurationChangedEvent():
         _groups = null;
         _needsMarks = _needsCursors = _hasOtherLook = true;
-      case ViewDecorationsChangedEvent(affectsOverviewRuler: true) ||
-          ViewLineMappingChangedEvent() ||
+      case ViewLineMappingChangedEvent() ||
           ViewLinesInsertedEvent() ||
-          ViewLinesDeletedEvent():
+          ViewLinesDeletedEvent() ||
+          // A decoration in a wrapped line can have come into the next part of it.
+          ViewLinesChangedEvent(count: > 1):
         _groups = null;
         _needsMarks = _needsCursors = true;
       case ViewZonesChangedEvent() ||
@@ -62,11 +69,15 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
       case ViewCursorStateChangedEvent():
         _needsCursors = true;
       case ViewDecorationsChangedEvent():
-        // They can have given other heights to lines, with no more room in all.
-        if (context.viewLayout.lineHeightChangeCount ==
+        // Comes after each letter too.
+        final hasOthers = _modelVersion != _version;
+        if (hasOthers) {
+          _groups = null;
+        } else if (context.viewLayout.lineHeightChangeCount ==
             _lineHeightChangeCount) {
           return false;
         }
+        // They can have given other heights to lines, with no more room in all.
         _needsMarks = _needsCursors = true;
       case _:
         return false;
@@ -86,13 +97,10 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
     _marks = _cursorMarks = const [];
     if (_isOn) {
       final layout = _layout;
-      _lineHeightChangeCount = this.context.viewLayout.lineHeightChangeCount;
       if (_needsMarks) {
-        final groups = _groups ??=
-            this.context.viewModel.getAllOverviewRulerDecorations(
-              this.context.theme.value,
-            )..sort();
-        _marks = layout.findMarks(groups);
+        _version = _modelVersion;
+        _lineHeightChangeCount = this.context.viewLayout.lineHeightChangeCount;
+        _marks = layout.findMarks(_groups ??= _findGroups());
       } else {
         _marks = marks;
       }
@@ -114,6 +122,16 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
         !listEquals(marks, _marks) ||
         !listEquals(cursorMarks, _cursorMarks);
     _needsMarks = _needsCursors = _hasOtherLook = false;
+  }
+
+  /// How often the decorations were asked for.
+  @visibleForTesting
+  int searchCount = 0;
+
+  List<OverviewRulerDecorationsGroup> _findGroups() {
+    searchCount++;
+    return context.viewModel.getAllOverviewRulerDecorations(context.theme.value)
+      ..sort();
   }
 
   /// Whether the ruler is at [place], with a mark there or not.

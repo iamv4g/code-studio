@@ -141,7 +141,7 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 
 - **Where the marks are is found without a screen,** by `OverviewRulerLayout` in `donaco`, in whole pixels of the screen. The scenario `overviewMarks` compares it. `DecorationsOverviewRuler` of `fonaco` paints them, and the comparison in the browser has every box that VS Code paints, with its color.
 - **The ruler is a layer of its own under the scrollbar.** Scrolling, a letter and a cursor that blinks do not paint it. It is painted when a mark changes.
-- **All decorations of the text are asked for only when one of the ruler has changed,** or the lines, the colors or an option. Upstream collects and sorts them with each step of the cursor, and then sees that they are the same.
+- **All decorations of the text are asked for only when one of the ruler comes, goes, changes or gets another line,** which `ITextModel.overviewRulerDecorationsVersion` tells, or with the lines, the colors or an option. Upstream collects and sorts them with each letter and each step of the cursor, and then sees that they are the same. A letter in a wrapped line asks for them here too, as a decoration can come into the next part of the line.
 - **What moves the lines moves the marks.** With as many lines added as removed in one edit the text stays as high as it was, and VS Code leaves the marks where they were until something else changes.
 - **A color that the theme does not have paints nothing.** VS Code paints such marks in the color of those before them.
 - **The marks of the cursors have the colors of a new theme at once.** In VS Code they keep the old ones until the cursor moves.

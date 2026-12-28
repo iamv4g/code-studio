@@ -1189,6 +1189,59 @@ void main() {
     });
   });
 
+  test('decorations of the overview ruler have another version when one comes, goes, '
+      'changes or can stand elsewhere', () {
+    final model = create('a\nb\nc');
+    ModelDecorationOptions options([String? color]) => ModelDecorationOptions(
+      description: 'test',
+      overviewRuler: color == null
+          ? null
+          : ModelDecorationOverviewRulerOptions(
+              color: FixedDecorationColor(.fromHex(color)),
+            ),
+    );
+    ModelDeltaDecoration at(int line, [String? color]) => ModelDeltaDecoration(
+      range: Range(line, 1, line, 1),
+      options: options(color),
+    );
+    bool changes(void Function() change) {
+      final before = model.overviewRulerDecorationsVersion;
+      change();
+      return model.overviewRulerDecorationsVersion != before;
+    }
+
+    bool changesByEdit(Range range, String text) => changes(
+      () => model.applyEdits([SingleEditOperation(range: range, text: text)]),
+    );
+
+    var ids = <String>[];
+    expect(changes(() => model.deltaDecorations([], [at(1)])), isFalse);
+    expect(
+      changes(() => ids = model.deltaDecorations([], [at(2, '#ff0000')])),
+      isTrue,
+      reason: 'it comes',
+    );
+    void change(ModelDecorationOptions options) => model.changeDecorations(
+      (accessor) => accessor.changeDecorationOptions(ids.single, options),
+    );
+    expect(changes(() => change(options('#0000ff'))), isTrue, reason: 'color');
+    expect(
+      changes(
+        () => model.changeDecorations(
+          (accessor) =>
+              accessor.changeDecoration(ids.single, const Range(3, 1, 3, 1)),
+        ),
+      ),
+      isTrue,
+      reason: 'it is moved',
+    );
+    expect(changesByEdit(const Range(1, 1, 1, 1), 'x'), isFalse);
+    expect(changesByEdit(const Range(1, 1, 1, 1), '\n'), isTrue);
+    expect(changesByEdit(const Range(1, 1, 2, 1), ''), isTrue);
+    expect(changes(() => change(options())), isTrue, reason: 'it goes');
+    expect(changes(() => model.setValue('a')), isTrue);
+  });
+
   group('attached editors', () {
     test('are counted, with an event for the first and the last', () {
       final model = create('');
