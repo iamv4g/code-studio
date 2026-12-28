@@ -7,6 +7,7 @@ import 'package:donaco/src/editor/common/services/language_service.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
+import '../comment_tokenizer.dart';
 import '../core/test_language_id_codec.dart';
 import '../core/test_line_token.dart';
 import '../test_tokenization_support.dart';
@@ -263,6 +264,12 @@ void main() {
         TestLanguageIdCodec(),
       );
       expect(states, [same(kNullState), same(end)]);
+    });
+
+    test('every line has an end for the tokenizer, also the last one', () {
+      final tokenizer = CommentTokenizer();
+      tokenizeWith(tokenizer, 'a\nb', TestLanguageIdCodec());
+      expect(tokenizer.lines, ['a', 'b']);
     });
   });
 }
