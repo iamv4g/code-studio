@@ -151,7 +151,7 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 
 ## Rulers, wrapped lines and blocks (`rulers`, `wordWrapIndicator`, `blockDecorations`)
 
-- **A ruler whose color is no color has that of the theme,** as in VS Code, where the browser drops it. The option says so already: it has no color then.
+- **A ruler whose color is no color has that of the theme,** as in VS Code, where the browser drops it. The option says so already: it has no color then. So is a color that only a browser can make out, such as `color-mix()`.
 - **The rulers are painted only when an option, the colors or the place of the text at the side changes.** Upstream finds that they have changed with each change of the options, as it compares their objects and makes new ones each time.
 - **The sign of a wrapped line is looked for when the lines in view change,** and painted only when another line has one. Without the option or without wrapping nothing is done.
 - **Where the blocks are is found without a screen,** by `findBlocks` in `block_decorations.dart` of `donaco`. The scenario `blockDecorations` compares it. `BlockDecorations` of `fonaco` paints them with the `DecorationStyle` that the application gives for the class.
