@@ -1056,11 +1056,11 @@ void main() {
         ),
         (
           'and another character of which a half is the same',
-          'x😀|\ny😀|\ny😃|',
-          'x😁',
-          const ReplacedText(before: 'x😀'),
+          '😀|\ny😀|\ny😃|\ny🨀|',
+          '😁',
+          const ReplacedText(before: '😀'),
           0,
-          'x😁|\ny😁|\ny😃|',
+          '😁|\ny😁|\ny😃|\ny🨀|',
         ),
         (
           'behind a character of two halves',

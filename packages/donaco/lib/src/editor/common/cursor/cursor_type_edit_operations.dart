@@ -1072,11 +1072,9 @@ class const ReplacedText({
     if (!selection.isEmpty) {
       return SkipCommand(selection); // As without it, see typeComposition.
     }
-    // What stays the same can be anything at another cursor.
-    var same = strings.commonPrefixLength(before, text);
-    if (same > 0 && strings.isHighSurrogate(before.codeUnitAt(same - 1))) {
-      same--;
-    }
+    // What stays the same can be anything at another cursor. Half a character is
+    // never found.
+    final same = strings.commonPrefixLength(before, text);
     for (final length in {0, same}) {
       if (_find(model, selection.position, before.substring(length))
           case final range?) {
