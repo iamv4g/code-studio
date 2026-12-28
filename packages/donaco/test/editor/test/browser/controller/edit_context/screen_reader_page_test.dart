@@ -105,6 +105,41 @@ void main() {
     checkIn(const Selection(1, 14, 1, 14), 'klmnop', 3, 3);
   });
 
+  test('what is left out can grow in steps', () {
+    testViewModel(['abcdefghijklmnop'], EditorOptions(), (viewModel, _, _) {
+      ScreenReaderPage of(int from, int to) => .of(
+        viewModel,
+        Selection(1, from + 1, 1, to + 1),
+        linesPerPage: 10,
+        maximumLength: 5,
+        lengthStep: 3,
+      );
+      for (final (cursor, text) in [
+        (0, 'abcd'),
+        (5, 'abcdefghij'),
+        (6, 'defghij'),
+        (7, 'defghij'),
+        (8, 'defghijklm'),
+        (9, 'ghijklm'),
+        (10, 'ghijklm'),
+        (11, 'ghijklmnop'),
+        (16, 'mnop'),
+      ]) {
+        final page = of(cursor, cursor);
+        expect(page.text, text, reason: '$cursor');
+        expect(
+          page.selectionBetween(page.anchorOffset, page.cursorOffset),
+          Selection(1, cursor + 1, 1, cursor + 1),
+        );
+        expect(page.gapOffset, isNull);
+      }
+      // The ends of a selection have no steps.
+      final page = of(2, 14);
+      expect(page.text, 'abcdefg…jklmnop');
+      expect(page.gapOffset, 7);
+    });
+  });
+
   test('a length is the limit for each end over many pages', () {
     check(
       ['abcdefgh', '', '', 'ijklmnop'],
