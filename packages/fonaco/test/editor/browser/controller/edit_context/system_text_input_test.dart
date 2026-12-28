@@ -117,6 +117,23 @@ void main() {
     expect(system.calls, isEmpty);
   });
 
+  testInput('the system gets a change of a program after its key', 'one', (
+    tester,
+    editor,
+    system,
+  ) async {
+    await system.compose('é');
+    // No more of this key may come, which the system does not tell.
+    final commit = system.commit();
+    editor.model.applyEdits([
+      SingleEditOperation.insert(const Position(1, 1), '-'),
+    ]);
+    await commit;
+    await tester.pump();
+    expect(editor.model.getValue(), '-éone');
+    expect(system.value.text, '-éone');
+  });
+
   testInput('typing changes the text', 'one', (tester, editor, system) async {
     system.calls.clear();
     for (final letter in ['t', 'w', 'ô', '😀', ' ']) {

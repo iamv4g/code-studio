@@ -97,6 +97,30 @@ class _System {
     );
   }
 
+  /// Replaces what is between [start] and [end], and selects something else.
+  TextInputChange replace(
+    int start,
+    int end,
+    String text,
+    int selectionStart,
+    int selectionEnd,
+  ) {
+    final oldText = state.text;
+    state = (
+      text: oldText.replaceRange(start, end, text),
+      selectionStart: selectionStart,
+      selectionEnd: selectionEnd,
+    );
+    return .new(
+      oldText: oldText,
+      start: start,
+      end: end,
+      text: text,
+      selectionStart: selectionStart,
+      selectionEnd: selectionEnd,
+    );
+  }
+
   /// How often the input method was stopped.
   int stopCount = 0;
   void stop() => stopCount++;
@@ -4115,6 +4139,69 @@ void main() {
     });
   });
 
+  group('a long line', () {
+    late OperatingSystem previous;
+    setUp(() {
+      previous = operatingSystem;
+      operatingSystem = .macintosh;
+    });
+    tearDown(() => operatingSystem = previous);
+
+    testWith('takes a late accent behind a letter', 'abc ' * 1000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 3001);
+      context
+        ..update()
+        ..apply(system.type('e'));
+      expect(system.state.text.length, lessThan(3000));
+      final end = system.state.selectionEnd;
+      final late = system.type('é', start: end - 1, end: end);
+      editor.position = const Position(1, 3004);
+      context
+        ..update()
+        ..apply(late);
+      expect(editor.value, '${'abc ' * 750}é${'abc ' * 250}');
+      expect(editor.position, const Position(1, 3004));
+    });
+
+    testWith('is replaced by the begin of it', 'x${'abc ' * 1000}y', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 2, 1, 4002);
+      context.update();
+      final TextInputState(:text, :selectionStart, :selectionEnd) =
+          system.state;
+      // The system has as much of the begin as of the end.
+      final gap = (selectionStart + selectionEnd) ~/ 2;
+      expect(selectionEnd, lessThan(4001));
+      // The begin stays, so the system names only the rest.
+      context.apply(system.type('', start: gap, end: selectionEnd));
+      expect(editor.value, 'x${text.substring(selectionStart, gap)}y');
+    });
+
+    testWith('gets nothing behind the cursor of the system', 'abc ' * 1000, (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.selection = const Selection(1, 2, 1, 4000);
+      context.update();
+      final end = system.state.selectionEnd;
+      context
+        ..apply(system.move(end))
+        ..apply(system.type('d', start: end));
+      expect(editor.value, 'abc ' * 1000);
+    });
+  });
+
   group('a page for a screen reader', () {
     late OperatingSystem previous;
     setUp(() {
@@ -4250,7 +4337,13 @@ void main() {
       expect(events.whereType<ViewRevealRangeRequestEvent>(), hasLength(1));
       events.clear();
       select(context, system, 0, 300);
-      expect(events.whereType<ViewRevealRangeRequestEvent>(), hasLength(1));
+      expect(
+        events
+            .whereType<ViewRevealRangeRequestEvent>()
+            .single
+            .revealsHorizontally,
+        isTrue,
+      );
       editor.viewModel.removeViewEventHandler(handler);
     }, isInBrowser: true);
 
@@ -4972,6 +5065,34 @@ void main() {
       options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 20),
     );
 
+    for (final (name, isBefore) in [('at', false), ('before', true)]) {
+      testPage(
+        'has the cursor $name the begin of a page within a line',
+        '${'word ' * 30}cafe\nx',
+        (editor, context, system, _) {
+          editor.position = const Position(1, 155);
+          context.update();
+          final end = system.state.selectionEnd;
+          final late = system.type('é', start: end - 1, end: end);
+          editor.model.applyEdits([
+            SingleEditOperation.insert(const Position(2, 1), '-'),
+          ]);
+          final begin = Position(1, 155 - end);
+          if (isBefore) {
+            context.update();
+            editor.position = begin.delta(0, -1);
+          } else {
+            editor.position = begin;
+            context.update();
+          }
+          context.apply(late);
+          expect(editor.value, '${'word ' * 30}caf${isBefore ? 'e' : 'é'}\n-x');
+        },
+        linesPerPage: 3,
+        options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 20),
+      );
+    }
+
     testPage(
       'loses a move when the text is another one behind a composition',
       'one\ntwo',
@@ -5197,8 +5318,176 @@ void main() {
         context.apply(system.move(selectionStart - 100));
         expect(system.sentCount, count);
         expect(editor.selection, const Selection(1, 59901, 1, 59901));
+        // At the limit, and one behind it
+        for (final (cursor, length) in [(62500, 25000), (62501, 12501)]) {
+          editor.position = Position(1, cursor + 1);
+          context.update();
+          expect(system.state.selectionStart, length);
+        }
       },
     );
+
+    // The next ones come late, as a program has changed another line.
+    void lateTest(
+      String name,
+      String text,
+      TextInputChange Function(_System system) change,
+      String value, {
+      required Position from,
+      Selection? to,
+      Selection? selection,
+      LanguageConfiguration? configuration,
+    }) => testPage(name, text, (editor, context, system, _) {
+      editor.position = from;
+      context.update();
+      final late = change(system);
+      if (to != null) {
+        editor.selection = to;
+        context.update();
+      }
+      editor.model.applyEdits([
+        SingleEditOperation.insert(Position(editor.model.lineCount, 1), '-'),
+      ]);
+      context
+        ..update()
+        ..apply(late);
+      expect(editor.value, value);
+      if (selection != null) {
+        expect(editor.selection, selection);
+      }
+    }, configuration: configuration);
+
+    lateTest(
+      'has the cursor of a late accent in a line that is not the first',
+      'x\nca\ny',
+      (system) => system.type('á', start: 3, end: 4, cursor: 3),
+      'x\ncá\n-y',
+      from: const Position(2, 3),
+      selection: const Selection(2, 2, 2, 2),
+    );
+    lateTest(
+      'leaves the cursor where the user has moved it in the line',
+      'ca fe\nx',
+      (system) => system.type('á', start: 1, end: 2),
+      'cá fe\n-x',
+      from: const Position(1, 3),
+      to: const Selection(1, 6, 1, 6),
+      selection: const Selection(1, 6, 1, 6),
+    );
+    lateTest(
+      'takes a late change of what is selected now as no typing',
+      'a"\nx',
+      (system) => system.type('', start: 0, end: 1),
+      '"\n-x',
+      from: const Position(1, 2),
+      to: const Selection(1, 1, 1, 3),
+      configuration: const LanguageConfiguration(
+        surroundingPairs: [AutoClosingPair(open: '"', close: '"')],
+      ),
+    );
+    lateTest(
+      'does not move late',
+      'one\ntwo',
+      (system) => system.move(2),
+      'one\n-two',
+      from: const Position(1, 1),
+      selection: const Selection(1, 1, 1, 1),
+    );
+    lateTest(
+      'changes nothing late in the line where no cursor was',
+      'one two\nx',
+      (system) => system.type('ONE', start: 0, end: 3),
+      'one two\n-x',
+      from: const Position(1, 8),
+      selection: const Selection(1, 8, 1, 8),
+    );
+
+    testPage('takes a late accent where a reader has moved to', 'one\ntwo\nx', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      context.apply(system.move(7));
+      final late = system.type('ó', start: 6, end: 7);
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(3, 1), '-'),
+      ]);
+      context
+        ..update()
+        ..apply(late);
+      expect(editor.value, 'one\ntwó\n-x');
+    }, isInBrowser: true);
+
+    testPage('takes no late accent when something else is selected', 'ab\nxy', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(1, 3);
+      context.update();
+      final late = system.type('ß', start: 1, end: 2);
+      editor.selection = const Selection(2, 1, 2, 3);
+      context
+        ..update()
+        ..apply(late);
+      expect(editor.value, 'ab\nxy');
+      expect(editor.selection, const Selection(2, 1, 2, 3));
+    });
+
+    for (final (name, change, value, selection) in [
+      (
+        'begins with the change',
+        (_System it) => it.replace(0, 3, 'uno', 0, 5),
+        'uno\nteh\nxy',
+        const Selection(1, 1, 2, 2),
+      ),
+      (
+        'is behind the change',
+        (_System it) => it.replace(4, 7, 'the', 9, 9),
+        'one\nthe\nxy',
+        const Selection(3, 2, 3, 2),
+      ),
+      (
+        'is in front of the new text',
+        (_System it) => it.replace(4, 7, 'the', 4, 4),
+        'one\nthe\nxy',
+        const Selection(2, 4, 2, 4),
+      ),
+    ]) {
+      testPage('has a selection of the system that $name', 'one\nteh\nxy', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        editor.position = const Position(3, 3);
+        context
+          ..update()
+          ..apply(change(system));
+        expect(editor.value, value);
+        expect(editor.selection, selection);
+      });
+    }
+
+    testPage('keeps a change of a program out of its step', 'one\ntwo', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
+      editor.position = const Position(2, 4);
+      context
+        ..update()
+        ..apply(system.type('uno', start: 0, end: 3));
+      editor.model
+        ..pushEditOperations(null, [
+          SingleEditOperation.insert(const Position(2, 1), '-'),
+        ], null)
+        ..undo();
+      expect(editor.value, 'uno\ntwo');
+    });
   });
 
   // What upstream has recorded of input methods in browsers, in

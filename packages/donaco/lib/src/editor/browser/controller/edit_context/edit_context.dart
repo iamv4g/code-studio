@@ -181,17 +181,14 @@ class _FollowedSelection(final ITextModel _model, final Selection _selection) {
   }
 }
 
-/// Replaces [_range] and has [_cursor] afterwards, which follows the text.
-class _ReplaceElsewhereCommand(
-  final Range _range,
-  final String _text,
-  final Selection _cursor,
-) implements ICommand {
+/// Replaces [range] and has [_cursor] afterwards, which follows the text.
+class _ReplaceElsewhereCommand(super.range, super.text, final Selection _cursor)
+    extends ReplaceCommand {
   late final String _id;
 
   @override
   void getEditOperations(ITextModel model, IEditOperationBuilder builder) {
-    builder.addEditOperation(_range, _text);
+    super.getEditOperations(model, builder);
     _id = builder.trackSelection(_cursor);
   }
 
@@ -200,9 +197,6 @@ class _ReplaceElsewhereCommand(
     ITextModel model,
     ICursorStateComputerData helper,
   ) => helper.getTrackedSelection(_id);
-
-  @override
-  bool get insertsAutoWhitespace => false;
 }
 
 /// Tells the system the text around the cursor, and turns what the system does to
@@ -916,9 +910,6 @@ class EditContext(
     _lastLine = start == null
         ? null
         : (versionId: model.versionId, lineNumber: start.lineNumber);
-    if (isInPlace && last.state == state && last.gap == gap) {
-      return;
-    }
     final now = _now();
     last?.replaceTime = now;
     var oldCount = _states.length == _kMostStates ? 1 : 0;
@@ -1055,7 +1046,7 @@ class EditContext(
   /// Whether [change] reaches another line than that of the cursor in [piece].
   static bool _leavesLine(_Piece piece, TextInputChange change) {
     bool hasLineBreak(int from, int to) =>
-        from < to && change.oldText.substring(from, to).contains('\n');
+        change.oldText.substring(from, math.max(from, to)).contains('\n');
     return hasLineBreak(change.start, piece.selectionStart) ||
         hasLineBreak(piece.selectionEnd, change.end);
   }
@@ -1116,7 +1107,6 @@ class EditContext(
     final selection = _viewModel.selection;
     if (start == end ||
         selection.startLineNumber != selection.endLineNumber ||
-        oldText.substring(start, end).contains('\n') ||
         !_statesOf(oldText).any((state) => state.selectionEnd == end)) {
       return null;
     }
@@ -1128,9 +1118,7 @@ class EditContext(
     final text = oldText.substring(from, to);
     // The page can begin within a line that is wrapped or long.
     final hiddenLength = switch (page.pageStart) {
-      Position(:final lineNumber, :final column)
-          when from == 0 && lineNumber == selection.startLineNumber =>
-        column - 1,
+      Position(:final column) when from == 0 => column - 1,
       _ => 0,
     };
     final line = _viewModel.model.getLineContent(selection.startLineNumber);
