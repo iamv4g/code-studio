@@ -1241,13 +1241,32 @@ void main() {
       expect(editor.layout.scrollWidth, other);
     });
 
+    test('is the nearest whole number of pixels', () {
+      // A character is 8.4 pixels wide.
+      for (final (count, width) in const [(101, 848), (102, 857)]) {
+        final own = TestEditor(
+          'x' * count,
+          hasOnlyLines: true,
+          options: EditorOptions(fontSize: 14, scrollBeyondLastColumn: 0),
+        );
+        addTearDown(own.dispose);
+        own.prepare();
+        final EditorLayoutInfo(:verticalScrollbarWidth) = own
+            .configuration
+            .options
+            .get(.layoutInfo);
+        expect(own.layout.scrollWidth, width + verticalScrollbarWidth);
+      }
+    });
+
     // A character is a little wider or less wide than in the font.
     for (final (:size, :width) in kInexactSizes) {
       // The places of the second cannot be computed, so that it is measured.
       for (final character in ['x', '\u1EC7']) {
         test('is a whole number of $character with a font of $size', () {
           editor = TestEditor(
-            character * 100,
+            // At 100 of them the error is not yet to be seen.
+            character * 2000,
             hasOnlyLines: true,
             options: EditorOptions(fontSize: size, scrollBeyondLastColumn: 0),
           );
@@ -1258,7 +1277,7 @@ void main() {
               .get(.layoutInfo);
           expect(
             editor.layout.scrollWidth,
-            100 * width + verticalScrollbarWidth,
+            2000 * width + verticalScrollbarWidth,
           );
         });
       }
