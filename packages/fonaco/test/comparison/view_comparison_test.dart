@@ -1316,8 +1316,10 @@ _Json _lineOf(
   final expectedLeft = contentLeft - editor.layout.currentScrollLeft;
   var place = (left: expectedLeft.toDouble(), top: top.toDouble());
   // Lanes and wide numbers can leave no room for the text, of which nothing is
-  // painted then.
-  final isCovered = contentWidth <= 0;
+  // painted then. In VS Code the ruler covers what is left of it beside the minimap.
+  final isCovered =
+      contentLeft >= editor.configuration.environment.width ||
+      contentWidth <= 0 && options.get(.overviewRulerLanes) > 0;
   if (text != '' && !(isCovered && rows.isEmpty)) {
     if (rows.isEmpty) {
       return {'top': null, 'height': height, 'text': text};
