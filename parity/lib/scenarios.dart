@@ -84,6 +84,7 @@ import 'scenarios/text_model_brackets.dart';
 import 'scenarios/text_model_events.dart';
 import 'scenarios/text_model_search.dart';
 import 'scenarios/text_model_tokens.dart';
+import 'scenarios/text_to_copy.dart';
 import 'scenarios/text_to_html.dart';
 import 'scenarios/theme_colors.dart';
 import 'scenarios/uint.dart';
@@ -163,6 +164,7 @@ const scenarios = <Scenario>[
   LineRangeScenario(),
   LineTokensScenario(),
   TextToHtmlScenario(),
+  TextToCopyScenario(),
   LinkedListScenario(),
   LiveMapScenario(),
   ModelOptionsScenario(),

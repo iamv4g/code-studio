@@ -23,12 +23,22 @@ abstract final class ClipboardCommands {
     'editor.action.clipboardCopyAction',
     .copy,
   );
+
+  /// Copies in colors, however long the text is, and whatever the option
+  /// `copyWithSyntaxHighlighting` says.
+  ///
+  /// With a clipboard that takes only text, as the one of the system does, it is
+  /// the same as [copy], and a menu can leave it out.
+  static const copyWithSyntaxHighlighting = ClipboardCommand._(
+    'editor.action.clipboardCopyWithSyntaxHighlightingAction',
+    .copyWithSyntaxHighlighting,
+  );
   static const paste = ClipboardCommand._(
     'editor.action.clipboardPasteAction',
     .paste,
   );
 
-  static const all = [cut, copy, paste];
+  static const all = [cut, copy, copyWithSyntaxHighlighting, paste];
 
   /// Upstream has the second key of [cut] and [copy] on Windows only. On Linux a
   /// browser does it without a command.

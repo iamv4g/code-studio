@@ -18,14 +18,16 @@ void withTestCodeEditor(
   String text,
   void Function(TestCodeEditor editor) callback, {
   EditorOptions? options,
+  String languageId = kPlaintextLanguageId,
   LanguageConfiguration? configuration,
 }) {
   final configurations = TestLanguageConfigurationService();
   final registration = configuration == null
       ? null
-      : configurations.register(kPlaintextLanguageId, configuration);
+      : configurations.register(languageId, configuration);
   final model = createTextModel(
     text,
+    languageId: languageId,
     languageConfigurationService: configurations,
   );
   final editor = TestCodeEditor(model, configurations, options: options);
@@ -120,6 +122,27 @@ class TestViewModel({
   required super.languageConfigurationService,
   required super.themeService,
 }) extends ViewModel {
+  /// How often a text was made in its colors.
+  int htmlCount = 0;
+
+  @override
+  ({String mode, String Function() toHtml})? getRichTextToCopy(
+    List<Range> modelRanges, {
+    required bool emptySelectionClipboard,
+  }) => switch (super.getRichTextToCopy(
+    modelRanges,
+    emptySelectionClipboard: emptySelectionClipboard,
+  )) {
+    (:final mode, :final toHtml) => (
+      mode: mode,
+      toHtml: () {
+        htmlCount++;
+        return toHtml();
+      },
+    ),
+    null => null,
+  };
+
   this
     : super(
         editorId: 1,

@@ -67,7 +67,11 @@ class _Clipboard extends TestClipboard {
   );
 
   @override
-  Future<void> write(String text, ClipboardMetadata metadata) async {
+  Future<void> write(
+    String text,
+    ClipboardMetadata metadata, {
+    String? html,
+  }) async {
     await _plain.write(text, metadata);
     await super.write(text, metadata);
   }

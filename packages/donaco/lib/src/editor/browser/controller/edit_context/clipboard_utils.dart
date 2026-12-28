@@ -85,7 +85,13 @@ class const ClipboardContent({
 /// [ClipboardMetadata.toJson] as [ClipboardMetadata.mimeType], and other
 /// applications then get what belongs to the text.
 abstract interface class IEditorClipboard {
-  Future<void> write(String text, ClipboardMetadata metadata);
+  /// Whether [write] takes a text in its colors too. If not, none is made, which
+  /// would cost time for each copy.
+  bool get takesHtml;
+
+  /// Writes [text], and beside it [html], which is the same in its colors for
+  /// other programs. It is null for a text without colors.
+  Future<void> write(String text, ClipboardMetadata metadata, {String? html});
   Future<ClipboardContent> read();
 }
 
@@ -98,8 +104,11 @@ class PlainTextClipboard({
   ({String text, ClipboardMetadata metadata})? _last;
 
   @override
-  Future<void> write(String text, ClipboardMetadata metadata) {
-    // Most texts have none, and then nothing holds a long one.
+  bool get takesHtml => false;
+
+  @override
+  Future<void> write(String text, ClipboardMetadata metadata, {String? html}) {
+    // Most long texts have none, and then nothing holds them.
     _last = metadata.isPlain ? null : (text: text, metadata: metadata);
     return _write(text);
   }
@@ -123,7 +132,15 @@ class PlainTextClipboard({
 }
 
 /// What a command does with the clipboard.
-enum ClipboardAction { copy, cut, paste }
+enum ClipboardAction {
+  copy,
+
+  /// As [copy], and in its colors also if the text is long or the option
+  /// `copyWithSyntaxHighlighting` is off.
+  copyWithSyntaxHighlighting,
+  cut,
+  paste,
+}
 
 /// Does [action] for the text of [viewModel], which [delegate] changes. Ends when
 /// the [clipboard] has answered, and has its error.
@@ -140,12 +157,16 @@ Future<void> useClipboard(
     return;
   }
   switch (action) {
-    case .copy || .cut:
-      final copied = textToCopy(viewModel);
+    case .copy || .copyWithSyntaxHighlighting || .cut:
+      final copied = textToCopy(
+        viewModel,
+        takesHtml: clipboard.takesHtml,
+        alwaysInColors: action == .copyWithSyntaxHighlighting,
+      );
       // Nothing to copy leaves what is in the clipboard.
       final written = copied == null
           ? null
-          : clipboard.write(copied.text, copied.metadata);
+          : clipboard.write(copied.text, copied.metadata, html: copied.html);
       // Not after the clipboard has it, so that the next key finds it done.
       // Without a text it still ends the step for undo.
       if (action == .cut) {
@@ -160,8 +181,19 @@ Future<void> useClipboard(
   }
 }
 
+/// From this length on a text is copied without its colors, unless they are asked
+/// for.
+const _kMaxLengthInColors = 65536;
+
 /// The text that [viewModel] copies, or null if there is nothing to copy.
-({String text, ClipboardMetadata metadata})? textToCopy(ViewModel viewModel) {
+///
+/// With [takesHtml] it is there in its colors too, if it has some and is short
+/// enough, or with [alwaysInColors] at any length.
+({String text, ClipboardMetadata metadata, String? html})? textToCopy(
+  ViewModel viewModel, {
+  bool takesHtml = false,
+  bool alwaysInColors = false,
+}) {
   final selections = viewModel.selections;
   final texts = [
     for (final (range: _, :text) in viewModel.getPlainTextToCopy(
@@ -176,12 +208,28 @@ Future<void> useClipboard(
   if (texts.isEmpty) {
     return null;
   }
+  final text = texts.length == 1
+      ? texts.single
+      : texts.join(viewModel.model.eol);
+  final richText =
+      alwaysInColors ||
+          viewModel.getEditorOption(.copyWithSyntaxHighlighting) &&
+              text.length < _kMaxLengthInColors
+      ? viewModel.getRichTextToCopy(
+          selections,
+          emptySelectionClipboard: viewModel.getEditorOption(
+            .emptySelectionClipboard,
+          ),
+        )
+      : null;
   return (
-    text: texts.length == 1 ? texts.single : texts.join(viewModel.model.eol),
+    text: text,
+    html: takesHtml ? richText?.toHtml() : null,
     metadata: ClipboardMetadata(
       isFromEmptySelection: selections.length == 1 && selections.single.isEmpty,
       isBlock: viewModel.cursorColumnSelectData.isReal,
       multicursorText: texts.length == 1 ? null : texts,
+      mode: richText?.mode,
     ),
   );
 }
