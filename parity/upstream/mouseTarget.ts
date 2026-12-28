@@ -31,7 +31,7 @@ interface Input {
 	/** Line, column, width and height of each. */
 	cursors: [number, number, number, number][];
 	/** Where the mouse is, and whether something lies there above the text. */
-	places: { x: number; y: number; part: 'none' | 'scrollbar' | 'lineDecoration' }[];
+	places: { x: number; y: number; part: 'none' | 'scrollbar' | 'lineDecoration' | 'contentWidget' | 'overlayWidget' }[];
 }
 
 const size = 100;
@@ -48,7 +48,8 @@ class PagePart {
 	readonly ownerDocument = page;
 	constructor(readonly parentElement: PagePart | null, private readonly fingerprint: PartFingerprint | null, readonly className = '') { }
 	get parentNode(): unknown { return this.parentElement ?? page.body; }
-	getAttribute(): string | null { return this.fingerprint === null ? null : String(this.fingerprint); }
+	getAttribute(name: string): string | null { return name === 'widgetId' ? 'widget' : this.fingerprint === null ? null : String(this.fingerprint); }
+	hasAttribute(name: string): boolean { return name === 'widgetId' && this.className === name; }
 	get classList(): unknown { return { contains: (name: string) => this.className === name }; }
 	getBoundingClientRect(): unknown { return { left: -Infinity, right: Infinity }; }
 }
@@ -59,9 +60,13 @@ const margin = new PagePart(guard, PartFingerprint.Margin);
 const lineDecoration = new PagePart(margin, null, 'cldr');
 const scrollable = new PagePart(guard, PartFingerprint.ScrollableElement);
 const slider = new PagePart(scrollable, null, 'slider');
-const viewLines = new PagePart(new PagePart(scrollable, null), PartFingerprint.ViewLines);
+const linesContent = new PagePart(scrollable, null);
+const viewLines = new PagePart(linesContent, PartFingerprint.ViewLines);
 const viewLine = new PagePart(viewLines, null, 'view-line');
 const token = new PagePart(new PagePart(viewLine, null), null);
+// The mouse is on something in the widget.
+const contentWidget = new PagePart(new PagePart(new PagePart(linesContent, PartFingerprint.ContentWidgets), null, 'widgetId'), null);
+const overlayWidget = new PagePart(new PagePart(new PagePart(guard, PartFingerprint.OverlayWidgets), null, 'widgetId'), null);
 
 /** Where the cursor can stand in a line: from the left, one for each column. `parity/lib/scenarios/mouse_target.dart` has the same. */
 function placesIn(text: string, cellWidth: number): number[] {
@@ -78,6 +83,7 @@ const names = new Map([
 	[MouseTargetType.UNKNOWN, 'unknown'], [MouseTargetType.GUTTER_GLYPH_MARGIN, 'glyphMargin'], [MouseTargetType.GUTTER_LINE_NUMBERS, 'lineNumbers'],
 	[MouseTargetType.GUTTER_LINE_DECORATIONS, 'lineDecorations'], [MouseTargetType.GUTTER_VIEW_ZONE, 'zoneInMargin'], [MouseTargetType.CONTENT_TEXT, 'text'],
 	[MouseTargetType.CONTENT_EMPTY, 'empty'], [MouseTargetType.CONTENT_VIEW_ZONE, 'zone'], [MouseTargetType.SCROLLBAR, 'scrollbar'],
+	[MouseTargetType.CONTENT_WIDGET, 'contentWidget'], [MouseTargetType.OVERLAY_WIDGET, 'overlayWidget'],
 ]);
 
 export function mouseTarget(input: Input): unknown {
@@ -143,11 +149,11 @@ export function mouseTarget(input: Input): unknown {
 			// Only in the text and in the one row of pixels below a zone behind the last line.
 			// The letter above the zone is there or the end of the text, as the browser says.
 			// In the port it is below the lines, as it is upstream a pixel further down.
-			const isBelowLastZone = x >= contentLeft && part !== 'scrollbar' && !isAfterLines(top) && isAfterLines(top + 1)
+			const isBelowLastZone = x >= contentLeft && (part === 'none' || part === 'lineDecoration') && !isAfterLines(top) && isAfterLines(top + 1)
 				&& top > viewLayout.getVerticalOffsetAfterLineNumber(viewModel.getLineCount()) && viewLayout.getWhitespaceAtVerticalOffset(top) === null;
 			viewLayout.isAfterLines = offset => isBelowLastZone || isAfterLines(offset);
 			const isBesideLines = viewLayout.isAfterLines(top) || viewLayout.isInTopPadding(top) || viewLayout.isInBottomPadding(top) || viewLayout.getWhitespaceAtVerticalOffset(top) !== null;
-			const element = part === 'scrollbar' ? slider : x < contentLeft ? part === 'lineDecoration' ? lineDecoration : margin : isBesideLines ? viewLines : viewLine;
+			const element = part === 'contentWidget' ? contentWidget : part === 'overlayWidget' ? overlayWidget : part === 'scrollbar' ? slider : x < contentLeft ? part === 'lineDecoration' ? lineDecoration : margin : isBesideLines ? viewLines : viewLine;
 			const place = new CoordinatesRelativeToEditor(x, y);
 			const target = factory.createMouseTarget(data, new EditorPagePosition(0, 0, size, size), new PageCoordinates(x, y), place, element as unknown as HTMLElement);
 			const describe = (target: IMouseTarget) => {

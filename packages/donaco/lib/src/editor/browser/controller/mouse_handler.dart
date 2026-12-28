@@ -112,7 +112,10 @@ class MouseHandler(
   bool onMouseDown(MouseInput input) {
     onMouseEnter();
     final target = _getTargetAt(input.x, input.y);
-    final isForText = !_opensMenu(input) && _startAt(input, target);
+    final isForText = switch (target) {
+      ContentWidgetTarget(:final widget) => widget.focusesText,
+      _ => !_opensMenu(input) && _startAt(input, target),
+    };
     events.tellDown(input, () => _toModel(target));
     if (!_opensMenuOnRelease && _opensMenu(input)) {
       events.tellContextMenu(input, () => _toModel(target));
