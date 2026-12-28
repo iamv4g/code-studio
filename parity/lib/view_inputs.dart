@@ -586,6 +586,110 @@ final List<Map<String, Object?>> knownViewInputs = [
   for (final lineCount in const [1, 3, 30])
     for (final hasPadding in const [true, false])
       _createZoneEdgeInput(lineCount, hasPadding: hasPadding),
+  // A text is composed at several cursors, first with the cursor in front of it.
+  // Another cursor has a selection, which it has to replace too.
+  {
+    'text': 'ViệtTiếng =>  fi │ value  ',
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [1, 9, 1, 9],
+          [1, 12, 1, 21],
+          [1, 10, 1, 25],
+        ],
+      },
+      {
+        'keys': [
+          {
+            'compose': 'd',
+            'selected': [0, 0],
+          },
+          {
+            'compose': 'd',
+            'selected': [0, 1],
+          },
+          {
+            'compose': 'đ',
+            'selected': [0, 1],
+          },
+          {
+            'compose': 'đ',
+            'selected': [0, 1],
+          },
+          {
+            'compose': 'đo',
+            'selected': [2, 2],
+          },
+          {
+            'compose': 'đơ',
+            'selected': [0, 0],
+          },
+          {
+            'compose': 'đời',
+            'selected': [1, 1],
+          },
+        ],
+      },
+      {
+        'keys': [
+          {'commit': 'đời'},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // The same with the selection in another line, and the cursor in front until the end.
+  {
+    'text': 'one\ntwo',
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [2, 1, 2, 1],
+          [1, 2, 1, 4],
+        ],
+      },
+      {
+        'keys': [
+          {
+            'compose': '´',
+            'selected': [0, 0],
+          },
+          {
+            'compose': 'é',
+            'selected': [0, 0],
+          },
+        ],
+      },
+      {
+        'keys': [
+          {'commit': 'é'},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each

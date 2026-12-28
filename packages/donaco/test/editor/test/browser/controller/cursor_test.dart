@@ -5895,6 +5895,41 @@ void main() {
       });
     });
 
+    // Only a text that replaces no character beside the cursors takes the place of a
+    // selection. Otherwise the selection is newer than what is composed.
+    for (final (before, after) in [(1, 0), (0, 1)]) {
+      test('a composed text that replaces $before characters before the cursor '
+          'and $after behind it leaves a selection', () {
+        usingCursor(['hello'], (editor, model) {
+          editor
+            ..viewModel.startComposition()
+            ..selection = const Selection(1, 2, 1, 4)
+            ..compositionType('é', before, after, 0);
+          expect(model.getValue(), 'hello');
+          editor.expectSelection(1, 2, 1, 4);
+        });
+      });
+    }
+
+    // The input method moves its cursor in what it shows, or says nothing new.
+    for (final delta in [0, -1]) {
+      test(
+        'an empty composed text that moves by $delta deletes no selection',
+        () {
+          usingCursor(['hello'], (editor, model) {
+            editor
+              ..selections = const [
+                Selection(1, 2, 1, 2),
+                Selection(1, 3, 1, 5),
+              ]
+              ..viewModel.startComposition()
+              ..compositionType('', 0, 0, delta);
+            expect(model.getValue(), 'hello');
+          });
+        },
+      );
+    }
+
     test('issue #26820: auto close quotes when not used as accents', () {
       usingCursor([''], languageId: _kAutoClosing, (editor, model) {
         editor.expectPosition(1, 1);

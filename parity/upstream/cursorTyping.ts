@@ -14,6 +14,7 @@ import { LanguageConfiguration } from '../../upstream/src/vs/editor/common/langu
 import { ILanguageConfigurationService } from '../../upstream/src/vs/editor/common/languages/languageConfigurationRegistry.js';
 import { TrackedRangeStickiness } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import './composition.js';
 import { describeSelection } from './cursors.js';
 import { computeOptions, createModel } from './cursorSetup.js';
 import { createTwoLanguages, indentationLanguages, twoLanguageNames, twoLanguagesTokenizer } from './indentation.js';

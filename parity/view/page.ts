@@ -25,6 +25,7 @@ import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewC
 import { ViewLineRenderingData } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
+import '../upstream/composition.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 // The pointers of the option mouseStyle

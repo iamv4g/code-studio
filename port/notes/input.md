@@ -97,6 +97,16 @@ To try it: write `one two`, click at the end of the line, add a cursor at its be
 
 With the cursors added the other way round, the first one at the begin, both have the right column. The left one is what the editor of VS Code did in Chrome, with the texts sent over its interface for tools. It was not tried in VS Code itself, nor with a real input method.
 
+### A cursor in front of the first letter, and a selection at another one
+
+An input method can begin with its cursor in front of what it shows. Upstream then types the letter and moves the cursors in one step (`compositionType`), and that step leaves out each cursor that has a selection. So the text of the first cursor is missing there. What comes next can replace the selection by a part of the text, and the characters beside it get lost. Here a text that replaces no character beside the cursors, as at the begin, takes the place of what is selected. It stays one step.
+
+A text that replaces such characters still leaves out a cursor with a selection, as upstream does for its issue 2773. So one case stays wrong on both sides: write `cafe abcdef`, a cursor behind the `e` and `cde` selected at a second one. If the input method composes `é` over the `e`, the second cursor does not get it.
+
+With `ViệtTiếng =>  fi │ value`, a cursor in front of the `g`, all behind the `g` selected at a second one, and `đời` composed over `d`, `đ`, `đo` and `đơ`, upstream ends with `ViệtTiếnđờioe`. The `g` is gone, and the second cursor has not got the word. Here it is `ViệtTiếnđờigđời`. The first is what the editor of VS Code did in Chrome, with the texts sent over its interface for tools. It was not tried with a real input method.
+
+All comparisons take this rule (`parity/upstream/composition.ts`). The comparison found the difference in 2 of about 8000 inputs with keys: a text has to be composed right after a selection was made at a cursor that is not the first, and begin with its cursor in front. CI has 150 such inputs in a round. The scenarios without a browser had the case, but both sides left the cursor out, so nothing differed: what turns the changes of the browser into typing needs a page. A test in `donaco` composes at random at several cursors, and each has to get the same; it finds this at once.
+
 ## Copy, cut and paste (`clipboard_utils.dart`, `system_clipboard.dart`)
 
 Ctrl or Cmd with C, X and V, and Ctrl+Insert, Shift+Delete and Shift+Insert but on macOS. In a page the browser does it and tells the editor; here the editor hears of the key itself. A command that has one of these keys comes first.

@@ -1042,7 +1042,8 @@ EditOperationResult typeText(
 }
 
 /// Replaces the text around each cursor with what an input method shows at this
-/// moment.
+/// moment. If that replaces no character beside the cursors, as at the begin, it
+/// takes the place of what is selected.
 EditOperationResult typeComposition(
   EditOperationType prevEditOperationType,
   ITextModel model,
@@ -1051,37 +1052,47 @@ EditOperationResult typeComposition(
   required int replacePrevCharCount,
   required int replaceNextCharCount,
   required int positionDelta,
-}) => EditOperationResult(
-  .typingOther,
-  [
-    for (final Selection(:isEmpty, position: Position(:lineNumber, :column))
-        in selections)
-      isEmpty
-          ? ReplaceCommandWithOffsetCursorState(
-              Range(
-                lineNumber,
-                math.max(1, column - replacePrevCharCount),
-                lineNumber,
-                math.min(
-                  model.getLineMaxColumn(lineNumber),
-                  column + replaceNextCharCount,
-                ),
+}) {
+  ICommand replace(Range range) => ReplaceCommandWithOffsetCursorState(
+    range,
+    text,
+    lineNumberDeltaOffset: 0,
+    columnDeltaOffset: positionDelta,
+  );
+  return EditOperationResult(
+    .typingOther,
+    [
+      for (final selection in selections)
+        if (replacePrevCharCount == 0 && replaceNextCharCount == 0)
+          replace(selection)
+        else if (selection case Selection(
+          isEmpty: true,
+          position: Position(:final lineNumber, :final column),
+        ))
+          replace(
+            Range(
+              lineNumber,
+              math.max(1, column - replacePrevCharCount),
+              lineNumber,
+              math.min(
+                model.getLineMaxColumn(lineNumber),
+                column + replaceNextCharCount,
               ),
-              text,
-              lineNumberDeltaOffset: 0,
-              columnDeltaOffset: positionDelta,
-            )
+            ),
+          )
+        else
           // looks like https://github.com/microsoft/vscode/issues/2773
           // where a cursor operation occurred before a canceled composition
           // => ignore composition
-          : null,
-  ],
-  shouldPushStackElementBefore: _startsNewStep(
-    prevEditOperationType,
-    .typingOther,
-  ),
-  shouldPushStackElementAfter: false,
-);
+          null,
+    ],
+    shouldPushStackElementBefore: _startsNewStep(
+      prevEditOperationType,
+      .typingOther,
+    ),
+    shouldPushStackElementAfter: false,
+  );
+}
 
 /// The command that indents the lines of [selection] by a step, or takes one
 /// away.
