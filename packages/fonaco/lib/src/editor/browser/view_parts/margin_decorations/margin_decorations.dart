@@ -45,6 +45,15 @@ abstract class _MarginDecorations(
   }
 
   @override
+  void paint(Canvas canvas, Size size) {
+    if (_styles.isEmpty) {
+      forgetIcons();
+    } else {
+      super.paint(canvas, size);
+    }
+  }
+
+  @override
   void paintLine(Canvas canvas, int lineNumber, Rect box) {
     final styles = _styles[lineNumber];
     if (styles == null) {

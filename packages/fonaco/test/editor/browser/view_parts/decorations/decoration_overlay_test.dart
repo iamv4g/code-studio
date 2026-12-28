@@ -218,7 +218,7 @@ void main() {
       addTearDown(
         () => FlutterMemoryAllocations.instance.removeListener(onEvent),
       );
-      final ids = decorate('icon');
+      var ids = decorate('icon');
       await draw();
       expect((made, painters.length), (1, 1));
       editor.layout.setScrollPosition(.immediate, scrollTop: 10);
@@ -231,10 +231,16 @@ void main() {
       editor.layout.setScrollPosition(.immediate, scrollTop: 0);
       await draw();
       expect((made, painters.length), (2, 1));
-      decorate('none', instead: ids);
+      ids = decorate('none', instead: ids);
       await draw();
       expect(painters, isEmpty);
-      decorate('icon', instead: ids);
+      ids = decorate('icon', instead: ids);
+      await draw();
+      expect(painters, hasLength(1));
+      editor.model.deltaDecorations(ids, []);
+      await draw();
+      expect(painters, isEmpty);
+      decorate('icon');
       await draw();
       expect(painters, hasLength(1));
       editor.dispose();
