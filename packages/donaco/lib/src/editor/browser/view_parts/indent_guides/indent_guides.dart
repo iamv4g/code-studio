@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../common/config/editor_options.dart';
 import '../../../common/core/position.dart';
 import '../../../common/text_model_guides.dart';
@@ -13,7 +15,13 @@ extension GuidesInView on ViewModel {
     required EditorGuidesOptions options,
   }) => !options.indentation || options.highlightActiveIndentation == .off
       ? null
-      : getActiveIndentGuide(cursor.lineNumber, startLineNumber, endLineNumber);
+      : getActiveIndentGuide(
+          cursor.lineNumber,
+          startLineNumber,
+          // With the next line it goes on through injected text at the end of a line,
+          // which can be wrapped into a line of its own.
+          math.min(endLineNumber + 1, lineCount),
+        );
 
   /// The guides of each line from [startLineNumber] to [endLineNumber], from the
   /// left to the right. [cursor] is where the first cursor is.

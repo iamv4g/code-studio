@@ -207,6 +207,35 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
+  // The last line in view is injected text, which is wrapped behind the end of the
+  // line, and has the active guide too.
+  {
+    'text': '    a\n    b\n    c',
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 10,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [2, 6],
+            'text': ' word word word word',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A line is wrapped between a letter and its accent.
   {
     'text': ' =>(); Tiếnge\u0301 │ ',

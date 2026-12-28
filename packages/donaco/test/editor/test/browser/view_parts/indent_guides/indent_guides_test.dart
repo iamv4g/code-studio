@@ -97,6 +97,41 @@ void main() {
       );
     });
 
+    test('go through injected text that is wrapped behind the last line', () {
+      final options = EditorOptions(
+        wordWrap: .wordWrapColumn,
+        wordWrapColumn: 10,
+      );
+      testViewModel(['    a', '    b', '    c'], options, (
+        viewModel,
+        model,
+        _,
+      ) {
+        model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(2, 6, 2, 6),
+            options: ModelDecorationOptions(
+              description: 'test',
+              after: const InjectedTextOptions(content: ' word word'),
+              showIfCollapsed: true,
+            ),
+          ),
+        ]);
+        expect(viewModel.lineCount, greaterThan(4));
+        final to = viewModel.lineCount - 1;
+        final guides = viewModel.getGuides(
+          1,
+          to,
+          cursor: const Position(1, 1),
+          options: const EditorGuidesOptions(),
+        );
+        expect(
+          [for (final it in guides) it.single.isActive],
+          [for (var line = 1; line <= to; line++) true],
+        );
+      });
+    });
+
     test('know their level', () {
       testViewModel(['            a'], EditorOptions(), (viewModel, _, _) {
         final guides = viewModel.getGuides(
