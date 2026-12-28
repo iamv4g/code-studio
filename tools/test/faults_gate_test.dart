@@ -1,3 +1,7 @@
+// The gates are shell scripts, which CI runs on Linux.
+@TestOn('posix')
+library;
+
 import 'dart:io';
 
 import 'package:test/test.dart';
