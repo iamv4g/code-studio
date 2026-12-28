@@ -578,10 +578,13 @@ void main() {
                 return result;
               }
 
-              /// All but the scrollbars, which come and go with time.
+              /// All but the scrollbars, which come and go with time, and the blocks, of
+              /// which there are none.
               List<EditorLayer> layersOf(TestEditor editor) => [
                 for (final layer in editor.view.layers)
-                  if (layer != editor.view.scrollLayer) layer,
+                  if (layer != editor.view.scrollLayer &&
+                      layer != editor.view.blockLayer)
+                    layer,
               ];
               List<Color> colorsOf(TestPicture picture) => [
                 for (var y = 0; y < picture.height; y++)
@@ -699,9 +702,9 @@ void main() {
       const lineCount = 10;
 
       /// Of what is behind the text, of the margin, the text, the cursors, the
-      /// ruler and the scrollbars.
+      /// ruler, the scrollbars and the blocks.
       late List<int> paints;
-      setUp(() => paints = [0, 0, 0, 0, 0, 0]);
+      setUp(() => paints = [0, 0, 0, 0, 0, 0, 0]);
 
       void createText({EditorOptions? options}) {
         create(List.filled(100, 'ab cd').join('\n'), options: options);
@@ -729,11 +732,11 @@ void main() {
         createText();
         editor.viewModel.setSelections('test', const [Selection(3, 2, 3, 2)]);
         editor.view.render();
-        paints.fillRange(0, 6, 0);
+        paints.fillRange(0, 7, 0);
         editor.viewModel.type('x', 'keyboard');
         expect(editor.model.getLineContent(3), 'axb cd');
         expect(madeLines(), [3]);
-        expect(paints, [0, 0, 1, 0, 0, 0]);
+        expect(paints, [0, 0, 1, 0, 0, 0, 0]);
         expect(editor.view.needsRender, isFalse);
       });
 
@@ -742,17 +745,17 @@ void main() {
         editor.viewModel.hasFocus = true;
         editor.viewModel.setSelections('test', const [Selection(3, 2, 3, 2)]);
         editor.view.render();
-        paints.fillRange(0, 6, 0);
+        paints.fillRange(0, 7, 0);
         editor.viewModel.type('x', 'keyboard');
         expect(madeLines(), [3]);
-        expect(paints, [0, 0, 1, 1, 0, 0]);
+        expect(paints, [0, 0, 1, 1, 0, 0, 0]);
       });
 
       test('for a scroll by a line', () {
         createText();
         editor.layout.setScrollPosition(.immediate, scrollTop: 24);
         expect(madeLines(), [lineCount + 1]);
-        expect(paints, [1, 1, 1, 0, 0, 1]);
+        expect(paints, [1, 1, 1, 0, 0, 1, 0]);
         // The margin stays when the text goes to the side.
         editor.layout.setScrollPosition(.immediate, scrollLeft: 1);
         editor.view.render();
@@ -764,13 +767,13 @@ void main() {
         editor.viewModel.setSelections('test', const [Selection(2, 1, 4, 3)]);
         expect(madeLines(), isEmpty);
         // The cursor has its mark at another place.
-        expect(paints, [1, 1, 0, 0, 1, 0]);
+        expect(paints, [1, 1, 0, 0, 1, 0, 0]);
         // The cursor alone, without its line
         editor.viewModel.setSelections('test', const [Selection(4, 3, 4, 3)]);
         editor.view.render();
         editor.viewModel.setSelections('test', const [Selection(4, 4, 4, 4)]);
         expect(madeLines(), isEmpty);
-        expect(paints, [2, 1, 0, 0, 1, 0]);
+        expect(paints, [2, 1, 0, 0, 1, 0, 0]);
       });
 
       test('for a selection with its white space', () {
@@ -784,7 +787,7 @@ void main() {
         expect(madeLines(), [2, 3, 4]);
         editor.viewModel.setSelections('test', const [Selection(2, 1, 5, 5)]);
         expect(madeLines(), [4, 5]);
-        expect(paints, [2, 2, 2, 0, 2, 0]);
+        expect(paints, [2, 2, 2, 0, 2, 0, 0]);
       });
 
       test('for a selection with a color of its own for the text', () {
@@ -794,21 +797,21 @@ void main() {
           colors: const {'editor.selectionForeground': '#ff0000'},
         );
         editor.view.render();
-        paints.fillRange(0, 6, 0);
+        paints.fillRange(0, 7, 0);
         editor.viewModel.setSelections('test', const [Selection(2, 1, 4, 5)]);
         expect(madeLines(), [2, 3, 4]);
-        expect(paints, [1, 1, 1, 0, 1, 0]);
+        expect(paints, [1, 1, 1, 0, 1, 0, 0]);
       });
 
       test('at rest', () {
         createText();
         editor.viewModel.hasFocus = true;
         editor.view.render();
-        paints.fillRange(0, 6, 0);
+        paints.fillRange(0, 7, 0);
         expect(editor.isWaitingForFrame, isFalse);
         expect(editor.view.needsRender, isFalse);
         expect(editor.view.render(), isFalse);
-        expect(paints, [0, 0, 0, 0, 0, 0]);
+        expect(paints, [0, 0, 0, 0, 0, 0, 0]);
       });
     });
 

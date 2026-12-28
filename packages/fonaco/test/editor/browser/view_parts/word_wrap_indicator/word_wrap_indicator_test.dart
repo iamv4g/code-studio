@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
 import 'package:fonaco/src/editor/browser/view_parts/word_wrap_indicator/word_wrap_indicator.dart';
 
 import '../../../../support/test_editor.dart';
@@ -21,6 +22,23 @@ const _kWrappedText = 'aaaaa bbbbb ccccc\nshort\nddddd eeeee';
 
 /// The lines of the view of [_kWrappedText] that go on in the next one, wrapped at 6.
 const _kWrapped = {1, 2, 5};
+
+/// A viewport that knows which lines go on, and refuses all else.
+class _BareViewport(final ViewportData _viewport) implements ViewportData {
+  @override
+  int get startLineNumber => _viewport.startLineNumber;
+
+  @override
+  int get endLineNumber => _viewport.endLineNumber;
+
+  @override
+  bool getViewLineContinuesWithWrappedLine(int lineNumber) =>
+      _viewport.getViewLineContinuesWithWrappedLine(lineNumber);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      fail('asked for ${invocation.memberName}');
+}
 
 void main() {
   setUpAll(loadTestFont);
@@ -151,6 +169,19 @@ void main() {
     test('renders an indicator for every soft wrapped view line', () {
       create(_kWrappedText, wrapping());
       expect(draw(), _kWrapped);
+    });
+
+    test('does not construct line rendering data to find wrapped lines', () {
+      create(_kWrappedText, wrapping());
+      editor.view.render();
+      overlay().prepareRender(
+        RenderingContext(
+          editor.layout,
+          _BareViewport(editor.viewport),
+          editor.view.lines,
+        ),
+      );
+      expect(overlay().lines, _kWrapped);
     });
 
     test('renders nothing when the indicator is disabled', () {

@@ -9,7 +9,7 @@ import '../../view_model/test_view_model.dart';
 const _kLine = 19;
 
 // These are our own tests. Upstream has none of this file, and the scenario
-// `editorWidgets` compares it.
+// `blockDecorations` compares it.
 void main() {
   ensureNoDisposablesAreLeakedInTestSuite();
 
