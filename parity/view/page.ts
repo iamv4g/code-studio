@@ -698,8 +698,10 @@ MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos,
 	});
 	const { clientX, clientY } = pos.toClientCoordinates(window);
 	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
-	const found = (target ?? document.elementFromPoint(Math.floor(clientX), Math.floor(clientY)))?.closest<HTMLElement>('[widgetId]');
-	const widget = found && widgetsBeforeDrag?.has(found) === false ? undefined : found;
+	const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]');
+	const isNew = (widget: HTMLElement | null) => widget !== null && widgetsBeforeDrag?.has(widget) === false;
+	const found = target ?? document.elementsFromPoint(Math.floor(clientX), Math.floor(clientY)).find(element => !isNew(widgetOf(element)));
+	const widget = found && widgetOf(found);
 	// The button behind a line that is too long is higher than its line, and VS Code takes
 	// the mouse on it in the line above, too. In the port that belongs to the line above,
 	// see port/notes/view.md.
