@@ -469,6 +469,36 @@ void main() {
         second.dispose();
       });
     });
+
+    test('leaves the cursors while the editor is still in its own change', () {
+      withTestCodeEditor('abé d', (editor) {
+        final TestCodeEditor(:model, :viewModel) = editor;
+        editor.selection = const Selection(1, 3, 1, 4);
+        viewModel
+          ..startComposition()
+          ..type('´');
+        var isUndone = false;
+        final listener = model.onDidChangeContent.listen((_) {
+          if (!isUndone) {
+            isUndone = true;
+            model.undo();
+          }
+        });
+        final events = _eventsOf(
+          editor,
+          () => viewModel.compositionType(
+            'é',
+            replacePrevCharCount: 1,
+            replaceNextCharCount: 0,
+            positionDelta: 0,
+          ),
+        );
+        expect(isUndone, isTrue);
+        expect(events.where((it) => it.endsWith('undo')), isEmpty);
+        expect(editor.selection, _at(1, 4));
+        listener.dispose();
+      });
+    });
   });
 
   test('a controller has no focus at first', () {

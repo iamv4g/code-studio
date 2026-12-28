@@ -70,7 +70,7 @@ cursors.onModelContentChanged = function (events: unknown, change: unknown) {
 	if (!(change instanceof SelectionsRestored)) {
 		return onModelContentChanged.call(this, events, change);
 	}
-	if (!this._hasFocus) {
+	if (this._isHandling || !this._hasFocus) {
 		return;
 	}
 	this._prevEditOperationType = EditOperationType.Other;
