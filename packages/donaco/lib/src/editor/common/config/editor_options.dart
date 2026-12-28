@@ -887,6 +887,12 @@ enum EditorOption<T> {
   ),
   allowVariableLineHeights<bool>(_BoolOption(true)),
 
+  /// What a screen reader calls the editor, or null for the usual name.
+  ariaLabel<String?>(_OptionalStringOption()),
+
+  /// Whether a screen reader says that something has to be typed here.
+  ariaRequired<bool>(_BoolOption(false)),
+
   /// Takes the place of [allowVariableFonts] when a screen reader is attached.
   allowVariableFontsInAccessibilityMode<bool>(_BoolOption(false)),
 
@@ -1359,6 +1365,13 @@ class const _SensitivityOption(
   }
 }
 
+class const _OptionalStringOption() extends _OptionDefinition<String?> {
+  this : super(null);
+
+  @override
+  String? validate(Object? input) => input is String ? input : null;
+}
+
 class const _StringOption(super.defaultValue)
     extends _OptionDefinition<String> {
   @override
@@ -1740,6 +1753,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? allowVariableLineHeights,
     bool? allowVariableFontsInAccessibilityMode,
     bool? allowVariableFonts,
+    String? ariaLabel,
+    bool? ariaRequired,
     EditorAutoClosingStrategy? autoClosingBrackets,
     EditorAutoClosingStrategy? autoClosingComments,
     EditorAutoClosingEditStrategy? autoClosingDelete,
@@ -1833,6 +1848,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .allowVariableFontsInAccessibilityMode:
              ?allowVariableFontsInAccessibilityMode,
          .allowVariableFonts: ?allowVariableFonts,
+         .ariaLabel: ?ariaLabel,
+         .ariaRequired: ?ariaRequired,
          .autoClosingBrackets: ?autoClosingBrackets,
          .autoClosingComments: ?autoClosingComments,
          .autoClosingDelete: ?autoClosingDelete,

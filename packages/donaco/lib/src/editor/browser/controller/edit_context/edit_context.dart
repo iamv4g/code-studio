@@ -64,10 +64,6 @@ const _kLeast = 256;
 /// What there is at most.
 const _kMost = 2048;
 
-/// What there is at most on each side of a selection for a screen reader. 500
-/// lines of code have less together; the system hears of all with each letter.
-const _kMostInPage = 25000;
-
 /// How long a change to a state can be on its way after the system got another one,
 /// in milliseconds.
 const _kLongestWay = 1000;
@@ -839,20 +835,14 @@ class EditContext(
     }
   }
 
-  ScreenReaderPage _cutPage(int linesPerPage) => .of(
-    _viewModel,
-    _viewModel.primaryCursorState.viewState.selection,
-    modelSelection: _viewModel.selection,
-    linesPerPage: linesPerPage,
-    maximumLength: _kMostInPage,
-    lengthStep: _kMostInPage ~/ 2,
-  );
-
   /// The page that the text has now, if [piece] is still the same. It is not while
   /// the system may tell more of a key, when a program changes the text then.
   ScreenReaderPage? _presentPageOf(_Piece piece) {
     if (_linesPerPage?.call() case final linesPerPage?) {
-      final page = _cutPage(linesPerPage);
+      final page = ScreenReaderPage.ofCursor(
+        _viewModel,
+        linesPerPage: linesPerPage,
+      );
       return page.text == piece.state.text && page.start == piece.pageStart
           ? page
           : null;
@@ -862,7 +852,10 @@ class EditContext(
 
   _Piece _cutPiece() {
     if (_linesPerPage?.call() case final linesPerPage?) {
-      final page = _cutPage(linesPerPage);
+      final page = ScreenReaderPage.ofCursor(
+        _viewModel,
+        linesPerPage: linesPerPage,
+      );
       final ScreenReaderPage(:anchorOffset, :cursorOffset) = page;
       return _Piece(
         (
