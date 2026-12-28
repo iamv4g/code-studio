@@ -85,7 +85,7 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 
 ## Behind the text (`viewOverlays`, `selections`, `currentLineHighlight`)
 
-- **What lies behind the text is a layer of its own,** below that of the text: the background, the line of the cursor, the selections and the decorations. A selection makes no line anew and does not record the text again, except with `renderWhitespace: selection` or a color for selected text, which change the text itself. A letter does not paint this layer, unless it makes the text wider or moves the view. The order from the back is that of upstream: the line of the cursor, the selections, the indent guides, the decorations, the signs for white space and those for wrapped lines. What is missing takes its place there.
+- **What lies behind the text is a layer of its own,** below that of the text: the background, the line of the cursor, the selections and the decorations. A selection makes no line anew and does not record the text again, except with `renderWhitespace: selection` while `experimentalWhitespaceRendering` is `off`, or with a color for selected text, which change the text itself. A letter does not paint this layer, unless it makes the text wider or moves the view. The order from the back is that of upstream: the line of the cursor, the selections, the indent guides, the decorations, the signs for white space and those for wrapped lines. What is missing takes its place there.
 - **There is no class like `ViewOverlays`, which keeps an element for each line of the view.** That saves changes of a page. A `ViewOverlay` keeps what it has for each line and paints it where the line is. As in upstream each says whether an event concerns it. The selections do not count a cursor that moves when nothing is selected, before and after.
 - **The frame sees by itself when the lines stand elsewhere.** A decoration can make a line higher without a scroll, and the only event then is one of the decorations, which also comes with each letter. It compares which lines are in view, where each begins and how high it is. In VS Code, when a line above the view gets higher by whole lines, the text moves, but the numbers and the line of the cursor stay where they were until something else renews them. The cursors and the selections hear of every change of the decorations and are right there too. A view zone and another height for all lines have events of their own, for which every part is prepared.
 - **A part that fails keeps nothing else from the picture,** when it is prepared and when it is painted. It is reported. What could not be prepared is not painted, and what fails while it is painted keeps only what it has painted before. What could not be prepared is tried again with the next change.
@@ -115,6 +115,15 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **Scrolling sideways prepares no overlay,** as each line keeps what it has. Upstream does the same, only that here the layer is painted again.
 - **An icon is an `IconData` of Flutter with a color and a size,** a `DecorationIcon`. The application brings the font, and none comes with `fonaco`. Without a color it has that of the text, without a size the 16 pixels of `codicon.css`. It is in the middle of its box: upstream leaves that to the CSS of each decoration. With the pinned Chrome the arrows that fold lines stand 2 pixels to the right of the middle, and are 1.4 times as large as the text; `contrib/folding` decides what of that it wants. The signs of the diff editor are in the middle only from top to bottom. A layer keeps the icons that it painted the last time, so that a scroll lays out none again.
 - **`shouldRenderDecoration` is left out.** Only the renderer on the graphics processor uses it, which is not ported.
+
+## The signs for spaces and tabs (`whitespace`)
+
+- **Which characters have a sign is found without a screen,** in `whitespace.dart` of `donaco`. The scenario `whitespace` compares it. `WhitespaceOverlay` of `fonaco` finds where they are and paints them.
+- **A line is looked through once, and again only when its text or what is selected of it changes.** Upstream looks through all lines in view for each picture that has a new line, scroll, decoration or cursor. What was found is kept with the text of the line as it is drawn, for the lines in view only. Of a line of more than 200 characters only the signs in view have a place, so that no more of it is laid out than what is painted; it is looked through again when it is scrolled sideways. A line that is laid out from right to left is looked through each time, as it moves when the text gets wider.
+- **All dots of the view are painted with one call,** as points with round ends, and each arrow is the same shape, moved. Signs beside the view are left out. They have the size, the form and the place of upstream.
+- **Without a sign nothing is done:** with `renderWhitespace: selection`, the usual setting, not before something is selected.
+- **All selections of a line have their signs.** Upstream takes the selected parts of a line in the order in which the cursors came. With the first cursor in `d e` of `a b c d e` and a second one in `a b`, the space between `a` and `b` has none. Seen in VS Code in Chrome with the minimap switched off. With it the sign is there, because the minimap sorts the list that both have.
+- **In a text from right to left a sign stands in its own cell.** Upstream takes the place of a cursor in front of the space. That is its right side there, so that the dot is on the letter beside it, and between a Hebrew word and a Latin one it can be at the other end of the Hebrew. Seen in VS Code in Chrome.
 
 ## The margin (`margin`, `lineNumbers`)
 
@@ -328,7 +337,7 @@ What is called VS Code here is its editor, built from the sources in `upstream/`
 
 **The cursors** are read as pixels of the screen, two for each logical one: which rows of the layer have which colors, from where to where. A character in a cursor has its color in the inputs, so that it is not seen; `view_cursors_test.dart` compares it with the text. Blinking is off, as it is a matter of time.
 
-Six rules of the port are given to VS Code in the page, see above for each:
+Seven rules of the port are given to VS Code in the page, see above for each:
 
 - **The button behind a line that is too long is always part of its width.** So these lines are compared like all others, with their width, how far the view scrolls and the places behind the button. What is not compared by it is that VS Code cannot scroll to some of these buttons; besides, the words on the button are left out.
 - **A line whose surrounding begins at -1 is revealed.** With that, no scroll position is left out. An input shows it only where the numbers meet: with a padding of 27 pixels, line 4 and five lines above it that sticky scroll keeps free, it takes a line of 14 pixels, the height without a setting on Linux for a font of 10. On macOS that is 15, and VS Code scrolls.
@@ -337,6 +346,7 @@ Six rules of the port are given to VS Code in the page, see above for each:
 - **No cursor is shown without the focus.**
 - **A cursor with borders at its sides is at least 3 pixels wide.**
 - **With `interval` the last line has its number,** also when the view has more lines than the text.
+- **All selections of a line have their signs for spaces and tabs,** also without the minimap.
 
 VS Code is also asked in a way that hides two of its faults and one doing of the browser:
 
@@ -346,7 +356,17 @@ VS Code is also asked in a way that hides two of its faults and one doing of the
 
 The page computes the heights that decorations give to lines again after each deletion and each change of them, as the scenario `linesLayout` does: VS Code gives some lines a wrong one, see [view_model.md](view_model.md). A line of VS Code that lies wholly above the view is left out, and so is its number. It can keep one there for a step, which it made before the text scrolled in the same frame, and nobody sees it. `fonaco` has none.
 
-Not compared are the colors of the text, the signs for white space, how high the characters stand in their line, where the text is cut off at the edge, the button behind a line that is too long, the scrollbars, and a frame that has to go on in the next one. No input has a decoration that changes the look of the text, several tokens on a line, an emoji, or an editor that changes its size. The tests of `fonaco` have these, without VS Code beside them. A font whose characters are not all as wide is in neither.
+Not compared are the colors of the text, the signs for white space that are part of it, how high the characters stand in their line, where the text is cut off at the edge, the button behind a line that is too long, the scrollbars, and a frame that has to go on in the next one. No input has a decoration that changes the look of the text, several tokens on a line, an emoji, or an editor that changes its size. The tests of `fonaco` have these, without VS Code beside them. A font whose characters are not all as wide is in neither.
+
+**The signs for spaces and tabs** that lie behind the text are compared one by one: a dot, an arrow or the character that is drawn, where its cell begins, how high it stands, and its color. Which of two arrows a font has depends on the fonts of the machine, so they count as the same. The height is that of the middle of the line, and the color of a character is not compared, as a paragraph does not tell it; `whitespace_test.dart` looks at its pixels. With `experimentalWhitespaceRendering: off` the signs are in the text, and one place is not compared: the right half of a space that has such a sign and that ends an injected text or stands beside one. VS Code draws such a space as two characters and finds the place between them there, which it takes for the left side of the space. A user gets the same place in the text in both. What differs is which injected text the mouse is on, and at which side of it:
+
+| The mouse is on the right half of a space | VS Code | Here |
+|---|---|---|
+| behind an injected text | on that text, as if it were at its end | on the space |
+| in front of an injected text | on the space | on that text, as between any letter and an injected text |
+| at the end of an injected text | on the text, at its left side | on the text, at its right side, which is nearer |
+
+All other places of such a line are compared. A tab that ends an injected text is like the last row in VS Code, with a sign or without one, as a tab is always drawn as several characters. No input has one.
 
 **The zones between the lines** are in half as many inputs again, and in six with zones in front of the first line and behind the last one. Compared are where each zone in view is and how large, in the text and in the margin, and for the mouse on it which zone it is and the places in front of it and behind it. While the text is edited there are none, as those of VS Code keep the number of their line then, see above. After a text that is only shown has wrapped a line, the page lets VS Code place its zones again, as their owner has to. In the row of pixels directly below a zone behind the last line VS Code asks the browser, which gives the end of the text or the letter above the zone; the page always takes the end, as the port does and as VS Code does a pixel further down. What a zone shows is in the tests of `fonaco`.
 
