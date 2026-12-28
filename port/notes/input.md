@@ -80,6 +80,7 @@ What stays wrong:
 - What is dictated away from the first cursor types the line again from there to the cursor. Another cursor between them does not keep its place.
 - What is dictated comes late, and the user has just clicked where it begins or ends: it counts as said there. Over a selection from before a letter can be lost. The random test has no late dictation for that reason.
 - A letter comes late when the user has selected something since that stands right before it: Flutter tells it as that text and the letter. The other cursors get both.
+- Enter and what follows are all on their way before the editor hears of the Enter: Telex counts the marks of the new line from the text before, so `rồi` stays `roi`. With the page for a screen reader it works, as the page has both lines.
 - The user moves the cursor to a line with the same text and to the same column, and a replacement for the first line comes late: nobody can tell the two apart, and it is made in the second one.
 - The user clicks right after a composition, and two or more changes of the next one are already on their way: the first one is typed at the click, and then the input method is stopped. So a `k` stays of `ka`, on Linux and Windows.
 - On Linux a whole line is selected, the cursor goes to its end, and within a second a letter is typed there and an input method deletes the whole line to write it again: the deletion is taken for End, and the line stays in front of the new one.

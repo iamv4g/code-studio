@@ -164,6 +164,10 @@ class EditContext(
   /// the last one can still be on their way.
   final List<_SentState> _states = [];
 
+  /// The version of the model for which it is known in which line the last state
+  /// begins, and this line. After each letter it saves the search for it.
+  ({int versionId, int lineNumber})? _lastLine;
+
   /// Whether an input method composes a text.
   bool get isComposing => _isComposing;
   bool _isComposing = false;
@@ -189,7 +193,7 @@ class EditContext(
     _stopWaiting();
     _endComposition();
     _piece = null;
-    _forget((_) => true);
+    _forget(_states.length);
   }
 
   /// Gives the system the text and the selection, unless it has them already.
@@ -315,7 +319,15 @@ class EditContext(
         // Another composition can begin before a new piece is cut.
         isTyped: composing != null && (!meant.isMove || piece.isTyped),
       );
+      final ITextModel(:versionId, :lineCount) = _viewModel.model;
       _type(piece, meant, isTyped: typed != null, isLate: late != null);
+      if (_lastLine case (versionId: _, :final lineNumber)
+          when !text.contains('\n') &&
+              _viewModel.model.versionId == versionId + 1 &&
+              _viewModel.model.lineCount == lineCount) {
+        // A single edit, and no cursor has put in or taken out a line.
+        _lastLine = (versionId: versionId + 1, lineNumber: lineNumber);
+      }
       if (meant.isMove && piece._hasComposition) {
         // The input method typed it again, and that is not told.
         _viewModel.revealAllCursors(kKeyboardSource, horizontally: true);
@@ -547,16 +559,13 @@ class EditContext(
   // ---- Typing
 
   /// The states with [text] to which a change can have been made, the newest first.
-  Iterable<_SentState> _sentStatesOf(String text) sync* {
+  Iterable<_SentState> _sentStatesOf(String text) {
     final now = _now();
-    for (final sent in _states.reversed) {
-      if (sent.replaceTime case final time? when now - time > _kLongestWay) {
-        return;
-      }
-      if (sent.state.text == text) {
-        yield sent;
-      }
-    }
+    return _states.reversed.where(
+      (sent) =>
+          sent.state.text == text &&
+          now - (sent.replaceTime ?? now) <= _kLongestWay,
+    );
   }
 
   /// The states of [_sentStatesOf].
@@ -731,11 +740,12 @@ class EditContext(
           ).firstWhereOrNull((sent) => change.end == sent.state.selectionEnd);
   }
 
-  void _forget(bool Function(_SentState sent) test) {
-    final forgotten = _states.where(test).toList();
-    _states.removeWhere(test);
-    for (final _SentState(:line) in forgotten) {
-      if (!_states.any((sent) => sent.line == line)) {
+  /// Forgets the [count] oldest states.
+  void _forget(int count) {
+    for (var i = 0; i < count; i++) {
+      // Only states beside each other have the same one.
+      final line = _states[i].line;
+      if (line != null && line != _states.elementAtOrNull(i + 1)?.line) {
         _viewModel.model.setTrackedRange(
           line,
           null,
@@ -743,6 +753,7 @@ class EditContext(
         );
       }
     }
+    _states.removeRange(0, count);
   }
 
   /// Where [piece] begins now. A program can have changed what is above it.
@@ -752,10 +763,17 @@ class EditContext(
   /// Whether what [sent] has the text of begins at [start] now.
   bool _beginsAt(_SentState sent, Position start) {
     final _SentState(:line, :startColumn) = sent;
-    return line != null &&
-        startColumn == start.column &&
-        _viewModel.model.getTrackedRange(line)?.startLineNumber ==
-            start.lineNumber;
+    if (line == null || startColumn != start.column) {
+      return false;
+    }
+    final model = _viewModel.model;
+    final lineNumber = switch (_lastLine) {
+      (:final versionId, :final lineNumber)
+          when sent == _states.last && versionId == model.versionId =>
+        lineNumber,
+      _ => model.getTrackedRange(line)?.startLineNumber,
+    };
+    return lineNumber == start.lineNumber;
   }
 
   void _remember(TextInputState state, Position? start) {
@@ -766,11 +784,12 @@ class EditContext(
     }
     final now = _now();
     last?.replaceTime = now;
-    _forget((sent) => now - sent.replaceTime! > _kLongestWay);
-    if (_states.length == _kMostStates) {
-      final first = _states.first;
-      _forget((sent) => sent == first);
+    var oldCount = _states.length == _kMostStates ? 1 : 0;
+    while (oldCount < _states.length &&
+        now - _states[oldCount].replaceTime! > _kLongestWay) {
+      oldCount++;
     }
+    _forget(oldCount);
     if (last != null && last.state.text == state.text) {
       // Only the cursor has moved. A page is not kept once for each step.
       state = (
@@ -787,21 +806,17 @@ class EditContext(
             ? null
             : isInPlace
             ? last.line
-            // What is typed at the begin of the line stays in it, and a line that is
-            // put in front of it does not get into the range.
             : model.setTrackedRange(
                 null,
-                Range(
-                  start.lineNumber,
-                  start.column,
-                  start.lineNumber,
-                  model.getLineMaxColumn(start.lineNumber),
-                ),
+                Range.fromPositions(start),
                 .neverGrowsWhenTypingAtEdges,
               ),
         startColumn: start?.column,
       ),
     );
+    _lastLine = start == null
+        ? null
+        : (versionId: model.versionId, lineNumber: start.lineNumber);
   }
 
   void _type(
@@ -864,20 +879,23 @@ class EditContext(
         replacePrevCharCount: before.length,
         replaceNextCharCount: after.length,
         positionDelta: positionDelta,
-        replaced: ReplacedText(
-          before: before,
-          after: after,
-          selected: selected,
-          // macOS makes a full stop of two spaces. Where the first one is not, the
-          // user has typed the second one.
-          otherwise:
-              operatingSystem == .macintosh &&
-                  before == ' ' &&
-                  after.isEmpty &&
-                  text == '. '
-              ? ' '
-              : '',
-        ),
+        // A single cursor is where the system knows the text.
+        replaced: _viewModel.selections.length == 1
+            ? null
+            : ReplacedText(
+                before: before,
+                after: after,
+                selected: selected,
+                // macOS makes a full stop of two spaces. Where the first one is
+                // not, the user has typed the second one.
+                otherwise:
+                    operatingSystem == .macintosh &&
+                        before == ' ' &&
+                        after.isEmpty &&
+                        text == '. '
+                    ? ' '
+                    : '',
+              ),
       );
     } else if (text.isNotEmpty) {
       _delegate.type(text);

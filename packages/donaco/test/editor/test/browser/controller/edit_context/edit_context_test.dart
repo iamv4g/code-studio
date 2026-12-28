@@ -223,27 +223,34 @@ const _kWords = <String, List<Object>>{
 extension on _System {
   /// Types the words of [text] with [context] as Telex does, and all between them
   /// letter by letter.
-  void telex(EditContext context, String text) {
+  void telex(EditContext context, String text) =>
+      telexChanges(text).forEach(context.apply);
+
+  /// What Telex tells for [text], each change when it is asked for.
+  Iterable<TextInputChange> telexChanges(String text) sync* {
     for (final match in RegExp(
       r'\p{L}+|\P{L}',
       unicode: true,
     ).allMatches(text)) {
       final word = match[0]!;
       for (final it in _kWords[word] ?? word.split('')) {
-        change(context, it);
+        yield make(it);
       }
     }
   }
 
   void change(EditContext context, Object change) =>
-      context.apply(switch (change) {
-        (final int count, final String text) => type(
-          text,
-          start: state.selectionEnd - count,
-          end: state.selectionEnd,
-        ),
-        _ => type(change as String),
-      });
+      context.apply(make(change));
+
+  /// The change of [change], a letter or how much a text replaces and the text.
+  TextInputChange make(Object change) => switch (change) {
+    (final int count, final String text) => type(
+      text,
+      start: state.selectionEnd - count,
+      end: state.selectionEnd,
+    ),
+    _ => type(change as String),
+  };
 }
 
 /// Composes some texts at several cursors, of which the first is the first one in
@@ -379,6 +386,26 @@ void main() {
         expect(editor.value, text);
         expect(system.state.selectionEnd, system.state.text.length);
         expect(system.sentCount, text.contains('\n') ? 2 : 1);
+      });
+
+      testInput('types "$text" in one go and sends no more back', '', (
+        editor,
+        context,
+        system,
+        _,
+      ) {
+        // The editor hears of the first letter when the last one is typed.
+        system.telexChanges(text).toList().forEach(context.apply);
+        if (text.contains('\n')) {
+          // The mark of the new line is lost, see input.md. Each letter behind the
+          // Enter was made for another text, and is answered.
+          expect(editor.value, 'được\nroi');
+          expect(system.sentCount, 7);
+          return;
+        }
+        expect(editor.value, text);
+        expect(system.state.selectionEnd, system.state.text.length);
+        expect(system.sentCount, 1);
       });
     }
 
@@ -2297,6 +2324,28 @@ void main() {
         expect(followed(), before + count + 1);
       });
     }
+
+    testInput(
+      'finds its line behind an Enter at two cursors',
+      'a\nb\nc\nxy z',
+      (editor, context, system, _) {
+        // The other cursor takes out two lines, and each one puts in one.
+        editor.selections = const [
+          Selection(4, 3, 4, 3),
+          Selection(1, 1, 3, 1),
+        ];
+        context
+          ..update()
+          ..apply(system.type('\n'))
+          ..apply(system.type('e'));
+        final change = system.type('ê', start: 0, end: 1);
+        editor.position = const Position(4, 4);
+        context
+          ..update()
+          ..apply(change);
+        expect(editor.value, '\nec\nxy\nê z');
+      },
+    );
 
     testInput('is for the cursor behind what it replaces', ' x', (
       editor,

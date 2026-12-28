@@ -1378,7 +1378,7 @@ class ViewModel({
   @override
   List<Selection> get selections => _cursors.selections;
 
-  Selection get selection => selections.first;
+  Selection get selection => primaryCursorState.modelState.selection;
 
   void setSelections(
     String source,
