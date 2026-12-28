@@ -147,10 +147,6 @@ Future<void> main(List<String> arguments) async {
         it['results'] = (it['results']! as List<Object?>).sublist(0, length);
       }
     }
-    // The widths themselves are compared, so that both leave out the same.
-    for (final it in [answer, actual[index]]) {
-      leaveOutHiddenText((it['results']! as List<Object?>).cast());
-    }
   }
   final differences = [
     for (var i = 0; i < count; i++)

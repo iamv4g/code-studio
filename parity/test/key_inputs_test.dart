@@ -86,21 +86,4 @@ void main() {
       }
     });
   });
-
-  test('a text without any room is not compared, all else is', () {
-    Map<String, Object?> result(num contentWidth) => {
-      'text': 'a',
-      'contentWidth': contentWidth,
-      'numbers': <Object?>[],
-      'lines': <Object?>[],
-      'targets': <Object?>[],
-    };
-    final results = [result(0), result(-1), result(56)];
-    expect(leaveOutHiddenText(results), 1);
-    expect(results, [
-      result(0),
-      {'text': 'a', 'contentWidth': -1, 'numbers': <Object?>[]},
-      result(56),
-    ]);
-  });
 }

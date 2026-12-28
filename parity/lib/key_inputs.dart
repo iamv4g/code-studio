@@ -139,28 +139,6 @@ int comparableResults(
   return results.length;
 }
 
-/// What a result of the view tells of the text itself, and of the mouse on it.
-const _inTheText = [
-  ...['lines', 'backgrounds', 'decorations', 'whitespace', 'guides'],
-  ...['cursors', 'places', 'mouse', 'targets'],
-];
-
-/// Leaves out of [results] what is seen of the text when the margin takes all of the
-/// editor, and more. Returns in how many that was so.
-///
-/// VS Code gives the text a width below zero then, which the browser does not take:
-/// the text keeps the width that it had, beside the editor, where nobody sees it.
-int leaveOutHiddenText(List<Map<String, Object?>> results) {
-  final hidden = [
-    for (final it in results)
-      if ((it['contentWidth']! as num) < 0) it,
-  ];
-  for (final result in hidden) {
-    _inTheText.forEach(result.remove);
-  }
-  return hidden.length;
-}
-
 ({(int line, int column) start, (int line, int column) end}) _placesOf(
   List<int> selection,
 ) {

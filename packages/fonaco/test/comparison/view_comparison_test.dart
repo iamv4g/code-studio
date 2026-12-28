@@ -1317,7 +1317,7 @@ _Json _lineOf(
   var place = (left: expectedLeft.toDouble(), top: top.toDouble());
   // Lanes and wide numbers can leave no room for the text, of which nothing is
   // painted then.
-  final isCovered = contentLeft >= editor.configuration.environment.width;
+  final isCovered = contentWidth <= 0;
   if (text != '' && !(isCovered && rows.isEmpty)) {
     if (rows.isEmpty) {
       return {'top': null, 'height': height, 'text': text};
