@@ -591,7 +591,20 @@ On 2026-12-28, headless in a test and not compiled, on an M1 Pro: an editor that
 | the wheel, as an event of the mouse | 1.000 (0.968 to 1.011) |
 | finding what is under the mouse | 1.000 (0.958 to 1.021) |
 
-What a frame takes with widgets in view has not been measured.
+On the same day, an editor that has a builder for both kinds and an `Overlay` but no widget that overflows, against the version before those could. 6 runs of each side in turns, 6 blocks each after four that do not count:
+
+| | Ratio of the instructions |
+|---|---:|
+| a letter | 1.000 (0.987 to 1.003) |
+| a scroll by the position | 0.993 (0.983 to 0.999) |
+| the wheel, as an event of the mouse | 1.000 (0.985 to 1.002) |
+| finding what is under the mouse | 1.080 (1.060 to 1.113) |
+
+Finding what is under the mouse passes one more element, where these widgets would be. It takes a few microseconds, once for each event of the mouse.
+
+**In a debug build an editor with a widget that overflows is slow, and that is Flutter.** A letter takes about five times the instructions and finding what is under the mouse more than two hundred times, as soon as an `OverlayPortal` is shown: the two nested `sync*` functions with which Flutter goes through what is in an `Overlay` get slow in the JIT of Dart. Flutter does so without this editor too, and a copy of that loop is fast when it is compiled. So nothing is in the `Overlay` while no widget overflows.
+
+What a frame takes with widgets in view has not been measured in a compiled app.
 
 ### Signs in the margin
 
