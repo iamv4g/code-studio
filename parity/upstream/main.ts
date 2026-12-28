@@ -85,6 +85,7 @@ import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
 import { unicode } from './unicode.js';
 import { uri } from './uri.js';
+import { marginDecorations } from './marginDecorations.js';
 import { mouseTarget } from './mouseTarget.js';
 import { scrollCommands } from './scrollCommands.js';
 import { viewController } from './viewController.js';
@@ -206,6 +207,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	uri,
 	scrollCommands,
 	viewController,
+	marginDecorations,
 	mouseTarget,
 	viewDecorations,
 	viewLayout,

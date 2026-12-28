@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter/painting.dart' show EdgeInsets;
+import 'package:flutter/widgets.dart' show EdgeInsets, IconData;
 
 enum DecorationLineStyle { solid, dotted, dashed, doubled }
 
@@ -29,7 +29,27 @@ class const DecorationLine(
   int get hashCode => Object.hash(color, width, style);
 }
 
-/// How the box looks that a decoration has behind the text.
+/// An icon in the middle of a decoration.
+@immutable
+class const DecorationIcon(
+  final IconData icon, {
+
+  /// Without one it has the color of the text.
+  final Color? color,
+  final double size = 16,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      other is DecorationIcon &&
+      icon == other.icon &&
+      color == other.color &&
+      size == other.size;
+
+  @override
+  int get hashCode => Object.hash(icon, color, size);
+}
+
+/// How the box looks that a decoration has behind the text or in the margin.
 @immutable
 class const DecorationStyle({
   final Color? background,
@@ -59,6 +79,7 @@ class const DecorationStyle({
 
   /// How wide the box is, however wide the range is.
   final double? width,
+  final DecorationIcon? icon,
 }) {
   /// With the same line at all sides.
   const new bordered(
@@ -96,21 +117,28 @@ class const DecorationStyle({
     cover: other.cover ?? cover,
     minWidth: math.max(minWidth, other.minWidth),
     width: other.width ?? width,
+    icon: other.icon ?? icon,
   );
 
   /// How wide the box is on a range that takes [rangeWidth].
   double widthOn(double rangeWidth, {required double pixelRatio}) => math.max(
     math.max(width ?? rangeWidth, minWidth),
     // The lines inside do not get narrower.
-    hasLinesOutside
-        ? 0
-        : ((left?._pixelsAt(pixelRatio) ?? 0) +
-                  (right?._pixelsAt(pixelRatio) ?? 0)) /
-              pixelRatio,
+    hasLinesOutside ? 0 : _widthOfLines(pixelRatio),
   );
 
+  /// Like [widthOn], with the lines that make the box wider.
+  double fullWidthOn(double rangeWidth, {required double pixelRatio}) =>
+      widthOn(rangeWidth, pixelRatio: pixelRatio) +
+      (hasLinesOutside ? _widthOfLines(pixelRatio) : 0);
+
+  double _widthOfLines(double pixelRatio) =>
+      ((left?._pixelsAt(pixelRatio) ?? 0) +
+          (right?._pixelsAt(pixelRatio) ?? 0)) /
+      pixelRatio;
+
   /// Paints the look of a decoration that takes [box], whose edges are whole
-  /// pixels of the screen.
+  /// pixels of the screen. The icon is left to who paints decorations.
   void paint(Canvas canvas, Rect box, {required double pixelRatio}) {
     final sides = _Sides(
       left: left,
@@ -208,7 +236,8 @@ class const DecorationStyle({
       dots == other.dots &&
       cover == other.cover &&
       minWidth == other.minWidth &&
-      width == other.width;
+      width == other.width &&
+      icon == other.icon;
 
   @override
   int get hashCode => Object.hash(
@@ -224,6 +253,7 @@ class const DecorationStyle({
     cover,
     minWidth,
     width,
+    icon,
   );
 }
 

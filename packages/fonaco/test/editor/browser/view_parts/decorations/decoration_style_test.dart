@@ -3,6 +3,7 @@ library;
 
 import 'dart:ui';
 
+import 'package:flutter/widgets.dart' show IconData;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 
@@ -11,6 +12,22 @@ const _kBlue = Color(0xFF0000FF);
 const _kLine = DecorationLine(_kBlue);
 
 void main() {
+  test('DecorationIcon is equal to one with the same look', () {
+    const star = IconData(0x2605);
+    const icon = DecorationIcon(star, color: _kRed, size: 12);
+    expect(const DecorationIcon(star, color: _kRed, size: 12), icon);
+    for (final other in const [
+      DecorationIcon(IconData(0x2606), color: _kRed, size: 12),
+      DecorationIcon(star, color: _kBlue, size: 12),
+      DecorationIcon(star, size: 12),
+      DecorationIcon(star, color: _kRed),
+    ]) {
+      expect(other, isNot(icon));
+    }
+    // As large as the icons of VS Code, if nothing else is said.
+    expect(const DecorationIcon(star).size, 16);
+  });
+
   /// What [style] paints on a box, as rows of letters: `r` and `b` for the
   /// colors, `?` for a mixed one. Box and size are in pixels of the screen.
   Future<List<String>> paint(
@@ -755,6 +772,34 @@ void main() {
       expect(second.merge(fill).hasLinesOutside, isTrue);
       expect(second.merge(first).hasLinesOutside, isFalse);
       expect(second.merge(second).hasLinesOutside, isTrue);
+    });
+
+    test('is as wide as its range, with the lines outside of it', () {
+      // The line at the left takes 2 pixels, the one at the right 1.
+      DecorationStyle lines({required bool outside}) => DecorationStyle(
+        left: const DecorationLine(_kBlue, width: 2),
+        right: _kLine,
+        hasLinesOutside: outside,
+      );
+      for (final (outside, range, width, fullWidth) in [
+        (false, 10.0, 10.0, 10.0),
+        (true, 10.0, 10.0, 13.0),
+        // Lines inside do not get narrower.
+        (false, 1.0, 3.0, 3.0),
+        (true, 1.0, 1.0, 4.0),
+      ]) {
+        final style = lines(outside: outside);
+        expect(style.widthOn(range, pixelRatio: 1), width);
+        expect(style.fullWidthOn(range, pixelRatio: 1), fullWidth);
+      }
+      // One and a half pixels of the screen are one.
+      expect(
+        const DecorationStyle(
+          left: DecorationLine(_kBlue, width: 0.75),
+          hasLinesOutside: true,
+        ).fullWidthOn(10, pixelRatio: 2),
+        10.5,
+      );
     });
   });
 }

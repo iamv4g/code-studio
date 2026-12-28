@@ -964,6 +964,12 @@ Map<String, Object?> createViewInput(Rng rng) {
       // Of so many lines, so that the text above others can move by whole ones
       if (rng.below(6) == 0) 'lineHeight': 2 + rng.below(2),
       if (rng.below(4) == 0) 'lineNumberClassName': 'n-mark',
+      for (final name in const [
+        'marginClassName',
+        'linesDecorationsClassName',
+        'firstLineDecorationClassName',
+      ])
+        if (rng.below(4) == 0) name: _oneOf(rng, classes),
     };
   }
 

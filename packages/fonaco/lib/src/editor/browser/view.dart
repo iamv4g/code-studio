@@ -20,12 +20,14 @@ import 'view/rendering_context.dart';
 import 'view/view_overlay.dart';
 import 'view/view_part.dart';
 import 'view_parts/current_line_highlight/current_line_highlight.dart';
+import 'view_parts/decorations/decoration_overlay.dart';
 import 'view_parts/decorations/decoration_style.dart';
 import 'view_parts/decorations/decorations.dart';
 import 'view_parts/editor_scrollbar/editor_scrollbar.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/line_numbers/line_numbers.dart';
 import 'view_parts/margin/margin.dart';
+import 'view_parts/margin_decorations/margin_decorations.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
 import 'view_parts/selections/selections.dart';
 import 'view_parts/view_cursors/view_cursors.dart';
@@ -117,7 +119,8 @@ class EditorView(
   /// the lines.
   final PartStyle? Function(String className)? _styleOfDecoration,
 
-  /// The look of the boxes of decorations, by their class.
+  /// The look of the boxes of decorations, by their class, behind the text and
+  /// in the margin.
   final DecorationStyle? Function(String className)? _boxStyleOfDecoration,
   final IDisposable Function(void Function() callback)
       scheduleAtNextAnimationFrame =
@@ -150,6 +153,7 @@ class EditorView(
   // wrapped lines in front of these.
   late final List<ViewOverlay> _backgroundParts;
   late final LineNumbersOverlay _lineNumbers;
+  late final LineDecorationsOverlay _lineDecorations;
   @visibleForTesting
   LineNumbersOverlay get lineNumbers => _lineNumbers;
   late final List<ViewPart> _marginParts;
@@ -431,9 +435,15 @@ class EditorView(
       _context,
       styleOfDecoration: _styleOfDecoration,
     );
+    _lineDecorations = LineDecorationsOverlay(
+      _context,
+      styleOf: _boxStyleOfDecoration,
+    );
     _marginParts = [
       Margin(_context),
       CurrentLineMarginHighlight(_context),
+      MarginDecorationsOverlay(_context, styleOf: _boxStyleOfDecoration),
+      _lineDecorations,
       _lineNumbers,
     ];
     _cursors = ViewCursors(
@@ -522,6 +532,11 @@ class EditorView(
     for (final part in [..._backgroundParts, _cursors]) {
       part.forceShouldRender();
     }
+    for (final part in _parts.whereType<DecorationOverlay>()) {
+      part.forgetIcons();
+    }
+    backgroundLayer.needsPaint();
+    marginLayer.needsPaint();
     _askForPicture();
   }
 
@@ -760,6 +775,7 @@ class EditorView(
       place.dx,
       place.dy,
       isOnScrollbar: scrollbar.contains(place),
+      isOnLineDecoration: _lineDecorations.contains(place),
     );
   }
 

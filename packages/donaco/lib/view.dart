@@ -22,6 +22,7 @@ export 'src/editor/browser/key_binding.dart' show findKeyBinding;
 export 'src/editor/browser/view/view_controller.dart';
 export 'src/editor/browser/view/view_layer.dart';
 export 'src/editor/browser/view/view_user_input_events.dart';
+export 'src/editor/browser/view_parts/margin_decorations/margin_classes.dart';
 export 'src/editor/browser/view_parts/view_lines/reveal.dart';
 export 'src/editor/common/editor_theme.dart';
 export 'src/editor/common/tokens/line_tokens.dart' show IViewLineTokens;
