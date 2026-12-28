@@ -545,7 +545,7 @@ void paint(Canvas canvas, Size size) {
 | colors: a letter | 16.0 and 4.6 | 6.7 and 1.4 |
 | colors: the wheel | 15.7 and 4.0 | 5.7 and 1.3 |
 
-It takes more memory, also at rest: 40 to 55 MB beside about 350 on Windows and 3 to 5 beside about 200 on the M1. Half as many changes of the image do not lower that, and a larger image raises it.
+It takes more memory, also at rest: 40 to 55 MB beside about 350 on Windows and 3 to 5 beside about 200 on the M1. Half as many changes of the image do not lower that, and a larger image raises it. The trial does not let go of the images of a closed editor, so a part of this may be its own fault. Windows had 47 MB more already with the first text.
 
 ### Zoom, theme and a letter in long lines
 
