@@ -231,6 +231,22 @@ void main() {
     expect(await draw(const Color(0xFF0000FF)), lines(2, 3));
   });
 
+  test('is not looked for when only the cursor moves', () async {
+    var looks = 0;
+    create(
+      styleOf: (className) {
+        looks++;
+        return _kStyles[className];
+      },
+    );
+    add(2, 3);
+    editor.view.render();
+    expect(looks, 1);
+    editor.viewModel.setSelections('test', const [Selection(4, 1, 4, 1)]);
+    editor.view.render();
+    expect(looks, 1);
+  });
+
   test('is gone with the text that had it', () async {
     create();
     add(2, 3);

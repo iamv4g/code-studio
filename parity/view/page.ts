@@ -470,14 +470,20 @@ function halfOf(color: string): string {
 	return `rgba(${red}, ${green}, ${blue}, ${+(Math.round(alpha * 255) / 510).toFixed(3)})`;
 }
 
+/**
+ * Whether VS Code puts the scrollbars where it means to. With less than no room for the text it gives them a negative
+ * width, which the browser drops: they keep the width from before and stand beside the editor, see port/notes/view.md.
+ */
+const isScrollbarPlaced = (contentWidth: number) => contentWidth >= 0;
+
 /** The size and the place of the ruler, and the boxes on it in pixels of the screen, each with its color. */
-function rulerOf(element: HTMLElement, origin: DOMRect): unknown {
+function rulerOf(element: HTMLElement, origin: DOMRect, contentWidth: number): unknown {
 	const canvas = element.querySelector<HTMLCanvasElement>('canvas.decorationsOverviewRuler')!;
 	if (canvas.style.display === 'none') {
 		return null;
 	}
 	const { left, top } = canvas.getBoundingClientRect();
-	return [left - origin.left, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
+	return [isScrollbarPlaced(contentWidth) ? left - origin.left : null, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
 }
 
 // In high contrast a cursor has borders at its sides while something is selected.
@@ -1259,9 +1265,9 @@ function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolea
  * which is in front of the ruler but behind a scrollbar that is seen.
  */
 function isOnRuler(editor: IStandaloneCodeEditor, box: DOMRect, x: number, y: number): boolean {
-	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
+	const { width, height, contentWidth, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
 	const { viewLayout } = editor._getViewModel()!;
-	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
+	return isScrollbarPlaced(contentWidth) && editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
 		&& !viewLayout.getWhitespaceAtVerticalOffset(viewLayout.getCurrentScrollTop() + y)
 		&& !document.elementsFromPoint(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
 }
@@ -1435,7 +1441,7 @@ async function answer(input: Input): Promise<unknown> {
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			),
 			guides: guidesOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
-			ruler: rulerOf(element, box),
+			ruler: rulerOf(element, box, layout.contentWidth),
 			rulers: rulersOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
 			wraps: wrapsOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
 			blocks: decorationsOf([...element.querySelectorAll<HTMLElement>('.blockDecorations-block')], box, { left: 0, right: input.width, height: layout.height }),

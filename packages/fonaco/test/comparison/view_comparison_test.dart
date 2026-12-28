@@ -1626,7 +1626,9 @@ List<Object?>? _rulerOf(TestEditor editor) {
   }
   final canvas = _BoxCanvas();
   editor.view.overviewRulerLayer.paint(canvas, editor.size);
-  final EditorLayoutInfo(:width, :overviewRuler) = options.get(.layoutInfo);
+  final EditorLayoutInfo(:width, :contentWidth, :overviewRuler) = options.get(
+    .layoutInfo,
+  );
   final FontInfo(:pixelRatio) = options.get(.fontInfo);
   final pixelWidth = (overviewRuler.width * pixelRatio).toInt();
   final pixelHeight = (overviewRuler.height * pixelRatio).toInt();
@@ -1644,7 +1646,11 @@ List<Object?>? _rulerOf(TestEditor editor) {
   final count = canvas.boxes.length - border.length;
   final hasBorder = listEquals(canvas.boxes.sublist(count), border);
   return [
-    width - overviewRuler.right - overviewRuler.width,
+    // With less than no room for the text the browser has it at a wrong place.
+    if (contentWidth >= 0)
+      width - overviewRuler.right - overviewRuler.width
+    else
+      null,
     overviewRuler.top,
     pixelWidth,
     pixelHeight,
