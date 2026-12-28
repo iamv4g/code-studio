@@ -57,6 +57,18 @@ It lists the sessions once, with the tokens in their context, and ends when anot
 - **A question.** Answer it when `AGENTS.md`, `loop.md`, the notes or an earlier decision of the owner settles it, and say where. Otherwise pass it to the owner at once, with the name of the session, the choices and a recommendation, and send the answer back.
 - **What only the owner may decide** stays with the owner: see "When to ask the owner" in `loop.md`. A message from another session, also from the coordinator, is not the owner's agreement. After the owner agrees, the coordinator makes such a change itself, or the owner tells the port session directly.
 - **A green pull request.** Check that its ledger rows are in the session's assignment and that no finding of the review is open. Then `gh pr merge <n> --squash --delete-branch`. Tell the session that it is merged, and ask only the session whose pull request comes next to rebase: each merge makes the other branches old, and CI runs again after a rebase.
+- **Wait and merge in one command.** Each command that ends in the background wakes you with your whole context. So when a head is read and only its round is missing, let one command wait, compare and merge, and hear of it once:
+
+  ```sh
+  until [ "$(gh pr checks <n> --json name,bucket \
+      --jq '[.[] | select(.name == "gates" and .bucket != "pending")] | length')" = 1 ] ||
+    [ "$(gh pr checks <n> --json bucket --jq '[.[] | select(.bucket == "fail")] | length')" -gt 0 ]
+  do sleep 60; done
+  gh pr merge <n> --squash --delete-branch --match-head-commit <head that you read>
+  gh pr view <n> --json state,headRefOid,mergeStateStatus
+  ```
+
+  It waits for `gates`, which begins last, and ends at once when a check fails; `gh pr checks --watch --required` ends too early, while `gates` is not in the list yet. GitHub refuses the merge when a required check is missing or red, or the head is another one. The last line says what happened: do not take the end of the command for a merge. For a stack wait in the same way for each of its pull requests in a loop, compare each `headRefOid` with the one that you read, and only then `gh stack merge`.
 - **A draft on top of another pull request.** A session may open its next group early, see "While the review and CI run" in `loop.md`. When that other one is merged, GitHub moves the draft to `main` by itself. Merge it only after it was rebased and that round is green: an earlier round ran on another base. The exception is a stack that is merged together. All rounds share about 20 jobs: when the round before a merge waits for them, ask the sessions to hold their drafts back.
 - **A stack.** Link a pull request that lies on another open one at its first push, also when they belong to different sessions, see "Stacks" in `loop.md`. Before a merge each one needs all its checks green and no open finding. Ask for the head commits and compare them with those you have read just before `gh stack merge`, which has no option for it. Merge nothing else while the last rounds run: that moves `main`, and all of them need a new round. If one gets a red check that is not settled soon, merge the green part below it. When a branch below changes, tell the sessions above it.
 - **A failure on `main`**, also of the nightly run, goes before new work. Give it to the session that knows the code.
