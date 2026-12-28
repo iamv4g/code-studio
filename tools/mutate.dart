@@ -57,6 +57,7 @@ import 'dart:math';
 
 import 'package:code_studio_tools/caught.dart';
 import 'package:code_studio_tools/fault_times.dart';
+import 'package:code_studio_tools/imports.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/mutants.dart';
 import 'package:code_studio_tools/process_tree.dart';
@@ -552,6 +553,19 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
   );
   if (_needsFlutter(unit)) {
     stdout.writeln('  Tried by its tests alone, not compared with upstream.');
+  }
+  if (open.isNotEmpty) {
+    final beside = testsBeside(unit.dart, {
+      for (final file in dartFiles('packages'))
+        if (file.path.endsWith('_test.dart'))
+          file.path: file.readAsStringSync(),
+    }, known: unit.testPaths);
+    if (beside.isNotEmpty) {
+      stdout.writeln(
+        '  Not tried, as the row of the file does not name them, although they '
+        'import it:\n    ${beside.join('\n    ')}',
+      );
+    }
   }
   return (open: open.length, tried: outcomes.keys);
 }

@@ -1,4 +1,4 @@
-/// Reads which upstream files an upstream file needs.
+/// Reads which files a file needs, upstream and here.
 library;
 
 final _from = RegExp(
@@ -16,4 +16,22 @@ List<String> readImports(String path, String source) {
     }
   }
   return result.toList()..sort();
+}
+
+/// The [tests] that import the file [dart] of a package themselves and are not
+/// [known], sorted. The keys are paths, the values the sources.
+///
+/// Many tests need a file only to make something with it, so that this is a hint
+/// and no fault.
+List<String> testsBeside(
+  String dart,
+  Map<String, String> tests, {
+  required Iterable<String> known,
+}) {
+  final [_, package, _, ...path] = dart.split('/');
+  final import = "import 'package:$package/${path.join('/')}'";
+  return [
+    for (final MapEntry(key: test, value: source) in tests.entries)
+      if (source.contains(import) && !known.contains(test)) test,
+  ]..sort();
 }
