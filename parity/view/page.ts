@@ -356,12 +356,16 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 
 // Beside the element of a cursor VS Code takes the two pixels at its left side, from
 // the top of the line, also where no cursor is seen. In the port the whole cursor
-// takes the mouse, and only where it is; see port/notes/view.md.
+// takes the mouse, and only where it is; see port/notes/view.md. A press that gives
+// the editor the focus shows its cursors, and VS Code looks for the place once more
+// after that. They count here only if they were seen before.
+const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 'visible';
+let seenBeforePress: Set<HTMLElement> | undefined;
 const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
 MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, ...rest) {
 	const cursors = data.lastViewCursorsRenderData.flatMap(cursor => {
 		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
-		const isThere = getComputedStyle(cursor.domNode).visibility === 'visible' && top <= pos.y && pos.y < bottom;
+		const isThere = (seenBeforePress?.has(cursor.domNode) ?? isSeen(cursor.domNode)) && top <= pos.y && pos.y < bottom;
 		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
 	});
 	return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, ...rest);
@@ -517,8 +521,10 @@ function useMouse(editor: IStandaloneCodeEditor, box: DOMRect, steps: MouseStep[
 				clicks = isRepeated ? clicks + 1 : 1;
 				last = { x, y, button, time: stoppedTime! };
 				const target = document.elementFromPoint(place.clientX, place.clientY)!;
+				seenBeforePress = new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
 				target.dispatchEvent(new PointerEvent('pointerdown', { ...place, button, buttons }));
 				target.dispatchEvent(new MouseEvent('mousedown', { ...place, button, buttons, detail: clicks }));
+				seenBeforePress = undefined;
 				break;
 			}
 			case 'move':

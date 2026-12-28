@@ -15,10 +15,10 @@ const _kStrengths = [0.5, 0.369, 0.252, 0.159, 0.091, 0.048, 0.023];
 /// The shadow at the top, as long as there are lines above.
 class ScrollDecoration(super.context) extends ViewPart {
   this {
-    _update();
+    _isShown = _shouldShow;
   }
 
-  bool _isShown = false;
+  late bool _isShown;
 
   bool get isShown => _isShown;
 
@@ -31,11 +31,13 @@ class ScrollDecoration(super.context) extends ViewPart {
     _ => false,
   };
 
+  bool get _shouldShow =>
+      context.configuration.options.get(.scrollbar).useShadows &&
+      context.viewLayout.currentScrollTop > 0;
+
   /// Returns whether it comes or goes.
   bool _update() {
-    final isShown =
-        context.configuration.options.get(.scrollbar).useShadows &&
-        context.viewLayout.currentScrollTop > 0;
+    final isShown = _shouldShow;
     final hasChanged = isShown != _isShown;
     _isShown = isShown;
     return hasChanged;

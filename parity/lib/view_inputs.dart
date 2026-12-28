@@ -690,6 +690,63 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // The press gives the focus, which shows a cursor under the mouse. The place is
+  // the one beside which the mouse was before.
+  {
+    'text': 'ab',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    // The letter in the cursor is not compared.
+    'colors': {
+      'editorCursor.foreground': '#ff00ff',
+      'editorCursor.background': '#ff00ff',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 0,
+      'lineNumbers': 'off',
+      'glyphMargin': false,
+      'folding': false,
+      'cursorStyle': 'block',
+      'cursorBlinking': 'solid',
+    },
+    'steps': [
+      {
+        'mouse': [
+          for (final kind in const ['down', 'up'])
+            {'kind': kind, 'after': 20, 'x': 17, 'y': 8, 'button': 0},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // Two clicks at one place in two steps, which are no double click.
+  {
+    'text': 'abc def',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 0,
+    },
+    'steps': [
+      for (var i = 0; i < 2; i++)
+        {
+          'mouse': [
+            for (final kind in const ['down', 'up'])
+              {'kind': kind, 'after': 20, 'x': 120, 'y': 8, 'button': 0},
+          ],
+        },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each
