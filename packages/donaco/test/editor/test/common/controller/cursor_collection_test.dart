@@ -453,6 +453,8 @@ void main() {
       .allowVariableLineHeights,
       .allowVariableFontsInAccessibilityMode,
       .allowVariableFonts,
+      .ariaLabel,
+      .ariaRequired,
       .fullwidthCharacterWidth,
       .renderValidationDecorations,
     };

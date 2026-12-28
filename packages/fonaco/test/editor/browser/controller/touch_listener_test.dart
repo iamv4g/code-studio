@@ -467,14 +467,16 @@ void main() {
     final semantics = tester.ensureSemantics();
     await show(tester);
     expect(
-      find.semantics.byAnyAction(const [
-        .tap,
-        .longPress,
-        .scrollUp,
-        .scrollLeft,
-      ]),
+      find.semantics.byAnyAction(const [.longPress, .scrollUp, .scrollLeft]),
       findsNothing,
     );
+    // The one of the text field only gives it the focus.
+    final field = find.semantics.byAction(.tap);
+    expect(field.evaluate().single.flagsCollection.isTextField, isTrue);
+    final before = editor.viewModel.selection;
+    tester.semantics.tap(field);
+    await tester.pump();
+    expect(editor.viewModel.selection, before);
     semantics.dispose();
   });
 

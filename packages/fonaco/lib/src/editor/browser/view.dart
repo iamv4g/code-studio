@@ -16,6 +16,7 @@ import 'package:flutter/scheduler.dart' show SchedulerBinding;
 
 import '../../platform/colors.dart';
 import '../../platform/frames.dart';
+import 'controller/edit_context/screen_reader_page_size.dart';
 import 'view/rendering_context.dart';
 import 'view/view_part.dart';
 import 'view_parts/block_decorations/block_decorations.dart';
@@ -148,6 +149,12 @@ class EditorView(
 
   @visibleForTesting
   ViewLines get lines => _lines;
+
+  /// What a screen reader finds of the editor.
+  late final ScreenReaderContent screenReaderContent = ScreenReaderContent(
+    _context,
+    linesPerPage: () => screenReaderPageSizeOf(_context.configuration.options),
+  );
 
   late final EditorScrollbar scrollbar;
   late final WheelScroller wheel;
@@ -713,6 +720,7 @@ class EditorView(
           );
     _context.addEventHandler(_renderRequest);
     _widgetListeners
+      ..add(screenReaderContent)
       ..add(
         contentWidgets.onDidChange.listen(
           (_) =>

@@ -4315,6 +4315,12 @@ void main() {
       system,
       delegate,
     ) {
+      final reasons = <CursorChangeReason>{};
+      final listener = editor.viewModel.onEvent.listen((event) {
+        if (event is CursorStateChangedEvent) {
+          reasons.add(event.reason);
+        }
+      });
       for (final (offset, position) in const [
         (9, Position(3, 2)),
         (4, Position(2, 1)),
@@ -4327,6 +4333,8 @@ void main() {
       }
       expect(system.sentCount, 1);
       expect(editor.value, 'one\r\ntwo\r\nthree');
+      listener.dispose();
+      expect(reasons, {CursorChangeReason.explicit});
     }, isInBrowser: true);
 
     testPage('does not follow the engine for Linux', 'one\ntwo', (

@@ -1366,7 +1366,8 @@ void main() {
       expect(system.calls, isEmpty);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
-    });
+      // The semantics ask for the place of the field too.
+    }, semanticsEnabled: false);
   });
 }
 

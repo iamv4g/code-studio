@@ -305,6 +305,63 @@ void main() {
     });
   });
 
+  group('without a size it is the lines of the selection', () {
+    ScreenReaderPage pageOfCursor(List<String> lines, Selection selection) {
+      late ScreenReaderPage page;
+      testViewModel(lines, EditorOptions(), (viewModel, _, _) {
+        viewModel.setSelections('test', [selection]);
+        page = .ofCursor(viewModel, linesPerPage: null);
+      });
+      return page;
+    }
+
+    void checkCursor(
+      List<String> lines,
+      Selection selection,
+      String text,
+      int anchorOffset,
+      int cursorOffset,
+    ) => testViewModel(lines, EditorOptions(), (viewModel, _, _) {
+      viewModel.setSelections('test', [selection]);
+      final page = ScreenReaderPage.ofCursor(viewModel, linesPerPage: null);
+      expect(page.text, text);
+      expect(
+        (page.anchorOffset, page.cursorOffset),
+        (anchorOffset, cursorOffset),
+      );
+      expect(page.selectionBetween(anchorOffset, cursorOffset), selection);
+    });
+
+    test('without a line break behind them', () {
+      const lines = ['one', 'two', 'three', 'four'];
+      checkCursor(lines, const Selection(2, 2, 2, 2), 'two', 1, 1);
+      checkCursor(lines, const Selection(3, 6, 2, 1), 'two\nthree', 9, 0);
+      checkCursor(lines, const Selection(4, 5, 4, 5), 'four', 4, 4);
+      checkCursor(lines, const Selection(1, 1, 4, 1), lines.join('\n'), 0, 14);
+      checkCursor(const [''], const Selection(1, 1, 1, 1), '', 0, 0);
+    });
+
+    test('and both ends of a long one', () {
+      final line = 'x' * 999;
+      final lines = List.filled(100, line);
+      final page = pageOfCursor(lines, const Selection(2, 1, 99, 1000));
+      expect(page.text.length, 50001);
+      expect(page.gapOffset, 25000);
+      expect(
+        page.selectionBetween(0, page.text.length),
+        const Selection(2, 1, 99, 1000),
+      );
+    });
+
+    test('and what is near in a long line', () {
+      final page = pageOfCursor([
+        'x' * 100000,
+      ], const Selection(1, 50001, 1, 50001));
+      expect(page.text.length, 50000);
+      expect(page.cursorOffset, 25000);
+    });
+  });
+
   group('back to the text', () {
     test('in a wrapped line, and behind folded ones', () {
       testViewModel(

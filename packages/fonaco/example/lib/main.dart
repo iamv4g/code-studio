@@ -26,6 +26,7 @@ class _ExampleAppState extends State<ExampleApp> {
     themes: _themes,
     scheduleAtNextAnimationFrame: scheduleAtNextFrame,
     clipboard: systemClipboard,
+    announce: announceToScreenReader,
   );
 
   /// Those that were opened. A text stays when another one is shown, with what was

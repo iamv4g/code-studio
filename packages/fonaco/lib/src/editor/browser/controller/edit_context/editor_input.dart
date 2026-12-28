@@ -392,6 +392,8 @@ class _EditorInputState extends State<EditorInput> {
   Widget build(BuildContext context) => Focus(
     focusNode: _node,
     autofocus: widget.autofocus,
+    // The field of the view tells it.
+    includeSemantics: false,
     onKeyEvent: _onKeyEvent,
     child: widget.child,
   );
