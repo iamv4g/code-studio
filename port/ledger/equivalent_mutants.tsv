@@ -126,6 +126,8 @@ packages/donaco/lib/src/editor/browser/widget/code_editor/code_editor.dart	_last
 packages/donaco/lib/src/editor/common/coordinates_converter.dart	convertModelPositionToViewPosition: false => true #1	The method does not read this parameter, which only its interface needs.
 packages/donaco/lib/src/editor/common/coordinates_converter.dart	convertModelPositionToViewPosition: false => true #2	The method does not read this parameter, which only its interface needs.
 packages/donaco/lib/src/editor/browser/key_binding.dart	_comesBefore: a.weight > b.weight => a.weight >= b.weight #1	Only for weights that are not equal.
+packages/donaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	findWhitespace: first <= i => first < i #1	The character at i is a blank, and the one at that place is none, so that they are never the same.
+packages/donaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	findWhitespace: i <= last => i < last #1	The character at i is a blank, and the one at that place is none, so that they are never the same.
 packages/donaco/lib/src/editor/common/commands/replace_command.dart	_positionOnLineAfter: column < maxColumn => column <= maxColumn #1	Where the two are equal, either is the same number.
 packages/donaco/lib/src/editor/common/commands/column_selection_paste_command.dart	_padTextToBlockWidth: 1 => 2 #1	A column behind the end of the line counts as the end.
 packages/donaco/lib/src/editor/common/commands/shift_command.dart	computeCursorState: result.startColumn > _selection.startColumn => result.startColumn >= _selection.startColumn #1	Where the two are equal, the new selection is equal to the old one.
@@ -586,6 +588,16 @@ packages/fonaco/lib/src/editor/browser/view_parts/view_cursors/view_cursors.dart
 packages/fonaco/lib/src/editor/browser/view_parts/view_cursors/view_cursors.dart	_find: false => true #1	The range ends in its first line, so that it reaches the end of none.
 packages/fonaco/lib/src/editor/browser/view_parts/view_zones/zone_widgets.dart	_passFocusOn: false => true #1	With a dependency the element is updated once more when the focus above it changes. That builds no widget of a zone again and moves nothing.
 packages/fonaco/lib/src/editor/browser/view_parts/view_zones/zone_widgets.dart	_wrap: false => true #3	Leaves out an element of the tree. This Focus cannot have the focus itself, so it has nothing to say to a screen reader.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	_hadPlaces: false => true #1	The first picture paints the whole layer in any case, for the background of the editor, and that sets it.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	_find: false => true #1	includesNewLines: the range is one character of the line, and never goes on into the next line.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	paint: 0 => 1 #1	The start of the sum that says how much room the dots need. Only what was filled is painted.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	paint: 2 => 3 #1	How much room each dot has in the list. Only what was filled is painted.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	_isInView: left < _right => left <= _right #1	A sign that begins exactly at the right edge is cut off as a whole.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	_arrow: true => false #1	Whether the shape is closed. It is filled, and a fill closes it.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	_kShortLine: 200 => 201 #1	Only decides how much is looked through at once. The signs in view are the same for every length.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	_isCutAtSides: false => true #1	Is read when a scroll comes, whether the lines have to be prepared again. Before the first picture they have to be in any case, and that sets it.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	_findOffsetsInView: length <= _kShortLine => length < _kShortLine #1	A line of just this length is searched for what is in view, and has the same signs there.
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	_findOffsetsInView: 2 => 3 #1	One character more is looked for, which ends left of the view.
 packages/fonaco/lib/src/editor/browser/view.dart	haveZonesChanged: false => true #1	Only the first frame of a view then looks at all widgets that are kept. There are none yet, or those of another view, for which the flag is set anyway.
 packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	write: plainStart < offset => plainStart <= offset #1	Where the two are equal it writes an empty text.
 packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	write: plainStart < offset => plainStart <= offset #2	Where the two are equal it writes an empty text.

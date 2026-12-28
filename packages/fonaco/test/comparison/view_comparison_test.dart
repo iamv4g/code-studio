@@ -305,6 +305,7 @@ Future<_Json> _answer(
           ),
       ],
       'decorations': decoratedNow,
+      'whitespace': colorOf.signs,
       ...marginNow,
       'cursors': cursorsNow,
       if (more.isNotEmpty) 'more': more,
@@ -813,6 +814,45 @@ bool _isAtHiddenLine(TestEditor editor, num y) {
       middle >= height - horizontalScrollbarHeight;
 }
 
+/// Whether the mouse is on the right half of a space whose sign is part of the text,
+/// and which ends an injected text or stands beside one. `isOnSignBesideInjected` of
+/// `parity/view/page.ts` does the same.
+bool _isOnSignBesideInjected(TestEditor editor, num x, num y) {
+  final TestEditor(:layout, :viewModel, :view) = editor;
+  final line = layout.getLineNumberAtVerticalOffset(
+    layout.currentScrollTop + y.toDouble(),
+  );
+  final input = view.lines.getLineInput(line);
+  if (input == null) {
+    return false;
+  }
+  num leftOf(int column) =>
+      view.lines.visibleRangeForPosition(Position(line, column))?.left ??
+      double.nan;
+  bool hasInjected(int column) =>
+      viewModel.getInjectedTextAt(Position(line, column)) != null;
+  bool isInside(int column) =>
+      viewModel.normalizePosition(Position(line, column), .none).column !=
+      column;
+  final place = x - view.layoutInfo.contentLeft + layout.currentScrollLeft;
+  for (final i in input.findWhitespace(
+    input.renderWhitespace,
+    selected: input.selectionsOnLine ?? const [],
+  )) {
+    if (input.lineContent[i] != ' ' ||
+        isInside(i + 2) ||
+        !hasInjected(i + 1) && !hasInjected(i + 2)) {
+      continue;
+    }
+    final end = leftOf(i + 2);
+    final middle = (leftOf(i + 1) + end) / 2;
+    if (middle - 1 <= place && place <= end + 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// Whether both sides can tell what is under the mouse.
 bool _isCompared(TestEditor editor, num x, num y) {
   final EditorLayoutInfo(
@@ -826,7 +866,8 @@ bool _isCompared(TestEditor editor, num x, num y) {
   return x < width - verticalScrollbarWidth &&
       y < height - horizontalScrollbarHeight &&
       !(minimapLeft <= x && x < minimapLeft + minimapWidth) &&
-      !_isAtHiddenLine(editor, y);
+      !_isAtHiddenLine(editor, y) &&
+      !_isOnSignBesideInjected(editor, x, y);
 }
 
 /// The same for a drag. Past an edge it is only asked where the mouse is to the
@@ -846,7 +887,8 @@ bool _isDragCompared(TestEditor editor, num x, num y) {
   return !isOnLowerScrollbar &&
       !(isOnMinimap && y >= 0) &&
       !(isOnRightScrollbar && y > height) &&
-      !_isAtHiddenLine(editor, y);
+      !_isAtHiddenLine(editor, y) &&
+      !_isOnSignBesideInjected(editor, x, y);
 }
 
 /// A place of the view in the text.
@@ -1010,7 +1052,7 @@ String? _textOf(TestEditor editor, int lineNumber) => editor.view.lines
     ?.texts
     .expand((piece) => piece)
     .join()
-    .replaceAll(RegExp(r'[\s·→\u200c\ufffc]+'), ' ');
+    .replaceAll(RegExp(r'[\s·→￫\u200c\ufffc]+'), ' ');
 
 /// The color that is painted at a pixel as in CSS, or null for the background of
 /// the editor.
@@ -1140,7 +1182,15 @@ Future<_Painted> _paintBackground(
     ])
       ?getColor(color)?.toUi(),
   ];
-  final picture = await editor.drawLayer(editor.view.backgroundLayer);
+  final recorder = PictureRecorder();
+  final canvas = SignCanvas(
+    Canvas(recorder),
+    getColor(kEditorWhitespaces)!.toUi(),
+  );
+  final EditorEnvironment(:width, :height) = editor.configuration.environment;
+  final size = Size(width, height);
+  editor.view.backgroundLayer.paint(canvas, size);
+  final picture = await TestPicture.of(recorder, size);
   final ofDecorations = {
     for (final color in _colorsOf(looks)) color.toARGB32(): _format(color),
   };
@@ -1163,7 +1213,79 @@ Future<_Painted> _paintBackground(
         : _format(color);
   }
 
-  return (colorAt: colorAt, decorationAt: decorationAt);
+  return (
+    colorAt: colorAt,
+    decorationAt: decorationAt,
+    signs: _whitespaceOf(editor, canvas),
+  );
+}
+
+/// The middle of the line that has its letters on [baseline].
+double _middleOfLine(TestEditor editor, double baseline) {
+  final typesetter = LineTypesetter(
+    font: editor.configuration.options.get(.fontInfo),
+    defaultStyle: const PartStyle(),
+    styleOf: (_) => null,
+  );
+  final data = editor.layout.getLinesViewportData();
+  for (final (i, offset) in data.relativeVerticalOffset.indexed) {
+    final top = (offset + data.bigNumbersDelta - editor.layout.currentScrollTop)
+        .toDouble();
+    final height = editor.layout.getLineHeightForLineNumber(
+      data.startLineNumber + i,
+    );
+    if ((top + typesetter.baselineIn(height.toDouble()) - baseline).abs() <
+        0.01) {
+      return top + height / 2;
+    }
+  }
+  throw StateError('No line has its letters at $baseline');
+}
+
+/// The signs for spaces and tabs whose middle is in view. `whitespaceOf` of
+/// `parity/view/page.ts` does the same.
+List<Object?> _whitespaceOf(TestEditor editor, SignCanvas canvas) {
+  final options = editor.configuration.options;
+  final spaceWidth = options.get(.fontInfo).spaceWidth;
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = options.get(
+    .layoutInfo,
+  );
+  double round(double value) => (value * 10).roundToDouble() / 10;
+  // A label does not tell its color.
+  final color = _format(canvas.color);
+  final texts = textsOf(editor.view.whitespace.texts);
+  final found = [
+    for (final it in canvas.dots)
+      (
+        '.',
+        it.translate(-spaceWidth / 2, 0),
+        _format(canvas.dotPaints.first.color),
+      ),
+    for (final it in canvas.arrows) ('>', it, color),
+    if (canvas.paragraphs.isNotEmpty)
+      for (final (paragraph, offset) in canvas.paragraphs)
+        (
+          // Which arrow it is depends on the fonts of the machine.
+          texts[paragraph]!.replaceAll('\u{FFEB}', '\u{2192}'),
+          Offset(
+            offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
+            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+          ),
+          color,
+        ),
+  ];
+  final inView = [
+    for (final (sign, Offset(:dx, :dy), color) in found)
+      if ((round(dx), round(dy)) case (final x, final y)
+          when x + spaceWidth / 2 > contentLeft &&
+              x + spaceWidth / 2 < contentLeft + contentWidth &&
+              y > 0 &&
+              y < height)
+        (sign, x: x, y: y, color: color),
+  ]..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.x.compareTo(b.x));
+  return [
+    for (final (sign, :x, :y, :color) in inView) [sign, x, y, color],
+  ];
 }
 
 /// What the layer of the margin paints: the numbers with their places and colors,
@@ -1180,7 +1302,7 @@ Future<_Json> _marginOf(
       editor.configuration.environment;
   final size = Size(fullWidth, fullHeight);
 
-  final texts = textsOf(lineNumbers);
+  final texts = textsOf(lineNumbers.texts);
   final canvas = TextCanvas();
   marginLayer.paint(canvas, size);
   final typesetter = LineTypesetter(
@@ -1332,15 +1454,21 @@ Future<List<Object?>> _cursorsOf(TestEditor editor) async {
 /// As a browser writes a color.
 String _format(Color color) {
   int part(double value) => (value * 255).round();
-  return color.a < 1
-      ? '$color'
-      : 'rgb(${part(color.r)}, ${part(color.g)}, ${part(color.b)})';
+  final rgb = '${part(color.r)}, ${part(color.g)}, ${part(color.b)}';
+  // A browser has as many digits as tell the 256 values apart.
+  final a = double.parse(color.a.toStringAsFixed(2));
+  return color.a == 1
+      ? 'rgb($rgb)'
+      : part(a) == part(color.a)
+      ? 'rgba($rgb, $a)'
+      : 'rgba($rgb, ${double.parse(color.a.toStringAsFixed(3))})';
 }
 
 /// What is painted behind the text, and what of it are decorations.
 typedef _Painted = ({
   _ColorAt colorAt,
   String? Function(int x, int y) decorationAt,
+  List<Object?> signs,
 });
 
 /// See `backgroundsOf` of `parity/view/page.ts`.

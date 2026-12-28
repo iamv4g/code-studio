@@ -68,6 +68,12 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
       'trailing',
       'all',
     ]),
+  if (rng.below(4) == 0)
+    'experimentalWhitespaceRendering': _oneOf(rng, const [
+      'svg',
+      'font',
+      'off',
+    ]),
   if (rng.below(3) == 0) 'fontLigatures': rng.below(2) == 0,
   if (rng.below(3) == 0)
     'lineNumbers': _oneOf(rng, const ['on', 'off', 'relative', 'interval']),
@@ -130,6 +136,7 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(2) == 0) 'editor.inactiveLineHighlightBackground': '#ffff00',
   if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
   if (rng.below(2) == 0) 'editorGutter.background': '#404080',
+  'editorWhitespace.foreground': '#702050',
   'editorLineNumber.foreground': '#c06000',
   'editorLineNumber.activeForeground': '#00c060',
   'editorLineNumber.dimmedForeground': '#6000c0',
@@ -1027,6 +1034,101 @@ final List<Map<String, Object?>> knownViewInputs = [
       },
     ],
     'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // Spaces and tabs with signs, all and then only the selected ones, where the first
+  // cursor stands right of the second one
+  {
+    'text': 'a b\tc d\ne  ',
+    'width': 400,
+    'height': 100,
+    'theme': 'vs',
+    'colors': {
+      'editorWhitespace.foreground': '#702050',
+      'editor.selectionBackground': '#0000ff',
+      'editor.inactiveSelectionBackground': '#00ffff',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'renderWhitespace': 'all',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'options': {'renderWhitespace': 'selection'},
+      },
+      {
+        'select': [
+          [1, 4, 1, 8],
+          [1, 1, 1, 4],
+          [2, 1, 2, 4],
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // The mouse beside injected texts whose spaces have their signs in the text
+  {
+    'text': 'x yz\nx yz\nx yz',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 4],
+            'text': ' a b ',
+          },
+          {
+            'at': [2, 2],
+            'text': 'ab',
+          },
+          {
+            'at': [3, 3],
+            'text': 'ab',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (final y in [12, 36, 60])
+        for (var x = 60; x < 200; x += 3) [x, y],
+    ],
+  },
+  // A line so long that the error, which the engine on Linux adds to each character of
+  // this size, comes to more than a pixel in twenty
+  {
+    'text': 'x' * 1568,
+    'width': 611,
+    'height': 294,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 30,
+      'scrollBeyondLastColumn': 0,
+    },
+    'steps': [
+      {'scrollLeft': 100000},
+    ],
+    'places': [
+      [1, 1569],
+    ],
     'points': <Object?>[],
   },
 ];

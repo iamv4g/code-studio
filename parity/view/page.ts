@@ -14,8 +14,10 @@ import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/view
 import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
+import { WhitespaceOverlay } from '../../upstream/src/vs/editor/browser/viewParts/whitespace/whitespace.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
-import { IModelDecorationOptions } from '../../upstream/src/vs/editor/common/model.js';
+import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
+import { IModelDecorationOptions, ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
 import { IStandaloneCodeEditor } from '../../upstream/src/vs/editor/standalone/browser/standaloneCodeEditor.js';
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
@@ -248,6 +250,15 @@ const onCursorPositionChanged = cursors._onCursorPositionChanged;
 cursors._onCursorPositionChanged = function (...args) {
 	onCursorPositionChanged.apply(this, args);
 	this._updateBlinking();
+};
+
+// VS Code takes the selected parts of a line in the order in which the cursors came,
+// and leaves out the signs in front of the first of them. With the minimap that is
+// not seen, as it puts the same list in order. The port has all signs, see
+// port/notes/view.md.
+const { onCursorStateChanged } = WhitespaceOverlay.prototype;
+WhitespaceOverlay.prototype.onCursorStateChanged = function (event) {
+	return onCursorStateChanged.call(this, { ...event, selections: [...event.selections].sort(Range.compareRangesUsingStarts) });
 };
 
 // In high contrast a cursor has borders at its sides while something is selected.
@@ -625,7 +636,7 @@ const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
 function textOf(line: HTMLElement): string {
 	const copy = line.cloneNode(true) as HTMLElement;
 	copy.querySelector('.mtkoverflow')?.remove();
-	return copy.textContent!.replace(/[\s·→‌]+/g, ' ');
+	return copy.textContent!.replace(/[\s·→￫‌]+/g, ' ');
 }
 
 /**
@@ -753,6 +764,34 @@ function numbersOf(boxes: HTMLElement[], origin: DOMRect): unknown {
 		.sort((a, b) => (a[2] as number) - (b[2] as number));
 }
 
+/**
+ * The signs for spaces and tabs whose middle is in view: `.` for a dot and `>` for an
+ * arrow, or the character that is drawn, then where its cell begins and its middle,
+ * or for a character the middle of its line, and the color.
+ */
+function whitespaceOf(element: HTMLElement, origin: DOMRect, spaceWidth: number, view: { left: number; right: number; height: number }): unknown {
+	const found: [sign: string, left: number, y: number, color: string][] = [];
+	for (const path of element.querySelectorAll<SVGPathElement>('.view-overlays svg > path')) {
+		const { left, top } = path.ownerSVGElement!.getBoundingClientRect();
+		for (const [, x, y, next, radius] of path.getAttribute('d')!.matchAll(/M ([-\d.]+) ([-\d.]+) ([aL]) ([-\d.]+)/g)) {
+			const isDot = next === 'a';
+			const start = isDot ? Number(x) + Number(radius) - spaceWidth / 2 : Number(x);
+			found.push([isDot ? '.' : '>', left - origin.left + start, top - origin.top + Number(y) - (isDot ? 0 : spaceWidth / 14), getComputedStyle(path).fill]);
+		}
+	}
+	for (const box of element.querySelectorAll<HTMLElement>('.view-overlays .mwh')) {
+		const { left } = box.getBoundingClientRect();
+		const { top, bottom } = box.parentElement!.getBoundingClientRect();
+		// Which arrow it is depends on the fonts of the machine.
+		found.push([box.textContent!.replace('\uffeb', '\u2192'), left - origin.left, (top + bottom) / 2 - origin.top, getComputedStyle(box).color]);
+	}
+	const round = (value: number) => Math.round(value * 10) / 10;
+	return found
+		.map(([sign, left, y, color]) => [sign, round(left), round(y), color] as const)
+		.filter(([, left, y]) => left + spaceWidth / 2 > view.left && left + spaceWidth / 2 < view.right && y > 0 && y < view.height)
+		.sort((a, b) => a[2] - b[2] || a[1] - b[1]);
+}
+
 /** The color that is painted at a pixel, or null for the background of the editor. */
 type ColorAt = (x: number, y: number) => string | null;
 
@@ -871,11 +910,42 @@ function isAtHiddenLine(editor: IStandaloneCodeEditor, y: number): boolean {
 	return rowInLine < 5 && y < height && middle >= height - horizontalScrollbarHeight;
 }
 
+/**
+ * Whether the mouse is where VS Code draws a space as two characters, as its sign is
+ * part of the text, and where the space ends an injected text or stands beside one. It
+ * then finds the place between the two on the right half of the space, and takes the
+ * mouse for at its left side. See port/notes/view.md.
+ */
+function isOnSignBesideInjected(editor: IStandaloneCodeEditor, x: number, y: number): boolean {
+	const viewModel = editor._getViewModel()!;
+	const { viewLayout } = viewModel;
+	const line = viewLayout.getLineNumberAtVerticalOffset(viewLayout.getCurrentScrollTop() + y);
+	const text = viewModel.getLineContent(line);
+	const { _viewLines: lines } = (editor as unknown as { _modelData: { view: { _viewLines: ViewLines } } })._modelData.view;
+	const leftOf = (column: number) => lines.visibleRangeForPosition(new Position(line, column))?.left ?? NaN;
+	const hasInjected = (column: number) => viewModel.getInjectedTextAt(new Position(line, column)) !== null;
+	const isInside = (column: number) => viewModel.normalizePosition(new Position(line, column), PositionAffinity.None).column !== column;
+	const origin = editor.getLayoutInfo().contentLeft - viewLayout.getCurrentScrollLeft();
+	const box = editor.getContainerDomNode().getBoundingClientRect();
+	const { _visibleLines: visible } = lines as unknown as { _visibleLines: { getVisibleLine(line: number): { getDomNode(): HTMLElement } } };
+	const hasSign = (left: number) => [...visible.getVisibleLine(line).getDomNode().querySelectorAll('.mtkw, .mtkz')]
+		.flatMap(it => [...it.getClientRects()])
+		.some(it => it.left < box.left + left && box.left + left < it.right);
+	return text.split('').some((char, i) => {
+		if (char !== ' ' || isInside(i + 2) || !hasInjected(i + 1) && !hasInjected(i + 2)) {
+			return false;
+		}
+		const end = origin + leftOf(i + 2);
+		const middle = (origin + leftOf(i + 1) + end) / 2;
+		return middle - 1 <= x && x <= end + 1 && hasSign((middle + end) / 2);
+	});
+}
+
 /** Whether both sides can tell what is under the mouse. */
 function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolean {
 	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
 	// Whether a scrollbar is seen depends on the time, and the minimap is not ported.
-	return x < width - verticalScrollbarWidth && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y);
+	return x < width - verticalScrollbarWidth && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
 }
 
 /**
@@ -887,7 +957,7 @@ function isDragCompared(editor: IStandaloneCodeEditor, x: number, y: number): bo
 	const isOnMinimap = minimapLeft <= x && x < minimapLeft + minimapWidth;
 	const isOnRightScrollbar = width - verticalScrollbarWidth <= x && x <= width;
 	const isOnLowerScrollbar = height - horizontalScrollbarHeight <= y && y <= height;
-	return !isOnLowerScrollbar && !(isOnMinimap && y >= 0) && !(isOnRightScrollbar && y > height) && !isAtHiddenLine(editor, y);
+	return !isOnLowerScrollbar && !(isOnMinimap && y >= 0) && !(isOnRightScrollbar && y > height) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
 }
 
 /** What VS Code finds under the mouse when it is moved to a place. */
@@ -1033,6 +1103,10 @@ async function answer(input: Input): Promise<unknown> {
 			decorations: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.view-overlays .cdr')],
 				box,
+				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
+			),
+			whitespace: whitespaceOf(
+				element, box, editor.getOption(EditorOption.fontInfo).spaceWidth,
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),

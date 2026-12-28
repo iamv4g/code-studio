@@ -34,6 +34,7 @@ import 'view_parts/selections/selections.dart';
 import 'view_parts/view_cursors/view_cursors.dart';
 import 'view_parts/view_lines/line_text.dart';
 import 'view_parts/view_lines/view_lines.dart';
+import 'view_parts/whitespace/whitespace.dart';
 
 /// How often the parts are prepared for one picture. The lines can scroll while
 /// they are prepared, which concerns the other parts; that ends by itself.
@@ -153,6 +154,8 @@ class EditorView(
   // between the selections and the decorations, the signs for white space and for
   // wrapped lines in front of these.
   late final List<ViewOverlay> _backgroundParts;
+  @visibleForTesting
+  late final WhitespaceOverlay whitespace = WhitespaceOverlay(_context);
   late final LineNumbersOverlay _lineNumbers;
   late final LineDecorationsOverlay _lineDecorations;
   @visibleForTesting
@@ -438,6 +441,7 @@ class EditorView(
       CurrentLineHighlight(_context),
       SelectionsOverlay(_context),
       DecorationsOverlay(_context, styleOf: _boxStyleOfDecoration),
+      whitespace,
     ];
     _lineNumbers = LineNumbersOverlay(
       _context,

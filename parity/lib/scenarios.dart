@@ -103,6 +103,7 @@ import 'scenarios/view_model_events.dart';
 import 'scenarios/view_model_lines.dart';
 import 'scenarios/view_zones.dart';
 import 'scenarios/wheel_zoom.dart';
+import 'scenarios/whitespace.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
@@ -215,6 +216,7 @@ const scenarios = <Scenario>[
   MarginDecorationsScenario(),
   EditorWidgetsScenario(),
   MouseTargetScenario(),
+  WhitespaceScenario(),
   ViewDecorationsScenario(),
   ViewLayoutScenario(),
   ViewLinesScenario(),
