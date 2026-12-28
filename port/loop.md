@@ -22,6 +22,17 @@ One iteration ports one group of units and merges it. Read `AGENTS.md` first and
 
 A row of `src/vs/base` or `src/vs/platform` is added to `units.tsv` when its port starts. Port only what a unit needs.
 
+## One session, one group
+
+A session is made for one group and ends with it, so that it does not carry the work of the days before. What the next one needs is in the repository, in the pull requests and in a short handover.
+
+- **The end of a group is the only place to end a session.** Do not stop in the middle of one because the context is full: the next session would have to read the same code again, which can cost more than it saves. There, compaction is the better way. Measured in December 2026: a pull request takes a median of 280,000 new tokens, and only a third fit into a session that ends at 200,000.
+- When your group is ready, look at `dart run tools/sessions.dart`. If you are below 200,000 and were not compacted since the group began, you may go on with the next group, one ahead at most, as described below. Otherwise hand over.
+- A second compaction inside one group says that the group is too large. Cut it: bring the part that can be read alone to a pull request of its own, and go on with the rest.
+- **Hand over.** Write the note of your area in the memory of the project, at most 8 KB. Write it anew, do not add to an old one. It has: the branches and pull requests with their head commits, what is open in each, the next step, the decisions that are in no file yet with their reason, and the traps. It does not have what the notes, the ledger, a pull request or the history say already: name the place. What others need too belongs in `notes/`.
+- Then let the branches go, because git gives a branch to one worktree only: `git switch --detach` in each of your worktrees that has one. Report to `Coordinator` that you are finished, with the name of the note, and begin nothing more.
+- A red check or a finding that comes later on a pull request of an ended session belongs to the next session of the area.
+
 ## While the review and CI run
 
 The time until the merge can go into the next group. Work one group ahead at most. Its pull request opens as a draft on top of the one before, so that its first round of CI, which finds the faults that no test notices, does not wait for that merge. One session has at most these two port pull requests open, and they are merged in their order: every group changes the same files of the ledger, and `main` accepts only a branch that is up to date. Below, `<open>` is the branch in review or in CI and `<next>` the one after it.
@@ -72,10 +83,11 @@ Several sessions can port at the same time when a session named `Coordinator` di
 
 - Work in your own worktree, never in the directory of another session. Before the first gate, link `upstream` and `parity/node_modules` to those of the main directory as shown above and run `flutter pub get --enforce-lockfile`. Do not commit the links. Never `cd` through one of them: the session is then outside of its worktree, and its guard can refuse every command. Name paths from the root of the worktree.
 - Port only the units you were given. If you need another one, ask for it.
+- Write to `Coordinator` by this name, never to the address from which its last message came: a new session takes the name over, the address ends with the old one.
 - Send every question to `Coordinator` by message, at once, also one that the owner must answer. Never wait for an answer in your own window, where nobody reads it. Say what you need, the choices and what you recommend, and go on with work that does not depend on the answer.
 - When CI is green and no finding of the review is open, mark the pull request as ready, send its number to `Coordinator` and do not merge. Rebase when it asks for it.
 - Do not hold finished work back for a merge. Push it on top of the open pull request that `Coordinator` names, also one of another session, unless it asks you to wait because the jobs are needed for a last round.
-- Report also when the assigned work is finished, when a unit becomes `partial`, and when a gate on `main` fails.
+- Report also when the assigned work is finished, when a unit becomes `partial`, and when a gate on `main` fails. Send nothing else: no progress, no thanks and no confirmation, because each message costs the receiver a call with its whole context. Put what belongs together into one message, with the numbers and the head commits.
 
 ## When something does not work
 
