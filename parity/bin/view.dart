@@ -58,6 +58,8 @@ Future<void> main(List<String> arguments) async {
   final withZones = (random + 1) ~/ 2;
   final widgetRng = Rng.forScenario(seed, 'viewWidgets');
   final withWidgets = (random + 1) ~/ 2;
+  final overviewRng = Rng.forScenario(seed, 'viewOverviewRulers');
+  final overviews = (random + 3) ~/ 4;
   final pairRng = Rng.forScenario(seed, 'viewPairs');
   final pairs = (random + 3) ~/ 4;
   final inputs = [
@@ -67,6 +69,7 @@ Future<void> main(List<String> arguments) async {
     for (var i = 0; i < withZones; i++) createZoneInput(zoneRng),
     for (var i = 0; i < withWidgets; i++) createWidgetInput(widgetRng),
     for (var i = 0; i < pairs; i++) createPairInput(pairRng),
+    for (var i = 0; i < overviews; i++) createOverviewInput(overviewRng),
     ...knownViewInputs,
   ];
   for (final (index, input) in inputs.indexed) {
@@ -161,7 +164,8 @@ Future<void> main(List<String> arguments) async {
   }
   stdout.writeln(
     'view: $random inputs of seed $seed, $withKeys with keys, $withZones with '
-    'zones, $withWidgets with widgets, $pairs with two editors and ${knownViewInputs.length} known ones '
+    'zones, $withWidgets with widgets, $pairs with two editors, $overviews with a ruler beside it and '
+    '${knownViewInputs.length} known ones '
     'compared${asLinux ? ' as on Linux' : ''}, ${differences.length} differ'
     '${leftOut > 0 ? ', $leftOut steps left out' : ''}'
     '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',

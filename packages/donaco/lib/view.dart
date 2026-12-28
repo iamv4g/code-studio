@@ -51,5 +51,6 @@ export 'src/editor/common/view_layout/view_layout.dart';
 export 'src/editor/common/view_layout/view_line_renderer.dart';
 export 'src/editor/common/view_layout/view_lines_viewport_data.dart';
 export 'src/editor/common/view_model.dart';
+export 'src/editor/common/view_model/overview_zone_manager.dart';
 export 'src/editor/common/view_model/view_context.dart';
 export 'src/editor/common/view_model/view_model_impl.dart' hide ViewState;
