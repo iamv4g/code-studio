@@ -2338,7 +2338,7 @@ void main() {
           ..update()
           ..apply(system.type('\n'))
           ..apply(system.type('e'));
-        final change = system.type('ê', start: 0, end: 1);
+        final change = system.make((1, 'ê'));
         editor.position = const Position(4, 4);
         context
           ..update()
