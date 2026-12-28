@@ -436,9 +436,9 @@ class ViewLines(
   }
 
   void _ensureMaxLineWidth(double width) {
-    // On Linux the engine makes a text of 900 pixels 900.006 wide. That is not a
-    // reason to scroll in a view of 900.
-    final rounded = (width - 0.05).ceilToDouble();
+    // As in a browser. The engine adds a small error to each character, on Linux one
+    // pixel in 150000. That is not a reason to scroll any further.
+    final rounded = width.roundToDouble();
     final widest = math.max(rounded, _maxLineWidth ?? rounded);
     final columns = _editorOptions.get(.scrollBeyondLastColumn);
     // Less room can scroll the view back, which would be taken for someone else who
