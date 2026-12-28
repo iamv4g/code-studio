@@ -54,36 +54,39 @@ class TextAnchor(
   }
 
   /// Follows the text through [change], which is not above its line.
-  ///
-  /// [hasLostLine] says that a change before it in the same edit has taken the end of
-  /// its line away, so that it only parts what is left in front from what is left
-  /// behind. Returns the same for the change after it, and [_findLine] has to follow
-  /// the last one then.
-  bool _follow(ModelContentChange change, {required bool hasLostLine}) {
+  /// [linesAbove] come with the changes above it, which are in [text] already.
+  void _follow(ModelContentChange change, int linesAbove, ITextModel text) {
     final Range(startPosition: start, endPosition: end, :isEmpty) =
         change.range;
     final line = _lineNumber;
     final place = Position(line, _column);
     final EolCount(:eolCount, :firstLineLength, :lastLineLength) = change.lines;
-    final isParted = (hasLostLine || _isForLine && _column > 1) && isEmpty;
+    final isParted = _isForLine && _column > 1 && isEmpty;
     if (place.isBefore(start) ||
         place == start && !_isBehindLine && !isParted) {
       // Nothing in front of it has changed.
-      return hasLostLine;
+      return;
     }
     if (isEmpty && place == start && !isParted) {
       _column += firstLineLength;
     } else if (place.isBefore(end)) {
-      final newEnd = Position(
+      var newEnd = Position(
         start.lineNumber + eolCount,
         lastLineLength + (eolCount == 0 ? start.column : 1),
       );
+      if (!_isForLine &&
+          newEnd.column == 1 &&
+          newEnd.lineNumber > 1 &&
+          end.lineNumber > start.lineNumber &&
+          (eolCount > 0 ||
+              text.getLineLength(newEnd.lineNumber + linesAbove) > 0)) {
+        // That line has only text that was behind the change. An empty line that is
+        // left where lines are deleted can be the own one: it is after an undo.
+        newEnd = Position(newEnd.lineNumber - 1, _kUnknownEnd);
+      }
       if (!place.isBefore(newEnd)) {
         _lineNumber = newEnd.lineNumber;
         _column = newEnd.column;
-        if (!_isForLine && end.lineNumber > start.lineNumber) {
-          return true;
-        }
       }
       forgetEnd();
     } else {
@@ -95,33 +98,75 @@ class TextAnchor(
         }
       }
     }
-    return hasLostLine;
-  }
-
-  /// Takes a line of [text], in which all changes are, after the own one was lost.
-  void _findLine(ITextModel text) {
-    if (_column == 1 &&
-        _lineNumber > 1 &&
-        text.getLineLength(_lineNumber) > 0) {
-      // This one has only text that was behind the change.
-      _lineNumber--;
-      _column = _kUnknownEnd;
-    }
-    forgetEnd();
   }
 }
 
 /// The changes of one edit, as anchors follow them. They go from the end of the text
 /// to its start, and all are in [_text] already.
-class TextAnchorChanges(
+class TextAnchorChanges._(
   final List<ModelContentChange> _changes,
   final ITextModel _text,
 ) {
-  /// How many lines come with each change and those after it in the list.
+  new(List<ModelContentChange> changes, ITextModel text)
+    : this._(_join(changes, text.eol), text);
+
+  /// How many lines come with each change and those after it in the list, and 0 at
+  /// the end.
   final List<int> _newLines = _countNewLines(_changes);
 
+  /// Makes one change of those with nothing between them. Each alone would not tell
+  /// on which side of the other an anchor is.
+  static List<ModelContentChange> _join(
+    List<ModelContentChange> changes,
+    String eol,
+  ) {
+    List<ModelContentChange>? result;
+    for (var i = 1; i < changes.length; i++) {
+      final last = result?.last ?? changes[i - 1];
+      final joined = _joinTwo(changes[i], last, eol);
+      if (joined != null) {
+        (result ??= [...changes.take(i)]).last = joined;
+      } else {
+        result?.add(changes[i]);
+      }
+    }
+    return result ?? changes;
+  }
+
+  static ModelContentChange? _joinTwo(
+    ModelContentChange above,
+    ModelContentChange below,
+    String eol,
+  ) {
+    final Range(startPosition: start, endPosition: end) = below.range;
+    final between = below.rangeOffset - above.rangeOffset - above.rangeLength;
+    if (between == 0) {
+      return ModelContentChange(
+        range: Range.fromPositions(above.range.startPosition, end),
+        rangeOffset: above.rangeOffset,
+        rangeLength: above.rangeLength + below.rangeLength,
+        text: above.text + below.text,
+      );
+    }
+    if (between == eol.length &&
+        start.column == 1 &&
+        end.lineNumber > start.lineNumber &&
+        above.range.isEmpty &&
+        above.text.startsWith(eol)) {
+      // New lines behind the end of a line are the same as new ones in front of the
+      // next, which is replaced by them here.
+      return ModelContentChange(
+        range: below.range,
+        rangeOffset: below.rangeOffset,
+        rangeLength: below.rangeLength,
+        text: above.text.substring(eol.length) + eol + below.text,
+      );
+    }
+    return null;
+  }
+
   static List<int> _countNewLines(List<ModelContentChange> changes) {
-    final result = List.filled(changes.length, 0);
+    final result = List.filled(changes.length + 1, 0);
     var sum = 0;
     for (var i = changes.length - 1; i >= 0; i--) {
       final ModelContentChange(:range, :lines) = changes[i];
@@ -138,14 +183,10 @@ class TextAnchorChanges(
     if (first == _changes.length || _moveWithLinesAbove(anchor, first)) {
       return false;
     }
-    var hasLostLine = false;
     var i = first;
     do {
-      hasLostLine = anchor._follow(_changes[i++], hasLostLine: hasLostLine);
+      anchor._follow(_changes[i], _newLines[++i], _text);
     } while (i < _changes.length && !_moveWithLinesAbove(anchor, i));
-    if (hasLostLine) {
-      anchor._findLine(_text);
-    }
     return true;
   }
 

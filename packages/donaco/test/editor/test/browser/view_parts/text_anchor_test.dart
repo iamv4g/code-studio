@@ -1,5 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/view_parts/text_anchor.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:test/test.dart';
 
 import '../../../../base/test/common/utils.dart';
@@ -229,28 +230,87 @@ void main() {
       );
     });
 
-    test('stays behind its line when that is not all of the edit', () {
-      const enter = SingleEditOperation(range: Range(1, 2, 1, 2), text: '\n');
-      const line = SingleEditOperation(range: Range(2, 1, 3, 1), text: '');
-      int followed(String text, List<SingleEditOperation> edits) =>
-          follow(text, TextAnchor(2, null), edits).$1;
+    test('is at one place however an edit is cut into changes', () {
+      SingleEditOperation change(
+        int line,
+        int column,
+        int to,
+        int end,
+        String text,
+      ) => SingleEditOperation(range: Range(line, column, to, end), text: text);
+      for (final (text, line, cuts) in [
+        // The second line is empty then.
+        (
+          'a\nb\nc',
+          2,
+          [
+            [change(2, 1, 2, 2, '')],
+            [change(1, 2, 3, 1, '\n\n')],
+            [change(1, 2, 1, 2, '\n'), change(2, 1, 3, 1, '')],
+            [change(1, 2, 1, 2, '\n'), change(1, 2, 2, 2, '')],
+          ],
+        ),
+        // The second line is replaced, before an empty one.
+        for (final rest in ['', '\nd'])
+          (
+            'a\nb\n$rest',
+            2,
+            [
+              [change(2, 1, 2, 2, 'x')],
+              [change(2, 1, 3, 1, 'x\n')],
+              [change(2, 1, 2, 1, 'x\n'), change(2, 1, 3, 1, '')],
+              [change(1, 2, 1, 2, '\nx'), change(2, 1, 3, 1, '')],
+              [
+                change(2, 1, 2, 1, 'x\n'),
+                change(2, 1, 2, 2, ''),
+                change(2, 2, 3, 1, ''),
+              ],
+            ],
+          ),
+        // The end of the second line is deleted, and a new break comes there.
+        (
+          'a\nbc\nd',
+          2,
+          [
+            [change(2, 2, 3, 1, '\n')],
+            [change(2, 2, 2, 2, '\n'), change(2, 2, 3, 1, '')],
+          ],
+        ),
+        (
+          'a\n',
+          1,
+          [
+            [change(1, 1, 2, 1, '\n')],
+            [change(1, 1, 1, 1, '\n'), change(1, 1, 2, 1, '')],
+          ],
+        ),
+      ]) {
+        for (final cut in cuts) {
+          expect(follow(text, TextAnchor(line, null), cut), (
+            line,
+            null,
+            isConcerned: true,
+          ), reason: '$text: $cut');
+        }
+      }
+    });
 
-      // Its line is empty now, however the edit is written.
-      expect(followed('a\nb\nc', [enter, line]), 2);
-      expect(followed('a\nb\nc', [edit(2, 1, 2, '')]), 2);
+    test('joins only new lines with a deleted line behind them', () {
+      // Letters behind the first line are its own.
       expect(
-        followed('a\nb\nc', const [
-          SingleEditOperation(range: Range(1, 2, 3, 1), text: '\n\n'),
+        follow('a\nb\n\nd', TextAnchor(2, null), [
+          edit(1, 2, 2, 'x'),
+          const SingleEditOperation(range: Range(2, 1, 3, 1), text: ''),
         ]),
-        2,
+        (2, null, isConcerned: true),
       );
-      // The end of its line is deleted, and what was behind is parted from it again.
+      // A line that stays is not a part of the change in front of it.
       expect(
-        followed('a\nbc\nd', [
-          edit(2, 2, 2, '\n'),
-          const SingleEditOperation(range: Range(2, 2, 3, 1), text: ''),
+        follow('a\nbc', TextAnchor(2, null), [
+          edit(1, 2, 2, '\n'),
+          edit(2, 1, 2, ''),
         ]),
-        2,
+        (3, null, isConcerned: true),
       );
     });
 
@@ -276,65 +336,29 @@ void main() {
         withTestCodeEditor(text, (editor) {
           final model = editor.model;
           for (final edits in _smallEdits(text.length)) {
-            model.setValue(text);
-            final anchors = [
-              for (var line = 1; line <= model.lineCount; line++) ...[
-                TextAnchor(line, null),
-                for (var i = 1; i <= model.getLineMaxColumn(line); i++)
-                  TextAnchor(line, i),
-              ],
-            ];
-            final before = [
-              for (final anchor in anchors) anchor.validateIn(model),
-            ];
-            final listener = model.onDidChangeContent.listen((event) {
-              final changes = TextAnchorChanges(event.changes, model);
-              for (final anchor in anchors) {
-                changes.move(anchor);
-                anchor.validateIn(model);
-              }
-            });
-            model
-              ..pushStackElement()
-              ..pushEditOperations(null, [
-                for (final (from, to, text) in edits)
-                  SingleEditOperation(
-                    range: Range.fromPositions(
-                      model.getPositionAt(from),
-                      model.getPositionAt(to),
-                    ),
-                    text: text,
-                  ),
-              ], null)
-              ..pushStackElement();
-            final result = model.getValue();
-            final after = [
-              for (final anchor in anchors) anchor.validateIn(model),
-            ];
+            final (:before, :after, :undone) = _follow(model, text, edits);
             final isInsertion = edits.every((edit) => edit.$1 == edit.$2);
-            final offsets = [
-              for (final place in after) model.getOffsetAt(place),
-            ];
-            model.undo();
-            for (final (i, anchor) in anchors.indexed) {
+            final one = _asOne(text, edits);
+            final asOne = one == null
+                ? after
+                : _follow(model, text, [one]).after;
+            for (final (i, (:isBehindLine, :offset)) in before.indexed) {
               count++;
-              final isBehindLine = anchor.column == null;
-              final isRight = _isBetweenTheSame(
-                text,
-                edits,
-                _offsetIn(text, before[i]),
-                offsets[i],
-                isBehindLine: isBehindLine,
-              );
-              final undone = anchor.validateIn(model);
-              if (!isRight || isInsertion && undone != before[i]) {
+              if (!_isBetweenTheSame(
+                    text,
+                    one == null ? edits : [one],
+                    offset,
+                    after[i].offset,
+                    isBehindLine: isBehindLine,
+                  ) ||
+                  asOne[i] != after[i] ||
+                  isInsertion && undone[i] != before[i]) {
                 failures.add(
-                  '${[text, edits, result]}, ${isBehindLine ? 'behind the line' : 'at'} '
-                  '${before[i]}: ${after[i]}, undone: $undone',
+                  '${(text, edits)}, ${before[i]}: ${after[i]}, '
+                  'as one change: ${asOne[i]}, undone: ${undone[i]}',
                 );
               }
             }
-            listener.dispose();
           }
         });
       }
@@ -342,6 +366,59 @@ void main() {
       expect(failures, isEmpty);
     });
   });
+}
+
+typedef _Edit = (int from, int to, String text);
+typedef _Place = ({bool isBehindLine, int offset});
+
+/// Where an anchor behind each line of [text] and one at each column are, after
+/// [edits] and after their undo.
+({List<_Place> before, List<_Place> after, List<_Place> undone}) _follow(
+  TextModel model,
+  String text,
+  List<_Edit> edits,
+) {
+  model.setValue(text);
+  final anchors = [
+    for (var line = 1; line <= model.lineCount; line++) ...[
+      TextAnchor(line, null),
+      for (var column = 1; column <= model.getLineMaxColumn(line); column++)
+        TextAnchor(line, column),
+    ],
+  ];
+  List<_Place> places() => [
+    for (final anchor in anchors)
+      (
+        isBehindLine: anchor.column == null,
+        offset: model.getOffsetAt(anchor.validateIn(model)),
+      ),
+  ];
+  final before = places();
+  final listener = model.onDidChangeContent.listen((event) {
+    final changes = TextAnchorChanges(event.changes, model);
+    for (final anchor in anchors) {
+      changes.move(anchor);
+      anchor.validateIn(model);
+    }
+  });
+  model
+    ..pushStackElement()
+    ..pushEditOperations(null, [
+      for (final (from, to, text) in edits)
+        SingleEditOperation(
+          range: Range.fromPositions(
+            model.getPositionAt(from),
+            model.getPositionAt(to),
+          ),
+          text: text,
+        ),
+    ], null)
+    ..pushStackElement();
+  final after = places();
+  model.undo();
+  final undone = places();
+  listener.dispose();
+  return (before: before, after: after, undone: undone);
 }
 
 /// All that have up to three characters, each a letter of its own or a line break.
@@ -353,8 +430,8 @@ final _smallTexts = [
 ];
 
 /// All edits with one or two changes in a text of [length] characters.
-Iterable<List<(int from, int to, String text)>> _smallEdits(int length) sync* {
-  Iterable<(int, int, String)> changes(int first) sync* {
+Iterable<List<_Edit>> _smallEdits(int length) sync* {
+  Iterable<_Edit> changes(int first) sync* {
     for (var from = first; from <= length; from++) {
       for (var to = from; to <= length; to++) {
         for (final text in ['', 'x', '\n', 'x\n', '\nx', 'x\ny', '\n\n']) {
@@ -369,21 +446,29 @@ Iterable<List<(int from, int to, String text)>> _smallEdits(int length) sync* {
   for (final change in changes(0)) {
     yield [change];
     for (final next in changes(change.$2)) {
-      // Two at the same place are one.
-      if (next.$2 != change.$1) {
-        yield [change, next];
-      }
+      yield [change, next];
     }
   }
 }
 
-int _offsetIn(String text, Position position) {
-  var offset = 0;
-  for (var line = 1; line < position.lineNumber; line++) {
-    offset = text.indexOf('\n', offset) + 1;
-  }
-  return offset + position.column - 1;
-}
+/// The one change that is the same as [edits], if there is nothing between them, or
+/// if the first puts new lines behind a line and the other deletes the next one.
+_Edit? _asOne(String text, List<_Edit> edits) => switch (edits) {
+  [
+    (final from, final middle, final first),
+    (final start, final to, final second),
+  ]
+      when middle == start =>
+    (from, to, first + second),
+  [(final from, final to, final first), (final start, final end, final second)]
+      when from == to &&
+          start == to + 1 &&
+          first.startsWith('\n') &&
+          text[to] == '\n' &&
+          text.substring(start, end).contains('\n') =>
+    (start, end, '${first.substring(1)}\n$second'),
+  _ => null,
+};
 
 /// Whether an anchor that was at [before] in [text] has passed nothing that is left
 /// of it when it is at [after] behind [edits].
@@ -391,7 +476,7 @@ int _offsetIn(String text, Position position) {
 /// Each character carries its old offset here, and those that are new have none.
 bool _isBetweenTheSame(
   String text,
-  List<(int, int, String)> edits,
+  List<_Edit> edits,
   int before,
   int after, {
   required bool isBehindLine,
@@ -407,6 +492,14 @@ bool _isBetweenTheSame(
   // It can go to the end of the line above.
   final isAbove = front >= 0 && result[front].$1 == '\n';
   if (after < (isAbove ? front : front + 1)) {
+    return false;
+  }
+  final end = behind < 0 ? result.length : behind;
+  if (after == end &&
+      after > 0 &&
+      result[after - 1] == ('\n', -1) &&
+      (behind < 0 ? text.length : result[behind].$2) > before) {
+    // There is a new line in front of an empty one that is not its own.
     return false;
   }
   if (behind < 0 || after <= behind) {

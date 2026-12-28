@@ -3,6 +3,7 @@ import { EditorOptions } from '../../upstream/src/vs/editor/common/config/editor
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { IModelContentChange } from '../../upstream/src/vs/editor/common/model/mirrorTextModel.js';
 import { IModelContentChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
@@ -79,16 +80,35 @@ export interface Anchor {
 	readonly isForLine?: boolean;
 }
 
+/** One change for those with nothing between them, and for new lines behind the end of a line whose next line they replace. */
+function joinChanges(changes: IModelContentChange[], eol: string): IModelContentChange[] {
+	const result: IModelContentChange[] = [];
+	for (const above of changes) {
+		const below = result.at(-1);
+		const between = below && below.rangeOffset - above.rangeOffset - above.rangeLength;
+		if (between === 0) {
+			result[result.length - 1] = {
+				range: Range.plusRange(above.range, below!.range), rangeOffset: above.rangeOffset,
+				rangeLength: above.rangeLength + below!.rangeLength, text: above.text + below!.text,
+			};
+		} else if (between === eol.length && below!.range.startColumn === 1 && below!.range.endLineNumber > below!.range.startLineNumber && above.rangeLength === 0 && above.text.startsWith(eol)) {
+			result[result.length - 1] = { ...below!, text: above.text.substring(eol.length) + eol + below!.text };
+		} else {
+			result.push(above);
+		}
+	}
+	return result;
+}
+
 /** The number of a place is its owner's to correct, which the port does by itself. */
-export function followText(anchor: Anchor, { changes, isFlush }: IModelContentChangedEvent, model: TextModel): void {
-	// Whether the end of its line is gone, so that it only parts what is left in front from what is left behind.
-	let hasLostLine = false;
-	for (const { range, text } of isFlush ? [] : changes) {
+export function followText(anchor: Anchor, event: IModelContentChangedEvent, model: TextModel): void {
+	const changes = event.isFlush ? [] : joinChanges(event.changes, model.getEOL());
+	for (const [i, { range, text }] of changes.entries()) {
 		const { startLineNumber, startColumn, endLineNumber, endColumn } = range;
 		const lines = text.split(/\r\n|\r|\n/);
 		const { line } = anchor;
 		const place = new Position(line, anchor.column);
-		const isParted = (hasLostLine || anchor.isForLine && anchor.column > 1) && range.isEmpty();
+		const isParted = anchor.isForLine && anchor.column > 1 && range.isEmpty();
 		if (place.isBefore(range.getStartPosition()) || place.equals(range.getStartPosition()) && !anchor.isBehindLine && !isParted) {
 			// Nothing in front of it has changed.
 			continue;
@@ -98,31 +118,24 @@ export function followText(anchor: Anchor, { changes, isFlush }: IModelContentCh
 			anchor.column += lines[0].length;
 		} else if (place.isBefore(range.getEndPosition())) {
 			// It keeps its line and column, but not behind the text that is not new.
-			const lastLine = startLineNumber + lines.length - 1;
-			const lastColumn = lines.at(-1)!.length + (lines.length === 1 ? startColumn : 1);
-			if (line > lastLine || line === lastLine && anchor.column >= lastColumn) {
+			let lastLine = startLineNumber + lines.length - 1;
+			let lastColumn = lines.at(-1)!.length + (lines.length === 1 ? startColumn : 1);
+			// How the changes above move that line in the text, which has them all.
+			const linesAbove = () => changes.slice(i + 1).reduce((sum, { range, text }) => sum + text.split(/\r\n|\r|\n/).length - 1 - (range.endLineNumber - range.startLineNumber), 0);
+			if (!anchor.isForLine && lastColumn === 1 && lastLine > 1 && endLineNumber > startLineNumber && (lines.length > 1 || model.getLineLength(lastLine + linesAbove()) > 0)) {
+				lastLine--;
+				lastColumn = Number.MAX_SAFE_INTEGER;
+			}
+			if (line > lastLine || line === lastLine && anchor.column > lastColumn) {
 				anchor.line = lastLine;
 				anchor.column = lastColumn;
-				hasLostLine = !anchor.isForLine && endLineNumber > startLineNumber;
 			}
-			if (!hasLostLine && anchor.isBehindLine) {
-				anchor.column = Number.MAX_SAFE_INTEGER;
-			}
+			anchor.column = anchor.isBehindLine ? Number.MAX_SAFE_INTEGER : anchor.column;
 		} else {
 			anchor.line += lines.length - 1 - (endLineNumber - startLineNumber);
 			if (line === endLineNumber) {
 				anchor.column += lines.at(-1)!.length - endColumn + (lines.length === 1 ? startColumn : 1);
 			}
-		}
-	}
-	if (hasLostLine) {
-		if (anchor.column === 1 && anchor.line > 1 && model.getLineLength(anchor.line) > 0) {
-			// This line has only text that was behind the change.
-			anchor.line--;
-			anchor.column = Number.MAX_SAFE_INTEGER;
-		}
-		if (anchor.isBehindLine) {
-			anchor.column = Number.MAX_SAFE_INTEGER;
 		}
 	}
 }
