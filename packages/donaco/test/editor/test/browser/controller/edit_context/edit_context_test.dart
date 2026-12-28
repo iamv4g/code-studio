@@ -482,37 +482,89 @@ void main() {
     });
   });
 
-  group('two spaces behind a word', () {
+  // Unless the user has turned that off, macOS puts a full stop in the place of the
+  // first space.
+  group('two spaces behind a word are a full stop on macOS', () {
     late OperatingSystem previous;
-    setUp(() => previous = operatingSystem);
+    setUp(() {
+      previous = operatingSystem;
+      operatingSystem = .macintosh;
+    });
     tearDown(() => operatingSystem = previous);
 
-    testInput('are no full stop on macOS', 'x\ny', (
+    testInput('at each cursor', 'x\ny', (editor, context, system, _) {
+      editor.selections = const [Selection(1, 2, 1, 2), Selection(2, 2, 2, 2)];
+      context.update();
+      final sentCount = system.sentCount;
+      system
+        ..change(context, ' ')
+        ..change(context, (1, '. '))
+        ..change(context, 'z');
+      expect(editor.value, 'x. z\ny. z');
+      // The system knows all of it.
+      expect(system.sentCount, sentCount);
+      expect(system.state, (text: 'x. z', selectionStart: 4, selectionEnd: 4));
+    });
+
+    testInput('with a second cursor in the same line', 'x y', (
       editor,
       context,
       system,
       _,
     ) {
-      operatingSystem = .macintosh;
-      editor.selections = const [Selection(1, 2, 1, 2), Selection(2, 2, 2, 2)];
+      editor.selections = const [Selection(1, 4, 1, 4), Selection(1, 2, 1, 2)];
       context.update();
       system
         ..change(context, ' ')
-        ..change(context, (1, '. '));
-      expect(editor.value, 'x  \ny  ');
-      // The system hears of it, and goes on from there.
-      expect(system.state, (text: 'x  ', selectionStart: 3, selectionEnd: 3));
-      system.change(context, '=');
-      expect(editor.value, 'x  =\ny  =');
+        ..change(context, (1, '. '))
+        ..change(context, 'z');
+      expect(editor.value, 'x. z y. z');
+      expect(system.state.text, editor.value);
     });
 
-    testInput('are none when the second comes late', 'x', (
+    testInput('and are undone and done again', '', (
       editor,
       context,
       system,
       _,
     ) {
-      operatingSystem = .macintosh;
+      for (final it in ['o', 'n', 'e', ' ', (1, '. ')]) {
+        system.change(context, it);
+      }
+      expect(editor.value, 'one. ');
+      final undone = <String>[];
+      while (editor.value.isNotEmpty && undone.length < 9) {
+        editor.model.undo();
+        context.update();
+        undone.add(editor.value);
+        expect(system.state.text, editor.value);
+      }
+      // The first space is in the same step, as before any word.
+      expect(undone, ['one', '']);
+      for (final text in ['one', 'one. ']) {
+        editor.model.redo();
+        context.update();
+        expect(editor.value, text);
+      }
+      system.change(context, 'T');
+      expect(editor.value, 'one. T');
+    });
+
+    testInput('also behind a word of Telex', '', (editor, context, system, _) {
+      system
+        ..telex(context, 'có ')
+        ..change(context, (1, '. '))
+        ..telex(context, 'được');
+      expect(editor.value, 'có. được');
+      expect(system.sentCount, 1);
+    });
+
+    testInput('and nothing when the second comes late', 'x', (
+      editor,
+      context,
+      system,
+      _,
+    ) {
       editor.position = const Position(1, 2);
       context.update();
       system.change(context, ' ');
@@ -523,10 +575,14 @@ void main() {
       context
         ..update()
         ..apply(late);
-      expect(editor.value, '-x  ');
+      // As with every replacement, no other character is taken for the space.
+      expect(editor.value, '-x ');
+      expect(system.state.text, '-x ');
     });
 
+    // As dictation does it.
     for (final (name, text, selection, result) in [
+      ('right before the cursor', 'a b', const Selection(1, 3, 1, 3), 'a. b'),
       ('selected', 'a b', const Selection(1, 2, 1, 3), 'a. b'),
       ('in what is selected', 'a b', const Selection(1, 1, 1, 4), 'a. b'),
       ('away from the cursor', 'a b c', const Selection(1, 6, 1, 6), 'a. b c'),
@@ -537,28 +593,29 @@ void main() {
         'a b\n' * 3000,
       ),
     ]) {
-      testInput('are not meant when the space is $name', text, (
+      testInput('or one that is dictated for a space $name', text, (
         editor,
         context,
         system,
         _,
       ) {
-        operatingSystem = .macintosh;
         editor.selection = selection;
         context
           ..update()
           ..apply(system.type('. ', start: 1, end: 2));
         expect(editor.value, result);
+        if (text.length < 9) {
+          expect(system.state.text, result);
+        }
       });
     }
 
-    testInput('are not meant by an input method that composes them', 'x', (
+    testInput('also while an input method composes them', 'x', (
       editor,
       context,
       system,
       _,
     ) {
-      operatingSystem = .macintosh;
       editor.position = const Position(1, 2);
       context
         ..update()
@@ -569,28 +626,22 @@ void main() {
       expect(editor.value, 'x. ');
     });
 
-    testInput('are what the system says for another text or system', 'x y', (
+    testInput('and right behind a composition', 'x', (
       editor,
       context,
       system,
       _,
     ) {
-      editor.position = const Position(1, 3);
-      context.update();
-      operatingSystem = .linux;
-      system.change(context, (1, '. '));
-      expect(editor.value, 'x. y');
-      operatingSystem = .macintosh;
-      // Another text in the place of the space, or the same one in that of a sign
-      system.change(context, (1, '-'));
-      expect(editor.value, 'x.-y');
-      system.change(context, (1, '. '));
-      expect(editor.value, 'x.. y');
-      system.change(context, (1, '! '));
-      expect(editor.value, 'x..! y');
-      // The cursor is not behind it.
-      context.apply(system.type('. ', start: 4, end: 5, cursor: 5));
-      expect(editor.value, 'x..!. y');
+      editor.position = const Position(1, 2);
+      context
+        ..update()
+        ..apply(system.compose('y'))
+        ..apply(system.commit())
+        ..apply(system.type(' '))
+        ..apply(system.type('. ', start: 2, end: 3));
+      system.settle();
+      expect(editor.value, 'xy. ');
+      expect(system.state, (text: 'xy. ', selectionStart: 4, selectionEnd: 4));
     });
   });
 

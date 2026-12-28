@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_decoration.dart';
@@ -416,6 +418,11 @@ void main() {
         layout.setScrollPosition(.immediate, scrollTop: 100000);
         find(viewModel);
         expect(widgetsInView, isEmpty);
+        final last = layout.getLinesViewportData().endLineNumber;
+        add('last', last);
+        lanes.update();
+        find(viewModel);
+        expect(widgetsInView, {'last': (last, 0)});
       });
     });
 
@@ -432,6 +439,122 @@ void main() {
         expect(widgetsInView, isEmpty);
         expect(widgets.findLineOf(widget), isNull);
       });
+    });
+
+    test(
+      'goes on behind lines that are folded away at the start or the end',
+      () {
+        withLines(9, (viewModel, _, _) {
+          int? find(int first, int last) => widgets.findLineOf(
+            GlyphMarginWidget(lineNumber: first, endLineNumber: last),
+          );
+          viewModel.setHiddenAreas([
+            const Range(1, 1, 3, 1),
+            const Range(7, 1, 9, 1),
+          ]);
+          expect(find(1, 3), isNull);
+          expect(find(1, 4), 1);
+          expect(find(2, 9), 1);
+          expect(find(6, 9), 3);
+          expect(find(7, 9), isNull);
+        });
+      },
+    );
+
+    test('has the first line that a look at each line finds, also with wrapped '
+        'lines', () {
+      const lineCount = 6;
+      testViewModel(
+        // The second and the last one have several rows, and the second row of the last
+        // begins behind its first letter.
+        ['1', 'a bbbbbbbb cccccccc', '3', '4', '5', '\u3042bbbbbbbb'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+        (viewModel, _, _) {
+          widgets = GlyphMarginWidgets()..attachTo(viewModel);
+          for (final hidden in const [
+            <Range>[],
+            [Range(1, 1, 1, 1)],
+            [Range(2, 1, 3, 1)],
+            [Range(3, 1, 4, 1), Range(6, 1, 6, 1)],
+            [Range(4, 1, 5, 1)],
+            [Range(1, 1, 2, 1), Range(5, 1, 6, 1)],
+          ]) {
+            viewModel.setHiddenAreas(hidden);
+            // The line of the text of each row, and whether it begins there
+            final rows = [
+              for (var row = 1; row <= viewModel.lineCount; row++)
+                if (viewModel.coordinatesConverter
+                        .convertViewPositionToModelPosition(Position(row, 1))
+                    case Position(:final lineNumber, :final column))
+                  (line: lineNumber, isBegin: column == 1),
+            ];
+            if (hidden.isEmpty) {
+              expect(rows, hasLength(lineCount + 4));
+            }
+            for (var first = 1; first <= lineCount; first++) {
+              for (var last = first; last <= lineCount; last++) {
+                final widget = GlyphMarginWidget(
+                  lineNumber: first,
+                  endLineNumber: last,
+                );
+                for (var start = 1; start <= rows.length; start++) {
+                  final expected = rows.indexed
+                      .where(
+                        (it) =>
+                            it.$1 + 1 >= start &&
+                            it.$2.line >= first &&
+                            (it.$2.line < last ||
+                                it.$2.line == last && it.$2.isBegin),
+                      )
+                      .firstOrNull;
+                  expect(
+                    widgets.findLineOf(widget, startLineNumber: start),
+                    expected == null ? null : expected.$1 + 1,
+                    reason: '$hidden, $first to $last from $start',
+                  );
+                }
+              }
+            }
+          }
+          widgets.dispose();
+        },
+      );
+    });
+
+    test('of several lines stands beside the row of a sign on them, when an injected '
+        'text fills the first rows', () {
+      testViewModel(
+        ['1', '2', '3', '4'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+        (viewModel, model, _) {
+          widgets = GlyphMarginWidgets()..attachTo(viewModel);
+          final lanes = GlyphLanes(viewModel, widgets);
+          final ids = model.deltaDecorations([], [
+            ModelDeltaDecoration(
+              range: const Range(2, 1, 2, 1),
+              options: ModelDecorationOptions(
+                description: 'test',
+                showIfCollapsed: true,
+                before: const InjectedTextOptions(content: 'aaaaaaa bbbbbbb '),
+              ),
+            ),
+          ]);
+          expect(viewModel.lineCount, 6);
+          for (final (last, row) in const [(2, 2), (3, 4), (4, 4)]) {
+            final widget = add('a', 2, last: last, lane: .left);
+            final signs = model.deltaDecorations([], [sign(2, last: last)]);
+            lanes.update();
+            final signsInView = find(viewModel);
+            expect(widgetsInView, {'a': (row, 0)}, reason: '$last');
+            // A single line has its first row, as upstream. A sign on it has not.
+            expect(signsInView.keys.reduce(math.min), 4, reason: '$last');
+            widgets.remove(widget);
+            model.deltaDecorations(signs, const []);
+          }
+          model.deltaDecorations(ids, const []);
+          widgets.dispose();
+        },
+      );
     });
 
     test('has no line without a text', () {
@@ -458,8 +581,8 @@ void main() {
         edit(const Range(4, 2, 4, 2), '\n');
         expect([widget.lineNumber, widget.endLineNumber], [4, 6]);
         edit(const Range(2, 1, 7, 1), '');
-        // None of its lines is left.
-        expect([widget.lineNumber, widget.endLineNumber], [1, 1]);
+        // None of its lines is left, and it has the one in their place.
+        expect([widget.lineNumber, widget.endLineNumber], [2, 2]);
         model.setValue('x');
         expect([widget.lineNumber, widget.endLineNumber], [1, 1]);
         expect(lanes.update(), 1);
@@ -491,6 +614,90 @@ void main() {
       });
     });
 
+    test('has the lines that are left of its own', () {
+      withLines(9, (viewModel, model, lanes) {
+        final widget = add('a', 4, last: 6);
+        final other = add('b', 4);
+        model.applyEdits([
+          const SingleEditOperation(range: Range(3, 1, 5, 1), text: ''),
+        ]);
+        expect([widget.lineNumber, widget.endLineNumber], [3, 4]);
+        expect(other.lineNumber, 3);
+      });
+    });
+
+    // The lines have one letter each. In the order: what is deleted, the text in its
+    // place, the lines of a widget that had those from 4 to 6, and that of one in line 4.
+    for (final (range, text, several, one)
+        in const <(Range, String, (int, int), int)>[
+          // From above, with whole lines and into them
+          (Range(3, 1, 5, 1), '', (3, 4), 3),
+          (Range(3, 1, 6, 1), '', (3, 3), 3),
+          (Range(3, 2, 5, 1), '', (3, 4), 3),
+          (Range(3, 2, 4, 1), '', (3, 5), 3),
+          // From below
+          (Range(6, 1, 8, 1), '', (4, 5), 4),
+          (Range(5, 1, 8, 1), '', (4, 4), 4),
+          (Range(5, 2, 7, 1), '', (4, 5), 4),
+          (Range(4, 2, 9, 2), '', (4, 4), 4),
+          // In the middle
+          (Range(5, 1, 6, 1), '', (4, 5), 4),
+          (Range(4, 2, 6, 1), '', (4, 4), 4),
+          (Range(4, 1, 5, 1), '', (4, 5), 4),
+          // All of them, and then it is the line in their place
+          (Range(4, 1, 7, 1), '', (4, 4), 4),
+          (Range(2, 1, 8, 1), '', (2, 2), 2),
+          (Range(3, 2, 6, 2), '', (3, 3), 3),
+          (Range(3, 2, 9, 2), '', (3, 3), 3),
+          (Range(4, 1, 9, 2), '', (4, 4), 4),
+          // Other lines come in their place.
+          (Range(4, 1, 7, 1), 'x\ny\n', (4, 5), 4),
+          (Range(4, 1, 6, 2), 'x', (4, 4), 4),
+          (Range(3, 1, 5, 1), 'x\n', (4, 5), 4),
+        ]) {
+      test(
+        'has the right lines after $range is "${text.replaceAll('\n', r'\n')}"',
+        () {
+          withLines(9, (viewModel, model, lanes) {
+            final widget = add('a', 4, last: 6);
+            final other = add('b', 4);
+            model.applyEdits([SingleEditOperation(range: range, text: text)]);
+            expect((widget.lineNumber, widget.endLineNumber), several);
+            expect((other.lineNumber, other.endLineNumber), (one, one));
+          });
+        },
+      );
+    }
+
+    test('has all of a last line that is new or was changed meanwhile', () {
+      withLines(2, (viewModel, model, lanes) {
+        final widget = add('a', 1, last: 1);
+        void split() {
+          final end = model.getLineMaxColumn(1) - 1;
+          model.applyEdits([
+            SingleEditOperation(range: Range(1, end, 1, end), text: '\n'),
+          ]);
+        }
+
+        model.setValue('longer\nb');
+        split();
+        expect(widget.endLineNumber, 2);
+        widgets.remove(widget);
+        model.setValue('longer than before\nb');
+        widget.moveTo(1, endLineNumber: 1);
+        widgets.add(widget);
+        split();
+        expect(widget.endLineNumber, 2);
+        widget
+          ..moveTo(1, endLineNumber: 1)
+          ..moveTo(1, endLineNumber: 1);
+        model.applyEdits([
+          const SingleEditOperation(range: Range(2, 1, 2, 1), text: '\n'),
+        ]);
+        expect(widget.endLineNumber, 1);
+      });
+    });
+
     test('makes no letter look for the lanes, but each other line', () {
       withLines(9, (viewModel, model, lanes) {
         add('a', 3, last: 4, lane: .left);
@@ -519,6 +726,13 @@ void main() {
         insert(1, '\n');
         expect(findsAgain(), isTrue);
       });
+    });
+
+    test('has the zIndex of a sign if none is given', () {
+      expect(
+        GlyphMarginWidget(lineNumber: 1).zIndex,
+        ModelDecorationOptions(description: 'test').zIndex,
+      );
     });
 
     test('tells of each change of its own', () {

@@ -563,6 +563,18 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 			const injectedText = viewModel.getInjectedTextAt(new Position(startLineNumber, isInFront ? startColumn : endColumn));
 			return { ...target, detail: { mightBeForeignElement: !!injectedText, injectedText } };
 		}
+		// A space whose sign is part of the text is drawn as two characters. On its right
+		// half the browser gives the place between them, which VS Code takes for the left
+		// side. Where the space begins an injected text behind another one, it then
+		// answers with that one, on which the mouse is not.
+		const isSpace = startLineNumber === target.range.endLineNumber && viewModel.getLineContent(startLineNumber).slice(startColumn - 1, endColumn - 1) === ' ';
+		if (isSpace && span.matches('.mtkw, .mtkz')) {
+			const [before, own] = [startColumn, endColumn].map(column => viewModel.getInjectedTextAt(new Position(startLineNumber, column)));
+			const [left, right] = [startColumn, endColumn].map(column => context.visibleRangeForPosition(startLineNumber, column).left);
+			if (before && own && before.options !== own.options && request.mouseContentHorizontalOffset > (left + right) / 2) {
+				return { ...target, detail: { mightBeForeignElement: true, injectedText: own } };
+			}
+		}
 	}
 	return target;
 };

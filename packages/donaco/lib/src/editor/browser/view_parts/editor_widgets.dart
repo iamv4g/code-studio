@@ -121,7 +121,9 @@ abstract class WidgetsInText<T extends EditorWidget>()
     if (viewModel?.model case final text?) {
       for (final widget in widgets) {
         for (final anchor in anchorsOf(widget)) {
-          anchor.validateIn(text);
+          anchor
+            ..forgetEnd()
+            ..validateIn(text);
         }
       }
     }

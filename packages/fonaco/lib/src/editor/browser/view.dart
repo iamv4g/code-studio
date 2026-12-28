@@ -286,8 +286,9 @@ class EditorView(
   List<GlyphWidgetInView> get glyphMarginWidgetsInView =>
       isLeft ? const [] : _glyphMargin.widgetsInView;
 
-  /// Whether [widget] would not be seen after a scroll either: there is no glyph margin,
-  /// its lines are folded away, or something else has its lane in a line in view.
+  /// Whether something else than a scroll hides [widget]: there is no glyph margin, its
+  /// lines are folded away, or something else has its lane in the line where it would be
+  /// now.
   bool isHiddenInGlyphMargin(GlyphMarginWidget widget) {
     if (!_context.configuration.options.get(.glyphMargin) ||
         glyphMarginWidgets.findLineOf(widget) == null) {

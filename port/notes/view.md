@@ -265,7 +265,7 @@ See [input.md](input.md), also for how keys are compared with VS Code.
   - Behind a whole line it stays with the end of the line, also when somebody types there. A new line typed there comes below the zone.
   - Behind a column it stays with what is in front of it.
   - If its lines are replaced it keeps the number of its line, but does not pass over text that was behind the change. A formatter replaces many lines by as many others, and the marks that decorations have would all go to one end then. A zone behind a line that is deleted goes to the end of the line above. One behind the first column stays, as nothing in front of it has changed: an empty line that comes there and is taken back leaves it where it was. Behind the first line it stays behind what is the first line then, as a zone in front of the text would never leave that place again.
-  - An undo does not bring a zone back to where it was before its line was deleted.
+  - An undo does not bring a zone back to where it was before its line was deleted. Enter in an empty line and undo is the same for a zone behind that line: the edit that takes the new line back is the one that deletes the empty line, so the zone goes to the end of the line above.
   - When all of the text is new a zone keeps the number of its line, or takes the last line if there are fewer. It does not remember the old number. A zone in front of the first line never moves.
 - **No zone has a mark in the model.** It hears of a change through `ViewModel.onDidFollowText`, after the lines of the view and before the parts of the view, so that no picture shows a zone at its old line. Only the zones at the lines of a change are placed again; the others have moved along with the lines in the layout. Each change still looks at every zone once, which takes 0.01 ms with 1000 zones and 0.08 ms with 10,000 (AOT, M1 Pro, a text of 40,000 lines). An editor without zones pays nothing.
 - **A text that is only shown can move a zone,** if it wraps the line in front of the zone's column elsewhere. Upstream moves it with the next change of the wrapping.
@@ -315,9 +315,9 @@ A `ContentWidget` stands at a place in the text, such as a list of suggestions, 
 
 A `GlyphMarginWidget` stands in one lane of the margin left of the numbers, such as the button of the diff editor that takes a change back, the only one that the files in scope have. `GlyphMarginWidgetLayer` shows it, as wide as its lane and as high as a line. What is said above of the owner, the text, the focus and the picture in which something is shown holds for it too.
 
-- **It belongs to whole lines.** In upstream it has a range, whose column says beside which row of a wrapped line it stands; its one user, the diff editor, has column 1. It stands beside the first of them that is in view, so that it is still seen when that line is scrolled away.
-- **It follows its lines by itself,** and its lane goes with it. A line that is put between them belongs to it too, and so does what the last one is split into. One without an `endLineNumber` has a single line and keeps it. Upstream keeps the numbers until the owner sets others.
-- **One whose lines are all folded away is not shown.** Upstream shows it beside the line above, which it does not belong to. With only some of its lines folded away it stands beside the first one that is seen. What hides it for good takes the focus from it too, for the text: folded lines, another widget or a sign in its lane, and an editor without the glyph margin.
+- **It belongs to whole lines.** In upstream it has a range, whose column says beside which row of a wrapped line it stands; its one user, the diff editor, has column 1. When an injected text at the start of the first line fills rows of its own, one of several lines stands behind these rows, as a sign on the same lines does, and one of a single line beside the first row, as upstream. It stands beside the first of them that is in view, so that it is still seen when that line is scrolled away.
+- **It follows its lines by itself,** and its lane goes with it. A line that is put between them belongs to it too, and so does what the last one is split into. When some of them are deleted it has the others, and without any it stands beside the line that comes in their place. One without an `endLineNumber` has a single line and keeps it. Upstream keeps the numbers until the owner sets others.
+- **One whose lines are all folded away is not shown.** Upstream shows it beside the line above, which it does not belong to. With only some of its lines folded away it stands beside the first one that is seen. What hides it, other than a scroll, takes the focus from it too, for the text: folded lines, another widget or a sign in its lane, and an editor without the glyph margin.
 - **One lane has one widget, or signs.** The highest `zIndex` is seen, with the same one a widget before the signs, and of two widgets the one that was added first, as upstream.
 - **What it does not take is a click on the margin,** so that an empty one behaves as if it were not there. In upstream a press on an element in the margin is one on the margin too, but the button of the diff editor takes its own.
 - **The lanes are found again only when a widget changes or gets another line,** so not for a letter. Upstream finds them after each one. Without a widget nothing is added to a picture. A widget has its lane also where no builder shows it.
@@ -368,7 +368,7 @@ What is called VS Code here is its editor, built from the sources in `upstream/`
 
 **The cursors** are read as pixels of the screen, two for each logical one: which rows of the layer have which colors, from where to where. A character in a cursor has its color in the inputs, so that it is not seen; `view_cursors_test.dart` compares it with the text. Blinking is off, as it is a matter of time.
 
-Nine rules of the port are given to VS Code in the page, see above for each:
+Ten rules of the port are given to VS Code in the page, see above for each:
 
 - **The button behind a line that is too long is always part of its width.** So these lines are compared like all others, with their width, how far the view scrolls and the places behind the button. What is not compared by it is that VS Code cannot scroll to some of these buttons; besides, the words on the button are left out.
 - **A line whose surrounding begins at -1 is revealed.** With that, no scroll position is left out. An input shows it only where the numbers meet: with a padding of 27 pixels, line 4 and five lines above it that sticky scroll keeps free, it takes a line of 14 pixels, the height without a setting on Linux for a font of 10. On macOS that is 15, and VS Code scrolls.
@@ -380,6 +380,7 @@ Nine rules of the port are given to VS Code in the page, see above for each:
 - **All selections of a line have their signs for spaces and tabs,** also without the minimap.
 - **The guide around the cursor is highlighted before that has moved.**
 - **The guide of a pair of brackets is in the last line that is asked for, and those of the indentation do not depend on the first one.**
+- **On a space that begins an injected text behind another one the mouse is on that text,** also where the sign of the space is part of the text.
 
 VS Code is also asked in a way that hides two of its faults and one doing of the browser:
 
@@ -401,7 +402,7 @@ Not compared are the colors of the text, the signs for white space that are part
 | in front of an injected text | on the space | on that text, as between any letter and an injected text |
 | at the end of an injected text | on the text, at its left side | on the text, at its right side, which is nearer |
 
-All other places of such a line are compared. A tab that ends an injected text is like the last row in VS Code, with a sign or without one, as a tab is always drawn as several characters. No input has one.
+All other places of such a line are compared. Among them is the right half of a space with a sign that begins an injected text directly behind another one: there VS Code answers with the text before, on which the mouse is not, and the page gives it the right one. A tab that ends an injected text is like the last row in VS Code, with a sign or without one, as a tab is always drawn as several characters. No input has one.
 
 **The zones between the lines** are in half as many inputs again, and in six with zones in front of the first line and behind the last one. Compared are where each zone in view is and how large, in the text and in the margin, and for the mouse on it which zone it is and the places in front of it and behind it. While the text is edited there are none, as those of VS Code keep the number of their line then, see above. After a text that is only shown has wrapped a line, the page lets VS Code place its zones again, as their owner has to. In the row of pixels directly below a zone behind the last line VS Code asks the browser, which gives the end of the text or the letter above the zone; the page always takes the end, as the port does and as VS Code does a pixel further down. What a zone shows is in the tests of `fonaco`.
 

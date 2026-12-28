@@ -71,7 +71,13 @@ export class TextSteps {
 }
 
 /** A place in the text. Behind a whole line the column is that of its end, as far as that is known. */
-export interface Anchor { line: number; column: number; readonly isBehindLine: boolean }
+export interface Anchor {
+	line: number;
+	column: number;
+	readonly isBehindLine: boolean;
+	/** It stands for a whole line, and goes with its text when that is put behind another line and parted from it again. */
+	readonly isForLine?: boolean;
+}
 
 /** The number of a place is its owner's to correct, which the port does by itself. */
 export function followText(anchor: Anchor, { changes, isFlush }: IModelContentChangedEvent): void {
@@ -80,18 +86,19 @@ export function followText(anchor: Anchor, { changes, isFlush }: IModelContentCh
 		const lines = text.split(/\r\n|\r|\n/);
 		const { line } = anchor;
 		const place = new Position(line, anchor.column);
-		if (place.isBefore(range.getStartPosition()) || place.equals(range.getStartPosition()) && !anchor.isBehindLine) {
+		const isParted = anchor.isForLine && anchor.column > 1 && range.isEmpty();
+		if (place.isBefore(range.getStartPosition()) || place.equals(range.getStartPosition()) && !anchor.isBehindLine && !isParted) {
 			// Nothing in front of it has changed.
 			continue;
 		}
-		if (range.isEmpty() && place.equals(range.getStartPosition())) {
+		if (range.isEmpty() && place.equals(range.getStartPosition()) && !isParted) {
 			// What is typed behind a line is a part of it.
 			anchor.column += lines[0].length;
 		} else if (place.isBefore(range.getEndPosition())) {
 			// It keeps its line and column, but not behind the text that is not new.
 			let lastLine = startLineNumber + lines.length - 1;
 			let lastColumn = lines.at(-1)!.length + (lines.length === 1 ? startColumn : 1);
-			if (lastColumn === 1 && lastLine > 1 && endLineNumber > startLineNumber) {
+			if (!anchor.isForLine && lastColumn === 1 && lastLine > 1 && endLineNumber > startLineNumber) {
 				lastLine--;
 				lastColumn = Number.MAX_SAFE_INTEGER;
 			}

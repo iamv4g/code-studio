@@ -61,6 +61,42 @@ void main() {
     expect(counts, before);
   });
 
+  testWidgets(
+    'stands beside the row where its lines begin, behind the rows of an '
+    'injected text',
+    (tester) async {
+      final shown = ShownEditor(
+        tester,
+        text: 'one\ntwo\nthree',
+        options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+        glyphMarginWidgetBuilder: probe,
+      );
+      shown.editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(2, 1, 2, 1),
+          options: ModelDecorationOptions(
+            description: 'test',
+            showIfCollapsed: true,
+            before: const InjectedTextOptions(content: 'aaaaaaa bbbbbbb '),
+          ),
+        ),
+      ]);
+      await shown.show();
+      shown
+        ..addToMargin(widgetAt(2, content: 'one'))
+        ..addToMargin(
+          widgetAt(2, endLineNumber: 3, lane: .left, content: 'both'),
+        );
+      await tester.pump();
+      expect(tester.getRect(at('one')).top, 24);
+      expect(tester.getRect(at('both')).top, 72);
+      shown.scrollTo(top: 48);
+      await tester.pump();
+      expect(at('one'), findsNothing);
+      expect(tester.getRect(at('both')).top, 24);
+    },
+  );
+
   testWidgets('one in another lane makes room for both in the same picture', (
     tester,
   ) async {
@@ -180,6 +216,25 @@ void main() {
       });
     }
 
+    testWidgets('gives it to the text when it is covered in the last line in '
+        'view', (tester) async {
+      await showField(tester);
+      final endLineNumber = shown.layout.getLinesViewportData().endLineNumber;
+      shown.editor.view.glyphMarginWidgets.all.single.moveTo(endLineNumber);
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+      shown.addToMargin(
+        GlyphMarginWidget(
+          lineNumber: endLineNumber,
+          zIndex: 1,
+          content: 'other',
+        ),
+      );
+      await tester.pump();
+      expect(at('field'), findsNothing);
+      expect(shown.textFocus.hasPrimaryFocus, isTrue);
+    });
+
     testWidgets('gives it to the text when the glyph margin goes while it is '
         'out of view', (tester) async {
       await showField(tester);
@@ -192,6 +247,29 @@ void main() {
       await tester.pump();
       expect(shown.textFocus.hasPrimaryFocus, isTrue);
     });
+
+    testWidgets(
+      'comes back for who types in it, and nothing goes to the side',
+      (tester) async {
+        await showField(tester);
+        shown.scrollTo(top: 24 * 50, left: 100);
+        await tester.pump();
+        expect(at('field'), findsOneWidget);
+        expect(tester.getTopLeft(at('field')), const Offset(0, 48 - 24 * 50));
+        tester.renderObject(at('field')).showOnScreen();
+        await tester.pump();
+        expect(shown.layout.currentScrollTop, 48);
+        expect(shown.layout.currentScrollLeft, 100);
+        expect(tester.getTopLeft(at('field')), Offset.zero);
+        expect(field.hasPrimaryFocus, isTrue);
+        // In view already
+        shown.scrollTo(top: 24);
+        await tester.pump();
+        tester.renderObject(at('field')).showOnScreen();
+        await tester.pump();
+        expect(shown.layout.currentScrollTop, 24);
+      },
+    );
 
     testWidgets('keeps it while it is out of view, until it would come back '
         'below a sign', (tester) async {
@@ -243,6 +321,25 @@ void main() {
     expect(clicks, 1);
     expect(pressed, [5]);
     expect(shown.editor.viewModel.selections, before);
+  });
+
+  testWidgets('leaves the mouse to the scrollbar of an editor that is hardly '
+      'wider than it', (tester) async {
+    final shown = ShownEditor(tester, glyphMarginWidgetBuilder: probe);
+    await shown.show(
+      around: (child) => Align(
+        alignment: .topLeft,
+        child: SizedBox(width: 30, child: child),
+      ),
+    );
+    final widget = shown.addToMargin(widgetAt(2));
+    await tester.pump();
+    final view = shown.editor.view;
+    const onBoth = Offset(20, 36);
+    expect(view.scrollbar.contains(onBoth), isTrue);
+    expect(view.glyphMarginWidgetLayer.findAt!(onBoth), isNull);
+    expect(view.glyphMarginWidgetLayer.findAt!(const Offset(5, 36)), widget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('without one nothing happens', (tester) async {

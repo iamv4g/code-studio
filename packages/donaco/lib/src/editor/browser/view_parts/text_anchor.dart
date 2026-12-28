@@ -13,12 +13,18 @@ const _kUnknownEnd = 0x3fffffff;
 /// Behind the end of a line it stays with that end, and behind a column with what
 /// stands in front of it. In a part of the text that is replaced it keeps the number
 /// of its line, but does not leave what was put there.
+///
+/// One for a whole line stands at its start. It goes with the text of that line when the
+/// line is put behind another one, and is parted from it again.
 class TextAnchor(
   int lineNumber,
 
   /// Null is behind the whole line.
-  int? column,
-) {
+  int? column, {
+  final bool _isForLine = false,
+}) {
+  new forLine(int lineNumber) : this(lineNumber, 1, isForLine: true);
+
   int _lineNumber = lineNumber;
   int _column = column ?? _kUnknownEnd;
   bool _isBehindLine = column == null;
@@ -54,18 +60,21 @@ class TextAnchor(
     final line = _lineNumber;
     final place = Position(line, _column);
     final EolCount(:eolCount, :firstLineLength, :lastLineLength) = change.lines;
-    if (place.isBefore(start) || place == start && !_isBehindLine) {
+    final isParted = _isForLine && _column > 1 && isEmpty;
+    if (place.isBefore(start) ||
+        place == start && !_isBehindLine && !isParted) {
       // Nothing in front of it has changed.
       return;
     }
-    if (isEmpty && place == start) {
+    if (isEmpty && place == start && !isParted) {
       _column += firstLineLength;
     } else if (place.isBefore(end)) {
       var newEnd = Position(
         start.lineNumber + eolCount,
         lastLineLength + (eolCount == 0 ? start.column : 1),
       );
-      if (newEnd.column == 1 &&
+      if (!_isForLine &&
+          newEnd.column == 1 &&
           newEnd.lineNumber > 1 &&
           end.lineNumber > start.lineNumber) {
         // That line has only text that was behind the change.
