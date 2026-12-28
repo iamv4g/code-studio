@@ -121,19 +121,19 @@ void main() {
     }, hasFocus: false);
 
     testReader('goes with the screen reader', (reader) {
+      void listen(AccessibilitySupport support) => reader.configuration
+          .updateOptions(EditorOptions(accessibilitySupport: support));
       expect(reader.content.read(), isNotNull);
-      reader.viewModel.hasFocus = false;
-      final changes = reader.changesOf(
-        () => reader.configuration.updateOptions(
-          EditorOptions(accessibilitySupport: .unknown),
-        ),
-      );
-      expect(changes, 1);
+      expect(reader.changesOf(() => listen(.unknown)), 1);
       expect(reader.content.read(), isNull);
-      // It does not come back by itself.
-      reader.configuration.updateOptions(
-        EditorOptions(accessibilitySupport: .enabled),
-      );
+      listen(.enabled);
+      final page = reader.content.read();
+      expect(page, isNotNull);
+      // Without the focus nothing changes, as in upstream.
+      reader.viewModel.hasFocus = false;
+      listen(.unknown);
+      expect(reader.content.read(), same(page));
+      reader.viewModel.hasFocus = true;
       expect(reader.content.read(), isNull);
     });
 
@@ -341,6 +341,17 @@ void main() {
       reader.content.select(page, 0, 3);
       expect(reader.viewModel.selection, const Selection(3, 1, 3, 1));
     }, lines: const ['same', 'line', 'same', 'line', '']);
+
+    testReader('of a page with another end does nothing', (reader) {
+      final viewModel = reader.viewModel
+        ..setSelections('test', const [Selection(1, 1, 9, 1)]);
+      page = reader.content.read()!;
+      const longer = Selection(1, 1, 21, 1);
+      viewModel.setSelections('test', const [longer]);
+      expect(reader.content.read()!.text, page.text);
+      reader.content.select(page, page.text.length, page.text.length);
+      expect(viewModel.selection, longer);
+    }, lines: List.filled(40, 'x'));
 
     testReader('does nothing without the focus or a reader', (reader) {
       page = reader.content.read()!;

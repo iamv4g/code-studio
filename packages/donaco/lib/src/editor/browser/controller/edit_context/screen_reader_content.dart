@@ -82,10 +82,8 @@ class ScreenReaderContent(
   /// Without the focus it stays what it was with it, as in upstream: another editor
   /// can type in the same text, and nobody is told that here.
   ScreenReaderPage? read() {
-    if (!_isHeard) {
-      _page = null;
-    } else if (hasFocus && !_context.viewModel.isDisposed) {
-      _page = _readNow();
+    if (hasFocus && !_context.viewModel.isDisposed) {
+      _page = _isHeard ? _readNow() : null;
     }
     return _page;
   }
@@ -102,7 +100,7 @@ class ScreenReaderContent(
       return;
     }
     final present = _readNow();
-    if (present.text != page.text || present.start != page.start) {
+    if (!present.isSameAs(page)) {
       return;
     }
     viewModel

@@ -159,6 +159,11 @@ class const ScreenReaderPage._(
     );
   }
 
+  /// Whether each offset of [other] is the same place here. What is selected can be
+  /// another part.
+  bool isSameAs(ScreenReaderPage other) =>
+      text == other.text && start == other.start && _rest == other._rest;
+
   /// Where in [text] the sign is for what is left out of the selection, or null.
   int? get gapOffset => switch (_rest) {
     final rest? => rest.offset - _leftOut.length,

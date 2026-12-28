@@ -1,11 +1,13 @@
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 /// What a screen reader finds of an editor: a text field as large as the editor,
 /// which paints nothing and takes no mouse.
 ///
-/// Flutter asks for what is in it only while the semantics are on.
+/// Flutter asks for what is in it only while the semantics are on, and for the text
+/// once in a frame.
 class const ScreenReaderField({
   required final ScreenReaderContent content,
   super.key,
@@ -65,11 +67,11 @@ class RenderScreenReaderField(
   @override
   Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
 
+  /// All but the text: Flutter asks for this at once with each change.
   @override
   void describeSemanticsConfiguration(SemanticsConfiguration config) {
     super.describeSemanticsConfiguration(config);
     final content = _content;
-    final page = content.read();
     config
       ..isSemanticBoundary = true
       // Before the widgets in the editor, wherever they are.
@@ -83,20 +85,32 @@ class RenderScreenReaderField(
       ..isFocused = content.hasFocus
       ..label = content.label
       ..onTap = _requestFocus
-      ..onFocus = _requestFocus
-      ..onDidGainAccessibilityFocus = _requestFocus;
-    if (page == null) {
-      return;
+      ..onFocus = _requestFocus;
+    // On a phone who only looks around with a finger wants no keyboard.
+    if (defaultTargetPlatform case .macOS || .windows || .linux) {
+      config.onDidGainAccessibilityFocus = _requestFocus;
     }
-    config
-      ..value = page.text
-      ..textSelection = TextSelection(
-        baseOffset: page.anchorOffset,
-        extentOffset: page.cursorOffset,
-      );
-    if (content.hasFocus) {
-      config.onSetSelection = (selection) =>
-          content.select(page, selection.baseOffset, selection.extentOffset);
+  }
+
+  @override
+  void assembleSemanticsNode(
+    SemanticsNode node,
+    SemanticsConfiguration config,
+    Iterable<SemanticsNode> children,
+  ) {
+    final content = _content;
+    if (content.read() case final page?) {
+      config = config.copy()
+        ..value = page.text
+        ..textSelection = TextSelection(
+          baseOffset: page.anchorOffset,
+          extentOffset: page.cursorOffset,
+        );
+      if (content.hasFocus) {
+        config.onSetSelection = (selection) =>
+            content.select(page, selection.baseOffset, selection.extentOffset);
+      }
     }
+    super.assembleSemanticsNode(node, config, children);
   }
 }

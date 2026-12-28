@@ -4,13 +4,65 @@ library;
 import 'dart:ui' show Tristate;
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart' show ScreenReaderContent;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/screen_reader_field.dart';
 
 import '../../../../support/shown_editor.dart';
+import '../../../../support/test_editor.dart';
 import '../../../../support/test_input.dart';
+
+/// A field alone whose pages are counted. Its editor has the focus.
+class _CountedReader(String text) {
+  int pages = 0;
+  final TestEditor editor = TestEditor(
+    text,
+    options: EditorOptions(accessibilitySupport: .enabled),
+  );
+  late final ScreenReaderContent content = ScreenReaderContent(
+    editor.context,
+    linesPerPage: () {
+      pages++;
+      return 500;
+    },
+  );
+
+  this {
+    editor.viewModel.hasFocus = true;
+    addTearDown(() {
+      content.dispose();
+      editor.dispose();
+    });
+  }
+}
+
+Future<_CountedReader> _showCounted(
+  WidgetTester tester, {
+  String text = 'one\ntwo',
+}) async {
+  final reader = _CountedReader(text);
+  addTearDown(() => tester.pumpWidget(const SizedBox()));
+  await _showField(tester, reader.content, isFirst: true);
+  return reader;
+}
+
+/// Shows it as the first or as the second of two.
+Future<void> _showField(
+  WidgetTester tester,
+  ScreenReaderContent content, {
+  required bool isFirst,
+}) {
+  final field = Expanded(child: ScreenReaderField(content: content));
+  const other = Expanded(child: SizedBox());
+  return tester.pumpWidget(
+    Directionality(
+      textDirection: .ltr,
+      child: Row(children: isFirst ? [field, other] : [other, field]),
+    ),
+  );
+}
 
 void main() {
   const text = 'one\ntwo\nthree';
@@ -81,7 +133,7 @@ void main() {
       const TextSelection(baseOffset: 10, extentOffset: 5),
     );
     expect(data.rect, const Rect.fromLTWH(0, 0, 400, 240));
-  });
+  }, variant: TargetPlatformVariant.only(.macOS));
 
   for (final OperatingSystem system in const [.windows, .linux]) {
     testWidgets('has only the line of the cursor on ${system.name}', (
@@ -96,23 +148,47 @@ void main() {
     });
   }
 
-  testWidgets('follows what is typed, once in a frame', (tester) async {
-    final shown = await show(tester);
+  testWidgets('follows what is typed, with one page for each frame', (
+    tester,
+  ) async {
+    final reader = await _showCounted(tester);
     var updates = 0;
     void count() => updates++;
     final owner = tester.binding.renderViews.single.owner!.semanticsOwner!
       ..addListener(count);
+    reader.pages = 0;
     for (final letter in ['a', 'b', 'c']) {
-      shown.editor.viewModel.type(letter, 'keyboard');
+      reader.editor.viewModel.type(letter, 'keyboard');
     }
+    expect(reader.pages, 0);
     await tester.pump();
     owner.removeListener(count);
+    expect(reader.pages, 1);
     expect(updates, 1);
     expect(dataOf(tester).value, startsWith('abcone'));
     expect(
       dataOf(tester).textSelection,
       const TextSelection.collapsed(offset: 3),
     );
+    // A picture in which the text stays.
+    tester.renderObject(find.byType(ScreenReaderField)).markNeedsPaint();
+    await tester.pump();
+    expect(reader.pages, 1);
+  });
+
+  testWidgets('does not mix with what is around the editor', (tester) async {
+    final reader = _CountedReader('one');
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: Semantics(
+          label: 'around',
+          child: ScreenReaderField(content: reader.content),
+        ),
+      ),
+    );
+    expect(dataOf(tester).label, 'Editor content');
   });
 
   testWidgets('says what the options say', (tester) async {
@@ -162,7 +238,7 @@ void main() {
         expect(dataOf(tester).value, isNotEmpty);
         // The cursor stays: nothing was pressed in the text.
         expect(shown.editor.viewModel.selection, const Selection(1, 2, 1, 2));
-      });
+      }, variant: TargetPlatformVariant.only(.macOS));
     }
 
     testWidgets('leaves the text as it was when it goes', (tester) async {
@@ -271,15 +347,52 @@ void main() {
     });
   });
 
-  testWidgets('another widget can take the view before the first is gone', (
+  testWidgets('hears of a change where it was shown last', (tester) async {
+    final reader = await _showCounted(tester);
+    final content = reader.content;
+    // The new one is attached before the old one is gone.
+    for (final isFirst in [false, true, false]) {
+      await _showField(tester, content, isFirst: isFirst);
+      reader.editor.viewModel.type('x', 'keyboard');
+      await tester.pump();
+      expect(dataOf(tester).value, startsWith('x'));
+      expect(
+        dataOf(tester).value,
+        reader.editor.model.getValue(),
+        reason: 'first: $isFirst',
+      );
+    }
+    await tester.pumpWidget(const SizedBox());
+    expect(content.onChanged, isNull);
+  });
+
+  testWidgets('leaves the content that another one takes the place of', (
     tester,
   ) async {
-    final shown = await show(tester);
-    await shown.show(key: UniqueKey());
-    shown.editor.viewModel.type('x', 'keyboard');
-    await tester.pump();
-    expect(dataOf(tester).value, startsWith('xone'));
+    final first = await _showCounted(tester, text: 'first');
+    final second = _CountedReader('second');
+    await _showField(tester, second.content, isFirst: true);
+    expect(first.content.onChanged, isNull);
+    expect(second.content.onChanged, isNotNull);
+    expect(dataOf(tester).value, 'second');
   });
+
+  for (final platform in TargetPlatform.values) {
+    final isPhone = switch (platform) {
+      .android || .iOS || .fuchsia => true,
+      .macOS || .windows || .linux => false,
+    };
+    testWidgets(
+      'a screen reader that passes gives the focus on ${platform.name}: '
+      '${!isPhone}',
+      (tester) async {
+        await show(tester, hasFocus: false);
+        expect(dataOf(tester).hasAction(.didGainAccessibilityFocus), !isPhone);
+        expect(dataOf(tester).hasAction(.focus), isTrue);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
 
   group('while nobody listens', () {
     for (final hasSemantics in const [false, true]) {
