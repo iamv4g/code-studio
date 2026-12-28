@@ -451,6 +451,7 @@ void main() {
       shown.scrollTo(top: 5000);
       await tester.pump();
       expect(field.hasPrimaryFocus, isTrue);
+      expect(tester.getTopLeft(at('a')).dx, shown.contentLeft);
       // Who types there has to see it.
       tester.renderObject(at('a')).showOnScreen();
       await tester.pump();
@@ -623,6 +624,19 @@ void main() {
     expect(told, [ContentWidgetSide.below]);
   });
 
+  testWidgets('is not in a view that another one has taken the place of', (
+    tester,
+  ) async {
+    final shown = ShownEditor(tester, contentWidgetBuilder: probe);
+    await shown.show();
+    final widget = shown.add(_widgetAt(2, 1));
+    await tester.pump();
+    final view = shown.editor.view;
+    expect(view.contentWidgetsInView.single.widget, widget);
+    view.leave();
+    expect(view.contentWidgetsInView, isEmpty);
+  });
+
   testWidgets('keeps its state when the editor gets other builders', (
     tester,
   ) async {
@@ -637,6 +651,23 @@ void main() {
     shown.zoneBuilder = null;
     await shown.show();
     expect([count('a made'), count('a gone')], [1, 0]);
+  });
+
+  testWidgets('a finger can tremble while it taps', (tester) async {
+    final shown = ShownEditor(tester, contentWidgetBuilder: probe);
+    await shown.show();
+    shown.add(_widgetAt(5, 1, focusesText: true));
+    await tester.pump();
+    for (final (distance, isTap) in [
+      (kTouchSlop + 1, false),
+      (kTouchSlop, true),
+    ]) {
+      final finger = await tester.startGesture(tester.getCenter(at('a')));
+      await finger.moveBy(Offset(distance, 0));
+      await finger.up();
+      await tester.pump();
+      expect(shown.textFocus.hasFocus, isTap, reason: '$distance pixels');
+    }
   });
 
   testWidgets('a finger gives the text the focus only by a tap', (
