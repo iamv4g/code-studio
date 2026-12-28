@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/edit_context/edit_context.dart';
 import 'package:donaco/src/editor/browser/view/view_controller.dart';
+import 'package:donaco/src/editor/common/cursor/cursor_type_edit_operations.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
 import 'package:test/test.dart';
@@ -37,6 +38,7 @@ class _Delegate(final TestCodeEditor _editor) implements ICommandDelegate {
     required int replacePrevCharCount,
     required int replaceNextCharCount,
     required int positionDelta,
+    ReplacedText? replaced,
   }) {
     calls.add((
       text,
@@ -49,6 +51,7 @@ class _Delegate(final TestCodeEditor _editor) implements ICommandDelegate {
       replacePrevCharCount: replacePrevCharCount,
       replaceNextCharCount: replaceNextCharCount,
       positionDelta: positionDelta,
+      replaced: replaced,
       source: 'keyboard',
     );
   }
@@ -959,6 +962,8 @@ void main() {
         (editor, context, system, _) {
           editor.position = Position(1, column);
           context.update();
+          // So long after it that it is not for a cursor from before.
+          system.time += 1001;
           final count = system.sentCount;
           context.apply(
             system.type(text, start: start, end: end, cursor: cursor),
@@ -1260,18 +1265,24 @@ void main() {
       expect(editor.value, 'bc');
     });
 
-    testInput('deletes the same at each cursor', 'baa\nxyz', (
-      editor,
-      context,
-      system,
-      _,
-    ) {
-      editor.selections = const [Selection(1, 2, 1, 2), Selection(2, 2, 2, 2)];
-      context
-        ..update()
-        ..apply(tell(system, (text: 'ba', selectionStart: 1, selectionEnd: 1)));
-      expect(editor.value, 'ba\nxz');
-    });
+    for (final (second, expected) in [('xaa', 'xa'), ('xyz', 'xyz')]) {
+      testInput(
+        'deletes only the same at a cursor in "$second"',
+        'baa\n$second',
+        (editor, context, system, _) {
+          editor.selections = const [
+            Selection(1, 2, 1, 2),
+            Selection(2, 2, 2, 2),
+          ];
+          context
+            ..update()
+            ..apply(
+              tell(system, (text: 'ba', selectionStart: 1, selectionEnd: 1)),
+            );
+          expect(editor.value, 'ba\n$expected');
+        },
+      );
+    }
 
     testInput('deletes the whole line', 'abc', (editor, context, system, _) {
       editor.position = const Position(1, 4);
@@ -1962,7 +1973,7 @@ void main() {
       expect(system.state.text, 'one twoa');
     });
 
-    for (final (count, value) in [(7, 'on two'), (8, 'one two')]) {
+    for (final (count, value) in [(15, 'on two'), (16, 'one two')]) {
       testInput('is known or not after $count more states', 'one two', (
         editor,
         context,

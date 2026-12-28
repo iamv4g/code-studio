@@ -58,6 +58,7 @@ class const TypeOperations(
     required int replacePrevCharCount,
     required int replaceNextCharCount,
     required int positionDelta,
+    ReplacedText? replaced,
   }) => typeComposition(
     prevEditOperationType,
     model,
@@ -66,6 +67,7 @@ class const TypeOperations(
     replacePrevCharCount: replacePrevCharCount,
     replaceNextCharCount: replaceNextCharCount,
     positionDelta: positionDelta,
+    replaced: replaced,
   );
 
   /// This is very similar with typing, but the character is already in the text
