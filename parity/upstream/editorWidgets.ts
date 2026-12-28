@@ -120,7 +120,7 @@ class Editor {
 			for (const it of this.content) {
 				for (const anchor of it.isAdded && !event.isEolChange ? [it.anchor, it.other] : []) {
 					if (anchor !== null) {
-						followText(anchor, event);
+						followText(anchor, event, model);
 						this.validate(anchor);
 					}
 				}

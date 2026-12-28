@@ -182,7 +182,7 @@ class Editor extends ViewEventHandler {
 			}
 			const isBehindLine = zone.afterColumn === undefined;
 			const anchor = { line: zone.afterLineNumber, column: zone.afterColumn ?? zone.lineEnd, isBehindLine };
-			followText(anchor, event);
+			followText(anchor, event, this.model);
 			zone.afterLineNumber = anchor.line;
 			if (isBehindLine) {
 				zone.lineEnd = anchor.column;

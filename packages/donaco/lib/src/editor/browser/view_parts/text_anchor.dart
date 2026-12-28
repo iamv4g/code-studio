@@ -54,35 +54,36 @@ class TextAnchor(
   }
 
   /// Follows the text through [change], which is not above its line.
-  void _follow(ModelContentChange change) {
+  ///
+  /// [hasLostLine] says that a change before it in the same edit has taken the end of
+  /// its line away, so that it only parts what is left in front from what is left
+  /// behind. Returns the same for the change after it, and [_findLine] has to follow
+  /// the last one then.
+  bool _follow(ModelContentChange change, {required bool hasLostLine}) {
     final Range(startPosition: start, endPosition: end, :isEmpty) =
         change.range;
     final line = _lineNumber;
     final place = Position(line, _column);
     final EolCount(:eolCount, :firstLineLength, :lastLineLength) = change.lines;
-    final isParted = _isForLine && _column > 1 && isEmpty;
+    final isParted = (hasLostLine || _isForLine && _column > 1) && isEmpty;
     if (place.isBefore(start) ||
         place == start && !_isBehindLine && !isParted) {
       // Nothing in front of it has changed.
-      return;
+      return hasLostLine;
     }
     if (isEmpty && place == start && !isParted) {
       _column += firstLineLength;
     } else if (place.isBefore(end)) {
-      var newEnd = Position(
+      final newEnd = Position(
         start.lineNumber + eolCount,
         lastLineLength + (eolCount == 0 ? start.column : 1),
       );
-      if (!_isForLine &&
-          newEnd.column == 1 &&
-          newEnd.lineNumber > 1 &&
-          end.lineNumber > start.lineNumber) {
-        // That line has only text that was behind the change.
-        newEnd = Position(newEnd.lineNumber - 1, _kUnknownEnd);
-      }
       if (!place.isBefore(newEnd)) {
         _lineNumber = newEnd.lineNumber;
         _column = newEnd.column;
+        if (!_isForLine && end.lineNumber > start.lineNumber) {
+          return true;
+        }
       }
       forgetEnd();
     } else {
@@ -94,20 +95,36 @@ class TextAnchor(
         }
       }
     }
+    return hasLostLine;
+  }
+
+  /// Takes a line of [text], in which all changes are, after the own one was lost.
+  void _findLine(ITextModel text) {
+    if (_column == 1 &&
+        _lineNumber > 1 &&
+        text.getLineLength(_lineNumber) > 0) {
+      // This one has only text that was behind the change.
+      _lineNumber--;
+      _column = _kUnknownEnd;
+    }
+    forgetEnd();
   }
 }
 
 /// The changes of one edit, as anchors follow them. They go from the end of the text
-/// to its start.
-class TextAnchorChanges(final List<ModelContentChange> _changes) {
+/// to its start, and all are in [_text] already.
+class TextAnchorChanges(
+  final List<ModelContentChange> _changes,
+  final ITextModel _text,
+) {
   /// How many lines come with each change and those after it in the list.
-  late final List<int> _newLines = _countNewLines();
+  final List<int> _newLines = _countNewLines(_changes);
 
-  List<int> _countNewLines() {
-    final result = List.filled(_changes.length, 0);
+  static List<int> _countNewLines(List<ModelContentChange> changes) {
+    final result = List.filled(changes.length, 0);
     var sum = 0;
-    for (var i = _changes.length - 1; i >= 0; i--) {
-      final ModelContentChange(:range, :lines) = _changes[i];
+    for (var i = changes.length - 1; i >= 0; i--) {
+      final ModelContentChange(:range, :lines) = changes[i];
       sum += lines.eolCount - (range.endLineNumber - range.startLineNumber);
       result[i] = sum;
     }
@@ -117,21 +134,29 @@ class TextAnchorChanges(final List<ModelContentChange> _changes) {
   /// Moves [anchor] with the text. Returns whether a change was at its line or began
   /// in the one behind it, and not only lines above it have come or gone.
   bool move(TextAnchor anchor) {
-    var isConcerned = false;
-    for (
-      var i = _findFirstUpTo(anchor._lineNumber + 1);
-      i < _changes.length;
-      i++
-    ) {
-      if (_changes[i].range.endLineNumber < anchor._lineNumber) {
-        // This one and all others are above it.
-        anchor._lineNumber += _newLines[i];
-        break;
-      }
-      anchor._follow(_changes[i]);
-      isConcerned = true;
+    final first = _findFirstUpTo(anchor._lineNumber + 1);
+    if (first == _changes.length || _moveWithLinesAbove(anchor, first)) {
+      return false;
     }
-    return isConcerned;
+    var hasLostLine = false;
+    var i = first;
+    do {
+      hasLostLine = anchor._follow(_changes[i++], hasLostLine: hasLostLine);
+    } while (i < _changes.length && !_moveWithLinesAbove(anchor, i));
+    if (hasLostLine) {
+      anchor._findLine(_text);
+    }
+    return true;
+  }
+
+  /// Whether the change [i] and all that follow it are above the line of [anchor],
+  /// which has moved with them then.
+  bool _moveWithLinesAbove(TextAnchor anchor, int i) {
+    if (_changes[i].range.endLineNumber >= anchor._lineNumber) {
+      return false;
+    }
+    anchor._lineNumber += _newLines[i];
+    return true;
   }
 
   /// The index of the first change that begins in [lineNumber] or above.
