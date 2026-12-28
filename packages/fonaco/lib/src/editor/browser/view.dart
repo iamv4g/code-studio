@@ -119,6 +119,9 @@ class EditorView(
   required final ContentWidgets contentWidgets,
   required final OverlayWidgets overlayWidgets,
 
+  /// What stands in the margin beside the text.
+  required final GlyphMarginWidgets glyphMarginWidgets,
+
   /// Carries out what the mouse does. Without it nothing can be selected.
   ICommandEditor? editor,
 
@@ -170,7 +173,10 @@ class EditorView(
   @visibleForTesting
   GlyphMarginOverlay get glyphMargin => _glyphMargin;
   late final List<ViewPart> _scrollParts;
-  late final GlyphLanes _glyphLanes = GlyphLanes(_viewModel);
+  late final GlyphLanes _glyphLanes = GlyphLanes(
+    _viewModel,
+    glyphMarginWidgets,
+  );
   late final ViewCursors _cursors;
 
   @visibleForTesting
@@ -219,6 +225,8 @@ class EditorView(
   /// What shows the widgets.
   final WidgetLayerLink<ContentWidget> contentWidgetLayer = WidgetLayerLink();
   final WidgetLayerLink<OverlayWidget> overlayWidgetLayer = WidgetLayerLink();
+  final WidgetLayerLink<GlyphMarginWidget> glyphMarginWidgetLayer =
+      WidgetLayerLink();
   late final _widgetListeners = DisposableStore();
   bool _haveWidgetsChanged = false;
 
@@ -234,6 +242,7 @@ class EditorView(
     zoneLayer.askForPlaces(isEmpty: zones.isEmpty);
     contentWidgetLayer.askForPlaces(isEmpty: contentWidgets.isEmpty);
     overlayWidgetLayer.askForPlaces(isEmpty: overlayWidgets.isEmpty);
+    glyphMarginWidgetLayer.askForPlaces(isEmpty: glyphMarginWidgets.isEmpty);
   }
 
   /// Where the content widgets are whose place is in view, counted from the corner of
@@ -268,6 +277,42 @@ class EditorView(
       ),
       null => null,
     };
+  }
+
+  /// The widgets that are seen in the lanes of the glyph margin.
+  List<GlyphWidgetInView> get glyphMarginWidgetsInView =>
+      isLeft ? const [] : _glyphMargin.widgetsInView;
+
+  /// Whether something else than a scroll hides [widget]: there is no glyph margin, its
+  /// lines are folded away, or something else has its lane in the line where it would be
+  /// now.
+  bool isHiddenInGlyphMargin(GlyphMarginWidget widget) {
+    if (!_context.configuration.options.get(.glyphMargin) ||
+        glyphMarginWidgets.findLineOf(widget) == null) {
+      return true;
+    }
+    final lines = _context.viewLayout.getLinesViewportData();
+    final line = glyphMarginWidgets.findLineOf(
+      widget,
+      startLineNumber: lines.startLineNumber,
+    );
+    return line != null &&
+        line <= lines.endLineNumber &&
+        !glyphMarginWidgetsInView.any((it) => it.widget == widget);
+  }
+
+  /// Where a widget is in a lane of a line of the view. It is as high as a line without
+  /// a height of its own, as in upstream.
+  Rect getPlaceInGlyphMargin(int lineNumber, int laneIndex) {
+    final ViewContext(:viewLayout, :configuration) = _context;
+    return _glyphMargin.placeOf(
+      laneIndex,
+      top:
+          (viewLayout.getVerticalOffsetForLineNumber(lineNumber) -
+                  viewLayout.currentScrollTop)
+              .toDouble(),
+      height: configuration.options.get(.lineHeight).toDouble(),
+    );
   }
 
   /// The room for the content widgets.
@@ -553,7 +598,11 @@ class EditorView(
       now: _now,
       onNeedsPaint: scrollLayer.needsPaint,
     );
-    _glyphMargin = GlyphMarginOverlay(_context, styleOf: _boxStyleOfDecoration);
+    _glyphMargin = GlyphMarginOverlay(
+      _context,
+      styleOf: _boxStyleOfDecoration,
+      widgets: glyphMarginWidgets,
+    );
     _scrollParts = [ScrollDecoration(_context), scrollbar];
     wheel = WheelScroller(
       _context,
@@ -587,6 +636,13 @@ class EditorView(
         overlayWidgets.onDidChange.listen(
           (_) => _onWidgetsChanged(overlayWidgetLayer),
         ),
+      )
+      ..add(
+        glyphMarginWidgets.onDidChange.listen((_) {
+          // They can need other lanes, and hide a sign.
+          _glyphMargin.forceShouldRender();
+          _onWidgetsChanged(glyphMarginWidgetLayer);
+        }),
       );
     PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
   }

@@ -1147,6 +1147,82 @@ final List<Map<String, Object?>> knownViewInputs = [
         for (var x = 60; x < 200; x += 3) [x, y],
     ],
   },
+  // The mouse on both halves of a space that begins an injected text behind another one
+  {
+    'text': 'xyz',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [1, 2],
+            'text': 'ab',
+          },
+          {
+            'at': [1, 2],
+            'text': ' cd',
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 60; x < 200; x += 2) [x, 12],
+    ],
+  },
+  // Widgets in the margin beside a line that begins with rows of injected text. One of
+  // several lines stands beside the first row with text of the line itself.
+  {
+    'text': 'one\ntwo\nthree\nfour',
+    'width': 300,
+    'height': 240,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 24,
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 8,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'inject': [
+          {
+            'at': [2, 1],
+            'text': 'aaaaaaa bbbbbbb ',
+          },
+        ],
+      },
+      for (final (line, lineCount) in const [(2, 3), (2, 1), (1, 2)]) ...[
+        {'scrollTop': 0},
+        {
+          'widgets': {
+            'content': <Object?>[],
+            'overlay': <Object?>[],
+            'margin': [
+              {'line': line, 'lineCount': lineCount, 'lane': 1, 'zIndex': 0},
+            ],
+          },
+        },
+        {'scrollTop': 60},
+      ],
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A line so long that the error, which the engine on Linux adds to each character of
   // this size, comes to more than a pixel in twenty
   {
@@ -1616,6 +1692,16 @@ Map<String, Object?> createWidgetInput(Rng rng) {
               ...size(isInText: false),
               if (rng.below(4) == 0) 'minWidth': rng.below(2000),
             },
+        ],
+        'margin': [
+          if (!isEmpty)
+            for (var i = rng.below(4); i > 0; i--)
+              {
+                'line': 1 + rng.below(math.min(lineCount, 12)),
+                'lineCount': rng.below(3) == 0 ? 1 + rng.below(8) : 1,
+                'lane': 1 + rng.below(3),
+                'zIndex': rng.below(3),
+              },
         ],
       },
     });
