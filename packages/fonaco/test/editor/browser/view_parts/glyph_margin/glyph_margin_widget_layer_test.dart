@@ -212,6 +212,29 @@ void main() {
       expect(shown.textFocus.hasPrimaryFocus, isTrue);
     });
 
+    testWidgets(
+      'comes back for who types in it, and nothing goes to the side',
+      (tester) async {
+        await showField(tester);
+        shown.scrollTo(top: 24 * 50, left: 100);
+        await tester.pump();
+        expect(at('field'), findsOneWidget);
+        expect(tester.getTopLeft(at('field')), const Offset(0, 48 - 24 * 50));
+        tester.renderObject(at('field')).showOnScreen();
+        await tester.pump();
+        expect(shown.layout.currentScrollTop, 48);
+        expect(shown.layout.currentScrollLeft, 100);
+        expect(tester.getTopLeft(at('field')), Offset.zero);
+        expect(field.hasPrimaryFocus, isTrue);
+        // In view already
+        shown.scrollTo(top: 24);
+        await tester.pump();
+        tester.renderObject(at('field')).showOnScreen();
+        await tester.pump();
+        expect(shown.layout.currentScrollTop, 24);
+      },
+    );
+
     testWidgets('keeps it while it is out of view, until it would come back '
         'below a sign', (tester) async {
       await showField(tester);
@@ -262,6 +285,25 @@ void main() {
     expect(clicks, 1);
     expect(pressed, [5]);
     expect(shown.editor.viewModel.selections, before);
+  });
+
+  testWidgets('leaves the mouse to the scrollbar of an editor that is hardly '
+      'wider than it', (tester) async {
+    final shown = ShownEditor(tester, glyphMarginWidgetBuilder: probe);
+    await shown.show(
+      around: (child) => Align(
+        alignment: .topLeft,
+        child: SizedBox(width: 30, child: child),
+      ),
+    );
+    final widget = shown.addToMargin(widgetAt(2));
+    await tester.pump();
+    final view = shown.editor.view;
+    const onBoth = Offset(20, 36);
+    expect(view.scrollbar.contains(onBoth), isTrue);
+    expect(view.glyphMarginWidgetLayer.findAt!(onBoth), isNull);
+    expect(view.glyphMarginWidgetLayer.findAt!(const Offset(5, 36)), widget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('without one nothing happens', (tester) async {
