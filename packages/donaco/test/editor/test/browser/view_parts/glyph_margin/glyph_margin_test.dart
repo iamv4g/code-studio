@@ -461,64 +461,120 @@ void main() {
       },
     );
 
-    test('has the first line that a look at each line finds, also with wrapped '
-        'lines', () {
-      const lineCount = 6;
-      testViewModel(
-        // The second and the last one have several rows, and the second row of the last
-        // begins behind its first letter.
-        ['1', 'a bbbbbbbb cccccccc', '3', '4', '5', '\u3042bbbbbbbb'],
-        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
-        (viewModel, _, _) {
-          widgets = GlyphMarginWidgets()..attachTo(viewModel);
-          for (final hidden in const [
-            <Range>[],
-            [Range(1, 1, 1, 1)],
-            [Range(2, 1, 3, 1)],
-            [Range(3, 1, 4, 1), Range(6, 1, 6, 1)],
-            [Range(4, 1, 5, 1)],
-            [Range(1, 1, 2, 1), Range(5, 1, 6, 1)],
-          ]) {
-            viewModel.setHiddenAreas(hidden);
-            // The line of the text of each row, and whether it begins there
-            final rows = [
-              for (var row = 1; row <= viewModel.lineCount; row++)
-                if (viewModel.coordinatesConverter
+    for (final hasInjected in [false, true]) {
+      test(
+        'has the first line that a look at each line finds, also with wrapped '
+        'lines${hasInjected ? ' and rows of injected text' : ''}',
+        () {
+          const lineCount = 6;
+          testViewModel(
+            // The second and the last one have several rows, and the second row of the
+            // last begins behind its first letter.
+            ['1', 'a bbbbbbbb cccccccc', '3', '4', '5', '\u3042bbbbbbbb'],
+            EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+            (viewModel, model, _) {
+              widgets = GlyphMarginWidgets()..attachTo(viewModel);
+              const injected = InjectedTextOptions(
+                content: ' aaaaaaa bbbbbbb ',
+              );
+              if (hasInjected) {
+                model.deltaDecorations([], [
+                  for (final (line, column, isBefore) in const [
+                    (1, 2, false),
+                    (3, 1, true),
+                    (4, 2, false),
+                    (5, 1, true),
+                    (6, 1, true),
+                  ])
+                    ModelDeltaDecoration(
+                      range: Range(line, column, line, column),
+                      options: ModelDecorationOptions(
+                        description: 'test',
+                        showIfCollapsed: true,
+                        before: isBefore ? injected : null,
+                        after: isBefore ? null : injected,
+                      ),
+                    ),
+                ]);
+              }
+              final converter = viewModel.coordinatesConverter;
+              for (final hidden in const [
+                <Range>[],
+                [Range(1, 1, 1, 1)],
+                [Range(2, 1, 3, 1)],
+                [Range(3, 1, 4, 1), Range(6, 1, 6, 1)],
+                [Range(4, 1, 5, 1)],
+                [Range(1, 1, 2, 1), Range(5, 1, 6, 1)],
+              ]) {
+                viewModel.setHiddenAreas(hidden);
+                // The line of the text of each row
+                final lines = [
+                  for (var row = 1; row <= viewModel.lineCount; row++)
+                    converter
                         .convertViewPositionToModelPosition(Position(row, 1))
-                    case Position(:final lineNumber, :final column))
-                  (line: lineNumber, isBegin: column == 1),
-            ];
-            if (hidden.isEmpty) {
-              expect(rows, hasLength(lineCount + 4));
-            }
-            for (var first = 1; first <= lineCount; first++) {
-              for (var last = first; last <= lineCount; last++) {
-                final widget = GlyphMarginWidget(
-                  lineNumber: first,
-                  endLineNumber: last,
-                );
-                for (var start = 1; start <= rows.length; start++) {
-                  final expected = rows.indexed
-                      .where(
-                        (it) =>
-                            it.$1 + 1 >= start &&
-                            it.$2.line >= first &&
-                            (it.$2.line < last ||
-                                it.$2.line == last && it.$2.isBegin),
-                      )
-                      .firstOrNull;
-                  expect(
-                    widgets.findLineOf(widget, startLineNumber: start),
-                    expected == null ? null : expected.$1 + 1,
-                    reason: '$hidden, $first to $last from $start',
-                  );
+                        .lineNumber,
+                ];
+                if (hidden.isEmpty) {
+                  expect(lines, hasLength(hasInjected ? 24 : lineCount + 4));
+                }
+                for (var first = 1; first <= lineCount; first++) {
+                  // Several lines begin behind an injected text at their start.
+                  final begin = lines.contains(first)
+                      ? converter
+                            .convertModelPositionToViewPosition(
+                              Position(first, 1),
+                              affinity: .right,
+                            )
+                            .lineNumber
+                      : 1;
+                  for (var last = first; last <= lineCount; last++) {
+                    final widget = GlyphMarginWidget(
+                      lineNumber: first,
+                      endLineNumber: last,
+                    );
+                    // The last one counts only where it begins.
+                    final rows = [
+                      for (final (index, line) in lines.indexed)
+                        if (line >= first &&
+                            line <= last &&
+                            (line < last || lines.indexOf(line) == index) &&
+                            (first == last || index + 1 >= begin))
+                          index + 1,
+                    ];
+                    for (var start = 1; start <= lines.length; start++) {
+                      expect(
+                        widgets.findLineOf(widget, startLineNumber: start),
+                        rows.where((row) => row >= start).firstOrNull,
+                        reason: '$hidden, $first to $last from $start',
+                      );
+                    }
+                  }
                 }
               }
-            }
-          }
-          widgets.dispose();
+              widgets.dispose();
+            },
+          );
         },
       );
+    }
+
+    test('stays on the line that its owner says after the line was put behind '
+        'another', () {
+      withLines(3, (viewModel, model, lanes) {
+        final widget = add('a', 2);
+        void edit(Range range, String text) =>
+            model.applyEdits([SingleEditOperation(range: range, text: text)]);
+        edit(const Range(1, 2, 2, 1), '');
+        expect(widget.lineNumber, 1);
+        var told = 0;
+        final listener = widgets.onDidChange.listen((_) => told++);
+        widget.moveTo(1);
+        expect(told, 0);
+        listener.dispose();
+        edit(const Range(1, 1, 1, 1), 'xy');
+        edit(const Range(1, 2, 1, 2), '\n');
+        expect(widget.lineNumber, 1);
+      });
     });
 
     test('of several lines stands beside the row of a sign on them, when an injected '
