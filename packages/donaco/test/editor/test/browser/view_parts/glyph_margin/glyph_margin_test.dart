@@ -418,6 +418,11 @@ void main() {
         layout.setScrollPosition(.immediate, scrollTop: 100000);
         find(viewModel);
         expect(widgetsInView, isEmpty);
+        final last = layout.getLinesViewportData().endLineNumber;
+        add('last', last);
+        lanes.update();
+        find(viewModel);
+        expect(widgetsInView, {'last': (last, 0)});
       });
     });
 

@@ -110,7 +110,10 @@ packages/donaco/lib/src/base/common/uint.dart	toUint8: 0 => 1 #1	The condition b
 packages/donaco/lib/src/base/common/uint.dart	toUint8: v < 0 => v <= 0 #1	For 0 both branches give 0.
 packages/donaco/lib/src/base/common/uint.dart	toUint8: v > kMaxUint8 => v >= kMaxUint8 #1	For 255 both branches give 255.
 packages/donaco/lib/src/editor/browser/controller/mouse_target.dart	toModel: 1 => 2 #1	The column of a place of which only the line is read. convertViewPositionToModelPosition finds the line from the number of the line in view alone.
+packages/donaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	_version: 0 => 1 #1	Only compared with itself, and before the first comparison GlyphLanes has null.
 packages/donaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	findGlyphs: 0 => 1 #1	Only the line of the place in the text is read, and that is the same for each column of a line in the view.
+packages/donaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	findLineOf: 1 => 2 #2	The column in a line of the view. Only the line of the text there is used, and a line of the view has one.
+packages/donaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	findLineOf: toModel(near) > lineNumber => toModel(near) >= lineNumber #1	The line is folded away here, and toModel only answers with lines that are not.
 packages/donaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	update: 0 => 1 #1	The last line with a sign, in a text without one. The lanes then have room for line 1 too, which has the lane in the middle like each line without room.
 packages/donaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	update: 1 => 2 #1	The column of the range of a widget. GlyphLanesModel.push reads only the lines of a range, and they are the same if the two columns change places.
 packages/donaco/lib/src/editor/browser/view_parts/glyph_margin/glyph_margin.dart	update: 1 => 2 #2	The column of the range of a widget. GlyphLanesModel.push reads only the lines of a range, and they are the same if the two columns change places.
