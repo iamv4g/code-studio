@@ -142,7 +142,7 @@ int comparableResults(
 /// What a result of the view tells of the text itself, and of the mouse on it.
 const _inTheText = [
   ...['lines', 'backgrounds', 'decorations', 'whitespace', 'guides'],
-  ...['cursors', 'places', 'mouse', 'targets', 'ruler'],
+  ...['cursors', 'places', 'mouse', 'targets'],
 ];
 
 /// Leaves out of [results] what is seen of the text when the margin takes all of the

@@ -1407,25 +1407,34 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'places': <Object?>[],
   },
-  // The margin leaves no room for the text.
+  // The lanes of the signs come later and leave no room for the text, so that VS Code
+  // keeps the width that it had.
   {
-    'text': 'abc',
-    'width': 120,
+    'text': 'é ',
+    'width': 205,
     'height': 80,
     'theme': 'vs',
     'colors': <String, String>{},
     'options': {
       'fontFamily': 'JetBrains Mono',
-      'fontSize': 15,
-      'lineHeight': 20,
-      'lineNumbersMinChars': 9,
+      'fontSize': 25,
+      'lineHeight': 26,
     },
     'steps': [
-      {'focus': true},
+      {
+        'decorate': [
+          for (final lane in const [1, 2, 3])
+            {
+              'range': [1, 1, 1, 2],
+              'className': 'd-frame',
+              'shouldFillLineOnLineBreak': true,
+              'glyphMarginClassName': 'd-frame',
+              'glyphMarginLane': lane,
+            },
+        ],
+      },
     ],
-    'points': [
-      [110, 10],
-    ],
+    'points': <Object?>[],
     'places': <Object?>[],
   },
   // A finger taps where a block will stand as soon as the text has the focus.
