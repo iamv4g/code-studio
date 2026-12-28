@@ -126,10 +126,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Only on an Apple chip with a cache. On Intel it would take 2 GB of the 10 GB
+      # that all jobs share, and save less than a minute of a job that is seldom
+      # needed.
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+          cache: ${{ runner.arch == 'ARM64' }}
       - run: sw_vers && uname -m
       - run: flutter pub get --enforce-lockfile
       - run: flutter test --no-pub
