@@ -32,6 +32,7 @@ import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_styl
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/platform/colors.dart';
 
+import '../support/shown_ruler.dart';
 import '../support/test_editor.dart';
 import '../support/test_font.dart';
 import '../support/test_input.dart';
@@ -251,6 +252,8 @@ Future<_Json> _answer(
       (input['top'] as num? ?? 0).toDouble(),
     ),
   );
+  final overview = ShownRuler(tester);
+  var hasOverview = false;
   final layout = editor.layout;
   final places = [
     for (final place in input['places']! as List<Object?>) _position(place),
@@ -372,6 +375,16 @@ Future<_Json> _answer(
       'widgets': ?widgets?.read(
         (expected[results.length]! as _Json)['widgets']! as _Json,
       ),
+      if (hasOverview)
+        'overview': [
+          for (final (box, color) in await overview.read())
+            if (!box.isEmpty)
+              [
+                _format(color),
+                for (final side in [box.left, box.top, box.right, box.bottom])
+                  side * 2,
+              ],
+        ],
       'mouse': ?mouse,
       if (other != null) 'other': _describe(other, texts.last),
     });
@@ -464,6 +477,29 @@ Future<_Json> _answer(
           old.forEach(change.remove);
           zones.forEach(change.add);
         });
+      case {
+        'overview': {
+          'width': final int width,
+          'height': final int height,
+          'zones': final List<Object?> zones,
+        },
+      }:
+        hasOverview = true;
+        await overview.show(
+          editor.editor,
+          [
+            for (final [
+                  start as int,
+                  end as int,
+                  lineCount as int,
+                  color as String,
+                ]
+                in zones.cast<List<Object?>>())
+              OverviewRulerZone(start, end, lineCount, color),
+          ],
+          width: width.toDouble(),
+          height: height.toDouble(),
+        );
       case {'widgets': final _Json added}:
         widgets!.replace(added);
       case {'place': final _Json moved}:

@@ -3,7 +3,7 @@
 import { InMemoryClipboardMetadataManager } from '../../upstream/src/vs/editor/browser/controller/editContext/clipboardUtils.js';
 import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
-import { ContentWidgetPositionPreference, IContentWidget, IMouseTarget, IMouseTargetOutsideEditor, IOverlayWidget, MouseTargetType, OverlayWidgetPositionPreference } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
+import { ContentWidgetPositionPreference, IContentWidget, IMouseTarget, IMouseTargetOutsideEditor, IOverlayWidget, IOverviewRuler, MouseTargetType, OverlayWidgetPositionPreference } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { TopBottomDragScrollingOperation } from '../../upstream/src/vs/editor/browser/controller/dragScrolling.js';
 import { HorizontalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/horizontalScrollbar.js';
 import { VerticalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/verticalScrollbar.js';
@@ -16,7 +16,9 @@ import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewPar
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
+import { OverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/overviewRuler.js';
 import { WhitespaceOverlay } from '../../upstream/src/vs/editor/browser/viewParts/whitespace/whitespace.js';
+import { CodeEditorWidget } from '../../upstream/src/vs/editor/browser/widget/codeEditor/codeEditorWidget.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { IModelDecorationOptions, ITextModel } from '../../upstream/src/vs/editor/common/model.js';
@@ -25,6 +27,7 @@ import { IStandaloneCodeEditor } from '../../upstream/src/vs/editor/standalone/b
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
+import { OverviewRulerZone } from '../../upstream/src/vs/editor/common/viewModel/overviewZoneManager.js';
 import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewContext.js';
 import { ViewLineRenderingData, Viewport } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
@@ -86,6 +89,8 @@ interface Step {
 	zones?: { line: number; column?: number; lines?: number; pixels?: number; minWidth?: number; sendsClicks: boolean }[];
 	/** All widgets from now on. */
 	widgets?: { content: ContentWidgetInput[]; overlay: OverlayWidgetInput[]; margin: { line: number; lineCount: number; lane: number; zIndex: number }[] };
+	/** A ruler beside the editor, from now on, with other zones of lines and another size. */
+	overview?: { width: number; height: number; zones: [startLine: number, endLine: number, lineCount: number, color: string][] };
 	/** Other places for some of the widgets. */
 	place?: { content: ({ index: number } & ContentWidgetPlace)[]; overlay: { index: number; place: OverlayPlace }[] };
 }
@@ -454,30 +459,60 @@ WhitespaceOverlay.prototype.onCursorStateChanged = function (event) {
 	return onCursorStateChanged.call(this, { ...event, selections: [...event.selections].sort(Range.compareRangesUsingStarts) });
 };
 
-// What the canvas of the ruler under the scrollbar was told to paint the last time.
+// What the canvas of each ruler was told to paint the last time: of that under the scrollbar, and of one beside the
+// editor.
 const paintedRulers = new WeakMap<HTMLCanvasElement, unknown[]>();
 interface Ruler { _render(): void; getDomNode(): HTMLCanvasElement }
-const ruler = DecorationsOverviewRuler.prototype as unknown as Ruler;
-const renderRuler = ruler._render;
-ruler._render = function () {
-	const canvas = this.getDomNode();
-	const context = canvas.getContext('2d')!;
-	let boxes: unknown[] | undefined;
-	Object.assign(context, {
-		clearRect: () => { boxes = []; },
-		fillRect: (...box: number[]) => { (boxes ??= []).push([colorOf(context.fillStyle), ...box]); },
-		// Half of the line around it lies outside, and so its pixels are half as strong. The line at the top begins
-		// beside the one at the left.
-		stroke: () => {
-			const color = halfOf(colorOf(context.strokeStyle));
-			(boxes ??= []).push([color, 0, 0, 1, canvas.height], [color, 1, 0, canvas.width - 1, 1]);
-		},
-	});
-	renderRuler.call(this);
-	if (boxes) {
-		paintedRulers.set(canvas, boxes);
+for (const { prototype } of [DecorationsOverviewRuler, OverviewRuler]) {
+	const ruler = prototype as unknown as Ruler;
+	const renderRuler = ruler._render;
+	ruler._render = function () {
+		const canvas = this.getDomNode();
+		const context = canvas.getContext('2d')!;
+		let boxes: unknown[] | undefined;
+		Object.assign(context, {
+			clearRect: () => { boxes = []; },
+			fillRect: (...box: number[]) => { (boxes ??= []).push([colorOf(context.fillStyle), ...box]); },
+			// Half of the line around it lies outside, and so its pixels are half as strong. The line at the top begins
+			// beside the one at the left.
+			stroke: () => {
+				const color = halfOf(colorOf(context.strokeStyle));
+				(boxes ??= []).push([color, 0, 0, 1, canvas.height], [color, 1, 0, canvas.width - 1, 1]);
+			},
+		});
+		renderRuler.call(this);
+		if (boxes) {
+			paintedRulers.set(canvas, boxes);
+		}
+	};
+}
+
+/** The ruler beside an editor. */
+class Overview {
+	private readonly ruler: IOverviewRuler;
+
+	/** Each list of zones has a ruler of its own, as the colors of those before would count otherwise. */
+	constructor(editor: IStandaloneCodeEditor, private readonly input: NonNullable<Step['overview']>) {
+		this.ruler = (editor as unknown as CodeEditorWidget).createOverviewRuler('compared')!;
+		this.ruler.setLayout({ top: 0, right: 0, width: input.width, height: input.height });
 	}
-};
+
+	/** Its boxes in pixels of the screen, each with its color, as far as they lie in it. */
+	read(): unknown {
+		// A zone of VS Code stays where it was painted until its owner gives it anew or the ruler or the text gets
+		// another height. In the port it stands where its lines are, see port/notes/view.md.
+		this.ruler.setZones(this.input.zones.map(([start, end, count, color]) => new OverviewRulerZone(start, end, count, color)));
+		const canvas = this.ruler.getDomNode() as HTMLCanvasElement;
+		return (paintedRulers.get(canvas) as [string, number, number, number, number][]).flatMap(([color, left, top, width, height]) => {
+			const [from, to] = [Math.max(0, top), Math.min(canvas.height, top + height)];
+			return width > 0 && from < to ? [[color, left, from, Math.min(width, canvas.width), to]] : [];
+		});
+	}
+
+	dispose(): void {
+		this.ruler.dispose();
+	}
+}
 
 /** A color of a canvas as the style of an element has it. */
 function colorOf(color: string | CanvasGradient | CanvasPattern): string {
@@ -1442,6 +1477,7 @@ async function answer(input: Input): Promise<unknown> {
 	let zones: { id: string; domNode: HTMLElement; marginDomNode: HTMLElement }[] = [];
 	const widgets = input.steps.some(it => it.widgets) ? new Widgets(editor) : undefined;
 	let mouse: unknown[] | undefined;
+	let overview: Overview | undefined;
 	const read = async () => {
 		await nextFrame();
 		widgets?.followWidth();
@@ -1511,6 +1547,7 @@ async function answer(input: Input): Promise<unknown> {
 				return text.height === 0 ? [] : [[i, ...[text, margin].flatMap(it => [it.left - box.left, it.top - box.top, it.width, it.height])]];
 			}),
 			widgets: widgets?.read(box),
+			overview: overview?.read(),
 			mouse,
 			other: other && { selections: selectionsOf(other), scrollTop: other.getScrollTop(), scrollHeight: other.getScrollHeight(), lines: linesOf(otherElement!) },
 		});
@@ -1581,6 +1618,10 @@ async function answer(input: Input): Promise<unknown> {
 				});
 			});
 		}
+		if (step.overview) {
+			overview?.dispose();
+			overview = new Overview(editor, step.overview);
+		}
 		if (step.widgets) {
 			widgets!.show(step.widgets);
 		}
@@ -1613,6 +1654,7 @@ async function answer(input: Input): Promise<unknown> {
 		}
 	}
 	const font = editor.getOption(EditorOption.fontInfo);
+	overview?.dispose();
 	other?.dispose();
 	otherElement?.remove();
 	editor.dispose();

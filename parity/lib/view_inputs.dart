@@ -2013,6 +2013,44 @@ Map<String, Object?> createZoneInput(Rng rng) {
   return {...input, 'steps': steps};
 }
 
+/// The same with a ruler beside the editor that shows where zones of lines are in the
+/// text, in every other input with room between the lines too. It gets other zones and
+/// another size again and again, and hears of all that moves the lines.
+Map<String, Object?> createOverviewInput(Rng rng) {
+  final input = rng.below(2) == 0 ? createViewInput(rng) : createZoneInput(rng);
+  final lineCount = '\n'.allMatches(input['text']! as String).length + 1;
+  // Some lines of the view are behind the last one of the text.
+  int line() => 1 + rng.below(rng.below(3) == 0 ? lineCount * 2 : lineCount);
+  List<Object?> zone() {
+    final start = line();
+    return [
+      start,
+      // Most have few lines, and some touch each other.
+      if (rng.below(4) == 0) math.max(start, line()) else start + rng.below(4),
+      if (rng.below(3) == 0) 1 + rng.below(20) else 0,
+      _oneOf(rng, const ['#a0b0c0', '#c0b0a0', 'rgba(176, 192, 160, 0.5)']),
+    ];
+  }
+
+  Map<String, Object?> overview() => {
+    'overview': {
+      'width': rng.below(6) == 0 ? 0 : 1 + rng.below(30),
+      'height': rng.below(6) == 0 ? rng.below(10) : 50 + rng.below(500),
+      'zones': [for (var n = rng.below(8); n > 0; n--) zone()],
+    },
+  };
+  return {
+    ...input,
+    'steps': [
+      overview(),
+      for (final step in input['steps']! as List<Object?>) ...[
+        step,
+        if (rng.below(4) == 0) overview(),
+      ],
+    ],
+  };
+}
+
 /// The same with widgets at places in the text and of the editor, in every other input
 /// with zones too. There are none while the text is edited: those of VS Code then stay
 /// at the number of their line, see port/notes/view.md.
