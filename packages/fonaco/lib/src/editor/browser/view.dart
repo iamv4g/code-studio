@@ -35,6 +35,7 @@ import 'view_parts/view_cursors/view_cursors.dart';
 import 'view_parts/view_lines/line_text.dart';
 import 'view_parts/view_lines/view_lines.dart';
 import 'view_parts/whitespace/whitespace.dart';
+import 'view_parts/widget_layer.dart';
 
 /// How often the parts are prepared for one picture. The lines can scroll while
 /// they are prepared, which concerns the other parts; that ends by itself.
@@ -208,22 +209,11 @@ class EditorView(
     _paintParts(_scrollParts, canvas, size);
   });
 
-  /// Called when what shows the widgets in the zones has to look for their places.
-  void Function()? onZonesNeedPlaces;
-  bool _hadZones = false;
+  /// What shows the widgets in the zones.
+  final WidgetLayerLink<ViewZone> zoneLayer = WidgetLayerLink();
 
-  /// Whether a widget that is kept out of view may have to go: a zone has gone or been
-  /// folded since the widgets were placed, or one has lost the focus.
-  bool haveZonesChanged = false;
-
-  /// After [render]. Without a zone nobody hears of it, but once after the last one
-  /// has gone.
-  void tellOfZones() {
-    if (_hadZones || !zones.isEmpty) {
-      _hadZones = !zones.isEmpty;
-      onZonesNeedPlaces?.call();
-    }
-  }
+  /// After [render], when it is known what is in view.
+  void askForPlaces() => zoneLayer.askForPlaces(isEmpty: zones.isEmpty);
 
   /// The places of the zones that are in view. One that is folded away has none.
   Map<ViewZone, Rect> get zonesInView => {
@@ -331,9 +321,7 @@ class EditorView(
     }
     if (hasChanged) {
       onUnexpectedError(
-        StateError(
-          'The editor was changed while a widget in a zone was built.',
-        ),
+        StateError('The editor was changed while a widget in it was built.'),
       );
       _renderWithNextFrame();
     }
@@ -531,7 +519,7 @@ class EditorView(
         case ViewConfigurationChangedEvent():
           _mouseStyle.value = _context.configuration.options.get(.mouseStyle);
         case ViewZonesChangedEvent():
-          haveZonesChanged = true;
+          zoneLayer.haveSomeGone = true;
         case _:
       }
     }

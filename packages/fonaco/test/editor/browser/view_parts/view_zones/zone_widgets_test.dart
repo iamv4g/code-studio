@@ -1014,21 +1014,21 @@ void main() {
       addTearDown(editor.dispose);
       var asked = 0;
       editor.view
-        ..onZonesNeedPlaces = (() => asked++)
+        ..zoneLayer.onNeedsPlaces = (() => asked++)
         ..render()
-        ..tellOfZones();
+        ..askForPlaces();
       expect(asked, 0);
       final zone = ViewZone(afterLineNumber: 1);
       editor.view.zones.changeZones((change) => change.add(zone));
       editor.view
-        ..tellOfZones()
-        ..tellOfZones();
+        ..askForPlaces()
+        ..askForPlaces();
       expect(asked, 2);
       editor.view.zones.changeZones((change) => change.remove(zone));
       // Once more, so that it goes
       editor.view
-        ..tellOfZones()
-        ..tellOfZones();
+        ..askForPlaces()
+        ..askForPlaces();
       expect(asked, 3);
     });
 
@@ -1040,7 +1040,7 @@ void main() {
       editor.view.zones.changeZones((change) => change.remove(zone));
       await tester.pump();
       var asked = 0;
-      editor.view.onZonesNeedPlaces = () => asked++;
+      editor.view.zoneLayer.onNeedsPlaces = () => asked++;
       scrollTo(6000);
       await tester.pump();
       editor.viewModel.type('x', 'keyboard');
@@ -1476,7 +1476,7 @@ void main() {
     expect(tester.getTopLeft(at('a')).dy, 14);
     // Nothing of it stays with a view that is not shown.
     await tester.pumpWidget(const SizedBox());
-    expect(editor.view.onZonesNeedPlaces, isNull);
+    expect(editor.view.zoneLayer.onNeedsPlaces, isNull);
   });
 
   testWidgets('another view in the same place shows its own zones', (
@@ -1504,7 +1504,7 @@ void main() {
     );
     expect(at('old'), findsNothing);
     expect(tester.getTopLeft(at('new')).dy, 48);
-    expect(editor.view.onZonesNeedPlaces, isNull);
+    expect(editor.view.zoneLayer.onNeedsPlaces, isNull);
     other.layout.setScrollPosition(.immediate, scrollTop: 10);
     await tester.pump();
     expect(tester.getTopLeft(at('new')).dy, 38);
@@ -1525,9 +1525,9 @@ void main() {
     await tester.pumpWidget(viewport(other));
     // The old one can be shown elsewhere, and then has nothing to do with this one.
     void elsewhere() {}
-    other.view.onZonesNeedPlaces = elsewhere;
+    other.view.zoneLayer.onNeedsPlaces = elsewhere;
     await tester.pumpWidget(const SizedBox());
-    expect(other.view.onZonesNeedPlaces, elsewhere);
+    expect(other.view.zoneLayer.onNeedsPlaces, elsewhere);
   });
 
   testWidgets('a zone has a place while it has a room', (tester) async {

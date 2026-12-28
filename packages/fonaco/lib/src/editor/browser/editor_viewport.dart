@@ -13,6 +13,7 @@ import 'controller/mouse_listener.dart';
 import 'view.dart';
 import 'view_parts/editor_scrollbar/wheel_scroller.dart';
 import 'view_parts/view_zones/zone_widgets.dart';
+import 'view_parts/widget_layer.dart';
 
 /// Shows a [view], scrolls and zooms it with the mouse and with a trackpad, and
 /// selects with the mouse.
@@ -95,7 +96,7 @@ class const EditorViewport({
               zones: zoneBuilder == null && zoneMarginBuilder == null
                   ? null
                   : FocusTraversalGroup(
-                      policy: ZoneTraversalPolicy(),
+                      policy: LayerTraversalPolicy(),
                       child: ZoneWidgets(
                         view: view,
                         builder: zoneBuilder,
@@ -491,8 +492,7 @@ class _RenderEditorLayout(
         _view.onNeedsRender = _renderAgain;
       }
     }
-    // Only now it is known which zones are in view.
-    invokeLayoutCallback<BoxConstraints>((_) => _view.tellOfZones());
+    invokeLayoutCallback<BoxConstraints>((_) => _view.askForPlaces());
     child?.layout(BoxConstraints.tight(size));
     if (goesOn) {
       // It scrolled again and again. The next picture has the rest.
