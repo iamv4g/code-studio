@@ -108,7 +108,8 @@ class Editor {
 			const line = 1 + from % this.model.getLineCount();
 			const widget: IGlyphMarginWidget = {
 				getId: () => `widget ${i}`,
-				getDomNode: () => Object.assign(document.createElement('div'), { remove() { } }),
+				// Not of the document, which is that of the scenario before.
+				getDomNode: () => ({ style: {}, setAttribute() { }, remove() { } }) as unknown as HTMLElement,
 				getPosition: () => ({ lane, zIndex, range: new Range(1, 1, 1, 1) }),
 			};
 			this.glyphs.addWidget(widget);
