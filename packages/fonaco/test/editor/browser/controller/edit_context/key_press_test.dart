@@ -17,6 +17,7 @@ KeyMeaning _press(
   Set<LogicalKeyboardKey> held = const {},
   PhysicalKeyboardKey physicalKey = .keyA,
   bool isComposing = false,
+  bool mayHaveControl = false,
 }) => meaningOf(
   KeyDownEvent(
     physicalKey: physicalKey,
@@ -25,6 +26,7 @@ KeyMeaning _press(
     timeStamp: .zero,
   ),
   _Keyboard(held),
+  mayHaveControl: mayHaveControl,
   isComposing: isComposing,
 );
 
@@ -150,6 +152,133 @@ void main() {
       _command(_press(.keyE, held: held)),
       const KeyPress(.keyE, ctrlCmd: true, alt: true),
     );
+  });
+
+  group('a Ctrl that may be held', () {
+    testOn('is, for a letter or digit that types nothing', all, () {
+      for (final (key, code) in <(LogicalKeyboardKey, KeyCode)>[
+        (.keyV, .keyV),
+        (.digit0, .digit0),
+      ]) {
+        final press = _command(_press(key, mayHaveControl: true))!;
+        expect(press.key, code);
+        expect(press.ctrlCmd || press.winCtrl, isTrue);
+      }
+    });
+
+    testOn('is not, for a key that types', {.windows}, () {
+      final meaning = _press(.keyV, character: 'v', mayHaveControl: true);
+      expect(_command(meaning), const KeyPress(.keyV));
+      expect((meaning as CommandKey).typesText, isTrue);
+    });
+
+    testOn('is not, for a key that never types', {.windows}, () {
+      for (final (key, code) in <(LogicalKeyboardKey, KeyCode)>[
+        (.backspace, .backspace),
+        (.arrowLeft, .leftArrow),
+      ]) {
+        expect(_command(_press(key, mayHaveControl: true)), KeyPress(code));
+      }
+    });
+  });
+
+  group('Ctrl without a place on Windows', () {
+    const place = PhysicalKeyboardKey(0x1600000000);
+    KeyEvent down(
+      LogicalKeyboardKey key, {
+      PhysicalKeyboardKey at = place,
+      bool synthesized = false,
+    }) => KeyDownEvent(
+      physicalKey: at,
+      logicalKey: key,
+      timeStamp: .zero,
+      synthesized: synthesized,
+    );
+    KeyEvent up(
+      LogicalKeyboardKey key, {
+      PhysicalKeyboardKey at = place,
+      bool synthesized = true,
+    }) => KeyUpEvent(
+      physicalKey: at,
+      logicalKey: key,
+      timeStamp: .zero,
+      synthesized: synthesized,
+    );
+
+    void testLast(
+      String name,
+      List<KeyEvent> events, {
+      required bool isReplaced,
+    }) => test(name, () {
+      final control = ControlWithoutPlace();
+      for (final event in events.take(events.length - 1)) {
+        expect(control.isReplacedBy(event), isFalse, reason: '$event');
+      }
+      expect(control.isReplacedBy(events.last), isReplaced);
+    });
+
+    for (final control in <LogicalKeyboardKey>[.controlLeft, .controlRight]) {
+      testLast('is replaced by a key: $control', isReplaced: true, [
+        down(control),
+        up(control),
+        down(.keyV),
+      ]);
+    }
+    testLast('is replaced again after it was let go', isReplaced: true, [
+      down(.keyV),
+      up(.keyV, synthesized: false),
+      down(.controlLeft, synthesized: true),
+      up(.controlLeft),
+      down(.controlLeft),
+      up(.controlLeft),
+      down(.keyV),
+    ]);
+    testLast(
+      'is nothing beside a modifier that was replaced',
+      isReplaced: false,
+      [
+        down(.altLeft),
+        up(.altLeft),
+        down(.controlLeft),
+        up(.controlLeft),
+        down(.keyX),
+      ],
+    );
+    testLast('counts again behind the next key', isReplaced: true, [
+      down(.altLeft),
+      up(.altLeft),
+      down(.keyF),
+      up(.keyF, synthesized: false),
+      down(.controlLeft),
+      up(.controlLeft),
+      down(.keyX),
+    ]);
+    testLast('is nothing when another key comes between', isReplaced: false, [
+      down(.controlLeft),
+      up(.controlLeft),
+      down(.keyS, at: .keyS),
+      down(.keyV),
+    ]);
+    testLast('is nothing for a key with a place', isReplaced: false, [
+      down(.controlLeft),
+      up(.controlLeft),
+      down(.keyV, at: .keyV),
+    ]);
+    testLast('with a place is let go', isReplaced: false, [
+      down(.controlLeft, at: .controlLeft),
+      up(.controlLeft, at: .controlLeft),
+      down(.keyV),
+    ]);
+    testLast('is let go when the system says so', isReplaced: false, [
+      down(.controlLeft),
+      up(.controlLeft, synthesized: false),
+      down(.keyV),
+    ]);
+    testLast('is not replaced by a key that is let go', isReplaced: false, [
+      down(.controlLeft),
+      up(.controlLeft),
+      up(.keyV, synthesized: false),
+    ]);
   });
 
   testOn('Ctrl with Alt is a command elsewhere', {.linux}, () {

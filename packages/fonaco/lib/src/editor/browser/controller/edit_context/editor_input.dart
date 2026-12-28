@@ -173,6 +173,8 @@ class _EditorInputState extends State<EditorInput> {
   /// While the editor has the focus.
   SystemTextInput? _textInput;
 
+  final _control = ControlWithoutPlace();
+
   @override
   void initState() {
     super.initState();
@@ -256,8 +258,9 @@ class _EditorInputState extends State<EditorInput> {
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    final mayHaveControl = _control.isReplacedBy(event);
     if (!node.hasPrimaryFocus) {
-      return _onKeyOfWidget(event);
+      return _onKeyOfWidget(event, mayHaveControl: mayHaveControl);
     }
     final textInput = _textInput;
     final isOwnKeyAgain = textInput != null && textInput.isOwnKeyAgain(event);
@@ -278,6 +281,7 @@ class _EditorInputState extends State<EditorInput> {
       final meaning = meaningOf(
         event,
         HardwareKeyboard.instance,
+        mayHaveControl: mayHaveControl,
         isComposing: false,
       );
       if (meaning case CommandKey(:final press)) {
@@ -294,6 +298,7 @@ class _EditorInputState extends State<EditorInput> {
     switch (meaningOf(
       event,
       HardwareKeyboard.instance,
+      mayHaveControl: mayHaveControl,
       isComposing: isForInputMethod,
     )) {
       case OtherKey():
@@ -314,13 +319,17 @@ class _EditorInputState extends State<EditorInput> {
 
   /// A key that a widget inside of the editor has not taken. Nothing is typed, and
   /// only the commands that hold for widgets too are run.
-  KeyEventResult _onKeyOfWidget(KeyEvent event) {
+  KeyEventResult _onKeyOfWidget(
+    KeyEvent event, {
+    required bool mayHaveControl,
+  }) {
     if (event is KeyUpEvent || _isFieldComposing && _isForInputMethodFirst) {
       return .ignored;
     }
     final meaning = meaningOf(
       event,
       HardwareKeyboard.instance,
+      mayHaveControl: mayHaveControl,
       isComposing: false,
     );
     if (meaning case CommandKey(:final press)) {

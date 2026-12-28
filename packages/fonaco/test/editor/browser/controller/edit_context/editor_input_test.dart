@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:ui' show KeyData, KeyEventType;
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
@@ -125,6 +126,167 @@ void main() {
       await pressKey(tester, 'KeyZ', ['ctrlCmd']);
       expect(editor.model.getValue(), ' two\nthree');
       await tester.pump(const Duration(seconds: 1));
+    });
+
+    group('on Windows with keys that have no scan code', () {
+      const control = 0x200000100;
+      const backspace = 0x100000008;
+      const keyA = 0x61;
+      const keyS = 0x73;
+      const keyV = 0x76;
+
+      setUp(() => operatingSystem = .windows);
+      tearDown(() => operatingSystem = .linux);
+
+      /// What the engine for Windows tells of a key without a scan code: the same
+      /// place for each.
+      Future<void> send(
+        WidgetTester tester,
+        KeyEventType type,
+        int logical, {
+        String? character,
+        bool synthesized = false,
+        int physical = 0x1600000000,
+      }) async {
+        tester.binding.platformDispatcher.onKeyData!(
+          KeyData(
+            timeStamp: .zero,
+            type: type,
+            physical: physical,
+            logical: logical,
+            character: character,
+            synthesized: synthesized,
+          ),
+        );
+        if (synthesized) {
+          return;
+        }
+        // The engine sends each key a second time in its old form, and Flutter
+        // waits for that.
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          SystemChannels.keyEvent.name,
+          SystemChannels.keyEvent.codec.encodeMessage({
+            'type': type == .up ? 'keyup' : 'keydown',
+            'keymap': 'windows',
+            'keyCode': 0,
+            'scanCode': 0,
+            'characterCodePoint': 0,
+            'modifiers': 0,
+          }),
+          (_) {},
+        );
+      }
+
+      Future<void> sendBackspace(WidgetTester tester) async {
+        await send(tester, .down, backspace);
+        await send(tester, .up, backspace);
+      }
+
+      /// What was recorded of UniKey, which types over the clipboard: Windows lets
+      /// Ctrl go only behind the V.
+      Future<void> sendPaste(WidgetTester tester) async {
+        await send(tester, .down, control);
+        await send(tester, .up, control, synthesized: true);
+        await send(tester, .down, keyV);
+        await send(tester, .up, keyV);
+        await send(tester, .down, control, synthesized: true);
+        await send(tester, .up, control, synthesized: true);
+        await tester.idle();
+      }
+
+      testWidgets('is pasted, as UniKey does for each letter', (tester) async {
+        final clipboard = TestClipboard();
+        await show(tester, input(clipboard: clipboard));
+        editor.viewModel.setSelections('test', const [Selection(1, 8, 1, 8)]);
+        for (final (letters, text) in const [
+          ('á', 'one twá'),
+          ('à', 'one twà'),
+        ]) {
+          clipboard.content = ClipboardContent(text: letters);
+          // It comes right behind the Ctrl of the letter before, and is no
+          // Backspace with Ctrl, which deletes a word.
+          await sendBackspace(tester);
+          await sendPaste(tester);
+          expect(editor.model.getValue(), '$text\nthree');
+        }
+        await tester.pump(const Duration(seconds: 1));
+      });
+
+      testWidgets('is not pasted once Ctrl is let go', (tester) async {
+        final clipboard = TestClipboard()
+          ..content = const ClipboardContent(text: 'x');
+        await show(tester, input(clipboard: clipboard));
+        // The engine tells of it as it does when V takes the place.
+        await send(tester, .down, control);
+        await send(tester, .up, control, synthesized: true);
+        await send(tester, .down, keyV, character: 'v');
+        await send(tester, .up, keyV);
+        await tester.idle();
+        expect(editor.model.getValue(), 'one two\nthree');
+      });
+
+      testWidgets('is no command when Alt is held too', (tester) async {
+        await show(tester, input());
+        const alt = 0x200000104;
+        await send(tester, .down, alt);
+        await send(tester, .up, alt, synthesized: true);
+        await send(tester, .down, control);
+        await send(tester, .up, control, synthesized: true);
+        await send(tester, .down, 0x78);
+        await send(tester, .up, 0x78);
+        await tester.idle();
+        // Ctrl+X would cut the line.
+        expect(editor.model.getValue(), 'one two\nthree');
+      });
+
+      testWidgets('is a command of a widget inside too', (tester) async {
+        final node = FocusNode();
+        addTearDown(node.dispose);
+        var count = 0;
+        await show(
+          tester,
+          input(
+            autofocus: false,
+            keyBindings: [
+              KeyBinding(
+                _Command(() {
+                  count++;
+                }),
+                const [KeyPress(.keyV, ctrlCmd: true)],
+                weight: 0,
+                whileInWidget: true,
+              ),
+            ],
+            child: Focus(
+              focusNode: node,
+              autofocus: true,
+              child: const SizedBox(),
+            ),
+          ),
+        );
+        await sendPaste(tester);
+        expect(count, 1);
+      });
+
+      testWidgets('has the other commands too', (tester) async {
+        final clipboard = TestClipboard()
+          ..content = const ClipboardContent(text: 'x');
+        await show(tester, input(clipboard: clipboard));
+        await send(tester, .down, control);
+        await send(tester, .up, control, synthesized: true);
+        await send(tester, .down, keyA);
+        expect(editor.viewModel.selections, const [Selection(1, 1, 2, 6)]);
+        await send(tester, .up, keyA);
+        // Any key between ends it.
+        await send(tester, .down, control);
+        await send(tester, .up, control, synthesized: true);
+        await send(tester, .down, keyS, character: 's', physical: 0x70016);
+        await send(tester, .up, keyS, physical: 0x70016);
+        await send(tester, .down, keyV);
+        await send(tester, .up, keyV);
+        await tester.idle();
+        expect(editor.model.getValue(), 'one two\nthree');
+      });
     });
 
     testWidgets('pastes a line above the one of the cursor', (tester) async {

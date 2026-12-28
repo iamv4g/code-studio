@@ -46,6 +46,43 @@ final Map<LogicalKeyboardKey, KeyCode> _numpadKeys = {
   .numpadDecimal: .delete,
 };
 
+/// A Ctrl on Windows that is still held although the engine has let it go.
+///
+/// The engine gives every key without a scan code the same place, and holds only
+/// one of them for pressed at a time: with Ctrl+V, the V takes the place of Ctrl.
+/// UniKey pastes in this way.
+class ControlWithoutPlace() {
+  static const _place = PhysicalKeyboardKey(0x1600000000);
+
+  /// Whether Ctrl was let go right before.
+  bool _isGone = false;
+
+  /// Whether another key has given its place away too since the last key that was
+  /// pressed. It can be a modifier that is still held.
+  bool _hasOther = false;
+
+  /// Whether [event] has taken the place of Ctrl, or comes right after Ctrl was
+  /// really let go: the engine tells of both in the same way. To be asked once for
+  /// each event.
+  bool isReplacedBy(KeyEvent event) {
+    final KeyEvent(:logicalKey, :physicalKey, :synthesized) = event;
+    final isInPlace = physicalKey == _place;
+    final isControl = logicalKey == .controlLeft || logicalKey == .controlRight;
+    final isReplaced =
+        _isGone &&
+        !_hasOther &&
+        isInPlace &&
+        !isControl &&
+        event is KeyDownEvent;
+    final isGone = isInPlace && synthesized && event is KeyUpEvent;
+    _isGone = isGone && isControl;
+    if (!isControl) {
+      _hasOther = isGone;
+    }
+    return isReplaced;
+  }
+}
+
 /// What a key event is for the editor.
 sealed class const KeyMeaning();
 
@@ -64,9 +101,12 @@ class const OtherKey() extends KeyMeaning;
 ///
 /// While an input method composes a text it gets every key: Enter accepts the
 /// text, the arrows choose another one, and Backspace shortens it.
+///
+/// [mayHaveControl] says that Ctrl can be held too, see [ControlWithoutPlace].
 KeyMeaning meaningOf(
   KeyEvent event,
   HardwareKeyboard keyboard, {
+  bool mayHaveControl = false,
   required bool isComposing,
 }) {
   if (isComposing) {
@@ -74,13 +114,15 @@ KeyMeaning meaningOf(
   }
   final KeyEvent(:logicalKey, :character) = event;
   final isMac = operatingSystem == .macintosh;
-  final HardwareKeyboard(
-    :isControlPressed,
-    :isShiftPressed,
-    :isAltPressed,
-    :isMetaPressed,
-  ) = keyboard;
+  final HardwareKeyboard(:isShiftPressed, :isAltPressed, :isMetaPressed) =
+      keyboard;
   final hasCharacter = character != null && _isPrintable(character);
+  final isControlPressed =
+      keyboard.isControlPressed ||
+      // A letter or digit always has a character there without Ctrl. For other
+      // keys, such as Backspace, nothing tells whether Ctrl is still held, and to
+      // be wrong would delete a word.
+      mayHaveControl && !hasCharacter && _letterOrDigit(event) != null;
   // Windows tells of AltGr as Ctrl and Alt. Together with a command they give no
   // character there.
   if (isWindows && isControlPressed && isAltPressed && hasCharacter) {
