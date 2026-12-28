@@ -177,5 +177,26 @@ void main() {
       scroll.restoreCursor();
       expect(editor.scrollTop, 20 * lineHeight + 5);
     });
+
+    // A line that breaks behind its first letter, and an empty one.
+    for (final (from, to) in [(25, 27), (27, 25)]) {
+      test('counts from the start of the line, from $from to $to', () {
+        editor
+          ..updateOptions(
+            EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 1),
+          )
+          ..edit([
+            const SingleEditOperation(range: Range(27, 1, 27, 8), text: ''),
+          ], source: 'test')
+          ..setSelections([Selection(from, 1, from, 1)], source: 'test');
+        scrollTo(20 * lineHeight + 5);
+        final scroll = StableEditorScroll(editor);
+        addSpace(90, 70);
+        editor.setSelections([Selection(to, 1, to, 1)], source: 'test');
+        final distance = placeOf(to) - placeOf(from);
+        scroll.restoreCursor();
+        expect(editor.scrollTop, 20 * lineHeight + 5 + distance);
+      });
+    }
   });
 }
