@@ -130,9 +130,10 @@ class Editor {
 	private placeWidgets(onlyVisible: boolean): void {
 		for (const { widget, lane, zIndex, start, end } of this.widgets) {
 			// When all its lines are deleted, the one that comes in their place is its line.
-			const lines = Array.from({ length: Math.max(1, end.line - start.line + 1) }, (_, i) => start.line + i)
+			const last = Math.max(start.line, end.line);
+			const lines = Array.from({ length: last - start.line + 1 }, (_, i) => start.line + i)
 				.filter(line => !onlyVisible || this.viewModel.coordinatesConverter.modelPositionIsVisible(new Position(line, 1)));
-			const range = lines.length === 0 ? new Range(0, 0, 0, 0) : new Range(lines[0], 1, lines.at(-1)!, 1);
+			const range = lines.length === 0 ? new Range(0, 0, 0, 0) : new Range(lines[0], 1, last, 1);
 			this.glyphs.setWidgetPosition(widget, { lane, zIndex, range });
 			(this.glyphs['_widgets'][widget.getId()] as { isFolded?: boolean }).isFolded = lines.length === 0;
 		}
