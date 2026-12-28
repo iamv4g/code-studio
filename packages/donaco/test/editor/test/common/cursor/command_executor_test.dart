@@ -96,7 +96,7 @@ void main() {
       ...selections.skip(1),
     ]);
     model.undo();
-    expect(run([for (final it in selections) SkipCommand(it)]), selections);
+    expect(run([for (final it in selections) SkipCommand(it)]), isNull);
     expect(model.getValue(), 'one two three');
   });
 
