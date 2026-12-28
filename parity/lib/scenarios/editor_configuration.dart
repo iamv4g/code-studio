@@ -273,6 +273,9 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'letterSpacing': () => number(24),
     'lineHeight': () => _oneOf(rng, [0, 1.2, 1.5, 7.9, 8, 18, 20.5, 200]),
     'roundedSelection': boolean,
+    'overviewRulerBorder': boolean,
+    'overviewRulerLanes': () => number(5),
+    'hideCursorInOverviewRuler': boolean,
     'hover': () => parts({
       'enabled': () => _oneOf(rng, ['on', 'off', 'onKeyboardModifier', true]),
       'delay': () => _oneOf(rng, [0, 100, 10001]),
