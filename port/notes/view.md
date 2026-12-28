@@ -137,6 +137,17 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **When only the cursor has moved, the lines are not asked for again,** without guides of brackets: only which guide is highlighted is looked for.
 - **In text from right to left a guide along the line goes from the bracket to the guide,** to the left. VS Code gives it a negative width there, which the browser takes for none, so that nothing is seen. The comparison has no such text with guides.
 
+## The ruler under the scrollbar (`decorationsOverviewRuler`)
+
+- **Where the marks are is found without a screen,** by `OverviewRulerLayout` in `donaco`, in whole pixels of the screen. The scenario `overviewMarks` compares it. `DecorationsOverviewRuler` of `fonaco` paints them, and the comparison in the browser has every box that VS Code paints, with its color.
+- **The ruler is a layer of its own under the scrollbar.** Scrolling, a letter and a cursor that blinks do not paint it. It is painted when a mark changes.
+- **All decorations of the text are asked for only when one of the ruler has changed,** or the lines, the colors or an option. Upstream collects and sorts them with each step of the cursor, and then sees that they are the same.
+- **What moves the lines moves the marks.** With as many lines added as removed in one edit the text stays as high as it was, and VS Code leaves the marks where they were until something else changes.
+- **A color that the theme does not have paints nothing.** VS Code paints such marks in the color of those before them.
+- **The marks of the cursors have the colors of a new theme at once.** In VS Code they keep the old ones until the cursor moves.
+- **The mouse on the ruler is on the scrollbar,** also when nothing can be scrolled and no scrollbar is seen, as in VS Code. A click there does nothing.
+- **The border is half as strong as its color.** In VS Code half of each of its lines lies outside of the canvas.
+
 ## The margin (`margin`, `lineNumbers`)
 
 - **The margin is a layer of its own.** A letter does not paint it, nor does scrolling sideways. It is painted when a line comes into view, when the cursor goes to another line, when the numbers themselves change, with what decorations have there, and with the line of the cursor: its border at the text depends on whether something is selected and on the focus.
@@ -242,7 +253,7 @@ See [input.md](input.md), also for how keys are compared with VS Code.
 - **The pointer is that of text where a click goes into the text,** also in the margin beside it, and elsewhere that of what is around the editor. `EditorView.getPointerPlaceAt` decides, and the comparison in the browser asks VS Code's page for its pointer at the same places. These differ:
   - The whole text has one pointer. In VS Code the painted cursor keeps that of text when `mouseStyle` says another one.
   - On the button behind a line that is too long VS Code shows a hand, which comes here with `contrib/longLinesHelper`: until then a click there goes into the text.
-  - The minimap, the overview ruler and the shadow at the top edge have the arrow in VS Code. The first two are not ported and the shadow does not take the mouse, so the text is under it here, for the pointer as for a click.
+  - The minimap and the shadow at the top edge have the arrow in VS Code. The minimap is not ported and the shadow does not take the mouse, so the text is under it here, for the pointer as for a click.
   - The numbers of the lines have the arrow in VS Code also inside of something with another pointer. Here they have that other one, like the rest of the margin.
   - It is decided when the mouse moves without a button and when a button is let go. If the text scrolls or the margin becomes wider under a mouse that rests, the pointer stays until the next move. Chrome looks again by itself after a scroll, but did not after the margin had become wider, and for the margin beside the text VS Code too waits for the move.
 - **The value `default` of the option `mouseStyle` is `MouseStyle.arrow` in Dart,** where `default` is a reserved word. The settings keep the name of upstream. Only `contrib/dnd` changes the option.

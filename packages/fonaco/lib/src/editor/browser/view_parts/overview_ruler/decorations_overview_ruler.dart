@@ -105,6 +105,22 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
     _needsMarks = _needsCursors = _hasOtherLook = false;
   }
 
+  /// Whether the ruler is at [place], with a mark there or not.
+  bool contains(Offset place) => _isOn && _box.contains(place);
+
+  Rect get _box {
+    final EditorLayoutInfo(width: fullWidth, :overviewRuler) = _options.get(
+      .layoutInfo,
+    );
+    final OverviewRulerPosition(:top, :right, :width, :height) = overviewRuler;
+    return Rect.fromLTWH(
+      (fullWidth - right - width).toDouble(),
+      top.toDouble(),
+      width.toDouble(),
+      height.toDouble(),
+    );
+  }
+
   OverviewRulerLayout get _layout {
     final OverviewRulerPosition(:width, :height) = _options
         .get(.layoutInfo)
@@ -134,19 +150,9 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
     if (!_isOn) {
       return;
     }
-    final EditorLayoutInfo(width: fullWidth, :overviewRuler) = _options.get(
-      .layoutInfo,
-    );
     final FontInfo(:pixelRatio) = _options.get(.fontInfo);
     final OverviewRulerLayout(:width, :height) = _layout;
-    final corner = snap(
-      Rect.fromLTWH(
-        (fullWidth - overviewRuler.right - overviewRuler.width).toDouble(),
-        overviewRuler.top.toDouble(),
-        0,
-        0,
-      ),
-    ).topLeft;
+    final corner = snap(_box).topLeft;
     canvas
       ..save()
       ..translate(corner.dx, corner.dy)

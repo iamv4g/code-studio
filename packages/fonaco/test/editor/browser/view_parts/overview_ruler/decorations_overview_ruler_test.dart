@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
 import 'package:fonaco/src/editor/browser/view_parts/overview_ruler/decorations_overview_ruler.dart';
 
@@ -141,6 +142,28 @@ void main() {
       editor.editor.updateOptions(EditorOptions(overviewRulerLanes: 0));
       expect((await draw()).inkIn(_kAll), isNull);
       expect(editor.view.overviewRuler.marks, isEmpty);
+    });
+
+    test('belongs to the scrollbar for the mouse', () {
+      // Nothing can be scrolled, so that there is no scrollbar.
+      create(lines: 1);
+      const inRuler = Offset(387, 100);
+      const beside = Offset(385, 100);
+      void check({required bool isThere}) {
+        final view = editor.view;
+        expect(view.scrollbar.contains(inRuler), isFalse);
+        expect(view.getTargetAt(inRuler) is ScrollbarTarget, isThere);
+        expect(
+          view.getPointerPlaceAt(inRuler),
+          isThere ? PointerPlace.elsewhere : PointerPlace.onText,
+        );
+        expect(view.getTargetAt(beside), isNot(isA<ScrollbarTarget>()));
+        expect(view.getPointerPlaceAt(beside), PointerPlace.onText);
+      }
+
+      check(isThere: true);
+      editor.editor.updateOptions(EditorOptions(overviewRulerLanes: 0));
+      check(isThere: false);
     });
 
     test('has a border at the left side and at the top', () async {

@@ -15,6 +15,7 @@ import { IndentGuidesOverlay } from '../../upstream/src/vs/editor/browser/viewPa
 import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
+import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
 import { WhitespaceOverlay } from '../../upstream/src/vs/editor/browser/viewParts/whitespace/whitespace.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
@@ -413,6 +414,43 @@ const { onCursorStateChanged } = WhitespaceOverlay.prototype;
 WhitespaceOverlay.prototype.onCursorStateChanged = function (event) {
 	return onCursorStateChanged.call(this, { ...event, selections: [...event.selections].sort(Range.compareRangesUsingStarts) });
 };
+
+// What the canvas of the ruler under the scrollbar was told to paint the last time.
+const paintedRulers = new WeakMap<HTMLCanvasElement, unknown[]>();
+interface Ruler { _render(): void; getDomNode(): HTMLCanvasElement }
+const ruler = DecorationsOverviewRuler.prototype as unknown as Ruler;
+const renderRuler = ruler._render;
+ruler._render = function () {
+	const canvas = this.getDomNode();
+	const context = canvas.getContext('2d')!;
+	let boxes: unknown[] | undefined;
+	Object.assign(context, {
+		clearRect: () => { boxes = []; },
+		fillRect: (...box: number[]) => { (boxes ??= []).push([colorOf(context.fillStyle), ...box]); },
+		stroke: () => { (boxes ??= []).push([colorOf(context.strokeStyle), 'border']); },
+	});
+	renderRuler.call(this);
+	if (boxes) {
+		paintedRulers.set(canvas, boxes);
+	}
+};
+
+/** A color of a canvas as the style of an element has it. */
+function colorOf(color: string | CanvasGradient | CanvasPattern): string {
+	const element = document.createElement('span');
+	element.style.color = color as string;
+	return element.style.color;
+}
+
+/** The size and the place of the ruler, and the boxes on it in pixels of the screen, each with its color. */
+function rulerOf(element: HTMLElement, origin: DOMRect): unknown {
+	const canvas = element.querySelector<HTMLCanvasElement>('canvas.decorationsOverviewRuler')!;
+	if (canvas.style.display === 'none') {
+		return null;
+	}
+	const { left, top } = canvas.getBoundingClientRect();
+	return [left - origin.left, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
+}
 
 // In high contrast a cursor has borders at its sides while something is selected.
 // They leave nothing of one that is 2 pixels wide; in the port there is always a
@@ -1148,8 +1186,10 @@ function isOnSignBesideInjected(editor: IStandaloneCodeEditor, x: number, y: num
 /** Whether both sides can tell what is under the mouse. */
 function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolean {
 	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
-	// Whether a scrollbar is seen depends on the time, and the minimap is not ported.
-	return x < width - verticalScrollbarWidth && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
+	// Whether a scrollbar is seen depends on the time, but the ruler under it is always
+	// there. The minimap is not ported.
+	const hasRuler = editor.getOption(EditorOption.overviewRulerLanes) > 0 && x < width;
+	return (hasRuler || x < width - verticalScrollbarWidth) && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
 }
 
 /**
@@ -1319,6 +1359,7 @@ async function answer(input: Input): Promise<unknown> {
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			),
 			guides: guidesOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			ruler: rulerOf(element, box),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],

@@ -198,6 +198,8 @@ src/vs/editor/browser/view/viewLayer.ts	IRendererContext	omitted		What ViewLayer
 src/vs/editor/browser/view/viewLayer.ts	IVisibleLine	contract	IVisibleLine	Without the methods that write HTML and move the element of a line.
 src/vs/editor/browser/view/viewUserInputEvents.ts	EventCallback	omitted		The type of a function. EditorMouseEvents has an Event for each kind.
 src/vs/editor/browser/viewParts/decorations/decorations.ts	INormalDecoration	value	_Merged	One or more decorations of one class that touch each other. Its range grows while they are joined.
+src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	IOverviewRulerPainter	omitted		Paints on the GPU, which upstream does only with an experimental option. Flutter does it by itself.
+src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	IOverviewRulerPainterFrame	omitted		What the painter on the GPU gets.
 src/vs/editor/browser/viewParts/selections/selections.ts	IVisibleRangeEndPointStyle	value	_Corners	Only the two corners on one side of a selected piece. A record.
 src/vs/editor/browser/viewParts/viewCursors/viewCursor.ts	IViewCursorRenderData	omitted		Only the pointer reads it, to find the cursor under the mouse. It gets the record PaintedCursor of mouse_target.dart, which has no element of a page.
 src/vs/editor/browser/viewParts/viewLines/viewLine.ts	IRenderedViewLine	merged	LineText	Upstream has three classes for it: by the width of a character, by the elements of the page, and that for WebKit. LineText decides for each part of a line whether it can count or asks the engine.

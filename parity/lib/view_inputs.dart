@@ -74,6 +74,9 @@ Map<String, Object?> _options(Rng rng, {required bool hasCursorText}) => {
       'font',
       'off',
     ]),
+  if (rng.below(4) == 0) 'overviewRulerLanes': rng.below(4),
+  if (rng.below(4) == 0) 'overviewRulerBorder': rng.below(2) == 0,
+  if (rng.below(6) == 0) 'hideCursorInOverviewRuler': rng.below(2) == 0,
   if (rng.below(3) == 0)
     'guides': {
       'bracketPairs': _oneOf(rng, const [true, true, false, 'active']),
@@ -157,6 +160,12 @@ Map<String, String> _colors(Rng rng, {required bool hasCursorText}) => {
   if (rng.below(2) == 0) 'editor.inactiveLineHighlightBackground': '#ffff00',
   if (rng.below(2) == 0) 'editor.lineHighlightBorder': '#00ff00',
   if (rng.below(2) == 0) 'editorGutter.background': '#404080',
+  if (rng.below(4) == 0)
+    'editorOverviewRuler.background': _oneOf(rng, const [
+      '#405060',
+      '#40506080',
+    ]),
+  if (rng.below(4) == 0) 'editorOverviewRuler.border': '#a0a0b0',
   'editorWhitespace.foreground': '#702050',
   if (rng.below(2) == 0) ...{
     'editorIndentGuide.background2': '#507020',
@@ -1422,6 +1431,12 @@ Map<String, Object?> createViewInput(Rng rng) {
         'firstLineDecorationClassName',
       ])
         if (rng.below(4) == 0) name: _oneOf(rng, classes),
+      if (rng.below(2) == 0)
+        'overviewRuler': {
+          'color': _oneOf(rng, const ['#a0b0c0', '#c0b0a0', '#b0c0a080']),
+          // The lanes from the left, and all of them
+          'position': _oneOf(rng, const [1, 2, 4, 7]),
+        },
       if (rng.below(3) == 0) ...{
         'glyphMarginClassName': _oneOf(rng, classes),
         // The lanes from the left, the middle one without a word

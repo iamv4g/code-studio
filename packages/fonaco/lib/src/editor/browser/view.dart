@@ -922,7 +922,7 @@ class EditorView(
       place.dx,
       place.dy,
       widget: widgetAt(place),
-      isOnScrollbar: scrollbar.contains(place),
+      isOnScrollbar: _isOnScrollbar(place),
       isOnLineDecoration: _lineDecorations.contains(
         place,
         isCovered: _glyphMargin.covers,
@@ -930,8 +930,12 @@ class EditorView(
     );
   }
 
+  /// The ruler belongs to the scrollbar, also while that is not seen.
+  bool _isOnScrollbar(Offset place) =>
+      scrollbar.contains(place) || overviewRuler.contains(place);
+
   PointerPlace getPointerPlaceAt(Offset place) {
-    if (mouse == null || scrollbar.contains(place) || widgetAt(place) != null) {
+    if (mouse == null || _isOnScrollbar(place) || widgetAt(place) != null) {
       return .elsewhere;
     }
     if (place.dx >= layoutInfo.contentLeft) {

@@ -326,6 +326,7 @@ Future<_Json> _answer(
       'decorations': decoratedNow,
       'whitespace': colorOf.signs,
       'guides': colorOf.guides,
+      'ruler': _rulerOf(editor),
       ...marginNow,
       'cursors': cursorsNow,
       if (more.isNotEmpty) 'more': more,
@@ -1124,8 +1125,11 @@ bool _isCompared(TestEditor editor, num x, num y) {
     :horizontalScrollbarHeight,
     minimap: EditorMinimapLayoutInfo(:minimapLeft, :minimapWidth),
   ) = editor.view.layoutInfo;
-  // Whether a scrollbar is seen depends on the time, and the minimap is not ported.
-  return x < width - verticalScrollbarWidth &&
+  // Whether a scrollbar is seen depends on the time, but the ruler under it is always
+  // there. The minimap is not ported.
+  final hasRuler =
+      editor.configuration.options.get(.overviewRulerLanes) > 0 && x < width;
+  return (hasRuler || x < width - verticalScrollbarWidth) &&
       y < height - horizontalScrollbarHeight &&
       !(minimapLeft <= x && x < minimapLeft + minimapWidth) &&
       !_isAtHiddenLine(editor, y) &&
@@ -1373,6 +1377,19 @@ ModelDeltaDecoration _decorationOf(_Json json) {
       showIfCollapsed: json['showIfCollapsed'] == true,
       shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
       zIndex: json['zIndex'] as int? ?? 0,
+      overviewRuler: switch (json['overviewRuler']) {
+        {'color': final String color, 'position': final int position} =>
+          ModelDecorationOverviewRulerOptions(
+            color: FixedDecorationColor(.fromHex(color)),
+            position: switch (position) {
+              1 => .left,
+              2 => .center,
+              4 => .right,
+              _ => .full,
+            },
+          ),
+        _ => null,
+      },
       lineHeight: (json['lineHeight'] as num?)?.toDouble(),
     ),
   );
@@ -1524,6 +1541,61 @@ double _middleOfLine(TestEditor editor, double baseline) {
     }
   }
   throw StateError('No line has its letters at $baseline');
+}
+
+/// See `rulerOf` of `parity/view/page.ts`.
+List<Object?>? _rulerOf(TestEditor editor) {
+  final options = editor.configuration.options;
+  if (options.get(.overviewRulerLanes) == 0) {
+    return null;
+  }
+  final canvas = _BoxCanvas();
+  editor.view.overviewRulerLayer.paint(canvas, editor.size);
+  final EditorLayoutInfo(:width, :overviewRuler) = options.get(.layoutInfo);
+  final FontInfo(:pixelRatio) = options.get(.fontInfo);
+  final pixelWidth = (overviewRuler.width * pixelRatio).toInt();
+  final pixelHeight = (overviewRuler.height * pixelRatio).toInt();
+  // The two lines of the border lie half beside the canvas in VS Code.
+  final borderColor = options.get(.overviewRulerBorder)
+      ? editor.theme.getColor(kEditorOverviewRulerBorder)
+      : null;
+  final half = borderColor?.fade(0.5).toUi();
+  final border = [
+    if (half != null) ...[
+      (Rect.fromLTWH(0, 0, 1, pixelHeight.toDouble()), half),
+      (Rect.fromLTWH(1, 0, pixelWidth - 1, 1), half),
+    ],
+  ];
+  final count = canvas.boxes.length - border.length;
+  final hasBorder = listEquals(canvas.boxes.sublist(count), border);
+  return [
+    width - overviewRuler.right - overviewRuler.width,
+    overviewRuler.top,
+    pixelWidth,
+    pixelHeight,
+    [
+      for (final (box, color) in canvas.boxes.take(
+        hasBorder ? count : canvas.boxes.length,
+      ))
+        [_format(color), box.left, box.top, box.width, box.height],
+      if (borderColor != null && hasBorder)
+        [_format(borderColor.toUi()), 'border'],
+    ],
+  ];
+}
+
+/// Keeps the boxes in the pixels of the canvas, wherever that is.
+class _BoxCanvas() extends TextCanvas {
+  final List<(Rect, Color)> boxes = [];
+
+  @override
+  void translate(double dx, double dy) {}
+
+  @override
+  void scale(double sx, [double? sy]) {}
+
+  @override
+  void drawRect(Rect rect, Paint paint) => boxes.add((rect, paint.color));
 }
 
 /// The guides in view, each with its box and color. See `guidesOf` of
