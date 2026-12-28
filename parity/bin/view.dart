@@ -10,6 +10,9 @@
 /// Both use the font of the tests. Needs `upstream/` and `npm ci --prefix parity`.
 /// The browser is that of `port/chrome.json`, which opens no window; it is fetched
 /// when it is not there.
+///
+/// The inputs and both answers stay in `parity/build/view/SEED` only when some
+/// differ.
 library;
 
 import 'dart:convert';
@@ -133,6 +136,7 @@ Future<void> main(List<String> arguments) async {
     '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',
   );
   if (differences.isNotEmpty) exit(1);
+  folder.deleteSync(recursive: true);
 }
 
 Future<String> _run(
