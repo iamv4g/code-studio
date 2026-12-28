@@ -80,6 +80,7 @@ import { textModelBrackets } from './textModelBrackets.js';
 import { modelOptions, textModelEditSource, textModelEvents } from './textModelEvents.js';
 import { textModelSearch } from './textModelSearch.js';
 import { rangePriorityQueue, textModelTokens, tokenizationStates } from './textModelTokens.js';
+import { textToHtml } from './textToHtml.js';
 import { colorValues, modelColors, themeColors } from './themeColors.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
@@ -162,6 +163,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	defaultLinesDiff,
 	packageLinesDiff,
 	lineTokens,
+	textToHtml,
 	linkedList,
 	liveMap,
 	modelOptions,

@@ -582,3 +582,6 @@ packages/fonaco/lib/src/editor/browser/view_parts/view_cursors/view_cursors.dart
 packages/fonaco/lib/src/editor/browser/view_parts/view_zones/zone_widgets.dart	_passFocusOn: false => true #1	With a dependency the element is updated once more when the focus above it changes. That builds no widget of a zone again and moves nothing.
 packages/fonaco/lib/src/editor/browser/view_parts/view_zones/zone_widgets.dart	_wrap: false => true #3	Leaves out an element of the tree. This Focus cannot have the focus itself, so it has nothing to say to a screen reader.
 packages/fonaco/lib/src/editor/browser/view.dart	haveZonesChanged: false => true #1	Only the first frame of a view then looks at all widgets that are kept. There are none yet, or those of another view, for which the flag is set anyway.
+packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	write: plainStart < offset => plainStart <= offset #1	Where the two are equal it writes an empty text.
+packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	write: plainStart < offset => plainStart <= offset #2	Where the two are equal it writes an empty text.
+packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	write: _useNbsp && isAfterSpace => _useNbsp || isAfterSpace #1	A space that needs no change is then written alone, as the same space.

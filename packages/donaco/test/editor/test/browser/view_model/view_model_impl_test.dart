@@ -1,5 +1,6 @@
 // Upstream: src/vs/editor/test/browser/viewModel/viewModelImpl.test.ts
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/model_line_projection_data.dart';
@@ -16,6 +17,7 @@ import '../../../../base/test/common/utils.dart';
 import '../../../../platform/theme/test/common/test_theme_service.dart';
 import '../../common/modes/test_language_configuration_service.dart';
 import '../../common/test_text_model.dart';
+import '../../common/test_tokenization_support.dart';
 import '../config/test_configuration.dart';
 import 'test_view_model.dart';
 
@@ -2074,6 +2076,127 @@ void main() {
         expect(viewModel.selection, const Selection(1, 1, 1, 1));
         expect(viewModel.lastAddedCursorIndex, 0);
       });
+    });
+  });
+
+  // Not in upstream, which has no test of it. The scenario textToHtml compares it.
+  group('getRichTextToCopy', () {
+    const language = 'richTextLanguage';
+
+    setUp(() {
+      final registration = tokenizationRegistry.register(
+        language,
+        // Bold and in the color 3
+        TestTokenizationSupport(
+          (line, state) => (
+            tokens: [0, 3 << kForegroundOffset | 2 << kFontStyleOffset],
+            endState: state,
+          ),
+        ),
+      );
+      addTearDown(registration.dispose);
+      tokenizationRegistry.setColorMap([.black, .white, .black, .red]);
+      addTearDown(() => tokenizationRegistry.setColorMap(const []));
+    });
+
+    ({String html, String mode})? copy(
+      String text,
+      List<Range> ranges, {
+      String languageId = language,
+      bool emptySelectionClipboard = true,
+      String? fontFamily,
+    }) {
+      final model = createTextModel(text, languageId: languageId);
+      ({String html, String mode})? result;
+      testViewModelOfModel(model, EditorOptions(), (
+        viewModel,
+        model,
+        configuration,
+      ) {
+        if (fontFamily != null) {
+          configuration.fontFamily = fontFamily;
+        }
+        model.tokenization.forceTokenization(model.lineCount);
+        result = viewModel.getRichTextToCopy(
+          ranges,
+          emptySelectionClipboard: emptySelectionClipboard,
+        );
+      });
+      model.dispose();
+      return result;
+    }
+
+    const red = '<span style="color: #ff0000;font-weight: bold;">';
+    const begin =
+        '<div style="color: #ffffff;background-color: #000000;'
+        "font-family: mockFont, 'Droid Sans Mono', monospace;"
+        'font-weight: normal;font-size: 14px;line-height: 19px;'
+        'white-space: pre;">';
+
+    test('has the colors, the font and the language', () {
+      expect(copy('one\n\ntwo three', const [Range(1, 2, 3, 4)]), (
+        html:
+            '$begin<div>${red}ne</span></div><br>'
+            '<div>${red}two</span></div></div>',
+        mode: language,
+      ));
+    });
+
+    test('an empty selection copies its line', () {
+      const cursor = [Range(2, 2, 2, 2)];
+      expect(
+        copy('one\ntwo', cursor)?.html,
+        '$begin<div>${red}two</span></div></div>',
+      );
+      expect(copy('one\ntwo', cursor, emptySelectionClipboard: false), isNull);
+      expect(
+        copy('one\ntwo', const [
+          Range(1, 1, 1, 2),
+        ], emptySelectionClipboard: false),
+        isNotNull,
+      );
+    });
+
+    test('only a single selection of a language', () {
+      const range = Range(1, 1, 1, 2);
+      expect(copy('one', const []), isNull);
+      expect(copy('one', const [range, Range(1, 3, 1, 4)]), isNull);
+      expect(copy('one', const [range], languageId: 'plaintext'), isNull);
+    });
+
+    test('without the colors of a theme it has the fonts', () {
+      tokenizationRegistry.setColorMap(const []);
+      expect(
+        copy('one', const [Range(1, 1, 1, 4)])?.html,
+        '${begin.replaceFirst(RegExp('color.*#000000;'), '')}'
+        '<div><span style="font-weight: bold;">one</span></div></div>',
+      );
+    });
+
+    test('the name of a font cannot end the style', () {
+      final byDefault = defaultFontFamily;
+      for (final (family, expected) in [
+        ('Menlo', 'Menlo, $byDefault'),
+        ('Fira Code', "'Fira Code', $byDefault"),
+        ('"Fira Code", A', "'Fira Code', A, $byDefault"),
+        (byDefault, byDefault),
+        ('a;color:red', byDefault),
+        ('a"></div><b>', byDefault),
+      ]) {
+        expect(
+          copy('a', const [Range(1, 1, 1, 2)], fontFamily: family)?.html,
+          contains('font-family: $expected;font-weight'),
+        );
+      }
+    });
+
+    test('on Windows every other space does not break', () {
+      operatingSystem = .windows;
+      addTearDown(() => operatingSystem = .linux);
+      expect(
+        copy('  a', const [Range(1, 1, 1, 4)])?.html,
+        contains('$red&#160; a</span>'),
+      );
     });
   });
 }

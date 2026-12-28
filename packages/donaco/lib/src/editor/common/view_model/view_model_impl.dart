@@ -8,11 +8,13 @@ import '../../../base/common/color.dart';
 import '../../../base/common/event.dart';
 import '../../../base/common/js_number.dart';
 import '../../../base/common/lifecycle.dart';
+import '../../../base/common/platform.dart';
 import '../../../base/common/scrollable.dart';
 import '../../../base/common/strings.dart' as strings;
 import '../../../platform/theme/common/theme_service.dart';
 import '../config/editor_configuration.dart';
 import '../config/editor_options.dart';
+import '../config/font_info.dart';
 import '../coordinates_converter.dart';
 import '../core/edit_operation.dart';
 import '../core/position.dart';
@@ -22,8 +24,11 @@ import '../cursor/cursor.dart';
 import '../cursor_common.dart';
 import '../cursor_events.dart';
 import '../editor_common.dart';
+import '../encoded_token_attributes.dart';
 import '../languages.dart';
 import '../languages/language_configuration_registry.dart';
+import '../languages/modes_registry.dart';
+import '../languages/text_to_html_tokenizer.dart';
 import '../model.dart';
 import '../model_line_projection_data.dart';
 import '../text_model_edit_source.dart';
@@ -1232,6 +1237,101 @@ class ViewModel({
       previousLine = line;
     }
     return result;
+  }
+
+  /// The text of [modelRanges] in its colors, as HTML, and its language.
+  ///
+  /// Null if there is nothing to copy, for several ranges and for a text without
+  /// a language.
+  ({String html, String mode})? getRichTextToCopy(
+    List<Range> modelRanges, {
+    required bool emptySelectionClipboard,
+  }) {
+    final languageId = model.languageId;
+    if (languageId == kPlaintextLanguageId || modelRanges.length != 1) {
+      return null;
+    }
+    var range = modelRanges.single;
+    if (range.isEmpty) {
+      if (!emptySelectionClipboard) {
+        return null;
+      }
+      final line = range.startLineNumber;
+      range = Range(
+        line,
+        model.getLineMinColumn(line),
+        line,
+        model.getLineMaxColumn(line),
+      );
+    }
+
+    final fontInfo = _options.get(.fontInfo);
+    final colorMap = [
+      '#000000',
+      for (final color in (tokenizationRegistry.colorMap ?? const []).skip(1))
+        color.formatHex(),
+    ];
+    final html = StringBuffer('<div style="');
+    for (final (name, value) in [
+      ('color', colorMap.elementAtOrNull(ColorId.defaultForeground.value)),
+      (
+        'background-color',
+        colorMap.elementAtOrNull(ColorId.defaultBackground.value),
+      ),
+      ('font-family', _fontFamilyForHtml(fontInfo.fontFamily)),
+      ('font-weight', fontInfo.fontWeight),
+      ('font-size', '${formatJsNumber(fontInfo.fontSize)}px'),
+      ('line-height', '${fontInfo.lineHeight}px'),
+      ('white-space', 'pre'),
+    ]) {
+      if (value != null) {
+        html.write('$name: $value;');
+      }
+    }
+    html.write('">');
+    final lines = ColoredLineWriter(
+      html,
+      colorMap: colorMap,
+      tabSize: model.options.tabSize,
+      useNbsp: isWindows,
+    );
+    for (
+      var line = range.startLineNumber;
+      line <= range.endLineNumber;
+      line++
+    ) {
+      final tokens = model.tokenization.getLineTokens(line);
+      final text = tokens.lineContent;
+      if (text.isEmpty) {
+        html.write('<br>');
+      } else {
+        lines.write(
+          text,
+          tokens,
+          startOffset: line == range.startLineNumber
+              ? range.startColumn - 1
+              : 0,
+          endOffset: line == range.endLineNumber
+              ? range.endColumn - 1
+              : text.length,
+        );
+      }
+    }
+    html.write('</div>');
+    return (html: html.toString(), mode: languageId);
+  }
+
+  /// The names of [fontFamily] and then those of the default, for an attribute
+  /// in double quotes. Only the default if it has a sign that could end the style.
+  static String _fontFamilyForHtml(String fontFamily) {
+    if (fontFamily == defaultFontFamily ||
+        fontFamily.contains(RegExp(r'[:;\\/<>]'))) {
+      return defaultFontFamily;
+    }
+    final names = fontFamily.replaceAll('"', "'");
+    final needsQuotes =
+        !names.contains(RegExp("[,']")) && names.contains(RegExp('[+ ]'));
+    return "${needsQuotes ? "'$names'" : names}, $defaultFontFamily";
   }
 
   // endregion

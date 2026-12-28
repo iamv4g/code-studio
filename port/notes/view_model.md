@@ -59,7 +59,8 @@ How it is written:
 - **`setViewport` takes only the first line,** the one of its three numbers that upstream reads.
 - **`getPlainTextToCopy` gives the ranges with their texts.** Upstream gives a text or a list of texts, and the ranges beside it.
 - **`ViewState` has no form of older versions.** Upstream reads states without `firstPosition`, which VS Code stored years ago.
-- **Not here yet:** `getRichTextToCopy` comes with the views, and the data of the minimap with the minimap. Upstream's `MinimapTokensColorTracker` tells of new colors of the tokens; without it the view model listens to `tokenizationRegistry` itself. That is the same event at the same time.
+- **A text is copied with its colors also without a theme.** Upstream then writes `color: undefined;`, which a browser ignores. `getRichTextToCopy` and `TokenMetadata.getInlineStyle` leave out a color that the theme does not have.
+- **Not here yet:** the data of the minimap comes with the minimap. Upstream's `MinimapTokensColorTracker` tells of new colors of the tokens; without it the view model listens to `tokenizationRegistry` itself. That is the same event at the same time.
 
 Where it differs:
 
