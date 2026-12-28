@@ -879,8 +879,10 @@ class EditContext(
         replacePrevCharCount: before.length,
         replaceNextCharCount: after.length,
         positionDelta: positionDelta,
-        // A single cursor is where the system knows the text.
-        replaced: _viewModel.selections.length == 1
+        // A single cursor is where the system knows the text, but for what a program
+        // changes while the system is left alone.
+        replaced:
+            _viewModel.selections.length == 1 && !_isComposing && !_isWaiting
             ? null
             : ReplacedText(
                 before: before,

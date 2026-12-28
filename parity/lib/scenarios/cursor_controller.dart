@@ -704,22 +704,24 @@ class _Editor(final Map<String, Object?> _input)
           otherwise: '?',
         );
       }
-      String read(Position start, Position end) =>
-          model.getValueInRange(.fromPositions(start, end), .lf);
       final Position(:lineNumber, :column) = selection.position;
-      final textBefore = read(
-        Position(lineNumber, math.max(1, column - before)),
-        selection.position,
-      );
+      // Null if an end is within a character, of which the model gives no half.
+      String? read(int start, int end) {
+        final text = model.getValueInRange(
+          Range(lineNumber, start, lineNumber, end),
+        );
+        return text.length == end - start ? text : null;
+      }
+
+      final textBefore = read(math.max(1, column - before), column);
       final textAfter = read(
-        selection.position,
-        Position(
-          lineNumber,
-          math.min(model.getLineMaxColumn(lineNumber), column + after),
-        ),
+        column,
+        math.min(model.getLineMaxColumn(lineNumber), column + after),
       );
       // Beyond the ends of a line there is nothing to name.
-      if (textBefore.isNotEmpty || textAfter.isNotEmpty) {
+      if (textBefore != null &&
+          textAfter != null &&
+          (textBefore.isNotEmpty || textAfter.isNotEmpty)) {
         return ReplacedText(
           before: textBefore,
           after: textAfter,

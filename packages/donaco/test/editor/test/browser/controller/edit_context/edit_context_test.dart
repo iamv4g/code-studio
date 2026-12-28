@@ -2347,6 +2347,34 @@ void main() {
       },
     );
 
+    for (final isEnded in [false, true]) {
+      testInput(
+        'takes nothing that a program wrote '
+            '${isEnded ? 'right behind' : 'during'} a composition',
+        'ab',
+        (editor, context, system, _) {
+          editor.position = const Position(1, 3);
+          context
+            ..update()
+            ..apply(system.compose('c'));
+          if (isEnded) {
+            context.apply(system.commit());
+          }
+          editor.model.applyEdits(const [
+            SingleEditOperation.replace(Range(1, 2, 1, 3), 'x'),
+          ]);
+          context
+            ..update()
+            ..apply(
+              isEnded
+                  ? system.type('d', start: 1, end: 3)
+                  : system.compose('d', over: OffsetRange(1, 3)),
+            );
+          expect(editor.value, 'axc');
+        },
+      );
+    }
+
     testInput('is for the cursor behind what it replaces', ' x', (
       editor,
       context,
