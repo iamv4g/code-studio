@@ -136,7 +136,8 @@ class Widgets {
 
 	/**
 	 * Those of VS Code say in their CSS that they lie above the cursors, which else lie above them.
-	 * One that overflows the editor lies above all others here, see port/notes/view.md.
+	 * One that overflows the editor lies above all others here, also above a scrollbar, which
+	 * has 11 while it is seen, see port/notes/view.md.
 	 */
 	private static createElement({ width, height }: { width: number; height: number }, zIndex: number): HTMLElement {
 		const element = document.createElement('div');
@@ -150,7 +151,7 @@ class Widgets {
 		this.content.forEach(({ widget }) => this.editor.removeContentWidget(widget));
 		this.overlay.forEach(({ widget }) => this.editor.removeOverlayWidget(widget));
 		this.content = content.map((place, i) => {
-			const element = Widgets.createElement(place, place.overflows ? 3 : 1);
+			const element = Widgets.createElement(place, place.overflows ? 12 : 1);
 			const entry: Widgets['content'][number] = {
 				place,
 				side: null,
@@ -171,7 +172,7 @@ class Widgets {
 			return entry;
 		});
 		this.overlay = overlay.map((input, i) => {
-			const element = Widgets.createElement(input, input.overflows ? 4 : 2);
+			const element = Widgets.createElement(input, input.overflows ? 13 : 2);
 			const entry: Widgets['overlay'][number] = {
 				place: input.place,
 				widget: {
