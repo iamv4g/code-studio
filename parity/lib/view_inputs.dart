@@ -1536,6 +1536,38 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'places': <Object?>[],
   },
+  // Where one block cursor ends, the next one begins.
+  {
+    'text': 'abcdefgh',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': {
+      for (final part in const ['foreground', 'background'])
+        for (final kind in const ['primary', 'secondary'])
+          'editorMultiCursor.$kind.$part': '#008000',
+    },
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'letterSpacing': 1,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+      'cursorStyle': 'block',
+    },
+    'steps': [
+      {
+        'select': [
+          for (var column = 2; column < 6; column++) [1, column, 1, column],
+        ],
+      },
+      {'focus': true},
+    ],
+    'points': [
+      for (var x = 20; x < 80; x++) [x, 10],
+    ],
+    'places': <Object?>[],
+  },
   // A drag past the lower edge brings widgets into view that lie over their lines. In
   // the second one they also lie over a widget that was in view.
   for (final hasOld in const [false, true])
