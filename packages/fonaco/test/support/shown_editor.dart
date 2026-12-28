@@ -23,6 +23,9 @@ class ShownEditor(
   var GlyphMarginWidgetBuilder? glyphMarginWidgetBuilder,
   var ZoneWidgetBuilder? zoneBuilder,
   EditorOptions? options,
+
+  /// Whether there is an [Overlay], as in each application.
+  final bool hasWindow = false,
 }) {
   final TestEditor editor = TestEditor(
     text ?? List.filled(1000, 'x' * 100).join('\n'),
@@ -49,37 +52,42 @@ class ShownEditor(
     Offset at = .zero,
     Key? key,
     Widget Function(Widget child) around = _asItIs,
+
+    /// Lies around all but the window.
+    Widget Function(Widget child) page = _asItIs,
   }) => _tester.pumpWidget(
     Directionality(
       textDirection: .ltr,
       child: MediaQuery.fromView(
         view: _tester.view,
-        child: FocusScope(
-          child: Align(
+        child: _withWindow(
+          Align(
             alignment: .topLeft,
-            child: Transform(
-              transform: Matrix4.identity()
-                ..translateByDouble(at.dx, at.dy, 0, 1)
-                ..scaleByDouble(scale, scale, 1, 1),
-              child: EditorInput(
-                editor: TestCommandEditor(editor),
-                viewModel: editor.viewModel,
-                commands: TestCommands(editor),
-                view: editor.view,
-                keyBindings: kTestKeyBindings,
-                focusNode: textFocus,
-                child: SizedBox(
-                  width: 400,
-                  height: 240,
-                  child: around(
-                    EditorViewport(
-                      key: key,
-                      view: editor.view,
-                      configuration: editor.configuration,
-                      zoneBuilder: zoneBuilder,
-                      contentWidgetBuilder: contentWidgetBuilder,
-                      overlayWidgetBuilder: overlayWidgetBuilder,
-                      glyphMarginWidgetBuilder: glyphMarginWidgetBuilder,
+            child: page(
+              Transform(
+                transform: Matrix4.identity()
+                  ..translateByDouble(at.dx, at.dy, 0, 1)
+                  ..scaleByDouble(scale, scale, 1, 1),
+                child: EditorInput(
+                  editor: TestCommandEditor(editor),
+                  viewModel: editor.viewModel,
+                  commands: TestCommands(editor),
+                  view: editor.view,
+                  keyBindings: kTestKeyBindings,
+                  focusNode: textFocus,
+                  child: SizedBox(
+                    width: 400,
+                    height: 240,
+                    child: around(
+                      EditorViewport(
+                        key: key,
+                        view: editor.view,
+                        configuration: editor.configuration,
+                        zoneBuilder: zoneBuilder,
+                        contentWidgetBuilder: contentWidgetBuilder,
+                        overlayWidgetBuilder: overlayWidgetBuilder,
+                        glyphMarginWidgetBuilder: glyphMarginWidgetBuilder,
+                      ),
                     ),
                   ),
                 ),
@@ -90,6 +98,10 @@ class ShownEditor(
       ),
     ),
   );
+
+  Widget _withWindow(Widget child) => hasWindow
+      ? Overlay.wrap(child: FocusScope(child: child))
+      : FocusScope(child: child);
 
   static Widget _asItIs(Widget child) => child;
 

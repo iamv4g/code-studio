@@ -241,14 +241,36 @@ class EditorView(
   /// What shows the widgets.
   final WidgetLayerLink<ContentWidget> contentWidgetLayer = WidgetLayerLink();
   final WidgetLayerLink<OverlayWidget> overlayWidgetLayer = WidgetLayerLink();
+
+  /// What shows those that can be larger than the editor, if there is a window for it.
+  final WidgetLayerLink<ContentWidget> contentWidgetsInWindow =
+      WidgetLayerLink();
+  final WidgetLayerLink<OverlayWidget> overlayWidgetsInWindow =
+      WidgetLayerLink();
   final WidgetLayerLink<GlyphMarginWidget> glyphMarginWidgetLayer =
       WidgetLayerLink();
   late final _widgetListeners = DisposableStore();
   bool _haveWidgetsChanged = false;
 
-  void _onWidgetsChanged(WidgetLayerLink<Object> layer) {
-    layer.haveSomeGone = true;
+  /// Whether one of them can be larger than the editor.
+  ValueListenable<bool> get hasOverflowingWidgets => _hasOverflowingWidgets;
+  late final _hasOverflowingWidgets = ValueNotifier(_findOverflowing());
+  int _widgetCount = -1;
+
+  bool _findOverflowing() =>
+      contentWidgets.all.any((it) => it.overflowsEditor) ||
+      overlayWidgets.all.any((it) => it.overflowsEditor);
+
+  void _onWidgetsChanged(List<WidgetLayerLink<Object>> layers) {
+    for (final layer in layers) {
+      layer.haveSomeGone = true;
+    }
     _haveWidgetsChanged = true;
+    final count = contentWidgets.all.length + overlayWidgets.all.length;
+    if (count != _widgetCount) {
+      _widgetCount = count;
+      _hasOverflowingWidgets.value = _findOverflowing();
+    }
     _askForPicture();
   }
 
@@ -258,12 +280,20 @@ class EditorView(
     zoneLayer.askForPlaces(isEmpty: zones.isEmpty);
     contentWidgetLayer.askForPlaces(isEmpty: contentWidgets.isEmpty);
     overlayWidgetLayer.askForPlaces(isEmpty: overlayWidgets.isEmpty);
+    contentWidgetsInWindow.askForPlaces(
+      isEmpty: !contentWidgets.all.any((it) => it.overflowsEditor),
+    );
+    overlayWidgetsInWindow.askForPlaces(
+      isEmpty: !overlayWidgets.all.any((it) => it.overflowsEditor),
+    );
     glyphMarginWidgetLayer.askForPlaces(isEmpty: glyphMarginWidgets.isEmpty);
   }
 
-  /// Where the content widgets are whose place is in view, counted from the corner of
-  /// [contentArea].
-  List<ContentWidgetInView> get contentWidgetsInView {
+  /// Where the content widgets are for which [test] holds and whose place is in view,
+  /// counted from the corner of [contentArea].
+  List<ContentWidgetInView> findContentWidgets(
+    bool Function(ContentWidget widget) test,
+  ) {
     if (isLeft || contentWidgets.isEmpty) {
       return const [];
     }
@@ -272,6 +302,7 @@ class EditorView(
     return contentWidgets.findInView(
       startLineNumber: startLineNumber,
       endLineNumber: endLineNumber,
+      where: test,
       getLeftOf: (position) =>
           _lines.visibleRangeForPosition(position)?.left.toDouble(),
     );
@@ -342,8 +373,26 @@ class EditorView(
       .get(.fontInfo)
       .typicalFullwidthCharacterWidth;
 
-  /// The content widgets are on [sides] now. Who listens hears of it after the frame.
-  void setSidesOfWidgets(Map<ContentWidget, ContentWidgetSide> sides) {
+  /// The sides of those that each layer shows.
+  final Map<Object, Map<ContentWidget, ContentWidgetSide>> _sides = {};
+
+  /// The content widgets in [layer] are on [sides] now. Who listens hears of it after
+  /// the frame.
+  void setSidesOfWidgets(
+    WidgetLayerLink<ContentWidget> layer,
+    Map<ContentWidget, ContentWidgetSide> sides,
+  ) {
+    _sides[layer] = sides;
+    _tellSides();
+  }
+
+  void _tellSides() {
+    final sides = {
+      for (final ofLayer in _sides.values)
+        for (final MapEntry(key: widget, value: side) in ofLayer.entries)
+          // The other layer has perhaps not heard yet that it has gone.
+          if (contentWidgets.contains(widget)) widget: side,
+    };
     if (contentWidgets.setSides(sides)) {
       SchedulerBinding.instance.addPostFrameCallback(
         (_) => contentWidgets.tellSides(),
@@ -364,6 +413,8 @@ class EditorView(
 
   /// The widget that is in front at [place], if there is one.
   EditorWidget? widgetAt(Offset place) =>
+      overlayWidgetsInWindow.findAt?.call(place) ??
+      contentWidgetsInWindow.findAt?.call(place) ??
       overlayWidgetLayer.findAt?.call(place) ??
       contentWidgetLayer.findAt?.call(place);
 
@@ -556,7 +607,8 @@ class EditorView(
   /// For another one that shows the editor. What is left is to dispose of it.
   void leave() {
     _isLeft = true;
-    setSidesOfWidgets(const {});
+    _sides.clear();
+    _tellSides();
     onNeedsRender = null;
     box = null;
     isShown = false;
@@ -567,7 +619,12 @@ class EditorView(
   bool get isShown => _isShown;
   bool _isShown = false;
   set isShown(bool value) {
-    _isShown = value;
+    if (value != _isShown) {
+      _isShown = value;
+      // The window does not hide what belongs to a tab that is hidden.
+      contentWidgetsInWindow.onNeedsPlaces?.call();
+      overlayWidgetsInWindow.onNeedsPlaces?.call();
+    }
     scrollbar.isShown = value;
     _cursors.isShown = value;
     wheel.isShown = value;
@@ -647,19 +704,21 @@ class EditorView(
     _widgetListeners
       ..add(
         contentWidgets.onDidChange.listen(
-          (_) => _onWidgetsChanged(contentWidgetLayer),
+          (_) =>
+              _onWidgetsChanged([contentWidgetLayer, contentWidgetsInWindow]),
         ),
       )
       ..add(
         overlayWidgets.onDidChange.listen(
-          (_) => _onWidgetsChanged(overlayWidgetLayer),
+          (_) =>
+              _onWidgetsChanged([overlayWidgetLayer, overlayWidgetsInWindow]),
         ),
       )
       ..add(
         glyphMarginWidgets.onDidChange.listen((_) {
           // They can need other lanes, and hide a sign.
           _glyphMargin.forceShouldRender();
-          _onWidgetsChanged(glyphMarginWidgetLayer);
+          _onWidgetsChanged([glyphMarginWidgetLayer]);
         }),
       );
     PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
@@ -669,6 +728,7 @@ class EditorView(
   void dispose() {
     onNeedsRender = null;
     _widgetListeners.dispose();
+    _hasOverflowingWidgets.dispose();
     PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
     wheel.dispose();
     zoom.dispose();

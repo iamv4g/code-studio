@@ -70,71 +70,100 @@ class const EditorViewport({
       };
 
   @override
-  Widget build(BuildContext context) => RawGestureDetector(
-    gestures: {
-      _TrackpadRecognizer:
-          GestureRecognizerFactoryWithHandlers<_TrackpadRecognizer>(
-            () => _TrackpadRecognizer(debugOwner: this),
-            (recognizer) => recognizer.view = view,
-          ),
-    },
-    child: MouseRegion(
-      onEnter: (event) => _onMouseOver(event.localPosition),
-      onHover: (event) => _onMouseOver(event.localPosition),
-      onExit: (_) => view.scrollbar.onMouseLeave(),
-      child: Listener(
-        behavior: .opaque,
-        onPointerSignal: (event) =>
-            _onPointerSignal(event, MediaQuery.devicePixelRatioOf(context)),
-        onPointerDown: _onPointerDown,
-        onPointerMove: _onPointerMove,
-        onPointerUp: (event) =>
-            view.scrollbar.onPointerUp(pointer: event.pointer),
-        onPointerCancel: (event) =>
-            view.scrollbar.onPointerUp(pointer: event.pointer),
-        child: _EditorLayout(
-          view: view,
-          // Not in a tab that is hidden or on a page below another one.
-          isVisible:
-              Visibility.of(context) && TickerMode.valuesOf(context).enabled,
-          configuration: configuration,
-          pixelRatio: MediaQuery.devicePixelRatioOf(context),
-          child: MouseListener(
+  Widget build(BuildContext context) {
+    final hasWindow = WindowLayers.canShowIn(context);
+    return RawGestureDetector(
+      gestures: _trackpad,
+      child: MouseRegion(
+        onEnter: (event) => _onMouseOver(event.localPosition),
+        onHover: (event) => _onMouseOver(event.localPosition),
+        onExit: (_) => view.scrollbar.onMouseLeave(),
+        child: Listener(
+          behavior: .opaque,
+          onPointerSignal: (event) =>
+              _onPointerSignal(event, MediaQuery.devicePixelRatioOf(context)),
+          onPointerDown: _onPointerDown,
+          onPointerMove: _onPointerMove,
+          onPointerUp: (event) =>
+              view.scrollbar.onPointerUp(pointer: event.pointer),
+          onPointerCancel: (event) =>
+              view.scrollbar.onPointerUp(pointer: event.pointer),
+          child: _EditorLayout(
             view: view,
-            // Without a builder nothing is added.
-            widgets: [
-              if (zoneBuilder != null || zoneMarginBuilder != null)
-                _group(
-                  ZoneWidgets(
+            // Not in a tab that is hidden or on a page below another one.
+            isVisible:
+                Visibility.of(context) && TickerMode.valuesOf(context).enabled,
+            configuration: configuration,
+            pixelRatio: MediaQuery.devicePixelRatioOf(context),
+            child: MouseListener(
+              view: view,
+              // Without a builder nothing is added.
+              widgets: [
+                if (zoneBuilder != null || zoneMarginBuilder != null)
+                  _group(
+                    ZoneWidgets(
+                      view: view,
+                      builder: zoneBuilder,
+                      marginBuilder: zoneMarginBuilder,
+                    ),
+                  ),
+                if (glyphMarginWidgetBuilder case final builder?)
+                  _group(GlyphMarginWidgetLayer(view: view, builder: builder)),
+                if (contentWidgetBuilder case final builder?)
+                  _group(
+                    ContentWidgetLayer(
+                      view: view,
+                      builder: builder,
+                      leavesOverflowing: hasWindow,
+                    ),
+                  ),
+              ],
+              scrollbars: _stack([
+                for (final layer in view.layers)
+                  if (_isOverWidgets(layer)) _paint(layer),
+              ]),
+              overlay: switch (overlayWidgetBuilder) {
+                final builder? => _group(
+                  OverlayWidgetLayer(
                     view: view,
-                    builder: zoneBuilder,
-                    marginBuilder: zoneMarginBuilder,
+                    builder: builder,
+                    leavesOverflowing: hasWindow,
                   ),
                 ),
-              if (glyphMarginWidgetBuilder case final builder?)
-                _group(GlyphMarginWidgetLayer(view: view, builder: builder)),
-              if (contentWidgetBuilder case final builder?)
-                _group(ContentWidgetLayer(view: view, builder: builder)),
-            ],
-            scrollbars: _stack([
-              for (final layer in view.layers)
-                if (_isOverWidgets(layer)) _paint(layer),
-            ]),
-            overlay: switch (overlayWidgetBuilder) {
-              final builder? => _group(
-                OverlayWidgetLayer(view: view, builder: builder),
-              ),
-              null => null,
-            },
-            child: _stack([
-              for (final layer in view.layers)
-                if (!_isOverWidgets(layer)) _paint(layer),
-            ]),
+                null => null,
+              },
+              inWindow: [
+                if (contentWidgetBuilder case final builder? when hasWindow)
+                  _scrollOver(
+                    context,
+                    // The scrollbars are seen as with the mouse on one in the editor, but
+                    // are not under it.
+                    MouseRegion(
+                      hitTestBehavior: .deferToChild,
+                      onEnter: (_) => view.scrollbar.onMouseOver(.infinite),
+                      onExit: (_) => view.scrollbar.onMouseLeave(),
+                      child: ContentWidgetLayer.inWindow(
+                        view: view,
+                        builder: builder,
+                      ),
+                    ),
+                  ),
+                if (overlayWidgetBuilder case final builder? when hasWindow)
+                  _scrollOver(
+                    context,
+                    OverlayWidgetLayer.inWindow(view: view, builder: builder),
+                  ),
+              ],
+              child: _stack([
+                for (final layer in view.layers)
+                  if (!_isOverWidgets(layer)) _paint(layer),
+              ]),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   /// Whether [layer] is in front of the widgets that are not overlay widgets.
   bool _isOverWidgets(EditorLayer layer) =>
@@ -148,6 +177,28 @@ class const EditorViewport({
     key: ValueKey(layer.runtimeType),
     policy: LayerTraversalPolicy(),
     child: layer,
+  );
+
+  Map<Type, GestureRecognizerFactory> get _trackpad => {
+    _TrackpadRecognizer:
+        GestureRecognizerFactoryWithHandlers<_TrackpadRecognizer>(
+          () => _TrackpadRecognizer(debugOwner: this),
+          (recognizer) => recognizer.view = view,
+        ),
+  };
+
+  /// A [layer] in front of the window, whose widgets leave the wheel and the trackpad to
+  /// the text as those in the editor do.
+  Widget _scrollOver(BuildContext context, Widget layer) => RawGestureDetector(
+    key: ValueKey(layer.runtimeType),
+    excludeFromSemantics: true,
+    gestures: _trackpad,
+    child: Listener(
+      onPointerSignal: (event) =>
+          _onPointerSignal(event, MediaQuery.devicePixelRatioOf(context)),
+      onPointerDown: (_) => view.wheel.stop(),
+      child: _group(layer),
+    ),
   );
 
   static Widget _paint(EditorLayer layer) =>

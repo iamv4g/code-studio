@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
+
 import 'package:donaco/donaco.dart'
     show
         ContentWidget,
@@ -19,6 +21,7 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/view_parts/content_widgets/content_widget_layer.dart';
 
 import '../../../../../../donaco/test/base/test/common/utils.dart';
 import '../../../../support/probe.dart';
@@ -32,6 +35,7 @@ ContentWidget _widgetAt(
   Object? content = 'a',
   bool focusesText = false,
   bool keepsWidget = false,
+  bool overflowsEditor = false,
 }) => ContentWidget(
   position: ContentWidgetPosition(
     Position(lineNumber, column),
@@ -39,6 +43,7 @@ ContentWidget _widgetAt(
   ),
   focusesText: focusesText,
   keepsWidget: keepsWidget,
+  overflowsEditor: overflowsEditor,
   content: content,
 );
 
@@ -692,9 +697,9 @@ void main() {
     final widget = shown.add(_widgetAt(2, 1));
     await tester.pump();
     final view = shown.editor.view;
-    expect(view.contentWidgetsInView.single.widget, widget);
+    expect(view.findContentWidgets((_) => true).single.widget, widget);
     view.leave();
-    expect(view.contentWidgetsInView, isEmpty);
+    expect(view.findContentWidgets((_) => true), isEmpty);
   });
 
   testWidgets('keeps its state when the editor gets other builders', (
@@ -750,6 +755,714 @@ void main() {
     await tester.pump();
     expect(shown.textFocus.hasFocus, isTrue);
   });
+
+  group('one that overflows the editor', () {
+    ShownEditor editorIn(
+      WidgetTester tester, {
+      ContentWidgetBuilder? builder,
+    }) => ShownEditor(
+      tester,
+      hasWindow: true,
+      contentWidgetBuilder: builder ?? probe,
+    );
+
+    ContentWidget overflowing(
+      int lineNumber, {
+      int column = 1,
+      ContentWidgetPreference preference = .below,
+      Object content = 'a',
+      bool focusesText = false,
+    }) => _widgetAt(
+      lineNumber,
+      column,
+      preference: preference,
+      content: content,
+      focusesText: focusesText,
+      overflowsEditor: true,
+    );
+
+    testWidgets('is beside the editor in the first picture, and only moves '
+        'with the text', (tester) async {
+      final shown = editorIn(tester);
+      await shown.show(at: const Offset(20, 30));
+      final widget = shown.add(overflowing(10));
+      shown.add(_widgetAt(10, 1, content: 'inside'));
+      await tester.pump();
+      final left = 20 + shown.contentLeft;
+      expect(tester.getRect(at('a')), Rect.fromLTWH(left, 270, 50, 30));
+      expect(widget.side, ContentWidgetSide.below);
+      expect(tester.getRect(at('inside')).top, 270);
+      final before = {...counts};
+      expect(before, {
+        for (final name in ['a', 'inside'])
+          for (final what in ['made', 'built', 'laid out', 'painted'])
+            '$name $what': 1,
+      });
+      // At rest nothing asks for a picture.
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      shown.scrollTo(top: 20);
+      await tester.pump();
+      expect(tester.getRect(at('a')).top, 250);
+      expect(counts, before);
+      shown.scrollTo(top: 2400);
+      await tester.pump();
+      expect(at('a'), findsNothing);
+      expect(widget.side, isNull);
+    });
+
+    testWidgets('grows, changes its side and moves in one picture', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      await shown.show(at: const Offset(0, 300));
+      final widget = shown.add(overflowing(8, preference: .belowElseAbove));
+      await tester.pump();
+      // The window ends at 600, and 22 pixels of it stay free.
+      expect(tester.getRect(at('a')).top, 492);
+      sizes['a'] = const Size(60, 200);
+      widget.position = const ContentWidgetPosition(
+        Position(9, 1),
+        preference: .belowElseAbove,
+      );
+      await shown.show(at: const Offset(0, 300));
+      expect(
+        tester.getRect(at('a')),
+        Rect.fromLTWH(shown.contentLeft, 292, 60, 200),
+      );
+      expect(widget.side, ContentWidgetSide.above);
+    });
+
+    testWidgets('goes along with a page that scrolls', (tester) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      final shown = editorIn(tester);
+      await shown.show(
+        page: (child) => SingleChildScrollView(
+          controller: scroll,
+          child: Padding(
+            padding: const .only(top: 200, bottom: 1000),
+            child: child,
+          ),
+        ),
+      );
+      shown.add(overflowing(9));
+      await tester.pump();
+      expect(tester.getRect(at('a')).top, 200 + 216);
+      final before = {...counts};
+      scroll.jumpTo(90);
+      await tester.pump();
+      expect(tester.getRect(at('a')).top, 110 + 216);
+      expect(counts, before);
+    });
+
+    testWidgets('has its own size beside an editor that is shown larger', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      await shown.show(scale: 1.5, at: const Offset(10, 20));
+      shown.add(overflowing(10, column: 3));
+      await tester.pump();
+      expect(
+        tester.getRect(at('a')),
+        Rect.fromLTWH(10 + (shown.contentLeft + 24) * 1.5, 380, 50, 30),
+      );
+    });
+
+    testWidgets('has the window without what the keyboard covers', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      final widget = shown.add(overflowing(10, preference: .belowElseAbove));
+      sizes['a'] = const Size(1000, 80);
+      await shown.show();
+      final width = tester.getSize(at('a')).width;
+      expect(tester.getRect(at('a')), Rect.fromLTWH(15, 240, width, 80));
+      expect(width, 800 - 30);
+      final built = count('a built');
+      final view = tester.view;
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: 300 * view.devicePixelRatio,
+      );
+      tester.view.viewPadding = FakeViewPadding(
+        left: 40 * view.devicePixelRatio,
+        bottom: 20 * view.devicePixelRatio,
+      );
+      addTearDown(tester.view.reset);
+      await shown.show();
+      expect(widget.side, ContentWidgetSide.above);
+      expect(tester.getRect(at('a')).left, 55);
+      expect(tester.getRect(at('a')).bottom, 216);
+      expect(count('a built'), lessThanOrEqualTo(built + 1));
+    });
+
+    testWidgets('has the window without what the system covers at each edge', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      final widget = shown.add(overflowing(10, preference: .aboveElseBelow));
+      sizes['a'] = const Size(1000, 80);
+      addTearDown(tester.view.reset);
+      for (final (:left, :top, :right, :bottom, :side) in const [
+        (left: 0, top: 114, right: 0, bottom: 0, side: ContentWidgetSide.above),
+        (
+          left: 0,
+          top: 115,
+          right: 60,
+          bottom: 0,
+          side: ContentWidgetSide.below,
+        ),
+        (
+          left: 40,
+          top: 0,
+          right: 0,
+          bottom: 500,
+          side: ContentWidgetSide.above,
+        ),
+      ]) {
+        final ratio = tester.view.devicePixelRatio;
+        tester.view.viewPadding = FakeViewPadding(
+          left: left * ratio,
+          top: top * ratio,
+          right: right * ratio,
+          bottom: bottom * ratio,
+        );
+        await shown.show();
+        expect(widget.side, side);
+        final Rect(left: start, right: end) = tester.getRect(at('a'));
+        expect((start, end), (left + 15, 800 - right - 15));
+      }
+    });
+
+    testWidgets('has the part of the window where the Overlay is', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      shown.add(overflowing(3));
+      sizes['a'] = const Size(1000, 1000);
+      addTearDown(tester.view.reset);
+      final covered = FakeViewPadding(
+        left: 50 * tester.view.devicePixelRatio,
+        top: 50 * tester.view.devicePixelRatio,
+        right: 50 * tester.view.devicePixelRatio,
+        bottom: 50 * tester.view.devicePixelRatio,
+      );
+      for (final isPadding in [true, false]) {
+        tester.view
+          ..viewPadding = isPadding ? covered : FakeViewPadding.zero
+          ..viewInsets = isPadding ? FakeViewPadding.zero : covered;
+        await shown.show(
+          page: (child) => Padding(
+            padding: const .fromLTRB(10, 20, 30, 40),
+            child: Overlay.wrap(
+              child: Align(alignment: .topLeft, child: child),
+            ),
+          ),
+        );
+        await tester.pump();
+        final Rect(:left, :right, :height) = tester.getRect(at('a'));
+        expect((left, right), (50 + 15, 800 - 50 - 15));
+        expect(height, 600 - 2 * (50 + 22));
+      }
+    });
+
+    testWidgets('that is kept out of view goes when it is taken away', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      final widget = shown.add(
+        ContentWidget(
+          position: const ContentWidgetPosition(
+            Position(3, 1),
+            preference: .below,
+          ),
+          overflowsEditor: true,
+          keepsWidget: true,
+          content: 'a',
+        ),
+      );
+      shown.add(overflowing(100, content: 'other'));
+      await shown.show();
+      shown.scrollTo(top: 2300);
+      await tester.pump();
+      expect(at('other'), findsOneWidget);
+      expect(count('a gone'), 0);
+      shown.editor.view.contentWidgets.remove(widget);
+      await tester.pump();
+      expect(count('a gone'), 1);
+    });
+
+    testWidgets('touches the editor when its place is scrolled to the side', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      shown
+        ..add(overflowing(3))
+        ..add(overflowing(5, column: 90, content: 'far'));
+      await shown.show(at: const Offset(200, 0));
+      await tester.pump();
+      expect(tester.getRect(at('far')).left, 600);
+      shown.scrollTo(left: 300);
+      await tester.pump();
+      expect(tester.getRect(at('a')).right, 200);
+    });
+
+    testWidgets('is in front of the ruler and the scrollbar', (tester) async {
+      final shown = editorIn(tester);
+      sizes['a'] = const Size(400, 40);
+      final widget = shown.add(overflowing(3, focusesText: true));
+      await shown.show();
+      final view = shown.editor.view;
+      final place = Offset(395, tester.getCenter(at('a')).dy);
+      final mouse = await tester.createGesture(kind: .mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(600, 500));
+      for (final isScrollbarSeen in [false, true]) {
+        if (isScrollbarSeen) {
+          await mouse.moveTo(const Offset(201, 20));
+        }
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+        expect(view.scrollbar.contains(place), isScrollbarSeen);
+        // The ruler is there while the scrollbar is not seen.
+        expect(view.isOnScrollbar(place), isTrue);
+        expect(view.getTargetAt(place), isA<ContentWidgetTarget>());
+        expect(view.widgetAt(place), widget);
+        shown.textFocus.unfocus();
+        await tester.pump();
+        await tester.tapAt(place);
+        await tester.pump();
+        expect(shown.layout.currentScrollTop, 0);
+        expect(shown.textFocus.hasPrimaryFocus, isTrue);
+      }
+    });
+
+    testWidgets('has the mouse beside the editor, and tells what it does not '
+        'take', (tester) async {
+      final shown = editorIn(tester);
+      final events = <Object>[];
+      await shown.show();
+      final mouse = shown.editor.view.mouse!;
+      addTearDown(mouse.events.onDown.listen(events.add).dispose);
+      final widget = shown.add(overflowing(10, focusesText: true));
+      await tester.pump();
+      final selection = shown.editor.viewModel.selections;
+      final place = tester.getCenter(at('a'));
+      expect(place.dy, greaterThan(240));
+      await tester.tapAt(place, kind: .mouse);
+      await tester.pump();
+      expect(shown.textFocus.hasPrimaryFocus, isTrue);
+      expect(shown.editor.viewModel.selections, selection);
+      expect(shown.editor.view.widgetAt(place), widget);
+      expect(
+        shown.editor.view.getTargetAt(place),
+        isA<ContentWidgetTarget>().having((it) => it.widget, 'widget', widget),
+      );
+      expect(events, isNotEmpty);
+      // The wheel and the trackpad scroll the text over it, but a finger does not.
+      final finger = await tester.startGesture(place);
+      await finger.moveBy(const Offset(0, -30));
+      await finger.moveBy(const Offset(0, -10));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(shown.layout.currentScrollTop, 0);
+      await tester.sendEventToBinding(
+        PointerScrollEvent(position: place, scrollDelta: const Offset(0, 10)),
+      );
+      await tester.pumpAndSettle();
+      final byWheel = shown.layout.currentScrollTop;
+      expect(byWheel, greaterThan(0));
+      final fingers = await tester.createGesture(kind: .trackpad);
+      await fingers.panZoomStart(tester.getCenter(at('a')));
+      await fingers.panZoomUpdate(
+        tester.getCenter(at('a')),
+        pan: const Offset(0, -30),
+      );
+      await fingers.panZoomEnd();
+      await tester.pumpAndSettle();
+      expect(shown.layout.currentScrollTop, greaterThan(byWheel));
+    });
+
+    for (final (name, hide) in <(String, Widget Function(Widget, bool))>[
+      (
+        'Visibility',
+        (child, isVisible) =>
+            Visibility.maintain(visible: isVisible, child: child),
+      ),
+      (
+        'Offstage',
+        (child, isVisible) => Offstage(offstage: !isVisible, child: child),
+      ),
+      (
+        'IndexedStack',
+        (child, isVisible) => IndexedStack(
+          index: isVisible ? 0 : 1,
+          children: [child, const SizedBox(width: 9, height: 9)],
+        ),
+      ),
+      (
+        'Transform',
+        (child, isVisible) =>
+            Transform.scale(scale: isVisible ? 1 : 0, child: child),
+      ),
+    ]) {
+      testWidgets('is hidden with the editor in $name, and keeps its state', (
+        tester,
+      ) async {
+        final shown = editorIn(tester);
+        Future<void> show({required bool isVisible}) =>
+            shown.show(page: (child) => hide(child, isVisible));
+        final inView = find.byKey(const ValueKey<Object?>('a'));
+        await show(isVisible: true);
+        final widget = shown.add(overflowing(10));
+        await tester.pump();
+        expect(inView, findsOneWidget);
+        final place = tester.getRect(inView);
+        final painted = count('a painted');
+        await show(isVisible: false);
+        await tester.pump();
+        expect(inView, findsNothing);
+        expect(widget.side, isNull);
+        await tester.tapAt(place.center);
+        await tester.pumpAndSettle();
+        expect(count('a painted'), painted);
+        await show(isVisible: true);
+        expect(tester.getRect(inView), place);
+        expect(widget.side, ContentWidgetSide.below);
+        // It can have gone out of view, and then its state goes as always.
+        await show(isVisible: false);
+        shown.scrollTo(top: 2400);
+        await show(isVisible: true);
+        await tester.pump();
+        expect(at('a'), findsNothing);
+        expect(count('a made'), 1);
+        expect(count('a gone'), 1);
+      });
+    }
+
+    testWidgets('is hidden in a tab and in a list that keep the editor', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      final shown = editorIn(tester);
+      await shown.show(
+        page: (child) => ListView(
+          controller: scroll,
+          children: [
+            _KeptAlive(child: child),
+            for (var i = 0; i < 30; i++) const SizedBox(height: 200),
+          ],
+        ),
+      );
+      final widget = shown.add(overflowing(5));
+      await tester.pump();
+      final inView = find.byKey(const ValueKey<Object?>('a'));
+      final place = tester.getRect(inView);
+      scroll.jumpTo(3000);
+      await tester.pump();
+      expect(inView, findsNothing);
+      expect(widget.side, isNull);
+      scroll.jumpTo(0);
+      await tester.pump();
+      expect(tester.getRect(inView), place);
+      expect(count('a made'), 1);
+      // It goes when the text was scrolled meanwhile.
+      scroll.jumpTo(3000);
+      await tester.pump();
+      shown.scrollTo(top: 2400);
+      await tester.pump();
+      expect(count('a gone'), 0);
+      scroll.jumpTo(0);
+      await tester.pump();
+      expect(at('a'), findsNothing);
+      expect(count('a gone'), 1);
+      semantics.dispose();
+    });
+
+    testWidgets(
+      'comes in with the page, and keeps its state and the focus below another '
+      'page',
+      (tester) async {
+        final field = FocusNode();
+        final other = FocusNode();
+        addTearDown(field.dispose);
+        addTearDown(other.dispose);
+        final navigator = GlobalKey<NavigatorState>();
+        final shown = editorIn(
+          tester,
+          builder: (context, widget) =>
+              Focus(focusNode: field, child: probe(context, widget)),
+        );
+        // Pages of Material and Cupertino slide in like this. What moves them must not
+        // be asked for its size at every time.
+        PageRoute<void> pageOf(Widget child) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => child,
+          transitionsBuilder: (_, animation, _, child) => SlideTransition(
+            position: animation.drive(
+              Tween(begin: const Offset(0, 0.25), end: Offset.zero),
+            ),
+            child: child,
+          ),
+        );
+        await shown.show(
+          page: (child) => Navigator(
+            key: navigator,
+            onGenerateRoute: (_) =>
+                pageOf(Align(alignment: .topLeft, child: child)),
+          ),
+        );
+        shown.add(overflowing(10));
+        await tester.pumpAndSettle();
+        final inView = find.byKey(const ValueKey<Object?>('a'));
+        expect(tester.getRect(inView).top, 240);
+        field.requestFocus();
+        await tester.pump();
+        unawaited(
+          navigator.currentState!.push(
+            pageOf(
+              Focus(focusNode: other, autofocus: true, child: const SizedBox()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(inView, findsNothing);
+        expect(other.hasPrimaryFocus, isTrue);
+        navigator.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(inView).top, 240);
+        expect(count('a made'), 1);
+        expect(field.hasPrimaryFocus, isTrue);
+      },
+    );
+
+    testWidgets('lies below the dialogs of the navigator around the editor', (
+      tester,
+    ) async {
+      final navigator = GlobalKey<NavigatorState>();
+      final shown = editorIn(tester);
+      await shown.show(
+        page: (child) => Padding(
+          padding: const .only(left: 20, top: 30, bottom: 100),
+          child: Navigator(
+            key: navigator,
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) =>
+                  Align(alignment: .topLeft, child: child),
+            ),
+          ),
+        ),
+      );
+      final widget = shown.add(overflowing(10, preference: .belowElseAbove));
+      await tester.pumpAndSettle();
+      // It has the room of that navigator, which ends at 500.
+      expect(tester.getRect(at('a')).top, 270);
+      expect(tester.getRect(at('a')).left, 20 + shown.contentLeft);
+      sizes['a'] = const Size(50, 215);
+      widget.position = const ContentWidgetPosition(
+        Position(10, 1),
+        preference: .belowElseExact,
+      );
+      await tester.pump();
+      expect(widget.side, ContentWidgetSide.below);
+      var taps = 0;
+      unawaited(
+        navigator.currentState!.push(
+          RawDialogRoute<void>(
+            pageBuilder: (_, _, _) => GestureDetector(
+              behavior: .opaque,
+              onTap: () => taps++,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(at('a')));
+      expect(taps, 1);
+    });
+
+    testWidgets(
+      'has its places in a part of the window, also above the keyboard',
+      (tester) async {
+        final shown = editorIn(tester);
+        final widget = shown.add(overflowing(10, preference: .belowElseAbove));
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: 340 * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.reset);
+        Future<void> show({required double below}) => shown.show(
+          page: (child) => MediaQuery.removeViewInsets(
+            context: tester.element(find.byType(Overlay).first),
+            removeBottom: true,
+            child: Padding(
+              padding: .only(bottom: below),
+              child: Overlay.wrap(
+                child: Align(alignment: .topLeft, child: child),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: MediaQuery.fromView(
+              view: tester.view,
+              child: Overlay.wrap(child: const SizedBox()),
+            ),
+          ),
+        );
+        // The keyboard begins at 260, and the line ends at 240.
+        await show(below: 0);
+        expect(widget.side, ContentWidgetSide.above);
+        sizes['a'] = const Size(50, 190);
+        await show(below: 300);
+        expect(widget.side, ContentWidgetSide.above);
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await show(below: 100);
+        await tester.pump();
+        expect(widget.side, ContentWidgetSide.below);
+      },
+    );
+
+    testWidgets('is gone when it is taken away, folded or without the editor', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      await shown.show();
+      final widget = shown.add(overflowing(3));
+      await tester.pump();
+      shown.editor.view.contentWidgets.remove(widget);
+      await tester.pump();
+      expect(at('a'), findsNothing);
+      expect(widget.side, isNull);
+      shown.add(widget);
+      await tester.pump();
+      expect(at('a'), findsOneWidget);
+      shown.editor.viewModel.setHiddenAreas([const Range(3, 1, 3, 1)]);
+      await tester.pump();
+      expect(at('a'), findsNothing);
+      shown.editor.viewModel.setHiddenAreas([]);
+      await tester.pump();
+      expect(at('a'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(at('a'), findsNothing);
+      expect(widget.side, isNull);
+      expect(count('a gone'), 3);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('keeps the focus out of view, and comes back for who types', (
+      tester,
+    ) async {
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      final shown = editorIn(
+        tester,
+        builder: (context, widget) =>
+            Focus(focusNode: field, child: probe(context, widget)),
+      );
+      await shown.show();
+      final widget = shown.add(overflowing(10));
+      await tester.pump();
+      field.requestFocus();
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+      // It is in view, so the text does not scroll.
+      tester.renderObject(at('a')).showOnScreen();
+      await tester.pump();
+      expect(shown.layout.currentScrollTop, 0);
+      shown.scrollTo(top: 5000);
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+      expect(widget.side, isNull);
+      tester.renderObject(at('a')).showOnScreen();
+      await tester.pump();
+      expect(shown.layout.currentScrollTop, 216);
+      expect(tester.getRect(at('a')).top, 24);
+      shown.editor.view.contentWidgets.remove(widget);
+      await tester.pump();
+      expect(shown.textFocus.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('can come while something is built, and go with the editor', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      final widget = overflowing(3);
+      final comes = ValueNotifier(false);
+      addTearDown(comes.dispose);
+      await shown.show(
+        page: (child) => Stack(
+          children: [
+            child,
+            ValueListenableBuilder(
+              valueListenable: comes,
+              builder: (_, value, _) {
+                if (value) {
+                  shown.add(widget);
+                }
+                return const SizedBox();
+              },
+            ),
+          ],
+        ),
+      );
+      comes.value = true;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(at('a'), findsOneWidget);
+      shown.editor.view.contentWidgets.remove(widget);
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('has nothing in the window while there is none', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      await shown.show();
+      Future<void> use() async {
+        shown.scrollTo(top: 30);
+        await tester.pump();
+        shown.editor.model.applyEdits([
+          const SingleEditOperation(range: Range(3, 1, 3, 1), text: 'a'),
+        ]);
+        await tester.pump();
+      }
+
+      shown.add(_widgetAt(3, 1, content: 'inside'));
+      await use();
+      expect(find.byType(OverlayPortal), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+      // While there is one it looks in each frame whether the editor has moved.
+      final widget = shown.add(overflowing(4));
+      await use();
+      expect(find.byType(OverlayPortal), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 1);
+      shown.editor.view.contentWidgets.remove(widget);
+      await tester.pumpAndSettle();
+      await use();
+      expect(find.byType(OverlayPortal), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      shown.add(overflowing(4, content: 'another'));
+      await tester.pump();
+      expect(at('another'), findsOneWidget);
+    });
+
+    testWidgets('stays in the editor where there is no window for it', (
+      tester,
+    ) async {
+      final shown = ShownEditor(tester, contentWidgetBuilder: probe);
+      await shown.show();
+      final widget = shown.add(overflowing(10, preference: .belowElseAbove));
+      await tester.pump();
+      expect(tester.getRect(at('a')).bottom, 216);
+      expect(widget.side, ContentWidgetSide.above);
+    });
+  });
 }
 
 class _SidePainter(final void Function() _onPaint) extends CustomPainter {
@@ -758,4 +1471,22 @@ class _SidePainter(final void Function() _onPaint) extends CustomPainter {
 
   @override
   bool shouldRepaint(_SidePainter oldDelegate) => false;
+}
+
+class const _KeptAlive({required final Widget child}) extends StatefulWidget {
+  @override
+  State<_KeptAlive> createState() => _KeptAliveState();
+}
+
+class _KeptAliveState()
+    extends State<_KeptAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
 }

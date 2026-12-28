@@ -7,7 +7,9 @@ import 'package:donaco/donaco.dart'
         ContentWidgetPosition,
         EditorOptions,
         EditorScrollbarOptions,
+        OverlayCorner,
         OverlayWidget,
+        OverlayWidgetPlace,
         Position;
 import 'package:donaco/view.dart' show ContentWidgetTarget, OverlayWidgetTarget;
 import 'package:flutter/gestures.dart';
@@ -272,5 +274,281 @@ void main() {
     widget.place = null;
     await tester.pump();
     expect(shown.textFocus.hasPrimaryFocus, isTrue);
+  });
+
+  group('one that overflows the editor', () {
+    OverlayWidget overflowing(
+      OverlayWidgetPlace? place, {
+      Object content = 'a',
+      double minContentWidth = 0,
+    }) => OverlayWidget(
+      place: place,
+      content: content,
+      minContentWidth: minContentWidth,
+      overflowsEditor: true,
+    );
+
+    ShownEditor editorIn(WidgetTester tester) =>
+        ShownEditor(tester, hasWindow: true, overlayWidgetBuilder: probe);
+
+    testWidgets('is beside the editor in the first picture, and stays there', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      await shown.show(at: const Offset(20, 30));
+      final widget = shown.addOverlay(
+        overflowing(const .at(left: 380, top: 230)),
+      );
+      shown.addOverlay(
+        OverlayWidget(place: const .at(left: 380, top: 230), content: 'inside'),
+      );
+      shown.addOverlay(overflowing(null, content: 'nowhere'));
+      await tester.pump();
+      expect(tester.getRect(at('a')), const Rect.fromLTWH(400, 260, 80, 30));
+      // It is not cut off at the edges of the editor, as the other one.
+      expect(shown.editor.view.widgetAt(const Offset(455, 255)), widget);
+      expect(at('nowhere'), findsNothing);
+      final before = {...counts};
+      expect(before, {
+        for (final name in ['a', 'inside'])
+          for (final what in ['made', 'built', 'laid out', 'painted'])
+            '$name $what': 1,
+      });
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      shown.scrollTo(top: 100, left: 50);
+      await tester.pump();
+      expect(tester.getRect(at('a')).topLeft, const Offset(400, 260));
+      expect(counts, before);
+      // The editor moves, and it goes along in the same picture.
+      await shown.show(at: const Offset(60, 5));
+      expect(tester.getRect(at('a')).topLeft, const Offset(440, 235));
+      widget.place = null;
+      await tester.pump();
+      expect(at('a'), findsNothing);
+      expect(shown.editor.view.widgetAt(const Offset(455, 255)), isNull);
+    });
+
+    testWidgets('can be larger than the editor, and is stacked with those that '
+        'overflow too', (tester) async {
+      final shown = ShownEditor(
+        tester,
+        hasWindow: true,
+        overlayWidgetBuilder: (_, widget) => SizedBox(
+          key: ValueKey(widget.content),
+          width: widget.content == 'large' ? 5000 : 80,
+          height: widget.content == 'large' ? 5000 : 30,
+        ),
+      );
+      await shown.show();
+      shown
+        ..addOverlay(
+          OverlayWidget(place: const .corner(.topRight), content: 'inside'),
+        )
+        ..addOverlay(
+          overflowing(
+            const .corner(.topRight, stackOrdinal: 2),
+            content: 'second',
+          ),
+        )
+        ..addOverlay(
+          overflowing(
+            const .corner(.topRight, stackOrdinal: 1),
+            content: 'first',
+          ),
+        );
+      await tester.pump();
+      final left = tester.getTopLeft(at('inside')).dx;
+      expect(tester.getTopLeft(at('inside')), Offset(left, 0));
+      expect(tester.getTopLeft(at('first')), Offset(left, 0));
+      expect(tester.getTopLeft(at('second')), Offset(left, 30));
+      shown.addOverlay(
+        overflowing(const .at(left: 0, top: 0), content: 'large'),
+      );
+      await tester.pump();
+      expect(tester.getSize(at('large')), const Size(800, 600));
+      // The last one is in front.
+      expect(
+        shown.editor.view.widgetAt(Offset(left + 5, 5)),
+        isA<OverlayWidget>().having((it) => it.content, 'content', 'large'),
+      );
+    });
+
+    testWidgets('gives the text the least width at once', (tester) async {
+      final shown = editorIn(tester);
+      await shown.show();
+      final before = shown.layout.scrollWidth;
+      final widget = shown.addOverlay(
+        overflowing(const .at(left: 0, top: 0), minContentWidth: 5000),
+      );
+      expect(shown.layout.scrollWidth, greaterThan(before));
+      shown.editor.view.overlayWidgets.remove(widget);
+      expect(shown.layout.scrollWidth, before);
+      await tester.pump();
+      expect(at('a'), findsNothing);
+    });
+
+    testWidgets('is in front of a content widget, also for the mouse', (
+      tester,
+    ) async {
+      final shown = ShownEditor(
+        tester,
+        hasWindow: true,
+        contentWidgetBuilder: (_, _) => const SizedBox(width: 50, height: 30),
+        overlayWidgetBuilder: probe,
+      );
+      shown.add(
+        ContentWidget(
+          position: const ContentWidgetPosition(
+            Position(10, 1),
+            preference: .below,
+          ),
+          overflowsEditor: true,
+        ),
+      );
+      await shown.show();
+      final place = Offset(shown.contentLeft + 5, 245);
+      expect(shown.editor.view.getTargetAt(place), isA<ContentWidgetTarget>());
+      final widget = shown.addOverlay(
+        overflowing(.at(left: shown.contentLeft, top: 240)),
+      );
+      await tester.pump();
+      expect(shown.editor.view.widgetAt(place), widget);
+    });
+
+    testWidgets('has the mouse, and what lies below it gets nothing', (
+      tester,
+    ) async {
+      final shown = editorIn(tester);
+      var presses = 0;
+      await shown.show(
+        page: (child) => Listener(
+          behavior: .opaque,
+          onPointerDown: (_) => presses++,
+          child: SizedBox.expand(
+            child: Align(alignment: .topLeft, child: child),
+          ),
+        ),
+      );
+      final widget = shown.addOverlay(
+        overflowing(const .at(left: 380, top: 220)),
+      );
+      await tester.pumpAndSettle();
+      final before = shown.editor.viewModel.selections;
+      for (final place in const [Offset(390, 230), Offset(450, 245)]) {
+        expect(
+          shown.editor.view.getTargetAt(place),
+          isA<OverlayWidgetTarget>().having(
+            (it) => it.widget,
+            'widget',
+            widget,
+          ),
+        );
+        await tester.tapAt(place, kind: .mouse);
+        await tester.tapAt(place);
+        await tester.pumpAndSettle();
+        expect(shown.layout.currentScrollTop, 0);
+        // The wheel goes to the text, as over one in the editor.
+        await tester.sendEventToBinding(
+          PointerScrollEvent(position: place, scrollDelta: const Offset(0, 90)),
+        );
+        await tester.pumpAndSettle();
+        expect(shown.layout.currentScrollTop, greaterThan(0));
+        shown.scrollTo(top: 0);
+        await tester.pump();
+      }
+      expect(presses, 0);
+      expect(shown.editor.viewModel.selections, before);
+      await tester.tapAt(const Offset(500, 300));
+      expect(presses, 1);
+    });
+
+    testWidgets('gives the focus to the text when it goes, and may be hidden '
+        'with the editor', (tester) async {
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      final shown = ShownEditor(
+        tester,
+        hasWindow: true,
+        overlayWidgetBuilder: (context, widget) =>
+            Focus(focusNode: field, child: probe(context, widget)),
+      );
+      Future<void> show({required bool isVisible}) => shown.show(
+        page: (child) => Visibility.maintain(visible: isVisible, child: child),
+      );
+      await show(isVisible: true);
+      final widget = shown.addOverlay(
+        overflowing(const .at(left: 390, top: 0)),
+      );
+      await tester.pump();
+      field.requestFocus();
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+      widget.place = null;
+      await tester.pump();
+      expect(shown.textFocus.hasPrimaryFocus, isTrue);
+      widget.place = const .at(left: 390, top: 0);
+      await tester.pump();
+      expect(at('a'), findsOneWidget);
+      final inView = find.byKey(const ValueKey<Object?>('a'));
+      await show(isVisible: false);
+      expect(inView, findsNothing);
+      await show(isVisible: true);
+      expect(inView, findsOneWidget);
+      expect(counts['a made'], 2);
+    });
+
+    testWidgets(
+      'stands in the corners of an editor that is shown larger or smaller',
+      (tester) async {
+        for (final scale in [0.5, 1.0, 1.5]) {
+          final shown = editorIn(tester);
+          for (final corner in OverlayCorner.values) {
+            for (final overflows in [true, false]) {
+              shown.addOverlay(
+                OverlayWidget(
+                  place: .corner(corner),
+                  overflowsEditor: overflows,
+                  content: (corner, overflows),
+                ),
+              );
+            }
+          }
+          await shown.show(scale: scale, at: const Offset(100, 100));
+          await tester.pump();
+          for (final corner in OverlayCorner.values) {
+            final Alignment alignment = switch (corner) {
+              .topRight => .topRight,
+              .bottomRight => .bottomRight,
+              .topCenter => .topCenter,
+            };
+            expect(
+              alignment.withinRect(tester.getRect(at((corner, true)))),
+              within(
+                distance: 0.51,
+                from: alignment.withinRect(tester.getRect(at((corner, false)))),
+              ),
+              reason: '$corner $scale',
+            );
+          }
+          await tester.pumpWidget(const SizedBox());
+        }
+      },
+    );
+
+    testWidgets('stays in the editor where there is no window for it', (
+      tester,
+    ) async {
+      final shown = ShownEditor(tester, overlayWidgetBuilder: probe);
+      await shown.show();
+      shown.addOverlay(overflowing(const .at(left: 380, top: 10)));
+      await tester.pump();
+      expect(tester.getTopLeft(at('a')), const Offset(380, 10));
+      expect(
+        shown.editor.view.widgetAt(const Offset(385, 15)),
+        isA<OverlayWidget>(),
+      );
+      expect(shown.editor.view.widgetAt(const Offset(455, 15)), isNull);
+    });
   });
 }

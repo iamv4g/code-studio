@@ -139,6 +139,218 @@ void main() {
       }
     });
 
+    testWidgets(
+      'has something in front of the window only with a builder and an '
+      'overlay',
+      (tester) async {
+        await show(tester);
+        final view = editor.view;
+        view.contentWidgets
+          ..add(
+            ContentWidget(
+              position: const ContentWidgetPosition(
+                Position(1, 1),
+                preference: .below,
+              ),
+              overflowsEditor: true,
+              content: 'content',
+            ),
+          )
+          ..add(
+            ContentWidget(
+              position: const ContentWidgetPosition(
+                Position(1, 1),
+                preference: .below,
+              ),
+              content: 'content inside',
+            ),
+          );
+        view.overlayWidgets.add(
+          OverlayWidget(
+            place: const .at(left: 380, top: 0),
+            overflowsEditor: true,
+            content: 'overlay',
+          ),
+        );
+        Widget box(Object? content) => SizedBox(
+          key: ValueKey(content),
+          width: 90,
+          height: 500,
+          child: const Placeholder(strokeWidth: 0),
+        );
+        for (final (hasWindow, hasContent, hasOverlay) in const [
+          (false, true, true),
+          (true, true, true),
+          (true, true, false),
+          (true, false, true),
+          (true, false, false),
+        ]) {
+          final child = Align(
+            alignment: .topLeft,
+            child: SizedBox(
+              width: 400,
+              height: 240,
+              child: EditorViewport(
+                view: view,
+                configuration: editor.configuration,
+                contentWidgetBuilder: hasContent
+                    ? (_, widget) => box(widget.content)
+                    : null,
+                overlayWidgetBuilder: hasOverlay
+                    ? (_, widget) => box(widget.content)
+                    : null,
+              ),
+            ),
+          );
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: .ltr,
+              child: hasWindow ? Overlay.wrap(child: child) : child,
+            ),
+          );
+          double? heightOf(String content) =>
+              switch (find.byKey(ValueKey<Object?>(content))) {
+                final it when tester.any(it) => tester.getSize(it).height,
+                _ => null,
+              };
+          final inEditor = view.widgetRoom.maxHeight;
+          expect(
+            [
+              for (final it in ['content', 'content inside', 'overlay'])
+                heightOf(it),
+            ],
+            [
+              if (hasContent) ...[
+                hasWindow ? 500 : inEditor,
+                inEditor,
+              ] else ...[
+                null,
+                null,
+              ],
+              if (hasOverlay) hasWindow ? 500 : 240 else null,
+            ],
+          );
+        }
+      },
+    );
+
+    testWidgets('scrolls and stops with what is in front of the window', (
+      tester,
+    ) async {
+      await show(tester);
+      final view = editor.view;
+      view.overlayWidgets.add(
+        OverlayWidget(
+          place: const .at(left: 420, top: 0),
+          overflowsEditor: true,
+        ),
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Overlay.wrap(
+            child: Align(
+              alignment: .topLeft,
+              child: SizedBox(
+                width: 400,
+                height: 240,
+                child: EditorViewport(
+                  view: view,
+                  configuration: editor.configuration,
+                  overlayWidgetBuilder: (_, _) =>
+                      const SizedBox(width: 90, height: 90),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      const place = Offset(450, 40);
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(position: place, scrollDelta: Offset(0, 60)),
+      );
+      await tester.pumpAndSettle();
+      final byWheel = top();
+      expect(byWheel, greaterThan(0));
+      final fingers = await tester.createGesture(kind: .trackpad);
+      await fingers.panZoomStart(place, timeStamp: .zero);
+      for (var i = 1; i <= 5; i++) {
+        await fingers.panZoomUpdate(
+          place,
+          pan: Offset(0, -30.0 * i),
+          timeStamp: Duration(milliseconds: 10 * i),
+        );
+      }
+      await fingers.panZoomEnd(timeStamp: const Duration(milliseconds: 55));
+      expect(top(), greaterThan(byWheel));
+      expect(view.wheel.isGoingOn, isTrue);
+      // A press stops it, also on the widget.
+      final press = await tester.startGesture(place, kind: .mouse);
+      expect(view.wheel.isGoingOn, isFalse);
+      await press.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('shows the scrollbars while the mouse is on a content widget', (
+      tester,
+    ) async {
+      await show(tester);
+      final view = editor.view;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Overlay.wrap(
+            child: Align(
+              alignment: .topLeft,
+              child: SizedBox(
+                width: 400,
+                height: 240,
+                child: EditorViewport(
+                  view: view,
+                  configuration: editor.configuration,
+                  contentWidgetBuilder: (_, _) => const SizedBox(
+                    key: ValueKey('widget'),
+                    width: 90,
+                    height: 60,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      const slider = Offset(395, 5);
+      for (final overflows in [false, true]) {
+        final widget = ContentWidget(
+          position: ContentWidgetPosition(
+            Position(overflows ? 10 : 3, 5),
+            preference: .below,
+          ),
+          overflowsEditor: overflows,
+        );
+        view.contentWidgets.add(widget);
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+        expect(view.scrollbar.contains(slider), isFalse);
+        final onWidget = tester.getCenter(find.byKey(const ValueKey('widget')));
+        expect(onWidget.dy > 240, overflows);
+        final mouse = await tester.createGesture(kind: .mouse);
+        await mouse.addPointer(location: const Offset(100, 100));
+        for (final (place, isSeen) in [
+          (const Offset(101, 100), true),
+          (onWidget, true),
+          (const Offset(600, 500), false),
+          (onWidget, true),
+          (const Offset(600, 500), false),
+        ]) {
+          await mouse.moveTo(place);
+          await tester.pumpAndSettle(const Duration(seconds: 1));
+          expect(view.scrollbar.contains(slider), isSeen, reason: '$place');
+        }
+        await mouse.removePointer();
+        view.contentWidgets.remove(widget);
+      }
+    });
+
     testWidgets('shows a zone that is wider than the text in one frame', (
       tester,
     ) async {
