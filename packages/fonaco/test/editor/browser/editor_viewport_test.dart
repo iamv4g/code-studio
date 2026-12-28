@@ -12,6 +12,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
+import 'package:fonaco/src/editor/browser/view_parts/content_widgets/content_widget_layer.dart';
+import 'package:fonaco/src/editor/browser/view_parts/glyph_margin/glyph_margin_widget_layer.dart';
+import 'package:fonaco/src/editor/browser/view_parts/overlay_widgets/overlay_widget_layer.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dart';
 
@@ -1981,5 +1984,106 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
       await tester.pump(const Duration(seconds: 2));
     });
+  });
+
+  group('for a screen reader', () {
+    Widget label(_, _) => const Text('widget', style: TextStyle());
+
+    /// What there is of the editor: each node with its depth, its name and its key.
+    /// All widgets are there, and those that have a builder are shown.
+    Future<List<(int, String, double?)>> nodesOf(
+      WidgetTester tester, {
+      ZoneWidgetBuilder? zoneBuilder,
+      ZoneWidgetBuilder? zoneMarginBuilder,
+      ContentWidgetBuilder? contentWidgetBuilder,
+      OverlayWidgetBuilder? overlayWidgetBuilder,
+      GlyphMarginWidgetBuilder? glyphMarginWidgetBuilder,
+    }) async {
+      final shown = ShownEditor(
+        tester,
+        text: 'one\ntwo\nthree',
+        options: EditorOptions(glyphMargin: true),
+        zoneBuilder: zoneBuilder,
+        zoneMarginBuilder: zoneMarginBuilder,
+        contentWidgetBuilder: contentWidgetBuilder,
+        overlayWidgetBuilder: overlayWidgetBuilder,
+        glyphMarginWidgetBuilder: glyphMarginWidgetBuilder,
+      );
+      shown.editor.view.zones.changeZones(
+        (change) =>
+            change.add(ViewZone(afterLineNumber: 0, height: const .lines(1))),
+      );
+      shown
+        ..add(
+          ContentWidget(
+            position: const ContentWidgetPosition(
+              Position(1, 1),
+              preference: .exact,
+            ),
+          ),
+        )
+        ..addOverlay(OverlayWidget(place: const .at(left: 0, top: 0)))
+        ..addToMargin(GlyphMarginWidget(lineNumber: 1));
+      await shown.show(
+        around: (editor) =>
+            Semantics(container: true, label: 'around', child: editor),
+      );
+      await tester.pump();
+      final nodes = <(int, String, double?)>[];
+      void visit(SemanticsNode node, int depth) {
+        nodes.add((
+          depth,
+          node.label,
+          switch (node.sortKey) {
+            OrdinalSortKey(:final order) => order,
+            _ => null,
+          },
+        ));
+        for (final child in node.debugListChildrenInOrder(.traversalOrder)) {
+          visit(child, depth + 1);
+        }
+      }
+
+      visit(tester.getSemantics(find.bySemanticsLabel('around')), 0);
+      return nodes;
+    }
+
+    testWidgets('there is only the field without a builder', (tester) async {
+      expect(await nodesOf(tester), [
+        (0, 'around', null),
+        (1, 'Editor content', 0.0),
+      ]);
+    });
+
+    for (final (name, show)
+        in <(String, Future<List<Object>> Function(WidgetTester))>[
+          ('a zone', (tester) => nodesOf(tester, zoneBuilder: label)),
+          (
+            'the margin of a zone',
+            (tester) => nodesOf(tester, zoneMarginBuilder: label),
+          ),
+          (
+            'a content widget',
+            (tester) => nodesOf(tester, contentWidgetBuilder: label),
+          ),
+          (
+            'an overlay widget',
+            (tester) => nodesOf(tester, overlayWidgetBuilder: label),
+          ),
+          (
+            'a widget in the glyph margin',
+            (tester) => nodesOf(tester, glyphMarginWidgetBuilder: label),
+          ),
+        ]) {
+      testWidgets('$name comes behind the field, in a group', (tester) async {
+        expect(await show(tester), [
+          (0, 'around', null),
+          (1, '', null),
+          (2, 'Editor content', 0.0),
+          (2, '', 1.0),
+          (3, 'widget', null),
+        ]);
+      });
+    }
   });
 }
