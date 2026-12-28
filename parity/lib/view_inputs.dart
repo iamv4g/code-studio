@@ -857,6 +857,45 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // A listener scrolls the second editor when that tells of its new size, before it
+  // looks whether it has to keep the lines that it had in view. The editor in which the
+  // user types tells of its size only after that.
+  {
+    'text': '\n' * 60,
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+    },
+    'other': {
+      'width': 300,
+      'height': 100,
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 10,
+        'lineHeight': 15,
+      },
+    },
+    'steps': [
+      {
+        'other': {'scrollTop': 300},
+      },
+      {
+        'type': {'into': 'first', 'text': '\n'},
+        'reply': {'from': 'other', 'on': 'size', 'scroll': 'other', 'top': 600},
+      },
+      // Without a listener it keeps them.
+      {
+        'type': {'into': 'first', 'text': '\n'},
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each
@@ -1222,6 +1261,75 @@ Map<String, Object?> createZoneInput(Rng rng) {
     steps.add(step);
   }
   return {...input, 'steps': steps};
+}
+
+/// Two editors that show the same text, in different sizes and with different options.
+/// A user types into both, and often a listener of one of them adds a line or scrolls
+/// in the middle of that.
+Map<String, Object?> createPairInput(Rng rng) {
+  // A text that an edit has moved can part a letter from its accent.
+  final input =
+      _withWholeLetters(createViewInput(rng))! as Map<String, Object?>;
+  final lineCount = '\n'.allMatches(input['text']! as String).length + 1;
+  Map<String, Object?> options() => {
+    'lineHeight': 26 + rng.below(8),
+    ..._options(rng, hasCursorText: false),
+  };
+  List<Object?> selections() => [
+    for (var n = _oneOf(rng, const [1, 1, 3]); n > 0; n--)
+      [
+        for (final line in [
+          1 + rng.below(lineCount),
+          1 + rng.below(lineCount),
+        ]) ...[line, 1 + rng.below(20)],
+      ],
+  ];
+  String which() => _oneOf(rng, const ['first', 'other']);
+  Map<String, Object?> type() => {
+    'type': {
+      'into': which(),
+      'text': _oneOf(rng, const ['x', '\n', '\n', 'a\nb\n', 'Việt ']),
+    },
+    if (rng.below(3) > 0)
+      'reply': {
+        'from': which(),
+        'on': _oneOf(rng, const ['size', 'size', 'cursor', 'content']),
+        if (rng.below(3) == 0) ...{
+          'scroll': which(),
+          'top': rng.below(lineCount * 30 + 50),
+        } else ...{
+          // Mostly above what is in view
+          'line': rng.below(3) == 0 ? 1 + rng.below(lineCount) : 1,
+          'text': _oneOf(rng, const ['new\n', 'y', 'one\ntwo\n']),
+        },
+      },
+  };
+  return {
+    ...input,
+    'other': {
+      'width': 200 + rng.below(500),
+      'height': 100 + rng.below(300),
+      'options': {...input['options']! as Map<String, Object?>, ...options()},
+    },
+    'steps': [
+      for (final step
+          in (input['steps']! as List<Object?>).cast<Map<String, Object?>>())
+        if (step.keys.any(
+          const {'scrollTop', 'select', 'focus', 'options', 'reveal'}.contains,
+        )) ...[
+          step,
+          {
+            'other': switch (rng.below(4)) {
+              0 => {'select': selections()},
+              1 => {'options': options()},
+              _ => {'scrollTop': rng.below(lineCount * 30 + 50)},
+            },
+          },
+          for (var n = 1 + rng.below(2); n > 0; n--) type(),
+        ],
+      type(),
+    ],
+  };
 }
 
 /// Where the mouse is in an editor of this [height], in pixels. Not in the first

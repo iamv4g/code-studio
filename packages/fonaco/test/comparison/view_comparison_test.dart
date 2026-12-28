@@ -204,6 +204,22 @@ Future<_Json> _answer(
         : null,
   );
   final model = editor.model;
+  final other = switch (input['other']) {
+    {
+      'width': final int width,
+      'height': final int height,
+      'options': final _Json options,
+    } =>
+      TestEditor(
+        '',
+        sharedModel: model,
+        width: width.toDouble(),
+        height: height.toDouble(),
+        options: EditorOptions.fromJson(options),
+        readWidths: _readWidths(fullWidth),
+      ),
+    _ => null,
+  };
   final layout = editor.layout;
   final places = [
     for (final place in input['places']! as List<Object?>) _position(place),
@@ -221,12 +237,10 @@ Future<_Json> _answer(
     'hc-black' => .highContrastDark,
     _ => .highContrastLight,
   }, colors: colors);
-  final EditorView(:textLayer, :backgroundLayer, :marginLayer, :cursorLayer) =
-      editor.view;
-  // As on a screen, where a picture stays until it is painted again.
-  var isPainted = false;
-  textLayer.addListener(() => isPainted = false);
-  var painted = const <double, Set<double>>{};
+  final EditorView(:backgroundLayer, :marginLayer, :cursorLayer) = editor.view;
+  final texts = [
+    for (final it in [editor, ?other]) _TextPicture(it),
+  ];
   _Painted? colorAt;
   List<Object?>? decorated;
   backgroundLayer.addListener(() => colorAt = decorated = null);
@@ -238,17 +252,15 @@ Future<_Json> _answer(
   Future<void> nextFrame() async {
     editor.nextFrame();
     await _render(tester, editor);
+    if (other != null) {
+      other.nextFrame();
+      await _render(tester, other);
+    }
   }
 
   List<Object?>? mouse;
   Future<void> read() async {
     await nextFrame();
-    if (!isPainted) {
-      final canvas = _TextPlaces();
-      textLayer.paint(canvas, editor.size);
-      painted = canvas.places;
-      isPainted = true;
-    }
     final marginNow = margin ??= (await tester.runAsync(
       () => _marginOf(editor, numberColors['background'], looks.values),
     ))!;
@@ -262,50 +274,18 @@ Future<_Json> _answer(
       colorOf,
       editor.configuration.options.get(.layoutInfo),
     );
-    final rows = painted.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
-    final data = layout.getLinesViewportData();
-    final lines = [
-      for (final (i, top) in data.relativeVerticalOffset.indexed)
-        (
-          number: data.startLineNumber + i,
-          top: top + data.bigNumbersDelta - layout.currentScrollTop,
-        ),
-    ];
-    // Nobody sees the one above the view behind which a zone is seen.
-    final seen = [
-      for (final it in lines)
-        if (it.top + layout.getLineHeightForLineNumber(it.number) > 0) it,
-    ];
-    final shown = [
-      for (final it in lines)
-        (
-          _lineOf(editor, it.number, top: it.top, rows: rows),
-          seen.contains(it),
-        ),
-    ];
+    final (:lines, :seen, :more) = _linesOf(editor, texts.first.places);
     final info = editor.configuration.options.get(.layoutInfo);
     results.add({
       'text': model.getValue(),
-      'selections': [
-        for (final it in editor.viewModel.selections)
-          [
-            it.selectionStartLineNumber,
-            it.selectionStartColumn,
-            it.positionLineNumber,
-            it.positionColumn,
-          ],
-      ],
+      'selections': _describeSelections(editor.viewModel.selections),
       'scrollTop': layout.currentScrollTop,
       'scrollLeft': layout.currentScrollLeft,
       'scrollWidth': layout.scrollWidth,
       'scrollHeight': layout.scrollHeight,
       'contentLeft': info.contentLeft,
       'contentWidth': info.contentWidth,
-      'lines': [
-        for (final (line, isSeen) in shown)
-          if (isSeen) line,
-      ],
+      'lines': lines,
       'backgrounds': [
         for (final (i, (:number, :top)) in seen.indexed)
           _backgroundsOf(
@@ -320,8 +300,7 @@ Future<_Json> _answer(
       'decorations': decoratedNow,
       ...marginNow,
       'cursors': cursorsNow,
-      // Painted where no line is
-      if (rows.isNotEmpty) 'more': [for (final row in rows) row.key],
+      if (more.isNotEmpty) 'more': more,
       'places': [
         for (final Position(:lineNumber, :column) in places)
           if (lineNumber > model.lineCount)
@@ -347,6 +326,7 @@ Future<_Json> _answer(
       ],
       'zones': _zonesOf(editor, zones),
       'mouse': ?mouse,
+      if (other != null) 'other': _describe(other, texts.last),
     });
   }
 
@@ -390,16 +370,7 @@ Future<_Json> _answer(
           ),
         ]);
       case {'select': final List<Object?> selections}:
-        editor.viewModel.setSelections('api', [
-          for (final it in selections.cast<List<Object?>>())
-            if (it.cast<int>() case [
-              final startLine,
-              final startColumn,
-              final line,
-              final column,
-            ])
-              Selection(startLine, startColumn, line, column),
-        ]);
+        editor.viewModel.setSelections('api', _selections(selections));
       case {'mouse': final List<Object?> steps}:
         // A click does not go on with one of the step before: the page counts them
         // anew, as it cannot stop the time between two steps.
@@ -494,6 +465,20 @@ Future<_Json> _answer(
         }
       case {'options': final _Json options}:
         editor.configuration.updateOptions(EditorOptions.fromJson(options));
+      case {'other': {'scrollTop': final num top}}:
+        other!.layout.setScrollPosition(.immediate, scrollTop: top.toDouble());
+      case {'other': {'select': final List<Object?> selections}}:
+        other!.viewModel.setSelections('api', _selections(selections));
+      case {'other': {'options': final _Json options}}:
+        other!.configuration.updateOptions(EditorOptions.fromJson(options));
+      case {'type': {'into': final String into, 'text': final String text}}:
+        TestEditor find(Object? name) => name == 'first' ? editor : other!;
+        final listener = switch (step) {
+          {'reply': final _Json reply} => _replyOnce(find, reply),
+          _ => null,
+        };
+        find(into).editor.type(text);
+        listener?.dispose();
     }
     await read();
     if (step case {'keys': _}) {
@@ -508,6 +493,7 @@ Future<_Json> _answer(
   }
   final font = editor.configuration.options.get(.fontInfo);
   await tester.pumpWidget(const SizedBox());
+  other?.dispose();
   editor.dispose();
   return {
     'width': font.typicalHalfwidthCharacterWidth,
@@ -516,6 +502,115 @@ Future<_Json> _answer(
     'results': results,
     'besides': besides.count,
   };
+}
+
+List<Selection> _selections(List<Object?> places) => [
+  for (final it in places.cast<List<Object?>>())
+    if (it.cast<int>() case [
+      final startLine,
+      final startColumn,
+      final line,
+      final column,
+    ])
+      Selection(startLine, startColumn, line, column),
+];
+
+/// Adds a text the next time that the editor tells of what [reply] names, or scrolls
+/// one of them.
+IDisposable _replyOnce(TestEditor Function(Object? name) find, _Json reply) {
+  final CodeEditor(
+    :onDidChangeContentSize,
+    :onDidChangeCursor,
+    :onDidChangeContent,
+    :text,
+  ) = find(reply['from'])
+      .editor;
+  var isDone = false;
+  void answer(Object? _) {
+    if (isDone) {
+      return;
+    }
+    isDone = true;
+    switch (reply) {
+      case {'scroll': final String name, 'top': final int top}:
+        find(name).layout
+            .setScrollPosition(.immediate, scrollTop: top.toDouble());
+      case {'line': final int line, 'text': final String added}:
+        final start = Position(math.min(line, text.lineCount), 1);
+        text.applyEdits([
+          SingleEditOperation(range: .fromPositions(start), text: added),
+        ]);
+    }
+  }
+
+  return switch (reply['on']) {
+    'size' => onDidChangeContentSize.listen(answer),
+    'cursor' => onDidChangeCursor.listen(answer),
+    _ => onDidChangeContent.listen(answer),
+  };
+}
+
+/// Where the text of an editor is painted. As on a screen, a picture stays until it
+/// is painted again.
+class _TextPicture(final TestEditor _editor) {
+  Map<double, Set<double>>? _places;
+
+  this {
+    _editor.view.textLayer.addListener(() => _places = null);
+  }
+
+  Map<double, Set<double>> get places {
+    if (_places case final places?) {
+      return places;
+    }
+    final canvas = _TextPlaces();
+    _editor.view.textLayer.paint(canvas, _editor.size);
+    return _places = canvas.places;
+  }
+}
+
+/// What is compared of the second of two editors.
+_Json _describe(TestEditor editor, _TextPicture text) {
+  final (:lines, seen: _, :more) = _linesOf(editor, text.places);
+  return {
+    'selections': _describeSelections(editor.viewModel.selections),
+    'scrollTop': editor.layout.currentScrollTop,
+    'scrollHeight': editor.layout.scrollHeight,
+    'lines': lines,
+    if (more.isNotEmpty) 'more': more,
+  };
+}
+
+List<List<int>> _describeSelections(List<Selection> selections) => [
+  for (final it in selections)
+    [
+      it.selectionStartLineNumber,
+      it.selectionStartColumn,
+      it.positionLineNumber,
+      it.positionColumn,
+    ],
+];
+
+/// The lines that are [seen], what is said of them, and where something is [painted]
+/// although no line is there.
+({List<_Json> lines, List<({int number, int top})> seen, List<double> more})
+_linesOf(TestEditor editor, Map<double, Set<double>> painted) {
+  final layout = editor.layout;
+  final rows = painted.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  final data = layout.getLinesViewportData();
+  final result = <_Json>[];
+  final seen = <({int number, int top})>[];
+  for (final (i, offset) in data.relativeVerticalOffset.indexed) {
+    final number = data.startLineNumber + i;
+    final top = offset + data.bigNumbersDelta - layout.currentScrollTop;
+    final line = _lineOf(editor, number, top: top, rows: rows);
+    // Nobody sees the one above the view behind which a zone is seen.
+    if (top + layout.getLineHeightForLineNumber(number) > 0) {
+      result.add(line);
+      seen.add((number: number, top: top));
+    }
+  }
+  return (lines: result, seen: seen, more: [for (final row in rows) row.key]);
 }
 
 /// Prepares the view, and measures its lines at once.
