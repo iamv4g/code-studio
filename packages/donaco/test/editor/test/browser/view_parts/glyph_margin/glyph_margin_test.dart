@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_decoration.dart';
@@ -509,6 +511,42 @@ void main() {
               }
             }
           }
+          widgets.dispose();
+        },
+      );
+    });
+
+    test('of several lines stands beside the row of a sign on them, when an injected '
+        'text fills the first rows', () {
+      testViewModel(
+        ['1', '2', '3', '4'],
+        EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+        (viewModel, model, _) {
+          widgets = GlyphMarginWidgets()..attachTo(viewModel);
+          final lanes = GlyphLanes(viewModel, widgets);
+          final ids = model.deltaDecorations([], [
+            ModelDeltaDecoration(
+              range: const Range(2, 1, 2, 1),
+              options: ModelDecorationOptions(
+                description: 'test',
+                showIfCollapsed: true,
+                before: const InjectedTextOptions(content: 'aaaaaaa bbbbbbb '),
+              ),
+            ),
+          ]);
+          expect(viewModel.lineCount, 6);
+          for (final (last, row) in const [(2, 2), (3, 4), (4, 4)]) {
+            final widget = add('a', 2, last: last, lane: .left);
+            final signs = model.deltaDecorations([], [sign(2, last: last)]);
+            lanes.update();
+            final signsInView = find(viewModel);
+            expect(widgetsInView, {'a': (row, 0)}, reason: '$last');
+            // A single line has its first row, as upstream. A sign on it has not.
+            expect(signsInView.keys.reduce(math.min), 4, reason: '$last');
+            widgets.remove(widget);
+            model.deltaDecorations(signs, const []);
+          }
+          model.deltaDecorations(ids, const []);
           widgets.dispose();
         },
       );

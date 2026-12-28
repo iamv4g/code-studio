@@ -119,7 +119,16 @@ class GlyphMarginWidgets() extends WidgetsInText<GlyphMarginWidget> {
       final position = Position(lineNumber, 1);
       // For one that is folded away it is the line above, if there is one.
       final near = converter
-          .convertModelPositionToViewPosition(position)
+          .convertModelPositionToViewPosition(
+            position,
+            // An injected text at the start can fill whole rows. Several lines begin
+            // behind it, as a sign on them does, and a single one with it, as upstream.
+            affinity:
+                lineNumber == widget.lineNumber &&
+                    lineNumber < widget.endLineNumber
+                ? .right
+                : .left,
+          )
           .lineNumber;
       if (converter.modelPositionIsVisible(position)) {
         return (line: lineNumber, inView: near);

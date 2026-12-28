@@ -61,6 +61,42 @@ void main() {
     expect(counts, before);
   });
 
+  testWidgets(
+    'stands beside the row where its lines begin, behind the rows of an '
+    'injected text',
+    (tester) async {
+      final shown = ShownEditor(
+        tester,
+        text: 'one\ntwo\nthree',
+        options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+        glyphMarginWidgetBuilder: probe,
+      );
+      shown.editor.model.deltaDecorations([], [
+        ModelDeltaDecoration(
+          range: const Range(2, 1, 2, 1),
+          options: ModelDecorationOptions(
+            description: 'test',
+            showIfCollapsed: true,
+            before: const InjectedTextOptions(content: 'aaaaaaa bbbbbbb '),
+          ),
+        ),
+      ]);
+      await shown.show();
+      shown
+        ..addToMargin(widgetAt(2, content: 'one'))
+        ..addToMargin(
+          widgetAt(2, endLineNumber: 3, lane: .left, content: 'both'),
+        );
+      await tester.pump();
+      expect(tester.getRect(at('one')).top, 24);
+      expect(tester.getRect(at('both')).top, 72);
+      shown.scrollTo(top: 48);
+      await tester.pump();
+      expect(at('one'), findsNothing);
+      expect(tester.getRect(at('both')).top, 24);
+    },
+  );
+
   testWidgets('one in another lane makes room for both in the same picture', (
     tester,
   ) async {
