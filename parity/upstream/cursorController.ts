@@ -22,6 +22,7 @@ import { describeSelection, describeState } from './cursors.js';
 import { computeOptions, createModel, mergeOverlapping, WrappedView } from './cursorSetup.js';
 import { typingLanguages } from './cursorTyping.js';
 import { createTwoLanguages, twoLanguageNames, twoLanguagesTokenizer } from './indentation.js';
+import './undoWithoutChange.js';
 
 interface Input {
 	lines: string[];
