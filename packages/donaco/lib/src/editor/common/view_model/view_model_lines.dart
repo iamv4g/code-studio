@@ -991,14 +991,19 @@ class ViewModelLinesFromProjectedModel({
 
   @override
   int getViewLineNumberOfModelPosition(int modelLineNumber, int modelColumn) {
+    final (:line, :viewLinesBefore) = _lines.find(modelLineNumber);
+    if (line is VisibleLineProjection) {
+      return line.getViewLineNumberOfModelPosition(
+        viewLinesBefore + 1,
+        modelColumn,
+      );
+    }
     final above = _lines.findVisibleUpwards(modelLineNumber);
     return above == null
         ? 1
         : _getVisible(above).getViewLineNumberOfModelPosition(
             _lines.getViewLineCountBefore(above) + 1,
-            above == modelLineNumber
-                ? modelColumn
-                : _model.getLineMaxColumn(above),
+            _model.getLineMaxColumn(above),
           );
   }
 }

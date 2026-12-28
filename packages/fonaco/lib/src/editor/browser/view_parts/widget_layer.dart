@@ -523,7 +523,7 @@ abstract class RenderWidgetLayer<T extends Object>(
 
   /// Those in view that can have the mouse at [position], from the front.
   Iterable<LayerChild<T>> _childrenAt(Offset position) =>
-      isBelowScrollbar && _view.scrollbar.contains(position)
+      isBelowScrollbar && _view.isOnScrollbar(position)
       ? const []
       : _shown.reversed.where(
           (child) => getAreaOf(child.part).contains(position),

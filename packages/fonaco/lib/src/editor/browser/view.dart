@@ -30,6 +30,7 @@ import 'view_parts/indent_guides/indent_guides.dart';
 import 'view_parts/line_numbers/line_numbers.dart';
 import 'view_parts/margin/margin.dart';
 import 'view_parts/margin_decorations/margin_decorations.dart';
+import 'view_parts/overview_ruler/decorations_overview_ruler.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
 import 'view_parts/selections/selections.dart';
 import 'view_parts/view_cursors/view_cursors.dart';
@@ -189,6 +190,7 @@ class EditorView(
     ..._marginParts,
     _cursors,
     _glyphMargin,
+    overviewRuler,
     ..._scrollParts,
   ];
 
@@ -213,6 +215,17 @@ class EditorView(
   late final EditorLayer cursorLayer = EditorLayer(
     (canvas, size) =>
         _clipToContent(canvas, () => _paintParts([_cursors], canvas, size)),
+  );
+
+  @visibleForTesting
+  late final DecorationsOverviewRuler overviewRuler = DecorationsOverviewRuler(
+    _context,
+  );
+
+  /// The marks under the scrollbar. They are apart from it, so that scrolling does not
+  /// paint them again.
+  late final EditorLayer overviewRulerLayer = EditorLayer(
+    (canvas, size) => _paintParts([overviewRuler], canvas, size),
   );
 
   /// What lies above all, also above the zones: the signs in the margin, and what
@@ -493,6 +506,7 @@ class EditorView(
     marginLayer,
     textLayer,
     cursorLayer,
+    overviewRulerLayer,
     scrollLayer,
   ];
 
@@ -821,6 +835,9 @@ class EditorView(
     if (_failedParts.contains(_cursors)) {
       cursorLayer.needsPaint();
     }
+    if (_prepareParts([overviewRuler], context)) {
+      overviewRulerLayer.needsPaint();
+    }
     if (_prepareParts([_glyphMargin, ..._scrollParts], context) ||
         hasMoved && _glyphMargin.hasSigns) {
       scrollLayer.needsPaint();
@@ -961,7 +978,7 @@ class EditorView(
       place.dx,
       place.dy,
       widget: widgetAt(place),
-      isOnScrollbar: scrollbar.contains(place),
+      isOnScrollbar: isOnScrollbar(place),
       isOnLineDecoration: _lineDecorations.contains(
         place,
         isCovered: _glyphMargin.covers,
@@ -969,8 +986,12 @@ class EditorView(
     );
   }
 
+  /// Also on the ruler, which belongs to the scrollbar while that is not seen too.
+  bool isOnScrollbar(Offset place) =>
+      scrollbar.contains(place) || overviewRuler.contains(place);
+
   PointerPlace getPointerPlaceAt(Offset place) {
-    if (mouse == null || scrollbar.contains(place) || widgetAt(place) != null) {
+    if (mouse == null || isOnScrollbar(place) || widgetAt(place) != null) {
       return .elsewhere;
     }
     if (place.dx >= layoutInfo.contentLeft) {

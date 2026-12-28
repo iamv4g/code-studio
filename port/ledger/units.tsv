@@ -161,7 +161,7 @@ src/vs/editor/browser/viewParts/minimap/minimapCharSheet.ts	fonaco	todo	43
 src/vs/editor/browser/viewParts/minimap/minimapDirtyRows.ts	fonaco	todo	116			
 src/vs/editor/browser/viewParts/minimap/minimapPreBaked.ts	fonaco	todo	63			
 src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.ts	donaco	partial	240	packages/donaco/lib/src/editor/browser/view_parts/overlay_widgets/overlay_widgets.dart	packages/donaco/test/editor/test/browser/view_parts/overlay_widgets/overlay_widgets_test.dart	The places and the least width of the text, which the scenario editorWidgets compares; overlay_widget_layer.dart of fonaco shows them, and the comparison in the browser has them. Open: those that overflow the editor, for the first unit that makes one
-src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	fonaco	todo	643			
+src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.ts	fonaco	verified	643	packages/fonaco/lib/src/editor/browser/view_parts/overview_ruler/decorations_overview_ruler.dart	packages/fonaco/test/editor/browser/view_parts/overview_ruler/decorations_overview_ruler_test.dart	Where the marks are is in decorations_overview_ruler.dart of donaco, which the scenario overviewMarks compares; the comparison in the browser has all boxes and their colors. Without the painter on the GPU. Upstream has no tests for it
 src/vs/editor/browser/viewParts/overviewRuler/overviewRuler.ts	fonaco	todo	172			
 src/vs/editor/browser/viewParts/rulers/rulers.ts	fonaco	todo	99			
 src/vs/editor/browser/viewParts/rulersGpu/rulersGpu.ts	-	skip	80			WebGPU rendering; the views draw natively

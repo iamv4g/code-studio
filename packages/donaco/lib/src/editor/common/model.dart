@@ -932,6 +932,11 @@ abstract interface class ITextModel
   /// Whether [getAllMarginDecorations] has any, without looking for them.
   bool get hasMarginDecorations;
 
+  /// Another number as soon as [getOverviewRulerDecorations] may have others, or the
+  /// same in other lines or in another order. Nearly every edit within a line leaves it
+  /// as it is.
+  int get overviewRulerDecorationsVersion;
+
   /// Gets all the decorations that should be rendered in the overview ruler as
   /// a list.
   ///

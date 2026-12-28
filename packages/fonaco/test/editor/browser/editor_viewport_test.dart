@@ -156,6 +156,71 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
+    testWidgets(
+      'paints a content widget over the text, and under the ruler and '
+      'the scrollbars',
+      (tester) async {
+        await show(
+          tester,
+          options: EditorOptions(
+            // With it their room ends before the ruler.
+            minimap: const EditorMinimapOptions(enabled: false),
+            scrollbar: const EditorScrollbarOptions(
+              horizontal: .visible,
+              // Its slider would lie on the ruler.
+              vertical: .hidden,
+            ),
+          ),
+        );
+        // The scrollbar has come.
+        editor.now = 1000;
+        const own = Color(0xffff00ff);
+        editor.view.contentWidgets.add(
+          ContentWidget(
+            position: const ContentWidgetPosition(
+              Position(1, 1),
+              preference: .exact,
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: EditorViewport(
+              view: editor.view,
+              configuration: editor.configuration,
+              contentWidgetBuilder: (_, _) => const ColoredBox(
+                color: own,
+                child: SizedBox(width: 9999, height: 9999),
+              ),
+            ),
+          ),
+        );
+        final Size(:width, :height) = tester.getSize(viewport);
+        final scale = tester.view.devicePixelRatio;
+        final image =
+            (tester.binding.renderViews.first.debugLayer! as OffsetLayer)
+                .toImageSync(Offset.zero & Size(width, height) * scale);
+        final pixels = (await tester.runAsync(image.toByteData))!;
+        image.dispose();
+        Set<int> colorsIn(Rect area) => {
+          for (var y = area.top * scale; y < area.bottom * scale; y++)
+            for (var x = area.left * scale; x < area.right * scale; x++)
+              pixels.getUint32((y * width * scale + x).toInt() * 4),
+        };
+
+        const ownBytes = 0xff00ffff;
+        final contentLeft = editor.view.contentArea.left;
+        expect(colorsIn(Rect.fromLTWH(contentLeft, 0, 200, 48)), {ownBytes});
+        final onScrollbar = Rect.fromLTWH(contentLeft, height - 6, 100, 1);
+        expect(editor.view.scrollbar.contains(onScrollbar.center), isTrue);
+        expect(colorsIn(onScrollbar), isNot(contains(ownBytes)));
+        // The mark of the cursor in the first line.
+        final onRuler = Rect.fromLTWH(width - 5, 0, 1, 1);
+        expect(colorsIn(onRuler), isNot(contains(ownBytes)));
+      },
+    );
+
     testWidgets('paints only what has changed', (tester) async {
       await show(tester);
       final counts = countPaints();
