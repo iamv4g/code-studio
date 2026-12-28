@@ -723,6 +723,13 @@ void main() {
       });
     });
 
+    test('has the zIndex of a sign if none is given', () {
+      expect(
+        GlyphMarginWidget(lineNumber: 1).zIndex,
+        ModelDecorationOptions(description: 'test').zIndex,
+      );
+    });
+
     test('tells of each change of its own', () {
       withLines(9, (viewModel, model, lanes) {
         final widget = add('a', 3);
