@@ -1433,7 +1433,11 @@ Map<String, Object?> createViewInput(Rng rng) {
         if (rng.below(4) == 0) name: _oneOf(rng, classes),
       if (rng.below(2) == 0)
         'overviewRuler': {
-          'color': _oneOf(rng, const ['#a0b0c0', '#c0b0a0', '#b0c0a080']),
+          'color': _oneOf(rng, const [
+            '#a0b0c0',
+            '#c0b0a0',
+            'rgba(176, 192, 160, 0.5)',
+          ]),
           // The lanes from the left, and all of them
           'position': _oneOf(rng, const [1, 2, 4, 7]),
         },

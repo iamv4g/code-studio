@@ -273,6 +273,20 @@ void main() {
     });
   });
 
+  test('The marks follow lines that get another height', () async {
+    // There is room for all lines, so that the text gets no higher.
+    create(lines: 5, options: EditorOptions(hideCursorInOverviewRuler: true));
+    mark(3, 3);
+    final before = await read();
+    editor.model.deltaDecorations(const [], [
+      ModelDeltaDecoration(
+        range: const Range(1, 1, 1, 1),
+        options: ModelDecorationOptions(description: 'test', lineHeight: 3),
+      ),
+    ]);
+    expect(await read(), isNot(before));
+  });
+
   test('what is kept is what a new editor finds', () {
     final random = math.Random(9);
     for (var run = 0; run < 30; run++) {
@@ -282,10 +296,11 @@ void main() {
       );
       final own = editor;
       var ids = <String>[];
+      var heights = <String>[];
       ViewZone? zone;
       int line() => 1 + random.nextInt(own.model.lineCount);
       for (var step = 0; step < 15; step++) {
-        switch (random.nextInt(9)) {
+        switch (random.nextInt(10)) {
           case 0 || 1:
             final [from, to] = [line(), line()]..sort();
             ids = mark(
@@ -335,6 +350,17 @@ void main() {
           case 7:
             final [from, to] = [line(), line()]..sort();
             own.viewModel.setHiddenAreas([if (from > 1) Range(from, 1, to, 1)]);
+          case 8:
+            final at = line();
+            heights = own.model.deltaDecorations(heights, [
+              ModelDeltaDecoration(
+                range: Range(at, 1, at, 1),
+                options: ModelDecorationOptions(
+                  description: 'test',
+                  lineHeight: 1.0 + random.nextInt(3),
+                ),
+              ),
+            ]);
           case _:
             own.editor.updateOptions(
               EditorOptions(overviewRulerLanes: 1 + random.nextInt(3)),

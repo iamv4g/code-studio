@@ -17,6 +17,9 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
   List<OverviewRulerDecorationsGroup>? _groups;
   bool _needsMarks = true;
   bool _needsCursors = true;
+
+  /// Of the layout, when the marks were asked for the last time.
+  int _lineHeightChangeCount = 0;
   bool _hasOtherLook = true;
   bool _hasChanged = false;
 
@@ -58,6 +61,13 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
         _needsMarks = _needsCursors = true;
       case ViewCursorStateChangedEvent():
         _needsCursors = true;
+      case ViewDecorationsChangedEvent():
+        // They can have given other heights to lines, with no more room in all.
+        if (context.viewLayout.lineHeightChangeCount ==
+            _lineHeightChangeCount) {
+          return false;
+        }
+        _needsMarks = _needsCursors = true;
       case _:
         return false;
     }
@@ -76,6 +86,7 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
     _marks = _cursorMarks = const [];
     if (_isOn) {
       final layout = _layout;
+      _lineHeightChangeCount = this.context.viewLayout.lineHeightChangeCount;
       if (_needsMarks) {
         final groups = _groups ??=
             this.context.viewModel.getAllOverviewRulerDecorations(

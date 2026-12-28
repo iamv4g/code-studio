@@ -427,7 +427,12 @@ ruler._render = function () {
 	Object.assign(context, {
 		clearRect: () => { boxes = []; },
 		fillRect: (...box: number[]) => { (boxes ??= []).push([colorOf(context.fillStyle), ...box]); },
-		stroke: () => { (boxes ??= []).push([colorOf(context.strokeStyle), 'border']); },
+		// Half of the line around it lies outside, and so its pixels are half as strong. The line at the top begins
+		// beside the one at the left.
+		stroke: () => {
+			const color = halfOf(colorOf(context.strokeStyle));
+			(boxes ??= []).push([color, 0, 0, 1, canvas.height], [color, 1, 0, canvas.width - 1, 1]);
+		},
 	});
 	renderRuler.call(this);
 	if (boxes) {
@@ -440,6 +445,12 @@ function colorOf(color: string | CanvasGradient | CanvasPattern): string {
 	const element = document.createElement('span');
 	element.style.color = color as string;
 	return element.style.color;
+}
+
+/** The same with half of the alpha. */
+function halfOf(color: string): string {
+	const [red, green, blue, alpha = 1] = color.match(/[\d.]+/g)!.map(Number);
+	return `rgba(${red}, ${green}, ${blue}, ${+(Math.round(alpha * 255) / 510).toFixed(3)})`;
 }
 
 /** The size and the place of the ruler, and the boxes on it in pixels of the screen, each with its color. */
@@ -1304,7 +1315,9 @@ async function answer(input: Input): Promise<unknown> {
 	const looks = document.createElement('style');
 	looks.textContent = styleOf(input.looks ?? {}) + (input.numberLook ? `.monaco-editor .line-numbers.n-mark { color: ${input.numberLook.color} !important; background: ${input.numberLook.background}; }` : '');
 	document.head.appendChild(looks);
-	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors: input.colors });
+	// The light theme of the page is not quite white, unlike that of VS Code and the port.
+	const colors = { ...input.theme === 'vs' && { 'editor.background': '#ffffff' }, ...input.colors };
+	defineTheme('compared', { base: input.theme, inherit: true, rules: [], colors });
 	const editor = create(element, { value: input.text, theme: 'compared', language: 'plaintext', detectIndentation: false, dragAndDrop: false, ...input.options });
 	const model = editor.getModel()!;
 	const otherElement = input.other && createPlace(input.other);

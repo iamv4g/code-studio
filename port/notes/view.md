@@ -146,6 +146,7 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **A color that the theme does not have paints nothing.** VS Code paints such marks in the color of those before them.
 - **The marks of the cursors have the colors of a new theme at once.** In VS Code they keep the old ones until the cursor moves.
 - **The mouse on the ruler is on the scrollbar,** also when nothing can be scrolled and no scrollbar is seen, as in VS Code. A click there does nothing.
+- **Of two marks at the same place with the same `zIndex` the colors decide which is in front,** by their texts as in VS Code, but in the form in which the port writes a color. VS Code compares them as the application wrote them. Only a color like `#rrggbbaa` can have another place in that order.
 - **The border is half as strong as its color.** In VS Code half of each of its lines lies outside of the canvas.
 
 ## The margin (`margin`, `lineNumbers`)
