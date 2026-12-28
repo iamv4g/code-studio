@@ -779,6 +779,10 @@ class EditContext(
   void _remember(TextInputState state, Position? start) {
     final last = _states.lastOrNull;
     final isInPlace = last != null && start != null && _beginsAt(last, start);
+    final model = _viewModel.model;
+    _lastLine = start == null
+        ? null
+        : (versionId: model.versionId, lineNumber: start.lineNumber);
     if (isInPlace && last.state == state) {
       return;
     }
@@ -798,7 +802,6 @@ class EditContext(
         selectionEnd: state.selectionEnd,
       );
     }
-    final model = _viewModel.model;
     _states.add(
       _SentState(
         state,
@@ -814,9 +817,6 @@ class EditContext(
         startColumn: start?.column,
       ),
     );
-    _lastLine = start == null
-        ? null
-        : (versionId: model.versionId, lineNumber: start.lineNumber);
   }
 
   void _type(

@@ -2448,23 +2448,29 @@ void main() {
       },
     );
 
-    testInput(
-      'finds its line in the same text when another cursor takes out lines',
-      'a\nb\nc\nxy\n\nxey',
-      (editor, context, system, _) {
-        editor.selections = const [
-          Selection(4, 2, 4, 2),
-          Selection(1, 1, 3, 1),
-        ];
-        context
-          ..update()
-          ..apply(system.type('e'));
-        expect(editor.value, 'ec\nxey\n\nxey');
-        editor.position = const Position(4, 3);
-        typeLate(editor, context, system, const Position(4, 5));
-        expect(editor.value, 'ec\nxey\n\nxegy');
-      },
-    );
+    for (final isTypedAgain in [false, true]) {
+      testInput(
+        'finds its line in the same text when another cursor takes out lines'
+            '${isTypedAgain ? ' and a letter comes twice' : ''}',
+        'a\nb\nc\nxy\n\nxey',
+        (editor, context, system, _) {
+          editor.selections = const [
+            Selection(4, 2, 4, 2),
+            Selection(1, 1, 3, 1),
+          ];
+          context
+            ..update()
+            ..apply(system.type('e'));
+          expect(editor.value, 'ec\nxey\n\nxey');
+          if (isTypedAgain) {
+            context.apply(system.make((1, 'e')));
+          }
+          editor.position = const Position(4, 3);
+          typeLate(editor, context, system, const Position(4, 5));
+          expect(editor.value, 'ec\nxey\n\nxegy');
+        },
+      );
+    }
 
     testInput('is for the cursor behind what it replaces', ' x', (
       editor,
