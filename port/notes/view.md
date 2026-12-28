@@ -135,6 +135,7 @@ What `fonaco` takes from `src/vs/editor/browser`, and in which order. Agreed wit
 - **The guides keep two rules of the port,** see [model.md](model.md) for the last line that is asked for, and [view_model.md](view_model.md) for wrapped lines. The comparison in the browser gives both to VS Code, as the scenario does.
 - **The guide around the cursor is always highlighted.** VS Code highlights none until the cursor has moved for the first time. In the port the view is made anew when its widget is shown again, and the highlight would be gone until the next move. The comparison gives the rule to VS Code.
 - **When only the cursor has moved, the lines are not asked for again,** without guides of brackets: only which guide is highlighted is looked for.
+- **Another size of the indentation alone,** with the same size of a tab, is seen in the next frame only with the colors of the brackets, which is the usual setting: their event tells of it. Without them no event does, and the guides follow with the next one that concerns them, such as a letter or a move of the cursor to another line. By its source VS Code hears of it in the same way; this was read, not run there.
 - **In text from right to left a guide along the line goes from the bracket to the guide,** to the left. VS Code gives it a negative width there, which the browser takes for none, so that nothing is seen. The comparison has no such text with guides.
 
 ## The margin (`margin`, `lineNumbers`)
