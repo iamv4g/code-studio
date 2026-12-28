@@ -1,0 +1,15 @@
+name: fonaco_example
+description: An application with the editor of fonaco, to try it by hand.
+version: 0.0.1
+publish_to: none
+environment:
+  sdk: ^3.14.0
+resolution: workspace
+dependencies:
+  donaco: ^0.0.1
+  flutter:
+    sdk: flutter
+  fonaco: ^0.0.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
