@@ -7,6 +7,8 @@ import '../../../common/core/edit_operation.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
+import '../../../common/cursor/cursor_type_edit_operations.dart'
+    show ReplacedText;
 import '../../../common/cursor_events.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/model.dart';
@@ -752,6 +754,7 @@ class CodeEditor(
     required int replacePrevCharCount,
     required int replaceNextCharCount,
     required int positionDelta,
+    ReplacedText? replaced,
   }) {
     if (hasOpenText) {
       viewModel.compositionType(
@@ -759,6 +762,7 @@ class CodeEditor(
         replacePrevCharCount: replacePrevCharCount,
         replaceNextCharCount: replaceNextCharCount,
         positionDelta: positionDelta,
+        replaced: replaced,
         source: kKeyboardSource,
       );
     }

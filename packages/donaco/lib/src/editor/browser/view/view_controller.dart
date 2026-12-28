@@ -3,6 +3,7 @@ import '../../../base/common/strings.dart';
 import '../../common/config/editor_options.dart';
 import '../../common/core/position.dart';
 import '../../common/core/selection.dart';
+import '../../common/cursor/cursor_type_edit_operations.dart' show ReplacedText;
 import '../../common/editor_common.dart';
 import '../../common/model.dart';
 import '../core_commands.dart';
@@ -46,12 +47,13 @@ abstract interface class ICommandDelegate {
   void type(String text);
 
   /// Puts [text] in the place of some characters around the cursor and moves it
-  /// by [positionDelta] afterwards.
+  /// by [positionDelta] afterwards. With [replaced] only where that text is.
   void compositionType(
     String text, {
     required int replacePrevCharCount,
     required int replaceNextCharCount,
     required int positionDelta,
+    ReplacedText? replaced,
   });
 
   void startComposition();

@@ -1,4 +1,6 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/cursor/cursor_type_edit_operations.dart'
+    show ReplacedText;
 import 'package:donaco/src/editor/common/cursor_common.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
@@ -215,12 +217,14 @@ class TestViewModel({
     int replacePrevCharCount = 0,
     int replaceNextCharCount = 0,
     int positionDelta = 0,
+    ReplacedText? replaced,
     String source = kKeyboardSource,
   }) => super.compositionType(
     text,
     replacePrevCharCount: replacePrevCharCount,
     replaceNextCharCount: replaceNextCharCount,
     positionDelta: positionDelta,
+    replaced: replaced,
     source: source,
   );
 

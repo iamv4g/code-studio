@@ -1,5 +1,6 @@
 import 'package:donaco/donaco.dart' show ContentWidget, ContentWidgetSide;
-import 'package:donaco/view.dart' show ContentWidgetInView, WidgetPlace;
+import 'package:donaco/view.dart'
+    show ContentWidgetInView, WidgetPlace, WidgetRoom;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -8,9 +9,9 @@ import '../widget_layer.dart';
 
 /// Makes what is shown of [widget]. Null is nothing.
 ///
-/// It is as large as it wants, up to the size of the text in view, and may not change
-/// the editor. What it paints by [ContentWidget.side] is right if it reads that while
-/// it paints.
+/// It is as large as it wants, up to the size of the text in view, or of the window if it
+/// [ContentWidget.overflowsEditor], and may not change the editor. What it paints by
+/// [ContentWidget.side] is right if it reads that while it paints.
 typedef ContentWidgetBuilder = Widget? Function(
   BuildContext context,
   ContentWidget widget,
@@ -20,8 +21,18 @@ typedef ContentWidgetBuilder = Widget? Function(
 class const ContentWidgetLayer({
   required super.view,
   required final ContentWidgetBuilder builder,
+
+  /// Whether those that overflow the editor are shown, or the others. Null is both.
+  final bool? overflowing,
   super.key,
 }) extends WidgetLayer<ContentWidget> {
+  /// Shows those that overflow the editor.
+  const factory inWindow({
+    required EditorView view,
+    required ContentWidgetBuilder builder,
+    Key? key,
+  }) = _ContentWidgetsInWindow;
+
   @override
   List<ContentWidgetBuilder?> get builders => [builder];
 
@@ -29,8 +40,13 @@ class const ContentWidgetLayer({
   WidgetLayerLink<ContentWidget> linkOf(EditorView view) =>
       view.contentWidgetLayer;
 
+  /// Whether [owner] is for this layer.
+  bool shows(ContentWidget owner) =>
+      overflowing == null || owner.overflowsEditor == overflowing;
+
   @override
-  bool contains(ContentWidget owner) => view.contentWidgets.contains(owner);
+  bool contains(ContentWidget owner) =>
+      shows(owner) && view.contentWidgets.contains(owner);
 
   @override
   bool isFolded(ContentWidget owner) => view.contentWidgets.isFolded(owner);
@@ -46,6 +62,32 @@ class const ContentWidgetLayer({
   RenderWidgetLayer<ContentWidget> createRenderObject(
     LayerElement<ContentWidget> context,
   ) => _RenderContentWidgets(view, context);
+}
+
+class const _ContentWidgetsInWindow({
+  required super.view,
+  required super.builder,
+  super.key,
+}) extends ContentWidgetLayer {
+  this : super(overflowing: true);
+
+  @override
+  WidgetLayerLink<ContentWidget> linkOf(EditorView view) =>
+      view.contentWidgetsInWindow;
+
+  @override
+  RenderWidgetLayer<ContentWidget> createRenderObject(
+    LayerElement<ContentWidget> context,
+  ) => _RenderContentWidgetsInWindow(view, context)..window = View.of(context);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderContentWidgetsInWindow renderObject,
+  ) {
+    super.updateRenderObject(context, renderObject);
+    renderObject.window = View.of(context);
+  }
 }
 
 /// Keeps the pointer from the text below a widget.
@@ -98,17 +140,29 @@ class _RenderContentWidgets(super._view, super._element)
     extends RenderWidgetLayer<ContentWidget> {
   Map<ContentWidget, ContentWidgetInView> _inView = const {};
 
+  /// By which the view knows it, since it has told the sides.
+  WidgetLayerLink<ContentWidget>? _link;
+
   /// [EditorView.preparedCount] when they were placed.
   int? _placedAt;
   bool get _isOld => _placedAt != view.preparedCount;
 
+  ContentWidgetLayer get _layer => widget as ContentWidgetLayer;
+
+  Map<ContentWidget, ContentWidgetInView> _find() => _inView = {
+    for (final it in view.findContentWidgets(_layer.shows)) it.widget: it,
+  };
+
   @override
-  Iterable<ContentWidget> findInView() => (_inView = {
-    for (final it in view.contentWidgetsInView) it.widget: it,
-  }).keys;
+  Iterable<ContentWidget> findInView() => _find().keys;
+
+  WidgetRoom get _room => view.widgetRoom;
+
+  /// What the [_room] is counted from.
+  Offset get _corner => view.contentArea.topLeft;
 
   WidgetPlace _place(ContentWidgetInView it, Size size) => it.placeIn(
-    view.widgetRoom,
+    _room,
     width: size.width,
     height: size.height,
     characterWidth: view.widgetCharacterWidth,
@@ -116,7 +170,7 @@ class _RenderContentWidgets(super._view, super._element)
 
   Rect _rectOf(ContentWidgetInView it, Size size) {
     final WidgetPlace(:left, :top) = _place(it, size);
-    return view.contentArea.topLeft + Offset(left, top) & size;
+    return _corner + Offset(left, top) & size;
   }
 
   // A drag scrolls the text and asks what is under the mouse before the next picture.
@@ -139,8 +193,7 @@ class _RenderContentWidgets(super._view, super._element)
   @override
   void placeAll(List<LayerChild<ContentWidget>> children) {
     _placedAt = view.preparedCount;
-    final room = view.widgetRoom;
-    final area = view.contentArea;
+    final room = _room;
     final sides = <ContentWidget, ContentWidgetSide>{};
     for (final child in children) {
       final LayerChild(:owner, :box) = child;
@@ -149,22 +202,23 @@ class _RenderContentWidgets(super._view, super._element)
         parentUsesSize: true,
       );
       final WidgetPlace(:side, :left, :top) = _place(_inView[owner]!, box.size);
-      child.place = area.topLeft + Offset(left, top) & box.size;
+      child.place = _corner + Offset(left, top) & box.size;
       sides[owner] = side;
       if (side != owner.side) {
         box.markNeedsPaint();
       }
     }
     if (!view.isLeft) {
-      view.setSidesOfWidgets(sides);
+      view.setSidesOfWidgets(_link = linkOf(view), sides);
     }
   }
 
   @override
   void dispose() {
     // Without a builder nothing is shown any more, unless another layer does.
-    if (!view.isLeft && view.contentWidgetLayer.onNeedsPlaces == null) {
-      view.setSidesOfWidgets(const {});
+    if (_link case final link?
+        when !view.isLeft && link.onNeedsPlaces == null) {
+      view.setSidesOfWidgets(link, const {});
     }
     super.dispose();
   }
@@ -191,4 +245,47 @@ class _RenderContentWidgets(super._view, super._element)
   @override
   Offset reveal(LayerChild<ContentWidget> child, Rect part) =>
       view.reveal(part, isInText: false);
+}
+
+class _RenderContentWidgetsInWindow(super._view, super._element)
+    extends _RenderContentWidgets
+    with LayerInWindow<ContentWidget> {
+  @override
+  Iterable<ContentWidget> findInWindow() => _find().keys;
+
+  @override
+  WidgetRoom get _room {
+    final Rect(:left, :right) = editorPlace;
+    return .inWindow(
+      left: covered.left,
+      top: covered.top,
+      right: size.width - covered.right,
+      bottom: size.height - covered.bottom,
+      editorLeft: left,
+      editorRight: right,
+    );
+  }
+
+  @override
+  Offset get _corner => .zero;
+
+  @override
+  WidgetPlace _place(ContentWidgetInView it, Size size) {
+    final Rect(:left, :top) = toWindow(view.contentArea);
+    return super._place(it.inWindow(left: left, top: top, scale: scale), size);
+  }
+
+  // One that is in the picture is seen as a whole.
+  @override
+  Offset reveal(LayerChild<ContentWidget> child, Rect part) {
+    if (child.isShown) {
+      return .zero;
+    }
+    final before = findPlaceOf(child)!;
+    final ContentWidgetInView(:top, :lineHeight) = view.findContentWidget(
+      child.owner,
+    )!;
+    view.reveal(.fromLTWH(0, top, 0, lineHeight), isInText: false);
+    return before.topLeft - findPlaceOf(child)!.topLeft;
+  }
 }
