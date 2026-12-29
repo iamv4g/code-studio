@@ -19,7 +19,7 @@ Counted by itself, because it is not in the VS Code repository, with 12 of 78 up
 
 | Part | Verified | Files | Partial | Issue |
 |---|---:|---:|---:|---|
-| Coloring by TextMate grammars | 36.8% | 6 of 17 | 3 | [#277](https://github.com/iamv4g/code-studio/issues/277) |
+| Coloring by TextMate grammars | 50.2% | 9 of 17 | 4 | [#277](https://github.com/iamv4g/code-studio/issues/277) |
 
 ## Open problems
 
@@ -92,7 +92,8 @@ Counted by itself, because it is not in the VS Code repository, with 12 of 78 up
 - `src/vs/platform/theme/common/theme.ts`: Open: ThemeTypeSelector, the class names of the kinds of theme in CSS, for a view that writes CSS
 - `src/vs/platform/theme/common/themeService.ts`: IColorTheme with type, getColor and defines, and the theming participants without CSS. Open: getTokenStyleMetadata and semanticHighlighting, for the semantic tokens; IFontTokenOptions, for the fonts of tokens; getThemeTypeSelector, for a view that writes CSS; and IFileIconTheme, for the list of suggestions. IThemeService has only the theme and its change
 - `upstream_packages/vscode-textmate/src/grammar/grammar.ts`: Grammar; AttributedScopeStack is Scope in scope.dart, StateStackImpl is LineState in line_state.dart, LineTokens is in tokenize_string.dart. Open, for the themes and the languages: tokenizeLine2 with all that goes into its numbers, fonts, token types and balanced brackets
-- `upstream_packages/vscode-textmate/src/grammar/grammarDependencies.ts`: parseInclude is IncludeReference.parse. Open, for the loading: ScopeDependencyProcessor
+- `upstream_packages/vscode-textmate/src/main.ts`: Registry is GrammarRegistry; IGrammar is Grammar. Open: the themes, tokenizeLine2, and the languages and token types of a grammar
+- `upstream_packages/vscode-textmate/src/registry.ts`: SyncRegistry and Registry of main.ts are GrammarRegistry. Open: the themes, and the languages and token types of a grammar
 - `upstream_packages/vscode-textmate/src/utils.ts`: RegexSource is RuleName; escapeRegExpCharacters. clone and mergeObjects are not needed, because the JSON is only read, nor performanceNow, for what is printed. Open, for the themes: CachedFn, strcmp, strArrCmp, isValidHexColor and containsRTL
 
 Also look at the open pull requests and at the issues labeled `blocked` or `needs-owner`: they are not in this file.

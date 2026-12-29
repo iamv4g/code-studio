@@ -1,6 +1,6 @@
 # Coloring by TextMate grammars
 
-`packages/tonaco` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, and the scopes of a line.
+`packages/tonaco` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, the scopes of a line, and the loading of grammars.
 
 ## The regular expressions
 
@@ -117,6 +117,19 @@ For each of the 84 grammars of VS Code 1.151.0, with all that it includes, the r
 
 ### How it is checked
 
-- The 95 tests of `tokenization.test.ts` run with the grammars of upstream. Those that are property lists are read by a helper of the tests. After each line upstream also takes the state apart and puts it together again with `diffStateStacks.ts`. That step is missing until this file is ported.
+- The 95 tests of `tokenization.test.ts` run with the grammars of upstream. After each line upstream also takes the state apart and puts it together again with `diffStateStacks.ts`. That step is missing until this file is ported.
 - The scenario `textmateLines` makes grammars at random, up to three that include each other and two that are injected, and compares the scopes of a few lines, and whether a line ends as it began.
 - 51 real files in 26 languages, 112392 lines, have the same scopes as with vscode-textmate. They are not in this repository, so that this was done by hand.
+
+## Loading grammars
+
+`GrammarRegistry` reads a grammar and all that it can include, as `Registry.loadGrammar` of upstream does, because a line cannot wait.
+
+- **A grammar is read as text and gets its form when a line reaches it.** Which others it includes is found in the text, by a search for `include`. Upstream parses all of them. For Markdown, which can include 69 other grammars of VS Code with 3.5 MB, the text and the search take 13 ms, and the parsing alone 31 ms. The text of those that no line has reached stays in memory. For all grammars of VS Code the search finds the same as the parsed form has. Only a word `include` that is itself written with escapes, as `"\u0069nclude"`, is not found.
+- **All grammars that a rule names are read,** also where only a rule that nothing uses or the patterns of a capture name them. Upstream does not look into captures. There a grammar that only a capture names works if a file in its own language was opened before, and otherwise not. In VS Code this is so for CoffeeScript, SCSS, SassDoc and the messages of `git rebase`: the JavaScript in the examples of SassDoc has its colors here at once. It costs the reading of 40 to 277 KB more in these four, about 1 ms at most, and nothing in all others.
+- **A grammar can be a property list in XML,** the old form of TextMate. VS Code has one, `source.js.regexp`, the regular expressions of JavaScript, for CoffeeScript, Markdown and LaTeX. Upstream goes by the ending of the file and takes all but `.json` for a property list. Here the text says it: one that begins with `<` is a property list.
+- **A property list that is not right is refused with its place.** Upstream takes some of them for something: a list that ends too early is its last open part. What it reads without harm is read here too: a text that another tag closes, and a number with something behind it. Two escapes are read as XML has them, and not as upstream does: `&#x3C;` with a capital letter, and `&#38;lt;`, which is `&lt;` and not `<`. A date stays a text. No grammar of VS Code uses any of this.
+- **A grammar that is not valid does not stop others that include it.** `onInvalid` is told, and its rules are left out. Upstream then loads none of them. For the grammar of the file `load` throws, as upstream does.
+- **A grammar has the scope that it was asked for with,** whatever its own `scopeName` says. Upstream refuses the grammar of a file with another one, and leaves an included one out without a word. Where there is no grammar at all, `load` gives null, and upstream throws.
+- **After an error a grammar can be read again.** Upstream keeps the error.
+- **Only the grammars injected into that of the file are read.** Those for the included ones have no use, and upstream reads them too.
