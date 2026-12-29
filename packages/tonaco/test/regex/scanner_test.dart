@@ -1,0 +1,265 @@
+import 'package:test/test.dart';
+import 'package:tonaco/src/regex/expression.dart';
+import 'package:tonaco/src/regex/machine.dart';
+import 'package:tonaco/src/regex/scanner.dart';
+
+Scanner _scannerOf(List<String> patterns) =>
+    Scanner([for (final pattern in patterns) Expression(pattern)]);
+
+/// Which expression [scanner] finds at or behind [start], and where.
+List<Object>? _find(
+  Scanner scanner,
+  Object text,
+  int start, [
+  SearchOptions options = const SearchOptions(),
+]) {
+  final line = text is ScannedLine
+      ? text
+      : (ScannedLine()..start(text as String));
+  return switch (scanner.find(line, start, options)) {
+    null => null,
+    final match => [
+      match.index,
+      for (var group = 0; group < match.groupCount; group++)
+        (match.startOf(group), match.endOf(group)),
+    ],
+  };
+}
+
+/// An expression for whose match in many `a` the steps double with each of them.
+/// It needs a [letter], which the text has to have.
+String _hard(String letter) => '(?:a|aa|aaa)*[$letter](?<=a.)';
+
+void main() {
+  group('index.test.ts of vscode-oniguruma', () {
+    test('simple1', () {
+      final scanner = _scannerOf(['ell', 'wo']);
+      final line = ScannedLine()..start('Hello world!');
+      expect(_find(scanner, line, 0), [0, (1, 4)]);
+      expect(_find(scanner, line, 2), [1, (6, 8)]);
+    });
+
+    test('simple2', () {
+      final scanner = _scannerOf(['a', 'b', 'c']);
+      expect(_find(scanner, 'x', 0), isNull);
+      expect(_find(scanner, 'xxaxxbxxc', 0), [0, (2, 3)]);
+      expect(_find(scanner, 'xxaxxbxxc', 4), [1, (5, 6)]);
+      expect(_find(scanner, 'xxaxxbxxc', 7), [2, (8, 9)]);
+      expect(_find(scanner, 'xxaxxbxxc', 9), isNull);
+    });
+
+    test('unicode1', () {
+      expect(_find(_scannerOf(['1', '2']), 'ab…cde21', 5), [1, (6, 7)]);
+      expect(_find(_scannerOf(['"']), '{"…": 1}', 1), [0, (1, 2)]);
+    });
+
+    test('unicode2', () {
+      final scanner = _scannerOf(['Y', 'X']);
+      expect(_find(scanner, 'a💻bYX', 0), [0, (4, 5)]);
+      expect(_find(scanner, 'a💻bYX', 1), [0, (4, 5)]);
+      expect(_find(scanner, 'a💻bYX', 3), [0, (4, 5)]);
+      expect(_find(scanner, 'a💻bYX', 4), [0, (4, 5)]);
+      expect(_find(scanner, 'a💻bYX', 5), [1, (5, 6)]);
+    });
+
+    test('unicode3', () {
+      final scanner = _scannerOf(['Возврат']);
+      expect(_find(scanner, 'Возврат long_var_name;', 0), [0, (0, 7)]);
+    });
+
+    test('unicode4', () {
+      final scanner = _scannerOf(['X']);
+      for (final half in ['\ud83c', '\udfff']) {
+        expect(_find(scanner, 'X${half}X', 0), [0, (0, 1)]);
+        expect(_find(scanner, 'X${half}X', 1), [0, (2, 3)]);
+        expect(_find(scanner, 'X${half}X', 2), [0, (2, 3)]);
+      }
+      // These are valid, the first and the last of the pairs.
+      expect(_find(scanner, 'X\ud800\udc00X', 2), [0, (3, 4)]);
+      expect(_find(scanner, 'X\udbff\udfffX', 2), [0, (3, 4)]);
+    });
+
+    test('out of bounds', () {
+      final scanner = _scannerOf(['X']);
+      expect(_find(scanner, 'X💻X', -1000), [0, (0, 1)]);
+      expect(_find(scanner, 'X💻X', 1000), isNull);
+    });
+
+    test(r'regex with \G', () {
+      final scanner = _scannerOf([r'\G-and']);
+      final line = ScannedLine()..start('first-and-second');
+      expect(_find(scanner, line, 0), isNull);
+      expect(_find(scanner, line, 5), [0, (5, 9)]);
+    });
+
+    test('kkos/oniguruma#192', () {
+      final scanner = _scannerOf([
+        '(?x)\n'
+            r'  (?<!\+\+|--)(?<=[({\[,?=>:*]|&&|\|\||\?|\*\/|^await|[^\._$[:alnum:]]await|^return|[^\._$[:alnum:]]return|^default|[^\._$[:alnum:]]default|^yield|[^\._$[:alnum:]]yield|^)\s*'
+            '\n'
+            r'  (?!<\s*[_$[:alpha:]][_$[:alnum:]]*((\s+extends\s+[^=>])|,)) # look ahead is not type parameter of arrow'
+            '\n'
+            r'  (?=(<)\s*(?:([_$[:alpha:]][-_$[:alnum:].]*)(?<!\.|-)(:))?((?:[a-z][a-z0-9]*|([_$[:alpha:]][-_$[:alnum:].]*))(?<!\.|-))(?=((<\s*)|(\s+))(?!\?)|\/?>))',
+      ]);
+      expect(_find(scanner, '    while (i < len && f(array[i]))', 0), isNull);
+    });
+
+    test('FindOption.NotBeginPosition', () {
+      final scanner = _scannerOf([r'\G-and']);
+      final line = ScannedLine()..start('first-and-second');
+      expect(_find(scanner, line, 5), [0, (5, 9)]);
+      const options = SearchOptions(isSearchStart: false);
+      expect(_find(scanner, line, 5, options), isNull);
+    });
+
+    test('FindOption.NotBeginString', () {
+      final scanner = _scannerOf([r'\Afirst']);
+      final line = ScannedLine()..start('first-and-first');
+      expect(_find(scanner, line, 10), isNull);
+      expect(_find(scanner, line, 0), [0, (0, 5)]);
+      const options = SearchOptions(isTextStart: false);
+      expect(_find(scanner, line, 0, options), isNull);
+    });
+
+    test('FindOption.NotEndString', () {
+      final scanner = _scannerOf([r'first\z']);
+      final line = ScannedLine()..start('first-and-first');
+      expect(_find(scanner, line, 10), [0, (10, 15)]);
+      const options = SearchOptions(isTextEnd: false);
+      expect(_find(scanner, line, 10, options), isNull);
+    });
+  });
+
+  test('of several at the same place, the first one', () {
+    expect(_find(_scannerOf(['ab', 'a', 'abc']), 'xabc', 0), [0, (1, 3)]);
+    expect(_find(_scannerOf(['b', 'abc', 'a']), 'xabc', 0), [1, (1, 4)]);
+  });
+
+  test('one without a match at the end of the line', () {
+    expect(_find(_scannerOf(['b', r'$']), 'aa', 0), [1, (2, 2)]);
+    expect(_find(_scannerOf(['b', '']), 'aa', 2), [1, (2, 2)]);
+    expect(_find(_scannerOf(['b']), '', 0), isNull);
+  });
+
+  test('groups that have no match', () {
+    final match = _scannerOf(['(a)|(b)']).find(ScannedLine()..start('b'), 0)!;
+    expect(match.groupCount, 3);
+    expect((match.start, match.end), (0, 1));
+    expect((match.startOf(1), match.endOf(1)), (-1, -1));
+    expect((match.startOf(2), match.endOf(2)), (0, 1));
+  });
+
+  group('a match behind the start is kept', () {
+    test('until a search begins behind it', () {
+      final scanner = _scannerOf(['b', r'\Gc']);
+      final line = ScannedLine()..start('acccbcb');
+      expect(_find(scanner, line, 0), [0, (4, 5)]);
+      expect(_find(scanner, line, 1), [1, (1, 2)]);
+      expect(_find(scanner, line, 2), [1, (2, 3)]);
+      expect(_find(scanner, line, 4), [0, (4, 5)]);
+      expect(_find(scanner, line, 5), [1, (5, 6)]);
+      expect(_find(scanner, line, 0), [0, (4, 5)]);
+    });
+
+    test('where it was tried counts, not where it starts', () {
+      final scanner = _scannerOf([r'a\Kb', 'c']);
+      final line = ScannedLine()..start('xabc');
+      expect(_find(scanner, line, 0), [0, (2, 3)]);
+      expect(_find(scanner, line, 2), [1, (3, 4)]);
+    });
+
+    test('for one line', () {
+      final scanner = _scannerOf(['b']);
+      final line = ScannedLine()..start('aab');
+      expect(_find(scanner, line, 0), [0, (2, 3)]);
+      line.start('aba');
+      expect(_find(scanner, line, 0), [0, (1, 2)]);
+      expect(_find(scanner, ScannedLine()..start('aaaab'), 0), [0, (4, 5)]);
+    });
+
+    test('also that there is none', () {
+      final scanner = _scannerOf(['b', 'aa']);
+      final line = ScannedLine()..start('aac');
+      expect(_find(scanner, line, 1), isNull);
+      expect(_find(scanner, line, 2), isNull);
+      expect(_find(scanner, line, 0), [1, (0, 2)]);
+    });
+
+    test('for what the text is part of', () {
+      final scanner = _scannerOf([r'b\z', r'b\n?$']);
+      final line = ScannedLine()..start('ab');
+      expect(_find(scanner, line, 0), [0, (1, 2)]);
+      const open = SearchOptions(isTextEnd: false);
+      expect(_find(scanner, line, 0, open), [1, (1, 2)]);
+      expect(_find(scanner, line, 0), [0, (1, 2)]);
+    });
+
+    test('but not when it depends on the start', () {
+      final scanner = _scannerOf([r'(?<=\Ga)b', 'c']);
+      final line = ScannedLine()..start('aabc');
+      expect(_find(scanner, line, 0), [1, (3, 4)]);
+      expect(_find(scanner, line, 1), [0, (2, 3)]);
+    });
+  });
+
+  test('one that begins with .* is tried where a line begins', () {
+    final scanner = _scannerOf([r'.*(?<=^|b)c']);
+    final line = ScannedLine()..start('xc\nabc');
+    expect(_find(scanner, line, 1), [0, (3, 6)]);
+    expect(_find(scanner, line, 4), [0, (4, 6)]);
+  });
+
+  test('a pair is not divided, but where the search begins', () {
+    final scanner = _scannerOf([r'[^a😀]|\B(?<=.)(?!😀)']);
+    expect(_find(scanner, 'a😀b', 1), [0, (3, 4)]);
+    expect(_find(_scannerOf([r'(?=.b)']), 'a😀b', 0), [0, (1, 1)]);
+  });
+
+  test('what an absent function hides does not count', () {
+    // The text ends before the `b`, so that there is none.
+    final scanner = _scannerOf([r'(?~|b)(?!b)\O*']);
+    expect(_find(scanner, 'bxb', 0), [0, (0, 0)]);
+  });
+
+  group('the steps', () {
+    final head = 'bcdefgh ';
+    final text = '$head${'a' * 60}x';
+
+    test('one expression that needs too many is left out', () {
+      final scanner = _scannerOf([_hard('b'), 'x']);
+      final line = ScannedLine()..start(text);
+      expect(_find(scanner, line, head.length), [1, (68, 69)]);
+      expect(line.isGivenUp, isFalse);
+      // It is tried again in the next line.
+      line.start('b ab');
+      expect(_find(scanner, line, 1), [0, (2, 4)]);
+    });
+
+    test('a line has so many', () {
+      final scanner = _scannerOf([
+        for (final letter in 'bcdefgh'.split('')) _hard(letter),
+        'x',
+      ]);
+      final line = ScannedLine()..start(text);
+      expect(_find(scanner, line, head.length), isNull);
+      expect(line.isGivenUp, isTrue);
+      expect(_find(scanner, line, 68), isNull);
+      line.start(text);
+      expect(line.isGivenUp, isFalse);
+      expect(_find(scanner, line, 68), [7, (68, 69)]);
+    });
+
+    test('the caller says how many', () {
+      final scanner = _scannerOf(['x']);
+      final line = ScannedLine()..start('a' * 100, steps: 250);
+      final found = [for (var i = 0; i < 4; i++) _find(scanner, line, i)];
+      expect(found, everyElement(isNull));
+      expect(line.isGivenUp, isFalse, reason: 'What is known costs little');
+      line.start('ab' * 100, steps: 150);
+      expect(_find(_scannerOf(['[ab]c']), line, 0), isNull);
+      line.start('${'ab' * 100}c', steps: 150);
+      expect(_find(_scannerOf(['[ab]*+(?=d)|c']), line, 0), isNull);
+      expect(line.isGivenUp, isTrue);
+    });
+  });
+}

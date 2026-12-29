@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'expression.dart';
@@ -9,6 +10,7 @@ class ScannedLine {
   final _machine = Machine();
   String _text = '';
   int _number = _lastNumber;
+  int _stepsLeft = 0;
   NextMask? _present;
 
   /// Different for each line of each [ScannedLine].
@@ -21,14 +23,31 @@ class ScannedLine {
     _text = text;
     _number = ++_lastNumber;
     _present = null;
-    _machine
-      ..setText(text)
-      ..stepsLeft = steps;
+    _stepsLeft = steps;
+    _machine.setText(text);
   }
 
   /// Whether the scanners have made all steps that the line has. From then on
   /// they find nothing.
-  bool get isGivenUp => _machine.stepsLeft <= 0;
+  bool get isGivenUp => _stepsLeft <= 0;
+
+  /// The most steps for one expression at one place, as many as VS Code gives it.
+  /// One that needs more is left out in the rest of the line.
+  static const _stepsAtPlace = 10000000;
+
+  MatchResult _matchAt(
+    Expression expression,
+    int at,
+    int start,
+    SearchOptions options,
+  ) {
+    final steps = math.min(_stepsLeft, _stepsAtPlace);
+    _machine.stepsLeft = steps;
+    final result = _machine.matchAt(expression.program, at, start, options);
+    _stepsLeft -= steps - _machine.stepsLeft;
+    if (result == .gaveUp) expression.giveUpIn(_number);
+    return result;
+  }
 
   NextMask get _characters => _present ??= _machine.characters;
 }
@@ -171,20 +190,18 @@ class Scanner(final List<Expression> _expressions) {
         final index = candidates[i];
         final expression = _expressions[index];
         if (!expression.isPossibleIn(line._number, line._characters)) continue;
-        final program = expression.program;
-        switch (machine.matchAt(program, at, start, options)) {
+        switch (line._matchAt(expression, at, start, options)) {
           case .failed:
             continue;
           case .matched:
             _triedAt = at;
-            return ScanMatch(index, machine.places(program));
+            return ScanMatch(index, machine.places(expression.program));
           case .gaveUp:
-            machine.stepsLeft = 0;
-            return null;
+            if (line.isGivenUp) return null;
         }
       }
     }
-    machine.stepsLeft -= last - first + 1;
+    line._stepsLeft -= last - first + 1;
     return null;
   }
 

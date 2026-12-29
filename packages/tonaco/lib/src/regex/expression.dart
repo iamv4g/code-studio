@@ -81,6 +81,13 @@ class Expression._(final String source, final RegexTree _tree) {
     _line = line;
     return _isPossible = _needed.every(present.meets);
   }
+
+  /// Takes the expression out of the search in a [line], in which it needs too
+  /// many steps.
+  void giveUpIn(int line) {
+    _line = line;
+    _isPossible = false;
+  }
 }
 
 /// What is [known] of groups is not worked out again. A group within itself can
@@ -129,7 +136,11 @@ bool _canBegin(Node node, Place place, bool isStart, Map<int, bool> known) {
 /// Whether [node] never takes a character. It may say no wrongly.
 bool _isEmptyAlways(Node node) => switch (node) {
   TextNode(:final codePoints) => codePoints.isEmpty,
-  AssertionNode() || LookNode() || KeepNode() => true,
+  AssertionNode() ||
+  LookNode() ||
+  KeepNode() ||
+  // Such a group is there to be called.
+  RepeatNode(max: 0) => true,
   SequenceNode(:final nodes) ||
   AlternationNode(:final nodes) => nodes.every(_isEmptyAlways),
   GroupNode(:final body) || AtomicNode(:final body) => _isEmptyAlways(body),

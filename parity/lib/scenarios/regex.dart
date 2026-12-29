@@ -293,24 +293,34 @@ class _Expression(final Rng rng) {
 /// Compares which of several expressions a scanner finds first in a line, in
 /// searches one after the other as a grammar does them.
 ///
-/// The expressions are those of [RegexScenario].
+/// The expressions are those of [RegexScenario]. Left out are `\K` in a long line,
+/// where the wasm goes by the start of the match and not by where it was tried,
+/// and repeats of an absent function, which take so many steps that one of the
+/// two gives up.
 class RegexScannerScenario extends Scenario {
   const RegexScannerScenario();
+
+  static final _repeatedAbsent = RegExp(r'\(\?~.*\)[*+{]');
 
   @override
   String get name => 'regexScanner';
 
   @override
   Object? generate(Rng rng) {
+    // The wasm looks in another way for matches in a long line.
+    final isLong = rng.below(20) == 0;
     final patterns = <String>[];
     var letters = const <String>[];
     for (var i = 1 + rng.below(6); i > 0; i--) {
-      final (:pattern, letters: all) = _expressionOf(rng);
+      var (:pattern, letters: all) = _expressionOf(rng);
+      while (isLong && pattern.contains(r'\K') ||
+          _repeatedAbsent.hasMatch(pattern)) {
+        (:pattern, letters: all) = _expressionOf(rng);
+      }
       patterns.add(pattern);
       if (letters.isEmpty || all.length < letters.length) letters = all;
     }
-    // The wasm looks in another way for matches in a long line.
-    final length = rng.below(20) == 0 ? 1000 + rng.below(100) : rng.below(24);
+    final length = isLong ? 1000 + rng.below(100) : rng.below(24);
     final parts = [for (var i = length; i > 0; i--) _pick(rng, letters)];
     final text = parts.join();
     final searches = <Map<String, Object?>>[];
