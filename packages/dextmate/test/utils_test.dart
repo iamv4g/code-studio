@@ -46,4 +46,11 @@ void main() {
     );
     expect(escapeRegExpCharacters('a-b /#\n'), 'a-b /#\n');
   });
+
+  test('a scope is of a kind when its parts begin with those of the kind', () {
+    expect(isKindOf('string.quoted', 'string'), isTrue);
+    expect(isKindOf('string', 'string'), isTrue);
+    expect(isKindOf('strings', 'string'), isFalse);
+    expect(isKindOf('string', 'string.quoted'), isFalse);
+  });
 }

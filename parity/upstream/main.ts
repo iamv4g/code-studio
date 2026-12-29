@@ -86,6 +86,7 @@ import { screenReaderPage } from './screenReaderPage.js';
 import { textToHtml } from './textToHtml.js';
 import { textmateLines } from './textmate.js';
 import { textmatePlist } from './textmate_plist.js';
+import { textmateTheme } from './textmate_theme.js';
 import { colorValues, modelColors, themeColors } from './themeColors.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
@@ -217,6 +218,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textModelTokens,
 	textmateLines,
 	textmatePlist,
+	textmateTheme,
 	themeColors,
 	tokenizationRegistry,
 	tokenizationStates,

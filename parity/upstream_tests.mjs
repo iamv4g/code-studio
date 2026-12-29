@@ -29,8 +29,9 @@ const testFiles = {
 		build.onLoad({ filter: /.*/, namespace: 'vitest' }, () => ({ contents: 'module.exports = globalThis;' }));
 		// The tests of a package load what is built from its sources, which is not
 		// here. Nothing of it runs either. The tests of vscode-textmate read their names
-		// from files.
-		build.onResolve({ filter: /.*/ }, ({ path, importer }) => ofPackages.has(importer) && !(['fs', 'path'].includes(path) && ofPackages.get(importer).startsWith('upstream_packages/vscode-textmate/')) ? { path, namespace: 'package' } : undefined);
+		// from files, one of them with the helpers beside it.
+		const forNames = ['fs', 'path', './themeTest', './resolver'];
+		build.onResolve({ filter: /.*/ }, ({ path, importer }) => ofPackages.has(importer) && !(forNames.includes(path) && ofPackages.get(importer).startsWith('upstream_packages/vscode-textmate/')) ? { path, namespace: 'package' } : undefined);
 		// Nothing of a package runs while the tests are only registered.
 		build.onResolve({ filter: /^[^./]/ }, ({ path, kind }) => {
 			if (kind === 'entry-point' || path.startsWith('node:') || builtinModules.includes(path)) { return undefined; }

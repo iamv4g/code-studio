@@ -31,8 +31,8 @@ List<String> findForbiddenImports(String source, {String package = 'donaco'}) =>
 
 /// Returns the URIs [source] imports or exports from outside its directory.
 ///
-/// For `packages/dextmate/lib/src/regex`, which knows nothing of grammars and of
-/// the editor, so that something else can use it.
+/// For `packages/dextmate/lib/src/regex`, which knows nothing of grammars and
+/// of the editor, so that something else can use it.
 List<String> findImportsFromOutside(String source) => [
   for (final uri in _importsOf(source))
     if (uri.contains('/') && !uri.startsWith('package:meta/')) uri,
