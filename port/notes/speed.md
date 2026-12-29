@@ -543,18 +543,18 @@ void paint(Canvas canvas, Size size) {
 
 ### Text from an atlas of glyphs
 
-Added on 2026-12-29, see [glyph_atlas.md](glyph_atlas.md) for its form. Milliseconds for one picture, median of three runs, with the file of many colors: without the atlas, with it, and VS Code. The Mac is an M1 Pro with 120 Hz and two pixels for each point. "Key" is from the key event to the end of the drawing, which is not yet the screen, see below.
+Added on 2026-12-29, see [glyph_atlas.md](glyph_atlas.md) for its form. Milliseconds for one picture, median of three runs, with the file of many colors: without the atlas, with it, and VS Code. Windows has 90 Hz and the integrated graphics of the section above, the Mac is an M1 Pro with 120 Hz and two pixels for each point. "Key" is from the key event to the end of the drawing, which is not yet the screen, see below.
 
-| | macOS |
-|---|---:|
-| a letter | 5.3, **3.1**, 3.7 |
-| a letter, from the key | 9.5, **7.4**, 6.6 |
-| a page | 19.1, **3.9**, 17.7 |
-| the wheel | 4.3, **3.4**, 11.0 |
-| the size of the window | 3.5, **3.5** |
-| a step of the zoom | 38.4, **37.9** |
+| | Windows | macOS |
+|---|---:|---:|
+| a letter | 24.1, **7.2**, 13.0 | 5.3, **3.1**, 3.7 |
+| a letter, from the key | 31.4, **14.1**, 21.8 | 9.5, **7.4**, 6.6 |
+| a page | 44.9, **13.7**, 36.3 | 19.1, **3.9**, 17.7 |
+| the wheel | 26.8, **8.4**, 23.2 | 4.3, **3.4**, 11.0 |
+| the size of the window | 22.1, **6.8** | 3.5, **3.5** |
+| a step of the zoom | 51.0, **51.7** | 38.4, **37.9** |
 
-Measured with the trial, whose drawing is the same. VS Code was not measured for the last two rows.
+On Windows all programs ran with normal priority. The Mac was measured with the trial, whose drawing is the same. VS Code was not measured for the last two rows.
 
 **On the screen a letter on Windows is as early as in VS Code or a little earlier.** A program of its own sent the key and watched the picture of the screen, in three rounds in turns with 360 letters for each row (180 for the last), with the same file and font in a window of 1500x1000, and all programs with normal priority:
 
@@ -569,7 +569,7 @@ The atlas brings 9.1 ms there and is 2.4 ahead of VS Code in the median. In the 
 
 **Worse, or without a gain:**
 
-- **The start of a scale, a fade or a turn around the editor.** The engine then needs paragraphs for all lines, which the atlas had made needless. On the Mac the worst picture took 4 ms without the atlas, and 6 with it, 8 for a fade. Paragraphs are made for one millisecond in each picture, so that this lasts about 16 pictures. With 3 ms it was 6, but the worst picture was longer.
+- **The start of a scale, a fade or a turn around the editor.** The engine then needs paragraphs for all lines, which the atlas had made needless. On the Mac the worst picture took 4 ms without the atlas, and 6 with it, 8 for a fade. On Windows the two were equal within the scatter: 44 ms and 34 for a scale, 45 and 45 for a fade, 34 and 38 for a turn, without the atlas and with it, where the worst pictures of nine starts reached from 30 to 56. Paragraphs are made for one millisecond in each picture, so that this lasts about 16 pictures. With 3 ms it was 6, but the worst picture was longer.
 - **The first picture of a `SnapshotWidget`:** 2 to 4 ms more.
 - **A step of the zoom:** equal.
 - **Vietnamese in Menlo:** equal, as those letters stay paragraphs.
@@ -582,8 +582,10 @@ The atlas brings 9.1 ms there and is 2.4 ahead of VS Code in the median. In the 
   | Vietnamese, paragraphs | 319 | 318 | 322 | 322 | 317 | 315 |
   | Vietnamese, atlas | 336 | 336 | 329 | 326 | 350 | 331 |
 
-  Single runs of one kind differ by up to 14 MB. The atlas itself had 0.3 to 2.7 MB, and at most 4 are allowed. The rest are the images that are made to look at letters, see [glyph_atlas.md](glyph_atlas.md).
+  Single runs of one kind differ by up to 14 MB. After 190 quick steps of the zoom, a case that the table does not have, colored code had 384 with the atlas and 365 without, and after as many of the whole application 395 and 368. The atlas itself had 0.3 to 2.7 MB, and at most 4 are allowed. The rest are the images that are made to look at letters, see [glyph_atlas.md](glyph_atlas.md).
 - **From the key to the picture on the Mac** VS Code is still ahead, by 0.8 ms. The work of the frame is not the reason, as it is shorter here.
+
+**With less work the machine needs less:** for a letter on Windows the processor worked 10 ms and not 31 for each picture, and for the wheel 10 and not 29.
 
 ### Zoom, theme and a letter in long lines
 
