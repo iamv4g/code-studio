@@ -463,31 +463,42 @@ void main() {
     );
 
     // The cursor has just been where these changes end.
-    for (final (name, before, after, offset, value) in [
-      ('a line', const Position(1, 4), const Position(1, 3), 2, 'on\ntwo'),
-      if (linesPerPage != null)
-        ('two lines', const Position(2, 1), const Position(1, 4), 3, 'onetwo'),
-    ]) {
-      testWith(
-        'a browser deletes at once in $name, with $piece',
-        'one\ntwo',
-        (editor, context, system, _) {
-          editor.position = before;
-          context.update();
-          editor.position = after;
-          context
-            ..update()
-            ..apply(system.type('', start: offset, end: offset + 1));
-          expect(editor.value, value);
-          expect(editor.position, after);
-          // The system has it already.
-          expect(system.sentCount, 3);
-        },
-        linesPerPage: linesPerPage,
-        isInBrowser: true,
-      );
-    }
+    testWith(
+      'a change in a browser is not late, with $piece',
+      'one\ntwo',
+      (editor, context, system, _) {
+        editor.position = const Position(1, 4);
+        context.update();
+        editor.position = const Position(1, 3);
+        context
+          ..update()
+          ..apply(system.type('xy', start: 2, end: 3));
+        expect(editor.value, 'onxy\ntwo');
+        expect(editor.position, const Position(1, 5));
+        // The system has it already.
+        expect(system.sentCount, 3);
+      },
+      linesPerPage: linesPerPage,
+      isInBrowser: true,
+    );
   }
+
+  testWith(
+    'a browser deletes a line break at once',
+    'one\ntwo',
+    (editor, context, system, _) {
+      editor.position = const Position(2, 1);
+      context.update();
+      editor.position = const Position(1, 4);
+      context
+        ..update()
+        ..apply(system.type('', start: 3, end: 4));
+      expect(editor.value, 'onetwo');
+      expect(editor.position, const Position(1, 4));
+    },
+    linesPerPage: 500,
+    isInBrowser: true,
+  );
 
   group('Telex', () {
     late OperatingSystem previous;
@@ -5477,7 +5488,25 @@ void main() {
       selection: const Selection(1, 8, 1, 8),
     );
 
-    // In a browser, where a reader moves the cursor, nothing is late.
+    for (final system in <OperatingSystem>[.macintosh, .windows]) {
+      testPage(
+        'takes a late accent where a reader has moved to on ${system.name}',
+        'one\ntwo\nx',
+        (editor, context, sender, _) {
+          operatingSystem = system;
+          context.apply(sender.move(7));
+          final late = sender.type('ó', start: 6, end: 7);
+          editor.model.applyEdits([
+            SingleEditOperation.insert(const Position(3, 1), '-'),
+          ]);
+          context
+            ..update()
+            ..apply(late);
+          expect(editor.value, 'one\ntwó\n-x');
+        },
+      );
+    }
+
     testPage('takes a late accent where a text went to', 'one\ntwx\nx', (
       editor,
       context,

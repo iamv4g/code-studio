@@ -136,6 +136,9 @@ class _Field(
     _context.apply(_input.changeTo(state));
   }
 
+  void replace(int start, int end, String text) =>
+      _change(start, end, text, text.length);
+
   void type(String text) =>
       _change(state.selectionStart, state.selectionEnd, text, text.length);
 
@@ -166,6 +169,16 @@ class _Field(
     composing = .ofStartAndLength(start, text.length);
     _input.compose(text);
     _change(start, endExclusive, text, cursor, cursorEnd);
+  }
+
+  /// Composes what stands before the cursor.
+  void composeAgain(String text) {
+    final end = state.selectionEnd;
+    composing = OffsetRange(end - text.length, end);
+    _input
+      ..compose(text)
+      ..startInput();
+    _context.apply(_input.changeTo(state));
   }
 
   /// Commits as [browser] tells that.
@@ -378,6 +391,34 @@ void main() {
       );
     });
 
+    test('takes up the same word again where the cursor is', () {
+      // Chrome names it, and then tells the text that is the same.
+      expectNamed(
+        WholeTextInput()..replace(_read('viet\nviet|')),
+        'viet',
+        'viet\nviet|',
+        named: (5, 9, 'viet'),
+        composing: OffsetRange(5, 9),
+      );
+      expectNamed(
+        WholeTextInput()..replace(_read('viet vi|et viet')),
+        'viet',
+        'viet vi|et viet',
+        named: (5, 9, 'viet'),
+        composing: OffsetRange(5, 9),
+      );
+      withTestCodeEditor('viet\nviet', (editor) {
+        editor.position = const Position(2, 5);
+        final field = _Field(editor)..composeAgain('viet');
+        expect(field.stopCount, 0);
+        field
+          ..compose('việt', 4)
+          ..commit('việt')
+          ..type('a');
+        expect(editor.value, 'viet\nviệta');
+      });
+    });
+
     test('keeps its place without being named again', () {
       final input = WholeTextInput()..replace(_read('ni|\n'));
       expectNamed(
@@ -475,18 +516,15 @@ void main() {
 
     test('a change where the cursor was is not late, with $piece', () {
       withTestCodeEditor('one\ntwo', (editor) {
-        // The field has no other line without a page.
-        final (before, after, value) = hasPage
-            ? (const Position(2, 1), const Position(1, 4), 'onetwo')
-            : (const Position(1, 4), const Position(1, 3), 'on\ntwo');
-        editor.position = before;
+        editor.position = const Position(1, 4);
         final field = _Field(editor, hasPage: hasPage);
-        editor.position = after;
+        editor.position = const Position(1, 3);
         field
           ..update()
-          ..delete(isForward: true);
-        expect(editor.value, value);
-        expect(editor.position, after);
+          ..replace(2, 3, 'xy');
+        expect(editor.value, 'onxy\ntwo');
+        // A late change would leave it where it was.
+        expect(editor.position, const Position(1, 5));
       });
     });
 

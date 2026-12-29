@@ -129,10 +129,12 @@ class WholeTextInput {
     final replacement = _findReplacement(place, text);
     final composed = _composed ?? replacement;
     if (composed != null && composed != replacement) {
-      // An input method can also begin with a text that is there already.
+      // An input method can also begin with a text that is there already. If it
+      // changes nothing, that is the text at the cursor.
       final change = _findChange(state);
-      final least = change.start + change.text.length - composed.length;
-      for (var i = math.max(least, 0); i <= change.start; i++) {
+      final start = change.isMove ? state.selectionEnd : change.start;
+      final least = start + change.text.length - composed.length;
+      for (var i = math.max(least, 0); i <= start; i++) {
         if (text.startsWith(composed, i)) {
           _composing = .ofStartAndLength(i, composed.length);
           return _change(
