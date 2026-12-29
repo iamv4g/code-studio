@@ -324,7 +324,6 @@ void main() {
     });
   }
 
-  // As when the window goes to another screen.
   /// An editor whose text comes from the atlas, in what [_t] moves.
   Future<ShownEditor> show(
     WidgetTester tester,
@@ -651,6 +650,7 @@ void main() {
     layer.dispose();
   });
 
+  // As when the window goes to another screen.
   testWidgets('the window gets another scale', (tester) async {
     const scales = [2.0, 1.0, 1.5, 1.25, 1.75, 2.0];
     Future<List<Uint8List>> pictures({required bool isEnabled}) async {

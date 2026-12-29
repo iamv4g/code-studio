@@ -84,6 +84,8 @@ In a browser it was tried, with the trial, on 2026-12-29: a page lost all its We
 
 ## What is worse than without it
 
+The layer of the text looks at its place in each frame (`PlacedLayer.alwaysNeedsAddToScene`). So the layers around the editor are given to the engine again in each frame of anything else in the window, and not kept from the frame before. At rest there is no frame. What it costs with an animation beside the editor is not measured.
+
 The numbers are in [speed.md](speed.md), "Text from an atlas of glyphs".
 
 - The start of a scale, a fade or a turn around the editor, on a Mac. The letters are a little soft meanwhile.
