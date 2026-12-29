@@ -68,6 +68,9 @@ void main() {
     var isWanted = true;
     keepFieldFocus(page, isWanted: () => isWanted);
     final view = TestElement(page, _kView)..takeFocus();
+    // Another text field gets its connection some microtasks later.
+    await null;
+    await null;
     isWanted = false;
     await wait();
     expect(page.focused, view);
@@ -86,13 +89,19 @@ void main() {
   });
 
   test('the page of a browser gives the focus back too', () async {
-    final field = PageField('textarea', {'class': 'flt-text-editing x'});
+    // The field is so far down that the page would scroll to it.
+    final part = PageField('div', {'style': 'height: 50px; overflow: auto'});
+    final field = PageField('textarea', {
+      'class': 'flt-text-editing x',
+      'style': 'display: block; margin-top: 500px',
+    }, parent: part);
     final view = PageField('flutter-view', {'tabindex': '-1'});
     final reader = PageField('textarea', {'data-semantics-role': 'text-field'});
     final other = PageField('input', {});
     IDisposable? keeper;
     try {
       field.focus();
+      expect(part.scrollTop, greaterThan(0));
       keeper = keepFieldFocus(kPage!, isWanted: () => true);
       for (final (element, keepsIt) in [
         (view, false),
@@ -101,9 +110,11 @@ void main() {
       ]) {
         element.focus();
         expect(element.hasFocus, isTrue);
+        part.scrollTop = 0;
         await wait();
         expect(element.hasFocus, keepsIt);
         expect(field.hasFocus, !keepsIt);
+        expect(part.scrollTop, 0);
       }
       keeper!.dispose();
       view.focus();
@@ -111,7 +122,7 @@ void main() {
       expect(view.hasFocus, isTrue);
     } finally {
       keeper?.dispose();
-      for (final element in [field, view, reader, other]) {
+      for (final element in [part, view, reader, other]) {
         element.remove();
       }
     }

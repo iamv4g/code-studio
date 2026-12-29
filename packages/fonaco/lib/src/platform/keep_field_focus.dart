@@ -25,8 +25,8 @@ IDisposable? keepFieldFocus(IPage page, {required bool Function() isWanted}) {
       false;
   return page.onFocus(() {
     if (isLost()) {
-      // The focus can also go to another text field of the application, which has
-      // its connection by then.
+      // Not at once: Flutter hears of the focus with the same event. If another
+      // text field of the application gets it, that has its connection only later.
       Timer.run(() {
         if (isWanted() && isLost()) {
           field.focus(preventScroll: true);
