@@ -15,6 +15,7 @@ import { IndentGuidesOverlay } from '../../upstream/src/vs/editor/browser/viewPa
 import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
 import { RenderLineInput } from '../../upstream/src/vs/editor/common/viewLayout/viewLineRenderer.js';
 import { InlineDecorationType } from '../../upstream/src/vs/editor/common/viewModel/inlineDecorations.js';
+import { SelectionsOverlay } from '../../upstream/src/vs/editor/browser/viewParts/selections/selections.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
@@ -678,6 +679,16 @@ function isOnePiece(line: HTMLElement, isAscii: boolean): boolean {
 	return true;
 }
 
+// In the first and the last line in view VS Code takes the corners of a selection from the
+// picture before, and what it paints for one covers the corner of another selection that
+// begins there. The port only looks at what is selected, see port/notes/view.md.
+interface Corners { _enrichVisibleRangesWithStyle(viewport: unknown, ranges: unknown, previousFrame: unknown): void }
+const selections = SelectionsOverlay.prototype as unknown as Corners;
+const findCorners = selections._enrichVisibleRangesWithStyle;
+selections._enrichVisibleRangesWithStyle = function (viewport, ranges) {
+	findCorners.call(this, viewport, ranges, null);
+};
+
 // A browser scrolls to the element that gets the focus. That of the input stands at
 // the cursor, and VS Code scrolls by as much.
 const focus = HTMLElement.prototype.focus;
@@ -692,6 +703,22 @@ const style = document.createElement('style');
 style.textContent = '.monaco-editor .scroll-decoration, .asks-for-text [widgetId] { pointer-events: none; }';
 document.head.appendChild(style);
 
+// In the one row of pixels below a zone behind the last line the browser gives a letter
+// above the zone, the end of the text or, where a space at its end is shown, nothing. The
+// port always gives the end, as VS Code does a pixel further down.
+interface TextHits { _hitTestViewLines(context: any, request: any): IMouseTarget | null }
+const textHits = MouseTargetFactory as unknown as TextHits;
+const hitText = textHits._hitTestViewLines;
+textHits._hitTestViewLines = function (context, request) {
+	const target = hitText.call(this, context, request);
+	const { viewLayout, viewModel } = context._context;
+	const lastLine = viewModel.getLineCount();
+	const row = request.mouseVerticalOffset;
+	return target && row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)
+		? request.fulfillContentEmpty(new Position(lastLine, viewModel.getLineMaxColumn(lastLine)))
+		: target;
+};
+
 // On the button behind a line that is too long VS Code finds the place in front of
 // or behind the last character that is shown, the port always the one behind it,
 // see port/notes/view.md.
@@ -699,15 +726,7 @@ interface Hits { createMouseTargetFromHitTestPosition(context: any, request: any
 const hits = MouseTargetFactory as unknown as Hits;
 const createFromHit = hits.createMouseTargetFromHitTestPosition;
 hits.createMouseTargetFromHitTestPosition = function (context, request, span, position, injectedText) {
-	const { viewLayout, viewModel } = context._context;
-	const lastLine = viewModel.getLineCount();
-	const row = request.mouseVerticalOffset;
-	if (row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)) {
-		// Only the one row of pixels below a zone behind the last line. There the browser
-		// gives a letter above the zone or the end of the text, the port always the end,
-		// as VS Code does a pixel further down.
-		return request.fulfillContentEmpty(new Position(lastLine, viewModel.getLineMaxColumn(lastLine)));
-	}
+	const { viewModel } = context._context;
 	if (span.classList.contains('mtkoverflow')) {
 		const { configuration } = context._context;
 		const { lineNumber } = position;

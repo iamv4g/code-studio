@@ -1810,6 +1810,62 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // The row of pixels below a zone behind the last line, which ends in a space that is shown.
+  {
+    'text': 'ab ',
+    'width': 200,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'lineNumbers': 'off',
+      'renderWhitespace': 'trailing',
+      'experimentalWhitespaceRendering': 'off',
+      'disableMonospaceOptimizations': true,
+    },
+    'steps': [
+      {
+        'zones': [
+          {'line': 1, 'pixels': 8, 'sendsClicks': false},
+        ],
+      },
+    ],
+    'points': [
+      for (var y = 22; y <= 24; y++)
+        for (final x in const [28, 40, 58, 120]) [x, y],
+    ],
+    'places': <Object?>[],
+  },
+  // Two selections meet in the line that comes to the top. The one that ends there was
+  // below a longer line before.
+  {
+    'text': 'xxxxxxxxxx\nab\nxxxxxxxxxx\n\n\n\n\n',
+    'width': 200,
+    'height': 60,
+    'theme': 'vs',
+    'colors': {'editor.selectionBackground': '#0000ff'},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'lineNumbers': 'off',
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [2, 3, 3, 8],
+          [1, 1, 2, 3],
+        ],
+      },
+      {'scrollTop': 15},
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
   // A drag below the editor comes to the last row, the longest, and the text scrolls back
   // before anyone sees it. All rows are injected texts, so that nothing gets selected.
   {
