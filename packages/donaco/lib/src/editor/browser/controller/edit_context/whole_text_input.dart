@@ -4,8 +4,8 @@ import '../../../../base/common/strings.dart';
 import '../../../common/core/ranges/offset_range.dart';
 import 'edit_context.dart';
 
-/// Finds out what a system has changed that tells only its whole text afterwards, as
-/// a browser does while Flutter's semantics are on.
+/// Finds out what a browser has changed, of which it tells only the whole text
+/// afterwards.
 ///
 /// It has to hear of all that such a text field gets and does, in the order in
 /// which that happens.

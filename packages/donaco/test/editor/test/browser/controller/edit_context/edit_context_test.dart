@@ -5429,13 +5429,14 @@ void main() {
       selection: const Selection(1, 8, 1, 8),
     );
 
-    testPage('takes a late accent where a reader has moved to', 'one\ntwo\nx', (
+    // In a browser, where a reader moves the cursor, nothing is late.
+    testPage('takes a late accent where a text went to', 'one\ntwx\nx', (
       editor,
       context,
       system,
       _,
     ) {
-      context.apply(system.move(7));
+      context.apply(system.type('o', start: 6, end: 7));
       final late = system.type('ó', start: 6, end: 7);
       editor.model.applyEdits([
         SingleEditOperation.insert(const Position(3, 1), '-'),
@@ -5444,7 +5445,7 @@ void main() {
         ..update()
         ..apply(late);
       expect(editor.value, 'one\ntwó\n-x');
-    }, isInBrowser: true);
+    });
 
     testPage(
       'takes no late accent when something else is selected',
