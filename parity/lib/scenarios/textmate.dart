@@ -4,6 +4,7 @@ import 'package:dextmate/src/raw_grammar.dart';
 import 'package:dextmate/src/rule.dart';
 
 import '../scenario.dart';
+import 'textmate_known_difference.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -14,7 +15,8 @@ T _pick<T>(Rng rng, List<T> list) => list[rng.below(list.length)];
 ///
 /// Left out is what `port/notes/coloring.md` names as different on purpose:
 /// grammars of which all patterns are missing, rules that only include themselves,
-/// injected grammars that hide names or include others, and what makes upstream
+/// injected grammars that hide names or include others, blocks with only missing
+/// patterns that are reached from their own captures, and what makes upstream
 /// throw, such as an injection that is a block.
 class TextmateLinesScenario extends Scenario {
   const TextmateLinesScenario();
@@ -24,6 +26,13 @@ class TextmateLinesScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) {
+    final input = generateAll(rng);
+    takeOutKnownDifference(input);
+    return input;
+  }
+
+  /// The same with the blocks that [takeOutKnownDifference] changes.
+  static Map<String, Object?> generateAll(Rng rng) {
     final files = 1 + rng.below(3);
     final injected = rng.below(3) == 0 ? 1 + rng.below(2) : 0;
     final hasInnerBlocks = rng.below(4) == 0;

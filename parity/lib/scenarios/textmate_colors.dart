@@ -8,6 +8,7 @@ import 'package:dextmate/src/theme.dart';
 
 import '../scenario.dart';
 import 'textmate.dart';
+import 'textmate_known_difference.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -31,8 +32,10 @@ class TextmateColorsScenario extends Scenario {
       'grammars': grammars as List<Object?>,
       'injected': injected,
       'lines': lines as List<Object?>,
-    } = const TextmateLinesScenario().generate(rng)! as _Json;
-    return {
+    } = TextmateLinesScenario.generateAll(
+      rng,
+    );
+    final input = {
       'grammars': [for (final grammar in grammars) _renamed(rng, grammar)],
       'injected': injected,
       'lines': [
@@ -59,6 +62,8 @@ class TextmateColorsScenario extends Scenario {
       ],
       'unbalanced': [for (var i = rng.below(3); i > 0; i--) _selector(rng)],
     };
+    takeOutKnownDifference(input);
+    return input;
   }
 
   @override

@@ -90,7 +90,7 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 - **Where a pattern includes a whole other grammar that is there, it counts as there,** also when all patterns of that grammar are missing. Only this keeps a grammar from being read too early. Upstream leaves out a block in which nothing else stands. No grammar of VS Code is like that.
 - **A pattern that includes itself in a circle** gives nothing new. In upstream it is an endless recursion.
 - **What an injected grammar includes is made for it alone,** with that grammar as its `$base`. Upstream makes each included grammar once for the file and all that is injected, with the `$base` and the hidden names of the place that came first, so that an injection can change what the rules of another one mean. Its `$self` is also a second rule there, which can look for names in a grammar that includes it back. In VS Code only the formulas in Markdown are included by several injected grammars: their rules exist three times and are equal.
-- **A block that is reached from its own captures and has only missing patterns** is left out. Upstream keeps it, or not, by which rule it comes to first.
+- **A block that is reached from its own captures and has only missing patterns** is left out. Upstream keeps it, or not, by which rule it comes to first: with `#A` and `#B` in the patterns of the grammar it keeps the block `A`, whose capture has `#B` and through it `A`, and with `#B` before `#A` it does not. A test in `tokenize_string_test.dart` holds what the port gives in both orders.
 
 ### Which rule a name means
 
@@ -118,7 +118,7 @@ For each of the 84 grammars of VS Code 1.151.0, with all that it includes, the r
 ### How it is checked
 
 - The 95 tests of `tokenization.test.ts` run with the grammars of upstream. After each line the state is taken apart and put together again with `StateDifference`, as upstream does with `diffStateStacks.ts`.
-- The scenario `textmateLines` makes grammars at random, up to three that include each other and two that are injected, and compares the scopes of a few lines, and whether a line ends as it began.
+- The scenario `textmateLines` makes grammars at random, up to three that include each other and two that are injected, and compares the scopes of a few lines, and whether a line ends as it began. It takes the patterns out of blocks that are reached from their own captures and have only missing ones, because upstream then goes by the order, see "The rules of a grammar". The owner agreed to this on 2026-12-29. About 1 input in 80 has such a block, and 1 in 72000 to 200000 showed the difference. Missing patterns stay in the scenario, and so do blocks that are reached from their own captures.
 - 51 real files in 26 languages, 112392 lines, have the same scopes as with vscode-textmate. They are not in this repository, so that this was done by hand.
 
 ## Loading grammars
