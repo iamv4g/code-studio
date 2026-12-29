@@ -15,6 +15,12 @@
       "version": "1.7.0",
       "commit": "716aeaa229e4ae2e3b0057377b55743e9a3e995b",
       "paths": ["src"]
+    },
+    "vscode-textmate": {
+      "repository": "https://github.com/microsoft/vscode-textmate",
+      "version": "9.4.1",
+      "commit": "1491bb708bcd6ddc9ca0277050495e76d1822fbc",
+      "paths": ["src"]
     }
   }
 }
