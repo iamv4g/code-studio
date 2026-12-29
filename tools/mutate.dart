@@ -102,6 +102,7 @@ const _dextmateScenarios = {
   'regex',
   'regexScanner',
   'regexSyntax',
+  'textmateColors',
   'textmateLines',
   'textmatePlist',
   'textmateTheme',

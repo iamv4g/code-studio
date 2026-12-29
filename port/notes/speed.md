@@ -1551,7 +1551,7 @@ Before, each key made the expression that finds the brackets of the language aga
 
 ### The scopes of a line by a grammar
 
-`textmate_lines`, a small grammar for a language like JavaScript and the same 23 lines of code, on 2026-12-29. Upstream is vscode-textmate with the wasm. It works out the numbers for the colors with the tokens, which the port does not do yet.
+`textmate_lines`, a small grammar for a language like JavaScript and the same 23 lines of code, on 2026-12-29. Upstream is vscode-textmate with the wasm. It works out the numbers for the colors with the tokens. The port did not do that yet when this was measured.
 
 | | Upstream, Node | Port, AOT | Port, web | AOT | Web |
 |---|---:|---:|---:|---:|---:|

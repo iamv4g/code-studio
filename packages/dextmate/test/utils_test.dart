@@ -47,6 +47,33 @@ void main() {
     expect(escapeRegExpCharacters('a-b /#\n'), 'a-b /#\n');
   });
 
+  test(
+    'knows letters written from right to left, beside those that are not',
+    () {
+      for (final text in [
+        ...['\u05be', 'a\u05be', '\u08c9', '\u200f', '\ufb1d', '\ufefc'],
+        ...['\u{10800}', '\u{10c00}', '\u{1e800}', 'a\u{1ee00}b'],
+      ]) {
+        expect(containsRtl(text), true, reason: text);
+      }
+      for (final text in [
+        ...[
+          '',
+          'a',
+          '\u05bd',
+          '\u05bf',
+          '\u08ca',
+          '\u200e',
+          '\ufb1c',
+          '\ufefd',
+        ],
+        ...['Tiếng Việt', '漢字', '\ud802', '\ud83b', '\udc00', '\uffff'],
+      ]) {
+        expect(containsRtl(text), false, reason: text);
+      }
+    },
+  );
+
   test('a scope is of a kind when its parts begin with those of the kind', () {
     expect(isKindOf('string.quoted', 'string'), isTrue);
     expect(isKindOf('string', 'string'), isTrue);

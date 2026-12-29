@@ -93,6 +93,7 @@ import 'scenarios/text_model_tokens.dart';
 import 'scenarios/text_to_copy.dart';
 import 'scenarios/text_to_html.dart';
 import 'scenarios/textmate.dart';
+import 'scenarios/textmate_colors.dart';
 import 'scenarios/textmate_plist.dart';
 import 'scenarios/textmate_theme.dart';
 import 'scenarios/theme_colors.dart';
@@ -196,6 +197,7 @@ const scenarios = <Scenario>[
   RegexScenario(),
   RegexScannerScenario(),
   RegexSyntaxScenario(),
+  TextmateColorsScenario(),
   TextmateLinesScenario(),
   TextmatePlistScenario(),
   TextmateThemeScenario(),

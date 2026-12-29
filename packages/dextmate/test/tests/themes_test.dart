@@ -1,9 +1,241 @@
 // Upstream: upstream_packages/vscode-textmate/src/tests/themes.test.ts
+import 'dart:convert';
+
 import 'package:dextmate/src/encoded_token_attributes.dart';
+import 'package:dextmate/src/grammar/grammar.dart';
+import 'package:dextmate/src/grammar/line_state.dart';
 import 'package:dextmate/src/grammar/scope.dart';
+import 'package:dextmate/src/grammar/state_difference.dart';
+import 'package:dextmate/src/grammar/token_encoder.dart';
+import 'package:dextmate/src/plist.dart';
+import 'package:dextmate/src/registry.dart';
 import 'package:dextmate/src/theme.dart';
 import 'package:dextmate/src/utils.dart';
 import 'package:test/test.dart';
+
+import '../read_upstream.dart'
+    if (dart.library.js_interop) '../read_upstream_web.dart';
+
+typedef _Json = Map<String, Object?>;
+
+const _kCases = 'vscode-textmate/test-cases/themes';
+
+/// The files of each theme. The settings of the second one come first.
+const _kThemes = {
+  'abyss': ['Abyss.tmTheme'],
+  'dark_vs': ['dark_vs.json'],
+  'light_vs': ['light_vs.json'],
+  'hc_black': ['hc_black.json'],
+  'dark_plus': ['dark_plus.json', 'dark_vs.json'],
+  'light_plus': ['light_plus.json', 'light_vs.json'],
+  'kimbie_dark': ['Kimbie_dark.tmTheme'],
+  'monokai': ['Monokai.tmTheme'],
+  'monokai_dimmed': ['dimmed-monokai.tmTheme'],
+  'quietlight': ['QuietLight.tmTheme'],
+  'red': ['red.tmTheme'],
+  'solarized_dark': ['Solarized-dark.tmTheme'],
+  'solarized_light': ['Solarized-light.tmTheme'],
+  'tomorrow_night_blue': ['Tomorrow-Night-Blue.tmTheme'],
+};
+
+// They are the files of a folder. They are written here because a browser reads the
+// files only while a test runs.
+const _kFiles = [
+  '12750.html',
+  '13448.html',
+  '14119.less',
+  'COMMIT_EDITMSG',
+  'Dockerfile',
+  'basic.java',
+  'git-rebase-todo',
+  'issue-1550.yaml',
+  'issue-4008.yaml',
+  'issue-6303.yaml',
+  'makefile',
+  'test-13777.go',
+  'test-4287.jade',
+  'test-6611.rs',
+  'test-7115.xml',
+  'test-brackets.tsx',
+  'test-cssvariables.less',
+  'test-cssvariables.scss',
+  'test-function-inv.ts',
+  'test-issue11.ts',
+  'test-issue5431.ts',
+  'test-issue5465.ts',
+  'test-issue5566.ts',
+  'test-keywords.ts',
+  'test-members.ts',
+  'test-object-literals.ts',
+  'test-regex.coffee',
+  'test-strings.ts',
+  'test-this.ts',
+  'test-variables.css',
+  'test.bat',
+  'test.c',
+  'test.cc',
+  'test.clj',
+  'test.coffee',
+  'test.cpp',
+  'test.cshtml',
+  'test.css',
+  'test.diff',
+  'test.fs',
+  'test.go',
+  'test.groovy',
+  'test.handlebars',
+  'test.hbs',
+  'test.html',
+  'test.ini',
+  'test.js',
+  'test.json',
+  'test.jsx',
+  'test.less',
+  'test.lua',
+  'test.m',
+  'test.md',
+  'test.php',
+  'test.pl',
+  'test.ps1',
+  'test.py',
+  'test.r',
+  'test.rb',
+  'test.rs',
+  'test.scss',
+  'test.sh',
+  'test.shader',
+  'test.sql',
+  'test.swift',
+  'test.ts',
+  'test.vb',
+  'test.xml',
+  'test.yaml',
+  'test2.pl',
+  'test6916.js',
+  'tsconfig.json',
+];
+
+/// What upstream has in `resolver.ts`: which grammar is for which file.
+class _Languages(List<_Json> languages, final List<_Json> _grammars) {
+  final Map<String, int> _ids = {
+    for (final (index, language) in languages.indexed)
+      language['id']! as String: index + 1,
+  };
+  final List<_Json> _languages = languages;
+
+  late final GrammarRegistry registry = GrammarRegistry(
+    read: (scopeName) async {
+      final grammar = _grammars
+          .where((grammar) => grammar['scopeName'] == scopeName)
+          .firstOrNull;
+      return grammar == null ? null : _read('${grammar['path']}');
+    },
+    onInvalid: (error) => fail('$error'),
+  );
+
+  /// The scope of the grammar for a file, and what goes with it.
+  (String, GrammarConfiguration) of(String file) {
+    final dot = file.lastIndexOf('.');
+    final language =
+        (dot > 0 ? _find('extensions', file.substring(dot)) : null) ??
+        _find('filenames', file)!;
+    final grammar = _grammars.firstWhere(
+      (grammar) => grammar['language'] == language,
+    );
+    final embedded = grammar['embeddedLanguages'] as _Json? ?? const {};
+    return (
+      grammar['scopeName']! as String,
+      GrammarConfiguration(
+        languageId: _ids[language]!,
+        embeddedLanguages: {
+          for (final MapEntry(:key, :value) in embedded.entries)
+            key: ?_ids[value],
+        },
+      ),
+    );
+  }
+
+  String? _find(String key, String value) =>
+      _languages
+              .where(
+                (language) => (language[key] as List<Object?>? ?? const [])
+                    .contains(value),
+              )
+              .firstOrNull?['id']
+          as String?;
+}
+
+/// The files that were read, by their paths.
+final Map<String, String> _files = {};
+
+/// Reads all of [names] at once. In a browser each reading starts an isolate, and
+/// some grammars include dozens of others.
+Future<void> _readAll(Iterable<String> names) async =>
+    _files.addAll(await readUpstream([...names.map(_pathOf).toSet()]));
+
+// Some names have a blank, which the path of a URI would have as `%20`.
+String _pathOf(String name) =>
+    Uri.parse('$_kCases/').resolve(name).pathSegments.join('/');
+
+String _read(String name) => _files[_pathOf(name)]!;
+
+_Json _readTheme(List<String> files) {
+  final themes = [
+    for (final file in files)
+      switch (_read(file)) {
+        final text when file.endsWith('.json') => jsonDecode(text) as _Json,
+        final text => readPropertyList(text)! as _Json,
+      },
+  ];
+  return {
+    'settings': [
+      for (final theme in themes.reversed)
+        ...theme['settings']! as List<Object?>,
+    ],
+  };
+}
+
+final _lineEnd = RegExp(r'\r\n|\r|\n');
+
+/// The texts of [lines] with their colors, as in `themedTokenizer.ts`.
+List<_Json> _tokenizeWithTheme(
+  TokenTheme theme,
+  List<TokenizedLine> lines,
+  GrammarConfiguration language,
+) {
+  final encoder = TokenEncoder(theme, language);
+  final colorMap = theme.colorMap;
+  return [
+    for (final line in lines)
+      if (encoder.encode(line).tokens case final tokens)
+        for (var i = 0; i < tokens.length; i += 2)
+          if (line.text.substring(
+                tokens[i],
+                i + 2 < tokens.length ? tokens[i + 2] : line.text.length,
+              )
+              case final text when text.isNotEmpty)
+            {
+              'content': text,
+              'color':
+                  colorMap[EncodedTokenAttributes(tokens[i + 1]).foreground],
+            },
+  ];
+}
+
+/// Between two lines the state is taken apart and put together again.
+List<TokenizedLine> _tokenize(Grammar grammar, String text) {
+  final result = <TokenizedLine>[];
+  LineState? state;
+  for (final line in text.split(_lineEnd)) {
+    final tokenized = grammar.tokenizeLine(line, state);
+    expect(tokenized.isGivenUp, isFalse);
+    result.add(tokenized);
+    state = state == null
+        ? tokenized.state
+        : StateDifference.between(state, tokenized.state).applyTo(state);
+  }
+  return result;
+}
 
 TokenTheme _theme(List<Map<String, Object?>> settings) =>
     TokenTheme.parse(RawTheme({'settings': settings}));
@@ -79,6 +311,68 @@ void _expectRules(RawTheme theme, List<ThemeRule> expected) => expect(
 );
 
 void main() {
+  late final _Languages languages;
+  final themes = <String, TokenTheme>{};
+
+  setUpAll(() async {
+    const lists = ['languages.json', 'grammars.json'];
+    await _readAll(lists);
+    final [languageList, grammarList] = [
+      for (final name in lists)
+        (jsonDecode(_read(name)) as List<Object?>).cast<_Json>(),
+    ];
+    languages = _Languages(languageList, grammarList);
+    await _readAll([
+      for (final grammar in grammarList) '${grammar['path']}',
+      for (final files in _kThemes.values) ...files,
+      for (final file in _kFiles) ...['tests/$file', 'tests/$file.result'],
+      ...['fixtures/test1.ts', 'fixtures/test2.ts'],
+    ]);
+    for (final MapEntry(:key, :value) in _kThemes.entries) {
+      themes[key] = TokenTheme.parse(RawTheme(_readTheme(value)));
+    }
+  });
+
+  for (final file in _kFiles) {
+    test(file, () async {
+      final (scopeName, language) = languages.of(file);
+      final grammar = (await languages.registry.load(scopeName))!;
+      final lines = _tokenize(grammar, _read('tests/$file'));
+      final expected = jsonDecode(_read('tests/$file.result')) as _Json;
+      expect(expected.keys, _kThemes.keys);
+      for (final MapEntry(key: name, value: theme) in themes.entries) {
+        expect(
+          _tokenizeWithTheme(theme, lines, language),
+          expected[name],
+          reason: name,
+        );
+      }
+    });
+  }
+
+  // Upstream only prints how long these take, see port/notes/speed.md.
+  Future<void> testTokenizationTime(String file) async {
+    final grammar = (await languages.registry.load('source.ts'))!;
+    final lines = _tokenize(grammar, _read('fixtures/$file'));
+    final encoder = TokenEncoder(
+      themes['dark_vs']!,
+      const GrammarConfiguration(),
+    );
+    for (final line in lines) {
+      expect(encoder.encode(line).tokens, isNotEmpty);
+    }
+  }
+
+  test(
+    'Tokenize test1.ts with TypeScript grammar and dark_vs theme',
+    () => testTokenizationTime('test1.ts'),
+  );
+
+  test(
+    'Tokenize test2.ts with TypeScript grammar and dark_vs theme',
+    () => testTokenizationTime('test2.ts'),
+  );
+
   test('Theme matching gives higher priority to deeper matches', () {
     final theme = _theme([
       {

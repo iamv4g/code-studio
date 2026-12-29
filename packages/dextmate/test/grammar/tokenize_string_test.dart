@@ -226,6 +226,38 @@ void main() {
       expect(_lines(grammar, ['abc', 'c']), ['a:block|b:block|c', 'c']);
     });
 
+    test('leave out a block that has only missing patterns, in each order', () {
+      // Upstream gives `x:B|a:B:A` for the first order and `xa` for the second,
+      // so that the scenario `textmateLines` does not make such a block.
+      const a = {'include': '#A'};
+      const b = {'include': '#B'};
+      const names = {
+        'repository': {
+          'A': {
+            'begin': 'a',
+            'end': 'b',
+            'name': 'A',
+            'captures': {
+              '0': {
+                'patterns': [b],
+              },
+            },
+            'patterns': [
+              {'include': '#missing'},
+            ],
+          },
+          'B': {
+            'begin': 'x',
+            'end': 'c',
+            'name': 'B',
+            'patterns': [a],
+          },
+        },
+      };
+      expect(_line([a, b], 'xa', names), 'xa');
+      expect(_line([b, a], 'xa', names), 'xa');
+    });
+
     test('the search goes on in the whole line', () {
       final word = {'match': r'\w+$', 'name': 'word'};
       final pattern = {

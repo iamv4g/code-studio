@@ -57,3 +57,37 @@ int compareNames(List<String>? a, List<String>? b) {
   }
   return 0;
 }
+
+// Generated using https://github.com/alexdima/unicode-utils/blob/main/rtl-test.js
+final RegExp _containsRtl = RegExp(
+  r'(?:[\u05BE\u05C0\u05C3\u05C6\u05D0-\u05F4\u0608\u060B\u060D\u061B-'
+  r'\u064A\u066D-\u066F\u0671-\u06D5\u06E5\u06E6\u06EE\u06EF\u06FA-'
+  r'\u0710\u0712-\u072F\u074D-\u07A5\u07B1-\u07EA\u07F4\u07F5\u07FA'
+  r'\u07FE-\u0815\u081A\u0824\u0828\u0830-\u0858\u085E-\u088E\u08A0-'
+  r'\u08C9\u200F\uFB1D\uFB1F-\uFB28\uFB2A-\uFD3D\uFD50-\uFDC7\uFDF0-'
+  r'\uFDFC\uFE70-\uFEFC]|\uD802[\uDC00-\uDD1B\uDD20-\uDE00\uDE10-'
+  r'\uDE35\uDE40-\uDEE4\uDEEB-\uDF35\uDF40-\uDFFF]|\uD803[\uDC00-'
+  r'\uDD23\uDE80-\uDEA9\uDEAD-\uDF45\uDF51-\uDF81\uDF86-\uDFF6]|'
+  r'\uD83A[\uDC00-\uDCCF\uDD00-\uDD43\uDD4B-\uDFFF]|\uD83B[\uDC00-'
+  r'\uDEBB])',
+);
+
+/// Whether [text] has a letter that is written from right to left.
+bool containsRtl(String text) {
+  for (var i = 0; i < text.length; i++) {
+    // Most texts have none of the code units with which a match can begin, and
+    // need no expression.
+    final unit = text.codeUnitAt(i);
+    if (unit >= 0x5be &&
+        (unit <= 0x8c9 ||
+            unit == 0x200f ||
+            unit >= 0xfb1d ||
+            unit == 0xd802 ||
+            unit == 0xd803 ||
+            unit == 0xd83a ||
+            unit == 0xd83b)) {
+      return _containsRtl.hasMatch(text);
+    }
+  }
+  return false;
+}

@@ -1,5 +1,6 @@
 import '../matcher.dart';
 import '../rule.dart';
+import 'scope_attributes.dart';
 
 /// A rule that is added wherever the scopes match a selector.
 class const Injection(final ScopeSelector selector, final Rule rule);
@@ -44,13 +45,24 @@ class Scope._(
   }
 
   /// The names from the outermost one on.
-  List<String> get names {
+  List<String> get names => namesWithin(null);
+
+  /// The names from [outer] on, without that one. It must be this scope or one
+  /// around it.
+  List<String> namesWithin(Scope? outer) {
     final result = <String>[];
-    for (Scope? scope = this; scope != null; scope = scope.parent) {
+    for (
+      Scope? scope = this;
+      scope != null && !identical(scope, outer);
+      scope = scope.parent
+    ) {
       result.add(scope.name);
     }
     return result.reversed.toList();
   }
+
+  /// What the last `TokenEncoder` that came here has made of this scope.
+  ScopeAttributes? attributes;
 
   List<Injection>? _injections;
 

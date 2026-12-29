@@ -9,6 +9,8 @@ import 'tokenize_string.dart';
 
 /// What [Grammar.tokenizeLine] has found in a line.
 class const TokenizedLine(
+  final String text,
+
   /// There is always one at 0.
   final List<LineToken> tokens,
 
@@ -75,6 +77,7 @@ class Grammar(
       ..run();
     final isGivenUp = _line.isGivenUp;
     return TokenizedLine(
+      text,
       tokens.finish(tokenizer.state.contentScope, text.length),
       isGivenUp ? before : tokenizer.state,
       isGivenUp: isGivenUp,

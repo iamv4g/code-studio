@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:dextmate/src/grammar/grammar.dart';
 import 'package:dextmate/src/grammar/line_state.dart';
+import 'package:dextmate/src/grammar/token_encoder.dart';
 import 'package:dextmate/src/raw_grammar.dart';
 import 'package:dextmate/src/rule.dart';
+import 'package:dextmate/src/theme.dart';
 
 import 'measure.dart';
 
@@ -314,23 +316,48 @@ Grammar _newGrammar() => Grammar(
   const _Repository(),
 );
 
-int _tokens(Grammar grammar, Iterable<String> lines) {
+int _tokens(Grammar grammar, TokenEncoder encoder, Iterable<String> lines) {
   LineState? state;
   var sum = 0;
   for (final line in lines) {
     final result = grammar.tokenizeLine(line, state);
     state = result.state;
-    sum += result.tokens.length;
+    sum += encoder.encode(result).tokens.length ~/ 2;
   }
   return sum;
 }
 
+/// The same as in `textmate_lines.ts`.
+const _kTheme = '''
+[
+ {"settings": {"foreground": "#111111", "background": "#EEEEEE"}},
+ {"scope": "comment, punctuation.definition.comment", "settings": {"foreground": "#222222", "fontStyle": "italic"}},
+ {"scope": ["keyword", "storage"], "settings": {"foreground": "#333333"}},
+ {"scope": "storage.type", "settings": {"foreground": "#444444"}},
+ {"scope": "entity.name.function", "settings": {"foreground": "#555555"}},
+ {"scope": "entity.name.type, entity.other.inherited-class", "settings": {"foreground": "#666666"}},
+ {"scope": "string", "settings": {"foreground": "#777777"}},
+ {"scope": "constant.numeric", "settings": {"foreground": "#888888"}},
+ {"scope": "string constant.character.escape", "settings": {"foreground": "#999999"}},
+ {"scope": "meta.class meta.method keyword.control", "settings": {"fontStyle": "bold"}},
+ {"scope": "meta.block variable", "settings": {"foreground": "#AAAAAA"}}
+]
+''';
+
+TokenEncoder _newEncoder() => TokenEncoder(
+  TokenTheme.parse(RawTheme({'settings': jsonDecode(_kTheme)})),
+  const GrammarConfiguration(),
+);
+
 void main() {
   final grammar = _newGrammar();
+  final encoder = _newEncoder();
+  final found = <TokenizedLine>[];
   LineState? state;
   var text = '';
   for (final line in _kLines) {
     final result = grammar.tokenizeLine(line, state);
+    found.add(result);
     state = result.state;
     for (final token in result.tokens) {
       text += '${token.start} ${token.scope} ';
@@ -341,6 +368,13 @@ void main() {
     sum = (sum * 31 + unit) % 1000003;
   }
   check('scopes', sum);
+  var numbers = 0;
+  for (final line in found) {
+    for (final number in encoder.encode(line).tokens) {
+      numbers = (numbers * 31 + number) % 1000003;
+    }
+  }
+  check('numbers', numbers);
 
   measure('lines: the names of the scopes of one', _kLines.length, (_) {
     LineState? state;
@@ -353,13 +387,19 @@ void main() {
     }
   });
   measure('lines: the tokens of one', _kLines.length, (_) {
-    sum += _tokens(grammar, _kLines) & 1;
+    sum += _tokens(grammar, encoder, _kLines) & 1;
   });
   measure('new: a grammar with its first line', 1, (_) {
-    sum += _tokens(_newGrammar(), _kLines.take(1)) & 1;
+    sum += _tokens(_newGrammar(), encoder, _kLines.take(1)) & 1;
   });
   measure('new: a grammar with all lines', 1, (_) {
-    sum += _tokens(_newGrammar(), _kLines) & 1;
+    sum += _tokens(_newGrammar(), encoder, _kLines) & 1;
+  });
+  measure('theme: another one for a line', _kLines.length, (_) {
+    final encoder = _newEncoder();
+    for (final line in found) {
+      sum += encoder.encode(line).tokens.length & 1;
+    }
   });
   keep(sum);
 }
