@@ -48,6 +48,7 @@ Each call of a tool sends the whole context again. In December 2026 more than ha
 | Update `port/STATUS.md` | `dart run tools/status.dart` |
 | Refresh the ledger's lists | `dart run tools/sync_ledger.dart` |
 | Show how full the sessions are | `dart run tools/sessions.dart` |
+| Remove ended sessions that nothing needs | `dart run tools/clean_sessions.dart` |
 
 ## Skills
 

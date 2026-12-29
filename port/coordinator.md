@@ -35,7 +35,7 @@ The session gets its own worktree in `.claude/worktrees/`. When the name was use
 - the handover note of the session before it, if it takes over from one;
 - `Coordinator` as the session to report to.
 
-`claude logs`, `claude attach` and `claude stop` take the id that the command prints. Stop a session only when its work is merged or handed over, and only one that you started. `claude rm` deletes its worktree, and perhaps its directory under `~/.claude/jobs`, where other worktrees and recordings can be. So look at both first, and ask the owner when something is there that no note names.
+`claude logs`, `claude attach` and `claude stop` take the id that the command prints. Stop a session only when its work is merged or handed over, and only one that you started. How it is removed later is in "Removing ended sessions".
 
 ## Infrastructure
 
@@ -50,8 +50,45 @@ Work on `tools/`, `parity/`, CI and the seeds goes to a session of its own, `CS-
 ## Replacing sessions
 
 - **A port session** ends with its group, never in the middle of one, see "One session, one group" in `loop.md`. When it reports its handover, compare the note with the pull requests, stop the session, and start the next one with the note. Stop is enough: `claude attach` brings the old one back if something is missing.
-- **The coordinator** itself is replaced once a day, and before that when it has more than 200,000 tokens: its work has no groups that would have to be read again. Choose a moment without a running merge. Bring the assignments up to date, write the handover, at most 8 KB and anew each time, and ask the owner to open the new session. The handover has the open questions to the owner, their decisions that are in no file yet, and what is under way. The rest is in GitHub and in this file. The new one tells the port sessions that it has taken over.
+- **The coordinator** itself is replaced once a day, and before that once it was compacted, which `dart run tools/sessions.dart` shows: its work has no groups that would have to be read again. Choose a moment without a running merge. Bring the assignments up to date, write the handover, at most 8 KB and anew each time, and ask the owner to open the new session. The handover has the open questions to the owner, their decisions that are in no file yet, and what is under way. The rest is in GitHub and in this file. The new one tells the port sessions that it has taken over.
 - **An infrastructure session** ends in the same way as a port session, when its task is merged or handed over.
+
+## Removing ended sessions
+
+Starting the next session never waits for the removal of the old one. An ended session has done its part once the next one works, and then goes by itself: `tools/clean_sessions.dart` removes it with `claude rm`, which deletes its worktree and its folder `~/.claude/jobs/<id>` and keeps the conversation for `claude --resume`. The owner asked for this on 2026-12-29.
+
+It removes only a session `CS-Port-…` or `CS-Infra-…` for which all of this holds, and names the first point that does not:
+
+- it ended at least 6 hours ago, and its folder has no file `tmp/KEEP`;
+- its worktree is on no branch, has no change outside a commit, and its commit is on `main` or the head of a merged pull request;
+- no other worktree is inside its folders, and no process, running port session or note of the project's memory uses them.
+
+It never forces: a session that `claude rm` refuses stays.
+
+- `dart run tools/clean_sessions.dart` only lists, `--remove` removes.
+- To keep a session, write the reason into `~/.claude/jobs/<id>/tmp/KEEP`, and delete the file when the reason is gone.
+- `dart run tools/sessions.dart` names the ended sessions that are still there. When one stays for more than a day, settle the point that keeps it, or tell the owner in the next report. Do the same when a removal is refused or denied: do not leave it to the handover alone.
+
+A hook starts it after a turn of a session in the main directory, at most once an hour. It is in `.claude/settings.local.json` of the owner's machine and not in the shared settings, so that nobody else's sessions are removed:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && dart run tools/clean_sessions.dart --hook",
+            "async": true,
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
+```
 
 ## While sessions run
 

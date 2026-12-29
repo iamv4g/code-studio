@@ -1,0 +1,108 @@
+/// Decides which ended Claude Code sessions of this repository can go, with
+/// their worktrees and their folders for temporary files.
+library;
+
+import 'dart:convert';
+
+/// How long an ended session stays, so that its successor can still look into
+/// its files.
+const kGrace = Duration(hours: 6);
+
+/// A port or infrastructure session without a process.
+class const EndedSession({
+  /// What `claude rm` takes, and the name of its folder under `jobs`.
+  required final String id,
+
+  /// The name of its transcript.
+  required final String sessionId,
+
+  /// Its name, which is also that of its worktree.
+  required final String name,
+});
+
+/// The ended sessions in the output of `claude agents --json --all` that belong
+/// to [root]. Those that the owner opened in a window are never among them.
+List<EndedSession> parseEnded(String json, {required String root}) => [
+  for (final entry in jsonDecode(json) as List<Object?>)
+    if (entry
+        case {
+          'kind': 'background',
+          'id': final String id,
+          'sessionId': final String sessionId,
+          'name': final String name,
+          'cwd': final String directory,
+          'state': 'done' || 'stopped',
+        }
+        when entry['pid'] == null &&
+            (directory == root || directory.startsWith('$root/')) &&
+            _ownName.hasMatch(name))
+      EndedSession(id: id, sessionId: sessionId, name: name),
+];
+
+/// The names that `port/coordinator.md` gives. They become a path, so nothing
+/// else passes.
+final _ownName = RegExp(r'^CS-(Port|Infra)-[A-Za-z0-9-]+$');
+
+/// What was found out about an ended session. A question that could not be
+/// answered is null or true in the way that keeps the session.
+class const Findings({
+  /// When its transcript was last written.
+  required final DateTime? lastWritten,
+
+  /// Whether git lists its worktree.
+  required final bool hasWorktree,
+
+  /// The branch that its worktree still holds.
+  required final String? branch,
+
+  /// Whether its worktree has changes that are in no commit.
+  required final bool hasChanges,
+
+  /// Whether the commit of its worktree is on `main` or in a pull request that
+  /// is merged.
+  required final bool isMerged,
+
+  /// Worktrees of the repository inside its folder for temporary files.
+  required final List<String> innerWorktrees,
+
+  /// Processes, running sessions and notes that use one of its two folders.
+  required final List<String> users,
+
+  /// The text of a file `KEEP` in its folder for temporary files.
+  required final String? keepNote,
+});
+
+/// Why the session has to stay, or null when it can go.
+String? reasonToKeep(Findings findings, {required DateTime now}) =>
+    switch (findings) {
+      Findings(keepNote: final note?) =>
+        'KEEP: ${note.trim().isEmpty ? 'no reason given' : note.trim()}',
+      Findings(lastWritten: null) => 'its transcript is not found',
+      Findings(:final lastWritten?) when now.difference(lastWritten) < kGrace =>
+        'ended less than ${kGrace.inHours} hours ago',
+      Findings(hasWorktree: false) => 'no worktree has its name',
+      Findings(:final branch?) => 'its worktree still holds $branch',
+      Findings(hasChanges: true) => 'its worktree has changes in no commit',
+      Findings(isMerged: false) => 'its commit is in no merged pull request',
+      Findings(innerWorktrees: [final path, ...]) => 'has a worktree at $path',
+      Findings(users: [final user, ...]) => 'in use by $user',
+      _ => null,
+    };
+
+/// The worktrees in the output of `git worktree list --porcelain`, by path.
+Map<String, ({String commit, String? branch})> parseWorktrees(String text) => {
+  for (final block in text.split('\n\n'))
+    if (_field(block, 'worktree') case final path?)
+      if (_field(block, 'HEAD') case final commit?)
+        path: (
+          commit: commit,
+          branch: _field(block, 'branch')?.replaceFirst('refs/heads/', ''),
+        ),
+};
+
+String? _field(String block, String name) {
+  for (final line in block.split('\n')) {
+    if (line.startsWith('$name ')) return line.substring(name.length + 1);
+  }
+  return null;
+}
