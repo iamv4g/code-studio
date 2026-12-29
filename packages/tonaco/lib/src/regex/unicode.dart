@@ -72,7 +72,8 @@ abstract final class Unicode {
   /// `_` do not matter. Null if there is no such property.
   static CharSet? property(String name) {
     final key = name.toLowerCase().replaceAll(RegExp('[ _-]'), '');
-    return _sets[key] ??= _make(_longNames[key] ?? key);
+    final shortName = _longNames[key] ?? key;
+    return _sets[shortName] ??= _make(shortName);
   }
 
   static CharSet? _make(String name) => switch (name) {

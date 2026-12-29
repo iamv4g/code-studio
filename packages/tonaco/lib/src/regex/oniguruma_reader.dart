@@ -25,6 +25,9 @@ const _maxDepth = 1000;
 const _maxRepeat = 100000;
 const _maxGroups = 32767;
 
+/// The last code point that Oniguruma takes.
+const _maxValid = 0x1fffff;
+
 /// What `(?imxWDSP)` turns on and off.
 class const _Options({
   final bool ignoreCase = false,
@@ -733,7 +736,10 @@ class _Reader(final String _text) {
     // Oniguruma takes these two bytes, which are in no text.
     if (_rawByte() case 0xfe || 0xff) return SetNode(CharSet.empty);
     _at = start;
-    return TextNode(_escapedText(), ignoreCase: options.ignoreCase);
+    final codePoints = _escapedText();
+    return codePoints.any((codePoint) => codePoint > kMaxCodePoint)
+        ? SetNode(CharSet.empty)
+        : TextNode(codePoints, ignoreCase: options.ignoreCase);
   }
 
   static final _lineBreak = AtomicNode(
@@ -835,7 +841,8 @@ class _Reader(final String _text) {
       for (var i = 0; i < 3 && _next >= 0x30 && _next <= 0x37; i++) {
         value = value * 8 + _source[_at++] - 0x30;
       }
-      return value >= 256 ? _fail('too big number') : value;
+      // Oniguruma keeps one byte of `\400`, too.
+      return value & 0xff;
     }
     if (c != _c('x') || _peek(1) == -1 || _peek(1) == _c('{')) return null;
     _at++;
@@ -865,10 +872,10 @@ class _Reader(final String _text) {
     return _checked(value);
   }
 
+  /// Oniguruma takes what has four bytes in UTF-8, also behind the last code point
+  /// of Unicode, and what is half of a character in a string.
   int _checked(int codePoint) =>
-      codePoint > kMaxCodePoint || (codePoint >= 0xd800 && codePoint < 0xe000)
-      ? _fail('invalid code point value')
-      : codePoint;
+      codePoint > _maxValid ? _fail('invalid code point value') : codePoint;
 
   int? _hexadecimal(int most) {
     int? result;
@@ -1190,13 +1197,10 @@ class _ClassContent(final Never Function(String) _fail) {
         if (first < 0xc0 && codePoint >= 0xfe) hasAllBytes = true;
         return;
       }
-      _ranges.add((
-        first,
-        codePoint > kMaxCodePoint ? kMaxCodePoint : codePoint,
-      ));
+      _addRange(first, codePoint);
       return;
     }
-    if (codePoint > kMaxCodePoint) _fail('invalid code point value');
+    if (codePoint > _maxValid) _fail('invalid code point value');
     _flush();
     _state = .value;
     _last = codePoint;
@@ -1251,8 +1255,13 @@ class _ClassContent(final Never Function(String) _fail) {
     };
   }
 
+  void _addRange(int first, int last) {
+    if (first > kMaxCodePoint) return;
+    _ranges.add((first, last > kMaxCodePoint ? kMaxCodePoint : last));
+  }
+
   void _flush() {
     if (_state != .value || _isLastStray) return;
-    if (_last case final last?) _ranges.add((last, last));
+    if (_last case final last?) _addRange(last, last);
   }
 }
