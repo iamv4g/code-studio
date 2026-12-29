@@ -14,7 +14,7 @@ import 'page.dart';
 ///
 /// Null if the engine has not put a field of its own into the page. With the
 /// semantics on from the begin it types into that of the screen reader.
-IDisposable? keepFieldFocus(Page page, {required bool Function() isWanted}) {
+IDisposable? keepFieldFocus(IPage page, {required bool Function() isWanted}) {
   final field = page.focused;
   if (field == null || !field.matches('.flt-text-editing')) {
     return null;

@@ -4,7 +4,7 @@ import 'package:donaco/donaco.dart' show IDisposable, toDisposable;
 
 import 'page.dart';
 
-const Page kPage = _Page();
+const IPage kPage = _Page();
 
 @JS('document')
 external _Document get _document;
@@ -24,9 +24,9 @@ extension type _FocusOptions._(JSObject _) implements JSObject {
   external new({bool preventScroll});
 }
 
-class const _Page() implements Page {
+class const _Page() implements IPage {
   @override
-  PageElement? get focused => switch (_document.activeElement) {
+  IPageElement? get focused => switch (_document.activeElement) {
     final element? => _PageElement(element),
     null => null,
   };
@@ -41,7 +41,7 @@ class const _Page() implements Page {
   }
 }
 
-class _PageElement(final _Element _element) implements PageElement {
+class _PageElement(final _Element _element) implements IPageElement {
   @override
   bool matches(String selectors) => _element.matches(selectors);
 

@@ -45,7 +45,7 @@ class SystemTextInput(
       kListenToInput,
 
   /// The page of a browser, or null elsewhere.
-  @visibleForTesting final Page? _page = kPage,
+  @visibleForTesting final IPage? _page = kPage,
 }) extends ViewEventHandler with TextInputClient, DeltaTextInputClient {
   /// How many connections with a whole text there were.
   static int _wholeTextCount = 0;

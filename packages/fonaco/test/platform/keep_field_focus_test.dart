@@ -10,8 +10,8 @@ import '../support/test_page.dart';
 
 /// What the engine has in the page beside the field: the element of the whole view
 /// and the text field that a screen reader finds.
-const _view = 'flutter-view';
-const _readerField = '[data-semantics-role=text-field]';
+const _kView = 'flutter-view';
+const _kReaderField = '[data-semantics-role=text-field]';
 
 void main() {
   late TestPage page;
@@ -25,7 +25,7 @@ void main() {
   /// Lets the timers run.
   Future<void> wait() => Future.delayed(Duration.zero);
 
-  for (final selector in [_view, _readerField]) {
+  for (final selector in [_kView, _kReaderField]) {
     test('the field gets the focus back from $selector', () async {
       final keeper = keepFieldFocus(page, isWanted: () => true)!;
       final other = TestElement(page, selector)..takeFocus();
@@ -53,11 +53,11 @@ void main() {
     await wait();
     expect(page.focused, other);
     // Also when the engine had it only on the way.
-    TestElement(page, _view).takeFocus();
+    TestElement(page, _kView).takeFocus();
     other.takeFocus();
     await wait();
     expect(page.focused, other);
-    TestElement(page, _view).takeFocus();
+    TestElement(page, _kView).takeFocus();
     page.focused = null;
     await wait();
     expect(page.focused, isNull);
@@ -67,7 +67,7 @@ void main() {
   test('nothing takes the focus back that nobody wants any more', () async {
     var isWanted = true;
     keepFieldFocus(page, isWanted: () => isWanted);
-    final view = TestElement(page, _view)..takeFocus();
+    final view = TestElement(page, _kView)..takeFocus();
     isWanted = false;
     await wait();
     expect(page.focused, view);
@@ -76,7 +76,7 @@ void main() {
   test('only a field of the engine is kept', () {
     page.focused = null;
     expect(keepFieldFocus(page, isWanted: () => true), isNull);
-    TestElement(page, _readerField).takeFocus();
+    TestElement(page, _kReaderField).takeFocus();
     expect(keepFieldFocus(page, isWanted: () => true), isNull);
     expect(page.listeners, isEmpty);
   });

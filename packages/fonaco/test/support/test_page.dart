@@ -2,7 +2,7 @@ import 'package:donaco/donaco.dart';
 import 'package:fonaco/src/platform/page.dart';
 
 /// A page of a browser with nothing but its focus.
-class TestPage implements Page {
+class TestPage implements IPage {
   @override
   TestElement? focused;
 
@@ -18,7 +18,7 @@ class TestPage implements Page {
 
 /// An element of [_page], to which [_selector] fits.
 class TestElement(final TestPage _page, final String _selector)
-    implements PageElement {
+    implements IPageElement {
   /// How often the editor has given it the focus.
   int count = 0;
 
