@@ -824,8 +824,10 @@ class LineText._(
       final place = origin.translate(_start + piece.left, 0);
       if (atlas != null) {
         if (piece.gridWith(this) case final grid? when atlas.add(grid, place)) {
-          // Most likely not needed again.
-          piece.dispose();
+          if (!GlyphAtlas.isDraft) {
+            // Most likely not needed again.
+            piece.dispose();
+          }
           continue;
         }
       }
@@ -840,6 +842,36 @@ class LineText._(
         overflow.paint(canvas, origin.translate(left, 0));
       }
     }
+  }
+
+  /// Makes the paragraphs between [from] and [to] as long as [mayGoOn] says so. Returns
+  /// whether all are there.
+  bool prepareParagraphs({
+    required double from,
+    required double to,
+    required bool Function() mayGoOn,
+  }) {
+    final pieces = _all.pieces;
+    for (var i = 0; i < pieces.length; i++) {
+      _place(i);
+      final piece = pieces[i];
+      if (piece.left >= to) {
+        break;
+      }
+      if (i + 1 < pieces.length) {
+        _place(i + 1);
+        if (pieces[i + 1].left <= from) {
+          continue;
+        }
+      }
+      if (piece._picture == null) {
+        if (!mayGoOn()) {
+          return false;
+        }
+        piece.prepare(this);
+      }
+    }
+    return true;
   }
 
   /// Lets go what is far from [from] and [to]. It is made again when it is
@@ -1046,6 +1078,12 @@ class _Piece(final int start) {
       _draw(canvas, line);
     }
     canvas.restore();
+  }
+
+  /// Does the work of [paint] ahead.
+  void prepare(LineText line) {
+    _isDrawn = true;
+    _picture ??= _record(line);
   }
 
   Picture _record(LineText line) {

@@ -273,10 +273,18 @@ class ViewLines(
     final top = bigNumbersDelta - _layout.currentScrollTop;
     final scrollLeft = _layout.currentScrollLeft;
     final boxWidth = _layout.scrollWidth.toDouble();
-    final atlas = switch (GlyphAtlas.place == null ? null : _currentAtlas) {
-      final it? when it.begin(canvas) => it,
-      _ => null,
-    };
+    final GlyphAtlas? atlas;
+    if ((GlyphAtlas.place ?? GlyphAtlas.draftPlace) == null) {
+      atlas = null;
+    } else {
+      final current = _currentAtlas;
+      GlyphAtlas.isDraft =
+          current != null &&
+          !current.canDrawAt(GlyphAtlas.place) &&
+          current.canDrawAt(GlyphAtlas.draftPlace) &&
+          !_prepareParagraphs(viewport.lines, size);
+      atlas = current != null && current.begin(canvas) ? current : null;
+    }
     for (final (i, offset) in relativeVerticalOffset.indexed) {
       final lineNumber = startLineNumber + i;
       final line = _lines[lineNumber];
@@ -296,6 +304,37 @@ class ViewLines(
       );
     }
     atlas?.end(canvas);
+  }
+
+  /// Makes some of the paragraphs that the atlas has spared until now. All at once
+  /// would be the work of several pictures, just when something begins to move. Returns
+  /// whether all are there.
+  bool _prepareParagraphs(PartialViewLinesViewportData lines, Size size) {
+    final boxWidth = _layout.scrollWidth.toDouble();
+    final watch = Stopwatch()..start();
+    // At least one, so that it comes to an end on a slow machine too
+    var isFirst = true;
+    bool mayGoOn() {
+      final result = isFirst || watch.elapsed < GlyphAtlas.draftTime;
+      isFirst = false;
+      return result;
+    }
+
+    for (var i = 0; i < lines.relativeVerticalOffset.length; i++) {
+      final line = _lines[lines.startLineNumber + i];
+      if (line == null) {
+        continue;
+      }
+      final left = line.leftIn(boxWidth) - _layout.currentScrollLeft;
+      if (!line.prepareParagraphs(
+        from: -left,
+        to: size.width - left,
+        mayGoOn: mayGoOn,
+      )) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// What draws the characters. Another one after a change of how they look.

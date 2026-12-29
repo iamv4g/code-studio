@@ -45,6 +45,18 @@ class GlyphAtlas._(
   /// come from an atlas.
   static ({Offset offset, double scale})? place;
 
+  /// Where it lay when a picture was last drawn from here, if the picture is on the
+  /// screen. When something around it begins to change the letters of that place may
+  /// be drawn, a little soft, for the few pictures until the paragraphs are made. Null
+  /// for a picture that has to be exact.
+  static ({Offset offset, double scale})? draftPlace;
+
+  /// How long a picture may make paragraphs while the letters of [draftPlace] are shown
+  static Duration draftTime = const Duration(microseconds: 1500);
+
+  /// Whether such a picture was drawn, and the next one goes on with the paragraphs.
+  static bool isDraft = false;
+
   static final Map<FontInfo, GlyphAtlas> _shared = {};
   static bool _isListening = false;
 
@@ -158,14 +170,18 @@ class GlyphAtlas._(
   double _dx = 0;
   double _dy = 0;
 
+  /// Whether letters at [place] look as those in here.
+  bool canDrawAt(({Offset offset, double scale})? place) =>
+      place != null && place.scale == _ratio && _isTrusted != false;
+
   /// Begins a picture. Returns whether characters can come from here at all.
   bool begin(Canvas canvas) {
-    final place = GlyphAtlas.place;
-    if (place == null || place.scale != _ratio || _isTrusted == false) {
+    final place = isDraft ? draftPlace : GlyphAtlas.place;
+    if (!canDrawAt(place)) {
       return false;
     }
     final transform = canvas.getTransform();
-    _dx = transform[12] / transform[0] + place.offset.dx / _ratio;
+    _dx = transform[12] / transform[0] + place!.offset.dx / _ratio;
     _dy = transform[13] / transform[5] + place.offset.dy / _ratio;
     _paintCount++;
     _wanted.clear();
@@ -238,13 +254,13 @@ class GlyphAtlas._(
     for (var pass = 0, isLast = false; !isLast; pass++) {
       isLast = true;
       for (final sheet in _sheets) {
-        if (sheet.drawTo(canvas, pass)) {
+        if (sheet.drawTo(canvas, pass, isSoft: isDraft)) {
           sheet.lastPaint = _paintCount;
         }
         isLast = isLast && sheet.passCount <= pass + 1;
       }
     }
-    if (_wanted.isNotEmpty && _paintCount > 1) {
+    if (_wanted.isNotEmpty && _paintCount > 1 && !isDraft) {
       _fillLater();
     }
   }
@@ -662,7 +678,7 @@ class _Sheet(
   }
 
   /// Draws what there is for [pass]. Returns whether there was something.
-  bool drawTo(Canvas canvas, int pass) {
+  bool drawTo(Canvas canvas, int pass, {bool isSoft = false}) {
     if (pass >= _batches.length || _batches[pass].count == 0) {
       return false;
     }
@@ -675,7 +691,7 @@ class _Sheet(
       null,
       null,
       // A pixel of the image is one of the screen.
-      Paint()..filterQuality = .none,
+      Paint()..filterQuality = isSoft ? .low : .none,
     );
     _batches[pass].count = 0;
     return true;

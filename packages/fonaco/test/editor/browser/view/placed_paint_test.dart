@@ -34,6 +34,8 @@ Widget _moving(Widget Function(double t, Widget child) build, Widget child) =>
       child: child,
     );
 
+const _tie = 'between two quarters of a pixel';
+
 final Map<String, (bool usesAtlas, Widget Function(Widget))> _parents = {
   'nothing': (true, (it) => it),
   'a fraction of a pixel': (
@@ -133,7 +135,7 @@ final Map<String, (bool usesAtlas, Widget Function(Widget))> _parents = {
       (t, it) => Stack(
         children: [
           Positioned(
-            left: 20.3 + t * 1.7,
+            left: 20.4 + t * 1.6,
             top: 11.1,
             child: CompositedTransformTarget(
               link: _link,
@@ -143,6 +145,17 @@ final Map<String, (bool usesAtlas, Widget Function(Widget))> _parents = {
           CompositedTransformFollower(link: _link, child: it),
         ],
       ),
+      RepaintBoundary(child: it),
+    ),
+  ),
+  // 20.3 * 1.25 is 25.375, exactly between two quarters of a pixel. To which side the
+  // engine rounds depends on the last bit of its numbers, so a piece may lie a quarter
+  // of a pixel beside where the engine puts it.
+  _tie: (
+    true,
+    (it) => _moving(
+      (t, it) =>
+          Transform.translate(offset: Offset(20.3 + t * 1.7, 0), child: it),
       RepaintBoundary(child: it),
     ),
   ),
@@ -174,7 +187,104 @@ void main() {
   tearDown(() {
     GlyphAtlas.fillsAlone = true;
     GlyphAtlas.isEnabled = PlacedLayer.isInFrame = false;
+    GlyphAtlas.draftTime = const Duration(microseconds: 1500);
   });
+
+  final starts = <String, Widget Function(Widget)>{
+    'a scale': (it) => _moving(
+      (t, it) => Transform.scale(scale: 1 - t * 0.004, child: it),
+      RepaintBoundary(child: it),
+    ),
+    'a fade': (it) => _moving(
+      (t, it) => Opacity(opacity: 1 - t * 0.02, child: it),
+      RepaintBoundary(child: it),
+    ),
+    'a turn': (it) => _moving(
+      (t, it) => Transform.rotate(angle: t * 0.004, child: it),
+      RepaintBoundary(child: it),
+    ),
+  };
+  for (final MapEntry(:key, value: parent) in starts.entries) {
+    testWidgets('$key begins with the letters of the atlas', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(600, 400);
+      addTearDown(tester.view.reset);
+      await tester.binding.setSurfaceSize(const Size(600, 400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      GlyphAtlas.draftTime = .zero;
+
+      /// The pictures at rest and after the start, until nothing asks for one any more
+      Future<List<Uint8List>> pictures({required bool isEnabled}) async {
+        GlyphAtlas.isEnabled = isEnabled;
+        _t.value = 0;
+        final shown = ShownEditor(
+          tester,
+          text: _text,
+          options: EditorOptions(fontSize: 14, lineHeight: 21),
+        );
+        final found = <Uint8List>[];
+        Future<void> add() async {
+          final view = tester.binding.renderViews.first;
+          // The scene of the frame, without putting it together once more
+          final image = view.debugLayer!
+              .buildScene(ui.SceneBuilder())
+              .toImageSync(600, 400);
+          final data = await tester.runAsync(image.toByteData);
+          found.add(data!.buffer.asUint8List());
+          image.dispose();
+        }
+
+        PlacedLayer.isInFrame = false;
+        await shown.show(key: UniqueKey(), page: parent);
+        if (isEnabled) {
+          for (var i = 0; i < 3; i++) {
+            for (final it in tester.renderObjectList(
+              find.byType(PlacedPaint),
+            )) {
+              it.markNeedsPaint();
+            }
+            await tester.pump();
+            await tester.runAsync(() async {
+              for (final atlas in GlyphAtlas.all.toList()) {
+                await atlas.fill();
+              }
+            });
+          }
+          for (final it in tester.renderObjectList(find.byType(PlacedPaint))) {
+            it.markNeedsPaint();
+          }
+          await tester.pump();
+        }
+        _t.value = 1;
+        GlyphAtlas.pieceCount = 0;
+        await tester.pump();
+        final first = GlyphAtlas.pieceCount;
+        var count = 0;
+        while (tester.binding.hasScheduledFrame && count < 100) {
+          await tester.pump();
+          count++;
+        }
+        _say(
+          'START $key ${isEnabled ? 'atlas' : 'today'}: $first pieces, $count more',
+        );
+        if (isEnabled) {
+          expect(first, greaterThan(0));
+          expect(count, inInclusiveRange(2, 60));
+          GlyphAtlas.pieceCount = 0;
+        } else {
+          expect((first, count), (0, 0));
+        }
+        await add();
+        expect(GlyphAtlas.pieceCount, 0);
+        await tester.pumpWidget(const SizedBox());
+        return found;
+      }
+
+      final before = await pictures(isEnabled: false);
+      final after = await pictures(isEnabled: true);
+      expect(after.last, before.last);
+    });
+  }
 
   final only = Platform.environment['RATIO'];
   for (final ratio in [
@@ -286,7 +396,12 @@ void main() {
         for (final (hasText, count, most) in list) {
           expect(hasText, isTrue);
           // Where two letters touch, a pixel is mixed in another order.
-          expect((count < 200, most <= 16), (true, true), reason: '$list');
+          expect(
+            // A letter that is missing or a whole pixel beside its place gives more.
+            key == _tie ? most <= 64 : count < 200 && most <= 16,
+            isTrue,
+            reason: '$list',
+          );
         }
         expect(uses > 0, usesAtlas, reason: 'uses the atlas');
       });

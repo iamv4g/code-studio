@@ -69,6 +69,7 @@ class _RenderPlacedPaint(var EditorLayer _editorLayer) extends RenderBox {
     final layer = PlacedLayer(
       offset,
       (canvas) => _editorLayer.paint(canvas, size),
+      _handle.layer?._lastPlace,
     );
     _handle.layer = layer;
     context.addLayer(layer);
@@ -84,8 +85,11 @@ class _RenderPlacedPaint(var EditorLayer _editorLayer) extends RenderBox {
 @visibleForTesting
 class PlacedLayer(
   final Offset _offset,
-  final void Function(Canvas canvas) _paint,
-) extends Layer {
+  final void Function(Canvas canvas) _paint, [
+
+  /// The last one at which letters came from an atlas
+  var ({Offset offset, double scale})? _lastPlace,
+]) extends Layer {
   /// A test puts the layers together outside of a frame.
   static bool isInFrame = false;
 
@@ -95,18 +99,27 @@ class PlacedLayer(
 
   ui.Picture? _picture;
   ({Offset offset, double scale})? _place;
+  bool _isDraft = false;
 
   @override
   bool get alwaysNeedsAddToScene => true;
 
   @override
   void addToScene(ui.SceneBuilder builder) {
-    final place = _findPlace();
-    if (_picture == null || place != _place) {
+    // For `toImage` the layers are put together with another scale, and it wants them as
+    // they are.
+    final isFrame =
+        isInFrame ||
+        SchedulerBinding.instance.schedulerPhase == .persistentCallbacks;
+    final place = isFrame ? _findPlace() : null;
+    if (_picture == null || place != _place || _isDraft) {
       _picture?.dispose();
       final recorder = ui.PictureRecorder();
       final before = GlyphAtlas.place;
       GlyphAtlas.place = _place = place;
+      GlyphAtlas.draftPlace = isFrame && _isOnScreen ? _lastPlace : null;
+      GlyphAtlas.isDraft = false;
+      final pieceCount = GlyphAtlas.pieceCount;
       count++;
       if (place != null) {
         placedCount++;
@@ -115,19 +128,34 @@ class PlacedLayer(
         _paint(Canvas(recorder));
       } finally {
         GlyphAtlas.place = before;
+        GlyphAtlas.draftPlace = null;
+        _isDraft = GlyphAtlas.isDraft;
+        GlyphAtlas.isDraft = false;
+        if (!_isDraft && GlyphAtlas.pieceCount != pieceCount) {
+          _lastPlace = place;
+        }
         _picture = recorder.endRecording();
+      }
+      if (_isDraft) {
+        // Also if nothing else moves any more
+        SchedulerBinding.instance.scheduleFrame();
       }
     }
     builder.addPicture(_offset, _picture!);
   }
 
+  /// Not so for a picture of a part, such as that of a `SnapshotWidget`. That one is
+  /// shown for as long as something moves, and has to be exact.
+  bool get _isOnScreen {
+    Layer top = this;
+    for (var it = parent; it != null; it = it.parent) {
+      top = it;
+    }
+    return top.owner is RenderView;
+  }
+
   /// Null if it is not known for certain.
   ({Offset offset, double scale})? _findPlace() {
-    // For `toImage` the layers are put together with another scale.
-    if (!isInFrame &&
-        SchedulerBinding.instance.schedulerPhase != .persistentCallbacks) {
-      return null;
-    }
     final layers = <Layer>[this];
     for (var layer = parent; layer != null; layer = layer.parent) {
       if (!_isKnown(layer)) {
