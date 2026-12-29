@@ -51,8 +51,9 @@ class GlyphAtlas._(
   /// for a picture that has to be exact.
   static ({Offset offset, double scale})? draftPlace;
 
-  /// How long a picture may make paragraphs while the letters of [draftPlace] are shown
-  static Duration draftTime = const Duration(milliseconds: 3);
+  /// How long a picture may make paragraphs while the letters of [draftPlace] are shown.
+  /// With more the letters are sharp sooner, but the first pictures take longer.
+  static Duration draftTime = const Duration(milliseconds: 1);
 
   /// Whether such a picture was drawn, and the next one goes on with the paragraphs.
   static bool isDraft = false;

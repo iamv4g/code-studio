@@ -188,7 +188,7 @@ void main() {
   tearDown(() {
     GlyphAtlas.fillsAlone = true;
     GlyphAtlas.isEnabled = PlacedLayer.isInFrame = false;
-    GlyphAtlas.draftTime = const Duration(milliseconds: 3);
+    GlyphAtlas.draftTime = const Duration(milliseconds: 1);
   });
 
   final starts = <String, Widget Function(Widget)>{
