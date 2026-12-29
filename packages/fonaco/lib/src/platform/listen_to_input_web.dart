@@ -3,10 +3,11 @@ import 'dart:js_interop';
 import 'package:donaco/donaco.dart' show IDisposable;
 
 /// Tells that something is typed or deleted in this page, and what an input method
-/// composes, both before the page has the text. Tells also when a composition is
+/// composes, both before the page has the text. The page can have cancelled an input, and then
+/// has no other text. Tells also when a composition is
 /// over.
 const IDisposable Function({
-  required void Function() onInput,
+  required void Function({required bool isCancelled}) onInput,
   required void Function(String text) onUpdate,
   required void Function() onEnd,
 })
@@ -29,15 +30,13 @@ extension type _CompositionEvent._(JSObject _) implements JSObject {
 }
 
 class _InputListener({
-  required void Function() onInput,
+  required void Function({required bool isCancelled}) onInput,
   required void Function(String text) onUpdate,
   required void Function() onEnd,
 }) implements IDisposable {
-  final JSFunction _onInput = ((_InputEvent event) {
-    if (!event.defaultPrevented) {
-      onInput();
-    }
-  }).toJS;
+  final JSFunction _onInput = ((_InputEvent event) => onInput(
+    isCancelled: event.defaultPrevented,
+  )).toJS;
   final JSFunction _onUpdate = ((_CompositionEvent event) => onUpdate(
     event.data ?? '',
   )).toJS;

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
@@ -36,7 +36,7 @@ class SystemTextInput(
   /// Hears of what is typed and composed in a browser, or null elsewhere.
   @visibleForTesting
   final IDisposable Function({
-        required void Function() onInput,
+        required void Function({required bool isCancelled}) onInput,
         required void Function(String text) onUpdate,
         required void Function() onEnd,
       })?
@@ -63,7 +63,7 @@ class SystemTextInput(
       }
     }),
     linesPerPage: () => screenReaderPageSizeOf(_viewModel.options),
-    isInBrowser: kIsWeb,
+    isInBrowser: _listenToInput != null,
   );
 
   /// Whether the system will hear of a change when all of it is done.
@@ -94,7 +94,11 @@ class SystemTextInput(
         when WidgetsBinding.instance.platformDispatcher.semanticsEnabled) {
       final wholeText = _wholeText = WholeTextInput();
       _listener = listen(
-        onInput: wholeText.startInput,
+        onInput: ({required isCancelled}) {
+          if (!isCancelled) {
+            wholeText.startInput();
+          }
+        },
         onUpdate: wholeText.compose,
         onEnd: () {
           if (wholeText.endComposition() case final change?) {

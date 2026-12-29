@@ -14,7 +14,8 @@ void main() {
   test('a page tells what is typed and composed until nobody listens', () {
     final heard = <String?>[];
     final listener = kListenToInput!(
-      onInput: () => heard.add('typed'),
+      onInput: ({required isCancelled}) =>
+          heard.add(isCancelled ? 'cancelled' : 'typed'),
       onUpdate: heard.add,
       onEnd: () => heard.add(null),
     );
@@ -24,7 +25,7 @@ void main() {
     sendCompositionEvent('beforeinput', 'x', isCancelled: true);
     sendCompositionEvent('compositionupdate', '你');
     sendCompositionEvent('compositionend', '你');
-    expect(heard, ['n', 'typed', '你', null]);
+    expect(heard, ['n', 'typed', 'cancelled', '你', null]);
     heard.clear();
     listener.dispose();
     sendCompositionEvent('beforeinput', 'n');

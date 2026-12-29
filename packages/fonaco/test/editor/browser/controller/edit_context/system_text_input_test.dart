@@ -37,12 +37,12 @@ class _CountedPlace extends RenderProxyBox {
 
 /// A page that tells what is typed and composed in it.
 class _Page {
-  void Function()? onInput;
+  void Function({required bool isCancelled})? onInput;
   void Function(String text)? onUpdate;
   void Function()? onEnd;
 
   IDisposable listen({
-    required void Function() onInput,
+    required void Function({required bool isCancelled}) onInput,
     required void Function(String text) onUpdate,
     required void Function() onEnd,
   }) {
@@ -686,8 +686,9 @@ void main() {
       String name,
       Future<void> Function(WidgetTester tester) body, {
       bool hasSemantics = true,
+      EditorOptions? options,
     }) => testWidgets(name, (tester) async {
-      editor = TestEditor('one\ntwo', isShown: false);
+      editor = TestEditor('one\ntwo', options: options, isShown: false);
       addTearDown(editor.dispose);
       system = TestSystem(tester);
       page = _Page();
@@ -730,18 +731,28 @@ void main() {
     testBrowser('each cursor gets the letter that was selected', (
       tester,
     ) async {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
       final input = connect(tester);
       await tester.pump();
-      editor.viewModel.setSelections('test', const [
-        Selection(1, 3, 1, 4),
-        Selection(2, 1, 2, 2),
-      ]);
-      await tester.idle();
-      page.onInput!();
-      await system.sendWhole(at(3, system.value.text));
-      expect(editor.model.getValue(), 'one\newo');
+      // An input that the page has cancelled is none, and what follows is a move.
+      for (final (isCancelled, expected) in [
+        (true, 'one\ntwo'),
+        (false, 'one\newo'),
+      ]) {
+        editor.viewModel.setSelections('test', const [
+          Selection(1, 3, 1, 4),
+          Selection(2, 1, 2, 2),
+        ]);
+        await tester.idle();
+        expect(system.value.text, 'one\ntwo');
+        page.onInput!(isCancelled: isCancelled);
+        await system.sendWhole(at(3, 'one\ntwo'));
+        expect(editor.model.getValue(), expected);
+      }
       input.dispose();
-    });
+    }, options: EditorOptions(accessibilitySupport: .enabled));
 
     testBrowser('the page says what is composed', (tester) async {
       final input = connect(tester);
