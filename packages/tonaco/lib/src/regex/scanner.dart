@@ -110,6 +110,13 @@ class ScanMatch(
 
   int startOf(int group) => places[group * 2];
   int endOf(int group) => places[group * 2 + 1];
+
+  /// What [group] has of [text], in which this match was found. A group that has
+  /// not matched has nothing.
+  String textOf(int group, String text) {
+    final start = startOf(group);
+    return start < 0 ? '' : text.substring(start, endOf(group));
+  }
 }
 
 /// The first match behind [_from] in a line, or null if there is none. It is the

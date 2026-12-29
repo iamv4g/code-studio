@@ -10,7 +10,7 @@
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
@@ -24,9 +24,13 @@ const ofPackages = new Map(files.filter(file => file.startsWith('upstream_packag
 const testFiles = {
 	name: 'test files',
 	setup(build) {
+		// Its functions come from an import there, and not from the global names.
+		build.onResolve({ filter: /^vitest$/ }, () => ({ path: 'vitest', namespace: 'vitest' }));
+		build.onLoad({ filter: /.*/, namespace: 'vitest' }, () => ({ contents: 'module.exports = globalThis;' }));
 		// The tests of a package load what is built from its sources, which is not
-		// here. Nothing of it runs either.
-		build.onResolve({ filter: /.*/ }, ({ path, importer }) => ofPackages.has(importer) ? { path, namespace: 'package' } : undefined);
+		// here. Nothing of it runs either. The tests of vscode-textmate read their names
+		// from files.
+		build.onResolve({ filter: /.*/ }, ({ path, importer }) => ofPackages.has(importer) && !(['fs', 'path'].includes(path) && ofPackages.get(importer).startsWith('upstream_packages/vscode-textmate/')) ? { path, namespace: 'package' } : undefined);
 		// Nothing of a package runs while the tests are only registered.
 		build.onResolve({ filter: /^[^./]/ }, ({ path, kind }) => {
 			if (kind === 'entry-point' || path.startsWith('node:') || builtinModules.includes(path)) { return undefined; }
@@ -98,6 +102,8 @@ for (const [index, file] of files.entries()) {
 	names = [];
 	current = file;
 	loaded = undefined;
+	// Where the tests of a package find their cases.
+	globalThis.__dirname = file.startsWith('upstream_packages/') ? dirname(file) : '';
 	await import(pathToFileURL(join(outdir, `${index}.mjs`)).href);
 	if (loaded !== file) { throw new Error(`${file} was not loaded`); }
 	result[file] = names;

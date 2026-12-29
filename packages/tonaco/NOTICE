@@ -31,9 +31,11 @@ LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 
-The scanner follows vscode-oniguruma, and some of its tests come from there.
+The scanner follows vscode-oniguruma and the grammars vscode-textmate, and some
+of their tests come from there. Both have the same copyright and license.
 
 vscode-oniguruma
+vscode-textmate
 Copyright (c) Microsoft Corporation
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
