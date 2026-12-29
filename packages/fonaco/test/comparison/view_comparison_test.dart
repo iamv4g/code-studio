@@ -369,7 +369,6 @@ Future<_Json> _answer(
             editor,
             point,
             besides,
-            widgets: (expected[results.length]! as _Json)['widgets'] as _Json?,
           ),
       ],
       'zones': _zonesOf(editor, zones),
@@ -1094,13 +1093,6 @@ double _widthBefore(TestEditor editor, num x) {
   return math.max(0, inText.toDouble());
 }
 
-/// The column at [x] if the line went on for ever.
-int _mouseColumnAt(TestEditor editor, num x) {
-  final FontInfo(:typicalHalfwidthCharacterWidth) = editor.configuration.options
-      .get(.fontInfo);
-  return (_widthBefore(editor, x) / typicalHalfwidthCharacterWidth).round() + 1;
-}
-
 /// Whether the text has another place a hair to the left of [x] than to the right.
 /// Above and below the editor the nearest line in view counts.
 bool _isAtBorder(TestEditor editor, double x, double y, double reach) {
@@ -1116,80 +1108,18 @@ bool _isAtBorder(TestEditor editor, double x, double y, double reach) {
   return at(x - reach) != at(x + reach);
 }
 
-/// Whether a widget has an edge that is not at a whole pixel and no more than half a
-/// one from the mouse, on each side to which [beside] goes. [widgets] are those of
-/// VS Code, which are compared too.
-bool _isEdgeWithinPixel(_Json? widgets, num x, num y, Offset beside) {
-  bool isWithin(num? edge, num at) =>
-      // The left side of one in the middle is not known.
-      edge == null || edge % 1 != 0 && (edge - at).abs() <= 0.5;
-  return [
-    for (final kind in const ['content', 'overlay'])
-      ...?widgets?[kind] as List<Object?>?,
-  ].any((widget) {
-    final values = widget! as List<Object?>;
-    if (values.length < 5) {
-      // Without room for the text it has no place.
-      return false;
-    }
-    final [left as num?, top as num, width as num, height as num] = values
-        .sublist(values.length - 4);
-    return (beside.dx == 0 ||
-            isWithin(left, x) ||
-            isWithin(left == null ? null : left + width, x)) &&
-        (beside.dy == 0 || isWithin(top, y) || isWithin(top + height, y));
-  });
-}
-
 /// What is under the mouse. Exactly in the middle of a character or at the end of a
 /// line it depends on that inexactness, and [expected] counts if it is that near.
 Object? _targetLike(
   Object? expected,
   TestEditor editor,
   Object? point,
-  _Besides besides, {
-  required _Json? widgets,
-}) {
+  _Besides besides,
+) {
   final [x as num, y as num] = point! as List<Object?>;
   final target = _targetAt(editor, x.toDouble(), y.toDouble());
   final wanted = jsonEncode(expected);
   if (jsonEncode(target) == wanted) {
-    return target;
-  }
-  // Chrome counts whole pixels where the edge of a widget is within one. Another widget
-  // can be below it. The column at a widget is that of the mouse itself.
-  String? widgetIn(Object? target) => switch (target) {
-    ['contentWidget' || 'overlayWidget', _, _, _, final String name, _] => name,
-    _ => null,
-  };
-  if (widgetIn(expected) != null || widgetIn(target) != null) {
-    for (final beside in const [
-      Offset(-0.5, 0), Offset(0.5, 0), Offset(0, -0.5), Offset(0, 0.5), //
-      Offset(-0.5, -0.5),
-      Offset(0.5, -0.5),
-      Offset(-0.5, 0.5),
-      Offset(0.5, 0.5),
-    ]) {
-      if (!_isEdgeWithinPixel(widgets, x, y, beside)) {
-        continue;
-      }
-      final other = _targetAt(editor, x + beside.dx, y + beside.dy);
-      if (widgetIn(other) == widgetIn(target)) {
-        continue;
-      }
-      final here = switch (other) {
-        [final kind, _, ...final rest] when widgetIn(other) != null => [
-          kind,
-          _mouseColumnAt(editor, x),
-          ...rest,
-        ],
-        _ => other,
-      };
-      if (jsonEncode(here) == wanted) {
-        besides.count++;
-        return here;
-      }
-    }
     return target;
   }
   final reach = _widthBefore(editor, x) * _inexactness;
@@ -2219,7 +2149,8 @@ Object? _backgroundsOf(
     final (first, last) = (math.max(top, 0), math.min(bottom, height) - 1);
     final x = (start + end) ~/ 2;
     // Two selections can meet there, with their corners. This place is in none then.
-    final beside = math.min(x + 6, end - 1);
+    // Further away it could be in the corner at the end of a narrow one.
+    final beside = math.min(x + 3, end - 1);
     final from = math.min(
       reach(x, first),
       hasTop ? middle : reach(beside, first),
