@@ -444,7 +444,7 @@ void main() {
       final size = programOf(nested(repeat)).code.length;
       expect(size, lessThan(2500), reason: repeat);
     }
-    final stacked = programOf('a${'{1,2}' * 900}');
+    final stacked = programOf('a${'{1,2}' * 250}');
     expect(stacked.code.length, lessThan(12000));
   });
 

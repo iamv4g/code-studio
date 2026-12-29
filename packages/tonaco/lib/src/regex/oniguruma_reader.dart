@@ -20,8 +20,10 @@ RegexTree readOniguruma(String source) {
   );
 }
 
-/// The most groups within each other, and the most repeats of repeats.
-const _kMaxDepth = 1000;
+/// How deep groups, classes and repeats of repeats may stand within each other.
+/// The deepest of the grammars of VS Code has 28. In Chrome the stack ends at
+/// about 1000.
+const _kMaxDepth = 250;
 const _kMaxRepeat = 100000;
 
 /// More than any number that has a meaning.

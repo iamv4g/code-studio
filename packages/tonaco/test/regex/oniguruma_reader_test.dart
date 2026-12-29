@@ -601,10 +601,10 @@ void main() {
 
   test('groups within each other', () {
     String nested(int depth) => '${'(?:' * depth}a${')' * depth}';
-    expect(match(nested(900), 'ba'), 'a');
-    expect(() => readOniguruma(nested(1001)), throwsFormatException);
+    expect(match(nested(249), 'ba'), 'a');
+    expect(() => readOniguruma(nested(250)), throwsFormatException);
     expect(
-      () => readOniguruma('${'[' * 1001}a${']' * 1001}'),
+      () => readOniguruma('${'[' * 250}a${']' * 250}'),
       throwsFormatException,
     );
   });
