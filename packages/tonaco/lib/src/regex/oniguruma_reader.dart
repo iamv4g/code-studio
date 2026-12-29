@@ -222,20 +222,21 @@ class _Reader(final String _text) {
   /// Joins texts that follow each other.
   static Node _sequence(List<Node> nodes) {
     final result = <Node>[];
-    for (final node in nodes) {
-      if ((result.lastOrNull, node)
-          case (
-            TextNode(codePoints: final before, :final ignoreCase),
-            TextNode(:final codePoints, ignoreCase: final other),
-          )
-          when ignoreCase == other) {
-        result.last = TextNode([
-          ...before,
-          ...codePoints,
-        ], ignoreCase: ignoreCase);
-      } else {
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes[i];
+      if (node is! TextNode) {
         result.add(node);
+        continue;
       }
+      final TextNode(:codePoints, :ignoreCase) = node;
+      List<int>? all;
+      while (i + 1 < nodes.length) {
+        final next = nodes[i + 1];
+        if (next is! TextNode || next.ignoreCase != ignoreCase) break;
+        (all ??= [...codePoints]).addAll(next.codePoints);
+        i++;
+      }
+      result.add(all == null ? node : TextNode(all, ignoreCase: ignoreCase));
     }
     return switch (result) {
       [] => const TextNode([]),

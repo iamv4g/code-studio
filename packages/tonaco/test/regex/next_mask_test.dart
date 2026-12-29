@@ -70,8 +70,14 @@ void main() {
     expect(_textOf(some & others), 'Ba');
     expect((some & all).key, some.key);
     expect(some.key == others.key, isFalse);
-    // Bits that stand for nothing do not count.
-    expect(((some | all) & all).key, all.key);
+    var one = NextMask.none();
+    for (var kind = 0; kind < 130; kind++) {
+      one |= NextMask.none()..add(NextKind(kind));
+    }
+    expect(one.key, all.key);
+    final kinds = <int>[];
+    some.forEach(kinds.add);
+    expect(kinds, [0x41, 0x42, 0x61, 128]);
   });
 
   test('with what expressions can begin', () {

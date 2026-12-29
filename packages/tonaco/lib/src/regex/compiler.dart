@@ -250,15 +250,17 @@ class _Compiler(final RegexTree _tree) {
     // The first target is for the empty chain.
     final targetOf = <int, int>{0: 0};
     final table = Uint8List(NextKind.count);
-    for (var kind = 0; kind < NextKind.count; kind++) {
-      var chain = 0;
-      for (var i = nodes.length - 1; i >= 0; i--) {
-        if (!masks[i].has(kind)) continue;
-        chain = chainOf[chain * nodes.length + i] ??= () {
-          chains.add((node: i, rest: chain));
+    final chainFor = List.filled(NextKind.count, 0);
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      masks[i].forEach((kind) {
+        final rest = chainFor[kind];
+        chainFor[kind] = chainOf[rest * nodes.length + i] ??= () {
+          chains.add((node: i, rest: rest));
           return chains.length - 1;
         }();
-      }
+      });
+    }
+    for (final (kind, chain) in chainFor.indexed) {
       table[kind] = targetOf[chain] ??= targetOf.length;
     }
     final dispatch = _add(Op.dispatch, [
@@ -390,7 +392,11 @@ class _Compiler(final RegexTree _tree) {
   }();
 
   /// Whether [group] may be referred to while it runs, or run within itself.
-  bool _usesItself(GroupNode group) => _usesGroup(group.body, group.index);
+  bool _usesItself(GroupNode group) =>
+      (_hasCalls || _referenced.contains(group.index)) &&
+      _usesGroup(group.body, group.index);
+
+  late final bool _hasCalls = _tree.groups.any((group) => group.isCalled);
 
   bool _usesGroup(Node node, int group) => switch (node) {
     BackreferenceNode(:final groups) ||
