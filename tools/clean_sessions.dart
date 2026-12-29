@@ -7,7 +7,7 @@
 /// the worktree and the folder for temporary files and keeps the conversation.
 /// It never forces: what `claude rm` refuses stays. NAME is one session whose
 /// successor has taken over: it need not have ended a while ago, and all other
-/// conditions hold for it too. `--hook` removes like `--remove`, at most once an
+/// conditions hold for it too. When it stays, the exit code is 1. `--hook` removes like `--remove`, at most once an
 /// hour, and prints only what a hook of Claude Code shows.
 library;
 
@@ -75,10 +75,13 @@ Future<void> _clean(
   bool isHook = false,
   String? only,
 }) async {
-  final ended = parseEnded(
-    await _output('claude', ['agents', '--json', '--all']),
-    root: root,
-  ).where((session) => only == null || session.name == only).toList();
+  // Without it a pull request that was merged just now is unknown, and its
+  // session stays.
+  await Process.run('git', ['-C', root, 'fetch', '--quiet', 'origin', 'main']);
+  final ended = [
+    for (final session in await _readEnded(root))
+      if (only == null || session.name == only) session,
+  ];
   if (ended.isEmpty) {
     if (only != null) {
       stderr.writeln('No ended session has the name $only.');
@@ -88,22 +91,38 @@ Future<void> _clean(
   }
   final machine = await _Machine.look(root);
   final news = <String>[];
-  final findings = await ended.map(machine.findings).wait;
+  Future<String?> reasonOf(_Machine machine, EndedSession session) async =>
+      session.doubt ??
+      reasonToKeep(
+        await machine.findings(session),
+        now: DateTime.now(),
+        isTakenOver: only != null,
+      );
+
+  final reasons = await [
+    for (final session in ended) reasonOf(machine, session),
+  ].wait;
   for (final (index, session) in ended.indexed) {
-    final reason = reasonToKeep(
-      findings[index],
-      now: DateTime.now(),
-      isTakenOver: only != null,
-    );
+    var reason = reasons[index];
+    if (remove && reason == null) {
+      // The removals before this one can have taken a while, and somebody can
+      // have opened the session again.
+      final now = (await _readEnded(root)).where((s) => s.id == session.id);
+      reason = now.isEmpty
+          ? 'it runs again'
+          : await reasonOf(await _Machine.look(root), now.single);
+    }
     final name = '${session.name} (${session.id})';
     if (reason != null) {
       if (!isHook) stdout.writeln('stays    $name: $reason');
+      if (only != null) exitCode = 1;
     } else if (!remove) {
       stdout.writeln('can go   $name');
     } else {
       final refusal = await machine.remove(session);
       news.add(refusal == null ? 'removed  $name' : 'refused  $name: $refusal');
       if (!isHook) stdout.writeln(news.last);
+      if (refusal != null) exitCode = 1;
     }
   }
   if (isHook && news.isNotEmpty) {
@@ -113,7 +132,12 @@ Future<void> _clean(
   }
 }
 
-/// What this machine and GitHub know, read once for all sessions.
+Future<List<EndedSession>> _readEnded(String root) async => parseEnded(
+  await _output('claude', ['agents', '--json', '--all']),
+  root: root,
+);
+
+/// What this machine and GitHub know at one moment.
 class _Machine._({
   required final String _root,
   required final String _settings,
@@ -234,35 +258,30 @@ class _Machine._({
       users: [
         for (final (:process, path: open) in _openFiles)
           if (open == path ||
+              open == folder ||
               open.startsWith('$path/') ||
               open.startsWith('$folder/'))
             'the process $process',
         for (final MapEntry(key: name, value: text) in _texts.entries)
-          if (text.contains('jobs/${session.id}/') ||
-              text.contains('worktrees/${session.name}/'))
-            name,
+          if (namesFolderOf(session, text)) name,
       ],
       keepNote: keep.existsSync() ? keep.readAsStringSync() : null,
     );
   }
 
   Future<bool> _isMerged(String commit) async {
-    final onMain = await Process.run('git', [
-      '-C',
-      _root,
-      'merge-base',
-      '--is-ancestor',
-      commit,
-      'origin/main',
-    ]);
-    if (onMain.exitCode == 0) return true;
+    if (await _isOnMain(commit)) return true;
     // A pull request is squashed, so its own commits are not on `main`. GitHub
     // does not know a commit that was never pushed, which is an error here.
-    final heads = await _api(
+    final merged = await _api(
       'commits/$commit/pulls',
-      '.[] | select(.merged_at != null) | .head.sha',
+      '.[] | select(.merged_at != null) | .head.sha + " " + .merge_commit_sha',
     );
-    for (final head in heads) {
+    for (final line in merged) {
+      final [head, result] = line.split(' ');
+      // It can have been merged into another branch only. Its base does not tell
+      // that: the requests of a stack keep theirs and are on `main`.
+      if (!await _isOnMain(result)) continue;
       if (head == commit) return true;
       // Commits can have come on top of it. Those that a rebase dropped are not
       // below the head.
@@ -270,6 +289,18 @@ class _Machine._({
       if (place case ['ahead']) return true;
     }
     return false;
+  }
+
+  Future<bool> _isOnMain(String commit) async {
+    final result = await Process.run('git', [
+      '-C',
+      _root,
+      'merge-base',
+      '--is-ancestor',
+      commit,
+      'origin/main',
+    ]);
+    return result.exitCode == 0;
   }
 
   /// The lines that [filter] takes from an answer of GitHub, none on an error.
@@ -287,9 +318,14 @@ class _Machine._({
   /// Removes [session], and returns why that was refused, or null.
   Future<String?> remove(EndedSession session) async {
     // They lead to the main directory, whose files have to stay.
-    for (final name in const ['upstream', 'parity/node_modules']) {
-      final link = Link('${_worktree(session)}/$name');
-      if (link.existsSync()) link.deleteSync();
+    final links = {
+      for (final name in const ['upstream', 'parity/node_modules'])
+        if (Link('${_worktree(session)}/$name') case final link
+            when link.existsSync())
+          link: link.targetSync(),
+    };
+    for (final link in links.keys) {
+      link.deleteSync();
     }
     final result = await Process.run('claude', [
       'rm',
@@ -297,6 +333,9 @@ class _Machine._({
     ], workingDirectory: _root);
     if (result.exitCode == 0 && !Directory(_worktree(session)).existsSync()) {
       return null;
+    }
+    for (final MapEntry(key: link, value: target) in links.entries) {
+      if (link.parent.existsSync()) link.createSync(target);
     }
     return '${result.stdout}${result.stderr}'.trim().replaceAll('\n', ' ');
   }

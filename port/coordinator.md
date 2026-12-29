@@ -65,8 +65,8 @@ An ended session that has no successor goes in the same way once its pull reques
 
 The tool removes only a session `CS-Port-…` or `CS-Infra-…` for which all of this holds, and otherwise names the first point that does not:
 
-- its worktree is on no branch, has no change outside a commit, and its commit is on `main` or in a merged pull request;
-- no other worktree is inside its folders, and no process, running port session or note of the project's memory uses them;
+- its worktree is on no branch, has no change outside a commit, and its commit is on `main`, itself or in a pull request that is there;
+- no other session has its name, no other worktree is inside its folders, and no process, running port session or note of the project's memory uses them;
 - its folder has no file `tmp/KEEP`. To keep a session, write the reason into that file, and delete it when the reason is gone.
 
 It never forces: a session that `claude rm` refuses stays. Without a name, `--remove` takes every session that ended at least an hour ago, and without an option the tool only lists. `dart run tools/sessions.dart` names the ended sessions that are still there. When something keeps one, settle it, or tell the owner in the next report, also when a removal was refused or denied: do not leave it to the handover alone.

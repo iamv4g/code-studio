@@ -18,26 +18,64 @@ class const EndedSession({
 
   /// Its name, which is also that of its worktree.
   required final String name,
+
+  /// Why the worktree with its name may not be its own, or null.
+  required final String? doubt,
 });
 
 /// The ended sessions in the output of `claude agents --json --all` that belong
 /// to [root]. Those that the owner opened in a window are never among them.
-List<EndedSession> parseEnded(String json, {required String root}) => [
-  for (final entry in jsonDecode(json) as List<Object?>)
-    if (entry
-        case {
-          'kind': 'background',
-          'id': final String id,
-          'sessionId': final String sessionId,
-          'name': final String name,
-          'cwd': final String directory,
-          'state': 'done' || 'stopped',
-        }
-        when entry['pid'] == null &&
-            (directory == root || directory.startsWith('$root/')) &&
-            _ownName.hasMatch(name))
-      EndedSession(id: id, sessionId: sessionId, name: name),
-];
+List<EndedSession> parseEnded(String json, {required String root}) {
+  final entries = jsonDecode(json) as List<Object?>;
+  final names = [
+    for (final entry in entries)
+      if (entry case {'name': final String name}) name,
+  ];
+  return [
+    for (final entry in entries)
+      if (entry
+          case {
+            'kind': 'background',
+            'id': final String id,
+            'sessionId': final String sessionId,
+            'name': final String name,
+            'cwd': final String directory,
+            'state': 'done' || 'stopped',
+          }
+          when entry['pid'] == null &&
+              (directory == root || directory.startsWith('$root/')) &&
+              _ownName.hasMatch(name))
+        EndedSession(
+          id: id,
+          sessionId: sessionId,
+          name: name,
+          doubt: names.where((other) => other == name).length > 1
+              ? 'another session has its name'
+              : _isElsewhere(directory, root: root, name: name)
+              ? 'it worked in $directory'
+              : null,
+        ),
+  ];
+}
+
+/// Whether [directory] is in a worktree of a session with another name.
+bool _isElsewhere(
+  String directory, {
+  required String root,
+  required String name,
+}) {
+  final worktrees = '$root/.claude/worktrees/';
+  return directory.startsWith(worktrees) &&
+      directory.substring(worktrees.length).split('/').first != name;
+}
+
+/// Whether [text], a transcript or a note, names the folder for temporary files
+/// or the worktree of [session], or something in them. A list of all worktrees
+/// names every one of them and does not count.
+bool namesFolderOf(EndedSession session, String text) => RegExp(
+  '(?:jobs/${session.id}|worktrees/${session.name})'
+  r'(?![\w-])(?! +[0-9a-f]{7,40}\b)(?!(?:\n|\\n)HEAD [0-9a-f]{40})',
+).hasMatch(text);
 
 /// The names that `port/coordinator.md` gives. They become a path, so nothing
 /// else passes.
@@ -58,8 +96,8 @@ class const Findings({
   /// Whether its worktree has changes that are in no commit.
   required final bool hasChanges,
 
-  /// Whether the commit of its worktree is on `main` or in a pull request that
-  /// is merged.
+  /// Whether the commit of its worktree is on `main`, itself or in a pull
+  /// request that is there.
   required final bool isMerged,
 
   /// Worktrees of the repository inside its folder for temporary files.
@@ -88,7 +126,7 @@ String? reasonToKeep(
   Findings(hasWorktree: false) => 'no worktree has its name',
   Findings(:final branch?) => 'its worktree still holds $branch',
   Findings(hasChanges: true) => 'its worktree has changes in no commit',
-  Findings(isMerged: false) => 'its commit is in no merged pull request',
+  Findings(isMerged: false) => 'its commit is in no pull request on main',
   Findings(innerWorktrees: [final path, ...]) => 'has a worktree at $path',
   Findings(users: [final user, ...]) => 'in use by $user',
   _ => null,

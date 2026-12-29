@@ -53,6 +53,67 @@ void main() {
     );
   });
 
+  List<String?> doubtsOf(List<Map<String, Object?>> entries) => [
+    for (final session in parseEnded(jsonEncode(entries), root: '/repo'))
+      session.doubt,
+  ];
+
+  test('doubts a session whose worktree may be that of another', () {
+    const worktrees = '/repo/.claude/worktrees';
+    expect(
+      doubtsOf([
+        entry(),
+        entry(name: 'CS-Port-a', directory: '$worktrees/CS-Port-a/packages'),
+        entry(name: 'CS-Port-b', directory: '/repo/packages'),
+      ]),
+      [null, null, null],
+    );
+    expect(doubtsOf([entry(), entry(process: 7)]), [contains('its name')]);
+    expect(doubtsOf([entry(), entry()]), everyElement(contains('its name')));
+    expect(doubtsOf([entry(directory: '$worktrees/CS-Port-view-2')]), [
+      contains('CS-Port-view-2'),
+    ]);
+  });
+
+  group('namesFolderOf', () {
+    final session = parseEnded(jsonEncode([entry()]), root: '/repo').single;
+    const path = '/repo/.claude/worktrees/CS-Port-view';
+    const commit = '0123456789abcdef0123456789abcdef01234567';
+
+    test('sees both folders, with something behind them or not', () {
+      for (final text in [
+        'cd $path && ls',
+        'git -C $path status',
+        'cat $path/a.txt',
+        '"$path"',
+        path,
+        'cat ~/.claude/jobs/abc/tmp/a.sh',
+        'ls "/home/.claude/jobs/abc"',
+        '$path 12 files',
+      ]) {
+        expect(namesFolderOf(session, text), isTrue, reason: text);
+      }
+    });
+
+    test('passes over other sessions and lists of all worktrees', () {
+      for (final text in [
+        'cd $path-2 && ls',
+        'ls ~/.claude/jobs/abcd',
+        'CS-Port-view (abc) has ended',
+        '$path    ${commit.substring(0, 8)} (detached HEAD)',
+        jsonEncode('$path  $commit [main]\n'),
+        'worktree $path\nHEAD $commit\n',
+        jsonEncode('worktree $path\nHEAD $commit\n'),
+      ]) {
+        expect(namesFolderOf(session, text), isFalse, reason: text);
+      }
+    });
+
+    test('sees a use beside a list', () {
+      expect(namesFolderOf(session, '$path  $commit\ncd $path && ls'), isTrue);
+    });
+  });
+
   String? reason({
     Duration? ago = const Duration(hours: 7),
     bool hasWorktree = true,
@@ -91,7 +152,7 @@ void main() {
     expect(reason(ago: Duration.zero, isTakenOver: true), isNull);
     expect(reason(ago: null, isTakenOver: true), contains('transcript'));
     expect(reason(branch: 'x', isTakenOver: true), contains('holds x'));
-    expect(reason(isMerged: false, isTakenOver: true), contains('merged'));
+    expect(reason(isMerged: false, isTakenOver: true), contains('on main'));
     expect(reason(keepNote: 'why', isTakenOver: true), 'KEEP: why');
   });
 
@@ -100,7 +161,7 @@ void main() {
     expect(reason(hasWorktree: false), contains('no worktree'));
     expect(reason(branch: 'feat/view'), contains('feat/view'));
     expect(reason(hasChanges: true), contains('changes'));
-    expect(reason(isMerged: false), contains('merged'));
+    expect(reason(isMerged: false), contains('on main'));
     expect(reason(innerWorktrees: ['/jobs/abc/tmp/x']), contains('/tmp/x'));
     expect(reason(users: ['CS-Port-draw-2']), contains('CS-Port-draw-2'));
     expect(reason(keepNote: 'the owner decides\n'), 'KEEP: the owner decides');
