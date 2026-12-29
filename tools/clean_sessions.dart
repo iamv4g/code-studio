@@ -209,7 +209,7 @@ typedef _Verdict = ({String? reason, DateTime? ended});
 /// Deletes the merged branches that nobody needs, and returns what it did.
 Future<List<String>> _cleanBranches(
   String root,
-  Set<String> merged,
+  _Merged merged,
   _Machine machine, {
   required bool remove,
   required void Function(String line) tell,
@@ -231,7 +231,7 @@ Future<List<String>> _cleanBranches(
   ) as List<Object?>;
   final names = branchesToDelete(
     branches,
-    isMerged: merged.contains,
+    isMerged: merged.commits.contains,
     held: {
       for (final (commit: _, :branch) in machine._worktrees.values) ?branch,
     },
@@ -255,7 +255,9 @@ Future<List<String>> _cleanBranches(
       tell(news.last);
     }
   }
-  final own = branches.values.where((commit) => !merged.contains(commit));
+  final own = branches.values.where(
+    (commit) => !merged.commits.contains(commit),
+  );
   if (own.isNotEmpty) {
     tell(
       'stay     ${own.length} branches with commits that are in no pull request '
@@ -273,9 +275,12 @@ Future<List<EndedSession>> _readEnded(String root) async => parseEnded(
 Future<Map<int, MachineProcess>> _readProcesses() async =>
     parseProcesses(await _output('ps', ['-axo', 'pid=,ppid=,etime=,comm=']));
 
-/// The commits on `main` and those of the pull requests that are there. A pull
-/// request is squashed, so its own commits are not on `main`.
-Future<Set<String>> _readMerged(String root) async {
+/// The commits on `main` and those of the pull requests that are there, and the
+/// numbers of these by their heads. A pull request is squashed, so its own
+/// commits are not on `main`.
+typedef _Merged = ({Set<String> commits, Map<String, int> requests});
+
+Future<_Merged> _readMerged(String root) async {
   Future<List<String>> git(List<String> arguments, List<String> input) async {
     final process = await Process.start('git', ['-C', root, ...arguments]);
     process.stdin.writeAll(input, '\n');
@@ -302,7 +307,9 @@ Future<Set<String>> _readMerged(String root) async {
     '--limit=1000',
     '--json=number,headRefOid,mergeCommit',
   ], workingDirectory: root);
-  if (requests.exitCode != 0) return main;
+  if (requests.exitCode != 0) {
+    return (commits: main, requests: const <String, int>{});
+  }
   final heads = {
     for (final entry in jsonDecode(requests.stdout as String) as List<Object?>)
       // It can have been merged into another branch only. Its base does not tell
@@ -339,17 +346,20 @@ Future<Set<String>> _readMerged(String root) async {
     ]);
     here = await known();
   }
-  return {
-    ...main,
-    ...await git(['rev-list', '--stdin'], [...here, '^origin/main']),
-  };
+  return (
+    commits: {
+      ...main,
+      ...await git(['rev-list', '--stdin'], [...here, '^origin/main']),
+    },
+    requests: {for (final head in here) head: heads[head]!},
+  );
 }
 
 /// What this machine knows at one moment.
 class _Machine._({
   required final String _root,
   required final String _settings,
-  required final Set<String> _merged,
+  required final _Merged _merged,
   required final Map<String, ({String commit, String? branch})> _worktrees,
   required final Map<int, MachineProcess> _processes,
 
@@ -362,7 +372,7 @@ class _Machine._({
   /// The notes of the project by their names.
   required final Map<String, String> _notes,
 }) {
-  static Future<_Machine> look(String root, Set<String> merged) async {
+  static Future<_Machine> look(String root, _Merged merged) async {
     final environment = Platform.environment;
     final settings =
         environment['CLAUDE_CONFIG_DIR'] ?? '${environment['HOME']}/.claude';
@@ -484,7 +494,7 @@ class _Machine._({
             'status',
             '--porcelain',
           ])).isNotEmpty,
-      isMerged: worktree != null && _merged.contains(worktree.commit),
+      isMerged: worktree != null && _merged.commits.contains(worktree.commit),
       innerWorktrees: [
         for (final other in _worktrees.keys)
           if (other.startsWith('$folder/') || other.startsWith('$path/')) other,
@@ -502,6 +512,35 @@ class _Machine._({
     );
   }
 
+  /// Fetches the merged pull request that has [commit] from GitHub, and returns
+  /// the reference that holds it here. Null for a commit on `main`.
+  ///
+  /// `claude rm` refuses a worktree whose commit is on no remote as far as this
+  /// machine knows, and the branch of a merged pull request is gone on GitHub.
+  /// The request itself keeps its commits there for good.
+  Future<String?> _fetchRequestOf(String commit) async {
+    Future<bool> isIn(String tip) async =>
+        (await _git(['merge-base', '--is-ancestor', commit, tip])).exitCode ==
+        0;
+    if (await isIn('origin/main')) return null;
+    // Its own head first: that is the usual case.
+    final requests = _merged.requests;
+    for (final head in [
+      if (requests.containsKey(commit)) commit,
+      ...requests.keys,
+    ]) {
+      if (!await isIn(head)) continue;
+      final name = 'pull/${requests[head]}/head';
+      final reference = 'refs/remotes/origin/$name';
+      await _git(['fetch', '--quiet', 'origin', '+refs/$name:$reference']);
+      return reference;
+    }
+    return null;
+  }
+
+  Future<ProcessResult> _git(List<String> arguments) =>
+      Process.run('git', ['-C', _root, ...arguments]);
+
   /// Removes [session], and returns why that was refused, or null.
   Future<String?> remove(EndedSession session) async {
     // They lead to the main directory, whose files have to stay.
@@ -514,10 +553,12 @@ class _Machine._({
     for (final link in links.keys) {
       link.deleteSync();
     }
+    final proof = await _fetchRequestOf(_worktrees[_worktree(session)]!.commit);
     final result = await Process.run('claude', [
       'rm',
       session.id,
     ], workingDirectory: _root);
+    if (proof != null) await _git(['update-ref', '-d', proof]);
     if (result.exitCode == 0 && !Directory(_worktree(session)).existsSync()) {
       return null;
     }
