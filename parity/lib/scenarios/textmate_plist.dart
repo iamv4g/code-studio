@@ -1,4 +1,4 @@
-import 'package:tonaco/src/plist.dart';
+import 'package:dextmate/src/plist.dart';
 
 import '../scenario.dart';
 

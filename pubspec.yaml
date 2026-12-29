@@ -6,7 +6,7 @@ workspace:
   - packages/donaco
   - packages/fonaco
   - packages/fonaco/example
-  - packages/tonaco
+  - packages/dextmate
   - parity
   - tools
 dev_dependencies:

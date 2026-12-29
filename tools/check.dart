@@ -57,8 +57,8 @@ const _groups = <String, List<_Step>>{
       command: ['dart', 'test'],
     ),
     (
-      name: 'tonaco on the VM',
-      directory: 'packages/tonaco',
+      name: 'dextmate on the VM',
+      directory: 'packages/dextmate',
       command: ['dart', 'test'],
     ),
     (
@@ -74,8 +74,8 @@ const _groups = <String, List<_Step>>{
       command: ['dart', 'test', '--platform=chrome'],
     ),
     (
-      name: 'tonaco on Chrome',
-      directory: 'packages/tonaco',
+      name: 'dextmate on Chrome',
+      directory: 'packages/dextmate',
       command: ['dart', 'test', '--platform=chrome'],
     ),
   ],

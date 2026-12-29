@@ -3,7 +3,7 @@ library;
 
 import 'dart:math';
 
-/// The general categories, in the order of `GeneralCategory` in `tonaco`.
+/// The general categories, in the order of `GeneralCategory` in `dextmate`.
 const kCategories = [
   ...['Lu', 'Ll', 'Lt', 'Lm', 'Lo', 'Mn', 'Mc', 'Me', 'Nd', 'Nl', 'No'],
   ...['Pc', 'Pd', 'Ps', 'Pe', 'Pi', 'Pf', 'Po', 'Sm', 'Sc', 'Sk', 'So'],

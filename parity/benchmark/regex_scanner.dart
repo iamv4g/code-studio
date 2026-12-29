@@ -1,5 +1,5 @@
-import 'package:tonaco/src/regex/expression.dart';
-import 'package:tonaco/src/regex/scanner.dart';
+import 'package:dextmate/src/regex/expression.dart';
+import 'package:dextmate/src/regex/scanner.dart';
 
 import 'measure.dart';
 

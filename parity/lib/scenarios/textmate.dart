@@ -1,7 +1,7 @@
-import 'package:tonaco/src/grammar/grammar.dart';
-import 'package:tonaco/src/grammar/line_state.dart';
-import 'package:tonaco/src/raw_grammar.dart';
-import 'package:tonaco/src/rule.dart';
+import 'package:dextmate/src/grammar/grammar.dart';
+import 'package:dextmate/src/grammar/line_state.dart';
+import 'package:dextmate/src/raw_grammar.dart';
+import 'package:dextmate/src/rule.dart';
 
 import '../scenario.dart';
 

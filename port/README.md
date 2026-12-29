@@ -77,6 +77,6 @@ The tests take 2 minutes on Intel and 48 seconds on an Apple chip. GitHub has an
 
 CI also runs on Windows, when a change concerns more than documents: the tests of `tools`, `parity`, `donaco` on the VM and `fonaco`, and the comparison of the view with 100 inputs. `gates` does not ask for this job yet.
 
-Parity and `check_tests.dart` need `dart run tools/fetch_upstream.dart` and `npm ci --prefix parity`. The tests of `donaco` that read the fixtures of the diff, and those of `tonaco` that read the cases of Oniguruma, need only the first. Mutation uses the results the last parity run stored.
+Parity and `check_tests.dart` need `dart run tools/fetch_upstream.dart` and `npm ci --prefix parity`. The tests of `donaco` that read the fixtures of the diff, and those of `dextmate` that read the cases of Oniguruma, need only the first. Mutation uses the results the last parity run stored.
 
 A parity scenario is a pair: `parity/lib/scenarios/NAME.dart` and `parity/upstream/NAME.ts`. Both must call every public member in the same order. It is only as good as its inputs: check with the mutation gate that they reach the branches.

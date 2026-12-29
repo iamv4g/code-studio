@@ -1,9 +1,9 @@
-import 'package:tonaco/src/regex/compiler.dart';
-import 'package:tonaco/src/regex/expression.dart';
-import 'package:tonaco/src/regex/machine.dart';
-import 'package:tonaco/src/regex/oniguruma_reader.dart';
-import 'package:tonaco/src/regex/program.dart';
-import 'package:tonaco/src/regex/scanner.dart';
+import 'package:dextmate/src/regex/compiler.dart';
+import 'package:dextmate/src/regex/expression.dart';
+import 'package:dextmate/src/regex/machine.dart';
+import 'package:dextmate/src/regex/oniguruma_reader.dart';
+import 'package:dextmate/src/regex/program.dart';
+import 'package:dextmate/src/regex/scanner.dart';
 
 import '../scenario.dart';
 

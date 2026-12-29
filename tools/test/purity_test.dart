@@ -30,14 +30,14 @@ import 'stub.dart' if (dart.library.js_interop) 'package:web/web.dart';
     );
   });
 
-  test('tonaco knows nothing of donaco', () {
+  test('dextmate knows nothing of donaco', () {
     const source = '''
 import 'dart:typed_data';
 import 'package:donaco/donaco.dart';
 import 'package:meta/meta.dart';
-import 'package:tonaco/tonaco.dart';
+import 'package:dextmate/dextmate.dart';
 ''';
-    expect(findForbiddenImports(source, package: 'tonaco'), [
+    expect(findForbiddenImports(source, package: 'dextmate'), [
       'package:donaco/donaco.dart',
     ]);
   });
@@ -49,9 +49,9 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'node.dart';
 import '../grammar.dart';
-export 'package:tonaco/tonaco.dart';
+export 'package:dextmate/dextmate.dart';
 '''),
-      ['../grammar.dart', 'package:tonaco/tonaco.dart'],
+      ['../grammar.dart', 'package:dextmate/dextmate.dart'],
     );
   });
 }

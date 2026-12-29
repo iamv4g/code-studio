@@ -1,5 +1,5 @@
-/// Keeps `donaco` and `tonaco` free of platform libraries, and the regular
-/// expressions of `tonaco` free of everything else.
+/// Keeps `donaco` and `dextmate` free of platform libraries, and the regular
+/// expressions of `dextmate` free of everything else.
 library;
 
 const _allowedSdkLibraries = {
@@ -13,7 +13,7 @@ const _allowedSdkLibraries = {
 /// The packages that each package may use.
 const _allowedPackages = {
   'donaco': {'donaco', 'collection', 'meta'},
-  'tonaco': {'tonaco', 'meta'},
+  'dextmate': {'dextmate', 'meta'},
 };
 
 final _directive = RegExp(
@@ -31,7 +31,7 @@ List<String> findForbiddenImports(String source, {String package = 'donaco'}) =>
 
 /// Returns the URIs [source] imports or exports from outside its directory.
 ///
-/// For `packages/tonaco/lib/src/regex`, which knows nothing of grammars and of
+/// For `packages/dextmate/lib/src/regex`, which knows nothing of grammars and of
 /// the editor, so that something else can use it.
 List<String> findImportsFromOutside(String source) => [
   for (final uri in _importsOf(source))

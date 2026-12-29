@@ -141,7 +141,7 @@ String _defaultPackage(String upstream) {
   // side by side in `browser/`, so each file needs a decision of its own.
   if (upstream.startsWith('src/vs/editor/contrib/')) return 'tbd';
   if (upstream.startsWith('src/vs/editor/browser/')) return 'fonaco';
-  if (!isOfVsCode(upstream)) return 'tonaco';
+  if (!isOfVsCode(upstream)) return 'dextmate';
   return 'donaco';
 }
 
@@ -353,7 +353,11 @@ Iterable<String> _ownTestsOf(String path, Set<String> existing) {
 }
 
 /// The packages whose files the ledger knows.
-const kPackages = ['packages/donaco/', 'packages/fonaco/', 'packages/tonaco/'];
+const kPackages = [
+  'packages/donaco/',
+  'packages/fonaco/',
+  'packages/dextmate/',
+];
 
 /// A row of `other_tests.tsv`: a test file that no row of `units.tsv` names and
 /// that does not stand where [ownUnits] looks for it.
