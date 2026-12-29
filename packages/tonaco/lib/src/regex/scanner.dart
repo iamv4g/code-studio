@@ -43,9 +43,13 @@ class ScannedLine {
   /// they find nothing.
   bool get isGivenUp => _stepsLeft <= 0;
 
+  /// The steps that are left for the rest of the line. It is below 0 when the last
+  /// ones were more than there were.
+  int get stepsLeft => _stepsLeft;
+
   /// The most steps for one expression at one place, as many as VS Code gives it.
   /// One that needs more is left out in the rest of the line.
-  static const _stepsAtPlace = 10000000;
+  static const stepsAtPlace = 10000000;
 
   MatchResult _matchAt(
     Expression expression,
@@ -53,7 +57,7 @@ class ScannedLine {
     int start,
     SearchOptions options,
   ) {
-    final steps = math.min(_stepsLeft, _stepsAtPlace);
+    final steps = math.min(_stepsLeft, stepsAtPlace);
     _machine.stepsLeft = steps;
     final result = _machine.matchAt(expression.program, at, start, options);
     _stepsLeft -= steps - _machine.stepsLeft;
@@ -69,21 +73,20 @@ class ScannedLine {
   /// Finds the end of the run of [kind] that has the place [at].
   void _findRun(int at, int kind) {
     final text = _machine.units;
+    final length = _machine.length;
     var end = at;
-    int unit;
+    int next;
     do {
       end++;
-      unit = text[end];
-    } while (end != _runStart && unit < 128 && _runs[unit] == kind);
+      next = Machine.kindAt(text, end, length);
+    } while (end != _runStart && _runs[next] == kind);
     _stepsLeft -= end - at;
-    if (end == _runStart && unit < 128 && _runs[unit] == kind) {
-      // What is known of it goes on from here.
-      _runStart = at;
-      return;
-    }
     _runStart = at;
-    _runEnd = end;
-    _behindRun = unit < 128 ? unit : (end < _machine.length ? 128 : 129);
+    // Otherwise it has come to the run that is known, which goes on from there.
+    if (_runs[next] != kind) {
+      _runEnd = end;
+      _behindRun = next;
+    }
   }
 
   NextMask get _characters => _present ??= _machine.characters;
@@ -96,6 +99,9 @@ class ScanMatch(
   /// The start and the end of the whole match and of each group, one after the
   /// other. Both are -1 for a group that has not matched.
   final Int32List places,
+
+  /// Where it was tried. With `\K` it starts elsewhere.
+  final int _triedAt,
 ) {
   int get start => places[0];
   int get end => places[1];
@@ -104,6 +110,22 @@ class ScanMatch(
 
   int startOf(int group) => places[group * 2];
   int endOf(int group) => places[group * 2 + 1];
+}
+
+/// The first match behind [_from] in a line, or null if there is none. It is the
+/// same for all searches that begin between there and the match.
+class _Behind(
+  final ScanMatch? match,
+  final int _line,
+  final int _from,
+  final SearchOptions _options,
+) {
+  bool isFor(ScannedLine line, int start, SearchOptions options) =>
+      _line == line._number &&
+      _from <= start &&
+      _options.isTextStart == options.isTextStart &&
+      _options.isTextEnd == options.isTextEnd &&
+      (match == null || match!._triedAt > start);
 }
 
 /// Finds which of several expressions matches first in a line.
@@ -120,17 +142,8 @@ class Scanner(final List<Expression> _expressions) {
     (expression) => expression.looksBackAtStart,
   );
 
-  /// Where the last match was tried. With `\K` it starts elsewhere.
-  int _triedAt = 0;
-
-  // The first match behind the start of a search. It is the same for all searches
-  // that begin between there and the match.
-  int _line = -1;
-  bool _isTextStart = false;
-  bool _isTextEnd = false;
-  int _from = 0;
-  int _behindAt = 0;
-  ScanMatch? _behind;
+  /// What the last search behind its start has found.
+  _Behind? _behind;
 
   /// The first match in [line] at [start] or behind it.
   ScanMatch? find(
@@ -139,26 +152,18 @@ class Scanner(final List<Expression> _expressions) {
     SearchOptions options = const SearchOptions(),
   ]) {
     final length = line._machine.length;
-    if (start < 0) start = 0;
+    start = math.max(start, 0);
     if (start > length || line.isGivenUp) return null;
     final atStart = _search(line, start, start, start, options);
     if (atStart != null || start == length) return atStart;
 
-    if (_line == line._number &&
-        _from <= start &&
-        _isTextStart == options.isTextStart &&
-        _isTextEnd == options.isTextEnd &&
-        !_looksBackAtStart &&
-        (_behind == null || _behindAt > start)) {
-      return _behind;
+    if (_behind case final behind?
+        when !_looksBackAtStart && behind.isFor(line, start, options)) {
+      return behind.match;
     }
-    _behind = _search(line, start + 1, length, start, options);
-    _behindAt = _triedAt;
-    _line = line._number;
-    _from = start;
-    _isTextStart = options.isTextStart;
-    _isTextEnd = options.isTextEnd;
-    return _behind;
+    final match = _search(line, start + 1, length, start, options);
+    _behind = _Behind(match, line._number, start, options);
+    return match;
   }
 
   /// Tries the places from [first] to [last] in a search from [start].
@@ -175,38 +180,30 @@ class Scanner(final List<Expression> _expressions) {
     final tables = _tables;
     final isWord = _isWord;
     final runs = _runs;
-    final firstTable = first == start ? Place.values.length : 0;
+    final isStart = first == start;
+    final firstTable = isStart ? Place.values.length : 0;
 
-    var before = first > 0 ? text[first - 1] : 0x0a;
+    var before = first == 0 ? 0x0a : Machine.kindAt(text, first - 1, length);
     for (var at = first; at <= last; at++) {
-      // Behind the text is a unit that is not in ASCII.
-      final unit = text[at];
+      final kind = Machine.kindAt(text, at, length);
       final Place place;
       if (before == 0x0a) {
         place = .lineStart;
-      } else if (before < 128 &&
-          unit < 128 &&
-          isWord[before] & isWord[unit] != 0) {
+      } else if (isWord[before] & isWord[kind] != 0) {
         place = .inWord;
       } else {
         place = .elsewhere;
-        if (unit & 0xfc00 == 0xdc00 &&
-            before & 0xfc00 == 0xd800 &&
-            at != start) {
-          before = unit;
-          continue;
-        }
       }
-      before = unit;
+      before = kind;
+      if (machine.isInPair(at, start)) continue;
 
-      final kind = unit < 128 ? unit : (at < length ? 128 : 129);
       final table = tables[firstTable + place.index] ??= _Table(
         _expressions,
         place,
-        isStart: firstTable > 0,
+        isStart: isStart,
       );
       final Uint16List candidates;
-      final run = kind < 128 ? runs[kind] : _Run.none;
+      final run = runs[kind];
       if (run == _Run.none) {
         candidates = table.at(kind);
       } else {
@@ -222,9 +219,8 @@ class Scanner(final List<Expression> _expressions) {
           case .failed:
             continue;
           case .matched:
-            _triedAt = at;
             line._stepsLeft -= at - first;
-            return ScanMatch(index, machine.places(expression.program));
+            return ScanMatch(index, machine.places(expression.program), at);
           case .gaveUp:
             if (line.isGivenUp) return null;
         }
@@ -238,12 +234,14 @@ class Scanner(final List<Expression> _expressions) {
 }
 
 /// The kind of run that each character of ASCII belongs to.
-final _runs = Uint8List.fromList([
-  for (var kind = 0; kind < NextKind.count; kind++)
-    kWordMask.has(kind)
+final _runs = Uint8List.fromList(
+  List.generate(
+    NextKind.count,
+    (kind) => kWordMask.has(kind)
         ? _Run.word
         : (kBlankMask.has(kind) ? _Run.blanks : _Run.none),
-]);
+  ),
+);
 
 /// Of what a run of characters is, behind which a scanner looks.
 abstract final class _Run {
@@ -291,5 +289,5 @@ class _Table(
     return result.isEmpty ? _none : Uint16List.fromList(result);
   }
 
-  static final _none = Uint16List(0);
+  static final _none = Uint16List.fromList(const []);
 }

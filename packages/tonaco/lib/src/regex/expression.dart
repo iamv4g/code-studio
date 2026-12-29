@@ -207,16 +207,16 @@ int _weightOf(NextMask mask) {
   return result;
 }
 
-final _kWeights = [
-  for (var kind = 0; kind < NextKind.count; kind++)
-    switch (kind) {
-      // A line of a grammar ends with a line break.
-      0x20 || 0x0a => 1000,
-      128 => 20,
-      _ when kWordMask.has(kind) => 4,
-      _ => 3,
-    },
-];
+final _kWeights = List.generate(
+  NextKind.count,
+  (kind) => switch (kind) {
+    // A line of a grammar ends with a line break.
+    0x20 || 0x0a => 1000,
+    128 => 20,
+    _ when kWordMask.has(kind) => 4,
+    _ => 3,
+  },
+);
 
 /// The few of [masks] that a line has most seldom.
 List<NextMask> _rarest(List<NextMask> masks) {

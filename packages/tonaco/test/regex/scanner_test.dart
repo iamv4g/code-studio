@@ -169,6 +169,13 @@ void main() {
       expect(_find(scanner, line, 2), [1, (3, 4)]);
     });
 
+    test('but one that is at the start of the next search', () {
+      final scanner = _scannerOf([r'(?!\G)b']);
+      final line = ScannedLine()..start('aab');
+      expect(_find(scanner, line, 0), [0, (2, 3)]);
+      expect(_find(scanner, line, 2), isNull);
+    });
+
     test('for one line', () {
       final scanner = _scannerOf(['b']);
       final line = ScannedLine()..start('aab');
@@ -216,6 +223,11 @@ void main() {
     final line = ScannedLine()..start('xc\nabc');
     expect(_find(scanner, line, 1), [0, (3, 6)]);
     expect(_find(scanner, line, 4), [0, (4, 6)]);
+  });
+
+  test('the character before the second place', () {
+    expect(_find(_scannerOf([r'(?<=\w)a']), 'ba', 0), [0, (1, 2)]);
+    expect(_find(_scannerOf([r'(?<=\n)a', '^c']), 'bac', 0), isNull);
   });
 
   test('a pair is not divided, but where the search begins', () {
@@ -276,6 +288,9 @@ void main() {
       final line = ScannedLine()..start(text);
       expect(_find(scanner, line, head.length), [1, (68, 69)]);
       expect(line.isGivenUp, isFalse);
+      // The word, the places on the way, and the `x`.
+      const others = 61 + 60 + 1;
+      expect(line.stepsLeft, Machine.defaultSteps - 10000000 - others);
       // It is tried again in the next line.
       line.start('b ab');
       expect(_find(scanner, line, 1), [0, (2, 4)]);
@@ -291,6 +306,48 @@ void main() {
         expect(_find(scanner, other, 1), [0, (2, 4)]);
       }
       expect(line.isGivenUp, isFalse);
+    });
+
+    test('exactly', () {
+      // A search makes one for each place that it passes, and one for each
+      // character of a run whose end it does not know yet. The rest is what the
+      // machine makes.
+      for (final (pattern, text, searches) in [
+        ('b', 'aaaa', [(0, 4 + 5), (0, 1), (1, 1)]),
+        ('b', 'aaab', [(0, 4 + 3 + 1), (0, 1), (1, 1), (3, 1)]),
+        ('b', '----b', [(0, 1 + 4 + 1), (1, 1), (4, 1)]),
+        ('b', '----', [(0, 5), (0, 1), (1, 1)]),
+        // Only at the start of a word is it tried.
+        (r'\bb', 'abbb', [(0, 4 + 5)]),
+        (r'\bb', 'bbbé', [(1, 2 + 4)]),
+        // Such a one is looked for again each time. What is known of the word is
+        // not, from whichever side it is found.
+        (r'[a-z](?<=\Gq)', 'aaaaa', [(4, 1 + 2), (2, 2 + 4), (0, 2 + 6)]),
+        (r'[a-z](?<=\Gq)', 'aaaaa', [(0, 5 + 6), (2, 4), (4, 2)]),
+        (r'[a-z](?<=\Gq)', 'aa  aa', [(0, 6 + 7), (0, 6 + 7), (5, 2)]),
+        // It is tried in the word with the right character behind it only.
+        (r'\w+=', 'aaa bb=', [(0, 6 + 4 + 3)]),
+        ('[^a]b', 'a😀b', [(0, 1 + 1 + 3)]),
+      ]) {
+        final scanner = _scannerOf([pattern]);
+        final line = ScannedLine()..start(text, steps: 1000);
+        var left = 1000;
+        for (final (start, steps) in searches) {
+          _find(scanner, line, start);
+          expect(left - line.stepsLeft, steps, reason: '$pattern, $start');
+          left = line.stepsLeft;
+        }
+      }
+    });
+
+    test('the last one', () {
+      final line = ScannedLine();
+      expect(line.isGivenUp, isTrue, reason: 'It has no text yet');
+      for (final (steps, isGivenUp) in [(9, true), (10, false)]) {
+        line.start('aaaa', steps: steps);
+        expect(_find(_scannerOf(['b']), line, 0), isNull);
+        expect(line.isGivenUp, isGivenUp);
+      }
     });
 
     test('a line has so many', () {

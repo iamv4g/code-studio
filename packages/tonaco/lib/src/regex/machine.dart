@@ -137,8 +137,8 @@ class Machine({
         // As Oniguruma, which does not look at the end of the last line.
         if (position == length && text[position - 1] != 0x0a) return .failed;
       }
-      if (first[_kindAt(text, position, length)] != 0 &&
-          !_isInPair(position, start)) {
+      if (first[kindAt(text, position, length)] != 0 &&
+          !isInPair(position, start)) {
         final result = matchAt(program, position, start, options);
         if (result != .failed) return result;
       }
@@ -146,7 +146,9 @@ class Machine({
     return .failed;
   }
 
-  bool _isInPair(int position, int start) =>
+  /// Whether [position] is in the middle of a character of two units. Where a
+  /// search [start]s, there is only the half of it.
+  bool isInPair(int position, int start) =>
       position > start &&
       _text[position] & 0xfc00 == 0xdc00 &&
       _text[position - 1] & 0xfc00 == 0xd800;
@@ -155,7 +157,7 @@ class Machine({
   @pragma('vm:prefer-inline')
   @pragma('dart2js:prefer-inline')
   @pragma('wasm:prefer-inline')
-  static int _kindAt(Uint16List text, int at, int length) {
+  static int kindAt(Uint16List text, int at, int length) {
     final unit = text[at];
     return unit < 128
         ? unit
@@ -321,7 +323,7 @@ class Machine({
           continue;
 
         case Op.forkByNext:
-          final kind = _kindAt(text, at, length);
+          final kind = kindAt(text, at, length);
           final hasSecond = masks[code[pc + 4] + kind] != 0;
           if (masks[code[pc + 3] + kind] != 0) {
             if (hasSecond) {
@@ -337,7 +339,7 @@ class Machine({
           }
 
         case Op.dispatch:
-          final kind = _kindAt(text, at, length);
+          final kind = kindAt(text, at, length);
           pc = code[pc + 2 + masks[code[pc + 1] + kind]];
           if (pc != 0) continue;
 
@@ -350,7 +352,7 @@ class Machine({
             steps -= at - least;
             var has = true;
             while (true) {
-              final kind = _kindAt(text, at, length);
+              final kind = kindAt(text, at, length);
               if (masks[behind + kind] != 0) break;
               if (at <= least) {
                 has = false;
@@ -376,7 +378,7 @@ class Machine({
           var found = false;
           while (at > least) {
             at = _before(text, at, least);
-            final kind = _kindAt(text, at, length);
+            final kind = kindAt(text, at, length);
             if (masks[behind + kind] != 0) {
               found = true;
               break;
@@ -712,7 +714,7 @@ class Machine({
               ? 0
               : (unit < 128 ? set.ascii[unit] : _otherAt(set, at, end));
           if (needed == 0) {
-            final kind = _kindAt(text, at, length);
+            final kind = kindAt(text, at, length);
             if (masks[behind + kind] != 0) {
               if (width > 0) {
                 stack[top++] = more;

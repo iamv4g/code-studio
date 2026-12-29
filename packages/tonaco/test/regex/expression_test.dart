@@ -29,6 +29,15 @@ bool _isPossible(String pattern, String text) {
 }
 
 void main() {
+  test('the characters of words and blanks', () {
+    final ascii = String.fromCharCodes([for (var i = 0; i < 128; i++) i]);
+    expect(
+      _in(kWordMask, ascii),
+      '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz',
+    );
+    expect(_in(kBlankMask, ascii), '\t ');
+  });
+
   test('one that is not valid', () {
     expect(() => Expression('('), throwsFormatException);
   });
@@ -63,6 +72,7 @@ void main() {
       ('(?=^)a', _kLineStart, _kLineStart),
       ('(?!^)a', _kAll, _kAll),
       ('a^', _kAll, _kAll),
+      (r'\s^a', _kAll, _kAll),
       ('(?=a)^', _kLineStart, _kLineStart),
       ('(?:)^', _kLineStart, _kLineStart),
       (r'\K^a', _kLineStart, _kLineStart),
@@ -121,6 +131,8 @@ void main() {
       ('a|', 'c', true),
       ('(?:ab|cd)', 'ad', true),
       ('(?:ab|cd)', 'xy', false),
+      // Of two that a line has as seldom, the first one.
+      ('(?:ab|cd)', 'bd', false),
       ('(?:a b|c)', 'x y', false),
       ('b*', '', true),
       ('b+', 'a', false),
@@ -141,6 +153,19 @@ void main() {
       ('a ', 'a', true),
       (r'a\n', 'a', true),
       (r'\w', '-', true),
+      // Only the three that a line has most seldom.
+      ('abcd', 'ab', false),
+      ('abcd', 'abc', true),
+      ('abc=', 'abc', false),
+      ('=abc', 'abc', false),
+      ('ab=c', 'abc', false),
+      // A set with too much does not count: 4 for each of a word, 20 for what is
+      // not in ASCII, 3 for the others, and 120 at most.
+      ('[a-zA-D]', '-', false),
+      ('[a-zA-E]', '-', true),
+      (r'[a-z\-+*%]', '(', false),
+      (r'[a-zA-B\-+*]', '(', true),
+      ('[a-yé]', '-', false),
     ]) {
       expect(_isPossible(pattern, text), isPossible, reason: '$pattern, $text');
     }
