@@ -52,14 +52,14 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 - **To make the HTML of a very long line for a copy, ahead of time:** 0.70 ms instead of 0.53 ms for 20000 characters with a token at every fifth. `StringBuffer` takes longer than `+=` of V8 for each part. Ordinary code, in lines of 40 to 80 characters, takes 0.59 ms instead of 0.62 ms for 20000 characters and 2.04 instead of 2.00 ms for 65536, which is the most that a copy makes without being asked for it. With the hard spaces that only Windows needs it takes 0.67 instead of 0.63 ms and 2.7 instead of 2.0 ms. The smallest of 600 times each, in turns with upstream in Node, on an M1 Pro where others worked.
-- **A letter in the view, on macOS:** the work for its frame is 1.2 to 2.2 times that of VS Code, the most with many colors in a line. The engine draws the whole window for each picture, see "The view of `fonaco`". From the key to the end of the drawing the port is ahead.
+- **A letter in the view, on macOS, from the key to the picture:** 7.4 ms and not 6.6 with many colors, although the work for its frame is shorter than that of VS Code since text comes from an atlas of glyphs, see "Text from an atlas of glyphs". Before, that work was 1.2 to 2.2 times as much. What takes the rest was not measured.
 
 ## Open
 
 For a round at the end of stage 3, on a text model with real tokens and brackets. The tables have the numbers. What is behind by more than 5% comes first here if a user waits for it.
 
 - **The zones between the lines have not been measured with real pictures.** The machine for that was not free. Open are, compiled and in a window, beside the version without widgets in zones: a letter and the wheel in an editor without a zone; the wheel with 3 zones in view that have a widget, of 60 and of 1000; and with 1000 kept widgets that were all shown once. What is known without a window is under "Zones between the lines".
-- **A letter in a window on Windows is clearly behind VS Code,** also without guides and widgets: with a full page of dense lines 15.6 ms and not 6.1 in the work of its frame, and 21.6 ms and not 9.7 from the key to the picture, see "Widgets beside VS Code, in a window". The reason is known since 2026-12-29: the engine needs a draw command for each run of one color, and most of the time goes into them. Real code takes about 9 ms on the thread that draws, dense lines 12, a page of many colors 16. The newest Flutter takes 10 to 20% less. What helps is a change of the way that text is drawn, which waits for the owner. See "A letter on Windows". Not answered is why the app of the widgets drew slower than that of the guides, by 1.5 ms with the wheel. On the M1 the port is ahead from the key to the picture.
+- **The widgets beside VS Code in a window on Windows are not measured again** since text comes from an atlas of glyphs. Before it a letter was clearly behind there, 21.6 ms and not 9.7 from the key to the picture with dense lines, see "Widgets beside VS Code, in a window". In the editor alone it is ahead now, see "Text from an atlas of glyphs". Not answered is why the app of the widgets drew slower than that of the guides, by 1.5 ms with the wheel.
 - **The marks at the scrollbar have not been measured in a window,** see "Marks at the scrollbar". Open is Enter with 1000 and with 10000 marks beside VS Code. The part that finds them is ahead of upstream, compiled.
 - **Enter with many signs in the glyph margin has been measured only uncompiled,** and not beside VS Code: 0.4 ms more for a picture with 1000 signs in the file and 4 ms more with 10000, see "Signs in the margin". Open are, compiled and in a window, beside VS Code: Enter with 1000 and with 10000 signs. If it is behind there, the lanes behind the cursor could be moved with their lines and not found again. A letter, and Enter without a sign, are not concerned.
 - **7 to 8 MB more after scrolling, in the view,** since there is a picture for each line, in the code file and not with many colors. See "The view of `fonaco`". The pictures are let go with their lines, and nothing grows at rest.
@@ -539,17 +539,51 @@ void paint(Canvas canvas, Size size) {
 - The other way of Impeller to draw shapes, `impeller-use-sdfs`: no difference.
 - Skia is a switch of the application and not of the view. It is a control here and no way out.
 
-**A trial that waits for a decision:** plain letters drawn once into an image, from which the page is drawn with one command, and paragraphs for all other text. It is not in this repository's main branch. It changes how text is drawn, so the owner decides. In the editor, today and with it, on Windows and on the M1:
+**What was done about it:** plain letters come from images that hold them, see the next section. The numbers above are those without it.
 
-| Drawing, today and with the trial | Windows | M1, 2 pixels |
-|---|---:|---:|
-| real code: a letter | 8.7 and 4.7 | 2.7 and 1.4 |
-| real code: the wheel | 5.9 and 4.1 | 2.1 and 1.2 |
-| dense lines: a letter | 11.8 and 4.7 | not measured |
-| colors: a letter | 16.0 and 4.6 | 6.7 and 1.4 |
-| colors: the wheel | 15.7 and 4.0 | 5.7 and 1.3 |
+### Text from an atlas of glyphs
 
-It takes more memory, also at rest: 40 to 55 MB beside about 350 on Windows and 3 to 5 beside about 200 on the M1. Half as many changes of the image do not lower that, and a larger image raises it. The trial does not let go of the images of a closed editor, so a part of this may be its own fault. Windows had 47 MB more already with the first text.
+Added on 2026-12-29, see [glyph_atlas.md](glyph_atlas.md) for its form. Milliseconds for one picture, median of three runs, with the file of many colors: without the atlas, with it, and VS Code. The Mac is an M1 Pro with 120 Hz and two pixels for each point. "Key" is from the key event to the end of the drawing, which is not yet the screen, see below.
+
+| | macOS |
+|---|---:|
+| a letter | 5.3, **3.1**, 3.7 |
+| a letter, from the key | 9.5, **7.4**, 6.6 |
+| a page | 19.1, **3.9**, 17.7 |
+| the wheel | 4.3, **3.4**, 11.0 |
+| the size of the window | 3.5, **3.5** |
+| a step of the zoom | 38.4, **37.9** |
+
+Measured with the trial, whose drawing is the same. VS Code was not measured for the last two rows.
+
+**On the screen a letter on Windows is as early as in VS Code or a little earlier.** A program of its own sent the key and watched the picture of the screen, in three rounds in turns with 360 letters for each row (180 for the last), with the same file and font in a window of 1500x1000, and all programs with normal priority:
+
+| ms from the sent key to the changed pixels | median | the rounds | 10th and 90th percentile |
+|---|---:|---:|---:|
+| VS Code | 27.8 | 27.6 to 28.1 | 22.4, 34.5 |
+| the port, with the atlas | 25.4 | 24.8 to 26.6 | 18.5, 33.7 |
+| the port, without it | 34.5 | 34.0 to 34.8 | 27.7, 41.9 |
+| a Flutter application that only fills a rectangle | 21.8 | 21.3 to 22.4 | 15.5, 29.5 |
+
+The atlas brings 9.1 ms there and is 2.4 ahead of VS Code in the median. In the slowest tenth the two are equal within the scatter. Most of each number is the method, the system and Flutter itself, as the last row shows. The port had the correction of #324 for this: without it a language that names no brackets makes each letter about 4 ms later, because half of the file is read again. #323 has the setup, and two mistakes of earlier runs.
+
+**Worse, or without a gain:**
+
+- **The start of a scale, a fade or a turn around the editor.** The engine then needs paragraphs for all lines, which the atlas had made needless. On the Mac the worst picture took 4 ms without the atlas, and 6 with it, 8 for a fade. Paragraphs are made for one millisecond in each picture, so that this lasts about 16 pictures. With 3 ms it was 6, but the worst picture was longer.
+- **The first picture of a `SnapshotWidget`:** 2 to 4 ms more.
+- **A step of the zoom:** equal.
+- **Vietnamese in Menlo:** equal, as those letters stay paragraphs.
+- **Memory:** on Windows less with colored code, except after the zoom, and more with Vietnamese. Private memory in MB, median of three runs:
+
+  | | first letters | wheel | pages | zoom | several editors | at the end |
+  |---|---|---|---|---|---|---|
+  | Colored code, paragraphs | 368 | 373 | 370 | 351 | 363 | 361 |
+  | Colored code, atlas | 357 | 333 | 337 | 354 | 346 | 332 |
+  | Vietnamese, paragraphs | 319 | 318 | 322 | 322 | 317 | 315 |
+  | Vietnamese, atlas | 336 | 336 | 329 | 326 | 350 | 331 |
+
+  Single runs of one kind differ by up to 14 MB. The atlas itself had 0.3 to 2.7 MB, and at most 4 are allowed. The rest are the images that are made to look at letters, see [glyph_atlas.md](glyph_atlas.md).
+- **From the key to the picture on the Mac** VS Code is still ahead, by 0.8 ms. The work of the frame is not the reason, as it is shorter here.
 
 ### Zoom, theme and a letter in long lines
 
@@ -739,7 +773,7 @@ Without a widget the two threads take, in ms:
 | the wheel | 2.3 | 8.2 | 7.2 | 3.7 |
 
 - **The widgets are not what is behind.** A list that changes with each letter adds 2.0 ms to a frame and 2.6 from the key to the picture, in VS Code 3.2 and 6.7. With the wheel they add nothing in the port. The list of the port has plain rows, without icons and without what finds and sorts the suggestions, so that the difference is too large.
-- **A letter is behind, and that is the drawing.** The reason is under "A letter on Windows". Its frame took longer than the 11.1 ms of one picture in 231 of 240 cases without a widget, and in 162 of them one thread alone did. In VS Code it was 61 of 403, and with its widgets 194 of 521.
+- **A letter was behind, and that was the drawing.** The reason is under "A letter on Windows", and what was done about it under "Text from an atlas of glyphs". These numbers are from before. Its frame took longer than the 11.1 ms of one picture in 231 of 240 cases without a widget, and in 162 of them one thread alone did. In VS Code it was 61 of 403, and with its widgets 194 of 521.
 - **At 120 Hz, as on an M1 Pro, one thread has 8.3 ms for a picture,** and on this machine the port would miss that often. Without a widget its drawing alone takes longer for a letter in at least 342 of 600 frames, and for the wheel in 132 to 383 of 600. These are bounds, because only the percentiles of each run were kept. In VS Code the main thread takes longer in 84 of 1290 frames of the letters and in 111 of 529 of the wheel, and drawing in none of 369 and in 12 of 537. With the widgets a letter takes longer in at least 331 of 600 in the port, and in 705 of 1180 on the main thread of VS Code. An M1 Pro was not measured here.
 - **The wheel is ahead.** 4 of 240 pictures came late in the port and 6 of 784 in VS Code.
 - **Memory,** all processes: 369 MB in the port without a widget and 365 with the list that changes, 1549 and 1687 MB in VS Code.

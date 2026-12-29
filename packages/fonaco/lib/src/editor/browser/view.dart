@@ -111,8 +111,12 @@ class EditorLayer(final void Function(Canvas canvas, Size size) paint)
 /// The one with the text. How its letters are drawn depends on where it lies.
 class TextLayer(
   final void Function(Canvas canvas, Size size, TextPicture picture)
-  paintPlaced,
-) extends EditorLayer {
+  paintPlaced, {
+
+  /// Whether what it paints now is what it was told to paint last. Not so when the text
+  /// has changed and the next frame has yet to prepare it.
+  required final bool Function() isPrepared,
+}) extends EditorLayer {
   this : super((canvas, size) => paintPlaced(canvas, size, TextPicture()));
 }
 
@@ -229,7 +233,10 @@ class EditorView(
   /// The background with what lies on it behind the text. It is apart from the
   /// text, so that a selection does not paint that again.
   late final EditorLayer backgroundLayer = EditorLayer(_paintBackground);
-  late final TextLayer textLayer = TextLayer(_paintText);
+  late final TextLayer textLayer = TextLayer(
+    _paintText,
+    isPrepared: () => !needsRender,
+  );
 
   /// What lies left of the text: the numbers of the lines, on their background.
   /// Neither a letter nor a selection changes it.
