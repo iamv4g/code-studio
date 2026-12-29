@@ -5,6 +5,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart' show ScreenReaderContent;
+import 'package:flutter/rendering.dart' show PipelineOwner;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -364,6 +365,42 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
     expect(content.onChanged, isNull);
+  });
+
+  testWidgets('has no text in a browser, and is told with each connection', (
+    tester,
+  ) async {
+    final reader = _CountedReader('one\ntwo');
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: ScreenReaderField(content: reader.content, isWeb: true),
+      ),
+    );
+    final before = dataOf(tester);
+    expect(before.label, 'Editor content');
+    expect(before.flagsCollection.isFocused, Tristate.isTrue);
+    expect(before.value, isEmpty);
+    expect(before.textSelection, isNull);
+    expect(before.hasAction(.setSelection), isFalse);
+    // The engine takes the focus to the field with each change that it hears of.
+    var toldCount = 0;
+    final owner = tester.binding.rootPipelineOwner;
+    void count(PipelineOwner owner) {
+      owner.semanticsOwner?.addListener(() => toldCount++);
+      owner.visitChildren(count);
+    }
+
+    count(owner);
+    reader.editor.viewModel.type('x', 'keyboard');
+    await tester.pump();
+    expect(toldCount, 0);
+    expect(reader.pages, 0);
+    reader.content.inputId = 7;
+    await tester.pump();
+    expect(toldCount, 1);
+    expect(dataOf(tester).currentValueLength, 7);
   });
 
   testWidgets('leaves the content that another one takes the place of', (

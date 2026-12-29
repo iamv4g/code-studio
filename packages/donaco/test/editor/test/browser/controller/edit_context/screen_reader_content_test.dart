@@ -147,6 +147,13 @@ void main() {
   });
 
   group('is told', () {
+    testReader('of each connection of a browser', (reader) {
+      final content = reader.content;
+      expect(content.inputId, 0);
+      expect(reader.changesOf(() => content.inputId = 3), 1);
+      expect(content.inputId, 3);
+    });
+
     testReader('once for each change', (reader) {
       final viewModel = reader.viewModel;
       expect(reader.changesOf(() => reader.type('x')), 1);

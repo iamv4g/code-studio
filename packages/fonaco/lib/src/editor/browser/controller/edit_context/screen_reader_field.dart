@@ -10,11 +10,16 @@ import 'package:flutter/widgets.dart';
 /// once in a frame.
 class const ScreenReaderField({
   required final ScreenReaderContent content,
+  @visibleForTesting final bool isWeb = kIsWeb,
   super.key,
 }) extends LeafRenderObjectWidget {
   @override
   RenderScreenReaderField createRenderObject(BuildContext context) =>
-      RenderScreenReaderField(content, () => _requestFocus(context));
+      RenderScreenReaderField(
+        content,
+        () => _requestFocus(context),
+        isWeb: isWeb,
+      );
 
   @override
   void updateRenderObject(
@@ -28,8 +33,9 @@ class const ScreenReaderField({
 
 class RenderScreenReaderField(
   var ScreenReaderContent _content,
-  final VoidCallback _requestFocus,
-) extends RenderBox {
+  final VoidCallback _requestFocus, {
+  required final bool _isWeb,
+}) extends RenderBox {
   set content(ScreenReaderContent value) {
     if (value != _content) {
       if (attached) {
@@ -99,7 +105,15 @@ class RenderScreenReaderField(
     Iterable<SemanticsNode> children,
   ) {
     final content = _content;
-    if (content.read() case final page?) {
+    if (_isWeb) {
+      // The element of the page has the text from the text input, and the engine
+      // reads none here. With each change of the node it takes the focus to that
+      // element, which ends a composition if the text goes into another one: that
+      // is so when the semantics went on after the first text input of the page. But
+      // a new connection has the element only after such a change. This number is
+      // one that the engine does not use.
+      config = config.copy()..currentValueLength = content.inputId;
+    } else if (content.read() case final page?) {
       config = config.copy()
         ..value = page.text
         ..textSelection = TextSelection(
