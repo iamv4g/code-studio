@@ -204,19 +204,20 @@ class GlyphAtlas._(
       return false;
     }
     pieceCount++;
-    final GridGlyphs(_slots: slots, _places: places) = glyphs;
+    final GridGlyphs(_slots: slots, _places: places, _passes: passes) = glyphs;
     for (var i = 0; i < slots.length; i++) {
-      final (:sheet, :index) = slots[i];
-      final to = sheet.reserve();
+      final (:sheet, :index, ink: _) = slots[i];
+      final batch = sheet.batchOf(passes[i]);
+      final to = batch.reserve();
       final (:width, :baseline, :height) = sheet.room;
       final left = (index % _columns * width).toDouble();
       final upper = (index ~/ _columns * height).toDouble();
-      sheet.rects
+      batch.rects
         ..[to] = left
         ..[to + 1] = upper
         ..[to + 2] = left + width
         ..[to + 3] = upper + height;
-      sheet.transforms
+      batch.transforms
         ..[to] = 1 / _ratio
         ..[to + 1] = 0
         ..[to + 2] = places[i] / _ratio - _dx
@@ -230,11 +231,13 @@ class GlyphAtlas._(
 
   /// Draws what was added, and gets what was missing.
   void end(Canvas canvas) {
-    for (final sheet in _sheets) {
-      if (sheet.count > 0) {
-        sheet
-          ..lastPaint = _paintCount
-          ..drawTo(canvas);
+    for (var pass = 0, isLast = false; !isLast; pass++) {
+      isLast = true;
+      for (final sheet in _sheets) {
+        if (sheet.drawTo(canvas, pass)) {
+          sheet.lastPaint = _paintCount;
+        }
+        isLast = isLast && sheet.passCount <= pass + 1;
       }
     }
     if (_wanted.isNotEmpty && _paintCount > 1) {
@@ -330,7 +333,8 @@ class GlyphAtlas._(
     // picture needs too, without an end.
     _sheets.add(sheet..lastPaint = _paintCount);
     for (final (i, key) in sheet.keys.indexed) {
-      if (sheet.isCutOff(i)) {
+      final ink = sheet.ink[i];
+      if (ink == null) {
         (room == _low ? _tall : _tooLarge).add(key);
         continue;
       }
@@ -338,6 +342,7 @@ class GlyphAtlas._(
       (_slots[style] ??= {})[_codeOf(charCode, quarter)] = (
         sheet: sheet,
         index: i,
+        ink: ink,
       );
     }
     _generation++;
@@ -432,10 +437,9 @@ class GlyphAtlas._(
         image,
         room: room,
         byteCount: _byteCountOf((width, height)),
-        cutOff: {
-          for (var i = 0; i < keys.length; i++)
-            if (_hasInkAtEdge(pixels, width, i, room)) i,
-        },
+        ink: [
+          for (var i = 0; i < keys.length; i++) _inkOf(pixels, width, i, room),
+        ],
       );
     } finally {
       picture.dispose();
@@ -445,29 +449,27 @@ class GlyphAtlas._(
     }
   }
 
-  /// Whether the character of slot [index] may reach out of it.
-  static bool _hasInkAtEdge(
-    ByteData pixels,
-    int rowLength,
-    int index,
-    _Room room,
-  ) {
+  /// Where the character of slot [index] begins and ends, or null if it may reach out
+  /// of it.
+  static _Ink? _inkOf(ByteData pixels, int rowLength, int index, _Room room) {
     final (:width, :height, baseline: _) = room;
-    final left = index % _columns * width;
-    final top = index ~/ _columns * height;
-    bool hasInk(int x, int y) =>
-        pixels.getUint8(4 * ((top + y) * rowLength + left + x) + 3) != 0;
-    for (var x = 0; x < width; x++) {
-      if (hasInk(x, 0) || hasInk(x, height - 1)) {
-        return true;
-      }
-    }
+    final first =
+        (index ~/ _columns * height * rowLength + index % _columns * width) *
+            4 +
+        3;
+    var from = width, to = 0;
     for (var y = 0; y < height; y++) {
-      if (hasInk(0, y) || hasInk(width - 1, y)) {
-        return true;
+      for (var x = 0; x < width; x++) {
+        if (pixels.getUint8(first + (y * rowLength + x) * 4) != 0) {
+          if (y == 0 || y == height - 1) {
+            return null;
+          }
+          from = math.min(from, x);
+          to = math.max(to, x + 1);
+        }
       }
     }
-    return false;
+    return from == 0 || to == width ? null : (from: from, to: to);
   }
 
   /// Whether the first characters of [sheet] look as those of the engine beside a whole
@@ -517,21 +519,21 @@ class GlyphAtlas._(
     });
     Future<ByteData> imagesAt(int row) => draw((canvas, i) {
       final (:quarter, charCode: _, style: _) = sheet.keys[i];
-      sheet.reserve();
-      sheet.rects.setAll(0, [
+      final batch = sheet.batchOf(0)..reserve();
+      batch.rects.setAll(0, [
         (i * slotWidth).toDouble(),
         0,
         ((i + 1) * slotWidth).toDouble(),
         height.toDouble(),
       ]);
-      sheet.transforms.setAll(0, [
+      batch.transforms.setAll(0, [
         1,
         0,
         (_checkedPlace(i * (slotWidth + 1), x, quarter) + 0.125)
             .floorToDouble(),
         row.toDouble(),
       ]);
-      sheet.drawTo(canvas);
+      sheet.drawTo(canvas, 0);
     });
     final [upper, lower, before, between, after] = await Future.wait([
       imagesAt(0),
@@ -577,7 +579,10 @@ typedef _Key = ({int charCode, int quarter, GlyphStyle style});
 
 /// The size of the slots of a sheet, and where the baseline is in them.
 typedef _Room = ({int width, int height, int baseline});
-typedef _Slot = ({_Sheet sheet, int index});
+typedef _Slot = ({_Sheet sheet, int index, _Ink ink});
+
+/// The columns of pixels of a slot in which a character has something.
+typedef _Ink = ({int from, int to});
 
 /// One of the images, with what is drawn from it next.
 class _Sheet(
@@ -589,27 +594,29 @@ class _Sheet(
   required final _Room room,
   required final int byteCount,
 
-  /// Those that do not have enough room
-  required final Set<int> _cutOff,
+  /// Null for those that do not have enough room
+  required final List<_Ink?> ink,
 }) {
-  bool isCutOff(int index) => _cutOff.contains(index);
+  /// The later ones are drawn above the earlier ones.
+  final int order = GlyphAtlas.sheetsMade;
 
   int lastPaint = 0;
-  int count = 0;
-  Float32List transforms = Float32List(4 * 256);
-  Float32List rects = Float32List(4 * 256);
+  final List<_Batch> _batches = [];
+  int get passCount => _batches.length;
 
-  /// Makes room for one more and returns where it begins.
-  int reserve() {
-    final to = 4 * count++;
-    if (to == rects.length) {
-      rects = Float32List(2 * to)..setRange(0, to, rects);
-      transforms = Float32List(2 * to)..setRange(0, to, transforms);
+  _Batch batchOf(int pass) {
+    while (_batches.length <= pass) {
+      _batches.add(_Batch());
     }
-    return to;
+    return _batches[pass];
   }
 
-  void drawTo(Canvas canvas) {
+  /// Draws what there is for [pass]. Returns whether there was something.
+  bool drawTo(Canvas canvas, int pass) {
+    if (pass >= _batches.length || _batches[pass].count == 0) {
+      return false;
+    }
+    final _Batch(:count, :transforms, :rects) = _batches[pass];
     canvas.drawRawAtlas(
       _image,
       .sublistView(transforms, 0, 4 * count),
@@ -620,16 +627,39 @@ class _Sheet(
       // A pixel of the image is one of the screen.
       Paint()..filterQuality = .none,
     );
-    count = 0;
+    _batches[pass].count = 0;
+    return true;
   }
 
   /// A picture that was drawn from it keeps the image for itself.
   void dispose() => _image.dispose();
 }
 
+/// What is drawn from one image with one command.
+class _Batch {
+  int count = 0;
+  Float32List transforms = Float32List(4 * 64);
+  Float32List rects = Float32List(4 * 64);
+
+  /// Makes room for one more and returns where it begins.
+  int reserve() {
+    final to = 4 * count++;
+    if (to == rects.length) {
+      rects = Float32List(2 * to)..setRange(0, to, rects);
+      transforms = Float32List(2 * to)..setRange(0, to, transforms);
+    }
+    return to;
+  }
+}
+
 /// Characters of one advance beside each other, with their places in the atlas.
 class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
   Int32List _places = Int32List(0);
+
+  /// Usually 0. The images are drawn one after another, so that a character of a later
+  /// one covers its neighbor. Where they touch and it is the first one in the text, the
+  /// neighbor is drawn in the next pass.
+  Int32List _passes = Int32List(0);
   List<_Slot> _slots = const [];
 
   /// Where the engine would say that the baseline of them as a paragraph is.
@@ -704,7 +734,16 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
     if (slots.length < count) {
       return false;
     }
+    final passes = Int32List(count);
+    for (var i = 1; i < count; i++) {
+      final last = slots[i - 1], slot = slots[i];
+      if (places[i - 1] + last.ink.to > places[i] + slot.ink.from) {
+        final isLater = last.sheet.order > slot.sheet.order;
+        passes[i] = passes[i - 1] + (isLater ? 1 : 0);
+      }
+    }
     _places = places;
+    _passes = passes;
     _slots = slots;
     _baseline = baseline;
     return _isReady = true;

@@ -1,0 +1,58 @@
+# A trial, never for main: whether the atlas of glyphs looks as the paragraphs on Linux.
+name: Trial of the atlas on Linux
+on:
+  push:
+    branches: [trial/glyph-atlas-2]
+permissions:
+  contents: read
+concurrency:
+  group: trial-glyph-atlas-2
+  cancel-in-progress: true
+jobs:
+  pixels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - run: >-
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends
+          clang cmake ninja-build pkg-config libgtk-3-dev xvfb libgl1-mesa-dri
+          fonts-dejavu-core fonts-liberation > /dev/null
+      - name: The tests
+        working-directory: packages/fonaco
+        run: |
+          flutter pub get --enforce-lockfile > /dev/null
+          for impeller in enable-impeller no-enable-impeller; do
+            flutter test --$impeller test/editor/browser/view_parts/view_lines/glyph_atlas_test.dart test/editor/browser/view_parts/view_lines/glyph_atlas_life_test.dart test/editor/browser/view/placed_paint_test.dart > tests.txt 2>&1 || true
+            echo "TESTS $impeller $(tail -1 tests.txt)"
+            grep -E 'Expected|Actual|\[E\]' tests.txt | sort | uniq -c | head -20 || true
+          done
+      - name: An application
+        if: always()
+        run: |
+          app="$RUNNER_TEMP/pixels"
+          flutter create --platforms=linux --empty --no-pub --project-name pixels "$app" > /dev/null
+          python3 packages/fonaco/test/app_pixels.py "$app"
+          cd "$app"
+          flutter pub get > /dev/null
+          flutter build linux --profile > build.txt 2>&1 || { tail -30 build.txt; exit 1; }
+      - name: Its pictures
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/pixels"
+          for switch in enable-impeller=true enable-impeller=false; do
+            echo "RUN $switch"
+            FLUTTER_ENGINE_SWITCHES=1 FLUTTER_ENGINE_SWITCH_1=$switch timeout 150 \
+              xvfb-run -a -s '-screen 0 1280x900x24' build/linux/x64/profile/bundle/pixels > out.txt 2>&1 &
+            for i in $(seq 1 145); do sleep 1; grep -qE 'ATLAS (END|ERROR)' out.txt && break; done
+            grep -vE '^.*ATLAS ' out.txt | head -12
+            grep -oE 'ATLAS .*' out.txt | cut -d'|' -f1,2,3,4,5,6,7,8,9,10
+            pkill -x pixels || true
+            wait || true
+          done

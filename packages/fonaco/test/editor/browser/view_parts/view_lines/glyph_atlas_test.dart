@@ -31,9 +31,8 @@ void main() {
             );
             expect(it.isTrusted, isTrue);
             expect((it.pieces, it.paragraphs), (5, 0));
-            // Where two letters touch, a pixel is mixed in another order.
-            expect(it.most, lessThanOrEqualTo(16), reason: '$place $it');
-            expect(it.count, lessThan(it.lit ~/ 500), reason: '$place $it');
+            // A pixel is rounded once more where two letters touch.
+            expect(it.most, lessThanOrEqualTo(1), reason: '$place $it');
             expect(GlyphAtlas.all, isEmpty);
           }
         });
