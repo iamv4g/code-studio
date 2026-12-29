@@ -8,6 +8,9 @@ import 'dart:convert';
 /// over.
 const kGrace = Duration(hours: 1);
 
+/// After this time an ended session that has to stay is told to the owner.
+const kOverdue = Duration(hours: 24);
+
 /// A port or infrastructure session without a process.
 class const EndedSession({
   /// What `claude rm` takes, and the name of its folder under `jobs`.
@@ -103,7 +106,8 @@ class const Findings({
   /// Worktrees of the repository inside its folder for temporary files.
   required final List<String> innerWorktrees,
 
-  /// Processes, running sessions and notes that use one of its two folders.
+  /// Processes, running sessions and notes that use one of its two folders,
+  /// without the processes that [leftoverRoot] knows: those end with it.
   required final List<String> users,
 
   /// The text of a file `KEEP` in its folder for temporary files.
@@ -149,3 +153,71 @@ String? _field(String block, String name) {
   }
   return null;
 }
+
+/// A process with the id of its parent and the path of its program. [age] is in
+/// the form of `ps`.
+typedef MachineProcess = ({int parent, String age, String program});
+
+/// The processes in the output of `ps -axo pid=,ppid=,etime=,comm=`, by id.
+Map<int, MachineProcess> parseProcesses(String text) => {
+  for (final line in const LineSplitter().convert(text))
+    if (_process.firstMatch(line) case final match?)
+      int.parse(match[1]!): (
+        parent: int.parse(match[2]!),
+        age: match[3]!,
+        program: match[4]!,
+      ),
+};
+
+final _process = RegExp(r'^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s*$');
+
+/// The process that keeps [id] running although whoever began it is gone: the
+/// one at its top, when that has no parent any more and its program lies in one
+/// of [folders]. Null when there is none, and then somebody can still need it.
+///
+/// A trial that is cut off leaves its browser behind in this way.
+int? leftoverRoot(
+  int id,
+  Map<int, MachineProcess> processes, {
+  required List<String> folders,
+}) {
+  var top = id;
+  final seen = <int>{};
+  while (seen.add(top)) {
+    final process = processes[top];
+    if (process == null) return null;
+    if (process.parent == 1) {
+      final isOwn = folders.any((f) => process.program.startsWith('$f/'));
+      return isOwn ? top : null;
+    }
+    top = process.parent;
+  }
+  return null;
+}
+
+/// The local branches that hold nothing of their own and that nobody needs, of
+/// [branches] with their commits.
+///
+/// [isMerged] says whether a commit is on `main`, itself or in a pull request.
+/// [held] are the branches that a worktree has, [sessions] the names of all
+/// sessions that still exist, and [transcripts] those of the running ones: they
+/// can need the name for a rebase after the merge.
+List<String> branchesToDelete(
+  Map<String, String> branches, {
+  required bool Function(String commit) isMerged,
+  required Set<String> held,
+  required Set<String> sessions,
+  required Iterable<String> transcripts,
+}) => [
+  for (final MapEntry(key: name, value: commit) in branches.entries)
+    if (name != 'main' &&
+        !held.contains(name) &&
+        isMerged(commit) &&
+        // Claude Code makes one of these for each worktree.
+        !sessions.any((session) => name == 'worktree-$session') &&
+        !transcripts.any((text) => _namesBranch(name, text)))
+      name,
+];
+
+bool _namesBranch(String name, String text) =>
+    RegExp('${RegExp.escape(name)}(?![\\w/-])').hasMatch(text);

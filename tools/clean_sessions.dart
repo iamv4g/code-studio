@@ -7,8 +7,15 @@
 /// the worktree and the folder for temporary files and keeps the conversation.
 /// It never forces: what `claude rm` refuses stays. NAME is one session whose
 /// successor has taken over: it need not have ended a while ago, and all other
-/// conditions hold for it too. When it stays, the exit code is 1. `--hook` removes like `--remove`, at most once an
-/// hour, and prints only what a hook of Claude Code shows.
+/// conditions hold for it too. When it stays, the exit code is 1.
+///
+/// Before that it ends the processes that a session has left behind, and
+/// afterwards it deletes the local branches that are merged and that nobody
+/// needs.
+///
+/// `--hook` removes like `--remove`, at most once an hour, and prints only what
+/// a hook of Claude Code shows. Once a day it also names what has stayed for
+/// longer than that, so that nothing stays unnoticed.
 library;
 
 import 'dart:convert';
@@ -17,6 +24,7 @@ import 'dart:io';
 import 'package:code_studio_tools/ended_sessions.dart';
 
 const _kHookInterval = Duration(hours: 1);
+const _kNoticeInterval = Duration(hours: 24);
 
 Future<void> main(List<String> arguments) async {
   final (:remove, :isHook, :only) = switch (arguments) {
@@ -31,7 +39,10 @@ Future<void> main(List<String> arguments) async {
     '--path-format=absolute',
     '--git-common-dir',
   ])).trim();
-  if (!remove) return _clean(Directory(common).parent.path, remove: false);
+  if (!remove) {
+    await _clean(Directory(common).parent.path, remove: false);
+    return;
+  }
 
   // One at a time, and for the hook also the time of the last run.
   final stamp = File('$common/clean-sessions');
@@ -50,13 +61,20 @@ Future<void> main(List<String> arguments) async {
     exit(1);
   }
   try {
-    stamp.setLastModifiedSync(DateTime.now());
-    await _clean(
+    final now = DateTime.now();
+    stamp.setLastModifiedSync(now);
+    // It has the time of the last notice.
+    final told = DateTime.tryParse(stamp.readAsStringSync());
+    final isNoticeDue =
+        told == null || now.difference(told) >= _kNoticeInterval;
+    final hasTold = await _clean(
       Directory(common).parent.path,
       remove: true,
       isHook: isHook,
       only: only,
+      isNoticeDue: isNoticeDue,
     );
+    if (hasTold) stamp.writeAsStringSync(now.toIso8601String());
   } finally {
     lock.closeSync();
   }
@@ -69,11 +87,13 @@ Never _usage() {
   exit(64);
 }
 
-Future<void> _clean(
+/// Returns whether it has told the owner of the sessions that are overdue.
+Future<bool> _clean(
   String root, {
   required bool remove,
   bool isHook = false,
   String? only,
+  bool isNoticeDue = false,
 }) async {
   // Without it a pull request that was merged just now is unknown, and its
   // session stays.
@@ -82,54 +102,164 @@ Future<void> _clean(
     for (final session in await _readEnded(root))
       if (only == null || session.name == only) session,
   ];
-  if (ended.isEmpty) {
-    if (only != null) {
-      stderr.writeln('No ended session has the name $only.');
-      exitCode = 1;
-    }
-    return;
+  if (ended.isEmpty && only != null) {
+    stderr.writeln('No ended session has the name $only.');
+    exitCode = 1;
+    return false;
   }
-  final machine = await _Machine.look(root);
+  final merged = await _readMerged(root);
+  final machine = await _Machine.look(root, merged);
   final news = <String>[];
-  Future<String?> reasonOf(_Machine machine, EndedSession session) async =>
-      session.doubt ??
-      reasonToKeep(
-        await machine.findings(session),
-        now: DateTime.now(),
-        isTakenOver: only != null,
-      );
+  final overdue = <String>[];
+  void tell(String line) {
+    if (!isHook) stdout.writeln(line);
+  }
 
-  final reasons = await [
-    for (final session in ended) reasonOf(machine, session),
-  ].wait;
+  Future<_Verdict> judge(_Machine machine, EndedSession session) async {
+    final findings = await machine.findings(session);
+    return (
+      reason:
+          session.doubt ??
+          reasonToKeep(
+            findings,
+            now: DateTime.now(),
+            isTakenOver: only != null,
+          ),
+      ended: findings.lastWritten,
+    );
+  }
+
+  final verdicts = await [for (final session in ended) judge(machine, session)]
+      .wait;
   for (final (index, session) in ended.indexed) {
-    var reason = reasons[index];
+    var (:reason, ended: time) = verdicts[index];
+    final name = '${session.name} (${session.id})';
     if (remove && reason == null) {
       // The removals before this one can have taken a while, and somebody can
       // have opened the session again.
-      final now = (await _readEnded(root)).where((s) => s.id == session.id);
-      reason = now.isEmpty
-          ? 'it runs again'
-          : await reasonOf(await _Machine.look(root), now.single);
+      Future<String?> lookAgain() async {
+        final now = (await _readEnded(root)).where((s) => s.id == session.id);
+        if (now.isEmpty) return 'it runs again';
+        final machine = await _Machine.look(root, merged);
+        final (:reason, ended: _) = await judge(machine, now.single);
+        if (reason != null) return reason;
+        final leftovers = machine.leftovers(session);
+        if (leftovers.isEmpty) return null;
+        leftovers.keys.forEach(Process.killPid);
+        final programs = leftovers.values.toSet().join(', ');
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          final still = await _readProcesses();
+          if (!leftovers.keys.any(still.containsKey)) {
+            news.add('ended    ${leftovers.length} left by $name: $programs');
+            tell(news.last);
+            return lookAgain();
+          }
+        }
+        return 'what it left does not end: $programs';
+      }
+
+      reason = await lookAgain();
     }
-    final name = '${session.name} (${session.id})';
     if (reason != null) {
-      if (!isHook) stdout.writeln('stays    $name: $reason');
+      final line = 'stays    $name: $reason';
+      tell(line);
+      if (time == null || DateTime.now().difference(time) >= kOverdue) {
+        overdue.add(line);
+      }
       if (only != null) exitCode = 1;
     } else if (!remove) {
-      stdout.writeln('can go   $name');
+      tell('can go   $name');
+      for (final program in machine.leftovers(session).values) {
+        tell('         and ends with it: $program');
+      }
     } else {
       final refusal = await machine.remove(session);
       news.add(refusal == null ? 'removed  $name' : 'refused  $name: $refusal');
-      if (!isHook) stdout.writeln(news.last);
+      tell(news.last);
       if (refusal != null) exitCode = 1;
     }
   }
-  if (isHook && news.isNotEmpty) {
+
+  news.addAll(
+    await _cleanBranches(
+      root,
+      merged,
+      // After a removal the worktrees are others.
+      remove ? await _Machine.look(root, merged) : machine,
+      remove: remove,
+      tell: tell,
+    ),
+  );
+  final isTold = isHook && isNoticeDue && overdue.isNotEmpty;
+  final lines = [...news, if (isTold) ...overdue];
+  if (isHook && lines.isNotEmpty) {
     stdout.writeln(
-      jsonEncode({'systemMessage': 'Ended sessions:\n${news.join('\n')}'}),
+      jsonEncode({'systemMessage': 'Ended sessions:\n${lines.join('\n')}'}),
     );
   }
+  return isTold;
+}
+
+typedef _Verdict = ({String? reason, DateTime? ended});
+
+/// Deletes the merged branches that nobody needs, and returns what it did.
+Future<List<String>> _cleanBranches(
+  String root,
+  Set<String> merged,
+  _Machine machine, {
+  required bool remove,
+  required void Function(String line) tell,
+}) async {
+  final branches = {
+    for (final line in const LineSplitter().convert(
+      await _output('git', [
+        '-C',
+        root,
+        'for-each-ref',
+        '--format=%(objectname) %(refname:lstrip=2)',
+        'refs/heads',
+      ]),
+    ))
+      line.substring(41): line.substring(0, 40),
+  };
+  final all = jsonDecode(
+    await _output('claude', ['agents', '--json', '--all']),
+  ) as List<Object?>;
+  final names = branchesToDelete(
+    branches,
+    isMerged: merged.contains,
+    held: {
+      for (final (commit: _, :branch) in machine._worktrees.values) ?branch,
+    },
+    sessions: {
+      for (final entry in all)
+        if (entry case {'name': final String name}) name,
+    },
+    transcripts: machine._sessions.values,
+  );
+  final news = <String>[];
+  for (final name in names) {
+    final commit = branches[name]!.substring(0, 8);
+    if (!remove) {
+      tell('can go   the branch $name ($commit)');
+      continue;
+    }
+    // It refuses a branch that a worktree has taken meanwhile.
+    final result = await Process.run('git', ['-C', root, 'branch', '-D', name]);
+    if (result.exitCode == 0) {
+      news.add('deleted  the branch $name ($commit)');
+      tell(news.last);
+    }
+  }
+  final own = branches.values.where((commit) => !merged.contains(commit));
+  if (own.isNotEmpty) {
+    tell(
+      'stay     ${own.length} branches with commits that are in no pull request '
+      'on main',
+    );
+  }
+  return news;
 }
 
 Future<List<EndedSession>> _readEnded(String root) async => parseEnded(
@@ -137,80 +267,149 @@ Future<List<EndedSession>> _readEnded(String root) async => parseEnded(
   root: root,
 );
 
-/// What this machine and GitHub know at one moment.
+Future<Map<int, MachineProcess>> _readProcesses() async =>
+    parseProcesses(await _output('ps', ['-axo', 'pid=,ppid=,etime=,comm=']));
+
+/// The commits on `main` and those of the pull requests that are there. A pull
+/// request is squashed, so its own commits are not on `main`.
+Future<Set<String>> _readMerged(String root) async {
+  Future<List<String>> git(List<String> arguments, List<String> input) async {
+    final process = await Process.start('git', ['-C', root, ...arguments]);
+    process.stdin.writeAll(input, '\n');
+    final (output, _, _) = await (
+      process.stdout.transform(utf8.decoder).join(),
+      process.stderr.drain<void>(),
+      process.stdin.close(),
+    ).wait;
+    if (await process.exitCode != 0) {
+      stderr.writeln('git ${arguments.join(' ')} failed');
+      exit(1);
+    }
+    return const LineSplitter().convert(output);
+  }
+
+  final main = {
+    ...await git(['rev-list', '--stdin'], ['origin/main']),
+  };
+  // Without an answer only what is on `main` itself counts.
+  final requests = await Process.run('gh', [
+    'pr',
+    'list',
+    '--state=merged',
+    '--limit=1000',
+    '--json=number,headRefOid,mergeCommit',
+  ], workingDirectory: root);
+  if (requests.exitCode != 0) return main;
+  final heads = {
+    for (final entry in jsonDecode(requests.stdout as String) as List<Object?>)
+      // It can have been merged into another branch only. Its base does not tell
+      // that: the requests of a stack keep theirs and are on `main`.
+      if (entry
+          case {
+            'number': final int number,
+            'headRefOid': final String head,
+            'mergeCommit': {'oid': final String result},
+          }
+          when main.contains(result))
+        head: number,
+  };
+  Future<Set<String>> known() async => {
+    for (final line in await git([
+      'cat-file',
+      '--batch-check',
+    ], heads.keys.toList()))
+      if (line.split(' ') case [final head, 'commit', _]) head,
+  };
+  var here = await known();
+  final missing = [
+    for (final MapEntry(key: head, value: number) in heads.entries)
+      if (!here.contains(head)) 'refs/pull/$number/head',
+  ];
+  if (missing.isNotEmpty) {
+    await Process.run('git', [
+      '-C',
+      root,
+      'fetch',
+      '--quiet',
+      'origin',
+      ...missing,
+    ]);
+    here = await known();
+  }
+  return {
+    ...main,
+    ...await git(['rev-list', '--stdin'], [...here, '^origin/main']),
+  };
+}
+
+/// What this machine knows at one moment.
 class _Machine._({
   required final String _root,
   required final String _settings,
+  required final Set<String> _merged,
   required final Map<String, ({String commit, String? branch})> _worktrees,
+  required final Map<int, MachineProcess> _processes,
 
-  /// The files that processes have open, their directories and programs, by the
-  /// name of the process.
-  required final List<({String process, String path})> _openFiles,
+  /// The files that processes have open, their directories and programs.
+  required final List<({int process, String path})> _openFiles,
 
-  /// The transcripts of the running port sessions and the notes of the project,
-  /// by the name that a reason gives them.
-  required final Map<String, String> _texts,
+  /// The transcripts of the running port sessions by their names.
+  required final Map<String, String> _sessions,
+
+  /// The notes of the project by their names.
+  required final Map<String, String> _notes,
 }) {
-  static Future<_Machine> look(String root) async {
+  static Future<_Machine> look(String root, Set<String> merged) async {
     final environment = Platform.environment;
     final settings =
         environment['CLAUDE_CONFIG_DIR'] ?? '${environment['HOME']}/.claude';
-    final running = [
-      for (final entry in jsonDecode(
-        await _output('claude', ['agents', '--json']),
-      ) as List<Object?>)
-        if (entry case {
-          'kind': 'background',
-          'sessionId': final String id,
-          'name': final String name,
-        })
-          (id: id, name: name),
-    ];
-    final machine = _Machine._(
+    final project = root.replaceAll(RegExp('[^A-Za-z0-9]'), '-');
+    final notes = Directory('$settings/projects/$project/memory');
+    final running = jsonDecode(await _output('claude', ['agents', '--json']));
+    return _Machine._(
       root: root,
       settings: settings,
+      merged: merged,
       worktrees: parseWorktrees(
         await _output('git', ['-C', root, 'worktree', 'list', '--porcelain']),
       ),
       openFiles: await _readOpenFiles(),
-      texts: {},
+      processes: await _readProcesses(),
+      sessions: {
+        for (final entry in running as List<Object?>)
+          if (entry case {
+            'kind': 'background',
+            'sessionId': final String id,
+            'name': final String name,
+          })
+            if (_transcriptIn(settings, id) case final transcript?)
+              name: _read(transcript),
+      },
+      notes: {
+        if (notes.existsSync())
+          for (final note in notes.listSync().whereType<File>())
+            if (note.path.endsWith('.md'))
+              note.uri.pathSegments.last: _read(note),
+      },
     );
-    for (final (:id, :name) in running) {
-      final transcript = machine._transcript(id);
-      if (transcript != null) {
-        machine._texts[name] = _read(transcript);
-      }
-    }
-    final project = root.replaceAll(RegExp('[^A-Za-z0-9]'), '-');
-    final notes = Directory('$settings/projects/$project/memory');
-    if (notes.existsSync()) {
-      for (final note in notes.listSync().whereType<File>()) {
-        if (note.path.endsWith('.md')) {
-          machine._texts['the note ${note.uri.pathSegments.last}'] = _read(
-            note,
-          );
-        }
-      }
-    }
-    return machine;
   }
 
   static String _read(File file) =>
       utf8.decode(file.readAsBytesSync(), allowMalformed: true);
 
-  static Future<List<({String process, String path})>> _readOpenFiles() async {
+  static Future<List<({int process, String path})>> _readOpenFiles() async {
     // It ends with an error when it may not look into one process.
-    final result = await Process.run('lsof', ['-n', '-P', '-Fcn']);
+    final result = await Process.run('lsof', ['-n', '-P', '-Fpn']);
     final text = result.stdout as String;
     if (text.isEmpty) {
       stderr.writeln('lsof: ${result.stderr}');
       exit(1);
     }
-    var process = '';
-    final files = <({String process, String path})>[];
+    var process = 0;
+    final files = <({int process, String path})>[];
     for (final line in const LineSplitter().convert(text)) {
-      if (line.startsWith('c')) {
-        process = line.substring(1);
+      if (line.startsWith('p')) {
+        process = int.parse(line.substring(1));
       } else if (line.startsWith('n/')) {
         files.add((process: process, path: line.substring(1)));
       }
@@ -218,8 +417,8 @@ class _Machine._({
     return files;
   }
 
-  File? _transcript(String sessionId) {
-    final projects = Directory('$_settings/projects');
+  static File? _transcriptIn(String settings, String sessionId) {
+    final projects = Directory('$settings/projects');
     if (!projects.existsSync()) return null;
     for (final project in projects.listSync().whereType<Directory>()) {
       final file = File('${project.path}/$sessionId.jsonl');
@@ -233,13 +432,45 @@ class _Machine._({
 
   String _folder(EndedSession session) => '$_settings/jobs/${session.id}';
 
+  /// The processes that use a folder of [session].
+  Set<int> _holders(EndedSession session) {
+    final folders = [_worktree(session), _folder(session)];
+    return {
+      for (final (:process, :path) in _openFiles)
+        if (folders.any((f) => path == f || path.startsWith('$f/'))) process,
+    };
+  }
+
+  int? _leftoverRoot(EndedSession session, int process) => leftoverRoot(
+    process,
+    _processes,
+    folders: [_worktree(session), _folder(session)],
+  );
+
+  /// What [session] has left running, by the ids of the processes to end.
+  Map<int, String> leftovers(EndedSession session) {
+    final roots = {
+      for (final holder in _holders(session)) ?_leftoverRoot(session, holder),
+    };
+    return {for (final root in roots) root: _describe(root)};
+  }
+
+  String _describe(int id) => switch (_processes[id]) {
+    (:final program, :final age, parent: _) =>
+      '${program.split('/').last} ($id, for $age)',
+    null => '$id',
+  };
+
   Future<Findings> findings(EndedSession session) async {
     final path = _worktree(session);
     final folder = _folder(session);
     final worktree = _worktrees[path];
     final keep = File('$folder/tmp/KEEP');
     return Findings(
-      lastWritten: _transcript(session.sessionId)?.lastModifiedSync(),
+      lastWritten: _transcriptIn(
+        _settings,
+        session.sessionId,
+      )?.lastModifiedSync(),
       hasWorktree: worktree != null,
       branch: worktree?.branch,
       hasChanges:
@@ -250,69 +481,22 @@ class _Machine._({
             'status',
             '--porcelain',
           ])).isNotEmpty,
-      isMerged: worktree != null && await _isMerged(worktree.commit),
+      isMerged: worktree != null && _merged.contains(worktree.commit),
       innerWorktrees: [
         for (final other in _worktrees.keys)
           if (other.startsWith('$folder/') || other.startsWith('$path/')) other,
       ],
       users: [
-        for (final (:process, path: open) in _openFiles)
-          if (open == path ||
-              open == folder ||
-              open.startsWith('$path/') ||
-              open.startsWith('$folder/'))
-            'the process $process',
-        for (final MapEntry(key: name, value: text) in _texts.entries)
+        for (final holder in _holders(session))
+          if (_leftoverRoot(session, holder) == null)
+            'the process ${_describe(holder)}',
+        for (final MapEntry(key: name, value: text) in _sessions.entries)
           if (namesFolderOf(session, text)) name,
+        for (final MapEntry(key: name, value: text) in _notes.entries)
+          if (namesFolderOf(session, text)) 'the note $name',
       ],
       keepNote: keep.existsSync() ? keep.readAsStringSync() : null,
     );
-  }
-
-  Future<bool> _isMerged(String commit) async {
-    if (await _isOnMain(commit)) return true;
-    // A pull request is squashed, so its own commits are not on `main`. GitHub
-    // does not know a commit that was never pushed, which is an error here.
-    final merged = await _api(
-      'commits/$commit/pulls',
-      '.[] | select(.merged_at != null) | .head.sha + " " + .merge_commit_sha',
-    );
-    for (final line in merged) {
-      final [head, result] = line.split(' ');
-      // It can have been merged into another branch only. Its base does not tell
-      // that: the requests of a stack keep theirs and are on `main`.
-      if (!await _isOnMain(result)) continue;
-      if (head == commit) return true;
-      // Commits can have come on top of it. Those that a rebase dropped are not
-      // below the head.
-      final place = await _api('compare/$commit...$head', '.status');
-      if (place case ['ahead']) return true;
-    }
-    return false;
-  }
-
-  Future<bool> _isOnMain(String commit) async {
-    final result = await Process.run('git', [
-      '-C',
-      _root,
-      'merge-base',
-      '--is-ancestor',
-      commit,
-      'origin/main',
-    ]);
-    return result.exitCode == 0;
-  }
-
-  /// The lines that [filter] takes from an answer of GitHub, none on an error.
-  Future<List<String>> _api(String path, String filter) async {
-    final result = await Process.run('gh', [
-      'api',
-      'repos/{owner}/{repo}/$path',
-      '--jq',
-      filter,
-    ], workingDirectory: _root);
-    if (result.exitCode != 0) return const [];
-    return const LineSplitter().convert((result.stdout as String).trim());
   }
 
   /// Removes [session], and returns why that was refused, or null.

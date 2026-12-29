@@ -168,6 +168,66 @@ void main() {
     expect(reason(keepNote: ''), contains('KEEP'));
   });
 
+  group('leftoverRoot', () {
+    const own = '/repo/.claude/worktrees/CS-Port-view';
+    final processes = parseProcesses(
+      '    1     0 02-01:00:00 /sbin/launchd\n'
+      '   20     1    03:08:06 $own/build/chrome shell/chrome\n'
+      '   21    20    03:08:05 $own/build/chrome shell/helper\n'
+      '   22    21       00:05 /usr/bin/other\n'
+      '   30     1    10:00:00 /bin/zsh\n'
+      '   31    30       10:00 $own/build/chrome shell/chrome\n'
+      '   40     1       00:09 $own-2/chrome\n'
+      '   50    51       00:09 $own/a\n'
+      '   51    50       00:09 $own/b\n',
+    );
+    int? rootOf(int id) => leftoverRoot(id, processes, folders: [own]);
+
+    test('is the program of the session that nobody waits for', () {
+      expect(processes[20], (
+        parent: 1,
+        age: '03:08:06',
+        program: '$own/build/chrome shell/chrome',
+      ));
+      expect([20, 21, 22].map(rootOf), everyElement(20));
+    });
+
+    test('is not what somebody can still need', () {
+      // A shell without a parent, what it has begun, a program of another
+      // session, one that is gone, and a circle.
+      expect([30, 31, 40, 99, 50].map(rootOf), everyElement(isNull));
+    });
+  });
+
+  test('deletes only merged branches that nobody needs', () {
+    List<String> delete(
+      Map<String, String> branches, {
+      Set<String> held = const {},
+      Set<String> sessions = const {},
+      List<String> transcripts = const [],
+    }) => branchesToDelete(
+      branches,
+      isMerged: (commit) => commit == 'merged',
+      held: held,
+      sessions: sessions,
+      transcripts: transcripts,
+    );
+
+    const branch = {'feat/view': 'merged'};
+    expect(delete(branch), ['feat/view']);
+    expect(delete({'feat/view': 'own'}), isEmpty);
+    expect(delete({'main': 'merged'}), isEmpty);
+    expect(delete(branch, held: {'feat/view'}), isEmpty);
+    expect(delete(branch, transcripts: ['git rebase feat/view"']), isEmpty);
+    expect(delete(branch, transcripts: ['origin/feat/view']), isEmpty);
+    expect(delete(branch, transcripts: ['feat/view-2', 'feat/view/a']), [
+      'feat/view',
+    ]);
+    const worktree = {'worktree-CS-Port-view': 'merged'};
+    expect(delete(worktree, sessions: {'CS-Port-view'}), isEmpty);
+    expect(delete(worktree, sessions: {'CS-Port'}), ['worktree-CS-Port-view']);
+  });
+
   test('reads the worktrees with and without a branch', () {
     expect(
       parseWorktrees(
