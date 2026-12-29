@@ -107,7 +107,7 @@ void main() {
 3 registers''',
     '(?:(a)?(?(1)b|))*': '''
 1 forkByNext @2 @12 * *
-2 emptyStart r0 []
+2 emptyStart r0 [1]
 3 forkByNext @4 @7 [a] *
 4 save start 1
 5 char a
@@ -115,10 +115,10 @@ void main() {
 7 groupCheck 1 @10 [1]
 8 char b
 9 jump @10
-10 emptyEnd r0 @12 []
+10 emptyEnd r0 @12 [1]
 11 forkByNext @2 @12 * *
 12 accept
-1 registers''',
+3 registers''',
     '(?:a?|bc)+': '''
 1 emptyStart r0 []
 2 forkByNext @3 @6 * [b]

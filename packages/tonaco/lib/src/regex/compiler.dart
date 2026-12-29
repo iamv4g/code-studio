@@ -373,9 +373,11 @@ class _Compiler(final RegexTree _tree) {
     final result = <int>{};
     void add(Node node) {
       if (node
-          case BackreferenceNode(:final groups) ||
-              GroupCheckNode(:final groups)) {
-        result.addAll(groups);
+          case BackreferenceNode(:final groups, :final around) ||
+              GroupCheckNode(:final groups, :final around)) {
+        result
+          ..addAll(groups)
+          ..addAll(around);
       }
       childrenOf(node).forEach(add);
     }
@@ -493,7 +495,7 @@ class _Compiler(final RegexTree _tree) {
     final watched = [
       for (final group in _groupsIn(body))
         if (_referenced.contains(group) &&
-            _usesOutside(_tree.groups.first, body, group))
+            _isWatched(_tree.groups.first, group, body, isWithin: false))
           group,
     ];
     final register = _register(1 + watched.length * 2);
@@ -512,13 +514,29 @@ class _Compiler(final RegexTree _tree) {
     }
   }
 
-  /// Whether something in [node] but not in [body] refers to [group].
-  bool _usesOutside(Node node, Node body, int group) => switch (node) {
-    _ when identical(node, body) => false,
-    BackreferenceNode(:final groups) ||
-    GroupCheckNode(:final groups) => groups.contains(group),
-    _ => childrenOf(node).any((child) => _usesOutside(child, body, group)),
-  };
+  /// Whether a reference in [node] makes a loop with [body] go on when a round
+  /// has matched nothing but changed [group]. One within the body does not, but
+  /// Oniguruma knows only of the first of several nodes that it is within, and
+  /// has another one first in an absent function.
+  bool _isWatched(Node node, int group, Node body, {required bool isWithin}) {
+    isWithin = isWithin || identical(node, body);
+    if (node
+        case BackreferenceNode(:final groups, :final around) ||
+            GroupCheckNode(:final groups, :final around)) {
+      return !isWithin && (groups.contains(group) || around.contains(group));
+    }
+    final isFirstWithin =
+        isWithin && node is! AbsentNode && node is! AbsentLimitNode;
+    final isSeveral = node is SequenceNode || node is AlternationNode;
+    return childrenOf(node).indexed.any(
+      (child) => _isWatched(
+        child.$2,
+        group,
+        body,
+        isWithin: isFirstWithin && (child.$1 == 0 || !isSeveral),
+      ),
+    );
+  }
 
   void _run(CharSet set, int min, int? max, NextMask after) {
     // Where nothing in the set can stand behind it, giving back is no use.

@@ -76,6 +76,9 @@ class const BackreferenceNode(
 
   /// Whether it stands before the end of a group that it names.
   final bool isWithin = false,
+
+  /// The groups that it names and stands in, whose matches it does not know.
+  final List<int> around = const [],
 }) extends Node;
 
 /// Runs the group [target] here.
@@ -84,7 +87,12 @@ class CallNode extends Node {
 }
 
 /// Checks that one of [groups] has matched.
-class const GroupCheckNode(final List<int> groups) extends Node;
+class const GroupCheckNode(
+  final List<int> groups, {
+
+  /// The groups that it names and stands in, whose matches it does not know.
+  final List<int> around = const [],
+}) extends Node;
 
 /// Matches [then] after [condition] if that matches, and [otherwise] if not.
 class const ConditionNode(
