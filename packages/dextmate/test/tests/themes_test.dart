@@ -165,16 +165,24 @@ class _Languages(List<_Json> languages, final List<_Json> _grammars) {
           as String?;
 }
 
-Future<String> _read(String name) async {
-  // Some names have a blank, which the path of a URI would have as `%20`.
-  final path = Uri.parse('$_kCases/').resolve(name).pathSegments.join('/');
-  return (await readUpstream([path])).values.single;
-}
+/// The files that were read, by their paths.
+final Map<String, String> _files = {};
 
-Future<_Json> _readTheme(List<String> files) async {
+/// Reads all of [names] at once. In a browser each reading starts an isolate, and
+/// some grammars include dozens of others.
+Future<void> _readAll(Iterable<String> names) async =>
+    _files.addAll(await readUpstream([...names.map(_pathOf).toSet()]));
+
+// Some names have a blank, which the path of a URI would have as `%20`.
+String _pathOf(String name) =>
+    Uri.parse('$_kCases/').resolve(name).pathSegments.join('/');
+
+String _read(String name) => _files[_pathOf(name)]!;
+
+_Json _readTheme(List<String> files) {
   final themes = [
     for (final file in files)
-      switch (await _read(file)) {
+      switch (_read(file)) {
         final text when file.endsWith('.json') => jsonDecode(text) as _Json,
         final text => readPropertyList(text)! as _Json,
       },
@@ -307,14 +315,21 @@ void main() {
   final themes = <String, TokenTheme>{};
 
   setUpAll(() async {
-    Future<List<_Json>> list(String name) async =>
-        (jsonDecode(await _read(name)) as List<Object?>).cast();
-    languages = _Languages(
-      await list('languages.json'),
-      await list('grammars.json'),
-    );
+    const lists = ['languages.json', 'grammars.json'];
+    await _readAll(lists);
+    final [languageList, grammarList] = [
+      for (final name in lists)
+        (jsonDecode(_read(name)) as List<Object?>).cast<_Json>(),
+    ];
+    languages = _Languages(languageList, grammarList);
+    await _readAll([
+      for (final grammar in grammarList) '${grammar['path']}',
+      for (final files in _kThemes.values) ...files,
+      for (final file in _kFiles) ...['tests/$file', 'tests/$file.result'],
+      ...['fixtures/test1.ts', 'fixtures/test2.ts'],
+    ]);
     for (final MapEntry(:key, :value) in _kThemes.entries) {
-      themes[key] = TokenTheme.parse(RawTheme(await _readTheme(value)));
+      themes[key] = TokenTheme.parse(RawTheme(_readTheme(value)));
     }
   });
 
@@ -322,8 +337,8 @@ void main() {
     test(file, () async {
       final (scopeName, language) = languages.of(file);
       final grammar = (await languages.registry.load(scopeName))!;
-      final lines = _tokenize(grammar, await _read('tests/$file'));
-      final expected = jsonDecode(await _read('tests/$file.result')) as _Json;
+      final lines = _tokenize(grammar, _read('tests/$file'));
+      final expected = jsonDecode(_read('tests/$file.result')) as _Json;
       expect(expected.keys, _kThemes.keys);
       for (final MapEntry(key: name, value: theme) in themes.entries) {
         expect(
@@ -338,7 +353,7 @@ void main() {
   // Upstream only prints how long these take, see port/notes/speed.md.
   Future<void> testTokenizationTime(String file) async {
     final grammar = (await languages.registry.load('source.ts'))!;
-    final lines = _tokenize(grammar, await _read('fixtures/$file'));
+    final lines = _tokenize(grammar, _read('fixtures/$file'));
     final encoder = TokenEncoder(
       themes['dark_vs']!,
       const GrammarConfiguration(),
