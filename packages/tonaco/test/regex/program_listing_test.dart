@@ -185,6 +185,14 @@ void main() {
   });
 
   _expectPrograms('groups that are called', const {
+    r'(a){0}(?:\g<1>|(?!b))': '''
+1 forkByNext @2 @6 [a] [00-a c-7f other end]
+2 save start 1
+3 char a
+4 save end 1
+5 jump @7
+6 next 0 @0 [b] 0
+7 accept''',
     r'(a)\g<1>': '''
 1 save start 1
 2 char a

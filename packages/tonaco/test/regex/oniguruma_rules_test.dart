@@ -134,6 +134,19 @@ void main() {
       expect(match(r'(?<=\g<a>)x|(?<a>b\g<c>)|(?<c>d)', 'x'), isNull);
     });
   });
+
+  test('a group that runs itself on every way, if something runs it', () {
+    expectMatches([
+      (r'(?:(a\g<1>)){0}b', 'b', [(0, 1), null]),
+    ]);
+    for (final pattern in [r'(a\g<1>)', r'(?:(a\g<1>)){0,1}b']) {
+      expect(
+        () => readOniguruma(pattern),
+        throwsFormatException,
+        reason: pattern,
+      );
+    }
+  });
 }
 
 Matcher _refused(String reason) => throwsA(
