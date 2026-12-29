@@ -132,7 +132,12 @@ Future<AtlasPixels> compareAtlasPixels({
 
     var result = await paint();
     if (isEnabled) {
-      final atlas = GlyphAtlas.all.single;
+      final atlas = GlyphAtlas.all.firstOrNull;
+      if (atlas == null) {
+        // Such as a font that is wider in bold.
+        editor.dispose();
+        return result;
+      }
       // The first picture asks for nothing.
       await paint();
       await atlas.fill();
