@@ -34,6 +34,7 @@ Widget _moving(Widget Function(double t, Widget child) build, Widget child) =>
       child: child,
     );
 
+const _snapshot = 'a picture of the page';
 const _tie = 'between two quarters of a pixel';
 
 final Map<String, (bool usesAtlas, Widget Function(Widget))> _parents = {
@@ -187,7 +188,7 @@ void main() {
   tearDown(() {
     GlyphAtlas.fillsAlone = true;
     GlyphAtlas.isEnabled = PlacedLayer.isInFrame = false;
-    GlyphAtlas.draftTime = const Duration(microseconds: 1500);
+    GlyphAtlas.draftTime = const Duration(milliseconds: 3);
   });
 
   final starts = <String, Widget Function(Widget)>{
@@ -203,6 +204,11 @@ void main() {
       (t, it) => Transform.rotate(angle: t * 0.004, child: it),
       RepaintBoundary(child: it),
     ),
+    // Its one picture is as exact as at rest.
+    _snapshot: (it) => _moving((t, it) {
+      final controller = SnapshotController(allowSnapshotting: t > 0);
+      return SnapshotWidget(controller: controller, mode: .forced, child: it);
+    }, RepaintBoundary(child: it)),
   };
   for (final MapEntry(:key, value: parent) in starts.entries) {
     testWidgets('$key begins with the letters of the atlas', (tester) async {
@@ -256,7 +262,7 @@ void main() {
           await tester.pump();
         }
         _t.value = 1;
-        GlyphAtlas.pieceCount = 0;
+        GlyphAtlas.pieceCount = PlacedLayer.count = 0;
         await tester.pump();
         final first = GlyphAtlas.pieceCount;
         var count = 0;
@@ -268,8 +274,13 @@ void main() {
           'START $key ${isEnabled ? 'atlas' : 'today'}: $first pieces, $count more',
         );
         if (isEnabled) {
-          expect(first, greaterThan(0));
-          expect(count, inInclusiveRange(2, 60));
+          if (key == _snapshot) {
+            // It takes what is drawn already.
+            expect(PlacedLayer.count, 0);
+          } else {
+            expect(first, greaterThan(0));
+          }
+          expect(count, key == _snapshot ? 0 : inInclusiveRange(2, 60));
           GlyphAtlas.pieceCount = 0;
         } else {
           expect((first, count), (0, 0));
@@ -282,7 +293,11 @@ void main() {
 
       final before = await pictures(isEnabled: false);
       final after = await pictures(isEnabled: true);
-      expect(after.last, before.last);
+      var most = 0;
+      for (final (i, value) in after.last.indexed) {
+        most = math.max(most, (value - before.last[i]).abs());
+      }
+      expect(most, lessThanOrEqualTo(key == _snapshot ? 1 : 0));
     });
   }
 

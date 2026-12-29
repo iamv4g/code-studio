@@ -111,6 +111,7 @@ class PlacedLayer(
     final isFrame =
         isInFrame ||
         SchedulerBinding.instance.schedulerPhase == .persistentCallbacks;
+    GlyphAtlas.isLikely = false;
     final place = isFrame ? _findPlace() : null;
     if (_picture == null || place != _place || _isDraft) {
       _picture?.dispose();
@@ -130,7 +131,7 @@ class PlacedLayer(
         GlyphAtlas.place = before;
         GlyphAtlas.draftPlace = null;
         _isDraft = GlyphAtlas.isDraft;
-        GlyphAtlas.isDraft = false;
+        GlyphAtlas.isDraft = GlyphAtlas.isLikely = false;
         if (!_isDraft && GlyphAtlas.pieceCount != pieceCount) {
           _lastPlace = place;
         }
@@ -145,7 +146,7 @@ class PlacedLayer(
   }
 
   /// Not so for a picture of a part, such as that of a `SnapshotWidget`. That one is
-  /// shown for as long as something moves, and has to be exact.
+  /// shown for as long as something moves, and is not drawn a second time.
   bool get _isOnScreen {
     Layer top = this;
     for (var it = parent; it != null; it = it.parent) {
@@ -163,11 +164,18 @@ class PlacedLayer(
       }
       layers.add(layer);
     }
-    // Not for a picture of a part, such as that of a `SnapshotWidget`.
-    if (layers.last.owner is! RenderView) {
-      return null;
-    }
     final transform = Matrix4.identity();
+    final top = layers.last;
+    if (top.owner is! RenderView) {
+      // A picture of a part that is taken within a frame, such as that of a
+      // `SnapshotWidget`. It has the scale of the window and begins at a whole pixel.
+      final scale = _lastPlace?.scale;
+      if (scale == null || top is! OffsetLayer || top.offset != .zero) {
+        return null;
+      }
+      transform.scaleByDouble(scale, scale, 1, 1);
+      GlyphAtlas.isLikely = true;
+    }
     for (var i = layers.length - 1; i > 0; i--) {
       (layers[i] as ContainerLayer).applyTransform(layers[i - 1], transform);
     }

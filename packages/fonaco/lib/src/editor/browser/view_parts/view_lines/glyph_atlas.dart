@@ -52,10 +52,14 @@ class GlyphAtlas._(
   static ({Offset offset, double scale})? draftPlace;
 
   /// How long a picture may make paragraphs while the letters of [draftPlace] are shown
-  static Duration draftTime = const Duration(microseconds: 1500);
+  static Duration draftTime = const Duration(milliseconds: 3);
 
   /// Whether such a picture was drawn, and the next one goes on with the paragraphs.
   static bool isDraft = false;
+
+  /// Whether the scale of [place] is only most likely right. If it is, the picture is the
+  /// same, and if not, a little soft.
+  static bool isLikely = false;
 
   static final Map<FontInfo, GlyphAtlas> _shared = {};
   static bool _isListening = false;
@@ -254,7 +258,7 @@ class GlyphAtlas._(
     for (var pass = 0, isLast = false; !isLast; pass++) {
       isLast = true;
       for (final sheet in _sheets) {
-        if (sheet.drawTo(canvas, pass, isSoft: isDraft)) {
+        if (sheet.drawTo(canvas, pass, isSoft: isDraft || isLikely)) {
           sheet.lastPaint = _paintCount;
         }
         isLast = isLast && sheet.passCount <= pass + 1;
