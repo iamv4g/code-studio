@@ -23,6 +23,7 @@ import { OverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/ov
 import { WhitespaceOverlay } from '../../upstream/src/vs/editor/browser/viewParts/whitespace/whitespace.js';
 import { CodeEditorWidget } from '../../upstream/src/vs/editor/browser/widget/codeEditor/codeEditorWidget.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
+import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { IModelDecorationOptions, ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
@@ -416,10 +417,26 @@ columns._ensureMaxLineWidth = function (width) {
 // A limit for the length of a line cuts the indentation of a wrapped line too. VS Code
 // draws that in full, see port/notes/view_model.md, so that the button and the end of
 // the line are further to the right.
+//
+// With a theme of high contrast it puts the selected text into an element of its own. If
+// a selection ends between a letter and its accent, that parts the two, and Chrome has the
+// end behind the letter. With other themes it is in front of it, as in the port.
 const { renderLine } = ViewLine.prototype;
 ViewLine.prototype.renderLine = function (lineNumber, deltaTop, lineHeight, viewportData, sb) {
 	const limit = this['_options'].stopRenderingLineAfter;
-	const { getViewLineRenderingData } = viewportData;
+	const { getViewLineRenderingData, selections } = viewportData;
+	const endsHere = selections.some(it => !it.isEmpty() && (it.startLineNumber === lineNumber || it.endLineNumber === lineNumber));
+	if (endsHere) {
+		const { content } = getViewLineRenderingData.call(viewportData, lineNumber);
+		const inFrontOfLetter = ({ lineNumber: line, column }: Position) => {
+			while (line === lineNumber && column > 1 && /^\p{M}/u.test(content.slice(column - 1))) {
+				column--;
+			}
+			return new Position(line, column);
+		};
+		const whole = selections.map(it => Selection.fromPositions(inFrontOfLetter(it.getStartPosition()), inFrontOfLetter(it.getEndPosition())));
+		Object.assign(viewportData, { selections: whole });
+	}
 	viewportData.getViewLineRenderingData = number => {
 		const data = getViewLineRenderingData.call(viewportData, number);
 		return limit === -1 || data.minColumn <= limit + 1 ? data
@@ -429,6 +446,7 @@ ViewLine.prototype.renderLine = function (lineNumber, deltaTop, lineHeight, view
 		return renderLine.call(this, lineNumber, deltaTop, lineHeight, viewportData, sb);
 	} finally {
 		viewportData.getViewLineRenderingData = getViewLineRenderingData;
+		Object.assign(viewportData, { selections });
 	}
 };
 
