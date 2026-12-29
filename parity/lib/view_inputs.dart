@@ -1942,6 +1942,49 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // A drag goes up to the end of a wrapped row, where another selection ends.
+  {
+    'text': 'abcdefghijklmnop\nabcdefgh',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': {'editor.selectionBackground': '#0000ff'},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 8,
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [1, 5, 1, 9],
+        ],
+      },
+      {
+        'mouse': [
+          for (final (kind, after, x, y) in const [
+            ('down', 1000, 60, 50),
+            ('move', 0, 200, 10),
+            ('up', 20, 200, 10),
+          ])
+            {
+              'kind': kind,
+              'after': after,
+              'x': x,
+              'y': y,
+              'button': 0,
+              'altKey': true,
+            },
+        ],
+      },
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
   // A drag below the editor comes to the last row, the longest, and the text scrolls back
   // before anyone sees it. All rows are injected texts, so that nothing gets selected.
   {
