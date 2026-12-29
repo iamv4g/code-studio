@@ -405,6 +405,35 @@ void main() {
       sheet.dispose();
     });
 
+    test('each letter stands beside the others', () async {
+      // The last one is seen only on something dark, and no other one is behind it.
+      Future<int?> check(GlyphPrinter printer) async {
+        final sheet = await _printer().draw([
+          for (var i = 0; i < 15; i++)
+            (charCode: 0x2E, quarter: 0, style: _kBlue),
+          (
+            charCode: 0x22,
+            quarter: 0,
+            style: (
+              color: const Color(0xFFFAFAFA),
+              isBold: false,
+              isItalic: false,
+            ),
+          ),
+        ], _kRoom);
+        final result = await printer.check(sheet);
+        sheet.dispose();
+        return result;
+      }
+
+      expect(await check(_printer()), 1);
+      final other = _printer(
+        layout: (text, style) =>
+            _layOut(text == '"' ? "'" : text, color: style.color),
+      );
+      expect(await check(other), isNull);
+    });
+
     test('if only something dark or something light shows it', () async {
       // The first of 16 are on something light, and the last on something dark.
       for (final (color, wrong) in const [
