@@ -84,6 +84,7 @@ import { rangePriorityQueue, textModelTokens, tokenizationStates } from './textM
 import { textToCopy } from './textToCopy.js';
 import { screenReaderPage } from './screenReaderPage.js';
 import { textToHtml } from './textToHtml.js';
+import { textmateLines } from './textmate.js';
 import { colorValues, modelColors, themeColors } from './themeColors.js';
 import { uint } from './uint.js';
 import { undoRedo } from './undoRedo.js';
@@ -213,6 +214,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	textModelEvents,
 	textModelSearch,
 	textModelTokens,
+	textmateLines,
 	themeColors,
 	tokenizationRegistry,
 	tokenizationStates,

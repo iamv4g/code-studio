@@ -305,6 +305,59 @@ void main() {
     );
   });
 
+  group('a part of a line', () {
+    test('ends where the line is cut, and only while it is', () {
+      final line = ScannedLine()..start('foo bar');
+      final scanner = _scannerOf([r'\w+$', 'bar']);
+      expect(_find(scanner, line, 0), [0, (4, 7)]);
+      line.cutAt(3, () {
+        expect(_find(scanner, line, 0), [0, (0, 3)]);
+        expect(_find(scanner, line, 1), [0, (1, 3)]);
+        line.cutAt(1, () => expect(_find(scanner, line, 0), [0, (0, 1)]));
+        expect(_find(scanner, line, 1), [0, (1, 3)]);
+        expect(_find(scanner, line, 4), isNull);
+      });
+      expect(_find(scanner, line, 1), [0, (4, 7)]);
+      expect(_find(_scannerOf([r'o\sb']), line, 0), [0, (2, 5)]);
+    });
+
+    test('has matches of its own', () {
+      final line = ScannedLine()..start(' foo');
+      final scanner = _scannerOf([r'\w+']);
+      expect(_find(scanner, line, 0), [0, (1, 4)]);
+      line.cutAt(3, () => expect(_find(scanner, line, 0), [0, (1, 3)]));
+      expect(_find(scanner, line, 0), [0, (1, 4)]);
+    });
+
+    test('ends also after an error', () {
+      final line = ScannedLine()..start('ab');
+      expect(() => line.cutAt(1, () => throw StateError('')), throwsStateError);
+      expect(_find(_scannerOf([r'b$']), line, 0), [0, (1, 2)]);
+    });
+
+    test('what is behind a word is not that of the line', () {
+      final line = ScannedLine()..start('foo(');
+      final scanner = _scannerOf([r'\w+(?=\()', r'o$']);
+      expect(_find(scanner, line, 0), [0, (0, 3)]);
+      line.cutAt(3, () => expect(_find(scanner, line, 0), [1, (2, 3)]));
+      expect(_find(scanner, line, 1), [0, (1, 3)]);
+    });
+
+    test('has the steps of the line and costs some', () {
+      final line = ScannedLine()..start('ab', steps: 1000);
+      line.cutAt(1, () {});
+      expect(line.stepsLeft, 1000 - ScannedLine.stepsOfCut);
+      expect(line.stepsLeft, lessThan(1000));
+      line.spend(2);
+      expect(line.stepsLeft, 998 - ScannedLine.stepsOfCut);
+      line.cutAt(1, line.giveUp);
+      expect(line.isGivenUp, isTrue);
+      expect(_find(_scannerOf(['a']), line, 0), isNull);
+      line.start('ab');
+      expect(_find(_scannerOf(['a']), line, 0), [0, (0, 1)]);
+    });
+  });
+
   group('the steps', () {
     final head = 'bcdefgh ';
     final text = '$head${'a' * 60}x';

@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 
+import '../read_upstream.dart'
+    if (dart.library.js_interop) '../read_upstream_web.dart';
 import 'find.dart';
-import 'read_cases.dart' if (dart.library.js_interop) 'read_cases_web.dart';
 
 /// A case of `test_utf8.c`: what a group of [pattern] matches in [text], null if
 /// there is no match, and whether the expression is not valid.
@@ -43,7 +44,9 @@ const _kUnsupported = {
 
 void main() {
   test('cases of Oniguruma', () async {
-    final (:cases, :skipped) = _parse(await readCases());
+    final (:cases, :skipped) = _parse(
+      (await readUpstream(const ['oniguruma/test/test_utf8.c'])).values.single,
+    );
     final unsupported = <String, int>{};
     final failures = <String>{};
     for (final (:pattern, :text, :group, :place, :isValid) in cases) {

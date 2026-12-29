@@ -19,7 +19,7 @@ Counted by itself, because it is not in the VS Code repository, with 12 of 78 up
 
 | Part | Verified | Files | Partial | Issue |
 |---|---:|---:|---:|---|
-| Coloring by TextMate grammars | 26.2% | 5 of 17 | 2 | [#277](https://github.com/iamv4g/code-studio/issues/277) |
+| Coloring by TextMate grammars | 36.8% | 6 of 17 | 3 | [#277](https://github.com/iamv4g/code-studio/issues/277) |
 
 ## Open problems
 
@@ -91,6 +91,7 @@ Counted by itself, because it is not in the VS Code repository, with 12 of 78 up
 - `src/vs/platform/theme/common/colors/quickpickColors.ts`: 5 of 10 colors: those that the files of the editor use, and those to which they refer. Open: those that it uses only through widgets and services of the platform, see port/notes/platform.md
 - `src/vs/platform/theme/common/theme.ts`: Open: ThemeTypeSelector, the class names of the kinds of theme in CSS, for a view that writes CSS
 - `src/vs/platform/theme/common/themeService.ts`: IColorTheme with type, getColor and defines, and the theming participants without CSS. Open: getTokenStyleMetadata and semanticHighlighting, for the semantic tokens; IFontTokenOptions, for the fonts of tokens; getThemeTypeSelector, for a view that writes CSS; and IFileIconTheme, for the list of suggestions. IThemeService has only the theme and its change
+- `upstream_packages/vscode-textmate/src/grammar/grammar.ts`: Grammar; AttributedScopeStack is Scope in scope.dart, StateStackImpl is LineState in line_state.dart, LineTokens is in tokenize_string.dart. Open, for the themes and the languages: tokenizeLine2 with all that goes into its numbers, fonts, token types and balanced brackets
 - `upstream_packages/vscode-textmate/src/grammar/grammarDependencies.ts`: parseInclude is IncludeReference.parse. Open, for the loading: ScopeDependencyProcessor
 - `upstream_packages/vscode-textmate/src/utils.ts`: RegexSource is RuleName; escapeRegExpCharacters. clone and mergeObjects are not needed, because the JSON is only read, nor performanceNow, for what is printed. Open, for the themes: CachedFn, strcmp, strArrCmp, isValidHexColor and containsRTL
 

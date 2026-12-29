@@ -762,13 +762,13 @@ src/vs/platform/undoRedo/common/undoRedoService.ts	donaco	verified	1399	packages
 upstream_packages/vscode-oniguruma/src/index.ts	tonaco	verified	461	packages/tonaco/lib/src/regex/scanner.dart	packages/tonaco/test/regex/scanner_test.dart	OnigScanner is Scanner, OnigString is ScannedLine and FindOption is SearchOptions; the expressions of Oniguruma are in the files beside it, without a counterpart in TypeScript. The scenario regexScanner compares them. Without what loads the wasm
 upstream_packages/vscode-oniguruma/src/types.ts	tonaco	verified	57	packages/tonaco/lib/src/regex/scanner.dart	packages/tonaco/test/regex/scanner_test.dart	IOnigMatch and IOnigCaptureIndex are ScanMatch. Without the binding of the wasm
 upstream_packages/vscode-textmate/src/debug.ts	tonaco	skip	9			Two constants. One turns on what upstream prints, and the reader of JSON with lines. The other, UseOnigurumaFindOptions, chooses between two ways to say whether \A and \G match; here it is SearchOptions
-upstream_packages/vscode-textmate/src/diffStateStacks.ts	tonaco	todo	47			
+upstream_packages/vscode-textmate/src/diffStateStacks.ts	tonaco	todo	47			tokenization.test.ts sends each state through it. The ported tests leave that step out until then
 upstream_packages/vscode-textmate/src/encodedTokenAttributes.ts	tonaco	todo	246			
 upstream_packages/vscode-textmate/src/grammar/basicScopesAttributeProvider.ts	tonaco	todo	111			
-upstream_packages/vscode-textmate/src/grammar/grammar.ts	tonaco	todo	1222			
+upstream_packages/vscode-textmate/src/grammar/grammar.ts	tonaco	partial	1222	packages/tonaco/lib/src/grammar/grammar.dart	packages/tonaco/test/tests/tokenization_test.dart	Grammar; AttributedScopeStack is Scope in scope.dart, StateStackImpl is LineState in line_state.dart, LineTokens is in tokenize_string.dart. Open, for the themes and the languages: tokenizeLine2 with all that goes into its numbers, fonts, token types and balanced brackets
 upstream_packages/vscode-textmate/src/grammar/grammarDependencies.ts	tonaco	partial	295	packages/tonaco/lib/src/grammar/grammar_dependencies.dart	packages/tonaco/test/grammar/grammar_dependencies_test.dart	parseInclude is IncludeReference.parse. Open, for the loading: ScopeDependencyProcessor
 upstream_packages/vscode-textmate/src/grammar/index.ts	tonaco	skip	4			Only exports
-upstream_packages/vscode-textmate/src/grammar/tokenizeString.ts	tonaco	todo	641			
+upstream_packages/vscode-textmate/src/grammar/tokenizeString.ts	tonaco	verified	641	packages/tonaco/lib/src/grammar/tokenize_string.dart	packages/tonaco/test/grammar/tokenize_string_test.dart	_tokenizeString is StringTokenizer. The clock of upstream is the steps of ScannedLine
 upstream_packages/vscode-textmate/src/json.ts	tonaco	skip	521			Read only in the debug mode, for the lines of the rules. Otherwise upstream calls JSON.parse, and here it is dart:convert
 upstream_packages/vscode-textmate/src/main.ts	tonaco	todo	305			
 upstream_packages/vscode-textmate/src/matcher.ts	tonaco	verified	106	packages/tonaco/lib/src/matcher.dart	packages/tonaco/test/tests/matcher_test.dart	createMatchers is ScopeSelector.parseAll, with the nameMatcher of grammar.ts

@@ -108,6 +108,9 @@ void main() {
     expect(find('(?<=^..)a', 'b\ude00a'), [(2, 3)]);
     expect(find('(?<=^..)a', '\ud83dba'), [(2, 3)]);
     expect(find('.', 'é\ude01'), [(0, 1)]);
+    expect(find(r'(.)\1', '\ud83d😀'), null);
+    expect(find(r'(.)\1', '\ud83d\ud83d'), [(0, 2), (0, 1)]);
+    expect(find(r'()\1', '😀', start: 1), [(1, 1), (1, 1)]);
     // What stands before a search that begins in the middle is a half, too.
     expect(find(r'(?<=\x{d83d})', '😀', start: 1), [(1, 1)]);
     expect(find(r'(?<=[\x{d83d}-\x{d83e}])', '😀', start: 1), [(1, 1)]);
