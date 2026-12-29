@@ -730,9 +730,10 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 	if (span.classList.contains('mtkoverflow')) {
 		const { configuration } = context._context;
 		const { lineNumber } = position;
-		if (request.mouseContentHorizontalOffset > context.getLineWidth(lineNumber)) {
+		if (request.mouseContentHorizontalOffset >= context.getLineWidth(lineNumber)) {
 			// The first row of pixels below the last line still belongs to it. There the
-			// browser gives the end of the button, also when the mouse is far beside it.
+			// browser gives the end of the button, also when the mouse is right behind it or far
+			// beside it.
 			return request.fulfillContentEmpty(new Position(lineNumber, viewModel.getLineMaxColumn(lineNumber)));
 		}
 		// The indentation of a wrapped line has no places.

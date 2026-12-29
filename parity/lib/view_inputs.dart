@@ -1810,6 +1810,28 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // Exactly at the end of the button behind a line that is too long, also in the first row
+  // of pixels below it, which still belongs to the last line.
+  {
+    'text': 'x' * 40,
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 30,
+      'lineNumbers': 'off',
+      'stopRenderingLineAfter': 10,
+    },
+    'steps': <Object?>[],
+    'points': [
+      for (final y in const [29, 30])
+        for (var x = 230; x <= 260; x++) [x, y],
+    ],
+    'places': <Object?>[],
+  },
   // The row of pixels below a zone behind the last line, which ends in a space that is shown.
   {
     'text': 'ab ',
