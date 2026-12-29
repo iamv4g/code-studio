@@ -7,6 +7,7 @@ import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bra
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/parser.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/small_immutable_set.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/bracket_pairs_tree/tokenizer.dart';
+import 'package:donaco/src/editor/common/tokens/line_tokens.dart';
 import 'package:test/test.dart';
 
 import 'tokenized_document.dart';
@@ -113,6 +114,78 @@ void main() {
     expect(count(tree, isOld), greaterThan(size ~/ 2));
   });
 
+  group('a text without a bracket', () {
+    LanguageAgnosticBracketTokens createBrackets(
+      List<({String open, String close})> pairs,
+    ) => LanguageAgnosticBracketTokens(
+      DenseKeyProvider(),
+      (languageId) => ResolvedLanguageConfiguration(
+        languageId,
+        LanguageConfiguration(brackets: pairs),
+      ),
+    );
+    final languages = {
+      'in a language that has some': createBrackets([(open: '{', close: '}')]),
+      'in a language that has none': createBrackets([]),
+    };
+    _CountingDocument document(List<String> lines) => _CountingDocument([
+      (
+        text: lines.join('\n'),
+        languageId: 'a',
+        tokenType: .other,
+        hasBalancedBrackets: true,
+      ),
+    ]);
+    AstNode parseFast(String text, LanguageAgnosticBracketTokens brackets) =>
+        parseDocument(
+          FastTokenizer(text, brackets.getSingleLanguageBracketTokens('a')),
+          const [],
+        );
+
+    for (final MapEntry(key: name, value: brackets) in languages.entries) {
+      test('$name: the first tree is as long as the text', () {
+        for (final text in ['a', '\n', 'a\nbc', 'a\n\nbc\n', '\r\na']) {
+          expect(parseFast(text, brackets).length, Length.ofString(text));
+        }
+        expect(parseFast('', brackets).length, Length.zero);
+      });
+
+      // Upstream reads about half of the lines where there are no brackets.
+      test('$name: a letter reads only the lines around it', () {
+        const lineCount = 2000;
+        final lines = List.filled(lineCount, 'thirty characters in each line');
+        var tree = parseFast(lines.join('\n'), brackets);
+        final counts = <int>[];
+        for (var i = 0; i < 6; i++) {
+          lines[1000] = 'x${lines[1000]}';
+          final source = document(lines);
+          tree = parseDocument(TextBufferTokenizer(source, brackets), const [
+            TextEditInfo(Length(1000, 0), Length(1000, 0), Length(0, 1)),
+          ], oldNode: tree);
+          counts.add(source.readCount);
+          expect(tree.length, Length(lineCount - 1, lines.last.length));
+        }
+        // The first one splits the only text of the tree into short ones.
+        expect(counts.first, lineCount);
+        expect(counts.skip(1), everyElement(lessThan(60)));
+      });
+    }
+
+    test('gives the same tree in both', () {
+      Object describe(AstNode node) => [
+        node.runtimeType,
+        node.length,
+        for (final child in node.children) describe(child),
+      ];
+      final text = List.filled(100, 'a line').join('\n');
+      final [first, second] = [
+        for (final brackets in languages.values)
+          describe(parseFast(text, brackets)),
+      ];
+      expect(first, second);
+    });
+  });
+
   test('a tree cannot be immutable and reuse nodes', () {
     expect(
       () => parseDocument(
@@ -124,4 +197,15 @@ void main() {
       throwsUnsupportedError,
     );
   });
+}
+
+/// Counts how many lines are read.
+class _CountingDocument(super.tokens) extends TokenizedDocument {
+  int readCount = 0;
+
+  @override
+  LineTokens getLineTokens(int lineNumber) {
+    readCount++;
+    return super.getLineTokens(lineNumber);
+  }
 }

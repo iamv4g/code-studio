@@ -423,6 +423,12 @@ class FastTokenizer(String text, BracketTokens brackets) implements ITokenizer {
           }
         }
       }
+    } else {
+      // Upstream counts no lines here, so that its tree is one line long. No later
+      // place fits to it, and an edit there reads one long text again.
+      for (var i = text.indexOf('\n'); i != -1; i = text.indexOf('\n', i + 1)) {
+        addLine(i + 1);
+      }
     }
     addText(text.length);
     return tokens;
