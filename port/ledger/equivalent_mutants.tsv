@@ -648,3 +648,6 @@ packages/tonaco/lib/src/regex/char_set.dart	&: a[i + 1] < b[j + 1] => a[i + 1] <
 packages/tonaco/lib/src/regex/char_set.dart	~: 2 => 3 #1	Only the room for the result is larger; what is used of it is cut off by its length.
 packages/tonaco/lib/src/regex/char_set.dart	hasOther: codePoint >> 8 => codePoint << 8 #1	The key of a page is then another for each code point, and each page is made from the code point and not from its key. Only the memory grows.
 packages/tonaco/lib/src/regex/char_set.dart	hasOther: 256 => 257 #1	A page has one byte more, which codePoint & 0xff never reaches.
+packages/tonaco/lib/src/regex/oniguruma_reader.dart	_kTooBig: 0x40000000 => 1073741825 #1	Any number does that is larger than each limit it is compared with, 100000 for a repeat and 32767 for groups.
+packages/tonaco/lib/src/regex/oniguruma_reader.dart	_repeat: min * inner.min > 0x7fffffff => min * inner.min >= 0x7fffffff #1	0x7fffffff is a prime number and larger than each of the two, so that their product is never the same.
+packages/tonaco/lib/src/regex/oniguruma_reader.dart	_isLastStray: false => true #1	It is only read together with a code point, and what adds one sets it.

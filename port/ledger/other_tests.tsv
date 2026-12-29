@@ -8,3 +8,4 @@ packages/fonaco/example/test/example_test.dart		Tests the example, which is no p
 packages/fonaco/test/comparison/view_comparison_test.dart		Answers the inputs of parity/bin/view.dart, which compares the whole view.
 packages/fonaco/test/support/test_font_test.dart		Tests the font that the other tests use.
 packages/tonaco/test/regex/oniguruma_test.dart	packages/tonaco/lib/src/regex/machine.dart	Runs the tests of Oniguruma, which are written in C.
+packages/tonaco/test/regex/program_listing_test.dart	packages/tonaco/lib/src/regex/compiler.dart	Reads the programs that the compiler makes, whose length no match shows.

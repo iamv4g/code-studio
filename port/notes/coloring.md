@@ -46,7 +46,7 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 - An assertion or a look cannot be repeated, `(?:^)*`, not even as one of several alternatives. `(?i:^)*` can.
 - `{3,2}` has the numbers swapped and is possessive. A `?` behind it is a repeat of its own.
 - `\x80` to `\xfd` alone are bytes. In a class those from `\x80` to `\xbf`, `\xfe` and `\xff` are valid and match nothing. `\400` keeps one byte, and in a class it is not valid. A class `[\x00-\xff]` therefore has only ASCII.
-- `\x{d800}` matches a lone surrogate. Code points to `\x{1fffff}` are valid, and those above U+10FFFF match nothing.
+- `\x{d800}` matches a lone surrogate. Code points to `\x{13ffff}` are valid, in a class to `\x{1fffff}`, and those above U+10FFFF match nothing.
 - Of `(?:ab){1}*` only the `b` is repeated, as if the group was not there, but of `(?:a\nb){1}*` all: Oniguruma has made one string only of letters that stand for themselves.
 - `[a-[b]]` is `b`. `{0}` around a group that calls itself without an end makes it valid.
 - An assertion alone in a group cannot be repeated either, `(?:^)*`, but in a condition the first group can: `(?(1)(?:^)*a)`. Behind `{1}` it cannot any more.

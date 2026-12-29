@@ -15,6 +15,9 @@ Program compile(RegexTree tree) => _Compiler(tree).compile();
 /// The most instructions that repeats write out instead of counting.
 const _kMaxCopied = 60;
 
+/// Stands for an operand that is not known yet, until it is landed.
+const _kOpen = 0;
+
 class _Compiler(final RegexTree _tree) {
   final _code = <int>[Op.fail];
   late final _next = NextFinder(hasLimits: hasLimits(_tree.root));
@@ -225,14 +228,12 @@ class _Compiler(final RegexTree _tree) {
     final ends = <int>[];
     if (nodes.length == 2) {
       final fork = _add(Op.forkByNext, [
-        0,
-        0,
-        _mask(masks[0]),
-        _mask(masks[1]),
+        ...[_kOpen, _kOpen],
+        ...masks.map(_mask),
       ]);
       _land(fork);
       _emit(nodes[0], after);
-      ends.add(_add(Op.jump, [0]));
+      ends.add(_add(Op.jump, [_kOpen]));
       _land(fork + 1);
       _emit(nodes[1], after);
       ends.forEach(_land);
@@ -260,36 +261,31 @@ class _Compiler(final RegexTree _tree) {
     }
     final dispatch = _add(Op.dispatch, [
       _bytes(table),
-      for (final _ in targetOf.keys) 0,
+      for (final _ in targetOf.keys) _kOpen,
     ]);
     final entries = <int>[];
     for (final (index, node) in nodes.indexed) {
       entries.add(_code.length);
       _emit(node, after);
-      if (index < nodes.length - 1) ends.add(_add(Op.jump, [0]));
+      if (index < nodes.length - 1) ends.add(_add(Op.jump, [_kOpen]));
     }
     // The code that tries a chain stands behind, and the last node goes around
     // it.
     if (targetOf.keys.any((chain) => chains[chain].rest > 0)) {
-      ends.add(_add(Op.jump, [0]));
+      ends.add(_add(Op.jump, [_kOpen]));
     }
-    final isUsed = List.filled(chains.length, false);
-    for (var chain in targetOf.keys) {
-      for (; !isUsed[chain]; chain = chains[chain].rest) {
-        isUsed[chain] = true;
-        if (chain == 0) break;
-      }
-    }
-    // The rest of a chain is always before it.
-    final places = List.filled(chains.length, 0);
-    for (final (chain, (:node, :rest)) in chains.indexed.skip(1)) {
-      if (!isUsed[chain]) continue;
-      places[chain] = rest == 0
-          ? entries[node]
-          : _add(Op.fork, [entries[node], places[rest]]) - 1;
+    // The rest of a chain is always before it. The program begins with the
+    // instruction that fails, which is the place of the empty one.
+    final places = [0];
+    for (final (:node, :rest) in chains.skip(1)) {
+      places.add(
+        rest == 0
+            ? entries[node]
+            : _add(Op.fork, [entries[node], places[rest]]) - 1,
+      );
     }
     targetOf.forEach((chain, target) {
-      if (chain != 0) _code[dispatch + 1 + target] = places[chain];
+      _code[dispatch + 1 + target] = places[chain];
     });
     ends.forEach(_land);
   }
@@ -319,7 +315,7 @@ class _Compiler(final RegexTree _tree) {
 
   void _call(GroupNode group, NextMask after) {
     if (!_isCopied(group)) {
-      _waiting.add((_add(Op.call, [0]), group.index));
+      _waiting.add((_add(Op.call, [_kOpen]), group.index));
       return;
     }
     // The copy counts as a call, too.
@@ -422,9 +418,9 @@ class _Compiler(final RegexTree _tree) {
     if (max == null &&
         (min <= 1 || (size * min <= _kMaxCopied && !canBeEmpty))) {
       final again = inside | after;
-      // The first round that has to be is one of the loop, which begins in it.
+      // A single round that has to be is one of the loop, which begins in it.
       final isInLoop = min == 1;
-      for (var i = isInLoop ? 1 : 0; i < min; i++) {
+      for (var i = 0; !isInLoop && i < min; i++) {
         _emit(body, again);
       }
       final head = isInLoop ? null : _fork(inside, after, isLazy: isLazy);
@@ -456,11 +452,7 @@ class _Compiler(final RegexTree _tree) {
       _add(Op.countStart, [register]);
       final start = _code.length;
       final loop = _add(Op.countLoop, [
-        register,
-        min,
-        max ?? -1,
-        0,
-        isLazy ? 1 : 0,
+        ...[register, min, max ?? -1, _kOpen, isLazy ? 1 : 0],
       ]);
       _add(Op.countMore, [register]);
       final exits = _loopBody(body, NextMask.all(), canBeEmpty: canBeEmpty);
@@ -479,7 +471,9 @@ class _Compiler(final RegexTree _tree) {
   }) {
     final first = isLazy ? after : inside;
     final second = isLazy ? inside : after;
-    final at = _add(Op.forkByNext, [0, 0, _mask(first), _mask(second)]);
+    final at = _add(Op.forkByNext, [
+      ...[_kOpen, _kOpen, _mask(first), _mask(second)],
+    ]);
     final (:into, :out) = isLazy
         ? (into: at + 1, out: at)
         : (into: at, out: at + 1);
@@ -503,7 +497,9 @@ class _Compiler(final RegexTree _tree) {
     final register = _register(1 + watched.length * 2);
     _add(Op.emptyStart, [register, watched.length, ...watched]);
     _emit(body, after);
-    final exit = _add(Op.emptyEnd, [register, 0, watched.length, ...watched]);
+    final exit = _add(Op.emptyEnd, [
+      ...[register, _kOpen, watched.length, ...watched],
+    ]);
     return [exit + 1];
   }
 
@@ -534,15 +530,14 @@ class _Compiler(final RegexTree _tree) {
   }
 
   /// About how many instructions [node] has, with the copies of what it calls.
-  int _sizeOf(Node node) => math.min(_huge, _sizeWithin(node));
-
-  /// Repeats within each other can go beyond what a number holds.
-  static const _huge = 1 << 20;
+  /// What is more than [_kMaxCopied] is one more than that: repeats within each
+  /// other can go beyond what a number holds.
+  int _sizeOf(Node node) => math.min(_kMaxCopied + 1, _sizeWithin(node));
 
   int _sizeWithin(Node node) => switch (node) {
     RepeatNode(:final body, :final min, :final max)
         when singleSetOf(body) == null =>
-      2 + _sizeOf(body) * _timesOf(min, max),
+      2 + _sizeOf(body) * (max ?? min + 1),
     AlternationNode(:final nodes) when singleSetOf(node) == null => nodes.fold(
       0,
       (sum, node) => sum + 3 + _sizeOf(node),
@@ -550,11 +545,6 @@ class _Compiler(final RegexTree _tree) {
     CallNode(:final target) => _copiedSize(target) ?? 1,
     _ => childrenOf(node).fold(1, (sum, node) => sum + _sizeOf(node)),
   };
-
-  static int _timesOf(int min, int? max) {
-    final count = max ?? min + 1;
-    return count > _kMaxCopied ? _kMaxCopied : count;
-  }
 
   // -------------------------------------------------- Atomic and looks around
 
@@ -606,10 +596,7 @@ class _Compiler(final RegexTree _tree) {
       _add(Op.mark, [register]);
       final all = NextMask.all();
       final fork = _add(Op.forkByNext, [
-        0,
-        0,
-        _mask(_next.before(body, all)),
-        _mask(all),
+        ...[_kOpen, _kOpen, _mask(_next.before(body, all)), _mask(all)],
       ]);
       _land(fork);
       _emit(body, all);
@@ -672,14 +659,14 @@ class _Compiler(final RegexTree _tree) {
       } else {
         if (!isLast) {
           if (_lastOf(node) case final last?) others.add(_checkLast(last));
-          final fork = _add(Op.fork, [0, 0]);
+          final fork = _add(Op.fork, [_kOpen, _kOpen]);
           _land(fork);
           others.add(fork + 1);
         }
         _behind(node, widths.of(node), isNegative: false, isChecked: true);
       }
       if (!isLast) {
-        ends.add(_add(Op.jump, [0]));
+        ends.add(_add(Op.jump, [_kOpen]));
         others.forEach(_land);
       }
     }
@@ -710,7 +697,7 @@ class _Compiler(final RegexTree _tree) {
     final Width(:min, :max) = width;
     _add(Op.mark, [register]);
     final start = _add(Op.behindStart, [register, min, max ?? -1, -1]);
-    final skip = _add(Op.jump, [0]);
+    final skip = _add(Op.jump, [_kOpen]);
     final more = _add(Op.behindMore, [register, max ?? -1, -1]);
     _land(skip);
     _emit(node, NextMask.all());
@@ -942,7 +929,7 @@ class _Compiler(final RegexTree _tree) {
     if (_isCondition(condition)) {
       final others = _check(condition, isWanted: true);
       _emit(then, after);
-      final end = _add(Op.jump, [0]);
+      final end = _add(Op.jump, [_kOpen]);
       others.forEach(_land);
       _emit(otherwise, after);
       _land(end);
@@ -950,12 +937,12 @@ class _Compiler(final RegexTree _tree) {
     }
     final register = _register();
     _add(Op.mark, [register]);
-    final fork = _add(Op.fork, [0, 0]);
+    final fork = _add(Op.fork, [_kOpen, _kOpen]);
     _land(fork);
     _emit(condition, NextMask.all());
     _add(Op.cut, [register, _keeps(condition)]);
     _emit(then, after);
-    final end = _add(Op.jump, [0]);
+    final end = _add(Op.jump, [_kOpen]);
     _land(fork + 1);
     _add(Op.unmark, [register]);
     _emit(otherwise, after);
@@ -968,11 +955,11 @@ class _Compiler(final RegexTree _tree) {
     final register = _register(3);
     _add(Op.mark, [register]);
     _add(Op.absentStart, [register]);
-    final skip = _add(Op.jump, [0]);
-    final more = _add(Op.absentMore, [register, 0]);
+    final skip = _add(Op.jump, [_kOpen]);
+    final more = _add(Op.absentMore, [register, _kOpen]);
     _land(skip);
     _emit(absent, NextMask.all());
-    final found = _add(Op.absentFound, [register, 0]);
+    final found = _add(Op.absentFound, [register, _kOpen]);
     _land(more + 1);
     _land(found + 1);
   }
