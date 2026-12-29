@@ -64,6 +64,7 @@ void main() {
   }
 
   problems.addAll(checkSplitTests(units, tests.split));
+  problems.addAll(checkPackageTests(units, tests.upstream, tests.declared));
   problems.addAll(
     checkTestPlaces(units, [
       for (final file in dartFiles('packages')) file.path,
@@ -84,7 +85,11 @@ void main() {
   problems.addAll(checkInterfaceNames(declarations));
   problems.addAll(
     checkInterfaces(
-      units: units,
+      // The interfaces of the packages that VS Code uses are not looked at.
+      units: [
+        for (final unit in units)
+          if (isOfVsCode(unit.upstream)) unit,
+      ],
       uses: readInterfaceUses(),
       rows: interfaces,
       declarations: declarations,
@@ -95,7 +100,9 @@ void main() {
 
   stdout.writeln(
     'Units: ${counts.entries.map((e) => '${e.value} ${e.key.name}').join(', ')}.'
-    '\nUpstream tests matched by name: ${tests.matched} of ${tests.total}.'
+    '\nUpstream tests matched by name: ${tests.ofVsCode.matched} of '
+    '${tests.ofVsCode.total}, and of its packages ${tests.ofPackages.matched} of '
+    '${tests.ofPackages.total}.'
     '\nInterfaces: ${interfaces.length - open.length} decided, '
     '${open.length} open.',
   );

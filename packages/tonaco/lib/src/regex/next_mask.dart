@@ -48,6 +48,9 @@ class NextMask._(final Uint32List _bits) {
 
   void add(NextKind kind) => _bits[kind.value >> 5] |= 1 << (kind.value & 31);
 
+  /// Adds what a UTF-16 [unit] of a text is.
+  void addUnit(int unit) => add(NextKind.of(unit));
+
   /// Equal for masks that have the same.
   Object get key => (_bits[0], _bits[1], _bits[2], _bits[3], _bits[4]);
 
@@ -81,6 +84,22 @@ class NextMask._(final Uint32List _bits) {
     return NextMask._(result);
   }
 
+  NextMask without(NextMask other) {
+    final result = Uint32List(_words);
+    for (var i = 0; i < _words; i++) {
+      result[i] = _bits[i] & ~other._bits[i];
+    }
+    return NextMask._(result);
+  }
+
+  /// Whether the two have something in common.
+  bool meets(NextMask other) {
+    for (var i = 0; i < _words; i++) {
+      if (_bits[i] & other._bits[i] != 0) return true;
+    }
+    return false;
+  }
+
   bool get isEmpty => _bits.every((bits) => bits == 0);
 
   /// One byte for each [NextKind], 1 for those of the mask.
@@ -104,8 +123,12 @@ class const NextOf(
 ///
 /// The answer may hold too much, never too little.
 class NextFinder({
-  /// Whether an absent function can hide what stands next.
+  /// Whether something can hide what stands next, see [hasLimits].
   final bool _hasLimits = false,
+
+  /// With that, the answer is about the first character at or behind the place
+  /// that is none of these: `(` for `\w+\(` and the characters of words.
+  final NextMask? _skipped,
 }) {
   static final _all = NextMask.all();
   static final _none = NextMask.none();
@@ -126,13 +149,20 @@ class NextFinder({
     switch (node) {
       case TextNode(codePoints: []):
         return NextOf(_none, _all);
-      case TextNode(codePoints: [final first, ...], :final ignoreCase):
-        final mask = ignoreCase
-            ? _ignoringCase(first)
-            : NextMask.of(CharSet.single(first));
-        return NextOf(mask, _none);
+      case TextNode(:final codePoints, :final ignoreCase):
+        var taken = _none;
+        for (final codePoint in codePoints) {
+          final next = _ofOne(
+            ignoreCase
+                ? ignoringCase(codePoint)
+                : NextMask.of(CharSet.single(codePoint)),
+          );
+          taken |= next.taken;
+          if (next.passed.isEmpty) return NextOf(taken, _none);
+        }
+        return NextOf(taken, _all);
       case SetNode(:final set):
-        return NextOf(NextMask.of(set), _none);
+        return _ofOne(NextMask.of(set));
       case SequenceNode(:final nodes):
         var taken = _none;
         var passed = _all;
@@ -167,7 +197,10 @@ class NextFinder({
           final next = of(body);
           return NextOf(_none, next.taken | next.passed);
         }
-        return NextOf(_none, _hasLimits ? _all : _without(body));
+        return NextOf(
+          _none,
+          _hasLimits || _skipped != null ? _all : _without(body),
+        );
       case AssertionNode(:final assertion):
         return NextOf(_none, _ofAssertion(assertion));
       case ConditionNode(:final condition, :final then, :final otherwise):
@@ -179,6 +212,13 @@ class NextFinder({
       case BackreferenceNode() || AbsentNode():
         return _anything;
     }
+  }
+
+  /// For something that takes one character of [mask].
+  NextOf _ofOne(NextMask mask) {
+    final skipped = _skipped;
+    if (skipped == null || !mask.meets(skipped)) return NextOf(mask, _none);
+    return NextOf(mask.without(skipped), _all);
   }
 
   static final _lineEnd = NextMask.of(CharSet.single(0x0a))..add(.end);
@@ -199,10 +239,11 @@ class NextFinder({
     return result;
   }
 
-  static NextMask _ignoringCase(int codePoint) {
+  /// With what a text can begin that is equal to [codePoint] without the case.
+  static NextMask ignoringCase(int codePoint) {
     final several = CaseFolding.foldToSeveral(codePoint);
     if (several != null) {
-      return _ignoringCase(several.runes.first)..add(.other);
+      return ignoringCase(several.runes.first)..add(.other);
     }
     final result = NextMask.of(CaseFolding.equalTo(codePoint));
     if (CaseFolding.startsSeveral.contains(CaseFolding.fold(codePoint))) {
@@ -264,3 +305,13 @@ CharSet? singleSetOf(Node node) {
       return null;
   }
 }
+
+/// Whether something in [node] can hide what stands next. A look-behind does it
+/// too, but only a group that it calls can look ahead there.
+bool hasLimits(Node node) =>
+    node is AbsentNode ||
+    node is AbsentLimitNode ||
+    node is LookNode && node.isBehind && _hasCall(node) ||
+    childrenOf(node).any(hasLimits);
+
+bool _hasCall(Node node) => node is CallNode || childrenOf(node).any(_hasCall);

@@ -9346,5 +9346,26 @@
   "src/vs/platform/instantiation/common/extensions.ts",
   "src/vs/platform/notification/common/notification.ts",
   "src/vs/platform/undoRedo/common/undoRedo.ts"
- ]
+ ],
+ "upstream_packages/vscode-oniguruma/src/index.ts": [],
+ "upstream_packages/vscode-oniguruma/src/types.ts": [],
+ "upstream_packages/vscode-textmate/src/debug.ts": [],
+ "upstream_packages/vscode-textmate/src/diffStateStacks.ts": [],
+ "upstream_packages/vscode-textmate/src/encodedTokenAttributes.ts": [],
+ "upstream_packages/vscode-textmate/src/grammar/basicScopesAttributeProvider.ts": [],
+ "upstream_packages/vscode-textmate/src/grammar/grammar.ts": [],
+ "upstream_packages/vscode-textmate/src/grammar/grammarDependencies.ts": [],
+ "upstream_packages/vscode-textmate/src/grammar/index.ts": [],
+ "upstream_packages/vscode-textmate/src/grammar/tokenizeString.ts": [],
+ "upstream_packages/vscode-textmate/src/json.ts": [],
+ "upstream_packages/vscode-textmate/src/main.ts": [],
+ "upstream_packages/vscode-textmate/src/matcher.ts": [],
+ "upstream_packages/vscode-textmate/src/onigLib.ts": [],
+ "upstream_packages/vscode-textmate/src/parseRawGrammar.ts": [],
+ "upstream_packages/vscode-textmate/src/plist.ts": [],
+ "upstream_packages/vscode-textmate/src/rawGrammar.ts": [],
+ "upstream_packages/vscode-textmate/src/registry.ts": [],
+ "upstream_packages/vscode-textmate/src/rule.ts": [],
+ "upstream_packages/vscode-textmate/src/theme.ts": [],
+ "upstream_packages/vscode-textmate/src/utils.ts": []
 }

@@ -98,7 +98,7 @@ bool _needsFlutter(Unit unit) => unit.dart.startsWith(_flutterPackage);
 Set<String>? _scenariosOf(Unit unit) =>
     unit.dart.startsWith('packages/tonaco/') ? _tonacoScenarios : null;
 
-const _tonacoScenarios = {'regex', 'regexSyntax'};
+const _tonacoScenarios = {'regex', 'regexScanner', 'regexSyntax'};
 
 /// A pair of files with inputs and their upstream results.
 typedef _Stored = ({String cases, String results});

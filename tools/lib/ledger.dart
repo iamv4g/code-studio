@@ -141,15 +141,55 @@ String _defaultPackage(String upstream) {
   // side by side in `browser/`, so each file needs a decision of its own.
   if (upstream.startsWith('src/vs/editor/contrib/')) return 'tbd';
   if (upstream.startsWith('src/vs/editor/browser/')) return 'fonaco';
+  if (!isOfVsCode(upstream)) return 'tonaco';
   return 'donaco';
 }
 
-/// Whether [path] is a source file the ledger tracks.
+/// Whether [path] is a source file the ledger tracks, of the editor or of a
+/// package that VS Code uses.
 bool isTrackedSource(String path) =>
-    path.startsWith('src/vs/editor/') &&
+    (path.startsWith('src/vs/editor/') ||
+        path.startsWith(kUpstreamPackages) && path.contains('/src/')) &&
     path.endsWith('.ts') &&
     !path.endsWith('.d.ts') &&
-    !path.contains('/test/');
+    !path.contains(RegExp('/tests?/'));
+
+/// Names the test files among [upstreamTests] of a package that no Dart test
+/// declares, although each row of the package is finished.
+///
+/// The rows of a package are few, and its tests are not beside its sources. The
+/// ported tests alone would not say that a file is missing.
+List<String> checkPackageTests(
+  List<Unit> units,
+  Iterable<String> upstreamTests,
+  Set<String> declared,
+) {
+  String packageOf(String path) => path.split('/').take(2).join('/');
+  final unfinished = {
+    for (final unit in units)
+      if (unit.status case .todo || .partial) packageOf(unit.upstream),
+  };
+  return [
+    for (final test in upstreamTests)
+      if (!isOfVsCode(test) &&
+          !unfinished.contains(packageOf(test)) &&
+          !declared.contains(test))
+        '$test: no Dart test has the comment "// Upstream: $test", but each row '
+            'of the package is finished',
+  ];
+}
+
+/// The folder with the sources of packages that VS Code uses. Their paths in the
+/// ledger begin with it, those of VS Code with `src/`.
+const kUpstreamPackages = 'upstream_packages/';
+
+/// Whether [path] of the ledger is of VS Code and not of one of its packages.
+bool isOfVsCode(String path) => !path.startsWith(kUpstreamPackages);
+
+/// Where the upstream file [path] of the ledger is, from the root of this
+/// repository.
+String upstreamFileOf(String path) =>
+    isOfVsCode(path) ? 'upstream/$path' : path;
 
 /// Where upstream keeps the tests of the source file [path] outside of
 /// `src/vs/editor`, or null for a file of the editor, whose tests are all

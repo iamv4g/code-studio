@@ -68,6 +68,13 @@ void main() {
     final others = NextMask.of(CharSet([(0x42, 0x43), (0x61, 0x61)]));
     expect(_textOf(some | others), 'ABCa…');
     expect(_textOf(some & others), 'Ba');
+    expect(_textOf(some.without(others)), 'A…');
+    expect(_textOf(others.without(some)), 'C');
+    expect(all.without(all).isEmpty, isTrue);
+    expect(all.without(none).key, all.key);
+    expect(some.meets(others), isTrue);
+    expect(some.meets(NextMask.of(CharSet.range(0x43, 0x60))), isFalse);
+    expect(none.meets(all), isFalse);
     expect((some & all).key, some.key);
     expect(some.key == others.key, isFalse);
     var one = NextMask.none();
@@ -157,6 +164,58 @@ void main() {
       final next = NextFinder().before(root, NextMask.all());
       expect(_textOf(next), expected, reason: pattern);
     });
+  });
+
+  test('each kind has itself in common, and nothing else', () {
+    final masks = [
+      for (var kind = 0; kind < 130; kind++)
+        NextMask.none()..add(NextKind(kind)),
+    ];
+    final all = NextMask.all();
+    for (final (kind, mask) in masks.indexed) {
+      expect(mask.meets(all), isTrue);
+      expect(all.without(mask).meets(mask), isFalse);
+      expect(mask.meets(masks[(kind + 1) % 130]), isFalse);
+      expect(all.without(mask).has(kind), isFalse);
+    }
+  });
+
+  test('what stands behind the characters that are skipped', () {
+    final skipped = NextMask.of(CharSet.range(0x61, 0x7a));
+    const behind = {
+      r'[a-z]+\(': '(',
+      r'[a-z0]\(': '(0',
+      r'\([a-z]': '(',
+      'a': ';',
+      // What the look excludes stands before the skipped ones.
+      r'(?!\()[a-z(]': '(;',
+    };
+    behind.forEach((pattern, expected) {
+      final next = NextFinder(
+        skipped: skipped,
+      ).before(readOniguruma(pattern).root, NextMask.of(CharSet.single(0x3b)));
+      expect(_textOf(next), expected, reason: pattern);
+    });
+  });
+
+  test('an absent function can hide what stands next', () {
+    for (final (pattern, isHiding) in [
+      ('a', false),
+      ('(?:a|b)', false),
+      ('(?~a)', true),
+      ('(?~|a)', true),
+      ('(?:b|(c(?~a))*)', true),
+      ('(?:b|(c(?~|a))*)', true),
+      ('(?<=a|bc)', false),
+      (r'(a){0}\g<1>(?<=b)', false),
+      (r'(a){0}(?<=b\g<1>)', true),
+      (r'(a){0}(?:b|(?<!b|(?:\g<1>)))', true),
+    ]) {
+      expect(hasLimits(readOniguruma(pattern).root), isHiding, reason: pattern);
+    }
+    final next = NextFinder(hasLimits: true)
+        .before(readOniguruma('(?!a)[ab]').root, NextMask.all());
+    expect(_textOf(next), 'ab');
   });
 
   test('where nothing is known, all is possible', () {

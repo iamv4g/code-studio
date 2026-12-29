@@ -23,7 +23,7 @@ const _kOpen = 0;
 
 class _Compiler(final RegexTree _tree) {
   final _code = <int>[Op.fail];
-  late final _next = NextFinder(hasLimits: _hasLimits(_tree.root));
+  late final _next = NextFinder(hasLimits: hasLimits(_tree.root));
   late final _widths = WidthFinder(_tree.groups);
 
   /// The width where text has one code point for each of the pattern, as in a
@@ -86,17 +86,6 @@ class _Compiler(final RegexTree _tree) {
   }
 
   // -------------------------------------------------------------------- Parts
-
-  /// Whether something in [node] can hide what stands next. A look-behind does it
-  /// too, but only a group that it calls can look ahead there.
-  static bool _hasLimits(Node node) =>
-      node is AbsentNode ||
-      node is AbsentLimitNode ||
-      node is LookNode && node.isBehind && _hasCall(node) ||
-      childrenOf(node).any(_hasLimits);
-
-  static bool _hasCall(Node node) =>
-      node is CallNode || childrenOf(node).any(_hasCall);
 
   int _register([int count = 1]) {
     final result = _registerCount;

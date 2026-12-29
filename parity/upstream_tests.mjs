@@ -3,7 +3,8 @@
 // Usage: node parity/upstream_tests.mjs FILE...
 //
 // Prints one JSON object with the names of the tests by file, in their order.
-// The files are paths from the root of the VS Code repository. A test that a loop
+// The files are paths of the ledger: from the root of the VS Code repository, or
+// from `upstream_packages/` on. A test that a loop
 // or a helper registers has its final name. A test file that another one imports
 // registers its tests too: they do not count for the importing file.
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeSync } from 'node:fs';
@@ -19,9 +20,13 @@ process.on('exit', () => rmSync(outdir, { recursive: true, force: true }));
 
 // The bundler gives real paths, and `upstream` can be a link.
 const upstream = realpathSync('upstream');
+const ofPackages = new Map(files.filter(file => file.startsWith('upstream_packages/')).map(file => [realpathSync(file), file]));
 const testFiles = {
 	name: 'test files',
 	setup(build) {
+		// The tests of a package load what is built from its sources, which is not
+		// here. Nothing of it runs either.
+		build.onResolve({ filter: /.*/ }, ({ path, importer }) => ofPackages.has(importer) ? { path, namespace: 'package' } : undefined);
 		// Nothing of a package runs while the tests are only registered.
 		build.onResolve({ filter: /^[^./]/ }, ({ path, kind }) => {
 			if (kind === 'entry-point' || path.startsWith('node:') || builtinModules.includes(path)) { return undefined; }
@@ -30,13 +35,13 @@ const testFiles = {
 		build.onLoad({ filter: /.*/, namespace: 'package' }, () => ({ contents: 'module.exports = __anything;' }));
 		// What a file imports is loaded before its first line.
 		build.onLoad({ filter: /\.test\.ts$/ }, ({ path }) => ({
-			contents: `__testFile(${JSON.stringify(relative(upstream, path))});${readFileSync(path, 'utf8')}`,
+			contents: `__testFile(${JSON.stringify(ofPackages.get(path) ?? relative(upstream, path))});${readFileSync(path, 'utf8')}`,
 			loader: 'ts',
 		}));
 	},
 };
 await build({
-	entryPoints: files.map((file, index) => ({ in: join(upstream, file), out: `${index}` })),
+	entryPoints: files.map((file, index) => ({ in: file.startsWith('upstream_packages/') ? realpathSync(file) : join(upstream, file), out: `${index}` })),
 	outdir,
 	outExtension: { '.js': '.mjs' },
 	bundle: true,
@@ -69,6 +74,7 @@ suite.only = suite;
 test.only = test;
 Object.assign(globalThis, {
 	__anything: anything,
+	__dirname: '',
 	__testFile: file => { loaded = file; },
 	// Where FileAccess finds the files of upstream, such as the folders of fixtures.
 	_VSCODE_FILE_ROOT: join(upstream, 'src'),

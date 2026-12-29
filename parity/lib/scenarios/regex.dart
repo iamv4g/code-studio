@@ -1,7 +1,9 @@
 import 'package:tonaco/src/regex/compiler.dart';
+import 'package:tonaco/src/regex/expression.dart';
 import 'package:tonaco/src/regex/machine.dart';
 import 'package:tonaco/src/regex/oniguruma_reader.dart';
 import 'package:tonaco/src/regex/program.dart';
+import 'package:tonaco/src/regex/scanner.dart';
 
 import '../scenario.dart';
 
@@ -27,20 +29,7 @@ class RegexScenario extends Scenario {
   Object? generate(Rng rng) {
     // The ways through such a loop are many times more with each character.
     final isLooped = rng.below(16) == 0;
-    var pattern = isLooped ? _looped(rng) : _anyExpression(rng);
-    final ignoresCase = pattern.contains('(?i');
-    // A number behind the `1` is a level, which is not supported.
-    pattern = pattern.replaceAll(RegExp(r'\(\?\(1[-+]\d'), '(?(1');
-    if (ignoresCase) {
-      // It has `s` and `ß`, see `port/notes/coloring.md`.
-      pattern = pattern
-          .replaceAll(_severalS, 'ss')
-          .replaceAll('[:alpha:]', '[:digit:]');
-    }
-    final letters = [
-      ..._letters,
-      if (!ignoresCase || !_reference.hasMatch(pattern)) 'ẞ',
-    ];
+    final (:pattern, :letters) = _expressionOf(rng, isLooped: isLooped);
     return {
       'pattern': pattern,
       'searches': [
@@ -48,9 +37,6 @@ class RegexScenario extends Scenario {
       ],
     };
   }
-
-  static final _severalS = RegExp(r'(?<!\\)(?:ß|s){2,}');
-  static final _reference = RegExp(r'\\d');
 
   static Map<String, Object?> _search(Rng rng, List<String> all, int length) {
     // Often of few letters, so that more of them match.
@@ -67,11 +53,6 @@ class RegexScenario extends Scenario {
       'options': rng.below(4) == 0 ? rng.below(8) : 0,
     };
   }
-
-  static const _letters = [
-    ...['a', 'b', 'c', 'a', 'b', 'x', ' ', '\n', 'é', '日', '😀', 'ß', 's'],
-    ...['S', 'K', 'k', '\u212a', '_', '1', '-', 'A', 'B'],
-  ];
 
   @override
   Object? run(Object? input) {
@@ -104,11 +85,7 @@ class RegexScenario extends Scenario {
     final result = machine.search(
       program,
       search['start']! as int,
-      SearchOptions(
-        isTextStart: options & 1 == 0,
-        isTextEnd: options & 2 == 0,
-        isSearchStart: options & 4 == 0,
-      ),
+      _optionsOf(options),
     );
     final text = search['text']! as String;
     final isAscii = text.codeUnits.every((unit) => unit < 0x80);
@@ -117,7 +94,12 @@ class RegexScenario extends Scenario {
       .gaveUp => 'gave up',
       .matched => [
         for (var group = 0; group < program.groupCount; group++)
-          _placeOf(group, machine, isAscii: isAscii),
+          _placeOf(
+            group,
+            (machine.startOf(group), machine.endOf(group)),
+            machine.length,
+            isAscii: isAscii,
+          ),
       ],
     };
   }
@@ -125,11 +107,58 @@ class RegexScenario extends Scenario {
 
 /// Where [group] matched. In a text that is not all in ASCII, the wasm does not
 /// tell a group without a match from an empty one at the end of the text.
-List<int>? _placeOf(int group, Machine machine, {required bool isAscii}) {
-  final (start, end) = (machine.startOf(group), machine.endOf(group));
-  final isUnknown =
-      !isAscii && group > 0 && start == machine.length && end == start;
+List<int>? _placeOf(
+  int group,
+  (int, int) place,
+  int length, {
+  required bool isAscii,
+}) {
+  final (start, end) = place;
+  final isUnknown = !isAscii && group > 0 && start == length && end == start;
   return start < 0 || isUnknown ? null : [start, end];
+}
+
+/// What the wasm calls the `FindOption`s.
+SearchOptions _optionsOf(int options) => SearchOptions(
+  isTextStart: options & 1 == 0,
+  isTextEnd: options & 2 == 0,
+  isSearchStart: options & 4 == 0,
+);
+
+final _severalS = RegExp(r'(?<!\\)(?:ß|s){2,}');
+
+/// The same with the start or the end of a group between.
+final _apartS = RegExp(r'(?<=[ßs][()?:>]+)ß|ß(?=[()?:>]+[ßs])');
+final _reference = RegExp(r'\\d');
+
+const _letters = [
+  ...['a', 'b', 'c', 'a', 'b', 'x', ' ', '\n', 'é', '日', '😀', 'ß', 's'],
+  ...['S', 'K', 'k', '_', '1', '-', 'A', 'B'],
+];
+
+/// An expression, and of what a text for it can be.
+({String pattern, List<String> letters}) _expressionOf(
+  Rng rng, {
+  bool isLooped = false,
+}) {
+  var pattern = isLooped ? _looped(rng) : _anyExpression(rng);
+  final ignoresCase = pattern.contains('(?i');
+  // A number behind the `1` is a level, which is not supported.
+  pattern = pattern.replaceAll(RegExp(r'\(\?\(1[-+]\d'), '(?(1');
+  if (ignoresCase) {
+    // `[:alpha:]` has `s` and `ß`, see `port/notes/coloring.md`.
+    pattern = pattern
+        .replaceAll(_severalS, 'ss')
+        .replaceAll(_apartS, 'k')
+        .replaceAll('[:alpha:]', '[:digit:]');
+  }
+  return (
+    pattern: pattern,
+    letters: [
+      ..._letters,
+      if (!ignoresCase || !_reference.hasMatch(pattern)) ...['ẞ', '\u212a'],
+    ],
+  );
 }
 
 /// Makes an expression. With `(?i)`, the parts of a look-behind have several
@@ -356,6 +385,108 @@ class _Expression(final Rng rng) {
   /// Whether a count behind [node] is one for all of it.
   static bool _isOne(String node) =>
       node.runes.length == 1 || _sets.contains(node);
+}
+
+/// Compares which of several expressions a scanner finds first in a line, in
+/// searches one after the other as a grammar does them.
+///
+/// The expressions are those of [RegexScenario]. Left out are `\K` in a long line,
+/// where the wasm goes by the start of the match and not by where it was tried,
+/// calls and repeats of a group or in a look-behind there, for which one of the
+/// two can need more steps than it has, and repeats of an absent function, which
+/// take so many steps that one of the two gives up.
+class RegexScannerScenario extends Scenario {
+  const RegexScannerScenario();
+
+  static final _notInLongLines = RegExp(
+    r'\\K|\\g|\)[*+{]|\(\?~\(|\(\?<[=!].*(?:[*+]|,\}|\\[zZ])|\\[zZ].*\(\?<[=!]',
+  );
+  static final _repeatedAbsent = RegExp(r'\(\?~.*\)[*+{]');
+
+  /// For each character more the ways of such an expression double, and the wasm
+  /// finds nothing when they are more than 10 million.
+  static final _repeatedRepeat = RegExp(r'[*+}].*\)[*+{]');
+
+  @override
+  String get name => 'regexScanner';
+
+  @override
+  Object? generate(Rng rng) {
+    // The wasm looks in another way for matches in a long line. An expression
+    // that calls itself often takes more steps than either side makes, and is
+    // then out for the rest of the line only here.
+    final isLong = rng.below(20) == 0;
+    final patterns = <String>[];
+    var letters = const <String>[];
+    for (var i = 1 + rng.below(6); i > 0; i--) {
+      var (:pattern, letters: all) = _expressionOf(rng);
+      while (isLong && _notInLongLines.hasMatch(pattern) ||
+          _repeatedAbsent.hasMatch(pattern) ||
+          r'\g<1>'.allMatches(pattern).length > 5) {
+        (:pattern, letters: all) = _expressionOf(rng);
+      }
+      patterns.add(pattern);
+      if (letters.isEmpty || all.length < letters.length) letters = all;
+    }
+    final length = isLong
+        ? 1000 + rng.below(100)
+        : rng.below(patterns.any(_repeatedRepeat.hasMatch) ? 12 : 24);
+    final parts = [for (var i = length; i > 0; i--) _pick(rng, letters)];
+    final text = parts.join();
+    final searches = <Map<String, Object?>>[];
+    var at = 0;
+    for (var i = 1 + rng.below(8); i > 0; i--) {
+      searches.add({
+        'start': parts.take(at).join().length,
+        'options': rng.below(6) == 0 ? rng.below(8) : 0,
+      });
+      // Now and then the same place again, and seldom one before it.
+      at = switch (rng.below(10)) {
+        0 => rng.below(length + 1),
+        _ => (at + rng.below(4)).clamp(0, length),
+      };
+    }
+    return {'patterns': patterns, 'text': text, 'searches': searches};
+  }
+
+  @override
+  Object? run(Object? input) {
+    final {
+      'patterns': patterns as List<Object?>,
+      'text': text as String,
+      'searches': searches as List<Object?>,
+    } = input! as Map<String, Object?>;
+    final Scanner scanner;
+    try {
+      scanner = Scanner([
+        for (final pattern in patterns.cast<String>()) Expression(pattern),
+      ]);
+    } on FormatException {
+      return 'not valid';
+    }
+    final line = ScannedLine()..start(text);
+    final isAscii = text.codeUnits.every((unit) => unit < 0x80);
+    return [
+      for (final search in searches.cast<Map<String, Object?>>())
+        switch (scanner.find(
+          line,
+          search['start']! as int,
+          _optionsOf(search['options']! as int),
+        )) {
+          null => line.isGivenUp ? 'gave up' : null,
+          final match => [
+            match.index,
+            for (var group = 0; group < match.groupCount; group++)
+              _placeOf(
+                group,
+                (match.startOf(group), match.endOf(group)),
+                text.length,
+                isAscii: isAscii,
+              ),
+          ],
+        },
+    ];
+  }
 }
 
 /// Makes an expression with a group that calls itself, out of what takes its

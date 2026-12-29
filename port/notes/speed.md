@@ -46,6 +46,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **To set the tokens of a line, on the web:** 1.08 to 1.21 times as long, 13 to 22 ns more than before the tokens came into blocks. They are copied once more, for a third of the memory, see "Tokens" and "Memory".
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in the brackets that have letters, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 - **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
+- **To make the expressions of a grammar, for its first lines:** a scanner of 25 expressions that sees one line takes 1.11 times as long as upstream ahead of time and 2.09 times on the web, 40 and 390 µs more. With 23 lines it is 0.81 and 1.39 times. Oniguruma compiles in C. Here an expression is compiled when it is first tried, and what is known of it beforehand saves the tries later. See "Which of many expressions matches first". A grammar stored with its programs would need none of it.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 - **To make the HTML of a very long line for a copy, ahead of time:** 0.70 ms instead of 0.53 ms for 20000 characters with a token at every fifth. `StringBuffer` takes longer than `+=` of V8 for each part. Ordinary code, in lines of 40 to 80 characters, takes 0.59 ms instead of 0.62 ms for 20000 characters and 2.04 instead of 2.00 ms for 65536, which is the most that a copy makes without being asked for it. With the hard spaces that only Windows needs it takes 0.67 instead of 0.63 ms and 2.7 instead of 2.0 ms. The smallest of 600 times each, in turns with upstream in Node, on an M1 Pro where others worked.
@@ -1532,3 +1533,16 @@ Before, each key made the expression that finds the brackets of the language aga
 
 - A pattern with `*` between other parts was 4 to 9 times as slow on the VM and 8 to 15 times on the web while the port followed all ways again for each path. Now it remembers where each character led.
 - Upstream keeps the answer for one text only. The port keeps those for 8.
+
+### Which of many expressions matches first
+
+`regex_scanner`, 25 expressions as a grammar for JavaScript has them, 23 lines of code, on 2026-12-29. Upstream is the wasm of `vscode-oniguruma`.
+
+| | Upstream, Node | Port, AOT | Port, web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| All matches of a line, µs | 20.3 | 1.83 | 2.94 | 0.09 | 0.14 |
+| A line of 783 characters, for each, ns | 731.7 | 23.3 | 28.6 | 0.03 | 0.04 |
+| A line of 7830 characters, for each, ns | 32.2 | 9.1 | 9.5 | 0.28 | 0.30 |
+| A line of 78300 characters, for each, ns | 13.5 | 7.7 | 7.7 | 0.57 | 0.57 |
+| Making the scanner and one line, µs | 337 | 388 | 702 | 1.15 | 2.08 |
+| Making the scanner and all lines, µs | 763 | 637 | 1085 | 0.84 | 1.42 |

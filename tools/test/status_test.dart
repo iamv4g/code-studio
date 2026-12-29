@@ -54,8 +54,7 @@ export * from './position.js';
         'core/c.ts': ['core/b.ts'],
         'core/d.ts': ['core/a.ts'],
       },
-      testsMatched: 3,
-      testsTotal: 7,
+      tests: (matched: 3, total: 7),
     );
     expect(status, contains('**16.6% verified**'));
     expect(status, contains('1 of 5 files and 3 of 7 upstream tests'));
@@ -68,13 +67,44 @@ export * from './position.js';
     expect(status, isNot(contains('`view.ts`')));
   });
 
+  test('what is not of the VS Code repository is counted by itself', () {
+    String of({required bool withPackage}) => formatStatus(
+      units: [
+        unit('core/a.ts', UnitStatus.verified, 10),
+        unit('core/b.ts', UnitStatus.partial, 10, 'surrogates'),
+        if (withPackage) ...[
+          unit('package/a.ts', UnitStatus.verified, 100),
+          unit('package/b.ts', UnitStatus.partial, 300, 'long lines'),
+        ],
+      ],
+      stages: [
+        ...stages,
+        if (withPackage)
+          Stage(title: 'Three', issue: 3, paths: ['package/'], isApart: true),
+      ],
+      dependencies: {},
+      tests: (matched: 3, total: 7),
+      testsApart: (matched: 12, total: 13),
+    );
+    final [without, status] = [of(withPackage: false), of(withPackage: true)];
+    const line =
+        '**50.0% verified**, weighed by lines of upstream code: 1 of 2';
+    expect(without, contains(line));
+    expect(status, contains(line));
+    expect(without, isNot(contains('by itself')));
+    final [before, after] = status.split('Counted by itself');
+    expect(before, isNot(contains('| Three |')));
+    expect(after, contains('with 12 of 13 upstream tests'));
+    expect(after, contains('| Three | 25.0% | 1 of 2 | 1 |'));
+    expect(after, contains('- `package/b.ts`: long lines'));
+  });
+
   test('lists the interfaces that wait for the owner', () {
     String of(List<InterfaceRow> open) => formatStatus(
       units: [unit('core/a.ts', UnitStatus.verified, 1)],
       stages: stages,
       dependencies: {},
-      testsMatched: 0,
-      testsTotal: 0,
+      tests: (matched: 0, total: 0),
       openInterfaces: open,
     );
     expect(of([]), isNot(contains('Interfaces')));
@@ -95,8 +125,7 @@ export * from './position.js';
       ],
       stages: stages,
       dependencies: {},
-      testsMatched: 0,
-      testsTotal: 0,
+      tests: (matched: 0, total: 0),
     );
     expect(of(UnitStatus.todo), contains('**99.9% verified**'));
     expect(of(UnitStatus.verified), contains('**100.0% verified**'));
