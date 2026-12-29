@@ -35,7 +35,13 @@ Future<void> main() async {
       'JetBrains Mono',
       if (!kIsWeb)
         ...switch (defaultTargetPlatform) {
-          .macOS => ['Menlo', 'Monaco', 'Courier New', 'SF Mono'],
+          .macOS => [
+            'Menlo',
+            'Monaco',
+            'Courier New',
+            'Andale Mono',
+            'PT Mono',
+          ],
           .windows => [
             'Consolas',
             'Cascadia Mono',
