@@ -47,7 +47,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in the brackets that have letters, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 - **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
 - **To make the expressions of a grammar, for its first lines:** a scanner of 25 expressions that sees one line takes 1.11 times as long as upstream ahead of time and 2.09 times on the web, 40 and 390 µs more. With 23 lines it is 0.81 and 1.39 times. Oniguruma compiles in C. Here an expression is compiled when it is first tried, and what is known of it beforehand saves the tries later. See "Which of many expressions matches first". A grammar stored with its programs would need none of it.
-- **A new grammar with its first line, on the web:** 1.25 times as long, 0.15 ms more, for the same reason. With 23 lines it is 0.89 times. See "The scopes of a line by a grammar".
+- **A new grammar with its first line, on the web:** 1.24 times as long, 0.14 ms more, for the same reason. With 23 lines it is 0.89 times. See "The scopes of a line by a grammar".
 - **To load a grammar, for some languages:** up to 3.1 ms more. The first lines have their scopes sooner all the same, see there.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
@@ -1551,16 +1551,20 @@ Before, each key made the expression that finds the brackets of the language aga
 
 ### The scopes of a line by a grammar
 
-`textmate_lines`, a small grammar for a language like JavaScript and the same 23 lines of code, on 2026-12-29. Upstream is vscode-textmate with the wasm. It works out the numbers for the colors with the tokens. The port did not do that yet when this was measured.
+`textmate_lines`, a small grammar for a language like JavaScript, a theme of 11 rules and the same 23 lines of code, on 2026-12-29 with `8a1bad3`, Apple M1, 3 runs in turn, load 3 to 4. Upstream is vscode-textmate with the wasm. All rows but the second one have the numbers for the colors in them.
 
 | | Upstream, Node | Port, AOT | Port, web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| The tokens of a line, µs | 16.5 | 2.66 | 3.65 | 0.16 | 0.22 |
-| The names of all scopes of a line, µs | 17.0 | 5.46 | 7.47 | 0.32 | 0.44 |
-| A new grammar with its first line, µs | 596 | 405 | 745 | 0.68 | 1.25 |
-| A new grammar with all lines, µs | 1642 | 880 | 1467 | 0.54 | 0.89 |
+| The tokens of a line, with their numbers, µs | 18.5 | 2.92 | 4.27 | 0.16 | 0.23 |
+| The names of all scopes of a line, µs | 18.8 | 5.55 | 7.36 | 0.29 | 0.39 |
+| A new grammar with its first line, µs | 603 | 383 | 746 | 0.64 | 1.24 |
+| A new grammar with all lines, µs | 1688 | 855 | 1505 | 0.51 | 0.89 |
+| Another theme, for each of the 23 lines, µs | 20.2 | 2.73 | 3.08 | 0.14 | 0.15 |
 
-51 real files in 26 languages, 4.1 MB, with the grammars of VS Code 1.151, ahead of time. They are not in this repository. The sums are of the medians of 3 runs, in turns with upstream in Node. The ratios are of single files.
+- **Slower than upstream is only a new grammar with its first line on the web,** by 0.14 ms. Its expressions are read and compiled in Dart when a line reaches them, and Oniguruma does that in C. After the 23 lines the port is ahead there as well. Keeping what was compiled would take this away.
+- **Another theme** does not go over the text again: the port reads the theme and gives the scopes that it has their new numbers. Upstream has the theme in the states of its lines and has to begin anew. The row has the reading of the theme in it, for only 23 lines. In the 51 files below, with 112392 lines, a theme of VS Code takes 26 ms, and finding the scopes 750 ms (Apple M1 Pro, 3 runs, the mean of 19 themes). An editor has this gain only if it keeps the scopes of its lines, which costs memory.
+
+51 real files in 26 languages, 4.1 MB, with the grammars of VS Code 1.151, ahead of time. This was measured before the port made the numbers for the colors, which upstream has in it. They are not in this repository. The sums are of the medians of 3 runs, in turns with upstream in Node. The ratios are of single files.
 
 | | Upstream, Node | Port, AOT | Ratio | Least | Most |
 |---|---:|---:|---:|---:|---:|
