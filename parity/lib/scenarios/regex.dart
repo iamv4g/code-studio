@@ -399,7 +399,7 @@ class RegexScannerScenario extends Scenario {
   const RegexScannerScenario();
 
   static final _notInLongLines = RegExp(
-    r'\\K|\\g|\)[*+{]|\(\?<[=!].*(?:[*+]|,\}|\\[zZ])|\\[zZ].*\(\?<[=!]',
+    r'\\K|\\g|\)[*+{]|\(\?~\(|\(\?<[=!].*(?:[*+]|,\}|\\[zZ])|\\[zZ].*\(\?<[=!]',
   );
   static final _repeatedAbsent = RegExp(r'\(\?~.*\)[*+{]');
 
