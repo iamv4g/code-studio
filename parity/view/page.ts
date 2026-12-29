@@ -13,6 +13,8 @@ import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOver
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
 import { IndentGuidesOverlay } from '../../upstream/src/vs/editor/browser/viewParts/indentGuides/indentGuides.js';
 import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
+import { RenderLineInput } from '../../upstream/src/vs/editor/common/viewLayout/viewLineRenderer.js';
+import { InlineDecorationType } from '../../upstream/src/vs/editor/common/viewModel/inlineDecorations.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
@@ -595,16 +597,80 @@ ViewLineRenderingData.isBasicASCII = line => isBasicASCII(line, true);
 
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
 // them. Until then it scrolls by the width that the text had before. Here it
-// measures at once, so that the answer does not depend on the time. Not so the lines
-// that a drag draws only to find the text at the mouse, before it scrolls on.
+// measures at once, so that the answer does not depend on the time. Of the lines that a
+// drag draws only to find the text at the mouse, before it scrolls on, it takes those
+// whose width the port knows without a layout, see port/notes/view.md.
 let isDragScrolling = false;
-interface Widths { updateLineWidths(): void; _updateLineWidthsFast(): boolean }
+interface Widths {
+	updateLineWidths(): void;
+	_updateLineWidthsFast(): boolean;
+	_ensureMaxLineWidth(width: number): void;
+	readonly _visibleLines: { getStartLineNumber(): number; getEndLineNumber(): number; getVisibleLine(lineNumber: number): ViewLine };
+}
 (ViewLines.prototype as unknown as Widths)._updateLineWidthsFast = function () {
 	if (!isDragScrolling) {
 		this.updateLineWidths();
+		return true;
+	}
+	const lines = this._visibleLines;
+	for (let lineNumber = lines.getStartLineNumber(); lineNumber <= lines.getEndLineNumber(); lineNumber++) {
+		const line = lines.getVisibleLine(lineNumber);
+		if (isWidthKnown(line)) {
+			this._ensureMaxLineWidth(line.getWidth(null));
+		}
 	}
 	return true;
 };
+
+/**
+ * Whether the port knows the width of a line without another layout, as `isWidthKnown` in
+ * `line_text.dart` says it: of a line that is laid out as one piece, and in a monospace font
+ * of one of ASCII or of the letters that `_isLetter` names there.
+ */
+function isWidthKnown(line: ViewLine): boolean {
+	const { input } = (line as unknown as { _renderedViewLine: { input: RenderLineInput } | null })._renderedViewLine ?? {};
+	const element = line.getDomNode();
+	if (!input || !element) {
+		return true;
+	}
+	const isPlain = input.isBasicASCII && !input.lineDecorations.some(({ type }) => type === InlineDecorationType.Before || type === InlineDecorationType.After);
+	return input.useMonospaceOptimizations && (isPlain || /^[\x20-\x7e\xa0\xc0-\xd6\xd8-\xf6\xf8-\u024f\u0388-\u03ce\u0400-\u045f\u1e00-\u1eff]*$/.test(element.textContent!))
+		|| isOnePiece(element, input.isBasicASCII);
+}
+
+/**
+ * Whether the port lays out a line as a whole, by `_PieceBuilder` in `line_text.dart`. Not
+ * here is what no input has: characters of full width, and two different signs beside each
+ * other after 400 characters without a space, a letter or a digit.
+ */
+function isOnePiece(line: HTMLElement, isAscii: boolean): boolean {
+	let length = 0;
+	let last = '\xa0';
+	for (const part of line.querySelectorAll<HTMLElement>(':scope > span > span')) {
+		if (part.style.width) {
+			// Room of a given width, as for the sign of a space
+			if (length >= 200) {
+				return false;
+			}
+			length++;
+			last = '\xa0';
+			continue;
+		}
+		for (const next of part.textContent!.split('')) {
+			const canDivide = isAscii && next === '\u200c' ? false
+				: last === '\xa0' ? isAscii || next < '\u0300'
+					: last === '\u200c' && isAscii ? true
+						: last >= '\x7f' || next >= '\x7f' ? isAscii && length >= 1000
+							: length >= 1000 || length >= 400 && /[a-z\d]/i.test(last + next);
+			if (length >= 200 && canDivide) {
+				return false;
+			}
+			length++;
+			last = next;
+		}
+	}
+	return true;
+}
 
 // A browser scrolls to the element that gets the focus. That of the input stands at
 // the cursor, and VS Code scrolls by as much.
@@ -736,7 +802,9 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 // the top of the line, also where no cursor is seen. In the port the whole cursor
 // takes the mouse, and only where it is; see port/notes/view.md. A press that gives
 // the editor the focus shows its cursors, and VS Code looks for the place once more
-// after that. They count here only if they were seen before.
+// after that. They count here only if they were seen before. VS Code also finds a cursor
+// behind the ruler, although it finds no letter there. In the port the mouse is on the
+// ruler.
 const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 'visible';
 let seenBeforePress: Set<HTMLElement> | undefined;
 const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
@@ -746,16 +814,17 @@ const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.curs
 // itself, see port/notes/view.md.
 const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
 MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, relativePos, target) {
-	const cursors = data.lastViewCursorsRenderData.flatMap(cursor => {
-		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
-		const isThere = (seenBeforePress?.has(cursor.domNode) ?? isSeen(cursor.domNode)) && top <= pos.y && pos.y < bottom;
-		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
-	});
 	const { clientX, clientY } = pos.toClientCoordinates(window);
 	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
 	const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]');
 	const isNew = (widget: HTMLElement | null) => widget !== null && widgetsBeforeDrag?.has(widget) === false;
 	const found = target ?? document.elementsFromPoint(Math.floor(clientX), Math.floor(clientY)).find(element => !isNew(widgetOf(element)));
+	const isBehindRuler = !!found?.closest('.decorationsOverviewRuler');
+	const cursors = isBehindRuler ? [] : data.lastViewCursorsRenderData.flatMap(cursor => {
+		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
+		const isThere = (seenBeforePress?.has(cursor.domNode) ?? isSeen(cursor.domNode)) && top <= pos.y && pos.y < bottom;
+		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
+	});
 	const widget = found && widgetOf(found);
 	// The button behind a line that is too long is higher than its line, and VS Code takes
 	// the mouse on it in the line above, too. In the port that belongs to the line above,
