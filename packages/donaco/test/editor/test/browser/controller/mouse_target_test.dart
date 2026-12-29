@@ -480,6 +480,27 @@ void main() {
     });
   });
 
+  test('where two cursors touch, the one that begins there is hit', () {
+    _withText(['abc'], (find, text, _, _) {
+      PaintedCursor block(int column) => (
+        position: Position(1, column),
+        left: 10.0 * (column - 1),
+        top: 0,
+        width: 10,
+        height: 9,
+      );
+      for (final columns in const [
+        [2, 3],
+        [3, 2],
+      ]) {
+        text.cursors = columns.map(block).toList();
+        expect(find(19).position, const Position(1, 2));
+        expect(find(20).position, const Position(1, 3));
+        expect(find(30).position, const Position(1, 3));
+      }
+    });
+  });
+
   test('a cursor is hit up to its edges', () {
     _withText(['abc'], (find, text, _, _) {
       text.cursors = [

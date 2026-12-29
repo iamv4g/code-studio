@@ -140,7 +140,7 @@ abstract class WidgetsInText<T extends EditorWidget>()
       return;
     }
     final text = viewModel!.model;
-    final changes = TextAnchorChanges(event.changes);
+    final changes = TextAnchorChanges(event.changes, text);
     for (final widget in all) {
       for (final anchor in anchorsOf(widget)) {
         if (changes.move(anchor)) {

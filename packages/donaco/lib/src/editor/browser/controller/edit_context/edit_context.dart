@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 
 import '../../../../base/common/platform.dart';
 import '../../../../base/common/strings.dart';
+import '../../../common/commands/replace_command.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/core/ranges/offset_range.dart';
@@ -15,6 +16,7 @@ import '../../../common/model.dart';
 import '../../../common/model/text_model.dart' show ModelDecorationOptions;
 import '../../../common/view_model/view_model_impl.dart';
 import '../../view/view_controller.dart';
+import 'screen_reader_page.dart';
 
 /// A piece of the text around the first cursor and what is selected in it, as the
 /// input method of the system sees it. A line ends with `\n`.
@@ -83,27 +85,41 @@ final _clock = Stopwatch()..start();
 class _SentState(
   final TextInputState state, {
 
-  /// Follows its first line in the model. Null if the system has changed a state that
-  /// the editor did not have any more: what it typed is elsewhere then.
+  /// Follows its first line in the model, or that of the cursor if it is a page. Null
+  /// if the system has changed a state that the editor did not have any more: what it
+  /// typed is elsewhere then.
   required final String? line,
   required final int? startColumn,
+
+  /// See [_Piece.gap].
+  required final int? gap,
 }) {
   /// When it got another one, or null for the last one.
   int? replaceTime;
 }
 
+/// Where a part of the lines around the cursor is in the text.
+typedef _Place = ({
+  int startLineNumber,
+  int startColumn,
+  int endLineNumber,
+
+  /// How many characters of the last line come behind it.
+  int hiddenLength,
+});
+
 /// [state], and where it is in the text.
 class const _Piece(
   final TextInputState state, {
-  required final int startLineNumber,
-  required final int startColumn,
-  required final int endLineNumber,
 
-  /// How many characters of the last line come behind it.
-  required final int hiddenLength,
+  /// Null if it is a page for a screen reader.
+  final _Place? place,
 
-  /// Whether the middle of the selection is left out.
-  required final bool isShortened,
+  /// Where it begins if it is one.
+  final Position? pageStart,
+
+  /// Where the middle of the selection is left out, or null if all of it is there.
+  required final int? gap,
 
   /// What an input method composes in it. Empty when it has just begun, or when
   /// all of it is deleted again.
@@ -117,6 +133,8 @@ class const _Piece(
   /// a text that was there.
   final bool isTyped = false,
 }) {
+  bool get isPage => pageStart != null;
+
   int get selectionStart => cursor ?? state.selectionStart;
   int get selectionEnd => cursor ?? state.selectionEnd;
 
@@ -138,6 +156,45 @@ final _chosenDecoration = ModelDecorationOptions(
   inlineClassName: kChosenCompositionClassName,
 );
 
+/// A selection that follows the text until it is taken.
+class _FollowedSelection(final ITextModel _model, final Selection _selection) {
+  final _id = _model.setTrackedRange(
+    null,
+    _selection,
+    .neverGrowsWhenTypingAtEdges,
+  );
+
+  /// The selection now, or null if the model has another text as a whole or none.
+  Selection? take() {
+    if (_model.isDisposed) {
+      return null;
+    }
+    final range = _model.getTrackedRange(_id!);
+    _model.setTrackedRange(_id, null, .neverGrowsWhenTypingAtEdges);
+    return range == null
+        ? null
+        : Selection.fromRange(range, _selection.direction);
+  }
+}
+
+/// Replaces [range] and has [_cursor] afterwards, which follows the text.
+class _ReplaceElsewhereCommand(super.range, super.text, final Selection _cursor)
+    extends ReplaceCommand {
+  late final String _id;
+
+  @override
+  void getEditOperations(ITextModel model, IEditOperationBuilder builder) {
+    super.getEditOperations(model, builder);
+    _id = builder.trackSelection(_cursor);
+  }
+
+  @override
+  Selection computeCursorState(
+    ITextModel model,
+    ICursorStateComputerData helper,
+  ) => helper.getTrackedSelection(_id);
+}
+
 /// Tells the system the text around the cursor, and turns what the system does to
 /// it into typing. It has no connection to the system itself.
 class EditContext(
@@ -156,7 +213,18 @@ class EditContext(
 
   /// Calls something when the system has told all that one key has done.
   required final void Function(void Function() callback) _runLater,
+
+  /// Of how many lines a page is that the system gets for a screen reader. Without
+  /// it, or if it gives null, the system gets the text around the cursor.
+  final int? Function()? _linesPerPage,
+
+  /// Whether the changes come from a browser. That tells each move of the cursor for
+  /// a screen reader, and nothing of what the engine for Linux tells in a way of its
+  /// own.
+  required final bool _isInBrowser,
 }) {
+  bool get _hasEngineForLinux => !_isInBrowser && operatingSystem == .linux;
+
   /// What the system has now, or null if that is not known.
   _Piece? _piece;
 
@@ -219,7 +287,7 @@ class EditContext(
     }
     final piece = _cutPiece();
     if (piece.state != _piece?.state) {
-      _remember(piece.state, _startOf(piece));
+      _remember(piece.state, _startOf(piece), gap: piece.gap);
       _send(piece.state);
     }
     _piece = piece;
@@ -235,7 +303,11 @@ class EditContext(
     final isPresent = piece != null && change.oldText == piece.state.text;
     final TextInputChange corrected;
     ({TextInputState state, TextInputChange change})? typed;
-    if (piece != null &&
+    final leavesComposition =
+        isPresent && piece.isPage && _leavesComposition(piece, change);
+    if (leavesComposition) {
+      corrected = change;
+    } else if (piece != null &&
         piece._hasComposition &&
         (isPresent || change.composing != null)) {
       // What is composed takes the place of what was composed before, and not that
@@ -258,18 +330,25 @@ class EditContext(
       if (isHomeOrEnd ||
           // The engine for Linux tells of the cursor as it has it when a
           // composition ends. That is no wish of the user.
-          operatingSystem == .linux &&
+          _hasEngineForLinux &&
               change.isMove &&
               deletion == null &&
               // A text that is typed over the same text also ends so.
               !(isPresent && change._endsAt(piece.selectionEnd))) {
         _piece = null;
         // What follows with the same key counts from there.
-        _remember((
-          text: change.oldText,
-          selectionStart: change.selectionStart,
-          selectionEnd: change.selectionEnd,
-        ), isPresent ? _startOf(piece) : null);
+        _remember(
+          (
+            text: change.oldText,
+            selectionStart: change.selectionStart,
+            selectionEnd: change.selectionEnd,
+          ),
+          isPresent ||
+                  piece != null && piece.isPage && _isInLineOfCursor(change)
+              ? _startOf(piece)
+              : null,
+          gap: null,
+        );
         _endComposition();
         update();
         return;
@@ -280,12 +359,20 @@ class EditContext(
     final late = typed == null && isPresent && !piece._hasComposition
         ? _findLate(piece, meant)
         : null;
+    final isElsewhere =
+        leavesComposition ||
+        isPresent && piece.isPage && _isElsewhere(piece, meant);
+    final page = isElsewhere ? _presentPageOf(piece) : null;
     if (isPresent &&
+        isElsewhere == (page != null) &&
+        !(piece.isPage &&
+            !leavesComposition &&
+            _isForOldPlace(piece, meant, late)) &&
         (late == null || _beginsAt(late, _startOf(piece))) &&
         (typed == null || typed.state == piece.state) &&
         // Of a long selection the system only has the ends: what another change would
         // leave of it is not known here.
-        (!piece.isShortened ||
+        (piece.gap == null ||
             typed != null ||
             // An input method begins so, or with a text in the place of all of it.
             meant.isMove ||
@@ -298,14 +385,13 @@ class EditContext(
         selectionStart: meant.selectionStart,
         selectionEnd: meant.selectionEnd,
       );
-      _remember(state, _startOf(piece));
+      final gap = meant.isMove ? piece.gap : null;
+      _remember(state, _startOf(piece), gap: gap);
       final after = _piece = _Piece(
         state,
-        startLineNumber: piece.startLineNumber,
-        startColumn: piece.startColumn,
-        endLineNumber: piece.endLineNumber,
-        hiddenLength: piece.hiddenLength,
-        isShortened: piece.isShortened && meant.isMove,
+        place: piece.place,
+        pageStart: piece.pageStart,
+        gap: gap,
         composing: composing,
         // While nothing is composed yet, a selection is the one of the editor. A
         // text that takes its place has the cursor behind it.
@@ -319,16 +405,23 @@ class EditContext(
         // Another composition can begin before a new piece is cut.
         isTyped: composing != null && (!meant.isMove || piece.isTyped),
       );
-      final ITextModel(:versionId, :lineCount) = _viewModel.model;
-      _type(piece, meant, isTyped: typed != null, isLate: late != null);
-      if (_lastLine case (versionId: _, :final lineNumber)
-          when !text.contains('\n') &&
-              _viewModel.model.versionId == versionId + 1 &&
-              _viewModel.model.lineCount == lineCount) {
-        // A single edit, and no cursor has put in or taken out a line.
-        _lastLine = (versionId: versionId + 1, lineNumber: lineNumber);
+      if (page != null) {
+        _changeElsewhere(page, meant);
+      } else {
+        final ITextModel(:versionId, :lineCount) = _viewModel.model;
+        _type(piece, meant, isTyped: typed != null, isLate: late != null);
+        if (_lastLine case (versionId: _, :final lineNumber)
+            when !text.contains('\n') &&
+                _viewModel.model.versionId == versionId + 1 &&
+                _viewModel.model.lineCount == lineCount) {
+          // A single edit, and no cursor has put in or taken out a line.
+          _lastLine = (versionId: versionId + 1, lineNumber: lineNumber);
+        }
       }
-      if (meant.isMove && piece._hasComposition) {
+      if (piece.isPage && !_viewModel.isDisposed) {
+        _followCursorOfPage(state, gap: gap);
+      }
+      if (meant.isMove && piece._hasComposition && !leavesComposition) {
         // The input method typed it again, and that is not told.
         _viewModel.revealAllCursors(kKeyboardSource, horizontally: true);
       }
@@ -343,17 +436,35 @@ class EditContext(
       // The text or the cursor has changed since. What was typed is typed where
       // the cursor is now, but no other place is hit.
       _piece = null;
-      _remember((
-        text: corrected.oldText.replaceRange(
-          corrected.start,
-          corrected.end,
-          corrected.text,
+      final isInLine =
+          piece != null &&
+          piece.isPage &&
+          !isPresent &&
+          change.composing == null &&
+          _isInLineOfCursor(corrected);
+      final inLine = isInLine ? _changeInLine(piece, corrected) : null;
+      _remember(
+        (
+          text: corrected.oldText.replaceRange(
+            corrected.start,
+            corrected.end,
+            corrected.text,
+          ),
+          selectionStart: corrected.selectionStart,
+          selectionEnd: corrected.selectionEnd,
         ),
-        selectionStart: corrected.selectionStart,
-        selectionEnd: corrected.selectionEnd,
-      ), null);
+        isInLine ? _startOf(piece) : null,
+        gap: null,
+      );
       if (typed != null) {
         _delegate.type(typed.change.text);
+      } else if (inLine case (:final piece, :final change)?) {
+        _type(
+          piece,
+          change,
+          isTyped: false,
+          isLate: change.end != piece.selectionEnd,
+        );
       } else if (!isPresent &&
           corrected.start == corrected.end &&
           corrected.text.isNotEmpty) {
@@ -498,17 +609,15 @@ class EditContext(
   }
 
   /// [change] to a composed text as the system has made it to [piece].
-  static TextInputChange _correctComposition(
-    _Piece piece,
-    TextInputChange change,
-  ) {
+  TextInputChange _correctComposition(_Piece piece, TextInputChange change) {
     final _Piece(:state, composing: composing!) = piece;
     final (text: oldText, :selectionStart, :selectionEnd) = state;
     final TextInputChange(:start, :end) = change;
     // All of the composed text is new each time. When a part of it is selected, the
     // engine for macOS names only that part.
     final newComposing = change.composing;
-    if (operatingSystem == .macintosh &&
+    if (!_isInBrowser &&
+        operatingSystem == .macintosh &&
         newComposing != null &&
         selectionStart < selectionEnd &&
         selectionStart + newComposing.length <= change.newText.length) {
@@ -585,7 +694,7 @@ class EditContext(
   /// At the begin of the text End looks like typing. It is that when the text is a
   /// single character.
   bool _isHomeOrEnd(TextInputChange change) {
-    if (operatingSystem != .linux) {
+    if (!_hasEngineForLinux) {
       return false;
     }
     final TextInputChange(:oldText, :start, :end, :text, :isMove) = change;
@@ -621,7 +730,7 @@ class EditContext(
     final TextInputChange(:oldText, :start, :end, :text, selectionEnd: cursor) =
         change;
     final length = oldText.length - text.length;
-    if (operatingSystem != .linux || start != 0 || end != 0 || length <= 0) {
+    if (!_hasEngineForLinux || start != 0 || end != 0 || length <= 0) {
       return null;
     }
     final states = <TextInputState>[];
@@ -665,12 +774,17 @@ class EditContext(
   ) {
     final piece = _piece;
     ({TextInputState state, TextInputChange change})? shortened;
-    for (final state in _statesOf(change.oldText)) {
+    for (final _SentState(:state, :gap) in _sentStatesOf(change.oldText)) {
       final isPresent = state == piece?.state;
-      if (change.isMove && (!isPresent || piece!.isShortened)) {
+      if (change.isMove &&
+          (!isPresent || gap != null || _isInBrowser && piece!.isPage)) {
         // It may be no more than that. A letter over the same letter is lost when it
         // comes late, but none is typed that nobody has typed.
         break;
+      }
+      if (gap != null && gap < change.start) {
+        // Nobody has typed the begin of a long selection and the sign for the rest.
+        continue;
       }
       if (_restore(change, state) case final restored?) {
         final typed = (state: state, change: restored);
@@ -743,22 +857,29 @@ class EditContext(
   /// Forgets the [count] oldest states.
   void _forget(int count) {
     for (var i = 0; i < count; i++) {
-      // Only states beside each other have the same one.
-      final line = _states[i].line;
-      if (line != null && line != _states.elementAtOrNull(i + 1)?.line) {
-        _viewModel.model.setTrackedRange(
-          line,
-          null,
-          .neverGrowsWhenTypingAtEdges,
-        );
-      }
+      _release(_states[i].line, _states.elementAtOrNull(i + 1));
     }
     _states.removeRange(0, count);
   }
 
-  /// Where [piece] begins now. A program can have changed what is above it.
-  Position _startOf(_Piece piece) =>
-      Position(_viewModel.selection.startLineNumber, piece.startColumn);
+  /// Lets go of [line] if [next] does not have it too, the state beside the one that
+  /// had it. No other one can.
+  void _release(String? line, _SentState? next) {
+    if (line != null && line != next?.line) {
+      _viewModel.model.setTrackedRange(
+        line,
+        null,
+        .neverGrowsWhenTypingAtEdges,
+      );
+    }
+  }
+
+  /// Where [piece] begins now, or the line of the cursor if it is a page. A program
+  /// can have changed what is above it.
+  Position _startOf(_Piece piece) => Position(
+    _viewModel.selection.startLineNumber,
+    piece.place?.startColumn ?? 1,
+  );
 
   /// Whether what [sent] has the text of begins at [start] now.
   bool _beginsAt(_SentState sent, Position start) {
@@ -776,16 +897,13 @@ class EditContext(
     return lineNumber == start.lineNumber;
   }
 
-  void _remember(TextInputState state, Position? start) {
+  void _remember(TextInputState state, Position? start, {required int? gap}) {
     final last = _states.lastOrNull;
     final isInPlace = last != null && start != null && _beginsAt(last, start);
     final model = _viewModel.model;
     _lastLine = start == null
         ? null
         : (versionId: model.versionId, lineNumber: start.lineNumber);
-    if (isInPlace && last.state == state) {
-      return;
-    }
     final now = _now();
     last?.replaceTime = now;
     var oldCount = _states.length == _kMostStates ? 1 : 0;
@@ -815,6 +933,7 @@ class EditContext(
                 .neverGrowsWhenTypingAtEdges,
               ),
         startColumn: start?.column,
+        gap: gap,
       ),
     );
   }
@@ -904,7 +1023,215 @@ class EditContext(
     }
   }
 
+  // ---- A page
+
+  /// Whether [change] ends a composition by going to another line of the page, as a
+  /// click does in a browser.
+  static bool _leavesComposition(_Piece piece, TextInputChange change) =>
+      change.composing == null &&
+      piece._hasComposition &&
+      _leavesLine(
+        piece,
+        change.isMove
+            ? change._of(change.selectionStart, change.selectionEnd, '')
+            : change,
+      );
+
+  /// Whether [change] reaches another line than that of the cursor in [piece].
+  static bool _leavesLine(_Piece piece, TextInputChange change) {
+    bool hasLineBreak(int from, int to) =>
+        change.oldText.substring(from, math.max(from, to)).contains('\n');
+    return hasLineBreak(change.start, piece.selectionStart) ||
+        hasLineBreak(piece.selectionEnd, change.end);
+  }
+
+  /// Whether [change] to the page [piece] is none that an input method makes: it
+  /// moves the cursor, selects, or changes another line or only a part of what is
+  /// selected.
+  static bool _isElsewhere(_Piece piece, TextInputChange change) =>
+      change.composing == null &&
+      !piece._hasComposition &&
+      (change.isMove
+          ? change.selectionStart != piece.selectionStart ||
+                change.selectionEnd != piece.selectionEnd
+          : _leavesLine(piece, change) ||
+                piece.selectionStart != piece.selectionEnd &&
+                    (change.start != piece.selectionStart ||
+                        change.end != piece.selectionEnd));
+
+  /// Whether [change] to the page [piece] was made for a cursor that is elsewhere
+  /// since, that of [late] or of a composition. The text of the page is the same then.
+  static bool _isForOldPlace(
+    _Piece piece,
+    TextInputChange change,
+    _SentState? late,
+  ) {
+    final TextInputChange(:start, :end, :isMove) = change;
+    return !isMove &&
+        !(piece.composing?.containsRange(OffsetRange(start, end)) ?? false) &&
+        (_isElsewhere(piece, change)
+            ? late != null
+            : _leavesLine(piece, change));
+  }
+
+  /// Whether the cursor is in the line where the system had it when it made [change]
+  /// to a page.
+  bool _isInLineOfCursor(TextInputChange change) {
+    final states = _sentStatesOf(change.oldText);
+    // A move names no place of the text but the cursor.
+    final end = change.isMove ? change.selectionEnd : change.end;
+    final sent =
+        states.firstWhereOrNull((sent) => sent.state.selectionEnd == end) ??
+        states.firstOrNull;
+    return switch (sent?.line) {
+      final line? =>
+        _viewModel.model.getTrackedRange(line)?.startLineNumber ==
+            _viewModel.selection.startLineNumber,
+      null => false,
+    };
+  }
+
+  /// [change] as one to the line of the cursor, if it replaces something in that and
+  /// the line is still the same: all else of the page can be another text since.
+  ({_Piece piece, TextInputChange change})? _changeInLine(
+    _Piece page,
+    TextInputChange change,
+  ) {
+    final TextInputChange(:oldText, :start, :end) = change;
+    final selection = _viewModel.selection;
+    if (start == end ||
+        selection.startLineNumber != selection.endLineNumber ||
+        !_statesOf(oldText).any((state) => state.selectionEnd == end)) {
+      return null;
+    }
+    final from = start == 0 ? 0 : oldText.lastIndexOf('\n', start - 1) + 1;
+    final to = switch (oldText.indexOf('\n', end)) {
+      -1 => oldText.length,
+      final to => to,
+    };
+    final text = oldText.substring(from, to);
+    // The page can begin within a line that is wrapped or long.
+    final hiddenLength = switch (page.pageStart) {
+      Position(:final column) when from == 0 => column - 1,
+      _ => 0,
+    };
+    final line = _viewModel.model.getLineContent(selection.startLineNumber);
+    if (hiddenLength > selection.startColumn - 1 ||
+        text != line.substring(hiddenLength)) {
+      return null;
+    }
+    return (
+      piece: _Piece((
+        text: text,
+        selectionStart: selection.startColumn - 1 - hiddenLength,
+        selectionEnd: selection.endColumn - 1 - hiddenLength,
+      ), gap: null),
+      change: TextInputChange(
+        oldText: text,
+        start: start - from,
+        end: end - from,
+        text: change.text,
+        selectionStart: change.selectionStart - from,
+        selectionEnd: change.selectionEnd - from,
+      ),
+    );
+  }
+
+  /// Lets the last state follow the line in which the cursor is after a change, if
+  /// it is still [state].
+  void _followCursorOfPage(TextInputState state, {required int? gap}) {
+    final last = _states.lastOrNull;
+    final start = Position(_viewModel.selection.startLineNumber, 1);
+    if (last != null && last.state == state && !_beginsAt(last, start)) {
+      _states.removeLast();
+      _lastLine = null;
+      _release(last.line, _states.lastOrNull);
+      _remember(state, start, gap: gap);
+    }
+  }
+
+  /// Makes [change] to [page] in the text, for one cursor and as one step for undo.
+  void _changeElsewhere(ScreenReaderPage page, TextInputChange change) {
+    final model = _viewModel.model;
+    final TextInputChange(:start, :end, :text) = change;
+    final named = change.isMove
+        ? page.selectionBetween(change.selectionStart, change.selectionEnd)
+        : page.selectionBetween(start, end);
+    // Where the system has its cursor then, if that is not behind the new text.
+    int offsetBefore(int offset) => offset <= start
+        ? offset
+        : math.max(end, offset - text.length + end - start);
+    final cursor =
+        change.isMove ||
+            start <= change.selectionEnd &&
+                change.selectionEnd <= start + text.length
+        ? null
+        : page.selectionBetween(
+            offsetBefore(change.selectionStart),
+            offsetBefore(change.selectionEnd),
+          );
+    // The end of a composition can close a quote, which moves what is behind it.
+    final namedPlace = _FollowedSelection(model, named);
+    final cursorPlace = cursor == null
+        ? null
+        : _FollowedSelection(model, cursor);
+    _endComposition();
+    final target = namedPlace.take();
+    final selection = cursorPlace?.take();
+    // Null if the model is gone, or has got another text as a whole.
+    if (target == null || _viewModel.isDisposed) {
+      return;
+    }
+    model.pushStackElement();
+    if (change.isMove) {
+      _viewModel
+        ..setSelections(kKeyboardSource, [target], .explicit)
+        ..revealAllCursors(kKeyboardSource, horizontally: true);
+    } else if (!_viewModel.cursorConfig.readOnly) {
+      _viewModel.executeCommand(
+        selection == null
+            ? ReplaceCommand(target, text)
+            : _ReplaceElsewhereCommand(target, text, selection),
+        kKeyboardSource,
+      );
+      if (!model.isDisposed) {
+        model.pushStackElement();
+      }
+    }
+  }
+
+  /// The page that the text has now, if [piece] is still the same. It is not while
+  /// the system may tell more of a key, when a program changes the text then.
+  ScreenReaderPage? _presentPageOf(_Piece piece) {
+    if (_linesPerPage?.call() case final linesPerPage?) {
+      final page = ScreenReaderPage.ofCursor(
+        _viewModel,
+        linesPerPage: linesPerPage,
+      );
+      return page.text == piece.state.text && page.start == piece.pageStart
+          ? page
+          : null;
+    }
+    return null;
+  }
+
   _Piece _cutPiece() {
+    if (_linesPerPage?.call() case final linesPerPage?) {
+      final page = ScreenReaderPage.ofCursor(
+        _viewModel,
+        linesPerPage: linesPerPage,
+      );
+      final ScreenReaderPage(:anchorOffset, :cursorOffset) = page;
+      return _Piece(
+        (
+          text: page.text,
+          selectionStart: math.min(anchorOffset, cursorOffset),
+          selectionEnd: math.max(anchorOffset, cursorOffset),
+        ),
+        pageStart: page.start,
+        gap: page.gapOffset,
+      );
+    }
     final model = _viewModel.model;
     final selection = _viewModel.selection;
     final Selection(
@@ -913,7 +1240,7 @@ class EditContext(
       :endLineNumber,
       :endColumn,
     ) = selection;
-    final previous = _piece;
+    final previous = _piece?.place;
 
     // The same place as before for as long as that goes: then a letter in a long
     // line leaves the system with what it has.
@@ -946,18 +1273,20 @@ class EditContext(
       .lf,
     );
 
-    final (selected, :isShortened) = _readSelection(selection);
+    final (selected, :gap) = _readSelection(selection);
     return _Piece(
       (
         text: '$before$selected$after',
         selectionStart: before.length,
         selectionEnd: before.length + selected.length,
       ),
-      startLineNumber: startLineNumber,
-      startColumn: startColumn - before.length,
-      endLineNumber: endLineNumber,
-      hiddenLength: lengthAfter - after.length,
-      isShortened: isShortened,
+      place: (
+        startLineNumber: startLineNumber,
+        startColumn: startColumn - before.length,
+        endLineNumber: endLineNumber,
+        hiddenLength: lengthAfter - after.length,
+      ),
+      gap: gap == null ? null : before.length + gap,
     );
   }
 
@@ -969,10 +1298,10 @@ class EditContext(
   };
 
   /// The text of [selection], or only its two ends if it is long.
-  (String, {bool isShortened}) _readSelection(Selection selection) {
+  (String, {int? gap}) _readSelection(Selection selection) {
     final model = _viewModel.model;
     if (model.getValueLengthInRange(selection, .lf) <= _kMost) {
-      return (model.getValueInRange(selection, .lf), isShortened: false);
+      return (model.getValueInRange(selection, .lf), gap: null);
     }
     final Position start = selection.startPosition;
     final Position end = selection.endPosition;
@@ -981,9 +1310,7 @@ class EditContext(
       model.modifyPosition(start, _kUsual),
     );
     final tail = Range.fromPositions(model.modifyPosition(end, -_kUsual), end);
-    return (
-      model.getValueInRange(head, .lf) + model.getValueInRange(tail, .lf),
-      isShortened: true,
-    );
+    final first = model.getValueInRange(head, .lf);
+    return ('$first${model.getValueInRange(tail, .lf)}', gap: first.length);
   }
 }

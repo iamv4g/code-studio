@@ -356,6 +356,15 @@ class const ModelInjectedTextChangedEvent(
   final List<ModelRawLineChanged> changes,
 ) extends ModelContentOrInjectedTextChangedEvent;
 
+/// An event describing an undo or redo that left the text as it was, because the
+/// changes of its step cancel each other out. Only the cursors go back.
+class const ModelSelectionsRestoredEvent(
+  final List<Selection> selections, {
+
+  /// Whether it was an undo, and not a redo.
+  required final bool isUndoing,
+}) extends ModelContentOrInjectedTextChangedEvent;
+
 /// An event describing a change of a line height.
 class const ModelLineHeightChangedEvent(
   final List<ModelLineHeightChanged> changes,

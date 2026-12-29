@@ -3,7 +3,7 @@
 import { InMemoryClipboardMetadataManager } from '../../upstream/src/vs/editor/browser/controller/editContext/clipboardUtils.js';
 import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
-import { ContentWidgetPositionPreference, IContentWidget, IMouseTarget, IMouseTargetOutsideEditor, IOverlayWidget, MouseTargetType, OverlayWidgetPositionPreference } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
+import { ContentWidgetPositionPreference, IContentWidget, IMouseTarget, IMouseTargetOutsideEditor, IOverlayWidget, IOverviewRuler, MouseTargetType, OverlayWidgetPositionPreference } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { TopBottomDragScrollingOperation } from '../../upstream/src/vs/editor/browser/controller/dragScrolling.js';
 import { HorizontalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/horizontalScrollbar.js';
 import { VerticalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/verticalScrollbar.js';
@@ -13,10 +13,14 @@ import { ViewOverlays } from '../../upstream/src/vs/editor/browser/view/viewOver
 import { ViewCursors } from '../../upstream/src/vs/editor/browser/viewParts/viewCursors/viewCursors.js';
 import { IndentGuidesOverlay } from '../../upstream/src/vs/editor/browser/viewParts/indentGuides/indentGuides.js';
 import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
+import { RenderLineInput } from '../../upstream/src/vs/editor/common/viewLayout/viewLineRenderer.js';
+import { InlineDecorationType } from '../../upstream/src/vs/editor/common/viewModel/inlineDecorations.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
+import { OverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/overviewRuler.js';
 import { WhitespaceOverlay } from '../../upstream/src/vs/editor/browser/viewParts/whitespace/whitespace.js';
+import { CodeEditorWidget } from '../../upstream/src/vs/editor/browser/widget/codeEditor/codeEditorWidget.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { IModelDecorationOptions, ITextModel } from '../../upstream/src/vs/editor/common/model.js';
@@ -25,8 +29,9 @@ import { IStandaloneCodeEditor } from '../../upstream/src/vs/editor/standalone/b
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { ViewLayout } from '../../upstream/src/vs/editor/common/viewLayout/viewLayout.js';
 import { PositionAffinity } from '../../upstream/src/vs/editor/common/model.js';
+import { OverviewRulerZone } from '../../upstream/src/vs/editor/common/viewModel/overviewZoneManager.js';
 import { ViewContext } from '../../upstream/src/vs/editor/common/viewModel/viewContext.js';
-import { ViewLineRenderingData } from '../../upstream/src/vs/editor/common/viewModel.js';
+import { ViewLineRenderingData, Viewport } from '../../upstream/src/vs/editor/common/viewModel.js';
 import { LinesLayout } from '../../upstream/src/vs/editor/common/viewLayout/linesLayout.js';
 import { create, defineTheme } from '../../upstream/src/vs/editor/standalone/browser/standaloneEditor.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
@@ -86,6 +91,8 @@ interface Step {
 	zones?: { line: number; column?: number; lines?: number; pixels?: number; minWidth?: number; sendsClicks: boolean }[];
 	/** All widgets from now on. */
 	widgets?: { content: ContentWidgetInput[]; overlay: OverlayWidgetInput[]; margin: { line: number; lineCount: number; lane: number; zIndex: number }[] };
+	/** A ruler beside the editor, from now on, with other zones of lines and another size. */
+	overview?: { width: number; height: number; zones: [startLine: number, endLine: number, lineCount: number, color: string][] };
 	/** Other places for some of the widgets. */
 	place?: { content: ({ index: number } & ContentWidgetPlace)[]; overlay: { index: number; place: OverlayPlace }[] };
 }
@@ -349,6 +356,11 @@ interface Input {
 	points: [x: number, y: number][];
 }
 
+// VS Code draws while it scrolls in a drag, and then finds a widget that has come into
+// view by that and that nobody has seen. In the port it takes no mouse before the next
+// picture, see port/notes/view.md.
+let widgetsBeforeDrag: Set<HTMLElement> | undefined;
+
 // The button behind a line that is too long is part of its width. VS Code leaves
 // it out if the line is plain ASCII with less than 300 characters, and then does
 // not scroll to it. The port always counts it, see port/notes/view.md.
@@ -362,13 +374,16 @@ ViewLine.prototype.getWidth = function (context) {
 
 // VS Code takes -1 for "do not scroll", so that it does not reveal a line whose
 // surrounding begins exactly there. The port reveals it, see port/notes/view.md.
-// For one range nothing else gives -1.
-interface Reveals { _computeScrollTopToRevealRange(viewport: unknown, source: unknown, minimalReveal: unknown, range: unknown, ...rest: unknown[]): number }
+// For one range nothing else gives -1. Several cursors also get it when they do not fit
+// into the view together, and then wherever the view is.
+interface Reveals { _computeScrollTopToRevealRange(viewport: Viewport, ...rest: unknown[]): number }
 const reveals = ViewLines.prototype as unknown as Reveals;
 const computeScrollTop = reveals._computeScrollTopToRevealRange;
-reveals._computeScrollTopToRevealRange = function (viewport, source, minimalReveal, range, ...rest) {
-	const top = computeScrollTop.call(this, viewport, source, minimalReveal, range, ...rest);
-	return top === -1 && range ? 0 : top;
+reveals._computeScrollTopToRevealRange = function (viewport, ...rest) {
+	const topIn = (viewportTop: number) => computeScrollTop.call(this, new Viewport(viewportTop, viewport.left, viewport.width, viewport.height), ...rest);
+	const top = topIn(viewport.top);
+	const [, , range] = rest;
+	return top === -1 && (range || topIn(-1e6) !== -1) ? 0 : top;
 };
 
 // With another `scrollBeyondLastColumn` VS Code scrolls as far as before until something
@@ -446,30 +461,60 @@ WhitespaceOverlay.prototype.onCursorStateChanged = function (event) {
 	return onCursorStateChanged.call(this, { ...event, selections: [...event.selections].sort(Range.compareRangesUsingStarts) });
 };
 
-// What the canvas of the ruler under the scrollbar was told to paint the last time.
+// What the canvas of each ruler was told to paint the last time: of that under the scrollbar, and of one beside the
+// editor.
 const paintedRulers = new WeakMap<HTMLCanvasElement, unknown[]>();
 interface Ruler { _render(): void; getDomNode(): HTMLCanvasElement }
-const ruler = DecorationsOverviewRuler.prototype as unknown as Ruler;
-const renderRuler = ruler._render;
-ruler._render = function () {
-	const canvas = this.getDomNode();
-	const context = canvas.getContext('2d')!;
-	let boxes: unknown[] | undefined;
-	Object.assign(context, {
-		clearRect: () => { boxes = []; },
-		fillRect: (...box: number[]) => { (boxes ??= []).push([colorOf(context.fillStyle), ...box]); },
-		// Half of the line around it lies outside, and so its pixels are half as strong. The line at the top begins
-		// beside the one at the left.
-		stroke: () => {
-			const color = halfOf(colorOf(context.strokeStyle));
-			(boxes ??= []).push([color, 0, 0, 1, canvas.height], [color, 1, 0, canvas.width - 1, 1]);
-		},
-	});
-	renderRuler.call(this);
-	if (boxes) {
-		paintedRulers.set(canvas, boxes);
+for (const { prototype } of [DecorationsOverviewRuler, OverviewRuler]) {
+	const ruler = prototype as unknown as Ruler;
+	const renderRuler = ruler._render;
+	ruler._render = function () {
+		const canvas = this.getDomNode();
+		const context = canvas.getContext('2d')!;
+		let boxes: unknown[] | undefined;
+		Object.assign(context, {
+			clearRect: () => { boxes = []; },
+			fillRect: (...box: number[]) => { (boxes ??= []).push([colorOf(context.fillStyle), ...box]); },
+			// Half of the line around it lies outside, and so its pixels are half as strong. The line at the top begins
+			// beside the one at the left.
+			stroke: () => {
+				const color = halfOf(colorOf(context.strokeStyle));
+				(boxes ??= []).push([color, 0, 0, 1, canvas.height], [color, 1, 0, canvas.width - 1, 1]);
+			},
+		});
+		renderRuler.call(this);
+		if (boxes) {
+			paintedRulers.set(canvas, boxes);
+		}
+	};
+}
+
+/** The ruler beside an editor. */
+class Overview {
+	private readonly ruler: IOverviewRuler;
+
+	/** Each list of zones has a ruler of its own, as the colors of those before would count otherwise. */
+	constructor(editor: IStandaloneCodeEditor, private readonly input: NonNullable<Step['overview']>) {
+		this.ruler = (editor as unknown as CodeEditorWidget).createOverviewRuler('compared')!;
+		this.ruler.setLayout({ top: 0, right: 0, width: input.width, height: input.height });
 	}
-};
+
+	/** Its boxes in pixels of the screen, each with its color, as far as they lie in it. */
+	read(): unknown {
+		// A zone of VS Code stays where it was painted until its owner gives it anew or the ruler or the text gets
+		// another height. In the port it stands where its lines are, see port/notes/view.md.
+		this.ruler.setZones(this.input.zones.map(([start, end, count, color]) => new OverviewRulerZone(start, end, count, color)));
+		const canvas = this.ruler.getDomNode() as HTMLCanvasElement;
+		return (paintedRulers.get(canvas) as [string, number, number, number, number][]).flatMap(([color, left, top, width, height]) => {
+			const [from, to] = [Math.max(0, top), Math.min(canvas.height, top + height)];
+			return width > 0 && from < to ? [[color, left, from, Math.min(width, canvas.width), to]] : [];
+		});
+	}
+
+	dispose(): void {
+		this.ruler.dispose();
+	}
+}
 
 /** A color of a canvas as the style of an element has it. */
 function colorOf(color: string | CanvasGradient | CanvasPattern): string {
@@ -484,14 +529,20 @@ function halfOf(color: string): string {
 	return `rgba(${red}, ${green}, ${blue}, ${+(Math.round(alpha * 255) / 510).toFixed(3)})`;
 }
 
+/**
+ * Whether VS Code puts the scrollbars where it means to. With less than no room for the text it gives them a negative
+ * width, which the browser drops: they keep the width from before and stand beside the editor, see port/notes/view.md.
+ */
+const isScrollbarPlaced = (contentWidth: number) => contentWidth >= 0;
+
 /** The size and the place of the ruler, and the boxes on it in pixels of the screen, each with its color. */
-function rulerOf(element: HTMLElement, origin: DOMRect): unknown {
+function rulerOf(element: HTMLElement, origin: DOMRect, contentWidth: number): unknown {
 	const canvas = element.querySelector<HTMLCanvasElement>('canvas.decorationsOverviewRuler')!;
 	if (canvas.style.display === 'none') {
 		return null;
 	}
 	const { left, top } = canvas.getBoundingClientRect();
-	return [left - origin.left, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
+	return [isScrollbarPlaced(contentWidth) ? left - origin.left : null, top - origin.top, canvas.width, canvas.height, paintedRulers.get(canvas)];
 }
 
 // In high contrast a cursor has borders at its sides while something is selected.
@@ -546,16 +597,80 @@ ViewLineRenderingData.isBasicASCII = line => isBasicASCII(line, true);
 
 // VS Code measures some lines only 200 ms after it has drawn them, on Linux all of
 // them. Until then it scrolls by the width that the text had before. Here it
-// measures at once, so that the answer does not depend on the time. Not so the lines
-// that a drag draws only to find the text at the mouse, before it scrolls on.
+// measures at once, so that the answer does not depend on the time. Of the lines that a
+// drag draws only to find the text at the mouse, before it scrolls on, it takes those
+// whose width the port knows without a layout, see port/notes/view.md.
 let isDragScrolling = false;
-interface Widths { updateLineWidths(): void; _updateLineWidthsFast(): boolean }
+interface Widths {
+	updateLineWidths(): void;
+	_updateLineWidthsFast(): boolean;
+	_ensureMaxLineWidth(width: number): void;
+	readonly _visibleLines: { getStartLineNumber(): number; getEndLineNumber(): number; getVisibleLine(lineNumber: number): ViewLine };
+}
 (ViewLines.prototype as unknown as Widths)._updateLineWidthsFast = function () {
 	if (!isDragScrolling) {
 		this.updateLineWidths();
+		return true;
+	}
+	const lines = this._visibleLines;
+	for (let lineNumber = lines.getStartLineNumber(); lineNumber <= lines.getEndLineNumber(); lineNumber++) {
+		const line = lines.getVisibleLine(lineNumber);
+		if (isWidthKnown(line)) {
+			this._ensureMaxLineWidth(line.getWidth(null));
+		}
 	}
 	return true;
 };
+
+/**
+ * Whether the port knows the width of a line without another layout, as `isWidthKnown` in
+ * `line_text.dart` says it: of a line that is laid out as one piece, and in a monospace font
+ * of one of ASCII or of the letters that `_isLetter` names there.
+ */
+function isWidthKnown(line: ViewLine): boolean {
+	const { input } = (line as unknown as { _renderedViewLine: { input: RenderLineInput } | null })._renderedViewLine ?? {};
+	const element = line.getDomNode();
+	if (!input || !element) {
+		return true;
+	}
+	const isPlain = input.isBasicASCII && !input.lineDecorations.some(({ type }) => type === InlineDecorationType.Before || type === InlineDecorationType.After);
+	return input.useMonospaceOptimizations && (isPlain || /^[\x20-\x7e\xa0\xc0-\xd6\xd8-\xf6\xf8-\u024f\u0388-\u03ce\u0400-\u045f\u1e00-\u1eff]*$/.test(element.textContent!))
+		|| isOnePiece(element, input.isBasicASCII);
+}
+
+/**
+ * Whether the port lays out a line as a whole, by `_PieceBuilder` in `line_text.dart`. Not
+ * here is what no input has: characters of full width, and two different signs beside each
+ * other after 400 characters without a space, a letter or a digit.
+ */
+function isOnePiece(line: HTMLElement, isAscii: boolean): boolean {
+	let length = 0;
+	let last = '\xa0';
+	for (const part of line.querySelectorAll<HTMLElement>(':scope > span > span')) {
+		if (part.style.width) {
+			// Room of a given width, as for the sign of a space
+			if (length >= 200) {
+				return false;
+			}
+			length++;
+			last = '\xa0';
+			continue;
+		}
+		for (const next of part.textContent!.split('')) {
+			const canDivide = isAscii && next === '\u200c' ? false
+				: last === '\xa0' ? isAscii || next < '\u0300'
+					: last === '\u200c' && isAscii ? true
+						: last >= '\x7f' || next >= '\x7f' ? isAscii && length >= 1000
+							: length >= 1000 || length >= 400 && /[a-z\d]/i.test(last + next);
+			if (length >= 200 && canDivide) {
+				return false;
+			}
+			length++;
+			last = next;
+		}
+	}
+	return true;
+}
 
 // A browser scrolls to the element that gets the focus. That of the input stands at
 // the cursor, and VS Code scrolls by as much.
@@ -581,9 +696,9 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 	const { viewLayout, viewModel } = context._context;
 	const lastLine = viewModel.getLineCount();
 	const row = request.mouseVerticalOffset;
-	if (position.lineNumber === lastLine && row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)) {
+	if (row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)) {
 		// Only the one row of pixels below a zone behind the last line. There the browser
-		// gives the letter above the zone or the end of the text, the port always the end,
+		// gives a letter above the zone or the end of the text, the port always the end,
 		// as VS Code does a pixel further down.
 		return request.fulfillContentEmpty(new Position(lastLine, viewModel.getLineMaxColumn(lastLine)));
 	}
@@ -687,28 +802,41 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 // the top of the line, also where no cursor is seen. In the port the whole cursor
 // takes the mouse, and only where it is; see port/notes/view.md. A press that gives
 // the editor the focus shows its cursors, and VS Code looks for the place once more
-// after that. They count here only if they were seen before.
+// after that. They count here only if they were seen before. VS Code also finds a cursor
+// behind the ruler, although it finds no letter there. In the port the mouse is on the
+// ruler.
 const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 'visible';
 let seenBeforePress: Set<HTMLElement> | undefined;
+const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
 //
 // VS Code looks for the text in the middle of the line at the mouse, where a widget can be
 // that the mouse is not on, or none although it is on one. The port asks at the mouse
 // itself, see port/notes/view.md.
 const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
 MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, relativePos, target) {
-	const cursors = data.lastViewCursorsRenderData.flatMap(cursor => {
+	const { clientX, clientY } = pos.toClientCoordinates(window);
+	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
+	const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]');
+	const isNew = (widget: HTMLElement | null) => widget !== null && widgetsBeforeDrag?.has(widget) === false;
+	const found = target ?? document.elementsFromPoint(Math.floor(clientX), Math.floor(clientY)).find(element => !isNew(widgetOf(element)));
+	const isBehindRuler = !!found?.closest('.decorationsOverviewRuler');
+	const cursors = isBehindRuler ? [] : data.lastViewCursorsRenderData.flatMap(cursor => {
 		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
 		const isThere = (seenBeforePress?.has(cursor.domNode) ?? isSeen(cursor.domNode)) && top <= pos.y && pos.y < bottom;
 		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
 	});
-	const { clientX, clientY } = pos.toClientCoordinates(window);
-	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
-	const widget = (target ?? document.elementFromPoint(Math.floor(clientX), Math.floor(clientY)))?.closest<HTMLElement>('[widgetId]');
+	const widget = found && widgetOf(found);
+	// The button behind a line that is too long is higher than its line, and VS Code takes
+	// the mouse on it in the line above, too. In the port that belongs to the line above,
+	// see port/notes/view.md.
+	const below = [...document.querySelectorAll<HTMLElement>('.mtkoverflow')].filter(button => clientY < button.closest('.view-line')!.getBoundingClientRect().top);
+	below.forEach(button => button.style.pointerEvents = 'none');
 	document.body.classList.toggle('asks-for-text', !widget);
 	try {
 		return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, relativePos, widget ?? target);
 	} finally {
 		document.body.classList.remove('asks-for-text');
+		below.forEach(button => button.style.removeProperty('pointer-events'));
 	}
 };
 
@@ -750,10 +878,12 @@ verticalDrag._execute = function () {
 		this._mouseTargetFactory = { createMouseTarget: () => ({ position: null, element: null }) };
 	}
 	isDragScrolling = true;
+	widgetsBeforeDrag = new Set([...document.querySelectorAll<HTMLElement>('[widgetId]')].filter(isSeen));
 	try {
 		executeDrag.call(this);
 	} finally {
 		isDragScrolling = false;
+		widgetsBeforeDrag = undefined;
 		Object.assign(this, { _viewHelper, _mouseTargetFactory });
 	}
 };
@@ -837,7 +967,9 @@ function useFinger(editor: IStandaloneCodeEditor, box: DOMRect, { kind, x, y, by
 			send('touchmove', 1000);
 		}
 	}
+	seenBeforePress = findSeen();
 	send('touchend', kind === 'hold' ? 700 : 20);
+	seenBeforePress = undefined;
 	listener.dispose();
 	// In VS Code a drag that ends near its start also counts as a hold, see port/notes/view.md.
 	return kind === 'hold' ? menu : null;
@@ -868,7 +1000,7 @@ function useMouse(editor: IStandaloneCodeEditor, box: DOMRect, steps: MouseStep[
 				clicks = isRepeated ? clicks + 1 : 1;
 				last = { x, y, button, time: stoppedTime! };
 				const target = document.elementFromPoint(place.clientX, place.clientY)!;
-				seenBeforePress = new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
+				seenBeforePress = findSeen();
 				target.dispatchEvent(new PointerEvent('pointerdown', { ...place, button, buttons }));
 				target.dispatchEvent(new MouseEvent('mousedown', { ...place, button, buttons, detail: clicks }));
 				seenBeforePress = undefined;
@@ -961,7 +1093,7 @@ function styleOf(looks: Record<string, Look>): string {
 		];
 		const important = rules.filter(Boolean).map(rule => `${rule} !important;`).join(' ');
 		return [
-			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr).${name} { ${important} }`,
+			`.monaco-editor :is(.cdr, .cldr, .cmdr, .cgmr, .blockDecorations-block).${name} { ${important} }`,
 			// A sign in the margin is always as wide as its lane.
 			`.monaco-editor :is(.cdr, .cldr, .cmdr).${name} { ${look.minWidth ? `min-width: ${look.minWidth}px !important; ` : ''}${look.width ? `width: ${look.width}px !important; ` : ''}}`,
 		].join('\n');
@@ -1085,6 +1217,28 @@ function guidesOf(element: HTMLElement, origin: DOMRect, view: { left: number; r
 		.map(({ left, top, right, bottom, color }) => [Math.max(left, view.left), Math.max(top, 0), Math.min(right, view.right), Math.min(bottom, view.height), color] as const)
 		.filter(([left, top, right, bottom]) => left < right && top < bottom)
 		.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || (a[4] < b[4] ? -1 : 1));
+}
+
+/** The lines of the option `rulers` in view: where each is, its color, and which part of the height it has. */
+function rulersOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	return [...element.querySelectorAll<HTMLElement>('.view-ruler')]
+		.map(ruler => {
+			const { left, top, bottom } = ruler.getBoundingClientRect();
+			return [Math.round(left - origin.left), Math.max(0, top - origin.top), Math.min(view.height, bottom - origin.top), getComputedStyle(ruler).boxShadow.match(/^rgba?\([^)]*\)/)![0]] as const;
+		})
+		.filter(([left]) => left >= view.left && left < view.right);
+}
+
+/** Where the signs of wrapped lines begin that are in view, and the middle of each line. */
+function wrapsOf(element: HTMLElement, origin: DOMRect, view: { left: number; right: number; height: number }): unknown {
+	const round = (value: number) => Math.round(value * 10) / 10;
+	return [...element.querySelectorAll<HTMLElement>('.view-overlays .wwi')]
+		.map(sign => {
+			const { left, top, bottom } = sign.getBoundingClientRect();
+			return [round(left - origin.left), round((top + bottom) / 2 - origin.top)] as const;
+		})
+		.filter(([left, middle]) => left >= view.left && left < view.right && middle > 0 && middle < view.height)
+		.sort((a, b) => a[1] - b[1]);
 }
 
 /** The color that is painted at a pixel, or null for the background of the editor. */
@@ -1240,9 +1394,9 @@ function isOnSignBesideInjected(editor: IStandaloneCodeEditor, x: number, y: num
 
 /** Whether both sides can tell what is under the mouse. */
 function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolean {
-	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
-	// Whether a scrollbar is seen depends on the time, and the minimap is not ported.
-	return x < width - verticalScrollbarWidth && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
+	const { width, height, contentLeft, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
+	// Whether a scrollbar is seen depends on the time, and the minimap is not ported. In the margin there is never one.
+	return x < Math.min(width, Math.max(contentLeft, width - verticalScrollbarWidth)) && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
 }
 
 /**
@@ -1251,9 +1405,9 @@ function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolea
  * which is in front of the ruler but behind a scrollbar that is seen.
  */
 function isOnRuler(editor: IStandaloneCodeEditor, box: DOMRect, x: number, y: number): boolean {
-	const { width, height, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
+	const { width, height, contentLeft, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
 	const { viewLayout } = editor._getViewModel()!;
-	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
+	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && contentLeft <= x && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
 		&& !viewLayout.getWhitespaceAtVerticalOffset(viewLayout.getCurrentScrollTop() + y)
 		&& !document.elementsFromPoint(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
 }
@@ -1392,6 +1546,7 @@ async function answer(input: Input): Promise<unknown> {
 	let zones: { id: string; domNode: HTMLElement; marginDomNode: HTMLElement }[] = [];
 	const widgets = input.steps.some(it => it.widgets) ? new Widgets(editor) : undefined;
 	let mouse: unknown[] | undefined;
+	let overview: Overview | undefined;
 	const read = async () => {
 		await nextFrame();
 		widgets?.followWidth();
@@ -1429,7 +1584,13 @@ async function answer(input: Input): Promise<unknown> {
 				{ left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height },
 			),
 			guides: guidesOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
-			ruler: rulerOf(element, box),
+			ruler: rulerOf(element, box, layout.contentWidth),
+			rulers: rulersOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			wraps: wrapsOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth, height: layout.height }),
+			// Theirs is the width without the scrollbar, and a negative one is dropped as in `isScrollbarPlaced`.
+			blocks: layout.contentWidth < layout.verticalScrollbarWidth
+				? null
+				: decorationsOf([...element.querySelectorAll<HTMLElement>('.blockDecorations-block')], box, { left: 0, right: input.width, height: layout.height }),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
 			margin: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],
@@ -1455,6 +1616,7 @@ async function answer(input: Input): Promise<unknown> {
 				return text.height === 0 ? [] : [[i, ...[text, margin].flatMap(it => [it.left - box.left, it.top - box.top, it.width, it.height])]];
 			}),
 			widgets: widgets?.read(box),
+			overview: overview?.read(),
 			mouse,
 			other: other && { selections: selectionsOf(other), scrollTop: other.getScrollTop(), scrollHeight: other.getScrollHeight(), lines: linesOf(otherElement!) },
 		});
@@ -1525,6 +1687,10 @@ async function answer(input: Input): Promise<unknown> {
 				});
 			});
 		}
+		if (step.overview) {
+			overview?.dispose();
+			overview = new Overview(editor, step.overview);
+		}
 		if (step.widgets) {
 			widgets!.show(step.widgets);
 		}
@@ -1557,6 +1723,7 @@ async function answer(input: Input): Promise<unknown> {
 		}
 	}
 	const font = editor.getOption(EditorOption.fontInfo);
+	overview?.dispose();
 	other?.dispose();
 	otherElement?.remove();
 	editor.dispose();

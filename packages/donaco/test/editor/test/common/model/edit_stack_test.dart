@@ -608,8 +608,9 @@ class _Model(String path, super.text) extends BufferTextModel {
     List<TextChange> changes,
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
-    List<Selection>? resultingSelection,
-  ) => log.add(
+    List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
+  }) => log.add(
     'undo $changes $eol $resultingAlternativeVersionId $resultingSelection',
   );
 
@@ -618,8 +619,9 @@ class _Model(String path, super.text) extends BufferTextModel {
     List<TextChange> changes,
     EndOfLineSequence eol,
     int resultingAlternativeVersionId,
-    List<Selection>? resultingSelection,
-  ) => log.add(
+    List<Selection>? resultingSelection, {
+    required int fromAlternativeVersionId,
+  }) => log.add(
     'redo $changes $eol $resultingAlternativeVersionId $resultingSelection',
   );
 }

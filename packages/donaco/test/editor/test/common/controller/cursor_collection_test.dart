@@ -425,6 +425,7 @@ void main() {
       .padding,
       .quickSuggestions,
       .roundedSelection,
+      .rulers,
       .scrollbar,
       .scrollBeyondLastLine,
       .scrollBeyondLastColumn,
@@ -452,6 +453,8 @@ void main() {
       .allowVariableLineHeights,
       .allowVariableFontsInAccessibilityMode,
       .allowVariableFonts,
+      .ariaLabel,
+      .ariaRequired,
       .fullwidthCharacterWidth,
       .renderValidationDecorations,
     };

@@ -22,6 +22,7 @@ class ShownEditor(
   var OverlayWidgetBuilder? overlayWidgetBuilder,
   var GlyphMarginWidgetBuilder? glyphMarginWidgetBuilder,
   var ZoneWidgetBuilder? zoneBuilder,
+  var ZoneWidgetBuilder? zoneMarginBuilder,
   EditorOptions? options,
 
   /// Whether there is an [Overlay], as in each application.
@@ -84,6 +85,7 @@ class ShownEditor(
                         view: editor.view,
                         configuration: editor.configuration,
                         zoneBuilder: zoneBuilder,
+                        zoneMarginBuilder: zoneMarginBuilder,
                         contentWidgetBuilder: contentWidgetBuilder,
                         overlayWidgetBuilder: overlayWidgetBuilder,
                         glyphMarginWidgetBuilder: glyphMarginWidgetBuilder,

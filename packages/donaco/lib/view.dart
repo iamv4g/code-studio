@@ -20,6 +20,10 @@ export 'src/editor/browser/controller/edit_context/clipboard_utils.dart'
         ClipboardMetadata,
         IEditorClipboard;
 export 'src/editor/browser/controller/edit_context/edit_context.dart';
+export 'src/editor/browser/controller/edit_context/screen_reader_content.dart';
+export 'src/editor/browser/controller/edit_context/screen_reader_page.dart'
+    show ScreenReaderPage;
+export 'src/editor/browser/controller/edit_context/whole_text_input.dart';
 export 'src/editor/browser/controller/mouse_handler.dart';
 export 'src/editor/browser/controller/mouse_target.dart';
 export 'src/editor/browser/controller/wheel_zoom.dart';
@@ -27,6 +31,7 @@ export 'src/editor/browser/key_binding.dart' show findKeyBinding;
 export 'src/editor/browser/view/view_controller.dart';
 export 'src/editor/browser/view/view_layer.dart';
 export 'src/editor/browser/view/view_user_input_events.dart';
+export 'src/editor/browser/view_parts/block_decorations/block_decorations.dart';
 export 'src/editor/browser/view_parts/content_widgets/content_widgets.dart'
     show ContentWidgetInView, WidgetPlace, WidgetRoom;
 export 'src/editor/browser/view_parts/glyph_margin/glyph_margin.dart';
@@ -47,5 +52,6 @@ export 'src/editor/common/view_layout/view_layout.dart';
 export 'src/editor/common/view_layout/view_line_renderer.dart';
 export 'src/editor/common/view_layout/view_lines_viewport_data.dart';
 export 'src/editor/common/view_model.dart';
+export 'src/editor/common/view_model/overview_zone_manager.dart';
 export 'src/editor/common/view_model/view_context.dart';
 export 'src/editor/common/view_model/view_model_impl.dart' hide ViewState;

@@ -105,6 +105,7 @@ import { viewZones } from './viewZones.js';
 import { editorWidgets } from './editorWidgets.js';
 import { glyphLanes, overviewZones } from './viewMargins.js';
 import { indentGuides } from './indentGuides.js';
+import { blockDecorations } from './blockDecorations.js';
 import { overviewMarks } from './overviewMarks.js';
 import { whitespace } from './whitespace.js';
 import { words } from './words.js';
@@ -226,6 +227,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	wheelZoom,
 	indentGuides,
 	overviewMarks,
+	blockDecorations,
 	whitespace,
 	viewModel,
 	viewModelEvents,

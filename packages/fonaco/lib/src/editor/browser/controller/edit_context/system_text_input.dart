@@ -2,10 +2,15 @@ import 'dart:async';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 
+import '../../../../platform/listen_to_input_native.dart'
+    if (dart.library.js_interop) '../../../../platform/listen_to_input_web.dart';
 import '../../view.dart';
+import 'screen_reader_page_size.dart';
 
 /// A key that was left to the system, and the command that it has.
 typedef _LeftKey = ({
@@ -27,8 +32,26 @@ class SystemTextInput(
 
   /// Called when the system has closed the connection.
   required final void Function() _onClosed,
+
+  /// Hears of what is typed and composed in a browser, or null elsewhere.
+  @visibleForTesting
+  final IDisposable Function({
+        required void Function({required bool isCancelled}) onInput,
+        required void Function(String text) onUpdate,
+        required void Function() onEnd,
+      })?
+      _listenToInput =
+      kListenToInput,
 }) extends ViewEventHandler with TextInputClient, DeltaTextInputClient {
+  /// How many connections with a whole text there were.
+  static int _wholeTextCount = 0;
+
   late TextInputConnection _connection;
+
+  /// Finds the changes in the whole text, or null where the system names them.
+  WholeTextInput? _wholeText;
+  IDisposable? _listener;
+
   late final EditContext _context = EditContext(
     _viewModel,
     _commands,
@@ -39,6 +62,8 @@ class SystemTextInput(
         callback();
       }
     }),
+    linesPerPage: () => screenReaderPageSizeOf(_viewModel.options),
+    isInBrowser: _listenToInput != null,
   );
 
   /// Whether the system will hear of a change when all of it is done.
@@ -59,13 +84,39 @@ class SystemTextInput(
   bool get isComposing => _context.isComposing;
 
   void _connect() {
+    _listener?.dispose();
+    // With the semantics on the browser types into the field that a screen reader
+    // finds. Flutter's engine (3.50.3) does not hear there what is typed and what is
+    // composed, and tells a letter as a move of the cursor. Which field it is, is
+    // settled for the whole page with the first connection, so that it does not
+    // matter when the semantics go on later.
+    if (_listenToInput case final listen?
+        when WidgetsBinding.instance.platformDispatcher.semanticsEnabled) {
+      final wholeText = _wholeText = WholeTextInput();
+      _listener = listen(
+        onInput: ({required isCancelled}) {
+          if (!isCancelled) {
+            wholeText.startInput();
+          }
+        },
+        onUpdate: wholeText.compose,
+        onEnd: () {
+          if (wholeText.endComposition() case final change?) {
+            _apply([change]);
+          }
+        },
+      );
+    } else {
+      _wholeText = null;
+      _listener = null;
+    }
     _connection = TextInput.attach(
       this,
       TextInputConfiguration(
         viewId: _viewId,
         inputType: .multiline,
         inputAction: .newline,
-        enableDeltaModel: true,
+        enableDeltaModel: _wholeText == null,
         // Nothing may change a text that is code.
         autocorrect: false,
         enableSuggestions: false,
@@ -75,6 +126,16 @@ class SystemTextInput(
     );
     _context.update();
     _connection.show();
+    if (_wholeText != null) {
+      // The engine takes the focus from the field of the connection before in a
+      // timer, and that ends the new one too if it has the field already.
+      final connection = _connection;
+      Timer.run(() {
+        if (connection.attached) {
+          _view?.screenReaderContent.inputId = ++_wholeTextCount;
+        }
+      });
+    }
     _tellPlace();
   }
 
@@ -97,6 +158,7 @@ class SystemTextInput(
     // Flutter still builds the frame in which this one goes. And typing can have
     // taken the focus away, which is not over yet.
     scheduleMicrotask(_context.reset);
+    _listener?.dispose();
     _connection.close();
     super.dispose();
   }
@@ -113,6 +175,7 @@ class SystemTextInput(
     if (!_connection.attached) {
       return; // Typing has taken the focus away.
     }
+    _wholeText?.replace(state);
     final (:text, :selectionStart, :selectionEnd) = state;
     // An input method that changes the word before the cursor would take the
     // selected text for that word. The engine for Linux has the cursor at the
@@ -263,55 +326,78 @@ class SystemTextInput(
     ViewLinesChangedEvent() ||
     ViewLinesInsertedEvent() ||
     ViewLinesDeletedEvent() => true,
+    // A screen reader has come or gone.
+    ViewConfigurationChangedEvent() =>
+      event.hasChanged(.accessibilitySupport) ||
+          event.hasChanged(.accessibilityPageSize),
     _ => false,
   };
 
   @override
-  void updateEditingValueWithDeltas(List<TextEditingDelta> deltas) {
+  void updateEditingValueWithDeltas(List<TextEditingDelta> deltas) =>
+      _apply([for (final delta in deltas) _changeOf(delta)]);
+
+  /// In a browser with the semantics on.
+  @override
+  void updateEditingValue(TextEditingValue value) {
+    if (_wholeText case final wholeText?) {
+      final TextEditingValue(:text, :selection) = value;
+      _apply([
+        wholeText.changeTo((
+          text: text,
+          selectionStart: selection.start,
+          selectionEnd: selection.end,
+        )),
+      ]);
+    }
+  }
+
+  static TextInputChange _changeOf(TextEditingDelta delta) {
+    final (start, end, text) = switch (delta) {
+      TextEditingDeltaInsertion(:final insertionOffset, :final textInserted) =>
+        (insertionOffset, insertionOffset, textInserted),
+      TextEditingDeltaDeletion(:final deletedRange) => (
+        deletedRange.start,
+        deletedRange.end,
+        '',
+      ),
+      TextEditingDeltaReplacement(
+        :final replacedRange,
+        :final replacementText,
+      ) =>
+        (replacedRange.start, replacedRange.end, replacementText),
+      _ => (0, 0, ''),
+    };
+    return TextInputChange(
+      oldText: delta.oldText,
+      start: start,
+      end: end,
+      text: text,
+      selectionStart: delta.selection.start,
+      selectionEnd: delta.selection.end,
+      composing: delta.composing.isValid
+          ? OffsetRange(delta.composing.start, delta.composing.end)
+          : null,
+    );
+  }
+
+  void _apply(List<TextInputChange> changes) {
     final wasComposing = isComposing;
     if (_viewModel.isDisposed &&
-        (wasComposing || deltas.any((it) => !it.composing.isCollapsed))) {
+        (wasComposing ||
+            changes.any((it) => !(it.composing?.isEmpty ?? true)))) {
       // The editor has another text already, and the next frame ends this
       // connection. What was composed was for the old one, and what begins now
       // would have no end.
       return;
     }
     final connection = _connection;
-    for (final delta in deltas) {
+    for (final change in changes) {
       // A command can take the focus away, and the end of a composition makes a
       // new connection.
       if (!connection.attached) {
         return;
       }
-      final (start, end, text) = switch (delta) {
-        TextEditingDeltaInsertion(
-          :final insertionOffset,
-          :final textInserted,
-        ) =>
-          (insertionOffset, insertionOffset, textInserted),
-        TextEditingDeltaDeletion(:final deletedRange) => (
-          deletedRange.start,
-          deletedRange.end,
-          '',
-        ),
-        TextEditingDeltaReplacement(
-          :final replacedRange,
-          :final replacementText,
-        ) =>
-          (replacedRange.start, replacedRange.end, replacementText),
-        _ => (0, 0, ''),
-      };
-      final change = TextInputChange(
-        oldText: delta.oldText,
-        start: start,
-        end: end,
-        text: text,
-        selectionStart: delta.selection.start,
-        selectionEnd: delta.selection.end,
-        composing: delta.composing.isValid
-            ? OffsetRange(delta.composing.start, delta.composing.end)
-            : null,
-      );
       _context.apply(change);
     }
     // On Linux it can be that nobody tells of a key that the input method did not
@@ -357,10 +443,6 @@ class SystemTextInput(
 
   @override
   void performPrivateCommand(String action, Map<String, dynamic> data) {}
-
-  /// Only for a client without deltas.
-  @override
-  void updateEditingValue(TextEditingValue value) {}
 
   @override
   void showAutocorrectionPromptRect(int start, int end) {}

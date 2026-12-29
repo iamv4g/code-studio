@@ -3,11 +3,12 @@ import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js'
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { InternalModelContentChangeEvent, ModelInjectedTextChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
+import { SelectionsRestored } from './undoWithoutChange.js';
 
 // The rule of the port for a listener that edits while the text tells of another edit, which port/notes/model.md
 // explains. Upstream tells the view models that have not heard of the first edit of the second one before.
 
-type Change = InternalModelContentChangeEvent | ModelInjectedTextChangedEvent;
+type Change = InternalModelContentChangeEvent | ModelInjectedTextChangedEvent | SelectionsRestored;
 
 /** All view models follow a change before anybody hears of it, and nobody hears of two in the wrong order. */
 export function followBeforeTelling(text: TextModel): void {
@@ -27,10 +28,11 @@ export function followBeforeTelling(text: TextModel): void {
 				}
 			}
 		};
-		all.forEach(viewModel => notify(viewModel, () => viewModel.onDidChangeContentOrInjectedText(change)));
-		untold.push(
-			...all.map(viewModel => () => notify(viewModel, () => viewModel.emitFollowedChanges?.())),
-			...all.map(viewModel => () => notify(viewModel, () => viewModel.emitContentChangeEvent(change))));
+		if (!(change instanceof SelectionsRestored)) {
+			all.forEach(viewModel => notify(viewModel, () => viewModel.onDidChangeContentOrInjectedText(change)));
+			untold.push(...all.map(viewModel => () => notify(viewModel, () => viewModel.emitFollowedChanges?.())));
+		}
+		untold.push(...all.map(viewModel => () => notify(viewModel, () => viewModel.emitContentChangeEvent(change))));
 		if (change instanceof InternalModelContentChangeEvent) {
 			untold.push(() => fire.call(emitter, change));
 		}

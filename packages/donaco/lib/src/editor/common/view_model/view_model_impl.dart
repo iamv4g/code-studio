@@ -121,6 +121,9 @@ class ViewModel({
   @override
   ICoordinatesConverter get coordinatesConverter => _lines.coordinatesConverter;
 
+  /// The options of the editor, as they are now.
+  ComputedEditorOptions get options => _configuration.options;
+
   @override
   CursorConfiguration get cursorConfig => _cursorConfig;
   late CursorConfiguration _cursorConfig = _createCursorConfiguration();
@@ -372,6 +375,8 @@ class ViewModel({
           _onDidFollowText.fire(contentChangedEvent);
         case ModelInjectedTextChangedEvent(:final changes):
           _followChanges(events, changes, null);
+        case ModelSelectionsRestoredEvent():
+          break; // No line has changed.
       }
     });
   }

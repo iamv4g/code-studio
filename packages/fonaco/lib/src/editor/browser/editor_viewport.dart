@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'controller/edit_context/screen_reader_field.dart';
 import 'controller/mouse_listener.dart';
 import 'view.dart';
 import 'view/placed_paint.dart';
@@ -97,63 +98,93 @@ class const EditorViewport({
                 Visibility.of(context) && TickerMode.valuesOf(context).enabled,
             configuration: configuration,
             pixelRatio: MediaQuery.devicePixelRatioOf(context),
-            child: MouseListener(
-              view: view,
-              // Without a builder nothing is added.
-              widgets: [
-                if (zoneBuilder != null || zoneMarginBuilder != null)
-                  _group(
-                    ZoneWidgets(
-                      view: view,
-                      builder: zoneBuilder,
-                      marginBuilder: zoneMarginBuilder,
+            child: _besideField(
+              MouseListener(
+                view: view,
+                // Without a builder nothing is added.
+                widgets: [
+                  if (zoneBuilder != null || zoneMarginBuilder != null)
+                    _group(
+                      ZoneWidgets(
+                        view: view,
+                        builder: zoneBuilder,
+                        marginBuilder: zoneMarginBuilder,
+                      ),
                     ),
-                  ),
-                if (glyphMarginWidgetBuilder case final builder?)
-                  _group(GlyphMarginWidgetLayer(view: view, builder: builder)),
-                if (contentWidgetBuilder case final builder?)
-                  _group(
-                    ContentWidgetLayer(
+                  if (glyphMarginWidgetBuilder case final builder?)
+                    _group(
+                      GlyphMarginWidgetLayer(view: view, builder: builder),
+                    ),
+                  if (contentWidgetBuilder case final builder?)
+                    _group(
+                      ContentWidgetLayer(
+                        view: view,
+                        builder: builder,
+                        overflowing: hasWindow ? false : null,
+                      ),
+                    ),
+                ],
+                scrollbars: _stack([
+                  for (final layer in view.layers)
+                    if (_isOverWidgets(layer)) _paint(layer),
+                ]),
+                overlay: switch (overlayWidgetBuilder) {
+                  final builder? => _group(
+                    OverlayWidgetLayer(
                       view: view,
                       builder: builder,
                       overflowing: hasWindow ? false : null,
                     ),
                   ),
-              ],
-              scrollbars: _stack([
-                for (final layer in view.layers)
-                  if (_isOverWidgets(layer)) _paint(layer),
-              ]),
-              overlay: switch (overlayWidgetBuilder) {
-                final builder? => _group(
-                  OverlayWidgetLayer(
-                    view: view,
-                    builder: builder,
-                    overflowing: hasWindow ? false : null,
-                  ),
-                ),
-                null => null,
-              },
-              inWindow: [
-                if (contentWidgetBuilder case final builder? when hasWindow)
-                  _scrollOver(
-                    context,
-                    ContentWidgetLayer.inWindow(view: view, builder: builder),
-                  ),
-                if (overlayWidgetBuilder case final builder? when hasWindow)
-                  _scrollOver(
-                    context,
-                    OverlayWidgetLayer.inWindow(view: view, builder: builder),
-                  ),
-              ],
-              child: _stack([
-                for (final layer in view.layers)
-                  if (!_isOverWidgets(layer)) _paint(layer),
-              ]),
+                  null => null,
+                },
+                inWindow: [
+                  if (contentWidgetBuilder case final builder? when hasWindow)
+                    _scrollOver(
+                      context,
+                      ContentWidgetLayer.inWindow(view: view, builder: builder),
+                    ),
+                  if (overlayWidgetBuilder case final builder? when hasWindow)
+                    _scrollOver(
+                      context,
+                      OverlayWidgetLayer.inWindow(view: view, builder: builder),
+                    ),
+                ],
+                child: _stack([
+                  for (final layer in view.layers)
+                    if (!_isOverWidgets(layer)) _paint(layer),
+                ]),
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// The [editor], and the field that a screen reader finds before the widgets in it.
+  ///
+  /// All is there without widgets too, so that nothing loses its state when the first
+  /// builder comes. A screen reader finds the field alone then.
+  Widget _besideField(Widget editor) {
+    final hasWidgets =
+        zoneBuilder != null ||
+        zoneMarginBuilder != null ||
+        contentWidgetBuilder != null ||
+        overlayWidgetBuilder != null ||
+        glyphMarginWidgetBuilder != null;
+    return Semantics(
+      container: hasWidgets,
+      explicitChildNodes: hasWidgets,
+      child: _stack([
+        ScreenReaderField(content: view.screenReaderContent),
+        Semantics(
+          container: hasWidgets,
+          explicitChildNodes: hasWidgets,
+          sortKey: hasWidgets ? const OrdinalSortKey(1) : null,
+          child: editor,
+        ),
+      ]),
     );
   }
 

@@ -3,6 +3,7 @@ import { EditorOptions } from '../../upstream/src/vs/editor/common/config/editor
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { IModelContentChange } from '../../upstream/src/vs/editor/common/model/mirrorTextModel.js';
 import { IModelContentChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { MonospaceLineBreaksComputerFactory } from '../../upstream/src/vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
@@ -79,9 +80,30 @@ export interface Anchor {
 	readonly isForLine?: boolean;
 }
 
+/** One change for a deletion and what is put or deleted right in front of it, also if that is new lines behind the line in front. */
+function joinChanges(changes: IModelContentChange[], eol: string): IModelContentChange[] {
+	const result: IModelContentChange[] = [];
+	for (const above of changes) {
+		const below = result.at(-1);
+		const between = below?.text === '' ? below.rangeOffset - above.rangeOffset - above.rangeLength : undefined;
+		if (between === 0 && (above.rangeLength === 0 || above.text === '')) {
+			result[result.length - 1] = {
+				range: Range.plusRange(above.range, below!.range), rangeOffset: above.rangeOffset,
+				rangeLength: above.rangeLength + below!.rangeLength, text: above.text,
+			};
+		} else if (between === eol.length && below!.range.startColumn === 1 && below!.range.endLineNumber > below!.range.startLineNumber && above.rangeLength === 0 && above.text.startsWith(eol)) {
+			result[result.length - 1] = { ...below!, text: above.text.substring(eol.length) + eol };
+		} else {
+			result.push(above);
+		}
+	}
+	return result;
+}
+
 /** The number of a place is its owner's to correct, which the port does by itself. */
-export function followText(anchor: Anchor, { changes, isFlush }: IModelContentChangedEvent): void {
-	for (const { range, text } of isFlush ? [] : changes) {
+export function followText(anchor: Anchor, event: IModelContentChangedEvent, model: TextModel): void {
+	const changes = event.isFlush ? [] : joinChanges(event.changes, model.getEOL());
+	for (const [i, { range, text }] of changes.entries()) {
 		const { startLineNumber, startColumn, endLineNumber, endColumn } = range;
 		const lines = text.split(/\r\n|\r|\n/);
 		const { line } = anchor;
@@ -98,7 +120,9 @@ export function followText(anchor: Anchor, { changes, isFlush }: IModelContentCh
 			// It keeps its line and column, but not behind the text that is not new.
 			let lastLine = startLineNumber + lines.length - 1;
 			let lastColumn = lines.at(-1)!.length + (lines.length === 1 ? startColumn : 1);
-			if (!anchor.isForLine && lastColumn === 1 && lastLine > 1 && endLineNumber > startLineNumber) {
+			// How the changes above move that line in the text, which has them all.
+			const linesAbove = () => changes.slice(i + 1).reduce((sum, { range, text }) => sum + text.split(/\r\n|\r|\n/).length - 1 - (range.endLineNumber - range.startLineNumber), 0);
+			if (!anchor.isForLine && lastColumn === 1 && lastLine > 1 && endLineNumber > startLineNumber && (lines.length > 1 || model.getLineLength(lastLine + linesAbove()) > 0)) {
 				lastLine--;
 				lastColumn = Number.MAX_SAFE_INTEGER;
 			}

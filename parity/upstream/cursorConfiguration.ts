@@ -7,7 +7,7 @@ import { computeOptions, createConfigurations, createModel, EditorOption } from 
 
 /** The options that the port has, in its order. It has the effective ones in place of those of the settings. */
 export const settable = [
-	'accessibilitySupport', 'accessibilityPageSize', 'allowVariableLineHeights', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
+	'accessibilitySupport', 'accessibilityPageSize', 'allowVariableLineHeights', 'ariaLabel', 'ariaRequired', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
 	'autoIndent', 'autoSurround', 'columnSelection', 'folding',
 	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'guides', 'hideCursorInOverviewRuler', 'hover', 'letterSpacing',
@@ -17,7 +17,7 @@ export const settable = [
 	'cursorSurroundingLinesStyle', 'cursorWidth', 'disableMonospaceOptimizations', 'experimentalWhitespaceRendering', 'renderControlCharacters', 'renderFinalNewline', 'renderLineHighlight', 'renderLineHighlightOnlyWhenFocus', 'renderWhitespace', 'revealHorizontalRightPadding', 'stopRenderingLineAfter',
 	'emptySelectionClipboard',
 	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'selectOnLineNumbers', 'overtypeOnPaste', 'overviewRulerBorder', 'overviewRulerLanes', 'padding', 'quickSuggestions', 'readOnly',
-	'renderValidationDecorations', 'roundedSelection', 'scrollbar',
+	'renderValidationDecorations', 'roundedSelection', 'rulers', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling',
 	'mouseStyle', 'mouseWheelScrollSensitivity', 'fastScrollSensitivity', 'mouseWheelZoom', 'scrollPredominantAxis', 'inertialScroll', 'tabFocusMode',
 	'trimWhitespaceOnDelete', 'unicodeHighlighting', 'useTabStops', 'wordBreak', 'wordSegmenterLocales', 'wordSeparators',
@@ -39,6 +39,8 @@ export function describeOption(options: IComputedEditorOptions, name: typeof set
 	const pick = (...parts: string[]) => parts.map(part => (value as unknown as Record<string, unknown>)[part]);
 	switch (name) {
 		case 'accessibilitySupport': return ['unknown', 'disabled', 'enabled'][value as number];
+		// The port has null for the usual name, which can have a translation.
+		case 'ariaLabel': return value === 'Editor content' ? null : value;
 		case 'cursorBlinking': return cursorBlinkings[value as number];
 		case 'effectiveCursorStyle':
 		case 'overtypeCursorStyle': return cursorStyles[value as number];
@@ -57,6 +59,9 @@ export function describeOption(options: IComputedEditorOptions, name: typeof set
 		// The settings are read as on Linux.
 		case 'multiCursorModifier': return value === 'altKey' ? 'alt' : 'ctrlCmd';
 		case 'padding': return pick('top', 'bottom');
+		// The port has none for what is not a color; see port/notes/view.md.
+		case 'rulers': return options.get(EditorOption.rulers).map(({ column, color }) =>
+			[column, /^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(color ?? '') ? color!.padEnd(9, 'f') : null]);
 		case 'scrollbar': return [
 			// The values of the enum ScrollbarVisibility
 			...pick('vertical', 'horizontal').map(value => ['auto', 'hidden', 'visible'][value as number - 1]),
@@ -120,7 +125,10 @@ export function cursorConfiguration(input: Input): unknown {
 	const result = [
 		settable.map(name => describeOption(options, name)),
 		[layout.width, layout.height, font.lineHeight, font.fontFamily],
-		ported.map(name => event !== null && event.hasChanged(EditorOption[name])),
+		ported.map(name => event !== null && (name === 'rulers'
+			// The same ones are new objects each time.
+			? JSON.stringify(describeOption(options, name)) !== JSON.stringify(describeOption(changed, name))
+			: event.hasChanged(EditorOption[name]))),
 		// Upstream leaves stickyTabStops out, which the port does not; see port/notes/cursor.md.
 		event !== null && (CursorConfiguration.shouldRecreate(event) || event.hasChanged(EditorOption.stickyTabStops)),
 		[

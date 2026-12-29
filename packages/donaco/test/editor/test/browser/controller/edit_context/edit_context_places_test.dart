@@ -66,6 +66,9 @@ typedef _Kind = ({
   bool hasProgram,
   bool hasComposition,
   int cursorCount,
+
+  /// Whether the system has the whole page, for a screen reader.
+  bool hasPage,
 });
 
 /// A system with a text of its own and somebody who types. Each letter is known, so
@@ -136,12 +139,23 @@ class _System(
         _hear();
       },
       runLater: _later.add,
+      linesPerPage: () => _kind.hasPage ? 500 : null,
+      isInBrowser: false,
     )..update();
     _hear();
   }
 
+  /// The lines that the system has a text of.
+  (int, int) get _shownLines => switch (_editor.selection) {
+    _ when _kind.hasPage => (1, _editor.model.lineCount),
+    Selection(:final startLineNumber, :final endLineNumber) => (
+      startLineNumber,
+      endLineNumber,
+    ),
+  };
+
   void _send(TextInputState state) {
-    final Selection(:startLineNumber, :endLineNumber) = _editor.selection;
+    final (startLineNumber, endLineNumber) = _shownLines;
     final model = _editor.model;
     final letters = _letters.sublist(
       model.getOffsetAt(Position(startLineNumber, 1)),
@@ -567,16 +581,20 @@ class _System(
       _change('last', _start, _end, 'x', isTyping: true);
       finish();
     }
-    final Selection(:startLineNumber, :endLineNumber, :startColumn) =
-        _editor.selection;
+    final (startLineNumber, endLineNumber) = _shownLines;
+    final model = _editor.model;
     expect(
       _known.text,
       [
         for (var line = startLineNumber; line <= endLineNumber; line++)
-          _editor.model.getLineContent(line),
+          model.getLineContent(line),
       ].join('\n'),
     );
-    expect(_start, startColumn - 1);
+    expect(
+      _start,
+      model.getOffsetAt(_editor.selection.startPosition) -
+          model.getOffsetAt(Position(startLineNumber, 1)),
+    );
   }
 }
 
@@ -595,9 +613,13 @@ void main() {
     hasProgram: hasProgram,
     hasComposition: hasComposition,
     cursorCount: cursorCount,
+    hasPage: false,
   );
 
-  for (final system in OperatingSystem.values) {
+  for (final (system, hasPage) in [
+    for (final system in OperatingSystem.values)
+      for (final hasPage in [false, true]) (system, hasPage),
+  ]) {
     for (final kind in [
       kind('types'),
       kind('types at cursors', cursorCount: 3),
@@ -619,24 +641,35 @@ void main() {
         cursorCount: 3,
       ),
     ]) {
-      test('takes only what ${system.name} names when it ${kind.name}', () {
-        final previous = operatingSystem;
-        operatingSystem = system;
-        addTearDown(() => operatingSystem = previous);
-        for (var seed = 0; seed < _kRuns; seed++) {
-          withTestCodeEditor('abc fgh\nijk mnp\nqrs', (editor) {
-            final system = _System(editor, math.Random(seed), kind)..begin();
-            try {
-              for (var i = 0; i < 30; i++) {
-                system.step();
+      test(
+        'takes only what ${system.name} names when it ${kind.name}${hasPage ? ', with a page' : ''}',
+        () {
+          final previous = operatingSystem;
+          operatingSystem = system;
+          addTearDown(() => operatingSystem = previous);
+          for (var seed = 0; seed < _kRuns; seed++) {
+            withTestCodeEditor('abc fgh\nijk mnp\nqrs', (editor) {
+              final system = _System(editor, math.Random(seed), (
+                name: kind.name,
+                isLate: kind.isLate,
+                hasDictation: kind.hasDictation,
+                hasProgram: kind.hasProgram,
+                hasComposition: kind.hasComposition,
+                cursorCount: kind.cursorCount,
+                hasPage: hasPage,
+              ))..begin();
+              try {
+                for (var i = 0; i < 30; i++) {
+                  system.step();
+                }
+                system.end();
+              } on TestFailure catch (error) {
+                fail('$error\nseed $seed:\n${system.log.join('\n')}');
               }
-              system.end();
-            } on TestFailure catch (error) {
-              fail('$error\nseed $seed:\n${system.log.join('\n')}');
-            }
-          });
-        }
-      });
+            });
+          }
+        },
+      );
     }
   }
 }

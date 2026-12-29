@@ -45,7 +45,7 @@ class EditorServices({
   final IDialogService dialogs = const _NoDialogs(),
   final INotificationService notifications = const _NoNotifications(),
 
-  /// Has a screen reader say something when it is free.
+  /// Has a screen reader say something when it is free. A view has a function for it.
   final void Function(String message) announce = _say,
 
   /// Runs a command of the application, by its name in VS Code. An editor asks

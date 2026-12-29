@@ -95,6 +95,7 @@ class _SpyViewModel(final List<String> _log) implements IViewModel {
       InternalModelContentChangeEvent(:final rawContentChangedEvent) =>
         rawContentChangedEvent.changes,
       ModelInjectedTextChangedEvent(:final changes) => changes,
+      ModelSelectionsRestoredEvent() => const <ModelRawChange>[],
     };
     for (final change in changes) {
       _log.add(switch (change) {

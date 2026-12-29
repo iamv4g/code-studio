@@ -1,3 +1,4 @@
+import 'package:donaco/src/base/common/color.dart';
 import 'package:donaco/src/base/common/platform.dart';
 import 'package:donaco/src/editor/common/config/editor_layout_info.dart';
 import 'package:donaco/src/editor/common/config/editor_options.dart';
@@ -11,7 +12,7 @@ import '../test_font_info.dart';
 
 /// For each option that can be set: its default, another value and how the
 /// settings write that one.
-const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
+const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
   .accessibilitySupport: (
     AccessibilitySupport.unknown,
     AccessibilitySupport.enabled,
@@ -21,6 +22,8 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
   .allowVariableLineHeights: (true, false, false),
   .allowVariableFontsInAccessibilityMode: (false, true, true),
   .allowVariableFonts: (true, false, false),
+  .ariaLabel: (null, 'Search', 'Search'),
+  .ariaRequired: (false, true, true),
   .autoClosingBrackets: (
     EditorAutoClosingStrategy.languageDefined,
     EditorAutoClosingStrategy.beforeWhitespace,
@@ -236,6 +239,7 @@ const _kSettable = <EditorOption<Object>, (Object, Object, Object)>{
     'off',
   ),
   .roundedSelection: (true, false, false),
+  .rulers: (<EditorRuler>[], [EditorRuler(7)], [7]),
   .scrollbar: (
     EditorScrollbarOptions(),
     EditorScrollbarOptions(
@@ -374,6 +378,8 @@ final _allSet = EditorOptions(
   allowVariableLineHeights: false,
   allowVariableFontsInAccessibilityMode: true,
   allowVariableFonts: false,
+  ariaLabel: 'Search',
+  ariaRequired: true,
   autoClosingBrackets: .beforeWhitespace,
   autoClosingComments: .never,
   autoClosingDelete: .always,
@@ -466,6 +472,7 @@ final _allSet = EditorOptions(
   readOnly: true,
   renderValidationDecorations: .off,
   roundedSelection: false,
+  rulers: const [EditorRuler(7)],
   scrollbar: const EditorScrollbarOptions(
     vertical: .visible,
     horizontal: .hidden,
@@ -677,6 +684,49 @@ void main() {
 
     WordCharacterClassifier.createSegmenter = null;
     expect(read(.wordSegmenterLocales, 'ja'), isEmpty);
+  });
+
+  test('validation of rulers', () {
+    Object? read(Object? value) => EditorOption.rulers.validate(value);
+    final red = EditorColor.fromHex('#ff0000');
+    expect(
+      read([
+        80.9,
+        {'column': 20, 'color': '#ff0000'},
+        '40',
+        null,
+        {'column': 20, 'color': 'no color'},
+        {'column': 21, 'color': 'rgb(1)'},
+        {'column': 22, 'color': '#12345g'},
+        {'column': 23, 'color': '#12345'},
+        {'column': 24, 'color': '#FF0000'},
+        {'column': -1},
+        {'column': '30px', 'color': 1},
+        20000,
+        {'color': '#ff0000'},
+      ]),
+      [
+        const EditorRuler(0),
+        EditorRuler(0, color: red),
+        EditorRuler(20, color: red),
+        const EditorRuler(20),
+        const EditorRuler(21),
+        const EditorRuler(22),
+        const EditorRuler(23),
+        EditorRuler(24, color: red),
+        const EditorRuler(30),
+        const EditorRuler(80),
+        const EditorRuler(10000),
+      ],
+    );
+    for (final wrong in [
+      80,
+      '80',
+      null,
+      {'column': 80},
+    ]) {
+      expect(read(wrong), isEmpty, reason: '$wrong');
+    }
   });
 
   test('validation of numbers with other limits', () {

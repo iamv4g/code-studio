@@ -3,7 +3,7 @@ src/vs/base/browser/keyboardEvent.ts	IKeyboardEvent	omitted		The event of a page
 src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	AbstractScrollbarOptions	omitted		The parameters of one constructor.
 src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	ISimplifiedPointerEvent	omitted		What a click on a scrollbar needs of the event of a page. EditorScrollbar takes only the place.
 src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts	ScrollbarHost	omitted		What a scrollbar tells the element around it. EditorScrollbar has both scrollbars itself.
-src/vs/base/browser/ui/scrollbar/scrollableElement.ts	IOverviewRulerLayoutInfo	omitted		Says where in the page the overview ruler has to be put. It belongs to a part that is not ported yet: the overview ruler.
+src/vs/base/browser/ui/scrollbar/scrollableElement.ts	IOverviewRulerLayoutInfo	omitted		Says where in the page the overview ruler has to be put. The view paints it in a layer of its own.
 src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementChangeOptions	merged	EditorScrollbarOptions	Upstream has it because these elements also serve lists and widgets. Here the parts of the view read the options of the editor.
 src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementCreationOptions	merged	EditorScrollbarOptions	Upstream has it because these elements also serve lists and widgets. Here the parts of the view read the options of the editor.
 src/vs/base/browser/ui/scrollbar/scrollableElementOptions.ts	ScrollableElementResolvedOptions	merged	EditorScrollbarOptions	Upstream has it because these elements also serve lists and widgets. Here the parts of the view read the options of the editor.
@@ -108,6 +108,7 @@ src/vs/editor/browser/controller/editContext/clipboardUtils.ts	IWritableClipboar
 src/vs/editor/browser/controller/editContext/clipboardUtils.ts	InMemoryClipboardMetadata	omitted		A record in PlainTextClipboard.
 src/vs/editor/browser/controller/editContext/native/nativeEditContext.ts	ITextUpdateEvent	omitted		What the EditContext of a page tells of a change. Flutter has TextEditingDelta for it.
 src/vs/editor/browser/controller/editContext/native/nativeEditContextUtils.ts	ITypeData	omitted		The parameters of ViewModel.compositionType.
+src/vs/editor/browser/controller/editContext/native/screenReaderUtils.ts	IScreenReaderContent	omitted		Only one of its two classes is ported, as ScreenReaderContent. The other one draws lines for renderRichScreenReaderContent.
 src/vs/editor/browser/controller/editContext/screenReaderUtils.ts	IPagedScreenReaderStrategy	omitted		Only one of its two classes is ported, as ScreenReaderPage.of. The other one draws lines for renderRichScreenReaderContent.
 src/vs/editor/browser/controller/editContext/screenReaderUtils.ts	ISimpleScreenReaderContentState	value	ScreenReaderPage	Without the selection and the number of lines before it, which only the textarea uses.
 src/vs/editor/browser/controller/mouseHandler.ts	IPointerHandlerHelper	omitted		The elements of the page and what the view tells about them. MouseHandler gets functions, and MouseTargetFinder has IPaintedText.
@@ -145,7 +146,7 @@ src/vs/editor/browser/editorBrowser.ts	IMouseTargetMargin	merged	MarginTarget	A 
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetMarginData	merged	MarginTarget	Its fields are those of the target.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetOutsideEditor	merged	OutsideTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetOverlayWidget	merged	OverlayWidgetTarget	A class for each kind of target, in mouse_target.dart. It has the widget itself in place of its id.
-src/vs/editor/browser/editorBrowser.ts	IMouseTargetOverviewRuler	omitted		Belongs to overviewRuler.ts, which is not ported yet.
+src/vs/editor/browser/editorBrowser.ts	IMouseTargetOverviewRuler	omitted		Nothing in upstream makes one: a mouse on the ruler of the editor is on the scrollbar, and OverviewRuler is not part of the editor.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetScrollbar	merged	ScrollbarTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetTextarea	omitted		There is no element of the page into which the user types.
 src/vs/editor/browser/editorBrowser.ts	IMouseTargetUnknown	merged	UnknownTarget	A class for each kind of target, in mouse_target.dart. The class says the kind, which is the field type upstream.
@@ -154,7 +155,7 @@ src/vs/editor/browser/editorBrowser.ts	IMouseTargetViewZoneData	merged	ViewZoneP
 src/vs/editor/browser/editorBrowser.ts	IOverlayWidget	value	OverlayWidget	An object that its owner makes and keeps. It has its place itself; what it shows, getDomNode, comes in fonaco.
 src/vs/editor/browser/editorBrowser.ts	IOverlayWidgetPosition	value	OverlayWidgetPlace	A sealed class: a corner, which can have an ordinal, or a place.
 src/vs/editor/browser/editorBrowser.ts	IOverlayWidgetPositionCoordinates	merged	OverlayWidgetOffset	One of the two kinds of OverlayWidgetPlace.
-src/vs/editor/browser/editorBrowser.ts	IOverviewRuler	omitted		Belongs to overviewRuler.ts, which is not ported yet.
+src/vs/editor/browser/editorBrowser.ts	IOverviewRuler	omitted		OverviewRuler of fonaco is a widget: it gets its zones and its editor as such, and its place and size from what is around it. port/notes/view.md, A ruler beside the editor.
 src/vs/editor/browser/editorBrowser.ts	IPartialEditorMouseEvent	merged	MouseInput	It is sent only when the mouse leaves the editor, where there is no target. onMouseLeave gives what the mouse says.
 src/vs/editor/browser/editorBrowser.ts	IPasteEvent	value	PasteEvent	
 src/vs/editor/browser/editorBrowser.ts	IViewZone	value	ViewZone	An object that its owner makes and keeps. It knows its place and its height; what it shows, domNode and marginDomNode, comes in fonaco. onDomNodeTop and onComputedHeight are open, see port/notes/view.md, The zones.
@@ -239,7 +240,7 @@ src/vs/editor/common/config/editorOptions.ts	IInlineSuggestOptions	omitted		Belo
 src/vs/editor/common/config/editorOptions.ts	IMinimapLayoutInput	merged	_MinimapInput	Only what the function that computes the minimap reads.
 src/vs/editor/common/config/editorOptions.ts	IPasteAsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IQuickSuggestionsOptions	value	EditorQuickSuggestionsOptions	
-src/vs/editor/common/config/editorOptions.ts	IRulerOption	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IRulerOption	value	EditorRuler	
 src/vs/editor/common/config/editorOptions.ts	ISmartSelectOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	ISuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IUnicodeHighlightOptions	value	EditorUnicodeHighlightOptions	

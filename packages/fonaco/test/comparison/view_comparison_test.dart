@@ -32,6 +32,7 @@ import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_styl
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/platform/colors.dart';
 
+import '../support/shown_ruler.dart';
 import '../support/test_editor.dart';
 import '../support/test_font.dart';
 import '../support/test_input.dart';
@@ -251,6 +252,8 @@ Future<_Json> _answer(
       (input['top'] as num? ?? 0).toDouble(),
     ),
   );
+  final overview = ShownRuler(tester);
+  var hasOverview = false;
   final layout = editor.layout;
   final places = [
     for (final place in input['places']! as List<Object?>) _position(place),
@@ -279,7 +282,8 @@ Future<_Json> _answer(
   _Json? margin;
   marginLayer.addListener(() => margin = null);
   // The signs in the margin are in it.
-  scrollLayer.addListener(() => margin = null);
+  List<Object?>? blocks;
+  scrollLayer.addListener(() => margin = blocks = null);
   List<Object?>? cursors;
   cursorLayer.addListener(() => cursors = null);
 
@@ -308,6 +312,9 @@ Future<_Json> _answer(
       colorOf,
       editor.configuration.options.get(.layoutInfo),
     );
+    final blocksNow = blocks ??= await tester.runAsync<List<Object?>?>(
+      () => _blocksOf(editor, looks.values),
+    );
     final (:lines, :seen, :more) = _linesOf(editor, texts.first.places);
     final info = editor.configuration.options.get(.layoutInfo);
     results.add({
@@ -335,6 +342,9 @@ Future<_Json> _answer(
       'whitespace': colorOf.signs,
       'guides': colorOf.guides,
       'ruler': _rulerOf(editor),
+      'rulers': colorOf.rulers,
+      'wraps': colorOf.wraps,
+      'blocks': blocksNow,
       ...marginNow,
       'cursors': cursorsNow,
       if (more.isNotEmpty) 'more': more,
@@ -359,12 +369,23 @@ Future<_Json> _answer(
             editor,
             point,
             besides,
+            widgets: (expected[results.length]! as _Json)['widgets'] as _Json?,
           ),
       ],
       'zones': _zonesOf(editor, zones),
       'widgets': ?widgets?.read(
         (expected[results.length]! as _Json)['widgets']! as _Json,
       ),
+      if (hasOverview)
+        'overview': [
+          for (final (box, color) in await overview.read())
+            if (!box.isEmpty)
+              [
+                _format(color),
+                for (final side in [box.left, box.top, box.right, box.bottom])
+                  side * 2,
+              ],
+        ],
       'mouse': ?mouse,
       if (other != null) 'other': _describe(other, texts.last),
     });
@@ -457,6 +478,29 @@ Future<_Json> _answer(
           old.forEach(change.remove);
           zones.forEach(change.add);
         });
+      case {
+        'overview': {
+          'width': final int width,
+          'height': final int height,
+          'zones': final List<Object?> zones,
+        },
+      }:
+        hasOverview = true;
+        await overview.show(
+          editor.editor,
+          [
+            for (final [
+                  start as int,
+                  end as int,
+                  lineCount as int,
+                  color as String,
+                ]
+                in zones.cast<List<Object?>>())
+              OverviewRulerZone(start, end, lineCount, color),
+          ],
+          width: width.toDouble(),
+          height: height.toDouble(),
+        );
       case {'widgets': final _Json added}:
         widgets!.replace(added);
       case {'place': final _Json moved}:
@@ -1050,6 +1094,13 @@ double _widthBefore(TestEditor editor, num x) {
   return math.max(0, inText.toDouble());
 }
 
+/// The column at [x] if the line went on for ever.
+int _mouseColumnAt(TestEditor editor, num x) {
+  final FontInfo(:typicalHalfwidthCharacterWidth) = editor.configuration.options
+      .get(.fontInfo);
+  return (_widthBefore(editor, x) / typicalHalfwidthCharacterWidth).round() + 1;
+}
+
 /// Whether the text has another place a hair to the left of [x] than to the right.
 /// Above and below the editor the nearest line in view counts.
 bool _isAtBorder(TestEditor editor, double x, double y, double reach) {
@@ -1065,25 +1116,53 @@ bool _isAtBorder(TestEditor editor, double x, double y, double reach) {
   return at(x - reach) != at(x + reach);
 }
 
+/// Whether a widget has an edge that is not at a whole pixel and no more than half a
+/// one from the mouse, on each side to which [beside] goes. [widgets] are those of
+/// VS Code, which are compared too.
+bool _isEdgeWithinPixel(_Json? widgets, num x, num y, Offset beside) {
+  bool isWithin(num? edge, num at) =>
+      // The left side of one in the middle is not known.
+      edge == null || edge % 1 != 0 && (edge - at).abs() <= 0.5;
+  return [
+    for (final kind in const ['content', 'overlay'])
+      ...?widgets?[kind] as List<Object?>?,
+  ].any((widget) {
+    final values = widget! as List<Object?>;
+    if (values.length < 5) {
+      // Without room for the text it has no place.
+      return false;
+    }
+    final [left as num?, top as num, width as num, height as num] = values
+        .sublist(values.length - 4);
+    return (beside.dx == 0 ||
+            isWithin(left, x) ||
+            isWithin(left == null ? null : left + width, x)) &&
+        (beside.dy == 0 || isWithin(top, y) || isWithin(top + height, y));
+  });
+}
+
 /// What is under the mouse. Exactly in the middle of a character or at the end of a
 /// line it depends on that inexactness, and [expected] counts if it is that near.
 Object? _targetLike(
   Object? expected,
   TestEditor editor,
   Object? point,
-  _Besides besides,
-) {
+  _Besides besides, {
+  required _Json? widgets,
+}) {
   final [x as num, y as num] = point! as List<Object?>;
   final target = _targetAt(editor, x.toDouble(), y.toDouble());
   final wanted = jsonEncode(expected);
   if (jsonEncode(target) == wanted) {
     return target;
   }
-  // Chrome counts whole pixels at the edge of a widget.
-  bool isWidget(Object? target) =>
-      target is List<Object?> &&
-      const ['contentWidget', 'overlayWidget'].contains(target[0]);
-  if (isWidget(expected) || isWidget(target)) {
+  // Chrome counts whole pixels where the edge of a widget is within one. Another widget
+  // can be below it. The column at a widget is that of the mouse itself.
+  String? widgetIn(Object? target) => switch (target) {
+    ['contentWidget' || 'overlayWidget', _, _, _, final String name, _] => name,
+    _ => null,
+  };
+  if (widgetIn(expected) != null || widgetIn(target) != null) {
     for (final beside in const [
       Offset(-0.5, 0), Offset(0.5, 0), Offset(0, -0.5), Offset(0, 0.5), //
       Offset(-0.5, -0.5),
@@ -1091,10 +1170,24 @@ Object? _targetLike(
       Offset(-0.5, 0.5),
       Offset(0.5, 0.5),
     ]) {
+      if (!_isEdgeWithinPixel(widgets, x, y, beside)) {
+        continue;
+      }
       final other = _targetAt(editor, x + beside.dx, y + beside.dy);
-      if (isWidget(other) != isWidget(target) && jsonEncode(other) == wanted) {
+      if (widgetIn(other) == widgetIn(target)) {
+        continue;
+      }
+      final here = switch (other) {
+        [final kind, _, ...final rest] when widgetIn(other) != null => [
+          kind,
+          _mouseColumnAt(editor, x),
+          ...rest,
+        ],
+        _ => other,
+      };
+      if (jsonEncode(here) == wanted) {
         besides.count++;
-        return other;
+        return here;
       }
     }
     return target;
@@ -1159,13 +1252,18 @@ bool _isOnSignBesideInjected(TestEditor editor, num x, num y) {
       viewModel.normalizePosition(Position(line, column), .none).column !=
       column;
   final place = x - view.layoutInfo.contentLeft + layout.currentScrollLeft;
-  for (final i in input.findWhitespace(
-    input.renderWhitespace,
-    selected: input.selectionsOnLine ?? const [],
-  )) {
+  final RenderedLine(:parts, :characterMapping) = input.render();
+  // Not `findWhitespace`, which is for the signs behind the text: only here a single
+  // space in front of a tab has one with `boundary`.
+  bool hasSign(int column) =>
+      parts[characterMapping.getPartPosition(column).partIndex].className
+          .split(' ')
+          .any(const {'mtkw', 'mtkz'}.contains);
+  for (var i = 0; i < characterMapping.length - 1; i++) {
     if (input.lineContent[i] != ' ' ||
         isInside(i + 2) ||
-        !hasInjected(i + 1) && !hasInjected(i + 2)) {
+        !hasInjected(i + 1) && !hasInjected(i + 2) ||
+        !hasSign(i + 1)) {
       continue;
     }
     final end = leftOf(i + 2);
@@ -1182,12 +1280,18 @@ bool _isCompared(TestEditor editor, num x, num y) {
   final EditorLayoutInfo(
     :width,
     :height,
+    :contentLeft,
     :verticalScrollbarWidth,
     :horizontalScrollbarHeight,
     minimap: EditorMinimapLayoutInfo(:minimapLeft, :minimapWidth),
   ) = editor.view.layoutInfo;
   // Whether a scrollbar is seen depends on the time, and the minimap is not ported.
-  return x < width - verticalScrollbarWidth &&
+  // In the margin there is never one.
+  return x <
+          math.min(
+            width,
+            math.max(contentLeft, width - verticalScrollbarWidth),
+          ) &&
       y < height - horizontalScrollbarHeight &&
       !(minimapLeft <= x && x < minimapLeft + minimapWidth) &&
       !_isAtHiddenLine(editor, y) &&
@@ -1246,12 +1350,14 @@ bool _isOnRuler(TestEditor editor, double x, double y) {
   final EditorLayoutInfo(
     :width,
     :height,
+    :contentLeft,
     :verticalScrollbarWidth,
     :horizontalScrollbarHeight,
   ) = view.layoutInfo;
   final ViewLayout(:currentScrollTop, :getWhitespaceAtVerticalOffset) =
       viewModel.viewLayout;
   return configuration.options.get(.overviewRulerLanes) > 0 &&
+      contentLeft <= x &&
       width - verticalScrollbarWidth <= x &&
       x < width &&
       y < height - horizontalScrollbarHeight &&
@@ -1320,10 +1426,10 @@ Object? _targetAt(TestEditor editor, double x, double y) {
 }
 
 /// Whether the view measures one of these lines later: one that shows more than
-/// 200 characters, with up to 4 for a tab.
-bool _areLong(TestEditor editor, int from, int to) =>
-    [for (var i = from; i <= to; i++) editor.viewModel.getLineContent(i)]
-        .any((text) => text.replaceAll('\t', ' ' * 4).length > 200);
+/// 200 characters. A sign for a space that is part of the text counts as two.
+bool _areLong(TestEditor editor, int from, int to) => [
+  for (var i = from; i <= to; i++) ?editor.view.lines.getLineInput(i)?.render(),
+].any((line) => line.parts.fold(0, (sum, it) => sum + it.text.length) > 200);
 
 /// The line at [lineNumber]. Where it is comes from the first of the [rows], which
 /// are what was painted and is not taken yet; nothing is painted of an empty one,
@@ -1344,7 +1450,9 @@ _Json _lineOf(
   var place = (left: expectedLeft.toDouble(), top: top.toDouble());
   // Lanes and wide numbers can leave no room for the text, of which nothing is
   // painted then.
-  final isCovered = contentLeft >= editor.configuration.environment.width;
+  final isCovered =
+      contentWidth <= 0 ||
+      contentLeft >= editor.configuration.environment.width;
   if (text != '' && !(isCovered && rows.isEmpty)) {
     if (rows.isEmpty) {
       return {'top': null, 'height': height, 'text': text};
@@ -1456,6 +1564,18 @@ ModelDeltaDecoration _decorationOf(_Json json) {
       showIfCollapsed: json['showIfCollapsed'] == true,
       shouldFillLineOnLineBreak: json['shouldFillLineOnLineBreak'] == true,
       zIndex: json['zIndex'] as int? ?? 0,
+      blockClassName: json['blockClassName'] as String?,
+      blockIsAfterEnd: json['blockIsAfterEnd'] == true,
+      blockDoesNotCollapse: json['blockDoesNotCollapse'] == true,
+      blockPadding: switch (json['blockPadding']) {
+        [final int top, final int right, final int bottom, final int left] => (
+          top: top.toDouble(),
+          right: right.toDouble(),
+          bottom: bottom.toDouble(),
+          left: left.toDouble(),
+        ),
+        _ => null,
+      },
       overviewRuler: switch (json['overviewRuler']) {
         {'color': final String color, 'position': final int position} =>
           ModelDecorationOverviewRulerOptions(
@@ -1547,6 +1667,13 @@ Future<_Painted> _paintBackground(
   final canvas = SignCanvas(
     Canvas(recorder),
     getColor(kEditorWhitespaces)!.toUi(),
+    rulerColors: {
+      ?getColor(kEditorRuler)?.toUi(),
+      for (final EditorRuler(:color) in editor.configuration.options.get(
+        .rulers,
+      ))
+        ?color?.toUi(),
+    },
     guideColors: {
       for (final color in const [
         ...[kEditorIndentGuide1, kEditorActiveIndentGuide1],
@@ -1596,6 +1723,8 @@ Future<_Painted> _paintBackground(
     colorAt: colorAt,
     decorationAt: decorationAt,
     signs: _whitespaceOf(editor, canvas),
+    rulers: _rulersOf(editor, canvas),
+    wraps: _wrapsOf(editor, canvas),
     guides: _guidesOf(editor, canvas),
   );
 }
@@ -1630,7 +1759,9 @@ List<Object?>? _rulerOf(TestEditor editor) {
   }
   final canvas = _BoxCanvas();
   editor.view.overviewRulerLayer.paint(canvas, editor.size);
-  final EditorLayoutInfo(:width, :overviewRuler) = options.get(.layoutInfo);
+  final EditorLayoutInfo(:width, :contentWidth, :overviewRuler) = options.get(
+    .layoutInfo,
+  );
   final FontInfo(:pixelRatio) = options.get(.fontInfo);
   final pixelWidth = (overviewRuler.width * pixelRatio).toInt();
   final pixelHeight = (overviewRuler.height * pixelRatio).toInt();
@@ -1648,7 +1779,11 @@ List<Object?>? _rulerOf(TestEditor editor) {
   final count = canvas.boxes.length - border.length;
   final hasBorder = listEquals(canvas.boxes.sublist(count), border);
   return [
-    width - overviewRuler.right - overviewRuler.width,
+    // With less than no room for the text the browser has it at a wrong place.
+    if (contentWidth >= 0)
+      width - overviewRuler.right - overviewRuler.width
+    else
+      null,
     overviewRuler.top,
     pixelWidth,
     pixelHeight,
@@ -1675,6 +1810,74 @@ class _BoxCanvas() extends TextCanvas {
 
   @override
   void drawRect(Rect rect, Paint paint) => boxes.add((rect, paint.color));
+}
+
+/// See `rulersOf` of `parity/view/page.ts`.
+List<Object?> _rulersOf(TestEditor editor, SignCanvas canvas) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  return [
+    for (final (Rect(:left, :top, :bottom), color) in canvas.rulers)
+      if (left >= contentLeft && left < contentLeft + contentWidth)
+        [left, top, bottom, _format(color)],
+  ];
+}
+
+/// See `wrapsOf` of `parity/view/page.ts`.
+List<Object?> _wrapsOf(TestEditor editor, SignCanvas canvas) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  final texts = textsOf(editor.view.wordWrapIndicator.texts);
+  double round(double value) => (value * 10).roundToDouble() / 10;
+  final signs = [
+    for (final (paragraph, offset) in canvas.paragraphs)
+      if (texts.containsKey(paragraph))
+        (
+          left: round(offset.dx + paragraph.getBoxesForRange(0, 1).first.left),
+          middle: round(
+            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+          ),
+        ),
+  ];
+  return [
+    for (final (:left, :middle) in signs)
+      if (left >= contentLeft &&
+          left < contentLeft + contentWidth &&
+          middle > 0 &&
+          middle < height)
+        [left, middle],
+  ];
+}
+
+/// The boxes around whole lines, as `_decorationsOf` has those behind the text.
+/// With less than no room the browser gives them a wrong width.
+Future<List<Object?>?> _blocksOf(
+  TestEditor editor,
+  Iterable<DecorationStyle> looks,
+) async {
+  final EditorLayoutInfo(:contentWidth, :verticalScrollbarWidth, :height) =
+      editor.configuration.options.get(.layoutInfo);
+  if (contentWidth < verticalScrollbarWidth) {
+    return null;
+  }
+  // Without the scrollbars, which are in the same layer.
+  final picture = await editor.drawPart(editor.view.blockDecorations);
+  final colors = {
+    for (final color in _colorsOf(looks)) color.toARGB32(): _format(color),
+  };
+  return _rowsOf(
+    (x, y) => switch (picture.colorAt(x, y)) {
+      Color(a: 0) => null,
+      final color => colors[color.toARGB32()] ?? 'mixed ${_format(color)}',
+    },
+    from: 0,
+    to: picture.width,
+    height: height,
+  );
 }
 
 /// The guides in view, each with its box and color. See `guidesOf` of
@@ -1760,15 +1963,16 @@ List<Object?> _whitespaceOf(TestEditor editor, SignCanvas canvas) {
     for (final it in canvas.arrows) ('>', it, color),
     if (canvas.paragraphs.isNotEmpty)
       for (final (paragraph, offset) in canvas.paragraphs)
-        (
-          // Which arrow it is depends on the fonts of the machine.
-          texts[paragraph]!.replaceAll('\u{FFEB}', '\u{2192}'),
-          Offset(
-            offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
-            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+        if (texts[paragraph] case final text?)
+          (
+            // Which arrow it is depends on the fonts of the machine.
+            text.replaceAll('\u{FFEB}', '\u{2192}'),
+            Offset(
+              offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
+              _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+            ),
+            color,
           ),
-          color,
-        ),
   ];
   final inView = [
     for (final (sign, Offset(:dx, :dy), color) in found)
@@ -1965,6 +2169,8 @@ typedef _Painted = ({
   _ColorAt colorAt,
   String? Function(int x, int y) decorationAt,
   List<Object?> signs,
+  List<Object?> rulers,
+  List<Object?> wraps,
   List<Object?> guides,
 });
 
