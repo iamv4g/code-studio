@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'case_folding.dart';
 import 'char_set.dart';
+import 'next_mask.dart';
 import 'program.dart';
 
 /// Where the text of a search is part of a larger one.
@@ -68,6 +69,22 @@ class Machine {
   int _least = 0;
 
   int get length => _length;
+
+  /// The text and one more unit, which is not in ASCII.
+  Uint16List get units => _text;
+
+  /// All characters of the text.
+  NextMask get characters {
+    final result = NextMask.none();
+    for (var i = 0; i < _length; i++) {
+      result.addUnit(_text[i]);
+    }
+    return result;
+  }
+
+  /// The places of all groups of the last match, which was of [program].
+  Int32List places(Program program) =>
+      _registers.sublist(SystemRegister.groups, program.groupsEnd);
 
   void setText(String text) {
     final length = text.length;

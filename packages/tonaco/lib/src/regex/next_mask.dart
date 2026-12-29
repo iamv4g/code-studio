@@ -39,6 +39,12 @@ class NextMask._(final Uint32List _bits) {
 
   void add(NextKind kind) => _bits[kind.value >> 5] |= 1 << (kind.value & 31);
 
+  /// Adds what a UTF-16 [unit] of a text is.
+  void addUnit(int unit) {
+    final kind = unit < 128 ? unit : NextKind.other.value;
+    _bits[kind >> 5] |= 1 << (kind & 31);
+  }
+
   void _addAscii(int first, int last) {
     for (var word = first >> 5; word <= last >> 5; word++) {
       final from = first > word * 32 ? first & 31 : 0;
@@ -64,6 +70,20 @@ class NextMask._(final Uint32List _bits) {
     ]),
   );
 
+  NextMask without(NextMask other) => NextMask._(
+    Uint32List.fromList([
+      for (var i = 0; i < _words; i++) _bits[i] & ~other._bits[i],
+    ]),
+  );
+
+  /// Whether the two have something in common.
+  bool meets(NextMask other) {
+    for (var i = 0; i < _words; i++) {
+      if (_bits[i] & other._bits[i] != 0) return true;
+    }
+    return false;
+  }
+
   bool get isEmpty =>
       _bits[0] | _bits[1] | _bits[2] | _bits[3] | (_bits[4] & 3) == 0;
 
@@ -84,8 +104,10 @@ class const NextOf(
 
 /// Finds out with what nodes can begin.
 ///
-/// The answer may hold too much, never too little.
-class NextFinder {
+/// The answer may hold too much, never too little. With [_skipped] it is about
+/// the first character at or behind the place that is none of these: a text in
+/// which a word stands and then `(` is one for `\w+\(` and none for `\w+=`.
+class NextFinder([final NextMask? _skipped]) {
   static final _all = NextMask.all();
   static final _none = NextMask.none();
   static final _anything = NextOf(_all, _all);
@@ -112,13 +134,20 @@ class NextFinder {
     switch (node) {
       case TextNode(codePoints: []):
         return NextOf(_none, _all);
-      case TextNode(codePoints: [final first, ...], :final ignoreCase):
-        final mask = ignoreCase
-            ? _ignoringCase(first)
-            : NextMask.of(CharSet.single(first));
-        return NextOf(mask, _none);
+      case TextNode(:final codePoints, :final ignoreCase):
+        var taken = _none;
+        for (final codePoint in codePoints) {
+          final next = _ofOne(
+            ignoreCase
+                ? _ignoringCase(codePoint)
+                : NextMask.of(CharSet.single(codePoint)),
+          );
+          taken |= next.taken;
+          if (next.passed.isEmpty) return NextOf(taken, _none);
+        }
+        return NextOf(taken, _all);
       case SetNode(:final set):
-        return NextOf(NextMask.of(set), _none);
+        return _ofOne(NextMask.of(set));
       case SequenceNode(:final nodes):
         var taken = _none;
         var passed = _all;
@@ -149,7 +178,7 @@ class NextFinder {
           final next = of(body);
           return NextOf(_none, next.taken | next.passed);
         }
-        return NextOf(_none, _without(body));
+        return NextOf(_none, _skipped == null ? _without(body) : _all);
       case AssertionNode(:final assertion):
         return NextOf(_none, _ofAssertion(assertion));
       case ConditionNode(:final condition, :final then, :final otherwise):
@@ -161,6 +190,13 @@ class NextFinder {
       case BackreferenceNode() || AbsentNode():
         return _anything;
     }
+  }
+
+  /// For something that takes one character of [mask].
+  NextOf _ofOne(NextMask mask) {
+    final skipped = _skipped;
+    if (skipped == null || !mask.meets(skipped)) return NextOf(mask, _none);
+    return NextOf(mask.without(skipped), _all);
   }
 
   NextOf _ofGroup(GroupNode group) {
