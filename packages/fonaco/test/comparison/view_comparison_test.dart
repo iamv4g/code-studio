@@ -369,6 +369,7 @@ Future<_Json> _answer(
             editor,
             point,
             besides,
+            widgets: (expected[results.length]! as _Json)['widgets'] as _Json?,
           ),
       ],
       'zones': _zonesOf(editor, zones),
@@ -1115,22 +1116,48 @@ bool _isAtBorder(TestEditor editor, double x, double y, double reach) {
   return at(x - reach) != at(x + reach);
 }
 
+/// Whether a widget has an edge that is not at a whole pixel and no more than half a
+/// one from the mouse, on each side to which [beside] goes. [widgets] are those of
+/// VS Code, which are compared too.
+bool _isEdgeWithinPixel(_Json? widgets, num x, num y, Offset beside) {
+  bool isWithin(num? edge, num at) =>
+      // The left side of one in the middle is not known.
+      edge == null || edge % 1 != 0 && (edge - at).abs() <= 0.5;
+  return [
+    for (final kind in const ['content', 'overlay'])
+      ...?widgets?[kind] as List<Object?>?,
+  ].any((widget) {
+    final values = widget! as List<Object?>;
+    if (values.length < 5) {
+      // Without room for the text it has no place.
+      return false;
+    }
+    final [left as num?, top as num, width as num, height as num] = values
+        .sublist(values.length - 4);
+    return (beside.dx == 0 ||
+            isWithin(left, x) ||
+            isWithin(left == null ? null : left + width, x)) &&
+        (beside.dy == 0 || isWithin(top, y) || isWithin(top + height, y));
+  });
+}
+
 /// What is under the mouse. Exactly in the middle of a character or at the end of a
 /// line it depends on that inexactness, and [expected] counts if it is that near.
 Object? _targetLike(
   Object? expected,
   TestEditor editor,
   Object? point,
-  _Besides besides,
-) {
+  _Besides besides, {
+  required _Json? widgets,
+}) {
   final [x as num, y as num] = point! as List<Object?>;
   final target = _targetAt(editor, x.toDouble(), y.toDouble());
   final wanted = jsonEncode(expected);
   if (jsonEncode(target) == wanted) {
     return target;
   }
-  // Chrome counts whole pixels at the edge of a widget, below which another one can be.
-  // The column at a widget is that of the mouse itself.
+  // Chrome counts whole pixels where the edge of a widget is within one. Another widget
+  // can be below it. The column at a widget is that of the mouse itself.
   String? widgetIn(Object? target) => switch (target) {
     ['contentWidget' || 'overlayWidget', _, _, _, final String name, _] => name,
     _ => null,
@@ -1143,6 +1170,9 @@ Object? _targetLike(
       Offset(-0.5, 0.5),
       Offset(0.5, 0.5),
     ]) {
+      if (!_isEdgeWithinPixel(widgets, x, y, beside)) {
+        continue;
+      }
       final other = _targetAt(editor, x + beside.dx, y + beside.dy);
       if (widgetIn(other) == widgetIn(target)) {
         continue;
