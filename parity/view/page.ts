@@ -605,11 +605,17 @@ interface Widths {
 	updateLineWidths(): void;
 	_updateLineWidthsFast(): boolean;
 	_ensureMaxLineWidth(width: number): void;
+	readonly _context: ViewContext;
 	readonly _visibleLines: { getStartLineNumber(): number; getEndLineNumber(): number; getVisibleLine(lineNumber: number): ViewLine };
 }
 (ViewLines.prototype as unknown as Widths)._updateLineWidthsFast = function () {
 	if (!isDragScrolling) {
 		this.updateLineWidths();
+		return true;
+	}
+	const { viewLayout, viewModel } = this._context;
+	if (viewLayout.getLinesViewportData().endLineNumber === viewModel.getLineCount()) {
+		// VS Code does not use what it finds at the mouse then, and the port does not look.
 		return true;
 	}
 	const lines = this._visibleLines;

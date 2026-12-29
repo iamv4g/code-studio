@@ -1808,6 +1808,47 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // A drag below the editor comes to the last row, the longest, and the text scrolls back
+  // before anyone sees it. All rows are injected texts, so that nothing gets selected.
+  {
+    'text': '',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 33,
+      'lineNumbers': 'off',
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 80,
+    },
+    'steps': [
+      {
+        'inject': [
+          for (final length in const [60, 60, 60, 60, 70])
+            {
+              'at': [1, 1],
+              'text': '${'x' * length} ',
+            },
+        ],
+      },
+      {
+        'mouse': [
+          for (final (kind, after, y) in const [
+            ('down', 1000, 6),
+            ('move', 0, 101),
+            ('frame', 100, 101),
+            ('up', 20, 6),
+          ])
+            {'kind': kind, 'after': after, 'x': 100, 'y': y, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A finger taps where a block will stand as soon as the text has the focus.
   {
     'text': 'abc',
