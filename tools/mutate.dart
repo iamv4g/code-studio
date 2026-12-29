@@ -3,7 +3,7 @@
 /// Each fault is tried against stored upstream results, first a few and then,
 /// if those agree, all of them after the tests of the file's ledger row. The
 /// order is by cost. A file of our own, which has no row, is tried with the test
-/// at the same place under `test/`. A file of `tonaco` is tried only with the
+/// at the same place under `test/`. A file of `dextmate` is tried only with the
 /// scenarios for that package. A file of `fonaco` is tried only with its tests
 /// there, by `flutter test`, because no scenario and no test of `donaco` reaches
 /// it. A fault nothing notices is a survivor: add a test, or explain in
@@ -94,11 +94,11 @@ bool _needsFlutter(Unit unit) => unit.dart.startsWith(_flutterPackage);
 /// The scenarios that run the file of [unit]. Null if any may.
 ///
 /// The packages do not use each other, so that the many scenarios of `donaco`
-/// would only take time for a file of `tonaco`.
+/// would only take time for a file of `dextmate`.
 Set<String>? _scenariosOf(Unit unit) =>
-    unit.dart.startsWith('packages/tonaco/') ? _tonacoScenarios : null;
+    unit.dart.startsWith('packages/dextmate/') ? _dextmateScenarios : null;
 
-const _tonacoScenarios = {
+const _dextmateScenarios = {
   'regex',
   'regexScanner',
   'regexSyntax',
@@ -626,7 +626,7 @@ class _Worker {
     for (final directory in [
       'packages/donaco',
       'packages/fonaco',
-      'packages/tonaco',
+      'packages/dextmate',
       'parity/lib',
       'parity/bin',
       for (final fixtures in _fixtures)
@@ -691,7 +691,7 @@ class _Worker {
     final marker = FunctionMarker();
     final sources = <File, String>{};
     for (final entity in [
-      for (final package in ['donaco', 'tonaco'])
+      for (final package in ['donaco', 'dextmate'])
         ...Directory('$root/packages/$package/lib').listSync(recursive: true),
     ]) {
       if (entity is File && entity.path.endsWith('.dart')) {

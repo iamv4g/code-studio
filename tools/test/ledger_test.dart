@@ -114,12 +114,12 @@ void main() {
     expect(isTrackedSource('${package}main.ts'), isFalse);
     expect(isTrackedSource('src/vs/base/common/a.ts'), isFalse);
     expect(isTrackedSource('src/vs/editor/common/a.ts'), isTrue);
-    expect(defaultUnit('${package}src/index.ts').package, 'tonaco');
+    expect(defaultUnit('${package}src/index.ts').package, 'dextmate');
   });
 
   test('a finished package has all of its tests', () {
     Unit unit(String upstream, UnitStatus status) =>
-        Unit(upstream: upstream, package: 'tonaco', status: status);
+        Unit(upstream: upstream, package: 'dextmate', status: status);
     const a = 'upstream_packages/a/src';
     const tests = ['$a/tests/x.test.ts', 'src/vs/base/test/common/x.test.ts'];
     List<String> check(UnitStatus last, [Set<String> declared = const {}]) =>

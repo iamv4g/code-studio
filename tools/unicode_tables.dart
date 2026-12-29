@@ -1,4 +1,4 @@
-/// Writes the tables of Unicode that `tonaco` needs, from those of Oniguruma.
+/// Writes the tables of Unicode that `dextmate` needs, from those of Oniguruma.
 ///
 /// The matcher has the version of Unicode that VS Code has, on each platform and
 /// whatever the SDK knows, so that the same text gets the same tokens.
@@ -12,7 +12,7 @@ import 'dart:io';
 
 import 'package:code_studio_tools/unicode_tables.dart';
 
-const _target = 'packages/tonaco/lib/src/regex/unicode_data.dart';
+const _target = 'packages/dextmate/lib/src/regex/unicode_data.dart';
 const _source = 'upstream_packages/oniguruma/src';
 
 void main(List<String> arguments) {
