@@ -69,6 +69,7 @@ void main() {
       (r'(?i)\x{10000}a', '\u{10000}A', [(0, 3)]),
       (r'(?i)(\x{10000}a)\1', '\u{10000}a\u{10000}A', [(0, 6), (0, 3)]),
       ('(?~b)', '\u{10000}b', [(0, 2)]),
+      ('((?~b))[^b]b', '\u{10000}b', [(0, 3), (0, 0)]),
       // The first characters that are not in ASCII, and in the text or not.
       ('[^a]', '\x80', [(0, 1)]),
       ('[^b]a', '\u{10000}a', [(0, 3)]),
@@ -290,6 +291,30 @@ void main() {
     machine.setText('ab');
     expect(machine.search(programOf('abc'), 0), MatchResult.failed);
     expect(machine.search(programOf(r'b\b'), 0), MatchResult.matched);
+  });
+
+  test('a look at a text that ends with the line', () {
+    expectMatches([
+      ('(?=ab)a', 'ab', [(0, 1)]),
+      ('(?=ab)a', 'a', null),
+      ('(?!ab)a', 'ab', null),
+      ('(?!ab)a', 'a', [(0, 1)]),
+    ]);
+  });
+
+  test('any number of groups around a call in an atomic group', () {
+    for (var count = 24; count <= 40; count++) {
+      final text = '${'x' * count}aabb';
+      expect(find('${'(x)' * count}(?>(a\\g<${count + 1}>?b))', text), [
+        (0, count + 4),
+        for (var i = 0; i < count; i++) (i, i + 1),
+        (count, count + 4),
+      ]);
+      expect(find('(?>${'(x)' * count})a', text), [
+        (0, count + 1),
+        for (var i = 0; i < count; i++) (i, i + 1),
+      ]);
+    }
   });
 
   test('any number of groups', () {
