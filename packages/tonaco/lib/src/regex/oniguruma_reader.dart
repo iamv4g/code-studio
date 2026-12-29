@@ -32,8 +32,10 @@ const _kMaxRepeat = 100000;
 const _kTooBig = 0x40000000;
 const _kMaxGroups = 32767;
 
-/// The last code point that Oniguruma takes.
-const _kMaxValid = 0x1fffff;
+/// The last code point that Oniguruma takes in a class, and in a text, where none
+/// begins with a byte above `\xf4`.
+const _kMaxInClass = 0x1fffff;
+const _kMaxInText = 0x13ffff;
 
 /// What `(?imxWDSP)` turns on and off.
 class const _Options({
@@ -669,15 +671,12 @@ class _Reader(final String _text) {
         hasLevel: match[3] != null,
       );
     }
-    if (!withLevel) {
-      if (!_startsWord(name)) _fail('invalid group name <$name>');
-      return (number: null, name: name, hasLevel: false);
-    }
-    final leveled = _leveled.firstMatch(name);
+    final leveled = withLevel ? _leveled.firstMatch(name) : null;
     final text = leveled?[1] ?? name;
-    if (_isDigit(text.codeUnitAt(0)) || !_isWord(text)) {
-      _fail('invalid group name <$name>');
-    }
+    final isValid = withLevel
+        ? !_isDigit(text.codeUnitAt(0)) && _isWord(text)
+        : _startsWord(text);
+    if (!isValid) _fail('invalid group name <$name>');
     return (number: null, name: text, hasLevel: leveled != null);
   }
 
@@ -910,7 +909,7 @@ class _Reader(final String _text) {
   /// Oniguruma takes what has four bytes in UTF-8, also behind the last code point
   /// of Unicode, and what is half of a character in a string.
   int _checked(int codePoint) =>
-      codePoint > _kMaxValid ? _fail('invalid code point value') : codePoint;
+      codePoint > _kMaxInText ? _fail('invalid code point value') : codePoint;
 
   int? _hexadecimal(int most) {
     int? result;
@@ -960,12 +959,10 @@ class _Reader(final String _text) {
       return value;
     }
 
-    bool skipSpace() {
-      final from = _at;
+    void skipSpace() {
       while (_next == 0x20 || _next == 0x0a) {
         _at++;
       }
-      return _at > from;
     }
 
     final first = number();
@@ -975,14 +972,13 @@ class _Reader(final String _text) {
     }
     final result = <(int, int?)>[(first, null)];
     while (!_skipIf('}')) {
-      final hasSpace = skipSpace();
+      skipSpace();
       if (_skipIf('-')) {
         skipSpace();
         final (from, to) = result.last;
         if (to != null) _fail('invalid code point value');
         result.last = (from, number() ?? _fail('invalid code point value'));
       } else {
-        if (!hasSpace) _fail('invalid code point value');
         // Behind several, there may be space at the end.
         if (_next == _c('}') &&
             (result.length > 1 || result.single.$2 != null)) {
@@ -1151,9 +1147,7 @@ class _Reader(final String _text) {
       final c = _source[i];
       if (c == _c(r'\')) {
         i++;
-      } else if (c == _c(':') &&
-          i + 1 < _source.length &&
-          _source[i + 1] == _c(']')) {
+      } else if (c == _c(':') && _source.elementAtOrNull(i + 1) == _c(']')) {
         return true;
       } else if (c == _c(']')) {
         return false;
@@ -1168,12 +1162,12 @@ class _Reader(final String _text) {
     final start = _at++;
     final isNegative = _skipIf('^');
     for (final name in _kPosixNames) {
-      final end = _at + name.length;
-      if (end > _source.length ||
-          String.fromCharCodes(_source, _at, end) != name) {
+      if (!name.codeUnits.indexed.every(
+        (entry) => _peek(entry.$1) == entry.$2,
+      )) {
         continue;
       }
-      _at = end;
+      _at += name.length;
       if (!_skipIf(':') || !_skipIf(']')) {
         _fail('invalid POSIX bracket type');
       }
@@ -1229,13 +1223,13 @@ class _ClassContent(final Never Function(String) _fail) {
       _state = .complete;
       if (isStrayByte && (first < 0x80 || _isLastStray)) {
         if (first < 0x80) _ranges.add((first, 0x7f));
-        if (first < 0xc0 && codePoint >= 0xfe) hasAllBytes = true;
+        if (first < 0xfe && codePoint >= 0xfe) hasAllBytes = true;
         return;
       }
       _addRange(first, codePoint);
       return;
     }
-    if (codePoint > _kMaxValid) _fail('invalid code point value');
+    if (codePoint > _kMaxInClass) _fail('invalid code point value');
     _flush();
     _state = .value;
     _last = codePoint;
@@ -1249,13 +1243,12 @@ class _ClassContent(final Never Function(String) _fail) {
     _sets |= set;
     _state = .value;
     _last = null;
-    _isLastStray = false;
   }
 
   /// Adds a class within this one.
   void addClass(CharSet set) {
-    // Of `[a-[b]]` Oniguruma forgets the `a` and the `-`.
-    if (_state != .range) _flush();
+    // Of `[a-[b]]` Oniguruma forgets the `a` and the `-`, as this does.
+    _flush();
     _sets |= set;
     _state = .complete;
   }
@@ -1292,7 +1285,7 @@ class _ClassContent(final Never Function(String) _fail) {
 
   void _addRange(int first, int last) {
     if (first > kMaxCodePoint) return;
-    _ranges.add((first, last > kMaxCodePoint ? kMaxCodePoint : last));
+    _ranges.add((first, math.min(last, kMaxCodePoint)));
   }
 
   void _flush() {

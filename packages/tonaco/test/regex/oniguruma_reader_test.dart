@@ -685,6 +685,92 @@ void main() {
     }
   });
 
+  test('characters by their numbers', () {
+    for (final (pattern, text) in const [
+      (r'\x3:', '\x03:'),
+      (r'\x4@', '\x04@'),
+      (r'\x4A', 'J'),
+      (r'\x4a', 'J'),
+      (r'\x4F', 'O'),
+      (r'\x4f', 'O'),
+      (r'\x4G', '\x04G'),
+      (r'\x4g', '\x04g'),
+      (r'\x4`', '\x04`'),
+      (r'\u', 'u'),
+      (r'\u004a1', 'J1'),
+      (r'\o{17}', '\x0f'),
+      (r'\x{00000041}', 'A'),
+      (r'\o{00000000101}', 'A'),
+      ('\\x{41\n42}', 'AB'),
+      (r'\x{41 42 }', 'AB'),
+      (r'[\x{41-42 }]', 'B'),
+      (r'\M-a', '\xe1'),
+      (r'\M-b', '\xe2'),
+    ]) {
+      expect(match(pattern, text), text, reason: pattern);
+    }
+    for (final (pattern, message) in const [
+      (r'\ua', 'invalid code point value'),
+      (r'\o{19}', 'too long wide-char value'),
+      (r'\o{1a}', 'invalid code point value'),
+      (r'\x{000000041}', 'too long wide-char value'),
+      (r'\o{000000000101}', 'too long wide-char value'),
+      ('\\x{41\v42}', 'invalid code point value'),
+      (r'\x{41 }', 'invalid code point value'),
+      (r'\x{41g}', 'invalid code point value'),
+      (r'\x{140000}', 'invalid code point value'),
+      (r'[\x{200000}]', 'invalid code point value'),
+    ]) {
+      expect(() => readOniguruma(pattern), _fails(message), reason: pattern);
+    }
+    // They are valid, and no text has them.
+    readOniguruma(r'\x{13ffff}');
+    readOniguruma(r'[\x{1fffff}]');
+  });
+
+  test('classes', () {
+    for (final (pattern, inside, outside) in [
+      ('[!-&b]', '!#&b', "'a"),
+      ('[!-&&!]', '!', '#&-'),
+      ('[]a]', ']a', '['),
+      ('[^a&&a]', 'bé', 'a'),
+      ('[a-[b]]', 'b', 'a-'),
+      (r'[\x00-\xff]', '\x00\x7f', '\x80ÿ'),
+      (r'[\x{80}-\xff]', '\x80ÿ', '\x7fĀ'),
+      (r'[^\x80-\xff\x{80}]', 'aé', '\x80'),
+      (r'[^\x80-\xff&&a]', 'abé', ''),
+      (r'[^\x80-\xfe]', 'a', 'é'),
+      (r'[^\xbf-\xff]', 'a', 'é'),
+      (r'[^\x80-\xbf]', 'aé', ''),
+      (r'[^\xfe-\xff]', 'aé', ''),
+      (r'[^a-\xff]', 'A', 'aé'),
+      (r'[\x{10ffff}]', '\u{10ffff}', '\u{10fffe}'),
+      (r'[a-\x{110000}]', 'a\u{10ffff}', 'A'),
+      ('${'[' * 249}a${']' * 249}', 'a', 'b['),
+    ]) {
+      for (final rune in inside.runes) {
+        final one = String.fromCharCode(rune);
+        expect(match(pattern, one), one, reason: '$pattern in $one');
+      }
+      expect(match(pattern, outside), isNull, reason: '$pattern in $outside');
+    }
+  });
+
+  test('what looks like the name of a set in a class', () {
+    expect(match('[[:]]', ':'), ':');
+    expect(match('[[:]:]]', ':]'), ':]');
+    expect(match('[[:${'b' * 21}:]]', 'b]'), 'b]');
+    for (final (pattern, message) in [
+      ('[[:${'b' * 20}:]]', 'invalid POSIX bracket type'),
+      ('[[:alpha', 'premature end of char-class'),
+      ('[[:alpha:]', 'premature end of char-class'),
+      ('[]', 'empty char-class'),
+      ('[]a', 'empty char-class'),
+    ]) {
+      expect(() => readOniguruma(pattern), _fails(message), reason: pattern);
+    }
+  });
+
   test('numbers of groups', () {
     expect(match(r'(a)\k<00000000000000000000001>', 'aa'), 'aa');
     expect(match('${'()' * 9}\\10', '\x08'), '\x08');
