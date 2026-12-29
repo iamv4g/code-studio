@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:tonaco/src/regex/node.dart';
 import 'package:tonaco/src/regex/oniguruma_reader.dart';
 
 import 'find.dart';
@@ -617,4 +618,148 @@ void main() {
     });
     expect(tree.groups, hasLength(5));
   });
+
+  test('comments, and white space with the option x', () {
+    for (final (pattern, text) in const [
+      ('(?#)a', 'a'),
+      (r'(?#\))a', 'a'),
+      ('(?x)a b', 'ab'),
+      ('(?x)a\tb', 'ab'),
+      ('(?x)a\nb', 'ab'),
+      ('(?x)a\rb', 'ab'),
+      ('(?x)a\fb', 'ab'),
+      ('(?x)a\vb', 'a\vb'),
+      ('(?x)a\x0eb', 'a\x0eb'),
+    ]) {
+      expect(match(pattern, text), text, reason: pattern);
+    }
+  });
+
+  test('line breaks', () {
+    const breaks = '\n\v\f\r\x85\u2028\u2029';
+    for (final unit in breaks.codeUnits) {
+      expect(match(r'\R', String.fromCharCode(unit)), hasLength(1));
+    }
+    expect(match(r'\R', '\x09\x0e\x84\x86\u2027\u202a'), isNull);
+  });
+
+  test('the ends of Unicode and of ASCII', () {
+    expect(match(r'\x{10ffff}', '\u{10ffff}'), '\u{10ffff}');
+    expect(match(r'\x{110000}', '\u{10ffff}'), isNull);
+    expect(match(r'[^\x80-\xff]', '\x00'), '\x00');
+    expect(match(r'[^\x80-\xff]', '\x80'), isNull);
+    expect(match('(?P)[[:cntrl:]]', '\x00'), '\x00');
+    expect(match('(?P)[[:cntrl:]]', '\x85'), isNull);
+  });
+
+  test('numbers of groups', () {
+    expect(match(r'(a)\k<00000000000000000000001>', 'aa'), 'aa');
+    expect(match('${'()' * 9}\\10', '\x08'), '\x08');
+    expect(match('${'()' * 10}\\10', '\x08'), '');
+    expect(readOniguruma('()' * 32767).groups, hasLength(32768));
+    expect(readOniguruma('a').groups.single.index, 0);
+    for (final (pattern, message) in [
+      ('()' * 32768, 'too many captures'),
+      (r'\9', 'invalid backref number/name'),
+      ('${'()' * 9}\\k<10>', 'invalid backref number/name'),
+      (r'\k<2147483647>', 'invalid backref number/name'),
+      (r'\k<2147483648>', 'too big number'),
+      (r'(a)\g<1+1>', 'undefined name <1+1> reference'),
+      ('(?(+1)a|b)', 'invalid backref number/name'),
+      ('(?(a', 'end pattern in group'),
+      ('(?(ab', 'end pattern with unmatched parenthesis'),
+      (r'\p{', 'invalid character property name {}'),
+    ]) {
+      expect(() => readOniguruma(pattern), _fails(message));
+    }
+  });
+
+  test('a look in the first group of a condition cannot be repeated', () {
+    expect(
+      () => readOniguruma('(?(a)(?=b)*b|c)'),
+      _fails('target of repeat operator is invalid'),
+    );
+    expect(match('(?(a)(?:(?=b))*b|c)', 'ab'), 'ab');
+  });
+
+  group('a repeat', () {
+    test('of a repeat is one, where that is the same', () {
+      const kinds = ['?', '*', '+', '??', '*?', '+?'];
+      const expected = {
+        '?': ['x?', 'x*', 'x*', 'x??', 'x*?', 'x?+?'],
+        '*': ['x*', 'x*', 'x*', 'x+??', 'x+??', 'x*'],
+        '+': ['x*', 'x*', 'x+', 'x+??', 'x+??', 'x+'],
+        '??': ['x??', 'x*?', 'x*?', 'x??', 'x*?', 'x*?'],
+        '*?': ['x*?', 'x*?', 'x*?', 'x*?', 'x*?', 'x*?'],
+        '+?': ['x+??', 'x*', 'x+', 'x*?', 'x*?', 'x+?'],
+      };
+      for (final inner in kinds) {
+        expect(
+          [for (final outer in kinds) _shapeOf('(?:x$inner)$outer')],
+          expected[inner],
+          reason: inner,
+        );
+      }
+    });
+
+    test('of a number of times', () {
+      for (final (pattern, shape) in const [
+        ('x*', 'x*'),
+        ('(?:x{2}){3}', 'x{6}'),
+        ('(?:x{2}){3,4}', 'x{2}{3,4}'),
+        ('(?:x{2,3}){4}', 'x{2,3}{4}'),
+        ('(?:x+){2,5}', 'x+{2}'),
+        ('(?:x+){2,5}?', 'x+{2,5}?'),
+        ('(?:x+){2,}', 'x+{2,}'),
+        ('(?:x*){0,5}', 'x*?'),
+        ('(?:x*){0}', 'x*{0}'),
+        ('(?:x+){1,5}', 'x+{1}'),
+        ('(?:x?){2,5}', 'x?{2,5}'),
+        ('(?:x{1}){1}', 'x'),
+      ]) {
+        expect(_shapeOf(pattern), shape, reason: pattern);
+      }
+    });
+
+    test('has so many times at most', () {
+      readOniguruma('x{46340}{46340}');
+      expect(
+        () => readOniguruma('x{32768}{65536}'),
+        _fails('too big number for repeat range'),
+      );
+    });
+
+    test('has so many within each other at most', () {
+      readOniguruma('x${'{1,2}' * 251}');
+      expect(
+        () => readOniguruma('x${'{1,2}' * 252}'),
+        _fails('parse depth limit over'),
+      );
+    });
+  });
+}
+
+Matcher _fails(String message) =>
+    throwsA(isFormatException.having((e) => e.message, 'message', message));
+
+/// How the repeats of [pattern] stand within each other, the inner ones first.
+/// One that is lazy has a `?` more.
+String _shapeOf(String pattern) {
+  String shape(Node node) => switch (node) {
+    TextNode(codePoints: [final one]) => String.fromCharCode(one),
+    RepeatNode(:final body, :final min, :final max, :final isLazy) => [
+      shape(body),
+      switch ((min, max)) {
+        (0, 1) => '?',
+        (0, null) => '*',
+        (1, null) => '+',
+        (_, null) => '{$min,}',
+        _ when min == max => '{$min}',
+        _ => '{$min,$max}',
+      },
+      if (isLazy) '?',
+    ].join(),
+    _ => fail('Not a repeat: $node'),
+  };
+  return shape(readOniguruma(pattern).groups.first.body);
 }

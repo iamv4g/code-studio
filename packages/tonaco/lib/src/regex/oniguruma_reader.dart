@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'case_folding.dart';
 import 'char_set.dart';
 import 'node.dart';
@@ -27,7 +29,7 @@ const _kMaxDepth = 250;
 const _kMaxRepeat = 100000;
 
 /// More than any number that has a meaning.
-const _kTooBig = 1 << 30;
+const _kTooBig = 0x40000000;
 const _kMaxGroups = 32767;
 
 /// The last code point that Oniguruma takes.
@@ -78,8 +80,8 @@ const _kNested = [
 typedef _Quantifier = ({int min, int? max, bool isLazy, bool isPossessive});
 
 /// A group that an expression names by its number, by a relative number or by a
-/// name.
-typedef _Reference = ({int? number, bool isRelative, String name, int? level});
+/// name. One that also names a level, `\k<name+1>`, is not supported.
+typedef _Reference = ({int? number, String name, bool hasLevel});
 
 class _Reader(final String _text) {
   final List<int> _source = _text.runes.toList();
@@ -132,7 +134,7 @@ class _Reader(final String _text) {
   bool get _isAtEnd => _at == _source.length;
 
   /// The next code point, or -1 at the end.
-  int get _next => _at < _source.length ? _source[_at] : -1;
+  int get _next => _peek(0);
 
   int _peek(int offset) =>
       _at + offset < _source.length ? _source[_at + offset] : -1;
@@ -361,8 +363,7 @@ class _Reader(final String _text) {
   int? _decimal() {
     int? result;
     while (_isDigit(_next)) {
-      result = (result ?? 0) * 10 + _source[_at++] - 0x30;
-      if (result > _kTooBig) result = _kTooBig;
+      result = math.min((result ?? 0) * 10 + _source[_at++] - 0x30, _kTooBig);
     }
     return result;
   }
@@ -415,7 +416,7 @@ class _Reader(final String _text) {
         );
       } else if ((innerKind == 1 || innerKind == 2) &&
           max != null &&
-          max > 1 &&
+          max != 0 &&
           !isLazy) {
         // One time takes as much as several.
         result = RepeatNode(inner, min: min, max: min == 0 ? 1 : min);
@@ -538,7 +539,7 @@ class _Reader(final String _text) {
   }
 
   Node _condition(_Options options) {
-    if (_isAtEnd || _peek(1) == -1) _fail('end pattern in group');
+    if (_peek(1) == -1) _fail('end pattern in group');
     final c = _next;
     if (c == _c('*') || (c == _c('?') && _peek(1) == _c('{'))) {
       _fail('callouts are not supported');
@@ -646,63 +647,51 @@ class _Reader(final String _text) {
     return name;
   }
 
-  static final _numbered = RegExp(r'^([-+]?)([0-9]+)(?:([-+])([0-9]+))?$');
-  static final _leveled = RegExp(r'^(.*[^-+])([-+])([0-9]+)$', dotAll: true);
+  static final _numbered = RegExp(r'^([-+]?)([0-9]+)([-+][0-9]+)?$');
+  static final _leveled = RegExp(r'^(.*[^-+])[-+][0-9]+$');
 
   /// Reads a reference to a group, up to [end].
   _Reference _reference(int end, {bool withLevel = true}) {
     final name = _name(end);
-    int number(String digits) {
-      final result = int.tryParse(digits) ?? 0x80000000;
-      return result > 0x7fffffff ? _fail('too big number') : result;
-    }
-
     if (_numbered.firstMatch(name) case final match?
         when withLevel || match[3] == null) {
       final sign = match[1]!;
-      final value = number(match[2]!);
+      final value = double.parse(match[2]!);
+      if (value > 0x7fffffff) _fail('too big number');
       if (sign.isNotEmpty && value == 0) _fail('invalid group name <$name>');
-      final level = match[4];
       return (
         number: switch (sign) {
-          '-' => _groupCount + 1 - value,
-          '+' => _groupCount + value,
-          _ => value,
+          '-' => _groupCount + 1 - value.toInt(),
+          '+' => _groupCount + value.toInt(),
+          _ => value.toInt(),
         },
-        isRelative: sign.isNotEmpty,
         name: name,
-        level: level == null
-            ? null
-            : number(level) * (match[3] == '-' ? -1 : 1),
+        hasLevel: match[3] != null,
       );
     }
     if (!withLevel) {
       if (!_startsWord(name)) _fail('invalid group name <$name>');
-      return (number: null, isRelative: false, name: name, level: null);
+      return (number: null, name: name, hasLevel: false);
     }
-    var text = name;
-    int? level;
-    if (_leveled.firstMatch(name) case final match?) {
-      text = match[1]!;
-      level = number(match[3]!) * (match[2] == '-' ? -1 : 1);
-    }
+    final leveled = _leveled.firstMatch(name);
+    final text = leveled?[1] ?? name;
     if (_isDigit(text.codeUnitAt(0)) || !_isWord(text)) {
       _fail('invalid group name <$name>');
     }
-    return (number: null, isRelative: false, name: text, level: level);
+    return (number: null, name: text, hasLevel: leveled != null);
   }
 
   /// The groups that [reference] means so far.
   List<int> _referenced(_Reference reference) {
-    final (:number, :name, isRelative: _, :level) = reference;
-    if (level != null) _fail('levels of references are not supported');
+    final (:number, :name, :hasLevel) = reference;
+    if (hasLevel) _fail('levels of references are not supported');
     if (number == null) {
       return [...?_names[name]].isEmpty
           ? _fail('undefined name <$name> reference')
           : [..._names[name]!];
     }
     if (number <= 0) _fail('invalid backref number/name');
-    if (number > _highestBackreference) _highestBackreference = number;
+    _highestBackreference = math.max(_highestBackreference, number);
     return [number];
   }
 
@@ -799,7 +788,7 @@ class _Reader(final String _text) {
     final start = _at;
     final number = _next == 0x30 ? null : _decimal();
     if (number != null && (number <= 9 || number <= _groupCount)) {
-      if (number > _highestBackreference) _highestBackreference = number;
+      _highestBackreference = math.max(_highestBackreference, number);
       return _backreference([number], options);
     }
     _at = start;
@@ -856,7 +845,7 @@ class _Reader(final String _text) {
     _at++;
     final isNegative = _skipIf('^') != (letter == _c('P'));
     final end = _source.indexOf(_c('}'), _at);
-    if (end < 0) _fail('invalid character property name {}');
+    if (end == -1) _fail('invalid character property name {}');
     final name = String.fromCharCodes(_source, _at, end);
     _at = end + 1;
     final set =
