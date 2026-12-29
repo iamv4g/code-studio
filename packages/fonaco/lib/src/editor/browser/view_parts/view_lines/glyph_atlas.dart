@@ -89,6 +89,10 @@ class GlyphAtlas._(
 
   bool _isDisposed = false;
 
+  /// Whether it gets what was missing after a picture. A test with a clock of its own
+  /// calls [fill], since no image arrives in it.
+  static bool fillsAlone = true;
+
   /// For tests and measurements.
   static Iterable<GlyphAtlas> get all => _shared.values;
   static int pieceCount = 0;
@@ -163,13 +167,22 @@ class GlyphAtlas._(
     return true;
   }
 
-  /// Where to draw a line whose characters stand at [y]. If that is just between two
-  /// pixels it is a 64th of one further down: the engine would decide by the errors of
-  /// its numbers, and so for each line in another way.
+  /// Where to draw a line whose characters stand at [y]. If that is nearly between two
+  /// pixels it is a 64th of one further to its side. The engine has smaller numbers, and
+  /// with their errors it could decide for each line in another way.
   double settle(double y) {
     final row = _rowOf(y, _reported);
-    return (row - row.roundToDouble()).abs() < _kTie ? y - 1 / 64 / _ratio : y;
+    final rest = row - row.roundToDouble();
+    if (rest.abs() >= _kTie) {
+      return y;
+    }
+    final side = rest.abs() < 1e-6 ? _tieSide : rest.sign;
+    return y + side / 64 / _ratio;
   }
+
+  /// Where a baseline goes that is just between two pixels: 1 is down and -1 up, as Skia
+  /// and Impeller do. 0 while nobody knows, then such a line stays a paragraph.
+  int _tieSide = 0;
 
   /// The row of pixels of a baseline at [y], with what rounds it. The paragraph is put
   /// where the baseline is that the engine tells, and that is [reported]. It draws the
@@ -230,7 +243,7 @@ class GlyphAtlas._(
   }
 
   void _fillLater() {
-    if (_filling != null || _isDisposed) {
+    if (_filling != null || _isDisposed || !fillsAlone) {
       return;
     }
     if (SchedulerBinding.instance.schedulerPhase == .idle) {
@@ -449,7 +462,7 @@ class GlyphAtlas._(
   /// pixel, on something dark and something light. If a later engine rounds in
   /// another way or mixes colors in another way, nothing is drawn from here.
   Future<bool> _check(_Sheet sheet) async {
-    const x = 3.3, y = 0.4;
+    const x = 3.3;
     final (width: slotWidth, :baseline, :height) = sheet.room;
     final count = math.min(sheet.keys.length, _columns);
     final width = count * (slotWidth + 1) + 8;
@@ -472,24 +485,25 @@ class GlyphAtlas._(
       return data!;
     }
 
-    final paragraphs = await draw((canvas, i) {
+    Future<ByteData> paragraphsAt(double y) => draw((canvas, i) {
       final (:charCode, :quarter, :style) = sheet.keys[i];
       final paragraph = _layout(String.fromCharCode(charCode), style);
       canvas
         ..save()
+        ..translate(0, baseline + y)
         ..scale(_ratio)
         ..drawParagraph(
           paragraph,
           Offset(
             // The place that belongs to this quarter
             (_checkedPlace(i * (slotWidth + 1), x, quarter) + _left) / _ratio,
-            (y + baseline) / _ratio - paragraph.alphabeticBaseline.round(),
+            -paragraph.alphabeticBaseline.roundToDouble(),
           ),
         )
         ..restore();
       paragraph.dispose();
     });
-    final images = await draw((canvas, i) {
+    Future<ByteData> imagesAt(int row) => draw((canvas, i) {
       final (:quarter, charCode: _, style: _) = sheet.keys[i];
       sheet.reserve();
       sheet.rects.setAll(0, [
@@ -503,14 +517,34 @@ class GlyphAtlas._(
         0,
         (_checkedPlace(i * (slotWidth + 1), x, quarter) + 0.125)
             .floorToDouble(),
-        (y + 0.5).floorToDouble(),
+        row.toDouble(),
       ]);
       sheet.drawTo(canvas);
     });
+    final [upper, lower, before, between, after] = await Future.wait([
+      imagesAt(0),
+      imagesAt(1),
+      paragraphsAt(0.4),
+      paragraphsAt(0.5),
+      paragraphsAt(0.6),
+    ]);
+    if (!_isSame(before, upper) || !_isSame(after, lower)) {
+      return false;
+    }
+    _tieSide = _isSame(between, lower)
+        ? 1
+        : _isSame(between, upper)
+        ? -1
+        : 0;
+    return true;
+  }
+
+  /// Whether two pictures look the same and have something in them.
+  static bool _isSame(ByteData some, ByteData other) {
     var lit = 0;
-    for (var i = 0; i < paragraphs.lengthInBytes; i++) {
-      final a = paragraphs.getUint8(i), b = images.getUint8(i);
-      if ((a - b).abs() > _kMaxDifference) {
+    for (var i = 0; i < some.lengthInBytes; i++) {
+      final a = some.getUint8(i);
+      if ((a - other.getUint8(i)).abs() > _kMaxDifference) {
         return false;
       }
       if (i & 3 == 0 && a != 0x1E && a != 0xFA) {

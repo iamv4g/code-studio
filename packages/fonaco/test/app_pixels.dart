@@ -22,6 +22,15 @@ Future<void> main() async {
           ),
         ))
         .load();
+    // A browser gets the fonts of other scripts when it needs them, and the lines wait
+    // for a render after each. So all of them are asked for before.
+    final sinceNews = Stopwatch()..start();
+    PaintingBinding.instance.systemFonts.addListener(sinceNews.reset);
+    await compareAtlasPixels(fontFamily: 'sans-serif')
+        .then((_) {}, onError: (_) {});
+    while (sinceNews.elapsedMilliseconds < 2000) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
     final fonts = [
       'JetBrains Mono',
       if (!kIsWeb)

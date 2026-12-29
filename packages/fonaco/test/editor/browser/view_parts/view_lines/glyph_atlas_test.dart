@@ -29,8 +29,11 @@ void main() {
               place: place,
               isLight: isLight,
             );
-            // ignore: avoid_print
-            print('AT $ratio $size $place $it');
+            expect(it.isTrusted, isTrue);
+            expect((it.pieces, it.paragraphs), (5, 0));
+            // Where two letters touch, a pixel is mixed in another order.
+            expect(it.most, lessThanOrEqualTo(16), reason: '$place $it');
+            expect(it.count, lessThan(it.lit ~/ 500), reason: '$place $it');
             expect(GlyphAtlas.all, isEmpty);
           }
         });
