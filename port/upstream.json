@@ -9,6 +9,12 @@
       "version": "6.9.8 and what vscode-oniguruma 1.7.0 has of it",
       "commit": "08d36110c5670c815ad6d6f969e578049d209080",
       "paths": ["src", "test"]
+    },
+    "vscode-oniguruma": {
+      "repository": "https://github.com/microsoft/vscode-oniguruma",
+      "version": "1.7.0",
+      "commit": "716aeaa229e4ae2e3b0057377b55743e9a3e995b",
+      "paths": ["src"]
     }
   }
 }

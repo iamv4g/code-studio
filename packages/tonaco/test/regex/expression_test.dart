@@ -18,9 +18,9 @@ String _in(NextMask mask, String text) => [
   return (places(isStart: false), places(isStart: true));
 }
 
-const _all = {...Place.values};
-const _lineStart = {Place.lineStart};
-const _notInWord = {Place.lineStart, Place.elsewhere};
+const _kAll = {...Place.values};
+const _kLineStart = {Place.lineStart};
+const _kNotInWord = {Place.lineStart, Place.elsewhere};
 
 bool _isPossible(String pattern, String text) {
   final present = NextMask.none();
@@ -47,30 +47,30 @@ void main() {
 
   test('where a match can begin', () {
     for (final (pattern, places, atStart) in [
-      ('a', _all, _all),
-      ('^a', _lineStart, _lineStart),
-      (r'\Aa', _lineStart, _lineStart),
-      (r'\Ga', <Place>{}, _all),
-      (r'\ba', _notInWord, _notInWord),
-      (r'\Ba', _all, _all),
-      ('(?:^|b)a', _all, _all),
-      (r'(?:^|\b)a', _notInWord, _notInWord),
-      ('(^)*a', _all, _all),
-      ('(?:^b)+a', _lineStart, _lineStart),
-      ('(?>^)a', _lineStart, _lineStart),
-      ('(^)a', _lineStart, _lineStart),
-      (r'(^){0}\g<1>a', _lineStart, _lineStart),
-      ('(?=^)a', _lineStart, _lineStart),
-      ('(?!^)a', _all, _all),
-      ('a^', _all, _all),
-      ('(?=a)^', _lineStart, _lineStart),
-      ('(?:)^', _lineStart, _lineStart),
-      ('.*a', _lineStart, _all),
+      ('a', _kAll, _kAll),
+      ('^a', _kLineStart, _kLineStart),
+      (r'\Aa', _kLineStart, _kLineStart),
+      (r'\Ga', <Place>{}, _kAll),
+      (r'\ba', _kNotInWord, _kNotInWord),
+      (r'\Ba', _kAll, _kAll),
+      ('(?:^|b)a', _kAll, _kAll),
+      (r'(?:^|\b)a', _kNotInWord, _kNotInWord),
+      ('(^)*a', _kAll, _kAll),
+      ('(?:^b)+a', _kLineStart, _kLineStart),
+      ('(?>^)a', _kLineStart, _kLineStart),
+      ('(^)a', _kLineStart, _kLineStart),
+      (r'(^){0}\g<1>a', _kLineStart, _kLineStart),
+      ('(?=^)a', _kLineStart, _kLineStart),
+      ('(?!^)a', _kAll, _kAll),
+      ('a^', _kAll, _kAll),
+      ('(?=a)^', _kLineStart, _kLineStart),
+      ('(?:)^', _kLineStart, _kLineStart),
+      ('.*a', _kLineStart, _kAll),
       (r'(?<=\w)a', {Place.inWord, Place.elsewhere}, null),
-      (r'(?<!\w)a', _notInWord, _notInWord),
-      (r'(?<=\n)a', _notInWord, _notInWord),
-      (r'(?<!\s)a', {Place.inWord, Place.elsewhere, Place.lineStart}, _all),
-      ('(?<=ab)a', _all, _all),
+      (r'(?<!\w)a', _kNotInWord, _kNotInWord),
+      (r'(?<=\n)a', _kNotInWord, _kNotInWord),
+      (r'(?<!\s)a', {Place.inWord, Place.elsewhere, Place.lineStart}, _kAll),
+      ('(?<=ab)a', _kAll, _kAll),
     ]) {
       final (actual, actualAtStart) = _placesOf(pattern);
       expect(actual, places, reason: pattern);
@@ -82,7 +82,7 @@ void main() {
     final groups = [
       for (var i = 1; i < 16; i++) '(\\g<${i + 1}>|\\g<${i + 1}>){0}',
     ].join();
-    expect(_placesOf('$groups(^)\\g<1>a').$1, _lineStart);
+    expect(_placesOf('$groups(^)\\g<1>a').$1, _kLineStart);
   });
 
   test('whether a match depends on where the search begins', () {

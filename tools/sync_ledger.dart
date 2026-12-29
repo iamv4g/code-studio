@@ -38,7 +38,7 @@ void main() {
     };
   }
 
-  // Of `src/vs/base` and `src/vs/platform` only the tests of files in the
+  // Of `src/vs/base`, `src/vs/platform` and the packages only the tests of files in the
   // ledger count. Upstream keeps some of them elsewhere; those count when a
   // ported test names them.
   for (final path in {
@@ -47,7 +47,7 @@ void main() {
       ?upstreamTestOf(test.readAsStringSync()),
   }) {
     if (path.startsWith('src/vs/editor/')) continue;
-    final file = File('upstream/$path');
+    final file = File(upstreamFileOf(path));
     // The listing has the real spelling, also where the file system ignores
     // case.
     if (file.parent.existsSync() &&
@@ -64,7 +64,7 @@ void main() {
     }
   }
   for (final MapEntry(key: path, value: unit) in units.entries.toList()) {
-    final file = File('upstream/$path');
+    final file = File(upstreamFileOf(path));
     if (!file.existsSync()) {
       stderr.writeln('$path is in the ledger but not upstream.');
       exitCode = 1;

@@ -15,21 +15,23 @@ class PortedTests {
   PortedTests({
     required this.complete,
     required this.split,
-    required this.matched,
-    required this.total,
+    required this.ofVsCode,
+    required this.ofPackages,
     required this.problems,
   });
 
   /// Dart test files that miss nothing of the upstream file they name.
   final Set<String> complete;
-  final int matched;
 
   /// The Dart files of each upstream test file that is ported in several.
   final Map<String, List<String>> split;
 
-  /// Upstream tests in scope that have a literal name, without those that can
+  /// The upstream tests in scope that have a literal name, without those that can
   /// never apply.
-  final int total;
+  final TestCount ofVsCode;
+
+  /// The same for the packages that VS Code uses.
+  final TestCount ofPackages;
   final List<String> problems;
 }
 
@@ -61,29 +63,42 @@ PortedTests readPortedTests() {
   );
   // One that waits for a port is work that is left.
   final never = excusedNames(rows.where((row) => row.waitsFor == null));
-  var total = 0;
+  final total = <String, int>{};
   for (final MapEntry(key: path, value: entry) in upstreamTests.entries) {
     if (defaultUnit(path).status == UnitStatus.skip) continue;
     final names = ((entry! as Map<String, Object?>)['active']! as List<Object?>)
         .cast<String>();
-    total += missingTests(names, const [], never[path] ?? const []).length;
+    total[path] = missingTests(names, const [], never[path] ?? const []).length;
   }
+  int sum(Map<String, int> counts, {required bool ofVsCode}) => [
+    for (final MapEntry(:key, :value) in counts.entries)
+      if (isOfVsCode(key) == ofVsCode) value,
+  ].fold(0, (a, b) => a + b);
+  TestCount count({required bool ofVsCode}) => (
+    matched: sum(matched, ofVsCode: ofVsCode),
+    total: sum(total, ofVsCode: ofVsCode),
+  );
   return PortedTests(
     complete: complete,
     split: split,
-    matched: matched,
-    total: total,
+    ofVsCode: count(ofVsCode: true),
+    ofPackages: count(ofVsCode: false),
     problems: problems,
   );
 }
 
 /// Finds the names of [upstream], by file, in the Dart test files [sources], by
-/// path, and adds each that is missing to [problems].
+/// path, and adds each that is missing to [problems]. `matched` says how many each
+/// upstream file has.
 ///
 /// One upstream file can have its tests in several Dart files, such as those of
 /// the widget in both packages. Together they need each name as often as upstream
 /// has it.
-({Set<String> complete, Map<String, List<String>> split, int matched})
+({
+  Set<String> complete,
+  Map<String, List<String>> split,
+  Map<String, int> matched,
+})
 matchPortedTests(
   Map<String, String> sources,
   Map<String, List<String>> upstream,
@@ -104,13 +119,13 @@ matchPortedTests(
         ..names.addAll(readTestNames(source).active);
     }
   }
-  var matched = 0;
+  final matched = <String, int>{};
   for (final MapEntry(key: test, value: (:paths, names: ported))
       in ports.entries) {
     final names = upstream[test]!;
     final missing = missingTests(names, ported, excused[test] ?? const []);
     // An excused test is not a ported one.
-    matched += names.length - missingTests(names, ported, const []).length;
+    matched[test] = names.length - missingTests(names, ported, const []).length;
     if (missing.isEmpty) complete.addAll(paths);
     for (final name in missing) {
       problems.add('${paths.join(', ')}: missing upstream test "$name"');
@@ -155,8 +170,8 @@ String buildStatus(List<Unit> units, PortedTests tests) {
     units: units,
     stages: stages,
     dependencies: dependencies,
-    testsMatched: tests.matched,
-    testsTotal: tests.total,
+    tests: tests.ofVsCode,
+    testsApart: tests.ofPackages,
     openInterfaces: [
       for (final row in readInterfaceRows())
         if (row.decision == InterfaceDecision.open) row,

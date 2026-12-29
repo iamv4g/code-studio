@@ -28,7 +28,11 @@ void main() {
       {upstream: excused},
       problems,
     );
-    return (complete: complete, matched: matched, problems: problems);
+    return (
+      complete: complete,
+      matched: matched[upstream]!,
+      problems: problems,
+    );
   }
 
   test('a name in one of two files is found', () {

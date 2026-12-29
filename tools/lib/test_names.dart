@@ -20,11 +20,12 @@ class TestNames {
 }
 
 final _call = RegExp(
-  r'^[ \t]*test(?:Widgets)?(\.skip|\.only)?\(\s*',
+  r'^[ \t]*test(?:Widgets|Lib)?(\.skip|\.only)?\(\s*',
   multiLine: true,
 );
 
-/// Extracts the names of the `test(...)` and `testWidgets(...)` calls of [source].
+/// Extracts the names of the `test(...)` and `testWidgets(...)` calls of [source],
+/// and of `testLib(...)`, the helper of `vscode-oniguruma`.
 ///
 /// This is a scan, not a parse. Tests declared through a helper with another
 /// name are not seen; the port of such a file must be reviewed by hand.

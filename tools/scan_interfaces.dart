@@ -5,7 +5,7 @@
 /// Writes `port/ledger/interfaces.json` and `port/ledger/namesakes.json`. With
 /// names it only prints what is known about those interfaces, with every place
 /// where another type is used as one of them. Needs `upstream/` and
-/// `npm ci --prefix parity`.
+/// `npm ci --prefix parity`. The packages that VS Code uses are not looked at.
 library;
 
 import 'dart:convert';
@@ -15,7 +15,12 @@ import 'package:code_studio_tools/interfaces.dart';
 import 'package:code_studio_tools/ledger.dart';
 
 Future<void> main(List<String> names) async {
-  final units = parseUnits(File('port/ledger/units.tsv').readAsStringSync());
+  final units = [
+    for (final unit in parseUnits(
+      File('port/ledger/units.tsv').readAsStringSync(),
+    ))
+      if (isOfVsCode(unit.upstream)) unit,
+  ];
   final process = await Process.start('node', ['parity/interfaces.mjs']);
   final output = process.stdout.transform(utf8.decoder).join();
   final errors = process.stderr.transform(utf8.decoder).join();

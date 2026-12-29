@@ -776,6 +776,24 @@
   "skipped": [],
   "dynamic": 0
  },
+ "upstream_packages/vscode-oniguruma/src/test/index.test.ts": {
+  "active": [
+   "simple1",
+   "simple2",
+   "unicode1",
+   "unicode2",
+   "unicode3",
+   "unicode4",
+   "out of bounds",
+   "regex with \\G",
+   "kkos/oniguruma#192",
+   "FindOption.NotBeginPosition",
+   "FindOption.NotBeginString",
+   "FindOption.NotEndString"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
  "src/vs/base/test/common/observables/observable.test.ts": {
   "active": [
    "observable + autorun",

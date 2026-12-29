@@ -151,12 +151,26 @@ bool isTrackedSource(String path) =>
     !path.endsWith('.d.ts') &&
     !path.contains('/test/');
 
+/// The folder with the sources of packages that VS Code uses. Their paths in the
+/// ledger begin with it, those of VS Code with `src/`.
+const kUpstreamPackages = 'upstream_packages/';
+
+/// Whether [path] of the ledger is of VS Code and not of one of its packages.
+bool isOfVsCode(String path) => !path.startsWith(kUpstreamPackages);
+
+/// Where the upstream file [path] of the ledger is, from the root of this
+/// repository.
+String upstreamFileOf(String path) =>
+    isOfVsCode(path) ? 'upstream/$path' : path;
+
 /// Where upstream keeps the tests of the source file [path] outside of
 /// `src/vs/editor`, or null for a file of the editor, whose tests are all
 /// tracked anyway.
 String? siblingTestOf(String path) {
-  final match = RegExp(r'^(src/vs/(?:base|platform/[^/]+)/)([^/]+/.*)\.ts$')
-      .firstMatch(path);
+  final match = RegExp(
+    '^(src/vs/(?:base|platform/[^/]+)/|$kUpstreamPackages[^/]+/src/)'
+    r'(.+)\.ts$',
+  ).firstMatch(path);
   return match == null ? null : '${match[1]}test/${match[2]}.test.ts';
 }
 

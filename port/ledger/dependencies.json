@@ -9346,5 +9346,7 @@
   "src/vs/platform/instantiation/common/extensions.ts",
   "src/vs/platform/notification/common/notification.ts",
   "src/vs/platform/undoRedo/common/undoRedo.ts"
- ]
+ ],
+ "upstream_packages/vscode-oniguruma/src/index.ts": [],
+ "upstream_packages/vscode-oniguruma/src/types.ts": []
 }

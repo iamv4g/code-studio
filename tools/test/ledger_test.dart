@@ -103,6 +103,18 @@ void main() {
       'src/vs/platform/undoRedo/test/common/undoRedoService.test.ts',
     );
     expect(siblingTestOf('src/vs/editor/common/core/range.ts'), isNull);
+    expect(
+      siblingTestOf('upstream_packages/vscode-textmate/src/index.ts'),
+      'upstream_packages/vscode-textmate/src/test/index.test.ts',
+    );
+  });
+
+  test('where upstream files are', () {
+    expect(upstreamFileOf('src/vs/base/a.ts'), 'upstream/src/vs/base/a.ts');
+    expect(
+      upstreamFileOf('upstream_packages/vscode-oniguruma/src/index.ts'),
+      'upstream_packages/vscode-oniguruma/src/index.ts',
+    );
   });
 
   test('reads the upstream marker', () {
