@@ -12,7 +12,7 @@ extension PressFocus on FocusNode {
   void requestFocusWithPress() {
     final before = FocusManager.instance.primaryFocus;
     final GestureBinding(:pointerRouter) = .instance;
-    // The global routes are the last ones that hear of an event.
+    // The global routes hear of an event after all widgets.
     void lookAgain(PointerEvent _) {
       pointerRouter.removeGlobalRoute(lookAgain);
       // To end the focus asks for it for a scope around what had it.
