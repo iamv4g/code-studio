@@ -133,14 +133,11 @@ bool isTriedOncePerLine(RegexTree tree, CharSet dot) {
       case SequenceNode(:final nodes):
         for (final node in nodes) {
           if (begins(node)) return true;
-          if (node is AbsentLimitNode && node.absent != null) return false;
-          if (widths.of(node).max != 0) return false;
+          if (widths.of(node).max != 0 || _goesOver(node)) return false;
         }
         return false;
       case AlternationNode(:final nodes):
         return nodes.every(begins);
-      case RepeatNode(max: 0):
-        return false;
       case RepeatNode(body: SetNode(:final set), max: null, isLazy: false)
           when identical(set, dot):
         return true;
@@ -160,6 +157,16 @@ bool isTriedOncePerLine(RegexTree tree, CharSet dot) {
   return begins(tree.root);
 }
 
+/// Whether something in [node] says what must not come, which Oniguruma looks for
+/// on the rest of the line, so that it goes over it although it takes nothing.
+/// [node] has no width, and so no group that calls itself.
+bool _goesOver(Node node) => switch (node) {
+  AbsentNode() || AbsentLimitNode(absent: _?) => true,
+  LookNode() || RepeatNode(max: 0) => false,
+  CallNode(:final target) => _goesOver(target),
+  _ => childrenOf(node).any(_goesOver),
+};
+
 /// The groups that something in [node] refers to.
 Iterable<int> _referredTo(Node node) => switch (node) {
   BackreferenceNode(:final groups) || GroupCheckNode(:final groups) => groups,
@@ -171,10 +178,9 @@ const _kMaxLookBehind = 65535;
 
 void _checkLookBehinds(Node node, WidthFinder widths) {
   if (node case LookNode(isBehind: true, :final body, :final isNegative)) {
-    final width = widths.of(body);
+    final Width(:min, :max) = widths.of(body);
     if (!_canLookBehind(body, isNegative: isNegative) ||
-        width.min > _kMaxLookBehind ||
-        (width.max ?? 0) > _kMaxLookBehind) {
+        (max ?? min) > _kMaxLookBehind) {
       throw const FormatException('invalid pattern in look-behind');
     }
   }
@@ -189,16 +195,13 @@ bool _canLookBehind(Node node, {required bool isNegative}) => switch (node) {
   LookNode(isNegative: true) when !isNegative => false,
   AssertionNode(assertion: .textEnd || .textEndOrLastLineBreak) => false,
   AbsentLimitNode() => false,
-  CallNode(:final target) => !_limits(target, {}),
+  CallNode(:final target) => !_limits(target),
   _ => childrenOf(
     node,
   ).every((child) => _canLookBehind(child, isNegative: isNegative)),
 };
 
-/// Whether [node] or a group that it calls has an [AbsentLimitNode].
-bool _limits(Node node, Set<GroupNode> seen) => switch (node) {
-  AbsentLimitNode() => true,
-  GroupNode() when !seen.add(node) => false,
-  CallNode(:final target) => _limits(target, seen),
-  _ => childrenOf(node).any((child) => _limits(child, seen)),
-};
+/// Whether [node] has an [AbsentLimitNode]. Oniguruma does not look into the
+/// groups that [node] calls.
+bool _limits(Node node) =>
+    node is AbsentLimitNode || childrenOf(node).any(_limits);
