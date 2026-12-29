@@ -26,7 +26,7 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 - **A group without a match is at -1.** The wasm says 4294967295, or the length of the text if that is not all in ASCII.
 - **What begins with `.*` is only tried where the search begins and behind line breaks, on each line.** Oniguruma does it on lines of less than 1000 bytes. `(?!a).*b` therefore matches elsewhere in a longer line. The same for `(?m:.*)`, which it only tries at the start of the search, is not ported.
 - **A look behind of several repeats that can all be empty works**: `(?<=a?b?)`. In the wasm it silently fails to compile, and then matches emptily. No grammar has one.
-- **`\b` in a look behind of several lengths looks where it stands.** Oniguruma looks at a wrong place. One grammar has it, `(?<=\brange\b|…)`, and gets the same tokens.
+- **`\b` in a look behind of several lengths looks where it stands.** Oniguruma looks at a wrong place when a repeat is in front of it. One grammar has it, `(?<=\brange\b|…)`, and gets the same tokens. That such a look behind sees no letter behind the start of the text, so that `(?<=\ba?)a` does not match there, is as in Oniguruma.
 - **`(?<=\R)` matches behind each line break,** in the wasm only behind `\r\n`. No grammar has it.
 - **`\K` in a look ahead can set the start behind the end.** Then both are at the end, as in Oniguruma.
 - **`(?i)` finds more:** `(?i:sss)` matches `ssß`, and `(?i)(ß)\1` matches `ßẞ`. The wasm misses letters that take another number of bytes, also in a look behind. In a set, `(?i)` takes a letter that folds to several, such as `ß` for `ss`, only when the set does not have the first of them.

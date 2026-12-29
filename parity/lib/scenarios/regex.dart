@@ -11,8 +11,8 @@ String _pick(Rng rng, List<String> list) => list[rng.below(list.length)];
 ///
 /// Nearly all of the expressions are valid. Left out is what
 /// `port/notes/coloring.md` names as different on purpose, and that in which the
-/// wasm is wrong: in a look-behind `\b`, `\R` and several repeats alone that can
-/// all be empty, an absent function within another one, a repeat right before
+/// wasm is wrong: in a look-behind `\b` after something else, `\R` and several
+/// repeats alone that can all be empty, an absent function within another one, a repeat right before
 /// `\R` or a condition, and without the case `ß` beside another `s` and `ẞ` for
 /// `ß` in a reference.
 class RegexScenario extends Scenario {
@@ -235,8 +235,11 @@ class _Expression(final Rng rng) {
     ];
     final areRepeats = nodes.every((node) => _isRepeat.hasMatch(node));
     if (nodes.length > 1 && areRepeats) nodes.add(_pick(rng, _texts));
-    return nodes.join();
+    // Behind a repeat the wasm looks at a wrong place.
+    return '${_pick(rng, _boundaries)}${nodes.join()}';
   }
+
+  static const _boundaries = ['', '', '', '', '', r'\b', r'\B'];
 
   static final _isRepeat = RegExp(r'[*+?}]$');
 
