@@ -160,6 +160,11 @@ void main() {
     operations.forEach(state.acceptOperation);
   }
 
+  // Before all others: a deletion in any tree sets these to 0.
+  test('the sentinel starts at 0, not in upstream', () {
+    _expectTreeInvariants(IntervalTree());
+  });
+
   test(
     'acceptReplace tells whether the order is another one, not in upstream',
     () {

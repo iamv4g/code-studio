@@ -599,6 +599,33 @@ void main() {
     expect(tester.getTopLeft(at('a')).dy, 72);
   });
 
+  testWidgets('each is one thing for a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final shown = ShownEditor(
+      tester,
+      hasWindow: true,
+      contentWidgetBuilder: (_, widget) => Column(
+        mainAxisSize: .min,
+        children: [
+          Text('${widget.content}'),
+          Text('more of ${widget.content}'),
+        ],
+      ),
+    );
+    await shown.show();
+    shown
+      ..add(_widgetAt(2, 1, content: 'a'))
+      ..add(_widgetAt(2, 20, content: 'b'))
+      ..add(_widgetAt(8, 1, content: 'c', overflowsEditor: true))
+      ..add(_widgetAt(8, 20, content: 'd', overflowsEditor: true));
+    await tester.pump();
+    await tester.pump();
+    for (final name in ['a', 'b', 'c', 'd']) {
+      expect(find.semantics.byLabel('$name\nmore of $name'), findsOne);
+    }
+    semantics.dispose();
+  });
+
   testWidgets('has its size and place in an editor that is shown larger', (
     tester,
   ) async {
