@@ -50,7 +50,7 @@ Work on `tools/`, `parity/`, CI and the seeds goes to a session of its own, `CS-
 ## Replacing sessions
 
 - **A port session** ends with its group, never in the middle of one, see "One session, one group" in `loop.md`. When it reports its handover, compare the note with the pull requests, stop the session, and start the next one with the note. Stop is enough: `claude attach` brings the old one back if something is missing.
-- **The coordinator** itself is replaced once a day, and before that once it was compacted, which `dart run tools/sessions.dart` shows: its work has no groups that would have to be read again. Choose a moment without a running merge. Bring the assignments up to date, write the handover, at most 8 KB and anew each time, and ask the owner to open the new session. The handover has the open questions to the owner, their decisions that are in no file yet, and what is under way. The rest is in GitHub and in this file. The new one tells the port sessions that it has taken over.
+- **The coordinator** itself is replaced once a day, and before that once it was compacted, which `dart run tools/sessions.dart` shows: its work has no groups that would have to be read again. Choose a moment without a running merge. Bring the assignments up to date, remove the ended sessions that can go, write the handover, at most 8 KB and anew each time, and ask the owner to open the new session. The handover has the open questions to the owner, their decisions that are in no file yet, and what is under way. The rest is in GitHub and in this file. The new one tells the port sessions that it has taken over.
 - **An infrastructure session** ends in the same way as a port session, when its task is merged or handed over.
 
 ## Removing ended sessions
@@ -72,30 +72,18 @@ The tool removes only a session `CS-Port-…` or `CS-Infra-…` for which all of
 Nothing that a session forgets may keep it for good, so the tool also settles what it left behind:
 
 - It ends the processes of the session that have lost their parent, such as the browser of a trial that was cut off: only those whose program lies in one of its folders, and only when nothing else keeps the session. Any other process keeps it and is named with its id and age, also an application in a bundle (`.app`), which the owner can have open.
-- It deletes the local branches, not only those of the session, whose commits are all on `main` or in a pull request that is there, when no worktree has them and no running port session names them. Each run with `--remove` or by the hook does that, also when the session stays. A branch with commits of its own stays: whoever made it as a copy or a trial deletes it before the handover, or names it in the note.
+- It deletes the local branches, not only those of the session, whose commits are all on `main` or in a pull request that is there, when no worktree has them and no running port session names them. Each run with `--remove` does that, also when the session stays. A branch with commits of its own stays: whoever made it as a copy or a trial deletes it before the handover, or names it in the note.
 
-It never forces: a session that `claude rm` refuses stays. `claude rm` asks whether the commit is on a remote, and the branch of a merged pull request is gone there, so the tool fetches the request itself (`refs/pull/<n>/head`) for that moment. Without a name, `--remove` takes every session that ended at least an hour ago, and without an option the tool only lists. `dart run tools/sessions.dart` names the ended sessions that are still there. When something keeps one, settle it, or tell the owner in the next report, also when a removal was refused or denied: do not leave it to the handover alone.
+It never forces: a session that `claude rm` refuses stays. `claude rm` asks whether the commit is on a remote, and the branch of a merged pull request is gone there, so the tool fetches the request itself (`refs/pull/<n>/head`) for that moment. Without a name, `--remove` takes every session that ended at least an hour ago, and without an option the tool only lists. When something keeps one, settle it, or tell the owner in the next report, also when a removal was refused or denied: do not leave it to the handover alone.
 
-What you forget, a hook removes: after a turn of a session in the main directory, at most once an hour. Once a day it tells the owner which sessions have stayed for more than 24 hours after their end, and why. The hook and the permission are in `.claude/settings.local.json` of the owner's machine and not in the shared settings, so that nobody else's sessions are removed:
+Nothing removes a session by itself: you decide, by what the tool says. So that none is forgotten, `dart run tools/sessions.dart` names the ended sessions that are still there with the hours since their end, and below them those for which a day has passed. Leave none to your successor without the reason in the handover.
+
+The permission is in `.claude/settings.local.json` of the owner's machine and not in the shared settings:
 
 ```json
 {
   "permissions": {
     "allow": ["Bash(dart run tools/clean_sessions.dart *)"]
-  },
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && dart run tools/clean_sessions.dart --hook",
-            "async": true,
-            "timeout": 300
-          }
-        ]
-      }
-    ]
   }
 }
 ```
