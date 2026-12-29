@@ -20,7 +20,7 @@ enum MatchResult {
   matched,
   failed,
 
-  /// The machine has made all the steps it may.
+  /// The machine has made all the steps it may, or needs too much memory.
   gaveUp,
 }
 
@@ -30,9 +30,11 @@ enum MatchResult {
 /// that no text makes it overflow, and counts what it does, so that no
 /// expression runs without an end.
 class Machine {
-  /// The steps that are left. Each choice that is taken back is one, and each
-  /// character on the way from there. So no loop is without steps: a round that
-  /// matches nothing is the last one.
+  /// The steps that are left, for all searches until somebody sets it again. Each
+  /// choice that is taken back is one, and each character on the way from there.
+  /// So no loop is without steps: a round that matches nothing is the last one.
+  /// And each register that gets its old value back is one, as in
+  /// `(?:((((a)))))*`, where they are the most of the work.
   int stepsLeft = defaultSteps;
 
   /// Enough for all that a line in valid use takes.
@@ -48,7 +50,11 @@ class Machine {
 
   /// Two numbers for each entry: where to go on in the program and at which
   /// position, or `~register` and what it was before.
-  Int32List _stack = Int32List(512);
+  Int32List _stack = Int32List(_leastStack);
+  static const _leastStack = 512;
+
+  /// The most numbers in [_stack], 128 MB.
+  static const _maxStack = 1 << 25;
 
   Int32List _registers = Int32List(64);
 
@@ -78,6 +84,8 @@ class Machine {
     }
     units[length] = _afterText;
     _length = length;
+    // What one line needed is not kept for all others.
+    if (_stack.length > 1 << 16) _stack = Int32List(_leastStack);
   }
 
   /// Where [group] of the last match starts, or -1.
@@ -215,6 +223,10 @@ class Machine {
     while (true) {
       // No instruction here adds more than this.
       if (top + 8 > stack.length) {
+        if (stack.length >= _maxStack) {
+          stepsLeft = 0;
+          return .gaveUp;
+        }
         _growStack();
         stack = _stack;
       }
@@ -379,7 +391,17 @@ class Machine {
           final register = code[pc + 1];
           final start = registers[register];
           registers[register] = stack[start - 1];
-          top = code[pc + 2] != 0 ? _keepGroups(start, top) : start - 2;
+          if (code[pc + 2] != 0) {
+            steps -= (top - start) >> 1;
+            top = _keepGroups(start, top);
+            // Such a loop may never go back.
+            if (steps < 0) {
+              stepsLeft = 0;
+              return .gaveUp;
+            }
+          } else {
+            top = start - 2;
+          }
           pc += 3;
           continue;
 
@@ -387,9 +409,13 @@ class Machine {
           final register = code[pc + 1];
           final start = registers[register];
           registers[register] = stack[start - 1];
-          steps -= at - registers[register + 1];
+          steps -= at - registers[register + 1] + ((top - start) >> 1);
           at = registers[register + 1];
           top = _keepGroups(start, top);
+          if (steps < 0) {
+            stepsLeft = 0;
+            return .gaveUp;
+          }
           pc += 2;
           continue;
 
@@ -476,7 +502,8 @@ class Machine {
                 : _hasOtherBefore(set, at);
           }
           var isBehind = false;
-          if (at < length) {
+          // At the start of the text, Oniguruma sees only as far as it may go.
+          if (at < (at > 0 ? length : end)) {
             final unit = text[at];
             isBehind =
                 (unit < 128 ? set.ascii[unit] : _otherAt(set, at, length)) != 0;
@@ -533,6 +560,7 @@ class Machine {
           _top = top;
           _end = end;
           stepsLeft = steps;
+          final before = at;
           pc = _runOther(program, pc, options);
           stack = _stack;
           steps = stepsLeft;
@@ -541,6 +569,11 @@ class Machine {
           if (pc != 0 && steps >= 0) {
             at = _at;
             end = _end;
+            if (at < before) {
+              // The way goes on further ahead, but what was walked counts.
+              if (before > from) steps -= before - from;
+              from = at;
+            }
             continue;
           }
       }
@@ -565,6 +598,7 @@ class Machine {
           break;
         }
         registers[~entry] = stack[top + 1];
+        steps--;
       }
     }
   }
@@ -576,17 +610,29 @@ class Machine {
   int _top = 0;
   int _end = 0;
 
+  /// For each register the last time that [_keepGroups] kept it.
+  Int32List _keptIn = Int32List(64);
+  int _keepCount = 0;
+
   /// Drops the choices from [from] on and keeps what the groups were before.
   /// Returns the new end of the stack.
   int _keepGroups(int from, int top) {
     final stack = _stack;
+    if (_keptIn.length < _groupsEnd) _keptIn = Int32List(_groupsEnd * 2);
+    final kept = ++_keepCount;
     var to = from - 2;
     for (var i = from; i < top; i += 2) {
-      final entry = stack[i];
-      if (entry < 0 && ~entry < _groupsEnd && ~entry != SystemRegister.unused) {
-        stack[to++] = entry;
-        stack[to++] = stack[i + 1];
+      final register = ~stack[i];
+      if (register < 0 ||
+          register >= _groupsEnd ||
+          register == SystemRegister.unused ||
+          // All are taken back together, so that only the oldest counts.
+          _keptIn[register] == kept) {
+        continue;
       }
+      _keptIn[register] = kept;
+      stack[to++] = ~register;
+      stack[to++] = stack[i + 1];
     }
     return to;
   }

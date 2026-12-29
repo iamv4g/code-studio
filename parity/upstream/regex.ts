@@ -59,8 +59,9 @@ export async function regex(input: { pattern: string; searches: Search[] }): Pro
 			const match = scanner.findNextMatchSync(text, start, options);
 			// A group without a match has the largest number, or the end of the text
 			// for both if that is not in ASCII.
+			const isAscii = /^[\x00-\x7f]*$/.test(text);
 			return match && match.captureIndices.map((group: { start: number; end: number; length: number }, index: number) =>
-				group.start > text.length || index > 0 && group.start === text.length && group.end === text.length ? null : [group.start, group.end]);
+				group.start > text.length || !isAscii && index > 0 && group.start === text.length && group.end === text.length ? null : [group.start, group.end]);
 		});
 		scanner.dispose();
 		return result;

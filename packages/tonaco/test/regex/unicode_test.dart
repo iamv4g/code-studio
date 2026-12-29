@@ -93,6 +93,8 @@ void main() {
   test('scripts and emoji', () {
     expect(Unicode.property('Greek')!.contains(0x3b1), isTrue);
     expect(Unicode.property('Greek')!.contains(0x61), isFalse);
+    // The one behind it is none yet.
+    expect(Unicode.property('Greek')!.contains(0x1ffe), isTrue);
     expect(Unicode.property('Han')!.contains(0x65e5), isTrue);
     expect(Unicode.property('Emoji_Presentation')!.contains(0x1f600), isTrue);
     expect(Unicode.property('Emoji_Presentation')!.contains(0x61), isFalse);

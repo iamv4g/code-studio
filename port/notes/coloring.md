@@ -7,19 +7,21 @@
 - **An engine of our own, in Dart.** The grammars are written for Oniguruma. `RegExp` lacks possessive repeats, `\G`, calls of groups, absent functions and most looks behind, and a wasm runs in a browser only.
 - **The parts:** `oniguruma_reader.dart` reads the syntax into a tree, `oniguruma_rules.dart` finds what Oniguruma rejects, `compiler.dart` makes a flat program of numbers, and `machine.dart` runs it. Only the first two know the syntax of Oniguruma. The directory imports nothing from the rest of the package nor from `donaco`, which `tools/check_port.dart` holds.
 - **A flat program, not a tree of objects.** Both were measured with six files: the program takes 1.3 times the instructions and 0.92 of the cycles. It needs no stack of Dart, can count its steps, and can be stored.
-- **Unicode has the version of Oniguruma,** not that of the SDK, so that each platform gives the same. `tools/unicode_tables.dart` makes the tables from the sources of Oniguruma, and `--check` compares them.
+- **Unicode has the version of Oniguruma,** not that of the SDK, so that each platform gives the same. `tools/unicode_tables.dart` makes the tables from the sources of Oniguruma, and `--check` compares them. Only the scripts and the properties of emoji come from the SDK, `\p{Greek}`: no grammar names one.
 
 ### No expression can hang the editor
 
-- **`Machine.stepsLeft` counts the work of a search**: each choice that is taken back, and each character on the way from there. When none are left, the result is `MatchResult.gaveUp`. A search has 50 million, which take 0.2 to 1.4 seconds compiled ahead of time on an Apple M1 Pro.
-- **It does not give up where VS Code colors.** In 51 files in 26 languages one match took 6260 steps at most, and all matches of one line together 18753.
-- **VS Code has two limits.** Oniguruma goes back at most 10 million times in a match. Then the expression counts as one that does not match, and the line goes on without it. Beside it `vscode-textmate` looks at the clock between two matches and leaves the rest of the line without tokens after 500 ms. The clock comes with the scanner. It comes first where many matches of a line are slow, each within its steps.
+- **`Machine.stepsLeft` counts the work of a search**: each choice that is taken back, and each character on the way from there. When none are left, the result is `MatchResult.gaveUp`. Whoever searches sets it, 50 million by default, which take 0.2 to 1.4 seconds compiled ahead of time on an Apple M1 Pro. A search that needs more than 128 MB for its choices gives up, too.
+- **It does not give up where VS Code colors.** In 51 files in 26 languages one match took 6456 steps at most, and all matches of one line together 26584.
+- **VS Code has two limits.** Oniguruma goes back at most 10 million times in a match. Then nothing matches, on a line of 1000 bytes and more only this expression, and the line goes on without it. Beside it `vscode-textmate` looks at the clock between two matches and leaves the rest of the line without tokens after 500 ms. The clock comes with the scanner. It comes first where many matches of a line are slow, each within its steps.
 - The number of steps does not depend on the machine, so that the same line has the same tokens everywhere.
 
 ### Different from Oniguruma on purpose
 
 What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0. "No grammar" means none of the 5888 expressions in the grammars of VS Code.
 
+- **A repeat before `\R` or before a condition works.** `(?:\\.|\w)*\R` matches `ab` and a line break. The wasm finds nothing: it takes the head of the first alternative for what always stands next. `\R+` and `(?(a)a|b)+` have the same fault there.
+- **Half of a character of two units is no character.** Only a search that starts within one sees the half. The wasm then begins at the whole.
 - **An expression that is not valid throws a `FormatException`.** `createOnigScanner` never throws, because the check was optimized away when the wasm was made. The scanner is then empty or has a wrong expression in it.
 - **A group without a match is at -1.** The wasm says 4294967295, or the length of the text if that is not all in ASCII.
 - **What begins with `.*` is only tried where the search begins and behind line breaks, on each line.** Oniguruma does it on lines of less than 1000 bytes. `(?!a).*b` therefore matches elsewhere in a longer line. The same for `(?m:.*)`, which it only tries at the start of the search, is not ported.
@@ -31,15 +33,19 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 - **A reference to a group in that group never matches,** and `(?(1)…)` there never has it, also in later rounds. With calls the wasm mixes the new start with the old end.
 - **Absent functions within each other** give other results. The tests of Oniguruma say of its own that they are strange.
 - **A look behind that calls a group with `(?~|…)` is not valid.** The wasm accepts some.
-- **Not supported,** with a `FormatException` that says so: callouts, `\X`, `\y`, `\Y`, the options `C`, `I` and `L`, and references with a level. The names of the blocks of Unicode, `\p{InBasicLatin}`, are unknown. No grammar has any of them.
+- **Not supported,** with a `FormatException` that says so: callouts, `\X`, `\y`, `\Y`, the options `C`, `I` and `L`, and references with a level. Of the names of properties, those of blocks, `\p{InBasicLatin}`, short names of scripts, `\p{Latn}`, and rare ones such as `\p{Cased}` are unknown. No grammar has any of them.
+- **Less than Oniguruma takes:** groups within each other to a depth of 1000, there about 2000; and groups that call each other so that the number of ways doubles again and again, which there takes as long as it takes.
+- **A little that Oniguruma refuses is valid here,** and the other way around: bytes such as `\xe0\x80\x80` that are no right UTF-8, `(?:a{100000}){21474}`, and `(?i)(?<=\1)(ss)`.
 
 ### Rules that are easy to get wrong
 
 - In `X+` the first round belongs to the loop: if it matches nothing, the loop ends. A loop also goes on when a group changed that something outside refers to.
 - An assertion or a look cannot be repeated, `(?:^)*`, not even as one of several alternatives. `(?i:^)*` can.
 - `{3,2}` has the numbers swapped and is possessive. A `?` behind it is a repeat of its own.
-- `\x80` to `\xfd` alone are bytes. In a class those from `\x80` to `\xbf`, `\xfe` and `\xff` are valid and match nothing. A class `[\x00-\xff]` therefore has only ASCII.
-- `\x{d800}` matches a lone surrogate. Code points to `\x{1fffff}` are valid, and those above U+10FFFF match nothing. `\400` keeps one byte.
+- `\x80` to `\xfd` alone are bytes. In a class those from `\x80` to `\xbf`, `\xfe` and `\xff` are valid and match nothing. `\400` keeps one byte, and in a class it is not valid. A class `[\x00-\xff]` therefore has only ASCII.
+- `\x{d800}` matches a lone surrogate. Code points to `\x{1fffff}` are valid, and those above U+10FFFF match nothing.
+- Of `(?:ab){1}*` only the `b` is repeated, as if the group was not there, but of `(?:a\nb){1}*` all: Oniguruma has made one string only of letters that stand for themselves.
+- `[a-[b]]` is `b`. `{0}` around a group that calls itself without an end makes it valid.
 - Only the first letter of the name of a group is looked at, in `\k<…>` all of them.
 
 ### What makes it fast

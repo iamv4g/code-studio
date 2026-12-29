@@ -6,7 +6,9 @@ import 'width.dart';
 /// a group that must run itself again, and what cannot be looked for backwards.
 void checkOniguruma(RegexTree tree) {
   final widths = WidthFinder(tree.groups, foldsSeveral: false);
-  for (final group in tree.groups) {
+  final running = <GroupNode>{};
+  _addRunning(tree.root, running);
+  for (final group in running) {
     if (!group.isCalled) continue;
     if (_RecursionCheck(group, widths).isEndless) {
       throw const FormatException('never ending recursion');
@@ -15,10 +17,32 @@ void checkOniguruma(RegexTree tree) {
   _checkLookBehinds(tree.root, widths);
 }
 
+/// Adds the groups that [node] can run to [groups]: not those in `(?:…){0}` that
+/// nothing else calls.
+void _addRunning(Node node, Set<GroupNode> groups) {
+  switch (node) {
+    case RepeatNode(max: 0):
+      break;
+    case GroupNode(:final body):
+      if (groups.add(node)) _addRunning(body, groups);
+    case CallNode(:final target):
+      _addRunning(target, groups);
+    case _:
+      for (final child in childrenOf(node)) {
+        _addRunning(child, groups);
+      }
+  }
+}
+
 /// Whether [_group] runs itself on every way, or before it has matched anything.
 class _RecursionCheck(final GroupNode _group, final WidthFinder _widths) {
   final Set<GroupNode> _open = {};
   bool _isEndless = false;
+
+  /// How many groups it has gone into. When each calls the next one twice, that
+  /// doubles with each, in Oniguruma too, which goes on until it has them all.
+  int _visits = 0;
+  static const _maxVisits = 1 << 17;
 
   bool get isEndless {
     final always = _runsAlways(_group.body, atStart: true);
@@ -57,6 +81,9 @@ class _RecursionCheck(final GroupNode _group, final WidthFinder _widths) {
           return true;
         }
         if (!_open.add(node)) return false;
+        if (++_visits > _maxVisits) {
+          throw const FormatException('too many calls of groups');
+        }
         final result = _runsAlways(node.body, atStart: atStart);
         _open.remove(node);
         return result;

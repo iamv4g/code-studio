@@ -20,9 +20,12 @@ RegexTree readOniguruma(String source) {
   );
 }
 
-/// The most groups within each other.
+/// The most groups within each other, and the most repeats of repeats.
 const _kMaxDepth = 1000;
 const _kMaxRepeat = 100000;
+
+/// More than any number that has a meaning.
+const _kTooBig = 1 << 30;
 const _kMaxGroups = 32767;
 
 /// The last code point that Oniguruma takes.
@@ -80,6 +83,11 @@ class _Reader(final String _text) {
   final List<int> _source = _text.runes.toList();
   int _at = 0;
   int _depth = 0;
+  int _stacked = 0;
+
+  /// Texts of which Oniguruma has made one string, because each character stands
+  /// for itself. `a\nb` is three.
+  final Set<TextNode> _strings = Set.identity();
 
   int _groupCount = 0;
   final Map<int, GroupNode> _groups = {};
@@ -154,13 +162,17 @@ class _Reader(final String _text) {
 
   Node _branch(_Options options, {bool wrapsFirst = false}) {
     final nodes = <Node>[];
+    // Whether it is one string so far, and whether that is at its end.
+    var isString = true;
+    var isEnded = false;
     while (true) {
       _skipIgnored(options);
       final next = _next;
       if (_isAtEnd || next == _c('|') || next == _c(')')) break;
-      final isGroup = next == _c('(');
+      var isGroup = next == _c('(');
       final start = _at;
       var node = _item(options);
+      isString &= !isEnded && node is TextNode && _standsForItself(start);
       if (wrapsFirst && isGroup && nodes.isEmpty && _isPlainGroup(start)) {
         node = _wrapped(node);
       }
@@ -182,12 +194,30 @@ class _Reader(final String _text) {
             node = TextNode([codePoints[last]], ignoreCase: ignoreCase);
           }
         }
-        node = _repeat(node, quantifier);
+        if (node is RepeatNode && ++_stacked > _kMaxDepth) {
+          _fail('parse depth limit over');
+        }
+        final repeated = _repeat(node, quantifier);
+        // `{1}` is nothing, but the string goes no further.
+        isString &= identical(repeated, node);
+        isEnded = true;
+        node = repeated;
+        // Of `(?:ab){1}*` only the `b` is repeated.
+        if (_strings.contains(node)) isGroup = false;
       }
       nodes.add(node);
     }
-    return _sequence(nodes);
+    final result = _sequence(nodes);
+    if (isString && result is TextNode) _strings.add(result);
+    return result;
   }
+
+  /// Whether what was read from [start] on is a letter, maybe behind a `\`.
+  bool _standsForItself(int start) => switch (_source[start]) {
+    0x28 => false, // (
+    0x5c => _at == start + 2 && _escapedValueOf(_source[start + 1]) == null,
+    _ => true,
+  };
 
   /// Joins texts that follow each other.
   static Node _sequence(List<Node> nodes) {
@@ -319,11 +349,12 @@ class _Reader(final String _text) {
     return count;
   }
 
+  /// Reads a number. One that is too big stays at [_kTooBig].
   int? _decimal() {
     int? result;
     while (_isDigit(_next)) {
       result = (result ?? 0) * 10 + _source[_at++] - 0x30;
-      if (result > 0x7fffffff) _fail('too big number');
+      if (result > _kTooBig) result = _kTooBig;
     }
     return result;
   }
@@ -541,6 +572,12 @@ class _Reader(final String _text) {
   GroupCheckNode _groupCheck(_Reference reference) =>
       GroupCheckNode(_withoutOpen(_referenced(reference)));
 
+  /// What [body] is in Oniguruma, which keeps the options around it.
+  Node _withOptions(Node body) {
+    _strings.remove(body);
+    return _wrapped(body);
+  }
+
   Node _optionGroup(_Options options) {
     if (_next == _c(')')) _fail('undefined group option');
     var on = true;
@@ -550,9 +587,9 @@ class _Reader(final String _text) {
       switch (c) {
         case 0x29: // )
           // It holds up to the end of the group around it, over each `|`.
-          return _wrapped(_alternation(options));
+          return _withOptions(_alternation(options));
         case 0x3a: // :
-          return _wrapped(_body(options));
+          return _withOptions(_body(options));
         case 0x2d: // -
           on = false;
         case 0x69 || 0x6d || 0x78 || 0x57 || 0x44 || 0x53 || 0x50: // imxWDSP
@@ -797,11 +834,11 @@ class _Reader(final String _text) {
   CharSet? _named(String name, _Options options) {
     final set = Unicode.property(name);
     if (set == null) return null;
-    final isAscii = switch (name.toLowerCase()) {
+    final isAscii = switch (Unicode.keyOf(name)) {
       'word' => options.asciiWord || options.asciiPosix,
       'digit' => options.asciiDigit || options.asciiPosix,
       'space' => options.asciiSpace || options.asciiPosix,
-      final lower => options.asciiPosix && _kPosixNames.contains(lower),
+      final key => options.asciiPosix && _kPosixNames.contains(key),
     };
     return _ascii(set, only: isAscii);
   }
@@ -827,21 +864,22 @@ class _Reader(final String _text) {
     if (_codePoints() case final items?) {
       return [
         for (final (first, last) in items)
-          first == last ? _checked(first) : _fail('invalid code point value'),
+          last == null ? _checked(first) : _fail('invalid code point value'),
       ];
     }
     return [_escapedValue()];
   }
 
   /// Reads the byte of `\x41` or of an octal number such as `\101`.
-  int? _rawByte() {
+  int? _rawByte({bool isInClass = false}) {
     final c = _next;
     if (c >= 0x30 && c <= 0x37) {
       var value = 0;
       for (var i = 0; i < 3 && _next >= 0x30 && _next <= 0x37; i++) {
         value = value * 8 + _source[_at++] - 0x30;
       }
-      // Oniguruma keeps one byte of `\400`, too.
+      if (value > 0xff && isInClass) _fail('too big number');
+      // Outside of a class, Oniguruma keeps one byte of `\400`.
       return value & 0xff;
     }
     if (c != _c('x') || _peek(1) == -1 || _peek(1) == _c('{')) return null;
@@ -895,15 +933,16 @@ class _Reader(final String _text) {
     _ => null,
   };
 
-  /// Reads `\x{41}`, `\x{41 42 50-59}`, `\o{101}` or `\u0041`, as ranges. Null
-  /// and nothing read if it is something else.
-  List<(int, int)>? _codePoints() {
+  /// Reads `\x{41}`, `\x{41 42 50-59}`, `\o{101}` or `\u0041`: the code points,
+  /// each with the end of its range if it has one. Null and nothing read if it is
+  /// something else.
+  List<(int, int?)>? _codePoints() {
     final c = _next;
     if (c == _c('u') && _peek(1) != -1) {
       final start = ++_at;
       final value = _hexadecimal(4);
       if (_at - start < 4) _fail('invalid code point value');
-      return [(_checked(value!), value)];
+      return [(_checked(value!), null)];
     }
     if ((c != _c('x') && c != _c('o')) || _peek(1) != _c('{')) return null;
     final start = _at;
@@ -914,7 +953,8 @@ class _Reader(final String _text) {
       int? value;
       while (true) {
         final digit = _hexValue(_next);
-        if (digit == null || (isOctal && digit > 7)) break;
+        if (digit == null || (isOctal && digit > 9)) break;
+        if (isOctal && digit > 7) _fail('too long wide-char value');
         value = (value ?? 0) * (isOctal ? 8 : 16) + digit;
         if (++_at - from > (isOctal ? 11 : 8)) {
           _fail('too long wide-char value');
@@ -936,48 +976,46 @@ class _Reader(final String _text) {
       _at = start;
       return null;
     }
-    final result = [(first, first)];
+    final result = <(int, int?)>[(first, null)];
     while (!_skipIf('}')) {
       final hasSpace = skipSpace();
       if (_skipIf('-')) {
         skipSpace();
         final (from, to) = result.last;
-        if (from != to) _fail('invalid code point value');
+        if (to != null) _fail('invalid code point value');
         result.last = (from, number() ?? _fail('invalid code point value'));
       } else {
         if (!hasSpace) _fail('invalid code point value');
         // Behind several, there may be space at the end.
         if (_next == _c('}') &&
-            (result.length > 1 || first != result.single.$2)) {
+            (result.length > 1 || result.single.$2 != null)) {
           continue;
         }
         final next = number() ?? _fail('invalid code point value');
-        result.add((next, next));
+        result.add((next, null));
       }
     }
     return result;
   }
 
+  /// The character that a letter stands for behind a `\`.
+  static int? _escapedValueOf(int letter) => switch (letter) {
+    0x6e => 0x0a, // n
+    0x74 => 0x09, // t
+    0x72 => 0x0d, // r
+    0x66 => 0x0c, // f
+    0x61 => 0x07, // a
+    0x62 => 0x08, // b
+    0x76 => 0x0b, // v
+    0x65 => 0x1b, // e
+    _ => null,
+  };
+
   /// Reads `\n`, `\cx` and the like, or a letter that stands for itself.
   int _escapedValue() {
     final c = _source[_at++];
+    if (_escapedValueOf(c) case final value?) return value;
     switch (c) {
-      case 0x6e: // n
-        return 0x0a;
-      case 0x74: // t
-        return 0x09;
-      case 0x72: // r
-        return 0x0d;
-      case 0x66: // f
-        return 0x0c;
-      case 0x61: // a
-        return 0x07;
-      case 0x62: // b
-        return 0x08;
-      case 0x76: // v
-        return 0x0b;
-      case 0x65: // e
-        return 0x1b;
       case 0x4d: // M
         if (_isAtEnd) _fail('end pattern at meta');
         if (!_skipIf('-')) _fail('invalid meta-code syntax');
@@ -1077,17 +1115,17 @@ class _Reader(final String _text) {
     } else if ((c == _c('p') || c == _c('P')) && _peek(1) == _c('{')) {
       _at++;
       content.addSet(_property(c, options));
-    } else if (_rawByte() case final byte?) {
+    } else if (_rawByte(isInClass: true) case final byte?) {
       _isStrayByte(byte)
           ? content.add(byte, isStrayByte: true)
           : content.add(_rawCodePoint(byte));
     } else if (_codePoints() case final items?) {
-      if (content.isInRange && items.first.$1 != items.first.$2) {
+      if (content.isInRange && items.first.$2 != null) {
         _fail('invalid code point value');
       }
       for (final (first, last) in items) {
         content.add(first);
-        if (last != first) {
+        if (last != null) {
           content
             ..addDash(isLast: false)
             ..add(last);
@@ -1146,11 +1184,11 @@ class _Reader(final String _text) {
       return isNegative ? ~set : set;
     }
     var length = 0;
-    while (!_isAtEnd && _next != _c(':') && _next != _c(']') && length < 21) {
+    while (!_isAtEnd && _next != _c(':') && _next != _c(']') && length <= 20) {
       _at++;
       length++;
     }
-    if (_next == _c(':') && _peek(1) == _c(']')) {
+    if (length <= 20 && _next == _c(':') && _peek(1) == _c(']')) {
       _fail('invalid POSIX bracket type');
     }
     _at = start;
@@ -1219,8 +1257,8 @@ class _ClassContent(final Never Function(String) _fail) {
 
   /// Adds a class within this one.
   void addClass(CharSet set) {
-    if (_state == .range) add(_dash);
-    _flush();
+    // Of `[a-[b]]` Oniguruma forgets the `a` and the `-`.
+    if (_state != .range) _flush();
     _sets |= set;
     _state = .complete;
   }

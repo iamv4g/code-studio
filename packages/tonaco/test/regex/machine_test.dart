@@ -114,7 +114,7 @@ void main() {
 
     /// How many steps it takes to find out about [pattern].
     int stepsOf(String pattern, String text) =>
-        10000000 - run(pattern, text, 10000000).$2;
+        100000000 - run(pattern, text, 100000000).$2;
 
     test('an expression that takes too long gives up', () {
       final text = '${'a' * 40}b';
@@ -154,7 +154,7 @@ void main() {
       for (final pattern in [
         ...[r'\w+;', r'\w*+;', r'\w*?;', r'(?:\w\w)*;', r'(?:(a)|(b))*;'],
         ...['(?:ab)*;', '(?:ab)*?;', '(?:a|b){3,};', '(?=(?:ab)*(;)?)a;'],
-        ...['(?>(?:ab)*);', '(?~;);', '(?<=;(?:ab)*)b', '(?!(?:ab)*;)a;'],
+        ...['(?>(?:ab)*);', '(?~;)x;', '(?<=;(?:ab)*)b', '(?!(?:ab)*;)a;'],
         ...[r'(?:\g<1>)*;(ab){0}', '(?:(?=(a))ab)*;', '(?((?:ab)*c)x|a);'],
         '(?i)(?:ab)*;',
       ]) {
@@ -166,11 +166,33 @@ void main() {
       }
     });
 
+    test('what goes back without a choice', () {
+      final text = '${'ac' * 20000}x';
+      const absent = '(?:(?~|(?:[ab]c)+x)(?~|)ac)*';
+      expect(run(absent, text, 1000000), (MatchResult.gaveUp, 0));
+    });
+
+    test('what many groups were before', () {
+      final groups = '(?:(?=(?:${'(' * 20}a${')' * 20})*)a)*';
+      expect(run(groups, 'a' * 2000, 1000000), (MatchResult.gaveUp, 0));
+      expect(run(groups, 'a' * 100, 1000000).$1, MatchResult.matched);
+    });
+
     test('calls that double each time', () {
       final groups = [
-        for (var i = 1; i < 20; i++) '(\\g<${i + 1}>\\g<${i + 1}>)',
+        for (var i = 1; i < 15; i++) '(\\g<${i + 1}>\\g<${i + 1}>)',
       ].join('|');
-      expect(run('$groups|(x?)', 'a', 100000), (MatchResult.gaveUp, 0));
+      expect(run('$groups|(x?)', 'a', 10000), (MatchResult.gaveUp, 0));
     });
+  });
+
+  test('refuses groups that call each other without an end in sight', () {
+    final groups = [
+      for (var i = 1; i < 40; i++) '(\\g<${i + 1}>\\g<${i + 1}>)',
+    ];
+    expect(
+      () => programOf('${groups.join('|')}|(x?)'),
+      throwsA(isFormatException),
+    );
   });
 }
